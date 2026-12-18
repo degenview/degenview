@@ -4934,12 +4934,6 @@ msgstr ""
 msgid "Connection successful."
 msgstr ""
 
-#: src/ui/settings/ai.rs
-msgid "Connection successful. {count} model available."
-msgid_plural "Connection successful. {count} models available."
-msgstr[0] ""
-msgstr[1] ""
-
 #: src/ui/settings/network/mod.rs
 msgid "Connects directly, whatever the system or the environment says."
 msgstr ""
@@ -7798,10 +7792,6 @@ msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
 msgid "Enter the address uploads are sent to."
-msgstr ""
-
-#: src/ui/settings/ai.rs
-msgid "Enter the model name your server expects."
 msgstr ""
 
 #: src/ui/settings/network/mod.rs
@@ -12090,10 +12080,6 @@ msgstr ""
 #: src/pine_studio/ai/panel.rs
 #: src/ui/settings/ai.rs
 msgid "Model"
-msgstr ""
-
-#: src/ui/settings/ai.rs
-msgid "Model names change often. Suggested: {suggestion}."
 msgstr ""
 
 #: src/model/paper/format.rs
@@ -28255,3 +28241,25 @@ msgstr ""
 #: src/ui/doji/transcript.rs
 msgid "Update Claude Code to use it here."
 msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Choose a model"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Refresh"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Enter the server's base URL above to see its models."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Enter your API key above to see the models you can use."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "{count} model available."
+msgid_plural "{count} models available."
+msgstr[0] ""
+msgstr[1] ""

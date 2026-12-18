@@ -4438,13 +4438,6 @@ msgstr "Подключение…"
 msgid "Connection successful."
 msgstr "Подключение успешно."
 
-#: src/ui/settings/ai.rs
-msgid "Connection successful. {count} model available."
-msgid_plural "Connection successful. {count} models available."
-msgstr[0] "Подключение успешно. Доступна {count} модель."
-msgstr[1] "Подключение успешно. Доступны {count} модели."
-msgstr[2] "Подключение успешно. Доступно {count} моделей."
-
 #: src/ui/settings/network/mod.rs
 msgid "Connects directly, whatever the system or the environment says."
 msgstr ""
@@ -6665,10 +6658,6 @@ msgstr "Введите адрес этого компьютера для про�
 #: src/model/chart/snapshot/mod.rs
 msgid "Enter the address uploads are sent to."
 msgstr "Введите адрес, на который отправляются загрузки."
-
-#: src/ui/settings/ai.rs
-msgid "Enter the model name your server expects."
-msgstr "Введите имя модели, которое ожидает ваш сервер."
 
 #: src/model/webhook/policy.rs
 msgid "Enter the secret."
@@ -10273,10 +10262,6 @@ msgstr "Режим"
 #: src/pine_studio/ai/panel.rs src/ui/settings/ai.rs
 msgid "Model"
 msgstr "Модель"
-
-#: src/ui/settings/ai.rs
-msgid "Model names change often. Suggested: {suggestion}."
-msgstr "Имена моделей часто меняются. Предложено: {suggestion}."
 
 #: src/model/paper/format.rs
 msgid "Modified"
@@ -27990,3 +27975,26 @@ msgstr "Скрипт отправляется в Anthropic через Claude Cod
 #: src/ui/doji/transcript.rs
 msgid "Update Claude Code to use it here."
 msgstr "Обновите Claude Code, чтобы использовать его здесь."
+
+#: src/ui/settings/ai.rs
+msgid "Choose a model"
+msgstr "Выберите модель"
+
+#: src/ui/settings/ai.rs
+msgid "Refresh"
+msgstr "Обновить"
+
+#: src/ui/settings/ai.rs
+msgid "Enter the server's base URL above to see its models."
+msgstr "Введите выше базовый URL сервера, чтобы увидеть его модели."
+
+#: src/ui/settings/ai.rs
+msgid "Enter your API key above to see the models you can use."
+msgstr "Введите выше ключ API, чтобы увидеть доступные модели."
+
+#: src/ui/settings/ai.rs
+msgid "{count} model available."
+msgid_plural "{count} models available."
+msgstr[0] "Доступна {count} модель."
+msgstr[1] "Доступно {count} модели."
+msgstr[2] "Доступно {count} моделей."

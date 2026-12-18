@@ -12,7 +12,6 @@ pub(in crate::pine_studio) mod claude;
 pub(in crate::pine_studio) mod gallery;
 pub mod history;
 pub(in crate::pine_studio) mod host;
-pub(in crate::pine_studio) mod models;
 pub(in crate::pine_studio) mod panel;
 pub(in crate::pine_studio) mod plan;
 pub(in crate::pine_studio) mod profile;
@@ -27,6 +26,7 @@ use super::editor::diff::DiffSnapshot;
 use crate::host::doji::ClaudeLink;
 use crate::i18n::{tr, tr_n};
 use crate::model::pine::script::ScriptId;
+use crate::service::llm::models::{self, ModelList};
 use crate::service::llm::prefs::AiPrefs;
 use crate::service::llm::report::ErrorReport;
 use crate::service::llm::{ChatRequest, LlmError, LlmProvider, ProviderKind};
@@ -34,7 +34,6 @@ use crate::service::work_queue::Pending;
 use agent::{AgentSetup, Ended, Progress};
 use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use eframe::egui;
-use models::ModelList;
 use plan::Plan;
 use prompt::{Mode, Turn};
 use review::Review;
@@ -282,7 +281,7 @@ impl Assistant {
         repaint: Option<&egui::Context>,
     ) {
         self.models.insert(kind, ModelList::Loading);
-        self.models_rx = Some((kind, models::fetch(provider, repaint)));
+        self.models_rx = Some((kind, models::fetch(provider, repaint.map(Into::into))));
     }
 
     /// Takes in a model list that has arrived.

@@ -5,7 +5,6 @@
 use super::agent::AgentSetup;
 use super::claude;
 use super::history::History;
-use super::models::ModelList;
 use super::panel::{PanelAction, Setup};
 use super::prompt::{self, IMPLEMENT_MESSAGE, MAX_SOURCE_CHARS, Mode};
 use super::review::Review;
@@ -18,6 +17,7 @@ use crate::pine_studio::drawer;
 use crate::pine_studio::{PineStudio, PineStudioAction, editor};
 use crate::service::doji::claude::Status as ClaudeStatus;
 use crate::service::keychain::ai_keys::{self, AiKeyStore};
+use crate::service::llm::models::ModelList;
 use crate::service::llm::prefs::{AiMissing, AiPrefs};
 use crate::service::llm::{ChatRequest, HttpProvider, LlmProvider, ProviderKind};
 use crate::store::scripts::registry::LibraryRegistry;

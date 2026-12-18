@@ -9,7 +9,7 @@ own API key**. This page records what exists, why it is shaped this way, and wha
 | --- | --- |
 | `service/llm`: providers, streaming, errors | Done (phase 1) |
 | `service/keychain_ai_keys`: per-provider key store | Done (phase 1) |
-| Settings ▸ AI Assistant: provider, model, key, Test Connection | Done (phase 1) |
+| Settings ▸ AI Assistant: provider, then key, then a model from the key's list | Done |
 | Assistant panel under the editor, proposal diff, accept as one undo step | Done (phase 2) |
 | Tool use in `service/llm` (wire formats, `stream_turn`); nothing calls a tool yet | Done (agent PR 1) |
 | Agent loop, private draft, `read_script`/`compile`/`edit_script`/`write_script`, tool steps in the panel | Done (agent PR 2) |
@@ -21,8 +21,14 @@ own API key**. This page records what exists, why it is shaped this way, and wha
 ## The settings page
 
 Settings ▸ AI Assistant (`ui/settings/ai.rs`, sidebar mark `Icon::Doji`) has: a status line (key
-ready or not, and the provider and model it would ask), the provider as a row of chips (a green dot
-where a key is saved), the model, the key, **Permissions** (Doji's "Ask before changing things"
+ready or not, and the provider and model it would ask), then the three steps in order: the provider
+as a row of chips (a green dot where a key is saved), **API access** (the server address for a
+compatible one, and the key), and **Model**, a pull-down over the models the provider lists for that
+key (`kit::model_menu`, the same body as the panel's model menu). The list is asked for by itself
+once there is a saved or environment key (and, for a compatible server, a safe address), never while
+something is being typed; it is kept until the key changes, **Refresh** asks again, and a failure is
+a card with **Try again**. A name the list does not show can still be typed in the menu. Then
+**Permissions** (Doji's "Ask before changing things"
 switch, which is sealed MCP state and goes to the MCP host, not to `ai.prefs`: see
 [Doji](doji.md#ask-and-act)), the privacy note and "Clear saved conversations".
 
@@ -60,9 +66,8 @@ the user only pastes a key: `DeepSeek` (`api.deepseek.com/v1`, `deepseek-chat`),
 `openrouter/auto`). Each has its own Keychain account (`kind.key()`) and variable
 (`DEGENVIEW_<NAME>_KEY`), and its model is kept in `AiPrefs.other_models` by that key. The
 addresses and model names were written from memory of each provider's docs and are **not verified
-against live accounts**; the model field stays editable and Test Connection checks the key. Only
-OpenAI, Anthropic, Gemini and xAI are sent pictures (`reads_pictures`). The pull-down in Settings ▸ AI
-replaced the three-segment switch.
+against live accounts**; a model name can still be typed, and loading the list checks the key. Only
+OpenAI, Anthropic, Gemini and xAI are sent pictures (`reads_pictures`).
 
 - OpenAI: `POST {base}/responses` (`service/llm/responses`), `Authorization: Bearer`, the system
   prompt as `instructions`, `store: false`, `max_output_tokens`. Not chat completions: OpenAI's
@@ -78,7 +83,7 @@ replaced the three-segment switch.
 - Both stream server-sent events. `sse::read_events` frames them; `openai::OpenAiDecoder` and
   `anthropic::AnthropicDecoder` turn frames into text. A stream that ends without the provider's
   closing frame is an error, never a half reply that looks complete.
-- Test Connection calls the models list (`GET /models`, `GET /v1/models`), which spends no tokens.
+- The model list (`service/llm/models.rs`: `GET /models`, `GET /v1/models`) spends no tokens.
 
 ## Rules
 

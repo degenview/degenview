@@ -9,6 +9,7 @@
 //! the only part that touches the network.
 
 pub mod anthropic;
+pub mod models;
 pub mod openai;
 pub mod prefs;
 pub mod report;

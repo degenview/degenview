@@ -4648,13 +4648,6 @@ msgstr "Łączenie..."
 msgid "Connection successful."
 msgstr "Połączenie zakończone powodzeniem."
 
-#: src/ui/settings/ai.rs
-msgid "Connection successful. {count} model available."
-msgid_plural "Connection successful. {count} models available."
-msgstr[0] "Połączenie zakończone powodzeniem. Dostępna {count} model."
-msgstr[1] "Połączenie zakończone powodzeniem. Dostępne {count} modele."
-msgstr[2] "Połączenie zakończone powodzeniem. Dostępnych {count} modeli."
-
 #: src/ui/settings/network/mod.rs
 msgid "Connects directly, whatever the system or the environment says."
 msgstr ""
@@ -7229,10 +7222,6 @@ msgstr "Wprowadź adres tego komputera, aby nasłuchiwać na nim."
 #: src/model/chart/snapshot/mod.rs
 msgid "Enter the address uploads are sent to."
 msgstr "Wprowadź adres, na który wysyłane są zrzuty."
-
-#: src/ui/settings/ai.rs
-msgid "Enter the model name your server expects."
-msgstr "Wprowadź nazwę modelu, której oczekuje Twój serwer."
 
 #: src/ui/settings/network/mod.rs
 msgid "Enter the proxy's host name or address."
@@ -11431,10 +11420,6 @@ msgstr "Tryb"
 #: src/pine_studio/ai/panel.rs src/ui/settings/ai.rs
 msgid "Model"
 msgstr "Model"
-
-#: src/ui/settings/ai.rs
-msgid "Model names change often. Suggested: {suggestion}."
-msgstr "Nazwy modeli często się zmieniają. Sugerowane: {suggestion}."
 
 #: src/model/paper/format.rs
 msgid "Modified"
@@ -28895,3 +28880,26 @@ msgstr "Skrypt jest wysyłany do Anthropic przez Claude Code."
 #: src/ui/doji/transcript.rs
 msgid "Update Claude Code to use it here."
 msgstr "Zaktualizuj Claude Code, aby używać go tutaj."
+
+#: src/ui/settings/ai.rs
+msgid "Choose a model"
+msgstr "Wybierz model"
+
+#: src/ui/settings/ai.rs
+msgid "Refresh"
+msgstr "Odśwież"
+
+#: src/ui/settings/ai.rs
+msgid "Enter the server's base URL above to see its models."
+msgstr "Wpisz powyżej bazowy adres URL serwera, aby zobaczyć jego modele."
+
+#: src/ui/settings/ai.rs
+msgid "Enter your API key above to see the models you can use."
+msgstr "Wpisz powyżej klucz API, aby zobaczyć dostępne modele."
+
+#: src/ui/settings/ai.rs
+msgid "{count} model available."
+msgid_plural "{count} models available."
+msgstr[0] "{count} model dostępny."
+msgstr[1] "{count} modele dostępne."
+msgstr[2] "{count} modeli dostępnych."

@@ -4150,12 +4150,6 @@ msgstr "Conectando…"
 msgid "Connection successful."
 msgstr "Conexión correcta."
 
-#: src/ui/settings/ai.rs
-msgid "Connection successful. {count} model available."
-msgid_plural "Connection successful. {count} models available."
-msgstr[0] "Conexión correcta. {count} modelo disponible."
-msgstr[1] "Conexión correcta. {count} modelos disponibles."
-
 #: src/ui/settings/network/mod.rs
 msgid "Connects directly, whatever the system or the environment says."
 msgstr "Conecta directamente, diga lo que diga el sistema o el entorno."
@@ -6261,10 +6255,6 @@ msgstr "Introduce la dirección de este ordenador en la que escuchar"
 #: src/model/chart/snapshot/mod.rs
 msgid "Enter the address uploads are sent to."
 msgstr "Introduce la dirección a la que se envían las subidas."
-
-#: src/ui/settings/ai.rs
-msgid "Enter the model name your server expects."
-msgstr "Introduce el nombre del modelo que espera tu servidor."
 
 #: src/model/webhook/policy.rs
 msgid "Enter the secret."
@@ -9610,10 +9600,6 @@ msgstr "Modo"
 #: src/pine_studio/ai/panel.rs src/ui/settings/ai.rs
 msgid "Model"
 msgstr "Modelo"
-
-#: src/ui/settings/ai.rs
-msgid "Model names change often. Suggested: {suggestion}."
-msgstr "Los nombres de modelo cambian a menudo. Sugerido: {suggestion}."
 
 #: src/model/paper/format.rs
 msgid "Modified"
@@ -26260,3 +26246,25 @@ msgstr "El script se envía a Anthropic mediante Claude Code."
 #: src/ui/doji/transcript.rs
 msgid "Update Claude Code to use it here."
 msgstr "Actualiza Claude Code para usarlo aquí."
+
+#: src/ui/settings/ai.rs
+msgid "Choose a model"
+msgstr "Elige un modelo"
+
+#: src/ui/settings/ai.rs
+msgid "Refresh"
+msgstr "Actualizar"
+
+#: src/ui/settings/ai.rs
+msgid "Enter the server's base URL above to see its models."
+msgstr "Introduce arriba la URL base del servidor para ver sus modelos."
+
+#: src/ui/settings/ai.rs
+msgid "Enter your API key above to see the models you can use."
+msgstr "Introduce arriba tu clave de API para ver los modelos que puedes usar."
+
+#: src/ui/settings/ai.rs
+msgid "{count} model available."
+msgid_plural "{count} models available."
+msgstr[0] "{count} modelo disponible."
+msgstr[1] "{count} modelos disponibles."

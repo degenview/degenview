@@ -2,7 +2,6 @@
 //! the box to ask for the next one. A view only: it reads the [`Assistant`] and reports what was
 //! pressed; `ai::host` acts on it.
 
-use super::models::{self, ModelList};
 use super::plan::Plan;
 use super::prompt::{self, Mode, Turn};
 use super::{Assistant, Entry, Notice, Proposal, ToolStep};
@@ -30,10 +29,6 @@ const BOTTOM_HEIGHT: f32 = 128.0;
 /// The model menu's width. A text field inside a menu must not ask for more, or the menu grows to
 /// fill the window.
 const MENU_WIDTH: f32 = 300.0;
-/// Space between the menu's edge and its fields and cards.
-const MENU_INSET: f32 = 8.0;
-/// Where a menu's text starts: the headings' and rows' own inset.
-const MENU_TEXT_INSET: f32 = 14.0;
 /// How long a Copy button says "Copied".
 const COPIED_FOR: Duration = Duration::from_millis(1400);
 
@@ -253,7 +248,6 @@ fn model_menu(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, actions: &mut Vec<
     kit::menu_scope(ui, MENU_WIDTH);
     // However long a provider's error is, the menu is this wide and no wider.
     ui.set_max_width(MENU_WIDTH);
-    let inner = MENU_WIDTH - 2.0 * MENU_INSET;
     kit::menu_heading(ui, tr!("Provider"));
     for (kind, ready) in &setup.providers {
         let mut row = kit::MenuRow::new(kind.title());
@@ -292,98 +286,14 @@ fn model_menu(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, actions: &mut Vec<
         }
         return;
     }
-    egui::Frame::new()
-        .inner_margin(Margin::symmetric(MENU_INSET as i8, 4))
-        .show(ui, |ui| {
-            let field = kit::search_field(
-                ui,
-                Id::unique("ai-model-filter"),
-                &mut ai.model_filter,
-                tr!("Filter, or type a model name"),
-                inner,
-            );
-            let typed = ai.model_filter.trim().to_owned();
-            if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) && !typed.is_empty() {
-                actions.push(PanelAction::SetModel(typed));
-                ai.model_filter.clear();
-                ui.close();
-            }
-        });
-    let note = |ui: &mut Ui, text: &str, color: Color32| {
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            ui.add_space(MENU_TEXT_INSET);
-            ui.add(
-                egui::Label::new(kit::text(text, kit::size::SUBHEADLINE, kit::REGULAR, color))
-                    .wrap(),
-            );
-        });
-        ui.add_space(4.0);
-    };
-    let typed = ai.model_filter.trim().to_owned();
-    let mut listed = false;
-    match ai.models.get(&setup.current).cloned().unwrap_or_default() {
-        ModelList::Unloaded | ModelList::Loading => {
-            ui.horizontal(|ui| {
-                ui.add_space(MENU_TEXT_INSET);
-                ui.add(LoadingIndicator::new().size(12.0));
-                ui.add_space(6.0);
-                ui.label(kit::text(
-                    tr!("Loading models…"),
-                    kit::size::SUBHEADLINE,
-                    kit::REGULAR,
-                    theme::text_secondary(),
-                ));
-            });
-            ui.add_space(6.0);
-        }
-        ModelList::Failed(report) => {
-            ui.add_space(4.0);
-            egui::Frame::new()
-                .inner_margin(Margin::symmetric(MENU_INSET as i8, 0))
-                .show(ui, |ui| {
-                    ui.set_width(inner);
-                    let notice = ErrorNotice::new("models", &report).retry(tr!("Try again"));
-                    if error_notice::show(ui, &notice) == Some(ErrorEvent::Retry) {
-                        actions.push(PanelAction::LoadModels);
-                    }
-                });
-            ui.add_space(6.0);
-        }
-        ModelList::Ready(ids) => {
-            listed = ids.contains(&typed);
-            let shown = models::matching(&ids, &ai.model_filter);
-            if shown.is_empty() {
-                note(ui, tr!("No model matches."), theme::text_tertiary());
-            }
-            egui::ScrollArea::vertical()
-                .max_height(240.0)
-                .auto_shrink([true, true])
-                .show(ui, |ui| {
-                    for id in shown {
-                        let mut row = kit::MenuRow::new(id);
-                        row.current = *id == setup.model;
-                        row.reserve_icon = false;
-                        if kit::menu_row(ui, row).clicked() {
-                            actions.push(PanelAction::SetModel(id.clone()));
-                            ui.close();
-                        }
-                    }
-                });
-        }
-    }
-    // A name the provider's list does not show: a new model, or a compatible server's own.
-    if !typed.is_empty() && !listed {
-        let label = tr!("Use \"{model}\"", model = typed);
-        let mut row = kit::MenuRow::new(&label);
-        row.reserve_icon = false;
-        if kit::menu_row(ui, row).clicked() {
-            actions.push(PanelAction::SetModel(typed));
-            ai.model_filter.clear();
-            ui.close();
-        }
+    let list = ai.models.get(&setup.current).cloned().unwrap_or_default();
+    match kit::model_menu(ui, &list, &setup.model, &mut ai.model_filter, MENU_WIDTH) {
+        Some(kit::ModelMenuEvent::Pick(model)) => actions.push(PanelAction::SetModel(model)),
+        Some(kit::ModelMenuEvent::Retry) => actions.push(PanelAction::LoadModels),
+        None => {}
     }
 }
+
 fn transcript(
     ui: &mut Ui,
     ai: &mut Assistant,

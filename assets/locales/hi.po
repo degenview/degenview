@@ -4154,12 +4154,6 @@ msgstr "कनेक्ट हो रहा है…"
 msgid "Connection successful."
 msgstr "कनेक्शन सफल।"
 
-#: src/ui/settings/ai.rs
-msgid "Connection successful. {count} model available."
-msgid_plural "Connection successful. {count} models available."
-msgstr[0] "कनेक्शन सफल। {count} मॉडल उपलब्ध है।"
-msgstr[1] "कनेक्शन सफल। {count} मॉडल उपलब्ध हैं।"
-
 #: src/ui/settings/network/mod.rs
 msgid "Connects directly, whatever the system or the environment says."
 msgstr "सीधे कनेक्ट होता है, चाहे सिस्टम या एनवायरनमेंट में कुछ भी सेट हो।"
@@ -6488,10 +6482,6 @@ msgstr "सुनने के लिए इस कंप्यूटर का 
 #: src/model/chart/snapshot/mod.rs
 msgid "Enter the address uploads are sent to."
 msgstr "वह पता डालें जहाँ अपलोड भेजे जाते हैं।"
-
-#: src/ui/settings/ai.rs
-msgid "Enter the model name your server expects."
-msgstr "वह मॉडल नाम डालें जो आपका सर्वर स्वीकार करता है।"
 
 #: src/model/webhook/policy.rs
 msgid "Enter the secret."
@@ -10243,10 +10233,6 @@ msgstr "मोड"
 #: src/pine_studio/ai/panel.rs src/ui/settings/ai.rs
 msgid "Model"
 msgstr "मॉडल"
-
-#: src/ui/settings/ai.rs
-msgid "Model names change often. Suggested: {suggestion}."
-msgstr "मॉडल के नाम अक्सर बदलते हैं। सुझाव: {suggestion}।"
 
 #: src/model/paper/format.rs
 msgid "Modified"
@@ -26350,3 +26336,25 @@ msgstr "स्क्रिप्ट Claude Code के ज़रिए Anthropic
 #: src/ui/doji/transcript.rs
 msgid "Update Claude Code to use it here."
 msgstr "इसे यहाँ उपयोग करने के लिए Claude Code अपडेट करें।"
+
+#: src/ui/settings/ai.rs
+msgid "Choose a model"
+msgstr "मॉडल चुनें"
+
+#: src/ui/settings/ai.rs
+msgid "Refresh"
+msgstr "रीफ़्रेश करें"
+
+#: src/ui/settings/ai.rs
+msgid "Enter the server's base URL above to see its models."
+msgstr "सर्वर के मॉडल देखने के लिए ऊपर उसका बेस URL दर्ज करें।"
+
+#: src/ui/settings/ai.rs
+msgid "Enter your API key above to see the models you can use."
+msgstr "आप कौन-से मॉडल इस्तेमाल कर सकते हैं, यह देखने के लिए ऊपर अपनी API कुंजी दर्ज करें।"
+
+#: src/ui/settings/ai.rs
+msgid "{count} model available."
+msgid_plural "{count} models available."
+msgstr[0] "{count} मॉडल उपलब्ध।"
+msgstr[1] "{count} मॉडल उपलब्ध।"

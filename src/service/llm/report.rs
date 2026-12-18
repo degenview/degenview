@@ -38,11 +38,6 @@ impl ErrorReport {
         }
     }
 
-    /// Whether there is more to show than the headline.
-    pub fn has_more(&self) -> bool {
-        !self.detail.is_empty() || self.request_id.is_some()
-    }
-
     /// Everything, as text for the clipboard.
     pub fn copy_text(&self) -> String {
         let mut text = self.headline.clone();
@@ -218,6 +213,5 @@ mod tests {
             "The provider had a problem (HTTP 500)\nServer said no.\nRequest ID: req_1"
         );
         assert_eq!(ErrorReport::message("Only this.").copy_text(), "Only this.");
-        assert!(!ErrorReport::message("Only this.").has_more());
     }
 }

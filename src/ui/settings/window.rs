@@ -1144,20 +1144,25 @@ mod tests {
     #[test]
     fn the_ai_page_shows_a_long_error_as_a_card_and_has_no_bar_under_it() {
         use crate::service::keychain::ai_keys::AiKeyStore;
+        use crate::service::llm::models::ModelList;
         use crate::service::llm::prefs::AiPrefs;
         use crate::ui::render_tests::{Screen, gallery_dir};
         use crate::ui::settings::ai::{self, AiSettingsInput};
-        use crate::ui::settings::card::StatusMessage;
         use crate::ui::theme::AppTheme;
         let _theme = crate::ui::theme::RestoreDefaultTheme;
         let failure = crate::service::llm::sample::server_error().report();
-        let _ = AiKeyStore::shared();
         for (name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
             let mut screen = Screen::new(WINDOW_SIZE - Vec2::new(SIDEBAR_WIDTH, 0.0));
             theme::apply(&screen.ctx, app_theme);
-            let prefs = AiPrefs::default();
+            // A server of the user's own needs no key, so its list can fail without one.
+            let prefs = AiPrefs {
+                provider: crate::service::llm::ProviderKind::Compatible,
+                compatible_base_url: "http://localhost:11434/v1".to_owned(),
+                ..AiPrefs::default()
+            };
             let mut state = ai::AiSettingsState::default();
-            state.status = Some(StatusMessage::failure(failure.clone()));
+            state.load(&prefs);
+            state.answer_models(AiKeyStore::shared(), ModelList::Failed(failure.clone()));
             let mut actions = Vec::new();
             let mut last = None;
             for _ in 0..3 {
@@ -1169,8 +1174,8 @@ mod tests {
                 }));
             }
             assert!(
-                state.status.is_some(),
-                "{name}: nothing dismissed the error"
+                matches!(state.models(AiKeyStore::shared()), ModelList::Failed(_)),
+                "{name}: the list is not asked for again by itself"
             );
             if gallery_dir().is_some() {
                 screen.save(&format!("settings-ai-{name}"), last.expect("a frame"));

@@ -4121,11 +4121,6 @@ msgstr "正在连接…"
 msgid "Connection successful."
 msgstr "连接成功。"
 
-#: src/ui/settings/ai.rs
-msgid "Connection successful. {count} model available."
-msgid_plural "Connection successful. {count} models available."
-msgstr[0] "连接成功，有 {count} 个可用模型。"
-
 #: src/ui/settings/network/mod.rs
 msgid "Connects directly, whatever the system or the environment says."
 msgstr "无论系统或环境变量如何设置，都直接连接。"
@@ -6228,10 +6223,6 @@ msgstr "输入本机要监听的地址"
 #: src/model/chart/snapshot/mod.rs
 msgid "Enter the address uploads are sent to."
 msgstr "输入上传地址。"
-
-#: src/ui/settings/ai.rs
-msgid "Enter the model name your server expects."
-msgstr "输入你的服务器所需的模型名称。"
 
 #: src/model/webhook/policy.rs
 msgid "Enter the secret."
@@ -9574,10 +9565,6 @@ msgstr "模式"
 #: src/pine_studio/ai/panel.rs src/ui/settings/ai.rs
 msgid "Model"
 msgstr "模型"
-
-#: src/ui/settings/ai.rs
-msgid "Model names change often. Suggested: {suggestion}."
-msgstr "模型名称经常变动。建议：{suggestion}。"
 
 #: src/model/paper/format.rs
 msgid "Modified"
@@ -26034,3 +26021,24 @@ msgstr "脚本会经由 Claude Code 发送给 Anthropic。"
 #: src/ui/doji/transcript.rs
 msgid "Update Claude Code to use it here."
 msgstr "请更新 Claude Code 后在此使用。"
+
+#: src/ui/settings/ai.rs
+msgid "Choose a model"
+msgstr "选择模型"
+
+#: src/ui/settings/ai.rs
+msgid "Refresh"
+msgstr "刷新"
+
+#: src/ui/settings/ai.rs
+msgid "Enter the server's base URL above to see its models."
+msgstr "在上方输入服务器的基础 URL 以查看其模型。"
+
+#: src/ui/settings/ai.rs
+msgid "Enter your API key above to see the models you can use."
+msgstr "在上方输入 API 密钥以查看可用的模型。"
+
+#: src/ui/settings/ai.rs
+msgid "{count} model available."
+msgid_plural "{count} models available."
+msgstr[0] "可用模型：{count} 个。"

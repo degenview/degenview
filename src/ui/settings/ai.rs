@@ -1,8 +1,9 @@
 //! Settings ▸ AI Assistant: which provider and model the Pine Studio's assistant uses, and the
-//! API key for it. The key goes to the Keychain through the shared `AiKeyStore`; provider, model
-//! and server are the local `ai.prefs` setting, which the host saves when this page asks. Every
-//! rule (what may be saved, what the badge says, what a test reports) is a plain method tested
-//! against in-memory stores and a scripted provider.
+//! API key for it, set up in that order: pick the provider, enter its key, then pick one of the
+//! models the provider lists for that key. The key goes to the Keychain through the shared
+//! `AiKeyStore`; provider, model and server are the local `ai.prefs` setting, which the host saves
+//! when this page asks. Every rule (what may be saved, what the badge says, when the list is asked
+//! for) is a plain method tested against in-memory stores and a scripted provider.
 //!
 //! Doji alone can also answer through the user's own Claude Code; the card at the top turns that on
 //! and checks that it is installed and signed in.
@@ -11,10 +12,11 @@ use crate::i18n::{tr, tr_n};
 use crate::model::doji::Source;
 use crate::service::doji::claude::{self, Status as ClaudeStatus};
 use crate::service::keychain::ai_keys::{self, AiKeyStore};
+use crate::service::llm::models::{self, ModelList};
 use crate::service::llm::prefs::AiPrefs;
 use crate::service::llm::report::ErrorReport;
 use crate::service::llm::{HttpProvider, LlmError, LlmProvider, ProviderKind, validate_base_url};
-use crate::service::work_queue;
+use crate::service::work_queue::{self, Pending};
 use crate::ui::icons::Icon;
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::{Autosave, destructive_button, field, open_button};
@@ -27,6 +29,10 @@ use crate::ui::settings::connection_test::ConnectionTest;
 use crate::ui::settings::window::{card, section, status_message};
 use crate::ui::{kit, theme};
 use eframe::egui::{self, vec2};
+use std::sync::Arc;
+
+/// The model pull-down and its menu.
+const MODEL_WIDTH: f32 = 340.0;
 
 /// What the page asks the host to do.
 #[derive(Clone, Debug, PartialEq)]
@@ -71,38 +77,65 @@ pub struct AiSettingsState {
     pub key_input: String,
     /// What saving or removing last said.
     pub status: Option<StatusMessage>,
-    /// A test of what the Test button would send.
-    test: ConnectionTest<TestRequest, Result<usize, ErrorReport>>,
+    /// The models last asked for, and of which provider.
+    listing: Option<Listing>,
+    connect: Connect,
+    /// What is typed in the model menu's filter.
+    model_filter: String,
     /// The last press of the Claude Code check button.
     claude_check: ConnectionTest<(), ClaudeStatus>,
     autosave: Autosave,
 }
 
-/// What the Test button needs to build its provider, taken from the page so the saved key can be
-/// read on the worker.
-#[derive(Clone, PartialEq)]
-pub struct TestRequest {
+/// What a model list is asked of: the provider, and the server for a compatible one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ListRequest {
     kind: ProviderKind,
     base_url: String,
-    typed: String,
 }
 
-impl TestRequest {
-    /// The provider the Test button talks to: the typed key if there is one, else the saved or
-    /// environment key. Reading the saved key may prompt, so this runs on the worker.
+impl ListRequest {
+    /// The provider to ask, with the saved or environment key. Reading the saved key may prompt, so
+    /// this runs on the worker.
     pub fn provider(
         &self,
         store: &AiKeyStore,
         env: &dyn Fn(&str) -> Option<String>,
     ) -> Result<Box<dyn LlmProvider>, LlmError> {
-        let key = if self.typed.is_empty() {
-            ai_keys::key_with(store, self.kind, env)
-        } else {
-            Some(self.typed.clone())
-        };
+        let key = ai_keys::key_with(store, self.kind, env);
         let provider = HttpProvider::new(self.kind, &self.base_url, key)?;
         Ok(Box::new(provider))
     }
+}
+
+/// How the page reaches a provider; a test puts its own in.
+#[derive(Clone)]
+struct Connect(Arc<ConnectFn>);
+
+type ConnectFn = dyn Fn(&ListRequest) -> Result<Box<dyn LlmProvider>, LlmError> + Send + Sync;
+
+impl Default for Connect {
+    fn default() -> Self {
+        #[cfg(not(test))]
+        let connect = |request: &ListRequest| {
+            request.provider(AiKeyStore::shared(), &|name| std::env::var(name).ok())
+        };
+        // A page drawn by a test never calls a provider, whatever keys the machine has.
+        #[cfg(test)]
+        let connect = |_: &ListRequest| Err(LlmError::Config("no network in tests".to_owned()));
+        Self(Arc::new(connect))
+    }
+}
+
+struct Listing {
+    of: ListRequest,
+    list: ModelList,
+    pending: Option<Pending<Result<Vec<String>, ErrorReport>>>,
+}
+
+/// Whether a request to `kind` has what it needs to be signed.
+fn key_ready(store: &AiKeyStore, kind: ProviderKind) -> bool {
+    !kind.needs_key() || store.is_configured(kind) || kind.env_key_present()
 }
 
 impl AiSettingsState {
@@ -127,10 +160,6 @@ impl AiSettingsState {
         }
     }
 
-    pub fn is_testing(&self) -> bool {
-        self.test.is_running()
-    }
-
     /// Why the draft is not saved, if it is not.
     pub fn problem(&self) -> Option<String> {
         let kind = self.kind();
@@ -140,9 +169,6 @@ impl AiSettingsState {
             }
             if let Err(message) = validate_base_url(&self.draft.compatible_base_url) {
                 return Some(message);
-            }
-            if self.draft.model(kind).is_empty() {
-                return Some(tr!("Enter the model name your server expects.").to_owned());
             }
         }
         None
@@ -200,6 +226,10 @@ impl AiSettingsState {
                 )),
             });
         }
+        // Another key may see other models.
+        if !self.key_input.trim().is_empty() {
+            self.listing = None;
+        }
         self.key_input.clear();
         self.draft.set_model(kind, &self.draft.model(kind));
         Some(AiAction::SavePrefs(self.draft.clone()))
@@ -207,53 +237,89 @@ impl AiSettingsState {
 
     pub fn remove_key(&mut self, store: &AiKeyStore) {
         store.remove(self.kind());
-        self.test.forget();
+        self.listing = None;
         self.key_input.clear();
         self.status = Some(StatusMessage::ok(tr!("Key removed.")));
     }
 
-    /// What the Test button tests: the provider and server of the draft, and the typed key.
-    pub fn test_request(&self) -> TestRequest {
+    /// What to ask for the draft's models, or `None` while the key or the server is missing.
+    pub fn list_request(&self, store: &AiKeyStore) -> Option<ListRequest> {
         let kind = self.kind();
-        TestRequest {
+        let base_url = self.draft.base_url(kind);
+        let server = kind != ProviderKind::Compatible || validate_base_url(base_url).is_ok();
+        (server && key_ready(store, kind)).then(|| ListRequest {
             kind,
-            base_url: self.draft.base_url(kind).to_owned(),
-            typed: self.key_input.trim().to_owned(),
-        }
+            base_url: base_url.to_owned(),
+        })
     }
 
-    /// Builds the provider and lists its models on a worker; `poll_test` picks up the answer.
-    /// Listing spends no tokens, so it is a free check that the key and the address work. The
-    /// worker is one that may wait on the user, since building the provider may read the Keychain.
-    pub fn start_test(
-        &mut self,
-        repaint: Option<&egui::Context>,
-        provider: impl FnOnce() -> Result<Box<dyn LlmProvider>, LlmError> + Send + 'static,
-    ) {
-        self.status = None;
-        let tested = self.test_request();
-        self.test.start(tested, || {
-            work_queue::SNAPSHOTS.start(repaint.map(Into::into), move || {
-                provider()
-                    .and_then(|provider| provider.list_models())
-                    .map(|models| models.len())
-                    .map_err(|error| error.report())
-            })
+    /// Where the list for the draft stands.
+    pub fn models(&self, store: &AiKeyStore) -> ModelList {
+        let request = self.list_request(store);
+        self.listing
+            .as_ref()
+            .filter(|listing| Some(&listing.of) == request.as_ref())
+            .map(|listing| listing.list.clone())
+            .unwrap_or_default()
+    }
+
+    /// Asks for the list on a worker, unless it was already asked of this provider; `poll_models`
+    /// picks up the answer. The worker is one that may wait on the user, since building the
+    /// provider may read the Keychain. Listing spends no tokens.
+    pub fn load_models(&mut self, store: &AiKeyStore, repaint: Option<&egui::Context>) {
+        let Some(request) = self.list_request(store) else {
+            return;
+        };
+        if self.listing.as_ref().is_some_and(|l| l.of == request) {
+            return;
+        }
+        let (connect, asked) = (self.connect.clone(), request.clone());
+        let pending = work_queue::SNAPSHOTS.start(repaint.map(Into::into), move || {
+            (connect.0)(&asked)
+                .and_then(|provider| provider.list_models())
+                .map(|ids| models::usable_chat_models(asked.kind, &ids))
+                .map_err(|error| error.report())
+        });
+        self.listing = Some(Listing {
+            of: request,
+            list: ModelList::Loading,
+            pending: Some(pending),
         });
     }
 
-    pub fn poll_test(&mut self) {
-        let current = self.test_request();
-        self.test.follow(&current, |outcome| match outcome {
-            Some(Ok(count)) => StatusMessage::ok(tr_n!(
-                count,
-                "Connection successful. {count} model available.",
-                "Connection successful. {count} models available."
-            )),
-            Some(Err(report)) => StatusMessage::failure(report),
-            None => StatusMessage::failure(ErrorReport::message(tr!(
-                "The connection test stopped unexpectedly."
-            ))),
+    pub fn poll_models(&mut self) {
+        let Some(listing) = &mut self.listing else {
+            return;
+        };
+        let Some(pending) = &mut listing.pending else {
+            return;
+        };
+        let answer = pending.poll_or(|| {
+            Err(ErrorReport::message(tr!(
+                "The model list stopped unexpectedly."
+            )))
+        });
+        if let Some(answer) = answer {
+            listing.list = match answer {
+                Ok(ids) => ModelList::Ready(ids),
+                Err(report) => ModelList::Failed(report),
+            };
+            listing.pending = None;
+        }
+    }
+
+    /// Drops the list, so it is asked for again.
+    pub fn forget_models(&mut self) {
+        self.listing = None;
+    }
+
+    /// Puts a list on the page as if the provider had sent it.
+    #[cfg(test)]
+    pub fn answer_models(&mut self, store: &AiKeyStore, list: ModelList) {
+        self.listing = self.list_request(store).map(|of| Listing {
+            of,
+            list,
+            pending: None,
         });
     }
 
@@ -285,18 +351,6 @@ impl AiSettingsState {
         self.claude_check
             .answer(&())
             .filter(|said| **said == claude_report(status))
-    }
-
-    /// What the page reports: what the test of this input said, and what saving did.
-    pub fn statuses(&self) -> impl Iterator<Item = StatusMessage> {
-        let tested = self.test.answer(&self.test_request()).cloned();
-        [tested, self.status.clone()].into_iter().flatten()
-    }
-
-    /// Puts away what the page reports, as closing its failure card does.
-    pub fn dismiss_statuses(&mut self) {
-        self.test.forget();
-        self.status = None;
     }
 }
 
@@ -574,8 +628,8 @@ fn provider_chip(ui: &mut egui::Ui, kind: ProviderKind, selected: bool, ready: b
     response.clicked()
 }
 
-/// What it takes to use the assistant: a failure card when the last test or save failed, the
-/// provider and model, and the key with its Test, Get API Key and Remove. Saved as it is typed.
+/// What it takes to use the assistant, in order: the provider, its key, then a model the provider
+/// lists for that key. Saved as it is typed or picked.
 fn setup(
     ui: &mut egui::Ui,
     state: &mut AiSettingsState,
@@ -584,15 +638,25 @@ fn setup(
 ) {
     let store = AiKeyStore::shared();
     state.load(input.prefs);
-    state.poll_test();
-    if state.is_testing() {
-        ui.ctx()
-            .request_repaint_after(std::time::Duration::from_millis(150));
-    }
-    failure_card(ui, state);
+    state.poll_models();
     provider_section(ui, state, provider_note(input));
     ui.add_space(18.0);
-    access_section(ui, state, store, actions);
+    access_section(ui, state, store);
+    ui.add_space(18.0);
+    model_section(ui, state, store);
+    if state.autosave.due(ui.ctx()) {
+        if state.can_save() {
+            if let Some(action) = state.save(store) {
+                actions.push(action);
+            }
+        } else {
+            state.autosave.cancel();
+        }
+    }
+    // Not while something is being typed: half a server address is not one to call.
+    if !state.autosave.is_pending() {
+        state.load_models(store, Some(ui.ctx()));
+    }
 }
 
 /// Who the provider and key below are still for, when Claude Code answers for someone.
@@ -613,7 +677,7 @@ fn provider_note(input: &AiSettingsInput) -> Option<&'static str> {
     }
 }
 
-/// Which provider and model, and the server's address for a compatible one.
+/// Which provider answers.
 fn provider_section(ui: &mut egui::Ui, state: &mut AiSettingsState, subtitle: Option<&str>) {
     section(ui, tr!("Provider"), subtitle, |ui| {
         card(ui, |ui| {
@@ -636,32 +700,16 @@ fn provider_section(ui: &mut egui::Ui, state: &mut AiSettingsState, subtitle: Op
                 state.select(kind);
                 state.autosave.touch();
             }
-            kit::divider(ui);
-            let kind = state.kind();
-            let mut model = state.draft.model(kind);
-            let suggestion = kind.default_model();
-            let hint = (!suggestion.is_empty()).then(|| {
-                tr!(
-                    "Model names change often. Suggested: {suggestion}.",
-                    suggestion = suggestion
-                )
-            });
-            let edit = ui
-                .vertical(|ui| {
-                    field(
-                        ui,
-                        ("ai-model", kind),
-                        tr!("Model"),
-                        hint.as_deref(),
-                        suggestion,
-                        &mut model,
-                        false,
-                    )
-                })
-                .inner;
-            state.autosave.watch(&edit, false);
-            state.draft.set_model(kind, &model);
-            if kind == ProviderKind::Compatible {
+        });
+    });
+}
+
+/// The server's address for a compatible provider, the key, and the buttons under it.
+fn access_section(ui: &mut egui::Ui, state: &mut AiSettingsState, store: &'static AiKeyStore) {
+    let (title, hint) = (state.field_title(store), state.field_hint(store));
+    section(ui, tr!("API access"), None, |ui| {
+        card(ui, |ui| {
+            if state.kind() == ProviderKind::Compatible {
                 let edit = ui
                     .vertical(|ui| {
                         field(
@@ -676,27 +724,14 @@ fn provider_section(ui: &mut egui::Ui, state: &mut AiSettingsState, subtitle: Op
                     })
                     .inner;
                 state.autosave.watch(&edit, false);
+                // What stops it being saved, said where it is typed.
+                if let Some(problem) = state.problem()
+                    && !state.draft.compatible_base_url.trim().is_empty()
+                {
+                    status_message(ui, &problem, true);
+                }
+                kit::divider(ui);
             }
-            // What stops it being saved, said where it is typed.
-            if let Some(problem) = state.problem()
-                && !state.draft.compatible_base_url.trim().is_empty()
-            {
-                status_message(ui, &problem, true);
-            }
-        });
-    });
-}
-
-/// The key field and the buttons under it; saves as typed.
-fn access_section(
-    ui: &mut egui::Ui,
-    state: &mut AiSettingsState,
-    store: &'static AiKeyStore,
-    actions: &mut Vec<AiAction>,
-) {
-    let (title, hint) = (state.field_title(store), state.field_hint(store));
-    section(ui, tr!("API access"), None, |ui| {
-        card(ui, |ui| {
             let key = ui
                 .vertical(|ui| {
                     field(
@@ -711,43 +746,117 @@ fn access_section(
                 })
                 .inner;
             state.autosave.watch(&key, true);
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 10.0;
-                if state.is_testing() {
-                    ui.add(LoadingIndicator::new().size(14.0));
-                } else if kit::sheet_button(ui, tr!("Test Connection"), false, state.can_save())
-                    .clicked()
-                {
-                    let request = state.test_request();
-                    state.start_test(Some(ui.ctx()), move || {
-                        request.provider(store, &|name| std::env::var(name).ok())
-                    });
-                }
-                if let Some((label, url)) = key_page(state.kind()) {
-                    open_button(ui, label, url);
-                }
-                if store.is_configured(state.kind())
-                    && destructive_button(ui, tr!("Remove Key")).clicked()
-                {
-                    state.remove_key(store);
-                }
-            });
+            let configured = store.is_configured(state.kind());
+            let page = key_page(state.kind());
+            if page.is_some() || configured {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 10.0;
+                    if let Some((label, url)) = page {
+                        open_button(ui, label, url);
+                    }
+                    if configured && destructive_button(ui, tr!("Remove Key")).clicked() {
+                        state.remove_key(store);
+                    }
+                });
+            }
         });
-        // A failure with more to say is a card at the top; the rest is one line here.
-        for status in state.statuses().filter(|status| !needs_card(status)) {
+        if let Some(status) = &state.status {
             ui.add_space(8.0);
             status_message(ui, &status.text(), status.is_error);
         }
     });
-    if state.autosave.due(ui.ctx()) {
-        if state.can_save() {
-            if let Some(action) = state.save(store) {
-                actions.push(action);
+}
+
+/// The model to ask: one the provider lists for the key, or a typed name it does not list.
+fn model_section(ui: &mut egui::Ui, state: &mut AiSettingsState, store: &AiKeyStore) {
+    section(ui, tr!("Model"), None, |ui| {
+        card(ui, |ui| {
+            let kind = state.kind();
+            let ready = state.list_request(store).is_some();
+            let list = state.models(store);
+            let model = state.draft.model(kind);
+            let mut event = None;
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                let current = (!model.is_empty()).then_some(model.as_str());
+                let trigger = kit::picker_trigger(
+                    ui,
+                    MODEL_WIDTH,
+                    kit::FIELD_HEIGHT,
+                    current,
+                    tr!("Choose a model"),
+                    ready,
+                );
+                let popup = kit::menu_popup(&trigger).width(MODEL_WIDTH);
+                kit::show_popup(&trigger, popup, |ui| {
+                    kit::menu_scope(ui, MODEL_WIDTH);
+                    ui.set_max_width(MODEL_WIDTH);
+                    let filter = &mut state.model_filter;
+                    event = kit::model_menu(ui, &list, &model, filter, MODEL_WIDTH);
+                });
+                if matches!(list, ModelList::Ready(_))
+                    && kit::sheet_button(ui, tr!("Refresh"), false, true).clicked()
+                {
+                    state.forget_models();
+                }
+            });
+            ui.add_space(8.0);
+            let note = |ui: &mut egui::Ui, words: &str| {
+                let words = kit::text(
+                    words,
+                    kit::size::CAPTION + 0.5,
+                    kit::REGULAR,
+                    theme::text_secondary(),
+                );
+                ui.add(egui::Label::new(words).wrap());
+            };
+            match &list {
+                ModelList::Ready(ids) => note(
+                    ui,
+                    &tr_n!(
+                        ids.len(),
+                        "{count} model available.",
+                        "{count} models available."
+                    ),
+                ),
+                ModelList::Failed(report) => {
+                    let notice = ErrorNotice::new("ai-models", report)
+                        .detail_lines(4)
+                        .retry(tr!("Try again"));
+                    if error_notice::show(ui, &notice) == Some(ErrorEvent::Retry) {
+                        state.forget_models();
+                    }
+                }
+                ModelList::Loading => {
+                    ui.horizontal(|ui| {
+                        ui.add(LoadingIndicator::new().size(12.0));
+                        note(ui, tr!("Loading models\u{2026}"));
+                    });
+                }
+                ModelList::Unloaded if ready => {}
+                ModelList::Unloaded if kind == ProviderKind::Compatible => {
+                    note(
+                        ui,
+                        tr!("Enter the server's base URL above to see its models."),
+                    );
+                }
+                ModelList::Unloaded => {
+                    note(
+                        ui,
+                        tr!("Enter your API key above to see the models you can use."),
+                    );
+                }
             }
-        } else {
-            state.autosave.cancel();
-        }
-    }
+            match event {
+                Some(kit::ModelMenuEvent::Pick(picked)) => {
+                    state.draft.set_model(kind, &picked);
+                    state.autosave.touch();
+                }
+                Some(kit::ModelMenuEvent::Retry) => state.forget_models(),
+                None => {}
+            }
+        });
+    });
 }
 
 /// What leaves the computer, and to whom.
@@ -787,26 +896,6 @@ fn conversations(ui: &mut egui::Ui, actions: &mut Vec<AiAction>) {
     });
 }
 
-/// Whether an error has more to say than one line: it also gets a card in the page,
-/// with the provider's message, its request id and a button to copy them.
-pub(crate) fn needs_card(status: &StatusMessage) -> bool {
-    status.is_error && status.report.is_some()
-}
-
-/// The full error at the top of the page, where it is seen without scrolling, until it is dismissed or another result replaces it.
-fn failure_card(ui: &mut egui::Ui, state: &mut AiSettingsState) {
-    let Some(report) = state.statuses().find_map(|status| status.report) else {
-        return;
-    };
-    let notice = ErrorNotice::new("ai-settings", &report)
-        .detail_lines(4)
-        .dismissable();
-    if error_notice::show(ui, &notice) == Some(ErrorEvent::Dismiss) {
-        state.dismiss_statuses();
-    }
-    ui.add_space(18.0);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -824,11 +913,33 @@ mod tests {
         state
     }
 
-    fn wait_for_test(state: &mut AiSettingsState) {
-        wait_until("the test never finished", || {
-            state.poll_test();
-            !state.is_testing()
+    /// Asks for the list and waits for it, with `provider` answering.
+    fn list(
+        state: &mut AiSettingsState,
+        store: &AiKeyStore,
+        provider: impl Fn() -> MockProvider + Send + Sync + 'static,
+    ) -> ModelList {
+        state.connect = Connect(Arc::new(move |_| Ok(Box::new(provider()))));
+        state.load_models(store, None);
+        wait_until("the list never arrived", || {
+            state.poll_models();
+            state.models(store) != ModelList::Loading
         });
+        state.models(store)
+    }
+
+    fn keyed() -> AiKeyStore {
+        let store = store();
+        store.save(ProviderKind::OpenAi, "sk-test").unwrap();
+        store
+    }
+
+    fn listing(ids: &'static [&'static str]) -> impl Fn() -> MockProvider {
+        move || {
+            let mut provider = MockProvider::replying(vec![]);
+            provider.models = Ok(ids.iter().map(|id| (*id).to_owned()).collect());
+            provider
+        }
     }
 
     #[test]
@@ -871,7 +982,7 @@ mod tests {
     }
 
     #[test]
-    fn the_compatible_provider_needs_a_safe_url_and_a_model() {
+    fn the_compatible_provider_needs_a_safe_url_and_takes_a_model_later() {
         let store = store();
         let mut state = state();
         state.select(ProviderKind::Compatible);
@@ -883,7 +994,7 @@ mod tests {
         assert!(state.problem().unwrap().contains("https://"));
 
         state.draft.compatible_base_url = "http://localhost:11434/v1".to_owned();
-        assert!(state.problem().unwrap().contains("model"));
+        assert_eq!(state.problem(), None);
 
         state.draft.set_model(ProviderKind::Compatible, "llama3");
         assert_eq!(state.problem(), None);
@@ -919,71 +1030,102 @@ mod tests {
     }
 
     #[test]
-    fn the_test_uses_the_typed_key_before_the_saved_one() {
+    fn no_list_is_asked_for_until_there_is_a_key() {
         let store = store();
-        store.save(ProviderKind::OpenAi, "saved").unwrap();
         let mut state = state();
-        // With nothing typed, the saved key is enough to build a provider.
-        assert!(state.test_request().provider(&store, &|_| None).is_ok());
-        // With no key anywhere, building one fails before any request.
-        let empty = self::store();
+        // A key in the environment would do; the rest of the test is about having none.
+        if ProviderKind::OpenAi.env_key_present() {
+            return;
+        }
+        assert_eq!(state.list_request(&store), None);
+        state.load_models(&store, None);
+        assert_eq!(state.models(&store), ModelList::Unloaded);
+        state.key_input = "sk-test".to_owned();
+        state.save(&store);
+        assert!(state.list_request(&store).is_some());
+    }
+
+    #[test]
+    fn the_list_offers_the_chat_models_the_key_may_use() {
+        let store = keyed();
+        let mut state = state();
+        let found = list(&mut state, &store, listing(&["o3", "whisper-1", "gpt-5"]));
+        assert_eq!(
+            found,
+            ModelList::Ready(vec!["gpt-5".to_owned(), "o3".to_owned()])
+        );
+    }
+
+    #[test]
+    fn a_refused_list_says_why_and_can_be_asked_again() {
+        let store = keyed();
+        let mut state = state();
+        let found = list(&mut state, &store, || {
+            let mut provider = MockProvider::replying(vec![]);
+            provider.models = Err(LlmError::auth("bad key"));
+            provider
+        });
+        assert!(matches!(found, ModelList::Failed(report) if report.detail.contains("bad key")));
+        state.forget_models();
+        assert_eq!(state.models(&store), ModelList::Unloaded);
         assert!(matches!(
-            state.test_request().provider(&empty, &|_| None),
-            Err(LlmError::Config(_))
+            list(&mut state, &store, listing(&["gpt-5"])),
+            ModelList::Ready(_)
         ));
-        state.key_input = "typed".to_owned();
-        assert!(state.test_request().provider(&empty, &|_| None).is_ok());
     }
 
     #[test]
-    fn a_connection_test_reports_the_model_count_or_the_error() {
+    fn a_new_or_removed_key_drops_the_list_it_was_not_asked_with() {
+        let store = keyed();
         let mut state = state();
-        let mut mock = MockProvider::replying(vec![]);
-        mock.models = Ok(vec!["a".to_owned(), "b".to_owned()]);
-        state.start_test(None, move || Ok(Box::new(mock)));
-        assert!(state.is_testing());
-        wait_for_test(&mut state);
-        assert!(state.statuses().eq([StatusMessage::ok(
-            "Connection successful. 2 models available."
-        )]));
-
-        let mut mock = MockProvider::replying(vec![]);
-        mock.models = Err(LlmError::auth("bad key"));
-        state.start_test(None, move || Ok(Box::new(mock)));
-        wait_for_test(&mut state);
-        let status = state.statuses().next().unwrap();
-        assert!(status.is_error);
-        assert!(status.report.unwrap().detail.contains("bad key"));
+        list(&mut state, &store, listing(&["gpt-5"]));
+        state.key_input = "sk-other".to_owned();
+        state.save(&store);
+        assert_eq!(state.models(&store), ModelList::Unloaded);
+        list(&mut state, &store, listing(&["gpt-5"]));
+        state.remove_key(&store);
+        assert_eq!(state.models(&store), ModelList::Unloaded);
     }
 
     #[test]
-    fn a_test_with_no_key_says_so() {
+    fn the_list_is_asked_with_the_saved_key_or_the_one_in_the_environment() {
+        let store = store();
+        let request = ListRequest {
+            kind: ProviderKind::OpenAi,
+            base_url: String::new(),
+        };
+        assert!(request.provider(&store, &|_| None).is_err());
+        assert!(
+            request
+                .provider(&store, &|_| Some("sk-env".to_owned()))
+                .is_ok()
+        );
+        store.save(ProviderKind::OpenAi, "sk-test").unwrap();
+        assert!(request.provider(&store, &|_| None).is_ok());
+    }
+
+    #[test]
+    fn a_list_belongs_to_the_provider_it_was_asked_of() {
+        let store = keyed();
+        store.save(ProviderKind::Anthropic, "sk-ant").unwrap();
         let mut state = state();
-        state.start_test(None, || Err(LlmError::Config("Add your key.".to_owned())));
-        wait_for_test(&mut state);
-        assert!(state.statuses().eq([StatusMessage::error("Add your key.")]));
+        list(&mut state, &store, listing(&["gpt-5"]));
+        state.select(ProviderKind::Anthropic);
+        assert_eq!(state.models(&store), ModelList::Unloaded);
     }
 
     #[test]
-    fn a_test_answers_only_for_the_key_and_provider_it_tried() {
+    fn a_compatible_server_is_asked_once_it_has_a_safe_address() {
         let store = store();
         let mut state = state();
-        state.key_input = "typed".to_owned();
-        state.start_test(None, || Err(LlmError::Config("refused".to_owned())));
-        wait_for_test(&mut state);
-        assert_eq!(state.statuses().count(), 1);
-        state.key_input.push('x');
-        assert_eq!(state.statuses().count(), 0);
-
-        state.start_test(None, || Err(LlmError::Config("refused".to_owned())));
-        state.select(ProviderKind::Anthropic);
-        wait_for_test(&mut state);
-        assert_eq!(state.statuses().count(), 0);
-
-        state.start_test(None, || Err(LlmError::Config("refused".to_owned())));
-        wait_for_test(&mut state);
-        state.remove_key(&store);
-        assert!(state.statuses().eq([StatusMessage::ok("Key removed.")]));
+        state.select(ProviderKind::Compatible);
+        assert_eq!(state.list_request(&store), None);
+        state.draft.compatible_base_url = "http://example.com/v1".to_owned();
+        assert_eq!(state.list_request(&store), None);
+        state.draft.compatible_base_url = "http://localhost:11434/v1".to_owned();
+        assert!(state.list_request(&store).is_some());
+        // The address is saved before a model is picked, so there is one to pick from.
+        assert!(state.can_save());
     }
 
     #[test]
@@ -1060,6 +1202,54 @@ mod tests {
         let title = clicker.rects_of(row)[0];
         clicker.click_at(egui::pos2(right.get() - 33.0, title.center().y), &mut draw);
         actions
+    }
+
+    /// The whole flow through the page: the list arrives, the menu opens, a pick is saved. With
+    /// `DEGENVIEW_GALLERY_DIR` set, the page and the open menu are written out to look at.
+    #[test]
+    fn a_model_picked_from_the_providers_list_is_saved() {
+        use crate::ui::render_tests::Clicker;
+        use crate::ui::theme::AppTheme;
+        let _theme = crate::ui::theme::RestoreDefaultTheme;
+        // A server of the user's own needs no key, so nothing shared between tests is touched.
+        let prefs = AiPrefs {
+            provider: ProviderKind::Compatible,
+            compatible_base_url: "http://localhost:11434/v1".to_owned(),
+            ..AiPrefs::default()
+        };
+        let input = AiSettingsInput {
+            prefs: &prefs,
+            doji_always_allow: false,
+            doji: None,
+        };
+        for (name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
+            let mut state = AiSettingsState {
+                connect: Connect(Arc::new(|_| {
+                    Ok(Box::new(listing(&["llama3.2", "mistral", "qwen2.5"])()))
+                })),
+                ..AiSettingsState::default()
+            };
+            let mut actions = Vec::new();
+            let mut clicker = Clicker::new(vec2(760.0, 1100.0));
+            crate::ui::theme::apply(&clicker.context(), app_theme);
+            let mut draw = |ui: &mut egui::Ui| body(ui, &mut state, &input, &mut actions);
+            wait_until("the list never showed", || {
+                clicker.frame(Vec::new(), &mut draw);
+                clicker.words().iter().any(|w| w == "3 models available.")
+            });
+            clicker.save(&format!("settings-ai-models-{name}"), &mut draw);
+            clicker.click_text("Choose a model", &mut draw);
+            clicker.save(&format!("settings-ai-models-menu-{name}"), &mut draw);
+            clicker.click_text("mistral", &mut draw);
+            for _ in 0..3 {
+                clicker.frame(Vec::new(), &mut draw);
+            }
+            assert!(!clicker.popup_open(), "a pick closes the menu");
+            assert!(
+                matches!(&actions[..], [AiAction::SavePrefs(saved)] if saved.compatible_model == "mistral"),
+                "{actions:?}"
+            );
+        }
     }
 
     #[test]

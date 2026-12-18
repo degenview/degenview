@@ -515,7 +515,7 @@ fn shoot_the_assistant(suffix: &str) {
             // The model menu, open, over a loaded list.
             scene.rig.manager.ai.models.insert(
                 ProviderKind::OpenAi,
-                super::models::ModelList::Ready(
+                crate::service::llm::models::ModelList::Ready(
                     ["gpt-5", "gpt-5-mini", "gpt-5-nano", "o3", "o4-mini"]
                         .iter()
                         .map(|m| (*m).to_owned())
@@ -533,7 +533,7 @@ fn shoot_the_assistant(suffix: &str) {
                 // The list failed with a provider's whole paragraph.
                 scene.rig.manager.ai.models.insert(
                     ProviderKind::OpenAi,
-                    super::models::ModelList::Failed(
+                    crate::service::llm::models::ModelList::Failed(
                         crate::service::llm::sample::server_error().report(),
                     ),
                 );
