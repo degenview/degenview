@@ -334,3 +334,21 @@ fn a_second_dxfeed_source_is_numbered_and_cannot_take_a_series_that_exists() {
     assert!(nothing.contains("symbol"), "{nothing}");
     assert_eq!(store.data_sources().len(), 2);
 }
+
+#[test]
+fn saving_a_source_leaves_the_series_other_tests_made() {
+    use crate::service::custom::{add_for_test, library};
+    let code = SymbolCode::parse("SHARED_BY_TESTS").unwrap();
+    add_for_test(SymbolDefinition::new(
+        code.clone(),
+        "elsewhere",
+        degenview_data_core::DataKind::Ticks,
+    ));
+    let store = Store::open_in_memory().unwrap();
+    save_dxfeed(&store, &dxfeed_form("SPY")).unwrap();
+    let _ = push::metatrader(&store).unwrap();
+    assert!(
+        library().definitions().iter().any(|held| held.code == code),
+        "the series list is one for every test of the process"
+    );
+}
