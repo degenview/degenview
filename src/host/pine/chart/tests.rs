@@ -47,6 +47,7 @@ fn symbol() -> SymbolInfo {
 fn frame<'a>(bars: &'a [Kline], symbol: &SymbolInfo) -> ChartFrame<'a> {
     ChartFrame {
         bars,
+        market: None,
         series: Series {
             symbol: symbol.clone(),
             timeframe: None,
@@ -554,4 +555,376 @@ fn a_restarted_run_keeps_the_series_until_it_has_run() {
         runs.update(&ctx, &chart, &instances);
         cache.live() == 0
     });
+}
+
+const STRATEGY: &str = "//@version=6\nstrategy(\"S\", overlay = true)\nif bar_index % 5 == 0\n    strategy.entry(\"L\", strategy.long)\nif bar_index % 5 == 3\n    strategy.close(\"L\")\nplot(close)\n";
+
+#[test]
+fn a_status_is_given_neither_for_other_properties_nor_before_its_run_answers() {
+    use crate::model::pine::strategy_properties::SettingOverrides;
+    let symbol = symbol();
+    let bars = hourly(30);
+    let mut runs = ChartRuns::default();
+    let instance = PineInstance::new(1, None, "S", STRATEGY);
+    let hours = frame_in(&bars, &symbol, Timeframe::HOUR_1);
+    wait(&mut runs, &hours, std::slice::from_ref(&instance), 1);
+    assert!(runs.status_of(&instance, &hours.series).is_some());
+
+    let mut richer = instance.clone();
+    richer.properties.overrides = SettingOverrides {
+        initial_capital: Some(1_000_000.0),
+        ..SettingOverrides::default()
+    };
+    assert!(runs.status_of(&richer, &hours.series).is_none());
+    // The run of the new properties starts with the old one's output to draw, which is no
+    // report of it.
+    runs.update(
+        &egui::Context::default(),
+        &hours,
+        std::slice::from_ref(&richer),
+    );
+    assert!(runs.status_of(&richer, &hours.series).is_none());
+    wait_until("the new properties never ran", || {
+        runs.update(
+            &egui::Context::default(),
+            &hours,
+            std::slice::from_ref(&richer),
+        );
+        runs.status_of(&richer, &hours.series).is_some()
+    });
+    let capital = |runs: &ChartRuns, instance: &PineInstance| {
+        let (output, _) = runs.computed_of(instance, &hours.series).expect("computed");
+        output
+            .strategy
+            .as_ref()
+            .expect("a strategy")
+            .settings
+            .initial_capital
+    };
+    assert_eq!(capital(&runs, &richer), 1_000_000.0);
+}
+
+#[test]
+fn a_magnifier_is_fetched_once_before_the_run_and_named_in_its_report() {
+    use crate::model::pine::strategy_properties::BarMagnifier;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let symbol = symbol();
+    let bars = hourly(30);
+    let fetched = Arc::new(AtomicUsize::new(0));
+    let counter = Arc::clone(&fetched);
+    // Each shorter candle trades its whole hour, so it can stand for the hour's path.
+    let hours_held = bars.clone();
+    let fetch: RangeFetch = Arc::new(move |_, _, lower: Timeframe, from, to, _| {
+        counter.fetch_add(1, Ordering::SeqCst);
+        let step = lower.nominal_ms();
+        Ok(hours_held
+            .iter()
+            .flat_map(|hour| {
+                (hour.open_time..=hour.close_time)
+                    .step_by(step as usize)
+                    .map(move |open_time| Kline {
+                        open_time,
+                        close_time: open_time + step - 1,
+                        ..hour.clone()
+                    })
+            })
+            .filter(|candle| candle.open_time >= from && candle.open_time < to)
+            .collect())
+    });
+    let mut runs = ChartRuns::default();
+    runs.set_magnifier_fetch(fetch);
+    let mut instance = PineInstance::new(1, None, "S", STRATEGY);
+    instance.properties.magnifier = BarMagnifier {
+        enabled: true,
+        timeframe: Some(Timeframe::MINUTE_15),
+    };
+    let mut hours = frame_in(&bars, &symbol, Timeframe::HOUR_1);
+    hours.market = Some((DataSource::Binance, "BTCUSDT"));
+    wait(&mut runs, &hours, std::slice::from_ref(&instance), 1);
+    assert_eq!(
+        runs.magnifier_of(&instance, &hours.series),
+        Some(MagnifierNote::Used {
+            timeframe: Timeframe::MINUTE_15,
+            bars: 30,
+            capped: false,
+            partial: false,
+        })
+    );
+    assert_eq!(fetched.load(Ordering::SeqCst), 1);
+
+    // A second strategy on the chart fills along the same candles, fetched once.
+    let mut second = instance.clone();
+    second.id = 2;
+    let both = [instance.clone(), second.clone()];
+    wait(&mut runs, &hours, &both, 2);
+    wait_until("the second strategy never ran", || {
+        runs.update(&egui::Context::default(), &hours, &both);
+        runs.magnifier_of(&second, &hours.series).is_some()
+    });
+    assert_eq!(
+        runs.magnifier_of(&second, &hours.series),
+        runs.magnifier_of(&instance, &hours.series)
+    );
+    assert_eq!(fetched.load(Ordering::SeqCst), 1);
+
+    // Other inputs run again along the candles already in.
+    let mut edited = instance.clone();
+    edited.inputs.insert("unused".into(), StoredInput::Int(2));
+    wait_until("the edited instance never ran", || {
+        runs.update(
+            &egui::Context::default(),
+            &hours,
+            std::slice::from_ref(&edited),
+        );
+        runs.status_of(&edited, &hours.series).is_some()
+    });
+    assert!(runs.magnifier_of(&edited, &hours.series).is_some());
+    assert_eq!(fetched.load(Ordering::SeqCst), 1);
+
+    // A chart with no market to ask runs without, and says so.
+    let mut off_market = edited.clone();
+    off_market.properties.magnifier.timeframe = None;
+    let plain = frame_in(&bars, &symbol, Timeframe::HOUR_1);
+    wait_until("the run without a market never ran", || {
+        runs.update(
+            &egui::Context::default(),
+            &plain,
+            std::slice::from_ref(&off_market),
+        );
+        runs.status_of(&off_market, &plain.series).is_some()
+    });
+    assert_eq!(
+        runs.magnifier_of(&off_market, &plain.series),
+        Some(MagnifierNote::Unavailable(Unavailable::Source))
+    );
+
+    // On a chart the chosen timeframe does not refine, it runs without, never on another.
+    let mut quarters = frame_in(&bars, &symbol, Timeframe::MINUTE_15);
+    quarters.market = Some((DataSource::Binance, "BTCUSDT"));
+    wait_until("the run on 15m never ran", || {
+        runs.update(
+            &egui::Context::default(),
+            &quarters,
+            std::slice::from_ref(&edited),
+        );
+        runs.status_of(&edited, &quarters.series).is_some()
+    });
+    assert_eq!(
+        runs.magnifier_of(&edited, &quarters.series),
+        Some(MagnifierNote::Mismatch {
+            timeframe: Timeframe::MINUTE_15
+        })
+    );
+    assert_eq!(fetched.load(Ordering::SeqCst), 1);
+}
+
+/// The `lower` candles of `hours` that open in `from..to`, each trading its whole hour so it
+/// can stand for the hour's path.
+fn inside(hours: &[Kline], lower: Timeframe, from: i64, to: i64) -> Vec<Kline> {
+    let step = lower.nominal_ms();
+    hours
+        .iter()
+        .flat_map(|hour| {
+            (hour.open_time..=hour.close_time)
+                .step_by(step as usize)
+                .map(move |open_time| Kline {
+                    open_time,
+                    close_time: open_time + step - 1,
+                    ..hour.clone()
+                })
+        })
+        .filter(|candle| candle.open_time >= from && candle.open_time < to)
+        .collect()
+}
+
+#[test]
+fn a_magnifier_fetched_again_for_one_run_neither_holds_up_nor_relabels_another() {
+    use crate::model::pine::strategy_properties::BarMagnifier;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let symbol = symbol();
+    let bars = hourly(30);
+    let failing = Arc::new(AtomicBool::new(true));
+    let held = Arc::new(AtomicBool::new(false));
+    let (fail, hold) = (Arc::clone(&failing), Arc::clone(&held));
+    let hours_held = bars.clone();
+    let fetch: RangeFetch = Arc::new(move |source, _, lower: Timeframe, from, to, _| {
+        while hold.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        if fail.load(Ordering::SeqCst) {
+            return Err(degenview_market::error::ProviderError::new(
+                source,
+                degenview_market::error::ErrorKind::Refused(None),
+            ));
+        }
+        Ok(inside(&hours_held, lower, from, to))
+    });
+    let mut runs = ChartRuns::default();
+    runs.set_magnifier_fetch(fetch);
+    let mut first = PineInstance::new(1, None, "S", STRATEGY);
+    first.properties.magnifier = BarMagnifier {
+        enabled: true,
+        timeframe: Some(Timeframe::MINUTE_15),
+    };
+    let mut second = first.clone();
+    second.id = 2;
+    let mut hours = frame_in(&bars, &symbol, Timeframe::HOUR_1);
+    hours.market = Some((DataSource::Binance, "ETHUSDT"));
+    let ctx = egui::Context::default();
+    let not_loaded = Some(MagnifierNote::NotLoaded {
+        timeframe: Timeframe::MINUTE_15,
+    });
+    let both = [first.clone(), second.clone()];
+    wait_until("the strategies never ran without the candles", || {
+        runs.update(&ctx, &hours, &both);
+        runs.magnifier_of(&first, &hours.series).is_some()
+            && runs.magnifier_of(&second, &hours.series).is_some()
+    });
+    assert_eq!(runs.magnifier_of(&first, &hours.series), not_loaded);
+
+    // Long enough later, the second strategy's inputs change: its new run asks again, and the
+    // fetch is held while it is on its way.
+    for (_, slot) in &mut runs.magnifiers {
+        if let Slot::Done(_, at) = slot {
+            *at = Instant::now() - MAGNIFIER_RETRY - Duration::from_secs(1);
+        }
+    }
+    failing.store(false, Ordering::SeqCst);
+    held.store(true, Ordering::SeqCst);
+    let mut edited = second.clone();
+    edited.inputs.insert("unused".into(), StoredInput::Int(2));
+    let both = [first.clone(), edited.clone()];
+    for _ in 0..20 {
+        runs.update(&ctx, &hours, &both);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(
+        runs.magnifiers
+            .iter()
+            .any(|(_, slot)| matches!(slot, Slot::Loading(_))),
+        "the edited run asks again"
+    );
+    assert!(
+        runs.runs[&1].busy_since.is_none(),
+        "the run that started already does not wait for it"
+    );
+    assert!(runs.status_of(&edited, &hours.series).is_none());
+
+    held.store(false, Ordering::SeqCst);
+    wait_until("the edited strategy never ran along the candles", || {
+        runs.update(&ctx, &hours, &both);
+        runs.status_of(&edited, &hours.series).is_some()
+    });
+    assert!(matches!(
+        runs.magnifier_of(&edited, &hours.series),
+        Some(MagnifierNote::Used { .. })
+    ));
+    assert_eq!(
+        runs.magnifier_of(&first, &hours.series),
+        not_loaded,
+        "the first strategy's run started without them, and says so"
+    );
+}
+
+#[test]
+fn bars_that_come_later_are_magnified_for_the_next_run_and_only_they_are_fetched() {
+    use crate::model::pine::strategy_properties::BarMagnifier;
+    let symbol = symbol();
+    let grown = hourly(32);
+    let bars = grown[..30].to_vec();
+    let starts = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = Arc::clone(&starts);
+    let hours_held = grown.clone();
+    let fetch: RangeFetch = Arc::new(move |_, _, lower: Timeframe, from, to, _| {
+        seen.lock().expect("starts").push(from);
+        Ok(inside(&hours_held, lower, from, to))
+    });
+    let mut runs = ChartRuns::default();
+    runs.set_magnifier_fetch(fetch);
+    let mut instance = PineInstance::new(1, None, "S", STRATEGY);
+    instance.properties.magnifier = BarMagnifier {
+        enabled: true,
+        timeframe: Some(Timeframe::MINUTE_15),
+    };
+    let mut hours = frame_in(&bars, &symbol, Timeframe::HOUR_1);
+    hours.market = Some((DataSource::Binance, "SOLUSDT"));
+    wait(&mut runs, &hours, std::slice::from_ref(&instance), 1);
+    let covered = |runs: &ChartRuns, instance: &PineInstance, series: &Series| match runs
+        .magnifier_of(instance, series)
+    {
+        Some(MagnifierNote::Used { bars, .. }) => bars,
+        other => panic!("not magnified: {other:?}"),
+    };
+    assert_eq!(covered(&runs, &instance, &hours.series), 30);
+    assert_eq!(starts.lock().expect("starts").len(), 1);
+
+    // Two more bars come in: the run going on keeps the candles it started along.
+    let mut later = frame_in(&grown, &symbol, Timeframe::HOUR_1);
+    later.market = hours.market;
+    for _ in 0..5 {
+        runs.update(
+            &egui::Context::default(),
+            &later,
+            std::slice::from_ref(&instance),
+        );
+    }
+    assert_eq!(starts.lock().expect("starts").len(), 1);
+
+    // The next run (other inputs) is magnified over them, fetched alone.
+    let mut edited = instance.clone();
+    edited.inputs.insert("unused".into(), StoredInput::Int(2));
+    wait_until("the edited instance never ran", || {
+        runs.update(
+            &egui::Context::default(),
+            &later,
+            std::slice::from_ref(&edited),
+        );
+        runs.status_of(&edited, &later.series).is_some()
+    });
+    assert_eq!(covered(&runs, &edited, &later.series), 32);
+    let starts = starts.lock().expect("starts");
+    assert_eq!(starts.len(), 2, "one request for the newer bars");
+    assert!(
+        starts[1] >= 29 * 3_600_000,
+        "from the bar the candles reached into"
+    );
+}
+
+#[test]
+fn slippage_set_as_a_property_moves_the_chart_runs_fills_against_the_strategy() {
+    use crate::model::pine::strategy_properties::SettingOverrides;
+    let symbol = symbol();
+    let bars = hourly(30);
+    let hours = frame_in(&bars, &symbol, Timeframe::HOUR_1);
+    let entries = |instance: &PineInstance| {
+        let mut runs = ChartRuns::default();
+        wait(
+            &mut runs,
+            &hours,
+            std::slice::from_ref(instance),
+            instance.id,
+        );
+        let (output, _) = runs.computed_of(instance, &hours.series).expect("computed");
+        let report = output.strategy.as_ref().expect("a strategy");
+        assert!(!report.trades.is_empty(), "the strategy trades");
+        report
+            .trades
+            .iter()
+            .map(|trade| trade.entry_price)
+            .collect::<Vec<f64>>()
+    };
+    let plain = PineInstance::new(1, None, "S", STRATEGY);
+    let mut slipped = plain.clone();
+    slipped.properties.overrides = SettingOverrides {
+        slippage_ticks: Some(50),
+        ..SettingOverrides::default()
+    };
+    let (before, after) = (entries(&plain), entries(&slipped));
+    assert_eq!(before.len(), after.len());
+    for (clean, worse) in before.iter().zip(&after) {
+        assert!(
+            worse > clean,
+            "a long entry fills higher: {clean} then {worse}"
+        );
+    }
 }

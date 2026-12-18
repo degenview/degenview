@@ -25498,8 +25498,16 @@ msgid "Read strategy backtest reports."
 msgstr "读取策略回测报告。"
 
 #: src/model/mcp/mod.rs
+msgid "Run strategy backtests on market history in the background."
+msgstr "在后台基于市场历史运行策略回测。"
+
+#: src/model/mcp/mod.rs
 msgid "Read strategy reports"
 msgstr "读取策略报告"
+
+#: src/model/mcp/mod.rs
+msgid "Run strategy backtests"
+msgstr "运行策略回测"
 
 #: src/model/mcp/mod.rs
 msgid "Read the price candles a chart has loaded: open, high, low, close and volume."
@@ -25648,3 +25656,191 @@ msgstr "API Secret"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 个字符，来自 Bitvavo 的 API 设置"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Close strategy report"
+msgstr "关闭策略报告"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Choose a strategy…"
+msgstr "选择策略…"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Running the strategy…"
+msgstr "正在运行策略…"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "The strategy stopped with an error: {error}"
+msgstr "策略因错误而停止：{error}"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is hidden: show it to see its report."
+msgstr "此策略已隐藏：显示它即可查看其报告。"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This script is no longer a strategy."
+msgstr "此脚本已不再是策略。"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is no longer on the chart."
+msgstr "此策略已不在图表上。"
+
+#: src/workspace/pine/report/mod.rs
+msgid "{name} (hidden)"
+msgstr "{name}（已隐藏）"
+
+#: src/ui/pine/properties_view.rs
+msgid "% of equity"
+msgstr "权益百分比"
+
+#: src/ui/pine/properties_view.rs
+msgid "A percentage of each order's value."
+msgstr "每笔订单价值的百分比。"
+
+#: src/ui/pine/properties_view.rs
+msgid "A percentage of each order's value. The script charges {amount} instead."
+msgstr "每笔订单价值的百分比。脚本改为收取 {amount}。"
+
+#: src/ui/pine/properties_view.rs
+msgid "Back to the script's value, {value}"
+msgstr "恢复为脚本的值：{value}"
+
+#: src/ui/pine/properties_view.rs
+msgid "Bar magnifier"
+msgstr "K线放大镜"
+
+#: src/ui/pine/properties_view.rs
+msgid "Contracts"
+msgstr "合约"
+
+#: src/ui/pine/properties_view.rs
+msgid "Fills orders inside each bar along the shorter candles it is made of."
+msgstr "按构成每根K线的更短K线在K线内部成交订单。"
+
+#: src/ui/pine/properties_view.rs
+msgid "How large each order is, unless the script says otherwise for an order."
+msgstr "每笔订单的大小，除非脚本为某笔订单另行指定。"
+
+#: src/ui/pine/properties_view.rs
+msgid "No shorter timeframe divides this chart's bars evenly."
+msgstr "没有更短的周期能整除此图表的K线。"
+
+#: src/ui/pine/properties_view.rs
+msgid "Not on a chart whose bars are built from price, such as Renko."
+msgstr "不适用于K线由价格构建的图表，例如砖形图。"
+
+#: src/ui/pine/properties_view.rs
+msgid "Order size"
+msgstr "订单大小"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Properties"
+msgstr "属性"
+
+#: src/ui/pine/properties_view.rs
+msgid "Pyramiding"
+msgstr "金字塔加仓"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Reset Properties"
+msgstr "重置属性"
+
+#: src/ui/pine/properties_view.rs
+msgid "Slippage"
+msgstr "滑点"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Strategy properties"
+msgstr "策略属性"
+
+#: src/ui/pine/properties_view.rs
+msgid "The money the strategy starts with."
+msgstr "策略开始交易时的资金。"
+
+#: src/ui/pine/properties_view.rs
+msgid "This market has no candles at a shorter timeframe."
+msgstr "此市场没有更短周期的K线。"
+
+#: src/ui/pine/settings_popover.rs
+msgid "This script has no inputs."
+msgstr "此脚本没有输入。"
+
+#: src/ui/pine/properties_view.rs
+msgid "Ticks each market and stop order fills against the strategy."
+msgstr "每笔市价单和止损单对策略不利的成交跳动点数。"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "no bar magnifier on this chart"
+msgstr "此图表无K线放大镜"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier"
+msgstr "{timeframe} K线放大镜"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier not loaded"
+msgstr "{timeframe} K线放大镜未加载"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on the newest {count} bar (capped)"
+msgid_plural "{timeframe} bar magnifier on the newest {count} bars (capped)"
+msgstr[0] "{timeframe} K线放大镜覆盖最新 {count} 根K线（已达上限）"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on {count} bar"
+msgid_plural "{timeframe} bar magnifier on {count} bars"
+msgstr[0] "{timeframe} K线放大镜覆盖 {count} 根K线"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} contracts"
+msgstr "{value} 张合约"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} in cash"
+msgstr "{value}（账户货币）"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} per contract"
+msgstr "每张合约 {value}"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} per order"
+msgstr "每笔订单 {value}"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value}% of equity"
+msgstr "权益的 {value}%"
+
+#: src/ui/pine/properties_view.rs
+msgctxt "order size"
+msgid "Cash"
+msgstr "现金"
+
+#: src/ui/pine/properties_view.rs
+msgid "Fill orders on bar close"
+msgstr "在K线收盘时成交订单"
+
+#: src/ui/pine/properties_view.rs
+msgid "On"
+msgstr "开"
+
+#: src/ui/pine/properties_view.rs
+msgid "Orders fill at the close of the bar that placed them, not at the next bar's open."
+msgstr "订单在下单的那根K线收盘时成交，而不是在下一根K线开盘时。"
+
+#: src/ui/pine/properties_view.rs
+msgid "The most entries the strategy may hold in one direction at once, 1 or more."
+msgstr "策略在同一方向上最多可同时持有的入场次数，至少为 1。"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "no bar magnifier: {timeframe} does not divide this chart's bars"
+msgstr "无K线放大镜：{timeframe} 不能整除此图表的K线"
+
+#: src/ui/pine/properties_view.rs
+msgid "{timeframe} does not divide this chart's bars: the strategy runs without the magnifier."
+msgstr "{timeframe} 不能整除此图表的K线：策略将不使用放大镜运行。"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on the newest {count} bar (older candles failed to load)"
+msgid_plural "{timeframe} bar magnifier on the newest {count} bars (older candles failed to load)"
+msgstr[0] "{timeframe} K线放大镜覆盖最新 {count} 根K线（更早的K线加载失败）"

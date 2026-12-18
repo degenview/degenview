@@ -304,13 +304,21 @@ There is no loading indicator; the view does not move while a page loads.
 
 ## Scrolling to a bar
 
-`ChartCard::scroll_to_time(time_ms, candles)` puts the bar holding a time in the middle of the view
+`ChartCard::scroll_to_span(TimeSpan::at(time_ms), candles)` puts the bar holding a time in the middle of the view
 (`right_offset = bars after it - visible / 2`, clamped like any pan) and marks it. A time past the
 newest bar means the newest; a time before the oldest bar held goes to the oldest bar and reports
 `Scrolled::BeforeHistory`. It only moves the viewport: no script reruns, no drawing changes, and
 linked charts follow through the usual time-range sync. The Pine logs pane's "Scroll to bar" calls
 it with the bar the message was written on (`LogEvent::bar_time_ms`), over the replay-cut candles
 while a replay runs.
+
+`ChartCard::scroll_to_span(TimeSpan { from_ms, to_ms }, candles)` scrolls the same way to a stretch
+of bars (`TimeSpan::at` is the span of one bar). When the bars from `from_ms` to `to_ms` fit
+in the view the middle of the stretch is centred, so the whole of it shows; a longer stretch, or
+one with no end (`to_ms: None`), centres its first bar. Either way the marker goes on the first
+bar. A click on a row of a strategy report's List of trades (in the Strategy report panel and
+Pine Studio's Report tab) calls it with the trade's entry and exit, or only its entry while the
+trade is open, on the chart the report is of.
 
 A bar older than the candles held is not paged for: loading older history makes the script run
 from scratch, which would clear the very messages being browsed. The chart goes to its oldest bar

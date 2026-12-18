@@ -216,6 +216,10 @@ pub struct UpdatePineInstanceParams {
     pub inputs: Option<InputArgs>,
     /// Show or hide the script. A hidden script does not run.
     pub visible: Option<bool>,
+    /// A strategy's properties, replacing all it has: each setting named replaces what the
+    /// script's `strategy(...)` declares, the rest go back to the script's; `{}` runs it as
+    /// declared. `degenview_get_pine_instance` shows the current ones. Only for a strategy.
+    pub properties: Option<pine::PinePropertiesArgs>,
 }
 
 fn parse_instance_id(raw: &str) -> Result<u64, CallToolResult> {
@@ -720,7 +724,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_update_pine_instance",
-        description = "Change a script applied to a chart: set or reset input overrides (null resets an input) and/or show or hide it. Inputs are checked against the source the instance was applied with. Give inputs, visible, or both. Independent alerts keep their captured inputs. A legacy alert awaiting migration can block input changes. To run a newer saved version of the script, remove the instance and apply it again.",
+        description = "Change a script applied to a chart: set or reset input overrides (null resets an input), show or hide it, and for a strategy set its properties (initial capital, order size, commission, slippage, pyramiding, bar magnifier), as its settings' Properties tab does. Inputs are checked against the source the instance was applied with. Give inputs, visible, properties, or several. Independent alerts keep their captured inputs. A legacy alert awaiting migration can block input changes. To run a newer saved version of the script, remove the instance and apply it again.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -737,9 +741,16 @@ impl DegenViewMcp {
         let chart_id = parse_chart_id(&params.chart_id)?;
         let instance_id = parse_instance_id(&params.instance_id)?;
         let inputs = params.inputs.filter(|inputs| !inputs.is_empty());
-        if inputs.is_none() && params.visible.is_none() {
-            return Err(invalid("give inputs (not empty), visible, or both"));
+        if inputs.is_none() && params.visible.is_none() && params.properties.is_none() {
+            return Err(invalid(
+                "give inputs (not empty), visible, properties, or several",
+            ));
         }
+        let properties = params
+            .properties
+            .map(pine::strategy_properties)
+            .transpose()
+            .map_err(|error| failure(&error))?;
         match self
             .bridge
             .call(
@@ -751,6 +762,7 @@ impl DegenViewMcp {
                     instance_id,
                     inputs,
                     visible: params.visible,
+                    properties,
                 },
                 REQUEST_TIMEOUT,
             )
@@ -802,7 +814,7 @@ impl DegenViewMcp {
 }
 
 /// Aborts a blocking task when dropped. A no-op once the task has started or finished.
-struct AbortOnDrop(tokio::task::AbortHandle);
+pub(in crate::mcp) struct AbortOnDrop(pub(in crate::mcp) tokio::task::AbortHandle);
 
 impl Drop for AbortOnDrop {
     fn drop(&mut self) {
@@ -814,24 +826,38 @@ impl DegenViewMcp {
     /// Runs a script-library read or compile off the async workers and off the app thread, at
     /// most `PINE_JOBS` at a time. The permission is checked again once the work is done: a
     /// credential revoked meanwhile gets nothing.
-    async fn pine_job<T: Send + 'static>(
+    pub(in crate::mcp) async fn pine_job<T: Send + 'static>(
         &self,
         client: &ClientIdentity,
         permission: Permission,
         job: impl FnOnce(&mut ScriptStore) -> Result<T, McpError> + Send + 'static,
+    ) -> Result<T, CallToolResult> {
+        let shared = self.shared.clone();
+        self.pine_task(client, permission, move || {
+            let mut store = shared.script_store().ok_or_else(|| {
+                McpError::AppUnavailable("The script library is unavailable".into())
+            })?;
+            job(&mut store)
+        })
+        .await
+    }
+
+    /// [`pine_job`](Self::pine_job) for work that needs no script library (a compile of text the
+    /// client sent): the same limit, the same abort when the call is dropped, the same recheck.
+    pub(in crate::mcp) async fn pine_task<T: Send + 'static>(
+        &self,
+        client: &ClientIdentity,
+        permission: Permission,
+        job: impl FnOnce() -> Result<T, McpError> + Send + 'static,
     ) -> Result<T, CallToolResult> {
         let Some(permit) = self.shared.try_pine_job() else {
             return Err(failure(&McpError::ResourceLimit(
                 "Too many script requests are running; try again shortly".into(),
             )));
         };
-        let shared = self.shared.clone();
         let handle = tokio::task::spawn_blocking(move || {
             let _permit = permit;
-            let mut store = shared.script_store().ok_or_else(|| {
-                McpError::AppUnavailable("The script library is unavailable".into())
-            })?;
-            job(&mut store)
+            job()
         });
         // If this call is dropped (the client went away), a job still waiting for a thread is
         // cancelled. One already running finishes and frees its permit; nothing here can stop a
@@ -852,7 +878,7 @@ impl DegenViewMcp {
 
     /// Whether an applied script's source still matches the saved script it came from. The
     /// answer is a courtesy: if the library cannot be read it is `unknown`, not an error.
-    async fn script_status(
+    pub(in crate::mcp) async fn script_status(
         &self,
         client: &ClientIdentity,
         permission: Permission,

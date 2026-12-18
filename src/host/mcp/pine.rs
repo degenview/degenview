@@ -1,22 +1,22 @@
 use super::alert::MAX_ALERTS;
 use super::alert::alerts_unavailable;
 use crate::host::mcp::{McpTabs, confirmation};
+use crate::host::pine::backtest::report_detail;
 use crate::host::pine::subscription::PineSubscriptionHost;
 use crate::mcp::bridge::{McpError, McpReply};
 use crate::mcp::confirm::Summary;
 use crate::mcp::pine::{InputArgs, PineCommand, ScriptToApply, diagnostic_info};
 use crate::mcp::state::McpShared;
 use crate::mcp::types::{
-    AppliedPineDetail, AppliedPineInfo, AppliedPineList, CommissionKind, EditStatus,
-    InstanceStatus, PineAlertFailureInfo, PineAlertFailureStage, PineAlertInfo, PineAlertsResult,
-    PineEditResult, PineInstanceChangeResult, PineOpenTradeInfo, PineReportContext,
-    PineReportMetrics, PineReportResult, PineStrategySettingsInfo, PineStyleOverridesInfo,
-    PineStyleRowInfo, PineStylesResult, PineTradeInfo, QuantityKind, ReportSource, RunStatus,
-    ScriptAlertState, ScriptStatus, TradeDirection,
+    AppliedPineDetail, AppliedPineInfo, AppliedPineList, EditStatus, InstanceStatus,
+    PineAlertFailureInfo, PineAlertFailureStage, PineAlertInfo, PineAlertsResult, PineEditResult,
+    PineInstanceChangeResult, PineReportContext, PineReportResult, PineStyleOverridesInfo,
+    PineStyleRowInfo, PineStylesResult, ReportSource, RunStatus, ScriptAlertState, ScriptStatus,
 };
 use crate::model::alert::pine::{ChartKey, PineAlertSubscription, ScriptFailure};
 use crate::model::chart::session_choice;
 use crate::model::pine::command::{NewScript, ScriptChange, ScriptCommand};
+use crate::model::pine::strategy_properties::StrategyProperties;
 use crate::store::SharedStore;
 use crate::workspace::{ChartWorkspace, PineInstanceView};
 use std::sync::Mutex;
@@ -96,6 +96,7 @@ pub fn run(
             instance_id,
             inputs,
             visible,
+            properties,
         } => {
             let alerts = subscriptions(store)?;
             tabs.with_workspace(workspace_id, |workspace| {
@@ -103,8 +104,11 @@ pub fn run(
                     workspace,
                     chart_id,
                     instance_id,
-                    inputs.as_ref(),
-                    visible,
+                    InstanceUpdate {
+                        inputs: inputs.as_ref(),
+                        visible,
+                        properties,
+                    },
                     &alerts,
                 )
                 .map(|result| McpReply::PineInstanceChanged(Box::new(result)))
@@ -240,12 +244,6 @@ fn edit_script(
     }
     Ok(result)
 }
-
-/// Report trades returned per call at most.
-pub const MAX_TRADES_PAGE: usize = 200;
-
-/// Equity points returned at most; longer curves are thinned evenly.
-pub(super) const MAX_EQUITY_POINTS: usize = 200;
 
 pub(super) fn applied_info(view: &PineInstanceView) -> AppliedPineInfo {
     let instance = &view.instance;
@@ -412,11 +410,18 @@ pub fn update_pine_instance(
     workspace: &mut ChartWorkspace,
     chart_id: u64,
     instance_id: u64,
-    args: Option<&InputArgs>,
-    visible: Option<bool>,
+    update: InstanceUpdate,
     subscriptions: &[PineAlertSubscription],
 ) -> Result<PineInstanceChangeResult, McpError> {
+    let InstanceUpdate {
+        inputs: args,
+        visible,
+        properties,
+    } = update;
     let view = pine_views(workspace, chart_id, Some(instance_id), false)?.remove(0);
+    if let Some(properties) = &properties {
+        check_properties(workspace, chart_id, instance_id, properties)?;
+    }
     let inputs = args
         .map(|args| {
             crate::mcp::pine::instance_inputs(
@@ -440,9 +445,11 @@ pub fn update_pine_instance(
             "changing its inputs",
         )?;
     }
+    // Alerts run a strategy as its script declares it, so its properties are not theirs to guard.
     let change = ScriptChange {
         inputs,
         visible,
+        properties,
         ..ScriptChange::default()
     };
     let changed = workspace
@@ -458,6 +465,53 @@ pub fn update_pine_instance(
         InstanceStatus::Unchanged
     };
     instance_change(workspace, chart_id, instance_id, status)
+}
+
+/// What `degenview_update_pine_instance` changes; `None` leaves that as it is.
+#[derive(Default)]
+pub struct InstanceUpdate<'a> {
+    pub inputs: Option<&'a InputArgs>,
+    pub visible: Option<bool>,
+    pub properties: Option<StrategyProperties>,
+}
+
+/// Refuses properties for an instance that is no strategy, or a bar magnifier the chart's bars
+/// cannot have.
+fn check_properties(
+    workspace: &ChartWorkspace,
+    chart_id: u64,
+    instance_id: u64,
+    properties: &StrategyProperties,
+) -> Result<(), McpError> {
+    let Some(choices) = workspace.strategy_magnifier_choices(chart_id, instance_id) else {
+        return Err(McpError::InvalidArgument(format!(
+            "script instance {instance_id} is not a strategy, so it has no properties"
+        )));
+    };
+    let magnifier = properties.magnifier;
+    if !magnifier.enabled {
+        return Ok(());
+    }
+    let choices = choices.map_err(|why| {
+        McpError::InvalidArgument(format!(
+            "this chart can have no bar magnifier: {}",
+            why.reason()
+        ))
+    })?;
+    match magnifier.timeframe {
+        Some(timeframe) if !choices.contains(&timeframe) => {
+            Err(McpError::InvalidArgument(format!(
+                "bar_magnifier {} does not refine this chart's bars; choose auto or one of {}",
+                timeframe.label(),
+                choices
+                    .iter()
+                    .map(|choice| choice.label())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Takes a script off a chart, unless a script alert is armed on it.
@@ -497,6 +551,7 @@ pub(super) fn detail_of(workspace_id: u64, view: &PineInstanceView) -> AppliedPi
             .collect(),
         bar_count: view.run.as_ref().map(|run| run.bar_count),
         script_status: ScriptStatus::Unknown,
+        properties: crate::mcp::pine::properties_info(&view.instance.properties),
     }
 }
 
@@ -559,18 +614,6 @@ pub(super) fn styles_of(workspace_id: u64, view: &PineInstanceView) -> PineStyle
     }
 }
 
-fn finite(value: f64) -> Option<f64> {
-    value.is_finite().then_some(value)
-}
-
-fn direction(is_long: bool) -> TradeDirection {
-    if is_long {
-        TradeDirection::Long
-    } else {
-        TradeDirection::Short
-    }
-}
-
 /// A strategy report exactly as the chart computed it (the same numbers the Report tab shows),
 /// one page of trades at a time. `script_status` is filled in by the caller.
 pub fn pine_report(
@@ -628,22 +671,7 @@ pub(super) fn report_of(
             "This script is not a strategy, so it has no report"
         });
     };
-    let limit = limit.clamp(1, MAX_TRADES_PAGE);
-    let (drawdown, drawdown_fraction) = report.max_drawdown();
-    let wins = report.win_count();
-    let settings = &report.settings;
-    let equity: Vec<f64> = if include_equity {
-        let total = report.equity.len();
-        if total <= MAX_EQUITY_POINTS {
-            report.equity.clone()
-        } else {
-            (0..MAX_EQUITY_POINTS)
-                .map(|index| report.equity[index * (total - 1) / (MAX_EQUITY_POINTS - 1)])
-                .collect()
-        }
-    } else {
-        Vec::new()
-    };
+    let detail = report_detail(report, offset, limit, include_equity);
     PineReportResult {
         available: true,
         reason: None,
@@ -658,96 +686,14 @@ pub(super) fn report_of(
             bar_count: run.bar_count,
             inputs: stored_inputs(view),
         }),
-        metrics: Some(PineReportMetrics {
-            net_profit: finite(report.net_profit()),
-            gross_profit: finite(report.gross_profit()),
-            gross_loss: finite(report.gross_loss()),
-            closed_trades: report.trades.len(),
-            winning_trades: wins,
-            losing_trades: report
-                .trades
-                .iter()
-                .filter(|trade| trade.profit < 0.0)
-                .count(),
-            win_rate: report.win_rate().and_then(finite),
-            profit_factor: report.profit_factor().and_then(finite),
-            average_trade: report.average_trade().and_then(finite),
-            final_equity: finite(report.final_equity()),
-            return_fraction: finite(report.return_fraction()),
-            max_drawdown: finite(drawdown),
-            max_drawdown_fraction: finite(drawdown_fraction),
-            open_profit: finite(report.open_profit),
-            open_trades: report.open_trades.len(),
-        }),
-        settings: Some(PineStrategySettingsInfo {
-            initial_capital: settings.initial_capital,
-            quantity_type: match settings.quantity_type {
-                degenview_pine::strategy::QuantityType::Fixed => QuantityKind::Fixed,
-                degenview_pine::strategy::QuantityType::Cash => QuantityKind::Cash,
-                degenview_pine::strategy::QuantityType::PercentOfEquity => {
-                    QuantityKind::PercentOfEquity
-                }
-            },
-            quantity_value: settings.quantity_value,
-            commission_type: match settings.commission_type {
-                degenview_pine::strategy::CommissionType::Percent => CommissionKind::Percent,
-                degenview_pine::strategy::CommissionType::CashPerOrder => {
-                    CommissionKind::CashPerOrder
-                }
-                degenview_pine::strategy::CommissionType::CashPerContract => {
-                    CommissionKind::CashPerContract
-                }
-            },
-            commission_value: settings.commission_value,
-            slippage_ticks: settings.slippage,
-            pyramiding: settings.pyramiding,
-            currency: settings.currency.clone(),
-            process_orders_on_close: settings.process_orders_on_close,
-            calc_on_every_tick: settings.calc_on_every_tick,
-        }),
-        trades: report
-            .trades
-            .iter()
-            .skip(offset)
-            .take(limit)
-            .map(|trade| PineTradeInfo {
-                id: trade.id,
-                entry_id: trade.entry_id.clone(),
-                exit_id: trade.exit_id.clone(),
-                direction: direction(trade.is_long),
-                quantity: trade.quantity,
-                entry_bar: trade.entry_bar,
-                entry_time: degenview_market_core::calendar::iso8601(trade.entry_time),
-                entry_price: trade.entry_price,
-                exit_bar: trade.exit_bar,
-                exit_time: degenview_market_core::calendar::iso8601(trade.exit_time),
-                exit_price: trade.exit_price,
-                commission: trade.commission,
-                profit: trade.profit,
-                entry_comment: trade.entry_comment.clone(),
-                exit_comment: trade.exit_comment.clone(),
-                max_runup: trade.max_runup,
-                max_drawdown: trade.max_drawdown,
-            })
-            .collect(),
-        trades_total: report.trades.len(),
+        metrics: Some(detail.metrics),
+        settings: Some(detail.settings),
+        trades: detail.trades,
+        trades_total: detail.trades_total,
         trades_offset: offset,
-        open_trades: report
-            .open_trades
-            .iter()
-            .take(MAX_TRADES_PAGE)
-            .map(|trade| PineOpenTradeInfo {
-                entry_id: trade.entry_id.clone(),
-                entry_comment: trade.entry_comment.clone(),
-                direction: direction(trade.is_long),
-                quantity: trade.quantity,
-                entry_bar: trade.entry_bar,
-                entry_time: degenview_market_core::calendar::iso8601(trade.entry_time),
-                entry_price: trade.entry_price,
-            })
-            .collect(),
-        equity_points_total: report.equity.len(),
-        equity_curve: equity,
+        open_trades: detail.open_trades,
+        equity_points_total: detail.equity_points_total,
+        equity_curve: detail.equity_curve,
         ..unavailable("")
     }
 }

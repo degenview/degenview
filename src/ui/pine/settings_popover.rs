@@ -1,13 +1,16 @@
-//! Inputs and Style for one applied Pine script. By default edits wait for Apply, so the script
-//! does not rerun on every keystroke; "Auto apply" sends each one to the chart as it is made. The
-//! title drags the popover away from its chip (it then stays until closed), and the pin docks it
-//! as a panel beside the charts, as TradingView's settings dialog does, where edits always apply
-//! at once. Ported from `PineInstanceSettingsPopover`; the chart legend's chips and the chart
+//! Inputs and Style for one applied Pine script, and for a strategy its Properties (capital, order
+//! size, commission, slippage, the bar magnifier: `properties_view`). By default edits wait for
+//! Apply, so the script does not rerun on every keystroke; "Auto apply" sends each one to the chart
+//! as it is made. The title drags the popover away from its chip (it then stays until closed), and
+//! the pin docks it as a panel beside the charts, as TradingView's settings dialog does, where
+//! edits always apply at once. Ported from `PineInstanceSettingsPopover`; the chart legend's chips and the chart
 //! settings sheet's script rows both open it, pointing at themselves.
 
+use super::properties_view::{self, MagnifierChoices};
 use super::style_view;
 use crate::i18n::{tr, tr_c};
 use crate::model::pine::instance::PineInstance;
+use crate::model::pine::strategy_properties::StrategyProperties;
 use crate::pine_studio::inputs;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::icons::Icon;
@@ -19,6 +22,7 @@ use degenview_pine::compiler;
 use degenview_pine::compiler::program::InputSchema;
 use degenview_pine::inputs::values::{self, InputValues};
 use degenview_pine::outputs::style_overrides::{StyleOverrides, StyleRow};
+use degenview_pine::strategy::StrategySettings;
 use degenview_pine::syntax::token::Limits;
 use eframe::egui::{
     self, Align, Context, CursorIcon, Id, Label, Layout, Rect, ScrollArea, Sense, Ui, UiBuilder,
@@ -51,8 +55,10 @@ fn page_height(window_height: f32, switcher: bool) -> f32 {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Page {
+pub enum Page {
     Inputs,
+    /// A strategy's properties.
+    Properties,
     Style,
 }
 
@@ -67,12 +73,27 @@ pub enum Outcome {
         inputs: Option<InputValues>,
         /// None when no style was changed.
         style: Option<HashMap<String, String>>,
+        /// None when no property was changed.
+        properties: Option<StrategyProperties>,
     },
     /// Apply and stay: an edit made while edits apply as they are made.
     Live {
         inputs: Option<InputValues>,
         style: Option<HashMap<String, String>>,
+        properties: Option<StrategyProperties>,
     },
+}
+
+/// A strategy's properties as the popover edits them.
+struct Properties {
+    /// What the script's `strategy()` declares: each property's value until it is changed.
+    declared: StrategySettings,
+    /// The bar magnifier's choices on the chart.
+    magnifier: MagnifierChoices,
+    /// The edits so far.
+    draft: StrategyProperties,
+    /// `draft` as the popover opened.
+    opened: StrategyProperties,
 }
 
 pub struct PineSettingsPopover {
@@ -89,6 +110,8 @@ pub struct PineSettingsPopover {
     style: HashMap<String, String>,
     /// `style` as the popover opened.
     opened_style: HashMap<String, String>,
+    /// A strategy's properties; `None` for a script that is no strategy.
+    properties: Option<Properties>,
     page: Page,
     /// Inputs as slim rows without descriptions: the user's choice, which the opener saves.
     compact: bool,
@@ -107,9 +130,26 @@ pub struct PineSettingsPopover {
 
 impl PineSettingsPopover {
     /// `rows` are the styleable outputs of the script's last run; with none (it has not run, or
-    /// draws nothing) there is no Style page.
-    pub fn open(chart_id: u64, instance: &PineInstance, rows: Vec<StyleRow>, anchor: Rect) -> Self {
+    /// draws nothing) there is no Style page. `magnifier` is what a strategy's bar magnifier can
+    /// be on the chart.
+    pub fn open(
+        chart_id: u64,
+        instance: &PineInstance,
+        rows: Vec<StyleRow>,
+        magnifier: MagnifierChoices,
+        anchor: Rect,
+    ) -> Self {
         let program = compiler::compile(&instance.source, Limits::default(), &LibraryRegistry);
+        let properties = program
+            .declaration
+            .strategy
+            .clone()
+            .map(|declared| Properties {
+                declared,
+                magnifier,
+                draft: instance.properties.clone(),
+                opened: instance.properties.clone(),
+            });
         let declared = program.declaration.title.trim();
         let title = if declared.is_empty() {
             tr!("Script").to_owned()
@@ -129,6 +169,7 @@ impl PineSettingsPopover {
             inputs: values,
             style: instance.style_overrides.clone(),
             opened_style: instance.style_overrides.clone(),
+            properties,
             page: Page::Inputs,
             compact: false,
             auto_apply: false,
@@ -159,6 +200,12 @@ impl PineSettingsPopover {
         self.docked
     }
 
+    /// Shows `page`, when the script has it.
+    pub fn show_page(&mut self, page: Page) {
+        self.page = page;
+        self.page = self.visible_page();
+    }
+
     /// An edit as the page would make it, for tests that drive the workspace.
     #[cfg(test)]
     pub(crate) fn edit_for_test(
@@ -186,6 +233,20 @@ impl PineSettingsPopover {
             &mut self.opened_style,
             instance.style_overrides.clone(),
         );
+        if let Some(properties) = &mut self.properties {
+            rebase_properties(
+                &mut properties.draft,
+                &mut properties.opened,
+                &instance.properties,
+            );
+        }
+    }
+
+    /// Takes in what the chart's bar magnifier can be now (its timeframe or type changed).
+    pub fn set_magnifier_choices(&mut self, choices: MagnifierChoices) {
+        if let Some(properties) = &mut self.properties {
+            properties.magnifier = choices;
+        }
     }
 
     pub fn is_for(&self, chart_id: u64, instance_id: u64) -> bool {
@@ -245,10 +306,11 @@ impl PineSettingsPopover {
         Id::unique(("pine-settings-popover", self.chart_id, self.instance_id))
     }
 
-    /// Whether a page switcher is shown: only a script with both kinds of setting gets one; one with
-    /// a single kind opens straight on it.
+    /// Whether a page switcher is shown: a strategy always has one (its Inputs beside its
+    /// Properties); another script only when it has both kinds of setting, else it opens straight
+    /// on the one it has.
     fn switcher(&self) -> bool {
-        self.has_inputs() && self.has_style()
+        self.properties.is_some() || (self.has_inputs() && self.has_style())
     }
 
     /// Whether edits go to the chart as they are made: chosen, or a docked panel, which has no
@@ -263,8 +325,12 @@ impl PineSettingsPopover {
             return outcome;
         }
         match self.edits() {
-            (None, None) => Outcome::Open,
-            (inputs, style) => Outcome::Live { inputs, style },
+            (None, None, None) => Outcome::Open,
+            (inputs, style, properties) => Outcome::Live {
+                inputs,
+                style,
+                properties,
+            },
         }
     }
 
@@ -282,30 +348,33 @@ impl PineSettingsPopover {
             outcome = Outcome::Cancel;
         }
         ui.add_space(12.0);
-        // Only a script with both kinds of setting gets the page switcher.
         self.page = self.visible_page();
         if self.switcher() {
             // The app's icon tab bar: a tall track with a raised plate under the page in view,
-            // and how many settings each page holds.
-            kit::tab_bar(
-                ui,
-                id.with("page"),
-                &[
-                    kit::TabItem {
-                        value: Page::Inputs,
-                        title: tr!("Inputs"),
-                        icon: Icon::Sliders,
-                        count: self.schema.inputs.len(),
-                    },
-                    kit::TabItem {
-                        value: Page::Style,
-                        title: tr!("Style"),
-                        icon: Icon::Palette,
-                        count: self.rows.len(),
-                    },
-                ],
-                &mut self.page,
-            );
+            // and how many settings each page holds (for Properties, how many are changed).
+            let mut tabs = vec![kit::TabItem {
+                value: Page::Inputs,
+                title: tr!("Inputs"),
+                icon: Icon::Sliders,
+                count: self.schema.inputs.len(),
+            }];
+            if let Some(properties) = &self.properties {
+                tabs.push(kit::TabItem {
+                    value: Page::Properties,
+                    title: tr!("Properties"),
+                    icon: Icon::Briefcase,
+                    count: properties_view::changed(&properties.draft),
+                });
+            }
+            if self.has_style() {
+                tabs.push(kit::TabItem {
+                    value: Page::Style,
+                    title: tr!("Style"),
+                    icon: Icon::Palette,
+                    count: self.rows.len(),
+                });
+            }
+            kit::tab_bar(ui, id.with("page"), &tabs, &mut self.page);
             ui.add_space(12.0);
         }
         let height = page_height
@@ -412,17 +481,49 @@ impl PineSettingsPopover {
         !self.rows.is_empty()
     }
 
-    /// The page to show: the chosen one when the script has it, else the one it does have.
-    /// A script with neither shows the (empty) inputs page.
+    /// The page to show: the chosen one when the script has it, else one it does have. A script
+    /// with no setting at all shows the (empty) inputs page.
     fn visible_page(&self) -> Page {
+        if self.properties.is_some() {
+            return match self.page {
+                Page::Style if !self.has_style() => Page::Inputs,
+                page => page,
+            };
+        }
         match (self.has_inputs(), self.has_style()) {
             (false, true) => Page::Style,
             (true, false) | (false, false) => Page::Inputs,
+            (true, true) if self.page == Page::Properties => Page::Inputs,
             (true, true) => self.page,
         }
     }
 
     fn page_content(&mut self, ui: &mut Ui) {
+        let scope = self.id().with(("properties", self.docked));
+        if self.page == Page::Properties
+            && let Some(properties) = &mut self.properties
+        {
+            if let Some(next) = properties_view::show(
+                ui,
+                scope,
+                &properties.declared,
+                &properties.magnifier,
+                &properties.draft,
+                self.compact,
+            ) {
+                properties.draft = next;
+            }
+            return;
+        }
+        if self.properties.is_some() && self.page == Page::Inputs && !self.has_inputs() {
+            ui.label(kit::text(
+                tr!("This script has no inputs."),
+                kit::size::BODY,
+                kit::REGULAR,
+                theme::text_secondary(),
+            ));
+            return;
+        }
         if !self.has_inputs() && !self.has_style() {
             ui.label(kit::text(
                 tr!("This script has no inputs or style options."),
@@ -438,7 +539,7 @@ impl PineSettingsPopover {
                     self.style = next;
                 }
             }
-            Page::Inputs => {
+            Page::Inputs | Page::Properties => {
                 let edits = inputs::cards(ui, &self.schema, &self.inputs, self.compact, |_| true);
                 for edit in edits {
                     values::apply_edit(&mut self.inputs, &self.schema, edit);
@@ -458,7 +559,21 @@ impl PineSettingsPopover {
             {
                 self.style.clear();
             }
-            if self.page == Page::Inputs && self.has_inputs() {
+            if self.page == Page::Properties
+                && let Some(properties) = &mut self.properties
+                && kit::push_button(
+                    ui,
+                    None,
+                    tr!("Reset Properties"),
+                    !properties.draft.is_default(),
+                )
+                .clicked()
+            {
+                properties.draft = StrategyProperties::default();
+            }
+            if matches!(self.page, Page::Inputs | Page::Properties)
+                && (self.has_inputs() || self.page == Page::Properties)
+            {
                 switch_with_label(ui, &mut self.compact, tr_c!("script inputs", "Compact"));
             }
             if !self.docked {
@@ -499,16 +614,30 @@ impl PineSettingsPopover {
     /// What Apply asks for. Values nobody touched stay as they were saved: handing them back
     /// retyped would count as a change to the script.
     fn applied(&self) -> Outcome {
-        let (inputs, style) = self.edits();
-        Outcome::Apply { inputs, style }
+        let (inputs, style, properties) = self.edits();
+        Outcome::Apply {
+            inputs,
+            style,
+            properties,
+        }
     }
 
-    /// What differs from the script as it was saved: the inputs and the style, each None when
-    /// untouched.
-    fn edits(&self) -> (Option<InputValues>, Option<HashMap<String, String>>) {
+    /// What differs from the script as it was saved: the inputs, the style and a strategy's
+    /// properties, each None when untouched.
+    fn edits(
+        &self,
+    ) -> (
+        Option<InputValues>,
+        Option<HashMap<String, String>>,
+        Option<StrategyProperties>,
+    ) {
         (
             (self.inputs != self.opened).then(|| self.inputs.clone()),
             (self.style != self.opened_style).then(|| self.applied_style()),
+            self.properties
+                .as_ref()
+                .filter(|properties| properties.draft != properties.opened)
+                .map(|properties| properties.draft.clone()),
         )
     }
 
@@ -531,6 +660,33 @@ fn switch_with_label(ui: &mut Ui, on: &mut bool, label: &str) {
         kit::REGULAR,
         theme::text_secondary(),
     ));
+}
+
+/// [`rebase`] for a strategy's properties, setting by setting: one edited here stands, the others
+/// follow the change made elsewhere, so Apply never writes back what an agent or an undo changed.
+fn rebase_properties(
+    draft: &mut StrategyProperties,
+    opened: &mut StrategyProperties,
+    now: &StrategyProperties,
+) {
+    if opened == now {
+        return;
+    }
+    macro_rules! follow {
+        ($($field:ident).+) => {
+            if draft.$($field).+ == opened.$($field).+ {
+                draft.$($field).+ = now.$($field).+.clone();
+            }
+        };
+    }
+    follow!(overrides.initial_capital);
+    follow!(overrides.quantity);
+    follow!(overrides.commission_percent);
+    follow!(overrides.slippage_ticks);
+    follow!(overrides.pyramiding);
+    follow!(overrides.process_orders_on_close);
+    follow!(magnifier);
+    *opened = now.clone();
 }
 
 /// Moves `draft`, edited from `opened`, onto `now`: the entries edited keep their edit, every
@@ -577,6 +733,10 @@ mod tests {
         }
     }
 
+    fn no_magnifier() -> crate::ui::pine::properties_view::MagnifierChoices {
+        Err(crate::host::pine::chart::magnifier::Unavailable::NoShorterTimeframe)
+    }
+
     fn anchor() -> Rect {
         Rect::from_min_size(pos2(300.0, 40.0), vec2(80.0, 20.0))
     }
@@ -597,14 +757,102 @@ mod tests {
     fn the_title_is_the_declaration_and_the_schema_comes_from_the_source() {
         let source =
             "//@version=5\nindicator(\"My RSI\")\nlen = input.int(14, \"Length\")\nplot(close)";
-        let popover = PineSettingsPopover::open(3, &instance(source), Vec::new(), anchor());
+        let popover =
+            PineSettingsPopover::open(3, &instance(source), Vec::new(), no_magnifier(), anchor());
         assert_eq!(popover.title, "My RSI");
         assert_eq!(popover.schema.inputs.len(), 1);
         assert!(popover.is_for(3, 1) && !popover.is_for(2, 1));
     }
 
+    #[test]
+    fn a_property_changed_elsewhere_is_kept_beside_one_edited_here() {
+        use crate::model::pine::strategy_properties::SettingOverrides;
+        let strategy = "//@version=6\nstrategy(\"S\")\nplot(close)";
+        let mut popover =
+            PineSettingsPopover::open(1, &instance(strategy), Vec::new(), no_magnifier(), anchor());
+        popover
+            .properties
+            .as_mut()
+            .unwrap()
+            .draft
+            .overrides
+            .initial_capital = Some(5_000.0);
+        // An agent sets the slippage meanwhile.
+        let mut elsewhere = instance(strategy);
+        elsewhere.properties.overrides = SettingOverrides {
+            slippage_ticks: Some(3),
+            ..SettingOverrides::default()
+        };
+        popover.follow(&elsewhere);
+        let Outcome::Apply {
+            properties: Some(applied),
+            ..
+        } = popover.applied()
+        else {
+            panic!("the capital edited here is applied");
+        };
+        assert_eq!(applied.overrides.initial_capital, Some(5_000.0));
+        assert_eq!(
+            applied.overrides.slippage_ticks,
+            Some(3),
+            "not undone by Apply"
+        );
+    }
+
+    #[test]
+    fn a_strategy_has_a_properties_page_whose_edits_are_applied_with_the_rest() {
+        use crate::model::pine::strategy_properties::SettingOverrides;
+        let strategy = "//@version=6\nstrategy(\"S\")\nplot(close)";
+        let mut popover =
+            PineSettingsPopover::open(1, &instance(strategy), Vec::new(), no_magnifier(), anchor());
+        assert!(popover.properties.is_some());
+        popover.show_page(Page::Properties);
+        assert_eq!(popover.page, Page::Properties);
+        assert_eq!(
+            popover.applied(),
+            Outcome::Apply {
+                inputs: None,
+                style: None,
+                properties: None,
+            }
+        );
+        let richer = StrategyProperties {
+            overrides: SettingOverrides {
+                initial_capital: Some(5_000.0),
+                ..SettingOverrides::default()
+            },
+            ..StrategyProperties::default()
+        };
+        popover.properties.as_mut().unwrap().draft = richer.clone();
+        assert_eq!(
+            popover.applied(),
+            Outcome::Apply {
+                inputs: None,
+                style: None,
+                properties: Some(richer.clone()),
+            }
+        );
+        popover.set_auto_apply(true);
+        assert!(matches!(
+            popover.live(Outcome::Open),
+            Outcome::Live { properties: Some(sent), .. } if sent == richer
+        ));
+        // Undo on the chart takes the page back with it while nothing else was edited there.
+        let mut applied = instance(strategy);
+        applied.properties = richer.clone();
+        popover.follow(&applied);
+        assert_eq!(popover.live(Outcome::Open), Outcome::Open);
+        popover.follow(&instance(strategy));
+        assert!(popover.properties.as_ref().unwrap().draft.is_default());
+
+        let indicator =
+            PineSettingsPopover::open(1, &instance(PRICE), Vec::new(), no_magnifier(), anchor());
+        assert!(indicator.properties.is_none());
+    }
+
     fn with_level_edited(source: &str) -> PineSettingsPopover {
-        let mut popover = PineSettingsPopover::open(1, &instance(source), Vec::new(), anchor());
+        let mut popover =
+            PineSettingsPopover::open(1, &instance(source), Vec::new(), no_magnifier(), anchor());
         popover
             .inputs
             .insert("level".to_owned(), InputValue::Float(101.5));
@@ -620,7 +868,7 @@ mod tests {
         // Off, an edit waits for Apply.
         assert_eq!(popover.live(Outcome::Open), Outcome::Open);
         popover.set_auto_apply(true);
-        let Outcome::Live { inputs, style } = popover.live(Outcome::Open) else {
+        let Outcome::Live { inputs, style, .. } = popover.live(Outcome::Open) else {
             panic!("an edit goes to the chart at once");
         };
         assert_eq!(
@@ -629,7 +877,8 @@ mod tests {
         );
         assert_eq!(style, None);
         // Nothing edited, nothing sent; a press on Cancel or Apply is not turned into an edit.
-        let untouched = PineSettingsPopover::open(1, &instance(PRICE), Vec::new(), anchor());
+        let untouched =
+            PineSettingsPopover::open(1, &instance(PRICE), Vec::new(), no_magnifier(), anchor());
         let mut untouched = untouched;
         untouched.set_auto_apply(true);
         assert_eq!(untouched.live(Outcome::Open), Outcome::Open);
@@ -730,7 +979,8 @@ mod tests {
             "level".to_owned(),
             InputValue::Int(100),
         )]));
-        let mut popover = PineSettingsPopover::open(1, &saved, Vec::new(), anchor());
+        let mut popover =
+            PineSettingsPopover::open(1, &saved, Vec::new(), no_magnifier(), anchor());
         assert!(matches!(
             popover.applied(),
             Outcome::Apply { inputs: None, .. }
@@ -757,25 +1007,29 @@ mod tests {
         changed
             .style_overrides
             .insert("plot.0.visible".into(), "false".into());
-        let mut popover = PineSettingsPopover::open(1, &changed, Vec::new(), anchor());
+        let mut popover =
+            PineSettingsPopover::open(1, &changed, Vec::new(), no_magnifier(), anchor());
         let undone = instance(source);
         popover.follow(&undone);
         assert_eq!(
             popover.applied(),
             Outcome::Apply {
                 inputs: None,
-                style: None
+                style: None,
+                properties: None,
             }
         );
 
-        let mut popover = PineSettingsPopover::open(1, &changed, Vec::new(), anchor());
+        let mut popover =
+            PineSettingsPopover::open(1, &changed, Vec::new(), no_magnifier(), anchor());
         popover.inputs.insert("b".to_owned(), InputValue::Int(7));
         popover.follow(&undone);
         assert_eq!(
             popover.applied(),
             Outcome::Apply {
                 inputs: Some(InputValues::from([("b".to_owned(), InputValue::Int(7))])),
-                style: None
+                style: None,
+                properties: None,
             }
         );
     }
@@ -785,7 +1039,8 @@ mod tests {
         let with_inputs =
             "//@version=5\nindicator(\"X\")\nlen = input.int(14, \"Length\")\nplot(close)";
         let page = |source: &str, rows: Vec<StyleRow>, chosen: Page| {
-            let mut popover = PineSettingsPopover::open(1, &instance(source), rows, anchor());
+            let mut popover =
+                PineSettingsPopover::open(1, &instance(source), rows, no_magnifier(), anchor());
             popover.page = chosen;
             draw(&mut popover);
             (popover.has_inputs(), popover.has_style(), popover.page)
@@ -818,8 +1073,13 @@ mod tests {
 
     #[test]
     fn apply_drops_style_choices_for_outputs_that_are_gone() {
-        let mut popover =
-            PineSettingsPopover::open(1, &instance("plot(close)"), vec![row()], anchor());
+        let mut popover = PineSettingsPopover::open(
+            1,
+            &instance("plot(close)"),
+            vec![row()],
+            no_magnifier(),
+            anchor(),
+        );
         popover
             .style
             .insert("plot.0.visible".into(), "false".into());
@@ -847,7 +1107,8 @@ mod tests {
         let id = Id::unique(("pine-settings-popover", 1_u64, 1_u64));
         for (height, rows) in [(900.0, Vec::new()), (1400.0, vec![row()])] {
             let anchor = Rect::from_min_size(pos2(300.0, height / 2.0), vec2(80.0, 20.0));
-            let mut popover = PineSettingsPopover::open(1, &instance(&source), rows, anchor);
+            let mut popover =
+                PineSettingsPopover::open(1, &instance(&source), rows, no_magnifier(), anchor);
             let window = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, height));
             let ctx = Context::default();
             for _ in 0..4 {
@@ -881,7 +1142,13 @@ mod tests {
             b = input.bool(true, \"B\")\nc = input.string(\"x\", \"C\")\nplot(close)";
         let id = Id::unique(("pine-settings-popover", 1_u64, 1_u64));
         let height = |compact: bool| {
-            let mut popover = PineSettingsPopover::open(1, &instance(source), Vec::new(), anchor());
+            let mut popover = PineSettingsPopover::open(
+                1,
+                &instance(source),
+                Vec::new(),
+                no_magnifier(),
+                anchor(),
+            );
             popover.set_compact(compact);
             let ctx = Context::default();
             for _ in 0..4 {
@@ -944,8 +1211,13 @@ mod tests {
         for top in [120.0, 450.0, 800.0] {
             for in_one_frame in [true, false] {
                 let anchor = Rect::from_min_size(pos2(300.0, top), vec2(80.0, 20.0));
-                let mut popover =
-                    PineSettingsPopover::open(1, &instance(&source), vec![row()], anchor);
+                let mut popover = PineSettingsPopover::open(
+                    1,
+                    &instance(&source),
+                    vec![row()],
+                    no_magnifier(),
+                    anchor,
+                );
                 let ctx = Context::default();
                 let mut tall = Rect::NOTHING;
                 for _ in 0..4 {
@@ -991,7 +1263,13 @@ mod tests {
         let source = format!("//@version=6\nindicator(\"X\")\n{inputs}plot(close)");
         for top in [60.0, 450.0, 820.0] {
             let anchor = Rect::from_min_size(pos2(300.0, top), vec2(80.0, 20.0));
-            let mut popover = PineSettingsPopover::open(1, &instance(&source), Vec::new(), anchor);
+            let mut popover = PineSettingsPopover::open(
+                1,
+                &instance(&source),
+                Vec::new(),
+                no_magnifier(),
+                anchor,
+            );
             let ctx = Context::default();
             let mut full = Rect::NOTHING;
             for _ in 0..4 {
@@ -1027,7 +1305,8 @@ mod tests {
             .collect();
         let source = format!("//@version=6\nindicator(\"X\")\n{inputs}plot(close)");
         let anchor = Rect::from_min_size(pos2(300.0, 850.0), vec2(80.0, 20.0));
-        let mut popover = PineSettingsPopover::open(1, &instance(&source), vec![row()], anchor);
+        let mut popover =
+            PineSettingsPopover::open(1, &instance(&source), vec![row()], no_magnifier(), anchor);
         let ctx = Context::default();
         let mut tall = Rect::NOTHING;
         for _ in 0..4 {
@@ -1061,8 +1340,13 @@ mod tests {
             ("popover-inputs", Page::Inputs),
             ("popover-style", Page::Style),
         ] {
-            let mut popover =
-                PineSettingsPopover::open(1, &instance(source), vec![row()], anchor());
+            let mut popover = PineSettingsPopover::open(
+                1,
+                &instance(source),
+                vec![row()],
+                no_magnifier(),
+                anchor(),
+            );
             popover.page = page;
             let mut screen = Screen::new(vec2(560.0, 520.0));
             let mut last = None;
@@ -1075,7 +1359,8 @@ mod tests {
         }
         // Dragged away from its chip, then docked.
         let source = "//@version=5\nindicator(\"Squeeze Momentum\")\nlen = input.int(20, \"Length\")\nmult = input.float(2.0, \"Multiplier\")\nplot(close)";
-        let mut popover = PineSettingsPopover::open(1, &instance(source), vec![row()], anchor());
+        let mut popover =
+            PineSettingsPopover::open(1, &instance(source), vec![row()], no_magnifier(), anchor());
         popover.offset = vec2(-60.0, 150.0);
         let mut screen = Screen::new(vec2(760.0, 520.0));
         let mut last = None;
@@ -1085,7 +1370,8 @@ mod tests {
             }));
         }
         screen.save("popover-dragged", last.expect("a frame"));
-        let mut popover = PineSettingsPopover::open(1, &instance(source), vec![row()], anchor());
+        let mut popover =
+            PineSettingsPopover::open(1, &instance(source), vec![row()], no_magnifier(), anchor());
         popover.set_docked(true);
         let mut screen = Screen::new(vec2(760.0, 520.0));
         let mut last = None;
@@ -1108,7 +1394,13 @@ mod tests {
         let source = format!("//@version=6\nindicator(\"Many inputs\")\n{inputs}plot(close)");
         for (name, top) in [("popover-long-top", 100.0), ("popover-long-middle", 450.0)] {
             let anchor = Rect::from_min_size(pos2(300.0, top), vec2(80.0, 20.0));
-            let mut popover = PineSettingsPopover::open(1, &instance(&source), vec![row()], anchor);
+            let mut popover = PineSettingsPopover::open(
+                1,
+                &instance(&source),
+                vec![row()],
+                no_magnifier(),
+                anchor,
+            );
             let mut screen = Screen::new(vec2(900.0, 900.0));
             let mut last = None;
             for _ in 0..4 {
@@ -1132,8 +1424,13 @@ mod tests {
             ("popover-kinds-full", false),
             ("popover-kinds-compact", true),
         ] {
-            let mut popover =
-                PineSettingsPopover::open(1, &instance(source), vec![row()], anchor());
+            let mut popover = PineSettingsPopover::open(
+                1,
+                &instance(source),
+                vec![row()],
+                no_magnifier(),
+                anchor(),
+            );
             popover.set_compact(compact);
             let mut screen = Screen::new(vec2(900.0, 900.0));
             let mut last = None;
@@ -1151,7 +1448,8 @@ mod tests {
         use crate::ui::kit::focus::testing::{key, type_into};
         use eframe::egui::{Event, Id, Key, Modifiers};
         let source = "//@version=5\nindicator(\"X\")\nlen = input.int(14, \"Length\")\nplot(close)";
-        let mut popover = PineSettingsPopover::open(1, &instance(source), Vec::new(), anchor());
+        let mut popover =
+            PineSettingsPopover::open(1, &instance(source), Vec::new(), no_magnifier(), anchor());
         let input = popover.schema.inputs[0].id.clone();
         let edit = Id::unique(("input-int", &input)).with("edit");
         let ctx = Context::default();

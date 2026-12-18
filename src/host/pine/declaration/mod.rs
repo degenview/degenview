@@ -22,6 +22,8 @@ pub struct ScriptDeclaration {
     pub format: Option<String>,
     pub precision: Option<i64>,
     pub overlay: bool,
+    /// It is a `strategy()`, which has a backtest report.
+    pub strategy: bool,
     pub schema: InputSchema,
     pub points: Vec<PointInput>,
     /// Whether the script compiles. One that does not has nothing to ask for.
@@ -40,6 +42,7 @@ impl ScriptDeclaration {
             format: declared.format.clone(),
             precision: declared.precision,
             overlay: declared.overlay,
+            strategy: declared.strategy.is_some(),
             points: points::points(&program.input_schema),
             schema: program.input_schema,
             valid,

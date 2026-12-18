@@ -3,10 +3,12 @@
 
 use super::indicator_hit::{self, Targets};
 use super::*;
+use crate::host::pine::chart::magnifier::{self, MagnifierNote, Unavailable};
 use crate::model::SmallPrices;
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::value_format::ValueFormat;
 use crate::model::pine::command::ScriptCommand;
+use crate::model::pine::strategy_properties::StrategyProperties;
 use degenview_pine::outputs::{MarkerLocation, YLocation};
 
 impl ChartCard {
@@ -103,6 +105,9 @@ impl ChartCard {
                 if let Some(order) = change.order {
                     self.set_pine_visual_order(*id, order);
                 }
+                if let Some(properties) = &change.properties {
+                    self.set_pine_instance_properties(*id, properties.clone());
+                }
             }
         }
         self.instances != before
@@ -161,6 +166,40 @@ impl ChartCard {
     /// until the script has run.
     pub fn pine_style_rows(&self, id: u64) -> Option<Vec<StyleRow>> {
         self.pine.style_rows(id)
+    }
+
+    /// Sets a strategy's properties; the next frame runs it again with them.
+    pub fn set_pine_instance_properties(&mut self, id: u64, properties: StrategyProperties) {
+        if let Some(instance) = self.instances.iter_mut().find(|i| i.id == id) {
+            instance.properties = properties;
+        }
+    }
+
+    /// What a strategy's bar magnifier can be on this chart of `source`'s `symbol` on
+    /// `timeframe`: the shorter timeframes that refine its bars, longest first, or why there are
+    /// none.
+    pub fn magnifier_choices(
+        &self,
+        symbol: &str,
+        source: DataSource,
+        timeframe: Timeframe,
+    ) -> Result<Vec<Timeframe>, Unavailable> {
+        let price_based = self.construction_of(self.plotted_type(source)).is_some();
+        magnifier::choices(source, symbol, Some(timeframe), price_based)
+    }
+
+    /// What the report says of the bar magnifier of `instance`'s current run on this chart, as
+    /// [`Self::current_pine_status`] reads the run.
+    pub fn current_pine_magnifier(
+        &self,
+        instance: &PineInstance,
+        symbol: &str,
+        source: DataSource,
+        timeframe: Timeframe,
+        candles: &[Kline],
+    ) -> Option<MagnifierNote> {
+        let series = self.pine_series(symbol, source, Some(timeframe), candles);
+        self.pine.magnifier_of(instance, &series)
     }
 
     /// Sets an instance's input overrides; its next run uses them.
@@ -274,6 +313,20 @@ impl ChartCard {
         self.pine.computed(PREVIEW_INSTANCE)
     }
 
+    /// [`Self::current_pine_status`]'s output with the bars it was computed over: `None` where
+    /// the last run is of something else.
+    pub fn current_pine_computed(
+        &self,
+        instance: &PineInstance,
+        symbol: &str,
+        source: DataSource,
+        timeframe: Timeframe,
+        candles: &[Kline],
+    ) -> Option<(&VisualOutput, &[Kline])> {
+        let series = self.pine_series(symbol, source, Some(timeframe), candles);
+        self.pine.computed_of(instance, &series)
+    }
+
     /// What the scripts run over when the chart draws `symbol` from `candles` on `timeframe`.
     pub(super) fn pine_series(
         &self,
@@ -299,10 +352,12 @@ impl ChartCard {
         ctx: &egui::Context,
         series: Series,
         bars: &[Kline],
+        market: (DataSource, &str),
     ) -> Vec<frame::Placed> {
         let chart = ChartFrame {
             bars,
             series,
+            market: Some(market),
             // What `chart.bg_color` and `chart.fg_color` read: the colours the chart is drawn on.
             theme: if theme::is_light() {
                 ChartTheme::LIGHT

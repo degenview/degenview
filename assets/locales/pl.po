@@ -28359,8 +28359,16 @@ msgid "Read strategy backtest reports."
 msgstr "Odczytuje raporty z backtestów strategii."
 
 #: src/model/mcp/mod.rs
+msgid "Run strategy backtests on market history in the background."
+msgstr "Uruchamianie w tle backtestów strategii na historii rynku."
+
+#: src/model/mcp/mod.rs
 msgid "Read strategy reports"
 msgstr "Odczyt raportów strategii"
+
+#: src/model/mcp/mod.rs
+msgid "Run strategy backtests"
+msgstr "Uruchamianie backtestów strategii"
 
 #: src/model/mcp/mod.rs
 msgid "Read the price candles a chart has loaded: open, high, low, close and volume."
@@ -28509,3 +28517,197 @@ msgstr "Sekret API"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 znaki, z ustawień API Bitvavo"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Close strategy report"
+msgstr "Zamknij raport strategii"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Choose a strategy…"
+msgstr "Wybierz strategię…"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Running the strategy…"
+msgstr "Uruchamianie strategii…"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "The strategy stopped with an error: {error}"
+msgstr "Strategia zatrzymała się z błędem: {error}"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is hidden: show it to see its report."
+msgstr "Ta strategia jest ukryta: pokaż ją, aby zobaczyć jej raport."
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This script is no longer a strategy."
+msgstr "Ten skrypt nie jest już strategią."
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is no longer on the chart."
+msgstr "Tej strategii nie ma już na wykresie."
+
+#: src/workspace/pine/report/mod.rs
+msgid "{name} (hidden)"
+msgstr "{name} (ukryta)"
+
+#: src/ui/pine/properties_view.rs
+msgid "% of equity"
+msgstr "% kapitału"
+
+#: src/ui/pine/properties_view.rs
+msgid "A percentage of each order's value."
+msgstr "Procent wartości każdego zlecenia."
+
+#: src/ui/pine/properties_view.rs
+msgid "A percentage of each order's value. The script charges {amount} instead."
+msgstr "Procent wartości każdego zlecenia. Skrypt pobiera zamiast tego {amount}."
+
+#: src/ui/pine/properties_view.rs
+msgid "Back to the script's value, {value}"
+msgstr "Wróć do wartości ze skryptu, {value}"
+
+#: src/ui/pine/properties_view.rs
+msgid "Bar magnifier"
+msgstr "Lupa świec"
+
+#: src/ui/pine/properties_view.rs
+msgid "Contracts"
+msgstr "Kontrakty"
+
+#: src/ui/pine/properties_view.rs
+msgid "Fills orders inside each bar along the shorter candles it is made of."
+msgstr "Realizuje zlecenia wewnątrz każdej świecy według krótszych świec, z których się składa."
+
+#: src/ui/pine/properties_view.rs
+msgid "How large each order is, unless the script says otherwise for an order."
+msgstr "Wielkość każdego zlecenia, chyba że skrypt poda dla zlecenia inną."
+
+#: src/ui/pine/properties_view.rs
+msgid "No shorter timeframe divides this chart's bars evenly."
+msgstr "Żaden krótszy interwał nie dzieli równo świec tego wykresu."
+
+#: src/ui/pine/properties_view.rs
+msgid "Not on a chart whose bars are built from price, such as Renko."
+msgstr "Nie na wykresie, którego świece powstają z ceny, jak Renko."
+
+#: src/ui/pine/properties_view.rs
+msgid "Order size"
+msgstr "Wielkość zlecenia"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Properties"
+msgstr "Właściwości"
+
+#: src/ui/pine/properties_view.rs
+msgid "Pyramiding"
+msgstr "Piramidowanie"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Reset Properties"
+msgstr "Resetuj właściwości"
+
+#: src/ui/pine/properties_view.rs
+msgid "Slippage"
+msgstr "Poślizg"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Strategy properties"
+msgstr "Właściwości strategii"
+
+#: src/ui/pine/properties_view.rs
+msgid "The money the strategy starts with."
+msgstr "Kapitał, z którym strategia zaczyna handel."
+
+#: src/ui/pine/properties_view.rs
+msgid "This market has no candles at a shorter timeframe."
+msgstr "Ten rynek nie ma świec w krótszym interwale."
+
+#: src/ui/pine/settings_popover.rs
+msgid "This script has no inputs."
+msgstr "Ten skrypt nie ma parametrów."
+
+#: src/ui/pine/properties_view.rs
+msgid "Ticks each market and stop order fills against the strategy."
+msgstr "O ile ticków każde zlecenie rynkowe i stop jest realizowane na niekorzyść strategii."
+
+#: src/pine_studio/drawer/mod.rs
+msgid "no bar magnifier on this chart"
+msgstr "bez lupy świec na tym wykresie"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier"
+msgstr "lupa świec {timeframe}"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier not loaded"
+msgstr "lupa świec {timeframe} niewczytana"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on the newest {count} bar (capped)"
+msgid_plural "{timeframe} bar magnifier on the newest {count} bars (capped)"
+msgstr[0] "lupa świec {timeframe} na najnowszej {count} świecy (limit)"
+msgstr[1] "lupa świec {timeframe} na najnowszych {count} świecach (limit)"
+msgstr[2] "lupa świec {timeframe} na najnowszych {count} świecach (limit)"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on {count} bar"
+msgid_plural "{timeframe} bar magnifier on {count} bars"
+msgstr[0] "lupa świec {timeframe} na {count} świecy"
+msgstr[1] "lupa świec {timeframe} na {count} świecach"
+msgstr[2] "lupa świec {timeframe} na {count} świecach"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} contracts"
+msgstr "kontrakty: {value}"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} in cash"
+msgstr "{value} w walucie konta"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} per contract"
+msgstr "{value} za kontrakt"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} per order"
+msgstr "{value} za zlecenie"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value}% of equity"
+msgstr "{value}% kapitału"
+
+#: src/ui/pine/properties_view.rs
+msgctxt "order size"
+msgid "Cash"
+msgstr "Gotówka"
+
+#: src/ui/pine/properties_view.rs
+msgid "Fill orders on bar close"
+msgstr "Realizuj zlecenia na zamknięciu świecy"
+
+#: src/ui/pine/properties_view.rs
+msgid "On"
+msgstr "Wł."
+
+#: src/ui/pine/properties_view.rs
+msgid "Orders fill at the close of the bar that placed them, not at the next bar's open."
+msgstr "Zlecenia są realizowane na zamknięciu świecy, która je złożyła, a nie na otwarciu następnej."
+
+#: src/ui/pine/properties_view.rs
+msgid "The most entries the strategy may hold in one direction at once, 1 or more."
+msgstr "Największa liczba wejść, jakie strategia może mieć naraz w jednym kierunku, co najmniej 1."
+
+#: src/pine_studio/drawer/mod.rs
+msgid "no bar magnifier: {timeframe} does not divide this chart's bars"
+msgstr "bez lupy świec: {timeframe} nie dzieli świec tego wykresu"
+
+#: src/ui/pine/properties_view.rs
+msgid "{timeframe} does not divide this chart's bars: the strategy runs without the magnifier."
+msgstr "{timeframe} nie dzieli świec tego wykresu: strategia działa bez lupy świec."
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on the newest {count} bar (older candles failed to load)"
+msgid_plural "{timeframe} bar magnifier on the newest {count} bars (older candles failed to load)"
+msgstr[0] "lupa świec {timeframe} na najnowszej {count} świecy (nie wczytano starszych świec)"
+msgstr[1] "lupa świec {timeframe} na najnowszych {count} świecach (nie wczytano starszych świec)"
+msgstr[2] "lupa świec {timeframe} na najnowszych {count} świecach (nie wczytano starszych świec)"

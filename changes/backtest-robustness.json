@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "MCP backtests can check a strategy's robustness: walk-forward windows, a Monte Carlo of its trades with drawdown, return and ruin odds, and how many neighbouring parameter sets are profitable too.",
+      "de": "MCP-Backtests können die Robustheit einer Strategie prüfen: Walk-Forward-Fenster, eine Monte-Carlo-Analyse ihrer Trades mit Drawdown, Rendite und Ruinwahrscheinlichkeit sowie wie viele benachbarte Parametersätze ebenfalls profitabel sind.",
+      "es": "Los backtests por MCP pueden comprobar la robustez de una estrategia: ventanas walk-forward, un Monte Carlo de sus operaciones con drawdown, rentabilidad y probabilidad de ruina, y cuántos conjuntos de parámetros vecinos también son rentables.",
+      "hi": "MCP बैकटेस्ट अब किसी रणनीति की मज़बूती जाँच सकते हैं: वॉक-फ़ॉरवर्ड विंडो, ड्रॉडाउन, रिटर्न और बर्बादी की संभावना के साथ उसके ट्रेडों का मोंटे कार्लो, और पास के कितने पैरामीटर सेट भी मुनाफ़े में हैं।",
+      "pl": "Backtesty MCP mogą sprawdzić odporność strategii: okna walk-forward, Monte Carlo jej transakcji z obsunięciem, zwrotem i prawdopodobieństwem ruiny oraz ile sąsiednich zestawów parametrów też jest zyskownych.",
+      "ru": "MCP-бэктесты умеют проверять устойчивость стратегии: walk-forward окна, Монте-Карло по её сделкам с просадкой, доходностью и вероятностью разорения, а также сколько соседних наборов параметров тоже прибыльны.",
+      "zh": "MCP 回测可以检验策略的稳健性：滚动前进窗口、对其交易做蒙特卡洛分析（回撤、收益和破产概率），以及相邻的参数组合中有多少同样盈利。",
+      "zh-Hant": "MCP 回測可以檢驗策略的穩健性：滾動前進視窗、對其交易做蒙地卡羅分析（回撤、報酬與破產機率），以及相鄰的參數組合中有多少同樣獲利。"
+    }
+  }
+]

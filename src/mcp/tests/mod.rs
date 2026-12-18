@@ -44,6 +44,9 @@ struct Stub {
     applied: Mutex<Vec<crate::mcp::pine::ScriptToApply>>,
     /// `(inputs, visible)` the app was asked to change on an applied script.
     instance_updates: Mutex<Vec<(Option<crate::mcp::pine::InputArgs>, Option<bool>)>>,
+    /// The strategy properties the app was asked to set on an applied script.
+    property_updates:
+        Mutex<Vec<Option<crate::model::pine::strategy_properties::StrategyProperties>>>,
     /// The one chart (workspace 1, chart 2) the candle and drawing tools run against.
     chart: Mutex<StubChart>,
     /// Candle and drawing commands that reached the app, by kind.
@@ -777,6 +780,7 @@ fn stub_app(
                         style_overrides: Default::default(),
                         bar_count: Some(500),
                         script_status: ScriptStatus::Unknown,
+                        properties: None,
                     })
                 }
                 McpCommand::Pine(PineCommand::GetStyles { .. }) => {
@@ -845,9 +849,11 @@ fn stub_app(
             instance_id,
             inputs,
             visible,
+            properties,
             ..
         }) => {
             stub.pine_calls.lock().unwrap().push("update".into());
+            stub.property_updates.lock().unwrap().push(properties);
             stub.instance_updates
                 .lock()
                 .unwrap()
@@ -1618,7 +1624,7 @@ fn every_routed_tool_has_a_permission_and_an_unmapped_name_is_not_run() {
 #[test]
 fn the_tool_list_and_its_permissions_are_pinned() {
     use crate::mcp::tools::{DegenViewMcp, required_permission};
-    const TOOLS: [(&str, &str); 67] = [
+    const TOOLS: [(&str, &str); 70] = [
         ("degenview_add_chart", "charts.create"),
         ("degenview_add_data_observations", "data_sources.ingest"),
         ("degenview_add_drawings", "drawings.write"),
@@ -1627,6 +1633,7 @@ fn the_tool_list_and_its_permissions_are_pinned() {
             "degenview_add_pine_script_to_chart",
             "charts.pine_instances.write",
         ),
+        ("degenview_cancel_backtest", "pine.backtests.run"),
         ("degenview_cancel_paper_orders", "paper.orders.cancel"),
         ("degenview_close_paper_positions", "paper.positions.close"),
         ("degenview_compile_pine_script", "pine.diagnostics.read"),
@@ -1636,6 +1643,7 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_delete_drawings", "drawings.delete"),
         ("degenview_delete_price_alert", "alerts.delete"),
         ("degenview_delete_watchlist", "watchlists.delete"),
+        ("degenview_get_backtest", "pine.backtests.run"),
         ("degenview_get_candles", "charts.candles.read"),
         ("degenview_get_chart_snapshot", "charts.snapshot.read"),
         ("degenview_get_data_diagnostics", "data_sources.read"),
@@ -1690,6 +1698,7 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_search_symbols", "markets.read"),
         ("degenview_set_chart_type", "charts.view.write"),
         ("degenview_set_timeframe", "charts.view.write"),
+        ("degenview_start_backtest", "pine.backtests.run"),
         ("degenview_update_drawing", "drawings.write"),
         (
             "degenview_update_pine_instance",
@@ -3631,6 +3640,67 @@ fn an_applied_script_can_be_changed_and_removed() {
     );
 }
 
+#[test]
+fn a_strategys_properties_reach_the_app_checked() {
+    use crate::model::pine::strategy_properties::BarMagnifier;
+    use degenview_pine::strategy::QuantityType;
+    let harness = Harness::start(&[("c1", "tok", APPLY_ONLY)]);
+    let url = harness.url();
+    let update = |properties: serde_json::Value| {
+        call(
+            &url,
+            "tok",
+            "degenview_update_pine_instance",
+            json!({
+                "workspace_id": "1", "chart_id": "2", "instance_id": "1",
+                "properties": properties
+            }),
+        )
+    };
+    let result = update(json!({
+        "initial_capital": 2500, "quantity_type": "cash", "quantity_value": 100,
+        "commission_percent": 0.1, "pyramiding": 2, "bar_magnifier": "5m"
+    }));
+    assert_eq!(result["isError"], json!(false), "{result}");
+    let result = update(json!({}));
+    assert_eq!(result["isError"], json!(false), "{result}");
+    for (bad, why) in [
+        (json!({"quantity_type": "cash"}), "a size with no amount"),
+        (json!({"commission_percent": 101}), "commission over 100%"),
+        (json!({"initial_capital": -5}), "no capital"),
+        (json!({"bar_magnifier": "soon"}), "not a timeframe"),
+        (json!({"leverage": 3}), "not a property"),
+        (json!({"pyramiding": 0}), "no entry at all"),
+    ] {
+        let result = update(bad.clone());
+        assert_eq!(result["isError"], json!(true), "{why}: {bad} gave {result}");
+        if bad.get("commission_percent").is_some() {
+            assert!(
+                result.to_string().contains("properties.commission_percent"),
+                "errors name the argument given: {result}"
+            );
+        }
+    }
+
+    let updates = harness.stub.property_updates.lock().unwrap();
+    assert_eq!(updates.len(), 2, "only the valid ones reach the app");
+    let set = updates[0].as_ref().unwrap();
+    assert_eq!(set.overrides.initial_capital, Some(2_500.0));
+    assert_eq!(set.overrides.quantity, Some((QuantityType::Cash, 100.0)));
+    assert_eq!(set.overrides.pyramiding, Some(2));
+    assert_eq!(
+        set.magnifier,
+        BarMagnifier {
+            enabled: true,
+            timeframe: Some(degenview_market_core::Timeframe::parse("5m").unwrap()),
+        }
+    );
+    assert!(
+        updates[1].as_ref().unwrap().is_default(),
+        "{{}} clears them"
+    );
+}
+
 // MARK: Candles and drawings
 
 const CANDLE_ONLY: &[Permission] = &[Permission::ChartsCandlesRead];
@@ -4154,6 +4224,7 @@ fn a_symbol_may_be_as_long_as_a_formula() {
 }
 
 mod audit;
+mod backtest;
 mod chart_control;
 mod confirmation;
 mod data;

@@ -1140,6 +1140,55 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   `egui::Panel::right` drawn by `show_script_dock` before the central panel; docked always applies live,
   and opening another script's settings keeps it docked (`set_docked`). The dock is not stored: a new
   session opens the popover on its chip, as TradingView does.
+- **A strategy's properties** (`model::pine::strategy_properties::StrategyProperties`, on
+  `PineInstance::properties`, serde-default so old workspaces load, saved, undone and copied with
+  the instance): `SettingOverrides` (initial capital, order size as `QuantityType` and amount,
+  commission %, slippage ticks, pyramiding (1 or more, as the engine holds at least one entry),
+  fill on bar close; the same type background backtests take) and a `BarMagnifier` (on or off, a
+  lower timeframe or `None` for the longest valid one). The popover's Properties page
+  (`ui::pine::properties_view`; always offered for a strategy, with Inputs, and Style when it has
+  rows; the tab counts the settings changed) shows the declared value until one is changed, a
+  reset back to it per row, and applies like inputs (`ScriptChange::properties`). A commission the
+  script charges per order or per contract leaves the % field empty, saying so in its placeholder.
+  A change made elsewhere while the popover is up (undo, MCP) is taken in setting by setting
+  (`rebase_properties`), so Apply never writes it back; the magnifier's choices follow the chart's
+  timeframe and type. The chart run patches the compiled declaration with
+  `ExecutionController::with_strategy_settings` before its first bar. Properties are part of what a
+  run is of (`Run::is_of`), and a run counts for the report only once it has answered
+  (`Run::answered`). Until a run has computed cleanly itself, what is drawn is the run before's
+  (`Run::own_valid`); if it fails meanwhile its status is `stale`, and the report panel and
+  `degenview_get_pine_report` say it failed instead of showing the old figures.
+- **The chart's bar magnifier** (`host::pine::chart::magnifier`): `choices` lists the lower
+  timeframes `magnifier_problem` accepts and the market can serve, longest first, or why there are
+  none (price-based chart, no timeframe or no divisor, a source with no shorter candles). A
+  timeframe chosen that no longer refines the chart (it changed timeframe) is not swapped for
+  another: the run goes without and the report says so. The candles are held per plan (market,
+  timeframe, lower timeframe) in `ChartRuns`, shared by every strategy of the chart that asks for
+  them; a fetch is dropped, and stops, once no run waits for it, and candles in once no run is of
+  their plan. `Fetching` asks for them a page (20000 candles' window) at a time on the market's
+  lane, newest first, so the market's other requests go between pages; dropped, it asks for no
+  more. An empty window may be a gap in the history or a closed session, so the windows go on to
+  the oldest bar; only the provider's `NoOlderData` ends them early (never said to be capped). It
+  stops once `CHART_MAGNIFIER_BARS` candles (the job's cap shared by its 8 markets, 375000) are
+  held, or after `WINDOWS_PER_CAP` (4) caps' worth of windows, so a market with nothing to give is
+  not asked forever; either way short of the oldest bar is said to be capped. A page that fails
+  after others came in leaves those, marked partial. A run that wants the candles does not send
+  its first request until they are in, so the report says the strategy is running; from then on
+  it keeps what it started with (`Run::started_along`, what its report names) and never waits
+  again, even when the plan is fetched anew for another run. Coverage is refreshed only when a run
+  starts (other inputs, properties, source, theme, symbol or timeframe), never under a run going
+  on: live bars and history paged in run unmagnified until then. At that start (`Loaded::lack`):
+  closed bars past the newest candle asked for are fetched alone, from the open of the bar the
+  candles reached into, and carried on (`Fetching::newer`, `Magnifier::extended`, the oldest bars
+  let go past the cap; a failure leaves the candles as they were). If the cap or the windows'
+  bound stops that fetch short of the candles in, only the newest are kept, said to be capped, so
+  no bars between go unmagnified unsaid. A bar still open is no reason to fetch: on a live chart a
+  run starts at once, and the open bar runs unmagnified past the candles in until a run starts
+  after it has closed. Older bars paged in, while the cap has room and history did not begin, load
+  the plan again. Candles that could not all be had (none, or
+  partial) are asked for again by a run started 30 s or more later. The report's coverage line
+  names the magnifier, how many bars it covered and whether the cap cut it or older candles
+  failed to load.
 - `PineStudio` owns its window. `workspace::PreviewState` drives one crypto/stock preview (debounced
   apply, stale output, no alert coordinator). `pine_studio::inputs` renders a precompiled
   `InputSchema`, shared with chart settings.

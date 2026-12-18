@@ -4,6 +4,8 @@
 
 pub(in crate::pine_studio) mod bottom_bar;
 mod figures;
+#[cfg(test)]
+pub(crate) mod fixtures;
 pub(in crate::pine_studio) mod intro;
 pub(in crate::pine_studio) mod logs;
 mod plot;
@@ -15,7 +17,8 @@ pub(in crate::pine_studio) mod tabs_tests;
 mod trades;
 
 use super::library::prefs::DrawerTab;
-use super::preview::Coverage;
+pub(crate) use super::preview::Coverage;
+use crate::host::pine::chart::magnifier::MagnifierNote;
 use crate::i18n::{tr, tr_n};
 use crate::model::alert::pine::frequency_name;
 use crate::ui::icons::{self, Icon};
@@ -639,13 +642,68 @@ fn coverage_text(coverage: Coverage) -> String {
     if coverage.loading {
         parts.push(tr!("loading older bars…").to_owned());
     }
+    if let Some(note) = coverage.magnifier {
+        parts.push(magnifier_text(note, coverage.bars));
+    }
     parts.join(" \u{b7} ")
+}
+
+/// "5m bar magnifier", or how far short of `bars` it fell and why: what a strategy's orders filled
+/// along inside its bars.
+fn magnifier_text(note: MagnifierNote, bars: usize) -> String {
+    match note {
+        MagnifierNote::Used {
+            timeframe,
+            bars: covered,
+            capped,
+            partial,
+        } => {
+            let timeframe = timeframe.label();
+            if covered >= bars {
+                tr!("{timeframe} bar magnifier", timeframe = timeframe)
+            } else if partial {
+                tr_n!(
+                    covered,
+                    "{timeframe} bar magnifier on the newest {count} bar (older candles failed to load)",
+                    "{timeframe} bar magnifier on the newest {count} bars (older candles failed to load)",
+                    timeframe = timeframe
+                )
+            } else if capped {
+                tr_n!(
+                    covered,
+                    "{timeframe} bar magnifier on the newest {count} bar (capped)",
+                    "{timeframe} bar magnifier on the newest {count} bars (capped)",
+                    timeframe = timeframe
+                )
+            } else {
+                tr_n!(
+                    covered,
+                    "{timeframe} bar magnifier on {count} bar",
+                    "{timeframe} bar magnifier on {count} bars",
+                    timeframe = timeframe
+                )
+            }
+        }
+        MagnifierNote::NotLoaded { timeframe } => tr!(
+            "{timeframe} bar magnifier not loaded",
+            timeframe = timeframe.label()
+        ),
+        MagnifierNote::Unavailable(_) => tr!("no bar magnifier on this chart").to_owned(),
+        MagnifierNote::Mismatch { timeframe } => tr!(
+            "no bar magnifier: {timeframe} does not divide this chart's bars",
+            timeframe = timeframe.label()
+        ),
+    }
 }
 
 /// The Report tab: a toolbar with what the script reported, and under it the strategy's figures,
 /// equity curve, simulation and trades, and the alerts the script raised, as cards. Where the width
-/// allows, the trades stand beside the figures.
-pub(super) fn report(ui: &mut Ui, visual: Option<&VisualOutput>, coverage: Option<Coverage>) {
+/// allows, the trades stand beside the figures. Returns the trade clicked, for the chart to show.
+pub(crate) fn report(
+    ui: &mut Ui,
+    visual: Option<&VisualOutput>,
+    coverage: Option<Coverage>,
+) -> Option<crate::ui::TimeSpan> {
     let strategy = visual.and_then(|v| v.strategy.as_ref());
     let alerts: &[AlertEvent] = visual.map_or(&[], |v| v.alerts.as_slice());
     chrome::toolbar(ui, |ui, width| {
@@ -674,8 +732,9 @@ pub(super) fn report(ui: &mut Ui, visual: Option<&VisualOutput>, coverage: Optio
     });
     if strategy.is_none() && alerts.is_empty() {
         intro::report(ui);
-        return;
+        return None;
     }
+    let mut clicked = None;
     chrome::scroll(ui, "script-report-scroll", |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let Some(report) = strategy else {
@@ -697,15 +756,16 @@ pub(super) fn report(ui: &mut Ui, visual: Option<&VisualOutput>, coverage: Optio
                     figures::strategy(ui, report, covered.as_deref());
                     alerts_below(ui);
                 },
-                |ui| trades::trades_card(ui, report),
+                |ui| clicked = trades::trades_card(ui, report),
             );
         } else {
             figures::strategy(ui, report, covered.as_deref());
             ui.add_space(chrome::SECTION);
-            trades::trades_card(ui, report);
+            clicked = trades::trades_card(ui, report);
             alerts_below(ui);
         }
     });
+    clicked
 }
 
 /// The alerts the script raised, newest first, with how many were live.
