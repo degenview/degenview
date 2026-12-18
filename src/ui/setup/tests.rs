@@ -553,32 +553,30 @@ fn the_progress_header_lines_up_with_the_body_and_the_footer() {
 
 #[test]
 fn sections_of_a_step_page_are_a_section_apart() {
-    // The how-to follows "What you get" as one Settings section follows another: not with the
-    // page's own gap added to the section's. The key form comes after the how-to.
+    // The sign-in card follows "What you get" as one Settings section follows another: the 18 a
+    // section ends with and one item gap, not the page's own gap added to it. The sign-in comes after
+    // the benefits, and the keys, folded in their own card, after the sign-in.
     let mut scene = scene(Occasion::First, Page::Step(StepKey::Alpaca));
-    let reason = scene.rects(words::why(StepKey::Alpaca));
-    let benefits = scene.rects("What you get");
     let last = scene.rects("Company search by name, dividends and splits");
-    let how_to = scene.rects("Getting your keys");
-    assert_eq!(reason.len(), 1, "{:?}", scene.words());
-    for found in [&benefits, &last, &how_to] {
+    let sign_in = scene.rects("Sign in with Alpaca");
+    for found in [&last, &sign_in] {
         assert_eq!(found.len(), 1, "{:?}", scene.words());
     }
-    let before_card = benefits[0].top() - reason[0].bottom();
-    let before_how_to = how_to[0].top() - last[0].bottom();
-    // The last benefit sits inside the card, so its bottom padding (and the hairline) is part of
-    // the second gap. The page's own gap once doubled the section's: 14 more than this.
+    // The last benefit sits inside its card, so the card's bottom padding is part of the gap, and so
+    // is the room above the title in the header row of the card that follows.
     let padding = f32::from(crate::ui::kit::card_frame(false).inner_margin.bottom);
+    let above_title = (crate::ui::kit::disclosure::ROW_HEIGHT - sign_in[0].height()) / 2.0;
+    let between_cards = sign_in[0].top() - last[0].bottom() - padding - above_title;
     assert!(
-        (before_how_to - padding - before_card).abs() <= 3.0,
-        "before the card {before_card}, before the how-to {before_how_to}, padding {padding}"
+        (between_cards - (18.0 + 8.0)).abs() <= 5.0,
+        "between the benefits and the sign-in {between_cards}"
     );
     let shown = scene.words();
     let at = |text: &str| shown.iter().position(|shown| shown == text);
-    let (steps, field) = (at("Getting your keys"), at("PK…"));
+    let (sign_in, keys) = (at("Sign in with Alpaca"), at("Use API keys"));
     assert!(
-        steps.is_some() && field.is_some() && steps < field,
-        "the how-to comes before the form: {shown:?}"
+        sign_in.is_some() && keys.is_some() && sign_in < keys,
+        "the sign-in comes before the keys: {shown:?}"
     );
 }
 

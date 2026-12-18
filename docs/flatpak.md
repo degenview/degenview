@@ -46,7 +46,9 @@ container tag in `flatpak.yml`. The `rust-stable` extension must ship rustc at l
 
 ## Sandbox
 
-`--share=network`, `--share=ipc`, `--socket=wayland`, `--socket=fallback-x11` and `--device=dri`.
+`--share=network`, `--share=ipc`, `--socket=wayland`, `--socket=fallback-x11`, `--socket=pulseaudio`
+and `--device=dri`. The PulseAudio socket is what an alert's sound needs: the runtime ships
+`pw-play` and `paplay`, which reach the sound server through it and are otherwise silent.
 No filesystem access. The data and cache directories follow `XDG_DATA_HOME` and `XDG_CACHE_HOME`
 (`paths::data_dir`, `cache_dir`), which Flatpak points at the app's own folders. The MCP server
 listens on `127.0.0.1`; `--share=network` uses the host network, so clients on the host reach it.
@@ -92,13 +94,27 @@ The repo itself lives in `degenview/flatpak` and is served at `https://flatpak.d
 It pulls: a scheduled and manual workflow lists this repo's releases, picks the newest final (for
 `stable`) and the newest final or `-rc.N` (for `beta`), verifies every bundle (`gh release verify-asset`, `gh attestation verify --repo
 degenview/degenview`), imports them into an OSTree repo, signs it with a GPG key that only that
-repo's `publish` environment holds, and deploys it to Pages. Nothing in this repo holds a token for
-it. Users add it with:
+repo's `publish` environment holds, and deploys it to Pages. Nothing here can change what it
+publishes. Users add it with:
 
 ```bash
 flatpak remote-add --if-not-exists degenview https://flatpak.degenview.app/degenview.flatpakrepo
 flatpak install degenview es.nico.degenview//stable   # or //beta
 ```
+
+**When it runs.** Right after a release is published, and on a schedule as a backup. `release.yml`'s
+last job, `notify-flatpak`, asks the repo to run its `Publish` workflow (`gh workflow run`), so a new
+release is in the repo within a few minutes. The ask carries nothing: `Publish` picks the releases
+and verifies them itself, so the ping only says "look now". The credential is a GitHub App
+installation token (`actions/create-github-app-token`), limited to `degenview/flatpak` with
+`Actions: write` and nothing else, minted per run. It lives in the `flatpak-notify` environment of this
+repo (restricted to `v*` tags, like `release`; variable `FLATPAK_NOTIFY_APP_ID`, secret
+`FLATPAK_NOTIFY_APP_KEY`), not in `release`, so the signing secrets and this key never share a job.
+The job is `continue-on-error` and runs only after the `release` job succeeds, so a failed ping, a
+missing or expired key, or a release whose own verification step failed never turns a published
+release red. The hourly schedule in `degenview/flatpak` then picks the release up, though GitHub
+delays and drops scheduled runs (rc.48 waited over 11 hours on one). A leaked key can start publish
+runs of releases that are already verified and nothing more. If a release is missing from the repo, check the `notify-flatpak` job first, then the repo's runs.
 
 The runtime still comes from Flathub, so it must be a configured remote (or the `.flatpakref`, which
 names it, is used). **Not verified:** none of this has run on Linux: the published repo, copying a final
@@ -167,6 +183,8 @@ back to `zenity` outside a sandbox when no portal runs. That is how a sandboxed 
 filesystem permission reads or writes a file the user picks: the portal hands back a path under
 `/run/user/<uid>/doc/` that the app may use. `rfd` cannot tell a cancelled dialog from one that
 could not open, so both read as "chose nothing" and no error is shown.
+
+Windows uses its common dialogs, through the same `rfd` calls.
 
 `platform::has_file_dialogs()` is the one place that says which platforms have a panel; without
 one, snapshots go to the Downloads folder under a free name and the file is revealed. "Show in File

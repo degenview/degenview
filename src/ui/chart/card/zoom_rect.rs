@@ -164,6 +164,8 @@ impl ChartCard {
 
     /// Forgets the views to zoom out to: they mean nothing on another series.
     pub(super) fn forget_zoom_history(&mut self) {
+        self.wheel_zoom = None;
+        self.zoom_exact = 0.0;
         self.zoom.back.clear();
         self.zoom.drag = None;
     }

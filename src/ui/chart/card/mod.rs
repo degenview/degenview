@@ -4,7 +4,6 @@
 //! its readout (`crosshair`), the price scale (`price_scale`), what a frame shows (`view`) and the
 //! Pine scripts on the chart (`scripts`).
 
-use crate::format;
 use crate::host::pine::chart::{
     ChartFrame, ChartRuns, InstanceStatus, PineLogs, RunRevision, Series,
 };
@@ -16,7 +15,8 @@ use crate::model::chart::canvas::{PaneSpec, Window};
 use crate::model::chart::countdown::Countdown;
 use crate::model::chart::kind::{ChartStyle, ChartType, DataClass};
 use crate::model::chart::look::Palette;
-use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::chart::moment_format;
+use crate::model::chart::price_scale::{PriceScaleMode, ScalePick};
 use crate::model::chart::sync::BarPeriod;
 use crate::model::chart::synthetic::{BarShape, Construction, SyntheticBar, SyntheticSeries};
 use crate::model::chart::viewport::{BarAxis, BarWidths, ChartViewport, PriceRange, SavedViewport};
@@ -26,10 +26,6 @@ use crate::model::{
     Anchor, BollingerSeries, ChartAppearance, IndicatorCache, IndicatorConfig, IndicatorSeries,
     PriceFormat,
 };
-use crate::pine::compiler::program::ChartTheme;
-use crate::pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
-use crate::pine::outputs::style_overrides::StyleRow;
-use crate::pine::syntax::token::Diagnostic;
 use crate::service::provider_message;
 use crate::ui::alert::lines;
 use crate::ui::chart::buttons::{self, PaneAction};
@@ -52,6 +48,10 @@ use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, PmSeries, Timeframe};
+use degenview_pine::compiler::program::ChartTheme;
+use degenview_pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
+use degenview_pine::outputs::style_overrides::StyleRow;
+use degenview_pine::syntax::token::Diagnostic;
 use eframe::egui::{
     self, Align2, Color32, FontId, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind, Vec2,
 };
@@ -102,7 +102,7 @@ fn visible_price_move(
         return None;
     }
     let amount = last.close - first.close;
-    let percent = amount / first.close * 100.0;
+    let percent = amount / first.close.abs() * 100.0;
     (amount.is_finite() && percent.is_finite()).then_some((amount, percent))
 }
 
@@ -162,6 +162,7 @@ use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
 use legend_change::BarChange;
 use live_overlays::LiveOverlays;
 use overlays::TagBand;
+use paint::VolumeBars;
 pub use plot_map::PlotMap;
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 use price_scale::tick_step;
@@ -313,6 +314,8 @@ pub enum ReplayGap {
 pub struct ChartCard {
     /// The places the market last drawn is quoted in (`DataSource::quoted_decimals`).
     quoted_decimals: Option<u8>,
+    /// Whether the market last drawn is written in units (`DataSource::quoted_in_units`).
+    quoted_in_units: bool,
     appearance: ChartAppearance,
     /// Where the plot area was drawn at the last frame, in window points: what a snapshot is the
     /// size of, and what Select portion maps a selection from.
@@ -404,6 +407,8 @@ pub struct ChartCard {
     /// Whether the market has volume at the timeframe asked for
     /// ([`DataSource::provides_volume`]), told by the fetch that asks.
     market_volume: bool,
+    /// The user's series on the chart has had nothing new for longer than it says it may.
+    stale: bool,
     /// The bars weighed for the time axis and the labels picked at the zooms seen lately.
     time_axis: std::sync::Mutex<TimeAxisCache>,
     /// The width table of the bars measured last (Volume Candles), shared by every pass that
@@ -415,6 +420,9 @@ pub struct ChartCard {
     /// The time the forming bar has left, which the workspace works out each frame from the
     /// chart's data and the clock. The card draws it and never looks at either.
     countdown: Option<Countdown>,
+    /// Whether the chart's price scale grows downward. The workspace pushes it each frame
+    /// ([`Self::set_scale_inverted`]); a chart's own state, never a template's.
+    scale_inverted: bool,
     /// The extended-hours price of a stock, which the workspace reads from the quote book.
     /// Drawn as a second price tag; not part of a replayed chart.
     extended: Option<ExtendedQuote>,
@@ -443,6 +451,7 @@ pub struct ChartCard {
     /// The bars the wheel or a pinch asked to show, before rounding to whole bars, so slow smooth
     /// scrolling adds up. Meaningful only while it rounds to what the viewport shows.
     zoom_exact: f64,
+    wheel_zoom: Option<navigation::WheelZoom>,
     /// The workspace's Select portion mode is on: the pointer is the selection's, not the
     /// chart's. View state, never saved.
     snapshot_select: bool,
@@ -491,6 +500,11 @@ pub struct ChartCard {
     legend_toggle: Option<Rect>,
     /// The menu a row asked for: an indicator's, or the status line's.
     indicator_menu: Option<(Option<IndicatorKey>, Pos2)>,
+    /// This frame's click that no drawing was under: it selects or removes the indicator there.
+    indicator_click: Option<(Pos2, Click)>,
+    /// Whether the pointer lifts a source to the front this frame, and the one lifted last.
+    raising: Raising,
+    raised: Option<Source>,
     configuring: Option<u64>,
     /// The highest instance id this card has given out.
     last_instance_id: u64,
@@ -508,7 +522,7 @@ pub struct ChartCard {
     /// Whether the corner carries the price-scale menu (a script preview has none), and the mode
     /// picked from it since the workspace last took it.
     scale_menu: bool,
-    scale_request: Option<PriceScaleMode>,
+    scale_request: Option<ScalePick>,
     /// The hours the candles drawn cover, which the workspace sets with each fetch, and the ones
     /// picked from the corner menu since it last took them.
     session: SessionMode,
@@ -531,6 +545,7 @@ impl Default for ChartCard {
     fn default() -> Self {
         Self {
             quoted_decimals: None,
+            quoted_in_units: false,
             appearance: ChartAppearance::default(),
             body_rect: Rect::ZERO,
             axis_width: 0.0,
@@ -571,10 +586,12 @@ impl Default for ChartCard {
             constructed: None,
             timeframe: None,
             market_volume: true,
+            stale: false,
             time_axis: Default::default(),
             width_cache: Default::default(),
             indicator_cache: Default::default(),
             countdown: None,
+            scale_inverted: false,
             extended: None,
             listing: None,
             maximized_pane: None,
@@ -586,6 +603,7 @@ impl Default for ChartCard {
             scroll_from: None,
             zoom: zoom_rect::ZoomTool::default(),
             zoom_exact: 0.0,
+            wheel_zoom: None,
             snapshot_select: false,
             cursor: crate::model::CursorMode::default(),
             dot_shown: false,
@@ -611,6 +629,9 @@ impl Default for ChartCard {
             #[cfg(test)]
             legend_toggle: None,
             indicator_menu: None,
+            indicator_click: None,
+            raising: Raising::default(),
+            raised: None,
             configuring: None,
             last_instance_id: 0,
             selected_indicator: None,
@@ -634,11 +655,13 @@ impl ChartCard {
     }
 
     /// How this chart prints its market's prices: the places the person pinned, else the places
-    /// the market is quoted in, else by the price's size.
+    /// the market is quoted in, else by the price's size; in units where the market is a sum of
+    /// trillions.
     pub fn price_format(&self) -> PriceFormat {
         let pinned = self.appearance.price_format();
         PriceFormat {
             decimals: pinned.decimals.or(self.quoted_decimals),
+            in_units: self.quoted_in_units,
             ..pinned
         }
     }
@@ -723,6 +746,11 @@ impl ChartCard {
 
     /// The time the forming bar has left, or `None` where there is nothing to promise (see
     /// [`Countdown::resolve`]). What the last-price tag shows, and what a snapshot freezes.
+    /// Whether prices grow downward on this chart's price scale (TradingView's "Invert scale").
+    pub fn set_scale_inverted(&mut self, inverted: bool) {
+        self.scale_inverted = inverted;
+    }
+
     pub fn set_countdown(&mut self, countdown: Option<Countdown>) {
         self.countdown = countdown;
     }
@@ -742,7 +770,7 @@ impl ChartCard {
     /// market's own symbol.
     fn header_name(&self, symbol: &str, source: DataSource) -> String {
         match (&self.title, &self.listing) {
-            (None, Some(listing)) if source.trades_us_session() => listing.company.clone(),
+            (None, Some(listing)) if source.lists_stocks() => listing.company.clone(),
             _ => self.display_title(symbol, source),
         }
     }
@@ -780,6 +808,15 @@ impl ChartCard {
         source
             .data_delay(symbol)
             .filter(|_| self.series_cutoff.is_none())
+    }
+
+    pub fn set_stale(&mut self, stale: bool) {
+        self.stale = stale;
+    }
+
+    /// Whether the chart says its data is old; not while a replay cuts the series.
+    pub fn shown_stale(&self) -> bool {
+        self.stale && self.series_cutoff.is_none()
     }
 
     /// What of the extended price this chart shows: nothing while a replay cuts the series.
@@ -836,6 +873,25 @@ impl ChartCard {
         }
     }
 
+    /// Says whether the market is a series of values rather than of prices, which have chart types
+    /// of their own (see [`ChartStyle::follow_market`]).
+    pub fn set_market_values(&mut self, values: bool) {
+        let mut style = self.appearance.style;
+        style.follow_market(values);
+        self.appearance.style.for_values = style.for_values;
+        self.appearance.style.other_type = style.other_type;
+        self.set_chart_type(style.chart_type);
+    }
+
+    /// What the card has to know of the market it is about to draw: whether it has volume at this
+    /// timeframe, and whether it is a series of values, which have chart types of their own.
+    pub fn set_market(&mut self, source: DataSource, symbol: &str, timeframe: Timeframe) {
+        self.set_market_volume(source.provides_volume(symbol, timeframe));
+        if let Some(values) = source.series_of_values(symbol) {
+            self.set_market_values(values);
+        }
+    }
+
     /// Says whether the market has volume at the timeframe now asked for.
     pub fn set_market_volume(&mut self, has_volume: bool) {
         self.market_volume = has_volume;
@@ -872,7 +928,7 @@ impl ChartCard {
     pub(crate) fn pine_symbol_info(
         symbol: &str,
         source: DataSource,
-    ) -> crate::pine::compiler::program::SymbolInfo {
+    ) -> degenview_pine::compiler::program::SymbolInfo {
         body::symbol_info(symbol, source, ChartType::Candles, SessionMode::Regular)
     }
 
@@ -1081,6 +1137,7 @@ mod events_tests;
 mod frame;
 mod header;
 pub(in crate::ui) mod header_buttons;
+mod indicator_hit;
 mod legend;
 mod legend_change;
 mod live_overlays;
@@ -1096,6 +1153,10 @@ mod scripts;
 mod session_shade;
 mod snapshot;
 mod snapshot_select;
+mod source_order;
+#[cfg(test)]
+mod source_order_tests;
+use source_order::{Click, Raising, Source, Stack};
 mod sync;
 mod table;
 mod values_line;
@@ -1137,7 +1198,11 @@ mod tab_link_tests;
 
 #[cfg(test)]
 mod drawing_tests;
+#[cfg(test)]
+mod indicator_hit_tests;
 
+#[cfg(test)]
+mod invert_scale_tests;
 #[cfg(test)]
 mod price_scale_tests;
 

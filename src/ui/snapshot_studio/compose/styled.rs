@@ -9,26 +9,24 @@ use super::super::capture::{ChartCapture, Logo};
 use crate::model::chart::snapshot::composition::{
     HEADER_GAP_SHARE, HEADER_LOGO_SHARE, HEADER_PAD_SHARE,
 };
+use crate::model::labels;
+use crate::ui::chart::brand_mark::{icon_texture, ink_on, paint_round_image, paint_round_texture};
 use crate::ui::chart::canvas::{CanvasStyle, Fill, Restyle};
 use crate::ui::kit::{self, BOLD, MEDIUM, SEMIBOLD};
-use eframe::egui::{
-    self, Color32, ColorImage, CornerRadius, Painter, Pos2, Rect, Stroke, TextureOptions, epaint,
-    pos2, vec2,
-};
-use std::sync::{Arc, OnceLock};
+use eframe::egui::{self, Color32, Painter, Rect, Stroke, TextureOptions, pos2, vec2};
+use std::sync::Arc;
 
 /// How much larger the axes' text is drawn in the Styled look.
 const TEXT_SCALE: f32 = 1.35;
 
-/// The Styled look's changes to the chart's canvas: no grid or watermark, larger axis text.
+/// The Styled look's changes to the chart's canvas: no grid or watermark, no mark in the pane's
+/// corner (the title strip has the DegenView mark), larger axis text.
 pub const RESTYLE: Restyle = Restyle {
     hide_grid: true,
     hide_watermark: true,
+    hide_brand_mark: true,
     text_scale: TEXT_SCALE,
 };
-
-/// The mark's picture: the application's icon.
-const APP_ICON: &[u8] = include_bytes!("../../../../assets/brand/app_icon.png");
 
 /// The rest of the title block's proportions, as shares of its height.
 const TITLE_SHARE: f32 = 0.31;
@@ -40,57 +38,12 @@ const WORDMARK_SHARE: f32 = 0.62;
 const MARK_GAP_SHARE: f32 = 0.4;
 const MARK_OPACITY: f32 = 0.55;
 
-/// The icon, decoded once.
-fn app_icon() -> &'static Arc<ColorImage> {
-    static ICON: OnceLock<Arc<ColorImage>> = OnceLock::new();
-    ICON.get_or_init(|| {
-        let decoded = image::load_from_memory_with_format(APP_ICON, image::ImageFormat::Png)
-            .expect("the application icon is a PNG")
-            .to_rgba8();
-        let size = [decoded.width() as usize, decoded.height() as usize];
-        Arc::new(ColorImage::from_rgba_unmultiplied(size, decoded.as_raw()))
-    })
-}
-
 /// The colour the canvas starts out with at its top: what the title block's strip is filled with,
 /// so it continues the chart under it.
 pub fn top_color(fill: Fill) -> Color32 {
     match fill {
         Fill::Solid(color) | Fill::Gradient { top: color, .. } => color,
     }
-}
-
-/// Text that reads on `fill`: near black on a light canvas, near white on a dark one.
-fn ink_on(fill: Fill) -> Color32 {
-    let color = top_color(fill);
-    let luminance = (0.2126 * f32::from(color.r())
-        + 0.7152 * f32::from(color.g())
-        + 0.0722 * f32::from(color.b()))
-        / 255.0;
-    if luminance > 0.55 {
-        Color32::from_rgb(0x14, 0x17, 0x1c)
-    } else {
-        Color32::from_rgb(0xf4, 0xf6, 0xf8)
-    }
-}
-
-/// A picture in a circle: `image` loaded as a texture of the painter's context.
-fn paint_round_image(
-    painter: &Painter,
-    rect: Rect,
-    name: &str,
-    image: &Arc<ColorImage>,
-    tint: Color32,
-) {
-    let texture = painter.ctx().load_texture(
-        name,
-        egui::ImageData::Color(Arc::clone(image)),
-        TextureOptions::LINEAR,
-    );
-    painter.add(
-        epaint::RectShape::filled(rect, CornerRadius::same((rect.width() / 2.0) as u8), tint)
-            .with_texture(texture.id(), Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0))),
-    );
 }
 
 /// What the DegenView mark shows: the icon and the name, the icon alone, or nothing.
@@ -171,17 +124,20 @@ pub fn paint_header(
         chart.title(),
         (height * TITLE_SHARE).max(12.0),
         BOLD,
-        ink_on(style.fill),
+        ink_on(top_color(style.fill)),
         room,
     );
     let subline = kit::galley_on(
         painter,
         &format!(
             "{} · {}",
-            chart
-                .source()
-                .chart_feed_label(chart.symbol(), chart.timeframe(), chart.session())
-                .to_uppercase(),
+            labels::chart_feed(
+                chart.source(),
+                chart.symbol(),
+                chart.timeframe(),
+                chart.session()
+            )
+            .to_uppercase(),
             chart.timeframe().label()
         ),
         (height * SUBLINE_SHARE).max(9.0),
@@ -213,7 +169,7 @@ fn paint_mark(painter: &Painter, rect: Rect, from: f32, style: &CanvasStyle) {
         "DegenView",
         diameter * WORDMARK_SHARE,
         SEMIBOLD,
-        ink_on(style.fill).gamma_multiply(MARK_OPACITY),
+        ink_on(top_color(style.fill)).gamma_multiply(MARK_OPACITY),
         f32::INFINITY,
     );
     let gap = diameter * MARK_GAP_SHARE;
@@ -230,11 +186,10 @@ fn paint_mark(painter: &Painter, rect: Rect, from: f32, style: &CanvasStyle) {
     }
     let left = rect.max.x - if kind == Mark::Full { full } else { diameter };
     let icon = Rect::from_min_size(pos2(left, rect.min.y), vec2(diameter, diameter));
-    paint_round_image(
+    paint_round_texture(
         painter,
         icon,
-        "studio-mark",
-        app_icon(),
+        icon_texture(painter.ctx()),
         Color32::WHITE.gamma_multiply(MARK_OPACITY),
     );
     if kind == Mark::Full {

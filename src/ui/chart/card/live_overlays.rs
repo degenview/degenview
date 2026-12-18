@@ -29,9 +29,13 @@ pub(super) struct LiveOverlays<'a> {
     pub paper: (Vec<PaperOverlayAction>, Option<MarkerMenu>),
     pub live: Vec<crate::ui::broker::chart_trading::BrokerOverlayAction>,
     pub navigation: Option<buttons::NavAction>,
-    pub scale_mode: Option<PriceScaleMode>,
+    pub scale_pick: Option<ScalePick>,
     pub session: Option<SessionMode>,
     pub overlay_action: Option<indicator_action::Action>,
+    /// What a click on an indicator asked for: to select it, or to take it off.
+    pub indicator_clicked: Option<indicator_action::Action>,
+    /// The source lifted to the front under the pointer.
+    pub raised: Option<Source>,
     pub on_overlay_card: bool,
     pub events: events::PointerOutcome,
     /// Whether a press on an event marker is the marker's this frame.
@@ -93,6 +97,32 @@ impl Overlays for LiveOverlays<'_> {
 
     fn pointer(&self) -> Option<Pos2> {
         self.response.hover_pos()
+    }
+
+    fn selected_indicator(&self) -> Option<IndicatorKey> {
+        self.card.selected_indicator()
+    }
+
+    fn raised(&mut self, stack: &Stack, painter: &egui::Painter, plot: Rect) -> Option<Source> {
+        self.raised = match self.card.raising {
+            Raising::Off => None,
+            Raising::Held => self.card.raised,
+            Raising::At(at) if plot.contains(at) => stack.under(painter, at, self.card.raised),
+            Raising::At(_) => None,
+        };
+        self.raised
+    }
+
+    fn indicator_click(&self) -> Option<(Pos2, Click)> {
+        self.card.indicator_click
+    }
+
+    fn clicked_indicator(&mut self, key: IndicatorKey, click: Click) {
+        self.indicator_clicked = Some(match (click, key) {
+            (Click::Select, key) => indicator_action::Action::Select(key),
+            (Click::Remove, IndicatorKey::BuiltIn(kind)) => indicator_action::Action::Remove(kind),
+            (Click::Remove, IndicatorKey::Script(id)) => indicator_action::Action::RemoveScript(id),
+        });
     }
 
     fn pine_tooltip(&mut self, target: &HoverTarget) {
@@ -193,15 +223,37 @@ impl Overlays for LiveOverlays<'_> {
             .card
             .live
             .show_markers(self.ui, self.card.below_header(plot), scale);
+        // The foot of the lowest pane, as the DegenView mark's: above the event markers when it
+        // is the price chart's.
+        let foot = layout.foot(events::strip_height(markers));
+        // What the frame wrote in the plot's corners: the scripts' tables and the DegenView mark,
+        // which the navigation group keeps clear of.
+        let taken: Vec<Rect> = written
+            .tables
+            .iter()
+            .copied()
+            .chain(written.brand_mark)
+            .collect();
         if !self.replay.selecting
             && let Some(action) = buttons::navigation(
                 self.ui,
                 egui::Id::unique(("nav-buttons", self.chart_id)),
-                // Above the event markers, so neither covers the other.
-                plot.with_max_y(plot.bottom() - events::strip_height(markers)),
-                written.tables,
+                foot,
+                &taken,
                 &layout.style,
                 self.chart_hovered,
+            )
+        {
+            self.navigation = Some(action);
+        }
+        if !self.replay.selecting
+            && let Some(action) = buttons::latest(
+                self.ui,
+                egui::Id::unique(("latest-button", self.chart_id)),
+                foot,
+                written.tables,
+                &layout.style,
+                self.card.latest_is_away(),
             )
         {
             self.navigation = Some(action);
@@ -256,12 +308,13 @@ impl Overlays for LiveOverlays<'_> {
             }
             let state = scale_menu::ScaleButton {
                 mode: scale.mode,
+                inverted: scale.inverted,
                 logarithmic_drawn: scale.logarithmic,
             };
-            if let Some(mode) =
+            if let Some(pick) =
                 scale_menu::show(self.ui, scale_menu::id(self.chart_id), cell, &state)
             {
-                self.scale_mode = Some(mode);
+                self.scale_pick = Some(pick);
             }
         }
     }

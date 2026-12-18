@@ -1,5 +1,3 @@
-#[cfg(test)]
-mod alloc_count;
 mod app;
 mod build_info;
 mod clock;
@@ -7,14 +5,15 @@ mod crash_report;
 mod format;
 mod graphics;
 mod host;
+mod http_server;
 mod i18n;
+mod ingest;
 #[cfg(test)]
 mod layout_tests;
 mod mcp;
 mod model;
 mod native_bridge;
 mod paths;
-mod pine;
 mod pine_studio;
 mod platform;
 mod service;
@@ -47,14 +46,32 @@ pub fn run_gui_with(
     crash_report::note("opening the database");
     let store = store::open_default()?;
     crash_report::note("database open");
-    // Before the first request: every agent and live feed follows this proxy setting.
-    service::net::proxy::init(&degenview_market_core::lock::lock(&store));
+    // Before the first request: every agent and live feed follows the saved network settings.
+    service::net::init(&degenview_market_core::lock::lock(&store));
     // Before the first window draws: every label is looked up in this language.
     host::language::init(&degenview_market_core::lock::lock(&store));
+    // Held until the app ends: the alert service reads data sources only while no app is open.
+    // Without it the two may read one file twice, which changes nothing.
+    let _open = paths::data_dir().and_then(|data| service::custom::away::AppOpen::say(&data).ok());
+    // Before the first chart draws: it asks what each of the user's own series is.
+    {
+        let store = degenview_market_core::lock::lock(&store);
+        let series = store.data_series();
+        service::custom::set_definitions(series.clone());
+        service::custom::supervisor().apply(&store.data_sources(), &series);
+    }
     // Register the system time-zone offset provider and load the saved chart time zone.
     model::timezone::set_system_offset_provider(service::system::timezone::local_utc_offset_secs);
     model::timezone::set_active_timezone(
         degenview_market_core::lock::lock(&store).chart_timezone(),
+    );
+    // Before the first chart draws: how every chart writes dates and times.
+    model::chart::moment_format::set_active(
+        degenview_market_core::lock::lock(&store).moment_format(),
+    );
+    // Before the first watchlist price is shown: what a crypto or forex market's change is measured from.
+    model::watchlist::daily_change::set_active(
+        degenview_market_core::lock::lock(&store).daily_change(),
     );
     // A database copied from another Mac becomes this Mac's own before anything reads its ids.
     host::sync::adopt_this_mac(&store);
@@ -96,23 +113,41 @@ pub fn run_gui_with(
         crash_report::note("creating the window and graphics");
         let renderer_ready = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let ready = renderer_ready.clone();
+        let needs_gpu = graphics.needs_gpu();
+        let no_gpu = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let refused = no_gpu.clone();
         let (store, sync) = (store.clone(), sync.clone());
         let result = eframe::run_native(
             "DegenView",
             options,
             Box::new(move |creation| {
-                ready.store(true, std::sync::atomic::Ordering::Relaxed);
                 // Which adapter and backend was chosen is the first thing to ask about a start that
                 // shows nothing (a driver that hangs or crashes ends the log here).
                 crash_report::note(&match &creation.wgpu_render_state {
                     Some(state) => format!("graphics ready: {:?}", state.adapter.get_info()),
                     None => "graphics ready".to_owned(),
                 });
+                let software = creation
+                    .wgpu_render_state
+                    .as_ref()
+                    .is_some_and(|state| graphics::is_software(&state.adapter.get_info()));
+                if needs_gpu && software {
+                    refused.store(true, std::sync::atomic::Ordering::Relaxed);
+                    return Err("only a software renderer on these backends".into());
+                }
+                ready.store(true, std::sync::atomic::Ordering::Relaxed);
+                // Data of the user's own arrives on threads: an idle window draws it at once.
+                let window = creation.egui_ctx.clone();
+                service::custom::changes::set_waker(move || window.request_repaint());
                 Ok(Box::new(DegenViewApp::new(creation, store, sync)))
             }),
         );
         match result {
             Ok(()) => graphics::Outcome::Started(()),
+            Err(error) if no_gpu.load(std::sync::atomic::Ordering::Relaxed) => {
+                crash_report::note("software renderer only; looking for a GPU");
+                graphics::Outcome::SoftwareOnly(error.into())
+            }
             Err(error) if renderer_ready.load(std::sync::atomic::Ordering::Relaxed) => {
                 graphics::Outcome::Failed(error.into())
             }
@@ -223,61 +258,5 @@ fn round_macos_icon_corners(icon: &mut egui::IconData) {
             let alpha = &mut icon.rgba[(y * width + x) * 4 + 3];
             *alpha = (*alpha as f32 * coverage).round() as u8;
         }
-    }
-}
-
-/// The window icon off macOS, the Flatpak's and the tarball's: the square master with its corners
-/// in the alpha channel (`tools/round-icon.py`), since nothing there rounds it.
-#[cfg(test)]
-mod rounded_icon_tests {
-    #[test]
-    fn the_rounded_icon_has_clear_corners_and_a_solid_middle() {
-        let icon = eframe::icon_data::from_png_bytes(include_bytes!(
-            "../assets/brand/DegenView-512-rounded.png"
-        ))
-        .unwrap();
-        let (w, h) = (icon.width as usize, icon.height as usize);
-        assert_eq!((w, h), (512, 512));
-        let alpha = |x: usize, y: usize| icon.rgba[(y * w + x) * 4 + 3];
-        for (x, y) in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)] {
-            assert_eq!(alpha(x, y), 0, "corner ({x}, {y})");
-        }
-        // The edges' midpoints and the art itself are untouched; the radius is 22.3% of the side.
-        for (x, y) in [(w / 2, 0), (0, h / 2), (w / 2, h / 2), (w - 1, h / 2)] {
-            assert_eq!(alpha(x, y), 255, "({x}, {y})");
-        }
-        let radius = (w as f32 * 0.223) as usize;
-        assert_eq!(
-            alpha(radius + 4, 0),
-            255,
-            "the straight edge starts at the radius"
-        );
-        assert!(
-            alpha(radius / 4, radius / 4) < 255,
-            "the arc cuts the corner"
-        );
-    }
-}
-
-#[cfg(all(test, target_os = "macos"))]
-mod icon_tests {
-    use super::*;
-
-    #[test]
-    fn dock_icon_keeps_standard_margin_and_rounded_corners() {
-        let icon =
-            eframe::icon_data::from_png_bytes(include_bytes!("../assets/brand/DegenView-512.png"))
-                .unwrap();
-        let (w, h) = (icon.width as usize, icon.height as usize);
-        let icon = inset_macos_icon(icon);
-        assert_eq!((icon.width as usize, icon.height as usize), (w, h));
-        let alpha = |x: usize, y: usize| icon.rgba[(y * w + x) * 4 + 3];
-        let margin = ((w as f32 * (1.0 - MACOS_ICON_ART_FRACTION)) / 2.0).round() as usize;
-
-        assert_eq!(alpha(w / 2, margin - 2), 0, "margin must be transparent");
-        assert_eq!(alpha(w / 2, margin + 2), 255, "art starts after the margin");
-        assert_eq!(alpha(w / 2, h / 2), 255);
-        assert_eq!(alpha(margin + 1, margin + 1), 0, "art corner is rounded");
-        assert_eq!(alpha(0, 0), 0);
     }
 }

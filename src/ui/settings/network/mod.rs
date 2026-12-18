@@ -1,12 +1,19 @@
 //! Settings ▸ Network: whether DegenView follows the system's proxy, uses one typed here, or
-//! connects directly. The choices are the local `net.proxy` setting and save as they are typed
-//! (`Autosave`); the proxy's password goes to the secure storage through the host. Every rule
-//! (what may be saved, what the status line says) is a plain method tested without a window.
+//! connects directly, and, below, how it looks host names up (`dns`). The choices are the local
+//! `net.proxy` and `net.doh` settings and save as they are typed (`Autosave`); the proxy's
+//! password goes to the secure storage through the host. Every rule (what may be saved, what the
+//! status line says) is a plain method tested without a window.
+
+mod dns;
+
+pub use dns::DnsCheck;
 
 use crate::i18n::tr;
 use crate::service::keychain::proxy_password::ProxyPasswordStore;
+use crate::service::net::dns::DohConfig;
 use crate::service::net::proxy::{
-    Active, PasswordChange, Protocol, ProxyConfig, ProxyMode, Source, Status,
+    Active, BypassError, PasswordChange, Protocol, ProxyConfig, ProxyError, ProxyMode,
+    ProxyProblem, Source, Status,
 };
 use crate::ui::icons::Icon;
 use crate::ui::kit::{Autosave, Tone, destructive_button, field};
@@ -18,17 +25,24 @@ use eframe::egui;
 /// What the page asks the host to do.
 #[derive(Clone, Debug, PartialEq)]
 pub enum NetworkAction {
-    Save {
+    SaveProxy {
         config: ProxyConfig,
         password: PasswordChange,
     },
+    SaveDns(DohConfig),
+    /// Try the DNS server of this setting.
+    CheckDns(DohConfig),
 }
 
 pub struct NetworkInput<'a> {
     /// The saved setting.
     pub config: &'a ProxyConfig,
+    /// The saved DNS-over-HTTPS setting.
+    pub doh: &'a DohConfig,
     /// The proxy now in force.
     pub status: &'a Status,
+    /// The latest try of a DNS server.
+    pub dns_check: Option<&'a DnsCheck>,
 }
 
 #[derive(Default)]
@@ -38,6 +52,7 @@ pub struct NetworkState {
     seen: ProxyConfig,
     /// The setting being edited, saved as it is typed.
     draft: ProxyConfig,
+    dns: dns::DnsDraft,
     port_text: String,
     password_input: String,
     removing_password: bool,
@@ -83,7 +98,7 @@ impl NetworkState {
         self.current()
             .validate()
             .err()
-            .map(|error| error.to_string())
+            .map(|error| proxy_problem(&error))
     }
 
     /// Manual, and neither host nor port typed: the fields are waiting, not wrong.
@@ -123,7 +138,7 @@ impl NetworkState {
         };
         self.password_input.clear();
         self.removing_password = false;
-        Some(NetworkAction::Save { config, password })
+        Some(NetworkAction::SaveProxy { config, password })
     }
 }
 
@@ -182,6 +197,7 @@ pub fn body(
     actions: &mut Vec<NetworkAction>,
 ) {
     state.load(input.config);
+    state.dns.load(input.doh);
     let (text, tone) = badge(input.status);
     kit::status_badge(ui, &text, tone);
     ui.add_space(18.0);
@@ -239,7 +255,7 @@ pub fn body(
         status_message(ui, &problem, true);
         ui.add_space(8.0);
     } else if let Some(problem) = input.status.problem {
-        status_message(ui, &problem.to_string(), true);
+        status_message(ui, &in_force_problem(problem), true);
         ui.add_space(8.0);
     } else if let Some(status) = &state.status {
         status_message(ui, &status.text(), status.is_error);
@@ -262,6 +278,41 @@ pub fn body(
         )),
         None,
     );
+    // Below everything about the proxy: its own setting, saved on its own.
+    ui.add_space(18.0);
+    state.dns.show(ui, input, actions);
+}
+
+/// What the page says about a manual proxy that cannot be saved.
+fn proxy_problem(error: &ProxyError) -> String {
+    match error {
+        ProxyError::MissingHost => tr!("Enter the proxy's host name or address.").to_owned(),
+        ProxyError::BadHost(host) => tr!(
+            "\"{host}\" is not a host name or address. Leave out http:// and the path.",
+            host = host
+        ),
+        ProxyError::MissingPort => tr!("Enter the proxy's port.").to_owned(),
+        ProxyError::NoProxy(error) => bypass_problem(error),
+    }
+}
+
+/// What the page says about a list of hosts, the proxy's or the DNS setting's.
+fn bypass_problem(error: &BypassError) -> String {
+    match error {
+        BypassError::Range(range) => tr!(
+            "Address ranges such as {range} are not supported; list the hosts or a prefix like 10.1.*",
+            range = range
+        ),
+    }
+}
+
+/// What the page says when the proxy in force is not the one asked for.
+fn in_force_problem(problem: ProxyProblem) -> String {
+    match problem {
+        ProxyProblem::Unusable => {
+            tr!("This proxy server cannot be used, so connections go directly.").to_owned()
+        }
+    }
 }
 
 fn manual_server(ui: &mut egui::Ui, state: &mut NetworkState) {

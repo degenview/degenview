@@ -11,6 +11,7 @@
 //! The forex trading day, which rolls over at 17:00 New York on the same clock, is [`forex`].
 
 pub mod forex;
+mod toronto;
 
 use crate::calendar::{civil_from_days, days_from_civil};
 use crate::market::bucket::Grid;
@@ -231,6 +232,58 @@ pub fn is_early_close(day: i64) -> bool {
         (7, 3) | (12, 24) => weekday(day) < FRIDAY,
         (11, _) => day == nth_weekday(year, 11, THURSDAY, 4) + 1,
         _ => false,
+    }
+}
+
+/// Whose days off and half days a session keeps. Every one of them runs on the New York clock,
+/// which is Toronto's too.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub enum Exchanges {
+    /// The US exchanges: [`is_holiday`] and [`is_early_close`].
+    #[default]
+    UnitedStates,
+    /// The Toronto Stock Exchange and the TSX Venture Exchange.
+    Toronto,
+}
+
+impl Exchanges {
+    /// Every day shut for a holiday, in order, as days since the epoch.
+    pub fn holidays(self) -> &'static [i64] {
+        match self {
+            Self::UnitedStates => holidays(),
+            Self::Toronto => toronto::holidays(),
+        }
+    }
+
+    /// Every half day, in order, as days since the epoch.
+    pub fn early_closes(self) -> &'static [i64] {
+        match self {
+            Self::UnitedStates => early_closes(),
+            Self::Toronto => toronto::early_closes(),
+        }
+    }
+
+    pub fn is_holiday(self, day: i64) -> bool {
+        self.holidays().binary_search(&day).is_ok()
+    }
+
+    pub fn is_trading_day(self, day: i64) -> bool {
+        is_weekday(day) && !self.is_holiday(day)
+    }
+
+    pub fn is_early_close(self, day: i64) -> bool {
+        self.early_closes().binary_search(&day).is_ok()
+    }
+
+    /// The instant the session of `day` closes (16:00, or 13:00 on a half day), in UTC
+    /// milliseconds.
+    pub fn close_ms(self, day: i64) -> i64 {
+        let close = if self.is_early_close(day) {
+            EARLY_CLOSE_MS
+        } else {
+            CLOSE_MS
+        };
+        local_instant(day, close)
     }
 }
 

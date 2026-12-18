@@ -32,6 +32,8 @@ pub enum PortfolioCurrency {
     Gbp,
     Jpy,
     Chf,
+    Cad,
+    Vnd,
     Btc,
 }
 
@@ -42,16 +44,27 @@ impl PortfolioCurrency {
         let quote = quote.map(str::to_uppercase);
         match quote.as_deref() {
             Some("USDT" | "USDC") => Self::Usd,
-            Some("EUR") => Self::Eur,
-            Some("GBP") => Self::Gbp,
-            Some("JPY") => Self::Jpy,
-            Some("CHF") => Self::Chf,
-            Some("BTC") => Self::Btc,
-            _ => Self::Usd,
+            Some(code) => Self::of_code(code).unwrap_or_default(),
+            None => Self::Usd,
         }
     }
 
-    /// The currency's sign, for badges: `$`, `€`, `£`, `¥`, `Fr`, `₿`.
+    /// The currency written `code`, `None` for one this app can't convert.
+    pub fn of_code(code: &str) -> Option<Self> {
+        Some(match code {
+            "USD" => Self::Usd,
+            "EUR" => Self::Eur,
+            "GBP" => Self::Gbp,
+            "JPY" => Self::Jpy,
+            "CHF" => Self::Chf,
+            "CAD" => Self::Cad,
+            "VND" => Self::Vnd,
+            "BTC" => Self::Btc,
+            _ => return None,
+        })
+    }
+
+    /// The currency's sign, for badges: `$`, `€`, `£`, `¥`, `Fr`, `C$`, `₫`, `₿`.
     pub fn glyph(self) -> &'static str {
         match self {
             Self::Usd => "$",
@@ -59,6 +72,8 @@ impl PortfolioCurrency {
             Self::Gbp => "£",
             Self::Jpy => "¥",
             Self::Chf => "Fr",
+            Self::Cad => "C$",
+            Self::Vnd => "₫",
             Self::Btc => "₿",
         }
     }
@@ -70,6 +85,8 @@ impl PortfolioCurrency {
             Self::Gbp => crate::i18n::tr!("British Pound"),
             Self::Jpy => crate::i18n::tr!("Japanese Yen"),
             Self::Chf => crate::i18n::tr!("Swiss Franc"),
+            Self::Cad => crate::i18n::tr!("Canadian Dollar"),
+            Self::Vnd => crate::i18n::tr!("Vietnamese Dong"),
             Self::Btc => crate::i18n::tr!("Bitcoin"),
         }
     }
@@ -173,10 +190,20 @@ impl PortfolioAsset {
 
 /// Whether a portfolio can hold the market `symbol` names on `source`: a perpetual is a contract,
 /// an index a number, a future or a currency pair a rate to trade and an option a right on a hundred
-/// shares that expires, none an asset to own.
+/// shares that expires, none an asset to own. A source with no tradable price (a formula's
+/// arithmetic, a whole market's cap, the user's own data series) names nothing to own either. Nor can it hold a listing priced
+/// in a currency it cannot convert, which it would value as dollars.
 pub fn holdable(source: DataSource, symbol: &str) -> bool {
-    InstrumentId::new(source, symbol).market() == Market::Spot
+    // A share is priced in its listing's currency (a Paris fund in euros, a Vietcap share in
+    // dong): one the portfolio cannot convert would be valued as dollars. Crypto quotes keep
+    // their own fallback (`PortfolioCurrency::from_quote_symbol`).
+    let converts = !source.is_stock(symbol)
+        || PortfolioCurrency::of_code(&source.price_currency(symbol)).is_some();
+    converts
+        && source.has_tradable_price()
+        && InstrumentId::new(source, symbol).market() == Market::Spot
         && source.index(symbol).is_none()
+        && !source.is_vci_index(symbol)
         && source.contract(symbol).is_none()
         && source.option(symbol).is_none()
 }
@@ -434,10 +461,58 @@ pub fn unique_copy_name(base: &str, existing: &[String]) -> String {
 mod tests {
     use super::*;
 
+    /// A listing whose currency a portfolio cannot convert would be refused here: a new suffix in
+    /// `yahoo_listing` needs its currency in [`PortfolioCurrency`].
+    #[test]
+    fn every_listing_outside_the_us_can_be_held() {
+        for symbol in [
+            "AIR.PA", "SAP.DE", "ASML.AS", "ENI.MI", "SAN.MC", "ABI.BR", "OMV.VI", "NESN.SW",
+            "RY.TO", "DLR-U.TO", "ABC.V",
+        ] {
+            assert!(holdable(DataSource::Yahoo, symbol), "{symbol}");
+        }
+    }
+
+    /// Dong is a `PortfolioCurrency` now, so a Vietcap share converts instead of being valued
+    /// as dollars; its indices remain numbers, not assets.
+    #[test]
+    fn a_vietcap_share_is_holdable_but_its_indices_are_not() {
+        assert!(holdable(DataSource::Vci, "FPT"));
+        assert_eq!(
+            DataSource::Vci.price_currency("FPT"),
+            PortfolioCurrency::Vnd.code()
+        );
+        for index in degenview_market_core::market::grammar::vci::INDICES {
+            assert!(!holdable(DataSource::Vci, index), "{index}");
+        }
+    }
+
+    /// Roubles are no `PortfolioCurrency` either: a share of the Moscow Exchange would be valued as
+    /// dollars (276 USD for one SBER share).
+    #[test]
+    fn a_moscow_exchange_share_is_not_an_asset_a_portfolio_holds() {
+        assert!(!holdable(DataSource::Moex, "SBER"));
+    }
+
+    /// Riyals are no `PortfolioCurrency` either: a share of the Saudi Exchange would be valued as
+    /// dollars (26 USD for an Aramco share that costs 26 riyals, about 7 dollars).
+    #[test]
+    fn a_saudi_share_is_not_an_asset_a_portfolio_holds() {
+        assert!(!holdable(DataSource::Yahoo, "2222.SR"));
+    }
+
     #[test]
     fn an_option_is_not_an_asset_a_portfolio_holds() {
         assert!(holdable(DataSource::Yahoo, "AAPL"));
         assert!(!holdable(DataSource::Yahoo, "AAPL261218C00200000"));
+    }
+
+    #[test]
+    fn a_formula_is_not_an_asset_a_portfolio_holds() {
+        assert!(holdable(DataSource::Binance, "BTCUSDT"));
+        for formula in ["BINANCE:SHIBUSDT/BINANCE:BTCUSDT", "BINANCE:BTCUSDT-48796"] {
+            assert!(!holdable(DataSource::Formula, formula), "{formula}");
+        }
     }
 
     #[test]
@@ -474,6 +549,10 @@ mod tests {
         assert_eq!(
             PortfolioCurrency::from_quote_symbol(Some("EUR")),
             PortfolioCurrency::Eur
+        );
+        assert_eq!(
+            PortfolioCurrency::from_quote_symbol(Some("VND")),
+            PortfolioCurrency::Vnd
         );
         assert_eq!(
             PortfolioCurrency::from_quote_symbol(Some("TRY")),

@@ -6,7 +6,10 @@
 //! the price axis stretches the price range, the time axis stretches the bars, and a script pane
 //! pans through time with the main chart.
 
+mod motion;
 mod wheel;
+
+pub(super) use motion::WheelZoom;
 
 use std::sync::Arc;
 
@@ -109,6 +112,8 @@ pub(super) struct Navigation<'a> {
     /// The height the price scale spans: the plot's, less the part the header covers.
     pub scale_height: f32,
     pub logarithmic: bool,
+    /// Whether prices grow downward: dragging the chart up then moves toward lower prices.
+    pub inverted: bool,
     /// Whether a drawing gesture owns the drag.
     pub drawing_claims: bool,
     /// A click on the chart answers a script's point.
@@ -200,6 +205,9 @@ impl ChartCard {
                 self.arrivals += arrived as u64;
                 if !self.viewport.horizontal.shows_newest(self.reserved_slots()) {
                     self.viewport.horizontal.right_offset += arrived;
+                    if let Some(zoom) = self.wheel_zoom.as_mut() {
+                        zoom.arrived(arrived);
+                    }
                     if let Some(active) = self.gesture.as_mut() {
                         active.arrived(arrived);
                     }
@@ -243,8 +251,9 @@ impl ChartCard {
                 nav.bar_axis(),
             );
         }
-        // Each wheel event is a step of its own, applied at once: egui's smoothed delta would
-        // spread a notch over several frames and lose where one ends and the next begins.
+        // Keep raw notches separate for the speed and clamp rules. Only the transition to
+        // their combined destination is smoothed.
+        let before = self.viewport.horizontal;
         for step in wheel {
             match pointer.filter(|_| on_price_axis) {
                 Some(point) => {
@@ -263,8 +272,12 @@ impl ChartCard {
                 }
             }
         }
+        if self.viewport.horizontal != before && ui.style().animation_time > 0.0 {
+            self.start_wheel_zoom(ui, nav, before);
+        }
         // A pinch spreading the fingers (above 1) shows fewer bars.
         if pinch.is_finite() && pinch > 0.0 && pinch != 1.0 {
+            self.wheel_zoom = None;
             let factor = f64::from((1.0 / pinch).clamp(0.5, 2.0));
             if on_price_axis {
                 self.stretch_prices(factor, nav);
@@ -342,7 +355,13 @@ impl ChartCard {
         };
         match &mut active.kind {
             Kind::Pan { drag, vertical } => {
-                let dy = if *vertical { dy } else { 0.0 };
+                // Dragged content follows the pointer: on an inverted scale a drag down shows
+                // lower prices, not higher.
+                let dy = match (*vertical, nav.inverted) {
+                    (false, _) => 0.0,
+                    (true, false) => dy,
+                    (true, true) => -dy,
+                };
                 drag.update(
                     &mut self.viewport,
                     (dx, dy),
@@ -403,7 +422,9 @@ impl ChartCard {
                     Region::Plot | Region::Pane if nav.picking => Some(CursorIcon::PointingHand),
                     // A drawing or its tool chose a cursor already: it keeps it.
                     Region::Plot | Region::Pane
-                        if ui.ctx().output(|output| output.cursor_icon) == CursorIcon::Default =>
+                        if !self.layer.is_over_drawing()
+                            && ui.ctx().output(|output| output.cursor_icon)
+                                == CursorIcon::Default =>
                     {
                         plot_pointer(self.cursor.caps().pointer)
                     }
@@ -462,6 +483,7 @@ impl ChartCard {
                 }
             }
             NavAction::Reset => self.reset_view(),
+            NavAction::ScrollToLatest => self.scroll_to_latest(),
         }
         self.viewport.horizontal.clamp(axis);
     }

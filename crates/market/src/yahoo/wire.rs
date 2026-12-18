@@ -3,6 +3,7 @@
 
 use crate::error::{ErrorKind, ProviderError, Statuses};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::yahoo_listing::{self, Region};
 use degenview_market_core::market::{contract, index, option};
 use serde_json::Value;
 
@@ -23,7 +24,7 @@ const US_EXCHANGES: [&str; 9] = [
 /// Whether the market Yahoo describes as `symbol`'s is one this venue charts: one of the indices
 /// of [`index`], which must say it is an index in dollars, one of the futures and currency pairs of
 /// [`contract`], which must say it is that kind of market in its own currency, an option contract
-/// ([`option`]) in dollars, else a US stock or ETF.
+/// ([`option`]) in dollars, else a US stock or a supported listing abroad.
 pub(super) fn is_charted(
     symbol: &str,
     exchange: Option<&str>,
@@ -37,7 +38,7 @@ pub(super) fn is_charted(
     } else if option::parse(symbol).is_some() {
         kind == Some("OPTION") && currency == Some("USD")
     } else {
-        is_us_stock(exchange, kind, currency)
+        is_us_stock(exchange, kind, currency) || is_listed_abroad(symbol, kind, currency)
     }
 }
 
@@ -54,6 +55,18 @@ pub(super) fn is_us_stock(
     matches!(kind, Some("EQUITY" | "ETF"))
         && exchange.is_some_and(|code| US_EXCHANGES.contains(&code))
         && currency == Some("USD")
+}
+
+/// A listing outside the US is accepted only when its Yahoo suffix is supported ([`yahoo_listing`]:
+/// shares and ETFs in Toronto, ETFs in Europe) and any reported currency agrees with it.
+pub(super) fn is_listed_abroad(symbol: &str, kind: Option<&str>, currency: Option<&str>) -> bool {
+    yahoo_listing::find(symbol).is_some_and(|listing| {
+        let charted = match listing.region {
+            Region::Europe => kind == Some("ETF"),
+            Region::Canada | Region::Saudi => matches!(kind, Some("EQUITY" | "ETF")),
+        };
+        charted && currency.is_none_or(|reported| reported.eq_ignore_ascii_case(listing.currency))
+    })
 }
 
 /// The exchange as TradingView's legend names it ("NASDAQ"), from Yahoo's code. Arca and NYSE
@@ -155,6 +168,29 @@ mod tests {
             assert_eq!(exchange_name(code), name);
         }
         assert!(!is_us_stock(Some("MEX"), Some("EQUITY"), Some("USD")));
+    }
+
+    #[test]
+    fn only_a_supported_foreign_etf_with_its_suffix_currency_is_charted() {
+        assert!(is_charted("DCAM.PA", Some("PAR"), Some("ETF"), Some("EUR")));
+        assert!(!is_charted(
+            "DCAM.PA",
+            Some("PAR"),
+            Some("EQUITY"),
+            Some("EUR")
+        ));
+        assert!(!is_charted(
+            "DCAM.PA",
+            Some("PAR"),
+            Some("ETF"),
+            Some("USD")
+        ));
+        assert!(!is_charted(
+            "UNKN.XY",
+            Some("XXX"),
+            Some("ETF"),
+            Some("EUR")
+        ));
     }
 
     #[test]

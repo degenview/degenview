@@ -3,12 +3,14 @@
 
 use crate::service;
 use crate::service::live::LiveFeed;
+use crate::service::live::trades::{self, Want, Wants};
 use crate::workspace::ChartWorkspace;
 use crate::workspace::chart::Chart;
 use degenview_market_core::market;
 use degenview_market_core::market::live::LiveMark;
-use degenview_market_core::{InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
+use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
 use eframe::egui;
+use std::collections::HashMap;
 use std::time::Instant;
 
 impl ChartWorkspace {
@@ -19,6 +21,7 @@ impl ChartWorkspace {
         let shared = self.shared_timeframe;
         for chart in &mut self.charts {
             let timeframe = chart.timeframe_in(shared);
+            chart.mark_stale(crate::clock::now_ms());
             chart.receive_fetch(timeframe);
             chart.receive_older(timeframe);
             let cut = self.replay.cut_for(chart, shared);
@@ -30,6 +33,13 @@ impl ChartWorkspace {
         self.tick_link_probation(ctx);
         self.tick_overlays(ctx);
         self.update_live_feeds(ctx);
+        self.update_trade_feeds(ctx);
+        self.apply_trades();
+        let now = Instant::now();
+        for chart in &mut self.charts {
+            let timeframe = chart.timeframe_in(shared);
+            chart.publish_series(timeframe, now);
+        }
     }
 
     fn update_live_feeds(&mut self, ctx: &egui::Context) {
@@ -53,22 +63,42 @@ impl ChartWorkspace {
                 .get(&key)
                 .is_some_and(|feed| feed.signature().0 == symbols);
             if !current {
-                self.live_feeds.remove(&key);
+                // The new feed is asked for before the old one is dropped: the markets they
+                // share keep their sockets, so they see no gap.
                 let feed = service::for_source(listing.source)
                     .candle_stream()
                     .and_then(|stream| {
                         LiveFeed::connect(stream, listing, symbols, base, ctx.into())
                     });
-                if let Some(feed) = feed {
-                    self.live_feeds.insert(key, feed);
+                match feed {
+                    Some(feed) => {
+                        self.live_feeds.insert(key, feed);
+                    }
+                    None => {
+                        self.live_feeds.remove(&key);
+                    }
                 }
             }
 
-            let (updates, partial) = self
+            let (updates, partial, gaps) = self
                 .live_feeds
                 .get(&key)
-                .map(|feed| (feed.inbox.drain(), feed.partial))
+                .map(|feed| (feed.inbox.drain(), feed.partial, feed.take_gaps()))
                 .unwrap_or_default();
+            if !gaps.is_empty() {
+                let shared = self.shared_timeframe;
+                for chart in &mut self.charts {
+                    if chart.source == listing.source
+                        && chart.venue_symbol().listing() == listing
+                        && gaps.contains(&listing.source.id_key(chart.venue_symbol().as_str()))
+                        && listing
+                            .plan(chart.timeframe_in(shared))
+                            .is_some_and(|plan| plan.base() == base)
+                    {
+                        chart.series_gap_since_ms = Some(crate::clock::now_ms());
+                    }
+                }
+            }
             let now = Instant::now();
             for (symbol, kline) in updates {
                 if partial {
@@ -153,7 +183,7 @@ impl ChartWorkspace {
             let timeframe = chart.timeframe_in(shared);
             let grid = chart.grid();
             if market::live::extend_live(grid, timeframe, &mut chart.candles, seen).is_some() {
-                chart.note_arrival(timeframe, crate::clock::now_ms());
+                chart.note_live_arrival(timeframe, crate::clock::now_ms());
             }
         }
     }
@@ -177,9 +207,138 @@ impl ChartWorkspace {
                 kline.clone(),
             ) {
                 chart.live = Some(LiveMark::new(open_time, now));
-                chart.note_arrival(timeframe, crate::clock::now_ms());
+                chart.note_live_arrival(timeframe, crate::clock::now_ms());
             }
         }
+    }
+
+    /// Says which markets the charts want trades of: each source's shared trade socket
+    /// (`service::live::trades`) carries the union of every open chart's and every watchlist's, and
+    /// ends with its last reader. The focused chart is wanted before the others, as a plan that
+    /// carries few symbols cuts the last first. Called on every frame the workspace is drawn, and
+    /// only then: `TradeFeed::want` notes each call, and a workspace that stops calling it (a tab
+    /// that is not shown) has its charts ranked after those of the tabs that are.
+    fn update_trade_feeds(&mut self, ctx: &egui::Context) {
+        let shared = self.shared_timeframe;
+        let focused = self.resolved_focused_id();
+        let mut wants: HashMap<DataSource, Wants> = HashMap::new();
+        for chart in self
+            .charts
+            .iter()
+            .filter(|chart| chart.follows_trades(shared))
+        {
+            let want = if Some(chart.id) == focused {
+                Want::FocusedChart
+            } else {
+                Want::Chart
+            };
+            wants.entry(chart.source).or_default().push((
+                want,
+                InstrumentId::new(chart.source, chart.symbol.as_str()).venue_symbol(),
+            ));
+        }
+        self.trade_feeds
+            .retain(|source, _| wants.contains_key(source));
+        for (source, wants) in wants {
+            if !self.trade_feeds.contains_key(&source)
+                && let Some(feed) = trades::feed(source, ctx.into())
+            {
+                self.trade_feeds.insert(source, feed);
+            }
+            if let Some(feed) = self.trade_feeds.get(&source) {
+                feed.want(wants);
+            }
+        }
+    }
+
+    /// Extends the forming candle of each chart from the trades of its market, where the bar is one
+    /// the venue gives in real time: a stock's IEX bar inside its regular session, never Alpaca's
+    /// days, extended hours or options, whose SIP bars are delayed on a Basic account and stay
+    /// with the poll. A market whose connection broke may have missed trades, so its chart is
+    /// fetched again before its candles are trusted.
+    fn apply_trades(&mut self) {
+        let shared = self.shared_timeframe;
+        let now_ms = crate::clock::now_ms();
+        for (source, feed) in &self.trade_feeds {
+            let source = *source;
+            let gaps = feed.take_gaps();
+            if !gaps.is_empty() {
+                for chart in &mut self.charts {
+                    if chart.source == source
+                        && chart.follows_trades(shared)
+                        && gaps.contains(&source.id_key(chart.symbol.as_str()))
+                    {
+                        chart.series_gap_since_ms = Some(now_ms);
+                    }
+                }
+            }
+            for trade in feed.drain() {
+                let Some(at_ms) = trade.quote.timestamp_ms else {
+                    continue;
+                };
+                let price = trade.quote.price;
+                if !price.is_finite() || price <= 0.0 {
+                    continue;
+                }
+                let seen = Kline {
+                    open_time: at_ms,
+                    close_time: at_ms,
+                    open: price,
+                    high: price,
+                    low: price,
+                    close: price,
+                    volume: 0.0,
+                };
+                for chart in &mut self.charts {
+                    if chart.source != source
+                        || !chart.follows_trades(shared)
+                        || !source.same_id(
+                            &InstrumentId::new(source, chart.symbol.as_str()).canonical_symbol(),
+                            &trade.product_id,
+                        )
+                    {
+                        continue;
+                    }
+                    // A trade older than the newest drawn would roll the candle back, and so would
+                    // one the fetch now out was begun after: its answer holds the trade. A trade
+                    // of the same millisecond as the last is another trade (IEX stamps are cut
+                    // to the millisecond, and each trade is handed over once), so it counts.
+                    if chart.last_trade_ms.is_some_and(|drawn| at_ms < drawn)
+                        || at_ms <= chart.fetch_began_ms
+                    {
+                        continue;
+                    }
+                    chart.last_trade_ms = Some(at_ms);
+                    let timeframe = chart.timeframe_in(shared);
+                    if market::live::extend_live(chart.grid(), timeframe, &mut chart.candles, &seen)
+                        .is_some()
+                    {
+                        chart.note_arrival(timeframe, now_ms);
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl Chart {
+    /// Whether this chart takes its forming candle from its market's trades on a shared socket: a
+    /// stock whose bar is real time at its length (never an option, whose own quotes carry the
+    /// delay, nor a crypto source, which has a socket or poll of its own), on a source that has
+    /// such a socket and no candle stream to prefer.
+    fn follows_trades(&self, shared: Timeframe) -> bool {
+        if !self.is_market() || self.is_unlisted() || !self.source.is_stock(&self.symbol) {
+            return false;
+        }
+        let timeframe = self.timeframe_in(shared);
+        timeframe.is_intraday()
+            && self
+                .source
+                .bars_are_real_time(&self.symbol, timeframe, self.shown_session)
+            && !service::streams_candles(
+                InstrumentId::new(self.source, self.symbol.as_str()).listing(),
+            )
+            && service::streams_trades(self.source)
     }
 }
 
@@ -189,7 +348,8 @@ mod tests {
     use crate::workspace::chart::Chart;
     use crate::workspace::test_support::{candle, empty_workspace};
     use degenview_market::error::{ErrorKind, ProviderError};
-    use degenview_market_core::DataSource;
+    use degenview_market::venue::streams::StreamTick;
+    use degenview_market_core::market::quote::SourceQuote;
 
     /// A tab that is not on screen is never drawn; its data must arrive all the same.
     #[test]
@@ -684,6 +844,270 @@ mod tests {
         assert_eq!(
             workspace.charts[0].candles[0].volume, 14.0,
             "three minutes of 2 and the socket's 8"
+        );
+    }
+
+    /// A trade of `symbol` as the stock socket delivers it.
+    fn trade(symbol: &str, price: f64, at_ms: i64) -> StreamTick {
+        StreamTick {
+            source: DataSource::Alpaca,
+            product_id: symbol.to_owned(),
+            quote: SourceQuote {
+                price,
+                timestamp_ms: Some(at_ms),
+                ..SourceQuote::default()
+            },
+        }
+    }
+
+    /// The trade reaches the readers of the shared socket (the hub's thread does this on the real
+    /// connection), then the workspace applies what it was handed. Every test names a symbol of its
+    /// own: the hub is the app's one, and its readers hear every trade of their market.
+    fn trades_arrive(workspace: &mut ChartWorkspace, trade: StreamTick) {
+        workspace.update_trade_feeds(&egui::Context::default());
+        trades::inject(trade.source, trade);
+        workspace.apply_trades();
+    }
+
+    /// A moment inside a regular session (Monday 14 December 2026, 11:00:30 in New York), so what
+    /// a test of a stock chart finds does not depend on the hour it runs at: a trade outside the
+    /// session is never drawn.
+    fn session_now() -> i64 {
+        degenview_market_core::calendar::parse_iso8601("2026-12-14T16:00:30Z").unwrap()
+    }
+
+    /// A stock chart holding one candle of the bar the clock is in.
+    fn stock_chart(workspace: &mut ChartWorkspace, symbol: &str, timeframe: Timeframe) -> i64 {
+        workspace.shared_timeframe = timeframe;
+        let now = session_now();
+        let open = degenview_market_core::market::bucket::bucket_start_ms(timeframe, now);
+        let mut held = candle(open, 100.0);
+        held.open = 99.0;
+        held.high = 101.0;
+        held.low = 98.0;
+        held.volume = 1_234.0;
+        let id = workspace.charts.len() as u64 + 1;
+        let mut chart = Chart::blank(id, symbol, DataSource::Alpaca);
+        chart.candles = vec![held];
+        workspace.charts.push(chart);
+        now
+    }
+
+    #[test]
+    fn a_trade_extends_the_forming_minute_of_a_stock_no_watchlist_shows() {
+        // No quote book, no coordinator and no selected row: the chart reads the shared socket's
+        // trades itself.
+        let mut workspace = empty_workspace(1);
+        let now = stock_chart(&mut workspace, "TRDA", Timeframe::MINUTE_1);
+
+        trades_arrive(&mut workspace, trade("TRDA", 105.0, now));
+
+        let chart = &workspace.charts[0];
+        assert_eq!(chart.candles.len(), 1, "the trade is in the bar held");
+        let last = &chart.candles[0];
+        assert_eq!(
+            (last.open, last.high, last.low, last.close, last.volume),
+            (99.0, 105.0, 98.0, 105.0, 1_234.0),
+            "the trade moves the range and the close; REST keeps the open and the volume"
+        );
+        assert!(chart.last_data_ms.is_some_and(|at| at >= now));
+    }
+
+    #[test]
+    fn every_trade_since_the_last_frame_counts_not_only_the_newest() {
+        let mut workspace = empty_workspace(1);
+        let now = stock_chart(&mut workspace, "TRDB", Timeframe::MINUTE_1);
+        workspace.update_trade_feeds(&egui::Context::default());
+        for (price, at) in [(110.0, now), (90.0, now + 100), (100.5, now + 200)] {
+            trades::inject(DataSource::Alpaca, trade("TRDB", price, at));
+        }
+        workspace.apply_trades();
+
+        let last = &workspace.charts[0].candles[0];
+        assert_eq!(
+            (last.high, last.low, last.close),
+            (110.0, 90.0, 100.5),
+            "a high and a low between two frames are not lost"
+        );
+    }
+
+    #[test]
+    fn a_daily_stock_chart_is_left_to_its_delayed_poll() {
+        let mut workspace = empty_workspace(1);
+        let now = stock_chart(&mut workspace, "TRDC", Timeframe::DAY_1);
+        let held = workspace.charts[0].candles.clone();
+
+        trades_arrive(&mut workspace, trade("TRDC", 105.0, now));
+
+        assert_eq!(
+            workspace.charts[0].candles, held,
+            "Alpaca's daily bars are SIP, delayed on Basic, beside an IEX trade"
+        );
+        assert!(
+            workspace.trade_feeds.is_empty(),
+            "a chart that takes no trades holds no place on the socket"
+        );
+    }
+
+    #[test]
+    fn a_trade_the_fetch_already_asked_for_is_not_drawn() {
+        let mut workspace = empty_workspace(1);
+        let now = stock_chart(&mut workspace, "TRDD", Timeframe::MINUTE_1);
+        let held = workspace.charts[0].candles.clone();
+        workspace.charts[0].fetch_began_ms = now;
+
+        trades_arrive(&mut workspace, trade("TRDD", 105.0, now - 1_000));
+
+        assert_eq!(workspace.charts[0].candles, held);
+    }
+
+    #[test]
+    fn a_trade_older_than_the_newest_one_drawn_is_not_drawn() {
+        let mut workspace = empty_workspace(1);
+        let now = stock_chart(&mut workspace, "TRDE", Timeframe::MINUTE_1);
+        trades_arrive(&mut workspace, trade("TRDE", 105.0, now));
+        assert_eq!(workspace.charts[0].candles[0].close, 105.0);
+
+        // A trade that was stamped earlier but arrived later must not roll the close back.
+        trades_arrive(&mut workspace, trade("TRDE", 103.0, now - 5));
+        assert_eq!(workspace.charts[0].candles[0].close, 105.0);
+    }
+
+    #[test]
+    fn two_trades_of_one_millisecond_both_count() {
+        let mut workspace = empty_workspace(1);
+        let now = stock_chart(&mut workspace, "TRDM", Timeframe::MINUTE_1);
+        workspace.update_trade_feeds(&egui::Context::default());
+        trades::inject(DataSource::Alpaca, trade("TRDM", 104.0, now));
+        trades::inject(DataSource::Alpaca, trade("TRDM", 112.0, now));
+        workspace.apply_trades();
+
+        let last = &workspace.charts[0].candles[0];
+        assert_eq!(
+            (last.high, last.close),
+            (112.0, 112.0),
+            "the second trade of the millisecond set a new high"
+        );
+    }
+
+    #[test]
+    fn a_chart_of_a_source_with_no_stock_socket_is_untouched() {
+        let mut workspace = empty_workspace(1);
+        workspace.shared_timeframe = Timeframe::MINUTE_1;
+        let now = session_now();
+        let open = degenview_market_core::market::bucket::bucket_start_ms(Timeframe::MINUTE_1, now);
+        let mut chart = Chart::blank(1, "TRDF", DataSource::Yahoo);
+        chart.candles = vec![candle(open, 100.0)];
+        workspace.charts.push(chart);
+        let held = workspace.charts[0].candles.clone();
+
+        workspace.update_trade_feeds(&egui::Context::default());
+        trades::inject(DataSource::Alpaca, trade("TRDF", 105.0, now));
+        workspace.apply_trades();
+
+        assert_eq!(
+            workspace.charts[0].candles, held,
+            "Yahoo has no ticker socket"
+        );
+        assert!(workspace.trade_feeds.is_empty());
+    }
+
+    #[test]
+    fn an_option_chart_is_not_extended_by_a_trade_of_a_stock() {
+        let mut workspace = empty_workspace(1);
+        let symbol = "TRDG261218C00200000";
+        let now = stock_chart(&mut workspace, symbol, Timeframe::MINUTE_1);
+        let held = workspace.charts[0].candles.clone();
+
+        trades_arrive(&mut workspace, trade(symbol, 3.25, now));
+
+        assert_eq!(
+            workspace.charts[0].candles, held,
+            "no options are streamed, and a delayed option quote is no stock trade"
+        );
+        assert!(workspace.trade_feeds.is_empty());
+    }
+
+    #[test]
+    fn a_trade_after_the_close_does_not_move_the_last_candle_of_an_hour_chart() {
+        use degenview_market_core::calendar::parse_iso8601;
+        let mut workspace = empty_workspace(1);
+        workspace.shared_timeframe = Timeframe::HOUR_1;
+        // The 15:30 to 16:00 candle of Monday 14 December 2026; the trade is 16:20 in New York.
+        let open = parse_iso8601("2026-12-14T20:30:00Z").unwrap();
+        let after_close = parse_iso8601("2026-12-14T21:20:00Z").unwrap();
+        let mut chart = Chart::blank(1, "TRDH", DataSource::Alpaca);
+        chart.candles = vec![candle(open, 100.0)];
+        workspace.charts.push(chart);
+        let held = workspace.charts[0].candles.clone();
+
+        trades_arrive(&mut workspace, trade("TRDH", 120.0, after_close));
+
+        assert_eq!(
+            workspace.charts[0].candles, held,
+            "the session grid counts the hour after the close into the last bucket"
+        );
+    }
+
+    #[test]
+    fn a_crypto_chart_is_left_to_its_poll() {
+        let mut workspace = empty_workspace(1);
+        workspace.shared_timeframe = Timeframe::MINUTE_1;
+        let now = session_now();
+        let open = degenview_market_core::market::bucket::bucket_start_ms(Timeframe::MINUTE_1, now);
+        let mut chart = Chart::blank(1, "BTC-USD", DataSource::Coinbase);
+        chart.candles = vec![candle(open, 100.0)];
+        workspace.charts.push(chart);
+        let held = workspace.charts[0].candles.clone();
+
+        workspace.update_trade_feeds(&egui::Context::default());
+        workspace.apply_trades();
+
+        assert_eq!(
+            workspace.charts[0].candles, held,
+            "only a stock chart takes a stock trade"
+        );
+        assert!(workspace.trade_feeds.is_empty());
+    }
+
+    #[test]
+    fn the_focused_chart_is_wanted_before_the_others_and_a_closed_chart_stops_being_wanted() {
+        let mut workspace = empty_workspace(1);
+        stock_chart(&mut workspace, "TRDI", Timeframe::MINUTE_1);
+        stock_chart(&mut workspace, "TRDJ", Timeframe::MINUTE_1);
+        workspace.focused = Some(2);
+        workspace.update_trade_feeds(&egui::Context::default());
+
+        let mut wants = workspace.trade_feeds[&DataSource::Alpaca].wants();
+        wants.sort_by_key(|(_, symbol)| symbol.as_str().to_owned());
+        let wants: Vec<_> = wants
+            .iter()
+            .map(|(want, symbol)| (*want, symbol.as_str()))
+            .collect();
+        assert_eq!(wants, [(Want::Chart, "TRDI"), (Want::FocusedChart, "TRDJ")]);
+
+        workspace.charts.clear();
+        workspace.update_trade_feeds(&egui::Context::default());
+        assert!(
+            workspace.trade_feeds.is_empty(),
+            "the last chart gone, the workspace leaves the socket"
+        );
+    }
+
+    #[test]
+    fn a_broken_connection_makes_the_chart_fetch_again_before_it_trusts_its_candles() {
+        let mut workspace = empty_workspace(1);
+        stock_chart(&mut workspace, "TRDK", Timeframe::MINUTE_1);
+        stock_chart(&mut workspace, "TRDL", Timeframe::MINUTE_1);
+        workspace.update_trade_feeds(&egui::Context::default());
+        workspace.trade_feeds[&DataSource::Alpaca].break_for_test(&["TRDK"]);
+
+        workspace.apply_trades();
+
+        assert!(workspace.charts[0].series_gap_since_ms.is_some());
+        assert!(
+            workspace.charts[1].series_gap_since_ms.is_none(),
+            "a market the connection did not break is no gap"
         );
     }
 }

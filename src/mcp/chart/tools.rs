@@ -95,7 +95,7 @@ pub struct AddChartParams {
     pub source: McpSource,
     /// The provider's own symbol: `BTCUSDT` (binance), `BTC-USD` (coinbase), `bitcoin`
     /// (coingecko), `chain/address` (dexscreener), `AAPL` (alpaca).
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
 }
 
@@ -312,7 +312,7 @@ impl DegenViewMcp {
         let instrument = validate_market(source, &params.symbol).map_err(invalid)?;
         if source == DataSource::Alpaca && !alpaca_configured().await {
             return Err(failure(&McpError::Unsupported(
-                "Alpaca needs API credentials: add them in DegenView Settings > API Keys".into(),
+                "Alpaca needs a login: connect it in DegenView Settings > Alpaca".into(),
             )));
         }
         if source == DataSource::Oanda && !oanda_configured().await {

@@ -38,6 +38,7 @@ impl ChartWorkspace {
                 indicators: &mut chart.indicators,
                 card: &mut chart.chart,
                 scale_mode: chart.scale_mode,
+                scale_inverted: chart.scale_inverted,
                 store: &self.store,
                 events_errors: &events_errors,
             },
@@ -53,7 +54,7 @@ impl ChartWorkspace {
         match outcome {
             Some(ChartSettingsAction::Done) => {
                 self.settings_chart = None;
-                self.script_popover = None;
+                self.dismiss_script_popover();
                 self.overlay_popover = None;
             }
             Some(ChartSettingsAction::RemoveChart) => {
@@ -64,7 +65,7 @@ impl ChartWorkspace {
             }
             Some(ChartSettingsAction::OpenPineStudio) => {
                 self.settings_chart = None;
-                self.script_popover = None;
+                self.dismiss_script_popover();
                 self.overlay_popover = None;
                 actions.push(WorkspaceAction::OpenPineScripts);
             }
@@ -78,13 +79,21 @@ impl ChartWorkspace {
                 self.edit_script(chart_id, &command);
             }
             Some(ChartSettingsAction::SetScaleMode(mode)) => self.set_scale_mode(chart_id, mode),
+            Some(ChartSettingsAction::SetScaleInverted(on)) => {
+                self.set_scale_inverted(chart_id, on);
+            }
+            Some(ChartSettingsAction::SetMomentFormat(format)) => {
+                // Applied in memory even when the save fails, like the time zone.
+                crate::model::chart::moment_format::set_active(format);
+                let _ = degenview_market_core::lock::lock(&self.store).set_moment_format(format);
+            }
             Some(ChartSettingsAction::Overlay(command)) => {
                 self.apply_overlay_command(chart_id, command);
             }
             Some(ChartSettingsAction::AddOverlay) => {
                 // The picker is a modal of its own: the sheet gives way to it.
                 self.settings_chart = None;
-                self.script_popover = None;
+                self.dismiss_script_popover();
                 self.overlay_popover = None;
                 self.focus_chart(chart_id);
                 self.open_compare_picker();
@@ -135,7 +144,9 @@ impl ChartWorkspace {
                 chart.chart.apply_template(appearance, *step);
             }
         }
-        plan.message(appearance.style.chart_type.label())
+        plan.message(crate::model::labels::chart_type(
+            appearance.style.chart_type,
+        ))
     }
 }
 

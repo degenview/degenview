@@ -218,6 +218,12 @@ pub fn table_policy(table: &str) -> TablePolicy {
         "mcp_audit" => TablePolicy::Local(
             "what agents did on this Mac; another device must not inherit or rewrite that",
         ),
+        "data_series" => {
+            TablePolicy::Local("describes data held only on this computer, which does not travel")
+        }
+        "data_source" => TablePolicy::Local(
+            "names files and servers this computer reaches, which others may not",
+        ),
         _ => TablePolicy::Local("unclassified"),
     }
 }
@@ -241,7 +247,7 @@ pub fn merge_of(kind: EntityKind, sync_id: &str) -> Merge {
 
 fn setting_category(key: &str) -> Option<Category> {
     match key {
-        "watchlist.flags" => Some(Category::Watchlists),
+        "watchlist.flags" | "watchlist.symbolDisplay" => Some(Category::Watchlists),
         _ => None,
     }
 }
@@ -272,8 +278,9 @@ pub fn setting_policy(key: &str) -> SettingPolicy {
         | "indicatorPicker.favorites"
         | "timeframePicker.pinned"
         | "timeframePicker.favorites"
+        | "timeframePicker.hidden"
         | "chart.defaultTemplate" => SettingPolicy::Portable(Merge::LastWriterWins),
-        "watchlist.flags" => SettingPolicy::Portable(Merge::ThreeWay),
+        "watchlist.flags" | "watchlist.symbolDisplay" => SettingPolicy::Portable(Merge::ThreeWay),
         _ => SettingPolicy::Local,
     }
 }
@@ -343,6 +350,8 @@ mod tests {
             "mcp.settings",
             "mcp.permissions",
             "mcp.seal",
+            // The port programs on this computer send data to.
+            "data.pushPort",
             "alert.health",
             "alert.revision",
             "alert.processedCommandIDs",
@@ -359,8 +368,9 @@ mod tests {
             "scriptDebug.state",
             // Names this user's own account and server.
             "ai.prefs",
-            // The proxy of this Mac's own network (its password is in the Keychain).
+            // Network routing choices belong to this Mac and are not portable.
             "net.proxy",
+            "net.doh",
             // Whether this computer downloads Tiingo's history, which it keeps itself.
             "tiingo.backgroundFill",
             // Their prompts about their own scripts, and the model's replies.
@@ -394,6 +404,10 @@ mod tests {
             // Which parts of a chart a Tab Linking colour keeps in step; the tabs' colours are in
             // the `tab` table, which is local too.
             "tab.link_toggles",
+            // The zone the charts read in and how they write dates and times are chosen per
+            // computer, like the language.
+            "chart.timezone",
+            "chart.dateTime",
             // The language is chosen per Mac, like the system's own: a Mac set to another
             // language is not moved by this one.
             "language",
@@ -403,6 +417,8 @@ mod tests {
             "graphics.prefs",
             // The last window's frame names this Mac's displays.
             "window.frame",
+            // How dense the script inputs read depends on this computer's screen.
+            "scriptSettings.compact",
         ] {
             assert_eq!(setting_policy(key), SettingPolicy::Local, "{key}");
         }
@@ -445,6 +461,10 @@ mod tests {
         );
         assert_eq!(
             setting_policy(crate::store::timeframe_picker::FAVORITES_KEY),
+            SettingPolicy::Portable(Merge::LastWriterWins)
+        );
+        assert_eq!(
+            setting_policy(crate::store::timeframe_picker::HIDDEN_KEY),
             SettingPolicy::Portable(Merge::LastWriterWins)
         );
     }

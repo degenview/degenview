@@ -4,14 +4,16 @@
 //! sidebar uses for clicks, drags and menus.
 
 use crate::i18n::{tr, tr_c, tr_n};
+use crate::model::PriceFormat;
 use crate::model::watchlist;
 use crate::model::watchlist::layout::Flags;
-use crate::model::watchlist::quote::{Direction, WatchlistQuote};
+use crate::model::watchlist::quote::{Direction, ExtendedText, WatchlistQuote};
 use crate::model::watchlist::{
     WatchlistColumn, WatchlistDisplaySettings, WatchlistInstrument, WatchlistSection,
-    WatchlistSortKey,
+    WatchlistSortKey, WatchlistSymbolDisplay,
 };
 use crate::ui::accessibility;
+use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, size, sparkline};
 use crate::ui::theme;
 use crate::ui::watchlist::style::{
@@ -19,7 +21,7 @@ use crate::ui::watchlist::style::{
     ROW_HEIGHT_WITH_SUBTITLE, SCROLL_BAR, TRAILING_INSET,
 };
 use degenview_market_core::market::option::OptionContract;
-use degenview_market_core::market::quote::ExtendedSession;
+use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
 use degenview_market_core::market::trend::Trend;
 use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{
@@ -36,6 +38,14 @@ const BADGE_GAP: f32 = 4.0;
 
 /// Strength of the hairline between two symbol rows: there to part them, not to be seen.
 const DIVIDER_ALPHA: u8 = 9;
+/// What a row with an extended-hours price is taller by.
+const EXTENDED_LINE_HEIGHT: f32 = 12.0;
+/// From the middle of a row's body to the top of its extended-hours line: under the subtitle.
+const EXTENDED_LINE_OFFSET: f32 = 15.0;
+const EXTENDED_PART_GAP: f32 = 5.0;
+const EXTENDED_ICON: f32 = 10.0;
+/// How far around the small icon the pointer still counts as on it.
+const ICON_HOVER_SLACK: f32 = 3.0;
 /// Space above and below a row's sparkline.
 const CHART_VERTICAL_INSET: f32 = 12.0;
 
@@ -64,7 +74,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         | DataSource::Bitget
         | DataSource::Mexc
         | DataSource::Bitstamp) => source.base_asset(symbol),
-        DataSource::Coinbase | DataSource::Okx | DataSource::Bitvavo => {
+        DataSource::Coinbase | DataSource::Okx | DataSource::KuCoin | DataSource::Bitvavo => {
             symbol.split('-').next().unwrap_or(symbol).to_uppercase()
         }
         DataSource::Kraken => symbol.split('/').next().unwrap_or(symbol).to_uppercase(),
@@ -83,8 +93,12 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
             .display_name
             .clone()
             .unwrap_or_else(|| item.name.clone()),
-        DataSource::Alpaca | DataSource::Yahoo => symbol.to_uppercase(),
+        DataSource::Alpaca | DataSource::Yahoo | DataSource::CryptoCap | DataSource::Custom => {
+            symbol.to_uppercase()
+        }
+        source @ (DataSource::Vci | DataSource::Moex) => source.display_symbol(symbol),
         DataSource::CoinMarketCap => "CMC".to_owned(),
+        source @ DataSource::Formula => source.display_symbol(symbol),
     }
 }
 
@@ -96,19 +110,85 @@ fn contract(item: &WatchlistInstrument) -> Option<OptionContract> {
         .flatten()
 }
 
+/// The ticker symbol for a row in `WatchlistSymbolDisplay::Ticker` mode, resolved from provider
+/// metadata rather than trusting `item.label` blindly (which may hold a `"ticker — name"` search
+/// label or a CoinGecko coin id from text import or the chart star).
+fn ticker_title_with<'a>(
+    item: &'a WatchlistInstrument,
+    coin_symbol: impl FnOnce(&str) -> Option<String>,
+) -> Cow<'a, str> {
+    let source = item.instrument.source;
+    let symbol = &item.instrument.symbol;
+    match source {
+        DataSource::CoinGecko => {
+            if !item.label.is_empty() && !item.label.eq_ignore_ascii_case(symbol) {
+                Cow::Borrowed(&item.label)
+            } else if let Some(ticker) = coin_symbol(symbol) {
+                Cow::Owned(ticker)
+            } else if !item.label.is_empty() {
+                Cow::Borrowed(&item.label)
+            } else {
+                Cow::Owned(source.display_symbol(symbol))
+            }
+        }
+        DataSource::DexScreener => opaque_label(item),
+        DataSource::Hyperliquid if source.is_opaque(symbol) => opaque_label(item),
+        _ => Cow::Owned(source.display_symbol(symbol)),
+    }
+}
+
+fn opaque_label(item: &WatchlistInstrument) -> Cow<'_, str> {
+    let label = item
+        .label
+        .split_once(" — ")
+        .map_or(item.label.as_str(), |(ticker, _)| ticker)
+        .trim();
+    if !label.is_empty() {
+        Cow::Borrowed(label)
+    } else {
+        Cow::Owned(
+            item.instrument
+                .source
+                .display_symbol(&item.instrument.symbol),
+        )
+    }
+}
+
 /// The name a row leads with. A narrow row cuts a contract's full name before its strike, so an
-/// option's row leads with strike and right, and its stock and date open the line below.
-fn title(item: &WatchlistInstrument) -> Cow<'_, str> {
-    contract(item).map_or_else(
-        || Cow::Borrowed(item.shown_name()),
-        |contract| Cow::Owned(contract.strike_name()),
+/// option's row leads with strike and right, and its stock and date open the line below. When the
+/// list is set to show ticker symbols only, markets with a ticker lead with it instead of the
+/// company or asset name.
+fn title_with<'a>(
+    item: &'a WatchlistInstrument,
+    display: WatchlistSymbolDisplay,
+    coin_symbol: impl FnOnce(&str) -> Option<String>,
+) -> Cow<'a, str> {
+    if let Some(contract) = contract(item) {
+        return Cow::Owned(contract.strike_name());
+    }
+    if display == WatchlistSymbolDisplay::Ticker
+        && item.card.is_none()
+        && !item.instrument.source.is_prediction_market()
+        && item.instrument.source != DataSource::CoinMarketCap
+    {
+        return ticker_title_with(item, coin_symbol);
+    }
+    Cow::Borrowed(item.shown_name())
+}
+
+fn title(item: &WatchlistInstrument, display: WatchlistSymbolDisplay) -> Cow<'_, str> {
+    title_with(
+        item,
+        display,
+        crate::service::discovery::coin_index::cached_symbol_for_id,
     )
 }
 
 /// The line under the name: the provider ("Binance"). Where the short label says
-/// something the name does not (a stock's ticker, a prediction market's outcome) it
-/// comes first: "AAPL · Alpaca (IEX)".
-pub fn subtitle(item: &WatchlistInstrument) -> String {
+/// something the name does not (a stock's ticker beside its company name) it
+/// comes first: "AAPL · Alpaca (IEX)". When the row already leads with the ticker,
+/// only the provider is shown.
+pub fn subtitle(item: &WatchlistInstrument, display: WatchlistSymbolDisplay) -> String {
     // A portfolio card's label is the portfolio it covers; there is no provider to name.
     if item.card.is_some() {
         return item.label.clone();
@@ -120,7 +200,8 @@ pub fn subtitle(item: &WatchlistInstrument) -> String {
     }
     // A prediction market's label is the provider's opaque token (rows saved before it was
     // dropped still carry it), so only the provider names the row.
-    if item.instrument.source.is_prediction_market()
+    if display == WatchlistSymbolDisplay::Ticker
+        || item.instrument.source.is_prediction_market()
         || item.label.is_empty()
         || item.label.eq_ignore_ascii_case(item.shown_name())
     {
@@ -266,14 +347,31 @@ pub fn row_height(display: &WatchlistDisplaySettings) -> f32 {
     }
 }
 
+/// The extended-hours price a row writes on a line of its own under the last price. Only a
+/// two-line row with the Last column has the place for it; the others keep to the dot.
+fn extended_line(
+    display: &WatchlistDisplaySettings,
+    item: &WatchlistInstrument,
+    quote: Option<&WatchlistQuote>,
+) -> Option<ExtendedQuote> {
+    let room = display.shows_description
+        && display.columns.contains(&WatchlistColumn::Last)
+        && item.card.is_none();
+    quote.filter(|_| room)?.extended
+}
+
 pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowStyle) -> Response {
     let width = ui.available_width();
-    let (rect, response) = ui.allocate_exact_size(
-        Vec2::new(width, row_height(row.display)),
-        Sense::click_and_drag(),
-    );
     let quote = (row.quote)(&item.instrument);
     let quote = quote.as_ref();
+    let below = extended_line(row.display, item, quote);
+    let height = row_height(row.display);
+    let (rect, response) = ui.allocate_exact_size(
+        Vec2::new(width, height + below.map_or(0.0, |_| EXTENDED_LINE_HEIGHT)),
+        Sense::click_and_drag(),
+    );
+    // What every row has is laid out as on one without an extended price; the line goes under.
+    let body = Rect::from_min_size(rect.min, Vec2::new(width, height));
     let dimmed = quote.is_some_and(|quote| quote.last.is_some() && !quote.freshness.is_current());
     let alpha = if row.dragged {
         0.4
@@ -301,7 +399,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
         );
     }
     if let Some(flag) = row.flags.get(&item.instrument.key()) {
-        style::paint_flag(&painter, rect.left(), rect.center().y, *flag);
+        style::paint_flag(&painter, rect.left(), body.center().y, *flag);
     }
 
     // Logo.
@@ -309,7 +407,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     let logo = Rect::from_center_size(
         Pos2::new(
             rect.left() + LEADING_INSET + logo_size / 2.0,
-            rect.center().y,
+            body.center().y,
         ),
         Vec2::splat(logo_size),
     );
@@ -322,10 +420,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     let quote = quote.filter(|_| item.card.is_none());
     let direction = watchlist::quote::direction(quote);
     let source = Some(item.instrument.source);
-    let places = item
-        .instrument
-        .source
-        .quoted_decimals(&item.instrument.symbol);
+    let format = PriceFormat::quoted(item.instrument.source, &item.instrument.symbol);
     // A late market is marked by its name, and says so under the pointer.
     let delay = item
         .instrument
@@ -339,7 +434,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
         row.display.shows_description && !row.display.columns.contains(&WatchlistColumn::Change);
     let (edges, values_left) = column_edges(row.display, rect.right() - TRAILING_INSET);
     let mut warning = None;
-    for (column, right) in edges {
+    for &(column, right) in &edges {
         let column_width = style::column_width(column);
         let (text, color) = match column {
             WatchlistColumn::Last => {
@@ -350,7 +445,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
                         Color32::from_rgb(255, 159, 10).gamma_multiply(alpha),
                     )
                 } else {
-                    let price = watchlist::quote::last_text(quote, source, places);
+                    let price = watchlist::quote::last_text(quote, source, format);
                     if change_under_price {
                         let price = kit::digits(
                             ui,
@@ -362,13 +457,13 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
                         );
                         let change = kit::digits(
                             ui,
-                            &watchlist::quote::change_text(quote, source, places),
+                            &watchlist::quote::change_text(quote, source, format),
                             size::SUBHEADLINE,
                             kit::REGULAR,
                             change_color,
                             column_width,
                         );
-                        let top = rect.center().y - (price.size().y + change.size().y) / 2.0;
+                        let top = body.center().y - (price.size().y + change.size().y) / 2.0;
                         let change_top = top + price.size().y;
                         painter.galley(Pos2::new(right - price.size().x, top), price, text_color);
                         painter.galley(
@@ -382,7 +477,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
                 }
             }
             WatchlistColumn::Change => (
-                watchlist::quote::change_text(quote, source, places),
+                watchlist::quote::change_text(quote, source, format),
                 change_color,
             ),
             WatchlistColumn::ChangePercent => {
@@ -394,6 +489,13 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
                     .source
                     .price_currency(&item.instrument.symbol);
                 (watchlist::quote::volume_text(quote, &currency), weak)
+            }
+            WatchlistColumn::ExtendedHours => {
+                let Some((percent, direction)) = watchlist::quote::extended_percent(quote) else {
+                    continue;
+                };
+                let color = direction_color(direction, ui.visuals().weak_text_color());
+                (percent, color.gamma_multiply(alpha))
             }
             WatchlistColumn::Exchange => {
                 let venue = item.instrument.source.name_beside(&item.instrument.symbol);
@@ -410,7 +512,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
         painter.galley(
             Pos2::new(
                 right - galley.size().x,
-                rect.center().y - galley.size().y / 2.0,
+                body.center().y - galley.size().y / 2.0,
             ),
             galley,
             color,
@@ -419,7 +521,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
 
     // The month's sparkline sits left of the values; a portfolio card has none.
     let mut name_right = values_left;
-    if let Some(chart) = chart_rect(row.display, rect, values_left) {
+    if let Some(chart) = chart_rect(row.display, body, values_left) {
         if item.card.is_none() {
             sparkline::paint_trail(&painter.with_clip_rect(rect), chart, row.trend);
         }
@@ -433,7 +535,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     let delay_room = delay.map_or(0.0, |_| BADGE_GAP + kit::delay_badge_size(ui).x);
     let name = kit::galley(
         ui,
-        &title(item),
+        &title(item, row.display.symbol_display),
         size::BODY + 1.0,
         kit::SEMIBOLD,
         text_color,
@@ -443,9 +545,9 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     // name, as TradingView marks a symbol. The details card gives the price.
     let name_end = name_left + name.size().x;
     let name_middle = if row.display.shows_description {
-        rect.center().y - 7.0
+        body.center().y - 7.0
     } else {
-        rect.center().y
+        body.center().y
     };
     if let Some(extended) = marker {
         painter.circle_filled(
@@ -461,22 +563,35 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     if row.display.shows_description {
         let sub = kit::galley(
             ui,
-            &subtitle(item),
+            &subtitle(item, row.display.symbol_display),
             size::SUBHEADLINE + 0.5,
             kit::REGULAR,
             weak,
             name_width,
         );
         let total = name.size().y + 1.0 + sub.size().y;
-        let top = rect.center().y - total / 2.0;
+        let top = body.center().y - total / 2.0;
         painter.galley(Pos2::new(name_left, top + name.size().y + 1.0), sub, weak);
         painter.galley(Pos2::new(name_left, top), name, text_color);
     } else {
         painter.galley(
-            Pos2::new(name_left, rect.center().y - name.size().y / 2.0),
+            Pos2::new(name_left, body.center().y - name.size().y / 2.0),
             name,
             text_color,
         );
+    }
+
+    // The session's icon says what it stands for when pointed at.
+    let mut mark = None;
+    if let Some(extended) = below {
+        let line = ExtendedLine {
+            quoted: watchlist::quote::extended_text(&extended, source, format),
+            session: extended.session,
+            top: body.center().y + EXTENDED_LINE_OFFSET,
+            alpha,
+        };
+        mark = paint_extended_line(ui, &painter, &line, &edges)
+            .map(|icon| (icon.expand(ICON_HOVER_SLACK), extended.session));
     }
 
     let hover = match warning {
@@ -495,7 +610,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
             // Providers disagree on what a change is measured against, so say which.
             if let Some(extended) = quote.and_then(|quote| quote.extended) {
                 let (_, percent) = extended.change();
-                let price = crate::model::PriceFormat::AUTO.format(extended.price);
+                let price = format.format(extended.price);
                 let percent = format!("{percent:+.2}%");
                 text.push('\n');
                 text.push_str(&match extended.session {
@@ -533,7 +648,90 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
             item.instrument.symbol
         )
     };
-    accessibility::label(response, spoken).on_hover_text(hover)
+    // The icon is a hover target of its own, so its tooltip hangs from it and not from the row.
+    // It senses no click: one on the icon is still the row's.
+    let on_mark = mark.is_some_and(|(rect, session)| {
+        let words = crate::model::labels::extended_session(session);
+        let icon = ui.interact(rect, response.id.with("session-icon"), Sense::hover());
+        accessibility::label_as(icon, egui::accesskit::Role::Image, words)
+            .on_hover_text(words)
+            .contains_pointer()
+    });
+    let response = accessibility::label(response, spoken);
+    if on_mark {
+        response
+    } else {
+        response.on_hover_text(hover)
+    }
+}
+
+struct ExtendedLine {
+    quoted: ExtendedText,
+    session: ExtendedSession,
+    top: f32,
+    alpha: f32,
+}
+
+/// The extended-hours price as one more line of the columns: the session's icon and price under
+/// Last, the move under the change columns. Without those, the percent follows the price.
+/// Returns where the icon went.
+fn paint_extended_line(
+    ui: &egui::Ui,
+    painter: &egui::Painter,
+    line: &ExtendedLine,
+    edges: &[(WatchlistColumn, f32)],
+) -> Option<Rect> {
+    let mut mark = None;
+    let quoted = &line.quoted;
+    let shows = |wanted| edges.iter().any(|(column, _)| *column == wanted);
+    let moved = direction_color(quoted.direction, ui.visuals().weak_text_color());
+    // A figure with a column of its own is not said twice.
+    let percent =
+        (!shows(WatchlistColumn::ExtendedHours)).then_some((quoted.percent.as_str(), moved));
+    let no_change_column =
+        !shows(WatchlistColumn::Change) && !shows(WatchlistColumn::ChangePercent);
+    for &(column, right) in edges {
+        let parts = match column {
+            WatchlistColumn::Last => [
+                Some((quoted.price.as_str(), ui.visuals().text_color())),
+                percent.filter(|_| no_change_column),
+            ],
+            WatchlistColumn::Change => [Some((quoted.change.as_str(), moved)), None],
+            WatchlistColumn::ChangePercent => [percent, None],
+            _ => continue,
+        };
+        // Right to left, so each column's figures end where its others do.
+        let mut x = right;
+        let mut height = 0.0;
+        for (text, color) in parts.into_iter().rev().flatten() {
+            let color = color.gamma_multiply(line.alpha);
+            let galley = kit::digits(
+                ui,
+                text,
+                size::SUBHEADLINE,
+                kit::REGULAR,
+                color,
+                f32::INFINITY,
+            );
+            x -= galley.size().x;
+            height = galley.size().y;
+            painter.galley(Pos2::new(x, line.top), galley, color);
+            x -= EXTENDED_PART_GAP;
+        }
+        // The session's mark leads the price.
+        if column == WatchlistColumn::Last {
+            let centre = Pos2::new(x - EXTENDED_ICON / 2.0, line.top + height / 2.0);
+            let rect = Rect::from_center_size(centre, Vec2::splat(EXTENDED_ICON));
+            icons::paint(
+                painter,
+                rect,
+                Icon::of_session(line.session),
+                theme::extended_session(line.session).gamma_multiply(line.alpha),
+            );
+            mark = Some(rect);
+        }
+    }
+    mark
 }
 
 /// Where each value column's text ends, right to left from `right`, and where the space left of
@@ -794,48 +992,405 @@ mod tests {
 
     #[test]
     fn subtitle_leads_with_the_label_only_when_it_adds_something() {
+        let company = WatchlistSymbolDisplay::CompanyName;
         let same = item(DataSource::Binance, "BTCUSDT", "BTCUSDT", "btcusdt");
-        assert_eq!(subtitle(&same), "Binance");
+        assert_eq!(subtitle(&same, company), "Binance");
         let stock = item(DataSource::Alpaca, "AAPL", "Apple Inc.", "AAPL");
         assert_eq!(
-            subtitle(&stock),
+            subtitle(&stock, company),
             format!("AAPL · {}", DataSource::Alpaca.display_name())
         );
         let blank = item(DataSource::Binance, "X", "X coin", "");
-        assert_eq!(subtitle(&blank), "Binance");
+        assert_eq!(subtitle(&blank, company), "Binance");
         let prediction = item(DataSource::Polymarket, "opaque-token", "Will it rain?", "");
-        assert_eq!(subtitle(&prediction), "Polymarket");
+        assert_eq!(subtitle(&prediction, company), "Polymarket");
         let saved = item(
             DataSource::Polymarket,
             "opaque-token",
             "Will it rain?",
             "0xdeadbeef",
         );
-        assert_eq!(subtitle(&saved), "Polymarket");
+        assert_eq!(subtitle(&saved, company), "Polymarket");
+    }
+
+    #[test]
+    fn ticker_display_shows_only_the_ticker_and_omits_company_name() {
+        let ticker = WatchlistSymbolDisplay::Ticker;
+        let coin_symbol = |id: &str| match id {
+            "bitcoin-cash" => Some("BCH".to_owned()),
+            _ => None,
+        };
+        let title_of =
+            |row: &WatchlistInstrument| title_with(row, ticker, coin_symbol).into_owned();
+
+        // Stock from search, text import, and chart star (with resolved company name).
+        let stock =
+            WatchlistInstrument::from_market(DataSource::Alpaca, "AAPL — Apple Inc.", "aapl");
+        assert_eq!(title_of(&stock), "AAPL");
+        assert_eq!(subtitle(&stock, ticker), DataSource::Alpaca.display_name());
+
+        let mut starred = WatchlistInstrument::from_market(DataSource::Alpaca, "AAPL", "AAPL");
+        starred.resolved_name = Some("Apple Inc.".to_owned());
+        assert_eq!(title_of(&starred), "AAPL");
+        assert_eq!(
+            subtitle(&starred, ticker),
+            DataSource::Alpaca.display_name()
+        );
+
+        // Hyperliquid xyz:SP500 from search (both split and legacy unsplit saved labels),
+        // case-sensitive kPEPE, and opaque numbered spot pair @107.
+        let hl_search = WatchlistInstrument::from_market(
+            DataSource::Hyperliquid,
+            "xyz:SP500 — S&P 500 (SPX)",
+            "xyz:SP500",
+        );
+        assert_eq!(title_of(&hl_search), "xyz:SP500");
+        let hl_legacy = item(
+            DataSource::Hyperliquid,
+            "xyz:SP500",
+            "xyz:SP500 — S&P 500 (SPX)",
+            "XYZ:SP500 — S&P 500 (SPX)",
+        );
+        assert_eq!(title_of(&hl_legacy), "xyz:SP500");
+        let hl_pepe = WatchlistInstrument::from_market(DataSource::Hyperliquid, "kPEPE", "kPEPE");
+        assert_eq!(title_of(&hl_pepe), "kPEPE");
+        let hl_spot =
+            WatchlistInstrument::from_market(DataSource::Hyperliquid, "HYPE/USDC", "@107");
+        assert_eq!(title_of(&hl_spot), "HYPE/USDC");
+
+        // CoinGecko from search carries the ticker; from text import or chart star carries the
+        // coin id and resolves the ticker from the cached directory.
+        let coin_search =
+            WatchlistInstrument::from_market(DataSource::CoinGecko, "bch", "bitcoin-cash");
+        assert_eq!(title_of(&coin_search), "BCH");
+        assert_eq!(
+            subtitle(&coin_search, ticker),
+            DataSource::CoinGecko.display_name()
+        );
+        let imported =
+            crate::model::watchlist::text::parse("COINGECKO:bitcoin-cash", DataSource::Alpaca);
+        let coin_imported = match &imported.rows[0] {
+            crate::model::watchlist::text::Row::Instrument(item) => item.clone(),
+            _ => panic!("expected instrument"),
+        };
+        assert_eq!(title_of(&coin_imported), "BCH");
+        let coin_starred =
+            WatchlistInstrument::from_market(DataSource::CoinGecko, "BITCOIN-CASH", "bitcoin-cash");
+        assert_eq!(title_of(&coin_starred), "BCH");
+
+        // Fallback when label is empty: use the market's display symbol.
+        let unlabeled = item(DataSource::Yahoo, "nvda", "NVIDIA Corporation", "");
+        assert_eq!(title_of(&unlabeled), "NVDA");
+        assert_eq!(
+            subtitle(&unlabeled, ticker),
+            DataSource::Yahoo.display_name()
+        );
+
+        // Prediction markets and portfolio cards keep their names.
+        let prediction = item(
+            DataSource::Polymarket,
+            "opaque-token",
+            "Will it rain?",
+            "0xdeadbeef",
+        );
+        assert_eq!(title_of(&prediction), "Will it rain?");
+        assert_eq!(subtitle(&prediction, ticker), "Polymarket");
+
+        let card = WatchlistInstrument::for_card(
+            crate::model::portfolio::card::PortfolioCard::new(
+                crate::model::portfolio::card::CardKind::TopPerformers,
+                None,
+            ),
+            "All",
+        );
+        assert_eq!(title_of(&card), card.shown_name());
+        assert_eq!(subtitle(&card, ticker), "All");
     }
 
     #[test]
     fn an_options_row_leads_with_what_tells_its_contracts_apart() {
+        let company = WatchlistSymbolDisplay::CompanyName;
         let put = item(
             DataSource::Yahoo,
             "AAPL270115P00350000",
             "AAPL Jan 15 2027 350 Put",
             "AAPL270115P00350000",
         );
-        assert_eq!(title(&put), "350 Put");
+        assert_eq!(title(&put, company), "350 Put");
         assert_eq!(
-            subtitle(&put),
+            subtitle(&put, company),
             format!("AAPL Jan 15 2027 · {}", DataSource::Yahoo.display_name())
         );
+        assert_eq!(title(&put, WatchlistSymbolDisplay::Ticker), "350 Put");
         let share = item(DataSource::Yahoo, "AAPL", "Apple Inc.", "AAPL");
-        assert_eq!(title(&share), "Apple Inc.");
+        assert_eq!(title(&share, company), "Apple Inc.");
+    }
+    /// One row as drawn: its height and every piece of text on it.
+    fn drawn(
+        display: &WatchlistDisplaySettings,
+        quote: &WatchlistQuote,
+    ) -> (f32, Vec<(String, f32)>) {
+        let (height, shapes) = painted(display, quote);
+        let texts = shapes
+            .iter()
+            .filter_map(|shape| match shape {
+                egui::Shape::Text(text) => Some((
+                    text.galley.text().to_owned(),
+                    text.pos.x + text.galley.size().x,
+                )),
+                _ => None,
+            })
+            .collect();
+        (height, texts)
+    }
+
+    /// One row as drawn: its height and every shape on it.
+    fn painted(
+        display: &WatchlistDisplaySettings,
+        quote: &WatchlistQuote,
+    ) -> (f32, Vec<egui::Shape>) {
+        let stock = item(DataSource::Alpaca, "AAPL", "Apple Inc.", "AAPL");
+        let flags = Flags::default();
+        let lookup = |_: &InstrumentId| Some(quote.clone());
+        let mut height = 0.0;
+        let ctx = egui::Context::default();
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(420.0, 200.0))),
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            let style = RowStyle {
+                display,
+                flags: &flags,
+                quote: &lookup,
+                trend: None,
+                selected: false,
+                dragged: false,
+                divider: false,
+            };
+            height = instrument_row(ui, &stock, &style).rect.height();
+        });
+        output.textures_delta.clear();
+        let shapes = output.shapes.into_iter().map(|clipped| clipped.shape);
+        (height, shapes.collect())
+    }
+
+    fn pre_market() -> WatchlistQuote {
+        WatchlistQuote {
+            last: Some(348.5),
+            extended: Some(ExtendedQuote {
+                session: ExtendedSession::Pre,
+                price: 348.5,
+                timestamp_ms: 0,
+                regular_close: 352.27,
+                previous_close: Some(354.05),
+                regular_close_ms: 0,
+            }),
+            ..WatchlistQuote::default()
+        }
+    }
+
+    fn ends(texts: &[(String, f32)], wanted: &str) -> Vec<f32> {
+        texts
+            .iter()
+            .filter(|(text, _)| text == wanted)
+            .map(|(_, end)| *end)
+            .collect()
     }
 
     #[test]
-    fn row_height_follows_the_subtitle_setting() {
+    fn an_extended_price_goes_under_last_and_its_move_under_the_change_columns() {
         let mut display = WatchlistDisplaySettings::default();
-        assert_eq!(row_height(&display), ROW_HEIGHT_WITH_SUBTITLE);
-        display.shows_description = false;
-        assert_eq!(row_height(&display), ROW_HEIGHT_COMPACT);
+        let (height, texts) = drawn(&display, &pre_market());
+        assert_eq!(height, ROW_HEIGHT_WITH_SUBTITLE + EXTENDED_LINE_HEIGHT);
+        // The price ends where the close above it does, the percent at the column's edge.
+        assert!((ends(&texts, "348.50")[0] - ends(&texts, "352.27")[0]).abs() < 0.5);
+        assert!(ends(&texts, "-1.07%")[0] > ends(&texts, "352.27")[0] + 40.0);
+        // The amount has no place until its column is shown.
+        assert!(ends(&texts, "-3.77").is_empty(), "{texts:?}");
+        display.set_column(WatchlistColumn::Change, true);
+        assert_eq!(ends(&drawn(&display, &pre_market()).1, "-3.77").len(), 1);
+    }
+
+    #[test]
+    fn an_icon_not_a_word_leads_the_extended_price() {
+        let (_, shapes) = painted(&WatchlistDisplaySettings::default(), &pre_market());
+        let words = shapes.iter().any(
+            |shape| matches!(shape, egui::Shape::Text(text) if text.galley.text().contains("Pre")),
+        );
+        assert!(!words);
+        // The dot by the name, and the sun's disc below it in the same colour.
+        let discs: Vec<&egui::epaint::CircleShape> = shapes
+            .iter()
+            .filter_map(|shape| match shape {
+                egui::Shape::Circle(circle) => Some(circle),
+                _ => None,
+            })
+            .collect();
+        let dot = discs.iter().find(|disc| disc.radius == 2.5).expect("dot");
+        let sun = discs
+            .iter()
+            .any(|disc| disc.fill == dot.fill && disc.center.y > dot.center.y + 8.0);
+        assert!(sun, "{discs:?}");
+    }
+
+    /// Where a pre-market row draws the sun's disc.
+    fn sun_centre() -> Pos2 {
+        let (_, shapes) = painted(&WatchlistDisplaySettings::default(), &pre_market());
+        shapes
+            .iter()
+            .find_map(|shape| match shape {
+                egui::Shape::Circle(circle) if circle.center.y > 30.0 && circle.radius < 2.0 => {
+                    Some(circle.center)
+                }
+                _ => None,
+            })
+            .expect("the sun's disc")
+    }
+
+    /// What hovering the row at `pointer` shows once the tooltip is up: every text and where it
+    /// starts.
+    fn hint_at(pointer: Pos2) -> Vec<(String, Pos2)> {
+        let display = WatchlistDisplaySettings::default();
+        let stock = item(DataSource::Alpaca, "AAPL", "Apple Inc.", "AAPL");
+        let flags = Flags::default();
+        let lookup = |_: &InstrumentId| Some(pre_market());
+        let ctx = egui::Context::default();
+        ctx.all_styles_mut(|style| {
+            style.interaction.tooltip_delay = 0.0;
+            style.interaction.show_tooltips_only_when_still = false;
+        });
+        let mut texts = Vec::new();
+        for frame in 0..4 {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(420.0, 200.0))),
+                time: Some(f64::from(frame)),
+                events: vec![egui::Event::PointerMoved(pointer)],
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                let style = RowStyle {
+                    display: &display,
+                    flags: &flags,
+                    quote: &lookup,
+                    trend: None,
+                    selected: false,
+                    dragged: false,
+                    divider: false,
+                };
+                instrument_row(ui, &stock, &style);
+            });
+            output.textures_delta.clear();
+            texts = output
+                .shapes
+                .into_iter()
+                .filter_map(|clipped| match clipped.shape {
+                    egui::Shape::Text(text) => Some((text.galley.text().to_owned(), text.pos)),
+                    _ => None,
+                })
+                .collect();
+        }
+        texts
+    }
+
+    #[test]
+    fn pointing_at_the_session_icon_names_the_session() {
+        let sun = sun_centre();
+        let on_icon = hint_at(sun);
+        let (_, at) = on_icon
+            .iter()
+            .find(|(text, _)| text == "Pre-market")
+            .unwrap_or_else(|| panic!("{on_icon:?}"));
+        // It hangs from the icon, and the row's own hint stays away.
+        assert!((at.x - sun.x).abs() < 60.0, "{at:?} {sun:?}");
+        assert!(!on_icon.iter().any(|(text, _)| text.contains("ALPACA:AAPL")));
+        // Anywhere else the row's own hint stays.
+        let elsewhere = hint_at(Pos2::new(60.0, 20.0));
+        assert!(
+            elsewhere
+                .iter()
+                .any(|(text, _)| text.contains("ALPACA:AAPL")),
+            "{elsewhere:?}"
+        );
+    }
+
+    #[test]
+    fn a_click_on_the_session_icon_is_the_rows() {
+        let display = WatchlistDisplaySettings::default();
+        let stock = item(DataSource::Alpaca, "AAPL", "Apple Inc.", "AAPL");
+        let flags = Flags::default();
+        let lookup = |_: &InstrumentId| Some(pre_market());
+        let ctx = egui::Context::default();
+        let sun = sun_centre();
+        let button = |pressed| egui::Event::PointerButton {
+            pos: sun,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let mut clicked = false;
+        let frames = [
+            vec![egui::Event::PointerMoved(sun)],
+            vec![button(true)],
+            vec![button(false)],
+        ];
+        for events in frames {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(420.0, 200.0))),
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                let style = RowStyle {
+                    display: &display,
+                    flags: &flags,
+                    quote: &lookup,
+                    trend: None,
+                    selected: false,
+                    dragged: false,
+                    divider: false,
+                };
+                clicked |= instrument_row(ui, &stock, &style).clicked();
+            });
+            output.textures_delta.clear();
+        }
+        assert!(clicked);
+    }
+
+    #[test]
+    fn the_percent_follows_the_price_when_there_is_no_change_column() {
+        let mut display = WatchlistDisplaySettings::default();
+        display.set_column(WatchlistColumn::ChangePercent, false);
+        let (_, texts) = drawn(&display, &pre_market());
+        assert!((ends(&texts, "-1.07%")[0] - ends(&texts, "352.27")[0]).abs() < 0.5);
+    }
+
+    #[test]
+    fn the_line_leaves_the_percent_to_its_column() {
+        let mut display = WatchlistDisplaySettings::default();
+        display.set_column(WatchlistColumn::ExtendedHours, true);
+        let (_, texts) = drawn(&display, &pre_market());
+        assert_eq!(ends(&texts, "348.50").len(), 1, "{texts:?}");
+        assert_eq!(ends(&texts, "-1.07%").len(), 1, "{texts:?}");
+    }
+
+    #[test]
+    fn rows_without_a_place_or_a_price_for_the_line_are_as_before() {
+        let default = WatchlistDisplaySettings::default();
+        let regular = WatchlistQuote {
+            extended: None,
+            ..pre_market()
+        };
+        let (height, texts) = drawn(&default, &regular);
+        assert_eq!(height, ROW_HEIGHT_WITH_SUBTITLE);
+        assert!(ends(&texts, "Pre").is_empty(), "{texts:?}");
+
+        let mut compact = default.clone();
+        compact.shows_description = false;
+        assert_eq!(drawn(&compact, &pre_market()).0, ROW_HEIGHT_COMPACT);
+
+        let mut no_last = default;
+        no_last.set_column(WatchlistColumn::Last, false);
+        assert_eq!(drawn(&no_last, &pre_market()).0, ROW_HEIGHT_WITH_SUBTITLE);
     }
 }

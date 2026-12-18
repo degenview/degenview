@@ -1,4 +1,4 @@
-//! The `BASE-QUOTE` ids Coinbase, OKX and Bitvavo share.
+//! The `BASE-QUOTE` ids Coinbase, OKX, KuCoin and Bitvavo share.
 
 /// `symbol` as `BASE-QUOTE`: a bare asset is quoted in `bare_quote`.
 pub(super) fn id(symbol: &str, bare_quote: &str) -> String {

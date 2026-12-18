@@ -7,6 +7,7 @@
 //! or a forecast knows only what the replay has shown. A position is a **drawing**: nothing here
 //! can place, change or cancel an order.
 
+use super::Part;
 use super::Projection;
 use super::shape::{
     Candle, CandleLook, ColorBox, LabelLook, LabelPlace, PivotLabel, Screen, Styled, Tag,
@@ -115,6 +116,7 @@ fn plate(
         push: vec2(0.0, push),
         edge: vec2(0.0, 0.0),
         on_select: false,
+        on_lines: 0..0,
     }
 }
 
@@ -204,7 +206,8 @@ fn offset_text(
 // MARK: Positions
 
 /// The entry, target and stop of a new position of `tool` at `entry`, sized from the view: the
-/// target a tenth of the plot's height away, the stop half that, the right edge a fifth of its
+/// target a tenth of the plot's height away toward the profit, the stop half that the other way,
+/// the right edge a fifth of its
 /// width on (**inferred**: TradingView does not say how it sizes one). `None` for a tool that is
 /// not a position or a point that is not on the screen.
 pub(super) fn sized_position(tool: Tool, entry: Anchor, proj: &Projection) -> Option<[Anchor; 3]> {
@@ -215,13 +218,16 @@ pub(super) fn sized_position(tool: Tool, entry: Anchor, proj: &Projection) -> Op
     };
     let at = proj.point(entry);
     let width = (proj.plot.width() * WIDTH_FRACTION).max(MIN_WIDTH);
+    // The target is toward the profit: higher prices for a long, which is up the screen on an
+    // upright scale and down it on an inverted one.
+    let toward_profit = side.sign() as f32 * if proj.scale.inverted { 1.0 } else { -1.0 };
     let target = pos2(
         at.x + width,
-        at.y - side.sign() as f32 * proj.plot.height() * TARGET_HEIGHT,
+        at.y + toward_profit * proj.plot.height() * TARGET_HEIGHT,
     );
     let stop = pos2(
         at.x + width,
-        at.y + side.sign() as f32 * proj.plot.height() * STOP_HEIGHT,
+        at.y - toward_profit * proj.plot.height() * STOP_HEIGHT,
     );
     let time_ms = proj.bar_time(at.x + width);
     let sized = [
@@ -251,7 +257,17 @@ fn position(
     let (left, right) = (at_entry.x.min(at_target.x), at_entry.x.max(at_target.x));
     let middle = (left + right) / 2.0;
     let mut screen = Screen::empty();
-    screen.handles = vertex_handles(points);
+    // As on TradingView: entry, target and stop down the entry's side, and the width on the other.
+    let at_end = pos2(at_target.x, at_entry.y);
+    screen.handles = vertex_handles(&[
+        at_entry,
+        pos2(at_entry.x, at_target.y),
+        pos2(at_entry.x, at_stop.y),
+        at_end,
+    ]);
+    if let Some(width) = screen.handles.last_mut() {
+        width.part = Part::Width;
+    }
 
     // The zones, and the three levels across them.
     if right - left >= 0.5 {
@@ -755,7 +771,6 @@ fn measurement(
     ];
     screen.outlines.push(polygon.clone());
     screen.fill = polygon;
-    screen.hit.push(rect);
 
     // The arrows: one across the price move, one along the time.
     let middle = rect.center();

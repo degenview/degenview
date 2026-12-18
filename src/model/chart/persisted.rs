@@ -30,6 +30,10 @@ pub struct PersistedChart {
     /// The price-scale mode; `None` in a row written before the modes existed.
     #[serde(default)]
     pub scale_mode: Option<PriceScaleMode>,
+    /// Whether prices grow downward on the price scale. Written only when set, so a chart that
+    /// never inverted its scale saves the row it always did.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub scale_inverted: bool,
     pub y_zoom: f64,
     pub indicators: IndicatorConfig,
     #[serde(default)]
@@ -128,6 +132,7 @@ mod tests {
             source: DataSource::Binance,
             log_scale: false,
             scale_mode: None,
+            scale_inverted: false,
             y_zoom: 1.0,
             indicators: IndicatorConfig::default(),
             appearance: ChartAppearance::default(),
@@ -157,6 +162,23 @@ mod tests {
         row.as_object_mut().unwrap().remove("card");
         let restored: PersistedChart = serde_json::from_value(row).unwrap();
         assert_eq!(restored.card, None);
+    }
+
+    #[test]
+    fn an_inverted_scale_is_saved_only_when_set_and_an_old_row_is_upright() {
+        let upright = serde_json::to_value(chart()).unwrap();
+        assert!(
+            upright.get("scale_inverted").is_none(),
+            "a chart that never inverted its scale saves the row it always did"
+        );
+        let mut saved = chart();
+        saved.scale_inverted = true;
+        let row = serde_json::to_value(&saved).unwrap();
+        assert_eq!(row["scale_inverted"], true);
+        let decoded: PersistedChart = serde_json::from_value(row).unwrap();
+        assert!(decoded.scale_inverted);
+        let restored: PersistedChart = serde_json::from_value(upright).unwrap();
+        assert!(!restored.scale_inverted);
     }
 
     fn row_with(log_scale: Option<bool>, scale_mode: Option<&str>) -> PersistedChart {

@@ -216,7 +216,8 @@ pub struct AnchorArg {
     /// milliseconds. Inside the loaded candles it snaps to the start of the bar it falls in;
     /// before or after them it is kept as given, so a line can run into the future.
     pub time: TimeArg,
-    /// The price level, as a plain number above zero. Give this or `price_from`, not both.
+    /// The price level, as a plain number: above zero, except on a formula chart, whose values
+    /// may be zero or less. Give this or `price_from`, not both.
     pub price: Option<f64>,
     /// Take the price from the bar at `time` instead: its `open`, `high`, `low` or `close`.
     /// Needs a time inside the loaded candles.
@@ -388,10 +389,9 @@ impl AnchorArg {
                 )));
             }
             (Some(price), None) => {
-                if !price.is_finite() || price <= 0.0 {
-                    return Err(invalid(format!(
-                        "Point {name}: price must be a number above zero"
-                    )));
+                // Whether it may be zero or less is the chart's market's to say, once known.
+                if !price.is_finite() {
+                    return Err(invalid(format!("Point {name}: price must be a number")));
                 }
                 PriceSpec::Value(price)
             }
@@ -611,13 +611,13 @@ mod tests {
             ok(anchor(t(), None, Some(PriceField::Low))).unwrap().price,
             PriceSpec::Field(PriceField::Low)
         );
+        // A spread's values; whether the chart's market has them is checked on the chart.
+        assert!(ok(anchor(t(), Some(-3.0), None)).is_ok());
         // Prices a DEX token really has.
         assert!(ok(anchor(t(), Some(0.000_000_278), None)).is_ok());
         for bad in [
             anchor(t(), Some(1.0), Some(PriceField::High)),
             anchor(t(), None, None),
-            anchor(t(), Some(0.0), None),
-            anchor(t(), Some(-3.0), None),
             anchor(t(), Some(f64::NAN), None),
             anchor(t(), Some(f64::INFINITY), None),
             anchor(text("nope"), Some(1.0), None),

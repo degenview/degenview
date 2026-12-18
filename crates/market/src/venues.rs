@@ -10,17 +10,23 @@ use super::bybit::Bybit;
 use super::cmc::CoinMarketCap;
 use super::coinbase::Coinbase;
 use super::coingecko::CoinGecko;
+use super::crypto_cap::CryptoCap;
+use super::custom::Custom;
 use super::dexscreener::DexScreener;
+use super::formula::Formula;
 use super::gateio::Gate;
 use super::hyperliquid::Hyperliquid;
 use super::kalshi::Kalshi;
 use super::kraken::Kraken;
+use super::kucoin::KuCoin;
 use super::mexc::Mexc;
+use super::moex::Moex;
 use super::oanda::Oanda;
 use super::okx::Okx;
 use super::polymarket::Polymarket;
 use super::ports::context::MarketContext;
 use super::tiingo::Tiingo;
+use super::vci::Vci;
 use super::venue::Venue;
 use super::venue::exchange::ExchangeVenue;
 use super::yahoo::Yahoo;
@@ -38,14 +44,20 @@ pub struct Venues {
     pub cmc: CoinMarketCap,
     pub coinbase: Coinbase,
     pub coingecko: CoinGecko,
+    pub crypto_cap: CryptoCap,
+    pub custom: Custom,
     pub dexscreener: DexScreener,
+    pub formula: Formula,
     pub gate: Gate,
     pub hyperliquid: Hyperliquid,
     pub kalshi: Kalshi,
     pub kraken: Kraken,
+    pub kucoin: KuCoin,
     pub mexc: Mexc,
+    pub moex: Moex,
     pub oanda: Oanda,
     pub tiingo: Tiingo,
+    pub vci: Vci,
     pub okx: Okx,
     pub polymarket: Polymarket,
     pub yahoo: Yahoo,
@@ -66,14 +78,20 @@ impl Venues {
             cmc: CoinMarketCap::new(context),
             coinbase: Coinbase::new(context),
             coingecko: CoinGecko::new(context),
+            crypto_cap: CryptoCap::new(context),
+            custom: Custom::new(context),
             dexscreener: DexScreener::new(context),
+            formula: Formula::new(context),
             gate: Gate::new(context),
             hyperliquid: Hyperliquid::new(context),
             kalshi: Kalshi::new(context),
             kraken: Kraken::new(context),
+            kucoin: KuCoin::new(context),
             mexc: Mexc::new(context),
+            moex: Moex::new(context),
             oanda: Oanda::new(context),
             tiingo: Tiingo::new(context),
+            vci: Vci::new(context),
             okx: Okx::new(context),
             polymarket: Polymarket::new(context),
             yahoo: Yahoo::new(context),
@@ -106,15 +124,21 @@ impl Venues {
             DataSource::Bybit => &self.bybit,
             DataSource::CoinGecko => &self.coingecko,
             DataSource::CoinMarketCap => &self.cmc,
+            DataSource::CryptoCap => &self.crypto_cap,
             DataSource::Coinbase => &self.coinbase,
+            DataSource::Custom => &self.custom,
             DataSource::DexScreener => &self.dexscreener,
+            DataSource::Formula => &self.formula,
             DataSource::Gate => &self.gate,
             DataSource::Hyperliquid => &self.hyperliquid,
             DataSource::Kalshi => &self.kalshi,
             DataSource::Kraken => &self.kraken,
+            DataSource::KuCoin => &self.kucoin,
             DataSource::Mexc => &self.mexc,
+            DataSource::Moex => &self.moex,
             DataSource::Oanda => &self.oanda,
             DataSource::Tiingo => &self.tiingo,
+            DataSource::Vci => &self.vci,
             DataSource::Okx => &self.okx,
             DataSource::Polymarket => &self.polymarket,
             DataSource::Yahoo => &self.yahoo,

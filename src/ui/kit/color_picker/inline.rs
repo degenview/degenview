@@ -14,6 +14,7 @@ use super::{
 };
 use crate::i18n::tr;
 use crate::ui::theme;
+use eframe::egui::emath::GuiRounding;
 use eframe::egui::{
     self, Color32, CursorIcon, FontId, Id, Key, Mesh, Painter, Pos2, Rect, Sense, Shape, Stroke,
     StrokeKind, Ui, Vec2, pos2, vec2,
@@ -133,7 +134,8 @@ pub fn show(
     style: Style,
     expression: impl FnOnce(&Hsv, Output) -> String,
 ) -> Output {
-    let layout = Layout::new(ui.cursor().min);
+    // On whole pixels, so the meshes of the square and strips end where their outlines do.
+    let layout = Layout::new(ui.cursor().min.round_to_pixels(ui.ctx().pixels_per_point()));
     ui.allocate_space(layout.total);
     let mut output = Output::default();
 

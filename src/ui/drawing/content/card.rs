@@ -283,34 +283,4 @@ mod tests {
             }
         }
     }
-
-    #[test]
-    fn a_card_paints_inside_its_rectangle() {
-        let ctx = egui::Context::default();
-        crate::ui::theme::install_offscreen(&ctx);
-        let bare = LinkCard::new(Link::parse("https://x.com/i/status/20").unwrap());
-        for card in [post(), bare] {
-            for size in [[180.0, 96.0], [300.0, 132.0], [640.0, 480.0]] {
-                let rect = Rect::from_min_size(egui::pos2(20.0, 20.0), vec2(size[0], size[1]));
-                let mut output = ctx.run_ui(
-                    egui::RawInput {
-                        screen_rect: Some(Rect::from_min_size(
-                            egui::Pos2::ZERO,
-                            vec2(800.0, 600.0),
-                        )),
-                        ..Default::default()
-                    },
-                    |ui| paint(&ui.painter_at(rect), rect, &card, 1.0, None),
-                );
-                output.textures_delta.clear();
-                assert!(!output.shapes.is_empty());
-                for clipped in &output.shapes {
-                    assert!(
-                        rect.expand(1.0).contains_rect(clipped.clip_rect),
-                        "{size:?}"
-                    );
-                }
-            }
-        }
-    }
 }

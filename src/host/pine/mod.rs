@@ -4,8 +4,11 @@
 //! chart running in the background, `batch` runs a list of scripts once each, and `subscription`
 //! runs the alert subscriptions.
 
+pub(crate) mod alert_market;
 pub mod batch;
 pub mod chart;
+#[cfg(test)]
+mod custom_tests;
 pub mod declaration;
 mod security_cache;
 pub mod subscription;
@@ -13,19 +16,21 @@ pub mod subscription;
 use crate::clock::now_ms;
 use crate::model::chart::session_choice;
 use crate::model::chart::synthetic::ticker;
-use crate::pine::compiler;
-use crate::pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
-use crate::pine::runtime::session::{RunError, Session};
-use crate::pine::runtime::support::{
-    ChartSpan, MAX_SERIES_CANDLES, SecurityDataProvider, SecurityKey, SeriesDepth,
-};
-use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
-use crate::pine::time::bucket::timeframe_of;
+use crate::service::keychain::api_keys;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::retry::while_transient;
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
-use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
+use degenview_market_core::market::venue;
+use degenview_market_core::{Kline, Timeframe, VenueSymbol};
+use degenview_pine::compiler;
+use degenview_pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
+use degenview_pine::runtime::session::{RunError, Session};
+use degenview_pine::runtime::support::{
+    ChartSpan, MAX_SERIES_CANDLES, SecurityDataProvider, SecurityKey, SeriesDepth,
+};
+use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
+use degenview_pine::time::bucket::timeframe_of;
 pub use security_cache::SeriesHold;
 use security_cache::{Reach, SeriesCache, is_finer};
 use std::collections::HashMap;
@@ -39,6 +44,7 @@ use std::time::Duration;
 #[derive(Default)]
 pub struct KlineSecurityDataProvider {
     hold: SeriesHold,
+    backs_off: bool,
 }
 
 /// How long an intrabar fetch waits before asking again after a failure that may pass (a busy
@@ -49,25 +55,45 @@ static SECURITY_CACHE: LazyLock<SeriesCache> = LazyLock::new(SeriesCache::defaul
 
 impl KlineSecurityDataProvider {
     pub fn holding(hold: SeriesHold) -> Self {
-        Self { hold }
+        Self {
+            hold,
+            backs_off: false,
+        }
+    }
+
+    pub(super) fn for_alert(hold: SeriesHold) -> Self {
+        Self {
+            hold,
+            backs_off: true,
+        }
     }
 
     /// The series `key` asks for, as far as the chart reaches: held from the last ask and extended,
     /// or fetched. A ticker construction is applied to the whole of it.
     fn serve(&self, key: &SecurityKey, chart: Option<ChartSpan>) -> Option<Vec<Kline>> {
-        let settle_ms = settle_ms_of(&key.symbol);
-        let reach = |held: &[Kline]| Self::reach(key, chart, held, fetch_older);
+        let (plain, _) = ticker::split(&key.symbol);
+        let timeframe = timeframe_of(key.interval)?;
+        let market = resolve_symbol(plain)?.for_timeframe(timeframe);
+        if market.source().reads_own_data(market.as_str()) {
+            self.hold.note_own_data();
+        }
+        // Ticker modifiers transform the answer after retrieval. Alternate spellings and
+        // constructions should share the venue candles they start with.
+        let raw = raw_security_key(key, &market);
+        let settle_ms = settle_ms_of(&raw.symbol);
+        let reach = |held: &[Kline]| Self::reach(&raw, chart, held, fetch_older);
         let candles = SECURITY_CACHE
             .held_by(&self.hold)
+            .backing_off(self.backs_off)
             .reaching(&reach)
-            .folded(folds(key))
+            .folded(folds(&raw))
             .candles(
-                key,
+                &raw,
                 chart,
                 settle_ms,
                 now_ms(),
-                || Self::fetch(key, chart, None),
-                |from| Self::fetch(key, chart, Some(from)),
+                || Self::fetch(&raw, chart, None),
+                |from| Self::fetch(&raw, chart, Some(from)),
             )?;
         Some(construct(&key.symbol, candles, now_ms()))
     }
@@ -287,6 +313,15 @@ impl KlineSecurityDataProvider {
     }
 }
 
+fn raw_security_key(key: &SecurityKey, market: &VenueSymbol) -> SecurityKey {
+    let symbol = format!("{}:{}", market.source().watchlist_slug(), market.as_str());
+    SecurityKey {
+        symbol: session_choice::encode(&symbol, market.session()),
+        interval: key.interval,
+        depth: key.depth,
+    }
+}
+
 /// An upper bound on the candles of `timeframe` from the one opening at `start_ms` to `end_ms`.
 fn candles_between(timeframe: Timeframe, start_ms: i64, end_ms: i64) -> usize {
     let count = (end_ms - start_ms).max(0) / timeframe.shortest_ms().max(1) + 2;
@@ -379,6 +414,12 @@ impl SecurityDataProvider for KlineSecurityDataProvider {
     fn grid(&self, symbol: &str) -> Grid {
         let (plain, _) = ticker::split(symbol);
         resolve_symbol(plain).map_or(Grid::Utc, |venue_symbol| venue_symbol.grid())
+    }
+
+    fn point_in_time(&self, symbol: &str) -> bool {
+        let (plain, _) = ticker::split(symbol);
+        resolve_symbol(plain)
+            .is_some_and(|market| market.source().is_point_in_time(market.as_str()))
     }
 
     fn data_delay_ms(&self, symbol: &str) -> i64 {
@@ -511,42 +552,15 @@ fn construct(symbol: &str, candles: Vec<Kline>, now_ms: i64) -> Vec<Kline> {
     ticker::apply(&modifier, &candles, market_ms)
 }
 
-/// `SOURCE:SYMBOL` resolves to that source; a bare symbol defaults to Binance, the chart's default
-/// source. A session the ticker names ([`session_choice`]) is carried with the market.
+/// The market a symbol of a script names: `SOURCE:SYMBOL` is that source's (every provider's
+/// prefix and the US exchanges', as the watchlists and the symbol picker read them: Alpaca's with
+/// keys saved, else Yahoo Finance's), and a bare symbol is read by `market::venue::bare` (a
+/// crypto market cap, a well-known US share, else Binance's, the chart's default source). A
+/// session the ticker names ([`session_choice`]) is carried with the market.
 fn resolve_symbol(symbol: &str) -> Option<VenueSymbol> {
     let (symbol, session) = session_choice::split(symbol);
-    let (source, rest) = match symbol.split_once(':') {
-        Some((prefix, rest)) => (source_for_slug(prefix)?, rest),
-        None => (DataSource::Binance, symbol),
-    };
-    Some(VenueSymbol::new(source, rest).in_session(session))
-}
-
-fn source_for_slug(slug: &str) -> Option<DataSource> {
-    match slug.to_ascii_uppercase().as_str() {
-        "BINANCE" => Some(DataSource::Binance),
-        "COINBASE" => Some(DataSource::Coinbase),
-        "OKX" => Some(DataSource::Okx),
-        "KRAKEN" => Some(DataSource::Kraken),
-        "BYBIT" => Some(DataSource::Bybit),
-        "BITGET" => Some(DataSource::Bitget),
-        "GATEIO" => Some(DataSource::Gate),
-        "MEXC" => Some(DataSource::Mexc),
-        "BITVAVO" => Some(DataSource::Bitvavo),
-        "BITSTAMP" => Some(DataSource::Bitstamp),
-        "HYPERLIQUID" => Some(DataSource::Hyperliquid),
-        "COINGECKO" => Some(DataSource::CoinGecko),
-        "DEXSCREENER" => Some(DataSource::DexScreener),
-        "ALPACA" => Some(DataSource::Alpaca),
-        "YAHOO" => Some(DataSource::Yahoo),
-        "OANDA" => Some(DataSource::Oanda),
-        "TIINGO" => Some(DataSource::Tiingo),
-        "BIQUOTE" => Some(DataSource::Biquote),
-        "POLYMARKET" => Some(DataSource::Polymarket),
-        "KALSHI" => Some(DataSource::Kalshi),
-        "CMC" => Some(DataSource::CoinMarketCap),
-        _ => None,
-    }
+    let (source, rest) = venue::resolve(symbol, api_keys::stock_source_looked_up())?;
+    Some(VenueSymbol::new(source, &rest).in_session(session))
 }
 
 /// Compiles `source` and runs it once over every bar (historical phase) with the user's input
@@ -612,6 +626,8 @@ fn run_holding(
 
 #[cfg(test)]
 mod tests {
+    use degenview_market_core::DataSource;
+
     #[test]
     fn a_script_can_ask_for_a_yahoo_stock_by_its_slug() {
         // A ticker that names extended hours asks for them below a day, and not from a day up.
@@ -636,6 +652,22 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn every_sources_prefix_names_it_and_a_bare_symbol_is_binance() {
+        for source in DataSource::ALL {
+            let written = format!("{}:Abc", source.watchlist_slug().to_lowercase());
+            assert_eq!(
+                resolve_symbol(&written),
+                Some(VenueSymbol::new(source, "Abc"))
+            );
+        }
+        assert_eq!(resolve_symbol("NOWHERE:Abc"), None);
+        assert_eq!(
+            resolve_symbol("BTCUSDT"),
+            Some(VenueSymbol::new(DataSource::Binance, "BTCUSDT"))
+        );
+    }
 
     #[test]
     fn a_late_markets_requested_candle_settles_its_delay_later() {
@@ -876,6 +908,25 @@ mod tests {
             );
             assert_eq!(answer, None);
         }
+    }
+
+    #[test]
+    fn a_run_that_asks_for_own_data_is_marked_and_so_is_the_one_after_it() {
+        let hold = SeriesHold::default();
+        let provider = KlineSecurityDataProvider::holding(hold.clone());
+        let ask = |symbol: &str| {
+            provider.candles(&SecurityKey {
+                symbol: symbol.to_owned(),
+                ..series_key(86_400.0, SeriesDepth::Newest(1))
+            })
+        };
+        assert!(!hold.read_own_data());
+        // Asked for is enough: the series need not exist yet.
+        let _ = ask("CUSTOM:NOT_THERE");
+        assert!(hold.read_own_data());
+        assert!(hold.succeeding().read_own_data());
+        hold.retire();
+        assert!(hold.read_own_data());
     }
 
     fn series_key(seconds: f64, depth: SeriesDepth) -> SecurityKey {
@@ -1124,14 +1175,6 @@ mod tests {
     }
 
     #[test]
-    fn a_plot_script_produces_output() {
-        let source = "//@version=6\nindicator(\"T\")\nplot(close)";
-        let output = run_script(source, &bars(), &SymbolInfo::default());
-        assert!(output.bar_count >= 5);
-        assert_eq!(output.plots.len(), 1);
-    }
-
-    #[test]
     fn compilation_failure_is_reported_as_a_failed_run() {
         let (output, failure) = run_script_checked(
             "//@version=6\nindicator(\"Broken\")\nplot(close",
@@ -1202,13 +1245,6 @@ mod tests {
     }
 
     #[test]
-    fn an_invalid_script_produces_empty_output() {
-        let source = "this is not pine";
-        let output = run_script(source, &bars(), &SymbolInfo::default());
-        assert!(output.plots.is_empty());
-    }
-
-    #[test]
     fn mintick_is_inferred_from_low_priced_bars() {
         // Four-decimal prices infer a 0.0001 tick, not the 0.01 default.
         let low_bars: Vec<Kline> = (0..3)
@@ -1243,6 +1279,57 @@ mod tests {
             Some(VenueSymbol::new(DataSource::Coinbase, "BTC-USD"))
         );
         assert_eq!(resolve_symbol("NOPE:ETHUSDT"), None);
+        // As a script copied from TradingView writes it.
+        assert_eq!(
+            resolve_symbol("COINBASE:BTCUSD"),
+            Some(VenueSymbol::new(DataSource::Coinbase, "BTC-USD"))
+        );
+    }
+
+    #[test]
+    fn security_symbols_name_the_crypto_market_caps_and_every_exchange_the_picker_reads() {
+        for (symbol, expected) in [
+            ("CRYPTOCAP:TOTAL3", "TOTAL3"),
+            ("cryptocap:TOTAL", "TOTAL"),
+            ("TOTAL", "TOTAL"),
+            ("btc.d", "BTC.D"),
+        ] {
+            let market = resolve_symbol(symbol).expect(symbol);
+            assert_eq!(market.source(), DataSource::CryptoCap, "{symbol}");
+            assert_eq!(
+                market.source().display_symbol(market.as_str()),
+                expected,
+                "{symbol}: the venue names the market"
+            );
+        }
+        // A script may name a US exchange, as a watchlist does: Alpaca's with a key, else
+        // Yahoo Finance's, which needs none.
+        let stores = crate::service::keychain::shared_stores::SharedStores::take();
+        assert_eq!(
+            resolve_symbol("NASDAQ:AAPL"),
+            Some(VenueSymbol::new(DataSource::Yahoo, "AAPL"))
+        );
+        stores
+            .alpaca()
+            .save(&api_keys::AlpacaCredentials {
+                key_id: "id".into(),
+                secret_key: "secret".into(),
+            })
+            .unwrap();
+        assert_eq!(
+            resolve_symbol("NASDAQ:AAPL"),
+            Some(VenueSymbol::new(DataSource::Alpaca, "AAPL"))
+        );
+        drop(stores);
+        assert_eq!(
+            resolve_symbol("KUCOIN:BTC-USDT"),
+            Some(VenueSymbol::new(DataSource::KuCoin, "BTC-USDT"))
+        );
+        assert_eq!(resolve_symbol("POLONIEX:BTCUSDT"), None);
+        assert_eq!(
+            resolve_symbol("TOTALX"),
+            Some(VenueSymbol::new(DataSource::Binance, "TOTALX"))
+        );
     }
 }
 

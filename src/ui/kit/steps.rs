@@ -51,7 +51,33 @@ pub struct Opens<'a> {
 /// Draws the card of steps across the width there is. Words wrap beside their discs.
 pub fn steps(ui: &mut Ui, list: &[Step], opens: Option<Opens>) {
     let width = ui.available_width();
-    let room = (width - 2.0 * PADDING.x - DISC - DISC_GAP).max(60.0);
+    egui::Frame::new()
+        .fill(theme::card_fill(false))
+        .stroke(Stroke::new(1.0, theme::card_border(false)))
+        .corner_radius(CARD_RADIUS)
+        .inner_margin(egui::Margin::symmetric(PADDING.x as i8, PADDING.y as i8))
+        .show(ui, |ui| {
+            ui.set_width(width - 2.0 * PADDING.x - 2.0);
+            paint_steps(ui, list, opens, false);
+        });
+}
+
+/// The same steps without a card of their own, for a card that already holds them: they start at
+/// the left edge of the room there is and use all of it.
+/// They are set a size down from a card's own, and close to their button: a body that holds them
+/// brings its own gaps and is read as a whole, not as a list of its own.
+pub fn steps_bare(ui: &mut Ui, list: &[Step], opens: Option<Opens>) {
+    paint_steps(ui, list, opens, true);
+}
+
+/// The discs, the words and the button, in the width the `ui` has. `bare`: no card around them.
+fn paint_steps(ui: &mut Ui, list: &[Step], opens: Option<Opens>, bare: bool) {
+    let (words_size, detail_size) = if bare {
+        (size::SUBHEADLINE + 1.0, size::CAPTION + 0.5)
+    } else {
+        (size::BODY, size::CAPTION + 1.0)
+    };
+    let room = (ui.available_width() - DISC - DISC_GAP).max(60.0);
     let layouts: Vec<(Arc<egui::Galley>, Option<Arc<egui::Galley>>)> = list
         .iter()
         .map(|step| {
@@ -59,7 +85,7 @@ pub fn steps(ui: &mut Ui, list: &[Step], opens: Option<Opens>) {
                 paragraph(
                     ui,
                     step.text,
-                    size::BODY,
+                    words_size,
                     REGULAR,
                     theme::text_primary(),
                     room,
@@ -68,7 +94,7 @@ pub fn steps(ui: &mut Ui, list: &[Step], opens: Option<Opens>) {
                     paragraph(
                         ui,
                         detail,
-                        size::CAPTION + 1.0,
+                        detail_size,
                         REGULAR,
                         theme::text_secondary(),
                         room,
@@ -86,62 +112,51 @@ pub fn steps(ui: &mut Ui, list: &[Step], opens: Option<Opens>) {
         })
         .collect();
 
-    egui::Frame::new()
-        .fill(theme::card_fill(false))
-        .stroke(Stroke::new(1.0, theme::card_border(false)))
-        .corner_radius(CARD_RADIUS)
-        .inner_margin(egui::Margin::symmetric(PADDING.x as i8, PADDING.y as i8))
-        .show(ui, |ui| {
-            ui.set_width(width - 2.0 * PADDING.x - 2.0);
-            let total =
-                heights.iter().sum::<f32>() + STEP_GAP * heights.len().saturating_sub(1) as f32;
-            let (column, _) =
-                ui.allocate_exact_size(vec2(ui.available_width(), total), Sense::hover());
-            let mut top = column.top();
-            let mut discs: Vec<Pos2> = Vec::new();
-            for (index, ((words, detail), height)) in layouts.into_iter().zip(&heights).enumerate()
-            {
-                let centre = pos2(column.left() + DISC / 2.0, top + DISC / 2.0);
-                discs.push(centre);
-                paint_disc(ui, centre, index + 1);
-                let left = column.left() + DISC + DISC_GAP;
-                let lead = lead(&words);
-                let words_height = words.size().y;
-                ui.painter()
-                    .galley(pos2(left, top + lead), words, theme::text_primary());
-                if let Some(detail) = detail {
-                    ui.painter().galley(
-                        pos2(left, top + lead + words_height + DETAIL_GAP),
-                        detail,
-                        theme::text_secondary(),
-                    );
-                }
-                top += height + STEP_GAP;
-            }
-            // Each disc is joined to the next by a hairline down its middle.
-            for pair in discs.windows(2) {
-                let (from, to) = (pair[0], pair[1]);
-                ui.painter().vline(
-                    from.x,
-                    (from.y + DISC / 2.0 + CONNECTOR_GAP)..=(to.y - DISC / 2.0 - CONNECTOR_GAP),
-                    Stroke::new(1.0, theme::card_border(false)),
-                );
-            }
-            if let Some(opens) = opens {
-                ui.add_space(ACTION_GAP);
-                ui.horizontal(|ui| {
-                    // Under the words, not under the discs.
-                    ui.add_space(DISC + DISC_GAP);
-                    let response =
-                        push_button(ui, Some(Icon::ArrowUpRightSquare), opens.label, true)
-                            .on_hover_text(opens.url)
-                            .on_hover_cursor(egui::CursorIcon::PointingHand);
-                    if response.clicked() {
-                        ui.ctx().open_url(egui::OpenUrl::new_tab(opens.url));
-                    }
-                });
+    let total = heights.iter().sum::<f32>() + STEP_GAP * heights.len().saturating_sub(1) as f32;
+    let (column, _) = ui.allocate_exact_size(vec2(ui.available_width(), total), Sense::hover());
+    let mut top = column.top();
+    let mut discs: Vec<Pos2> = Vec::new();
+    for (index, ((words, detail), height)) in layouts.into_iter().zip(&heights).enumerate() {
+        let centre = pos2(column.left() + DISC / 2.0, top + DISC / 2.0);
+        discs.push(centre);
+        paint_disc(ui, centre, index + 1);
+        let left = column.left() + DISC + DISC_GAP;
+        let lead = lead(&words);
+        let words_height = words.size().y;
+        ui.painter()
+            .galley(pos2(left, top + lead), words, theme::text_primary());
+        if let Some(detail) = detail {
+            ui.painter().galley(
+                pos2(left, top + lead + words_height + DETAIL_GAP),
+                detail,
+                theme::text_secondary(),
+            );
+        }
+        top += height + STEP_GAP;
+    }
+    // Each disc is joined to the next by a hairline down its middle.
+    for pair in discs.windows(2) {
+        let (from, to) = (pair[0], pair[1]);
+        ui.painter().vline(
+            from.x,
+            (from.y + DISC / 2.0 + CONNECTOR_GAP)..=(to.y - DISC / 2.0 - CONNECTOR_GAP),
+            Stroke::new(1.0, theme::card_border(false)),
+        );
+    }
+    if let Some(opens) = opens {
+        // The body a bare list sits in already puts a gap between blocks.
+        ui.add_space(if bare { ACTION_GAP - 12.0 } else { ACTION_GAP });
+        ui.horizontal(|ui| {
+            // Under the words, not under the discs.
+            ui.add_space(DISC + DISC_GAP);
+            let response = push_button(ui, Some(Icon::ArrowUpRightSquare), opens.label, true)
+                .on_hover_text(opens.url)
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            if response.clicked() {
+                ui.ctx().open_url(egui::OpenUrl::new_tab(opens.url));
             }
         });
+    }
 }
 
 /// How far below the disc's top the words start: the first line sits level with the disc's centre.

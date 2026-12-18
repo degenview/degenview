@@ -85,7 +85,7 @@ impl Tab {
                 Self::Appearance,
                 Self::Canvas,
             ]
-        } else if source.is_stock(symbol) {
+        } else if source.is_us_stock(symbol) {
             &Self::ALL
         } else {
             &[
@@ -150,6 +150,8 @@ pub struct ChartSettingsContext<'a> {
     pub card: &'a mut ChartCard,
     /// The chart's price-scale mode, which is not part of its appearance.
     pub scale_mode: PriceScaleMode,
+    /// Whether the price scale grows downward, also kept out of the appearance.
+    pub scale_inverted: bool,
     /// Where chart templates are kept.
     pub store: &'a SharedStore,
     /// Why some of the stock's corporate events could not be loaded.
@@ -172,6 +174,10 @@ pub enum ChartSettingsAction {
     ApplyToAll(crate::model::chart::template::ApplyScope),
     /// Read the price axis in this mode.
     SetScaleMode(PriceScaleMode),
+    /// Turn the price scale over, or back.
+    SetScaleInverted(bool),
+    /// Write every chart's dates and times this way.
+    SetMomentFormat(crate::model::MomentFormat),
     /// Change a compared market.
     Overlay(crate::model::overlay::OverlayCommand),
     /// Pick another market to compare, in the symbol picker.
@@ -298,7 +304,8 @@ fn header(ui: &mut Ui, c: &ChartSettingsContext) {
     });
 }
 
-/// The icon tab bar, centred under the header.
+/// The icon tab bar, centred under the header and shrunk to the sheet's width when its tabs
+/// (seven on a stock chart) would not fit at the regular size.
 fn tab_bar(ui: &mut Ui, state: &mut ChartSettingsState, tabs: &[Tab]) {
     let items: Vec<TabItem<Tab>> = tabs
         .iter()
@@ -309,13 +316,15 @@ fn tab_bar(ui: &mut Ui, state: &mut ChartSettingsState, tabs: &[Tab]) {
             count: 0,
         })
         .collect();
-    ui.vertical_centered(|ui| {
-        kit::tab_bar_regular(
-            ui,
-            Id::unique("chart-settings-tabs"),
-            &items,
-            &mut state.tab,
-        );
+    sheet::inset(ui, |ui| {
+        ui.vertical_centered(|ui| {
+            kit::tab_bar_fitting(
+                ui,
+                Id::unique("chart-settings-tabs"),
+                &items,
+                &mut state.tab,
+            );
+        });
     });
 }
 

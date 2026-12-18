@@ -5,10 +5,38 @@
 use super::Projection;
 use crate::model::fib;
 use crate::model::fib::gann::GannKind;
+use crate::model::forecast::position::Side;
 use crate::model::{Anchor, Drawing, Geometry, MagnetMode, Tool};
 use crate::ui::drawing::geometry::line as lines;
 use crate::ui::drawing::render::{self, RulerCorner};
-use eframe::egui::{Pos2, Vec2};
+use eframe::egui::{Pos2, Vec2, vec2};
+
+/// Keeps a position's levels on their own sides of the entry, at least a tick apart, as
+/// TradingView does: the level whose handle is dragged stops there.
+fn keep_position_sides(result: &mut Drawing, part: Part, proj: &Projection) {
+    let Part::Anchor(index) = part else {
+        return;
+    };
+    let Some(Geometry::Position {
+        side,
+        entry,
+        target,
+        stop,
+    }) = result.geometry_mut()
+    else {
+        return;
+    };
+    // Counted so that profit is upwards for either side.
+    let up = if *side == Side::Long { 1.0 } else { -1.0 };
+    let tick = proj.format.tick_size(entry.price);
+    let (at, win, loss) = (up * entry.price, up * target.price, up * stop.price);
+    match index {
+        0 => entry.price = up * at.max(loss + tick).min(win - tick),
+        1 => target.price = up * win.max(at + tick),
+        2 => stop.price = up * loss.min(at - tick),
+        _ => {}
+    }
+}
 
 /// How far a duplicate is offset from the original, in px (right and down).
 pub(super) const DUPLICATE_OFFSET: Vec2 = Vec2::new(16.0, 16.0);
@@ -164,6 +192,7 @@ pub(super) fn edited(
     now: Pos2,
     target: Anchor,
     proj: &Projection,
+    shift: bool,
 ) -> Drawing {
     let delta = now - press;
     // A drawing moves by whole bars, stepping when the crosshair does.
@@ -173,10 +202,20 @@ pub(super) fn edited(
     );
     let mut result = original.clone();
     match part {
-        Part::Body if pinned(&result) => translate(&mut result, delta, proj),
-        Part::Body => translate(&mut result, stepped, proj),
+        Part::Body if pinned(&result) => {
+            translate(&mut result, held_to_axis(delta, delta, shift), proj);
+        }
+        Part::Body => translate(&mut result, held_to_axis(stepped, delta, shift), proj),
         // A pinned table has no anchor to set: its corner moves with the pointer instead.
         Part::Anchor(_) if pinned(&result) => translate(&mut result, delta, proj),
+        // A position's target and stop are only prices.
+        Part::Anchor(index @ (1 | 2))
+            if matches!(original.geometry(), Some(Geometry::Position { .. })) =>
+        {
+            if let Some(anchor) = result.anchors_mut().into_iter().nth(index) {
+                anchor.price = target.price;
+            }
+        }
         Part::Anchor(index) => {
             // A fixed Gann square keeps its corner on the screen's diagonal from the other one.
             let held = match (
@@ -197,6 +236,7 @@ pub(super) fn edited(
                         super::constrained(Tool::GannSquareFixed, from, toward, false, proj);
                     proj.bar_anchor(corner, MagnetMode::Off).0
                 }
+                _ if shift => shift_held(original, index, now, proj).unwrap_or(target),
                 _ => target,
             };
             if let Some(anchor) = result.anchors_mut().into_iter().nth(index) {
@@ -255,6 +295,12 @@ pub(super) fn edited(
                 *label = shifted(*label, stepped, proj);
             }
         }
+        // A position's width is the time of its right edge.
+        Part::Width if matches!(original.geometry(), Some(Geometry::Position { .. })) => {
+            if let Some(Geometry::Position { target: end, .. }) = result.geometry_mut() {
+                end.time_ms = target.time_ms;
+            }
+        }
         Part::Width => {
             if let Some(width) = dragged_width(original, proj, press, now)
                 && let Drawing::Shape { style, .. } = &mut result
@@ -270,6 +316,7 @@ pub(super) fn edited(
         }
     }
     keep_channel_width(original, &mut result, part, press, now, proj);
+    keep_position_sides(&mut result, part, proj);
     if let (Some(edited), Some(before)) = (result.geometry_mut(), original.geometry()) {
         edited.constrain(before);
     }
@@ -529,4 +576,29 @@ pub(super) fn duplicate(drawing: &Drawing, id: u64, proj: &Projection) -> Drawin
     translate(&mut copy, offset, proj);
     copy.set_locked(false);
     copy
+}
+
+/// `moved`, under Shift kept to the axis the pointer has travelled further along (`drag`, its
+/// whole travel in px) and, as on TradingView, taken afresh every frame: a drag that swings past
+/// the diagonal changes axis.
+fn held_to_axis(moved: Vec2, drag: Vec2, shift: bool) -> Vec2 {
+    match (shift, drag.x.abs() > drag.y.abs()) {
+        (false, _) => moved,
+        (true, true) => vec2(moved.x, 0.0),
+        (true, false) => vec2(0.0, moved.y),
+    }
+}
+
+/// Under Shift, where an end of a line-like drawing's baseline goes when it is dragged to `now`:
+/// held on a multiple of 45 degrees around its other end, as when it was placed. `None` for the
+/// anchors past the baseline (a channel's width), and for the tools Shift does not hold at an
+/// angle.
+fn shift_held(original: &Drawing, index: usize, now: Pos2, proj: &Projection) -> Option<Anchor> {
+    let tool = original.tool().filter(|tool| super::snaps_angle(*tool))?;
+    if index > 1 {
+        return None;
+    }
+    let from = proj.point(*original.anchors().get(1 - index)?);
+    let point = super::constrained(tool, Some(from), now, true, proj);
+    Some(proj.bar_anchor(point, MagnetMode::Off).0)
 }

@@ -1,7 +1,7 @@
 //! Properties every chart must keep, whatever its candle: no two labels overlap at any zoom, the
 //! labels say what the cadence allows, and the bold ones are the heaviest on screen.
 
-use degenview_chart_core::axis::time::{AxisLabel, Cadence, TimeAxis};
+use degenview_chart_core::axis::time::{AxisLabel, Cadence, TimeAxis, hour24};
 use degenview_market_core::calendar::days_from_civil;
 
 const MONTHS: [&str; 12] = [
@@ -14,8 +14,8 @@ fn measure(text: &str) -> f32 {
 }
 
 fn labels(axis: &TimeAxis, spacing: f32) -> Vec<AxisLabel> {
-    let selection = axis.select(spacing, FONT, &MONTHS, &mut |text| measure(text));
-    axis.labels(&selection, 0, axis.len() - 1, &MONTHS)
+    let selection = axis.select(spacing, FONT, &MONTHS, &mut |text| measure(text), &hour24);
+    axis.labels(&selection, 0, axis.len() - 1, &MONTHS, &hour24)
 }
 
 fn start() -> i64 {
@@ -185,7 +185,13 @@ fn a_series_of_one_bar_or_none_does_not_panic() {
     for count in [0usize, 1, 2] {
         let bars = regular(60, count as i64);
         let axis = TimeAxis::new(&bars, Cadence::Minutes);
-        let selection = axis.select(6.0, FONT, &MONTHS, &mut |text| measure(text));
-        let _ = axis.labels(&selection, 0, bars.len().saturating_sub(1), &MONTHS);
+        let selection = axis.select(6.0, FONT, &MONTHS, &mut |text| measure(text), &hour24);
+        let _ = axis.labels(
+            &selection,
+            0,
+            bars.len().saturating_sub(1),
+            &MONTHS,
+            &hour24,
+        );
     }
 }

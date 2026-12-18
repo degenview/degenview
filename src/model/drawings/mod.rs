@@ -723,6 +723,14 @@ impl Geometry {
             (Self::Signpost { .. }, 1) => (false, true),
             // A position's stop is under its target: only its price is its own.
             (Self::Position { .. }, 2) => (false, true),
+            // A time cycle's baseline is one price: the end of its first cycle is only a time.
+            (
+                Self::Cycle {
+                    kind: CycleKind::TimeCycles,
+                    ..
+                },
+                1,
+            ) => (true, false),
             // What a VWAP or a profile reads is the bar, not the price the handle was left at.
             (Self::Vwap { .. } | Self::AnchoredProfile { .. } | Self::FixedProfile { .. }, _) => {
                 (true, false)
@@ -754,9 +762,10 @@ impl Geometry {
         self.align_followers();
     }
 
-    /// Puts each time that follows other anchors back where they are: a flat channel's level
-    /// edge in the middle of the sloped one, a signpost's plate on its anchor's bar and a
-    /// position's stop under its target. Handles are drawn at these times.
+    /// Puts each time (or price) that follows other anchors back where they are: a flat
+    /// channel's level edge in the middle of the sloped one, a signpost's plate on its anchor's
+    /// bar, a position's stop under its target and a time cycle's end at its start's price.
+    /// Handles are drawn at these.
     fn align_followers(&mut self) {
         match self {
             Self::FlatChannel { a, b, c } => {
@@ -764,6 +773,13 @@ impl Geometry {
             }
             Self::Signpost { anchor, label } => label.time_ms = anchor.time_ms,
             Self::Position { target, stop, .. } => stop.time_ms = target.time_ms,
+            // Both ends of a time cycle are on its baseline, at the first one's price, as in
+            // TradingView: the second handle slides along it and the arcs always rise from it.
+            Self::Cycle {
+                kind: CycleKind::TimeCycles,
+                a,
+                b,
+            } => b.price = a.price,
             _ => {}
         }
     }
@@ -1003,11 +1019,15 @@ impl Geometry {
                     points: (0..kind.points()).map(at).collect(),
                 }
             }
-            Tool::CyclicLines | Tool::TimeCycles | Tool::SineLine => Self::Cycle {
-                kind: CycleKind::of_tool(tool)?,
-                a: first,
-                b: last,
-            },
+            Tool::CyclicLines | Tool::TimeCycles | Tool::SineLine => {
+                let mut cycle = Self::Cycle {
+                    kind: CycleKind::of_tool(tool)?,
+                    a: first,
+                    b: last,
+                };
+                cycle.align_followers();
+                cycle
+            }
             // The layer sizes a position from the view; this is its entry alone.
             Tool::LongPosition => Self::default_position(Side::Long, last),
             Tool::ShortPosition => Self::default_position(Side::Short, last),
@@ -1238,11 +1258,13 @@ impl Geometry {
             }
             // A cycle's period is the distance in time between its anchors.
             (tool, [a, b]) if CycleKind::of_tool(tool).is_some() && a.time_ms != b.time_ms => {
-                Self::Cycle {
+                let mut cycle = Self::Cycle {
                     kind: CycleKind::of_tool(tool)?,
                     a: *a,
                     b: *b,
-                }
+                };
+                cycle.align_followers();
+                cycle
             }
             (tool, [p1, p2, p3]) if p1 != p2 && PitchforkVariant::of_tool(tool).is_some() => {
                 Self::Pitchfork {
@@ -2459,6 +2481,31 @@ mod tests {
     }
 
     #[test]
+    fn a_time_cycles_end_follows_its_start_in_price() {
+        let (start, end) = (anchor(1_000, 100.0), anchor(5_000, 108.0));
+        let cycle = Geometry::from_anchors(Tool::TimeCycles, &[start, end]).unwrap();
+        // Built on one baseline, and its end is read for its time only.
+        assert_eq!(cycle.anchors()[1], anchor(5_000, 100.0));
+        assert_eq!(cycle.reads(0), (true, true));
+        assert_eq!(cycle.reads(1), (true, false));
+        // Dragging the end up or down changes only when it is.
+        let mut dragged = cycle.clone();
+        dragged.anchors_mut()[1].price = 140.0;
+        dragged.anchors_mut()[1].time_ms = 7_000;
+        dragged.constrain(&cycle);
+        assert_eq!(dragged.anchors()[1], anchor(7_000, 100.0));
+        // Dragging the start moves the baseline, and the end with it.
+        let mut lifted = cycle.clone();
+        lifted.anchors_mut()[0].price = 90.0;
+        lifted.constrain(&cycle);
+        assert_eq!(lifted.anchors()[1].price, 90.0);
+        // The other cycles keep both prices: a sine's extremes are two heights.
+        let sine = Geometry::from_anchors(Tool::SineLine, &[start, end]).unwrap();
+        assert_eq!(sine.anchors()[1], end);
+        assert_eq!(sine.reads(1), (true, true));
+    }
+
+    #[test]
     fn a_position_from_its_entry_alone_has_a_target_a_stop_and_a_width() {
         use crate::model::forecast::position::Side;
         let entry = anchor(0, 100.0);
@@ -2581,7 +2628,12 @@ mod tests {
             let drawing = Drawing::build(tool, 7, &anchors[..count], tool.default_style())
                 .unwrap_or_else(|| panic!("{tool:?}"));
             assert_eq!(drawing.tool(), Some(tool));
-            assert_eq!(drawing.anchors(), anchors[..count]);
+            let mut placed = anchors[..count].to_vec();
+            if tool == Tool::TimeCycles {
+                // Its end stands on its start's baseline.
+                placed[1].price = placed[0].price;
+            }
+            assert_eq!(drawing.anchors(), placed);
             let written = serde_json::to_value(&drawing).unwrap();
             let geometry = &written["Shape"]["geometry"];
             let key = geometry

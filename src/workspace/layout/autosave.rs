@@ -125,6 +125,7 @@ mod tests {
                 symbol: "BTCUSDT".into(),
                 source: DataSource::Binance,
                 scale_mode: PriceScaleMode::from_log_flag(logarithmic),
+                scale_inverted: false,
                 appearance: crate::model::ChartAppearance::default(),
                 card: None,
                 overlays: Default::default(),

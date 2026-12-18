@@ -142,10 +142,10 @@ pub fn row(
     let venue = result.source.name_beside(&result.full_symbol);
     venue_block(ui, rect, columns, (result.source, venue), hit_kind(result));
 
-    // A prediction market's name is a sentence: it takes the description's column too, and its
-    // chance stands before the exchange.
+    // A prediction market's name is a sentence and a formula's is as long as its markets: each
+    // takes the description's column too, and a chance stands before the exchange.
     let text_left = rect.left() + columns.symbol + state.indent;
-    if result.source.is_prediction_market() {
+    if result.source.is_prediction_market() || result.source == DataSource::Formula {
         let mut right = rect.left() + columns.title_width() + columns.symbol;
         if let Some(chance) = result.price {
             right = chance_label(ui, rect, right, chance) - 16.0;
@@ -257,6 +257,26 @@ pub fn marks(ui: &mut Ui, rect: Rect, result: &SearchResult, state: RowState, ou
         pos2(rect.right() - END - MARK / 2.0, rect.center().y),
         Vec2::splat(MARK),
     );
+    marks_at(
+        ui,
+        mark,
+        mark.translate(vec2(-MARK - 2.0, 0.0)),
+        result,
+        state,
+        out,
+    );
+}
+
+/// [`marks`] with the plus (and the check) in `mark` and the compare button in `compare_mark`:
+/// for a row that has them anywhere but at its right edge.
+pub fn marks_at(
+    ui: &mut Ui,
+    mark: Rect,
+    compare_mark: Rect,
+    result: &SearchResult,
+    state: RowState,
+    out: &mut RowOutput,
+) {
     // A stock of the Options tab leads on to its chain: nothing to add, compare or tick off.
     if state.offer.primary == Primary::OpenChain {
         icons::paint(
@@ -267,8 +287,7 @@ pub fn marks(ui: &mut Ui, rect: Rect, result: &SearchResult, state: RowState, ou
         );
         return;
     }
-    // The compare button sits left of the plus, a target of its own over the row's.
-    let compare_mark = mark.translate(vec2(-MARK - 2.0, 0.0));
+    // The compare button is a target of its own over the row's.
     if state.highlighted && state.offers_overlay() {
         let compare = ui.interact(compare_mark, row_id(ui, result, "compare"), Sense::click());
         let compare = compare
@@ -395,7 +414,7 @@ pub fn context_menu(
     state: RowState,
     out: &mut RowOutput,
 ) {
-    if state.offer.primary == Primary::OpenChain {
+    if matches!(state.offer.primary, Primary::OpenChain | Primary::Select) {
         return;
     }
     let replace = replacing

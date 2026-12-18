@@ -31,6 +31,7 @@ fn price_text(price: Price, decimals: u8) -> String {
     PriceFormat {
         decimals: Some(decimals),
         small: SmallPrices::Decimals,
+        in_units: false,
     }
     .format(price.as_f64())
 }

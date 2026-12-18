@@ -65,6 +65,7 @@ fn code(currency: PaperCurrency) -> &'static str {
         PaperCurrency::Eur => "EUR",
         PaperCurrency::Gbp => "GBP",
         PaperCurrency::Jpy => "JPY",
+        PaperCurrency::Vnd => "VND",
         PaperCurrency::Usdt => "USDT",
         PaperCurrency::Usdc => "USDC",
     }
@@ -146,10 +147,19 @@ fn instrument(market: &MarketRef) -> Result<PaperInstrument, Unavailable> {
     };
     let source = DataSource::from_watchlist_slug(&market.source)
         .ok_or_else(|| not_here(tr!("Paper trading has no price for this chart.")))?;
-    if source == DataSource::CoinMarketCap {
-        return Err(not_here(tr!(
-            "CoinMarketCap charts have no tradable price, so paper trading skips them."
-        )));
+    if !source.has_tradable_price() {
+        return Err(not_here(match source {
+            DataSource::CryptoCap => {
+                tr!("Crypto market caps have no tradable price, so paper trading skips them.")
+            }
+            DataSource::Custom => {
+                tr!("Your own data series cannot be traded, so paper trading skips them.")
+            }
+            DataSource::Formula => {
+                tr!("Formulas have no tradable price, so paper trading skips them.")
+            }
+            _ => tr!("CoinMarketCap charts have no tradable price, so paper trading skips them."),
+        }));
     }
     Ok(PaperInstrument::chart(
         market.symbol.clone(),

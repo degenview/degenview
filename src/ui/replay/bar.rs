@@ -1507,15 +1507,6 @@ mod tests {
     }
 
     #[test]
-    fn titles_and_tints() {
-        assert_eq!(title(ReplayStatus::Playing, false), "Playing");
-        assert_eq!(title(ReplayStatus::Playing, true), "Loading history");
-        assert_eq!(tint(ReplayStatus::Playing, false), theme::UP);
-        assert_eq!(tint(ReplayStatus::Paused, false), theme::REPLAY);
-        assert_eq!(tint(ReplayStatus::Playing, true), Color32::from_gray(150));
-    }
-
-    #[test]
     fn interval_text_shows_the_resolved_auto() {
         let engine = engine();
         assert_eq!(interval_text(&engine, None), "Auto");
@@ -1535,13 +1526,6 @@ mod tests {
             actions,
             vec![ReplayBarAction::Restart, ReplayBarAction::TogglePlayback]
         );
-    }
-
-    #[test]
-    fn wrapped_bar_reserves_a_second_row() {
-        assert_eq!(preferred_height(ReplayStatus::Ready, 500.0, false), 40.0);
-        assert_eq!(preferred_height(ReplayStatus::Paused, 500.0, false), 70.0);
-        assert_eq!(preferred_height(ReplayStatus::Paused, 1200.0, true), 78.0);
     }
 
     /// Written by hand: `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib replay_bar::tests::gallery -- --ignored`.

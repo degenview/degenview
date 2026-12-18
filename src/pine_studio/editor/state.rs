@@ -9,9 +9,9 @@ use super::{
     text_hash,
 };
 use crate::model::pine::script::CompileStatus;
-use crate::pine::syntax::token::Diagnostic;
 use crate::pine_studio::debug::marks::DebugMarks;
 use crate::pine_studio::profiler::marks::ProfileColumn;
+use degenview_pine::syntax::token::Diagnostic;
 use eframe::egui::{
     self, Id,
     text::{CCursor, CCursorRange},
@@ -270,14 +270,6 @@ impl EditorState {
         edit.cursor
             .set_char_range(Some(CCursorRange::one(CCursor::new(index))));
         edit.store(ctx, self.id);
-    }
-
-    /// Where the caret is, as a character index, if the text has been laid out.
-    #[cfg(test)]
-    pub fn caret_index(&self, ctx: &egui::Context) -> Option<usize> {
-        TextEditState::load(ctx, self.id)
-            .and_then(|edit| edit.cursor.char_range())
-            .map(|range| range.primary.index.0)
     }
 
     /// Moves the caret to a diagnostic's start and flashes it, next frame.

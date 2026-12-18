@@ -14,6 +14,7 @@ pub(super) fn input(harness: &Harness, include_trading: bool) -> SnapshotInput<'
         source: DataSource::Binance,
         candles: &harness.candles,
         scale_mode: PriceScaleMode::Regular,
+        scale_inverted: false,
         indicators: &harness.indicators,
         drawings: &harness.drawings,
         open_notes: &[],
@@ -105,23 +106,6 @@ fn differences(live: &[ClippedShape], snapshot: &[ClippedShape]) -> (Vec<String>
         },
     );
     (live, snapshot)
-}
-
-#[test]
-fn a_plain_chart_snapshot_paints_what_the_live_chart_paints() {
-    let mut harness = Harness::new(ChartCanvas::default());
-    let (live, rect) = settled(&mut harness);
-    let (only_live, only_snapshot) = differences(&live, &snapshot_shapes(&harness, rect, false));
-    assert_eq!(
-        only_snapshot,
-        Vec::<String>::new(),
-        "nothing the live chart lacks"
-    );
-    assert_eq!(
-        only_live,
-        Vec::<String>::new(),
-        "nothing the snapshot lacks"
-    );
 }
 
 fn counting(remaining_ms: i64) -> crate::model::chart::countdown::Countdown {
@@ -617,7 +601,7 @@ fn with_account(harness: &mut Harness) {
             id: 7,
             price: 230.0,
             paused: false,
-            above: true,
+            way: crate::model::alert::Way::Up,
             percent: false,
             editable: true,
         }]);

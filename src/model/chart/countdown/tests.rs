@@ -31,6 +31,7 @@ fn input<'a>(timeframe: Timeframe, newest: Option<&'a Kline>, now_ms: i64) -> Co
         source: DataSource::Binance,
         symbol: "BTCUSDT",
         timeframe,
+        session: SessionMode::Regular,
         newest,
         now_ms,
         data_age_ms: Some(1_000),
@@ -311,6 +312,7 @@ fn only_sources_with_utc_candles_count_down() {
             DataSource::Kraken,
             DataSource::Bybit,
             DataSource::Bitget,
+            DataSource::KuCoin,
             DataSource::Gate,
             DataSource::Mexc,
             DataSource::Bitvavo,
@@ -390,13 +392,15 @@ fn yahoo_remaining(symbol: &str, timeframe: Timeframe, market_ms: i64) -> Option
 }
 
 #[test]
-fn a_yahoo_future_and_pair_count_down_but_a_stock_does_not() {
+fn a_yahoo_future_pair_and_stock_count_down_but_an_option_or_foreign_listing_does_not() {
     let candles = ChartType::Candles;
     assert!(eligible(candles, DataSource::Yahoo, "GC=F"));
     assert!(eligible(candles, DataSource::Yahoo, "EURUSD=X"));
-    assert!(!eligible(candles, DataSource::Yahoo, "AAPL"));
-    assert!(!eligible(candles, DataSource::Yahoo, "^GSPC"));
+    assert!(eligible(candles, DataSource::Yahoo, "AAPL"));
+    assert!(eligible(candles, DataSource::Yahoo, "^GSPC"));
+    assert!(eligible(candles, DataSource::Alpaca, "AAPL"));
     assert!(!eligible(ChartType::Renko, DataSource::Yahoo, "GC=F"));
+    assert!(!eligible(ChartType::Range, DataSource::Alpaca, "AAPL"));
 }
 
 #[test]
@@ -523,4 +527,187 @@ fn a_bar_that_trades_on_after_a_pause_counts_down_to_its_own_end() {
         yahoo_remaining("ZC=F", three_hours, early),
         Some(utc(2026, 1, 14, 16, 0, 0) - early)
     );
+}
+
+/// What is left of the bar a stock's chart is filling when the market's own clock is at
+/// `market_ms` (a late source's clock is that much behind the wall's), over `session`'s hours.
+fn stock_remaining(
+    source: DataSource,
+    symbol: &str,
+    session: SessionMode,
+    timeframe: Timeframe,
+    market_ms: i64,
+) -> Option<i64> {
+    let now_ms = 2 * market_ms - source.market_time_ms(symbol, session, market_ms);
+    let grid = source.session_grid(symbol, session);
+    let open_time = grid.bucket_start_ms(timeframe, market_ms);
+    let newest = Kline {
+        open_time,
+        close_time: grid.next_bucket_start_ms(timeframe, open_time) - 1,
+        ..candle(timeframe, open_time)
+    };
+    Countdown::resolve(&CountdownInput {
+        source,
+        symbol,
+        session,
+        ..input(timeframe, Some(&newest), now_ms)
+    })
+    .map(|count| count.remaining_ms)
+}
+
+fn stock(timeframe: Timeframe, market_ms: i64) -> Option<i64> {
+    stock_remaining(
+        DataSource::Yahoo,
+        "AAPL",
+        SessionMode::Regular,
+        timeframe,
+        market_ms,
+    )
+}
+
+#[test]
+fn a_stocks_bar_closes_on_the_session_not_the_utc_clock() {
+    // Wednesday 14 January 2026, 10:07:09 in New York (UTC-5). Its hour opened at 09:30 and closes
+    // at 10:30, where the UTC grid would say 11:00.
+    let now = utc(2026, 1, 14, 15, 7, 9);
+    assert_eq!(
+        stock(Timeframe::HOUR_1, now),
+        Some(utc(2026, 1, 14, 15, 30, 0) - now)
+    );
+    assert_eq!(
+        stock(Timeframe::MINUTE_5, now),
+        Some(utc(2026, 1, 14, 15, 10, 0) - now)
+    );
+}
+
+#[test]
+fn the_last_bar_of_a_session_closes_at_the_close() {
+    // 15:45 New York: the 4h bar that opened at 13:30 closes at 16:00, not at 17:30.
+    let now = utc(2026, 1, 14, 20, 45, 0);
+    let four_hours = Timeframe::new(4, TimeUnit::Hour).unwrap();
+    assert_eq!(stock(four_hours, now), Some(15 * MINUTE_MS));
+}
+
+#[test]
+fn a_half_day_closes_at_one() {
+    // Wednesday 24 December 2025, 12:45 New York: the last hour is cut at 13:00.
+    let now = utc(2025, 12, 24, 17, 45, 0);
+    assert_eq!(stock(Timeframe::HOUR_1, now), Some(15 * MINUTE_MS));
+    assert_eq!(stock(Timeframe::DAY_1, now), Some(15 * MINUTE_MS));
+    // At 13:30 the market is shut.
+    assert_eq!(
+        stock(Timeframe::MINUTE_5, utc(2025, 12, 24, 18, 30, 0)),
+        None
+    );
+}
+
+#[test]
+fn a_stock_does_not_count_down_while_its_market_is_shut() {
+    // A holiday: Monday 19 January 2026, 10:00 New York; the next day it trades.
+    assert_eq!(stock(Timeframe::MINUTE_5, utc(2026, 1, 19, 15, 0, 0)), None);
+    assert!(stock(Timeframe::MINUTE_5, utc(2026, 1, 20, 15, 0, 0)).is_some());
+    // The hours around the session, the weekend, and the instant of the close.
+    for shut in [
+        utc(2026, 1, 14, 13, 0, 0),
+        utc(2026, 1, 14, 21, 0, 0),
+        utc(2026, 1, 14, 23, 0, 0),
+        utc(2026, 1, 17, 15, 0, 0),
+    ] {
+        assert_eq!(stock(Timeframe::MINUTE_5, shut), None, "{shut}");
+        assert_eq!(stock(Timeframe::DAY_1, shut), None, "{shut}");
+    }
+}
+
+#[test]
+fn extended_hours_count_down_on_a_chart_that_shows_them() {
+    let (yahoo, aapl) = (DataSource::Yahoo, "AAPL");
+    // Wednesday 14 January 2026, 08:07:09 New York: pre market.
+    let now = utc(2026, 1, 14, 13, 7, 9);
+    let hour = Timeframe::HOUR_1;
+    assert_eq!(
+        stock_remaining(yahoo, aapl, SessionMode::Regular, hour, now),
+        None
+    );
+    // The extended session counts its hours from 04:00, so this one closes at 09:00.
+    assert_eq!(
+        stock_remaining(yahoo, aapl, SessionMode::Extended, hour, now),
+        Some(utc(2026, 1, 14, 14, 0, 0) - now)
+    );
+    // It is shut from 20:00.
+    let night = utc(2026, 1, 15, 1, 30, 0);
+    assert_eq!(
+        stock_remaining(yahoo, aapl, SessionMode::Extended, hour, night),
+        None
+    );
+}
+
+#[test]
+fn the_night_counts_down_for_a_provider_that_has_one_and_not_before_a_holiday() {
+    let (alpaca, aapl) = (DataSource::Alpaca, "AAPL");
+    let hour = Timeframe::HOUR_1;
+    // Alpaca's night comes a quarter hour late (`bars_delay`), so the count is read on the clock its
+    // data has reached. Sunday 25 January 2026, 20:30 New York: the night of Monday's session.
+    let sunday_evening = utc(2026, 1, 26, 1, 30, 0);
+    assert_eq!(
+        stock_remaining(alpaca, aapl, SessionMode::Hours24, hour, sunday_evening),
+        Some(30 * MINUTE_MS)
+    );
+    // The same evening before the holiday on Monday 19 January is shut, and so is Friday's.
+    for shut in [utc(2026, 1, 19, 1, 30, 0), utc(2026, 1, 17, 1, 30, 0)] {
+        assert_eq!(
+            stock_remaining(alpaca, aapl, SessionMode::Hours24, hour, shut),
+            None,
+            "{shut}"
+        );
+    }
+}
+
+#[test]
+fn a_stocks_day_and_week_close_with_their_last_session() {
+    // Wednesday 14 January 2026, 10:07:09 New York.
+    let now = utc(2026, 1, 14, 15, 7, 9);
+    assert_eq!(
+        stock(Timeframe::DAY_1, now),
+        Some(utc(2026, 1, 14, 21, 0, 0) - now)
+    );
+    assert_eq!(
+        stock(Timeframe::WEEK_1, now),
+        Some(utc(2026, 1, 16, 21, 0, 0) - now)
+    );
+    // Good Friday, 3 April 2026, shuts its week on Thursday, 16:00 in New York (UTC-4).
+    let now = utc(2026, 4, 1, 15, 0, 0);
+    assert_eq!(
+        stock(Timeframe::WEEK_1, now),
+        Some(utc(2026, 4, 2, 20, 0, 0) - now)
+    );
+}
+
+#[test]
+fn a_daylight_time_session_counts_from_its_own_clock() {
+    // Wednesday 15 July 2026 (UTC-4): 5m bars close on the 09:30 grid, the day at 20:00 UTC.
+    let now = utc(2026, 7, 15, 14, 33, 20);
+    assert_eq!(
+        stock(Timeframe::MINUTE_5, now),
+        Some(utc(2026, 7, 15, 14, 35, 0) - now)
+    );
+    assert_eq!(
+        stock(Timeframe::DAY_1, now),
+        Some(utc(2026, 7, 15, 20, 0, 0) - now)
+    );
+}
+
+#[test]
+fn only_stocks_on_a_known_session_count_down() {
+    let candles = ChartType::Candles;
+    // An index and a Toronto share keep a session known here.
+    assert!(eligible(candles, DataSource::Yahoo, "^VIX"));
+    assert!(eligible(candles, DataSource::Yahoo, "RY.TO"));
+    // An option and a European ETF do not.
+    assert!(!eligible(candles, DataSource::Yahoo, "AAPL261218C00200000"));
+    assert!(!eligible(
+        candles,
+        DataSource::Alpaca,
+        "AAPL261218C00200000"
+    ));
+    assert!(!eligible(candles, DataSource::Yahoo, "VWCE.DE"));
 }

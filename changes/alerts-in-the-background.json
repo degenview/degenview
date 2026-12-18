@@ -8,7 +8,9 @@
       "es": "Las alertas de precio y de script ya no se retrasan ni dejan de saltar en el Mac cuando DegenView está en segundo plano.",
       "ru": "Ценовые оповещения и оповещения скриптов на Mac больше не приходят с опозданием и не пропадают, пока DegenView работает в фоне.",
       "zh": "DegenView 在 Mac 上处于后台时，价格提醒和脚本提醒不再延迟触发或漏触发。",
-      "hi": "Mac पर DegenView के बैकग्राउंड में रहने पर प्राइस और स्क्रिप्ट अलर्ट अब देर से या बिल्कुल नहीं बजने की समस्या नहीं रहेगी।"
+      "hi": "Mac पर DegenView के बैकग्राउंड में रहने पर प्राइस और स्क्रिप्ट अलर्ट अब देर से या बिल्कुल नहीं बजने की समस्या नहीं रहेगी।",
+      "pl": "Alarmy cenowe i alarmy skryptów na Macu nie uruchamiają się już z opóźnieniem ani nie przepadają, gdy DegenView działa w tle.",
+      "zh-Hant": "DegenView 在 Mac 上處於背景時，價格提醒和腳本提醒不再延遲觸發或漏觸發。"
     }
   }
 ]

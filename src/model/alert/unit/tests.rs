@@ -130,3 +130,22 @@ fn an_index_is_stated_in_points() {
     let stock = asset(DataSource::Yahoo, "AAPL");
     assert_eq!(PriceUnit::Quote.format_price(&stock, 190.5), "$190.50");
 }
+
+/// A market cap is stated in units, as its chart writes it; the field a price is typed in keeps
+/// every digit, so it parses back.
+#[test]
+fn a_market_cap_is_stated_in_units_and_edited_in_full() {
+    let total = asset(DataSource::CryptoCap, "TOTAL");
+    assert_eq!(
+        PriceUnit::Quote.format_price(&total, 1_736_116_730_239.0),
+        "$1.736T"
+    );
+    assert_eq!(PriceUnit::Quote.format_price(&total, -2.5e11), "-$250.0B");
+    assert_eq!(
+        PriceUnit::Quote.plain_price_text(&total, 1_736_116_730_239.0),
+        "1736116730239.00"
+    );
+    // A dominance is a percent of the whole, to two places.
+    let dominance = asset(DataSource::CryptoCap, "BTC.D");
+    assert_eq!(PriceUnit::Quote.format_price(&dominance, 55.481_2), "55.48");
+}

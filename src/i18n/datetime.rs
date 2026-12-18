@@ -207,27 +207,14 @@ pub fn weekday_month_day(date: (i64, i64, i64), year: bool) -> String {
     })
 }
 
-/// "Fri 04 Dec '26": the day a chart's time axis names under the crosshair. This is TradingView's
-/// default, which keeps one order in every language and translates the names, except in Chinese:
-/// "周五 2026-12-04".
-pub fn axis_date(year: i64, month: i64, day: i64) -> String {
-    let Some(date) = iso(year, month, day) else {
-        return numbers(year, month, day);
-    };
-    let weekday = plain_spaces(
+/// "Fri": the short weekday of a date. `None` for a day that is not on the calendar.
+pub fn weekday_short_of(year: i64, month: i64, day: i64) -> Option<String> {
+    let date = iso(year, month, day)?;
+    Some(plain_spaces(
         weekday_short_formatter(Clock::Day24)
             .format(&date)
             .to_string(),
-    );
-    if current().tag().starts_with("zh") {
-        format!("{weekday} {}", numbers(year, month, day))
-    } else {
-        format!(
-            "{weekday} {day:02} {} '{:02}",
-            month_short(month),
-            year.rem_euclid(100)
-        )
-    }
+    ))
 }
 
 /// "October 2026"
@@ -356,13 +343,13 @@ mod tests {
     }
 
     #[test]
-    fn the_axis_date_names_the_weekday_and_a_two_digit_year() {
-        assert_eq!(axis_date(2026, 12, 4), "Fri 04 Dec '26");
-        assert_eq!(axis_date(2005, 1, 1), "Sat 01 Jan '05");
-        assert_eq!(axis_date(2026, 2, 31), "2026-02-31");
+    fn a_date_names_its_own_weekday() {
+        assert_eq!(weekday_short_of(2026, 12, 4).as_deref(), Some("Fri"));
+        assert_eq!(weekday_short_of(2005, 1, 1).as_deref(), Some("Sat"));
+        assert_eq!(weekday_short_of(2026, 2, 31), None);
         let in_chinese = Locale::from_tag("zh").expect("a catalog");
         with_locale(in_chinese, || {
-            assert_eq!(axis_date(2026, 12, 4), "周五 2026-12-04");
+            assert_eq!(weekday_short_of(2026, 12, 4).as_deref(), Some("周五"));
         });
     }
 

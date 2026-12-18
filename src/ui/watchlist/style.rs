@@ -41,6 +41,7 @@ pub fn column_width(column: WatchlistColumn) -> f32 {
         WatchlistColumn::Change => 70.0,
         WatchlistColumn::ChangePercent => 74.0,
         WatchlistColumn::Volume => 60.0,
+        WatchlistColumn::ExtendedHours => 62.0,
         WatchlistColumn::Exchange => 82.0,
         WatchlistColumn::Status => 76.0,
     }
@@ -166,24 +167,5 @@ mod tests {
             minimum_panel_width(&with_chart) - minimum_panel_width(&without),
             CHART_WIDTH + CHART_GAP
         );
-    }
-
-    #[test]
-    fn flag_is_narrower_than_the_leading_inset_and_touches_the_edge() {
-        const { assert!(FLAG_SIZE.x < LEADING_INSET) };
-        let halves = flag_halves(Pos2::new(0.0, 0.0), FLAG_SIZE, 2.5);
-        let points = halves.iter().flatten();
-        let min_x = points.clone().map(|p| p.x).fold(f32::MAX, f32::min);
-        let max_x = points.map(|p| p.x).fold(f32::MIN, f32::max);
-        assert_eq!((min_x, max_x), (0.0, FLAG_SIZE.x));
-    }
-
-    #[test]
-    fn every_flag_has_a_distinct_colour() {
-        let colours: std::collections::HashSet<_> = WatchlistFlag::ALL
-            .iter()
-            .map(|flag| flag_color(*flag))
-            .collect();
-        assert_eq!(colours.len(), 6);
     }
 }

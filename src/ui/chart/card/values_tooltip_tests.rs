@@ -157,6 +157,8 @@ fn a_press_that_starts_off_the_plot_or_on_a_drawing_is_not_ours() {
     )
     .expect("a rectangle");
     harness.drawings.push(covering);
+    // Selected, so that its inside is a place to press it.
+    harness.selected = vec![1];
     harness.draw();
     press(&mut harness);
     wait(&mut harness, LONG * 2.0);

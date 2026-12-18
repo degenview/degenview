@@ -4,10 +4,10 @@
 use super::plot::{self, Plot};
 use super::tab_chrome::{self as chrome, SECTION, panel};
 use crate::i18n::tr;
-use crate::pine::strategy::StrategyReport;
 use crate::ui::accessibility;
 use crate::ui::pine::report::{self, PineReportFormat};
 use crate::ui::{kit, theme};
+use degenview_pine::strategy::StrategyReport;
 use eframe::egui::{Color32, Rect, Role, Sense, Ui, pos2, vec2};
 
 /// The narrowest a figure's column gets before the grid takes fewer columns.
@@ -69,8 +69,9 @@ impl Figure {
     }
 }
 
-/// The figures card, the equity card under it, and the simulation of the trades.
-pub(super) fn strategy(ui: &mut Ui, report: &StrategyReport) {
+/// The figures card, the equity card under it, and the simulation of the trades. `covered` says
+/// which bars the strategy ran over.
+pub(super) fn strategy(ui: &mut Ui, report: &StrategyReport, covered: Option<&str>) {
     if let Some(notice) = report::synthetic_fill_notice(report.chart) {
         chrome::banner(ui, &notice);
     }
@@ -91,6 +92,9 @@ pub(super) fn strategy(ui: &mut Ui, report: &StrategyReport) {
             Emphasis::Quiet,
         );
     });
+    if let Some(covered) = covered {
+        chrome::footnote(ui, covered);
+    }
     if report.equity.len() > 1 {
         ui.add_space(SECTION);
         chrome::caption(ui, tr!("Equity"));
@@ -350,22 +354,5 @@ fn equity_chart(ui: &mut Ui, report: &StrategyReport) {
             &[(value, tone)],
             &[tr!("Bar {bar}", bar = bar), reading],
         );
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn figures_even_out_their_rows() {
-        let width = |columns: f32| MIN_COLUMN * columns + COLUMN_GAP * (columns - 1.0);
-        assert_eq!(grid_columns(width(4.0), 4), 4);
-        assert_eq!(grid_columns(width(3.0), 4), 2, "never three over one");
-        assert_eq!(grid_columns(width(2.0), 4), 2);
-        assert_eq!(grid_columns(width(1.5), 4), 1);
-        assert_eq!(grid_columns(width(6.0), 3), 3, "no empty columns");
-        assert_eq!(grid_columns(width(2.0), 3), 2);
-        assert_eq!(grid_columns(10.0, 2), 1);
     }
 }

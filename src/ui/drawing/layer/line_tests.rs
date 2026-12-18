@@ -2,9 +2,11 @@
 //! hand: 100 px per bar (bar `i` is centred on x = 50 + 100 i), and prices 80 to 120 down a
 //! 400 px plot (y = (120 − price) × 10).
 
+use super::draw::TEXT_PAD;
 use super::shape::{Screen, Tag, TextPlace};
 use super::*;
 use crate::model::chart::kind::PriceSource;
+use crate::model::drawings::style::{HorizontalAlign, TextOrientation};
 use crate::model::{DrawingStyle, PitchforkVariant};
 use degenview_market_core::Kline;
 use eframe::egui::{Rect, Vec2, pos2};
@@ -225,6 +227,87 @@ fn a_texted_line_puts_its_text_along_the_visible_stretch() {
         panic!("text along the line");
     };
     assert!(near(from, pos2(150.0, 200.0)) && near(to, pos2(350.0, 100.0)));
+}
+
+/// Where `text` is painted when the layer paints `drawing`, culling and clipping as it does on a
+/// chart: `None` if it paints no such text.
+pub(super) fn painted(drawing: Drawing, proj: &Projection, text: &str) -> Option<Rect> {
+    let ctx = egui::Context::default();
+    let drawings = [drawing];
+    let mut layer = DrawingLayer::default();
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let frame = DrawingFrame::new(&drawings, Tool::Cursor, None, 2);
+        layer.paint(&ui.painter().clone(), proj, &frame);
+    });
+    output.textures_delta.clear();
+    output
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(shape) if shape.galley.job.text == text => {
+                let rect = shape.galley.rect.translate(shape.pos.to_vec2());
+                clipped.clip_rect.contains_rect(rect).then_some(rect)
+            }
+            _ => None,
+        })
+}
+
+/// Right-aligned text on a horizontal ray, trend line or horizontal line ends at the same
+/// distance from the plot's right edge whatever its length. egui lays a right-aligned galley out
+/// to the left of its anchor (`rect.min.x = -width`), so painting it at `centre - size / 2` pushed
+/// it left by its own width.
+#[test]
+fn right_aligned_line_text_ends_at_a_constant_distance_from_the_right_edge() {
+    let data = bars(&[100.0; 10]);
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let edge = |tool: Tool, align: HorizontalAlign, text: &str| {
+        let mut style = tool.default_style();
+        style.text.align = align;
+        let mut drawing = Drawing::build(tool, 1, &[at(3, 100.0)], style).expect("built");
+        drawing.set_text(text);
+        painted(drawing, &proj, text).expect("painted").right()
+    };
+    for tool in [Tool::HorizontalRay, Tool::HorizontalLine] {
+        let short = edge(tool, HorizontalAlign::Right, "1");
+        let long = edge(tool, HorizontalAlign::Right, "11111111111");
+        // Pixel snapping of the centre moves an edge by at most half a pixel.
+        assert!((short - long).abs() <= 1.0, "{tool:?}: {short} vs {long}");
+        assert!(
+            (short - (PLOT.right() - TEXT_PAD)).abs() <= 1.0,
+            "{tool:?}: ends at {short}"
+        );
+    }
+    // Left-aligned text keeps its left edge, so the two cases differ at the right edge only by
+    // the text's length.
+    let short = edge(Tool::HorizontalRay, HorizontalAlign::Left, "1");
+    let long = edge(Tool::HorizontalRay, HorizontalAlign::Left, "11111111111");
+    assert!(long - short > 20.0, "left-aligned: {short} vs {long}");
+}
+
+/// A trend line carries its text to the line's own right end, not the plot's.
+#[test]
+fn right_aligned_text_on_a_trend_line_ends_at_its_right_end() {
+    let data = bars(&[100.0; 10]);
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let edge = |text: &str| {
+        let mut style = Tool::TrendLine.default_style();
+        style.text.align = HorizontalAlign::Right;
+        style.text.orientation = TextOrientation::Horizontal;
+        let anchors = [at(1, 100.0), at(8, 100.0)];
+        let mut drawing = Drawing::build(Tool::TrendLine, 1, &anchors, style).expect("built");
+        drawing.set_text(text);
+        painted(drawing, &proj, text).expect("painted").right()
+    };
+    // Bar 8 is centred on x = 850.
+    for text in ["1", "11111111111"] {
+        let right = edge(text);
+        assert!(
+            (right - (850.0 - TEXT_PAD)).abs() <= 1.0,
+            "{text}: ends at {right}"
+        );
+    }
 }
 
 // MARK: Channels
@@ -583,6 +666,20 @@ fn the_screen_cache_notices_a_live_bar_changing() {
     assert!(before != after, "a regression must be fitted again");
 }
 
+#[test]
+fn the_screen_cache_notices_the_scale_turned_over() {
+    let data = rising();
+    let upright = scale(false);
+    let inverted = PriceScale {
+        inverted: true,
+        ..scale(false)
+    };
+    assert!(
+        projection(&data, &upright).key() != projection(&data, &inverted).key(),
+        "an inverted scale moves every shape, so the shapes must be projected again"
+    );
+}
+
 // MARK: Editing
 
 fn edit_with(
@@ -592,12 +689,71 @@ fn edit_with(
     now: Pos2,
     proj: &Projection,
 ) -> Drawing {
-    edit::edited(original, part, press, now, proj.anchor(now), proj)
+    edit::edited(original, part, press, now, proj.anchor(now), proj, false)
 }
 
 fn channel_width(drawing: &Drawing, proj: &Projection) -> f32 {
     let points: Vec<Pos2> = drawing.anchors().iter().map(|a| proj.point(*a)).collect();
     crate::ui::drawing::geometry::line::channel_offset(points[0], points[1], points[2]).y
+}
+
+/// `part` of `drawing` dragged from `press` to `now`, with Shift down.
+fn edit_with_shift(
+    drawing: &Drawing,
+    part: edit::Part,
+    press: Pos2,
+    now: Pos2,
+    proj: &Projection,
+) -> Drawing {
+    let shift = true;
+    edit::edited(drawing, part, press, now, proj.anchor(now), proj, shift)
+}
+
+#[test]
+fn shift_holds_a_channels_baseline_at_an_angle_but_not_its_width() {
+    let data = bars(&[100.0; 10]);
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let channel = Drawing::build(
+        Tool::ParallelChannel,
+        1,
+        &[at(1, 100.0), at(3, 110.0), at(2, 95.0)],
+        Tool::ParallelChannel.default_style(),
+    )
+    .unwrap();
+    // The baseline's end, dragged to 15 px under level with its start (y 200): held level.
+    let end = (pos2(350.0, 100.0), pos2(650.0, 215.0));
+    let held = edit_with_shift(&channel, edit::Part::Anchor(1), end.0, end.1, &proj);
+    assert!((held.anchors()[1].price - 100.0).abs() < 1e-3, "{held:?}");
+    // The width handle is free whatever the modifier: it is no angle.
+    let (press, now) = (pos2(250.0, 250.0), pos2(260.0, 330.0));
+    let width = edit_with_shift(&channel, edit::Part::Anchor(2), press, now, &proj);
+    assert_eq!(
+        width,
+        edit_with(&channel, edit::Part::Anchor(2), press, now, &proj)
+    );
+}
+
+#[test]
+fn shift_does_not_set_the_angle_of_a_pitchfork_or_a_regression_trend() {
+    let data = bars(&[100.0; 10]);
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    for (tool, anchors) in [
+        (Tool::RegressionTrend, vec![at(1, 100.0), at(5, 110.0)]),
+        (
+            Tool::Pitchfork,
+            vec![at(1, 100.0), at(5, 110.0), at(4, 95.0)],
+        ),
+    ] {
+        let drawing = Drawing::build(tool, 1, &anchors, tool.default_style()).unwrap();
+        let (press, now) = (pos2(550.0, 100.0), pos2(650.0, 215.0));
+        assert_eq!(
+            edit_with_shift(&drawing, edit::Part::Anchor(1), press, now, &proj),
+            edit_with(&drawing, edit::Part::Anchor(1), press, now, &proj),
+            "{tool:?}"
+        );
+    }
 }
 
 #[test]

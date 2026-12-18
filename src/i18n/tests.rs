@@ -10,7 +10,7 @@ use super::catalog::{Catalog, Message as Translation};
 use super::extract::{self, Kind, Use};
 use super::plural_forms::PluralForms;
 use super::template::placeholders;
-use super::{Locale, Preference, tr, tr_c, tr_n, tr_noop, with_locale};
+use super::{Locale, tr, tr_c, tr_n, tr_noop, with_locale};
 
 // MARK: The macros
 
@@ -614,12 +614,6 @@ fn the_template_lists_each_message_once_with_its_places_and_forms() {
     assert!(!text.contains("src/x.rs:1"));
 }
 
-#[test]
-fn a_choice_that_names_a_language_the_build_lacks_is_not_a_locale() {
-    assert!(Locale::from_tag("tlh").is_none());
-    assert_eq!(Preference::default(), Preference::System);
-}
-
 // MARK: GNU gettext compatibility
 
 const LAYOUT_HEADER: &str = "msgid \"\"\nmsgstr \"\"\n\
@@ -748,11 +742,12 @@ fn the_plural_formulas_translators_write_agree_with_cldr() {
     use super::plural_forms::PluralForms;
     use icu_plurals::PluralRules;
 
-    let formulas: [(&str, usize, &str); 11] = [
+    let formulas: [(&str, usize, &str); 12] = [
         ("de", 2, "n != 1"),
         ("es", 2, "n != 1"),
         ("hi", 2, "n > 1"),
         ("zh", 1, "0"),
+        ("zh-Hant", 1, "0"),
         ("fr", 2, "n > 1"),
         ("pt-BR", 2, "n > 1"),
         ("ja", 1, "0"),

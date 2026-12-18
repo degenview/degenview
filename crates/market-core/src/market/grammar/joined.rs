@@ -136,6 +136,36 @@ pub(super) fn quoted_in_usdt(pair: &str) -> String {
     }
 }
 
+/// Tokens whose names end like a quote and never name a pair, on any venue that writes asset and
+/// quote apart. What reads as a pair on one venue and is a token on another is that venue's list.
+const TOKENS_READING_AS_PAIRS: [&str; 13] = [
+    "BABYDOGE", "CBBTC", "CBETH", "EZETH", "FDUSD", "JITOSOL", "LSETH", "PUMPBTC", "PYUSD",
+    "RLUSD", "STETH", "WEETH", "WSTETH",
+];
+
+/// [`super::SymbolGrammar::joined_pair`] for a venue that writes asset and quote apart. Nothing
+/// looks the ticker up, so a token whose name ends like a quote (`WBTC`, `PYUSD`, and the venue's
+/// own `tokens`) stays a token; anything else that ends in a quote is the pair, as TradingView's
+/// tickers are (`SUSD` is Sonic in dollars).
+pub(super) fn written_apart(
+    grammar: &dyn super::SymbolGrammar,
+    ticker: &str,
+    tokens: &[&str],
+) -> Option<String> {
+    let upper = ticker.to_uppercase();
+    if !upper.chars().all(char::is_alphanumeric)
+        || TOKENS_READING_AS_PAIRS.contains(&upper.as_str())
+        || tokens.contains(&upper.as_str())
+    {
+        return None;
+    }
+    let (base, quote) = grammar.split_pair(&upper)?;
+    if base.chars().count() == 1 && !ONE_LETTER_BASE_QUOTES.contains(&quote) {
+        return None;
+    }
+    grammar.pair_symbol(base, quote)
+}
+
 /// The quotes releases up to 0.6.0-rc.37 read in Binance and Bybit ids. Keys they stored were
 /// spelled by this list, so it does not change.
 const RELEASED_QUOTES: [&str; 16] = [

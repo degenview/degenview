@@ -11,7 +11,7 @@ use crate::store::{Document, Store};
 use rusqlite::{Row, params};
 use std::collections::HashMap;
 
-/// Delivery rows kept; older ones are pruned when a new attempt is claimed.
+/// Delivery rows kept apart from attempts associated with durable Pine trigger history.
 const WEBHOOK_DELIVERY_HISTORY_LIMIT: i64 = 5000;
 
 impl Document for WebhookEndpoint {
@@ -76,8 +76,12 @@ impl Store {
         match inserted {
             Ok(changes) if changes > 0 => {
                 let _ = self.connection.execute(
-                    "DELETE FROM webhook_delivery WHERE id NOT IN (
-                        SELECT id FROM webhook_delivery ORDER BY timestamp DESC, rowid DESC LIMIT ?1)",
+                    "DELETE FROM webhook_delivery WHERE id IN (
+                        SELECT attempt.id FROM webhook_delivery AS attempt
+                        WHERE attempt.source != 'pine' OR NOT EXISTS (
+                            SELECT 1 FROM pine_alert_history AS history WHERE history.id = attempt.event_id
+                        )
+                        ORDER BY attempt.timestamp DESC, attempt.rowid DESC LIMIT -1 OFFSET ?1)",
                     params![WEBHOOK_DELIVERY_HISTORY_LIMIT],
                 );
                 Some(id)

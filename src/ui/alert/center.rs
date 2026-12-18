@@ -1,4 +1,4 @@
-//! The Alerts window: every price alert by state, what has fired, and the script alerts.
+//! The Alerts window: price and Pine alerts by state, and their trigger history.
 //! A pure view: it reads rules, history and runtime health and returns
 //! `AlertCenterAction`s; the host owns the alert store, the editor sheet and the
 //! "seen" bookkeeping (`UnseenAlerts`).
@@ -7,10 +7,13 @@ use super::alert_icon;
 use crate::i18n::{tr, tr_n};
 use crate::model::alert::AlertNotificationPermission;
 use crate::model::alert::feed::day_sections;
+use crate::model::alert::pine::PineAlertState;
 use crate::model::alert::{
     AlertAsset, AlertCondition, AlertDeliveryState, AlertEventOrigin, AlertFrequency, AlertId,
     AlertRuntimeHealth, AlertServiceState, AlertState, AlertTriggerEvent, PriceAlert, PriceUnit,
 };
+use crate::model::webhook::WebhookDeliveryState;
+use crate::store::pine::PineAlertHistoryEvent;
 use crate::ui::alert::script_list::{self, ScriptAlertRow};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::Tone;
@@ -21,10 +24,10 @@ use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum AlertTab {
-    #[default]
     Active,
     Triggered,
     Paused,
+    #[default]
     All,
     History,
     Scripts,
@@ -32,12 +35,12 @@ pub enum AlertTab {
 
 impl AlertTab {
     pub const ALL: [Self; 6] = [
+        Self::All,
         Self::Active,
         Self::Triggered,
         Self::Paused,
-        Self::All,
-        Self::History,
         Self::Scripts,
+        Self::History,
     ];
 
     pub fn title(self) -> &'static str {
@@ -58,6 +61,16 @@ impl AlertTab {
             Self::Paused => alert.state == AlertState::Paused,
             Self::All => true,
             Self::History | Self::Scripts => false,
+        }
+    }
+
+    fn matches_script(self, alert: &ScriptAlertRow) -> bool {
+        match self {
+            Self::Active => !alert.needs_review() && alert.state == PineAlertState::Active,
+            Self::Triggered => alert.state == PineAlertState::Triggered,
+            Self::Paused => alert.state == PineAlertState::Paused,
+            Self::All | Self::Scripts => true,
+            Self::History => false,
         }
     }
 }
@@ -81,20 +94,24 @@ pub enum AlertCenterAction {
     Delete(AlertId),
     ClearHistory,
     OpenNotificationSettings,
-    /// Scripts tab: switch a script alert off, back on, or remove it.
-    PauseScript(u64),
-    RearmScript(u64),
-    DeleteScript(u64),
-    /// Choose which webhook endpoints a script alert also posts to.
-    EditScriptWebhooks(u64),
-    OpenPineStudio,
+    CreateScript,
+    EditScript(u64),
+    ToggleScript(u64, Option<u64>),
+    DuplicateScript(u64),
+    UpdateScript(u64),
+    OpenScriptChart(u64),
+    DeleteScript(u64, Option<u64>),
+    DismissError,
 }
 
 pub struct AlertCenterInput<'a> {
     pub load_error: Option<&'a str>,
     pub alerts: &'a [PriceAlert],
     pub history: &'a [AlertTriggerEvent],
+    pub script_history: &'a [PineAlertHistoryEvent],
+    pub action_error: Option<&'a str>,
     pub health: &'a AlertRuntimeHealth,
+    pub service_state: AlertServiceState,
     /// By asset key (`AlertAsset::key`).
     pub quote: &'a dyn Fn(&str) -> Option<QuoteSummary>,
     /// `(delivered, total)` webhook results for a trigger, if it posted to any.
@@ -112,8 +129,20 @@ pub struct AlertCenterInput<'a> {
 pub struct AlertCenterState {
     pub tab: AlertTab,
     pub search: String,
-    pending_delete: Option<AlertId>,
+    pending_delete: Option<AlertToDelete>,
     confirming_clear: bool,
+}
+
+#[derive(Clone, Copy)]
+enum AlertToDelete {
+    Price(AlertId),
+    Script(u64),
+}
+
+impl AlertCenterState {
+    pub(super) fn confirm_script_delete(&mut self, id: u64) {
+        self.pending_delete = Some(AlertToDelete::Script(id));
+    }
 }
 
 // MARK: Pure derivations
@@ -154,41 +183,40 @@ pub fn history_for<'a>(
         .collect()
 }
 
-/// The count shown on a tab; `None` hides the badge.
 pub fn tab_count(tab: AlertTab, input: &AlertCenterInput) -> usize {
-    match tab {
-        AlertTab::History => input.history.len(),
-        AlertTab::Scripts => input.script_alerts.len(),
-        _ => input
-            .alerts
-            .iter()
-            .filter(|alert| tab.matches(alert))
-            .count(),
+    if tab == AlertTab::History {
+        return input.history.len() + input.script_history.len();
     }
+    input
+        .alerts
+        .iter()
+        .filter(|alert| tab.matches(alert))
+        .count()
+        + input
+            .script_alerts
+            .iter()
+            .filter(|alert| tab.matches_script(alert))
+            .count()
 }
 
-/// "2 active · 1 triggered", or "No price alerts yet".
-pub fn summary(alerts: &[PriceAlert]) -> String {
-    let count = |state| alerts.iter().filter(|alert| alert.state == state).count();
-    let parts: Vec<String> = [
-        (AlertState::Active, 0),
-        (AlertState::Triggered, 1),
-        (AlertState::Paused, 2),
-    ]
-    .into_iter()
-    .filter_map(|(state, kind)| {
-        let n = count(state);
-        (n > 0).then(|| match kind {
-            0 => tr_n!(n, "{count} active", "{count} active"),
-            1 => tr_n!(n, "{count} triggered", "{count} triggered"),
-            _ => tr!("{count} paused", count = n),
-        })
-    })
-    .collect();
-    if parts.is_empty() {
-        tr!("No price alerts yet").to_owned()
+fn summary(input: &AlertCenterInput) -> String {
+    let active = tab_count(AlertTab::Active, input);
+    let triggered = tab_count(AlertTab::Triggered, input);
+    let paused = tab_count(AlertTab::Paused, input);
+    let parts = [
+        (active > 0).then(|| tr_n!(active, "{count} active", "{count} active")),
+        (triggered > 0).then(|| tr_n!(triggered, "{count} triggered", "{count} triggered")),
+        (paused > 0).then(|| tr!("{count} paused", count = paused)),
+    ];
+    let detail = parts.into_iter().flatten().collect::<Vec<_>>().join(" · ");
+    if !detail.is_empty() {
+        return detail;
+    }
+    let count = tab_count(AlertTab::All, input);
+    if count == 0 {
+        tr!("No alerts yet").to_owned()
     } else {
-        parts.join(" · ")
+        tr_n!(count, "{count} alert", "{count} alerts")
     }
 }
 
@@ -290,10 +318,11 @@ pub fn secondary_text(
         return None;
     }
     let (price, target) = (live?, alert.condition.target()?);
-    if price <= 0.0 {
+    // A percentage of zero is nowhere.
+    if price == 0.0 {
         return None;
     }
-    let away = (target - price).abs() / price * 100.0;
+    let away = (target - price).abs() / price.abs() * 100.0;
     Some(if away < 10.0 {
         tr!("{away}% away", away = format!("{away:.1}"))
     } else {
@@ -310,6 +339,7 @@ pub fn condition_chip(condition: &AlertCondition) -> (&'static str, String, Opti
     match condition {
         AlertCondition::CrossesAbove { .. } => ("↗", tr!("Crosses above").to_owned(), Some(true)),
         AlertCondition::CrossesBelow { .. } => ("↘", tr!("Crosses below").to_owned(), Some(false)),
+        AlertCondition::Crosses { .. } => ("↕", tr!("Crosses a level").to_owned(), None),
         AlertCondition::RisesBy { percent: p, .. } => (
             "↑",
             tr!("Rises {percent}", percent = percent(*p)),
@@ -346,12 +376,18 @@ pub fn history_note(count: usize) -> String {
     }
 }
 
-pub fn runtime_badge(health: &AlertRuntimeHealth) -> (&'static str, Tone, &'static str) {
-    if health.service_state == AlertServiceState::Enabled
-        && health.owner == crate::model::alert::AlertRuntimeOwner::Agent
-    {
+pub fn runtime_badge(
+    owner: crate::model::alert::AlertRuntimeOwner,
+    service_state: AlertServiceState,
+) -> (&'static str, Tone, &'static str) {
+    if cfg!(target_os = "macos") && service_state == AlertServiceState::Enabled {
+        let label = if owner == crate::model::alert::AlertRuntimeOwner::Agent {
+            tr!("Background agent active")
+        } else {
+            tr!("Background monitoring available")
+        };
         (
-            tr!("Background agent active"),
+            label,
             Tone::Good,
             tr!("Alerts keep being checked when DegenView is closed."),
         )
@@ -465,11 +501,24 @@ pub fn show(
     );
     ui.add_space(1.0);
 
+    if let Some(error) = input.action_error {
+        ui.add_space(12.0);
+        padded(ui, |ui| {
+            if kit::notice_card(
+                ui,
+                Icon::Triangle,
+                kit::ORANGE,
+                tr!("Alert action failed"),
+                Some(error),
+                Some(tr!("Dismiss")),
+            ) {
+                actions.push(AlertCenterAction::DismissError);
+            }
+        });
+    }
+
     match state.tab {
         AlertTab::History => history_view(ui, state, input),
-        AlertTab::Scripts => {
-            script_list::view(ui, &state.search, input.script_alerts, &mut actions);
-        }
         tab => rules_view(ui, state, input, tab, &mut actions),
     }
 
@@ -504,10 +553,22 @@ fn header(
         let art = Rect::from_min_size(row.min, crate::ui::alert::art::SIZE);
         crate::ui::alert::art::paint(ui, art, state.tab);
 
-        // Right to left: the search field, then the runtime badge.
+        let create = tr!("Create Script Alert");
+        let button_width = kit::push_button_width(ui, Some(Icon::BellPlus), create);
+        let controls_y = row.center().y - 12.0;
+        let button_rect = Rect::from_min_size(
+            Pos2::new(row.right() - button_width, controls_y - 12.0),
+            Vec2::new(button_width, 24.0),
+        );
+        let mut button = ui.new_child(egui::UiBuilder::new().max_rect(button_rect));
+        if kit::push_button(&mut button, Some(Icon::BellPlus), create, true).clicked() {
+            actions.push(AlertCenterAction::CreateScript);
+        }
+
+        let search_width = (row.width() * 0.26).min(260.0);
         let search = Rect::from_min_size(
-            Pos2::new(row.right() - 260.0, row.center().y - 13.0),
-            Vec2::new(260.0, 26.0),
+            Pos2::new(button_rect.left() - 10.0 - search_width, controls_y - 13.0),
+            Vec2::new(search_width, 26.0),
         );
         let mut field = ui.new_child(egui::UiBuilder::new().max_rect(search));
         kit::search_field(
@@ -515,17 +576,17 @@ fn header(
             Id::unique(SEARCH_ID),
             &mut state.search,
             tr!("Search asset or name"),
-            260.0,
+            search_width,
         );
-        let (badge_text, tone, help) = runtime_badge(input.health);
+        let (badge_text, tone, help) = runtime_badge(input.health.owner, input.service_state);
         let runtime =
-            kit::paint_status_badge(ui, search.left() - 12.0, row.center().y, badge_text, tone);
+            kit::paint_status_badge(ui, row.right(), row.center().y + 17.0, badge_text, tone);
         let _ = ui
             .interact(runtime, Id::unique("alert-runtime-badge"), Sense::hover())
             .on_hover_text(help);
 
         let left = art.right() + 16.0;
-        let width = runtime.left() - 12.0 - left;
+        let width = (search.left() - 12.0 - left).max(0.0);
         let title = kit::galley(
             ui,
             tr!("Alerts"),
@@ -536,7 +597,7 @@ fn header(
         );
         let detail = kit::galley(
             ui,
-            &summary(input.alerts),
+            &summary(input),
             kit::size::SUBHEADLINE + 1.0,
             kit::REGULAR,
             theme::text_secondary(),
@@ -809,6 +870,7 @@ fn condition_chip_parts(chip: &(&'static str, String, Option<bool>)) -> (Icon, C
         "↘" => Icon::ArrowDownRight,
         "↑" => Icon::ArrowUp,
         "↓" => Icon::ArrowDown,
+        "↕" => Icon::ArrowUpDown,
         _ => Icon::CircleDashed,
     };
     let tint = match chip.2 {
@@ -826,24 +888,59 @@ fn rules_view(
     tab: AlertTab,
     actions: &mut Vec<AlertCenterAction>,
 ) {
-    let rules = rules_for(input.alerts, tab, &state.search);
+    enum Row<'a> {
+        Price(&'a PriceAlert),
+        Script(&'a ScriptAlertRow),
+    }
+    let prices = rules_for(input.alerts, tab, &state.search)
+        .into_iter()
+        .map(Row::Price);
+    let scripts = input
+        .script_alerts
+        .iter()
+        .filter(|row| tab.matches_script(row) && row.matches_search(&state.search))
+        .map(Row::Script);
+    let mut rows: Vec<_> = prices.chain(scripts).collect();
     let height = ui.available_height();
-    if rules.is_empty() {
-        let any_in_tab = input.alerts.iter().any(|alert| tab.matches(alert));
-        empty_page(ui, tab, &state.search, any_in_tab, height);
+    if rows.is_empty() {
+        empty_page(ui, tab, &state.search, tab_count(tab, input) > 0, height);
         return;
     }
+
+    rows.sort_by_key(|row| {
+        std::cmp::Reverse(match row {
+            Row::Price(alert) => alert.updated_at_ms,
+            Row::Script(alert) => alert.created_at_ms,
+        })
+    });
     let fired = last_fired_by_rule(input.history);
+    let mut script_fired = HashMap::new();
+    for event in input.script_history {
+        let time = script_fired
+            .entry(event.alert_id)
+            .or_insert(event.timestamp_ms);
+        *time = (*time).max(event.timestamp_ms);
+    }
     card_scroll(ui, height, |ui| {
-        for alert in rules {
-            rule_row(
-                ui,
-                state,
-                input,
-                alert,
-                fired.get(&alert.id).copied(),
-                actions,
-            );
+        for row in rows {
+            match row {
+                Row::Price(alert) => rule_row(
+                    ui,
+                    state,
+                    input,
+                    alert,
+                    fired.get(&alert.id).copied(),
+                    actions,
+                ),
+                Row::Script(alert) => script_list::card(
+                    ui,
+                    state,
+                    alert,
+                    script_fired.get(&alert.id).copied(),
+                    input.now_ms,
+                    actions,
+                ),
+            }
         }
     });
 }
@@ -898,7 +995,7 @@ fn rule_menu(
     }
     kit::menu_separator(ui);
     if kit::menu_item(ui, Icon::Trash, tr!("Delete…"), true, true) {
-        state.pending_delete = Some(alert.id);
+        state.pending_delete = Some(AlertToDelete::Price(alert.id));
         ui.close();
     }
 }
@@ -1093,34 +1190,50 @@ fn rule_row(
         status = status_text
     );
     let response = accessibility::label(response, spoken);
-    egui::Popup::context_menu(&response)
-        .frame(kit::menu_frame())
-        .show(|ui| {
-            ui.set_width(180.0);
-            ui.spacing_mut().item_spacing.y = 0.0;
-            let watch = input.sync_enabled.then(|| !input.muted.contains(&alert.id));
-            rule_menu(ui, state, alert, watch, actions);
-        });
+    let rows = labels.map(|label| (label, None));
+    kit::fitted_context_menu(ui, &response, &rows, |ui| {
+        rule_menu(ui, state, alert, watch, actions);
+    });
 }
 
 fn history_view(ui: &mut egui::Ui, state: &mut AlertCenterState, input: &AlertCenterInput) {
-    let events = history_for(input.history, &state.search);
+    enum Event<'a> {
+        Price(&'a AlertTriggerEvent),
+        Script(&'a PineAlertHistoryEvent),
+    }
+    let prices = history_for(input.history, &state.search)
+        .into_iter()
+        .map(Event::Price);
+    let search = state.search.trim().to_lowercase();
+    let scripts = input
+        .script_history
+        .iter()
+        .filter(|event| {
+            [
+                &event.name,
+                &event.script_name,
+                &event.symbol_key,
+                &event.message,
+            ]
+            .iter()
+            .any(|value| value.to_lowercase().contains(&search))
+        })
+        .map(Event::Script);
+    let events: Vec<_> = prices.chain(scripts).collect();
+    let total = tab_count(AlertTab::History, input);
     let footer_height = 45.0;
     let body_height = (ui.available_height() - footer_height).max(60.0);
     if events.is_empty() {
-        empty_page(
-            ui,
-            AlertTab::History,
-            &state.search,
-            !input.history.is_empty(),
-            body_height,
-        );
+        empty_page(ui, AlertTab::History, &state.search, total > 0, body_height);
     } else {
         let rules: HashMap<AlertId, &PriceAlert> =
             input.alerts.iter().map(|alert| (alert.id, alert)).collect();
         let sections = day_sections(
             events,
-            |event| event.timestamp_ms,
+            |event| match event {
+                Event::Price(event) => event.timestamp_ms,
+                Event::Script(event) => event.timestamp_ms,
+            },
             input.now_ms,
             input.utc_offset_secs,
         );
@@ -1129,7 +1242,12 @@ fn history_view(ui: &mut egui::Ui, state: &mut AlertCenterState, input: &AlertCe
                 for section in sections {
                     day_header(ui, &section.title, section.items.len());
                     for event in section.items {
-                        history_row(ui, input, event, rules.get(&event.alert_id).copied());
+                        match event {
+                            Event::Price(event) => {
+                                history_row(ui, input, event, rules.get(&event.alert_id).copied());
+                            }
+                            Event::Script(event) => script_history_row(ui, input, event),
+                        }
                     }
                 }
             });
@@ -1138,10 +1256,10 @@ fn history_view(ui: &mut egui::Ui, state: &mut AlertCenterState, input: &AlertCe
     if kit::footer_bar(
         ui,
         Icon::ClockArrow,
-        &history_note(input.history.len()),
+        &history_note(total),
         Icon::Trash,
         tr!("Clear History"),
-        !input.history.is_empty(),
+        total > 0,
         tr!("Remove every logged trigger, not just the ones matching the search"),
     ) {
         state.confirming_clear = true;
@@ -1287,22 +1405,123 @@ fn history_row(
     );
 }
 
+fn script_history_row(ui: &mut egui::Ui, input: &AlertCenterInput, event: &PineAlertHistoryEvent) {
+    let (rect, response) = card(ui, Id::unique(("script-alert-event", event.id)));
+    let center_y = rect.center().y;
+    let icon = icon_rect(rect);
+    let (source, symbol, session) = script_list::market_parts(&event.symbol_key);
+    script_list::paint_icon(ui, icon, source);
+
+    let right = rect.right() - 14.0;
+    value_column(
+        ui,
+        right,
+        center_y,
+        &clock_time(event.timestamp_ms, input.utc_offset_secs),
+        Some(&relative_time(input.now_ms, event.timestamp_ms)),
+        kit::REGULAR,
+    );
+    let mut left = right - 104.0;
+    if !event.webhook_endpoint_ids.is_empty() {
+        let delivered = event
+            .webhook_deliveries
+            .iter()
+            .filter(|record| record.state == WebhookDeliveryState::Delivered)
+            .count();
+        let (label, mut tone) = webhook_chip(delivered, event.webhook_endpoint_ids.len());
+        if event
+            .webhook_deliveries
+            .iter()
+            .any(|record| record.state == WebhookDeliveryState::Pending)
+        {
+            tone = Tone::Warning;
+        }
+        left = kit::paint_chip(
+            ui,
+            left,
+            center_y,
+            Icon::ArrowUpRightSquare,
+            &label,
+            tone.color(),
+        )
+        .left()
+            - 8.0;
+    }
+    let (icon_status, status_help) = match event.desktop_delivery {
+        AlertDeliveryState::Pending => (Icon::Bell, tr!("Desktop notification pending")),
+        AlertDeliveryState::Delivered => (Icon::BellFill, tr!("Desktop notification delivered")),
+        AlertDeliveryState::Suppressed => (Icon::BellSlash, tr!("Desktop notification not sent")),
+        AlertDeliveryState::Failed => (
+            Icon::TriangleFill,
+            tr!("The notification could not be delivered."),
+        ),
+    };
+    left -= mark(
+        ui,
+        Pos2::new(left - 14.0, center_y),
+        icon_status,
+        Id::unique(("script-alert-notification", event.id)),
+        status_help,
+    );
+
+    let market = script_list::market_detail(&symbol, &event.timeframe, session);
+    let detail = if event.message.is_empty() {
+        market
+    } else {
+        format!("{market} · {}", event.message)
+    };
+    identity(
+        ui,
+        rect,
+        icon.right() + 15.0,
+        left,
+        if event.name.is_empty() {
+            &event.script_name
+        } else {
+            &event.name
+        },
+        &detail,
+        |_, _, _| 0.0,
+    );
+    if !event.message.is_empty() {
+        response.on_hover_text(&event.message);
+    }
+}
+
 fn delete_dialog(
     ctx: &egui::Context,
     state: &mut AlertCenterState,
     input: &AlertCenterInput,
     actions: &mut Vec<AlertCenterAction>,
 ) {
-    let Some(id) = state.pending_delete else {
+    let Some(target) = state.pending_delete else {
         return;
     };
-    let Some(alert) = input.alerts.iter().find(|alert| alert.id == id) else {
+    let target =
+        match target {
+            AlertToDelete::Price(id) => input
+                .alerts
+                .iter()
+                .find(|alert| alert.id == id)
+                .map(|alert| (alert.asset.symbol.as_str(), AlertCenterAction::Delete(id))),
+            AlertToDelete::Script(id) => input
+                .script_alerts
+                .iter()
+                .find(|alert| alert.id == id)
+                .map(|alert| {
+                    (
+                        alert.name.as_str(),
+                        AlertCenterAction::DeleteScript(id, alert.revision),
+                    )
+                }),
+        };
+    let Some((label, action)) = target else {
         state.pending_delete = None;
         return;
     };
     let message = tr!(
         "The {symbol} alert is removed. Its trigger history is kept.",
-        symbol = alert.asset.symbol
+        symbol = label
     );
     match kit::confirm(
         ctx,
@@ -1315,7 +1534,7 @@ fn delete_dialog(
         },
     ) {
         Some(kit::ConfirmOutcome::Confirmed) => {
-            actions.push(AlertCenterAction::Delete(id));
+            actions.push(action);
             state.pending_delete = None;
         }
         Some(kit::ConfirmOutcome::Cancelled) => state.pending_delete = None,
@@ -1387,6 +1606,7 @@ mod tests {
             quote_fingerprint: "f".into(),
             origin: AlertEventOrigin::Live,
             delivery: AlertDeliveryRecord::default(),
+            sound: None,
             candle: None,
         }
     }
@@ -1401,9 +1621,12 @@ mod tests {
     ) -> AlertCenterInput<'a> {
         AlertCenterInput {
             load_error: None,
+            action_error: None,
+            script_history: &[],
             alerts,
             history,
             health,
+            service_state: health.service_state,
             quote: &|_| None,
             webhook_summary: &|_| None,
             script_alerts: &[],
@@ -1473,8 +1696,110 @@ mod tests {
         assert_eq!(tab_count(AlertTab::All, &input), 3);
         assert_eq!(tab_count(AlertTab::History, &input), 2);
         assert_eq!(tab_count(AlertTab::Scripts, &input), 0);
-        assert_eq!(summary(&alerts), "2 active · 1 triggered");
-        assert_eq!(summary(&[]), "No price alerts yet");
+        assert_eq!(summary(&input), "2 active · 1 triggered");
+        let empty = AlertCenterInput {
+            alerts: &[],
+            ..input
+        };
+        assert_eq!(summary(&empty), "No alerts yet");
+    }
+
+    #[test]
+    fn the_all_tab_combines_price_rules_with_frozen_pine_alerts_and_their_latest_trigger() {
+        use crate::host::pine::subscription::PineAlertDataStatus;
+        use crate::model::alert::pine::{
+            PineAlertSelector, PineAlertSnapshot, PineAlertSubscription,
+        };
+        use crate::ui::render_tests::Screen;
+
+        let mut subscription = PineAlertSubscription {
+            id: 8,
+            workspace_id: None,
+            chart_id: 0,
+            instance_id: None,
+            script_id: None,
+            script_name: "Momentum".into(),
+            source: String::new(),
+            inputs: Default::default(),
+            symbol_key: "BINANCE:ETHUSDT".into(),
+            timeframe: "1h".into(),
+            source_hash: "s".into(),
+            note: String::new(),
+            state: PineAlertState::Active,
+            created_at_ms: 10,
+            webhook_endpoint_ids: vec![],
+            snapshot: Some(PineAlertSnapshot {
+                selector: PineAlertSelector::Condition(14),
+                condition_title: Some("Breakout".into()),
+                name: "Momentum".into(),
+                revision: 1,
+                ..Default::default()
+            }),
+        };
+        let script = ScriptAlertRow::from_subscription(
+            &subscription,
+            Some(&PineAlertDataStatus::Ready),
+            None,
+        );
+        assert!(script.matches_search("breakout"));
+        assert!(!script.needs_review());
+        subscription.id += 1;
+        subscription.snapshot = None;
+        let old = ScriptAlertRow::from_subscription(
+            &subscription,
+            Some(&PineAlertDataStatus::Ready),
+            None,
+        );
+        assert!(old.needs_review());
+
+        let scripts = [script, old];
+        let prices = [alert("BTC", "Bitcoin", AlertState::Active, 1)];
+        let health = AlertRuntimeHealth::default();
+        let historical = [PineAlertHistoryEvent {
+            id: 15,
+            alert_id: scripts[0].id,
+            revision: 1,
+            name: "Momentum".into(),
+            script_name: "Momentum".into(),
+            symbol_key: "BINANCE:ETHUSDT".into(),
+            timeframe: "1h".into(),
+            timestamp_ms: 1_000,
+            bar_time_ms: 0,
+            site: 14,
+            message: "Signal fired".into(),
+            frequency: String::new(),
+            condition_frequency: None,
+            confirmed: true,
+            realtime: true,
+            desktop_delivery: AlertDeliveryState::Delivered,
+            webhook_endpoint_ids: vec![],
+            webhook_deliveries: vec![],
+        }];
+        let input = AlertCenterInput {
+            script_alerts: &scripts,
+            script_history: &historical,
+            ..input(&prices, &[], &health)
+        };
+        assert_eq!(tab_count(AlertTab::All, &input), 3);
+        assert_eq!(tab_count(AlertTab::Active, &input), 2);
+        assert_eq!(tab_count(AlertTab::History, &input), 1);
+
+        let mut state = AlertCenterState::default();
+        let mut screen = Screen::new(egui::vec2(880.0, 600.0));
+        let frame = screen.run(Vec::new(), |ui| {
+            assert!(show(ui, &mut state, &input).is_empty());
+        });
+        let words = Screen::words(&frame).join(" ");
+        for phrase in ["Bitcoin", "Breakout", "Fired", "Review required"] {
+            assert!(words.contains(phrase), "missing {phrase} in {words}");
+        }
+
+        state.tab = AlertTab::History;
+        state.search = "Signal fired".into();
+        let frame = screen.run(Vec::new(), |ui| {
+            assert!(show(ui, &mut state, &input).is_empty());
+        });
+        assert!(Screen::words(&frame).join(" ").contains("Signal fired"));
     }
 
     #[test]
@@ -1525,9 +1850,12 @@ mod tests {
             let muted = Default::default();
             let input = AlertCenterInput {
                 load_error: None,
+                action_error: None,
+                script_history: &[],
                 alerts: &alerts,
                 history: &[],
                 health: &health,
+                service_state: health.service_state,
                 quote: &|_| None,
                 webhook_summary: &|_| None,
                 script_alerts: &[],
@@ -1620,6 +1948,10 @@ mod tests {
             Some(false)
         );
         assert_eq!(
+            condition_chip(&AlertCondition::Crosses { target: 1.0 }),
+            ("↕", "Crosses a level".to_owned(), None)
+        );
+        assert_eq!(
             condition_chip(&AlertCondition::rises_by(5.0, 100.0)).1,
             "Rises 5%"
         );
@@ -1627,10 +1959,7 @@ mod tests {
             condition_chip(&AlertCondition::falls_by(2.5, 100.0)).1,
             "Falls 2.5%"
         );
-        assert_eq!(
-            condition_chip(&AlertCondition::Unsupported { tag: "x".into() }).2,
-            None
-        );
+        assert_eq!(condition_chip(&AlertCondition::unsupported("x")).2, None);
         assert_eq!(crossed_chip(101.0, 100.0).1, "Crossed above");
         assert_eq!(crossed_chip(100.0, 100.0).1, "Crossed above");
         assert_eq!(crossed_chip(99.0, 100.0).1, "Crossed below");
@@ -1652,10 +1981,20 @@ mod tests {
         );
 
         let mut health = AlertRuntimeHealth::default();
-        assert_eq!(runtime_badge(&health).0, "Foreground evaluation only");
+        assert_eq!(
+            runtime_badge(health.owner, health.service_state).0,
+            "Foreground evaluation only"
+        );
         health.service_state = AlertServiceState::Enabled;
         health.owner = crate::model::alert::AlertRuntimeOwner::Agent;
-        assert_eq!(runtime_badge(&health).1, Tone::Good);
+        assert_eq!(
+            runtime_badge(health.owner, health.service_state).1,
+            if cfg!(target_os = "macos") {
+                Tone::Good
+            } else {
+                Tone::Warning
+            }
+        );
 
         assert_eq!(empty_message(AlertTab::Active, true, true).0, "No Results");
         assert_eq!(

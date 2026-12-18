@@ -8,7 +8,7 @@ use crate::model::drawings::template::style_for;
 use crate::store::drawing_template::DrawingTemplateStore;
 use crate::ui::icons::Icon;
 use crate::ui::{
-    kit::{self, sheet},
+    kit::{self, dialog, sheet},
     theme,
 };
 use eframe::egui::{self, Id, Key, Sense, Ui, pos2, vec2};
@@ -128,6 +128,7 @@ impl DrawingProperties {
                 name,
                 error: None,
                 focus: true,
+                replace: None,
             });
             ui.close();
         }
@@ -157,6 +158,7 @@ impl DrawingProperties {
                         name: name.clone(),
                         error: None,
                         focus: true,
+                        replace: None,
                     });
                     ui.close();
                 }
@@ -216,8 +218,6 @@ impl DrawingProperties {
 
     /// The name field of "Save as template" and "Rename".
     fn prompt_row(&mut self, ui: &mut Ui, templates: &mut DrawingTemplateStore) {
-        let tool = self.tool;
-        let style = self.style();
         let Some(prompt) = &mut self.prompt else {
             return;
         };
@@ -274,26 +274,102 @@ impl DrawingProperties {
             ));
         }
         match done {
-            Some(true) => {
-                let name = prompt.name.clone();
-                let result = match prompt.rename {
-                    Some(id) => templates
-                        .rename(id, &name)
-                        .map(|()| tr!("Renamed to “{name}”", name = name.trim())),
-                    None => templates
-                        .save(&name, tool, &style)
-                        .map(|_| tr!("Saved “{name}”", name = name.trim())),
-                };
-                match result {
-                    Ok(text) => {
-                        self.prompt = None;
-                        self.say(text, false);
-                    }
-                    Err(error) => prompt.error = Some(error),
-                }
-            }
+            Some(true) => self.submit_prompt(templates),
             Some(false) => self.prompt = None,
             None => {}
+        }
+        self.replace_dialog(ui.ctx(), templates);
+    }
+
+    /// Saves or renames as the prompt asks. A new template whose name a saved one already has
+    /// is not refused: the prompt asks first whether to save over it.
+    pub(super) fn submit_prompt(&mut self, templates: &mut DrawingTemplateStore) {
+        let tool = self.tool;
+        let style = self.style();
+        let Some(prompt) = &mut self.prompt else {
+            return;
+        };
+        let name = prompt.name.clone();
+        let result = match prompt.rename {
+            Some(id) => templates
+                .rename(id, &name)
+                .map(|()| tr!("Renamed to “{name}”", name = name.trim())),
+            None => {
+                if let Some(existing) = templates.book().named(tool, &name) {
+                    prompt.replace = Some(existing.id);
+                    return;
+                }
+                templates
+                    .save(&name, tool, &style)
+                    .map(|_| tr!("Saved “{name}”", name = name.trim()))
+            }
+        };
+        match result {
+            Ok(text) => {
+                self.prompt = None;
+                self.say(text, false);
+            }
+            Err(error) => prompt.error = Some(error),
+        }
+    }
+
+    /// Whether the dialog asking to save over a template is open.
+    pub(super) fn asking_to_replace(&self) -> bool {
+        self.prompt
+            .as_ref()
+            .is_some_and(|prompt| prompt.replace.is_some())
+    }
+
+    /// "Replace “name”?": a template of this tool already has the name typed. Replace gives it
+    /// this drawing's style, keeping its name; Cancel goes back to the name.
+    fn replace_dialog(&mut self, ctx: &egui::Context, templates: &mut DrawingTemplateStore) {
+        let Some(id) = self.prompt.as_ref().and_then(|prompt| prompt.replace) else {
+            return;
+        };
+        let Some(name) = templates
+            .book()
+            .get(id)
+            .map(|template| template.name.clone())
+        else {
+            // Deleted in another window while the question was open.
+            if let Some(prompt) = &mut self.prompt {
+                prompt.replace = None;
+            }
+            return;
+        };
+        let title = tr!("Replace “{name}”?", name = name);
+        let spec = dialog::Dialog::new(
+            Icon::Layers,
+            theme::text_secondary(),
+            &title,
+            tr!(
+                "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
+            ),
+            tr!("Replace"),
+        );
+        let Some(outcome) =
+            dialog::show(ctx, Id::unique("drawing-template-replace"), &spec, |_| {})
+        else {
+            return;
+        };
+        let style = self.style();
+        if outcome == dialog::Outcome::Accepted {
+            match templates.restyle(id, &style) {
+                Ok(()) => {
+                    self.prompt = None;
+                    self.say(tr!("Replaced “{name}”", name = name), false);
+                    return;
+                }
+                Err(error) => {
+                    if let Some(prompt) = &mut self.prompt {
+                        prompt.error = Some(error);
+                    }
+                }
+            }
+        }
+        if let Some(prompt) = &mut self.prompt {
+            prompt.replace = None;
+            prompt.focus = true;
         }
     }
 }

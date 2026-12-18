@@ -3,7 +3,7 @@
 //! x = 50 + 100 i), prices 80 to 120 down a 400 px plot (y = (120 - price) x 10), twelve bars of
 //! volume 1 each. Every expected number below is worked by hand from that.
 
-use super::line_tests::{PLOT, at, bars, near, projection, scale};
+use super::line_tests::{PLOT, at, bars, near, painted, projection, scale};
 use super::shape::{CandleLook, LabelLook, Screen, Tag};
 use super::*;
 use crate::model::DrawingStyle;
@@ -254,10 +254,11 @@ fn a_long_position_is_a_profit_zone_over_a_stop_zone_between_three_levels() {
             .iter()
             .all(|line| line[0].x == 250.0 && line[1].x == 550.0)
     );
-    // A handle on each anchor.
+    // Entry, target and stop on the left, the width on the right.
     assert!(near(screen.handles[0].pos, pos2(250.0, 200.0)));
-    assert!(near(screen.handles[1].pos, pos2(550.0, 100.0)));
-    assert!(near(screen.handles[2].pos, pos2(550.0, 250.0)));
+    assert!(near(screen.handles[1].pos, pos2(250.0, 100.0)));
+    assert!(near(screen.handles[2].pos, pos2(250.0, 250.0)));
+    assert!(near(screen.handles[3].pos, pos2(550.0, 200.0)));
 }
 
 #[test]
@@ -493,6 +494,18 @@ fn a_new_position_is_sized_from_the_view() {
     assert!((short[1].price - 96.0).abs() < 1e-6 && (short[2].price - 102.0).abs() < 1e-6);
     // And it makes a drawing.
     assert!(Drawing::build(Tool::LongPosition, 1, &sized, DrawingStyle::default()).is_some());
+    // A long's target is still at the higher price when prices grow downward: on the screen it is
+    // below the entry, and the prices are the ones an upright scale gives.
+    let inverted = PriceScale {
+        inverted: true,
+        ..PriceScale::linear(80.0, 120.0, 0.0, 400.0)
+    };
+    let proj = projection(&data, &inverted);
+    let long = forecast_shapes::sized_position(Tool::LongPosition, at(2, 100.0), &proj).unwrap();
+    assert!((long[1].price - 104.0).abs() < 1e-6 && (long[2].price - 98.0).abs() < 1e-6);
+    assert!(proj.scale.y(long[1].price) > proj.scale.y(long[0].price));
+    let short = forecast_shapes::sized_position(Tool::ShortPosition, at(2, 100.0), &proj).unwrap();
+    assert!((short[1].price - 96.0).abs() < 1e-6 && (short[2].price - 102.0).abs() < 1e-6);
     assert!(forecast_shapes::sized_position(Tool::Rectangle, at(2, 100.0), &proj).is_none());
 }
 
@@ -1036,6 +1049,22 @@ fn the_point_of_control_and_the_value_area_are_drawn_across_the_range() {
 }
 
 #[test]
+fn a_profiles_lines_take_the_chosen_styles() {
+    let mut style = profile_style(4);
+    style.profile.poc_dash = LineDash::Dotted;
+    style.profile.value_area_dash = LineDash::Solid;
+    let screen = built_on(
+        Tool::FixedRangeVolumeProfile,
+        &[at(0, 100.0), at(2, 100.0)],
+        style,
+        &clustered(),
+        false,
+    );
+    let dashes: Vec<LineDash> = screen.styled.iter().map(|line| line.dash).collect();
+    assert_eq!(dashes, [LineDash::Dotted, LineDash::Solid, LineDash::Solid]);
+}
+
+#[test]
 fn rows_outside_the_value_area_are_dimmer() {
     // Nearly all the volume in the lowest row: the value area is that row alone, and the faint
     // volume at the top is outside it.
@@ -1184,29 +1213,6 @@ fn a_profile_scrolled_out_of_sight_keeps_its_note_with_it() {
     proj.start = 6;
     let screen = shape::build(&drawing, &proj).expect("projected");
     assert!(screen.labels.is_empty(), "{:?}", texts(&screen));
-}
-
-/// Where `text` is painted when the layer paints `drawing`, culling and clipping as it does on a
-/// chart: `None` if it paints no such text.
-fn painted(drawing: Drawing, proj: &Projection, text: &str) -> Option<Rect> {
-    let ctx = egui::Context::default();
-    let drawings = [drawing];
-    let mut layer = DrawingLayer::default();
-    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-        let frame = DrawingFrame::new(&drawings, Tool::Cursor, None, 2);
-        layer.paint(&ui.painter().clone(), proj, &frame);
-    });
-    output.textures_delta.clear();
-    output
-        .shapes
-        .iter()
-        .find_map(|clipped| match &clipped.shape {
-            egui::Shape::Text(shape) if shape.galley.job.text == text => {
-                let rect = shape.galley.rect.translate(shape.pos.to_vec2());
-                clipped.clip_rect.contains_rect(rect).then_some(rect)
-            }
-            _ => None,
-        })
 }
 
 fn drawn(tool: Tool, anchors: &[Anchor], style: DrawingStyle) -> Drawing {

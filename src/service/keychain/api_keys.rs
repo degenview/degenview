@@ -10,6 +10,7 @@
 use crate::service::keychain::key_standing::{KeyStamp, KeyStanding};
 use crate::service::keychain::webhook_secrets::{Scope, is_disabled, platform};
 use crate::service::webhook::delivery::SecretStoreError;
+use degenview_market::ports::credentials::AlpacaAuth;
 use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
@@ -18,6 +19,7 @@ use std::sync::{Mutex, OnceLock};
 
 const ALPACA_SERVICE: &str = "es.nico.degenview.alpaca";
 const ALPACA_ACCOUNT: &str = "credentials-v1";
+const ALPACA_SIGN_IN_ACCOUNT: &str = "sign-in-v1";
 const OANDA_SERVICE: &str = "es.nico.degenview.oanda";
 const OANDA_ACCOUNT: &str = "credentials-v1";
 const CMC_SERVICE: &str = "es.nico.degenview.coinmarketcap";
@@ -174,6 +176,72 @@ impl AlpacaCredentialsStore {
 }
 
 static STORE: OnceLock<AlpacaCredentialsStore> = OnceLock::new();
+
+/// What Alpaca's sign-in gave DegenView: the token that stands in for the user's key id and secret,
+/// and the scope the user agreed to. The item is this struct as JSON; its `Debug` leaves the token
+/// out. It is the user's choice of how Alpaca is signed in to, next to the keys (which stay saved).
+#[derive(Clone, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub struct AlpacaSignIn {
+    pub access_token: String,
+    #[serde(default)]
+    pub scope: String,
+}
+
+impl std::fmt::Debug for AlpacaSignIn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AlpacaSignIn")
+            .field("access_token", &"<redacted>")
+            .field("scope", &self.scope)
+            .finish()
+    }
+}
+
+impl CredentialPair for AlpacaSignIn {
+    type Record = Self;
+
+    fn record(&self) -> Self {
+        self.clone()
+    }
+
+    fn from_record(record: Self) -> Self {
+        record
+    }
+
+    fn fields(&self) -> (&str, &str) {
+        (&self.access_token, &self.scope)
+    }
+
+    fn trimmed(&self) -> Self {
+        Self {
+            access_token: self.access_token.trim().to_owned(),
+            scope: self.scope.trim().to_owned(),
+        }
+    }
+
+    /// The token alone: the scope is for the page to show, and an answer without one is a sign-in.
+    fn is_configured(&self) -> bool {
+        !self.access_token.trim().is_empty()
+    }
+}
+
+pub type AlpacaSignInStore = CredentialsStore<AlpacaSignIn>;
+
+impl AlpacaSignInStore {
+    pub fn with_backend(backend: Box<dyn KeyBackend>) -> Self {
+        Self::new(backend, ALPACA_SHARED, ALPACA_SIGN_IN_ACCOUNT, None)
+    }
+
+    pub fn shared() -> &'static Self {
+        SIGN_IN_STORE.get_or_init(|| Self::with_backend(default_backend()))
+    }
+
+    /// Like [`AlpacaCredentialsStore::shared_if_made`].
+    pub fn shared_if_made() -> Option<&'static Self> {
+        SIGN_IN_STORE.get()
+    }
+}
+
+static SIGN_IN_STORE: OnceLock<AlpacaSignInStore> = OnceLock::new();
 
 // MARK: Oanda
 
@@ -543,10 +611,43 @@ impl KeyHolder for ApiKeyStore {
     }
 }
 
+/// How Alpaca's two ways of signing in stand together: a login is saved when either is, and a
+/// change to either is a change.
+fn alpaca_stamp(keys: KeyStamp, sign_in: KeyStamp) -> KeyStamp {
+    KeyStamp {
+        configured: match (keys.configured, sign_in.configured) {
+            (Some(true), _) | (_, Some(true)) => Some(true),
+            (Some(false), Some(false)) => Some(false),
+            _ => None,
+        },
+        run: keys.run,
+        revision: keys.revision + sign_in.revision,
+    }
+}
+
+/// Alpaca's keys and its sign-in, asked about as the one login a request needs.
+struct AlpacaLogin;
+
+impl KeyHolder for AlpacaLogin {
+    fn stamp(&self) -> KeyStamp {
+        alpaca_stamp(
+            AlpacaCredentialsStore::shared().stamp(),
+            AlpacaSignInStore::shared().stamp(),
+        )
+    }
+
+    fn sample(&self) -> KeyStamp {
+        alpaca_stamp(
+            KeyHolder::sample(AlpacaCredentialsStore::shared()),
+            KeyHolder::sample(AlpacaSignInStore::shared()),
+        )
+    }
+}
+
 /// The store of the key `source` needs, or `None` for a source that needs none.
 fn holder(source: DataSource) -> Option<&'static dyn KeyHolder> {
     match source {
-        DataSource::Alpaca => Some(AlpacaCredentialsStore::shared()),
+        DataSource::Alpaca => Some(&AlpacaLogin),
         DataSource::Oanda => Some(OandaCredentialsStore::shared()),
         DataSource::CoinMarketCap => Some(ApiKeyStore::cmc()),
         DataSource::Tiingo => Some(ApiKeyStore::tiingo()),
@@ -567,16 +668,15 @@ pub fn sample_key(source: DataSource) -> Option<KeyStamp> {
     Some(holder(source)?.sample())
 }
 
-/// Whether Alpaca credentials are saved, for anything that only needs to know (a chart picker,
-/// the MCP server). The first answer reads the Keychain item's attributes, never its secret, so
-/// it never prompts; the store keeps it, so asking again costs nothing.
-/// The source a stock shortcut (a popular row, a starter tile) opens on: Alpaca once its keys are
-/// known to be saved, else Yahoo, which needs none. Atomics only and never makes the store, so a
-/// frame may ask; a key the app has not looked at yet counts as not saved.
+/// The source a stock shortcut (a popular row, a starter tile, a typed US exchange) opens on: Alpaca once its keys
+/// or its sign-in are known to be saved, else Yahoo, which needs none. Atomics only and never makes
+/// a store, so a frame may ask; a login the app has not looked at yet counts as not saved.
 pub fn stock_source() -> DataSource {
-    // The store is not made here: a first frame that made it would wait on the Keychain.
+    // The stores are not made here: a first frame that made them would wait on the Keychain.
     if AlpacaCredentialsStore::shared_if_made()
         .is_some_and(|store| store.stamp().configured == Some(true))
+        || AlpacaSignInStore::shared_if_made()
+            .is_some_and(|store| store.stamp().configured == Some(true))
     {
         DataSource::Alpaca
     } else {
@@ -584,13 +684,28 @@ pub fn stock_source() -> DataSource {
     }
 }
 
-pub fn alpaca_configured() -> bool {
-    AlpacaCredentialsStore::shared().is_configured()
+/// [`stock_source`] for a caller that may wait: looks for the keys if nothing has yet, so a
+/// script that names a US exchange right after launch is not sent past saved keys. Not from a
+/// frame.
+pub fn stock_source_looked_up() -> DataSource {
+    if alpaca_configured() {
+        DataSource::Alpaca
+    } else {
+        DataSource::Yahoo
+    }
 }
 
-/// The Alpaca key id and secret to send: what the user saved in Settings, else the environment.
-/// Reads the saved secret only when one exists, so a user who never configured it is not prompted.
-pub fn alpaca_credentials_with(
+/// Whether an Alpaca login is saved (keys or sign-in), for anything that only needs to know (a
+/// chart picker, the MCP server). The first answer reads the Keychain items' attributes, never
+/// their secrets, so it never prompts; the stores keep it, so asking again costs nothing.
+pub fn alpaca_configured() -> bool {
+    AlpacaCredentialsStore::shared().is_configured() || AlpacaSignInStore::shared().is_configured()
+}
+
+/// The Alpaca key id and secret the user saved in Settings, else the environment's. Only the
+/// keys: what cannot sign in with a token (the fundamentals service) asks for these. Reads the
+/// saved secret only when one exists, so a user who never configured it is not prompted.
+pub fn alpaca_keys_with(
     store: &AlpacaCredentialsStore,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Option<(String, String)> {
@@ -603,6 +718,23 @@ pub fn alpaca_credentials_with(
     alpaca_from_env(env)
 }
 
+/// What signs a request to Alpaca: the user's sign-in if they made one (the keys stay saved and
+/// come back when they sign out), else their saved keys, else the environment's. The token is
+/// read only when one is saved, so nobody who never signed in is prompted.
+pub fn alpaca_credentials_with(
+    keys: &AlpacaCredentialsStore,
+    sign_in: &AlpacaSignInStore,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Option<AlpacaAuth> {
+    if sign_in.is_configured() {
+        let saved = sign_in.credentials();
+        if saved.is_configured() {
+            return Some(AlpacaAuth::token(&saved.access_token));
+        }
+    }
+    alpaca_keys_with(keys, env).map(|(key_id, secret)| AlpacaAuth::keys(&key_id, &secret))
+}
+
 /// The Alpaca login the environment holds: both halves, or nothing.
 fn alpaca_from_env(env: &dyn Fn(&str) -> Option<String>) -> Option<(String, String)> {
     Some((
@@ -611,8 +743,17 @@ fn alpaca_from_env(env: &dyn Fn(&str) -> Option<String>) -> Option<(String, Stri
     ))
 }
 
-pub fn alpaca_credentials() -> Option<(String, String)> {
-    alpaca_credentials_with(AlpacaCredentialsStore::shared(), &|name| {
+pub fn alpaca_credentials() -> Option<AlpacaAuth> {
+    alpaca_credentials_with(
+        AlpacaCredentialsStore::shared(),
+        AlpacaSignInStore::shared(),
+        &|name| std::env::var(name).ok(),
+    )
+}
+
+/// [`alpaca_keys_with`] over the app's store and process environment.
+pub fn alpaca_keys() -> Option<(String, String)> {
+    alpaca_keys_with(AlpacaCredentialsStore::shared(), &|name| {
         std::env::var(name).ok()
     })
 }
@@ -1036,6 +1177,138 @@ mod tests {
         assert!(!oanda.is_configured());
     }
 
+    fn sign_in() -> (AlpacaSignInStore, Arc<MemoryBackend>) {
+        let memory = Arc::new(MemoryBackend::default());
+        let store = AlpacaSignInStore::with_backend(Box::new(Shared(
+            memory.clone(),
+            Arc::new(AtomicU64::new(0)),
+        )));
+        (store, memory)
+    }
+
+    fn token(access_token: &str) -> AlpacaSignIn {
+        AlpacaSignIn {
+            access_token: access_token.into(),
+            scope: "data".into(),
+        }
+    }
+
+    #[test]
+    fn a_sign_in_is_a_token_saved_trimmed_beside_the_keys_and_needs_no_scope() {
+        let (store, memory) = sign_in();
+        assert!(!store.is_configured());
+        assert!(!token("  ").is_configured());
+        assert!(
+            AlpacaSignIn {
+                access_token: "t".into(),
+                scope: String::new()
+            }
+            .is_configured(),
+            "an answer without a scope is still a sign-in"
+        );
+        store.save(&token(" abc\n")).unwrap();
+        assert_eq!(store.credentials(), token("abc"));
+        assert_eq!(
+            memory
+                .read(ALPACA_SHARED, ALPACA_SIGN_IN_ACCOUNT)
+                .as_deref(),
+            Some(r#"{"access_token":"abc","scope":"data"}"#)
+        );
+        assert!(
+            !memory.exists(ALPACA_SHARED, ALPACA_ACCOUNT),
+            "the keys' item is not the sign-in's"
+        );
+        store.save(&AlpacaSignIn::default()).unwrap();
+        assert!(!store.is_configured(), "an empty token removes the item");
+        assert!(!memory.exists(ALPACA_SHARED, ALPACA_SIGN_IN_ACCOUNT));
+    }
+
+    #[test]
+    fn a_sign_in_is_used_over_saved_keys_and_signing_out_brings_the_keys_back() {
+        let (keys, _, _) = alpaca();
+        let (sign_in, _) = sign_in();
+        let env = |_: &str| None;
+        keys.save(&credentials("saved-id", "saved-secret")).unwrap();
+        assert_eq!(
+            alpaca_credentials_with(&keys, &sign_in, &env),
+            Some(AlpacaAuth::keys("saved-id", "saved-secret")),
+            "no sign-in: the keys go on being used"
+        );
+        sign_in.save(&token("the-token")).unwrap();
+        assert_eq!(
+            alpaca_credentials_with(&keys, &sign_in, &env),
+            Some(AlpacaAuth::token("the-token"))
+        );
+        assert_eq!(
+            alpaca_keys_with(&keys, &env),
+            Some(("saved-id".to_owned(), "saved-secret".to_owned())),
+            "the keys stay saved for what a token cannot do"
+        );
+        sign_in.save(&AlpacaSignIn::default()).unwrap();
+        assert_eq!(
+            alpaca_credentials_with(&keys, &sign_in, &env),
+            Some(AlpacaAuth::keys("saved-id", "saved-secret")),
+            "signed out: the keys are back"
+        );
+    }
+
+    #[test]
+    fn a_sign_in_alone_is_a_login_and_the_environment_comes_last() {
+        let (keys, _, _) = alpaca();
+        let (sign_in, _) = sign_in();
+        let env = |name: &str| match name {
+            ALPACA_KEY_ID_ENV => Some("env-id".to_owned()),
+            ALPACA_SECRET_KEY_ENV => Some("env-secret".to_owned()),
+            _ => None,
+        };
+        assert_eq!(
+            alpaca_credentials_with(&keys, &sign_in, &env),
+            Some(AlpacaAuth::keys("env-id", "env-secret"))
+        );
+        sign_in.save(&token("the-token")).unwrap();
+        assert_eq!(
+            alpaca_credentials_with(&keys, &sign_in, &env),
+            Some(AlpacaAuth::token("the-token"))
+        );
+        assert_eq!(
+            alpaca_credentials_with(&alpaca().0, &self::sign_in().0, &|_| None),
+            None
+        );
+    }
+
+    #[test]
+    fn alpaca_stands_as_saved_when_either_way_of_signing_in_is() {
+        let stamp = |configured, revision| KeyStamp {
+            configured,
+            run: 7,
+            revision,
+        };
+        let stood = |keys, sign_in| alpaca_stamp(keys, sign_in).configured;
+        assert_eq!(stood(stamp(None, 0), stamp(None, 0)), None);
+        assert_eq!(
+            stood(stamp(Some(false), 0), stamp(Some(false), 0)),
+            Some(false)
+        );
+        assert_eq!(stood(stamp(Some(false), 0), stamp(None, 0)), None);
+        assert_eq!(
+            stood(stamp(Some(true), 0), stamp(Some(false), 0)),
+            Some(true)
+        );
+        assert_eq!(stood(stamp(None, 0), stamp(Some(true), 0)), Some(true));
+        assert_eq!(
+            alpaca_stamp(stamp(Some(true), 2), stamp(Some(true), 3)).revision,
+            5,
+            "a change to either is a change"
+        );
+    }
+
+    #[test]
+    fn a_sign_in_printed_for_debugging_does_not_hold_its_token() {
+        let printed = format!("{:?} {:#?}", token("s3cr3t-token"), token("s3cr3t-token"));
+        assert!(!printed.contains("s3cr3t-token"), "{printed}");
+        assert!(printed.contains("data"));
+    }
+
     #[test]
     fn providers_prefer_the_saved_key_and_fall_back_to_the_environment() {
         let (store, _, _) = alpaca();
@@ -1046,7 +1319,7 @@ mod tests {
             _ => None,
         };
         assert_eq!(
-            alpaca_credentials_with(&store, &env),
+            alpaca_keys_with(&store, &env),
             Some(("env-id".to_owned(), "env-secret".to_owned())),
             "nothing saved: the environment"
         );
@@ -1054,13 +1327,13 @@ mod tests {
             .save(&credentials("saved-id", "saved-secret"))
             .unwrap();
         assert_eq!(
-            alpaca_credentials_with(&store, &env),
+            alpaca_keys_with(&store, &env),
             Some(("saved-id".to_owned(), "saved-secret".to_owned()))
         );
-        assert_eq!(alpaca_credentials_with(&alpaca().0, &|_| None), None);
+        assert_eq!(alpaca_keys_with(&alpaca().0, &|_| None), None);
         let half = |name: &str| (name == ALPACA_KEY_ID_ENV).then(|| "only-id".to_owned());
         assert_eq!(
-            alpaca_credentials_with(&alpaca().0, &half),
+            alpaca_keys_with(&alpaca().0, &half),
             None,
             "both halves are needed"
         );

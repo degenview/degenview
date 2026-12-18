@@ -207,6 +207,7 @@ mod tests {
 
     fn choice(event: &str, label: &str, price: Option<f64>) -> SearchResult {
         SearchResult {
+            etf: false,
             full_symbol: format!("{event}/{label}"),
             price,
             event: Some(EventInfo {

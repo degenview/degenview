@@ -2,8 +2,9 @@
 
 ## Threads and authorization
 
-- Only `src/mcp/` may use async: one current-thread Tokio runtime on the `mcp-server` thread for
-  rmcp/axum. Keep it egui-free; `host/mcp/mod.rs` bridges stateful workspace access.
+- Only the two local servers may use async: `src/mcp/` (one current-thread Tokio runtime on the
+  `mcp-server` thread, for rmcp/axum) and the [push API](../push-api.md) in `src/ingest/`. Keep MCP
+  egui-free; `host/mcp/mod.rs` bridges stateful workspace access.
 - Tools validate and enqueue `mcp::bridge::Request`; `DegenViewApp::tick_mcp` hands it to its
   domain's `host::mcp::<domain>::run` on the app thread. Tool/HTTP threads never lock
   `TabSlot`/`ChartWorkspace` or write SQLite. A domain gets the parts of the app it reaches (an
@@ -13,6 +14,11 @@
   `every_routed_tool_has_a_permission_and_an_unmapped_name_is_not_run` fails the build), and
   `the_tool_list_and_its_permissions_are_pinned` holds the whole list.
 
+- `tools/list` returns every tool with a permission mapping, whatever the credential holds: a stateless
+  server cannot tell a client that kept the list that a grant changed it. Never filter it by
+  permission again. The call is what is authorized (`run_tool`), and `with_permission` marks each
+  tool with the permission it needs (description, `_meta.degenview`). A new tool needs no extra step.
+  See [implementation](../mcp-implementation.md#as-built-every-tool-is-listed).
 - Parse tool timeframes through `chart::control::parse_timeframe` / `Timeframe::parse`.
   Keep the legacy `1H` spelling readable. Return `INVALID_ARGUMENT` with the parse message
   and `TIMEFRAME_GRAMMAR` (also in descriptions), and write result labels with
@@ -21,7 +27,7 @@
 ## Adding a tool
 
 In its domain (`chart`, `alert`, `pine`, `paper`, `portfolio`, `market` for watchlists, `replay`,
-`snapshot`):
+`snapshot`, `data`):
 
 1. Name and permission: a `const` with the domain's other names (`mcp/tools.rs` or
    `mcp/<domain>/tools.rs`), its arm in `tools::required_permission` (a new `Permission` if no
@@ -36,7 +42,8 @@ In its domain (`chart`, `alert`, `pine`, `paper`, `portfolio`, `market` for watc
 5. Results: a field that takes a closed set of words (a status, a kind) is an enum
    (`wire_words!` in `mcp::types`, snake_case), never a `String` set from a literal.
 
-Both matches are exhaustive, so a missing step does not compile. `app/mcp.rs` and
+Both matches are exhaustive, so a missing step does not compile. So is `McpCommand::shown_chart`:
+say whether the answer can carry a chart's values (see below). `app/mcp.rs` and
 `mcp/bridge.rs` change only for a new domain: an `McpCommand` variant (and its `from_domain!`
 entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
 `confirmation_summary`, and its router in `DegenViewMcp::new`.
@@ -114,8 +121,11 @@ entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
   a precondition (moves on every quote and delivery). An unqueueable save is an error, never "queued".
 - Read saved scripts through `mcp::pine` with `ScriptStore` and compiler on a worker. Read
   chart-private state via `ChartWorkspace::pine_instance_views` on the app thread.
-  `degenview_list_pine_alerts` shows stored `state` and runtime `cannot_run` when an active
-  script failed. Absence can mean it hasn't run. Reports and alert history require real results.
+  `degenview_list_pine_alerts` shows stored `state` (`active`, `paused`, `triggered`, `expired`,
+  `needs_review`) and runtime `cannot_run` when an active script failed. It also lists the 50
+  newest trigger events as `recent_events` (one line each: time, alert id, market, interval; never
+  the message) when the history table can be read. Absence can mean it hasn't run. Reports and
+  alert history require real results.
 - Apply validated saved scripts and inputs via `ChartWorkspace::{insert_script,
   edit_script}` for undo, never `add_script` (it asks a person for `confirm` inputs). Drafts stay in the editor.
 - Run revision-checked `mcp::pine::{update_draft, save_script}` on the app thread via
@@ -138,6 +148,13 @@ entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
   a `QuoteLease` on the app's quote feed (`attach_quotes`), released on drop. Watchlist tools use the
   bridge and `WatchlistStore::edit_list`; never write watchlist rows from a tool thread. Second
   permissions (`get_watchlist` with `include_quotes`): `McpShared::allows`.
+- Company data (`mcp/fundamentals`): the tool thread asks `FundamentalsHost::ask` and polls `peek`;
+  never `view`/`known`, which register an egui window for repaints. Wait with a deadline, ask once
+  (the service re-asks on its own schedule; asking again after an error repeats it), and re-check the
+  grant afterwards. Advice for a missing key or SEC contact is written in `build`, not taken from
+  `degenview_fundamentals::Error`. A figure not reported is `null`, never zero.
+- `degenview_get_fear_greed` (CoinMarketCap's index) is no market: no `McpSource`, no bridge. It reads
+  through `McpShared::fear_greed_fetch` on CoinMarketCap's lane and fails whole when its history fails.
 - Live trading is unreachable: nothing under `src/mcp/` may mention `degenview_brokers` or
   `host::broker` (`host::broker::tests` fails the build). A tool reaching a real broker needs its
   own design, permission and confirmation, not a new arm here. See [Live trading](../broker-trading.md).
@@ -145,6 +162,9 @@ entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
   `PaperHost::{submit,modify,cancel,close_position}`, `tradable_account` checked first (another
   Mac's account is never changed over MCP), each new write behind its own off-by-default permission.
   A paper `request_id` is bound to its order (another order under it: `CONFLICT`).
+- The user's own data (`CUSTOM:`) needs `data_sources.read` from **every** tool that would show
+  its values, whatever else the client may do: [Custom data](../custom-data.md#mcp). A tool that
+  reaches values by another route than `source`, a chart or a watchlist quote adds its own check.
 - Write tools never return data behind a read grant the caller lacks: paper writes drop the account
   without `paper.read` (re-checked after the write). Anything waited on is re-checked afterwards for
   every permission covering the final payload.

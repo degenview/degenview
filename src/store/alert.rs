@@ -24,6 +24,11 @@ impl Document for PriceAlert {
 }
 
 impl Store {
+    /// Script delivery needs the global preferences without loading the entire price history.
+    pub(crate) fn pine_notification_settings(&self) -> rusqlite::Result<AlertNotificationSettings> {
+        Ok(self.setting_strict(KEY_SETTINGS)?.unwrap_or_default())
+    }
+
     /// `None` until a runtime has saved once. An unreadable row or setting must stop the runtime
     /// from replacing the snapshot with incomplete data.
     pub fn load_alert_snapshot(&self) -> rusqlite::Result<Option<AlertPersistenceSnapshot>> {
@@ -175,6 +180,7 @@ mod tests {
             quote_fingerprint: "fp".into(),
             origin: AlertEventOrigin::Live,
             delivery: Default::default(),
+            sound: None,
             candle: None,
         }];
         snapshot.settings.macos_notifications_enabled = false;

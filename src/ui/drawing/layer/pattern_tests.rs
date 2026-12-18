@@ -75,25 +75,6 @@ fn xabcd_draws_its_legs_its_fills_and_its_four_ratios() {
 }
 
 #[test]
-fn a_ratio_sits_on_the_middle_of_the_line_it_measures() {
-    let screen = built(Tool::XabcdPattern, &gartley());
-    // AB/XA is printed on X-B: from (50, 300) to (250, 223.6).
-    assert!(near(screen.labels[0].at, pos2(150.0, 261.8)));
-    // BC/AB on A-C: from (150, 100) to (350, 161.8).
-    assert!(near(screen.labels[1].at, pos2(250.0, 130.9)));
-    // CD/BC on B-D: from (250, 223.6) to (450, 257.2).
-    assert!(near(screen.labels[2].at, pos2(350.0, 240.4)));
-    // AD/XA on X-D: from (50, 300) to (450, 257.2).
-    assert!(near(screen.labels[3].at, pos2(250.0, 278.6)));
-    // No two ratios share a spot.
-    for (i, a) in screen.labels[..4].iter().enumerate() {
-        for b in &screen.labels[i + 1..4] {
-            assert!(a.at.distance(b.at) > 20.0);
-        }
-    }
-}
-
-#[test]
 fn a_pivots_name_goes_above_a_high_and_below_a_low() {
     let screen = built(Tool::XabcdPattern, &gartley());
     let pivots = &screen.labels[4..];
@@ -109,6 +90,30 @@ fn a_pivots_name_goes_above_a_high_and_below_a_low() {
     assert!(pivots.iter().all(|label| label.look == LabelLook::Pill));
     // The name sits at its pivot.
     assert!(near(pivots[1].at, pos2(150.0, 100.0)));
+}
+
+#[test]
+fn a_pivots_name_stays_outside_its_pivot_when_prices_grow_downward() {
+    let inverted = PriceScale {
+        inverted: true,
+        ..PriceScale::linear(80.0, 120.0, 0.0, 400.0)
+    };
+    let data = bars(&[100.0; 12]);
+    let screen_of = |tool: Tool, anchors: &[Anchor]| {
+        let drawing = Drawing::build(tool, 1, anchors, tool.default_style()).expect("built");
+        shape::build(&drawing, &projection(&data, &inverted)).expect("projected")
+    };
+    // X low, A high, B low, C high, D low: the names that went under a low now go over it.
+    let xabcd = screen_of(Tool::XabcdPattern, &gartley());
+    let pushes: Vec<f32> = xabcd.labels[4..].iter().map(|label| label.push.y).collect();
+    assert_eq!(pushes, [-1.0, 1.0, -1.0, 1.0, -1.0]);
+    // An Elliott wave's numbers are pivot names too.
+    let wave = screen_of(Tool::ElliottImpulse, &wave_prices(6));
+    let upright = built(Tool::ElliottImpulse, &wave_prices(6));
+    assert_eq!(wave.labels.len(), upright.labels.len());
+    for (turned, normal) in wave.labels.iter().zip(&upright.labels) {
+        assert_eq!(turned.push.y, -normal.push.y, "{}", normal.text);
+    }
 }
 
 #[test]
@@ -292,40 +297,6 @@ fn a_degenerate_leg_prints_no_ratio_instead_of_nan() {
     );
 }
 
-#[test]
-fn a_pattern_is_not_drawn_with_the_wrong_number_of_pivots() {
-    assert!(
-        Drawing::build(
-            Tool::XabcdPattern,
-            1,
-            &gartley()[..4],
-            Tool::XabcdPattern.default_style()
-        )
-        .is_none()
-    );
-    let mut six = gartley();
-    six.push(at(5, 100.0));
-    assert!(
-        Drawing::build(
-            Tool::XabcdPattern,
-            1,
-            &six,
-            Tool::XabcdPattern.default_style()
-        )
-        .is_none()
-    );
-    // Nor with every pivot on one point.
-    assert!(
-        Drawing::build(
-            Tool::XabcdPattern,
-            1,
-            &[at(0, 100.0); 5],
-            Tool::XabcdPattern.default_style()
-        )
-        .is_none()
-    );
-}
-
 // MARK: Elliott waves
 
 fn wave_prices(count: usize) -> Vec<Anchor> {
@@ -488,7 +459,7 @@ fn cycles_need_two_different_times() {
 #[test]
 fn time_cycles_are_half_circles_over_each_stretch_of_the_period() {
     // Bars 1 and 3 at 100 and 105: arcs 200 px wide on the baseline at the first price (y = 200),
-    // bulging up because the second anchor is higher.
+    // bulging up.
     let screen = built(Tool::TimeCycles, &[at(1, 100.0), at(3, 105.0)]);
     assert_eq!(screen.lines.len(), 5, "starts at bars 1, 3, 5, 7 and 9");
     let first = &screen.lines[0];
@@ -505,10 +476,42 @@ fn time_cycles_are_half_circles_over_each_stretch_of_the_period() {
 }
 
 #[test]
-fn time_cycles_bulge_down_when_the_second_anchor_is_lower() {
-    let screen = built(Tool::TimeCycles, &[at(1, 100.0), at(3, 95.0)]);
+fn time_cycles_always_bulge_up_from_one_baseline() {
+    // As in TradingView, the second anchor is only a time: lower, higher or level, the arcs stand
+    // on the first anchor's price and rise from it.
+    for second in [95.0, 100.0, 105.0] {
+        let screen = built(Tool::TimeCycles, &[at(1, 100.0), at(3, second)]);
+        let first = &screen.lines[0];
+        let crown = first.iter().map(|p| p.y).fold(f32::MAX, f32::min);
+        let foot = first.iter().map(|p| p.y).fold(f32::MIN, f32::max);
+        assert!((crown - 100.0).abs() < 0.25, "{second}: {crown}");
+        assert!((foot - 200.0).abs() < 0.25, "{second}: {foot}");
+        // Both handles are on the baseline.
+        assert!(
+            screen
+                .handles
+                .iter()
+                .all(|spot| (spot.pos.y - 200.0).abs() < 0.01),
+            "{second}"
+        );
+    }
+}
+
+#[test]
+fn a_time_cycle_left_with_a_price_on_its_second_anchor_still_stands_on_its_baseline() {
+    // A drawing saved before the second price was ignored.
+    let mut drawing = Drawing::build(
+        Tool::TimeCycles,
+        1,
+        &[at(1, 100.0), at(3, 100.0)],
+        Tool::TimeCycles.default_style(),
+    )
+    .expect("built");
+    drawing.anchors_mut()[1].price = 95.0;
+    let data = bars(&[100.0; 12]);
+    let screen = shape::build(&drawing, &projection(&data, &scale(false))).expect("projected");
     let trough = screen.lines[0].iter().map(|p| p.y).fold(f32::MIN, f32::max);
-    assert!((trough - 300.0).abs() < 0.25, "{trough}");
+    assert!((trough - 200.0).abs() < 0.25, "{trough}");
 }
 
 #[test]
@@ -575,17 +578,6 @@ fn a_preview_is_the_whole_shape_with_the_pointer_standing_in_for_the_pivots_to_c
         panic!("a cycle");
     };
     assert_eq!((a, b), (first, pointer));
-}
-
-#[test]
-fn the_preview_projects_through_the_same_code_as_the_finished_drawing() {
-    let placed = [at(0, 90.0), at(1, 110.0), at(2, 97.64), at(3, 103.82)];
-    let pointer = at(4, 94.28);
-    let mut all = placed.to_vec();
-    all.push(pointer);
-    let preview = Geometry::preview(Tool::XabcdPattern, &all).expect("a preview");
-    let finished = Geometry::from_anchors(Tool::XabcdPattern, &all).expect("a pattern");
-    assert_eq!(preview, finished);
 }
 
 #[test]

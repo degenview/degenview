@@ -47,6 +47,14 @@ mod transport {
             rate_limit::geckoterminal()
         ));
         assert!(std::ptr::eq(limiter(Pace::Kraken), rate_limit::kraken()));
+        assert!(std::ptr::eq(
+            limiter(Pace::CryptoCap),
+            rate_limit::crypto_cap()
+        ));
+        assert!(!std::ptr::eq(
+            limiter(Pace::CryptoCap),
+            limiter(Pace::Tiingo)
+        ));
         for waits in [true, false] {
             assert!(std::ptr::eq(
                 limiter(Pace::Alpaca { waits }),
@@ -74,6 +82,7 @@ mod transport {
         assert!(!is_held(Pace::Alpaca { waits: false }, true));
         // A host that spaces its requests keeps its gap whoever asks.
         assert!(is_held(Pace::Kraken, false));
+        assert!(is_held(Pace::CryptoCap, false));
     }
 
     /// What `send` handed to the transport, and when the wait for the host's turn came.
@@ -196,14 +205,15 @@ mod transport {
 mod credentials {
     use super::super::credentials::KeychainCredentials;
     use crate::service::keychain::api_keys::{
-        AlpacaCredentials, AlpacaCredentialsStore, ApiKeyStore, CMC_KEY, MemoryBackend,
-        OandaCredentialsStore, TIINGO_KEY,
+        AlpacaCredentials, AlpacaCredentialsStore, AlpacaSignIn, AlpacaSignInStore, ApiKeyStore,
+        CMC_KEY, MemoryBackend, OandaCredentialsStore, TIINGO_KEY,
     };
-    use degenview_market::ports::credentials::Credentials;
+    use degenview_market::ports::credentials::{AlpacaAuth, Credentials};
     use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
 
     struct Stores {
         alpaca: AlpacaCredentialsStore,
+        alpaca_sign_in: AlpacaSignInStore,
         oanda: OandaCredentialsStore,
         cmc: ApiKeyStore,
         tiingo: ApiKeyStore,
@@ -213,6 +223,7 @@ mod credentials {
     fn stores() -> Stores {
         Stores {
             alpaca: AlpacaCredentialsStore::with_backend(Box::new(MemoryBackend::default())),
+            alpaca_sign_in: AlpacaSignInStore::with_backend(Box::new(MemoryBackend::default())),
             oanda: OandaCredentialsStore::with_backend(Box::new(MemoryBackend::default())),
             cmc: ApiKeyStore::with_backend(CMC_KEY, Box::new(MemoryBackend::default())),
             tiingo: ApiKeyStore::with_backend(TIINGO_KEY, Box::new(MemoryBackend::default())),
@@ -222,6 +233,7 @@ mod credentials {
     fn over(stores: &Stores, env: fn(&str) -> Option<String>) -> KeychainCredentials<'_> {
         KeychainCredentials::over(
             &stores.alpaca,
+            &stores.alpaca_sign_in,
             &stores.oanda,
             &stores.cmc,
             &stores.tiingo,
@@ -257,7 +269,7 @@ mod credentials {
         assert_eq!(credentials.tiingo().as_deref(), Some("tiingo-token"));
         assert_eq!(
             credentials.alpaca(),
-            Some(("alpaca-id".to_owned(), "alpaca-secret".to_owned()))
+            Some(AlpacaAuth::keys("alpaca-id", "alpaca-secret"))
         );
         assert_eq!(
             credentials.oanda(),
@@ -268,6 +280,39 @@ mod credentials {
             })
         );
         assert_eq!(credentials.cmc().as_deref(), Some("cmc-key"));
+    }
+
+    #[test]
+    fn alpaca_is_signed_with_the_sign_in_while_there_is_one_and_the_keys_after_it() {
+        let stores = stores();
+        stores
+            .alpaca
+            .save(&AlpacaCredentials {
+                key_id: "alpaca-id".to_owned(),
+                secret_key: "alpaca-secret".to_owned(),
+            })
+            .unwrap();
+        stores
+            .alpaca_sign_in
+            .save(&AlpacaSignIn {
+                access_token: "alpaca-token".to_owned(),
+                scope: "data".to_owned(),
+            })
+            .unwrap();
+        let credentials = over(&stores, no_env);
+        assert_eq!(
+            credentials.alpaca(),
+            Some(AlpacaAuth::token("alpaca-token"))
+        );
+        stores
+            .alpaca_sign_in
+            .save(&AlpacaSignIn::default())
+            .unwrap();
+        assert_eq!(
+            credentials.alpaca(),
+            Some(AlpacaAuth::keys("alpaca-id", "alpaca-secret")),
+            "the keys were kept"
+        );
     }
 
     #[test]
@@ -299,7 +344,7 @@ mod credentials {
         let credentials = over(&stores, env);
         assert_eq!(
             credentials.alpaca(),
-            Some(("env-alpaca-id".to_owned(), "env-alpaca-secret".to_owned()))
+            Some(AlpacaAuth::keys("env-alpaca-id", "env-alpaca-secret"))
         );
         let oanda = credentials.oanda().expect("a login");
         assert_eq!(

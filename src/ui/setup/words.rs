@@ -86,7 +86,7 @@ pub fn chips(step: StepKey) -> Vec<&'static str> {
 pub fn why(step: StepKey) -> &'static str {
     match step {
         StepKey::Alpaca => tr!(
-            "US stock data comes from Alpaca, which asks every app for an API key. A free account is enough. Without one, stock charts use Yahoo Finance."
+            "US stock data comes from Alpaca. A free account is enough: connect it here. Without one, stock charts use Yahoo Finance."
         ),
         StepKey::Oanda => {
             tr!("Oanda's markets need an account ID and an access token. A practice account works.")

@@ -15,6 +15,11 @@ pub(super) fn is_btc_or_usd(currency: PortfolioCurrency) -> bool {
     matches!(currency, PortfolioCurrency::Btc | PortfolioCurrency::Usd)
 }
 
+/// Whether `fiat_usd` can place `currency`: the dollar and bitcoin need no fiat rate.
+pub(super) fn covers(fiat_usd: &HashMap<String, f64>, currency: PortfolioCurrency) -> bool {
+    is_btc_or_usd(currency) || fiat_usd.contains_key(currency.code())
+}
+
 /// Units of `to` per unit of `from`, going through dollars. `fiat_usd` holds units per USD for
 /// the fiat currencies, `btc_usd` the dollar price of one bitcoin.
 pub fn cross_rate(

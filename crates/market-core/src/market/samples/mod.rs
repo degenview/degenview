@@ -1,8 +1,13 @@
 //! CoinGecko's price samples. It has no candles: `/market_chart` returns one price per sample, and
 //! how far apart the samples are depends on how many days are asked for. A candle is built from the
-//! samples that fall in its bucket, so they must be no coarser than the candle.
+//! samples that fall in its bucket, so they must be no coarser than the candle. Any source of
+//! price samples folds them into candles with [`fold_samples`].
 
 use crate::Timeframe;
+
+mod fold;
+
+pub use fold::fold_samples;
 
 const DAY_MS: i64 = 86_400_000;
 
@@ -28,10 +33,16 @@ pub fn chart_days(timeframe: Timeframe, limit: u32) -> Option<i64> {
     let wanted = ((i64::from(limit) * length + DAY_MS - 1) / DAY_MS).max(1);
     TIERS
         .iter()
-        .filter(|(_, spacing)| length % spacing == 0)
+        .filter(|(_, spacing)| divides(timeframe, *spacing))
         .map(|(days, _)| *days)
         .max()
         .map(|deepest| wanted.min(deepest))
+}
+
+/// Whether samples `spacing_ms` apart are fine enough for candles of `timeframe`: the candle is a
+/// whole number of sample spacings, so no sample falls across two candles.
+pub fn divides(timeframe: Timeframe, spacing_ms: i64) -> bool {
+    timeframe.nominal_ms() % spacing_ms == 0
 }
 
 #[cfg(test)]
