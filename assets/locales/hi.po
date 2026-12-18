@@ -25965,3 +25965,6 @@ msgstr "64 अक्षर, Bitvavo की API सेटिंग से"
 
 msgid "Qty {quantity}"
 msgstr "मात्रा {quantity}"
+
+msgid "Double-click to show it on the chart"
+msgstr "चार्ट पर देखने के लिए डबल-क्लिक करें"

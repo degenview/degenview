@@ -27607,3 +27607,6 @@ msgstr "64 символа, из настроек API Bitvavo"
 
 msgid "Qty {quantity}"
 msgstr "Кол-во {quantity}"
+
+msgid "Double-click to show it on the chart"
+msgstr "Дважды щёлкните, чтобы показать её на графике"

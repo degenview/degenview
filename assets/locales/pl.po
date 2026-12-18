@@ -28512,3 +28512,6 @@ msgstr "64 znaki, z ustawień API Bitvavo"
 
 msgid "Qty {quantity}"
 msgstr "Ilość {quantity}"
+
+msgid "Double-click to show it on the chart"
+msgstr "Kliknij dwukrotnie, aby pokazać ją na wykresie"

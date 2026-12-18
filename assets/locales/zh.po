@@ -25651,3 +25651,6 @@ msgstr "64 个字符，来自 Bitvavo 的 API 设置"
 
 msgid "Qty {quantity}"
 msgstr "数量 {quantity}"
+
+msgid "Double-click to show it on the chart"
+msgstr "双击在图表上查看"

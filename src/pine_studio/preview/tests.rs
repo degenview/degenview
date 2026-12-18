@@ -92,6 +92,24 @@ fn a_new_market_or_timeframe_starts_on_autoscale_and_keeps_the_saved_zoom() {
 }
 
 #[test]
+fn a_scroll_to_a_bar_shows_it_at_the_natural_width_with_the_prices_fitted() {
+    use crate::model::chart::viewport::DEFAULT_VISIBLE;
+    let mut preview = state();
+    let candles = crate::pine_studio::debug::studio_tests::bars(1_000);
+    let time = candles[500].open_time;
+    preview.set_candles_for_test(candles);
+    // Zoomed far out and dragged to prices the bar is nowhere near.
+    preview.card.set_visible_candles(900);
+    preview.card.set_y_zoom(3.0);
+    preview.card.place_prices_for_test(1.0, 2.0);
+
+    assert_eq!(preview.scroll_to_time(time), crate::ui::Scrolled::Done);
+    assert_eq!(preview.card.visible_candles(), DEFAULT_VISIBLE);
+    assert!(preview.card.prices_fit_screen());
+    assert_eq!(preview.card.bar_marker(), Some(time));
+}
+
+#[test]
 fn defaults_and_support() {
     let preview = state();
     assert_eq!(preview.market, PreviewMarket::default_market());

@@ -6845,6 +6845,10 @@ msgstr ""
 msgid "Double-click a row for its transactions."
 msgstr ""
 
+#: src/pine_studio/drawer/trades.rs
+msgid "Double-click to show it on the chart"
+msgstr ""
+
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Down"
 msgstr ""
@@ -19708,7 +19712,7 @@ msgstr[1] ""
 msgid "Text that has no color of its own, and the editor's foreground."
 msgstr ""
 
-#: src/pine_studio/drawer/logs/mod.rs
+#: src/pine_studio/commands.rs
 msgid "That bar is older than the candles the preview chart has loaded."
 msgstr ""
 
@@ -20741,7 +20745,7 @@ msgstr ""
 msgid "The portfolio database is unavailable."
 msgstr ""
 
-#: src/pine_studio/drawer/logs/mod.rs
+#: src/pine_studio/commands.rs
 msgid "The preview chart has no bars yet."
 msgstr ""
 

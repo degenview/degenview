@@ -10,8 +10,8 @@ use crate::model::pine::logs_view::{LogsPrefs, SourceTarget};
 use crate::pine_studio::PineStudio;
 use crate::pine_studio::commands::Cmd;
 use crate::store::SharedStore;
+use crate::ui::PREVIEW_INSTANCE;
 use crate::ui::pine::logs_view::{self as view, Feed, LogsAction, LogsState, ScriptEntry};
-use crate::ui::{PREVIEW_INSTANCE, Scrolled};
 use degenview_pine::logs::LogHistory;
 use eframe::egui::Ui;
 use std::cell::RefCell;
@@ -153,18 +153,7 @@ impl PineStudio {
                 let Some(event) = self.logged(sequence) else {
                     return;
                 };
-                match self.preview.scroll_to_time(event.bar_time_ms) {
-                    Scrolled::Done => {}
-                    Scrolled::BeforeHistory => {
-                        self.error = Some(
-                            tr!("That bar is older than the candles the preview chart has loaded.")
-                                .to_owned(),
-                        )
-                    }
-                    Scrolled::NoBars => {
-                        self.error = Some(tr!("The preview chart has no bars yet.").to_owned())
-                    }
-                }
+                self.scroll_preview_to(event.bar_time_ms);
             }
         }
     }

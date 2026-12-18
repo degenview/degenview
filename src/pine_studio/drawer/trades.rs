@@ -1,12 +1,12 @@
 //! The Report tab's closed trades: one row each, newest first. Its first line holds aligned columns
 //! (number, side, size, entry to exit, what it made), its second when it ran and how long it was
-//! held. Hovering a row names its orders and their comments.
+//! held. Hovering a row names its orders and their comments; a double click shows it on the chart.
 
 use super::tab_chrome::{self as chrome, card, hairline, panel};
-use crate::i18n::{tr, tr_n};
-use crate::ui::icons::{self, Icon};
 use crate::i18n::datetime;
+use crate::i18n::{tr, tr_n};
 use crate::service::system::timezone::local_utc_offset_secs;
+use crate::ui::icons::{self, Icon};
 use crate::ui::kit::time_text::{clock_time, date_time_text};
 use crate::ui::pine::report::{self, PineReportFormat};
 use crate::ui::{kit, theme};
@@ -28,8 +28,9 @@ const SIDE_ICON: f32 = 10.0;
 /// The narrowest the prices may get before the size column, then the prices, give way.
 const MIN_PRICES: f32 = 64.0;
 
-/// The trades card, or a word on where trades will show while there are none.
-pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport) {
+/// The trades card, or a word on where trades will show while there are none. Returns the entry
+/// time of a trade double-clicked, for the chart to show.
+pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport) -> Option<i64> {
     if report.trades.is_empty() {
         chrome::caption(ui, tr!("Trades"));
         panel(ui, |ui| {
@@ -47,18 +48,22 @@ pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport) {
                 theme::text_tertiary(),
             ));
         });
-        return;
+        return None;
     }
     chrome::caption(ui, &tr!("Trades ({count})", count = report.trades.len()));
     let shown: Vec<&Trade> = report.trades.iter().rev().take(TRADE_LIMIT).collect();
     let columns = Columns::measure(ui, &shown);
-    card(ui, |ui| {
+    let opened = card(ui, |ui| {
+        let mut opened = None;
         for (index, trade) in shown.into_iter().enumerate() {
             if index > 0 {
                 hairline(ui);
             }
-            trade_row(ui, trade, &columns);
+            if trade_row(ui, trade, &columns) && trade.entry_time > 0 {
+                opened = Some(trade.entry_time);
+            }
         }
+        opened
     });
     if report.trades.len() > TRADE_LIMIT {
         chrome::footnote(
@@ -70,12 +75,22 @@ pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport) {
             ),
         );
     }
+    opened
 }
 
 /// "1 bar", "12 bars": how long a trade was held.
 pub(super) fn held(trade: &Trade) -> String {
     let bars = trade.exit_bar.saturating_sub(trade.entry_bar);
     tr_n!(bars, "{count} bar", "{count} bars")
+}
+
+/// What hovering a trade says: its orders, size and comments, and that a double click shows it.
+fn hover_text(trade: &Trade) -> String {
+    format!(
+        "{}\n{}",
+        report::trade_summary(trade),
+        tr!("Double-click to show it on the chart")
+    )
 }
 
 /// "Jul 8, 2026 14:15 \u{2192} 14:45": when the trade opened and closed, `offset_secs` from UTC.
@@ -170,10 +185,10 @@ fn profit(trade: &Trade) -> String {
 
 /// One trade, on two lines: its number, side and size, where it went in and out and what it made;
 /// under them when it ran and how long it was held. In a narrow card the size, then the prices,
-/// give way to the profit. Hovering it names its orders and their comments.
-fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) {
+/// give way to the profit. Returns whether it was double-clicked.
+fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) -> bool {
     let (rect, response) =
-        ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::hover());
+        ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::click());
     if response.hovered() {
         ui.painter()
             .rect_filled(rect.shrink2(vec2(4.0, 1.0)), 6.0, theme::ink(10));
@@ -206,7 +221,10 @@ fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) {
     };
     icons::paint(
         &painter,
-        Rect::from_min_size(pos2(side_x, first - SIDE_ICON / 2.0), Vec2::splat(SIDE_ICON)),
+        Rect::from_min_size(
+            pos2(side_x, first - SIDE_ICON / 2.0),
+            Vec2::splat(SIDE_ICON),
+        ),
         icon,
         theme::text_secondary(),
     );
@@ -269,7 +287,7 @@ fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) {
         rect.top() + SECOND_LINE,
         caption(&second_line(trade), rect.right() - PAD_X - side_x),
     );
-    response.on_hover_text(report::trade_summary(trade));
+    response.on_hover_text(hover_text(trade)).double_clicked()
 }
 
 #[cfg(test)]
