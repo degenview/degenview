@@ -12,6 +12,7 @@ use crate::ui::render_tests::{Screen, gallery_dir};
 use degenview_pine::builtins::alert::frequency::AlertFrequency;
 use degenview_pine::compiler::program::VisualOutput;
 use degenview_pine::runtime::state::AlertEvent;
+use degenview_pine::strategy::statistics::DayEquity;
 use degenview_pine::strategy::{StrategyReport, Trade};
 use degenview_pine::syntax::token::{
     Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourcePosition, SourceRange,
@@ -166,7 +167,7 @@ fn strategy_of(profits: impl Iterator<Item = f64>) -> StrategyReport {
                 .sum();
             capital + closed + (bar as f64 * 0.9).sin() * 12.0
         })
-        .collect();
+        .collect::<Vec<f64>>();
     StrategyReport {
         settings: degenview_pine::strategy::StrategySettings {
             initial_capital: capital,
@@ -174,6 +175,14 @@ fn strategy_of(profits: impl Iterator<Item = f64>) -> StrategyReport {
         },
         trades,
         open_trades: Vec::new(),
+        days: equity
+            .iter()
+            .enumerate()
+            .map(|(day, &equity)| DayEquity {
+                day: day as i64,
+                equity,
+            })
+            .collect(),
         equity,
         open_profit: 0.0,
         chart: crate::model::ChartKind::Standard,

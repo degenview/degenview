@@ -1936,6 +1936,10 @@ msgstr ""
 msgid "Annual report"
 msgstr ""
 
+#: src/pine_studio/drawer/statistics.rs
+msgid "Annual return"
+msgstr ""
+
 #: src/mcp/transport/tls.rs
 msgid ""
 "Another DegenView has held {path} for {count} second; try again in a moment"
@@ -2197,7 +2201,7 @@ msgstr ""
 msgid "Arcs background"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgid "Area"
 msgstr ""
 
@@ -2476,6 +2480,10 @@ msgstr ""
 msgid "Avg Cost"
 msgstr ""
 
+#: src/pine_studio/drawer/statistics.rs
+msgid "Avg bars held"
+msgstr ""
+
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
 msgid "Avg trade"
@@ -2626,7 +2634,7 @@ msgstr ""
 msgid "Bar {time}"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 #: src/model/pattern/bars.rs
 #: src/ui/chart/card/crosshair.rs
 #: src/ui/chart/settings/style.rs
@@ -2685,7 +2693,7 @@ msgstr[1] ""
 msgid "Based on: {current}"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgid "Baseline"
 msgstr ""
 
@@ -3240,6 +3248,10 @@ msgstr ""
 msgid "Calls"
 msgstr ""
 
+#: src/pine_studio/drawer/statistics.rs
+msgid "Calmar ratio"
+msgstr ""
+
 #: src/ui/settings/mcp/clients.rs
 msgid "Can be used from other machines"
 msgstr ""
@@ -3452,7 +3464,7 @@ msgstr ""
 msgid "Cancelling…"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 #: src/model/pattern/bars.rs
 #: src/ui/chart/card/crosshair.rs
 #: src/ui/chart/settings/style.rs
@@ -4409,6 +4421,7 @@ msgid "Closed P&L: {amount}"
 msgstr ""
 
 #: src/pine_studio/drawer/figures.rs
+#: src/pine_studio/drawer/statistics.rs
 #: src/ui/pine/report.rs
 msgid "Closed trades"
 msgstr ""
@@ -4532,7 +4545,7 @@ msgstr ""
 msgid "Column naming the series"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgid "Columns"
 msgstr ""
 
@@ -4554,6 +4567,10 @@ msgstr ""
 
 #: src/ui/paper/account_sheet.rs
 msgid "Commission"
+msgstr ""
+
+#: src/pine_studio/drawer/statistics.rs
+msgid "Commission paid"
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -6012,7 +6029,7 @@ msgstr ""
 msgid "Dashboards"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Dashed"
 msgstr ""
@@ -6580,6 +6597,10 @@ msgstr ""
 msgid "Desktop notifications"
 msgstr ""
 
+#: src/pine_studio/drawer/statistics.rs
+msgid "Detailed statistics"
+msgstr ""
+
 #: src/ui/drawing/properties/style.rs
 #: src/ui/paper/tables.rs
 #: src/ui/settings/data_sources/mod.rs
@@ -6832,7 +6853,7 @@ msgstr ""
 msgid "Dot"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Dotted"
 msgstr ""
@@ -9098,7 +9119,7 @@ msgstr ""
 msgid "Gutter separator"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgid "HLC Area"
 msgstr ""
 
@@ -9164,7 +9185,7 @@ msgstr ""
 msgid "Height"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 #: src/ui/chart/card/crosshair.rs
 #: src/ui/pine/report.rs
 msgid "Heikin Ashi"
@@ -9323,8 +9344,8 @@ msgid ""
 "keyboard still work."
 msgstr ""
 
-#: src/bars/kind.rs
 #: src/model/chart/table.rs
+#: src/model/labels.rs
 #: src/ui/portfolio/statistics/range.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "High"
@@ -9342,11 +9363,11 @@ msgstr ""
 msgid "High · {date}"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgid "High-Low Bars"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgid "High/Low"
 msgstr ""
 
@@ -9454,7 +9475,7 @@ msgid ""
 "Holdings, cost basis, P&L, allocation, and later history will be recalculated."
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgid "Hollow Candles"
 msgstr ""
 
@@ -10236,7 +10257,7 @@ msgstr ""
 msgid "Journal"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 #: src/ui/chart/card/crosshair.rs
 #: src/ui/pine/report.rs
 msgid "Kagi"
@@ -10500,6 +10521,14 @@ msgstr ""
 
 #: src/model/chart/snapshot/studio.rs
 msgid "Larger labels, a title block and the DegenView mark"
+msgstr ""
+
+#: src/pine_studio/drawer/statistics.rs
+msgid "Largest loss"
+msgstr ""
+
+#: src/pine_studio/drawer/statistics.rs
+msgid "Largest win"
 msgstr ""
 
 #: src/ui/portfolio/holdings.rs
@@ -10849,7 +10878,7 @@ msgstr ""
 msgid "Line - Open"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 #: src/ui/pine/report.rs
 msgid "Line Break"
 msgstr ""
@@ -10905,7 +10934,7 @@ msgstr ""
 msgid "Line width"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgid "Line with Markers"
 msgstr ""
 
@@ -11011,7 +11040,7 @@ msgstr ""
 msgid "Lines"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgid "Lines & Areas"
 msgstr ""
 
@@ -11348,6 +11377,7 @@ msgstr ""
 msgid "Logs · {range}"
 msgstr ""
 
+#: src/pine_studio/drawer/statistics.rs
 #: src/pine_studio/drawer/trades.rs
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/market_flow/mod.rs
@@ -11361,6 +11391,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Long-term debt"
+msgstr ""
+
+#: src/pine_studio/drawer/statistics.rs
+msgid "Longest drawdown"
 msgstr ""
 
 #: src/ui/market_flow/mod.rs
@@ -11414,13 +11448,17 @@ msgstr ""
 msgid "Loose"
 msgstr ""
 
+#: src/pine_studio/drawer/statistics.rs
+msgid "Losses in a row"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/tests.rs
 msgid "Lot size"
 msgstr ""
 
-#: src/bars/kind.rs
 #: src/model/chart/table.rs
+#: src/model/labels.rs
 #: src/ui/portfolio/statistics/range.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Low"
@@ -12291,6 +12329,7 @@ msgid "Net proceeds"
 msgstr ""
 
 #: src/pine_studio/drawer/figures.rs
+#: src/pine_studio/drawer/statistics.rs
 #: src/ui/pine/report.rs
 msgid "Net profit"
 msgstr ""
@@ -14621,7 +14660,7 @@ msgstr ""
 msgid "Percent change"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 #: src/ui/chart/settings/style.rs
 msgid "Percent of price"
 msgstr ""
@@ -14887,7 +14926,7 @@ msgstr ""
 msgid "Plot a marker when the signal crosses"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 #: src/ui/chart/card/crosshair.rs
 #: src/ui/pine/report.rs
 msgid "Point & Figure"
@@ -15291,7 +15330,7 @@ msgstr ""
 msgid "Price {price}"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgid "Price-Based"
 msgstr ""
 
@@ -15448,6 +15487,7 @@ msgid "Profiling… {done} of {total} bars"
 msgstr ""
 
 #: src/pine_studio/drawer/figures.rs
+#: src/pine_studio/drawer/statistics.rs
 #: src/ui/pine/report.rs
 msgid "Profit factor"
 msgstr ""
@@ -15612,7 +15652,7 @@ msgstr ""
 msgid "Random"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 #: src/ui/chart/settings/style.rs
 #: src/ui/pine/report.rs
 msgid "Range"
@@ -16424,7 +16464,7 @@ msgstr ""
 msgid "Rename…"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 #: src/ui/pine/report.rs
 msgid "Renko"
 msgstr ""
@@ -18160,6 +18200,11 @@ msgstr ""
 msgid "Sharing to {host}"
 msgstr ""
 
+#: src/pine_studio/drawer/statistics.rs
+msgid "Sharpe ratio"
+msgstr ""
+
+#: src/pine_studio/drawer/statistics.rs
 #: src/pine_studio/drawer/trades.rs
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/market_flow/mod.rs
@@ -18715,7 +18760,7 @@ msgstr ""
 msgid "Snowman"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgid "Solid"
 msgstr ""
 
@@ -18750,6 +18795,10 @@ msgstr ""
 #: src/ui/watchlist/sidebar/header.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Sort By"
+msgstr ""
+
+#: src/pine_studio/drawer/statistics.rs
+msgid "Sortino ratio"
 msgstr ""
 
 #: src/ui/alert/editor.rs
@@ -18853,7 +18902,7 @@ msgstr ""
 msgid "Stale"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgid "Standard"
 msgstr ""
 
@@ -19042,7 +19091,7 @@ msgstr ""
 msgid "Step Forward (Shift–Right Arrow)"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgid "Step Line"
 msgstr ""
 
@@ -21543,12 +21592,12 @@ msgstr ""
 msgid "This market can't be held in a portfolio."
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 #: src/ui/chart/settings/indicators.rs
 msgid "This market has no volume at this timeframe"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgid "This market is drawn as a line"
 msgstr ""
 
@@ -21725,7 +21774,7 @@ msgid ""
 "Settings ▸ Snapshots."
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgid "This source reports no volume"
 msgstr ""
 
@@ -22174,7 +22223,7 @@ msgstr ""
 msgid "TradingView’s data couldn’t be read: {error}"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgid "Traditional"
 msgstr ""
 
@@ -23213,7 +23262,7 @@ msgstr ""
 msgid "Volume Bars"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgid "Volume Candles"
 msgstr ""
 
@@ -23732,12 +23781,21 @@ msgid "Win Rate"
 msgstr ""
 
 #: src/pine_studio/drawer/figures.rs
+#: src/pine_studio/drawer/statistics.rs
 #: src/ui/pine/report.rs
 msgid "Win rate"
 msgstr ""
 
+#: src/pine_studio/drawer/statistics.rs
+msgid "Win/loss ratio"
+msgstr ""
+
 #: src/mcp/transport/tls_protect.rs
 msgid "Windows could not protect the TLS key (error {code})"
+msgstr ""
+
+#: src/pine_studio/drawer/statistics.rs
+msgid "Wins in a row"
 msgstr ""
 
 #: src/ui/settings/network/dns.rs
@@ -23881,6 +23939,12 @@ msgstr ""
 #: src/model/drawings/style.rs
 #: src/model/labels.rs
 msgid "Yearly candles"
+msgstr ""
+
+#: src/pine_studio/drawer/statistics.rs
+msgid ""
+"Yearly figures come from the equity at the end of each trading day, with no "
+"risk-free return, and need at least {min} of them."
 msgstr ""
 
 #: src/model/tab/link/mod.rs
@@ -24975,6 +25039,7 @@ msgid_plural "{count} could not be read"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/pine_studio/drawer/statistics.rs
 #: src/pine_studio/inputs.rs
 msgid "{count} day"
 msgid_plural "{count} days"
@@ -26471,6 +26536,10 @@ msgstr ""
 msgid "{share} ({time} of {total})"
 msgstr ""
 
+#: src/pine_studio/drawer/statistics.rs
+msgid "{share} of profit"
+msgstr ""
+
 #: src/pine_studio/profiler/marks.rs
 msgid ""
 "{share} of the total: setting bars up, committing them, orders, and part of "
@@ -27139,7 +27208,7 @@ msgctxt "changed lines of the script"
 msgid "Change"
 msgstr ""
 
-#: src/bars/kind.rs
+#: src/model/labels.rs
 msgctxt "chart type"
 msgid "Line"
 msgstr ""
@@ -27536,14 +27605,14 @@ msgctxt "pre-market price tag"
 msgid "Pre"
 msgstr ""
 
-#: src/bars/kind.rs
 #: src/model/chart/table.rs
+#: src/model/labels.rs
 msgctxt "price"
 msgid "Close"
 msgstr ""
 
-#: src/bars/kind.rs
 #: src/model/chart/table.rs
+#: src/model/labels.rs
 msgctxt "price"
 msgid "Open"
 msgstr ""
@@ -27663,22 +27732,22 @@ msgctxt "select changes"
 msgid "None"
 msgstr ""
 
-#: src/bars/session_choice.rs
+#: src/model/labels.rs
 msgctxt "session button"
 msgid "23h"
 msgstr ""
 
-#: src/bars/session_choice.rs
+#: src/model/labels.rs
 msgctxt "session button"
 msgid "24h"
 msgstr ""
 
-#: src/bars/session_choice.rs
+#: src/model/labels.rs
 msgctxt "session button: extended trading hours"
 msgid "ETH"
 msgstr ""
 
-#: src/bars/session_choice.rs
+#: src/model/labels.rs
 msgctxt "session button: regular trading hours"
 msgid "RTH"
 msgstr ""
@@ -27744,22 +27813,22 @@ msgctxt "text or image size"
 msgid "Size"
 msgstr ""
 
-#: src/bars/session_choice.rs
+#: src/model/labels.rs
 msgctxt "trading session"
 msgid "23 hours"
 msgstr ""
 
-#: src/bars/session_choice.rs
+#: src/model/labels.rs
 msgctxt "trading session"
 msgid "24 hours"
 msgstr ""
 
-#: src/bars/session_choice.rs
+#: src/model/labels.rs
 msgctxt "trading session"
 msgid "Extended"
 msgstr ""
 
-#: src/bars/session_choice.rs
+#: src/model/labels.rs
 msgctxt "trading session"
 msgid "Regular"
 msgstr ""

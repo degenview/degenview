@@ -10,15 +10,16 @@ use crate::mcp::types::{
     AppliedPineDetail, AppliedPineInfo, AppliedPineList, CommissionKind, EditStatus,
     InstanceStatus, PineAlertFailureInfo, PineAlertFailureStage, PineAlertInfo, PineAlertsResult,
     PineEditResult, PineInstanceChangeResult, PineOpenTradeInfo, PineReportContext,
-    PineReportMetrics, PineReportResult, PineStrategySettingsInfo, PineStyleOverridesInfo,
-    PineStyleRowInfo, PineStylesResult, PineTradeInfo, QuantityKind, ReportSource, RunStatus,
-    ScriptAlertState, ScriptStatus, TradeDirection,
+    PineReportMetrics, PineReportResult, PineSideMetrics, PineStrategySettingsInfo,
+    PineStyleOverridesInfo, PineStyleRowInfo, PineStylesResult, PineTradeInfo, QuantityKind,
+    ReportSource, RunStatus, ScriptAlertState, ScriptStatus, TradeDirection,
 };
 use crate::model::alert::pine::{ChartKey, PineAlertSubscription, ScriptFailure};
 use crate::model::chart::session_choice;
 use crate::model::pine::command::{NewScript, ScriptChange, ScriptCommand};
 use crate::store::SharedStore;
 use crate::workspace::{ChartWorkspace, PineInstanceView};
+use degenview_pine::strategy::statistics::{SideStatistics, Statistics};
 use std::sync::Mutex;
 
 /// Runs a Pine command on the app thread: on the chart it names, or on a script and the Pine
@@ -563,6 +564,16 @@ fn finite(value: f64) -> Option<f64> {
     value.is_finite().then_some(value)
 }
 
+fn side_metrics(side: &SideStatistics) -> PineSideMetrics {
+    PineSideMetrics {
+        closed_trades: side.trades,
+        net_profit: finite(side.net_profit),
+        win_rate: side.win_rate.and_then(finite),
+        profit_factor: side.profit_factor.and_then(finite),
+        win_loss_ratio: side.win_loss_ratio.and_then(finite),
+    }
+}
+
 fn direction(is_long: bool) -> TradeDirection {
     if is_long {
         TradeDirection::Long
@@ -630,6 +641,7 @@ pub(super) fn report_of(
     };
     let limit = limit.clamp(1, MAX_TRADES_PAGE);
     let (drawdown, drawdown_fraction) = report.max_drawdown();
+    let statistics = Statistics::of(report);
     let wins = report.win_count();
     let settings = &report.settings;
     let equity: Vec<f64> = if include_equity {
@@ -678,6 +690,20 @@ pub(super) fn report_of(
             max_drawdown_fraction: finite(drawdown_fraction),
             open_profit: finite(report.open_profit),
             open_trades: report.open_trades.len(),
+            annual_return_fraction: statistics.annual_return.and_then(finite),
+            sharpe_ratio: statistics.sharpe.and_then(finite),
+            sortino_ratio: statistics.sortino.and_then(finite),
+            calmar_ratio: statistics.calmar.and_then(finite),
+            longest_drawdown_days: statistics.longest_drawdown_days,
+            win_loss_ratio: statistics.win_loss_ratio.and_then(finite),
+            largest_win: statistics.largest_win.and_then(finite),
+            largest_loss: statistics.largest_loss.and_then(finite),
+            wins_in_a_row: statistics.wins_in_a_row,
+            losses_in_a_row: statistics.losses_in_a_row,
+            average_bars_held: statistics.average_bars.and_then(finite),
+            commission: finite(statistics.commission),
+            long: side_metrics(&statistics.long),
+            short: side_metrics(&statistics.short),
         }),
         settings: Some(PineStrategySettingsInfo {
             initial_capital: settings.initial_capital,

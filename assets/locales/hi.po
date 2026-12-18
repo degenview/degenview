@@ -25962,3 +25962,48 @@ msgstr "API सीक्रेट"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 अक्षर, Bitvavo की API सेटिंग से"
+
+msgid "Annual return"
+msgstr "वार्षिक रिटर्न"
+
+msgid "Avg bars held"
+msgstr "औसत होल्ड बार"
+
+msgid "Calmar ratio"
+msgstr "कैल्मर अनुपात"
+
+msgid "Commission paid"
+msgstr "चुकाया कमीशन"
+
+msgid "Detailed statistics"
+msgstr "विस्तृत आँकड़े"
+
+msgid "Largest loss"
+msgstr "सबसे बड़ा नुकसान"
+
+msgid "Largest win"
+msgstr "सबसे बड़ा लाभ"
+
+msgid "Longest drawdown"
+msgstr "सबसे लंबी गिरावट"
+
+msgid "Losses in a row"
+msgstr "लगातार नुकसान"
+
+msgid "Sharpe ratio"
+msgstr "शार्प अनुपात"
+
+msgid "Sortino ratio"
+msgstr "सॉर्टिनो अनुपात"
+
+msgid "Win/loss ratio"
+msgstr "लाभ/हानि अनुपात"
+
+msgid "Wins in a row"
+msgstr "लगातार लाभ"
+
+msgid "Yearly figures come from the equity at the end of each trading day, with no risk-free return, and need at least {min} of them."
+msgstr "वार्षिक आँकड़े हर ट्रेडिंग दिन के अंत की इक्विटी से निकलते हैं, जोखिम-मुक्त रिटर्न के बिना, और इनके लिए कम से कम {min} दिन चाहिए।"
+
+msgid "{share} of profit"
+msgstr "लाभ का {share}"

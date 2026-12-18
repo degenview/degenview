@@ -496,6 +496,7 @@ mod tests {
     #[test]
     fn the_report_draws_headlessly() {
         let report = StrategyReport {
+            days: Vec::new(),
             settings: Default::default(),
             trades: Vec::new(),
             open_trades: Vec::new(),

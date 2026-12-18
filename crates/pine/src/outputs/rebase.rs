@@ -436,6 +436,7 @@ mod tests {
                 settings: StrategySettings::default(),
                 trades: vec![trade(0, 3), trade(2, 4)],
                 open_trades: vec![open(1), open(3)],
+                days: Vec::new(),
                 equity: Vec::new(),
                 open_profit: 0.0,
                 chart: degenview_bars::ChartKind::Standard,

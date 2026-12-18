@@ -25648,3 +25648,48 @@ msgstr "API Secret"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 个字符，来自 Bitvavo 的 API 设置"
+
+msgid "Annual return"
+msgstr "年化收益"
+
+msgid "Avg bars held"
+msgstr "平均持仓K线"
+
+msgid "Calmar ratio"
+msgstr "卡玛比率"
+
+msgid "Commission paid"
+msgstr "手续费合计"
+
+msgid "Detailed statistics"
+msgstr "详细统计"
+
+msgid "Largest loss"
+msgstr "最大单笔亏损"
+
+msgid "Largest win"
+msgstr "最大单笔盈利"
+
+msgid "Longest drawdown"
+msgstr "最长回撤时间"
+
+msgid "Losses in a row"
+msgstr "最大连亏"
+
+msgid "Sharpe ratio"
+msgstr "夏普比率"
+
+msgid "Sortino ratio"
+msgstr "索提诺比率"
+
+msgid "Win/loss ratio"
+msgstr "盈亏比"
+
+msgid "Wins in a row"
+msgstr "最大连胜"
+
+msgid "Yearly figures come from the equity at the end of each trading day, with no risk-free return, and need at least {min} of them."
+msgstr "年化指标按每个交易日收盘时的权益计算，无风险利率按 0，至少需要 {min} 个交易日。"
+
+msgid "{share} of profit"
+msgstr "占盈利 {share}"

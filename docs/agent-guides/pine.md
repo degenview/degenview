@@ -1099,6 +1099,12 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   readout under the pointer), `drawer/trades.rs` (aligned columns; bars held gives way first when
   narrow). Pictures in both themes: `cargo test --lib gallery_of_the_report -- --ignored` with
   `DEGENVIEW_GALLERY_DIR`.
+- Report's Detailed statistics card (`drawer/statistics.rs`) and the MCP report show
+  `degenview_pine::strategy::statistics`. The yearly figures come from `StrategyReport::days`, the equity each
+  trading day ended with (the broker's days, as the risk rules count them), not from the bars, so one
+  strategy has one Sharpe ratio on any timeframe's scale. A year is as many days as the data shows
+  traded, never a constant; under `MIN_DAYS` (30) there is none. TradingView takes monthly returns, so
+  its ratios differ. Each partial exit is a closed trade of its own.
 - Report's Simulation card (`drawer/simulation.rs`) shows `pine::strategy::monte_carlo`: closed
   trades redrawn with replacement (fixed seed, so a report always gives the same figures). Drawing
   with replacement is what spreads the final equity (a sum of the drawn profits, so order never

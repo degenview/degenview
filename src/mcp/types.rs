@@ -544,6 +544,35 @@ pub struct PineReportMetrics {
     pub max_drawdown_fraction: Option<f64>,
     pub open_profit: Option<f64>,
     pub open_trades: usize,
+    /// Fractional return a year, not compounded. This and the three ratios come from the equity at
+    /// the end of each trading day and are null with fewer than 30 of them.
+    pub annual_return_fraction: Option<f64>,
+    pub sharpe_ratio: Option<f64>,
+    pub sortino_ratio: Option<f64>,
+    pub calmar_ratio: Option<f64>,
+    /// Calendar days from a high of the equity to the next.
+    pub longest_drawdown_days: Option<i64>,
+    /// The average winning trade as a multiple of the average losing one.
+    pub win_loss_ratio: Option<f64>,
+    pub largest_win: Option<f64>,
+    /// As a positive amount.
+    pub largest_loss: Option<f64>,
+    pub wins_in_a_row: usize,
+    pub losses_in_a_row: usize,
+    pub average_bars_held: Option<f64>,
+    pub commission: Option<f64>,
+    pub long: PineSideMetrics,
+    pub short: PineSideMetrics,
+}
+
+/// The closed trades of one direction.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct PineSideMetrics {
+    pub closed_trades: usize,
+    pub net_profit: Option<f64>,
+    pub win_rate: Option<f64>,
+    pub profit_factor: Option<f64>,
+    pub win_loss_ratio: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
