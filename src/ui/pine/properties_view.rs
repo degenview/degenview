@@ -70,7 +70,7 @@ pub fn show(
     let reset = reset_tip(&number(declared.initial_capital));
     match row(
         ui,
-        compact,
+        (compact, card::CONTROL_RESERVE),
         (Icon::Banknote, tr!("Initial capital")),
         Some(tr!("The money the strategy starts with.")),
         set.initial_capital.is_some().then_some(reset.as_str()),
@@ -88,7 +88,7 @@ pub fn show(
     let reset = reset_tip(&order_size_text(declared_size));
     match row(
         ui,
-        compact,
+        (compact, ORDER_SIZE_RESERVE),
         (Icon::Hash, tr!("Order size")),
         Some(tr!(
             "How large each order is, unless the script says otherwise for an order."
@@ -109,7 +109,7 @@ pub fn show(
     let reset = reset_tip(&declared_pyramiding.to_string());
     match row(
         ui,
-        compact,
+        (compact, card::CONTROL_RESERVE),
         (Icon::Layers, tr!("Pyramiding")),
         Some(tr!(
             "The most entries the strategy may hold in one direction at once, 1 or more."
@@ -148,7 +148,7 @@ pub fn show(
     };
     match row(
         ui,
-        compact,
+        (compact, card::CONTROL_RESERVE),
         (Icon::Percent, tr!("Commission")),
         Some(&commission_hint),
         set.commission_percent.is_some().then_some(reset.as_str()),
@@ -183,7 +183,7 @@ pub fn show(
     let reset = reset_tip(&declared.slippage.to_string());
     match row(
         ui,
-        compact,
+        (compact, card::CONTROL_RESERVE),
         (Icon::Gauge, tr!("Slippage")),
         Some(tr!(
             "Ticks each market and stop order fills against the strategy."
@@ -204,7 +204,7 @@ pub fn show(
     let reset = reset_tip(&switch_text(declared.process_orders_on_close));
     match row(
         ui,
-        compact,
+        (compact, card::CONTROL_RESERVE),
         (Icon::Clock, tr!("Fill orders on bar close")),
         Some(tr!(
             "Orders fill at the close of the bar that placed them, not at the next bar's open."
@@ -238,9 +238,11 @@ fn differs(value: f64, declared: f64) -> Option<f64> {
 
 /// One property as a card: `control` at the right, and left of it, while the property is changed,
 /// a button that puts the script's value back (`reset` says which).
+/// A property's card. `reserve` is the room kept beside the text for the control, so a wide one
+/// never runs over the description.
 fn row<T>(
     ui: &mut Ui,
-    compact: bool,
+    (compact, reserve): (bool, f32),
     (icon, title): (Icon, &str),
     hint: Option<&str>,
     reset: Option<&str>,
@@ -259,7 +261,7 @@ fn row<T>(
     if compact {
         card::compact(ui, title, hint, body)
     } else {
-        card::card(ui, icon, title, hint, body)
+        card::card_reserving(ui, icon, title, hint, reserve, body)
     }
 }
 
@@ -399,6 +401,10 @@ fn unit_title(unit: QuantityType) -> &'static str {
 }
 
 /// The amount and, at its right, what it counts. A new unit keeps the amount.
+/// The room the order size takes beside its card's text: the amount with its stepper, the unit
+/// picker and the reset arrow.
+const ORDER_SIZE_RESERVE: f32 = 300.0;
+
 fn order_size(ui: &mut Ui, unit: QuantityType, size: f64) -> Option<(QuantityType, f64)> {
     let current = InputValue::String(unit_key(unit).to_owned());
     let picker = InputDefinition {
@@ -522,6 +528,55 @@ fn magnifier_row(
 mod tests {
     use super::*;
     use crate::model::pine::strategy_properties::{BarMagnifier, SettingOverrides};
+
+    /// The order size's card keeps `ORDER_SIZE_RESERVE` beside its text: the amount, the unit picker
+    /// and the reset arrow fit in it in every language and unit, so they never run over the words.
+    #[test]
+    fn the_order_size_fits_the_room_its_card_keeps() {
+        use crate::i18n::{Locale, with_locale};
+        let mut too_wide = Vec::new();
+        for locale in Locale::all().filter(|locale| locale.is_natural()) {
+            with_locale(locale, || {
+                for unit in UNITS {
+                    let ctx = egui::Context::default();
+                    let mut width = 0.0;
+                    let raw = egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(900.0, 200.0),
+                        )),
+                        ..Default::default()
+                    };
+                    let mut output = ctx.run_ui(raw, |ui| {
+                        let layout = egui::Layout::right_to_left(egui::Align::Center);
+                        width = ui
+                            .with_layout(layout, |ui| {
+                                ui.add_space(2.0);
+                                icons::button(
+                                    ui,
+                                    Icon::Undo,
+                                    RESET_BUTTON,
+                                    theme::text_secondary(),
+                                    "",
+                                );
+                                order_size(ui, unit, 1_000_000.0);
+                            })
+                            .response
+                            .rect
+                            .width();
+                    });
+                    output.textures_delta.clear();
+                    if width > ORDER_SIZE_RESERVE {
+                        too_wide.push(format!("{locale:?} {unit:?}: {width}"));
+                    }
+                }
+            });
+        }
+        assert!(
+            too_wide.is_empty(),
+            "wider than the {ORDER_SIZE_RESERVE} kept: {too_wide:?}"
+        );
+    }
 
     #[test]
     fn the_tab_counts_the_properties_changed() {
