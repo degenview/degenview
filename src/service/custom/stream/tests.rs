@@ -494,3 +494,32 @@ fn live_the_dxfeed_preset_fills_a_series_for_every_candle_length() {
     }
     supervisor.apply(&[], &[]);
 }
+
+#[test]
+fn what_a_server_said_before_hanging_up_without_rows_is_why_it_closed() {
+    // As a server that takes its sign-in in messages refuses one.
+    let refusal = r#"{"type":"ERROR","error":"UNAUTHORIZED","message":"Token is not valid"}"#;
+    let server = serve(vec![script(&[refusal], true)]);
+    let (source, series) = source("SOCK_REFUSAL", &server.url);
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
+    wait_for(|| supervisor.standing(&source.id).status.state == ConnectionState::Reconnecting);
+    let detail = supervisor.standing(&source.id).status.detail.unwrap();
+    assert!(detail.contains("Token is not valid"), "{detail}");
+    supervisor.apply(&[], &[]);
+}
+
+#[test]
+fn a_server_that_hangs_up_after_rows_is_not_blamed_on_what_it_said_first() {
+    let server = serve(vec![script(
+        &[r#"{"hello":1}"#, r#"{"t":100,"p":1}"#],
+        true,
+    )]);
+    let (source, series) = source("SOCK_LATE_CLOSE", &server.url);
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
+    wait_for(|| supervisor.standing(&source.id).status.state == ConnectionState::Reconnecting);
+    let detail = supervisor.standing(&source.id).status.detail.unwrap();
+    assert!(!detail.contains("hello"), "{detail}");
+    supervisor.apply(&[], &[]);
+}

@@ -325,6 +325,10 @@ impl<'a> Reception<'a> {
         let mut beat = Beat::new(self.settings);
         let mut listener = Listener::new(self.settings, &self.source.mapping.time);
         let mut flushed = Instant::now();
+        // What the server last said, while it has sent no rows: the only account of why it hangs
+        // up on a sign-in it sends in messages.
+        let mut said = None;
+        let mut brought = false;
         let ended = loop {
             if !going || self.gate.is_closed() {
                 break ImportError::Stopped;
@@ -338,8 +342,14 @@ impl<'a> Reception<'a> {
                         going &= heard(Heard::Missed);
                     }
                     if taken.count == 0 {
-                        going &= heard(Heard::Said(shortened(&text)));
+                        let text = shortened(&text);
+                        if !brought {
+                            said = Some(text.clone());
+                        }
+                        going &= heard(Heard::Said(text));
                     } else {
+                        brought = true;
+                        said = None;
                         if self.shown.len() >= SHOWN_LINES {
                             self.shown.remove(0);
                         }
@@ -350,8 +360,9 @@ impl<'a> Reception<'a> {
                 Ok(Some(Message::Close(frame))) => {
                     let reason = frame
                         .map(|frame| self.settings.redact(frame.reason.as_str(), secret))
-                        .filter(|reason| !reason.is_empty());
-                    break ImportError::Closed(reason.map(|reason| shortened(&reason)));
+                        .filter(|reason| !reason.is_empty())
+                        .map(|reason| shortened(&reason));
+                    break ImportError::Closed(reason.or(said.take()));
                 }
                 Ok(_) => {}
                 Err(error) => {

@@ -216,6 +216,9 @@ every 250 ms at most, so a slow disk slows the reading instead of filling memory
   the history reaches what listening has or brings nothing new. While no gap is open the stream
   moves the checkpoint along, so `{since}` asks only for what is missing. Without a history, what was sent while there
   was no connection is lost.
+- **Why it closed.** A server that hangs up without giving a reason, before any row, is quoted by the
+  last message it sent (`the server closed the connection: …`): a sign-in sent in messages is refused
+  that way (dxLink's `ERROR UNAUTHORIZED`). Such a sign-in is still retried with the usual back-off.
 - **Reconnecting.** At once at first, then doubling to a minute; after a connection that brought
   data, short again. A refused sign-in is not tried again until "Reconnect" or a save. A
   connection silent for the set seconds (60) is made again.
