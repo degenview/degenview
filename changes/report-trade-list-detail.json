@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "In a strategy's Report, each trade shows its size and when it opened and closed, and a double-click on a trade shows it on the preview chart, at the usual bar width with the prices fitted to it.",
+      "de": "Im Bericht einer Strategie zeigt jeder Trade seine Größe sowie wann er eröffnet und geschlossen wurde, und ein Doppelklick auf einen Trade zeigt ihn im Vorschau-Chart, in der üblichen Balkenbreite und mit daran angepassten Preisen.",
+      "es": "En el Informe de una estrategia, cada operación muestra su tamaño y cuándo se abrió y se cerró, y un doble clic en una operación la muestra en el gráfico de vista previa, con el ancho de barra habitual y los precios ajustados a ella.",
+      "hi": "किसी स्ट्रैटेजी की रिपोर्ट में हर ट्रेड अपना आकार और खुलने व बंद होने का समय दिखाता है, और किसी ट्रेड पर डबल-क्लिक करने से वह प्रीव्यू चार्ट पर सामान्य बार चौड़ाई में, उसी के अनुसार कीमतों के साथ दिखता है।",
+      "pl": "W raporcie strategii każda transakcja pokazuje swoją wielkość oraz kiedy została otwarta i zamknięta, a dwukrotne kliknięcie transakcji pokazuje ją na wykresie podglądu, w zwykłej szerokości świec i z cenami dopasowanymi do niej.",
+      "ru": "В отчёте стратегии каждая сделка показывает свой объём и время открытия и закрытия, а двойной щелчок по сделке показывает её на графике предпросмотра, с обычной шириной баров и подогнанными под неё ценами.",
+      "zh": "策略报告里的每笔交易会显示数量和开平仓时间；双击一笔交易，预览图表就会跳到它，并恢复默认K线宽度、按它自动缩放价格。",
+      "zh-Hant": "策略報告裡的每筆交易會顯示數量和開平倉時間；按兩下一筆交易，預覽圖表就會跳到它，並恢復預設 K 線寬度、依它自動縮放價格。"
+    }
+  }
+]

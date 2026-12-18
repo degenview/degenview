@@ -25806,3 +25806,9 @@ msgstr "API Secret"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 個字元，來自 Bitvavo 的 API 設定"
+
+msgid "Qty {quantity}"
+msgstr "數量 {quantity}"
+
+msgid "Double-click to show it on the chart"
+msgstr "按兩下在圖表上檢視"
