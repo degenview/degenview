@@ -4,16 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/host/mcp/confirmation.rs
-msgid "Also deletes {count} section."
-msgid_plural "Also deletes {count} sections."
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/ui/settings/ai.rs
-msgid "Doji needs Claude Code to answer straight through a personal Claude Pro or Max plan. Team and Enterprise accounts, cloud providers, gateways and API keys are not used. Sign in with `claude auth login`, remove any such setup, then check again."
-msgstr ""
-
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr ""
@@ -534,10 +524,6 @@ msgstr ""
 msgid "A key in a message is only for streams."
 msgstr ""
 
-#: src/ui/settings/data_sources/words.rs
-msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
-msgstr ""
-
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
 msgstr ""
@@ -688,6 +674,11 @@ msgstr ""
 msgid ""
 "A secret is kept in your Keychain and added to the URL or a header where you "
 "place it."
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid ""
+"A series called {code} already exists. Remove it first, or use another symbol."
 msgstr ""
 
 #: src/ui/workspace/snapshot_menu.rs
@@ -964,6 +955,7 @@ msgstr ""
 #: src/pine_studio/debug/panel/lists.rs
 #: src/ui/chart/indicator_host.rs
 #: src/ui/drawing/content/sheet.rs
+#: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -1171,6 +1163,14 @@ msgstr ""
 
 #: src/ui/chart/settings/indicators.rs
 msgid "Add context to the chart without changing its underlying data."
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Add dxFeed"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Add dxFeed…"
 msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
@@ -1838,6 +1838,12 @@ msgstr ""
 msgid "Already in {list}"
 msgstr ""
 
+#: src/host/mcp/confirmation.rs
+msgid "Also deletes {count} section."
+msgid_plural "Also deletes {count} sections."
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/webhook/picker.rs
 msgid "Also post this alert to your own server or bot."
 msgstr ""
@@ -2292,6 +2298,7 @@ msgid ""
 "uptrend."
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Around the clock"
 msgstr ""
@@ -2387,8 +2394,7 @@ msgstr ""
 
 #: src/ui/doji/transcript.rs
 msgid ""
-"Ask for analysis, drawings and Pine scripts. Deleting anything asks you "
-"first."
+"Ask for analysis, drawings and Pine scripts. Deleting anything asks you first."
 msgstr ""
 
 #: src/ui/doji/composer.rs
@@ -3416,6 +3422,7 @@ msgstr ""
 #: src/ui/replay/bar.rs
 #: src/ui/replay/date_sheet.rs
 #: src/ui/settings/alpaca_sign_in.rs
+#: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/mod.rs
@@ -3574,6 +3581,10 @@ msgstr ""
 msgid "Cancelling…"
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Candle length"
+msgstr ""
+
 #: src/model/labels.rs
 #: src/model/pattern/bars.rs
 #: src/ui/chart/card/crosshair.rs
@@ -3581,6 +3592,16 @@ msgstr ""
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Candles"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid ""
+"Candles from dxFeed's market data. Each symbol becomes a series called "
+"{example}, on charts, in watchlists, scripts and alerts."
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Candles from dxFeed, the public demo or your own account."
 msgstr ""
 
 #: src/ui/chart/settings/mod.rs
@@ -4135,6 +4156,10 @@ msgstr ""
 msgid "Choose a start"
 msgstr ""
 
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Choose a strategy…"
+msgstr ""
+
 #: src/host/portfolio/import_flow.rs
 msgid "Choose a transactions CSV to import"
 msgstr ""
@@ -4567,6 +4592,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Close session statistics"
+msgstr ""
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Close strategy report"
 msgstr ""
 
 #: src/ui/chart/table_view.rs
@@ -6316,6 +6345,10 @@ msgstr ""
 msgid "Days it happened"
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Days of history"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Days start at midnight in"
 msgstr ""
@@ -7014,12 +7047,20 @@ msgstr ""
 
 #: src/ui/settings/ai.rs
 msgid ""
-"Doji asks first before it deletes charts, drawings, alerts or watchlists, "
-"or saves over a script. Turn this off to always allow them."
+"Doji asks first before it deletes charts, drawings, alerts or watchlists, or "
+"saves over a script. Turn this off to always allow them."
 msgstr ""
 
 #: src/ui/doji/transcript.rs
 msgid "Doji kept repeating the same call and was stopped."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid ""
+"Doji needs Claude Code to answer straight through a personal Claude Pro or Max"
+" plan. Team and Enterprise accounts, cloud providers, gateways and API keys "
+"are not used. Sign in with `claude auth login`, remove any such setup, then "
+"check again."
 msgstr ""
 
 #: src/ui/settings/ai.rs
@@ -8953,6 +8994,12 @@ msgid ""
 " it does not set uses your own editor setting."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid ""
+"For a server that closes a connection that says nothing, such as {example}. "
+"Empty sends none."
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "For figures released late. Charts and backtests see them only from then."
 msgstr ""
@@ -8978,6 +9025,7 @@ msgid "Foreground only"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
+#: src/ui/settings/data_sources/dxfeed.rs
 msgid "Forex"
 msgstr ""
 
@@ -9090,6 +9138,10 @@ msgstr ""
 msgid "From the loaded bars only"
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "From your dxFeed welcome letter."
+msgstr ""
+
 #: src/ui/mcp/activity.rs
 msgid "From: {peer}"
 msgstr ""
@@ -9120,6 +9172,7 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/chart/symbol_picker/search.rs
+#: src/ui/settings/data_sources/dxfeed.rs
 msgid "Futures"
 msgstr ""
 
@@ -9834,10 +9887,18 @@ msgstr ""
 msgid "Hours from 1 to 12, with AM or PM."
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Hours of the market"
+msgstr ""
+
 #: src/ui/chart/settings/appearance.rs
 msgid ""
 "How every chart writes dates and times, on the crosshair, the time tags and "
 "the time axis."
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "How far back the first read goes. Empty takes the usual for the length."
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -10660,6 +10721,7 @@ msgstr ""
 msgid "Kept in the system's password storage and sent only to {server}."
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Kept in the system's password storage."
@@ -12112,6 +12174,10 @@ msgstr ""
 msgid "Message"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Message to send now and then"
+msgstr ""
+
 #: src/ui/pine/logs_view/mod.rs
 msgid ""
 "Messages the script writes in realtime are not kept while logging is off."
@@ -12439,6 +12505,10 @@ msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "My Template"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "My account"
 msgstr ""
 
 #: src/ui/settings/data_sources/push.rs
@@ -15831,6 +15901,10 @@ msgstr ""
 msgid "Public API mode"
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Public demo"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Publication time column"
 msgstr ""
@@ -16277,18 +16351,6 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Reconnect after seconds of silence"
-msgstr ""
-
-#: src/ui/settings/data_sources/sheet/request.rs
-msgid "Message to send now and then"
-msgstr ""
-
-#: src/ui/settings/data_sources/sheet/request.rs
-msgid "For a server that closes a connection that says nothing, such as {example}. Empty sends none."
-msgstr ""
-
-#: src/ui/settings/data_sources/sheet/request.rs
-msgid "Seconds between those messages"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -17509,6 +17571,10 @@ msgstr ""
 msgid "Running on {name}. Placing an order here takes it over."
 msgstr ""
 
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Running the strategy…"
+msgstr ""
+
 #: src/pine_studio/profiler/ui.rs
 msgid "Runs the script once on the preview chart's bars and times every line."
 msgstr ""
@@ -18047,6 +18113,10 @@ msgstr ""
 msgid "Seconds"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Seconds between those messages"
+msgstr ""
+
 #: src/ui/webhook/editor.rs
 msgid "Secret"
 msgstr ""
@@ -18359,6 +18429,12 @@ msgstr ""
 msgid "Separate window"
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid ""
+"Separated by commas or spaces, as dxFeed writes them. One it does not know "
+"shows nothing."
+msgstr ""
+
 #: src/ui/settings/network/mod.rs
 msgid ""
 "Separated by commas. A name also covers its subdomains; use 192.168.1.* for a "
@@ -18666,8 +18742,16 @@ msgstr ""
 msgid "Show earlier themes"
 msgstr ""
 
+#: src/pine_studio/drawer/trades.rs
+msgid "Show entry of trade {number} on chart"
+msgstr ""
+
 #: src/ui/workspace/empty_state/tiles.rs
 msgid "Show every favorite in the watchlist"
+msgstr ""
+
+#: src/pine_studio/drawer/trades.rs
+msgid "Show exit of trade {number} on chart"
 msgstr ""
 
 #: src/platform.rs
@@ -19647,7 +19731,9 @@ msgstr ""
 msgid "Strategy order fills are unavailable as alert conditions."
 msgstr ""
 
+#: src/model/chart/context/mod.rs
 #: src/ui/pine/report.rs
+#: src/ui/pine/strategy_report_view/mod.rs
 msgid "Strategy report"
 msgstr ""
 
@@ -19817,6 +19903,10 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "Symbol: {symbol}. Search for another"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Symbols"
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -20828,6 +20918,12 @@ msgstr ""
 msgid "The header {name} cannot be sent."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"The heartbeat needs a message without the key, and a whole number of seconds "
+"from 1 to 3600."
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid "The highest high and lowest low of the last N bars."
 msgstr ""
@@ -21219,6 +21315,12 @@ msgstr ""
 msgid "The provider returned no quote"
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid ""
+"The public demo has US stocks and ETFs, about 15 minutes late. It needs no "
+"account."
+msgstr ""
+
 #: src/host/custom/mod.rs
 msgid "The query gives no rows."
 msgstr ""
@@ -21517,6 +21619,10 @@ msgid ""
 "stays quick."
 msgstr ""
 
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "The strategy stopped with an error: {error}"
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "The strip with the line numbers."
 msgstr ""
@@ -21559,10 +21665,6 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "The underline under code the compiler warns about."
-msgstr ""
-
-#: src/host/mcp/confirmation.rs
-msgid "You can undo it in the app."
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -22061,6 +22163,10 @@ msgstr ""
 msgid "This script has no inputs yet."
 msgstr ""
 
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This script is no longer a strategy."
+msgstr ""
+
 #: src/pine_studio/ai/host.rs
 msgid "This script is too long to send to Doji."
 msgstr ""
@@ -22136,6 +22242,14 @@ msgstr ""
 
 #: src/host/custom/push.rs
 msgid "This source was removed."
+msgstr ""
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is hidden: show it to see its report."
+msgstr ""
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is no longer on the chart."
 msgstr ""
 
 #: src/model/paper/mod.rs
@@ -22385,6 +22499,10 @@ msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
 msgid "Toggle Comment"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Token"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/options/rows.rs
@@ -22838,7 +22956,15 @@ msgid "Type any timeframe: 22m, 3h, 2D"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
+msgid "Type at least one symbol, such as SPY."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
 msgid "Type the database and the user."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the days of history as a whole number from 1 to {max}."
 msgstr ""
 
 #: src/host/custom/mod.rs
@@ -22851,11 +22977,11 @@ msgid "Type the name of the header or parameter, or the user name."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
-msgid "Type the seconds of silence as a whole number."
+msgid "Type the seconds between heartbeats as a whole number."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
-msgid "Type the seconds between heartbeats as a whole number."
+msgid "Type the seconds of silence as a whole number."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -22864,6 +22990,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the start as a date, such as 2024-01-31."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the token for your dxFeed account."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -22904,6 +23034,10 @@ msgstr ""
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "US stock symbol or company name (e.g. AAPL)"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "US stocks"
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -23231,6 +23365,10 @@ msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
 msgid "Use an https:// address. Plain http:// is only for this computer."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Use at most {count} symbols in one source."
 msgstr ""
 
 #: src/ui/webhook/picker.rs
@@ -23896,6 +24034,10 @@ msgstr ""
 msgid "Web API"
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "WebSocket address"
+msgstr ""
+
 #: src/ui/webhook/editor.rs
 msgid "Webhook URL"
 msgstr ""
@@ -24364,6 +24506,10 @@ msgstr ""
 msgid "You can keep at most {max} custom themes."
 msgstr ""
 
+#: src/host/mcp/confirmation.rs
+msgid "You can undo it in the app."
+msgstr ""
+
 #: src/workspace/drawing/mod.rs
 msgid ""
 "You have locked drawings on this symbol. Do you want to remove the locked "
@@ -24675,6 +24821,10 @@ msgstr ""
 
 #: src/service/update/archive.rs
 msgid "could not measure it ({error})"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "dxFeed"
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs
@@ -26572,6 +26722,10 @@ msgstr ""
 msgid "{name} (default)"
 msgstr ""
 
+#: src/workspace/pine/report/mod.rs
+msgid "{name} (hidden)"
+msgstr ""
+
 #: src/ui/drawing/layer/forecast_shapes.rs
 msgid "{name} (hypothetical)"
 msgstr ""
@@ -27116,6 +27270,16 @@ msgstr ""
 
 #: src/ui/alert/center.rs
 msgid "{symbol} alert: {condition} {target}, {status}"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "{symbol} and another symbol would be the same series."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ -"
+" only, up to 24 of them."
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
@@ -28347,79 +28511,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-msgid "A series called {code} already exists. Remove it first, or use another symbol."
-msgstr ""
-
-msgid "Add dxFeed"
-msgstr ""
-
-msgid "Add dxFeed…"
-msgstr ""
-
-msgid "Candle length"
-msgstr ""
-
-msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
-msgstr ""
-
-msgid "Candles from dxFeed, the public demo or your own account."
-msgstr ""
-
-msgid "Days of history"
-msgstr ""
-
-msgid "From your dxFeed welcome letter."
-msgstr ""
-
-msgid "Hours of the market"
-msgstr ""
-
-msgid "How far back the first read goes. Empty takes the usual for the length."
-msgstr ""
-
-msgid "My account"
-msgstr ""
-
-msgid "Public demo"
-msgstr ""
-
-msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
-msgstr ""
-
-msgid "Symbols"
-msgstr ""
-
-msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
-msgstr ""
-
-msgid "Token"
-msgstr ""
-
-msgid "Type at least one symbol, such as SPY."
-msgstr ""
-
-msgid "Type the days of history as a whole number from 1 to {max}."
-msgstr ""
-
-msgid "Type the token for your dxFeed account."
-msgstr ""
-
-msgid "US stocks"
-msgstr ""
-
-msgid "Use at most {count} symbols in one source."
-msgstr ""
-
-msgid "WebSocket address"
-msgstr ""
-
-msgid "dxFeed"
-msgstr ""
-
-msgid "{symbol} and another symbol would be the same series."
-msgstr ""
-
-msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
 msgstr ""

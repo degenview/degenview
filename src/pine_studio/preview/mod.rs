@@ -26,7 +26,8 @@ pub(super) mod market_picker;
 mod source;
 mod state;
 
-pub(super) use history::{BacktestRange, Coverage};
+pub(super) use history::BacktestRange;
+pub(crate) use history::Coverage;
 use market_picker::Picker;
 
 const MARKET_KEY: &str = "scriptPreview.market";

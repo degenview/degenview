@@ -1,6 +1,7 @@
 //! The Report tab's closed trades: one row each, newest first, in aligned columns (number, side,
 //! entry to exit, how long it was held, what it made). Hovering a row says when it ran, its orders
-//! and their comments.
+//! and their comments, and shows a target beside its entry and exit price: each takes the chart
+//! to that bar, as TradingView's "Show on chart" does for each order.
 
 use super::tab_chrome::{self as chrome, card, hairline, panel};
 use crate::i18n::{tr, tr_n};
@@ -18,11 +19,14 @@ const PAD_X: f32 = 12.0;
 /// The space between two columns.
 const GAP: f32 = 12.0;
 const SIDE_ICON: f32 = 10.0;
+/// The room beside each price for its target, held free so nothing moves when it appears.
+const TARGET: f32 = 20.0;
 /// The narrowest the prices may get before the held column, then the prices, give way.
 const MIN_PRICES: f32 = 64.0;
 
-/// The trades card, or a word on where trades will show while there are none.
-pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport) {
+/// The trades card, or a word on where trades will show while there are none. Returns the bar time
+/// of the entry or exit whose target was clicked.
+pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport) -> Option<i64> {
     if report.trades.is_empty() {
         chrome::caption(ui, tr!("Trades"));
         panel(ui, |ui| {
@@ -40,17 +44,18 @@ pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport) {
                 theme::text_tertiary(),
             ));
         });
-        return;
+        return None;
     }
     chrome::caption(ui, &tr!("Trades ({count})", count = report.trades.len()));
     let shown: Vec<&Trade> = report.trades.iter().rev().take(TRADE_LIMIT).collect();
     let columns = Columns::measure(ui, &shown);
+    let mut chosen = None;
     card(ui, |ui| {
         for (index, trade) in shown.into_iter().enumerate() {
             if index > 0 {
                 hairline(ui);
             }
-            trade_row(ui, trade, &columns);
+            chosen = trade_row(ui, trade, &columns).or(chosen);
         }
     });
     if report.trades.len() > TRADE_LIMIT {
@@ -63,6 +68,7 @@ pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport) {
             ),
         );
     }
+    chosen
 }
 
 /// "1 bar", "12 bars": how long a trade was held.
@@ -139,11 +145,14 @@ fn profit(trade: &Trade) -> String {
 }
 
 /// One trade: its number and side, where it went in and out, how long it was held, and what it
-/// made. In a narrow card the held column, then the prices, give way to the profit.
-fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) {
+/// made. In a narrow card the held column, then the prices, give way to the profit. Returns the
+/// bar time of the entry or exit whose target was clicked.
+fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) -> Option<i64> {
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::hover());
-    if response.hovered() {
+    // The targets sit on top of the row, so the row is asked for the pointer, not for its hover.
+    let pointed = response.contains_pointer();
+    if pointed {
         ui.painter()
             .rect_filled(rect.shrink2(vec2(4.0, 1.0)), 6.0, theme::ink(10));
     }
@@ -204,36 +213,68 @@ fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) {
 
     let prices_x = side_x + columns.side + GAP;
     let held_x = profit_x - GAP - columns.held;
-    let with_held = held_x - GAP - prices_x >= MIN_PRICES;
+    let with_held = held_x - GAP - prices_x >= MIN_PRICES + 2.0 * TARGET;
     if with_held {
         let galley = caption(&held(trade));
         paint(held_x + columns.held - galley.size().x, galley);
     }
     let prices_right = if with_held { held_x } else { profit_x } - GAP;
-    let room = prices_right - prices_x;
+    let room = prices_right - prices_x - 2.0 * TARGET;
+    let mut targets = None;
     if room >= MIN_PRICES / 2.0 {
-        paint(
-            prices_x,
-            kit::digits(
-                ui,
-                &format!(
-                    "{} \u{2192} {}",
-                    PineReportFormat::price(trade.entry_price),
-                    PineReportFormat::price(trade.exit_price)
-                ),
-                kit::size::SUBHEADLINE,
-                kit::REGULAR,
-                theme::text_secondary(),
-                room,
+        let prices = kit::digits(
+            ui,
+            &format!(
+                "{} \u{2192} {}",
+                PineReportFormat::price(trade.entry_price),
+                PineReportFormat::price(trade.exit_price)
             ),
+            kit::size::SUBHEADLINE,
+            kit::REGULAR,
+            theme::text_secondary(),
+            room,
         );
+        targets = Some([prices_x, prices_x + TARGET + prices.size().x]);
+        paint(prices_x + TARGET, prices);
     }
+    let row = response.id;
     response.on_hover_text(hover_text(trade));
+
+    let [entry_x, exit_x] = targets?;
+    let number = number(trade);
+    let mut chosen = None;
+    for (slot, x, time_ms, tip) in [
+        (
+            0,
+            entry_x,
+            trade.entry_time,
+            tr!("Show entry of trade {number} on chart", number = number),
+        ),
+        (
+            1,
+            exit_x,
+            trade.exit_time,
+            tr!("Show exit of trade {number} on chart", number = number),
+        ),
+    ] {
+        let id = kit::child_button_id(row, slot);
+        // A target focused from the keyboard is drawn too, so Enter is not pressed blind.
+        let shown = pointed || ui.memory(|memory| memory.has_focus(id));
+        let target = Rect::from_min_size(pos2(x, mid - TARGET / 2.0), Vec2::splat(TARGET));
+        let button = kit::hover_button(ui, target, id, Icon::Target, &tip, shown, true);
+        if button.on_hover_text(tip).clicked() {
+            chosen = Some(time_ms);
+        }
+    }
+    chosen
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pine_studio::drawer::fixtures::{strategy_of, trade};
+    use crate::ui::render_tests::Clicker;
+    use std::cell::Cell;
 
     #[test]
     fn a_trade_is_held_for_the_bars_between_its_entry_and_exit() {
@@ -261,5 +302,31 @@ mod tests {
         let text = hover_text(&trade);
         assert_eq!(text.lines().count(), 2);
         assert!(text.ends_with("Long \u{2192} Exit \u{b7} qty 1"));
+    }
+
+    #[test]
+    fn each_target_chooses_its_own_bar_and_the_row_itself_chooses_nothing() {
+        let mut report = strategy_of([65.0].into_iter());
+        report.trades = vec![Trade {
+            id: 7,
+            entry_time: 1_700_000_000_000,
+            exit_time: 1_700_003_600_000,
+            ..trade(1, true, 65.0)
+        }];
+        let mut screen = Clicker::new(vec2(420.0, 200.0));
+        let chosen = Cell::new(None);
+        let mut body = |ui: &mut Ui| {
+            if let Some(time_ms) = trades_card(ui, &report) {
+                chosen.set(Some(time_ms));
+            }
+        };
+        screen.frame(Vec::new(), &mut body);
+        screen.click_text("Long", &mut body);
+        assert_eq!(chosen.take(), None, "a click on the row");
+
+        screen.click("Show entry of trade #7 on chart", &mut body);
+        assert_eq!(chosen.take(), Some(1_700_000_000_000));
+        screen.click("Show exit of trade #7 on chart", &mut body);
+        assert_eq!(chosen.take(), Some(1_700_003_600_000));
     }
 }

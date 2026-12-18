@@ -116,6 +116,24 @@ impl PineStudio {
         );
     }
 
+    /// Takes the preview chart to the bar holding `time_ms` (a logged bar, or a trade's entry or
+    /// exit from the Report tab), showing the chart if it is hidden, or says why it cannot.
+    pub(in crate::pine_studio) fn scroll_preview_to(&mut self, time_ms: i64) {
+        self.prefs.chart_visible = true;
+        match self.preview.scroll_to_time(time_ms) {
+            Scrolled::Done => {}
+            Scrolled::BeforeHistory => {
+                self.error = Some(
+                    tr!("That bar is older than the candles the preview chart has loaded.")
+                        .to_owned(),
+                )
+            }
+            Scrolled::NoBars => {
+                self.error = Some(tr!("The preview chart has no bars yet.").to_owned())
+            }
+        }
+    }
+
     pub(in crate::pine_studio) fn apply_logs_action(&mut self, action: LogsAction) {
         match action {
             LogsAction::Close | LogsAction::Select(_) => {}
@@ -153,18 +171,7 @@ impl PineStudio {
                 let Some(event) = self.logged(sequence) else {
                     return;
                 };
-                match self.preview.scroll_to_time(event.bar_time_ms) {
-                    Scrolled::Done => {}
-                    Scrolled::BeforeHistory => {
-                        self.error = Some(
-                            tr!("That bar is older than the candles the preview chart has loaded.")
-                                .to_owned(),
-                        )
-                    }
-                    Scrolled::NoBars => {
-                        self.error = Some(tr!("The preview chart has no bars yet.").to_owned())
-                    }
-                }
+                self.scroll_preview_to(event.bar_time_ms);
             }
         }
     }

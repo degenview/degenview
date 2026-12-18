@@ -3113,3 +3113,29 @@ fn a_real_drag_over_volume_sized_slots_reaches_the_oldest_bar_and_comes_back() {
     rig.frames(&[]);
     assert!(rig.offset() < 0.0, "on into empty space: {}", rig.offset());
 }
+
+/// What TradingView's "Show on chart" does with the price scale: a range placed by hand is fitted
+/// to the bars gone to and stays placed; an automatic one stays automatic.
+#[test]
+fn a_scroll_to_a_bar_fits_a_placed_price_range_and_leaves_it_placed() {
+    let mut rig = Rig::new();
+    let candle = rig.candles[100].clone();
+    let candles = rig.candles.clone();
+    rig.card.place_prices_for_test(1.0, 2.0);
+    rig.frames(&[]);
+
+    rig.card.scroll_to_time(candle.open_time, &candles);
+    rig.frames(&[]);
+    let placed = rig.card.viewport.vertical.manual.expect("still placed");
+    assert!(placed.minimum <= candle.low && placed.maximum >= candle.high);
+
+    // Fitted once: scrolling on does not move it, as with any placed range.
+    rig.card.viewport.horizontal.right_offset = 0.0;
+    rig.frames(&[]);
+    assert_eq!(rig.card.viewport.vertical.manual, Some(placed));
+
+    rig.card.reset_price_scale();
+    rig.card.scroll_to_time(candle.open_time, &candles);
+    rig.frames(&[]);
+    assert!(rig.card.prices_are_autoscaled());
+}

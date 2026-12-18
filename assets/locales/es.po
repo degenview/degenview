@@ -26405,3 +26405,41 @@ msgstr[1] "{count} modelos disponibles."
 #: src/ui/doji/engine.rs
 msgid "Change model in Settings…"
 msgstr "Cambiar modelo en Ajustes…"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Close strategy report"
+msgstr "Cerrar informe de la estrategia"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Choose a strategy…"
+msgstr "Elegir una estrategia…"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Running the strategy…"
+msgstr "Ejecutando la estrategia…"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "The strategy stopped with an error: {error}"
+msgstr "La estrategia se detuvo con un error: {error}"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is hidden: show it to see its report."
+msgstr "Esta estrategia está oculta: muéstrala para ver su informe."
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This script is no longer a strategy."
+msgstr "Este script ya no es una estrategia."
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is no longer on the chart."
+msgstr "Esta estrategia ya no está en el gráfico."
+
+#: src/workspace/pine/report/mod.rs
+msgid "{name} (hidden)"
+msgstr "{name} (oculta)"
+
+msgid "Show entry of trade {number} on chart"
+msgstr "Ver la entrada de la operación {number} en el gráfico"
+
+msgid "Show exit of trade {number} on chart"
+msgstr "Ver la salida de la operación {number} en el gráfico"

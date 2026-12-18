@@ -47,6 +47,9 @@ impl ChartCard {
         let axis = self.bar_axis(total, widths.as_deref());
         // Linked charts follow the move: the frame that draws next measures it from here.
         self.scroll_from.get_or_insert(self.viewport.horizontal);
+        // A range placed by hand is for other bars' prices: TradingView fits it to the ones it
+        // goes to, and leaves the scale manual. An automatic range follows by itself.
+        self.refit_prices = true;
         let horizontal = &mut self.viewport.horizontal;
         if time_ms < first.open_time {
             horizontal.right_offset = horizontal.offset_limits(axis).1;

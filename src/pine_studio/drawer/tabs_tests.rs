@@ -7,12 +7,12 @@ use std::time::Instant;
 use eframe::egui::{Ui, vec2};
 
 use crate::pine_studio::drawer;
+use crate::pine_studio::drawer::fixtures::{strategy, strategy_of, trade};
 use crate::pine_studio::profiler::Status;
 use crate::ui::render_tests::{Screen, gallery_dir};
 use degenview_pine::builtins::alert::frequency::AlertFrequency;
 use degenview_pine::compiler::program::VisualOutput;
 use degenview_pine::runtime::state::AlertEvent;
-use degenview_pine::strategy::{StrategyReport, Trade};
 use degenview_pine::syntax::token::{
     Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourcePosition, SourceRange,
 };
@@ -108,25 +108,6 @@ fn diagnostic(code: &str, severity: DiagnosticSeverity, line: usize, message: &s
     }
 }
 
-fn trade(id: usize, long: bool, profit: f64) -> Trade {
-    Trade {
-        id,
-        entry_id: "Long".into(),
-        exit_id: "Exit".into(),
-        is_long: long,
-        quantity: 1.0,
-        entry_bar: id * 3,
-        entry_time: 0,
-        entry_price: 100.0 + id as f64,
-        exit_bar: id * 3 + 2,
-        exit_time: 0,
-        exit_price: 101.0 + id as f64,
-        commission: 0.0,
-        profit,
-        ..Trade::default()
-    }
-}
-
 fn alert(id: usize, live: bool) -> AlertEvent {
     AlertEvent {
         id,
@@ -141,42 +122,6 @@ fn alert(id: usize, live: bool) -> AlertEvent {
         is_realtime: live,
         close_time: 0,
         is_confirmed: true,
-    }
-}
-
-fn strategy(trades: usize) -> StrategyReport {
-    strategy_of((1..=trades).map(|id| if id % 3 == 0 { -40.0 } else { 65.0 }))
-}
-
-/// A strategy that closed a trade for each of `profits`, three bars apart, on 10,000 of capital,
-/// its equity the closed profits plus a little open-trade drift.
-fn strategy_of(profits: impl Iterator<Item = f64>) -> StrategyReport {
-    let trades: Vec<Trade> = profits
-        .enumerate()
-        .map(|(index, profit)| trade(index + 1, index % 2 == 1, profit))
-        .collect();
-    let capital = 10_000.0;
-    let bars = trades.len() * 3 + 6;
-    let equity = (0..bars)
-        .map(|bar| {
-            let closed: f64 = trades
-                .iter()
-                .filter(|trade| trade.exit_bar <= bar)
-                .map(|trade| trade.profit)
-                .sum();
-            capital + closed + (bar as f64 * 0.9).sin() * 12.0
-        })
-        .collect();
-    StrategyReport {
-        settings: degenview_pine::strategy::StrategySettings {
-            initial_capital: capital,
-            ..Default::default()
-        },
-        trades,
-        open_trades: Vec::new(),
-        equity,
-        open_profit: 0.0,
-        chart: crate::model::ChartKind::Standard,
     }
 }
 
@@ -220,7 +165,9 @@ fn the_report_figures_are_named_for_a_screen_reader() {
             time: Some(f64::from(frame) * 0.1),
             ..Default::default()
         };
-        nodes.absorb(ctx.run_ui(raw, |ui| drawer::report(ui, Some(&visual), None)));
+        nodes.absorb(ctx.run_ui(raw, |ui| {
+            drawer::report(ui, Some(&visual), None);
+        }));
     }
     for label in &wanted {
         assert!(nodes.find(label).is_some(), "no node named {label:?}");

@@ -1,6 +1,7 @@
 //! Pine scripts and built-in indicators on a chart: the views the app and MCP take, and applying, changing and removing them.
 
 pub(in crate::workspace) mod logs;
+pub(in crate::workspace) mod report;
 mod scripts;
 mod selection;
 pub mod setup;

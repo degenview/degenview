@@ -274,6 +274,20 @@ impl ChartCard {
         self.pine.computed(PREVIEW_INSTANCE)
     }
 
+    /// [`Self::current_pine_status`]'s output with the bars it was computed over: `None` where
+    /// the last run is of something else.
+    pub fn current_pine_computed(
+        &self,
+        instance: &PineInstance,
+        symbol: &str,
+        source: DataSource,
+        timeframe: Timeframe,
+        candles: &[Kline],
+    ) -> Option<(&VisualOutput, &[Kline])> {
+        let series = self.pine_series(symbol, source, Some(timeframe), candles);
+        self.pine.computed_of(instance, &series)
+    }
+
     /// What the scripts run over when the chart draws `symbol` from `candles` on `timeframe`.
     pub(super) fn pine_series(
         &self,

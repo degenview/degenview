@@ -372,6 +372,8 @@ pub struct ChartCard {
     /// Open time of the newest bar at the last frame: how many bars arrived since is how far a
     /// scrolled-back view has to move to stay on the same bars.
     newest_bar: Option<i64>,
+    /// A scroll to a bar asks the next frame to fit a placed price range to the bars it lands on.
+    refit_prices: bool,
     /// The horizontal viewport as this frame's input found it, to tell what the user changed.
     sync_baseline: Option<crate::model::chart::viewport::HorizontalViewport>,
     /// What the user's navigation changed this frame, for the workspace to hand to linked charts.
@@ -569,6 +571,7 @@ impl Default for ChartCard {
             viewport: ChartViewport::default(),
             gesture: None,
             newest_bar: None,
+            refit_prices: false,
             near_oldest: false,
             sync_baseline: None,
             sync_change: None,
