@@ -147,6 +147,29 @@ fn only_an_end_long_past_waits_on_the_smaller_allowance() {
 }
 
 #[test]
+fn a_page_that_starts_long_after_its_stretch_ends_the_history() {
+    let (rig, venue) = venue();
+    let midnight = NOW - NOW % 86_400;
+    // A year of days where 500 were asked: nothing older is there to be asked for, and asking
+    // would be on the small allowance.
+    let days: Vec<i64> = (0..365)
+        .rev()
+        .map(|back| midnight - back * 86_400)
+        .collect();
+    rig.socket.answer(&candles(&days));
+    let answered = venue
+        .fetch_candles(&CandleRequest::latest(
+            &symbol("R_75"),
+            Timeframe::DAY_1,
+            500,
+        ))
+        .unwrap();
+    // The oldest candle of a reach cut short is taken for a fragment only where one could be.
+    assert!(answered.len() >= 364, "{}", answered.len());
+    assert_eq!(rig.socket.asked().len(), 1);
+}
+
+#[test]
 fn a_time_past_the_clock_is_unreadable() {
     let (rig, venue) = venue();
     rig.socket.answer(&candles(&[9_223_372_036_854_775]));
@@ -197,6 +220,9 @@ fn a_basket_with_no_candle_for_a_while_is_shut_and_an_index_is_not() {
     let (rig, venue) = venue();
     let day = 86_400;
     let rows = [NOW - day - 7_200, NOW - 7_200];
+    // No list of markets to go by: the candles' age decides.
+    rig.socket
+        .answer(&json!({"msg_type": "active_symbols"}).to_string());
     rig.socket.answer(&candles(&rows));
     rig.socket.answer(&candles(&rows));
     let requests: Vec<QuoteRequest> = ["WLDAUD", "R_75"]
@@ -210,6 +236,32 @@ fn a_basket_with_no_candle_for_a_while_is_shut_and_an_index_is_not() {
     assert!(quotes["WLDAUD"].market_closed);
     assert!(!quotes["R_75"].market_closed);
     assert!(quotes["WLDAUD"].previous_day_price.is_some());
+}
+
+#[test]
+fn what_deriv_says_of_a_basket_beats_the_age_of_its_candles() {
+    let (rig, venue) = venue();
+    let row =
+        |symbol: &str, open: i64| json!({"underlying_symbol": symbol, "exchange_is_open": open});
+    rig.socket.answer(
+        &json!({"msg_type": "active_symbols",
+                "active_symbols": [row("WLDAUD", 0), row("WLDXAU", 1)]})
+        .to_string(),
+    );
+    // Shut minutes ago, its last candle still young; open again, its last candle still old.
+    rig.socket.answer(&candles(&[NOW - 86_400, NOW]));
+    rig.socket.answer(&candles(&[NOW - 86_400, NOW - 7_200]));
+    let requests: Vec<QuoteRequest> = ["WLDAUD", "WLDXAU"]
+        .map(|name| QuoteRequest::plain(DataSource::Deriv, name))
+        .into();
+    let quotes = venue
+        .fetch_quotes(Market::Spot, &requests)
+        .unwrap()
+        .outcome
+        .quotes;
+    assert!(quotes["WLDAUD"].market_closed);
+    assert!(!quotes["WLDXAU"].market_closed);
+    assert_eq!(rig.socket.asked().len(), 3);
 }
 
 #[test]

@@ -651,8 +651,13 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     the candle feed splits its markets over connections and the quote feed pushes the first 50
     rows; the poll covers the rest, one request a market.
   - Baskets shut Friday 20:55 UTC and reopen Monday 00:00, and the gold basket pauses 22:00-23:00
-    each day (`trading_times`). A quote of a basket with no candle for half an hour says the market
-    is closed.
+    each day (`trading_times`). A watchlist round with a basket asks `active_symbols` once and
+    takes its `exchange_is_open` (at 20:58 UTC on 2026-12-18 it was 0, the last tick 20:55:00);
+    only without it does a basket with no candle for half an hour read as closed.
+  - Older pages have a lane of their own (`work_queue::submit_for_older`): one that waits up to a
+    minute on the small allowance must not hold the newest candles of another timeframe. A short
+    page that starts over a week into its stretch is the start of the history, and nothing further
+    back is asked.
   - A connection of shut baskets alone hears nothing all weekend, so it waits 10 minutes of silence
     before it is opened again, any other 30 seconds.
 

@@ -118,17 +118,43 @@ fn page_back<E: KlineEndpoint>(
     if requested == 0 {
         return Ok(Vec::new());
     }
+    let mut listed = true;
     let candles = E::PAGING.back(start_ms, end_ms, requested, |after, wanted| {
+        if !listed {
+            return Ok(Vec::new());
+        }
         // A gap in the candles moves `after` back past what was counted: never ask for more
         // than the exchange reaches, the end of its history is an empty answer.
         let wanted = wanted.min(endpoint.reach(base, after));
         if wanted == 0 {
             return Ok(Vec::new());
         }
-        endpoint.page(id, base, wanted, Some(after))
+        let page = endpoint.page(id, base, wanted, Some(after))?;
+        listed = !starts_history::<E>(&page, base, after, wanted);
+        Ok(page)
     })?;
     let since = whole_from::<E>(&candles, start_ms).unwrap_or(start_ms);
     Ok(plan.shape_since(candles, requested, since, max))
+}
+
+/// Longer than any market stays shut.
+const LONGEST_SHUT_MS: i64 = 7 * 86_400_000;
+
+/// Whether a short page of a rolling window shows where the history begins: its first candle
+/// opens later in the stretch asked for than any market stays shut. Asking further back would
+/// spend an allowance to hear nothing.
+fn starts_history<E: KlineEndpoint>(
+    page: &[Kline],
+    base: Timeframe,
+    after: i64,
+    wanted: usize,
+) -> bool {
+    E::PAGING.history_start == HistoryStart::RollingWindow
+        && page.len() < wanted
+        && page.first().is_some_and(|first| {
+            let stretch = base.nominal_ms().saturating_mul(wanted as i64);
+            first.open_time - after.saturating_sub(stretch) > LONGEST_SHUT_MS
+        })
 }
 
 /// For an exchange that keeps a rolling window, where what it answered is whole from: nothing says

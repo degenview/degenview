@@ -789,7 +789,7 @@ impl Chart {
         let session = self.shown_session;
         let repaint = ctx.clone();
         let asked = self.venue_symbol();
-        service::work_queue::submit_for_market(source, &self.symbol, move || {
+        service::work_queue::submit_for_older(source, &self.symbol, move || {
             let page = service::chart_series::page(&asked, timeframe, end);
             let _ = sender.send(page);
             repaint.request_repaint();

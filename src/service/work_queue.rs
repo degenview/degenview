@@ -356,6 +356,9 @@ struct Lanes {
     tiingo: WorkQueue,
     crypto_cap: WorkQueue,
     deriv: WorkQueue,
+    /// Deriv's older pages, which may sleep up to a minute on the small allowance for old
+    /// history: no chart's newest candles wait behind them.
+    deriv_older: WorkQueue,
     /// Alpaca's requests go at once while its budget has room, so as many as the general workers.
     /// The only workers that wait for it: elsewhere its requests are counted and go.
     alpaca: WorkQueue,
@@ -378,6 +381,7 @@ impl Lanes {
             tiingo: WorkQueue::new(1),
             crypto_cap: WorkQueue::new(1),
             deriv: WorkQueue::new(1),
+            deriv_older: WorkQueue::new(1),
             alpaca: WorkQueue::set_aside(4),
             formula: WorkQueue::set_aside(4),
             paced_formula: WorkQueue::set_aside(2),
@@ -408,6 +412,14 @@ impl Lanes {
             return &self.paced_formula;
         }
         self.of(source)
+    }
+
+    /// [`Self::of_market`] for the candles before the ones a chart holds.
+    fn of_older(&self, source: DataSource, symbol: &str) -> &WorkQueue {
+        if source == DataSource::Deriv {
+            return &self.deriv_older;
+        }
+        self.of_market(source, symbol)
     }
 
     /// The workers that suit a search of `source`'s provider: its lane where its host spaces
@@ -463,6 +475,11 @@ pub fn submit_for_market(source: DataSource, symbol: &str, job: impl FnOnce() + 
     LANES.of_market(source, symbol).submit(job);
 }
 
+/// [`submit_for_market`] a request for the candles before the ones a chart holds.
+pub fn submit_for_older(source: DataSource, symbol: &str, job: impl FnOnce() + Send + 'static) {
+    LANES.of_older(source, symbol).submit(job);
+}
+
 /// [`submit_for_market`] as [`WorkQueue::start`].
 pub fn start_for_market<T: Send + 'static>(
     source: DataSource,
@@ -486,6 +503,20 @@ pub fn start_search<T: Send + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_history_that_waits_for_its_allowance_holds_up_no_newest_candles() {
+        let lanes = Lanes::new();
+        let newest = lanes.of_market(DataSource::Deriv, "R_75");
+        assert!(!std::ptr::eq(
+            lanes.of_older(DataSource::Deriv, "R_75"),
+            newest
+        ));
+        assert!(std::ptr::eq(
+            lanes.of_older(DataSource::Kraken, "BTC/USD"),
+            lanes.of_market(DataSource::Kraken, "BTC/USD")
+        ));
+    }
 
     #[test]
     fn a_formula_with_a_paced_market_waits_apart() {
