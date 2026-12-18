@@ -2824,8 +2824,8 @@ fn live_yahoo_serves_saudi_listings() {
 }
 
 /// The Bolsa de Valores de Colombia through Yahoo (`ECOPETROL.CL`): measured 2026-12-17, exchange
-/// `BVC`, pesos, weekdays from 09:30 to 16:00 in Bogotá (UTC-5 all year). Yahoo's metadata names
-/// `America/New_York` and stamps on New York's DST clock, but days map to their Bogotá date.
+/// `BVC`, pesos. It trades weekdays from 09:30 to 16:00 New York time, 08:30 to 15:00 in Bogotá
+/// while the US is on summer time; days map to their Bogotá date.
 #[test]
 #[ignore = "needs the network"]
 fn live_yahoo_serves_colombian_listings() {
@@ -2863,10 +2863,11 @@ fn live_yahoo_serves_colombian_listings() {
         if native.is_intraday() {
             assert!(
                 candles.iter().all(|bar| {
-                    let into_day = local(bar.open_time).rem_euclid(DAY);
-                    (9 * HOUR + HOUR / 2 - HOUR..17 * HOUR).contains(&into_day)
+                    let new_york = bar.open_time
+                        + degenview_market_core::market::session::eastern_offset_ms(bar.open_time);
+                    (9 * HOUR + HOUR / 2..=16 * HOUR).contains(&new_york.rem_euclid(DAY))
                 }),
-                "{native}: a bar far outside the session"
+                "{native}: a bar outside the session"
             );
         }
     }

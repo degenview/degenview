@@ -239,9 +239,9 @@ impl TrendLoader {
                     MarketHours::UsStock | MarketHours::TorontoStock => {
                         trend::last_session_line(&bars)
                     }
-                    MarketHours::ExchangeDays | MarketHours::SaudiDays => {
-                        trend::last_utc_day_line(&bars)
-                    }
+                    MarketHours::ExchangeDays
+                    | MarketHours::SaudiDays
+                    | MarketHours::ColombianDays => trend::last_utc_day_line(&bars),
                     _ => trend::last_day_line(&bars),
                 };
                 Read {

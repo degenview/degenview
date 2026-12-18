@@ -9,7 +9,8 @@
 mod tests;
 
 use crate::calendar::{civil_from_days, days_from_civil};
-use crate::market::bucket::{BOGOTA_ZONE, MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules};
+use crate::market::bucket::{MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules};
+use crate::market::session::eastern_offset_ms;
 
 const DAY_MS: i64 = 86_400_000;
 const HOUR_MS: i64 = 3_600_000;
@@ -37,6 +38,8 @@ pub enum Clock {
     Zone(&'static ZoneRules),
     /// Central European time: UTC+1, UTC+2 in summer, by the European Union's rule.
     CentralEurope,
+    /// New York's: UTC-5, UTC-4 in summer, by the United States' rule.
+    NewYork,
 }
 
 impl Clock {
@@ -45,6 +48,7 @@ impl Clock {
         match self {
             Self::Zone(zone) => zone.local_ms(utc_ms),
             Self::CentralEurope => utc_ms + central_europe_offset_ms(utc_ms),
+            Self::NewYork => utc_ms + eastern_offset_ms(utc_ms),
         }
     }
 }
@@ -151,9 +155,11 @@ pub static MOEX: Schedule = Schedule {
     ],
 };
 
-/// The Bolsa de Valores de Colombia's shares.
+/// The Bolsa de Valores de Colombia's shares. The exchange moves its hours with US summer time,
+/// keeping New York's: 09:30 to 16:00 in Bogotá in winter, 08:30 to 15:00 in summer (measured
+/// 2026-12-18 on Yahoo's bars of `ECOPETROL.CL`).
 pub static BVC: Schedule = Schedule {
-    clock: Clock::Zone(&BOGOTA_ZONE),
+    clock: Clock::NewYork,
     windows: &[window(MONDAY_TO_FRIDAY, at(9, 30), at(16, 0))],
 };
 

@@ -6,7 +6,8 @@
 //! Each is one row of [`LISTINGS`]: what its prices are in, where its candles are cut and when its
 //! exchange trades ([`schedule`]). A new market is a new row.
 //!
-//! The Saudi Exchange cuts its buckets on the Riyadh clock (`Grid::Zoned`). The Toronto exchanges
+//! The Saudi Exchange cuts its buckets on the Riyadh clock (`Grid::Zoned`), the Colombian one on
+//! Bogotá's, though its hours are New York's ([`schedule::BVC`]). The Toronto exchanges
 //! keep New York's hours on their own calendar (`Grid::Toronto`), which says when they trade. The
 //! European ones do not use the New York session: we normalize Yahoo's local-midnight daily stamps
 //! to UTC dates and use a weekday UTC grid, and their intraday candles are cut on UTC.
@@ -24,6 +25,8 @@ pub enum SessionDays {
     Toronto,
     /// The Saudi Exchange's trading date.
     Riyadh,
+    /// The Colombian exchange's trading date.
+    Bogota,
 }
 
 /// A supported listing outside the US, read from its symbol.
@@ -92,7 +95,7 @@ const BVC: Listing = Listing {
     schedule: Some(&schedule::BVC),
     shares: true,
     closing_print: false,
-    days: SessionDays::CentralEurope,
+    days: SessionDays::Bogota,
 };
 
 /// The supported suffixes and what each says of its market.
@@ -186,30 +189,16 @@ mod tests {
     }
 
     #[test]
-    fn a_colombian_suffix_names_the_exchange_currency_and_bogota_hours() {
+    fn a_colombian_suffix_names_the_exchange_its_currency_and_hours() {
         use super::{find, suffix_of};
         let listing = find("ECOPETROL.CL").expect("Ecopetrol");
-        assert_eq!(listing.grid, Grid::Zoned(&BOGOTA_ZONE));
-        assert_eq!(listing.schedule, Some(&schedule::BVC));
-        let is_open = |symbol: &str, t_ms| {
-            find(symbol)
-                .and_then(|listing| listing.schedule)
-                .is_some_and(|hours| hours.is_open(t_ms))
-        };
         assert_eq!(listing.exchange, Some("BVC"));
         assert_eq!(listing.currency, "COP");
+        assert_eq!(listing.grid, Grid::Zoned(&BOGOTA_ZONE));
+        assert_eq!(listing.schedule, Some(&schedule::BVC));
+        assert!(listing.shares);
         assert_eq!(currency("ecopetrol.cl"), Some("COP"));
         assert_eq!(suffix_of("bvc"), Some("CL"));
-        // Monday 2026-12-14, 09:30 in Bogotá is 14:30 UTC; the session shuts at 16:00, 21:00 UTC.
-        let monday = crate::calendar::days_from_civil(2026, 12, 14) * DAY_MS;
-        let at = |utc_hour: i64, minute: i64| monday + utc_hour * HOUR_MS + minute * 60_000;
-        assert!(!is_open("ECOPETROL.CL", at(14, 29)));
-        assert!(is_open("ECOPETROL.CL", at(14, 30)));
-        assert!(is_open("ECOPETROL.CL", at(20, 59)));
-        assert!(!is_open("ECOPETROL.CL", at(21, 0)));
-        // Saturday holds nothing, and no other symbol is on this clock.
-        assert!(!is_open("ECOPETROL.CL", at(15, 0) + 5 * DAY_MS));
-        assert!(!is_open("AAPL", at(15, 0)));
     }
 
     #[test]

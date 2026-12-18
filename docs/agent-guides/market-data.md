@@ -962,7 +962,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   candles are cut from the Riyadh midnight (4h opens 08:00 and 12:00), not from the 10:00 open, which
   TradingView's intraday intervals (locked on the free plan for this delayed symbol, so unmeasured)
   may do. Live check: `cargo test -p degenview --lib service::wiring::live_tests::live_yahoo_serves_saudi_listings -- --ignored --nocapture`.
-- **Colombian listings** (Yahoo Finance only: `.CL`, shown as `BVC`, `yahoo_listing::Region::Colombia`)
+- **Colombian listings** (Yahoo Finance only: `.CL`, shown as `BVC`, a row of `yahoo_listing::LISTINGS`)
   are shares and funds priced in Colombian pesos on `Grid::Zoned(&BOGOTA_ZONE)`, the Bogotá clock
   (UTC-5 all year, no summer time). Measured 2026-12-17 on `ECOPETROL.CL` and `BVC.CL`: Yahoo says
   exchange `BVC`, `EQUITY`, `COP`, with no pre or post market. Yahoo's own metadata names
@@ -970,8 +970,10 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   December, 13:30 UTC in July), so daily stamps are mapped to their Bogotá date and intraday bars
   count from Bogotá midnight. Search keeps `EQUITY`/`ETF` whose suffix is `.CL` and, once a `v7`
   quote says so, whose currency is `COP`. `BVC:ECOPETROL` reads as `ECOPETROL.CL`
-  (`venue::listed_ticker`). Hours (`yahoo_listing::is_open`) are weekdays 09:30 to 16:00 in Bogotá,
-  holidays not modelled; 2h, 3h and 4h candles are cut from Bogotá midnight. **Not done**: a
+  (`venue::listed_ticker`). Hours (`schedule::BVC`) are weekdays 09:30 to 16:00 **New York** time: the exchange moves
+  with US summer time, so in Bogotá it trades 08:30 to 15:00 from March to November (measured
+  2026-12-18, `ECOPETROL.CL`'s first half hour: 09:30 on 4 March, 08:30 on 11 March, 15 July and
+  30 October, 09:30 on 3 November). Holidays are not modelled; 2h, 3h and 4h candles are cut from Bogotá midnight. **Not done**: a
   portfolio cannot hold them (Colombian pesos are no `PortfolioCurrency`, as for Riyadh and Moscow).
   Live check: `cargo test -p degenview --lib service::wiring::live_tests::live_yahoo_serves_colombian_listings -- --ignored --nocapture`.
 - Prediction-market lines: `degenview_market_core::market::line::window(timeframe)` (span and point spacing), read by
