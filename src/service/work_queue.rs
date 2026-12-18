@@ -480,6 +480,16 @@ pub fn submit_for_older(source: DataSource, symbol: &str, job: impl FnOnce() + S
     LANES.of_older(source, symbol).submit(job);
 }
 
+/// [`submit_for_older`] as [`WorkQueue::start`].
+pub fn start_for_older<T: Send + 'static>(
+    source: DataSource,
+    symbol: &str,
+    notify: Option<Notify>,
+    job: impl FnOnce() -> T + Send + 'static,
+) -> Pending<T> {
+    LANES.of_older(source, symbol).start(notify, job)
+}
+
 /// [`submit_for_market`] as [`WorkQueue::start`].
 pub fn start_for_market<T: Send + 'static>(
     source: DataSource,

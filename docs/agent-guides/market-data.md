@@ -654,7 +654,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     each day (`trading_times`). A watchlist round with a basket asks `active_symbols` once and
     takes its `exchange_is_open` (at 20:58 UTC on 2026-12-18 it was 0, the last tick 20:55:00);
     only without it does a basket with no candle for half an hour read as closed.
-  - Older pages have a lane of their own (`work_queue::submit_for_older`): one that waits up to a
+  - A market that shuts is asked over a stretch 3/2 as long as the candles wanted, up to one answer.
+  - Older pages (charts, overlays, alerts, Pine preview) have a lane of their own
+    (`work_queue::submit_for_older`): one that waits up to a
     minute on the small allowance must not hold the newest candles of another timeframe. A short
     page that starts over a week into its stretch is the start of the history, and nothing further
     back is asked.

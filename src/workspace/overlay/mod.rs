@@ -54,6 +54,11 @@ const SLOW_RETRY_AFTER: Duration = Duration::from_secs(45);
 pub(super) trait OverlayBackend: Send + Sync + 'static {
     /// Runs `job` off the UI thread, on `source`'s lane of the work queue.
     fn submit(&self, source: DataSource, symbol: &str, job: Box<dyn FnOnce() + Send>);
+
+    /// [`Self::submit`] for the candles before the ones held.
+    fn submit_older(&self, source: DataSource, symbol: &str, job: Box<dyn FnOnce() + Send>) {
+        self.submit(source, symbol, job);
+    }
     /// The newest candles, with the base candles of the newest one's bucket when a live feed
     /// folds them.
     fn klines(
@@ -76,6 +81,10 @@ struct ServiceBackend;
 impl OverlayBackend for ServiceBackend {
     fn submit(&self, source: DataSource, symbol: &str, job: Box<dyn FnOnce() + Send>) {
         service::work_queue::submit_for_market(source, symbol, job);
+    }
+
+    fn submit_older(&self, source: DataSource, symbol: &str, job: Box<dyn FnOnce() + Send>) {
+        service::work_queue::submit_for_older(source, symbol, job);
     }
 
     fn klines(
@@ -737,7 +746,7 @@ fn request_older(
     let (sender, receiver) = mpsc::channel();
     let market = series.venue_symbol();
     let (worker, repaint) = (backend.clone(), ctx.clone());
-    backend.submit(
+    backend.submit_older(
         series.instrument.source,
         &series.instrument.symbol,
         Box::new(move || {

@@ -170,6 +170,23 @@ fn a_page_that_starts_long_after_its_stretch_ends_the_history() {
 }
 
 #[test]
+fn a_market_that_shuts_is_asked_over_a_longer_stretch() {
+    let (rig, venue) = venue();
+    let hours: Vec<i64> = (0..600).rev().map(|back| NOW - back * 3_600).collect();
+    rig.socket.answer(&candles(&hours));
+    let answered = venue
+        .fetch_candles(&CandleRequest::latest(
+            &symbol("WLDAUD"),
+            Timeframe::HOUR_1,
+            500,
+        ))
+        .unwrap();
+    assert_eq!(answered.len(), 500);
+    assert_eq!(rig.socket.asked().len(), 1);
+    assert_eq!(rig.socket.asked()[0].message["count"], 750);
+}
+
+#[test]
 fn a_time_past_the_clock_is_unreadable() {
     let (rig, venue) = venue();
     rig.socket.answer(&candles(&[9_223_372_036_854_775]));

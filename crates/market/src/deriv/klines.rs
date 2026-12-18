@@ -49,7 +49,15 @@ impl KlineEndpoint for Deriv {
     ) -> Result<Vec<Kline>, ProviderError> {
         let step_ms = base.nominal_ms();
         let now_ms = self.clock.now_ms();
-        let asked = limit.max(FEWEST);
+        // `count` is a stretch of time: a market that shuts needs a longer one for as many
+        // candles (five days of seven, the gold basket less a daily hour), or a first look asks
+        // a second page on the small allowance for old history.
+        let stretch = if DataSource::Deriv.is_shutting_synthetic(id) {
+            (limit * 3 / 2).min(PAGING.page)
+        } else {
+            limit
+        };
+        let asked = stretch.max(FEWEST);
         // `end` takes the candle that opens at it, `before` does not.
         let end = match before {
             Some(before_ms) if before_ms < 1_000 => return Ok(Vec::new()),
