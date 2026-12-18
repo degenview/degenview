@@ -447,7 +447,7 @@ fn the_view_menu_lists_the_panels_the_preview_chart_and_the_drawer() {
     assert_eq!(
         outline(&entries),
         [
-            "Assistant",
+            "Doji",
             "Profiler",
             "Debugger",
             "|",
@@ -458,10 +458,7 @@ fn the_view_menu_lists_the_panels_the_preview_chart_and_the_drawer() {
             "Drawer Tab >",
         ]
     );
-    assert!(matches!(
-        item(&entries, "Assistant").command,
-        Cmd::ToggleAiPanel
-    ));
+    assert!(matches!(item(&entries, "Doji").command, Cmd::ToggleAiPanel));
     assert!(matches!(
         item(&entries, "Profiler").command,
         Cmd::ProfilerToggle
@@ -492,7 +489,7 @@ fn the_view_menu_lists_the_panels_the_preview_chart_and_the_drawer() {
 fn the_view_menu_marks_what_is_open_and_flips_its_show_and_hide_labels() {
     let mut state = view_state();
     let entries = view::entries(&state);
-    for label in ["Assistant", "Profiler", "Debugger"] {
+    for label in ["Doji", "Profiler", "Debugger"] {
         assert!(!item(&entries, label).checked, "{label}");
     }
     state.panels.assistant_open = true;
@@ -501,7 +498,7 @@ fn the_view_menu_marks_what_is_open_and_flips_its_show_and_hide_labels() {
     state.panels.chart_visible = false;
     state.drawer_open = false;
     let entries = view::entries(&state);
-    for label in ["Assistant", "Profiler", "Debugger"] {
+    for label in ["Doji", "Profiler", "Debugger"] {
         assert!(item(&entries, label).checked, "{label}");
     }
     let labels = outline(&entries);

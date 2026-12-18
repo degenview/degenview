@@ -586,7 +586,10 @@ fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'st
     let symbol = &*symbol;
     let hours = MarketHours::for_market(source, symbol);
     if hours.is_stock_session()
-        || matches!(hours, MarketHours::ExchangeDays | MarketHours::SaudiDays)
+        || matches!(
+            hours,
+            MarketHours::ExchangeDays | MarketHours::SaudiDays | MarketHours::ColombianDays
+        )
         // biquote publishes no hours and shuts some of its tokens too: only its quote says.
         || source == DataSource::Biquote
         // Vietnam's and Russia's exchanges keep hours of their own: the quote says whether they

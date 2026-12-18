@@ -10,10 +10,7 @@
 //! off-exchange night (Blue Ocean) is a feed of its own, which the 24 hour session adds.
 
 use super::contract::ContractKind;
-use crate::market::moex_hours;
 use crate::market::session::SessionMode;
-use crate::market::vietnam_hours;
-use crate::market::yahoo_listing;
 use crate::{DataSource, Timeframe};
 use std::time::Duration;
 
@@ -105,19 +102,9 @@ impl DataSource {
             return held.bars_are_settled(&name, shown, now_ms);
         }
         let grid = self.session_grid(symbol, shown);
-        if self == Self::Yahoo && yahoo_listing::keeps_hours(symbol) {
-            // A European fund or a Saudi share: the exchange's hours, not New York's.
-            return !(yahoo_listing::is_open(symbol, now_ms)
-                || yahoo_listing::is_open(symbol, now_ms - SETTLING_MS));
-        }
-        if self == Self::Vci {
-            // Vietnam's exchanges: their own hours, not New York's.
-            return !(vietnam_hours::is_open(now_ms)
-                || vietnam_hours::is_open(now_ms - SETTLING_MS));
-        }
-        if self == Self::Moex {
-            // The Moscow Exchange: its own hours, evenings and weekends included.
-            return !(moex_hours::is_open(now_ms) || moex_hours::is_open(now_ms - SETTLING_MS));
+        // An exchange with hours of its own keeps those, not New York's.
+        if let Some(schedule) = self.schedule(symbol) {
+            return !(schedule.is_open(now_ms) || schedule.is_open(now_ms - SETTLING_MS));
         }
         if !grid.is_us_session() {
             return false;

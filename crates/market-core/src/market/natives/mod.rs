@@ -13,10 +13,11 @@ use super::source::DataSource;
 use crate::market::formula;
 use crate::market::index::IndexHours;
 use crate::market::option;
+use crate::market::schedule::{self, OpenWeek, Schedule};
 use crate::market::session::SessionMode;
-use crate::market::yahoo_listing::Region;
 use crate::{InstrumentId, TimeUnit, Timeframe};
 use std::borrow::Cow;
+use std::cmp::Reverse;
 use std::time::Duration;
 
 const fn seconds(count: u16) -> Timeframe {
@@ -499,7 +500,9 @@ impl DataSource {
     }
 
     /// The market whose hours the market `symbol` names keeps: itself, and for a formula, which
-    /// has candles only where every leg has one, the leg that trades the least. A leg whose value
+    /// has candles only where every leg has one, the leg that is open the least of its week
+    /// ([`Self::open_week`]); of those open equally long, one with a session of its own
+    /// (`contract`) before one cut on UTC, else the last written. A leg whose value
     /// stands ([`Self::holds_last_value`]) takes no candle away, so its hours count only where
     /// every leg is such a one.
     pub fn hours_market(self, symbol: &str) -> (Self, Cow<'_, str>) {
@@ -511,7 +514,13 @@ impl DataSource {
             legs.retain(|leg| !leg.source.holds_last_value(&leg.symbol));
         }
         legs.into_iter()
-            .max_by_key(|leg| leg.source.closing_rank(&leg.symbol))
+            .max_by_key(|leg| {
+                let grid = leg.source.market_grid(&leg.symbol);
+                (
+                    Reverse(leg.source.open_week(&leg.symbol, grid).ms),
+                    leg.source.contract(&leg.symbol).is_some(),
+                )
+            })
             .map_or((self, symbol.into()), |leg| (leg.source, leg.symbol.into()))
     }
 
@@ -556,24 +565,6 @@ impl DataSource {
             .unwrap_or_default()
     }
 
-    /// How much of the week the market `symbol` names is shut, in order: never, at weekends, at
-    /// weekends and between sessions, outside an exchange's day.
-    fn closing_rank(self, symbol: &str) -> u8 {
-        let grid = self.market_grid(symbol);
-        if grid.is_us_session()
-            || grid == Grid::WeekdayUtc
-            || (self == Self::Yahoo && crate::market::yahoo_listing::is_saudi(symbol))
-        {
-            3
-        } else if self.contract(symbol).is_some() {
-            2
-        } else if self.is_forex() || self.is_shutting_biquote_market(symbol) {
-            1
-        } else {
-            0
-        }
-    }
-
     /// Where the market `symbol` names cuts its buckets. Hours belong to a market, not to its
     /// provider, so this is what everything outside this crate asks. Yahoo's currency pairs keep
     /// the forex grid, its futures the grid of their session, and `^VIX` hours of its own.
@@ -588,11 +579,7 @@ impl DataSource {
         if self == Self::Yahoo
             && let Some(listing) = crate::market::yahoo_listing::find(symbol)
         {
-            return match listing.region {
-                Region::Europe => Grid::WeekdayUtc,
-                Region::Canada => Grid::Toronto,
-                Region::Saudi => Grid::Zoned(&crate::market::bucket::RIYADH_ZONE),
-            };
+            return listing.grid;
         }
         if let Some(contract) = self.contract(symbol) {
             return contract.grid;
@@ -600,6 +587,42 @@ impl DataSource {
         match self.index(symbol).map(|index| index.hours) {
             Some(IndexHours::CboeFull) => Grid::CboeFull,
             Some(IndexHours::Stocks) | None => self.grid(),
+        }
+    }
+
+    /// The hours of the exchange of `symbol`, where they are its own and not a session grid's.
+    pub fn schedule(self, symbol: &str) -> Option<&'static Schedule> {
+        let (held, name) = self.hours_market(symbol);
+        if held != self {
+            return held.schedule(&name);
+        }
+        match self {
+            Self::Yahoo => {
+                crate::market::yahoo_listing::find(symbol).and_then(|listing| listing.schedule)
+            }
+            Self::Vci => Some(&schedule::VIETNAM),
+            Self::Moex => Some(&schedule::MOEX),
+            _ => None,
+        }
+    }
+
+    /// How much of a week the market `symbol` names trades, shown on `grid`: its exchange's
+    /// hours where it keeps its own, else the grid's.
+    pub fn open_week(self, symbol: &str, grid: Grid) -> OpenWeek {
+        let (held, name) = self.hours_market(symbol);
+        if held != self {
+            return held.open_week(&name, grid);
+        }
+        if let Some(schedule) = self.schedule(symbol) {
+            return schedule.open_week();
+        }
+        // A currency market quoted on the UTC grid still rests at the weekend.
+        let resting =
+            grid == Grid::Utc && (self.is_forex() || self.is_shutting_biquote_market(symbol));
+        let grid = if resting { Grid::WeekdayUtc } else { grid };
+        OpenWeek {
+            ms: grid.open_week_ms(),
+            days: grid.open_days(),
         }
     }
 

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "Moscow Exchange quotes, which arrive 15 minutes late, no longer read Market closed while the last prices of a session are still coming in.",
+      "de": "Kurse der Moskauer Börse, die 15 Minuten verzögert eintreffen, zeigen nicht mehr „Markt geschlossen“, solange die letzten Preise einer Sitzung noch eingehen.",
+      "es": "Las cotizaciones de la Bolsa de Moscú, que llegan con 15 minutos de retraso, ya no indican Mercado cerrado mientras aún llegan los últimos precios de una sesión.",
+      "hi": "मॉस्को एक्सचेंज के भाव, जो 15 मिनट देर से आते हैं, अब सत्र के आखिरी भाव आते रहने के दौरान मार्केट बंद नहीं दिखाते।",
+      "pl": "Notowania z giełdy w Moskwie, które docierają z 15-minutowym opóźnieniem, nie pokazują już „Rynek zamknięty”, gdy wciąż napływają ostatnie ceny sesji.",
+      "ru": "Котировки Московской биржи, приходящие с задержкой 15 минут, больше не показывают «Рынок закрыт», пока ещё поступают последние цены сессии.",
+      "zh": "延迟 15 分钟送达的莫斯科交易所行情，在某个交易时段的最后价格仍在传入时，不再显示“休市”。",
+      "zh-Hant": "延遲 15 分鐘送達的莫斯科交易所行情，在某個交易時段的最後價格仍在傳入時，不再顯示「休市」。"
+    }
+  }
+]

@@ -27,12 +27,12 @@ fn countdown(left: Duration) -> String {
     format!("{}:{:02}", secs / 60, secs % 60)
 }
 
-fn title(view: &PendingView) -> String {
+pub fn title(view: &PendingView) -> String {
     view.summary.operation.question(&view.client_name)
 }
 
 /// What the dialog says under the title: the target, a consequence, and how long it waits.
-fn message(view: &PendingView, waiting: usize) -> String {
+pub fn message(view: &PendingView, waiting: usize) -> String {
     let mut lines = Vec::new();
     if !view.summary.target.is_empty() {
         lines.push(view.summary.target.clone());
@@ -89,6 +89,7 @@ mod tests {
         PendingView {
             id,
             client_name: "Claude Desktop".into(),
+            in_app: false,
             summary: Summary::new(operation, target).with_note("Its trigger history is kept."),
             expires_in: Duration::from_secs(102),
         }

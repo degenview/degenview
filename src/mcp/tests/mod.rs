@@ -173,6 +173,7 @@ pub struct Harness {
     /// Where this harness's scripts live; removed on drop.
     pub scripts_root: std::path::PathBuf,
     pub shared: Arc<McpShared>,
+    bridge: crate::mcp::bridge::BridgeClient,
     pub port: u16,
     pub added: Arc<Mutex<Vec<(u64, InstrumentId)>>>,
     pub indicators: Arc<Mutex<Vec<IndicatorCall>>>,
@@ -215,7 +216,7 @@ impl Harness {
         let locator_root = scripts_root.clone();
         shared.set_script_locator(Box::new(move || Some(script_store_at(&locator_root))));
         let (bridge, inbox) = bridge::channel(shared.clone(), Arc::new(|| {}));
-        let server = McpServer::start(shared.clone(), bridge, 0).expect("server starts");
+        let server = McpServer::start(shared.clone(), bridge.clone(), 0).expect("server starts");
         let port = match shared.status() {
             crate::mcp::state::McpStatus::Running { port } => port,
             other => panic!("not running: {other:?}"),
@@ -257,12 +258,7 @@ impl Harness {
                         let root = root.clone();
                         let confirmations = confirmations.clone();
                         let client_id = request.client_id.clone();
-                        let name = shared
-                            .clients()
-                            .into_iter()
-                            .find(|client| client.id == client_id)
-                            .map(|client| client.name)
-                            .unwrap_or_default();
+                        let name = shared.client_name(&client_id);
                         let data = shared.data();
                         request.run(&shared, move |command, origin| {
                             // The same gate the app runs, with a stand-in description.
@@ -298,6 +294,7 @@ impl Harness {
         Self {
             scripts_root,
             shared,
+            bridge,
             port,
             added,
             indicators,
@@ -308,6 +305,19 @@ impl Harness {
             confirmations,
             app: Some(app),
         }
+    }
+
+    /// Opens a session of the assistant built into the app, as the app would.
+    pub fn in_app(&self, mode: crate::model::mcp::InAppMode) -> crate::mcp::inapp::Session {
+        crate::mcp::inapp::Session::open(
+            self.shared.clone(),
+            self.bridge.clone(),
+            mode,
+            Some(Arc::new(crate::host::mcp::confirmation::HostApprovals(
+                self.confirmations.clone(),
+            ))),
+        )
+        .expect("session opens")
     }
 
     /// The questions the stub app has open; a test answers them as the user would.
@@ -834,6 +844,13 @@ fn stub_app(
                     None,
                 ),
             }?;
+            Ok(McpReply::PineEdit(Box::new(result)))
+        }
+        McpCommand::Pine(PineCommand::CreateScript { name, kind, source }) => {
+            stub.pine_calls.lock().unwrap().push("create".into());
+            let mut store = script_store_at(scripts_root);
+            let result =
+                crate::mcp::pine::create_script(&mut store, &name, kind, source.as_deref())?;
             Ok(McpReply::PineEdit(Box::new(result)))
         }
         McpCommand::Pine(PineCommand::AddInstance { script, .. }) => {
@@ -1618,7 +1635,7 @@ fn every_routed_tool_has_a_permission_and_an_unmapped_name_is_not_run() {
 #[test]
 fn the_tool_list_and_its_permissions_are_pinned() {
     use crate::mcp::tools::{DegenViewMcp, required_permission};
-    const TOOLS: [(&str, &str); 67] = [
+    const TOOLS: [(&str, &str); 68] = [
         ("degenview_add_chart", "charts.create"),
         ("degenview_add_data_observations", "data_sources.ingest"),
         ("degenview_add_drawings", "drawings.write"),
@@ -1631,6 +1648,7 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_close_paper_positions", "paper.positions.close"),
         ("degenview_compile_pine_script", "pine.diagnostics.read"),
         ("degenview_control_replay", "charts.replay.write"),
+        ("degenview_create_pine_script", "pine.scripts.create"),
         ("degenview_create_price_alert", "alerts.create"),
         ("degenview_create_watchlist", "watchlists.write"),
         ("degenview_delete_drawings", "drawings.delete"),
@@ -4156,10 +4174,13 @@ fn a_symbol_may_be_as_long_as_a_formula() {
 mod audit;
 mod chart_control;
 mod confirmation;
+mod create_script;
 mod data;
+mod doji_tools;
 mod drawing_tools;
 mod fundamentals;
 mod hardening;
+mod in_app;
 mod indicator;
 mod market;
 mod paper;
@@ -4168,3 +4189,4 @@ mod replay;
 mod session_stats;
 mod snapshot;
 mod tls;
+mod tool_proxy;

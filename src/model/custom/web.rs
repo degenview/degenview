@@ -6,7 +6,7 @@ use degenview_data::database::{DatabaseError, DatabaseSettings};
 use degenview_data::decode::Format;
 use degenview_data::rest::{Auth, MIN_EVERY_SECS, Method, Pagination, RestError, RestSettings};
 use degenview_data::source::Connector;
-use degenview_data::stream::{Backfill, SECRET, StreamSettings};
+use degenview_data::stream::{Backfill, DEFAULT_HEARTBEAT_SECS, Heartbeat, SECRET, StreamSettings};
 use degenview_data::time::{TimeFormat, TimeReader};
 use std::fmt;
 
@@ -134,6 +134,8 @@ pub enum FormProblem {
     AuthName,
     /// The seconds of silence are not a number.
     Silence,
+    /// The seconds between heartbeats are not a number.
+    HeartbeatEvery,
     /// The key goes in a message, and no message says where.
     SecretPlace,
     /// What the history request refuses.
@@ -181,7 +183,7 @@ impl Asked {
                         ..(**typed).clone()
                     } == StreamSettings {
                         backfill: None,
-                        ..stream.clone()
+                        ..(**stream).clone()
                     }
             }
             _ => false,
@@ -201,6 +203,9 @@ pub struct StreamForm {
     /// What a setup says about the history request besides its address.
     history_kept: RestSettings,
     pub silence_secs: String,
+    /// A message to send every so often; empty for none.
+    pub heartbeat: String,
+    pub heartbeat_secs: String,
 }
 
 impl Default for StreamForm {
@@ -215,6 +220,8 @@ impl Default for StreamForm {
                 ..RestSettings::default()
             },
             silence_secs: "60".to_owned(),
+            heartbeat: String::new(),
+            heartbeat_secs: DEFAULT_HEARTBEAT_SECS.to_string(),
         }
     }
 }
@@ -305,6 +312,15 @@ impl WebForm {
             rows: settings.rows.clone(),
             sequence: settings.sequence.clone(),
             silence_secs: settings.silence_secs.to_string(),
+            heartbeat: settings
+                .heartbeat
+                .as_ref()
+                .map(|heartbeat| heartbeat.message.clone())
+                .unwrap_or_default(),
+            heartbeat_secs: settings.heartbeat.as_ref().map_or_else(
+                || DEFAULT_HEARTBEAT_SECS.to_string(),
+                |heartbeat| heartbeat.every_secs.to_string(),
+            ),
             ..StreamForm::default()
         };
         let mut from = String::new();
@@ -520,6 +536,17 @@ impl WebForm {
             rows: pointer(&stream.rows)?,
             sequence: pointer(&stream.sequence)?,
             backfill: None,
+            heartbeat: match stream.heartbeat.trim() {
+                "" => None,
+                message => Some(Heartbeat {
+                    message: message.to_owned(),
+                    every_secs: stream
+                        .heartbeat_secs
+                        .trim()
+                        .parse()
+                        .map_err(|_| FormProblem::HeartbeatEvery)?,
+                }),
+            },
             silence_secs: stream
                 .silence_secs
                 .trim()
@@ -647,6 +674,47 @@ mod tests {
 
         form.auth = AuthKind::Message;
         assert_eq!(form.settings(), Err(FormProblem::SecretPlace));
+    }
+
+    #[test]
+    fn a_heartbeat_is_typed_as_a_message_and_seconds_and_read_back() {
+        let mut form = WebForm {
+            url: "wss://api.test/ws".to_owned(),
+            ..WebForm::for_stream()
+        };
+        let Ok(Asked::Stream(settings)) = form.settings() else {
+            panic!("{:?}", form.settings());
+        };
+        assert_eq!(settings.heartbeat, None, "none unless a message is typed");
+
+        let stream = form.stream.as_mut().unwrap();
+        stream.heartbeat = " {\"type\":\"KEEPALIVE\"} ".to_owned();
+        let Ok(Asked::Stream(settings)) = form.settings() else {
+            panic!("{:?}", form.settings());
+        };
+        assert_eq!(
+            settings.heartbeat,
+            Some(Heartbeat {
+                message: r#"{"type":"KEEPALIVE"}"#.to_owned(),
+                every_secs: DEFAULT_HEARTBEAT_SECS,
+            })
+        );
+        let read = WebForm::of_stream(&settings);
+        assert_eq!(read.settings(), Ok(Asked::Stream(settings)));
+
+        let stream = form.stream.as_mut().unwrap();
+        stream.heartbeat_secs = "often".to_owned();
+        assert_eq!(form.settings(), Err(FormProblem::HeartbeatEvery));
+        form.stream.as_mut().unwrap().heartbeat_secs = "0".to_owned();
+        assert_eq!(
+            form.settings(),
+            Err(FormProblem::Request(RestError::Heartbeat))
+        );
+        // Seconds nobody typed do not matter while there is no message.
+        let stream = form.stream.as_mut().unwrap();
+        stream.heartbeat.clear();
+        stream.heartbeat_secs = "often".to_owned();
+        assert!(matches!(form.settings(), Ok(Asked::Stream(_))));
     }
 
     #[test]

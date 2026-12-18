@@ -80,7 +80,7 @@ fn a_removed_source_takes_its_secret_with_it_whatever_kind_it_is() {
         (
             "catalog-stream",
             Connector::Stream {
-                stream,
+                stream: Box::new(stream),
                 format: format.clone(),
             },
         ),
