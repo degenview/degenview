@@ -138,7 +138,9 @@ equal. `cargo test -p degenview --lib mcp::tests::tool_proxy::live -- --ignored`
 ## Files and Pine version
 
 **Reading files.** Doji has no tool that reads the disk: a file reaches it only because the user chose it,
-with the paperclip in the box (`file_dialog::choose_any`) or by dropping it on the window. Chosen files are
+with the paperclip in the box (`file_dialog::choose_any`) or by dropping it on the window. A drag sends no pointer
+events, so where a drop lands is read from the desktop's cursor (`drag_point`), and what Doji takes leaves the
+frame's input so the chart does not read it as a picture. Chosen files are
 `chat::Attachment`s: UTF-8 text only (no zero byte), at most 200 KB each, 5 per message and 500 KB together
 (`MAX_FILE_BYTES`, `MAX_FILES`, `MAX_FILES_BYTES`); size is checked from the metadata before a byte is read,
 folders and binaries are refused with a line under the pills. They go out with the message as

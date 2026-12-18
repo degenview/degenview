@@ -24,7 +24,7 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::mcp::confirmation::Answer;
 use crate::ui::{kit, theme};
 use eframe::egui::{
-    self, Context, CursorIcon, Id, Order, Rect, Sense, Stroke, Ui, UiBuilder, vec2,
+    self, Context, CursorIcon, Id, Order, Pos2, Rect, Sense, Stroke, Ui, UiBuilder, vec2,
 };
 use placement::Handle;
 
@@ -261,29 +261,64 @@ fn chat(
     composer::show(&mut footer_ui, host, state, output);
 }
 
-/// Files dropped on the window are attached; a drag over it says so.
+/// Files dropped on the window are attached; a drag over it says so. What is dropped on Doji is
+/// Doji's alone: it is taken out of the frame's input, or the chart behind would read it as a
+/// picture.
 fn take_drops(ui: &mut Ui, full: Rect, host: &mut DojiHost) {
-    if host.is_running() {
+    let hovering = ui.input(|input| !input.raw.hovered_files.is_empty());
+    if !hovering && ui.input(|input| input.raw.dropped_files.is_empty()) {
         return;
     }
-    let over = ui
-        .input(|input| input.pointer.latest_pos())
-        .is_some_and(|at| full.contains(at));
-    if over && ui.input(|input| !input.raw.hovered_files.is_empty()) {
-        ui.painter().rect_stroke(
-            full.shrink(4.0),
-            12.0,
-            Stroke::new(1.5, theme::text_secondary()),
-            egui::StrokeKind::Inside,
-        );
+    let ctx = ui.ctx().clone();
+    let over = drag_point(
+        ctx.input(|input| input.viewport().inner_rect),
+        desktop_cursor(&ctx),
+        ctx.input(|input| input.pointer.latest_pos()),
+    )
+    .is_some_and(|at| full.contains(at));
+    if hovering {
+        // A drag sends no pointer events, so frames are asked for to follow it.
+        ctx.request_repaint();
+        if over && !host.is_running() {
+            ui.painter().rect_stroke(
+                full.shrink(4.0),
+                12.0,
+                Stroke::new(1.5, theme::text_secondary()),
+                egui::StrokeKind::Inside,
+            );
+        }
     }
     if !over {
         return;
     }
-    let dropped = ui.input(|input| input.raw.dropped_files.clone());
+    let dropped = ctx.input_mut(|input| std::mem::take(&mut input.raw.dropped_files));
+    if host.is_running() {
+        return;
+    }
     for file in dropped {
         host.attach_path(file.path());
     }
+}
+
+/// The desktop's cursor in egui's points, where the platform tells it.
+fn desktop_cursor(ctx: &Context) -> Option<Pos2> {
+    let cursor = crate::native_bridge::global_cursor(ctx.pixels_per_point())?;
+    // macOS answers in its own points, which egui's zoom divides.
+    Some(if cfg!(target_os = "macos") {
+        (cursor.to_vec2() / ctx.zoom_factor()).to_pos2()
+    } else {
+        cursor
+    })
+}
+
+/// Where a dragged file is, in the window's own points. The window system reports no pointer
+/// during a drag, and the last one it reported had already left the window, so the desktop's
+/// cursor is used; egui's pointer is what is left where that is not told.
+fn drag_point(inner: Option<Rect>, cursor: Option<Pos2>, pointer: Option<Pos2>) -> Option<Pos2> {
+    inner
+        .zip(cursor)
+        .map(|(inner, cursor)| cursor - inner.min.to_vec2())
+        .or(pointer)
 }
 
 /// The eight strips along the edges and corners that resize the window.

@@ -723,6 +723,42 @@ fn a_file_dropped_on_the_window_is_attached_and_one_dropped_elsewhere_is_not() {
     assert_eq!(f.host.attachments()[0].name, "dropped.txt");
 }
 
+/// The chart behind reads whatever is dropped as a picture, so what Doji takes must be gone.
+#[test]
+fn what_is_dropped_on_the_window_is_not_left_for_the_chart() {
+    let mut f = fixture();
+    let mut screen = Screen::new(SCREEN);
+    settle(&mut screen, &mut f);
+    let file: egui::DroppedFileHandle = Arc::new(Dropped(temp_file("mine.txt", b"hello")));
+    let at = placement::rect(area(), &f.host.window()).center();
+    let mut left = None;
+    let _ = screen.run(vec![egui::Event::PointerMoved(at)], |ui| {
+        ui.ctx()
+            .input_mut(|input| input.raw.dropped_files = vec![file.clone()]);
+        show(ui.ctx(), &mut f.host, &mut f.state, area(), &[]);
+        left = Some(ui.input(|input| input.raw.dropped_files.len()));
+    });
+    assert_eq!(left, Some(0));
+}
+
+/// During a file drag the window system reports no pointer, so the desktop's cursor decides.
+#[test]
+fn a_dragged_file_is_where_the_desktop_cursor_is() {
+    let inner = Rect::from_min_size(pos2(100.0, 50.0), vec2(800.0, 600.0));
+    let cursor = Some(pos2(400.0, 300.0));
+    assert_eq!(
+        drag_point(Some(inner), cursor, None),
+        Some(pos2(300.0, 250.0))
+    );
+    let stale = Some(pos2(5.0, 5.0));
+    assert_eq!(
+        drag_point(Some(inner), cursor, stale),
+        Some(pos2(300.0, 250.0))
+    );
+    assert_eq!(drag_point(None, cursor, stale), stale);
+    assert_eq!(drag_point(Some(inner), None, None), None);
+}
+
 /// The pictures of the window, for the gallery:
 /// `DEGENVIEW_GALLERY_DIR=<dir> cargo test -p degenview --lib doji_window_gallery -- --ignored`.
 #[test]
