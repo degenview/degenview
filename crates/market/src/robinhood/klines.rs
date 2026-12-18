@@ -1,14 +1,18 @@
 //! Robinhood candles. `historicals/{pair}/?interval=…&span=…&bounds=24_7` answers
-//! `{"data_points":[{"begins_at","open_price","close_price","high_price","low_price",…}]}`, oldest
-//! first, prices as strings and volume always 0.
+//! `{"data_points":[{"begins_at","open_price","close_price","high_price","low_price",
+//! "interpolated",…}]}`, oldest first, prices as strings and volume always 0.
 //!
-//! Two things differ from an exchange's candle endpoint (measured 2026-12-18):
+//! Three things differ from an exchange's candle endpoint (measured 2026-12-18):
 //!
-//! * A request takes a span, not a count or a cursor. Each interval has a few spans, and the
-//!   longest is all the history there is: a day of minutes, a week of 5 minutes, a month of 30
-//!   minutes, three months of hours, five years of days.
+//! * A request takes no count or cursor. It takes a span the app offers (`day`, `week`…), which
+//!   reaches back a fixed short time, or `span=all` with `start` and `end`, which answers any
+//!   window of at most 500 candles. History is paged with the second. What is kept differs by
+//!   length: a month of minutes, a year of 5-minute, 30-minute and hour candles, and days back to
+//!   2018.
+//! * Rows marked `interpolated` are filler (a flat price where it has nothing, also in the
+//!   future), not candles.
 //! * **Only finished candles are answered.** The forming one is folded from the rows of a finer
-//!   interval, so a page is two requests: the history, and the finer rows that end it.
+//!   interval, taken from that interval's short span.
 
 use super::{BASE_URL, Robinhood, code};
 use crate::error::{ErrorKind, ProviderError, Statuses};
@@ -16,19 +20,19 @@ use crate::kline_endpoint::{self, KlineEndpoint};
 use crate::paging::{HistoryStart, Paging};
 use crate::ports::http::{Request, Retry};
 use crate::venue::candles::{CandleRequest, CandleSource};
-use degenview_market_core::calendar::parse_iso8601;
+use degenview_market_core::calendar::{iso8601, parse_iso8601};
 use degenview_market_core::market::bucket::{FoldPlan, next_bucket_start_ms};
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
 use serde_json::Value;
 use std::time::Duration;
 
-/// One page is all of a window: the longest holds 2,016 rows, and what a shorter page than asked
-/// ends is what can be read, not the market's history.
+/// A page is a window of time, at most 500 candles long. One request reaches `max_candles` of
+/// them, older ones are asked for as a chart scrolls back.
 const PAGING: Paging = Paging {
-    page: 3_000,
-    max_candles: 3_000,
-    pause: Duration::ZERO,
-    history_start: HistoryStart::Rolling,
+    page: 500,
+    max_candles: 20_000,
+    pause: Duration::from_millis(100),
+    history_start: HistoryStart::RollingWindow,
 };
 
 /// What the statuses of a candle request mean: it names its market.
@@ -53,8 +57,8 @@ struct Tail {
 /// How one of Robinhood's candle lengths is read.
 struct Windows {
     interval: &'static str,
-    /// The spans it takes with the candles each holds, shortest first.
-    spans: &'static [(&'static str, usize)],
+    /// How far back its candles are kept; `None` where they reach the start of the market.
+    kept_ms: Option<i64>,
     tail: Tail,
 }
 
@@ -71,10 +75,11 @@ fn minutes_of_a_day(holds: usize) -> Tail {
 
 impl Windows {
     fn of(base: Timeframe) -> Option<Self> {
+        let year = Some(360 * DAY_MS);
         Some(match (base.unit(), base.count()) {
             (TimeUnit::Minute, 1) => Self {
                 interval: "minute",
-                spans: &[("hour", 60), ("day", 1_440)],
+                kept_ms: Some(30 * DAY_MS),
                 tail: Tail {
                     interval: "15second",
                     span: "hour",
@@ -85,49 +90,27 @@ impl Windows {
             },
             (TimeUnit::Minute, 5) => Self {
                 interval: "5minute",
-                spans: &[("day", 288), ("week", 2_016)],
+                kept_ms: year,
                 tail: minutes_of_a_day(287),
             },
             (TimeUnit::Minute, 30) => Self {
                 interval: "30minute",
-                spans: &[("day", 48), ("week", 336), ("month", 1_440)],
+                kept_ms: year,
                 tail: minutes_of_a_day(47),
             },
             (TimeUnit::Hour, 1) => Self {
                 interval: "hour",
-                spans: &[("week", 168), ("month", 720), ("3month", 2_184)],
+                kept_ms: year,
                 tail: minutes_of_a_day(23),
             },
             // A day's minutes hold today and part of yesterday: no request is served by them alone.
             (TimeUnit::Day, 1) => Self {
                 interval: "day",
-                spans: &[
-                    ("week", 7),
-                    ("month", 30),
-                    ("3month", 91),
-                    ("year", 365),
-                    ("5year", 1_826),
-                ],
+                kept_ms: None,
                 tail: minutes_of_a_day(0),
             },
             _ => return None,
         })
-    }
-
-    /// The shortest span that holds `limit` candles and the one the fold may cut off; the longest
-    /// for older candles than the newest, or for more than any holds.
-    fn span(&self, limit: usize, before: Option<i64>) -> Option<&'static str> {
-        let fits = before
-            .is_none()
-            .then(|| self.spans.iter().find(|(_, rows)| *rows > limit))
-            .flatten();
-        fits.or(self.spans.last()).map(|(span, _)| *span)
-    }
-
-    /// How far back the longest span reaches.
-    fn longest_ms(&self, base: Timeframe) -> Option<i64> {
-        let (_, rows) = self.spans.last()?;
-        Some(next_bucket_start_ms(base, 0) * i64::try_from(*rows).ok()?)
     }
 }
 
@@ -138,7 +121,7 @@ impl CandleSource for Robinhood {
 }
 
 impl Robinhood {
-    /// Every candle of length `length` a window holds, oldest first.
+    /// Every candle of length `length` that `span` holds, oldest first.
     fn window(
         &self,
         code: &str,
@@ -159,13 +142,14 @@ impl KlineEndpoint for Robinhood {
     const SOURCE: DataSource = DataSource::Robinhood;
     const PAGING: Paging = PAGING;
 
-    /// The longest window is a known stretch of time, so rows that begin well inside it began with
-    /// the market. A twentieth of it is left for a window that runs a little short.
+    /// Candles are kept for a known stretch of time, so rows that begin well inside it began with
+    /// the market. A twentieth of it is left for a stretch that runs a little short.
     fn begins_market(&self, base: Timeframe, first_ms: i64) -> bool {
-        let Some(window_ms) = Windows::of(base).and_then(|windows| windows.longest_ms(base)) else {
-            return false;
-        };
-        first_ms > self.clock.now_ms() - window_ms + window_ms / 20
+        Windows::of(base).is_some_and(|windows| {
+            windows
+                .kept_ms
+                .is_none_or(|kept| first_ms > self.clock.now_ms() - kept + kept / 20)
+        })
     }
 
     fn page(
@@ -179,7 +163,8 @@ impl KlineEndpoint for Robinhood {
             .ok_or_else(|| ProviderError::unsupported(DataSource::Robinhood, base))?;
         let code = code(id)?;
         let tail = windows.tail;
-        let reaches = before.is_none_or(|before| before > self.clock.now_ms() - tail.covers_ms);
+        let now = self.clock.now_ms();
+        let reaches = before.is_none_or(|before| before > now - tail.covers_ms);
         let fresh = if reaches {
             let rows = self.window(&code, tail.interval, tail.span, tail.length)?;
             // The window starts inside a candle of the base: that one is not whole.
@@ -189,13 +174,21 @@ impl KlineEndpoint for Robinhood {
         } else {
             Vec::new()
         };
-        let mut candles = if before.is_none() && limit <= tail.holds {
+        let newest = before.is_none_or(|before| before > now);
+        let mut candles = if newest && limit <= tail.holds {
             fresh
         } else {
-            let span = windows
-                .span(limit, before)
-                .ok_or_else(|| ProviderError::unsupported(DataSource::Robinhood, base))?;
-            let mut history = self.window(&code, windows.interval, span, base)?;
+            // The finished candles before the cursor: a window of exactly as many as are wanted.
+            let step = next_bucket_start_ms(base, 0);
+            let end = before.map_or(now, |before| before.min(now));
+            let end = end - end.rem_euclid(step);
+            let count = i64::try_from(limit.min(PAGING.page)).unwrap_or(1);
+            let span = format!(
+                "all&start={}&end={}",
+                iso8601(end - count * step),
+                iso8601(end)
+            );
+            let mut history = self.window(&code, windows.interval, &span, base)?;
             if let Some(first) = fresh.first() {
                 history.retain(|candle| candle.open_time < first.open_time);
             }
@@ -220,6 +213,7 @@ fn parse(body: &str, length: Timeframe) -> Result<Vec<Kline>, ProviderError> {
         .and_then(Value::as_array)
         .ok_or_else(|| malformed("expected data points"))?
         .iter()
+        .filter(|row| row.get("interpolated").and_then(Value::as_bool) != Some(true))
         .map(|row| {
             let text = |key: &str| row.get(key).and_then(Value::as_str);
             let price = |key: &str| {
@@ -348,7 +342,13 @@ mod tests {
         let candles = Robinhood::new(&rig.context())
             .fetch_candles(&CandleRequest::latest(&symbol("btc"), Timeframe::DAY_1, 3))
             .expect("candles");
-        assert_eq!(rig.http.urls(), [url("minute", "day"), url("day", "week")]);
+        assert_eq!(
+            rig.http.urls(),
+            [
+                url("minute", "day"),
+                between("day", today - 3 * DAY_MS, today)
+            ]
+        );
         assert_eq!(
             candles.iter().map(|c| c.open_time).collect::<Vec<_>>(),
             [today - 2 * DAY_MS, today - DAY_MS, today]
@@ -356,8 +356,16 @@ mod tests {
         assert_eq!((candles[2].open, candles[2].close), (40.0, 42.0));
     }
 
+    /// The request for the candles that open in `[start, end)`.
+    fn between(interval: &str, start: i64, end: i64) -> String {
+        url(
+            interval,
+            &format!("all&start={}&end={}", iso8601(start), iso8601(end)),
+        )
+    }
+
     #[test]
-    fn older_candles_come_from_the_longest_window_and_end_there() {
+    fn older_candles_are_asked_for_by_their_window() {
         let rig = Rig::new();
         let end = Rig::NOON - 30 * DAY_MS;
         rig.http.on(
@@ -370,11 +378,12 @@ mod tests {
                 Timeframe::HOUR_1,
                 0,
                 end,
-                500,
+                600,
             ))
             .expect("candles");
-        // Before the minutes' window, so they are not asked for.
-        assert_eq!(rig.http.urls(), [url("hour", "3month")]);
+        // Before the minutes' window, so they are not asked for. A page is 500 candles at most,
+        // and rows that start long after the window does end the history.
+        assert_eq!(rig.http.urls(), [between("hour", end - 500 * HOUR_MS, end)]);
         assert_eq!(
             candles.len(),
             3,
@@ -383,10 +392,53 @@ mod tests {
     }
 
     #[test]
+    fn a_long_history_is_paged_back_window_by_window() {
+        let rig = Rig::new();
+        let end = Rig::NOON - 60 * DAY_MS;
+        let older = end - 500 * HOUR_MS;
+        rig.http.on(
+            &format!("end={}", iso8601(end)),
+            &rows(older, HOUR_MS, &[7.0; 500]),
+        );
+        rig.http.on(
+            &format!("end={}", iso8601(older)),
+            &rows(older - 100 * HOUR_MS, HOUR_MS, &[5.0; 100]),
+        );
+        let candles = Robinhood::new(&rig.context())
+            .fetch_candles(&CandleRequest::between(
+                &symbol("BTC-USD"),
+                Timeframe::HOUR_1,
+                0,
+                end,
+                600,
+            ))
+            .expect("candles");
+        assert_eq!(
+            rig.http.urls(),
+            [
+                between("hour", older, end),
+                between("hour", older - 100 * HOUR_MS, older)
+            ]
+        );
+        assert_eq!(candles.len(), 600);
+    }
+
+    #[test]
+    fn filler_rows_are_not_candles() {
+        let body = r#"{"data_points":[
+            {"begins_at":"2026-06-01T00:00:00Z","open_price":"1","close_price":"1",
+             "high_price":"1","low_price":"1","interpolated":true},
+            {"begins_at":"2026-06-01T01:00:00Z","open_price":"2","close_price":"2",
+             "high_price":"2","low_price":"2","interpolated":false}]}"#;
+        let candles = parse(body, Timeframe::HOUR_1).expect("candles");
+        assert_eq!(candles.iter().map(|c| c.open).collect::<Vec<_>>(), [2.0]);
+    }
+
+    #[test]
     fn a_market_listed_inside_one_month_shows_that_month() {
         let rig = Rig::new();
         let today = Rig::NOON - Rig::NOON.rem_euclid(DAY_MS);
-        // Rows from two days ago: the market is new, not cut off by the five year window.
+        // Rows from two days ago: the market is new.
         rig.http.on(
             "interval=day",
             &rows(today - 2 * DAY_MS, DAY_MS, &[10.0, 20.0]),

@@ -1316,6 +1316,30 @@ fn live_robinhood_serves_candles_pairs_and_prices() {
         assert_eq!(tail.len(), TAIL_LIMIT as usize, "{native}");
         println!("{native:>4} {newest:?}");
     }
+    // History paged back window by window, far past what the app's own spans hold.
+    const DAY_MS: i64 = 86_400_000;
+    for (native, days_ago) in [
+        ("1m", 20),
+        ("5m", 300),
+        ("30m", 250),
+        ("1h", 250),
+        ("1D", 2_000),
+    ] {
+        let native = Timeframe::parse(native).unwrap();
+        let end = crate::clock::now_ms() - days_ago * DAY_MS;
+        let older = robinhood
+            .fetch_candles(&CandleRequest::between(&btc, native, 0, end, 1_200))
+            .expect("older candles");
+        assert!(older.len() > 500, "{native}: {} candles", older.len());
+        assert!(older.last().unwrap().open_time < end, "{native}");
+        assert!(
+            older
+                .windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time),
+            "{native}"
+        );
+        println!("{native:>4} {} older from {:?}", older.len(), older[0]);
+    }
     let unknown = robinhood
         .fetch_candles(&CandleRequest::latest(
             &symbol(source, "NOPE-USD"),
