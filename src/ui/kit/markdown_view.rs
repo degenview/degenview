@@ -579,36 +579,66 @@ pub fn show(ui: &mut Ui, id: Id, blocks: &[Block]) {
     }
 }
 
-/// The widest a table's cell gets before its text wraps.
-const CELL_WIDTH: f32 = 220.0;
+/// The narrowest a table's wrapped column gets; past that the table is scrolled sideways.
+const CELL_MIN_WIDTH: f32 = 72.0;
+const CELL_SPACING: f32 = 16.0;
 
-/// A table in a hairline frame, scrolled sideways when it is wider than the reply.
+/// The widths of a table's columns in `room`: their own where those fit, else the widest give
+/// way first, none below [`CELL_MIN_WIDTH`].
+fn column_widths(natural: &[f32], room: f32) -> Vec<f32> {
+    let mut sorted = natural.to_vec();
+    sorted.sort_by(f32::total_cmp);
+    let mut left = room;
+    let mut cap = f32::INFINITY;
+    for (index, width) in sorted.iter().enumerate() {
+        let share = left / (sorted.len() - index) as f32;
+        if *width > share {
+            cap = share.max(CELL_MIN_WIDTH);
+            break;
+        }
+        left -= width;
+    }
+    natural.iter().map(|width| width.min(cap)).collect()
+}
+
+/// A table in a hairline frame. Cells wrap to fit the reply; a table with too many columns for
+/// that is scrolled sideways.
 fn table(ui: &mut Ui, id: Id, header: &[Vec<Span>], rows: &[Vec<Vec<Span>>]) {
     egui::Frame::new()
         .stroke(Stroke::new(1.0, kit::hairline()))
         .corner_radius(8.0)
         .inner_margin(Margin::symmetric(10, 6))
         .show(ui, |ui| {
+            // Laid out here, not by the label: a grid tells its labels never to wrap.
+            let cell = |ui: &Ui, spans: &[Span], bold: bool, wrap: f32| {
+                let mut spans = spans.to_vec();
+                for span in &mut spans {
+                    span.style.bold |= bold;
+                }
+                let job = job(&spans, BODY_SIZE, theme::text_primary(), wrap);
+                ui.fonts_mut(|fonts| fonts.layout_job(job))
+            };
+            let lines = || {
+                std::iter::once((header, true))
+                    .chain(rows.iter().map(|row| (row.as_slice(), false)))
+            };
+            let mut natural = vec![0.0_f32; header.len()];
+            for (row, bold) in lines() {
+                for (widest, spans) in natural.iter_mut().zip(row) {
+                    *widest = widest.max(cell(ui, spans, bold, f32::INFINITY).size().x);
+                }
+            }
+            let gaps = CELL_SPACING * header.len().saturating_sub(1) as f32;
+            let widths = column_widths(&natural, ui.available_width() - gaps);
             egui::ScrollArea::horizontal().id_salt(id).show(ui, |ui| {
                 egui::Grid::new(id.with("grid"))
                     .num_columns(header.len())
-                    .spacing(egui::vec2(16.0, 6.0))
+                    .spacing(egui::vec2(CELL_SPACING, 6.0))
                     .show(ui, |ui| {
-                        let cell = |ui: &mut Ui, spans: &[Span], bold: bool| {
-                            let mut spans = spans.to_vec();
-                            for span in &mut spans {
-                                span.style.bold |= bold;
-                            }
-                            let job = job(&spans, BODY_SIZE, theme::text_primary(), CELL_WIDTH);
-                            ui.add(egui::Label::new(job).selectable(true));
-                        };
-                        for spans in header {
-                            cell(ui, spans, true);
-                        }
-                        ui.end_row();
-                        for row in rows {
-                            for spans in row {
-                                cell(ui, spans, false);
+                        for (row, bold) in lines() {
+                            for (width, spans) in widths.iter().zip(row) {
+                                let galley = cell(ui, spans, bold, *width);
+                                ui.add(egui::Label::new(galley).selectable(true));
                             }
                             ui.end_row();
                         }
@@ -723,6 +753,40 @@ fn code_block(ui: &mut Ui, id: Id, lang: &str, text: &str, closed: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::render_tests::Screen;
+
+    #[test]
+    fn a_tables_widest_columns_give_way_to_fit() {
+        assert_eq!(column_widths(&[100.0, 150.0], 300.0), [100.0, 150.0]);
+        assert_eq!(column_widths(&[100.0, 500.0], 300.0), [100.0, 200.0]);
+        assert_eq!(column_widths(&[400.0, 500.0], 300.0), [150.0, 150.0]);
+        assert_eq!(column_widths(&[400.0; 6], 300.0), [CELL_MIN_WIDTH; 6]);
+    }
+
+    #[test]
+    fn long_table_cells_wrap_inside_a_narrow_reply() {
+        let blocks = parse(
+            "| What | Summary |\n|---|---|\n| Trend | Bearish: lower highs and lower lows \
+             despite a small bounce over the last few sessions of the month |",
+        );
+        let mut screen = Screen::new(egui::vec2(320.0, 400.0));
+        let mut out = None;
+        for _ in 0..3 {
+            out = Some(screen.run(Vec::new(), |ui| show(ui, Id::unique("table"), &blocks)));
+        }
+        let mut wrapped = false;
+        for clipped in &out.expect("three frames ran").shapes {
+            if let egui::Shape::Text(text) = &clipped.shape {
+                assert!(
+                    text.pos.x + text.galley.size().x <= 320.0,
+                    "cut off: {}",
+                    text.galley.text()
+                );
+                wrapped |= text.galley.rows.len() > 2;
+            }
+        }
+        assert!(wrapped);
+    }
 
     fn plain(text: &str) -> String {
         plain_text(&inline(text))
