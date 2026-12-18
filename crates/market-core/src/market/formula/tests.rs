@@ -112,6 +112,16 @@ fn the_usual_order_of_operations() {
 }
 
 #[test]
+fn sums_and_differences_carry_no_float_noise() {
+    let spread = formula("BTC-ETH");
+    assert_eq!(spread.value(&[80_000.1, 35_720.4]), 44_279.7);
+    // The noise of the large prices, far above the difference's own last digit.
+    assert_eq!(spread.value(&[64_123.45, 64_100.01]), 23.44);
+    assert_eq!(formula("BTC+ETH").value(&[0.1, 0.2]), 0.3);
+    assert_eq!(spread.value(&[0.000_000_03, 0.000_000_01]), 0.000_000_02);
+}
+
+#[test]
 fn what_is_refused() {
     use FormulaError::*;
     let error = |text: &str| parse(text, US).unwrap_err();
