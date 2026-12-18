@@ -46,11 +46,22 @@ impl Changed {
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         // First, so that nothing is still writing a series about to be cleared.
-        match &self.saved {
-            Some(saved) => super::supervisor().apply_saved(saved, &self.sources, &self.series),
-            None => super::supervisor().apply(&self.sources, &self.series),
+        #[cfg(not(test))]
+        {
+            match &self.saved {
+                Some(saved) => super::supervisor().apply_saved(saved, &self.sources, &self.series),
+                None => super::supervisor().apply(&self.sources, &self.series),
+            }
+            super::set_definitions(self.series);
         }
-        super::set_definitions(self.series);
+        // The supervisor and the list of series are one for the process, while every test has a
+        // store of its own: replacing them would take away the other tests' series. A test adds
+        // its series and takes away those it dropped, and nothing is connected.
+        #[cfg(test)]
+        {
+            let _ = (&self.saved, &self.sources);
+            super::change_for_test(self.series, &self.dropped);
+        }
         if !self.dropped.is_empty() {
             let observations = super::library().observations()?;
             for code in &self.dropped {

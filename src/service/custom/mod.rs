@@ -71,6 +71,18 @@ pub fn set_definitions(definitions: Vec<SymbolDefinition>) {
     }
 }
 
+/// What a change to one store comes to in the list every test of the process shares: its series
+/// are added or replaced, and those it dropped are taken away.
+#[cfg(test)]
+pub fn change_for_test(series: Vec<SymbolDefinition>, dropped: &[degenview_data_core::SymbolCode]) {
+    series.into_iter().for_each(add_for_test);
+    let library = library();
+    let mut definitions = lock(&library.definitions);
+    let mut all = definitions.to_vec();
+    all.retain(|held| !dropped.contains(&held.code));
+    *definitions = all.into();
+}
+
 /// One more series, for a test: the list is shared by every test of the process, so a test adds
 /// codes of its own and replaces nothing.
 #[cfg(test)]
