@@ -5,8 +5,8 @@
 use super::{compile_source, count, find_script, real_draft, store_error};
 use crate::mcp::bridge::McpError;
 use crate::mcp::types::{EditAction, EditStatus, PineEditResult};
-use crate::model::pine::script::{LocalScript, ScriptDraft};
-use crate::store::scripts::{ScriptStore, ScriptStoreError, hash_source};
+use crate::model::pine::script::{LocalScript, ScriptDraft, ScriptType};
+use crate::store::scripts::{ScriptStore, ScriptStoreError, declared_type, hash_source};
 use degenview_pine::syntax::token::DiagnosticSeverity;
 
 fn changed_on_disk() -> McpError {
@@ -105,6 +105,45 @@ fn edit_result(
         compile: None,
         compile_warning: None,
     }
+}
+
+/// Adds a script to the library: a new file, so nothing existing is touched and a name already in
+/// use is a `CONFLICT`. With `source` it is saved as it is (a script may be saved with errors, as
+/// the editor allows) and is whatever its own declaration says; without, it starts from the
+/// template of `kind`. The name is made into a valid file name, as the editor does.
+pub fn create_script(
+    store: &mut ScriptStore,
+    name: &str,
+    kind: ScriptType,
+    source: Option<&str>,
+) -> Result<PineEditResult, McpError> {
+    if let Some(source) = source {
+        check_edit_source(source)?;
+    }
+    let script_type = source.map_or(kind, declared_type);
+    let script = store
+        .create(name, script_type, source, false)
+        .map_err(|error| match error {
+            ScriptStoreError::NameConflict => McpError::Conflict(
+                "A script with that name already exists. Choose another name, or change that script with degenview_update_pine_script".into(),
+            ),
+            ScriptStoreError::Name(_) | ScriptStoreError::OutsideLibrary => {
+                McpError::InvalidArgument(
+                    "name must contain something usable as a file name".into(),
+                )
+            }
+            other => store_error(other),
+        })?;
+    let revision = hash_source(&script.source);
+    Ok(edit_result(
+        &script,
+        EditAction::Create,
+        EditStatus::Created,
+        String::new(),
+        revision,
+        script.latest_revision_id.clone(),
+        false,
+    ))
 }
 
 /// Writes `source` as the script's draft. The saved source, chart-applied scripts and alert

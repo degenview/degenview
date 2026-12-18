@@ -21,8 +21,11 @@ use eframe::egui::{
     self, Color32, Id, Rect, Response, Sense, Shadow, Stroke, StrokeKind, Ui, Vec2, pos2, vec2,
 };
 
-/// The width of the card's content; the card adds its margin.
+/// The width of the card's content; the card adds its margin. A window too small for it gets a
+/// narrower card ([`width_in`]).
 pub const WIDTH: f32 = 400.0;
+/// What stays clear of the window's sides around a narrowed card.
+const EDGE: f32 = 8.0;
 const MARGIN: i8 = 24;
 const BADGE: f32 = 40.0;
 /// Between the badge and the text.
@@ -99,6 +102,11 @@ enum Kind {
     Destructive,
 }
 
+/// [`WIDTH`], or what the window has room for.
+fn width_in(ctx: &egui::Context) -> f32 {
+    WIDTH.min(ctx.content_rect().width() - (f32::from(MARGIN) + EDGE) * 2.0)
+}
+
 /// Draws `spec` over a dimmed backdrop until it returns an outcome. `body` draws under the message
 /// (a list, a field) and may be empty.
 pub fn show(
@@ -119,6 +127,7 @@ pub fn show(
     let ring = kit::focus::start_on(ctx, id, first.filter(|_| !spec.focus_body));
 
     let mut outcome = None;
+    let width = width_in(ctx);
     let modal = egui::Modal::new(id)
         .backdrop_color(Color32::from_black_alpha(110))
         .frame(
@@ -135,7 +144,7 @@ pub fn show(
                 }),
         )
         .show(ctx, |ui| {
-            ui.set_width(WIDTH);
+            ui.set_width(width);
             ui.spacing_mut().item_spacing = Vec2::ZERO;
             let origin = ui.cursor().min;
 
@@ -152,7 +161,7 @@ pub fn show(
                 );
                 ui.vertical(|ui| {
                     // Room left of the close button, so a long title never runs under it.
-                    ui.set_width(WIDTH - BADGE - GAP - CLOSE);
+                    ui.set_width(width - BADGE - GAP - CLOSE);
                     ui.spacing_mut().item_spacing = Vec2::ZERO;
                     ui.add(
                         egui::Label::new(kit::text(
@@ -182,7 +191,7 @@ pub fn show(
             // In the corner, a little into the margin so it sits near the edge as a close button
             // does; the title's line is its centre.
             let close = Rect::from_min_size(
-                pos2(origin.x + WIDTH - CLOSE + 10.0, origin.y - 12.0),
+                pos2(origin.x + width - CLOSE + 10.0, origin.y - 12.0),
                 Vec2::splat(CLOSE),
             );
             if close_button(ui, id.with("close"), close).clicked() {
@@ -191,7 +200,7 @@ pub fn show(
 
             ui.add_space(FOOTER_GAP);
             // Placed from the right edge, and created left to right so Tab follows the picture.
-            let (row, _) = ui.allocate_exact_size(vec2(WIDTH, BUTTON_HEIGHT), Sense::hover());
+            let (row, _) = ui.allocate_exact_size(vec2(width, BUTTON_HEIGHT), Sense::hover());
             let kind = if spec.destructive {
                 Kind::Destructive
             } else {

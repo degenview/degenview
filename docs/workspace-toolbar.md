@@ -69,7 +69,7 @@ Left to right: symbol (the focused chart's market, opens the [symbol picker](sym
 ⊕ beside it that compares another market (the same picker in Compare mode as the chart settings'
 Compare page, `open_compare_picker`; disabled where a chart cannot take one) |
 timeframe controls (as TradingView lays them out: with no favorites one button, the current timeframe and a chevron that
-turns up while the picker is open; with favorites one button per favorite, the current timeframe lit, and a bare chevron after them) | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Object tree toggle (Alt+O), Market flow toggle | Pine Studio, Portfolio |
+turns up while the picker is open; with favorites one button per favorite, the current timeframe lit, and a bare chevron after them) | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Object tree toggle (Alt+O), Market flow toggle, Doji toggle (⌘J; shows the [assistant](doji.md)'s window, lit while it is open) | Pine Studio, Portfolio |
 snapshot menu, chart settings, chart grid, layout menu.
 
 - Every button is a `Button` (id, glyph, label, tooltip, enabled, lit, action). `measure` lays the

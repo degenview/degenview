@@ -514,6 +514,7 @@ impl eframe::App for DegenViewApp {
         crate::graphics::apply_surface(frame, self.graphics_prefs);
         self.sync_viewports(ctx);
         self.sync_settings_viewport(ctx);
+        self.sync_doji_viewport(ctx);
         self.sync_alerts_viewport(ctx);
         self.financials.sync_viewport(
             ctx,
@@ -566,6 +567,7 @@ impl eframe::App for DegenViewApp {
         self.process_commands(&ctx);
         self.sync_viewports(&ctx);
         self.sync_settings_viewport(&ctx);
+        self.sync_doji_viewport(&ctx);
         self.sync_alerts_viewport(&ctx);
         self.tick_alerts(&ctx);
     }
