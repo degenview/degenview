@@ -101,3 +101,33 @@ fn a_long_name_never_pushes_a_rows_buttons_past_the_plot() {
         );
     }
 }
+
+#[test]
+fn folded_legend_keeps_every_pane_row() {
+    let area = Rect::from_min_size(Pos2::ZERO, vec2(400.0, 200.0));
+    let plan = Plan {
+        stacks: vec![
+            Stack { pane: None, area, strip: false, rows: vec![] },
+            Stack { pane: Some(1), area, strip: false, rows: vec![] },
+            Stack { pane: Some(2), area, strip: true, rows: vec![] },
+        ],
+        collapsed: true,
+    };
+    let shown: Vec<_> = shown(&plan).map(|stack| stack.pane).collect();
+    assert_eq!(shown, vec![Some(1), Some(2)]);
+}
+
+#[test]
+fn unfolded_legend_shows_all_stacks() {
+    let area = Rect::from_min_size(Pos2::ZERO, vec2(400.0, 200.0));
+    let plan = Plan {
+        stacks: vec![
+            Stack { pane: None, area, strip: false, rows: vec![] },
+            Stack { pane: Some(1), area, strip: false, rows: vec![] },
+            Stack { pane: Some(2), area, strip: true, rows: vec![] },
+        ],
+        collapsed: false,
+    };
+    let shown: Vec<_> = shown(&plan).map(|stack| stack.pane).collect();
+    assert_eq!(shown, vec![None, Some(1), Some(2)]);
+}
