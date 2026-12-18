@@ -11,6 +11,7 @@
 
 pub mod alert;
 pub mod audit;
+pub mod backtests;
 pub mod bridge;
 pub mod chart;
 pub mod confirm;
@@ -245,8 +246,13 @@ impl McpServer {
         };
         self.shared.set_status(McpStatus::Stopping);
         self.shared.bump_generation();
+        // A backtest outliving the server would burn CPU for a client that can no longer ask.
+        self.shared.backtests().cancel_all();
         self.cancel.cancel();
         let _ = thread.join();
+        // Again, now nothing can start a job: one whose script was still compiling when the
+        // first call ran would otherwise be left running.
+        self.shared.backtests().cancel_all();
         self.shared.set_status(McpStatus::Disabled);
     }
 }

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "MCP backtests run their rows on all processor cores and load several markets at once, so large sweeps finish several times faster while the app stays responsive.",
+      "de": "MCP-Backtests rechnen ihre Zeilen auf allen Prozessorkernen und laden mehrere Märkte gleichzeitig, sodass große Durchläufe um ein Mehrfaches schneller fertig sind und die App dabei flüssig bleibt.",
+      "es": "Los backtests por MCP calculan sus filas en todos los núcleos del procesador y cargan varios mercados a la vez, así que los barridos grandes terminan varias veces más rápido sin que la aplicación deje de responder.",
+      "hi": "MCP बैकटेस्ट अब अपनी पंक्तियाँ प्रोसेसर के सभी कोर पर चलाते हैं और कई मार्केट एक साथ लोड करते हैं, इसलिए बड़े स्वीप कई गुना तेज़ी से पूरे होते हैं और ऐप तब भी तुरंत जवाब देता है।",
+      "pl": "Backtesty MCP liczą swoje wiersze na wszystkich rdzeniach procesora i wczytują kilka rynków naraz, więc duże przeglądy parametrów kończą się kilka razy szybciej, a aplikacja nadal płynnie reaguje.",
+      "ru": "MCP-бэктесты считают строки на всех ядрах процессора и загружают несколько рынков одновременно, поэтому большие переборы завершаются в разы быстрее, а приложение при этом не тормозит.",
+      "zh": "MCP 回测现在在处理器的所有核心上计算各行，并同时加载多个市场，大规模参数扫描的完成速度提高数倍，应用在此期间依然流畅响应。",
+      "zh-Hant": "MCP 回測現在在處理器的所有核心上計算各列，並同時載入多個市場，大規模參數掃描的完成速度提高數倍，應用程式在此期間依然流暢回應。"
+    }
+  }
+]

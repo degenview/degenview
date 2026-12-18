@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "MCP backtests of Binance perpetuals include the funding payments of their trades, from Binance's funding rates, and show each row's funding beside its profit without it.",
+      "de": "MCP-Backtests von Binance-Perpetuals berücksichtigen die Funding-Zahlungen ihrer Trades aus den Funding-Raten von Binance und zeigen für jede Zeile das Funding neben dem Gewinn ohne Funding.",
+      "es": "Los backtests por MCP de perpetuos de Binance incluyen los pagos de financiación de sus operaciones, según las tasas de financiación de Binance, y muestran la financiación de cada fila junto a su beneficio sin ella.",
+      "hi": "Binance परपेचुअल के MCP बैकटेस्ट अब Binance की फ़ंडिंग दरों से अपने ट्रेडों के फ़ंडिंग भुगतान शामिल करते हैं, और हर पंक्ति में फ़ंडिंग के साथ बिना फ़ंडिंग वाला मुनाफ़ा भी दिखाते हैं।",
+      "pl": "Backtesty MCP kontraktów wieczystych Binance uwzględniają opłaty funding swoich transakcji według stawek funding Binance i pokazują funding każdego wiersza obok zysku bez niego.",
+      "ru": "MCP-бэктесты бессрочных фьючерсов Binance учитывают фандинг по своим сделкам по ставкам фандинга Binance и показывают фандинг каждой строки рядом с прибылью без него.",
+      "zh": "Binance 永续合约的 MCP 回测会按 Binance 的资金费率计入交易的资金费用，并在每一行显示资金费用以及不含资金费用的利润。",
+      "zh-Hant": "Binance 永續合約的 MCP 回測會依 Binance 的資金費率計入交易的資金費用，並在每一列顯示資金費用以及不含資金費用的利潤。"
+    }
+  }
+]

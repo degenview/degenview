@@ -204,6 +204,7 @@ tar.workspace = true
 
 # `Win32_Media_Audio`: `PlaySoundW` for `service::sound`.
 # `Win32_UI_WindowsAndMessaging`: the wheel's lines setting (`service::system::mouse`).
+# `Win32_System_Threading`: backtest workers below normal priority (`service::system::thread`).
 # Secret storage on Windows: Credential Manager (`service::keychain::windows_credentials`) and DPAPI for the MCP
 # TLS key file (`mcp::transport::tls_protect`). Already in the tree (eframe, mio, tokio); generated bindings,
 # no dependencies of its own.
@@ -211,7 +212,7 @@ tar.workspace = true
 # The system's own open and save panels (`service::system::file_dialog`).
 rfd = { version = "0.18", default-features = false }
 zip.workspace = true
-windows-sys = { version = "0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_System_Registry", "Win32_System_Time", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_System_Registry", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
