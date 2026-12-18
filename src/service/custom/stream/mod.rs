@@ -10,7 +10,7 @@ use crate::service::net::ws;
 use degenview_data::ingest::{Ingest, Span};
 use degenview_data::rest::RestError;
 use degenview_data::source::{Connector, SourceDefinition};
-use degenview_data::stream::{Listener, StreamSettings, common_shape};
+use degenview_data::stream::{Heartbeat, Listener, StreamSettings, common_shape};
 use degenview_data_core::{Observation, ObservationStore, SymbolCode, SymbolDefinition};
 use degenview_market::venue::socket::Keepalive;
 use std::net::TcpStream;
@@ -127,6 +127,31 @@ fn open(
     Ok((socket, route))
 }
 
+/// When the client's own message is due again: a server may close a connection that says nothing.
+struct Beat<'a> {
+    heartbeat: &'a Heartbeat,
+    sent: Instant,
+}
+
+impl<'a> Beat<'a> {
+    /// Counts from the connection being made, which is when the opening messages went.
+    fn new(settings: &'a StreamSettings) -> Option<Self> {
+        Some(Self {
+            heartbeat: settings.heartbeat.as_ref()?,
+            sent: Instant::now(),
+        })
+    }
+
+    /// Sends the message if its time has come. A message that cannot be sent ends the connection.
+    fn send_if_due(&mut self, socket: &mut Socket) -> Result<(), tungstenite::Error> {
+        if self.sent.elapsed() < Duration::from_secs(self.heartbeat.every_secs) {
+            return Ok(());
+        }
+        self.sent = Instant::now();
+        socket.send(Message::text(self.heartbeat.message.clone()))
+    }
+}
+
 fn health(settings: &StreamSettings, route: ws::Route) -> ws::Health {
     let silence = match settings.silence_secs {
         0 => Duration::from_secs(365 * 24 * 60 * 60),
@@ -153,6 +178,7 @@ fn shortened(text: &str) -> String {
 pub fn sample(settings: &StreamSettings, secret: Option<&str>) -> Result<Vec<u8>, ImportError> {
     let (mut socket, route) = open(settings, secret)?;
     let mut health = health(settings, route);
+    let mut beat = Beat::new(settings);
     // No column is chosen yet, so every object counts.
     let mut listener = Listener::new(settings, "");
     let mut rows = Vec::new();
@@ -188,6 +214,12 @@ pub fn sample(settings: &StreamSettings, secret: Option<&str>) -> Result<Vec<u8>
                 break;
             }
             Ok(_) => {}
+        }
+        if let Some(beat) = &mut beat
+            && let Err(error) = beat.send_if_due(&mut socket)
+        {
+            said.get_or_insert_with(|| shortened(&settings.redact(&error.to_string(), secret)));
+            break;
         }
     }
     let _ = socket.close(None);
@@ -290,6 +322,7 @@ impl<'a> Reception<'a> {
         self.history.gaps += 1;
         let mut going = heard(Heard::Connected);
         let mut health = health(self.settings, route);
+        let mut beat = Beat::new(self.settings);
         let mut listener = Listener::new(self.settings, &self.source.mapping.time);
         let mut flushed = Instant::now();
         let ended = loop {
@@ -324,6 +357,11 @@ impl<'a> Reception<'a> {
                 Err(error) => {
                     break cannot_connect(self.settings, secret, error.to_string());
                 }
+            }
+            if let Some(beat) = &mut beat
+                && let Err(error) = beat.send_if_due(&mut socket)
+            {
+                break cannot_connect(self.settings, secret, error.to_string());
             }
             if self.pending.len() >= FLUSH_BYTES || flushed.elapsed() >= FLUSH_EVERY {
                 flushed = Instant::now();

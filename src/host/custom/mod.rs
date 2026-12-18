@@ -686,7 +686,7 @@ fn ask_stream(mut settings: StreamSettings, secret: Option<&str>) -> Look {
         backfill.format = history.format;
     }
     let connector = Connector::Stream {
-        stream: settings,
+        stream: Box::new(settings),
         format: found.format.clone(),
     };
     Ok(Some((connector, found)))

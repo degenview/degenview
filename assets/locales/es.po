@@ -672,6 +672,10 @@ msgstr "Las alertas porcentuales necesitan un precio actual reciente."
 msgid "A key in a message is only for streams."
 msgstr "Una clave en un mensaje solo sirve para flujos."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
+msgstr "El latido necesita un mensaje sin la clave y un número entero de segundos de 1 a 3600."
+
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
 msgstr "La clave es opcional"
@@ -12830,6 +12834,18 @@ msgstr "Reconectar"
 msgid "Reconnect after seconds of silence"
 msgstr "Reconectar tras segundos de silencio"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Message to send now and then"
+msgstr "Mensaje que enviar de vez en cuando"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that closes a connection that says nothing, such as {example}. Empty sends none."
+msgstr "Para un servidor que cierra una conexión en la que el cliente no dice nada, como {example}. Vacío no envía nada."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Seconds between those messages"
+msgstr "Segundos entre esos mensajes"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Reconnecting"
 msgstr "Reconectando"
@@ -18021,6 +18037,10 @@ msgstr "Escribe el nombre de la cabecera o del parámetro, o el usuario."
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
 msgstr "Escribe los segundos de silencio como número entero."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds between heartbeats as a whole number."
+msgstr "Escribe los segundos entre latidos como número entero."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the server's name, such as db.example.com."

@@ -668,6 +668,10 @@ msgstr "百分比提醒需要最新的当前价格。"
 msgid "A key in a message is only for streams."
 msgstr "只有数据流可以在消息中放密钥。"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
+msgstr "心跳需要一条不含密钥的消息，以及 1 到 3600 的整数秒数。"
+
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
 msgstr "密钥为可选项"
@@ -12783,6 +12787,18 @@ msgstr "重新连接"
 msgid "Reconnect after seconds of silence"
 msgstr "静默多少秒后重连"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Message to send now and then"
+msgstr "定时发送的消息"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that closes a connection that says nothing, such as {example}. Empty sends none."
+msgstr "适用于连接静默时会断开的服务器，例如 {example}。留空表示不发送。"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Seconds between those messages"
+msgstr "这些消息的间隔秒数"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Reconnecting"
 msgstr "重新连接中"
@@ -17964,6 +17980,10 @@ msgstr "请输入请求头或参数名称，或用户名。"
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
 msgstr "请用整数填写静默秒数。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds between heartbeats as a whole number."
+msgstr "请用整数填写心跳间隔秒数。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the server's name, such as db.example.com."

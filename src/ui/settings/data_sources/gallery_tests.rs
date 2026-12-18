@@ -157,6 +157,7 @@ fn stream_sheet() -> Sheet {
     let fields = form.stream.as_mut().expect("a stream form");
     fields.send = "{\"op\":\"auth\",\"key\":\"{secret}\"}\n{\"op\":\"subscribe\"}".to_owned();
     fields.history = "https://api.example.com/v1/history?from={since_ms}".to_owned();
+    fields.heartbeat = r#"{"type":"KEEPALIVE"}"#.to_owned();
     sheet.advanced = true;
     sheet
 }
@@ -209,6 +210,44 @@ fn draw(screen: &mut Screen, state: &mut State, input: &Input) -> (Vec<Action>, 
         }));
     }
     (actions, last.expect("a frame"))
+}
+
+/// The page after the open sheet's options were scrolled into view.
+fn scroll_sheet(
+    screen: &mut Screen,
+    state: &mut State,
+    input: &Input,
+    size: egui::Vec2,
+) -> egui::FullOutput {
+    let mut last = None;
+    for step in 0..6 {
+        let events = if step < 3 {
+            vec![
+                egui::Event::PointerMoved(egui::pos2(size.x / 2.0, size.y * 0.6)),
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: egui::vec2(0.0, -500.0),
+                    phase: egui::TouchPhase::Move,
+                    modifiers: egui::Modifiers::NONE,
+                    source: egui::MouseWheelSource::Unknown,
+                },
+            ]
+        } else {
+            Vec::new()
+        };
+        last = Some(screen.run(events, |ui| {
+            ui.painter()
+                .rect_filled(ui.max_rect(), 0.0, crate::ui::theme::background());
+            let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
+            page_shell(
+                &mut page,
+                SettingsSection::DataSources,
+                "Chart your own data. Each series is a symbol like CUSTOM:NAME.",
+                |ui| body(ui, state, input, &mut Vec::new()),
+            );
+        }));
+    }
+    last.expect("a frame")
 }
 
 fn looking_into() -> State {
@@ -300,6 +339,11 @@ fn views() -> Vec<(&'static str, State, Input)> {
         ("web-list", state(None), input(vec![web_row()])),
         ("request", state(Some(web_sheet(false))), input(Vec::new())),
         ("stream", state(Some(stream_sheet())), input(Vec::new())),
+        (
+            "stream-options",
+            state(Some(stream_sheet())),
+            input(Vec::new()),
+        ),
         ("stream-detail", looking_into(), {
             let mut input = detail_input();
             let detail = input.detail.as_mut().expect("a detail");
@@ -529,6 +573,10 @@ fn gallery_of_the_data_sources_page() {
     let page = egui::vec2(WINDOW_SIZE.x - 224.0, WINDOW_SIZE.y);
     for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
         for (name, mut state, input) in views() {
+            // `DEGENVIEW_GALLERY_ONLY=stream` draws one view, which takes seconds, not minutes.
+            if std::env::var("DEGENVIEW_GALLERY_ONLY").is_ok_and(|only| only != name) {
+                continue;
+            }
             // The view of one source is long: all of it in one picture.
             let size = if name.ends_with("detail") {
                 egui::vec2(page.x, 1100.0)
@@ -538,7 +586,10 @@ fn gallery_of_the_data_sources_page() {
             let mut screen = Screen::new(size);
             egui_extras::install_image_loaders(&screen.ctx);
             crate::ui::theme::apply(&screen.ctx, app_theme);
-            let (_, output) = draw(&mut screen, &mut state, &input);
+            let (_, mut output) = draw(&mut screen, &mut state, &input);
+            if name == "stream-options" {
+                output = scroll_sheet(&mut screen, &mut state, &input, size);
+            }
             screen.save(&format!("data-sources-{name}-{theme_name}"), output);
         }
     }
