@@ -9,12 +9,15 @@ use super::http::Http;
 use super::ledger::RequestLedger;
 use super::legs::Legs;
 use super::series::SeriesLibrary;
+use super::socket::Socket;
 use crate::catalog::registry::Registry;
 use std::sync::Arc;
 
 #[derive(Clone)]
 pub struct MarketContext {
     pub http: Arc<dyn Http>,
+    /// Questions asked over a WebSocket, for a venue with no HTTP address.
+    pub socket: Arc<dyn Socket>,
     pub clock: Arc<dyn Clock>,
     pub credentials: Arc<dyn Credentials>,
     pub cache: Arc<dyn CacheStore>,

@@ -205,6 +205,24 @@ const BITVAVO: [Timeframe; 11] = [
     Timeframe::DAY_1,
 ];
 
+/// Deriv's `granularity` steps: 1, 2, 3, 5, 10, 15 and 30 minutes, 1, 2, 4 and 8 hours and a day,
+/// all cut on the UTC clock (checked against the API, 2026-12-18); it has no week or month, which
+/// fold from days.
+const DERIV: [Timeframe; 12] = [
+    minutes(1),
+    minutes(2),
+    minutes(3),
+    minutes(5),
+    minutes(10),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(2),
+    hours(4),
+    hours(8),
+    days(1),
+];
+
 /// Bitstamp's candle steps: 1, 3, 5, 15 and 30 minutes, 1, 2, 4, 6 and 12 hours, one day and
 /// three. All are cut where this app cuts, checked against the API (a three-day bar opens on a
 /// multiple of three days since 1970-01-01); it has no week or month, which fold from days.
@@ -417,6 +435,7 @@ impl DataSource {
             Self::Mexc => &MEXC,
             Self::Bitvavo => &BITVAVO,
             Self::Bitstamp => &BITSTAMP,
+            Self::Deriv => &DERIV,
             Self::Hyperliquid => &HYPERLIQUID,
             Self::Alpaca => &ALPACA,
             Self::Yahoo => &YAHOO,
@@ -617,8 +636,10 @@ impl DataSource {
             return schedule.open_week();
         }
         // A currency market quoted on the UTC grid still rests at the weekend.
-        let resting =
-            grid == Grid::Utc && (self.is_forex() || self.is_shutting_biquote_market(symbol));
+        let resting = grid == Grid::Utc
+            && (self.is_forex()
+                || self.is_shutting_biquote_market(symbol)
+                || self.is_shutting_synthetic(symbol));
         let grid = if resting { Grid::WeekdayUtc } else { grid };
         OpenWeek {
             ms: grid.open_week_ms(),
@@ -695,6 +716,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::Biquote
+            | Self::Deriv
             | Self::Vci
             | Self::CryptoCap
             | Self::Polymarket
@@ -815,7 +837,9 @@ impl DataSource {
         if held != self {
             return held.bar_clock(&name);
         }
-        let shuts = self == Self::Oanda || self.is_shutting_biquote_market(symbol);
+        let shuts = self == Self::Oanda
+            || self.is_shutting_biquote_market(symbol)
+            || self.is_shutting_synthetic(symbol);
         (!self.is_line_chart() && !shuts).then(|| self.market_grid(symbol))
     }
 
@@ -839,10 +863,14 @@ impl DataSource {
         // its provider to say it is trading, which is not asked for a formula.
         if !legs.is_empty() {
             return legs.iter().all(|leg| {
-                leg.source.counts_down_bars() && !leg.source.counts_down_only_while_said_open()
+                leg.source.counts_down_bars()
+                    && !leg.source.counts_down_only_while_said_open()
+                    && !leg.source.is_shutting_synthetic(&leg.symbol)
             });
         }
-        self.counts_down_bars() || self.contract(symbol).is_some() || self.keeps_session(symbol)
+        (self.counts_down_bars() && !self.is_shutting_synthetic(symbol))
+            || self.contract(symbol).is_some()
+            || self.keeps_session(symbol)
     }
 
     /// Whether the market `symbol` names has candles of its own on a session of the New York clock
@@ -925,6 +953,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::Biquote
+            | Self::Deriv
             | Self::DexScreener => self.plan(timeframe).is_some(),
             Self::CoinGecko => samples::chart_days(timeframe, 1).is_some(),
             // Its readings are five minutes apart, or coarser where a longer candle is built.

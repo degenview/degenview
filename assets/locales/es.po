@@ -15805,6 +15805,10 @@ msgstr "Sincronizando…"
 msgid "Syntax"
 msgstr "Sintaxis"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Synthetic indices"
+msgstr "Índices sintéticos"
+
 #: src/ui/settings/network/mod.rs src/ui/theme/mod.rs
 msgid "System"
 msgstr "Sistema"
@@ -23312,6 +23316,10 @@ msgstr "Depósitos"
 #: src/ui/fundamentals/labels.rs
 msgid "Depreciation & amortization"
 msgstr "Depreciación y amortización"
+
+#: src/model/watchlist/text.rs
+msgid "Deriv indices are written by their code, like R_75 or BOOM1000"
+msgstr "Los índices de Deriv se escriben con su código, como R_75 o BOOM1000"
 
 #: src/ui/fundamentals/financials.rs
 msgid "Derived from year-to-date figures"

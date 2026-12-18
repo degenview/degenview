@@ -25,6 +25,7 @@ use degenview_market_core::exchange::Market;
 use degenview_market_core::market::contract::{self, ContractKind};
 use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::currency::is_dollar_quote;
+use degenview_market_core::market::deriv;
 use degenview_market_core::market::grammar;
 use degenview_market_core::market::grammar::biquote::Class;
 use degenview_market_core::market::index;
@@ -41,7 +42,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 22] = [
+pub const PROVIDERS: [DataSource; 23] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -69,6 +70,8 @@ pub const PROVIDERS: [DataSource; 22] = [
     DataSource::Oanda,
     // Indicative prices from third parties: listed after the venues markets trade on.
     DataSource::Biquote,
+    // Indices Deriv generates itself, a market nowhere else.
+    DataSource::Deriv,
 ];
 
 /// The prediction markets the Predictions tab asks, in the order their answers are listed.
@@ -157,6 +160,7 @@ impl Scope {
                     || source == DataSource::Vci
                     || source.is_forex()
                     || source == DataSource::CryptoCap
+                    || source == DataSource::Deriv
             }
             Self::Forex => source.is_forex() || source == DataSource::Yahoo,
             Self::Futures => source == DataSource::Yahoo,
@@ -164,7 +168,10 @@ impl Scope {
             // The market caps are figures of the crypto market and are listed with it, as indices
             // too (an index and a market are different things to a tab, not to a provider).
             Self::Crypto => {
-                PROVIDERS.contains(&source) && !source.lists_stocks() && !source.is_forex()
+                PROVIDERS.contains(&source)
+                    && !source.lists_stocks()
+                    && !source.is_forex()
+                    && source != DataSource::Deriv
             }
             Self::Predictions => PREDICTION_PROVIDERS.contains(&source),
             Self::Dashboards => source == DataSource::CoinMarketCap,
@@ -318,6 +325,31 @@ pub fn vietnam_indices() -> Vec<SearchResult> {
         .collect()
 }
 
+/// Every synthetic index Deriv generates: what the Indices tab lists last before anything is typed.
+pub fn synthetic_indices() -> Vec<SearchResult> {
+    deriv::SYNTHETIC_INDICES
+        .iter()
+        .map(|index| {
+            SearchResult::new(
+                DataSource::Deriv,
+                format!("{}{NAME_SEPARATOR}{}", index.code, index.name),
+                index.code,
+            )
+        })
+        .collect()
+}
+
+/// The indices known here that a script can run on, the crypto market caps and Deriv's synthetic
+/// indices: those `query` names by code or name, all of them for an empty one.
+pub fn script_indices(query: &str) -> Vec<SearchResult> {
+    let query = query.trim().to_lowercase();
+    crypto_caps()
+        .into_iter()
+        .chain(synthetic_indices())
+        .filter(|hit| hit.symbol.to_lowercase().contains(&query))
+        .collect()
+}
+
 /// Every future and currency pair Yahoo charts here: what the Forex and Futures tabs list before
 /// anything is typed and nothing has been picked yet.
 pub fn yahoo_contracts() -> Vec<SearchResult> {
@@ -448,6 +480,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         | DataSource::Biquote => {
             tr!("Stocks & forex")
         }
+        DataSource::Deriv => tr!("Synthetic indices"),
         DataSource::Polymarket | DataSource::Kalshi => tr!("Predictions"),
         DataSource::CoinMarketCap => tr!("Index"),
         DataSource::Formula => tr!("Formula"),
@@ -889,6 +922,10 @@ mod tests {
         assert!(Scope::Forex.shows(&cfd) && Scope::Forex.shows(&pair));
         assert_eq!(us_indices().len(), 11);
         assert!(us_indices().iter().all(|hit| Scope::Indices.shows(hit)));
+        let synthetic = synthetic_indices();
+        assert_eq!(synthetic.len(), 52);
+        assert!(synthetic.iter().all(|hit| Scope::Indices.shows(hit)));
+        assert!(synthetic.iter().all(|hit| !Scope::Crypto.shows(hit)));
     }
 
     #[test]
@@ -964,6 +1001,7 @@ mod tests {
         assert!(!Scope::Crypto.venues().contains(&DataSource::Oanda));
         assert!(!Scope::Crypto.venues().contains(&DataSource::Vci));
         assert!(!Scope::Crypto.venues().contains(&DataSource::Moex));
+        assert!(!Scope::Crypto.venues().contains(&DataSource::Deriv));
         // The market caps are listed with the crypto market, in All and in Indices.
         assert!(Scope::Crypto.venues().contains(&DataSource::CryptoCap));
         assert!(Scope::All.venues().contains(&DataSource::CryptoCap));
@@ -976,6 +1014,7 @@ mod tests {
                 DataSource::Tiingo,
                 DataSource::Oanda,
                 DataSource::Biquote,
+                DataSource::Deriv,
             ]
         );
         assert_eq!(Scope::All.venues().len(), PROVIDERS.len());
@@ -1048,6 +1087,7 @@ mod tests {
             DataSource::Tiingo,
             DataSource::Biquote,
             DataSource::CryptoCap,
+            DataSource::Deriv,
         ] {
             search
                 .answers

@@ -164,7 +164,7 @@ impl PreviewState {
         let symbol = VenueSymbol::new(source, &self.market.ticker);
         let timeframe = self.timeframe;
         if let Some(stretch) = &mut self.backfill {
-            stretch.inbox = Some(work_queue::start_for_market(
+            stretch.inbox = Some(work_queue::start_for_older(
                 source,
                 &self.market.ticker,
                 Some(ctx.into()),

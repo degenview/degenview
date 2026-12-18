@@ -6179,6 +6179,10 @@ msgstr "Wpłaty"
 msgid "Depreciation & amortization"
 msgstr "Amortyzacja"
 
+#: src/model/watchlist/text.rs
+msgid "Deriv indices are written by their code, like R_75 or BOOM1000"
+msgstr "Indeksy Deriv zapisuje się ich kodem, na przykład R_75 lub BOOM1000"
+
 #: src/ui/fundamentals/financials/grid.rs
 msgid "Derived from year-to-date figures"
 msgstr "Wyliczone na podstawie danych narastających od początku roku"
@@ -18561,6 +18565,10 @@ msgstr "Ładowanie..."
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Syntax"
 msgstr "Składnia"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Synthetic indices"
+msgstr "Indeksy syntetyczne"
 
 #: src/ui/settings/network/mod.rs src/ui/theme/mod.rs
 msgid "System"

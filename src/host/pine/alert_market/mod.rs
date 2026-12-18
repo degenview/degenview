@@ -426,7 +426,12 @@ impl Series {
         let current = Arc::downgrade(&guard);
         let fetch_key = key.clone();
         let worker = backend.clone();
-        backend.submit(
+        let submit = match request {
+            Request::Latest => Backend::submit,
+            Request::Before(_) => Backend::submit_older,
+        };
+        submit(
+            &*backend,
             key,
             Box::new(move || {
                 if current.strong_count() > 0 {
@@ -629,6 +634,10 @@ fn rationed_poll(key: &MarketKey, since_push: Option<Duration>) -> Option<Durati
 
 trait Backend: Send + Sync + 'static {
     fn submit(&self, key: &MarketKey, job: Box<dyn FnOnce() + Send>);
+    /// [`Self::submit`] for the candles before the ones held.
+    fn submit_older(&self, key: &MarketKey, job: Box<dyn FnOnce() + Send>) {
+        self.submit(key, job);
+    }
     fn fetch(&self, key: &MarketKey, count: u32) -> Result<LiveCandles, ProviderError>;
     fn page(&self, key: &MarketKey, end: i64) -> Result<Vec<Kline>, ProviderError>;
     fn pages_back(&self, key: &MarketKey) -> bool;
@@ -646,6 +655,10 @@ struct ServiceBackend;
 impl Backend for ServiceBackend {
     fn submit(&self, key: &MarketKey, job: Box<dyn FnOnce() + Send>) {
         service::work_queue::submit_for_market(key.market.source(), key.market.as_str(), job);
+    }
+
+    fn submit_older(&self, key: &MarketKey, job: Box<dyn FnOnce() + Send>) {
+        service::work_queue::submit_for_older(key.market.source(), key.market.as_str(), job);
     }
 
     fn fetch(&self, key: &MarketKey, count: u32) -> Result<LiveCandles, ProviderError> {

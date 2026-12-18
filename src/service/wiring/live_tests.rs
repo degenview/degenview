@@ -2823,6 +2823,80 @@ fn live_yahoo_serves_saudi_listings() {
     assert_eq!(quotes.outcome.quotes.len(), 2);
 }
 
+#[test]
+#[ignore = "needs the network"]
+fn live_deriv_serves_candles_search_quotes_and_its_candle_stream() {
+    use crate::service::live::LiveFeed;
+    use crate::service::notify::Notify;
+    use degenview_market::venue::Venue;
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::Listing;
+    use degenview_market_core::exchange::Market;
+    use std::time::{Duration, Instant};
+
+    let deriv = &venues().deriv;
+    let hits = search(deriv, "volatility 75").expect("search");
+    assert!(hits.iter().any(|hit| hit.full_symbol == "R_75"), "{hits:?}");
+    let market = symbol(DataSource::Deriv, "R_75");
+    for native in DataSource::Deriv.natives() {
+        let candles = deriv
+            .fetch_candles(&CandleRequest::latest(&market, *native, 300))
+            .unwrap_or_else(|error| panic!("{native}: {error:?}"));
+        // A day's history is about a year.
+        assert_eq!(candles.len(), 300, "{native}");
+        assert!(
+            candles
+                .windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time),
+            "{native}"
+        );
+        let newest = candles.last().expect("a candle");
+        assert!(newest.close_time >= crate::clock::now_ms(), "{native}");
+    }
+    // Past one answer's 2,000 candles.
+    let deep = deriv
+        .fetch_candles(&CandleRequest::latest(&market, Timeframe::MINUTE_1, 5_000))
+        .expect("deep");
+    assert_eq!(deep.len(), 5_000);
+    assert!(
+        deep.windows(2)
+            .all(|pair| pair[1].open_time - pair[0].open_time == 60_000),
+        "a gap or a repeat where the pages meet"
+    );
+    let error = deriv
+        .fetch_candles(&CandleRequest::latest(
+            &symbol(DataSource::Deriv, "NOPE"),
+            Timeframe::HOUR_1,
+            5,
+        ))
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::UnknownSymbol);
+
+    let asked: Vec<_> = ["R_75", "BOOM1000", "stpRNG", "NOPE"]
+        .map(|id| QuoteRequest::plain(DataSource::Deriv, id))
+        .into();
+    let batch = deriv.fetch_quotes(Market::Spot, &asked).expect("quotes");
+    assert_eq!(batch.outcome.quotes.len(), 3);
+    assert!(batch.outcome.quotes["R_75"].previous_day_price.is_some());
+
+    let stream = deriv.candle_stream().expect("a candle stream");
+    let feed = LiveFeed::connect(
+        stream,
+        Listing::spot(DataSource::Deriv),
+        vec![market.clone()],
+        Timeframe::MINUTE_1,
+        Notify::new(|| {}),
+    )
+    .expect("a feed");
+    let mut pushed = 0;
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while pushed < 3 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(500));
+        pushed += feed.inbox.drain().len();
+    }
+    assert!(pushed >= 3, "{pushed} candles pushed");
+}
+
 /// The Bolsa de Valores de Colombia through Yahoo (`ECOPETROL.CL`): measured 2026-12-17, exchange
 /// `BVC`, pesos. It trades weekdays from 09:30 to 16:00 New York time, 08:30 to 15:00 in Bogotá
 /// while the US is on summer time; days map to their Bogotá date.
