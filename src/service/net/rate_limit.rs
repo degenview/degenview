@@ -82,9 +82,10 @@ pub fn deriv() -> &'static RateLimiter {
     DERIV.get_or_init(|| RateLimiter::budget(200, Duration::from_secs(60)))
 }
 
-/// Candles that reach more than 60 days back are 30 a minute of their own.
+/// Candles that reach more than 60 days back are `ticks_history_expensive` to Deriv, which
+/// answers ten a minute (measured 2026-12-18; 58 days back is not counted, 62 is).
 pub fn deriv_history() -> &'static RateLimiter {
-    DERIV_HISTORY.get_or_init(|| RateLimiter::budget(25, Duration::from_secs(60)))
+    DERIV_HISTORY.get_or_init(|| RateLimiter::budget(9, Duration::from_secs(60)))
 }
 
 pub fn coingecko() -> &'static RateLimiter {

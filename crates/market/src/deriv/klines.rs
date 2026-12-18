@@ -28,9 +28,6 @@ const PAGING: Paging = Paging {
 /// How far back candles may reach and still count against the larger allowance.
 const RECENT_MS: i64 = 60 * 86_400_000;
 
-/// The fewest candles asked for: a `count` of one answers a fragment stamped now less a candle.
-const FEWEST: usize = 2;
-
 impl KlineEndpoint for Deriv {
     const SOURCE: DataSource = DataSource::Deriv;
     const PAGING: Paging = PAGING;
@@ -44,7 +41,9 @@ impl KlineEndpoint for Deriv {
     ) -> Result<Vec<Kline>, ProviderError> {
         let step_ms = base.nominal_ms();
         let now_ms = self.clock.now_ms();
-        let asked = limit.max(FEWEST);
+        // One more than wanted, so that a fragment left out does not make the page read as short,
+        // which ends the history. It also keeps `count` from one, which answers only a fragment.
+        let asked = limit.max(1) + 1;
         // `end` takes the candle that opens at it, `before` does not.
         let end = match before {
             Some(before_ms) if before_ms < 1_000 => return Ok(Vec::new()),
@@ -99,7 +98,7 @@ pub(super) fn parse_candle(row: &Value, opens: &str, step_ms: i64) -> Option<Kli
     let price = |name: &str| number(row.get(name));
     Some(Kline {
         open_time,
-        close_time: open_time + step_ms - 1,
+        close_time: open_time.checked_add(step_ms - 1)?,
         open: price("open")?,
         high: price("high")?,
         low: price("low")?,

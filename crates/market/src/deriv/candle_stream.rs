@@ -20,7 +20,7 @@ fn sessions(symbols: &[VenueSymbol], base: Timeframe) -> Option<Vec<Session>> {
         symbols
             .chunks(MAX_SUBSCRIPTIONS)
             .map(|chunk| {
-                session(chunk.iter().map(|symbol| {
+                session(chunk, |symbol| {
                     json!({
                         "ticks_history": symbol.as_str(),
                         "style": "candles",
@@ -29,7 +29,7 @@ fn sessions(symbols: &[VenueSymbol], base: Timeframe) -> Option<Vec<Session>> {
                         "end": "latest",
                         "subscribe": 1,
                     })
-                }))
+                })
             })
             .collect(),
     )

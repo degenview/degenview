@@ -14,9 +14,8 @@ use serde_json::json;
 /// The first markets the connection has room for; the polls price the rest.
 fn subscribe(products: &[VenueSymbol]) -> Session {
     session(
-        carried(products)
-            .iter()
-            .map(|product| json!({"ticks": product.as_str(), "subscribe": 1})),
+        carried(products),
+        |product| json!({"ticks": product.as_str(), "subscribe": 1}),
     )
 }
 

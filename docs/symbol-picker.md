@@ -77,7 +77,8 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     `SPX` too; see [Market data](agent-guides/market-data.md)) and Oanda's and Tiingo's CFDs on
     them. They say "Index" and are in All too; Yahoo's are not under Stocks, and the CFDs stay
     under Forex. With the box empty the tab lists all of Yahoo's, not the recent picks, and under a
-    second heading "Crypto market cap" the six of `CRYPTOCAP` (below). The **Crypto** tab lists them when
+    second heading "Crypto market cap" the six of `CRYPTOCAP` (below), then Vietcap's headline
+    indices and, under "Synthetic indices", all of Deriv's (`search::synthetic_indices`). The **Crypto** tab lists them when
     something typed finds them, but its empty box stays on recents or popular markets: it has no
     headed list of its own.
   - **Crypto market caps** (`DataSource::CryptoCap`, `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D`,

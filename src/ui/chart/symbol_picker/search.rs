@@ -25,6 +25,7 @@ use degenview_market_core::exchange::Market;
 use degenview_market_core::market::contract::{self, ContractKind};
 use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::currency::is_dollar_quote;
+use degenview_market_core::market::deriv;
 use degenview_market_core::market::grammar;
 use degenview_market_core::market::grammar::biquote::Class;
 use degenview_market_core::market::index;
@@ -319,6 +320,20 @@ pub fn vietnam_indices() -> Vec<SearchResult> {
                 DataSource::Vci,
                 format!("{}{NAME_SEPARATOR}{}", ticker, name),
                 *ticker,
+            )
+        })
+        .collect()
+}
+
+/// Every synthetic index Deriv generates: what the Indices tab lists last before anything is typed.
+pub fn synthetic_indices() -> Vec<SearchResult> {
+    deriv::SYNTHETIC_INDICES
+        .iter()
+        .map(|index| {
+            SearchResult::new(
+                DataSource::Deriv,
+                format!("{}{NAME_SEPARATOR}{}", index.code, index.name),
+                index.code,
             )
         })
         .collect()
@@ -896,6 +911,10 @@ mod tests {
         assert!(Scope::Forex.shows(&cfd) && Scope::Forex.shows(&pair));
         assert_eq!(us_indices().len(), 11);
         assert!(us_indices().iter().all(|hit| Scope::Indices.shows(hit)));
+        let synthetic = synthetic_indices();
+        assert_eq!(synthetic.len(), 52);
+        assert!(synthetic.iter().all(|hit| Scope::Indices.shows(hit)));
+        assert!(synthetic.iter().all(|hit| !Scope::Crypto.shows(hit)));
     }
 
     #[test]

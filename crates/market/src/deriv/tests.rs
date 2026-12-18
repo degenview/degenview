@@ -59,7 +59,7 @@ fn the_newest_candles_are_one_question_and_carry_no_volume() {
     assert_eq!(asked[0].pace, Some(Pace::Deriv));
     assert_eq!(
         asked[0].message,
-        json!({"ticks_history": "R_75", "style": "candles", "granularity": 3600, "count": 3, "end": "latest"})
+        json!({"ticks_history": "R_75", "style": "candles", "granularity": 3600, "count": 4, "end": "latest"})
     );
 }
 
@@ -107,6 +107,61 @@ fn a_fragment_off_the_grid_is_left_out_and_one_candle_is_never_asked_for() {
         [Rig::NOON]
     );
     assert_eq!(rig.socket.asked()[0].message["count"], 2);
+}
+
+#[test]
+fn a_fragment_does_not_end_the_history_it_pages_through() {
+    let (rig, venue) = venue();
+    let minute = |back: i64| NOW - back * 60;
+    // A full page whose oldest row is a fragment, then what is still missing.
+    let mut first: Vec<i64> = (0..2_001).rev().map(minute).collect();
+    first[0] += 17;
+    rig.socket.answer(&candles(&first));
+    rig.socket.answer(&candles(
+        &(2_000..2_501).rev().map(minute).collect::<Vec<_>>(),
+    ));
+    let answered = venue
+        .fetch_candles(&CandleRequest::latest(
+            &symbol("R_75"),
+            Timeframe::MINUTE_1,
+            2_500,
+        ))
+        .unwrap();
+    assert_eq!(answered.len(), 2_500);
+}
+
+#[test]
+fn a_time_past_the_clock_is_unreadable() {
+    let (rig, venue) = venue();
+    rig.socket.answer(&candles(&[9_223_372_036_854_775]));
+    let error = venue
+        .fetch_candles(&CandleRequest::latest(
+            &symbol("R_75"),
+            Timeframe::MINUTE_1,
+            1,
+        ))
+        .unwrap_err();
+    assert!(matches!(error.kind, ErrorKind::Malformed(_)), "{error:?}");
+}
+
+#[test]
+fn a_connection_of_shut_baskets_alone_waits_out_the_weekend() {
+    let (_rig, venue) = venue();
+    let silence = |names: &[&str]| {
+        let symbols: Vec<VenueSymbol> = names.iter().map(|name| symbol(name)).collect();
+        CandleStream::open(
+            &venue,
+            Listing::spot(DataSource::Deriv),
+            &symbols,
+            Timeframe::MINUTE_1,
+        )
+        .unwrap()
+        .sessions[0]
+            .max_data_silence
+            .as_secs()
+    };
+    assert_eq!(silence(&["WLDAUD", "WLDXAU"]), 600);
+    assert_eq!(silence(&["WLDAUD", "R_75"]), 30);
 }
 
 #[test]

@@ -51,7 +51,7 @@ pub enum Pace {
     CryptoCap,
     /// Deriv: 220 questions a minute for the address.
     Deriv,
-    /// Deriv's smaller allowance for candles that reach more than 60 days back: 30 a minute.
+    /// Deriv's smaller allowance for candles that reach more than 60 days back: 10 a minute.
     DerivHistory,
     /// Alpaca's budget of requests a minute: they go at once while there is room. `waits` is
     /// whether this one may be held back until there is (where its thread can be held; the

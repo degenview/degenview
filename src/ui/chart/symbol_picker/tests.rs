@@ -1514,16 +1514,21 @@ fn dashboards_rig(with_portfolios: bool) -> Rig {
 }
 
 #[test]
-fn the_empty_indices_tab_lists_the_us_indices_then_the_crypto_market_caps() {
+fn the_empty_indices_tab_lists_every_index_that_is_known_under_its_own_caption() {
     let mut rig = Rig::new(1100.0, "");
     rig.picker.set_scope(Scope::Indices);
     rig.settle();
     assert_eq!(
         rig.heads(),
-        ["US indices", "Crypto market cap", "Vietnam indices"]
+        [
+            "US indices",
+            "Crypto market cap",
+            "Vietnam indices",
+            "Synthetic indices"
+        ]
     );
     let names = rig.names();
-    assert_eq!(names.len(), 11 + 6 + 6, "{names:?}");
+    assert_eq!(names.len(), 11 + 6 + 6 + 52, "{names:?}");
     assert_eq!(names[11], "TOTAL — Crypto Total Market Cap");
     assert!(names.contains(&"BTC.D — Bitcoin Dominance".to_owned()));
     assert!(names.contains(&"VNINDEX — VN-Index".to_owned()));
@@ -1535,6 +1540,10 @@ fn the_empty_indices_tab_lists_the_us_indices_then_the_crypto_market_caps() {
     rig.picker.set_venue(Some(DataSource::Vci));
     assert_eq!(rig.heads(), ["Vietnam indices"]);
     assert_eq!(rig.names().len(), 6);
+    // And Deriv's.
+    rig.picker.set_venue(Some(DataSource::Deriv));
+    assert_eq!(rig.heads(), ["Synthetic indices"]);
+    assert_eq!(rig.names().len(), 52);
     // The stock tab does not list them. The crypto tab lists what is typed, below.
     rig.picker.set_venue(None);
     rig.picker.set_scope(Scope::Stocks);

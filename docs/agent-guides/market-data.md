@@ -641,11 +641,14 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     both live feeds are ordinary `venue::socket::Session`s.
   - Candles: `ticks_history`, at most 2,000 an answer; a day's history is about a year. `end` before
     the history answers the newest page again, so paging is `HistoryStart::Rolling`, and candles off
-    the length's grid (the edge of what is kept) are dropped.
-  - Limits for an address: 220 questions a minute, and 30 a minute for candles reaching more than
-    60 days back (`Pace::Deriv`, `Pace::DerivHistory`). A connection takes 50 subscriptions, so the
-    candle feed splits its markets over connections and the quote feed pushes the first 50 rows;
-    the poll covers the rest, one request a market.
+    the length's grid (the edge of what is kept) are dropped. A page asks one row more than it
+    wants, so a dropped one does not read as a short page.
+  - Limits for an address: 220 questions a minute, and 10 a minute for candles reaching more than
+    60 days back (`ticks_history_expensive`; `Pace::Deriv`, `Pace::DerivHistory`). A connection
+    takes 50 subscriptions, so the candle feed splits its markets over connections and the quote
+    feed pushes the first 50 rows; the poll covers the rest, one request a market.
+  - A connection of shut baskets alone hears nothing all weekend, so it waits 10 minutes of silence
+    before it is opened again, any other 30 seconds.
 
 - <a id="biquote"></a>**biquote** (`crates/market/src/biquote/`, <https://biquote.io/docs/>; measured
   2026-12-05) lists currencies, metals, oil, indices, US shares, coins and Turkish bazaar gold in one

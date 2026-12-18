@@ -21,6 +21,11 @@ pub(super) const MAX_SUBSCRIPTIONS: usize = 50;
 /// An index moves every second or two.
 const MAX_DATA_SILENCE: Duration = Duration::from_secs(30);
 
+/// A connection that carries only baskets hears nothing while they are shut for the weekend, and
+/// opening it again changes nothing. A connection that has really gone is the ping's to find
+/// (`Keepalive::Frame`).
+const MAX_SHUT_SILENCE: Duration = Duration::from_secs(600);
+
 impl Deriv {
     /// Deriv's answer to `message`.
     pub(super) fn ask(&self, message: &Value, pace: Option<Pace>) -> Result<Value, ProviderError> {
@@ -59,14 +64,24 @@ fn answer(body: &str) -> Result<Value, ProviderError> {
     Err(ProviderError::new(DataSource::Deriv, kind))
 }
 
-/// One connection subscribing with `messages`.
-pub(super) fn session(messages: impl Iterator<Item = Value>) -> Session {
+/// One connection subscribing to `symbols`, each with its `message`.
+pub(super) fn session(symbols: &[VenueSymbol], message: impl Fn(&VenueSymbol) -> Value) -> Session {
+    let all_shut_weekends = symbols
+        .iter()
+        .all(|symbol| DataSource::Deriv.is_shutting_synthetic(symbol.as_str()));
     Session {
         url: URL.to_owned(),
         host: HOST.to_owned(),
         port: PORT,
-        subscribe: messages.map(|message| message.to_string()).collect(),
-        max_data_silence: MAX_DATA_SILENCE,
+        subscribe: symbols
+            .iter()
+            .map(|symbol| message(symbol).to_string())
+            .collect(),
+        max_data_silence: if all_shut_weekends {
+            MAX_SHUT_SILENCE
+        } else {
+            MAX_DATA_SILENCE
+        },
         keepalive: Keepalive::Frame,
     }
 }
