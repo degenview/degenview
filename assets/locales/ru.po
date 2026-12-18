@@ -27629,6 +27629,81 @@ msgstr "API-секрет"
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 символа, из настроек API Bitvavo"
 
+msgid "A series called {code} already exists. Remove it first, or use another symbol."
+msgstr "Ряд с именем {code} уже существует. Сначала удалите его или возьмите другой символ."
+
+msgid "Add dxFeed"
+msgstr "Добавить dxFeed"
+
+msgid "Add dxFeed…"
+msgstr "Добавить dxFeed…"
+
+msgid "Candle length"
+msgstr "Длина свечи"
+
+msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
+msgstr "Свечи из рыночных данных dxFeed. Каждый символ становится рядом вида {example} — на графиках, в списках наблюдения, скриптах и оповещениях."
+
+msgid "Candles from dxFeed, the public demo or your own account."
+msgstr "Свечи dxFeed: из публичного демо или с вашего счёта."
+
+msgid "Days of history"
+msgstr "Дней истории"
+
+msgid "From your dxFeed welcome letter."
+msgstr "Указан в приветственном письме dxFeed."
+
+msgid "Hours of the market"
+msgstr "Часы работы рынка"
+
+msgid "How far back the first read goes. Empty takes the usual for the length."
+msgstr "Насколько далеко назад заходит первое чтение. Если пусто, берётся обычное значение для этой длины."
+
+msgid "My account"
+msgstr "Мой счёт"
+
+msgid "Public demo"
+msgstr "Публичное демо"
+
+msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
+msgstr "Через запятую или пробел, как их пишет dxFeed. Неизвестный ему символ ничего не покажет."
+
+msgid "Symbols"
+msgstr "Символы"
+
+msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
+msgstr "В публичном демо есть акции США и ETF с задержкой около 15 минут. Счёт не нужен."
+
+msgid "Token"
+msgstr "Токен"
+
+msgid "Type at least one symbol, such as SPY."
+msgstr "Введите хотя бы один символ, например SPY."
+
+msgid "Type the days of history as a whole number from 1 to {max}."
+msgstr "Введите число дней истории — целое число от 1 до {max}."
+
+msgid "Type the token for your dxFeed account."
+msgstr "Введите токен вашего счёта dxFeed."
+
+msgid "US stocks"
+msgstr "Акции США"
+
+msgid "Use at most {count} symbols in one source."
+msgstr "Используйте в одном источнике не больше {count} символов."
+
+msgid "WebSocket address"
+msgstr "Адрес WebSocket"
+
+msgid "dxFeed"
+msgstr "dxFeed"
+
+msgid "{symbol} and another symbol would be the same series."
+msgstr "{symbol} и другой символ дали бы один и тот же ряд."
+
+msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
+msgstr "{symbol} нельзя использовать здесь как символ dxFeed: только буквы, цифры и / . : ^ - , не более 24 знаков."
+
 #: src/mcp/state.rs
 msgid "Doji"
 msgstr "Doji"

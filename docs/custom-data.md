@@ -216,6 +216,9 @@ every 250 ms at most, so a slow disk slows the reading instead of filling memory
   the history reaches what listening has or brings nothing new. While no gap is open the stream
   moves the checkpoint along, so `{since}` asks only for what is missing. Without a history, what was sent while there
   was no connection is lost.
+- **Why it closed.** A server that hangs up without giving a reason, before any row, is quoted by the
+  last message it sent (`the server closed the connection: …`): a sign-in sent in messages is refused
+  that way (dxLink's `ERROR UNAUTHORIZED`). Such a sign-in is still retried with the usual back-off.
 - **Reconnecting.** At once at first, then doubling to a minute; after a connection that brought
   data, short again. A refused sign-in is not tried again until "Reconnect" or a save. A
   connection silent for the set seconds (60) is made again.
@@ -383,7 +386,7 @@ proposed from the file; for a plain candle or price file a person only presses C
 A file with a column naming its series becomes one symbol per name found in the first rows.
 
 With no source yet the page shows one card per kind (`data_sources/kinds.rs`: File, Web API, Stream,
-Database, Push source, MetaTrader 5), so nothing has to be opened to see what can be added; once there
+Database, Push source, MetaTrader 5, dxFeed), so nothing has to be opened to see what can be added; once there
 is a source, **Add a source** opens a menu of the same kinds. Both are built from `Kind::ALL`: a new
 kind is added there once, with its icon, titles, one-line detail and what starts it. The cards are two
 columns, one below 430 points, all as tall as the tallest in the language in use; a detail longer than
@@ -408,6 +411,24 @@ the general sheet. Choosing **Add MetaTrader 5…** again does not add a second 
 name that holds no symbols (nothing ever sent to it) gets a new token and its sheet; one that holds
 symbols is left alone, because replacing its token would cut off a running bridge, and a line says
 where to make a new one (`push::metatrader`, `MetaTrader::InUse`). The bridge sends to port 8766 unless told; another port adds a line saying so.
+
+**Add dxFeed…** opens a sheet of its own (`data_sources/dxfeed.rs`) and adds an ordinary stream source:
+`model::custom::DxFeedForm::build` writes the dxLink conversation (SETUP, AUTH when signing in,
+CHANNEL_REQUEST `FEED`, FEED_SETUP asking for objects, one FEED_SUBSCRIPTION adding a `Candle` per
+symbol from now minus the days of history) and a 20-second KEEPALIVE heartbeat, reads rows at `/data`
+and takes the series from `eventSymbol`. The sheet asks for the public demo
+(`wss://demo.dxfeed.com/market-data/dxlink-ws`, US stocks and ETFs about 15 minutes late) or for an
+account's address and token; the token goes to the keychain and `{secret}` stands for it in the AUTH
+message, as for any stream. Up to 50 symbols, one candle length (1m, 5m, 15m, 1h, 1D) and one market
+(which sets the calendar and time zone) per source. A symbol becomes the series `DX_` plus the symbol
+with anything but letters and digits turned to `_` (`BRK.B` is `DX_BRK_B`, `/ES:XCME` is `DX_ES_XCME`),
+named as dxFeed knows it. dxFeed writes a candle's symbol back in its own spelling (`SPY{=5m}`,
+`SPY{=m}`, `SPY{=h}`, `SPY{=d}`), which is the alias of each series. Nothing is remembered about
+the preset: **Edit** shows the generated source like any other stream, and the history is asked for
+again after every reconnect (candles are corrected by their time, so nothing is stored twice). Not
+checked: an account's endpoint and token (only the public demo was reachable), futures roots such as
+`/ES:XCME` and which candle lengths an account's subscription allows. A symbol dxFeed does not know
+simply sends nothing.
 
 Each source shows its state, symbols, file, how much it holds and which days, and rows refused.
 It can be switched off, read now, edited, duplicated, cleared or removed. Removing takes its

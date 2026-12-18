@@ -453,3 +453,73 @@ fn live_dxfeed_demo_cuts_a_silent_client_after_a_minute() {
     assert!(held > 100, "history arrived: {held}");
     assert!(cuts >= 1, "the server closes it: {cuts}");
 }
+
+#[test]
+#[ignore = "needs the network: dxFeed's public demo"]
+fn live_the_dxfeed_preset_fills_a_series_for_every_candle_length() {
+    use crate::model::custom::{DxFeedForm, DxFeedLength};
+    let supervisor = Supervisor::default();
+    let mut all = Vec::new();
+    // One symbol for each length, as the series are named by symbol alone. The demo knows these.
+    for (length, symbol, minutes) in [
+        (DxFeedLength::Minute, "SPY", 1),
+        (DxFeedLength::Minutes5, "AAPL", 5),
+        (DxFeedLength::Minutes15, "MSFT", 15),
+        (DxFeedLength::Hour, "TSLA", 60),
+        (DxFeedLength::Day, "AMZN", 1440),
+    ] {
+        let form = DxFeedForm {
+            symbols: symbol.to_owned(),
+            length,
+            days: "10".to_owned(),
+            ..DxFeedForm::default()
+        };
+        let (source, series) = form
+            .build(&format!("stream-{symbol}"), crate::clock::now_ms())
+            .unwrap();
+        all.push((source, series.into_iter().next().unwrap(), minutes));
+    }
+    let sources: Vec<_> = all.iter().map(|(source, ..)| source.clone()).collect();
+    let series: Vec<_> = all.iter().map(|(_, series, _)| series.clone()).collect();
+    supervisor.apply(&sources, &series);
+    for (_, series, minutes) in &all {
+        wait_for(|| times(series).len() >= 3);
+        let held = times(series);
+        let step = i64::from(*minutes) * 60_000;
+        assert!(
+            held.windows(2).all(|pair| pair[1] - pair[0] >= step),
+            "{} candles are at least {minutes} minutes apart: {held:?}",
+            series.code
+        );
+    }
+    supervisor.apply(&[], &[]);
+}
+
+#[test]
+fn what_a_server_said_before_hanging_up_without_rows_is_why_it_closed() {
+    // As a server that takes its sign-in in messages refuses one.
+    let refusal = r#"{"type":"ERROR","error":"UNAUTHORIZED","message":"Token is not valid"}"#;
+    let server = serve(vec![script(&[refusal], true)]);
+    let (source, series) = source("SOCK_REFUSAL", &server.url);
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
+    wait_for(|| supervisor.standing(&source.id).status.state == ConnectionState::Reconnecting);
+    let detail = supervisor.standing(&source.id).status.detail.unwrap();
+    assert!(detail.contains("Token is not valid"), "{detail}");
+    supervisor.apply(&[], &[]);
+}
+
+#[test]
+fn a_server_that_hangs_up_after_rows_is_not_blamed_on_what_it_said_first() {
+    let server = serve(vec![script(
+        &[r#"{"hello":1}"#, r#"{"t":100,"p":1}"#],
+        true,
+    )]);
+    let (source, series) = source("SOCK_LATE_CLOSE", &server.url);
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
+    wait_for(|| supervisor.standing(&source.id).status.state == ConnectionState::Reconnecting);
+    let detail = supervisor.standing(&source.id).status.detail.unwrap();
+    assert!(!detail.contains("hello"), "{detail}");
+    supervisor.apply(&[], &[]);
+}

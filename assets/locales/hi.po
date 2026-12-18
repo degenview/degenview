@@ -26015,6 +26015,81 @@ msgstr "API सीक्रेट"
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 अक्षर, Bitvavo की API सेटिंग से"
 
+msgid "A series called {code} already exists. Remove it first, or use another symbol."
+msgstr "{code} नाम की शृंखला पहले से मौजूद है। पहले उसे हटाएँ या कोई दूसरा सिंबल इस्तेमाल करें।"
+
+msgid "Add dxFeed"
+msgstr "dxFeed जोड़ें"
+
+msgid "Add dxFeed…"
+msgstr "dxFeed जोड़ें…"
+
+msgid "Candle length"
+msgstr "कैंडल की अवधि"
+
+msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
+msgstr "dxFeed के बाज़ार डेटा से कैंडल। हर सिंबल {example} जैसी एक शृंखला बन जाता है, जो चार्ट, वॉचलिस्ट, स्क्रिप्ट और अलर्ट में दिखती है।"
+
+msgid "Candles from dxFeed, the public demo or your own account."
+msgstr "dxFeed से कैंडल, सार्वजनिक डेमो या आपके अपने खाते से।"
+
+msgid "Days of history"
+msgstr "इतिहास के दिन"
+
+msgid "From your dxFeed welcome letter."
+msgstr "आपके dxFeed स्वागत पत्र में दिया होता है।"
+
+msgid "Hours of the market"
+msgstr "बाज़ार के घंटे"
+
+msgid "How far back the first read goes. Empty takes the usual for the length."
+msgstr "पहली बार पढ़ना कितना पीछे तक जाए। खाली छोड़ने पर अवधि के हिसाब से सामान्य मान लिया जाता है।"
+
+msgid "My account"
+msgstr "मेरा खाता"
+
+msgid "Public demo"
+msgstr "सार्वजनिक डेमो"
+
+msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
+msgstr "अल्पविराम या स्पेस से अलग करें, जैसे dxFeed उन्हें लिखता है। जो सिंबल वह नहीं जानता, उसका कुछ नहीं दिखेगा।"
+
+msgid "Symbols"
+msgstr "सिंबल"
+
+msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
+msgstr "सार्वजनिक डेमो में अमेरिकी शेयर और ETF हैं, लगभग 15 मिनट की देरी से। इसके लिए खाते की ज़रूरत नहीं।"
+
+msgid "Token"
+msgstr "टोकन"
+
+msgid "Type at least one symbol, such as SPY."
+msgstr "कम से कम एक सिंबल लिखें, जैसे SPY।"
+
+msgid "Type the days of history as a whole number from 1 to {max}."
+msgstr "इतिहास के दिन 1 से {max} तक की पूर्ण संख्या में लिखें।"
+
+msgid "Type the token for your dxFeed account."
+msgstr "अपने dxFeed खाते का टोकन लिखें।"
+
+msgid "US stocks"
+msgstr "अमेरिकी शेयर"
+
+msgid "Use at most {count} symbols in one source."
+msgstr "एक स्रोत में अधिकतम {count} सिंबल रखें।"
+
+msgid "WebSocket address"
+msgstr "WebSocket पता"
+
+msgid "dxFeed"
+msgstr "dxFeed"
+
+msgid "{symbol} and another symbol would be the same series."
+msgstr "{symbol} और एक दूसरा सिंबल एक ही शृंखला बन जाएँगे।"
+
+msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
+msgstr "{symbol} यहाँ dxFeed सिंबल के रूप में इस्तेमाल नहीं हो सकता: केवल अक्षर, अंक और / . : ^ - , अधिकतम 24 वर्ण।"
+
 #: src/mcp/state.rs
 msgid "Doji"
 msgstr "Doji"

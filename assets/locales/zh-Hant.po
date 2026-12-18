@@ -25857,6 +25857,81 @@ msgstr "API Secret"
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 個字元，來自 Bitvavo 的 API 設定"
 
+msgid "A series called {code} already exists. Remove it first, or use another symbol."
+msgstr "已有名為 {code} 的資料序列。請先將其移除,或改用其他標的。"
+
+msgid "Add dxFeed"
+msgstr "新增 dxFeed"
+
+msgid "Add dxFeed…"
+msgstr "新增 dxFeed…"
+
+msgid "Candle length"
+msgstr "K 線週期"
+
+msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
+msgstr "來自 dxFeed 行情資料的 K 線。每個標的都會成為形如 {example} 的資料序列,可用於圖表、自選清單、腳本和提醒。"
+
+msgid "Candles from dxFeed, the public demo or your own account."
+msgstr "來自 dxFeed 的 K 線,可用公開示範或你自己的帳戶。"
+
+msgid "Days of history"
+msgstr "歷史天數"
+
+msgid "From your dxFeed welcome letter."
+msgstr "見 dxFeed 寄給你的歡迎信。"
+
+msgid "Hours of the market"
+msgstr "市場時段"
+
+msgid "How far back the first read goes. Empty takes the usual for the length."
+msgstr "首次讀取回溯多久。留空則使用該週期的常用值。"
+
+msgid "My account"
+msgstr "我的帳戶"
+
+msgid "Public demo"
+msgstr "公開示範"
+
+msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
+msgstr "用逗號或空格分隔,寫法與 dxFeed 一致。它不認識的標的不會顯示任何內容。"
+
+msgid "Symbols"
+msgstr "標的"
+
+msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
+msgstr "公開示範提供美國股票和 ETF,延遲約 15 分鐘,無需帳戶。"
+
+msgid "Token"
+msgstr "權杖"
+
+msgid "Type at least one symbol, such as SPY."
+msgstr "請至少輸入一個標的,例如 SPY。"
+
+msgid "Type the days of history as a whole number from 1 to {max}."
+msgstr "請將歷史天數輸入為 1 到 {max} 之間的整數。"
+
+msgid "Type the token for your dxFeed account."
+msgstr "請輸入你的 dxFeed 帳戶權杖。"
+
+msgid "US stocks"
+msgstr "美國股票"
+
+msgid "Use at most {count} symbols in one source."
+msgstr "一個資料來源最多使用 {count} 個標的。"
+
+msgid "WebSocket address"
+msgstr "WebSocket 位址"
+
+msgid "dxFeed"
+msgstr "dxFeed"
+
+msgid "{symbol} and another symbol would be the same series."
+msgstr "{symbol} 與另一個標的會成為同一個資料序列。"
+
+msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
+msgstr "{symbol} 不能在此用作 dxFeed 標的:只能含字母、數字和 / . : ^ - ,最多 24 個字元。"
+
 #: src/mcp/state.rs
 msgid "Doji"
 msgstr "Doji"

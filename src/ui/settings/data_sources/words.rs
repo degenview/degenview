@@ -1,7 +1,10 @@
 //! What the Data Sources page says about states, kinds, formats and what is wrong.
 
 use crate::i18n::tr;
-use crate::model::custom::{AuthKind, FormProblem, PageKind, Problem, Role};
+use crate::model::custom::{
+    AuthKind, DxFeedProblem, FormProblem, MAX_DXFEED_DAYS, MAX_DXFEED_SYMBOLS, PageKind, Problem,
+    Role,
+};
 use crate::ui::kit::Tone;
 use degenview_data::database::DatabaseError;
 use degenview_data::decode::Format;
@@ -33,6 +36,31 @@ pub fn pages(kind: PageKind) -> &'static str {
         PageKind::NextUrl => tr!("Next address in the answer"),
         PageKind::LinkHeader => tr!("Link header"),
         PageKind::Window => tr!("Time windows"),
+    }
+}
+
+/// What is wrong with the dxFeed sheet's form.
+pub fn dxfeed(problem: &DxFeedProblem) -> String {
+    match problem {
+        DxFeedProblem::NoSymbols => tr!("Type at least one symbol, such as SPY.").to_owned(),
+        DxFeedProblem::TooManySymbols => tr!(
+            "Use at most {count} symbols in one source.",
+            count = MAX_DXFEED_SYMBOLS
+        ),
+        DxFeedProblem::Symbol(symbol) => tr!(
+            "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them.",
+            symbol = symbol
+        ),
+        DxFeedProblem::Twice(symbol) => tr!(
+            "{symbol} and another symbol would be the same series.",
+            symbol = symbol
+        ),
+        DxFeedProblem::Days => tr!(
+            "Type the days of history as a whole number from 1 to {max}.",
+            max = MAX_DXFEED_DAYS
+        ),
+        DxFeedProblem::Request(error) => rest(error),
+        DxFeedProblem::NoToken => tr!("Type the token for your dxFeed account.").to_owned(),
     }
 }
 
