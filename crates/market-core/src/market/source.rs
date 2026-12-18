@@ -936,6 +936,21 @@ mod tests {
         );
         assert_eq!(yahoo.price_currency("2222.SR"), "SAR");
         assert!(!yahoo.has_extended_hours("2222.SR") && yahoo.sessions("2222.SR").is_empty());
+        // A Colombian share is a stock in pesos on the Bogotá clock, with no US company data and
+        // no pre or post market.
+        assert!(yahoo.is_stock("ECOPETROL.CL") && !yahoo.is_us_stock("ECOPETROL.CL"));
+        assert_eq!(
+            yahoo.market_grid("ECOPETROL.CL"),
+            Grid::Zoned(&crate::market::bucket::BOGOTA_ZONE)
+        );
+        assert_eq!(yahoo.price_currency("ECOPETROL.CL"), "COP");
+        assert_eq!(
+            yahoo.written_currency("ECOPETROL.CL").as_deref(),
+            Some("COP")
+        );
+        assert!(
+            !yahoo.has_extended_hours("ECOPETROL.CL") && yahoo.sessions("ECOPETROL.CL").is_empty()
+        );
         // The suffix is Yahoo's way of writing it, nothing to another provider.
         assert_eq!(DataSource::Alpaca.market_grid("RY.TO"), Grid::UsEquities);
         assert!(!yahoo.has_extended_hours("DCAM.PA"));

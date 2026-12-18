@@ -562,7 +562,9 @@ impl DataSource {
         let grid = self.market_grid(symbol);
         if grid.is_us_session()
             || grid == Grid::WeekdayUtc
-            || (self == Self::Yahoo && crate::market::yahoo_listing::is_saudi(symbol))
+            || (self == Self::Yahoo
+                && (crate::market::yahoo_listing::is_saudi(symbol)
+                    || crate::market::yahoo_listing::is_colombia(symbol)))
         {
             3
         } else if self.contract(symbol).is_some() {
@@ -592,6 +594,7 @@ impl DataSource {
                 Region::Europe => Grid::WeekdayUtc,
                 Region::Canada => Grid::Toronto,
                 Region::Saudi => Grid::Zoned(&crate::market::bucket::RIYADH_ZONE),
+                Region::Colombia => Grid::Zoned(&crate::market::bucket::BOGOTA_ZONE),
             };
         }
         if let Some(contract) = self.contract(symbol) {

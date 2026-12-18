@@ -842,6 +842,25 @@ mod tests {
         assert_eq!(bars[1].volume, 8_952_668.0);
     }
 
+    /// `ECOPETROL.CL` as Yahoo answers its days: stamped 09:30 New York (14:30 UTC in December),
+    /// the same instant as 09:30 in Bogotá; the day is the Bogotá date's midnight.
+    #[test]
+    fn a_colombian_days_bar_opens_at_midnight_in_bogota() {
+        let body = r#"{"chart":{"result":[{"meta":{"symbol":"ECOPETROL.CL","currency":"COP",
+        "exchangeName":"BVC","instrumentType":"EQUITY","dataGranularity":"1d"},
+        "timestamp":[1797258600,1797345000],"indicators":{"quote":[{"open":[2245,2240],
+        "high":[2250,2255],"low":[2230,2235],"close":[2240,2250],
+        "volume":[9830567,20015813]}]}}],"error":null}}"#;
+        let bars = parse_bars(body, Timeframe::DAY_1, i64::MAX).expect("bars");
+        // Monday 14 and Tuesday 15 December at 00:00 in Bogotá, 05:00 UTC (14:30 UTC is 09:30).
+        let monday = degenview_market_core::calendar::days_from_civil(2026, 12, 14) * DAY_MS;
+        assert_eq!(bars[0].open_time, monday + 5 * 3_600_000);
+        assert_eq!(bars[1].open_time, bars[0].open_time + DAY_MS);
+        assert_eq!(bars[0].close_time, bars[1].open_time - 1);
+        assert_eq!(bars[1].close, 2250.0);
+        assert_eq!(bars[1].volume, 20_015_813.0);
+    }
+
     /// The last rows of `2222.SR`'s 30 minute answer: the session's last half hour from 11:30 UTC,
     /// and a flat row with no volume stamped at 12:00 UTC, 15:00 in Riyadh, where the session shuts.
     fn saudi_half_hours(print: f64) -> String {

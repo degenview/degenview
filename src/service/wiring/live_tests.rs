@@ -2822,3 +2822,72 @@ fn live_yahoo_serves_saudi_listings() {
     println!("{:?}", quotes.outcome.quotes);
     assert_eq!(quotes.outcome.quotes.len(), 2);
 }
+
+/// The Bolsa de Valores de Colombia through Yahoo (`ECOPETROL.CL`): measured 2026-12-17, exchange
+/// `BVC`, pesos, weekdays from 09:30 to 16:00 in Bogotá (UTC-5 all year). Yahoo's metadata names
+/// `America/New_York` and stamps on New York's DST clock, but days map to their Bogotá date.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_serves_colombian_listings() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    const HOUR: i64 = 3_600_000;
+    const DAY: i64 = 86_400_000;
+    let yahoo = &venues().yahoo;
+    for (query, wanted) in [
+        ("ECOPETROL.CL", "ECOPETROL.CL"),
+        ("ecopetrol", "ECOPETROL.CL"),
+    ] {
+        let hits = search(yahoo, query).expect("search");
+        assert!(
+            hits.iter().any(|hit| hit.full_symbol == wanted),
+            "{query}: {hits:?}"
+        );
+    }
+    let listing = crate::service::stock_listing(DataSource::Yahoo, "ECOPETROL.CL")
+        .expect("search")
+        .expect("listed");
+    assert_eq!(listing.exchange.as_deref(), Some("BVC"), "{listing:?}");
+    let local = |time: i64| time - 5 * HOUR;
+    let weekday = |time: i64| (local(time).div_euclid(DAY) + 3).rem_euclid(7);
+    for native in DataSource::Yahoo.natives() {
+        let candles =
+            fetch_klines(DataSource::Yahoo, "ECOPETROL.CL", *native, 200).expect("candles");
+        assert!(!candles.is_empty(), "{native}");
+        assert!(
+            candles
+                .iter()
+                .all(|bar| !matches!(weekday(bar.open_time), 5 | 6)),
+            "{native}: a Saturday or Sunday bar"
+        );
+        if native.is_intraday() {
+            assert!(
+                candles.iter().all(|bar| {
+                    let into_day = local(bar.open_time).rem_euclid(DAY);
+                    (9 * HOUR + HOUR / 2 - HOUR..17 * HOUR).contains(&into_day)
+                }),
+                "{native}: a bar far outside the session"
+            );
+        }
+    }
+    let days = fetch_klines(DataSource::Yahoo, "ECOPETROL.CL", Timeframe::DAY_1, 30).expect("1D");
+    assert!(
+        days.iter()
+            .all(|bar| local(bar.open_time).rem_euclid(DAY) == 0),
+        "days open at midnight in Bogotá"
+    );
+    let weeks = fetch_klines(DataSource::Yahoo, "ECOPETROL.CL", Timeframe::WEEK_1, 10).expect("1W");
+    assert!(
+        weeks.iter().all(|bar| weekday(bar.open_time) == 0),
+        "weeks open on Monday"
+    );
+    let requests = [QuoteRequest::plain(DataSource::Yahoo, "ECOPETROL.CL")];
+    let quotes = yahoo.fetch_quotes(Market::Spot, &requests).expect("quotes");
+    let quote = quotes
+        .outcome
+        .quotes
+        .get("ECOPETROL.CL")
+        .expect("ECOPETROL.CL quote");
+    assert!(quote.price > 0.0);
+    assert!(quotes.outcome.rejected.is_empty());
+}

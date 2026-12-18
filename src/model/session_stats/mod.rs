@@ -401,7 +401,7 @@ impl MarketHours {
             && let Some(listing) = degenview_market_core::market::yahoo_listing::find(symbol)
         {
             match listing.region {
-                Region::Europe => Self::ExchangeDays,
+                Region::Europe | Region::Colombia => Self::ExchangeDays,
                 Region::Canada => Self::TorontoStock,
                 Region::Saudi => Self::SaudiDays,
             }
