@@ -8,6 +8,7 @@ pub mod contract;
 pub mod crypto_cap;
 pub mod currency;
 pub mod custom;
+pub mod deriv;
 pub mod emblem;
 pub mod feed;
 pub mod formula;

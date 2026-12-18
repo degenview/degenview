@@ -47,6 +47,11 @@ mod transport {
             rate_limit::geckoterminal()
         ));
         assert!(std::ptr::eq(limiter(Pace::Kraken), rate_limit::kraken()));
+        assert!(std::ptr::eq(limiter(Pace::Deriv), rate_limit::deriv()));
+        assert!(std::ptr::eq(
+            limiter(Pace::DerivHistory),
+            rate_limit::deriv_history()
+        ));
         assert!(std::ptr::eq(
             limiter(Pace::CryptoCap),
             rate_limit::crypto_cap()

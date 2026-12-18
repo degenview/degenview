@@ -24,7 +24,7 @@ use degenview_data_core::SeriesRef;
 use degenview_market_core::market::formula::{self, Formula, FormulaError};
 use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::venue::{self, VenueQuery};
-use degenview_market_core::market::{contract, crypto_cap, index, yahoo_listing};
+use degenview_market_core::market::{contract, crypto_cap, deriv, index, yahoo_listing};
 use degenview_market_core::{DataSource, InstrumentId};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -295,6 +295,17 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             };
             let symbol = name.to_string();
             Ok(item(source, &symbol, &symbol, &symbol))
+        }
+        DataSource::Deriv => {
+            let code = |c: char| c.is_ascii_alphanumeric() || c == '_';
+            if !(2..=30).contains(&rest.len()) || !rest.chars().all(code) {
+                return Err(
+                    tr!("Deriv indices are written by their code, like R_75 or BOOM1000")
+                        .to_owned(),
+                );
+            }
+            let name = deriv::find(&rest).map_or(rest.as_str(), |index| index.name);
+            Ok(item(source, &rest, name, &rest))
         }
         DataSource::Binance | DataSource::Bybit | DataSource::Bitget => {
             let symbol = rest.to_uppercase();

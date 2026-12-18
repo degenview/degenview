@@ -319,6 +319,7 @@ impl Chart {
             | DataSource::Oanda
             | DataSource::Tiingo
             | DataSource::Biquote
+            | DataSource::Deriv
             | DataSource::Vci
             | DataSource::Moex
             | DataSource::CryptoCap

@@ -41,7 +41,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 22] = [
+pub const PROVIDERS: [DataSource; 23] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -69,6 +69,8 @@ pub const PROVIDERS: [DataSource; 22] = [
     DataSource::Oanda,
     // Indicative prices from third parties: listed after the venues markets trade on.
     DataSource::Biquote,
+    // Indices Deriv generates itself, a market nowhere else.
+    DataSource::Deriv,
 ];
 
 /// The prediction markets the Predictions tab asks, in the order their answers are listed.
@@ -157,6 +159,7 @@ impl Scope {
                     || source == DataSource::Vci
                     || source.is_forex()
                     || source == DataSource::CryptoCap
+                    || source == DataSource::Deriv
             }
             Self::Forex => source.is_forex() || source == DataSource::Yahoo,
             Self::Futures => source == DataSource::Yahoo,
@@ -164,7 +167,10 @@ impl Scope {
             // The market caps are figures of the crypto market and are listed with it, as indices
             // too (an index and a market are different things to a tab, not to a provider).
             Self::Crypto => {
-                PROVIDERS.contains(&source) && !source.lists_stocks() && !source.is_forex()
+                PROVIDERS.contains(&source)
+                    && !source.lists_stocks()
+                    && !source.is_forex()
+                    && source != DataSource::Deriv
             }
             Self::Predictions => PREDICTION_PROVIDERS.contains(&source),
             Self::Dashboards => source == DataSource::CoinMarketCap,
@@ -448,6 +454,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         | DataSource::Biquote => {
             tr!("Stocks & forex")
         }
+        DataSource::Deriv => tr!("Synthetic indices"),
         DataSource::Polymarket | DataSource::Kalshi => tr!("Predictions"),
         DataSource::CoinMarketCap => tr!("Index"),
         DataSource::Formula => tr!("Formula"),
@@ -964,6 +971,7 @@ mod tests {
         assert!(!Scope::Crypto.venues().contains(&DataSource::Oanda));
         assert!(!Scope::Crypto.venues().contains(&DataSource::Vci));
         assert!(!Scope::Crypto.venues().contains(&DataSource::Moex));
+        assert!(!Scope::Crypto.venues().contains(&DataSource::Deriv));
         // The market caps are listed with the crypto market, in All and in Indices.
         assert!(Scope::Crypto.venues().contains(&DataSource::CryptoCap));
         assert!(Scope::All.venues().contains(&DataSource::CryptoCap));
@@ -976,6 +984,7 @@ mod tests {
                 DataSource::Tiingo,
                 DataSource::Oanda,
                 DataSource::Biquote,
+                DataSource::Deriv,
             ]
         );
         assert_eq!(Scope::All.venues().len(), PROVIDERS.len());
@@ -1048,6 +1057,7 @@ mod tests {
             DataSource::Tiingo,
             DataSource::Biquote,
             DataSource::CryptoCap,
+            DataSource::Deriv,
         ] {
             search
                 .answers

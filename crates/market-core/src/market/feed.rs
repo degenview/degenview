@@ -158,22 +158,25 @@ impl DataSource {
 
     /// Whether a watchlist polls this source's quotes although its socket carries its prices:
     /// Tiingo's poll is what downloads the history it keeps, biquote's socket says neither
-    /// whether a market is open nor what its day's change is measured from, Bitstamp's and
-    /// KuCoin's carry the last price alone, and Alpaca's trades say nothing of the previous close,
+    /// whether a market is open nor what its day's change is measured from, Bitstamp's,
+    /// Deriv's and KuCoin's carry the last price alone, and Alpaca's trades say nothing of the previous close,
     /// the volume or the extended hours' price.
     pub fn polls_beside_its_stream(self) -> bool {
         self.answers_from_kept_prices()
             || matches!(
                 self,
-                Self::Biquote | Self::Bitstamp | Self::KuCoin | Self::Alpaca
+                Self::Biquote | Self::Bitstamp | Self::Deriv | Self::KuCoin | Self::Alpaca
             )
     }
 
     /// Whether a tick of this source's socket is the last trade's price and nothing else: the
     /// day's figures beside it are the last poll's. True of the crypto exchanges whose sockets
-    /// send prices, and of Alpaca's trades.
+    /// send prices, of Deriv's ticks and of Alpaca's trades.
     pub fn ticks_are_bare_trades(self) -> bool {
-        matches!(self, Self::Bitstamp | Self::KuCoin | Self::Alpaca)
+        matches!(
+            self,
+            Self::Bitstamp | Self::Deriv | Self::KuCoin | Self::Alpaca
+        )
     }
 
     /// Whether a tick of this source's socket does not say whether its market is open, so only
@@ -434,12 +437,15 @@ mod tests {
             );
             assert_eq!(
                 source.polls_beside_its_stream(),
-                matches!(source, Tiingo | Biquote | Bitstamp | KuCoin | Alpaca),
+                matches!(
+                    source,
+                    Tiingo | Biquote | Bitstamp | Deriv | KuCoin | Alpaca
+                ),
                 "{source:?}"
             );
             assert_eq!(
                 source.ticks_are_bare_trades(),
-                matches!(source, Bitstamp | KuCoin | Alpaca),
+                matches!(source, Bitstamp | Deriv | KuCoin | Alpaca),
                 "{source:?}"
             );
         }

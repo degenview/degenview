@@ -604,12 +604,14 @@ fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'st
             _ => None,
         };
     }
-    // Forex and the CFDs on it rest over the weekend.
-    Some(if source.is_forex() {
-        (tr!("Open 24/5"), true)
-    } else {
-        (tr!("Open 24/7"), true)
-    })
+    // Forex, the CFDs on it and the synthetic baskets of currencies rest over the weekend.
+    Some(
+        if source.is_forex() || source.is_shutting_synthetic(symbol) {
+            (tr!("Open 24/5"), true)
+        } else {
+            (tr!("Open 24/7"), true)
+        },
+    )
 }
 
 /// Where the market is listed and, after it, whether it trades now, on one line across `line`. A
@@ -749,6 +751,16 @@ mod tests {
             assert_eq!(trading.map(|(_, open)| open), Some(true), "{symbol}");
             assert_eq!(status(&market, None), None, "{symbol}");
         }
+    }
+
+    #[test]
+    fn a_synthetic_index_is_open_around_the_clock_but_a_basket() {
+        let told = |symbol| {
+            let market = SearchResult::new(DataSource::Deriv, symbol, symbol);
+            status(&market, None).map(|(text, _)| text)
+        };
+        assert_eq!(told("R_75"), Some("Open 24/7"));
+        assert_eq!(told("WLDAUD"), Some("Open 24/5"));
     }
 
     #[test]

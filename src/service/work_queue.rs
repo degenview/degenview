@@ -355,6 +355,7 @@ struct Lanes {
     kraken: WorkQueue,
     tiingo: WorkQueue,
     crypto_cap: WorkQueue,
+    deriv: WorkQueue,
     /// Alpaca's requests go at once while its budget has room, so as many as the general workers.
     /// The only workers that wait for it: elsewhere its requests are counted and go.
     alpaca: WorkQueue,
@@ -376,6 +377,7 @@ impl Lanes {
             kraken: WorkQueue::new(1),
             tiingo: WorkQueue::new(1),
             crypto_cap: WorkQueue::new(1),
+            deriv: WorkQueue::new(1),
             alpaca: WorkQueue::set_aside(4),
             formula: WorkQueue::set_aside(4),
             paced_formula: WorkQueue::set_aside(2),
@@ -394,6 +396,7 @@ impl Lanes {
             Some(Pace::Kraken) => &self.kraken,
             Some(Pace::Tiingo) => &self.tiingo,
             Some(Pace::CryptoCap) => &self.crypto_cap,
+            Some(Pace::Deriv | Pace::DerivHistory) => &self.deriv,
             Some(Pace::Alpaca { .. }) => &self.alpaca,
             None => &self.general,
         }
@@ -704,6 +707,7 @@ mod tests {
                 DataSource::Kraken,
                 DataSource::Tiingo,
                 DataSource::CryptoCap,
+                DataSource::Deriv,
             ];
             let unlimited = !limited.contains(&source);
             assert_eq!(

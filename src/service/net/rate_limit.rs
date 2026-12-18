@@ -74,6 +74,18 @@ static KRAKEN: OnceLock<RateLimiter> = OnceLock::new();
 static TIINGO: OnceLock<RateLimiter> = OnceLock::new();
 static CRYPTO_CAP: OnceLock<RateLimiter> = OnceLock::new();
 static ALPACA: OnceLock<RateLimiter> = OnceLock::new();
+static DERIV: OnceLock<RateLimiter> = OnceLock::new();
+static DERIV_HISTORY: OnceLock<RateLimiter> = OnceLock::new();
+
+/// Deriv answers 220 questions a minute for an address; 200 leaves room for another process.
+pub fn deriv() -> &'static RateLimiter {
+    DERIV.get_or_init(|| RateLimiter::budget(200, Duration::from_secs(60)))
+}
+
+/// Candles that reach more than 60 days back are 30 a minute of their own.
+pub fn deriv_history() -> &'static RateLimiter {
+    DERIV_HISTORY.get_or_init(|| RateLimiter::budget(25, Duration::from_secs(60)))
+}
 
 pub fn coingecko() -> &'static RateLimiter {
     COINGECKO.get_or_init(|| RateLimiter::new(Duration::from_secs(4)))

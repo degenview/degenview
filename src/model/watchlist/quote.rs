@@ -43,6 +43,7 @@ impl ChangeBasis {
             | DataSource::DexScreener
             | DataSource::Oanda
             | DataSource::Tiingo
+            | DataSource::Deriv
             | DataSource::CryptoCap => Self::Rolling24h,
             // Its price is the newest day's close against the one before it.
             DataSource::Alpaca
@@ -298,6 +299,8 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         // A request for every leg.
         | DataSource::Formula => 10,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 30,
+        // Every market is a request of its own, out of 220 a minute; its socket brings the price.
+        DataSource::Deriv => 30,
         // Its readings come every five minutes and are kept for one.
         DataSource::CryptoCap => 60,
         DataSource::CoinMarketCap => 0,
@@ -348,8 +351,9 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Vci
         | DataSource::Moex => 45,
         DataSource::DexScreener | DataSource::Hyperliquid | DataSource::Formula => 60,
-        // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet.
-        DataSource::Coinbase => 90,
+        // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet, and
+        // Deriv is polled that often.
+        DataSource::Coinbase | DataSource::Deriv => 90,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 120,
         DataSource::CryptoCap => CRYPTO_CAP_PRICE_AGE_SECS,
         DataSource::CoinMarketCap => 0,

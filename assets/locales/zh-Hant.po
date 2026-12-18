@@ -5867,6 +5867,10 @@ msgstr "存款"
 msgid "Depreciation & amortization"
 msgstr "折舊與攤銷"
 
+#: src/model/watchlist/text.rs
+msgid "Deriv indices are written by their code, like R_75 or BOOM1000"
+msgstr "Deriv 指數以代碼書寫，例如 R_75 或 BOOM1000"
+
 #: src/ui/fundamentals/financials/grid.rs
 msgid "Derived from year-to-date figures"
 msgstr "由年初至今資料推算"
@@ -17643,6 +17647,10 @@ msgstr "正在同步…"
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Syntax"
 msgstr "語法"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Synthetic indices"
+msgstr "合成指數"
 
 #: src/ui/settings/network/mod.rs src/ui/theme/mod.rs
 msgid "System"

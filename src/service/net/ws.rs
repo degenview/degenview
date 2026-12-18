@@ -28,6 +28,15 @@ const ROUTE_CHECK: Duration = Duration::from_secs(1);
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Route(u64);
 
+impl Route {
+    /// Whether a connection made now would take this route: not after the proxy or the lookup of
+    /// names changed.
+    pub fn is_current(self) -> bool {
+        current::refresh_if_stale();
+        Route(current::generation()) == self
+    }
+}
+
 /// Bound TCP connect and TLS/WebSocket handshakes before entering the read loop. The connection
 /// goes through the proxy in force, unless it skips `host` (see `net::proxy`).
 pub fn connect(
