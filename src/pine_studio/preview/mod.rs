@@ -9,7 +9,7 @@ use super::inputs::InputsStore;
 use crate::model::pine::script::ScriptType;
 use crate::service::work_queue::Pending;
 use crate::store::SharedStore;
-use crate::ui::ChartCard;
+use crate::ui::{ChartCard, CrosshairInfo};
 use degenview_market::error::ProviderError;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe};
@@ -189,6 +189,8 @@ pub struct PreviewState {
     picking_range: bool,
     /// The bars that were dragged over (open times, ms), until the Logs tab takes them.
     picked_range: Option<(i64, i64)>,
+    /// The crosshair the pointer left on the chart last frame, which this one draws.
+    crosshair: Option<CrosshairInfo>,
 }
 
 fn inputs_path() -> Option<std::path::PathBuf> {
