@@ -235,6 +235,9 @@ fn show_window(
     apply_tab_bar_events(window_id, &ctx, &env, output.events);
     update_sheet::show_review(&ctx, &env.updates, &update);
     env.alert_banner.show(&ctx, super::now_ms());
+    // Shortcuts and the app menu add tab events here; the strip's own events were already applied
+    // above. These are carried out after the block, once the input borrow is released.
+    let mut events: Vec<tab_bar::TabBarEvent> = Vec::new();
     if focused {
         // First, so what the app has to say (a restart, a failed save, a question from a client)
         // is drawn above it.
