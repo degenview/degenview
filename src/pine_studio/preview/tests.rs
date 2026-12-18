@@ -92,6 +92,24 @@ fn a_new_market_or_timeframe_starts_on_autoscale_and_keeps_the_saved_zoom() {
 }
 
 #[test]
+fn a_scroll_to_a_bar_shows_it_at_the_natural_width_with_the_prices_fitted() {
+    use crate::model::chart::viewport::DEFAULT_VISIBLE;
+    let mut preview = state();
+    let candles = crate::pine_studio::debug::studio_tests::bars(1_000);
+    let time = candles[500].open_time;
+    preview.set_candles_for_test(candles);
+    // Zoomed far out and dragged to prices the bar is nowhere near.
+    preview.card.set_visible_candles(900);
+    preview.card.set_y_zoom(3.0);
+    preview.card.place_prices_for_test(1.0, 2.0);
+
+    assert_eq!(preview.scroll_to_time(time), crate::ui::Scrolled::Done);
+    assert_eq!(preview.card.visible_candles(), DEFAULT_VISIBLE);
+    assert!(preview.card.prices_fit_screen());
+    assert_eq!(preview.card.bar_marker(), Some(time));
+}
+
+#[test]
 fn defaults_and_support() {
     let preview = state();
     assert_eq!(preview.market, PreviewMarket::default_market());
@@ -504,15 +522,15 @@ fn the_report_covers_the_bars_of_the_run_it_shows() {
     preview.script_changed("s1");
     preview.take_newest(days(10_000, 300));
     run_script(&mut preview, &mut screen, &strategy);
-    assert_eq!(preview.coverage().map(|c| c.bars), Some(300));
+    assert_eq!(preview.coverage().map(|c| c.bars.len()), Some(300));
 
     preview.take_newest(days(10_000, 600));
     let coverage = preview.coverage().expect("the old run is still shown");
-    assert_eq!(coverage.bars, 300, "the figures are of 300 bars");
-    assert_eq!(coverage.from_ms, 9_701 * 86_400_000);
+    assert_eq!(coverage.bars.len(), 300, "the figures are of 300 bars");
+    assert_eq!(coverage.bars[0].open_time, 9_701 * 86_400_000);
 
     run_script(&mut preview, &mut screen, &strategy);
-    assert_eq!(preview.coverage().map(|c| c.bars), Some(600));
+    assert_eq!(preview.coverage().map(|c| c.bars.len()), Some(600));
 }
 
 #[test]
@@ -527,8 +545,8 @@ fn a_script_that_stopped_covers_only_the_bars_it_got_through() {
     preview.take_newest(days(10_000, 300));
     run_script(&mut preview, &mut screen, &failing);
     let coverage = preview.coverage().expect("what ran is shown");
-    assert_eq!(coverage.bars, 100);
-    assert_eq!(coverage.to_ms, 9_800 * 86_400_000);
+    assert_eq!(coverage.bars.len(), 100);
+    assert_eq!(coverage.bars[99].open_time, 9_800 * 86_400_000);
 }
 
 #[test]

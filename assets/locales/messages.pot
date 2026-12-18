@@ -6845,6 +6845,10 @@ msgstr ""
 msgid "Double-click a row for its transactions."
 msgstr ""
 
+#: src/pine_studio/drawer/trades.rs
+msgid "Double-click to show it on the chart"
+msgstr ""
+
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Down"
 msgstr ""
@@ -15537,6 +15541,10 @@ msgid ""
 "decimals stay too."
 msgstr ""
 
+#: src/pine_studio/drawer/trades.rs
+msgid "Qty {quantity}"
+msgstr ""
+
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/holdings.rs
 #: src/ui/portfolio/import_preview.rs
@@ -18409,7 +18417,6 @@ msgid "Showing messages written on these bars"
 msgstr ""
 
 #: src/pine_studio/drawer/mod.rs
-#: src/pine_studio/drawer/trades.rs
 msgid "Showing the latest {shown} of {total}"
 msgstr ""
 
@@ -19704,7 +19711,7 @@ msgstr[1] ""
 msgid "Text that has no color of its own, and the editor's foreground."
 msgstr ""
 
-#: src/pine_studio/drawer/logs/mod.rs
+#: src/pine_studio/commands.rs
 msgid "That bar is older than the candles the preview chart has loaded."
 msgstr ""
 
@@ -20737,7 +20744,7 @@ msgstr ""
 msgid "The portfolio database is unavailable."
 msgstr ""
 
-#: src/pine_studio/drawer/logs/mod.rs
+#: src/pine_studio/commands.rs
 msgid "The preview chart has no bars yet."
 msgstr ""
 

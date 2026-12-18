@@ -3,10 +3,14 @@
 
 use super::plot::{self, Plot};
 use super::tab_chrome::{self as chrome, SECTION, panel};
+use super::trades;
 use crate::i18n::tr;
+use crate::service::system::timezone::local_utc_offset_secs;
 use crate::ui::accessibility;
+use crate::ui::kit::time_text::date_time_text;
 use crate::ui::pine::report::{self, PineReportFormat};
 use crate::ui::{kit, theme};
+use degenview_market_core::Kline;
 use degenview_pine::strategy::StrategyReport;
 use eframe::egui::{Color32, Rect, Role, Sense, Ui, pos2, vec2};
 
@@ -70,8 +74,14 @@ impl Figure {
 }
 
 /// The figures card, the equity card under it, and the simulation of the trades. `covered` says
-/// which bars the strategy ran over.
-pub(super) fn strategy(ui: &mut Ui, report: &StrategyReport, covered: Option<&str>) {
+/// which bars the strategy ran over, and `bars` are those bars, one for each point of its equity.
+/// Returns the trade picked by a click on the equity curve.
+pub(super) fn strategy(
+    ui: &mut Ui,
+    report: &StrategyReport,
+    covered: Option<&str>,
+    bars: &[Kline],
+) -> Option<usize> {
     if let Some(notice) = report::synthetic_fill_notice(report.chart) {
         chrome::banner(ui, &notice);
     }
@@ -95,15 +105,17 @@ pub(super) fn strategy(ui: &mut Ui, report: &StrategyReport, covered: Option<&st
     if let Some(covered) = covered {
         chrome::footnote(ui, covered);
     }
+    let mut picked = None;
     if report.equity.len() > 1 {
         ui.add_space(SECTION);
         chrome::caption(ui, tr!("Equity"));
-        panel(ui, |ui| equity_chart(ui, report));
+        picked = panel(ui, |ui| equity_chart(ui, report, bars));
     }
     if !report.trades.is_empty() {
         ui.add_space(SECTION);
         super::simulation::simulation_card(ui, report);
     }
+    picked
 }
 
 /// The net profit as large as the tab gets, its return beside it.
@@ -326,8 +338,10 @@ pub(super) fn grid(
     }
 }
 
-/// The equity after each bar against the initial capital; the pointer reads the bar and its equity.
-fn equity_chart(ui: &mut Ui, report: &StrategyReport) {
+/// The equity after each bar against the initial capital, over a time axis where `bars` (one for
+/// each point of the equity) say when they opened; the pointer reads the bar, the trade it was in,
+/// when it opened and its equity. Returns the trade under a click.
+fn equity_chart(ui: &mut Ui, report: &StrategyReport, bars: &[Kline]) -> Option<usize> {
     let values = report::downsample(&report.equity, EQUITY_POINTS);
     let capital = report.settings.initial_capital;
     let (low, high) = values
@@ -339,6 +353,22 @@ fn equity_chart(ui: &mut Ui, report: &StrategyReport) {
     let end = values.last().copied().unwrap_or(capital);
     let tone = plot::tone(end, capital);
     plot.line(values.iter().copied(), tone);
+    let bars = bars.get(..report.equity.len()).unwrap_or_default();
+    let offset_secs = bars
+        .last()
+        .map_or(0, |bar| local_utc_offset_secs(bar.open_time));
+    if bars.len() > 1 {
+        let last = (bars.len() - 1) as f32;
+        let marks: Vec<(f32, String)> = plot::calendar_marks(bars, offset_secs)
+            .into_iter()
+            .map(|(bar, label)| (bar as f32 / last, label))
+            .collect();
+        plot.time_axis(ui, &marks);
+    }
+    let trade_at = |step: usize| {
+        let bar = report::sampled_index(report.equity.len(), EQUITY_POINTS, step);
+        trades::trade_at(&report.trades, bar)
+    };
     if let Some(step) = hovered {
         let value = values[step];
         let bar = report::sampled_index(report.equity.len(), EQUITY_POINTS, step);
@@ -349,10 +379,15 @@ fn equity_chart(ui: &mut Ui, report: &StrategyReport) {
                 PineReportFormat::percent((value - capital) / capital, true)
             ));
         }
-        plot.readout(
-            step,
-            &[(value, tone)],
-            &[tr!("Bar {bar}", bar = bar), reading],
-        );
+        let mut lines = vec![match trade_at(step) {
+            Some(trade) => format!("{} \u{b7} #{}", tr!("Bar {bar}", bar = bar), trade.id),
+            None => tr!("Bar {bar}", bar = bar),
+        }];
+        if let Some(opened) = bars.get(bar) {
+            lines.push(date_time_text(opened.open_time, offset_secs));
+        }
+        lines.push(reading);
+        plot.readout(step, &[(value, tone)], &lines);
     }
+    plot.clicked().and_then(trade_at).map(|trade| trade.id)
 }

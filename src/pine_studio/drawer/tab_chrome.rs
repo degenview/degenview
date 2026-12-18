@@ -8,8 +8,8 @@
 use crate::ui::kit;
 use crate::ui::theme;
 use eframe::egui::{
-    self, Align, Color32, FontId, Layout, Margin, ScrollArea, Sense, Stroke, StrokeKind, Ui, pos2,
-    vec2,
+    self, Align, Color32, FontId, Layout, Margin, Rect, ScrollArea, Sense, Stroke, StrokeKind, Ui,
+    pos2, vec2,
 };
 
 pub const TOOLBAR_HEIGHT: f32 = 46.0;
@@ -247,6 +247,33 @@ pub fn columns(
             });
         }
     });
+}
+
+/// Two columns of `left_fraction` and what is left of the width, each over the whole height and
+/// scrolling on its own (as [`scroll`], margins included, so a column's scroll bar stands between
+/// them): a long list beside short figures never scrolls the figures out of view.
+pub fn scroll_columns(
+    ui: &mut Ui,
+    id: &str,
+    left_fraction: f32,
+    left: impl FnOnce(&mut Ui),
+    right: impl FnOnce(&mut Ui),
+) {
+    let rect = ui.available_rect_before_wrap();
+    let split = rect.left() + (rect.width() * left_fraction).floor();
+    let halves = [
+        Rect::from_min_max(rect.min, pos2(split, rect.bottom())),
+        Rect::from_min_max(pos2(split, rect.top()), rect.max),
+    ];
+    for (side, (area, content)) in halves
+        .into_iter()
+        .zip([Box::new(left) as Box<dyn FnOnce(&mut Ui)>, Box::new(right)])
+        .enumerate()
+    {
+        let mut column = ui.new_child(egui::UiBuilder::new().max_rect(area));
+        scroll(&mut column, &format!("{id}-{side}"), content);
+    }
+    ui.allocate_rect(rect, Sense::hover());
 }
 
 /// A quiet strip above the figures: a caution about what follows.
