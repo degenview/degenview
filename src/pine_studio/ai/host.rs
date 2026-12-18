@@ -188,35 +188,33 @@ impl PineStudio {
             }
             PanelAction::LoadModels => self.ai_load_models(ctx),
             PanelAction::SetModel(model) => {
-                self.ai_reload_prefs();
-                if self.ai_uses_claude().is_some() {
-                    self.ai.prefs.claude_model = model;
-                } else {
-                    let kind = self.ai.prefs.provider;
-                    self.ai.prefs.set_model(kind, &model);
-                }
-                self.ai_save_prefs();
+                // For the list the menu showed, whatever has been switched to since.
+                let claude = self.ai_uses_claude().is_some();
+                let kind = self.ai.prefs.provider;
+                self.ai_change_prefs(|prefs| {
+                    if claude {
+                        prefs.claude_model = model;
+                    } else {
+                        prefs.set_model(kind, &model);
+                    }
+                });
             }
             PanelAction::UseClaude => {
-                // On top of what is saved now: Doji's window and Settings write the same prefs.
-                self.ai_reload_prefs();
-                self.ai.prefs.claude_code = true;
                 self.ai.model_filter.clear();
-                self.ai_save_prefs();
+                self.ai_change_prefs(|prefs| prefs.claude_code = true);
             }
             PanelAction::SetProvider(kind) => {
-                self.ai_reload_prefs();
-                self.ai.prefs.claude_code = false;
-                self.ai.prefs.provider = kind;
                 self.ai.model_filter.clear();
-                self.ai_save_prefs();
+                self.ai_change_prefs(|prefs| {
+                    prefs.claude_code = false;
+                    prefs.provider = kind;
+                });
                 self.ai_load_models(ctx);
             }
             PanelAction::SetAuto(on) => {
                 // The request in flight was sent under the old setting and keeps it.
                 if !self.ai.is_running() {
-                    self.ai.prefs.auto_apply = on;
-                    self.ai_save_prefs();
+                    self.ai_change_prefs(|prefs| prefs.auto_apply = on);
                 }
             }
             PanelAction::SetMode(mode) => {
@@ -247,12 +245,14 @@ impl PineStudio {
         }
     }
 
-    /// Saves the provider and model the panel just chose, where Settings reads them too.
-    fn ai_save_prefs(&mut self) {
+    /// Writes one choice made in the panel, where Doji's window and Settings read it too. It goes
+    /// on top of what is saved now: they write the same prefs, so the panel's copy may be old.
+    fn ai_change_prefs(&mut self, change: impl FnOnce(&mut AiPrefs)) {
+        self.ai_reload_prefs();
+        change(&mut self.ai.prefs);
         if let Ok(store) = self.shared.lock() {
             let _ = self.ai.prefs.save(&store);
         }
-        self.ai.prefs_loaded_at = Some(Instant::now());
     }
 
     /// Asks the current provider which models its key can use. Reading the key is where the

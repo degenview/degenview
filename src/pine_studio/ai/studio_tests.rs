@@ -817,6 +817,23 @@ fn choosing_a_model_or_provider_is_saved_where_settings_reads_it() {
 }
 
 #[test]
+fn a_choice_in_the_panel_keeps_what_was_switched_elsewhere_meanwhile() {
+    let mut rig = Rig::new("ai-prefs-elsewhere");
+    open_panel(&mut rig);
+    {
+        // Doji's window switches to the subscription while the panel holds its older copy.
+        let store = rig.shared.lock().unwrap();
+        let mut prefs = AiPrefs::load(&store);
+        prefs.claude_code = true;
+        prefs.save(&store).unwrap();
+    }
+    rig.manager.cmds.push(Cmd::Ai(PanelAction::SetAuto(true)));
+    rig.frame();
+    let saved = AiPrefs::load(&rig.shared.lock().unwrap());
+    assert!(saved.auto_apply && saved.claude_code, "{saved:?}");
+}
+
+#[test]
 fn opening_the_model_menu_without_a_key_says_why_instead_of_loading() {
     let mut rig = Rig::new("ai-models-nokey");
     open_panel(&mut rig);
