@@ -13,7 +13,7 @@ const FONT: &[u8] = include_bytes!("../../../assets/fonts/JetBrainsMonoNL-Regula
 const INTER: &[u8] = include_bytes!("../../../assets/fonts/Inter-Regular.ttf");
 const NOTO: &[u8] = include_bytes!("../../../assets/fonts/NotoSansSymbols2-subset.ttf");
 const NOTO_SC: &[u8] = include_bytes!("../../../assets/fonts/NotoSansSC-language-names.otf");
-#[cfg(target_os = "android")]
+// Shipped in every build, so the hash test can check it on the desktop too, not only on Android.
 const NOTO_SC_UI: &[u8] = include_bytes!("../../../assets/fonts/NotoSansSC-ui.otf");
 const NOTO_SC_LICENCE: &str = include_str!("../../../assets/fonts/OFL-NotoSansSC.txt");
 const DEVANAGARI: &[u8] = include_bytes!("../../../assets/fonts/NotoSansDevanagari-Regular.ttf");

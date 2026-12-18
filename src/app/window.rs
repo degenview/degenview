@@ -232,7 +232,7 @@ fn show_window(
         state,
     );
 
-    apply_tab_bar_events(window_id, &ctx, &env, output.events);
+    apply_tab_bar_events(window_id, &ctx, env, output.events);
     update_sheet::show_review(&ctx, &env.updates, &update);
     env.alert_banner.show(&ctx, super::now_ms());
     // Shortcuts and the app menu add tab events here; the strip's own events were already applied
