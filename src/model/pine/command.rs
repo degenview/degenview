@@ -1,6 +1,7 @@
 //! A script a chart is given, and the changes made to the scripts already on it.
 
 use crate::model::pine::instance::{PineInstance, VisualOrder};
+use crate::model::pine::strategy_properties::StrategyProperties;
 use degenview_pine::inputs::values::InputValues;
 use std::collections::HashMap;
 
@@ -49,6 +50,8 @@ pub struct ScriptChange {
     pub style: Option<HashMap<String, String>>,
     pub visible: Option<bool>,
     pub order: Option<VisualOrder>,
+    /// A strategy's properties, replacing what it had.
+    pub properties: Option<StrategyProperties>,
 }
 
 impl ScriptCommand {

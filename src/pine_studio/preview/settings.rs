@@ -41,7 +41,8 @@ impl PreviewState {
             .card
             .pine_style_rows(PREVIEW_INSTANCE)
             .unwrap_or_default();
-        let mut popover = PineSettingsPopover::open(super::chart::CHART_ID, instance, rows, anchor);
+        let mut popover =
+            PineSettingsPopover::open(super::chart::CHART_ID, instance, rows, None, anchor);
         popover.set_undockable();
         if let Some(shared) = &self.shared {
             let store = degenview_market_core::lock::lock(shared);
@@ -74,8 +75,9 @@ impl PreviewState {
         match outcome {
             Outcome::Open => self.settings = Some(popover),
             Outcome::Cancel => {}
-            Outcome::Apply { inputs, style } => self.apply_settings(inputs, style),
-            Outcome::Live { inputs, style } => {
+            // It offers no properties: the preview keeps none.
+            Outcome::Apply { inputs, style, .. } => self.apply_settings(inputs, style),
+            Outcome::Live { inputs, style, .. } => {
                 self.settings = Some(popover);
                 self.apply_settings(inputs, style);
             }

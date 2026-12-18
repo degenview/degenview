@@ -5,6 +5,7 @@ pub mod chart_render;
 pub mod geometry;
 pub mod logs_view;
 pub(crate) mod metric_help;
+pub mod properties_view;
 pub mod report;
 pub mod script_catalog;
 pub mod settings_popover;

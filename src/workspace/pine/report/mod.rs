@@ -47,6 +47,14 @@ pub(in crate::workspace) fn strategy_entries(card: &ChartCard) -> Vec<ScriptEntr
         .collect()
 }
 
+/// Whether instance `id` of `card` is a strategy, by its script's declaration.
+pub(in crate::workspace) fn is_strategy(card: &ChartCard, id: u64) -> bool {
+    card.pine_instances()
+        .iter()
+        .find(|instance| instance.id == id)
+        .is_some_and(|instance| card.declaration(instance).strategy)
+}
+
 /// What the panel shows of the instance `id` on `chart`, drawn on `timeframe` and cut off at
 /// `replay_ms` in a replay: the report of the run of the instance as it is applied now, or why
 /// there is none.
@@ -100,7 +108,8 @@ fn report_of<'a>(chart: &Chart, status: InstanceStatus<'a>, current: bool) -> Op
     status.output.strategy.as_ref()?;
     Some(Shown::Report {
         visual: status.output,
-        coverage: Coverage::of(status.output, status.bars, false),
+        coverage: Coverage::of(status.output, status.bars, false)
+            .map(|coverage| coverage.with_magnifier(status.magnifier)),
         daily: chart.chart.daily_grid(&chart.symbol, chart.source),
         current,
     })
@@ -142,6 +151,7 @@ impl ChartWorkspace {
             market: &market,
             strategies: &strategies,
             selected: Some(target.instance),
+            has_settings: is_strategy(&chart.chart, target.instance),
         };
         if let Some(action) = report_view::show(ui, &header, body) {
             self.apply_report_action(action);
@@ -155,6 +165,9 @@ impl ChartWorkspace {
         match action {
             ReportAction::Close => self.context.report = None,
             ReportAction::Select(id) => self.open_strategy_report(target.chart, id),
+            ReportAction::Properties { anchor } => {
+                self.open_strategy_properties(target.chart, target.instance, anchor);
+            }
             ReportAction::ShowTrade(time_ms) => self.scroll_chart_to(target.chart, time_ms),
             ReportAction::Unhide => {
                 let toggle = Action::ToggleVisible(IndicatorKey::Script(target.instance));

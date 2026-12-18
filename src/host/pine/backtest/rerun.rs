@@ -8,8 +8,9 @@ use super::job::{
     Capped, JobSpec, JobState, MAX_JOB_DETAILED_TRADES, OWN_DATA_REASON, RowSeries,
     SecurityFactory, TradeBudget, too_many_series, trim_report,
 };
-use super::run::{SettingOverrides, run_stopping};
+use super::run::run_stopping;
 use crate::mcp::types::PineReportMetrics;
+use crate::model::pine::strategy_properties::SettingOverrides;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, Timeframe};

@@ -47,6 +47,10 @@ msgstr ""
 msgid "% of account"
 msgstr ""
 
+#: src/ui/pine/properties_view.rs
+msgid "% of equity"
+msgstr ""
+
 #: src/ui/paper/account_sheet.rs
 msgid "% of value"
 msgstr ""
@@ -642,6 +646,14 @@ msgstr ""
 
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "A percentage of each order's value."
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "A percentage of each order's value. The script charges {amount} instead."
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs
@@ -2807,6 +2819,10 @@ msgstr ""
 msgid "Back to the news"
 msgstr ""
 
+#: src/ui/pine/properties_view.rs
+msgid "Back to the script's value, {value}"
+msgstr ""
+
 #: src/ui/settings/theme_parts.rs
 msgid "Back to the themes"
 msgstr ""
@@ -2887,6 +2903,10 @@ msgstr ""
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/settings/status_line.rs
 msgid "Bar change values"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "Bar magnifier"
 msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
@@ -5437,6 +5457,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/style.rs
 msgid "Continue to the right edge of the chart."
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "Contracts"
 msgstr ""
 
 #: src/model/mcp/mod.rs
@@ -9218,6 +9242,10 @@ msgstr ""
 msgid "Fill in this computer's address on the local network"
 msgstr ""
 
+#: src/ui/pine/properties_view.rs
+msgid "Fill orders on bar close"
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "Fill sound"
 msgstr ""
@@ -9247,6 +9275,10 @@ msgstr ""
 
 #: src/ui/broker/panel.rs
 msgid "Fills"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "Fills orders inside each bar along the shorter candles it is made of."
 msgstr ""
 
 #: src/ui/paper/tables.rs
@@ -10567,6 +10599,10 @@ msgstr ""
 
 #: src/ui/webhook/settings.rs
 msgid "How it works"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "How large each order is, unless the script says otherwise for an order."
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -14317,6 +14353,10 @@ msgstr ""
 msgid "No series of this name is set up on this computer"
 msgstr ""
 
+#: src/ui/pine/properties_view.rs
+msgid "No shorter timeframe divides this chart's bars evenly."
+msgstr ""
+
 #: src/ui/news/panel/mod.rs
 msgid "No stories from the chosen providers."
 msgstr ""
@@ -14548,6 +14588,10 @@ msgstr ""
 
 #: src/ui/tradingview/words.rs
 msgid "Not on Yahoo Finance; try Alpaca"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "Not on a chart whose bars are built from price, such as Renko."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -15566,6 +15610,10 @@ msgid ""
 "available funds: {available}."
 msgstr ""
 
+#: src/ui/pine/properties_view.rs
+msgid "Order size"
+msgstr ""
+
 #: src/ui/trade/order_sheet/form.rs
 msgid "Order value"
 msgstr ""
@@ -15577,6 +15625,12 @@ msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Orders are available as soon as it is connected."
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid ""
+"Orders fill at the close of the bar that placed them, not at the next bar's "
+"open."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -16985,6 +17039,10 @@ msgstr ""
 msgid "Profit or loss of the open positions at the mark price"
 msgstr ""
 
+#: src/ui/pine/settings_popover.rs
+msgid "Properties"
+msgstr ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "Proposed change"
 msgstr ""
@@ -17076,6 +17134,10 @@ msgid ""
 "Puts the chart type and its settings, the colors and the whole canvas back to "
 "the defaults. Indicators, scripts, drawings and alerts stay. The price axis' "
 "decimals stay too."
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "Pyramiding"
 msgstr ""
 
 #: src/ui/portfolio/asset_detail.rs
@@ -17320,6 +17382,10 @@ msgstr ""
 
 #: src/model/mcp/mod.rs
 msgid "Read strategy backtest reports."
+msgstr ""
+
+#: src/ui/pine/settings_popover.rs
+msgid "Reset Properties"
 msgstr ""
 
 #: src/model/mcp/mod.rs
@@ -21175,6 +21241,10 @@ msgstr ""
 msgid "Strategy order fills are unavailable as alert conditions."
 msgstr ""
 
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Strategy properties"
+msgstr ""
+
 #: src/model/chart/context/mod.rs
 #: src/ui/pine/report.rs
 #: src/ui/pine/strategy_report_view/mod.rs
@@ -22646,6 +22716,10 @@ msgstr ""
 msgid "The model list stopped unexpectedly."
 msgstr ""
 
+#: src/ui/pine/properties_view.rs
+msgid "The money the strategy starts with."
+msgstr ""
+
 #: src/platform.rs
 msgid "The most a credential with remote access can do, even on this Mac."
 msgstr ""
@@ -22657,6 +22731,11 @@ msgstr ""
 #: src/ui/settings/mcp/permissions_sheet.rs
 #: src/ui/settings/mcp/security.rs
 msgid "The most any credential can do. Each one can only narrow this."
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid ""
+"The most entries the strategy may hold in one direction at once, 1 or more."
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -23656,6 +23735,10 @@ msgstr ""
 msgid "This market can't be held in a portfolio."
 msgstr ""
 
+#: src/ui/pine/properties_view.rs
+msgid "This market has no candles at a shorter timeframe."
+msgstr ""
+
 #: src/model/labels.rs
 #: src/ui/chart/settings/indicators.rs
 msgid "This market has no volume at this timeframe"
@@ -23766,6 +23849,10 @@ msgstr ""
 
 #: src/pine_studio/drawer/intro.rs
 msgid "This script has no inputs yet."
+msgstr ""
+
+#: src/ui/pine/settings_popover.rs
+msgid "This script has no inputs."
 msgstr ""
 
 #: src/ui/pine/strategy_report_view/mod.rs
@@ -23923,6 +24010,10 @@ msgstr ""
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "Ticker symbol (e.g. BTC or PEPE)"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "Ticks each market and stop order fills against the strategy."
 msgstr ""
 
 #: src/model/forecast/style.rs
@@ -26812,6 +26903,14 @@ msgstr ""
 msgid "needs a key"
 msgstr ""
 
+#: src/pine_studio/drawer/mod.rs
+msgid "no bar magnifier on this chart"
+msgstr ""
+
+#: src/pine_studio/drawer/mod.rs
+msgid "no bar magnifier: {timeframe} does not divide this chart's bars"
+msgstr ""
+
 #: src/ui/chart/card/overlay_card.rs
 msgid "no data in view"
 msgstr ""
@@ -29238,6 +29337,42 @@ msgstr ""
 msgid "{ticker}: {value} ({share} of portfolio)"
 msgstr ""
 
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier"
+msgstr ""
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier not loaded"
+msgstr ""
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on the newest {count} bar (capped)"
+msgid_plural "{timeframe} bar magnifier on the newest {count} bars (capped)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/pine_studio/drawer/mod.rs
+msgid ""
+"{timeframe} bar magnifier on the newest {count} bar (older candles failed to "
+"load)"
+msgid_plural ""
+"{timeframe} bar magnifier on the newest {count} bars (older candles failed to "
+"load)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on {count} bar"
+msgid_plural "{timeframe} bar magnifier on {count} bars"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/pine/properties_view.rs
+msgid ""
+"{timeframe} does not divide this chart's bars: the strategy runs without the "
+"magnifier."
+msgstr ""
+
 #: src/workspace/replay.rs
 msgid ""
 "{timeframe} history starts after the replay position, so the replay moved to "
@@ -29327,8 +29462,28 @@ msgstr[1] ""
 msgid "{total} in all"
 msgstr ""
 
+#: src/ui/pine/properties_view.rs
+msgid "{value} contracts"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} in cash"
+msgstr ""
+
 #: src/host/snapshot/mod.rs
 msgid "{value} is not a choice for {title}."
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} per contract"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} per order"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "{value}% of equity"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
@@ -30323,6 +30478,11 @@ msgstr ""
 #: src/ui/trade/order_sheet/form.rs
 msgctxt "order size"
 msgid "Amount"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgctxt "order size"
+msgid "Cash"
 msgstr ""
 
 #: src/trading/paper/backend.rs

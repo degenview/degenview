@@ -265,11 +265,13 @@ script declares `strategy()` (`ScriptDeclaration::strategy`, the cached declarat
 already reads), so a hidden strategy, which does not run, still offers it. The body is the Pine
 Studio drawer's Report tab (`pine_studio::drawer::report`) unchanged, under a slim header: the
 chart's market and timeframe, a picker of the chart's strategies (a hidden one marked so) when there
-is another to go to, and close. Hovering a trade in its List of trades shows a target beside its
+is another to go to, a gear that opens the strategy's settings on their Properties page (capital,
+order size, commission, slippage, pyramiding, bar magnifier; see the
+[Pine guide](agent-guides/pine.md)), and close. Hovering a trade in its List of trades shows a target beside its
 entry and its exit price; each takes the chart to that bar
 ([scrolling to a bar](chart-navigation.md#scrolling-to-a-bar)). It reads the run of the instance as it is applied now
 (`ChartCard::current_pine_status`, `None` until a run of exactly that has answered), so a run of
-another market, timeframe or inputs is never shown:
+another market, timeframe, inputs or properties is never shown:
 while the new run is on its way the report it replaces stays up, faded and untouchable, and after
 400 ms (when the chart itself shows the script as busy) gives way to a loader saying the strategy is
 running. Without a report the body says why: the run failed (its error, scrolling when long), the

@@ -4,7 +4,8 @@ use super::job::{
     FundingFetch, JobSpec, JobState, JobStatus, RangeFetch, SecurityFactory, run_job,
 };
 use super::rebuild_row_detail;
-use super::run::{SettingOverrides, compile_strategy};
+use super::run::compile_strategy;
+use crate::model::pine::strategy_properties::SettingOverrides;
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

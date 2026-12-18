@@ -1,9 +1,10 @@
 use super::super::job::{
     FundingFetch, JobSpec, JobState, JobStatus, RangeFetch, RowOutcome, run_job,
 };
-use super::super::run::{SettingOverrides, compile_strategy, run_one, run_stopping};
+use super::super::run::{compile_strategy, run_one, run_stopping};
 use super::*;
 use crate::mcp::types::BacktestInvalidReason;
+use crate::model::pine::strategy_properties::SettingOverrides;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use degenview_pine::compiler::program::SymbolInfo;

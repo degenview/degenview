@@ -221,6 +221,28 @@ impl ExecutionController {
         self
     }
 
+    /// Runs a strategy with its `strategy()` settings as `patch` leaves them: capital, order size,
+    /// commission and the rest set beside the script rather than in it. A script that is no
+    /// strategy is left as it is.
+    pub fn with_strategy_settings(
+        mut self,
+        patch: impl FnOnce(&mut crate::strategy::StrategySettings),
+    ) -> Self {
+        if let Some(settings) = self.session.program.declaration.strategy.as_mut() {
+            patch(settings);
+            // The broker was built from the declaration as compiled.
+            self.session.working = self.session.fresh_state();
+        }
+        self
+    }
+
+    /// Fills a strategy's orders inside each bar along the lower-timeframe candles `magnifier`
+    /// holds for it; a bar it holds none for fills as it would without.
+    pub fn with_magnifier(mut self, magnifier: Arc<crate::strategy::magnifier::Magnifier>) -> Self {
+        self.session.magnifier = Some(magnifier);
+        self
+    }
+
     /// How the script's last run failed; `None` while it runs, and before its first update.
     pub fn error(&self) -> Option<&Diagnostic> {
         self.last_error.as_ref()
@@ -638,6 +660,30 @@ mod tests {
             None,
         )
         .expect("valid controller")
+    }
+
+    #[test]
+    fn a_strategy_runs_with_its_settings_as_patched() {
+        let source = "//@version=6\nstrategy(\"S\", initial_capital = 1000)\n\
+            if bar_index == 0\n    strategy.entry(\"L\", strategy.long)";
+        let bars: Vec<Kline> = (0..3).map(|index| bar(index * 60_000, 10.0)).collect();
+        let report = |controller: ExecutionController| {
+            let mut controller = controller;
+            let update = controller.update(&bars, None, 10_000_000);
+            update.output.strategy.expect("a strategy reports")
+        };
+        let declared = report(controller(source));
+        assert_eq!(declared.settings.initial_capital, 1000.0);
+        let patched = report(controller(source).with_strategy_settings(|settings| {
+            settings.initial_capital = 5000.0;
+            settings.pyramiding = 4;
+        }));
+        assert_eq!(patched.settings.initial_capital, 5000.0);
+        assert_eq!(patched.settings.pyramiding, 4);
+        // An indicator has no settings to patch, and is left alone.
+        let indicator = controller("//@version=6\nindicator(\"T\")\nplot(close)")
+            .with_strategy_settings(|_| panic!("not a strategy"));
+        assert!(indicator.session.program.declaration.strategy.is_none());
     }
 
     #[test]

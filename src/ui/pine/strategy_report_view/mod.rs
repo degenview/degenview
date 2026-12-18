@@ -3,18 +3,22 @@
 //! draws on the chart.
 //!
 //! A docked panel's header (what the panel is, the chart's market and timeframe, the choice of
-//! strategy when the chart has several, close) over the drawer's own report, or a word on why
-//! there is none to show. It owns nothing: the run's output is lent for the frame, and what the
+//! strategy when the chart has several, the strategy's properties, close) over the drawer's own
+//! report, or a word on why there is none to show. It owns nothing: the run's output is lent for the frame, and what the
 //! person asks for (a trade to show included) comes back as a [`ReportAction`].
 
 use crate::i18n::tr;
 use crate::pine_studio::drawer::{self, Coverage};
+use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::pine::logs_view::{ScriptEntry, centered, script_picker};
 use crate::ui::theme;
 use degenview_market_core::market::bucket::Grid;
 use degenview_pine::compiler::program::VisualOutput;
-use eframe::egui::{self, Ui};
+use eframe::egui::{self, Rect, Ui};
+
+/// The properties button's side, the close button's beside it.
+const BUTTON: f32 = 26.0;
 
 /// The strategy picker's width: names are the user's, so a long one is cut, not the header.
 const PICKER_WIDTH: std::ops::RangeInclusive<f32> = 80.0..=220.0;
@@ -27,14 +31,20 @@ pub struct Header<'a> {
     pub strategies: &'a [ScriptEntry],
     /// The strategy shown, which may have stopped being one (or be gone).
     pub selected: Option<u64>,
+    /// Whether the strategy shown is on the chart, with settings to open.
+    pub has_settings: bool,
 }
 
 /// What the person asked of the panel.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ReportAction {
     Close,
     /// Show the strategy with this instance id.
     Select(u64),
+    /// Open the strategy's settings on its Properties page, beside the button at `anchor`.
+    Properties {
+        anchor: Rect,
+    },
     /// Take the chart to the bar of a trade's entry or exit chosen in the list.
     ShowTrade(i64),
     /// Show the hidden strategy on its chart again, so it runs.
@@ -153,7 +163,13 @@ fn offers_choice(header: &Header) -> bool {
 
 fn title(ui: &mut Ui, header: &Header, action: &mut Option<ReportAction>) {
     let mut chosen = None;
+    let mut properties = None;
     let choice = |ui: &mut Ui| {
+        if header.has_settings {
+            let tip = tr!("Strategy properties");
+            let gear = icons::button(ui, Icon::Gear, BUTTON, theme::text_secondary(), tip);
+            properties = gear.clicked().then_some(gear.rect);
+        }
         if offers_choice(header) {
             let room =
                 (ui.available_width() * 0.4).clamp(*PICKER_WIDTH.start(), *PICKER_WIDTH.end());
@@ -173,6 +189,9 @@ fn title(ui: &mut Ui, header: &Header, action: &mut Option<ReportAction>) {
     let close_tip = tr!("Close strategy report");
     if kit::panel_header(ui, tr!("Strategy report"), close_tip, choice, market) {
         *action = Some(ReportAction::Close);
+    }
+    if let Some(anchor) = properties {
+        *action = Some(ReportAction::Properties { anchor });
     }
     if let Some(id) = chosen {
         *action = Some(ReportAction::Select(id));

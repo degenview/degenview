@@ -12,6 +12,9 @@ use std::sync::Arc;
 /// held in memory beside the bars for the whole job, 56 bytes each (about 170 MB in all).
 pub const MAX_MAGNIFIER_BARS: usize = 3_000_000;
 
+/// The most markets one job runs over.
+pub const MAX_MARKETS: usize = 8;
+
 const DAY_MS: i64 = 86_400_000;
 
 /// Why `magnifier` cannot refine bars of `timeframe`; `None` when it can: it must be shorter and
@@ -137,8 +140,9 @@ pub(super) fn magnify_market(
 #[cfg(test)]
 mod tests {
     use super::super::job::{JobState, JobStatus, RowOutcome, run_job};
-    use super::super::run::{SettingOverrides, compile_strategy};
+    use super::super::run::compile_strategy;
     use super::*;
+    use crate::model::pine::strategy_properties::SettingOverrides;
     use degenview_market::error::{ErrorKind, ProviderError};
     use std::collections::HashMap;
     use std::sync::Mutex;

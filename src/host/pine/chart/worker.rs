@@ -3,12 +3,14 @@
 
 use super::super::{KlineSecurityDataProvider, SeriesHold};
 use crate::host::main_window_notify;
+use crate::model::pine::strategy_properties::SettingOverrides;
 use crate::service::notify::Notify;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market_core::{Kline, Timeframe};
 use degenview_pine::compiler::program::{ChartTheme, InputValue, SymbolInfo, VisualOutput};
 use degenview_pine::logs::LogBatch;
 use degenview_pine::runtime::execution::ExecutionController;
+use degenview_pine::strategy::magnifier::Magnifier;
 use degenview_pine::syntax::token::{Diagnostic, Limits};
 use eframe::egui;
 use std::collections::HashMap;
@@ -48,10 +50,14 @@ pub(super) struct WorkerConfig {
     pub(super) timeframe: Option<Timeframe>,
     /// Keeps the `request.*` series the run reads.
     pub(super) series: SeriesHold,
+    /// What replaces a strategy's declared settings.
+    pub(super) overrides: SettingOverrides,
+    /// The lower-timeframe candles a strategy's orders fill along, when it has a bar magnifier.
+    pub(super) magnifier: Option<Arc<Magnifier>>,
 }
 
 enum WorkerEngine {
-    Uninitialized(WorkerConfig),
+    Uninitialized(Box<WorkerConfig>),
     Ready(Box<ExecutionController>),
     Failed(Diagnostic),
 }
@@ -78,7 +84,7 @@ impl PineWorker {
         let (result_sender, results) = mpsc::channel();
         Self {
             state: Arc::new(Mutex::new(WorkerState {
-                engine: Some(WorkerEngine::Uninitialized(config)),
+                engine: Some(WorkerEngine::Uninitialized(Box::new(config))),
                 pending: None,
                 running: false,
                 cancelled: false,
@@ -87,6 +93,15 @@ impl PineWorker {
             result_sender,
             repaint: main_window_notify(&repaint),
             cancellation: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// Gives a run that has not started yet the bar magnifier it waited for.
+    pub(super) fn set_magnifier(&self, magnifier: Arc<Magnifier>) {
+        if let Ok(mut state) = self.state.lock()
+            && let Some(WorkerEngine::Uninitialized(config)) = state.engine.as_mut()
+        {
+            config.magnifier = Some(magnifier);
         }
     }
 
@@ -144,7 +159,16 @@ impl PineWorker {
                         Some(Arc::clone(&cancellation)),
                     ) {
                         Ok(controller) => {
-                            let controller = controller.with_theme(config.theme).with_logs();
+                            let controller = controller
+                                .with_theme(config.theme)
+                                .with_logs()
+                                .with_strategy_settings(|settings| {
+                                    config.overrides.apply(settings)
+                                });
+                            let controller = match config.magnifier {
+                                Some(magnifier) => controller.with_magnifier(magnifier),
+                                None => controller,
+                            };
                             let controller = match config.timeframe {
                                 Some(timeframe) => controller.with_timeframe(timeframe),
                                 None => controller,

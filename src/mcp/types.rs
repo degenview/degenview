@@ -484,6 +484,33 @@ pub struct AppliedPineDetail {
     /// How the instance's source compares with its Pine Studio script now: `unchanged`,
     /// `changed`, `deleted`, or `unlinked` (not applied from a saved script).
     pub script_status: ScriptStatus,
+    /// A strategy's properties set on the chart: what replaces its `strategy(...)` settings, and
+    /// its bar magnifier. Absent when it runs as the script declares.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub properties: Option<PinePropertiesInfo>,
+}
+
+/// A strategy's properties on a chart, in the shape `degenview_update_pine_instance` takes them;
+/// a setting not given runs as the script declares it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct PinePropertiesInfo {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub initial_capital: Option<f64>,
+    /// `fixed` (contracts or units), `cash` or `percent_of_equity`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quantity_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quantity_value: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub commission_percent: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub slippage_ticks: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pyramiding: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub process_orders_on_close: Option<bool>,
+    /// `off`, `auto` (the longest shorter timeframe that divides the chart's) or a timeframe.
+    pub bar_magnifier: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]

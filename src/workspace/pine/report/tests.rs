@@ -254,3 +254,37 @@ fn a_replay_from_before_the_loaded_bars_never_shows_the_live_report() {
         Some(Shown::Running | Shown::NoBars)
     ));
 }
+
+/// A strategy that fails after a change gives an agent the failure, never the report of the inputs
+/// before, which the chart keeps drawn.
+#[test]
+fn a_run_that_fails_after_a_change_has_no_report_for_an_agent() {
+    use crate::model::pine::command::{ScriptChange, ScriptCommand};
+    use degenview_pine::compiler::program::InputValue;
+    const FAILS: &str = "//@version=6\nstrategy(\"Fails\", overlay = true)\nfail = input.bool(false, \"Fail\")\nif close > open\n    strategy.entry(\"L\", strategy.long)\nif bar_index % 7 == 0\n    strategy.close(\"L\")\nif fail and bar_index > 20\n    runtime.error(\"boom\")\n";
+    let mut rig = ScriptRig::new();
+    let id = rig.add_script("Fails", FAILS);
+    let run = |rig: &ScriptRig| {
+        rig.workspace
+            .pine_instance_views(rig.chart, Some(id), true)
+            .expect("the chart")
+            .remove(0)
+            .run
+    };
+    assert!(run(&rig).is_some_and(|run| run.strategy.is_some()));
+
+    let change = ScriptChange {
+        inputs: Some([("fail".to_owned(), InputValue::Bool(true))].into()),
+        ..ScriptChange::default()
+    };
+    rig.workspace
+        .edit_script(rig.chart, &ScriptCommand::Change(id, change))
+        .expect("the strategy is on the chart");
+    crate::service::work_queue::wait_until("the failing run never answered", || {
+        rig.frame();
+        run(&rig).is_some()
+    });
+    let failed = run(&rig).expect("a run of the strategy as applied");
+    assert!(failed.error.is_some());
+    assert!(failed.strategy.is_none(), "no report of the inputs before");
+}
