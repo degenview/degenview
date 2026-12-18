@@ -273,6 +273,11 @@ impl Broker {
             - self.open_entry_commission()
     }
 
+    /// The equity recorded at the close of the last bar that ended, if one has.
+    pub fn last_equity(&self) -> Option<f64> {
+        self.equity_curve.as_slice().last().copied()
+    }
+
     pub fn record_equity(&mut self, close: f64) {
         self.last_close = close;
         let equity = self.equity(close);
