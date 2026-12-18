@@ -25940,3 +25940,18 @@ msgstr "Menge {quantity}"
 
 msgid "Double-click to show it on the chart"
 msgstr "Doppelklicken, um ihn im Chart zu zeigen"
+
+msgid "Long entry"
+msgstr "Long-Einstieg"
+
+msgid "Short entry"
+msgstr "Short-Einstieg"
+
+msgid "Long exit"
+msgstr "Long-Ausstieg"
+
+msgid "Short exit"
+msgstr "Short-Ausstieg"
+
+msgid "Still open"
+msgstr "Noch offen"

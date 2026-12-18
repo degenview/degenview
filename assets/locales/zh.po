@@ -25654,3 +25654,18 @@ msgstr "数量 {quantity}"
 
 msgid "Double-click to show it on the chart"
 msgstr "双击在图表上查看"
+
+msgid "Long entry"
+msgstr "开多"
+
+msgid "Short entry"
+msgstr "开空"
+
+msgid "Long exit"
+msgstr "平多"
+
+msgid "Short exit"
+msgstr "平空"
+
+msgid "Still open"
+msgstr "持仓中"

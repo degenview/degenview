@@ -28515,3 +28515,18 @@ msgstr "Ilość {quantity}"
 
 msgid "Double-click to show it on the chart"
 msgstr "Kliknij dwukrotnie, aby pokazać ją na wykresie"
+
+msgid "Long entry"
+msgstr "Otwarcie długiej"
+
+msgid "Short entry"
+msgstr "Otwarcie krótkiej"
+
+msgid "Long exit"
+msgstr "Zamknięcie długiej"
+
+msgid "Short exit"
+msgstr "Zamknięcie krótkiej"
+
+msgid "Still open"
+msgstr "Nadal otwarta"

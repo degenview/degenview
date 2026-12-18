@@ -25968,3 +25968,18 @@ msgstr "मात्रा {quantity}"
 
 msgid "Double-click to show it on the chart"
 msgstr "चार्ट पर देखने के लिए डबल-क्लिक करें"
+
+msgid "Long entry"
+msgstr "लॉन्ग एंट्री"
+
+msgid "Short entry"
+msgstr "शॉर्ट एंट्री"
+
+msgid "Long exit"
+msgstr "लॉन्ग एग्ज़िट"
+
+msgid "Short exit"
+msgstr "शॉर्ट एग्ज़िट"
+
+msgid "Still open"
+msgstr "अभी खुला"

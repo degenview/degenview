@@ -1,6 +1,6 @@
-//! How a strategy's trade is written, alike in the Report's list of trades and on the chart where
-//! it is drawn: its number, side and size, the prices it went in and out at, what it made, when it
-//! ran and how long it was held.
+//! How a strategy's trade is written: in full in the Report's list of trades (its number, side and
+//! size, the prices it went in and out at, what it made, when it ran and how long it was held), and
+//! in one line at each of its marks on the chart (what the mark did, its size, price and profit).
 
 use crate::i18n::datetime;
 use crate::i18n::{tr, tr_n};
@@ -77,33 +77,50 @@ pub fn times(trade: &Trade) -> String {
     }
 }
 
-/// The trade as the list of trades writes it, on its two lines: what pointing at the trade's
-/// marks on the chart says.
-pub fn record(trade: &Trade) -> String {
+/// "Long entry", "Short exit": what a trade's mark on the chart did, as Wenhua's BK, SK, SP and
+/// BP say it.
+fn action(is_long: bool, entry: bool) -> &'static str {
+    match (is_long, entry) {
+        (true, true) => tr!("Long entry"),
+        (false, true) => tr!("Short entry"),
+        (true, false) => tr!("Long exit"),
+        (false, false) => tr!("Short exit"),
+    }
+}
+
+/// What pointing at a trade's entry arrow says: "#12 Short entry · Qty 2 · 3,165".
+pub fn entry_mark(trade: &Trade) -> String {
     format!(
-        "{} {} \u{b7} {} \u{b7} {} \u{b7} {}\n{}",
+        "{} {} \u{b7} {} \u{b7} {}",
         number(trade),
-        side(trade.is_long),
+        action(trade.is_long, true),
         size(trade.quantity),
-        prices(trade),
-        profit(trade),
-        times(trade)
+        PineReportFormat::price(trade.entry_price)
     )
 }
 
-/// A trade still open, at its entry: its side, size and price, and when it opened.
-pub fn open_record(trade: &OpenTrade) -> String {
-    let line = format!(
-        "{} \u{b7} {} \u{b7} {}",
-        side(trade.is_long),
+/// What pointing at a trade's exit dot says: "#12 Short exit · Qty 2 · 3,146 · +183.69".
+pub fn exit_mark(trade: &Trade) -> String {
+    format!(
+        "{} {} \u{b7} {} \u{b7} {} \u{b7} {}",
+        number(trade),
+        action(trade.is_long, false),
         size(trade.quantity),
-        PineReportFormat::price(trade.entry_price)
-    );
-    if trade.entry_time <= 0 {
-        return line;
-    }
-    let opened = date_time_text(trade.entry_time, local_utc_offset_secs(trade.entry_time));
-    format!("{line}\n{opened}")
+        PineReportFormat::price(trade.exit_price),
+        profit(trade)
+    )
+}
+
+/// What pointing at an open trade's arrow says: "Long entry · Qty 1 · 3,100 · Still open". A trade is
+/// numbered when it closes, so an open one has no number yet.
+pub fn open_mark(trade: &OpenTrade) -> String {
+    format!(
+        "{} \u{b7} {} \u{b7} {} \u{b7} {}",
+        action(trade.is_long, true),
+        size(trade.quantity),
+        PineReportFormat::price(trade.entry_price),
+        tr!("Still open")
+    )
 }
 
 #[cfg(test)]
@@ -163,36 +180,33 @@ mod tests {
     }
 
     #[test]
-    fn a_trade_on_the_chart_says_what_its_row_in_the_list_says() {
-        // Tests run in UTC.
+    fn a_trades_marks_say_what_each_did_and_the_exit_what_it_made() {
         let trade = Trade {
             id: 12,
             is_long: false,
             quantity: 2.0,
-            entry_bar: 10,
-            entry_time: 1_700_000_000_000,
             entry_price: 3_165.0,
-            exit_bar: 29,
-            exit_time: 1_700_000_000_000 + 17 * 3_600_000,
             exit_price: 3_146.0,
             profit: 183.69,
             ..Trade::default()
         };
         assert_eq!(
-            record(&trade),
-            "#12 Short \u{b7} Qty 2 \u{b7} 3,165 \u{2192} 3,146 \u{b7} +183.69\n\
-             Nov 14, 2023 22:13 \u{2192} Nov 15, 15:13 \u{b7} 19 bars"
+            entry_mark(&trade),
+            "#12 Short entry \u{b7} Qty 2 \u{b7} 3,165"
+        );
+        assert_eq!(
+            exit_mark(&trade),
+            "#12 Short exit \u{b7} Qty 2 \u{b7} 3,146 \u{b7} +183.69"
         );
         let open = OpenTrade {
             is_long: true,
             quantity: 1.0,
-            entry_time: 1_700_000_000_000,
             entry_price: 3_100.0,
             ..OpenTrade::default()
         };
         assert_eq!(
-            open_record(&open),
-            "Long \u{b7} Qty 1 \u{b7} 3,100\nNov 14, 2023 22:13"
+            open_mark(&open),
+            "Long entry \u{b7} Qty 1 \u{b7} 3,100 \u{b7} Still open"
         );
     }
 }

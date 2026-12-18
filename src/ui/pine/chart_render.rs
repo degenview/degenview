@@ -1315,6 +1315,29 @@ impl PineLayer<'_> {
         Pos2::new(self.x_bar(bar as i64), self.y_of_price(price))
     }
 
+    /// The tip of an entry arrow on `bar` and which way it points on the screen: a long's under
+    /// the bar's low pointing up at it, a short's over its high pointing down, as on Wenhua's and
+    /// TradingView's charts (flipped with an inverted scale, still pointing at the bar). Where the
+    /// bar is not held, the tip is at the fill.
+    fn entry_tip(&self, bar: usize, is_long: bool, price: f64) -> (Pos2, bool) {
+        let slot = geometry::candle_index_for_bar(
+            bar as i64,
+            self.pine.bar_count.saturating_sub(self.tail),
+            self.count(),
+        );
+        let y = usize::try_from(slot)
+            .ok()
+            .and_then(|slot| self.candles.get(slot))
+            .map_or_else(
+                || self.y_of_price(price),
+                |candle| self.off_candle(candle, is_long, ARROW_GAP),
+            );
+        (
+            Pos2::new(self.x_bar(bar as i64), y),
+            is_long != self.inverted,
+        )
+    }
+
     fn draw_trades(&self, painter: &Painter, report: &StrategyReport) {
         let visible = |bar: usize| self.trade_bar_shown(bar);
         let point = |bar: usize, price: f64| self.trade_point(bar, price);
@@ -1333,22 +1356,13 @@ impl PineLayer<'_> {
                 Stroke::new(1.0, tint.gamma_multiply(0.7)),
                 &[3.0, 3.0],
             );
-            entry_arrow(
-                painter,
-                trade.is_long,
-                entry,
-                if trade.is_long { win } else { loss },
-            );
+            let (tip, up) = self.entry_tip(trade.entry_bar, trade.is_long, trade.entry_price);
+            entry_arrow(painter, up, tip, if trade.is_long { win } else { loss });
             painter.circle_filled(exit, EXIT_DOT, tint);
         }
         for trade in report.open_trades.iter().filter(|t| visible(t.entry_bar)) {
-            let entry = point(trade.entry_bar, trade.entry_price);
-            entry_arrow(
-                painter,
-                trade.is_long,
-                entry,
-                if trade.is_long { win } else { loss },
-            );
+            let (tip, up) = self.entry_tip(trade.entry_bar, trade.is_long, trade.entry_price);
+            entry_arrow(painter, up, tip, if trade.is_long { win } else { loss });
         }
     }
 
@@ -1421,39 +1435,45 @@ impl PineLayer<'_> {
         self.pine.strategy.as_ref().filter(|_| !self.in_pane)
     }
 
-    /// The trades' marks: each closed trade's entry arrow and exit dot say the trade as the
-    /// Report's list of trades does, and an open trade's arrow says how it stands.
+    /// The trades' marks, each saying in a line what it did: an entry arrow its trade's number,
+    /// side, size and price, an exit dot the same with the profit, an open trade's arrow that it
+    /// is still open.
     pub fn trade_targets(&self) -> Vec<HoverTarget> {
         let Some(report) = self.strategy_on_chart() else {
             return Vec::new();
         };
         let mut targets = Vec::new();
-        let mut add = |rect: Rect, text: &dyn Fn() -> String| {
+        let mut add = |rect: Rect, text: String| {
             let rect = rect.intersect(self.plot);
             if rect.is_positive() {
-                targets.push(HoverTarget { rect, text: text() });
+                targets.push(HoverTarget { rect, text });
             }
         };
+        let arrow = |bar: usize, is_long: bool, price: f64| {
+            let (tip, up) = self.entry_tip(bar, is_long, price);
+            entry_arrow_rect(up, tip)
+        };
         for trade in &report.trades {
-            let record = || trade_text::record(trade);
             if self.trade_bar_shown(trade.entry_bar) {
-                let tip = self.trade_point(trade.entry_bar, trade.entry_price);
-                add(entry_arrow_rect(trade.is_long, tip), &record);
+                add(
+                    arrow(trade.entry_bar, trade.is_long, trade.entry_price),
+                    trade_text::entry_mark(trade),
+                );
             }
             if self.trade_bar_shown(trade.exit_bar) {
                 let centre = self.trade_point(trade.exit_bar, trade.exit_price);
                 add(
                     Rect::from_center_size(centre, Vec2::splat(2.0 * (EXIT_DOT + MARK_REACH))),
-                    &record,
+                    trade_text::exit_mark(trade),
                 );
             }
         }
-        for trade in report.open_trades.iter() {
+        for trade in &report.open_trades {
             if self.trade_bar_shown(trade.entry_bar) {
-                let tip = self.trade_point(trade.entry_bar, trade.entry_price);
-                add(entry_arrow_rect(trade.is_long, tip), &|| {
-                    trade_text::open_record(trade)
-                });
+                add(
+                    arrow(trade.entry_bar, trade.is_long, trade.entry_price),
+                    trade_text::open_mark(trade),
+                );
             }
         }
         targets
@@ -1523,10 +1543,13 @@ const ARROW_DEPTH: f32 = ARROW_HALF * 1.6;
 const EXIT_DOT: f32 = 3.0;
 /// How far past a trade's mark the pointer still finds it.
 const MARK_REACH: f32 = 3.0;
+/// The room between an entry arrow's tip and its bar's low or high.
+const ARROW_GAP: f32 = 4.0;
 
-fn entry_arrow(painter: &Painter, long: bool, tip: Pos2, color: Color32) {
+/// An entry arrow with its tip at `tip`, pointing up (its body under the tip) or down.
+fn entry_arrow(painter: &Painter, up: bool, tip: Pos2, color: Color32) {
     let half = ARROW_HALF;
-    let depth = ARROW_DEPTH * if long { 1.0 } else { -1.0 };
+    let depth = ARROW_DEPTH * if up { 1.0 } else { -1.0 };
     painter.add(Shape::convex_polygon(
         vec![
             tip,
@@ -1539,8 +1562,8 @@ fn entry_arrow(painter: &Painter, long: bool, tip: Pos2, color: Color32) {
 }
 
 /// The area an entry arrow covers, and a little more for the pointer.
-fn entry_arrow_rect(long: bool, tip: Pos2) -> Rect {
-    let tail = Pos2::new(tip.x, tip.y + if long { ARROW_DEPTH } else { -ARROW_DEPTH });
+fn entry_arrow_rect(up: bool, tip: Pos2) -> Rect {
+    let tail = Pos2::new(tip.x, tip.y + if up { ARROW_DEPTH } else { -ARROW_DEPTH });
     Rect::from_two_pos(tip, tail)
         .expand2(Vec2::new(ARROW_HALF, 0.0))
         .expand(MARK_REACH)
@@ -3644,7 +3667,8 @@ mod tests {
         }
     }
 
-    /// A long closed from bar 1 at 100 to bar 3 at 110, and a short still open from bar 4 at 108.
+    /// A short closed from bar 1 at 100 to bar 3 at 110, and a short still open from bar 4 at 108.
+    /// Both entry arrows stand over their bars, inside the test's plot.
     fn a_round_trip_and_an_open_trade() -> VisualOutput {
         use degenview_pine::strategy::{OpenTrade, StrategyReport, StrategySettings, Trade};
         let mut output = empty();
@@ -3654,7 +3678,7 @@ mod tests {
                 id: 1,
                 entry_id: "L".into(),
                 exit_id: "X".into(),
-                is_long: true,
+                is_long: false,
                 quantity: 1.0,
                 entry_bar: 1,
                 entry_time: 0,
@@ -3663,7 +3687,7 @@ mod tests {
                 exit_time: 0,
                 exit_price: 110.0,
                 commission: 0.0,
-                profit: 10.0,
+                profit: -10.0,
                 ..Trade::default()
             }],
             open_trades: vec![OpenTrade {
@@ -3701,7 +3725,21 @@ mod tests {
     }
 
     #[test]
-    fn pointing_at_a_trades_marks_says_the_trade_as_the_list_of_trades_does() {
+    fn an_entry_arrow_points_at_its_bar_from_past_its_low_or_high() {
+        let candles = candles(5);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        let output = a_round_trip_and_an_open_trade();
+        let layer = layer(&output, &candles, &x, &y);
+        // The long on bar 1 (low 96) from under it, pointing up; the short on bar 4 (high 109)
+        // from over it, pointing down.
+        let (long, up) = layer.entry_tip(1, true, 100.0);
+        assert!(up && long.y > y_of(96.0), "{long:?}");
+        let (short, up) = layer.entry_tip(4, false, 108.0);
+        assert!(!up && short.y < y_of(109.0), "{short:?}");
+    }
+
+    #[test]
+    fn pointing_at_a_trades_marks_says_what_each_did() {
         let candles = candles(5);
         let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
         let output = a_round_trip_and_an_open_trade();
@@ -3709,18 +3747,29 @@ mod tests {
         let layer = layer(&output, &candles, &x, &y);
         assert!(layer.has_tooltips());
         let targets = layer.trade_targets();
-        let at = |bar: i64, price: f64| {
-            target_at(&targets, Pos2::new(x_of(bar), y_of(price))).map(|t| t.text.clone())
-        };
-        let closed = trade_text::record(&report.trades[0]);
-        assert_eq!(at(1, 100.0), Some(closed.clone()), "the entry arrow");
-        assert_eq!(at(3, 110.0), Some(closed), "the exit dot");
+        let at = |point: Pos2| target_at(&targets, point).map(|t| t.text.clone());
+        let (entry, _) = layer.entry_tip(1, false, 100.0);
+        let (open, _) = layer.entry_tip(4, false, 108.0);
         assert_eq!(
-            at(4, 108.0),
-            Some(trade_text::open_record(&report.open_trades[0])),
+            at(entry),
+            Some(trade_text::entry_mark(&report.trades[0])),
+            "the entry arrow"
+        );
+        assert_eq!(
+            at(Pos2::new(x_of(3), y_of(110.0))),
+            Some(trade_text::exit_mark(&report.trades[0])),
+            "the exit dot, at the exit price"
+        );
+        assert_eq!(
+            at(open),
+            Some(trade_text::open_mark(&report.open_trades[0])),
             "an open trade's arrow"
         );
-        assert_eq!(at(2, 105.0), None, "the line between them has none");
+        assert_eq!(
+            at(Pos2::new(x_of(2), y_of(105.0))),
+            None,
+            "the line between them has none"
+        );
         let mut pane = self::layer(&output, &candles, &x, &y);
         pane.in_pane = true;
         assert!(

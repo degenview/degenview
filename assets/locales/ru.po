@@ -27610,3 +27610,18 @@ msgstr "Кол-во {quantity}"
 
 msgid "Double-click to show it on the chart"
 msgstr "Дважды щёлкните, чтобы показать её на графике"
+
+msgid "Long entry"
+msgstr "Вход в лонг"
+
+msgid "Short entry"
+msgstr "Вход в шорт"
+
+msgid "Long exit"
+msgstr "Выход из лонга"
+
+msgid "Short exit"
+msgstr "Выход из шорта"
+
+msgid "Still open"
+msgstr "Ещё открыта"
