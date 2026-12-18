@@ -3,21 +3,25 @@
 //! about replies live in `ai`; the words sent to the model in `ai::prompt`.
 
 use super::agent::AgentSetup;
+use super::claude;
 use super::history::History;
-use super::models::ModelList;
 use super::panel::{PanelAction, Setup};
 use super::prompt::{self, IMPLEMENT_MESSAGE, MAX_SOURCE_CHARS, Mode};
 use super::review::Review;
 use super::review_view::{self, ReviewAction};
 use super::tools::ToolBox;
 use super::{Notice, auto_apply_check};
+use crate::host::doji::claude_problem;
 use crate::i18n::{tr, tr_n};
 use crate::pine_studio::drawer;
 use crate::pine_studio::{PineStudio, PineStudioAction, editor};
+use crate::service::doji::claude::Status as ClaudeStatus;
 use crate::service::keychain::ai_keys::{self, AiKeyStore};
+use crate::service::llm::models::ModelList;
 use crate::service::llm::prefs::{AiMissing, AiPrefs};
-use crate::service::llm::{ChatRequest, HttpProvider, ProviderKind};
+use crate::service::llm::{ChatRequest, HttpProvider, LlmProvider, ProviderKind};
 use crate::store::scripts::registry::LibraryRegistry;
+use crate::ui::doji::{claude_models, problem_text};
 use crate::ui::theme;
 use degenview_pine::compiler;
 use degenview_pine::language::LanguageVersion;
@@ -76,6 +80,18 @@ impl PineStudio {
         self.ai.prefs_loaded_at = Some(Instant::now());
     }
 
+    /// What is known of Claude Code, where it is offered at all.
+    fn ai_claude_status(&self) -> Option<ClaudeStatus> {
+        let status = (self.ai.claude.as_ref()?.status)();
+        (status != ClaudeStatus::Unavailable).then_some(status)
+    }
+
+    /// The status of Claude Code, if it is what answers.
+    fn ai_uses_claude(&self) -> Option<ClaudeStatus> {
+        self.ai_claude_status()
+            .filter(|_| self.ai.prefs.claude_code)
+    }
+
     /// What the panel shows about the provider, and why a request cannot be made yet.
     pub(in crate::pine_studio) fn ai_setup(&self) -> Setup {
         let prefs = &self.ai.prefs;
@@ -103,8 +119,21 @@ impl PineStudio {
                 )
             })
             .unwrap_or_default();
+        let offered = self.ai_claude_status().is_some();
+        let claude = self.ai_uses_claude();
+        let (provider, model, problem) = match &claude {
+            Some(status) => (
+                tr!("Claude Code").to_owned(),
+                claude_model_name(&self.ai.prefs.claude_model),
+                claude_problem(status).map(|problem| problem_text(&problem)),
+            ),
+            None => (kind.title().to_owned(), model, problem),
+        };
         Setup {
-            provider: kind.title().to_owned(),
+            claude: claude.is_some(),
+            claude_offered: offered,
+            checking: claude == Some(ClaudeStatus::Checking),
+            provider,
             model,
             problem,
             context,
@@ -114,6 +143,11 @@ impl PineStudio {
                 .collect(),
             current: kind,
         }
+    }
+
+    /// Shows or hides the Doji panel, for the app's shortcut.
+    pub fn toggle_ai_panel(&mut self) {
+        self.ai_toggle_panel();
     }
 
     pub(in crate::pine_studio) fn ai_toggle_panel(&mut self) {
@@ -155,21 +189,33 @@ impl PineStudio {
             }
             PanelAction::LoadModels => self.ai_load_models(ctx),
             PanelAction::SetModel(model) => {
+                // For the list the menu showed, whatever has been switched to since.
+                let claude = self.ai_uses_claude().is_some();
                 let kind = self.ai.prefs.provider;
-                self.ai.prefs.set_model(kind, &model);
-                self.ai_save_prefs();
+                self.ai_change_prefs(|prefs| {
+                    if claude {
+                        prefs.claude_model = model;
+                    } else {
+                        prefs.set_model(kind, &model);
+                    }
+                });
+            }
+            PanelAction::UseClaude => {
+                self.ai.model_filter.clear();
+                self.ai_change_prefs(|prefs| prefs.claude_code = true);
             }
             PanelAction::SetProvider(kind) => {
-                self.ai.prefs.provider = kind;
                 self.ai.model_filter.clear();
-                self.ai_save_prefs();
+                self.ai_change_prefs(|prefs| {
+                    prefs.claude_code = false;
+                    prefs.provider = kind;
+                });
                 self.ai_load_models(ctx);
             }
             PanelAction::SetAuto(on) => {
                 // The request in flight was sent under the old setting and keeps it.
                 if !self.ai.is_running() {
-                    self.ai.prefs.auto_apply = on;
-                    self.ai_save_prefs();
+                    self.ai_change_prefs(|prefs| prefs.auto_apply = on);
                 }
             }
             PanelAction::SetMode(mode) => {
@@ -200,17 +246,23 @@ impl PineStudio {
         }
     }
 
-    /// Saves the provider and model the panel just chose, where Settings reads them too.
-    fn ai_save_prefs(&mut self) {
+    /// Writes one choice made in the panel, where Doji's window and Settings read it too. It goes
+    /// on top of what is saved now: they write the same prefs, so the panel's copy may be old.
+    fn ai_change_prefs(&mut self, change: impl FnOnce(&mut AiPrefs)) {
+        self.ai_reload_prefs();
+        change(&mut self.ai.prefs);
         if let Ok(store) = self.shared.lock() {
             let _ = self.ai.prefs.save(&store);
         }
-        self.ai.prefs_loaded_at = Some(Instant::now());
     }
 
     /// Asks the current provider which models its key can use. Reading the key is where the
     /// Keychain may ask; the user just opened the menu.
     fn ai_load_models(&mut self, ctx: &egui::Context) {
+        // Claude Code's models are a fixed list of aliases.
+        if self.ai_uses_claude().is_some() {
+            return;
+        }
         let kind = self.ai.prefs.provider;
         if matches!(
             self.ai.models.get(&kind),
@@ -285,21 +337,31 @@ impl PineStudio {
         let source = open.editor.source.clone();
         if source.chars().count() > MAX_SOURCE_CHARS {
             self.ai.notice = Some(Notice::error(tr!(
-                "This script is too long to send to the assistant."
+                "This script is too long to send to Doji."
             )));
             return;
         }
         self.ai_reload_prefs();
         let kind = self.ai.prefs.provider;
-        // Reading the key is where the Keychain may ask; the user just pressed Send.
-        let provider =
-            match HttpProvider::new(kind, self.ai.prefs.base_url(kind), ai_keys::key(kind)) {
-                Ok(provider) => provider,
-                Err(error) => {
-                    self.ai.notice = Some(Notice::failure(error.report()));
-                    return;
+        let answered_by = match self.ai_uses_claude() {
+            Some(ClaudeStatus::Ready { path, .. }) => AnsweredBy::Claude(path),
+            Some(status) => {
+                if let Some(problem) = claude_problem(&status) {
+                    self.ai.notice = Some(Notice::error(problem_text(&problem)));
                 }
-            };
+                return;
+            }
+            // Reading the key is where the Keychain may ask; the user just pressed Send.
+            None => {
+                match HttpProvider::new(kind, self.ai.prefs.base_url(kind), ai_keys::key(kind)) {
+                    Ok(provider) => AnsweredBy::Api(Box::new(provider)),
+                    Err(error) => {
+                        self.ai.notice = Some(Notice::failure(error.report()));
+                        return;
+                    }
+                }
+            }
+        };
         // Compiled now, not read from the editor, which may still be waiting out its typing pause.
         let diagnostics = diagnostics_of(&source);
         let mode = self.ai.mode;
@@ -310,29 +372,42 @@ impl PineStudio {
             .preview
             .debug_feed(crate::clock::now_ms(), theme::is_light());
         let tools = ToolBox::new(mode, &source, diagnostics_of).with_bars(feed);
-        let request = ChatRequest {
-            model: self.ai.prefs.model(kind),
-            system: prompt::agent_system_prompt(mode, version),
-            messages: prompt::build_messages(&self.ai.turns, &source, &typed, &diagnostics),
-            max_tokens: MAX_REPLY_TOKENS,
-            tools: tools.specs(),
-        };
-        let setup = AgentSetup {
-            tools,
-            // A server that refuses tools is asked again with the whole-script prompt.
-            fallback_system: prompt::system_prompt(mode, version),
-        };
+        let messages = prompt::build_messages(&self.ai.turns, &source, &typed, &diagnostics);
+        let system = prompt::agent_system_prompt(mode, version);
         let repaint = ctx.clone();
         let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || repaint.request_repaint());
-        self.ai.start_agent(
-            Box::new(provider),
-            request,
-            Some(setup),
-            typed,
-            source,
-            mode,
-            wake,
-        );
+        match answered_by {
+            AnsweredBy::Claude(path) => {
+                let Some(link) = self.ai.claude.clone() else {
+                    return;
+                };
+                let request = claude::Request {
+                    link,
+                    path,
+                    model: self.ai.prefs.claude_model.clone(),
+                    system,
+                    messages,
+                    tools,
+                };
+                self.ai.start_claude(request, typed, source, mode, wake);
+            }
+            AnsweredBy::Api(provider) => {
+                let request = ChatRequest {
+                    model: self.ai.prefs.model(kind),
+                    system,
+                    messages,
+                    max_tokens: MAX_REPLY_TOKENS,
+                    tools: tools.specs(),
+                };
+                let setup = AgentSetup {
+                    tools,
+                    // A server that refuses tools is asked again with the whole-script prompt.
+                    fallback_system: prompt::system_prompt(mode, version),
+                };
+                self.ai
+                    .start_agent(provider, request, Some(setup), typed, source, mode, wake);
+            }
+        }
     }
 
     /// Opens the review sheet over the waiting proposal. The editor and the composer let go of the
@@ -441,7 +516,7 @@ impl PineStudio {
             self.ai.review = None;
             self.ai.proposal = None;
             self.ai.notice = Some(Notice::error(tr!(
-                "The script changed while the assistant was writing. Ask again to base the change on the current text."
+                "The script changed while Doji was writing. Ask again to base the change on the current text."
             )));
             return;
         }
@@ -499,7 +574,7 @@ impl PineStudio {
         if open.editor.source != proposal.base {
             self.ai.proposal = None;
             self.ai.notice = Some(Notice::error(tr!(
-                "The script changed while the assistant was writing. Ask again to base the change on the current text."
+                "The script changed while Doji was writing. Ask again to base the change on the current text."
             )));
             return;
         }
@@ -523,6 +598,21 @@ impl PineStudio {
             ),
         }));
     }
+}
+
+/// Who a request goes to.
+enum AnsweredBy {
+    Api(Box<dyn LlmProvider>),
+    /// The `claude` found signed in.
+    Claude(std::path::PathBuf),
+}
+
+/// The name of the model picked for Claude Code, as its menu words it.
+fn claude_model_name(alias: &str) -> String {
+    claude_models()
+        .into_iter()
+        .find(|(known, _)| *known == alias)
+        .map_or_else(|| alias.to_owned(), |(_, name)| name.to_owned())
 }
 
 /// Who applied a proposal.

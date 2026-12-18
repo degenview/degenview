@@ -19,6 +19,12 @@ msgstr "Añade tu clave de API de Tiingo en Ajustes para ver sus cotizaciones"
 msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
 msgstr "Añade tu clave de API gratuita de Tiingo para buscar divisas, metales y CFD sobre índices y verlos en gráficos."
 
+#: src/host/mcp/confirmation.rs
+msgid "Also deletes {count} section."
+msgid_plural "Also deletes {count} sections."
+msgstr[0] "También elimina {count} sección."
+msgstr[1] "También elimina {count} secciones."
+
 #: src/ui/settings/window.rs
 msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
 msgstr "Conecta el plan gratuito de Tiingo para ver en gráficos pares de divisas, metales y CFD sobre índices, con su historial guardado en este ordenador."
@@ -34,6 +40,10 @@ msgstr "Eliminar historial…"
 #: src/ui/settings/tiingo.rs
 msgid "Delete the price history?"
 msgstr "¿Eliminar el historial de precios?"
+
+#: src/ui/settings/ai.rs
+msgid "Doji needs Claude Code to answer straight through a personal Claude Pro or Max plan. Team and Enterprise accounts, cloud providers, gateways and API keys are not used. Sign in with `claude auth login`, remove any such setup, then check again."
+msgstr "Doji necesita que Claude Code responda directamente con un plan personal Claude Pro o Max. No se usan cuentas Team ni Enterprise, proveedores en la nube, pasarelas ni claves de API. Inicia sesión con `claude auth login`, quita cualquier configuración de ese tipo y vuelve a comprobar."
 
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
@@ -1059,6 +1069,10 @@ msgstr "Añadir un archivo…"
 msgid "Add a header"
 msgstr "Añadir una cabecera"
 
+#: src/model/mcp/mod.rs
+msgid "Add a new saved script to your library."
+msgstr "Añadir un script guardado nuevo a tu biblioteca."
+
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Add a note (optional)"
@@ -1649,6 +1663,10 @@ msgid "Allow “{client}” to remove an indicator from a chart?"
 msgstr "¿Permitir que “{client}” quite un indicador de un gráfico?"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to remove from a watchlist?"
+msgstr "¿Permitir que “{client}” quite elementos de una lista de seguimiento?"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to resume a price alert?"
 msgstr "¿Permitir que “{client}” reanude una alerta de precio?"
 
@@ -1659,6 +1677,10 @@ msgstr "¿Permitir que “{client}” guarde un script sobre su versión guardad
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to write a script draft?"
 msgstr "¿Permitir que “{client}” escriba un borrador de script?"
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to create a script?"
+msgstr "¿Permitir que “{client}” cree un script?"
 
 #: src/ui/settings/brokers.rs
 msgid "Allowed"
@@ -2074,8 +2096,8 @@ msgid "Ask again"
 msgstr "Preguntar de nuevo"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Ask an AI assistant to change this script"
-msgstr "Pide a un asistente de IA que cambie este script"
+msgid "Ask Doji to change this script"
+msgstr "Pide a Doji que cambie este script"
 
 #: src/ui/settings/brokers.rs
 msgid "Ask before cancelling a single order"
@@ -2131,10 +2153,6 @@ msgstr "Los activos de esta cuenta aparecen aquí."
 msgid "Assets you hold appear here."
 msgstr "Aquí aparecen los activos que tienes."
 
-#: src/pine_studio/ai/panel.rs src/pine_studio/menu_bar/view.rs
-msgid "Assistant"
-msgstr "Asistente"
-
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "At a loss"
 msgstr "Con pérdidas"
@@ -2183,8 +2201,8 @@ msgid "Auto-matched"
 msgstr "Emparejado"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Auto: a change that compiles is applied when the assistant finishes, as one undo step. Click to review each change yourself."
-msgstr "Auto: un cambio que compila se aplica cuando el asistente termina, como un solo paso de deshacer. Haz clic para revisar cada cambio tú mismo."
+msgid "Auto: a change that compiles is applied when Doji finishes, as one undo step. Click to review each change yourself."
+msgstr "Auto: un cambio que compila se aplica cuando Doji termina, como un solo paso de deshacer. Haz clic para revisar cada cambio tú mismo."
 
 #: src/service/update/install/app_bundle.rs
 msgid "Automatic updates are not available on this platform."
@@ -4154,12 +4172,6 @@ msgstr "Conectando…"
 msgid "Connection successful."
 msgstr "Conexión correcta."
 
-#: src/ui/settings/ai.rs
-msgid "Connection successful. {count} model available."
-msgid_plural "Connection successful. {count} models available."
-msgstr[0] "Conexión correcta. {count} modelo disponible."
-msgstr[1] "Conexión correcta. {count} modelos disponibles."
-
 #: src/ui/settings/network/mod.rs
 msgid "Connects directly, whatever the system or the environment says."
 msgstr "Conecta directamente, diga lo que diga el sistema o el entorno."
@@ -5457,10 +5469,6 @@ msgstr "Descendente"
 msgid "Describe a change"
 msgstr "Describe un cambio"
 
-#: src/ui/settings/window.rs
-msgid "Describe a change and an AI model edits your Pine script, using your own API key."
-msgstr "Describe un cambio y un modelo de IA edita tu script de Pine, con tu propia clave de API."
-
 #: src/pine_studio/ai/panel.rs
 msgid "Describe a change to {script}."
 msgstr "Describe un cambio para {script}."
@@ -5934,14 +5942,12 @@ msgid "Each run is shorter than the clock can tell apart ({resolution}), so its 
 msgstr "Cada ejecución es más corta de lo que distingue el reloj ({resolution}), así que su proporción es una estimación."
 
 #: src/ui/settings/ai.rs
-msgid "Each script's conversation with the assistant is kept on this Mac so it is there after a restart. It is never synced."
-msgstr "La conversación de cada script con el asistente se guarda en este Mac para que siga ahí tras reiniciar. Nunca se sincroniza."
+msgid "Each script's conversation with Doji is kept on this Mac so it is there after a restart. It is never synced."
+msgstr "La conversación de cada script con Doji se guarda en este Mac para que siga ahí tras reiniciar. Nunca se sincroniza."
 
 #: src/platform.rs
-msgid ""
-"Each script's conversation with the assistant is kept on this computer so it "
-"is there after a restart. It is never synced."
-msgstr "La conversación de cada script con el asistente se guarda en este ordenador para que siga ahí tras reiniciar. Nunca se sincroniza."
+msgid "Each script's conversation with Doji is kept on this computer so it is there after a restart. It is never synced."
+msgstr "La conversación de cada script con Doji se guarda en este ordenador para que siga ahí tras reiniciar. Nunca se sincroniza."
 
 #: src/pine_studio/drawer/trades.rs
 msgid "Each trade is listed here once the strategy closes it."
@@ -6281,10 +6287,6 @@ msgstr "Introduce la dirección de este ordenador en la que escuchar"
 #: src/model/chart/snapshot/mod.rs
 msgid "Enter the address uploads are sent to."
 msgstr "Introduce la dirección a la que se envían las subidas."
-
-#: src/ui/settings/ai.rs
-msgid "Enter the model name your server expects."
-msgstr "Introduce el nombre del modelo que espera tu servidor."
 
 #: src/model/webhook/policy.rs
 msgid "Enter the secret."
@@ -7528,8 +7530,8 @@ msgid "Hide settings"
 msgstr "Ocultar ajustes"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Hide the assistant"
-msgstr "Ocultar el asistente"
+msgid "Hide Doji"
+msgstr "Ocultar Doji"
 
 #: src/pine_studio/debug/panel/toolbar.rs
 msgid "Hide the debugger"
@@ -9630,10 +9632,6 @@ msgstr "Modo"
 #: src/pine_studio/ai/panel.rs src/ui/settings/ai.rs
 msgid "Model"
 msgstr "Modelo"
-
-#: src/ui/settings/ai.rs
-msgid "Model names change often. Suggested: {suggestion}."
-msgstr "Los nombres de modelo cambian a menudo. Sugerido: {suggestion}."
 
 #: src/model/paper/format.rs
 msgid "Modified"
@@ -13077,6 +13075,10 @@ msgstr "Quitar de recientes"
 msgid "Remove from Watchlist"
 msgstr "Quitar de la lista de seguimiento"
 
+#: src/model/mcp/operation.rs
+msgid "Remove from a watchlist"
+msgstr "Quitar de una lista de seguimiento"
+
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_picker/mod.rs
 msgid "Remove from chart"
 msgstr "Quitar del gráfico"
@@ -14091,8 +14093,8 @@ msgid "Saving the key…"
 msgstr "Guardando la clave…"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Say what you want from {script}. The assistant looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode."
-msgstr "Di qué quieres de {script}. El asistente lo examina y lo mide, y luego te da un plan para aprobar. En el modo Planificar no se edita nada."
+msgid "Say what you want from {script}. Doji looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode."
+msgstr "Di qué quieres de {script}. Doji lo examina y lo mide, y luego te da un plan para aprobar. En el modo Planificar no se edita nada."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Say where it is as a JSON Pointer, such as /meta/next."
@@ -15924,8 +15926,8 @@ msgid "Tell me when orders are placed, fill, cancel or are rejected"
 msgstr "Avisarme cuando una orden se envíe, se ejecute, se cancele o se rechace"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Tell the assistant what to change in the plan"
-msgstr "Dile al asistente qué cambiar en el plan"
+msgid "Tell Doji what to change in the plan"
+msgstr "Dile a Doji qué cambiar en el plan"
 
 #: src/ui/drawing/properties/templates.rs src/ui/drawing/properties/tests.rs
 msgid "Template"
@@ -16208,8 +16210,8 @@ msgid "The arrow's angle as drawn on screen."
 msgstr "El ángulo de la flecha tal como se dibuja en pantalla."
 
 #: src/pine_studio/ai/mod.rs
-msgid "The assistant stopped unexpectedly."
-msgstr "El asistente se ha detenido inesperadamente."
+msgid "Doji stopped unexpectedly."
+msgstr "Doji se ha detenido inesperadamente."
 
 #: src/model/pine/bundled/mod.rs
 msgid "The average price weighted by volume since the start of the day, with bands a multiple of the volume-weighted standard deviation away. Traders use it as the fair price of the session. It needs volume."
@@ -16881,6 +16883,10 @@ msgstr "La respuesta alcanzó el límite de longitud del modelo y el script qued
 msgid "The request stopped before it answered"
 msgstr "La solicitud se ha detenido antes de recibir respuesta"
 
+#: src/service/llm/report.rs
+msgid "The request was declined"
+msgstr "La solicitud fue rechazada"
+
 #: src/ui/chart/settings/canvas.rs
 msgid "The room around the price range."
 msgstr "El espacio alrededor del rango de precios."
@@ -16924,8 +16930,8 @@ msgid "The script changed since. Convert it again."
 msgstr "El script ha cambiado desde entonces. Conviértelo de nuevo."
 
 #: src/pine_studio/ai/host.rs
-msgid "The script changed while the assistant was writing. Ask again to base the change on the current text."
-msgstr "El script cambió mientras el asistente escribía. Vuelve a preguntar para basar el cambio en el texto actual."
+msgid "The script changed while Doji was writing. Ask again to base the change on the current text."
+msgstr "El script cambió mientras Doji escribía. Vuelve a preguntar para basar el cambio en el texto actual."
 
 #: src/pine_studio/profiler/mod.rs
 msgid "The script could not be profiled."
@@ -17484,8 +17490,8 @@ msgid "This script has no inputs yet."
 msgstr "Este script aún no tiene entradas."
 
 #: src/pine_studio/ai/host.rs
-msgid "This script is too long to send to the assistant."
-msgstr "Este script es demasiado largo para enviarlo al asistente."
+msgid "This script is too long to send to Doji."
+msgstr "Este script es demasiado largo para enviarlo a Doji."
 
 #: src/pine_studio/open_script.rs
 msgid "This script was edited after that message was written, so the line may have moved."
@@ -17506,8 +17512,8 @@ msgstr[0] "Esta serie no tiene un calendario de actualización, así que solo un
 msgstr[1] "Esta serie no tiene un calendario de actualización, así que solo un valor de los últimos {count} minutos puede activar una alerta. Define «Se esperan datos nuevos cada» en Ajustes ▸ Fuentes de datos."
 
 #: src/pine_studio/ai/mod.rs
-msgid "This server does not accept tools, so the assistant answered without them."
-msgstr "Este servidor no admite herramientas, así que el asistente ha respondido sin ellas."
+msgid "This server does not accept tools, so Doji answered without them."
+msgstr "Este servidor no admite herramientas, así que Doji ha respondido sin ellas."
 
 #: src/host/custom/mod.rs
 msgid "This setup was saved by a newer version of DegenView."
@@ -18756,8 +18762,8 @@ msgid "Volume: {volume}"
 msgstr "Volumen: {volume}"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Wait for the assistant to finish."
-msgstr "Espera a que el asistente termine."
+msgid "Wait for Doji to finish."
+msgstr "Espera a que Doji termine."
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Waiting for bars"
@@ -19061,8 +19067,8 @@ msgid "When it happens"
 msgstr "Cuándo ocurre"
 
 #: src/ui/settings/ai.rs
-msgid "When you ask the assistant for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage."
-msgstr "Cuando pides un cambio al asistente, el script abierto y tu mensaje se envían a {provider} con tu clave. DegenView no tiene ningún servidor intermedio y el uso lo pagas a {provider}."
+msgid "When you ask Doji for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage."
+msgstr "Cuando pides un cambio a Doji, el script abierto y tu mensaje se envían a {provider} con tu clave. DegenView no tiene ningún servidor intermedio y el uso lo pagas a {provider}."
 
 #: src/ui/settings/snapshots.rs
 msgid "Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn one on to share; only one is used at a time."
@@ -19184,6 +19190,10 @@ msgstr "Ajustar texto"
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
 msgstr "Escribir un borrador de script"
+
+#: src/model/mcp/operation.rs
+msgid "Create a script"
+msgstr "Crear un script"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."
@@ -19853,8 +19863,8 @@ msgid "ta.sma, plot, input.int and the other functions Pine provides."
 msgstr "ta.sma, plot, input.int y el resto de funciones que ofrece Pine."
 
 #: src/pine_studio/ai/mod.rs
-msgid "the script changed while the assistant worked."
-msgstr "el script cambió mientras trabajaba el asistente."
+msgid "the script changed while Doji worked."
+msgstr "el script cambió mientras trabajaba Doji."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "the time is not in the chosen format"
@@ -21865,6 +21875,18 @@ msgid_plural "“{name}” with {count} markets"
 msgstr[0] "“{name}” con {count} mercado"
 msgstr[1] "“{name}” con {count} mercados"
 
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} market"
+msgid_plural "“{name}”: {count} markets"
+msgstr[0] "“{name}”: {count} mercado"
+msgstr[1] "“{name}”: {count} mercados"
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} section"
+msgid_plural "“{name}”: {count} sections"
+msgstr[0] "“{name}”: {count} sección"
+msgstr[1] "“{name}”: {count} secciones"
+
 #: src/pine_studio/editor/navigation.rs
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  navegar      ↵  abrir      esc  cerrar"
@@ -23242,6 +23264,10 @@ msgstr "Carga fechas de resultados y documentos presentados desde la SEC."
 #: src/ui/fundamentals/event_popover.rs
 msgid "Not yet reported"
 msgstr "Aún sin presentar"
+
+#: src/ui/settings/ai.rs
+msgid "Not your subscription"
+msgstr "No es tu suscripción"
 
 #: src/ui/fundamentals/event_popover.rs
 msgid "Open SEC filing ({form})"
@@ -25644,6 +25670,10 @@ msgid "Create and edit watchlists"
 msgstr "Crear y editar listas de seguimiento"
 
 #: src/model/mcp/mod.rs
+msgid "Create new scripts"
+msgstr "Crear scripts nuevos"
+
+#: src/model/mcp/mod.rs
 msgid "Create price alerts"
 msgstr "Crear alertas de precio"
 
@@ -25958,3 +25988,405 @@ msgstr "Secreto API"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 caracteres, de los ajustes de API de Bitvavo"
+
+#: src/mcp/state.rs
+msgid "Doji"
+msgstr "Doji"
+
+#: src/ui/doji/
+msgid "Act"
+msgstr "Actuar"
+
+#: src/ui/doji/
+msgid "Act: Doji may also draw, edit scripts and change your charts. Deleting anything asks you first."
+msgstr "Actuar: Doji también puede dibujar, editar scripts y cambiar tus gráficos. Antes de borrar algo, te pregunta."
+
+#: src/ui/doji/
+msgid "Add your {provider} API key in Settings ▸ AI."
+msgstr "Añade tu clave de API de {provider} en Ajustes ▸ IA."
+
+#: src/ui/doji/
+msgid "Alert me when this market closes above its 50-bar average"
+msgstr "Avísame cuando este mercado cierre por encima de su media de 50 barras"
+
+#: src/ui/doji/
+msgid "Ask Doji ({shortcut})"
+msgstr "Preguntar a Doji ({shortcut})"
+
+#: src/ui/doji/
+msgid "Ask about any chart you have open. Nothing is changed in Ask mode."
+msgstr "Pregunta por cualquier gráfico que tengas abierto. En el modo Preguntar no se cambia nada."
+
+#: src/ui/doji/
+msgid "Ask about your charts"
+msgstr "Pregunta por tus gráficos"
+
+#: src/ui/doji/
+msgid "Ask for analysis, drawings and Pine scripts. Deleting anything asks you first."
+msgstr "Pide análisis, dibujos y scripts de Pine. Antes de borrar algo, te pregunta."
+
+#: src/ui/doji/
+msgid "Ask for something to be done"
+msgstr "Pide que se haga algo"
+
+#: src/ui/doji/
+msgid "Ask: Doji looks at your markets and answers. Nothing is changed."
+msgstr "Preguntar: Doji mira tus mercados y responde. No se cambia nada."
+
+#: src/ui/doji/
+msgid "Back to the chat"
+msgstr "Volver al chat"
+
+#: src/ui/doji/
+msgid "Before you ask"
+msgstr "Antes de preguntar"
+
+#: src/ui/doji/
+msgid "Chats"
+msgstr "Chats"
+
+#: src/ui/doji/
+msgid "Choose a model in Settings ▸ AI."
+msgstr "Elige un modelo en Ajustes ▸ IA."
+
+#: src/ui/doji/
+msgid "Close Doji"
+msgstr "Cerrar Doji"
+
+#: src/ui/doji/
+msgid "Compare the trend on all my open charts"
+msgstr "Compara la tendencia en todos mis gráficos abiertos"
+
+#: src/ui/doji/
+msgid "Delete all chats"
+msgstr "Eliminar todos los chats"
+
+#: src/ui/doji/
+msgid "Delete this chat"
+msgstr "Eliminar este chat"
+
+#: src/ui/doji/
+msgid "Doji kept repeating the same call and was stopped."
+msgstr "Doji repetía la misma llamada una y otra vez y se detuvo."
+
+#: src/ui/doji/
+msgid "Doji took 40 steps and paused. Send a message to let it go on."
+msgstr "Doji dio 40 pasos y se detuvo. Envía un mensaje para que continúe."
+
+#: src/ui/doji/
+msgid "Draw support and resistance on the focused chart"
+msgstr "Dibuja soporte y resistencia en el gráfico enfocado"
+
+#: src/ui/doji/
+msgid "Earlier chats"
+msgstr "Chats anteriores"
+
+#: src/ui/doji/
+msgid "Enter your server's address in Settings ▸ AI."
+msgstr "Introduce la dirección de tu servidor en Ajustes ▸ IA."
+
+#: src/ui/doji/
+msgid "Explain the Pine script on this chart"
+msgstr "Explica el script de Pine de este gráfico"
+
+#: src/ui/doji/
+msgid "Got it"
+msgstr "Entendido"
+
+#: src/ui/doji/
+msgid "Hide Doji ({shortcut})"
+msgstr "Ocultar a Doji ({shortcut})"
+
+#: src/ui/doji/
+msgid "New chat"
+msgstr "Nuevo chat"
+
+#: src/ui/doji/
+msgid "No saved chats yet."
+msgstr "Aún no hay chats guardados."
+
+#: src/ui/doji/
+msgid "The answer was cut off at the model's limit."
+msgstr "La respuesta se cortó en el límite del modelo."
+
+#: src/ui/doji/
+msgid "What is on my charts right now?"
+msgstr "¿Qué hay ahora mismo en mis gráficos?"
+
+#: src/ui/doji/
+msgid "Write a Pine indicator that marks RSI divergences and add it to this chart"
+msgstr "Escribe un indicador de Pine que marque divergencias del RSI y añádelo a este gráfico"
+
+#: src/ui/doji/
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to the AI provider you chose in Settings ▸ AI. {stored}"
+msgstr "Tus mensajes y lo que Doji lee para responderlos (precios, dibujos, scripts e imágenes de gráficos) se envían al proveedor de IA que elegiste en Ajustes ▸ IA. {stored}"
+
+#: src/ui/doji/transcript.rs
+msgid "{count} picture"
+msgid_plural "{count} pictures"
+msgstr[0] "{count} imagen"
+msgstr[1] "{count} imágenes"
+
+#: src/ui/doji/
+msgid "Claude Code"
+msgstr "Claude Code"
+
+#: src/ui/doji/
+msgid "Sonnet"
+msgstr "Sonnet"
+
+#: src/ui/doji/
+msgid "Opus"
+msgstr "Opus"
+
+#: src/ui/doji/
+msgid "Haiku"
+msgstr "Haiku"
+
+#: src/ui/doji/
+msgid "Default model"
+msgstr "Modelo predeterminado"
+
+#: src/ui/doji/
+msgid "Where Doji's answers come from"
+msgstr "De dónde vienen las respuestas de Doji"
+
+#: src/ui/doji/
+msgid "Looking for Claude Code…"
+msgstr "Buscando Claude Code…"
+
+#: src/ui/doji/
+msgid "Claude Code cannot be used from this build."
+msgstr "Claude Code no se puede usar desde esta versión."
+
+#: src/ui/doji/
+msgid "Claude Code was not found on this computer."
+msgstr "No se encontró Claude Code en este equipo."
+
+#: src/ui/doji/
+msgid "Sign in to Claude Code: run `claude auth login`."
+msgstr "Inicia sesión en Claude Code: ejecuta `claude auth login`."
+
+#: src/ui/doji/
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
+msgstr "Tus mensajes y lo que Doji lee para responderlos (precios, dibujos, scripts e imágenes de gráficos) los envía a Anthropic el Claude Code de este equipo, con tu propia sesión de Claude, que Doji nunca ve ni guarda. Anthropic decide para qué puede usarse una suscripción: si tienes dudas, usa una clave de API."
+
+#: src/ui/doji/transcript.rs
+msgid "Asked"
+msgstr "Petición"
+
+#: src/ui/doji/transcript.rs
+msgid "Answered"
+msgstr "Respuesta"
+
+#: src/ui/doji/transcript.rs
+msgid "Used {count} tool"
+msgid_plural "Used {count} tools"
+msgstr[0] "Usó {count} herramienta"
+msgstr[1] "Usó {count} herramientas"
+
+#: src/ui/doji/body.rs
+msgid "Open Doji"
+msgstr "Abrir Doji"
+
+#: src/ui/doji/body.rs
+msgid "Shrink to a ball"
+msgstr "Reducir a una bola"
+
+#: src/ui/doji/body.rs
+msgid "Where Doji sits"
+msgstr "Dónde está Doji"
+
+#: src/ui/doji/body.rs
+msgid "Floating window"
+msgstr "Ventana flotante"
+
+#: src/ui/doji/body.rs
+msgid "Sidebar"
+msgstr "Barra lateral"
+
+#: src/ui/doji/body.rs
+msgid "Separate window"
+msgstr "Ventana aparte"
+
+#: src/ui/settings/ai.rs
+msgid "Permissions"
+msgstr "Permisos"
+
+#: src/ui/settings/ai.rs
+msgid "Ask before changing things"
+msgstr "Preguntar antes de cambiar cosas"
+
+#: src/ui/settings/ai.rs
+msgid "Doji asks first before it deletes charts, drawings, alerts or watchlists, or saves over a script. Turn this off to always allow them."
+msgstr "Doji pregunta antes de borrar gráficos, dibujos, alertas o listas de seguimiento, o de sobrescribir un script. Desactívalo para permitirlo siempre."
+
+#: src/ui/settings/ai.rs
+msgid "Doji now acts without asking"
+msgstr "Doji ahora actúa sin preguntar"
+
+#: src/ui/settings/ai.rs
+msgid "A script, a web page or a news item it reads could steer it. Keep this off unless you trust what it reads."
+msgstr "Un script, una página web o una noticia que lea podría dirigirlo. Mantenlo desactivado salvo que confíes en lo que lee."
+
+#: src/ui/settings/ai.rs
+msgid "Hi, I'm Doji"
+msgstr "Hola, soy Doji"
+
+#: src/ui/settings/ai.rs
+msgid "Latest message"
+msgstr "Último mensaje"
+
+#: src/ui/doji/transcript.rs
+msgid "{size} KB"
+msgstr "{size} KB"
+
+#: src/ui/doji/composer.rs
+msgid "{name} is not a text file, so Doji cannot read it."
+msgstr "{name} no es un archivo de texto, así que Doji no puede leerlo."
+
+#: src/ui/doji/composer.rs
+msgid "{name} is {size} KB. Doji reads files up to {limit} KB."
+msgstr "{name} pesa {size} KB. Doji lee archivos de hasta {limit} KB."
+
+#: src/ui/doji/composer.rs
+msgid "{name} is empty."
+msgstr "{name} está vacío."
+
+#: src/ui/doji/composer.rs
+msgid "A message takes up to {count} files."
+msgstr "Un mensaje admite hasta {count} archivos."
+
+#: src/ui/doji/composer.rs
+msgid "Those files are too large together. The limit is {limit} KB."
+msgstr "Esos archivos son demasiado grandes juntos. El límite es {limit} KB."
+
+#: src/ui/doji/composer.rs
+msgid "Remove file"
+msgstr "Quitar archivo"
+
+#: src/ui/doji/composer.rs
+msgid "Attach a file"
+msgstr "Adjuntar un archivo"
+
+#: src/ui/doji/composer.rs
+msgid "Attach a text file. Its contents are sent to the model."
+msgstr "Adjuntar un archivo de texto. Su contenido se envía al modelo."
+
+#: src/ui/doji/engine.rs
+msgid "Answers from"
+msgstr "Respuestas de"
+
+#: src/ui/doji/transcript.rs
+msgid "Draw the trades from my CSV file on this chart"
+msgstr "Dibuja en este gráfico las operaciones de mi archivo CSV"
+
+#: src/ui/settings/window.rs
+msgid "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
+msgstr "Elige la IA de Doji, con tu suscripción a Claude o tu propia clave, y qué puede hacer por su cuenta."
+
+#: src/ui/settings/ai.rs
+msgid "Claude subscription"
+msgstr "Suscripción a Claude"
+
+#: src/ui/settings/ai.rs
+msgid "Use my Claude subscription"
+msgstr "Usar mi suscripción a Claude"
+
+#: src/ui/settings/ai.rs
+msgid "Not signed in"
+msgstr "Sin sesión iniciada"
+
+#: src/ui/settings/ai.rs
+msgid "Not installed"
+msgstr "No instalado"
+
+#: src/ui/settings/ai.rs
+msgid "Needs an update"
+msgstr "Necesita actualizarse"
+
+#: src/ui/settings/ai.rs
+msgid "Not available"
+msgstr "No disponible"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code {version} is installed and signed in ({path})."
+msgstr "Claude Code {version} está instalado y con la sesión iniciada ({path})."
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code is installed but not signed in. Run `claude auth login` in Terminal, then check again."
+msgstr "Claude Code está instalado pero sin sesión iniciada. Ejecuta `claude auth login` en la Terminal y vuelve a comprobarlo."
+
+#: src/ui/doji/transcript.rs
+msgid "Claude Code is not set to use your Claude subscription."
+msgstr "Claude Code no está configurado para usar tu suscripción a Claude."
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."
+msgstr "No se encontró Claude Code. Instálalo, ejecuta `claude auth login` y vuelve a comprobarlo."
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code {version} is too old. Run `claude update`, then check again."
+msgstr "Claude Code {version} es demasiado antiguo. Ejecuta `claude update` y vuelve a comprobarlo."
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code cannot be run here."
+msgstr "Claude Code no se puede ejecutar aquí."
+
+#: src/ui/settings/ai.rs
+msgid "The check stopped unexpectedly."
+msgstr "La comprobación se detuvo inesperadamente."
+
+#: src/ui/settings/ai.rs
+msgid "Check Claude Code"
+msgstr "Comprobar Claude Code"
+
+#: src/ui/settings/ai.rs
+msgid "Get Claude Code"
+msgstr "Obtener Claude Code"
+
+#: src/ui/settings/ai.rs
+msgid "Answer through Claude Code on this computer, signed in to your Claude Pro or Max plan. No API key needed."
+msgstr "Responder mediante Claude Code en este ordenador, con la sesión de tu plan Claude Pro o Max. No hace falta clave de API."
+
+#: src/ui/settings/ai.rs
+msgid "Your messages, your scripts and what Doji reads go to Anthropic through Claude Code, under your own subscription."
+msgstr "Tus mensajes, tus scripts y lo que Doji lee van a Anthropic mediante Claude Code, con tu propia suscripción."
+
+#: src/ui/settings/ai.rs
+msgid "Not needed while Doji uses your Claude subscription."
+msgstr "No hace falta mientras Doji use tu suscripción a Claude."
+
+#: src/pine_studio/ai/panel.rs
+msgid "The script is sent to Anthropic through Claude Code."
+msgstr "El script se envía a Anthropic mediante Claude Code."
+
+#: src/ui/doji/transcript.rs
+msgid "Update Claude Code to use it here."
+msgstr "Actualiza Claude Code para usarlo aquí."
+
+#: src/ui/settings/ai.rs
+msgid "Choose a model"
+msgstr "Elige un modelo"
+
+#: src/ui/settings/ai.rs
+msgid "Refresh"
+msgstr "Actualizar"
+
+#: src/ui/settings/ai.rs
+msgid "Enter the server's base URL above to see its models."
+msgstr "Introduce arriba la URL base del servidor para ver sus modelos."
+
+#: src/ui/settings/ai.rs
+msgid "Enter your API key above to see the models you can use."
+msgstr "Introduce arriba tu clave de API para ver los modelos que puedes usar."
+
+#: src/ui/settings/ai.rs
+msgid "{count} model available."
+msgid_plural "{count} models available."
+msgstr[0] "{count} modelo disponible."
+msgstr[1] "{count} modelos disponibles."
+
+#: src/ui/doji/engine.rs
+msgid "Change model in Settings…"
+msgstr "Cambiar modelo en Ajustes…"

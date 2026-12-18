@@ -16,6 +16,7 @@ use crate::mcp::types::{
     PineScriptsResult, PineStylesResult, ScriptStatus, SourceVersion,
 };
 use crate::model::mcp::Permission;
+use crate::model::pine::script::ScriptType;
 use crate::store::scripts::ScriptStore;
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::model::CallToolResult;
@@ -91,6 +92,40 @@ pub struct CompilePineParams {
     /// Source to check without saving it anywhere; give this or `script_id`.
     #[schemars(length(max = 200000))]
     pub source: Option<String>,
+}
+
+/// What kind of script to start from when there is no source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum McpNewScriptKind {
+    Indicator,
+    Strategy,
+    Library,
+}
+
+impl McpNewScriptKind {
+    fn script_type(self) -> ScriptType {
+        match self {
+            Self::Indicator => ScriptType::Indicator,
+            Self::Strategy => ScriptType::Strategy,
+            Self::Library => ScriptType::Library,
+        }
+    }
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreatePineParams {
+    /// The script's name, which is also its file name in the library. Characters a file name
+    /// cannot hold are replaced, so read the name back from `degenview_list_pine_scripts`.
+    #[schemars(length(min = 1, max = 200))]
+    pub name: String,
+    /// The complete source text. Leave it out to start from a template of `kind`.
+    #[schemars(length(max = 200000))]
+    pub source: Option<String>,
+    /// `indicator` (default), `strategy` or `library`. Only used when `source` is left out: a
+    /// script with source is whatever its own declaration says.
+    pub kind: Option<McpNewScriptKind>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -285,7 +320,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_update_pine_script",
-        description = "Replace a Pine script's DRAFT with new source text. Only the draft changes: the saved source, charts using the script and alert subscriptions are untouched, and nothing is run. The edit is checked against what the user sees now (their open editor, else the draft, else the saved source) using expected_revision; if that moved, it is refused with CONFLICT. The open Pine Studio editor shows the new text. Returns the new revision and the draft's compile diagnostics. Use degenview_save_pine_script to make it the saved source.",
+        description = "Replace a Pine script's DRAFT with new source text (Pine Script version 6 or 5; keep the script's own //@version line). Only the draft changes: the saved source, charts using the script and alert subscriptions are untouched, and nothing is run. The edit is checked against what the user sees now (their open editor, else the draft, else the saved source) using expected_revision; if that moved, it is refused with CONFLICT. The open Pine Studio editor shows the new text. Returns the new revision and the draft's compile diagnostics. Use degenview_save_pine_script to make it the saved source.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -337,6 +372,68 @@ impl DegenViewMcp {
                 compiled.script_id = Some(script_id);
                 compiled.version = SourceVersion::Draft;
                 Ok(compiled)
+            })
+            .await;
+        attach_compile(&mut result, compiled);
+        Ok(Json(result))
+    }
+
+    #[tool(
+        name = "degenview_create_pine_script",
+        description = "Create a new Pine script in the user's library, saved as a new file. Nothing existing is changed: a name already in use is refused with CONFLICT (change that script with degenview_update_pine_script instead). Give the full source, written in Pine Script version 6 (the first line is //@version=6; version 5 runs too, so write it only when the user asks for it), or leave it out to start from a template of kind indicator, strategy or library. A script may be saved with errors; the result lists the compile diagnostics, so fix them with degenview_update_pine_script and the returned revision. Returns the new script_id and revision. It is not applied to any chart: use degenview_add_pine_script_to_chart for that.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    async fn create_pine_script(
+        &self,
+        Caller(client): Caller,
+        Parameters(params): Parameters<CreatePineParams>,
+    ) -> Result<Json<PineEditResult>, CallToolResult> {
+        let name = params.name.trim().to_owned();
+        if name.is_empty() {
+            return Err(invalid("name must not be empty"));
+        }
+        if name.chars().count() > 200 {
+            return Err(invalid("name is at most 200 characters"));
+        }
+        if params
+            .source
+            .as_deref()
+            .is_some_and(|source| source.chars().count() > pine::MAX_EDIT_CHARS)
+        {
+            return Err(failure(&McpError::ResourceLimit(format!(
+                "source is over {} characters",
+                pine::MAX_EDIT_CHARS
+            ))));
+        }
+        let mut result = match self
+            .bridge
+            .call(
+                &client,
+                Permission::PineScriptsCreate,
+                PineCommand::CreateScript {
+                    name,
+                    kind: params
+                        .kind
+                        .map_or(ScriptType::Indicator, McpNewScriptKind::script_type),
+                    source: params.source,
+                },
+                REQUEST_TIMEOUT,
+            )
+            .await
+        {
+            Ok(McpReply::PineEdit(result)) => *result,
+            Ok(_) => return Err(unexpected()),
+            Err(error) => return Err(failure(&error)),
+        };
+        let id = result.script_id.clone();
+        let compiled = self
+            .pine_job(&client, Permission::PineScriptsCreate, move |store| {
+                pine::compile_script(store, Target::Script(id, Version::Saved))
             })
             .await;
         attach_compile(&mut result, compiled);
