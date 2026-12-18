@@ -709,9 +709,9 @@ mod tests {
     #[test]
     fn a_yahoo_listing_abroad_imports_and_exports_as_yahoo_writes_it() {
         let text = "YAHOO:ry.to\nYAHOO:DCAM.PA\nYAHOO:AP-UN.TO\nYAHOO:3USL.MI\n\
-                    TSX:ENB\ntsx:bbd.b\nTSXV:DEF";
+                    TSX:ENB\ntsx:bbd.b\nTSXV:DEF\nYAHOO:ECOPETROL.CL\nBVC:ECOPETROL";
         let expected = "YAHOO:RY.TO\nYAHOO:DCAM.PA\nYAHOO:AP-UN.TO\nYAHOO:3USL.MI\n\
-                        YAHOO:ENB.TO\nYAHOO:BBD-B.TO\nYAHOO:DEF.V";
+                        YAHOO:ENB.TO\nYAHOO:BBD-B.TO\nYAHOO:DEF.V\nYAHOO:ECOPETROL.CL";
         let mut list = Watchlist::new("L");
         let report = import_into(&mut list, &parse(text)).unwrap();
         assert!(report.skipped.is_empty(), "{:?}", report.skipped);
@@ -723,6 +723,10 @@ mod tests {
         assert_eq!(
             validate_market(DataSource::Yahoo, "ry.to").map(|id| id.symbol),
             Ok("RY.TO".to_owned())
+        );
+        assert_eq!(
+            validate_market(DataSource::Yahoo, "ecopetrol.cl").map(|id| id.symbol),
+            Ok("ECOPETROL.CL".to_owned())
         );
         // Alpaca lists none of them, and an exchange Yahoo has no support for here is refused.
         assert!(validate_market(DataSource::Alpaca, "RY.TO").is_err());

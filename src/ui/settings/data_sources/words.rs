@@ -1,7 +1,10 @@
 //! What the Data Sources page says about states, kinds, formats and what is wrong.
 
 use crate::i18n::tr;
-use crate::model::custom::{AuthKind, FormProblem, PageKind, Problem, Role};
+use crate::model::custom::{
+    AuthKind, DxFeedProblem, FormProblem, MAX_DXFEED_DAYS, MAX_DXFEED_SYMBOLS, PageKind, Problem,
+    Role,
+};
 use crate::ui::kit::Tone;
 use degenview_data::database::DatabaseError;
 use degenview_data::decode::Format;
@@ -36,6 +39,31 @@ pub fn pages(kind: PageKind) -> &'static str {
     }
 }
 
+/// What is wrong with the dxFeed sheet's form.
+pub fn dxfeed(problem: &DxFeedProblem) -> String {
+    match problem {
+        DxFeedProblem::NoSymbols => tr!("Type at least one symbol, such as SPY.").to_owned(),
+        DxFeedProblem::TooManySymbols => tr!(
+            "Use at most {count} symbols in one source.",
+            count = MAX_DXFEED_SYMBOLS
+        ),
+        DxFeedProblem::Symbol(symbol) => tr!(
+            "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them.",
+            symbol = symbol
+        ),
+        DxFeedProblem::Twice(symbol) => tr!(
+            "{symbol} and another symbol would be the same series.",
+            symbol = symbol
+        ),
+        DxFeedProblem::Days => tr!(
+            "Type the days of history as a whole number from 1 to {max}.",
+            max = MAX_DXFEED_DAYS
+        ),
+        DxFeedProblem::Request(error) => rest(error),
+        DxFeedProblem::NoToken => tr!("Type the token for your dxFeed account.").to_owned(),
+    }
+}
+
 pub fn form(problem: &FormProblem, stream: bool) -> String {
     match problem {
         FormProblem::Database(error) => database(error),
@@ -49,6 +77,9 @@ pub fn form(problem: &FormProblem, stream: bool) -> String {
         FormProblem::Request(error) => rest(error),
         FormProblem::History(error) => tr!("The history: {error}", error = rest(error)),
         FormProblem::Silence => tr!("Type the seconds of silence as a whole number.").to_owned(),
+        FormProblem::HeartbeatEvery => {
+            tr!("Type the seconds between heartbeats as a whole number.").to_owned()
+        }
         FormProblem::SecretPlace => tr!(
             "Write {placeholder} in the message where the key goes.",
             placeholder = "{secret}"
@@ -144,6 +175,10 @@ pub fn rest(error: &RestError) -> String {
             placeholder = "{secret}"
         ),
         RestError::MessageAuth => tr!("A key in a message is only for streams.").to_owned(),
+        RestError::Heartbeat => tr!(
+            "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
+        )
+        .to_owned(),
     }
 }
 

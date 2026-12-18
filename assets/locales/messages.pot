@@ -435,6 +435,12 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
+"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
+"York time."
+msgstr ""
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in Riyadh."
 msgstr ""
 
@@ -526,6 +532,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "A key in a message is only for streams."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -4661,6 +4671,10 @@ msgstr ""
 
 #: src/ui/watchlist/rows.rs
 msgid "Collapse section"
+msgstr ""
+
+#: src/model/session_stats/mod.rs
+msgid "Colombian exchange days"
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -16269,6 +16283,18 @@ msgstr ""
 msgid "Reconnect after seconds of silence"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Message to send now and then"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that closes a connection that says nothing, such as {example}. Empty sends none."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Seconds between those messages"
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Reconnecting"
 msgstr ""
@@ -21544,7 +21570,7 @@ msgid "The underline under code the compiler warns about."
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
-msgid "The user can undo it in the app."
+msgid "You can undo it in the app."
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -22834,6 +22860,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds between heartbeats as a whole number."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -25811,11 +25841,11 @@ msgstr[1] ""
 
 #: src/host/mcp/confirmation.rs
 msgid ""
-"{count} of them is synced and goes from other charts too. The user can undo it"
-" in the app."
+"{count} of them is synced and goes from other charts too. You can undo it in "
+"the app."
 msgid_plural ""
-"{count} of them are synced and go from other charts too. The user can undo it "
-"in the app."
+"{count} of them are synced and go from other charts too. You can undo it in "
+"the app."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -28325,4 +28355,79 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
+msgstr ""
+
+msgid "A series called {code} already exists. Remove it first, or use another symbol."
+msgstr ""
+
+msgid "Add dxFeed"
+msgstr ""
+
+msgid "Add dxFeed…"
+msgstr ""
+
+msgid "Candle length"
+msgstr ""
+
+msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
+msgstr ""
+
+msgid "Candles from dxFeed, the public demo or your own account."
+msgstr ""
+
+msgid "Days of history"
+msgstr ""
+
+msgid "From your dxFeed welcome letter."
+msgstr ""
+
+msgid "Hours of the market"
+msgstr ""
+
+msgid "How far back the first read goes. Empty takes the usual for the length."
+msgstr ""
+
+msgid "My account"
+msgstr ""
+
+msgid "Public demo"
+msgstr ""
+
+msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
+msgstr ""
+
+msgid "Symbols"
+msgstr ""
+
+msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
+msgstr ""
+
+msgid "Token"
+msgstr ""
+
+msgid "Type at least one symbol, such as SPY."
+msgstr ""
+
+msgid "Type the days of history as a whole number from 1 to {max}."
+msgstr ""
+
+msgid "Type the token for your dxFeed account."
+msgstr ""
+
+msgid "US stocks"
+msgstr ""
+
+msgid "Use at most {count} symbols in one source."
+msgstr ""
+
+msgid "WebSocket address"
+msgstr ""
+
+msgid "dxFeed"
+msgstr ""
+
+msgid "{symbol} and another symbol would be the same series."
+msgstr ""
+
+msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
 msgstr ""

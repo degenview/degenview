@@ -335,6 +335,39 @@ fn a_formula_keeps_the_hours_of_the_leg_that_trades_least_and_is_as_late_as_the_
     );
 }
 
+/// The leg open the least of its week gives the hours, whether a session grid or a schedule says
+/// them, and whichever side of the formula it is written on.
+#[test]
+fn a_formula_keeps_the_hours_of_the_leg_open_least_whichever_side_it_is_written_on() {
+    let formula = DataSource::Formula;
+    for (share, other, keeps) in [
+        ("VCI:FPT", "BINANCE:BTCUSDT", DataSource::Vci),
+        ("VCI:FPT", "OANDA:EUR_USD", DataSource::Vci),
+        ("MOEX:SBER", "BINANCE:BTCUSDT", DataSource::Moex),
+        ("MOEX:SBER", "OANDA:EUR_USD", DataSource::Moex),
+        ("MOEX:SBER", "YAHOO:GC=F", DataSource::Moex),
+        ("MOEX:SBER", "YAHOO:AAPL", DataSource::Yahoo),
+        ("MOEX:SBER", "VCI:FPT", DataSource::Vci),
+        ("VCI:FPT", "YAHOO:AAPL", DataSource::Vci),
+        ("YAHOO:EURUSD=X", "OANDA:EUR_USD", DataSource::Yahoo),
+    ] {
+        for symbol in [format!("{share}*{other}"), format!("{other}*{share}")] {
+            assert_eq!(formula.hours_market(&symbol).0, keeps, "{symbol}");
+        }
+    }
+    // Two of Yahoo's: Paris is open longer than New York, Riyadh not as long.
+    for (first, second, keeps) in [
+        ("DCAM.PA", "AAPL", "AAPL"),
+        ("2222.SR", "AAPL", "2222.SR"),
+        ("DCAM.PA", "2222.SR", "2222.SR"),
+    ] {
+        for (a, b) in [(first, second), (second, first)] {
+            let symbol = format!("YAHOO:{a}*YAHOO:{b}");
+            assert_eq!(&*formula.hours_market(&symbol).1, keeps, "{symbol}");
+        }
+    }
+}
+
 /// Two assets' names with a separator are one pair on any venue, whatever it is priced in.
 #[test]
 fn two_assets_names_are_a_pair_and_not_a_division() {

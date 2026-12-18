@@ -291,3 +291,64 @@ fn a_source_the_bridge_sends_to_keeps_its_token_on_a_second_click() {
     );
     assert_eq!(store.data_sources().len(), 1);
 }
+
+fn dxfeed_form(symbols: &str) -> DxFeedForm {
+    DxFeedForm {
+        symbols: symbols.to_owned(),
+        ..DxFeedForm::default()
+    }
+}
+
+#[test]
+fn the_dxfeed_demo_is_added_as_a_stream_with_a_series_for_each_symbol() {
+    let store = Store::open_in_memory().unwrap();
+    save_dxfeed(&store, &dxfeed_form("spy aapl")).unwrap();
+
+    let sources = store.data_sources();
+    assert_eq!(sources.len(), 1);
+    let (source, series) = held(&store, &sources[0].id).expect("kept");
+    assert_eq!(source.name, "dxFeed");
+    assert!(source.enabled);
+    assert!(matches!(source.connector, Connector::Stream { .. }));
+    let codes: Vec<_> = series.iter().map(|s| s.code.to_string()).collect();
+    assert_eq!(codes, ["DX_SPY", "DX_AAPL"]);
+    assert!(series.iter().all(|s| s.source == source.id));
+}
+
+#[test]
+fn a_second_dxfeed_source_is_numbered_and_cannot_take_a_series_that_exists() {
+    let store = Store::open_in_memory().unwrap();
+    save_dxfeed(&store, &dxfeed_form("SPY")).unwrap();
+    let again = save_dxfeed(&store, &dxfeed_form("SPY QQQ")).unwrap_err();
+    assert!(again.contains("DX_SPY"), "{again}");
+    // Nothing of the refused one is left.
+    assert_eq!(store.data_sources().len(), 1);
+
+    save_dxfeed(&store, &dxfeed_form("QQQ")).unwrap();
+    let mut names: Vec<_> = store.data_sources().into_iter().map(|s| s.name).collect();
+    names.sort();
+    assert_eq!(names, ["dxFeed", "dxFeed (2)"]);
+
+    // A form that cannot be built says why and adds nothing.
+    let nothing = save_dxfeed(&store, &dxfeed_form(" ")).unwrap_err();
+    assert!(nothing.contains("symbol"), "{nothing}");
+    assert_eq!(store.data_sources().len(), 2);
+}
+
+#[test]
+fn saving_a_source_leaves_the_series_other_tests_made() {
+    use crate::service::custom::{add_for_test, library};
+    let code = SymbolCode::parse("SHARED_BY_TESTS").unwrap();
+    add_for_test(SymbolDefinition::new(
+        code.clone(),
+        "elsewhere",
+        degenview_data_core::DataKind::Ticks,
+    ));
+    let store = Store::open_in_memory().unwrap();
+    save_dxfeed(&store, &dxfeed_form("SPY")).unwrap();
+    let _ = push::metatrader(&store).unwrap();
+    assert!(
+        library().definitions().iter().any(|held| held.code == code),
+        "the series list is one for every test of the process"
+    );
+}

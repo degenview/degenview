@@ -616,6 +616,12 @@ msgstr "一天即一个 UTC 日期：该交易所在中欧时间 09:00 至 17:30
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
+"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
+"York time."
+msgstr "一天即一个 UTC 日期：哥伦比亚交易所在纽约时间 09:30 至 16:00 交易。"
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
 msgstr "一天即一个 UTC 日期：沙特交易所在利雅得时间 10:00 至 15:00 交易。"
@@ -667,6 +673,10 @@ msgstr "百分比提醒需要最新的当前价格。"
 #: src/ui/settings/data_sources/words.rs
 msgid "A key in a message is only for streams."
 msgstr "只有数据流可以在消息中放密钥。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
+msgstr "心跳需要一条不含密钥的消息，以及 1 到 3600 的整数秒数。"
 
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
@@ -3863,6 +3873,10 @@ msgstr "折叠窗格"
 #: src/ui/watchlist/rows.rs
 msgid "Collapse section"
 msgstr "折叠分组"
+
+#: src/model/session_stats/mod.rs
+msgid "Colombian exchange days"
+msgstr "哥伦比亚交易所交易日"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
@@ -10560,13 +10574,9 @@ msgid_plural "{count} of them are synced and go from other charts too."
 msgstr[0] "其中 {count} 个已同步，也会从其他图表中移除。"
 
 #: src/host/mcp/confirmation.rs
-msgid ""
-"{count} of them is synced and goes from other charts too. The user can undo it"
-" in the app."
-msgid_plural ""
-"{count} of them are synced and go from other charts too. The user can undo it "
-"in the app."
-msgstr[0] "其中 {count} 个已同步，也会从其他图表中移除。用户可以在应用中撤销。"
+msgid "{count} of them is synced and goes from other charts too. You can undo it in the app."
+msgid_plural "{count} of them are synced and go from other charts too. You can undo it in the app."
+msgstr[0] "其中 {count} 个已同步，也会从其他图表中移除。你可以在应用中撤销。"
 
 #: src/ui/portfolio/empty.rs
 msgid "No transactions yet."
@@ -12782,6 +12792,18 @@ msgstr "重新连接"
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Reconnect after seconds of silence"
 msgstr "静默多少秒后重连"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Message to send now and then"
+msgstr "定时发送的消息"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that closes a connection that says nothing, such as {example}. Empty sends none."
+msgstr "适用于连接静默时会断开的服务器，例如 {example}。留空表示不发送。"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Seconds between those messages"
+msgstr "这些消息的间隔秒数"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Reconnecting"
@@ -17025,8 +17047,8 @@ msgid "The underline under code the compiler warns about."
 msgstr "编译器发出警告的代码下方的下划线。"
 
 #: src/host/mcp/confirmation.rs
-msgid "The user can undo it in the app."
-msgstr "用户可以在应用中撤销。"
+msgid "You can undo it in the app."
+msgstr "你可以在应用中撤销。"
 
 #: src/ui/chart/settings/style.rs
 msgid "The value of each bar the chart follows. Scripts still read the real OHLC."
@@ -17968,6 +17990,10 @@ msgstr "请输入请求头或参数名称，或用户名。"
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
 msgstr "请用整数填写静默秒数。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds between heartbeats as a whole number."
+msgstr "请用整数填写心跳间隔秒数。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the server's name, such as db.example.com."
@@ -25684,6 +25710,81 @@ msgstr "API Secret"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 个字符，来自 Bitvavo 的 API 设置"
+
+msgid "A series called {code} already exists. Remove it first, or use another symbol."
+msgstr "已有名为 {code} 的数据序列。请先将其移除,或改用其他标的。"
+
+msgid "Add dxFeed"
+msgstr "添加 dxFeed"
+
+msgid "Add dxFeed…"
+msgstr "添加 dxFeed…"
+
+msgid "Candle length"
+msgstr "蜡烛周期"
+
+msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
+msgstr "来自 dxFeed 行情数据的蜡烛图。每个标的都会成为形如 {example} 的数据序列,可用于图表、自选列表、脚本和提醒。"
+
+msgid "Candles from dxFeed, the public demo or your own account."
+msgstr "来自 dxFeed 的蜡烛图,可用公开演示或你自己的账户。"
+
+msgid "Days of history"
+msgstr "历史天数"
+
+msgid "From your dxFeed welcome letter."
+msgstr "见 dxFeed 发给你的欢迎信。"
+
+msgid "Hours of the market"
+msgstr "市场时段"
+
+msgid "How far back the first read goes. Empty takes the usual for the length."
+msgstr "首次读取回溯多久。留空则使用该周期的常用值。"
+
+msgid "My account"
+msgstr "我的账户"
+
+msgid "Public demo"
+msgstr "公开演示"
+
+msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
+msgstr "用逗号或空格分隔,写法与 dxFeed 一致。它不认识的标的不会显示任何内容。"
+
+msgid "Symbols"
+msgstr "标的"
+
+msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
+msgstr "公开演示提供美国股票和 ETF,延迟约 15 分钟,无需账户。"
+
+msgid "Token"
+msgstr "令牌"
+
+msgid "Type at least one symbol, such as SPY."
+msgstr "请至少输入一个标的,例如 SPY。"
+
+msgid "Type the days of history as a whole number from 1 to {max}."
+msgstr "请将历史天数输入为 1 到 {max} 之间的整数。"
+
+msgid "Type the token for your dxFeed account."
+msgstr "请输入你的 dxFeed 账户令牌。"
+
+msgid "US stocks"
+msgstr "美国股票"
+
+msgid "Use at most {count} symbols in one source."
+msgstr "一个数据源最多使用 {count} 个标的。"
+
+msgid "WebSocket address"
+msgstr "WebSocket 地址"
+
+msgid "dxFeed"
+msgstr "dxFeed"
+
+msgid "{symbol} and another symbol would be the same series."
+msgstr "{symbol} 与另一个标的会成为同一个数据序列。"
+
+msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
+msgstr "{symbol} 不能在此用作 dxFeed 标的:只能含字母、数字和 / . : ^ - ,最多 24 个字符。"
 
 #: src/mcp/state.rs
 msgid "Doji"

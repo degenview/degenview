@@ -185,7 +185,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     contract symbol (`AAPL261218C00200000`) typed on All also finds it.
 - **Typed `VENUE:SYMBOL`** (`lookup.rs`, in every mode): `BINANCE:BTCUSDT`, `nasdaq: aapl`. The prefix
   is read by `degenview_market_core::market::venue`, the same parser the watchlist import uses (a provider's
-  watchlist slug, `TSX`, `TSXV` or `TADAWUL` (Yahoo Finance's `.TO`, `.V` and `.SR`), or a US exchange, which is
+  watchlist slug, `TSX`, `TSXV`, `TADAWUL` or `BVC` (Yahoo Finance's `.TO`, `.V`, `.SR` and `.CL`), or a US exchange, which is
   Alpaca's with keys saved and else Yahoo Finance's,
   `api_keys::stock_source`), in any case and with spaces. The symbol is the
   query and the prefix's provider the venue filter, over whatever the pull-down says (the pull-down

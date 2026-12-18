@@ -648,6 +648,12 @@ msgstr "День — это дата UTC: эта биржа торгует с 09
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
+"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
+"York time."
+msgstr "День — это дата UTC: Колумбийская биржа торгует с 09:30 до 16:00 по времени Нью-Йорка."
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
 msgstr "День — это дата UTC: Саудовская биржа торгует с 10:00 до 15:00 по времени Эр-Рияда."
@@ -711,6 +717,10 @@ msgstr "Для процентных оповещений требуется ак
 #: src/ui/settings/data_sources/words.rs
 msgid "A key in a message is only for streams."
 msgstr "Ключ в сообщении возможен только для потоков."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
+msgstr "Для heartbeat нужны сообщение без ключа и целое число секунд от 1 до 3600."
 
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
@@ -4153,6 +4163,10 @@ msgstr "Свернуть панель"
 #: src/ui/watchlist/rows.rs
 msgid "Collapse section"
 msgstr "Свернуть раздел"
+
+#: src/model/session_stats/mod.rs
+msgid "Colombian exchange days"
+msgstr "Биржевые дни Колумбии"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
@@ -11292,15 +11306,11 @@ msgstr[1] "{count} из них синхронизированы и исчезн�
 msgstr[2] "{count} из них синхронизированы и исчезнут и с других графиков."
 
 #: src/host/mcp/confirmation.rs
-msgid ""
-"{count} of them is synced and goes from other charts too. The user can undo it"
-" in the app."
-msgid_plural ""
-"{count} of them are synced and go from other charts too. The user can undo it "
-"in the app."
-msgstr[0] "{count} из них синхронизирован и исчезнет и с других графиков. Пользователь может отменить это в приложении."
-msgstr[1] "{count} из них синхронизированы и исчезнут и с других графиков. Пользователь может отменить это в приложении."
-msgstr[2] "{count} из них синхронизированы и исчезнут и с других графиков. Пользователь может отменить это в приложении."
+msgid "{count} of them is synced and goes from other charts too. You can undo it in the app."
+msgid_plural "{count} of them are synced and go from other charts too. You can undo it in the app."
+msgstr[0] "{count} из них синхронизирован и исчезнет и с других графиков. Вы можете отменить это в приложении."
+msgstr[1] "{count} из них синхронизированы и исчезнут и с других графиков. Вы можете отменить это в приложении."
+msgstr[2] "{count} из них синхронизированы и исчезнут и с других графиков. Вы можете отменить это в приложении."
 
 #: src/ui/portfolio/empty.rs
 msgid "No transactions yet."
@@ -13653,6 +13663,18 @@ msgstr "Переподключить"
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Reconnect after seconds of silence"
 msgstr "Переподключаться после секунд тишины"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Message to send now and then"
+msgstr "Сообщение, которое отправляется время от времени"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that closes a connection that says nothing, such as {example}. Empty sends none."
+msgstr "Для сервера, который закрывает соединение, если клиент молчит, например {example}. Пусто — ничего не отправлять."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Seconds between those messages"
+msgstr "Секунды между этими сообщениями"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Reconnecting"
@@ -18187,8 +18209,8 @@ msgid "The underline under code the compiler warns about."
 msgstr "Подчёркивание под кодом, о котором предупреждает компилятор."
 
 #: src/host/mcp/confirmation.rs
-msgid "The user can undo it in the app."
-msgstr "Пользователь может отменить это в приложении."
+msgid "You can undo it in the app."
+msgstr "Вы можете отменить это в приложении."
 
 #: src/ui/chart/settings/style.rs
 msgid ""
@@ -19268,6 +19290,10 @@ msgstr "Введите имя заголовка или параметра ли�
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
 msgstr "Введите секунды тишины целым числом."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds between heartbeats as a whole number."
+msgstr "Введите секунды между heartbeat целым числом."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the server's name, such as db.example.com."
@@ -27616,6 +27642,81 @@ msgstr "API-секрет"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 символа, из настроек API Bitvavo"
+
+msgid "A series called {code} already exists. Remove it first, or use another symbol."
+msgstr "Ряд с именем {code} уже существует. Сначала удалите его или возьмите другой символ."
+
+msgid "Add dxFeed"
+msgstr "Добавить dxFeed"
+
+msgid "Add dxFeed…"
+msgstr "Добавить dxFeed…"
+
+msgid "Candle length"
+msgstr "Длина свечи"
+
+msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
+msgstr "Свечи из рыночных данных dxFeed. Каждый символ становится рядом вида {example} — на графиках, в списках наблюдения, скриптах и оповещениях."
+
+msgid "Candles from dxFeed, the public demo or your own account."
+msgstr "Свечи dxFeed: из публичного демо или с вашего счёта."
+
+msgid "Days of history"
+msgstr "Дней истории"
+
+msgid "From your dxFeed welcome letter."
+msgstr "Указан в приветственном письме dxFeed."
+
+msgid "Hours of the market"
+msgstr "Часы работы рынка"
+
+msgid "How far back the first read goes. Empty takes the usual for the length."
+msgstr "Насколько далеко назад заходит первое чтение. Если пусто, берётся обычное значение для этой длины."
+
+msgid "My account"
+msgstr "Мой счёт"
+
+msgid "Public demo"
+msgstr "Публичное демо"
+
+msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
+msgstr "Через запятую или пробел, как их пишет dxFeed. Неизвестный ему символ ничего не покажет."
+
+msgid "Symbols"
+msgstr "Символы"
+
+msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
+msgstr "В публичном демо есть акции США и ETF с задержкой около 15 минут. Счёт не нужен."
+
+msgid "Token"
+msgstr "Токен"
+
+msgid "Type at least one symbol, such as SPY."
+msgstr "Введите хотя бы один символ, например SPY."
+
+msgid "Type the days of history as a whole number from 1 to {max}."
+msgstr "Введите число дней истории — целое число от 1 до {max}."
+
+msgid "Type the token for your dxFeed account."
+msgstr "Введите токен вашего счёта dxFeed."
+
+msgid "US stocks"
+msgstr "Акции США"
+
+msgid "Use at most {count} symbols in one source."
+msgstr "Используйте в одном источнике не больше {count} символов."
+
+msgid "WebSocket address"
+msgstr "Адрес WebSocket"
+
+msgid "dxFeed"
+msgstr "dxFeed"
+
+msgid "{symbol} and another symbol would be the same series."
+msgstr "{symbol} и другой символ дали бы один и тот же ряд."
+
+msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
+msgstr "{symbol} нельзя использовать здесь как символ dxFeed: только буквы, цифры и / . : ^ - , не более 24 знаков."
 
 #: src/mcp/state.rs
 msgid "Doji"

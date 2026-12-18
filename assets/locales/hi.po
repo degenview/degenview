@@ -375,6 +375,12 @@ msgstr "एक दिन एक UTC तारीख है: यह एक्स�
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
+"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
+"York time."
+msgstr "एक दिन एक UTC तारीख है: कोलंबियाई एक्सचेंज न्यूयॉर्क के समय में 09:30 से 16:00 तक कारोबार करता है।"
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
 msgstr "एक दिन एक UTC तारीख है: सऊदी एक्सचेंज रियाद के समय में 10:00 से 15:00 तक कारोबार करता है।"
@@ -438,6 +444,10 @@ msgstr "प्रतिशत अलर्ट के लिए ताज़ा �
 #: src/ui/settings/data_sources/words.rs
 msgid "A key in a message is only for streams."
 msgstr "संदेश में कुंजी केवल स्ट्रीम के लिए है।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
+msgstr "हार्टबीट के लिए कुंजी के बिना एक संदेश और 1 से 3600 के बीच पूर्णांक सेकंड चाहिए।"
 
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
@@ -3871,6 +3881,10 @@ msgstr "पेन समेटें"
 #: src/ui/watchlist/rows.rs
 msgid "Collapse section"
 msgstr "सेक्शन समेटें"
+
+#: src/model/session_stats/mod.rs
+msgid "Colombian exchange days"
+msgstr "कोलंबियाई एक्सचेंज के दिन"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
@@ -13770,6 +13784,18 @@ msgstr "फिर कनेक्ट करें"
 msgid "Reconnect after seconds of silence"
 msgstr "इतने सेकंड की खामोशी के बाद फिर कनेक्ट करें"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Message to send now and then"
+msgstr "समय-समय पर भेजा जाने वाला संदेश"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that closes a connection that says nothing, such as {example}. Empty sends none."
+msgstr "ऐसे सर्वर के लिए जो क्लाइंट के चुप रहने पर कनेक्शन बंद कर देता है, जैसे {example}। खाली होने पर कुछ नहीं भेजा जाता।"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Seconds between those messages"
+msgstr "इन संदेशों के बीच सेकंड"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Reconnecting"
 msgstr "फिर कनेक्ट हो रहा है"
@@ -18375,8 +18401,8 @@ msgid "The underline under code the compiler warns about."
 msgstr "जिस कोड पर कंपाइलर चेतावनी देता है, उसके नीचे की रेखा।"
 
 #: src/host/mcp/confirmation.rs
-msgid "The user can undo it in the app."
-msgstr "उपयोगकर्ता ऐप में इसे पहले जैसा कर सकता है।"
+msgid "You can undo it in the app."
+msgstr "आप ऐप में इसे पहले जैसा कर सकते हैं।"
 
 #: src/ui/chart/settings/style.rs
 msgid "The value of each bar the chart follows. Scripts still read the real OHLC."
@@ -19444,6 +19470,10 @@ msgstr "हेडर या पैरामीटर का नाम, या �
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
 msgstr "खामोशी के सेकंड पूर्णांक में लिखें।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds between heartbeats as a whole number."
+msgstr "हार्टबीट के बीच के सेकंड पूर्णांक में लिखें।"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the server's name, such as db.example.com."
@@ -22068,10 +22098,10 @@ msgstr[0] "इनमें से {count} सिंक है और दूस�
 msgstr[1] "इनमें से {count} सिंक हैं और दूसरे चार्ट से भी हट जाएँगी।"
 
 #: src/host/mcp/confirmation.rs
-msgid "{count} of them is synced and goes from other charts too. The user can undo it in the app."
-msgid_plural "{count} of them are synced and go from other charts too. The user can undo it in the app."
-msgstr[0] "इनमें से {count} सिंक की गई है और दूसरे चार्ट से भी हट जाएगी। उपयोगकर्ता ऐप में इसे पहले जैसा कर सकता है।"
-msgstr[1] "इनमें से {count} सिंक की गई हैं और दूसरे चार्ट से भी हट जाएँगी। उपयोगकर्ता ऐप में इसे पहले जैसा कर सकता है।"
+msgid "{count} of them is synced and goes from other charts too. You can undo it in the app."
+msgid_plural "{count} of them are synced and go from other charts too. You can undo it in the app."
+msgstr[0] "इनमें से {count} सिंक की गई है और दूसरे चार्ट से भी हट जाएगी। आप ऐप में इसे पहले जैसा कर सकते हैं।"
+msgstr[1] "इनमें से {count} सिंक की गई हैं और दूसरे चार्ट से भी हट जाएँगी। आप ऐप में इसे पहले जैसा कर सकते हैं।"
 
 #: src/ui/tradingview/choose/cards.rs
 msgid "{count} of {total} selected"
@@ -26002,6 +26032,81 @@ msgstr "API सीक्रेट"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 अक्षर, Bitvavo की API सेटिंग से"
+
+msgid "A series called {code} already exists. Remove it first, or use another symbol."
+msgstr "{code} नाम की शृंखला पहले से मौजूद है। पहले उसे हटाएँ या कोई दूसरा सिंबल इस्तेमाल करें।"
+
+msgid "Add dxFeed"
+msgstr "dxFeed जोड़ें"
+
+msgid "Add dxFeed…"
+msgstr "dxFeed जोड़ें…"
+
+msgid "Candle length"
+msgstr "कैंडल की अवधि"
+
+msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
+msgstr "dxFeed के बाज़ार डेटा से कैंडल। हर सिंबल {example} जैसी एक शृंखला बन जाता है, जो चार्ट, वॉचलिस्ट, स्क्रिप्ट और अलर्ट में दिखती है।"
+
+msgid "Candles from dxFeed, the public demo or your own account."
+msgstr "dxFeed से कैंडल, सार्वजनिक डेमो या आपके अपने खाते से।"
+
+msgid "Days of history"
+msgstr "इतिहास के दिन"
+
+msgid "From your dxFeed welcome letter."
+msgstr "आपके dxFeed स्वागत पत्र में दिया होता है।"
+
+msgid "Hours of the market"
+msgstr "बाज़ार के घंटे"
+
+msgid "How far back the first read goes. Empty takes the usual for the length."
+msgstr "पहली बार पढ़ना कितना पीछे तक जाए। खाली छोड़ने पर अवधि के हिसाब से सामान्य मान लिया जाता है।"
+
+msgid "My account"
+msgstr "मेरा खाता"
+
+msgid "Public demo"
+msgstr "सार्वजनिक डेमो"
+
+msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
+msgstr "अल्पविराम या स्पेस से अलग करें, जैसे dxFeed उन्हें लिखता है। जो सिंबल वह नहीं जानता, उसका कुछ नहीं दिखेगा।"
+
+msgid "Symbols"
+msgstr "सिंबल"
+
+msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
+msgstr "सार्वजनिक डेमो में अमेरिकी शेयर और ETF हैं, लगभग 15 मिनट की देरी से। इसके लिए खाते की ज़रूरत नहीं।"
+
+msgid "Token"
+msgstr "टोकन"
+
+msgid "Type at least one symbol, such as SPY."
+msgstr "कम से कम एक सिंबल लिखें, जैसे SPY।"
+
+msgid "Type the days of history as a whole number from 1 to {max}."
+msgstr "इतिहास के दिन 1 से {max} तक की पूर्ण संख्या में लिखें।"
+
+msgid "Type the token for your dxFeed account."
+msgstr "अपने dxFeed खाते का टोकन लिखें।"
+
+msgid "US stocks"
+msgstr "अमेरिकी शेयर"
+
+msgid "Use at most {count} symbols in one source."
+msgstr "एक स्रोत में अधिकतम {count} सिंबल रखें।"
+
+msgid "WebSocket address"
+msgstr "WebSocket पता"
+
+msgid "dxFeed"
+msgstr "dxFeed"
+
+msgid "{symbol} and another symbol would be the same series."
+msgstr "{symbol} और एक दूसरा सिंबल एक ही शृंखला बन जाएँगे।"
+
+msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
+msgstr "{symbol} यहाँ dxFeed सिंबल के रूप में इस्तेमाल नहीं हो सकता: केवल अक्षर, अंक और / . : ^ - , अधिकतम 24 वर्ण।"
 
 #: src/mcp/state.rs
 msgid "Doji"

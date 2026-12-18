@@ -30,7 +30,8 @@ pub enum Connector {
     },
     /// A WebSocket, listened to. Its messages arrive as JSON Lines.
     Stream {
-        stream: StreamSettings,
+        /// Boxed: much the largest settings of any kind, which would make every source that size.
+        stream: Box<StreamSettings>,
         format: Format,
     },
     /// A database, asked a query again and again. Its rows arrive as JSON Lines.
@@ -231,7 +232,7 @@ impl Setup {
                 _ => None,
             },
             stream: match &source.connector {
-                Connector::Stream { stream, .. } => Some(stream.clone()),
+                Connector::Stream { stream, .. } => Some((**stream).clone()),
                 _ => None,
             },
             database: match &source.connector {
