@@ -1,6 +1,7 @@
 //! Backtest broker for `strategy()` scripts, ported from `PineBrokerEmulator*.swift`. A plain
 //! value type the runtime keeps inside its per-bar state.
 
+use super::statistics::DayEquity;
 use super::{OpenTrade, StrategyReport, StrategySettings, Trade};
 use crate::runtime::rewind::Log;
 use degenview_market_core::Kline;
@@ -157,6 +158,8 @@ pub struct Broker {
     pub net_profit: f64,
     pub orders: Vec<Order>,
     equity_curve: Log<f64>,
+    /// The trading days that are over.
+    days: Log<DayEquity>,
     extremes: super::EquityExtremes,
     last_close: f64,
     next_sequence: usize,
@@ -180,6 +183,7 @@ impl Broker {
             net_profit: 0.0,
             orders: Vec::new(),
             equity_curve: Log::default(),
+            days: Log::default(),
             extremes,
             last_close: 0.0,
             next_sequence: 0,
@@ -199,11 +203,14 @@ impl Broker {
     pub(crate) fn checkpoint(&mut self) -> Self {
         self.closed_trades.checkpoint();
         self.equity_curve.checkpoint();
+        self.days.checkpoint();
         let trades = std::mem::take(&mut self.closed_trades);
         let curve = std::mem::take(&mut self.equity_curve);
+        let days = std::mem::take(&mut self.days);
         let rest = self.clone();
         self.closed_trades = trades;
         self.equity_curve = curve;
+        self.days = days;
         rest
     }
 
@@ -211,8 +218,10 @@ impl Broker {
     pub(crate) fn rewind(&mut self, mut mark: Self) {
         self.closed_trades.rewind();
         self.equity_curve.rewind();
+        self.days.rewind();
         mark.closed_trades = std::mem::take(&mut self.closed_trades);
         mark.equity_curve = std::mem::take(&mut self.equity_curve);
+        mark.days = std::mem::take(&mut self.days);
         *self = mark;
     }
 
@@ -220,6 +229,7 @@ impl Broker {
     pub(crate) fn release(&mut self) {
         self.closed_trades.release();
         self.equity_curve.release();
+        self.days.release();
     }
 
     // MARK: Position and equity
@@ -289,8 +299,13 @@ impl Broker {
     }
 
     pub fn report(&self) -> StrategyReport {
+        let today = self.day.map(|day| DayEquity {
+            day: day.number,
+            equity: day.last_equity,
+        });
         StrategyReport {
             settings: self.settings.clone(),
+            days: self.days.iter().copied().chain(today).collect(),
             trades: self.closed_trades.to_vec(),
             open_trades: self.open_trades.clone(),
             equity: self.equity_curve.to_vec(),
@@ -320,6 +335,10 @@ impl Broker {
         }
         let start_equity = match self.day {
             Some(previous) => {
+                self.days.push(DayEquity {
+                    day: previous.number,
+                    equity: previous.last_equity,
+                });
                 if previous.last_equity < previous.start_equity - EPSILON {
                     self.consecutive_loss_days += 1;
                 } else {
@@ -1117,6 +1136,39 @@ mod tests {
         let at = |day: i64, hour: i64| (20_795 + day) * 86_400_000 + (hour + 5) * 3_600_000;
         assert_eq!(broker.local_day(at(0, 21)), broker.local_day(at(1, 10)));
         assert_ne!(broker.local_day(at(0, 19)), broker.local_day(at(0, 21)));
+    }
+
+    #[test]
+    fn each_trading_day_keeps_the_equity_it_ended_with_through_a_rewind() {
+        let mut broker = Broker::new(settings());
+        broker.place(order(OrderKind::Entry, "L", true, Some(1.0)));
+        // Friday 18 December 2026 at 06:00 and 13:00 UTC, then Monday at 01:00.
+        let friday = 20_805 * 86_400_000;
+        let step = |broker: &mut Broker, index: usize, hour: i64, price: f64| {
+            let candle = Kline {
+                open_time: friday + hour * 3_600_000,
+                ..bar(price, price, price, price)
+            };
+            broker.process(candle.clone(), index, 1.0);
+            broker.record_equity(price);
+            broker.check_risk(&candle, index, 1.0);
+        };
+        step(&mut broker, 0, 6, 10.0);
+        step(&mut broker, 1, 13, 12.0);
+        // Monday's bar runs once as a live tick, is taken back, and runs again.
+        let mark = broker.checkpoint();
+        step(&mut broker, 2, 73, 14.0);
+        broker.rewind(mark);
+        step(&mut broker, 2, 73, 15.0);
+        let capital = broker.settings.initial_capital;
+        let days: Vec<(i64, f64)> = broker
+            .report()
+            .days
+            .iter()
+            .map(|day| (day.day - 20_805, day.equity - capital))
+            .collect();
+        // Friday ended at 12 on the long bought at 10; Monday, still going, is at 15.
+        assert_eq!(days, [(0, 2.0), (3, 5.0)]);
     }
 
     #[test]

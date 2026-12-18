@@ -307,6 +307,7 @@ mod tests {
 
     fn report(profits: &[f64]) -> StrategyReport {
         StrategyReport {
+            days: Vec::new(),
             settings: StrategySettings::default(),
             trades: profits
                 .iter()

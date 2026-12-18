@@ -182,6 +182,7 @@ mod tests {
                 })
                 .collect(),
             open_trades: Vec::new(),
+            days: Vec::new(),
             equity: Vec::new(),
             open_profit: 0.0,
             chart: degenview_bars::ChartKind::Standard,

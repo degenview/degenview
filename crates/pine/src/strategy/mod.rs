@@ -4,6 +4,7 @@
 pub mod broker;
 pub mod builtins;
 pub mod monte_carlo;
+pub mod statistics;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum QuantityType {
@@ -197,6 +198,8 @@ pub struct StrategyReport {
     pub open_trades: Vec<OpenTrade>,
     /// Mark-to-market equity after each bar, parallel to the script's bars.
     pub equity: Vec<f64>,
+    /// What each trading day ended with, the last one so far.
+    pub days: Vec<statistics::DayEquity>,
     /// Unrealized P&L of the open position at the last bar, net of entry commissions.
     pub open_profit: f64,
     /// The chart the strategy ran on. On a price-based chart its orders filled at that chart's

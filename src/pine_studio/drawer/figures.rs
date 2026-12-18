@@ -49,7 +49,7 @@ impl Figure {
         }
     }
 
-    fn note(mut self, note: String) -> Self {
+    pub(super) fn note(mut self, note: String) -> Self {
         self.note = Some(note);
         self
     }
@@ -69,7 +69,7 @@ impl Figure {
     }
 }
 
-/// The figures card, the equity card under it, and the simulation of the trades. `covered` says
+/// The figures card, the equity card under it, the further figures and the simulation of the trades. `covered` says
 /// which bars the strategy ran over.
 pub(super) fn strategy(ui: &mut Ui, report: &StrategyReport, covered: Option<&str>) {
     if let Some(notice) = report::synthetic_fill_notice(report.chart) {
@@ -101,6 +101,8 @@ pub(super) fn strategy(ui: &mut Ui, report: &StrategyReport, covered: Option<&st
         panel(ui, |ui| equity_chart(ui, report));
     }
     if !report.trades.is_empty() {
+        ui.add_space(SECTION);
+        super::statistics::statistics_card(ui, report);
         ui.add_space(SECTION);
         super::simulation::simulation_card(ui, report);
     }

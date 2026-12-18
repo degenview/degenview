@@ -9,6 +9,7 @@ pub(in crate::pine_studio) mod logs;
 mod plot;
 pub(in crate::pine_studio) mod problems;
 mod simulation;
+mod statistics;
 pub(in crate::pine_studio) mod tab_chrome;
 #[cfg(test)]
 pub(in crate::pine_studio) mod tabs_tests;

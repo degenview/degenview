@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "A strategy's Report now has Detailed statistics: annual return, Sharpe, Sortino and Calmar ratios, the longest drawdown, win/loss ratio, largest win and loss, wins and losses in a row, average bars held, commission paid, and longs against shorts. AI assistants reading the report get them too.",
+      "de": "Der Bericht einer Strategie hat jetzt eine Detaillierte Statistik: Jahresrendite, Sharpe-, Sortino- und Calmar-Ratio, längster Drawdown, Gewinn/Verlust-Verhältnis, größter Gewinn und Verlust, Gewinne und Verluste in Folge, durchschnittlich gehaltene Balken, gezahlte Kommission sowie Long gegen Short. KI-Assistenten, die den Bericht lesen, erhalten sie ebenfalls.",
+      "es": "El Informe de una estrategia ahora incluye Estadísticas detalladas: rentabilidad anual, ratios de Sharpe, Sortino y Calmar, la caída más larga, ratio ganancia/pérdida, mayor ganancia y pérdida, ganancias y pérdidas seguidas, barras mantenidas de media, comisión pagada, y largos frente a cortos. Los asistentes de IA que leen el informe también las reciben.",
+      "hi": "किसी स्ट्रैटेजी की रिपोर्ट में अब विस्तृत आँकड़े हैं: सालाना रिटर्न, शार्प, सॉर्टिनो और कैलमार अनुपात, सबसे लंबा ड्रॉडाउन, लाभ/हानि अनुपात, सबसे बड़ा लाभ और हानि, लगातार लाभ और हानि, औसतन रखे गए बार, चुकाया गया कमीशन, और लॉन्ग बनाम शॉर्ट। रिपोर्ट पढ़ने वाले AI सहायकों को भी ये मिलते हैं।",
+      "pl": "Raport strategii ma teraz Szczegółowe statystyki: roczny zwrot, wskaźniki Sharpe’a, Sortino i Calmara, najdłuższe obsunięcie, zysk do straty, największy zysk i stratę, zyski i straty z rzędu, średnią liczbę trzymanych świec, zapłaconą prowizję oraz pozycje długie wobec krótkich. Asystenci AI czytający raport też je dostają.",
+      "ru": "В отчёте стратегии теперь есть подробная статистика: годовая доходность, коэффициенты Шарпа, Сортино и Кальмара, самая долгая просадка, соотношение прибыли и убытка, крупнейшая прибыль и убыток, прибыли и убытки подряд, среднее число баров в позиции, уплаченная комиссия, а также лонги против шортов. ИИ-ассистенты, читающие отчёт, тоже их получают.",
+      "zh": "策略的报告新增详细统计：年化收益，夏普、索提诺和卡玛比率，最长回撤时间，盈亏比，最大单笔盈利和亏损，最大连胜和连亏，平均持仓K线数，已付手续费，以及多空对比。读取报告的 AI 助手也能拿到这些数字。",
+      "zh-Hant": "策略的報告新增詳細統計：年化報酬，夏普、索提諾和卡瑪比率，最長回撤時間，盈虧比，最大單筆獲利和虧損，最大連勝和連虧，平均持倉 K 線數，已付手續費，以及多空對比。讀取報告的 AI 助理也能取得這些數字。"
+    }
+  }
+]

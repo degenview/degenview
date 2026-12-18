@@ -3574,6 +3574,7 @@ mod tests {
         let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
         let mut output = empty();
         output.strategy = Some(StrategyReport {
+            days: Vec::new(),
             settings: StrategySettings::default(),
             trades: vec![Trade {
                 id: 1,
@@ -3672,6 +3673,7 @@ mod tests {
             force_overlay: false,
         });
         output.strategy = Some(StrategyReport {
+            days: Vec::new(),
             settings: StrategySettings::default(),
             trades: vec![Trade {
                 id: 1,

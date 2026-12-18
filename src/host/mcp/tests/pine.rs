@@ -64,6 +64,7 @@ fn report(trades: Vec<Trade>, equity: Vec<f64>) -> StrategyReport {
             entry_commission: 0.0,
             ..OpenTrade::default()
         }],
+        days: Vec::new(),
         equity,
         open_profit: 3.5,
         chart: crate::model::ChartKind::Standard,

@@ -25934,3 +25934,48 @@ msgstr "API-Secret"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 Zeichen, aus den API-Einstellungen von Bitvavo"
+
+msgid "Annual return"
+msgstr "Jahresrendite"
+
+msgid "Avg bars held"
+msgstr "Ø Haltedauer (Balken)"
+
+msgid "Calmar ratio"
+msgstr "Calmar-Ratio"
+
+msgid "Commission paid"
+msgstr "Gezahlte Gebühren"
+
+msgid "Detailed statistics"
+msgstr "Detaillierte Statistik"
+
+msgid "Largest loss"
+msgstr "Größter Verlust"
+
+msgid "Largest win"
+msgstr "Größter Gewinn"
+
+msgid "Longest drawdown"
+msgstr "Längster Drawdown"
+
+msgid "Losses in a row"
+msgstr "Verluste in Folge"
+
+msgid "Sharpe ratio"
+msgstr "Sharpe-Ratio"
+
+msgid "Sortino ratio"
+msgstr "Sortino-Ratio"
+
+msgid "Win/loss ratio"
+msgstr "Gewinn/Verlust-Verhältnis"
+
+msgid "Wins in a row"
+msgstr "Gewinne in Folge"
+
+msgid "Yearly figures come from the equity at the end of each trading day, with no risk-free return, and need at least {min} of them."
+msgstr "Jahreswerte beruhen auf dem Eigenkapital am Ende jedes Handelstags, ohne risikofreien Zins, und brauchen mindestens {min} Handelstage."
+
+msgid "{share} of profit"
+msgstr "{share} des Gewinns"
