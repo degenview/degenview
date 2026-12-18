@@ -367,6 +367,10 @@ impl TabState {
         self.shared.focused_tab()
     }
 
+    pub(super) fn content(&self, tab: u64) -> Option<Arc<Mutex<TabContent>>> {
+        self.shared.content(tab)
+    }
+
     /// Every open tab, in the order they were opened.
     pub(super) fn slots(&self) -> &[TabSlot] {
         &self.slots

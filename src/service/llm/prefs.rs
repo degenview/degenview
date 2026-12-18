@@ -21,7 +21,8 @@ pub struct AiPrefs {
     /// the user turns it on. A safety choice about this user's own scripts, so it stays on this Mac
     /// with the rest of `ai.prefs`.
     pub auto_apply: bool,
-    /// The Pine assistant answers through the user's Claude Code, not through `provider`.
+    /// Doji answers through the user's Claude Code, not through `provider`, in its window and in
+    /// Pine Studio alike.
     pub claude_code: bool,
     /// The model picked for that: a Claude Code alias, or empty for its own choice.
     pub claude_model: String,

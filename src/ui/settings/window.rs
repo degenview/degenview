@@ -194,7 +194,6 @@ pub enum SettingsAction {
     /// The MCP Server page asked the MCP host to change something.
     Mcp(McpAction),
     /// Doji's source was switched on the AI Assistant page.
-    DojiSource(crate::model::doji::Source),
     /// A key or address form (AI Assistant, SEC EDGAR) asked for something.
     Form(FormAction),
     /// The Network page changed the proxy.
@@ -605,7 +604,7 @@ pub fn show(
                 &mut page,
                 section,
                 tr!(
-                    "Choose the AI behind Doji and the Pine assistant, with your Claude subscription or your own key, and what Doji may do on its own."
+                    "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
                 ),
                 |ui| {
                     crate::ui::settings::ai::body(
@@ -624,9 +623,6 @@ pub fn show(
                 // Sealed with the MCP settings, so it goes where those are kept.
                 crate::ui::settings::ai::AiAction::SetDojiAlwaysAllow(always) => {
                     SettingsAction::Mcp(crate::model::mcp::McpAction::SetInAppAlwaysAllow(always))
-                }
-                crate::ui::settings::ai::AiAction::SetDojiSource(source) => {
-                    SettingsAction::DojiSource(source)
                 }
                 action => SettingsAction::Form(FormAction::Ai(action)),
             }));
@@ -1168,7 +1164,7 @@ mod tests {
             for _ in 0..3 {
                 last = Some(screen.run(Vec::new(), |ui| {
                     let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
-                    page_shell(&mut page, SettingsSection::Ai, "Choose the AI behind Doji and the Pine assistant, with your own key, and what Doji may do on its own.", |ui| {
+                    page_shell(&mut page, SettingsSection::Ai, "Choose the AI behind Doji, with your own key, and what it may do on its own.", |ui| {
                         ai::body(ui, &mut state, &AiSettingsInput { prefs: &prefs, doji_always_allow: false, doji: None }, &mut actions)
                     });
                 }));
@@ -1537,15 +1533,15 @@ mod tests {
             path: "/usr/local/bin/claude".into(),
             version: (2, 1, 332),
         };
-        for (name, uses_claude, status, app_theme) in [
-            ("off", false, ready.clone(), AppTheme::Dark),
-            ("on", true, ready, AppTheme::Light),
-            ("missing", true, Status::Missing, AppTheme::Dark),
+        for (name, status, app_theme) in [
+            ("off", ready.clone(), AppTheme::Dark),
+            ("on", ready, AppTheme::Light),
+            ("missing", Status::Missing, AppTheme::Dark),
         ] {
             let mut screen = Screen::new(WINDOW_SIZE - Vec2::new(SIDEBAR_WIDTH, 0.0));
             theme::apply(&screen.ctx, app_theme);
             let prefs = AiPrefs {
-                claude_code: name == "on",
+                claude_code: name != "off",
                 ..AiPrefs::default()
             };
             let mut state = ai::AiSettingsState::default();
@@ -1553,7 +1549,6 @@ mod tests {
                 prefs: &prefs,
                 doji_always_allow: false,
                 doji: Some(DojiEngine {
-                    uses_claude,
                     status,
                     busy: false,
                 }),

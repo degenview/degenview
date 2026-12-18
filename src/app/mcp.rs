@@ -86,23 +86,20 @@ impl DojiWindow {
     pub(super) fn engine(&self) -> Option<crate::ui::settings::ai::DojiEngine> {
         let host = self.host.lock().ok()?;
         Some(crate::ui::settings::ai::DojiEngine {
-            uses_claude: host.source() == crate::model::doji::Source::ClaudeCode,
             status: host.claude_status()?,
             busy: host.is_running(),
         })
     }
 
-    pub(super) fn set_source(&self, source: crate::model::doji::Source) {
-        if let Ok(mut host) = self.host.lock() {
-            host.set_source(source);
-        }
-    }
-
     /// Draws the window if it is open, and passes the user's answer to a question on to the host.
-    pub(super) fn show(&self, ctx: &egui::Context) -> DojiShown {
+    /// The floating card shows over a chart tab only.
+    pub(super) fn show(&self, ctx: &egui::Context, chart_tab: bool) -> DojiShown {
         let (Ok(mut host), Ok(mut state)) = (self.host.lock(), self.state.lock()) else {
             return DojiShown::default();
         };
+        if !chart_tab && host.dock() == crate::model::doji::Dock::Floating {
+            return DojiShown::default();
+        }
         let mut area = ctx.content_rect();
         area.min.y = (area.min.y + DOJI_TOP_INSET).min(area.max.y);
         let pending = self.questions.pending(Instant::now());
@@ -165,11 +162,22 @@ impl DojiWindow {
         &self.host
     }
 
-    /// Shows or hides the window.
-    pub(super) fn toggle(&self) {
-        if let Ok(mut host) = self.host.lock() {
-            host.toggle();
+    /// The shortcut and View ▸ Doji, with `tab` in front. Where the floating card is not shown,
+    /// Pine Studio's own Doji panel is what opens.
+    pub(super) fn toggle(&self, tab: Option<&Mutex<TabContent>>) {
+        let Ok(mut host) = self.host.lock() else {
+            return;
+        };
+        if host.dock() == crate::model::doji::Dock::Floating
+            && let Some(Ok(mut content)) = tab.map(Mutex::lock)
+        {
+            match &mut *content {
+                TabContent::Chart(_) => {}
+                TabContent::Pine(studio) => return studio.toggle_ai_panel(),
+                TabContent::Portfolio(_) => return,
+            }
         }
+        host.toggle();
     }
 }
 

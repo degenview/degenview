@@ -2056,8 +2056,8 @@ msgid "Ask again"
 msgstr "重新提问"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Ask an AI assistant to change this script"
-msgstr "让 AI 助手修改这个脚本"
+msgid "Ask Doji to change this script"
+msgstr "让 Doji 修改这个脚本"
 
 #: src/ui/settings/brokers.rs
 msgid "Ask before cancelling a single order"
@@ -2113,10 +2113,6 @@ msgstr "此账户持有的资产会显示在这里。"
 msgid "Assets you hold appear here."
 msgstr "你持有的资产会显示在这里。"
 
-#: src/pine_studio/ai/panel.rs src/pine_studio/menu_bar/view.rs
-msgid "Assistant"
-msgstr "助手"
-
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "At a loss"
 msgstr "亏损"
@@ -2162,8 +2158,8 @@ msgid "Auto-matched"
 msgstr "自动匹配"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Auto: a change that compiles is applied when the assistant finishes, as one undo step. Click to review each change yourself."
-msgstr "自动：助手完成后，能通过编译的更改会作为一步撤销自动应用。点击改为自己逐项审阅。"
+msgid "Auto: a change that compiles is applied when Doji finishes, as one undo step. Click to review each change yourself."
+msgstr "自动：Doji 完成后，能通过编译的更改会作为一步撤销自动应用。点击改为自己逐项审阅。"
 
 #: src/service/update/install/app_bundle.rs
 msgid "Automatic updates are not available on this platform."
@@ -5876,14 +5872,12 @@ msgid "Each run is shorter than the clock can tell apart ({resolution}), so its 
 msgstr "每次运行都短于时钟能分辨的时长（{resolution}），因此占比为估算值。"
 
 #: src/ui/settings/ai.rs
-msgid "Each script's conversation with the assistant is kept on this Mac so it is there after a restart. It is never synced."
-msgstr "每个脚本与助手的对话都保存在本机，重启后仍然保留。这些对话绝不会同步。"
+msgid "Each script's conversation with Doji is kept on this Mac so it is there after a restart. It is never synced."
+msgstr "每个脚本与 Doji 的对话都保存在本机，重启后仍然保留。这些对话绝不会同步。"
 
 #: src/platform.rs
-msgid ""
-"Each script's conversation with the assistant is kept on this computer so it "
-"is there after a restart. It is never synced."
-msgstr "每个脚本与助手的对话都保存在本机，重启后仍然保留。这些对话绝不会同步。"
+msgid "Each script's conversation with Doji is kept on this computer so it is there after a restart. It is never synced."
+msgstr "每个脚本与 Doji 的对话都保存在本机，重启后仍然保留。这些对话绝不会同步。"
 
 #: src/pine_studio/drawer/trades.rs
 msgid "Each trade is listed here once the strategy closes it."
@@ -7465,8 +7459,8 @@ msgid "Hide settings"
 msgstr "隐藏设置"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Hide the assistant"
-msgstr "隐藏助手"
+msgid "Hide Doji"
+msgstr "隐藏 Doji"
 
 #: src/pine_studio/debug/panel/toolbar.rs
 msgid "Hide the debugger"
@@ -13997,8 +13991,8 @@ msgid "Saving the key…"
 msgstr "正在保存密钥…"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Say what you want from {script}. The assistant looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode."
-msgstr "说说你想让 {script} 做到什么。助手会查看并测量它，然后给出一份计划供你批准。计划模式不会修改任何内容。"
+msgid "Say what you want from {script}. Doji looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode."
+msgstr "说说你想让 {script} 做到什么。Doji 会查看并测量它，然后给出一份计划供你批准。计划模式不会修改任何内容。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Say where it is as a JSON Pointer, such as /meta/next."
@@ -15826,8 +15820,8 @@ msgid "Tell me when orders are placed, fill, cancel or are rejected"
 msgstr "订单提交、成交、撤销或被拒绝时通知我"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Tell the assistant what to change in the plan"
-msgstr "告诉助手要修改计划的哪些地方"
+msgid "Tell Doji what to change in the plan"
+msgstr "告诉 Doji 要修改计划的哪些地方"
 
 #: src/ui/drawing/properties/templates.rs src/ui/drawing/properties/tests.rs
 msgid "Template"
@@ -16110,8 +16104,8 @@ msgid "The arrow's angle as drawn on screen."
 msgstr "箭头在屏幕上呈现的角度。"
 
 #: src/pine_studio/ai/mod.rs
-msgid "The assistant stopped unexpectedly."
-msgstr "助手意外停止。"
+msgid "Doji stopped unexpectedly."
+msgstr "Doji 意外停止。"
 
 #: src/model/pine/bundled/mod.rs
 msgid "The average price weighted by volume since the start of the day, with bands a multiple of the volume-weighted standard deviation away. Traders use it as the fair price of the session. It needs volume."
@@ -16811,8 +16805,8 @@ msgid "The script already does this. Nothing to change."
 msgstr "脚本已经是这样了，无需更改。"
 
 #: src/pine_studio/ai/host.rs
-msgid "The script changed while the assistant was writing. Ask again to base the change on the current text."
-msgstr "助手编写期间脚本已被更改。重新提问，让更改基于当前文本。"
+msgid "The script changed while Doji was writing. Ask again to base the change on the current text."
+msgstr "Doji 编写期间脚本已被更改。重新提问，让更改基于当前文本。"
 
 #: src/pine_studio/profiler/mod.rs
 msgid "The script could not be profiled."
@@ -17373,8 +17367,8 @@ msgid "This script has no inputs yet."
 msgstr "这个脚本还没有输入。"
 
 #: src/pine_studio/ai/host.rs
-msgid "This script is too long to send to the assistant."
-msgstr "脚本太长，无法发送给助手。"
+msgid "This script is too long to send to Doji."
+msgstr "脚本太长，无法发送给 Doji。"
 
 #: src/pine_studio/open_script.rs
 msgid "This script was edited after that message was written, so the line may have moved."
@@ -17394,8 +17388,8 @@ msgid_plural ""
 msgstr[0] "此数据序列没有更新计划，因此只有最近 {count} 分钟内的数值才能触发提醒。请在设置 ▸ 数据源中设置“预计新数据间隔”。"
 
 #: src/pine_studio/ai/mod.rs
-msgid "This server does not accept tools, so the assistant answered without them."
-msgstr "此服务器不支持工具，助手未使用工具直接作答。"
+msgid "This server does not accept tools, so Doji answered without them."
+msgstr "此服务器不支持工具，Doji 未使用工具直接作答。"
 
 #: src/host/custom/mod.rs
 msgid "This setup was saved by a newer version of DegenView."
@@ -18640,8 +18634,8 @@ msgid "Volume: {volume}"
 msgstr "成交量：{volume}"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Wait for the assistant to finish."
-msgstr "等待助手完成。"
+msgid "Wait for Doji to finish."
+msgstr "等待 Doji 完成。"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Waiting for bars"
@@ -18945,8 +18939,8 @@ msgid "When it happens"
 msgstr "发生时间"
 
 #: src/ui/settings/ai.rs
-msgid "When you ask the assistant for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage."
-msgstr "你向助手提出更改时，当前打开的脚本和你的消息会连同你的密钥发送给 {provider}。中间没有 DegenView 的服务器，用量费用由你向 {provider} 支付。"
+msgid "When you ask Doji for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage."
+msgstr "你向 Doji 提出更改时，当前打开的脚本和你的消息会连同你的密钥发送给 {provider}。中间没有 DegenView 的服务器，用量费用由你向 {provider} 支付。"
 
 #: src/ui/settings/snapshots.rs
 msgid "Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn one on to share; only one is used at a time."
@@ -19727,8 +19721,8 @@ msgid "ta.sma, plot, input.int and the other functions Pine provides."
 msgstr "ta.sma、plot、input.int 及 Pine 提供的其他函数。"
 
 #: src/pine_studio/ai/mod.rs
-msgid "the script changed while the assistant worked."
-msgstr "助手工作期间脚本已被更改。"
+msgid "the script changed while Doji worked."
+msgstr "Doji 工作期间脚本已被更改。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "the time is not in the chosen format"
@@ -25931,8 +25925,8 @@ msgid "Draw the trades from my CSV file on this chart"
 msgstr "把我的 CSV 文件里的交易画到这个图表上"
 
 #: src/ui/settings/window.rs
-msgid "Choose the AI behind Doji and the Pine assistant, with your Claude subscription or your own key, and what Doji may do on its own."
-msgstr "选择 Doji 和 Pine 助手使用的 AI（用 Claude 订阅或自己的密钥），以及 Doji 可以自行执行的操作。"
+msgid "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
+msgstr "选择 Doji 使用的 AI（用 Claude 订阅或自己的密钥），以及它可以自行执行的操作。"
 
 #: src/ui/settings/ai.rs
 msgid "Claude subscription"
@@ -25991,10 +25985,6 @@ msgid "Get Claude Code"
 msgstr "获取 Claude Code"
 
 #: src/ui/settings/ai.rs
-msgid "Doji uses your Claude subscription. These still set up the Pine assistant."
-msgstr "Doji 使用你的 Claude 订阅。以下设置仍用于 Pine 助手。"
-
-#: src/ui/settings/ai.rs
 msgid "Answer through Claude Code on this computer, signed in to your Claude Pro or Max plan. No API key needed."
 msgstr "通过本机上的 Claude Code 回答，登录你的 Claude Pro 或 Max 套餐。无需 API 密钥。"
 
@@ -26003,16 +25993,8 @@ msgid "Your messages, your scripts and what Doji reads go to Anthropic through C
 msgstr "你的消息、脚本和 Doji 读取的内容会经由 Claude Code、以你自己的订阅发送给 Anthropic。"
 
 #: src/ui/settings/ai.rs
-msgid "Pine assistant"
-msgstr "Pine 助手"
-
-#: src/ui/settings/ai.rs
-msgid "The Pine assistant uses your Claude subscription. These still set up Doji."
-msgstr "Pine 助手使用你的 Claude 订阅。以下设置仍用于 Doji。"
-
-#: src/ui/settings/ai.rs
-msgid "Not needed while Doji and the Pine assistant use your Claude subscription."
-msgstr "当 Doji 和 Pine 助手使用你的 Claude 订阅时，无需设置。"
+msgid "Not needed while Doji uses your Claude subscription."
+msgstr "当 Doji 使用你的 Claude 订阅时，无需设置。"
 
 #: src/pine_studio/ai/panel.rs
 msgid "The script is sent to Anthropic through Claude Code."
@@ -26042,3 +26024,7 @@ msgstr "在上方输入 API 密钥以查看可用的模型。"
 msgid "{count} model available."
 msgid_plural "{count} models available."
 msgstr[0] "可用模型：{count} 个。"
+
+#: src/ui/doji/engine.rs
+msgid "Change model in Settings…"
+msgstr "在设置中更换模型…"

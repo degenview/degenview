@@ -555,6 +555,35 @@ fn the_engine_under_the_title_opens_a_menu_of_sources_and_models() {
     assert_eq!(f.host.engine_label(), "Claude Code \u{00B7} opus");
 }
 
+#[test]
+fn the_engines_menu_leads_to_settings() {
+    let mut f = claude_fixture();
+    let mut screen = Screen::new(SCREEN);
+    settle(&mut screen, &mut f);
+    let mut clicker = Clicker::new(SCREEN);
+    let asked = std::cell::Cell::new(false);
+    let mut body = |ui: &mut egui::Ui| {
+        let out = show(ui.ctx(), &mut f.host, &mut f.state, area(), &[]);
+        asked.set(asked.get() || out.open_settings);
+    };
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    clicker.click_text("Claude Code", &mut body);
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    assert!(!asked.get());
+    // With `DEGENVIEW_GALLERY_DIR` set, the open menu is written out to look at.
+    clicker.save("doji-engine-menu", &mut body);
+    clicker.click_text("Change model in Settings\u{2026}", &mut body);
+    assert!(asked.get());
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    assert!(!clicker.popup_open(), "the menu closes behind it");
+}
+
 fn temp_file(name: &str, bytes: &[u8]) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("doji-ui-attach-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

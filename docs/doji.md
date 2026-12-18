@@ -1,9 +1,14 @@
 # Doji, the built-in assistant
 
 Doji is an AI assistant in a window that floats over the app. It answers about any chart the user
-has open (in any tab or workspace), draws, writes and applies Pine scripts and sets alerts. It is not
-Pine Studio's assistant (`pine_studio/ai/`, one script, its own loop): Doji is app-wide and works
-through the MCP tools.
+has open (in any tab or workspace), draws, writes and applies Pine scripts and sets alerts. It is app-wide
+and works through the MCP tools.
+
+Pine Studio's panel is Doji too (`pine_studio/ai/`, see [AI assistant](ai-assistant.md)): one
+script, its own loop and private draft, under the same name, mark and choice of who answers
+(`ai.prefs`). The floating card shows over **chart tabs only**, so Pine Studio has one Doji; ⌘J /
+View ▸ Doji there opens and closes its panel (`DojiWindow::toggle`). The sidebar and the window of its
+own are not tied to a tab.
 
 ## Layers
 
@@ -68,7 +73,7 @@ question is a card in the chat (`PendingView::in_app`); with it closed the modal
 
 ## What is stored
 
-All local, never synced (`sync::record::policy`): `doji.prefs` (mode, source, Claude model, whether the user has read what
+All local, never synced (`sync::record::policy`): `doji.prefs` (mode, whether the user has read what
 a question sends to each source), `doji.window`, `doji.history` (30 chats, 200 KB each, trimmed by `history`).
 A chat that was stopped or crashed mid-call is repaired (`Conversation::repaired`) before the next
 message, so no tool call is left without its answer.
@@ -77,8 +82,10 @@ message, so no tool call is left without its answer.
 
 The engine line under the chat's title (`ui/doji/engine.rs`) is a menu wherever Claude Code is available: it
 chooses `Source::{Api, ClaudeCode}` and, for Claude Code, the model (`Default model`, Sonnet, Opus, Haiku),
-saved in `doji.prefs` with one "read the disclosure" flag per source. It is plain text when there is only
-the API key, and not clickable while a request runs. It lives in the header because the box has no room for
+saved in `ai.prefs` (`claudeCode`, `claudeModel`), which Settings and Pine Studio's panel read and
+write too; `doji.prefs` keeps one "read the disclosure" flag per source. A process that did not hear an
+exchange answered by the API key is ended, and the next one is told the chat so far. Below them, **Change model in Settings…** opens Settings ▸ AI Assistant, and
+is the whole menu when there is only the API key. It is not clickable while a request runs. It lives in the header because the box has no room for
 menus beside the switch, the paperclip and Send. With Claude Code the app starts
 the user's own, unmodified `claude` (`service/doji/claude`): it is found in the places it installs
 itself or through one login shell, must be at least `claude::MIN_VERSION`, and `claude auth status`
@@ -88,12 +95,12 @@ Hidden on Flatpak and Windows. `ANTHROPIC_API_KEY` is removed from the child's e
 subscription is what answers. Doji never touches Claude Code's credentials.
 
 Settings ▸ AI Assistant has the same choice as a card, **Claude subscription** (`ui/settings/ai.rs`):
-what was last found of Claude Code, a switch for Doji and one for the
-[Pine assistant](ai-assistant.md#claude-code-instead-of-a-key) (each chooses on its own),
+one switch, for Doji everywhere (the chat and
+[Pine Studio](ai-assistant.md#claude-code-instead-of-a-key)), what was last found of Claude Code,
 **Check Claude Code**, which looks again at once (`service::doji::claude::refresh`) and says which
 version was found, where, and whether it is signed in, and **Get Claude Code** when there is none. The
-card is absent where Claude Code cannot be run, and Doji's switch is off limits while its request
-runs.
+card is absent where Claude Code cannot be run, and the switch is off limits while a request of the
+chat runs.
 
 The process runs its own loop with all of its tools off (`Launch::args`: `--restricted`,
 `--tools ""`, `--strict-mcp-config`, `dontAsk`) and reaches Doji's tools over `mcp::tool_proxy`: a

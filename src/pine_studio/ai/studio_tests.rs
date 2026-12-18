@@ -1250,7 +1250,7 @@ fn auto_does_not_overwrite_text_typed_while_the_assistant_worked() {
     assert_eq!(source(&rig), typed);
     let note = rig.manager.ai.proposal.clone().expect("held").note.unwrap();
     assert!(
-        note.contains("the script changed while the assistant worked"),
+        note.contains("the script changed while Doji worked"),
         "{note}"
     );
 }

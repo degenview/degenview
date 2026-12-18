@@ -144,6 +144,11 @@ impl PineStudio {
         }
     }
 
+    /// Shows or hides the Doji panel, for the app's shortcut.
+    pub fn toggle_ai_panel(&mut self) {
+        self.ai_toggle_panel();
+    }
+
     pub(in crate::pine_studio) fn ai_toggle_panel(&mut self) {
         self.prefs.ai_open = !self.prefs.ai_open;
         if self.prefs.ai_open {
@@ -183,6 +188,7 @@ impl PineStudio {
             }
             PanelAction::LoadModels => self.ai_load_models(ctx),
             PanelAction::SetModel(model) => {
+                self.ai_reload_prefs();
                 if self.ai_uses_claude().is_some() {
                     self.ai.prefs.claude_model = model;
                 } else {
@@ -192,11 +198,14 @@ impl PineStudio {
                 self.ai_save_prefs();
             }
             PanelAction::UseClaude => {
+                // On top of what is saved now: Doji's window and Settings write the same prefs.
+                self.ai_reload_prefs();
                 self.ai.prefs.claude_code = true;
                 self.ai.model_filter.clear();
                 self.ai_save_prefs();
             }
             PanelAction::SetProvider(kind) => {
+                self.ai_reload_prefs();
                 self.ai.prefs.claude_code = false;
                 self.ai.prefs.provider = kind;
                 self.ai.model_filter.clear();
@@ -327,7 +336,7 @@ impl PineStudio {
         let source = open.editor.source.clone();
         if source.chars().count() > MAX_SOURCE_CHARS {
             self.ai.notice = Some(Notice::error(tr!(
-                "This script is too long to send to the assistant."
+                "This script is too long to send to Doji."
             )));
             return;
         }
@@ -505,7 +514,7 @@ impl PineStudio {
             self.ai.review = None;
             self.ai.proposal = None;
             self.ai.notice = Some(Notice::error(tr!(
-                "The script changed while the assistant was writing. Ask again to base the change on the current text."
+                "The script changed while Doji was writing. Ask again to base the change on the current text."
             )));
             return;
         }
@@ -563,7 +572,7 @@ impl PineStudio {
         if open.editor.source != proposal.base {
             self.ai.proposal = None;
             self.ai.notice = Some(Notice::error(tr!(
-                "The script changed while the assistant was writing. Ask again to base the change on the current text."
+                "The script changed while Doji was writing. Ask again to base the change on the current text."
             )));
             return;
         }

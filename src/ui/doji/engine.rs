@@ -7,6 +7,11 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, theme};
 use eframe::egui::{self, Color32, Sense, Ui, vec2};
 
+/// The room the chevron takes after the words.
+const CHEVRON: f32 = 14.0;
+/// Where a marked menu row's label starts (`kit::menu_item_marked`).
+const LABEL_INSET: f32 = 32.0;
+
 /// The rows of the model menu: Claude Code's alias for it and its name.
 pub(crate) fn claude_models() -> [(&'static str, &'static str); 4] {
     [
@@ -19,11 +24,11 @@ pub(crate) fn claude_models() -> [(&'static str, &'static str); 4] {
 
 /// Who answers, in words: the provider and model of Settings ▸ AI, or Claude Code and the model
 /// picked for it (nothing after it while Claude Code chooses).
-fn label(host: &mut DojiHost) -> String {
+fn label(host: &DojiHost) -> String {
     if host.source() != Source::ClaudeCode {
         return host.engine_label();
     }
-    let alias = host.claude_model().to_owned();
+    let alias = host.claude_model();
     match claude_models()
         .into_iter()
         .find(|(known, _)| !known.is_empty() && *known == alias)
@@ -34,16 +39,15 @@ fn label(host: &mut DojiHost) -> String {
     }
 }
 
-/// The engine as a line under the title. Where Claude Code can be chosen it is a menu: a chevron
-/// follows it, it lights up under the pointer, and it opens the source and, for Claude Code, the
-/// model. Otherwise it is only text.
-pub(super) fn picker(ui: &mut Ui, host: &mut DojiHost) {
+/// The engine as a line under the title, and a menu: a chevron follows it, it lights up under the
+/// pointer, and it opens the source (where Claude Code can be chosen), its model, and the way to
+/// Settings. True when the user asked for Settings.
+pub(super) fn picker(ui: &mut Ui, host: &mut DojiHost) -> bool {
     let words = label(host);
     if words.is_empty() {
-        return;
+        return false;
     }
-    let menu = host.has_claude();
-    let live = menu && !host.is_running();
+    let live = !host.is_running();
     let galley = kit::galley(
         ui,
         &words,
@@ -52,8 +56,7 @@ pub(super) fn picker(ui: &mut Ui, host: &mut DojiHost) {
         Color32::PLACEHOLDER,
         f32::INFINITY,
     );
-    let chevron = if menu { 14.0 } else { 0.0 };
-    let width = (galley.size().x + chevron).min(ui.available_width());
+    let width = (galley.size().x + CHEVRON).min(ui.available_width());
     let sense = if live { Sense::click() } else { Sense::hover() };
     // Laid out as the text alone, so the header centres what is read; the pill and the place to
     // click reach past it.
@@ -75,43 +78,48 @@ pub(super) fn picker(ui: &mut Ui, host: &mut DojiHost) {
     ui.painter()
         .with_clip_rect(rect)
         .galley(text_at, galley.clone(), color);
-    if menu {
-        icons::paint(
-            ui.painter(),
-            egui::Rect::from_center_size(
-                egui::pos2(
-                    (rect.left() + galley.size().x + 8.0).min(rect.right() - 4.0),
-                    rect.center().y + 0.5,
-                ),
-                vec2(9.0, 9.0),
+    icons::paint(
+        ui.painter(),
+        egui::Rect::from_center_size(
+            egui::pos2(
+                (rect.left() + galley.size().x + 8.0).min(rect.right() - 4.0),
+                rect.center().y + 0.5,
             ),
-            Icon::ChevronDown,
-            color,
-        );
-    }
+            vec2(9.0, 9.0),
+        ),
+        Icon::ChevronDown,
+        color,
+    );
     if !live {
-        return;
+        return false;
     }
     let response = response
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(tr!("Where Doji's answers come from"));
+    let claude_offered = host.has_claude();
     let sources = [
         (Source::Api, tr!("API key")),
         (Source::ClaudeCode, tr!("Claude Code")),
     ];
     let current = host.source();
     let claude = current == Source::ClaudeCode;
-    let alias = host.claude_model().to_owned();
-    let mut rows: Vec<&str> = sources.iter().map(|(_, label)| *label).collect();
+    let alias = host.claude_model();
+    let settings = tr!("Change model in Settings\u{2026}");
+    let mut rows: Vec<&str> = vec![settings];
+    if claude_offered {
+        rows.extend(sources.iter().map(|(_, label)| *label));
+    }
     if claude {
         rows.extend(claude_models().iter().map(|(_, label)| *label));
     }
     kit::fitted_menu(ui, &response, egui::RectAlign::BOTTOM_START, &rows, |ui| {
-        kit::menu_heading(ui, tr!("Answers from"));
-        for (source, name) in sources {
-            if kit::menu_item_marked(ui, Icon::Check, name, source == current) {
-                host.set_source(source);
-                ui.close();
+        if claude_offered {
+            kit::menu_heading(ui, tr!("Answers from"));
+            for (source, name) in sources {
+                if kit::menu_item_marked(ui, Icon::Check, name, source == current) {
+                    host.set_source(source);
+                    ui.close();
+                }
             }
         }
         if claude {
@@ -124,5 +132,45 @@ pub(super) fn picker(ui: &mut Ui, host: &mut DojiHost) {
                 }
             }
         }
-    });
+        if claude_offered {
+            kit::menu_separator(ui);
+        }
+        let open = settings_link(ui, settings);
+        if open {
+            ui.close();
+        }
+        open
+    })
+    .unwrap_or(false)
+}
+
+/// A link among the menu's rows, in line with their labels: gray and underlined, as links are.
+fn settings_link(ui: &mut Ui, label: &str) -> bool {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
+    let response = crate::ui::accessibility::label(response, label)
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let ink = if response.hovered() {
+        theme::text_primary()
+    } else {
+        theme::text_secondary()
+    };
+    let text = kit::galley(
+        ui,
+        label,
+        kit::size::BODY,
+        kit::REGULAR,
+        ink,
+        rect.width() - LABEL_INSET,
+    );
+    let at = egui::pos2(
+        rect.left() + LABEL_INSET,
+        rect.center().y - text.size().y / 2.0,
+    );
+    ui.painter().hline(
+        at.x..=at.x + text.size().x,
+        at.y + text.size().y,
+        egui::Stroke::new(1.0, ink),
+    );
+    ui.painter().galley(at, text, ink);
+    response.clicked()
 }

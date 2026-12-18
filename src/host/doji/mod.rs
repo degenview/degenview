@@ -21,6 +21,7 @@ use crate::service::keychain::ai_keys::{self, AiKeyStore};
 use crate::service::llm::prefs::{AiMissing, AiPrefs};
 use crate::service::llm::{HttpProvider, ProviderKind};
 use crate::store::SharedStore;
+use crate::store::frame_cache::ChangeCached;
 use degenview_doji::agent::{self, Ended, Model, ModelError, Progress, ToolHost};
 use degenview_doji::chat::{AttachError, Attachment, Conversation, Message, Mode};
 use degenview_doji::history::History;
@@ -97,11 +98,8 @@ pub struct DojiHost {
     mode: Mode,
     disclosed: bool,
     claude_disclosed: bool,
-    source: Source,
-    claude_model: String,
-    /// What the header says answers (`engine_label`), kept for a second so a frame does not read
-    /// the settings: when it was made, for which source and Claude model, and the words.
-    label: Option<(std::time::Instant, Source, String, String)>,
+    /// Settings ▸ AI's choices, which say who answers; read again only after a write.
+    ai_prefs: ChangeCached<AiPrefs>,
     /// How to reach Claude Code; none where it cannot be used.
     claude: Option<Arc<ClaudeLink>>,
     /// The running Claude Code of this chat, between messages.
@@ -156,9 +154,7 @@ impl DojiHost {
             mode: prefs.mode,
             disclosed: prefs.disclosed,
             claude_disclosed: prefs.claude_disclosed,
-            source: prefs.source,
-            claude_model: prefs.claude_model,
-            label: None,
+            ai_prefs: ChangeCached::default(),
             claude: None,
             process: Arc::default(),
             window,
@@ -232,56 +228,52 @@ impl DojiHost {
 
     /// The user has read where this source sends what they type.
     pub fn disclosed(&self) -> bool {
-        match self.source {
+        match self.source() {
             Source::Api => self.disclosed,
             Source::ClaudeCode => self.claude_disclosed,
         }
     }
 
+    fn ai_prefs(&self) -> Arc<AiPrefs> {
+        match self.store.lock() {
+            Ok(store) => self
+                .ai_prefs
+                .get(store.change_stamp(), || AiPrefs::load(&store)),
+            Err(_) => Arc::default(),
+        }
+    }
+
+    /// Writes one change to Settings ▸ AI's choices, on top of what is saved now.
+    fn change_ai_prefs(&self, change: impl FnOnce(&mut AiPrefs)) {
+        if let Ok(store) = self.store.lock() {
+            let mut prefs = AiPrefs::load(&store);
+            change(&mut prefs);
+            let _ = prefs.save(&store);
+        }
+    }
+
     pub fn source(&self) -> Source {
-        self.source
+        if self.ai_prefs().claude_code {
+            Source::ClaudeCode
+        } else {
+            Source::Api
+        }
     }
 
     /// Who answers, in words for the header: "Claude Code · sonnet", or the provider and model
     /// of Settings ▸ AI.
-    pub fn engine_label(&mut self) -> String {
-        let fresh = |made: &(std::time::Instant, Source, String, String)| {
-            made.0.elapsed() < std::time::Duration::from_secs(1)
-                && made.1 == self.source
-                && made.2 == self.claude_model
+    pub fn engine_label(&self) -> String {
+        let prefs = self.ai_prefs();
+        let (title, model) = if prefs.claude_code {
+            ("Claude Code", prefs.claude_model.clone())
+        } else {
+            (prefs.provider.title(), prefs.model(prefs.provider))
         };
-        if let Some(made) = &self.label
-            && fresh(made)
-        {
-            return made.3.clone();
+        if model.is_empty() {
+            title.to_owned()
+        } else {
+            format!("{title} \u{00B7} {model}")
         }
-        let words = match self.source {
-            Source::ClaudeCode => {
-                if self.claude_model.is_empty() {
-                    "Claude Code".to_owned()
-                } else {
-                    format!("Claude Code \u{00B7} {}", self.claude_model)
-                }
-            }
-            Source::Api => match api_prefs(&self.store) {
-                Ok(prefs) => {
-                    let model = prefs.model(prefs.provider);
-                    if model.is_empty() {
-                        prefs.provider.title().to_owned()
-                    } else {
-                        format!("{} \u{00B7} {}", prefs.provider.title(), model)
-                    }
-                }
-                Err(_) => String::new(),
-            },
-        };
-        self.label = Some((
-            std::time::Instant::now(),
-            self.source,
-            self.claude_model.clone(),
-            words.clone(),
-        ));
-        words
     }
 
     /// Whether Claude Code can be chosen at all in this build.
@@ -298,24 +290,21 @@ impl DojiHost {
     /// Where answers come from. A chat that is going on keeps its history; the other source starts
     /// from what was said.
     pub fn set_source(&mut self, source: Source) {
-        if self.run.is_some() || self.source == source {
+        if self.run.is_some() {
             return;
         }
-        self.source = source;
-        self.drop_process();
-        self.save_prefs();
+        self.change_ai_prefs(|prefs| prefs.claude_code = source == Source::ClaudeCode);
     }
 
-    pub fn claude_model(&self) -> &str {
-        &self.claude_model
+    pub fn claude_model(&self) -> String {
+        self.ai_prefs().claude_model.clone()
     }
 
     pub fn set_claude_model(&mut self, model: &str) {
-        if self.run.is_some() || self.claude_model == model {
+        if self.run.is_some() {
             return;
         }
-        self.claude_model = model.to_owned();
-        self.save_prefs();
+        self.change_ai_prefs(|prefs| model.clone_into(&mut prefs.claude_model));
     }
 
     /// Ends the Claude Code process of this chat, if there is one.
@@ -514,7 +503,7 @@ impl DojiHost {
 
     /// Whether a request could be made now, and if not why not.
     pub fn problem(&self) -> Option<Problem> {
-        match (self.source, &self.claude) {
+        match (self.source(), &self.claude) {
             (Source::ClaudeCode, Some(link)) => claude_problem(&(link.status)()),
             _ => (self.check_setup)(),
         }
@@ -532,7 +521,7 @@ impl DojiHost {
 
     /// The user has read what a question to Doji sends and to whom.
     pub fn set_disclosed(&mut self) {
-        match self.source {
+        match self.source() {
             Source::Api => self.disclosed = true,
             Source::ClaudeCode => self.claude_disclosed = true,
         }
@@ -545,8 +534,6 @@ impl DojiHost {
                 mode: self.mode,
                 disclosed: self.disclosed,
                 claude_disclosed: self.claude_disclosed,
-                source: self.source,
-                claude_model: self.claude_model.clone(),
             });
         }
     }
@@ -565,7 +552,7 @@ impl DojiHost {
             return;
         }
         let typed = text.to_owned();
-        let claude = match (self.source, &self.claude) {
+        let claude = match (self.source(), &self.claude) {
             (Source::ClaudeCode, Some(link)) => match (link.status)() {
                 ClaudeStatus::Ready { path, .. } => Some((link.clone(), path)),
                 _ => {
@@ -592,6 +579,10 @@ impl DojiHost {
         } else {
             None
         };
+        // A process that would not hear this exchange is out of date from now on.
+        if model.is_some() {
+            self.drop_process();
+        }
         if self.tools.is_none() {
             match (self.open_tools)(self.mode) {
                 Ok(tools) => self.tools = Some(tools),
@@ -634,7 +625,7 @@ impl DojiHost {
         let mode = self.mode;
         let system = system_prompt(mode);
         let process = self.process.clone();
-        let claude_model = self.claude_model.clone();
+        let claude_model = self.claude_model();
         let text = text.to_owned();
         let spawned = std::thread::Builder::new()
             .name("doji".to_owned())

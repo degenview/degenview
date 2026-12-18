@@ -227,7 +227,7 @@ fn chat(
     output: &mut Output,
 ) {
     let header = Rect::from_min_size(full.min, vec2(full.width(), HEADER));
-    body::header(
+    output.open_settings |= body::header(
         &mut ui.new_child(UiBuilder::new().max_rect(header)),
         host,
         state,

@@ -49,7 +49,6 @@ pub enum SettingsHostAction {
     /// The MCP Server page asked for a change; the app queues it on the MCP host.
     Mcp(crate::model::mcp::McpAction),
     /// Doji's source was switched; the app tells the assistant.
-    DojiSource(crate::model::doji::Source),
     /// The About page installed an update; quit so the helper can reopen the app.
     QuitForUpdate,
     /// The About page's Setup Assistant row: the app opens the assistant over a tab window.
@@ -386,9 +385,6 @@ impl SettingsHost {
                     out.push(SettingsHostAction::OpenNotificationSettings);
                 }
                 SettingsAction::Mcp(action) => out.push(SettingsHostAction::Mcp(action)),
-                SettingsAction::DojiSource(source) => {
-                    out.push(SettingsHostAction::DojiSource(source));
-                }
                 SettingsAction::QuitForUpdate => out.push(SettingsHostAction::QuitForUpdate),
                 SettingsAction::OpenSetupAssistant => {
                     out.push(SettingsHostAction::OpenSetupAssistant);

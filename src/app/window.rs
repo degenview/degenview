@@ -127,7 +127,12 @@ fn show_window(
     // while another program has the focus: it is not drawn by every window, but not by a window
     // only while that window is focused either.
     let doji_open = if env.tabs.windows().focused_window() == Some(window_id) {
-        let doji = env.doji.show(&ctx);
+        let chart_tab = env.tabs.content(window.active).is_some_and(|content| {
+            content
+                .lock()
+                .is_ok_and(|content| matches!(&*content, TabContent::Chart(_)))
+        });
+        let doji = env.doji.show(&ctx, chart_tab);
         if doji.open_settings
             && let Ok(mut pending) = env.app_actions.lock()
         {
@@ -288,7 +293,7 @@ fn show_window(
             env.tabs.windows().cycle_window(window_id, forward);
         }
         if toggle_doji {
-            env.doji.toggle();
+            env.doji.toggle(env.tabs.content(window.active).as_deref());
         }
     }
     if !events.is_empty() {
@@ -546,7 +551,6 @@ impl DegenViewApp {
             // Read before the store is locked, and told of a switch after it is let go: the
             // assistant keeps its source in the store.
             let engine = doji.engine();
-            let mut doji_source = None;
             if let Ok(mut host) = host.lock() {
                 let store = lock(&store);
                 let (notifications, health, alerts) = {
@@ -636,7 +640,6 @@ impl DegenViewApp {
                             }
                             ui.ctx().request_repaint();
                         }
-                        SettingsHostAction::DojiSource(source) => doji_source = Some(source),
                         SettingsHostAction::UpdateNotifications(settings) => {
                             let _ = store.enqueue_alert_command(&AlertRuntimeCommand::new(
                                 AlertRuntimeCommandPayload::UpdateSettings(settings),
@@ -720,11 +723,6 @@ impl DegenViewApp {
                         }
                     }
                 }
-            }
-            if let Some(source) = doji_source {
-                doji.set_source(source);
-                ui.ctx().request_repaint();
-                ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
             }
         });
     }

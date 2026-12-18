@@ -2070,8 +2070,8 @@ msgid "Ask again"
 msgstr "Erneut fragen"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Ask an AI assistant to change this script"
-msgstr "Einen KI-Assistenten bitten, dieses Skript zu ändern"
+msgid "Ask Doji to change this script"
+msgstr "Doji bitten, dieses Skript zu ändern"
 
 #: src/ui/settings/brokers.rs
 msgid "Ask before cancelling a single order"
@@ -2127,10 +2127,6 @@ msgstr "Die Assets in diesem Konto erscheinen hier."
 msgid "Assets you hold appear here."
 msgstr "Assets, die du hältst, erscheinen hier."
 
-#: src/pine_studio/ai/panel.rs src/pine_studio/menu_bar/view.rs
-msgid "Assistant"
-msgstr "Assistent"
-
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "At a loss"
 msgstr "Im Verlust"
@@ -2179,8 +2175,8 @@ msgid "Auto-matched"
 msgstr "Auto-zugeordnet"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Auto: a change that compiles is applied when the assistant finishes, as one undo step. Click to review each change yourself."
-msgstr "Auto: Eine Änderung, die kompiliert, wird als ein Rückgängig-Schritt angewendet, sobald der Assistent fertig ist. Klicke, um jede Änderung selbst zu prüfen."
+msgid "Auto: a change that compiles is applied when Doji finishes, as one undo step. Click to review each change yourself."
+msgstr "Auto: Eine Änderung, die kompiliert, wird als ein Rückgängig-Schritt angewendet, sobald Doji fertig ist. Klicke, um jede Änderung selbst zu prüfen."
 
 #: src/service/update/install/app_bundle.rs
 msgid "Automatic updates are not available on this platform."
@@ -5908,14 +5904,12 @@ msgid "Each run is shorter than the clock can tell apart ({resolution}), so its 
 msgstr "Jeder Durchlauf ist kürzer, als die Uhr unterscheiden kann ({resolution}), daher ist sein Anteil eine Schätzung."
 
 #: src/ui/settings/ai.rs
-msgid "Each script's conversation with the assistant is kept on this Mac so it is there after a restart. It is never synced."
-msgstr "Die Unterhaltung jedes Skripts mit dem Assistenten bleibt auf diesem Mac gespeichert, damit sie nach einem Neustart noch da ist. Sie wird nie synchronisiert."
+msgid "Each script's conversation with Doji is kept on this Mac so it is there after a restart. It is never synced."
+msgstr "Die Unterhaltung jedes Skripts mit Doji bleibt auf diesem Mac gespeichert, damit sie nach einem Neustart noch da ist. Sie wird nie synchronisiert."
 
 #: src/platform.rs
-msgid ""
-"Each script's conversation with the assistant is kept on this computer so it "
-"is there after a restart. It is never synced."
-msgstr "Die Unterhaltung jedes Skripts mit dem Assistenten bleibt auf diesem Computer gespeichert, damit sie nach einem Neustart noch da ist. Sie wird nie synchronisiert."
+msgid "Each script's conversation with Doji is kept on this computer so it is there after a restart. It is never synced."
+msgstr "Die Unterhaltung jedes Skripts mit Doji bleibt auf diesem Computer gespeichert, damit sie nach einem Neustart noch da ist. Sie wird nie synchronisiert."
 
 #: src/pine_studio/drawer/trades.rs
 msgid "Each trade is listed here once the strategy closes it."
@@ -7498,8 +7492,8 @@ msgid "Hide settings"
 msgstr "Einstellungen ausblenden"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Hide the assistant"
-msgstr "Assistenten ausblenden"
+msgid "Hide Doji"
+msgstr "Doji ausblenden"
 
 #: src/pine_studio/debug/panel/toolbar.rs
 msgid "Hide the debugger"
@@ -14049,8 +14043,8 @@ msgid "Saving the key…"
 msgstr "Schlüssel wird gespeichert …"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Say what you want from {script}. The assistant looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode."
-msgstr "Sag, was du von {script} möchtest. Der Assistent sieht sich das Skript an, misst es und legt dir dann einen Plan zur Genehmigung vor. Im Modus „Planen“ wird nichts bearbeitet."
+msgid "Say what you want from {script}. Doji looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode."
+msgstr "Sag, was du von {script} möchtest. Doji sieht sich das Skript an, misst es und legt dir dann einen Plan zur Genehmigung vor. Im Modus „Planen“ wird nichts bearbeitet."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Say where it is as a JSON Pointer, such as /meta/next."
@@ -15882,8 +15876,8 @@ msgid "Tell me when orders are placed, fill, cancel or are rejected"
 msgstr "Benachrichtigen, wenn Orders aufgegeben, ausgeführt, storniert oder abgelehnt werden"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Tell the assistant what to change in the plan"
-msgstr "Dem Assistenten sagen, was am Plan geändert werden soll"
+msgid "Tell Doji what to change in the plan"
+msgstr "Doji sagen, was am Plan geändert werden soll"
 
 #: src/ui/drawing/properties/templates.rs src/ui/drawing/properties/tests.rs
 msgid "Template"
@@ -16166,8 +16160,8 @@ msgid "The arrow's angle as drawn on screen."
 msgstr "Der Winkel des Pfeils, wie er auf dem Bildschirm gezeichnet ist."
 
 #: src/pine_studio/ai/mod.rs
-msgid "The assistant stopped unexpectedly."
-msgstr "Der Assistent wurde unerwartet beendet."
+msgid "Doji stopped unexpectedly."
+msgstr "Doji wurde unerwartet beendet."
 
 #: src/model/pine/bundled/mod.rs
 msgid "The average price weighted by volume since the start of the day, with bands a multiple of the volume-weighted standard deviation away. Traders use it as the fair price of the session. It needs volume."
@@ -16867,8 +16861,8 @@ msgid "The script already does this. Nothing to change."
 msgstr "Das Skript macht das bereits. Es gibt nichts zu ändern."
 
 #: src/pine_studio/ai/host.rs
-msgid "The script changed while the assistant was writing. Ask again to base the change on the current text."
-msgstr "Das Skript wurde geändert, während der Assistent geschrieben hat. Frage erneut, damit die Änderung auf dem aktuellen Text aufbaut."
+msgid "The script changed while Doji was writing. Ask again to base the change on the current text."
+msgstr "Das Skript wurde geändert, während Doji geschrieben hat. Frage erneut, damit die Änderung auf dem aktuellen Text aufbaut."
 
 #: src/pine_studio/profiler/mod.rs
 msgid "The script could not be profiled."
@@ -17427,8 +17421,8 @@ msgid "This script has no inputs yet."
 msgstr "Dieses Skript hat noch keine Eingaben."
 
 #: src/pine_studio/ai/host.rs
-msgid "This script is too long to send to the assistant."
-msgstr "Dieses Skript ist zu lang, um es an den Assistenten zu senden."
+msgid "This script is too long to send to Doji."
+msgstr "Dieses Skript ist zu lang, um es an Doji zu senden."
 
 #: src/pine_studio/open_script.rs
 msgid "This script was edited after that message was written, so the line may have moved."
@@ -17449,8 +17443,8 @@ msgstr[0] "Diese Datenreihe hat keinen Aktualisierungsplan, daher kann nur ein W
 msgstr[1] "Diese Datenreihe hat keinen Aktualisierungsplan, daher kann nur ein Wert aus den letzten {count} Minuten einen Alarm auslösen. Lege unter Einstellungen ▸ Datenquellen „Neue Daten erwartet alle“ fest."
 
 #: src/pine_studio/ai/mod.rs
-msgid "This server does not accept tools, so the assistant answered without them."
-msgstr "Dieser Server akzeptiert keine Tools, daher hat der Assistent ohne sie geantwortet."
+msgid "This server does not accept tools, so Doji answered without them."
+msgstr "Dieser Server akzeptiert keine Tools, daher hat Doji ohne sie geantwortet."
 
 #: src/host/custom/mod.rs
 msgid "This setup was saved by a newer version of DegenView."
@@ -18695,8 +18689,8 @@ msgid "Volume: {volume}"
 msgstr "Volumen: {volume}"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Wait for the assistant to finish."
-msgstr "Warte, bis der Assistent fertig ist."
+msgid "Wait for Doji to finish."
+msgstr "Warte, bis Doji fertig ist."
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Waiting for bars"
@@ -19000,8 +18994,8 @@ msgid "When it happens"
 msgstr "Wann es passiert"
 
 #: src/ui/settings/ai.rs
-msgid "When you ask the assistant for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage."
-msgstr "Wenn du den Assistenten um eine Änderung bittest, werden das geöffnete Skript und deine Nachricht mit deinem Schlüssel an {provider} gesendet. DegenView hat keinen Server dazwischen, und du bezahlst {provider} für die Nutzung."
+msgid "When you ask Doji for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage."
+msgstr "Wenn du Doji um eine Änderung bittest, werden das geöffnete Skript und deine Nachricht mit deinem Schlüssel an {provider} gesendet. DegenView hat keinen Server dazwischen, und du bezahlst {provider} für die Nutzung."
 
 #: src/ui/settings/snapshots.rs
 msgid "Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn one on to share; only one is used at a time."
@@ -19790,8 +19784,8 @@ msgid "ta.sma, plot, input.int and the other functions Pine provides."
 msgstr "ta.sma, plot, input.int und die anderen Funktionen, die Pine bereitstellt."
 
 #: src/pine_studio/ai/mod.rs
-msgid "the script changed while the assistant worked."
-msgstr "Das Skript wurde geändert, während der Assistent gearbeitet hat."
+msgid "the script changed while Doji worked."
+msgstr "Das Skript wurde geändert, während Doji gearbeitet hat."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "the time is not in the chosen format"
@@ -26218,8 +26212,8 @@ msgid "Draw the trades from my CSV file on this chart"
 msgstr "Zeichne die Trades aus meiner CSV-Datei in diesen Chart ein"
 
 #: src/ui/settings/window.rs
-msgid "Choose the AI behind Doji and the Pine assistant, with your Claude subscription or your own key, and what Doji may do on its own."
-msgstr "Wähle die KI hinter Doji und dem Pine-Assistenten, mit deinem Claude-Abo oder eigenem Schlüssel, und was Doji allein tun darf."
+msgid "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
+msgstr "Wähle die KI hinter Doji, mit deinem Claude-Abo oder eigenem Schlüssel, und was Doji allein tun darf."
 
 #: src/ui/settings/ai.rs
 msgid "Claude subscription"
@@ -26278,10 +26272,6 @@ msgid "Get Claude Code"
 msgstr "Claude Code holen"
 
 #: src/ui/settings/ai.rs
-msgid "Doji uses your Claude subscription. These still set up the Pine assistant."
-msgstr "Doji nutzt dein Claude-Abo. Diese Angaben gelten weiterhin für den Pine-Assistenten."
-
-#: src/ui/settings/ai.rs
 msgid "Answer through Claude Code on this computer, signed in to your Claude Pro or Max plan. No API key needed."
 msgstr "Antworten über Claude Code auf diesem Computer, angemeldet mit deinem Claude-Pro- oder Max-Tarif. Kein API-Schlüssel nötig."
 
@@ -26290,16 +26280,8 @@ msgid "Your messages, your scripts and what Doji reads go to Anthropic through C
 msgstr "Deine Nachrichten, deine Skripte und was Doji liest, gehen über Claude Code unter deinem eigenen Abo an Anthropic."
 
 #: src/ui/settings/ai.rs
-msgid "Pine assistant"
-msgstr "Pine-Assistent"
-
-#: src/ui/settings/ai.rs
-msgid "The Pine assistant uses your Claude subscription. These still set up Doji."
-msgstr "Der Pine-Assistent nutzt dein Claude-Abo. Diese Angaben gelten weiterhin für Doji."
-
-#: src/ui/settings/ai.rs
-msgid "Not needed while Doji and the Pine assistant use your Claude subscription."
-msgstr "Nicht nötig, solange Doji und der Pine-Assistent dein Claude-Abo nutzen."
+msgid "Not needed while Doji uses your Claude subscription."
+msgstr "Nicht nötig, solange Doji dein Claude-Abo nutzt."
 
 #: src/pine_studio/ai/panel.rs
 msgid "The script is sent to Anthropic through Claude Code."
@@ -26330,3 +26312,7 @@ msgid "{count} model available."
 msgid_plural "{count} models available."
 msgstr[0] "{count} Modell verfügbar."
 msgstr[1] "{count} Modelle verfügbar."
+
+#: src/ui/doji/engine.rs
+msgid "Change model in Settings…"
+msgstr "Modell in den Einstellungen ändern…"

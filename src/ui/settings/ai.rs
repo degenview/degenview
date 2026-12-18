@@ -9,7 +9,6 @@
 //! and checks that it is installed and signed in.
 
 use crate::i18n::{tr, tr_n};
-use crate::model::doji::Source;
 use crate::service::doji::claude::{self, Status as ClaudeStatus};
 use crate::service::keychain::ai_keys::{self, AiKeyStore};
 use crate::service::llm::models::{self, ModelList};
@@ -41,9 +40,6 @@ pub enum AiAction {
     /// Doji acts without asking (`true`), or asks first (`false`). Sealed with the MCP settings, so
     /// the page sends it to the MCP host, not to the saved assistant preferences.
     SetDojiAlwaysAllow(bool),
-    /// Where Doji's answers come from. Like the switch above it is not one of the saved assistant
-    /// preferences: it goes to the running assistant, which keeps it.
-    SetDojiSource(Source),
     /// Forget every saved assistant conversation.
     ClearHistory,
 }
@@ -59,8 +55,6 @@ pub struct AiSettingsInput<'a> {
 /// Where Doji's answers come from, for the Claude Code card.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DojiEngine {
-    /// Doji answers through Claude Code, not with an API key.
-    pub uses_claude: bool,
     pub status: ClaudeStatus,
     /// A request is running, so the source cannot change now.
     pub busy: bool,
@@ -370,27 +364,27 @@ pub fn body(
 ) {
     // `setup` loads too; the badge above it needs the draft first.
     state.load(input.prefs);
-    // With Claude Code answering, the card below is the first word on whether Doji is ready.
-    let doji = input.doji.as_ref().is_some_and(|doji| doji.uses_claude);
-    let pine = input.doji.is_some() && input.prefs.claude_code;
-    if !doji {
-        summary(ui, state);
-        ui.add_space(18.0);
-    }
+    let claude = uses_claude(input);
     if let Some(engine) = &input.doji {
         claude_section(ui, state, input, engine, actions);
         ui.add_space(18.0);
     }
+    // With Claude Code answering, the card above says whether Doji is ready. The line comes after
+    // it, so the card's switch stays where it was pressed.
+    if !claude {
+        summary(ui, state);
+        ui.add_space(18.0);
+    }
     setup(ui, state, input, actions);
     permissions(ui, input, actions);
-    // The card above says where a script goes when Claude Code answers for the Pine assistant.
-    if !pine {
+    // The card above says where things go when Claude Code answers.
+    if !claude {
         privacy_notice(ui, state);
     }
     conversations(ui, actions);
 }
 
-/// The page's first line while an API key answers: whether it is ready, and which model it asks.
+/// The line above the provider and key while an API key answers: whether it is ready, and which model it asks.
 fn summary(ui: &mut egui::Ui, state: &AiSettingsState) {
     let (text, tone) = state.badge(AiKeyStore::shared());
     let kind = state.kind();
@@ -454,8 +448,13 @@ fn claude_report(status: &ClaudeStatus) -> StatusMessage {
     }
 }
 
-/// Doji and the Pine assistant on the user's own Claude subscription: what was found of Claude
-/// Code, a switch for each assistant, and the button that looks again.
+/// Whether Claude Code answers, where it can be run at all.
+fn uses_claude(input: &AiSettingsInput) -> bool {
+    input.doji.is_some() && input.prefs.claude_code
+}
+
+/// Doji on the user's own Claude subscription: the switch, what was found of Claude Code, and the
+/// button that looks again.
 fn claude_section(
     ui: &mut egui::Ui,
     state: &mut AiSettingsState,
@@ -468,6 +467,7 @@ fn claude_section(
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_millis(150));
     }
+    let mut switched = None;
     section(ui, tr!("Claude subscription"), None, |ui| {
         super::card::card_below(
             ui,
@@ -478,27 +478,15 @@ fn claude_section(
             )),
             super::card::CONTROL_RESERVE,
             |ui| {
+                // Right to left: the switch at the edge, what was found beside it.
+                let mut on = input.prefs.claude_code;
+                if super::card::switch_enabled(ui, &mut on, !engine.busy) {
+                    switched = Some(on);
+                }
                 let (text, tone) = claude_badge(&engine.status);
                 kit::status_badge(ui, text, tone);
             },
             Some(|ui: &mut egui::Ui| {
-                super::card::sub_row(ui, tr!("Doji"), None, |ui| {
-                    let mut on = engine.uses_claude;
-                    if super::card::switch_enabled(ui, &mut on, !engine.busy) {
-                        let source = if on { Source::ClaudeCode } else { Source::Api };
-                        actions.push(AiAction::SetDojiSource(source));
-                    }
-                });
-                super::card::sub_row(ui, tr!("Pine assistant"), None, |ui| {
-                    let mut on = input.prefs.claude_code;
-                    if super::card::switch(ui, &mut on) {
-                        // Onto what is saved, not the draft: a half-typed server stays unsaved.
-                        let mut prefs = input.prefs.clone();
-                        prefs.claude_code = on;
-                        state.draft.claude_code = on;
-                        actions.push(AiAction::SavePrefs(prefs));
-                    }
-                });
                 kit::divider(ui);
                 ui.add_space(12.0);
                 // As tall as the buttons, so a spinner sits on their middle line.
@@ -535,6 +523,13 @@ fn claude_section(
             }),
         );
     });
+    if let Some(on) = switched {
+        // Onto what is saved, not the draft: a half-typed server stays unsaved.
+        let mut prefs = input.prefs.clone();
+        prefs.claude_code = on;
+        state.draft.claude_code = on;
+        actions.push(AiAction::SavePrefs(prefs));
+    }
 }
 
 /// What Doji may do without asking: the one switch, and a plain warning while it is off.
@@ -659,22 +654,9 @@ fn setup(
     }
 }
 
-/// Who the provider and key below are still for, when Claude Code answers for someone.
+/// That the provider and key below are not in use, while Claude Code answers.
 fn provider_note(input: &AiSettingsInput) -> Option<&'static str> {
-    let doji = input.doji.as_ref().is_some_and(|doji| doji.uses_claude);
-    let pine = input.doji.is_some() && input.prefs.claude_code;
-    match (doji, pine) {
-        (false, false) => None,
-        (true, false) => Some(tr!(
-            "Doji uses your Claude subscription. These still set up the Pine assistant."
-        )),
-        (false, true) => Some(tr!(
-            "The Pine assistant uses your Claude subscription. These still set up Doji."
-        )),
-        (true, true) => Some(tr!(
-            "Not needed while Doji and the Pine assistant use your Claude subscription."
-        )),
-    }
+    uses_claude(input).then(|| tr!("Not needed while Doji uses your Claude subscription."))
 }
 
 /// Which provider answers.
@@ -868,7 +850,7 @@ fn privacy_notice(ui: &mut egui::Ui, state: &AiSettingsState) {
         theme::text_secondary(),
         tr!("Your script is sent to the provider"),
         Some(&tr!(
-            "When you ask the assistant for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage.",
+            "When you ask Doji for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage.",
             provider = provider
         )),
         None,
@@ -1184,8 +1166,8 @@ mod tests {
         assert!(state.claude_answer(&ready()).is_none());
     }
 
-    /// Draws the page and clicks the switch on the Claude card row titled `row`.
-    fn flip_claude(row: &str, input: &AiSettingsInput) -> Vec<AiAction> {
+    /// Draws the page and clicks the Claude card's switch.
+    fn flip_claude(input: &AiSettingsInput) -> Vec<AiAction> {
         use crate::ui::render_tests::Clicker;
         let mut state = AiSettingsState::default();
         let mut actions = Vec::new();
@@ -1198,9 +1180,10 @@ mod tests {
         for _ in 0..3 {
             clicker.frame(Vec::new(), &mut draw);
         }
-        // The switch sits at the card's right edge, on the row's own line.
-        let title = clicker.rects_of(row)[0];
-        clicker.click_at(egui::pos2(right.get() - 33.0, title.center().y), &mut draw);
+        // The switch sits at the card's right edge, on the title's own line.
+        let title = clicker.rects_of("Use my Claude subscription")[0];
+        let y = title.center().y + 8.0;
+        clicker.click_at(egui::pos2(right.get() - 33.0, y), &mut draw);
         actions
     }
 
@@ -1252,39 +1235,55 @@ mod tests {
         }
     }
 
+    /// Turning the subscription off brings in the API key's status line; the switch must not move.
     #[test]
-    fn each_assistant_has_its_own_claude_switch() {
-        for (doji, pine) in [(false, false), (true, true)] {
+    fn the_claude_card_stays_put_when_its_switch_is_pressed() {
+        use crate::ui::render_tests::Clicker;
+        let at = |claude_code| {
             let prefs = AiPrefs {
-                claude_code: pine,
+                claude_code,
                 ..AiPrefs::default()
             };
             let input = AiSettingsInput {
                 prefs: &prefs,
                 doji_always_allow: false,
                 doji: Some(DojiEngine {
-                    uses_claude: doji,
                     status: ready(),
                     busy: false,
                 }),
             };
-            let wanted = if doji {
-                Source::Api
-            } else {
-                Source::ClaudeCode
+            let mut state = AiSettingsState::default();
+            let mut actions = Vec::new();
+            let mut clicker = Clicker::new(vec2(700.0, 900.0));
+            let mut draw = |ui: &mut egui::Ui| body(ui, &mut state, &input, &mut actions);
+            for _ in 0..3 {
+                clicker.frame(Vec::new(), &mut draw);
+            }
+            clicker.rects_of("Use my Claude subscription")[0]
+        };
+        assert_eq!(at(true), at(false));
+    }
+
+    #[test]
+    fn one_switch_turns_the_claude_subscription_on_and_off() {
+        for on in [false, true] {
+            let prefs = AiPrefs {
+                claude_code: on,
+                ..AiPrefs::default()
             };
-            assert_eq!(
-                flip_claude("Doji", &input),
-                [AiAction::SetDojiSource(wanted)]
-            );
+            let input = AiSettingsInput {
+                prefs: &prefs,
+                doji_always_allow: false,
+                doji: Some(DojiEngine {
+                    status: ready(),
+                    busy: false,
+                }),
+            };
             let saved = AiPrefs {
-                claude_code: !pine,
+                claude_code: !on,
                 ..prefs.clone()
             };
-            assert_eq!(
-                flip_claude("Pine assistant", &input),
-                [AiAction::SavePrefs(saved)]
-            );
+            assert_eq!(flip_claude(&input), [AiAction::SavePrefs(saved)]);
         }
     }
 }

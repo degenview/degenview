@@ -1,6 +1,7 @@
 # AI assistant
 
-Lets a user prompt an LLM from the Pine Studio to change the open Pine script, using **their
+The assistant in Pine Studio is **Doji**, the same name and settings as the app-wide chat
+([Doji](doji.md)). Lets a user prompt an LLM from the Pine Studio to change the open Pine script, using **their
 own API key**. This page records what exists, why it is shaped this way, and what is not verified.
 
 ## Status
@@ -35,8 +36,8 @@ switch, which is sealed MCP state and goes to the MCP host, not to `ai.prefs`: s
 ## Claude Code instead of a key
 
 The assistant can answer through the user's own, signed-in Claude Code (`ai.prefs` `claudeCode`,
-`claudeModel`), chosen in the panel's model menu or with the **Pine assistant** switch of the Claude
-subscription card in Settings ▸ AI Assistant. Claude Code runs its own loop
+`claudeModel`), chosen in the panel's model menu, Doji's header menu or with the switch of the Claude
+subscription card in Settings ▸ AI Assistant: one choice for all three. Claude Code runs its own loop
 (`pine_studio/ai/claude.rs`) over the same [`ToolBox`](#tool-use) and draft, so a change is still a
 proposal and Ask still cannot write. It reaches the tools through the private loopback address Doji
 uses (`mcp::tool_proxy`, see [Doji](doji.md#claude-code-the-users-subscription)). The loop's limits

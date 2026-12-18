@@ -474,7 +474,7 @@ impl Assistant {
                 Err(TryRecvError::Empty) => return None,
                 Err(TryRecvError::Disconnected) => {
                     return Some(self.end(Err(LlmError::Protocol(
-                        tr!("The assistant stopped unexpectedly.").to_owned(),
+                        tr!("Doji stopped unexpectedly.").to_owned(),
                     ))));
                 }
             }
@@ -544,7 +544,7 @@ impl Assistant {
                 });
                 if ended.tools_refused {
                     self.notice = Some(Notice::info(tr!(
-                        "This server does not accept tools, so the assistant answered without them."
+                        "This server does not accept tools, so Doji answered without them."
                     )));
                 }
                 if mode == Mode::Plan {
@@ -629,7 +629,7 @@ pub fn auto_apply_check(proposal: &Proposal, editor_source: &str) -> Result<(), 
         ));
     }
     if editor_source != proposal.base {
-        return Err(tr!("the script changed while the assistant worked.").to_owned());
+        return Err(tr!("the script changed while Doji worked.").to_owned());
     }
     Ok(())
 }

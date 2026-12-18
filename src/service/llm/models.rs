@@ -1,4 +1,4 @@
-//! The models a key can use, for the model menus of the Pine assistant and Settings. A provider's
+//! The models a key can use, for the model menus of Pine Studio and Settings. A provider's
 //! list is whatever the key may call, which for OpenAI includes embedding, speech and image models
 //! that cannot answer a chat; the menus hide those, and a "type a name" row stays as the way out
 //! when the filter is wrong.

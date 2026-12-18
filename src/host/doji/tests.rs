@@ -1,5 +1,6 @@
 use super::view::{StepState, ToolStep};
 use super::*;
+use crate::service::llm::prefs::AiPrefs;
 use crate::store::Store;
 use degenview_doji::agent::{Reply, Stop, ToolOutcome, ToolSpec};
 use degenview_doji::chat::ToolCall;
@@ -571,9 +572,11 @@ fn the_source_and_its_disclosure_are_saved_apart() {
     // What was read about the API key says nothing of Claude Code.
     assert!(!c.f.host.disclosed());
     c.f.host.set_disclosed();
+    // The source and model are Settings' own, which Pine Studio reads too.
+    let chosen = AiPrefs::load(&c.f.store.lock().unwrap());
+    assert!(chosen.claude_code);
+    assert_eq!(chosen.claude_model, "opus");
     let saved = c.f.store.lock().unwrap().doji_prefs();
-    assert_eq!(saved.source, Source::ClaudeCode);
-    assert_eq!(saved.claude_model, "opus");
     assert!(saved.disclosed && saved.claude_disclosed);
     c.f.host.set_source(Source::Api);
     assert!(c.f.host.disclosed());
@@ -682,4 +685,34 @@ fn settings_hears_of_claude_code_only_where_it_can_run() {
     *c.status.lock().unwrap() = ClaudeStatus::Unavailable;
     assert_eq!(c.f.host.claude_status(), None);
     assert_eq!(fixture().host.claude_status(), None);
+}
+
+#[test]
+fn a_switch_made_elsewhere_is_followed_and_ends_a_process_that_missed_an_exchange() {
+    let mut c = claude_fixture();
+    let choose = |claude_code| {
+        let store = c.f.store.lock().unwrap();
+        let mut prefs = AiPrefs::load(&store);
+        prefs.claude_code = claude_code;
+        prefs.save(&store).unwrap();
+    };
+    choose(true);
+    assert_eq!(c.f.host.source(), Source::ClaudeCode);
+    c.f.host.send("one");
+    finish(&mut c.f.host);
+    choose(false);
+    assert_eq!(c.f.host.source(), Source::Api);
+    *c.f.turns.lock().unwrap() = vec![Turn::Say("By key.")].into();
+    c.f.host.send("two");
+    finish(&mut c.f.host);
+    choose(true);
+    c.f.host.send("three");
+    finish(&mut c.f.host);
+    let seen = c.seen.lock().unwrap();
+    assert_eq!(seen.starts.len(), 2);
+    assert!(
+        seen.messages[1].contains("You: By key."),
+        "{}",
+        seen.messages[1]
+    );
 }

@@ -23,7 +23,8 @@ fn title(host: &DojiHost) -> String {
         .unwrap_or_else(|| tr!("Doji").to_owned())
 }
 
-pub(super) fn header(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
+/// True when the user asked for Settings from the engine's menu.
+pub(super) fn header(ui: &mut Ui, host: &mut DojiHost, state: &mut State) -> bool {
     let full = ui.max_rect();
     // The buttons first, at the right end: the title takes what is left of the row and is cut
     // there, so a long chat title never draws over them.
@@ -125,9 +126,10 @@ pub(super) fn header(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
         );
         if !history {
             ui.add_space(LINE_GAP);
-            super::engine::picker(ui, host);
+            return super::engine::picker(ui, host);
         }
     }
+    false
 }
 
 /// Where the assistant sits: a menu of the three places, the current one ticked.

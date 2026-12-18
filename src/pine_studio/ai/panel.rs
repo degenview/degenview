@@ -109,12 +109,12 @@ pub enum PanelAction {
 /// The toolbar's assistant button: lit while its panel is open.
 pub fn panel_button<A, M>(panel_open: bool, on_click: A) -> bar::Button<A, M> {
     let tip = if panel_open {
-        tr!("Hide the assistant")
+        tr!("Hide Doji")
     } else {
-        tr!("Ask an AI assistant to change this script")
+        tr!("Ask Doji to change this script")
     };
     bar::Button::new("ai", tip)
-        .icon(Icon::Sparkles)
+        .icon(Icon::Doji)
         .active(panel_open)
         .on_click(on_click)
 }
@@ -161,9 +161,9 @@ pub fn show(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, script_name: &str) -
 fn header_bar(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, actions: &mut Vec<PanelAction>) {
     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
         ui.add_space(12.0);
-        icons::inline(ui, Icon::Sparkles, 13.0, kit::ACCENT);
+        icons::inline(ui, Icon::Doji, 15.0, theme::text_primary());
         ui.label(kit::text(
-            tr!("Assistant"),
+            tr!("Doji"),
             kit::size::HEADLINE,
             kit::SEMIBOLD,
             theme::text_primary(),
@@ -183,7 +183,7 @@ fn header_bar(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, actions: &mut Vec<
                 Icon::Xmark,
                 24.0,
                 theme::text_secondary(),
-                tr!("Hide the assistant"),
+                tr!("Hide Doji"),
             )
             .clicked()
             {
@@ -434,7 +434,7 @@ fn empty_state(ui: &mut Ui, ai: &mut Assistant, script_name: &str) {
         ),
         Mode::Plan => (
             tr!(
-                "Say what you want from {script}. The assistant looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode.",
+                "Say what you want from {script}. Doji looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode.",
                 script = script_name
             ),
             examples(Mode::Plan),
@@ -818,7 +818,7 @@ fn plan_card(ui: &mut Ui, plan: &Plan, actions: &mut Vec<PanelAction>) {
                     actions.push(PanelAction::ApprovePlan);
                 }
                 if kit::sheet_button(ui, tr!("Revise"), false, true)
-                    .on_hover_text(tr!("Tell the assistant what to change in the plan"))
+                    .on_hover_text(tr!("Tell Doji what to change in the plan"))
                     .clicked()
                 {
                     actions.push(PanelAction::RevisePlan);
@@ -1093,14 +1093,14 @@ fn composer(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, actions: &mut Vec<Pa
                         .inner
                         .on_hover_text(if auto {
                             tr!(
-                                "Auto: a change that compiles is applied when the assistant finishes, as one undo step. Click to review each change yourself."
+                                "Auto: a change that compiles is applied when Doji finishes, as one undo step. Click to review each change yourself."
                             )
                         } else {
                             tr!(
                                 "Manual: you review and apply each change. Click to apply changes that compile automatically."
                             )
                         })
-                        .on_disabled_hover_text(tr!("Wait for the assistant to finish."));
+                        .on_disabled_hover_text(tr!("Wait for Doji to finish."));
                     if chip.clicked() {
                         actions.push(PanelAction::SetAuto(!auto));
                     }

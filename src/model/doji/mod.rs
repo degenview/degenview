@@ -18,16 +18,11 @@ pub struct DojiPrefs {
     pub disclosed: bool,
     /// The same, for answers through Claude Code, which goes elsewhere.
     pub claude_disclosed: bool,
-    /// Whose model answers.
-    pub source: Source,
-    /// The model Claude Code is asked for: an alias such as `sonnet` or `opus`, or empty for its own
-    /// choice.
-    pub claude_model: String,
 }
 
-/// Where Doji's answers come from.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
+/// Where Doji's answers come from, in the window and in Pine Studio alike. Saved in Settings ▸ AI's
+/// `ai.prefs` (`AiPrefs::claude_code`), never here.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Source {
     /// The provider and API key of Settings ▸ AI.
     #[default]

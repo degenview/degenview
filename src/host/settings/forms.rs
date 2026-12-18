@@ -91,7 +91,7 @@ impl SharedForms {
                 inner.ai_prefs_read_at = Some(Instant::now());
             }
             // The window sends these to the MCP host and to the assistant (`SettingsAction`).
-            FormAction::Ai(AiAction::SetDojiAlwaysAllow(_) | AiAction::SetDojiSource(_)) => {}
+            FormAction::Ai(AiAction::SetDojiAlwaysAllow(_)) => {}
             FormAction::Ai(AiAction::ClearHistory) => {
                 let mut history = History::load(store);
                 history.clear();
