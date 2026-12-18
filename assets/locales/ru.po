@@ -28146,3 +28146,9 @@ msgstr "Этой стратегии больше нет на графике."
 #: src/workspace/pine/report/mod.rs
 msgid "{name} (hidden)"
 msgstr "{name} (скрыта)"
+
+msgid "Show entry of trade {number} on chart"
+msgstr "Показать вход сделки {number} на графике"
+
+msgid "Show exit of trade {number} on chart"
+msgstr "Показать выход сделки {number} на графике"

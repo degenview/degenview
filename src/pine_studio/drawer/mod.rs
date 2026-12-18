@@ -646,12 +646,13 @@ fn coverage_text(coverage: Coverage) -> String {
 
 /// The Report tab: a toolbar with what the script reported, and under it the strategy's figures,
 /// equity curve, simulation and trades, and the alerts the script raised, as cards. Where the width
-/// allows, the trades stand beside the figures. Returns the trade clicked, for the chart to show.
+/// allows, the trades stand beside the figures. Returns the bar time of a trade's entry or exit
+/// chosen in the list, for the chart to show.
 pub(crate) fn report(
     ui: &mut Ui,
     visual: Option<&VisualOutput>,
     coverage: Option<Coverage>,
-) -> Option<crate::ui::TimeSpan> {
+) -> Option<i64> {
     let strategy = visual.and_then(|v| v.strategy.as_ref());
     let alerts: &[AlertEvent] = visual.map_or(&[], |v| v.alerts.as_slice());
     chrome::toolbar(ui, |ui, width| {
@@ -682,7 +683,7 @@ pub(crate) fn report(
         intro::report(ui);
         return None;
     }
-    let mut clicked = None;
+    let mut chosen = None;
     chrome::scroll(ui, "script-report-scroll", |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let Some(report) = strategy else {
@@ -704,16 +705,16 @@ pub(crate) fn report(
                     figures::strategy(ui, report, covered.as_deref());
                     alerts_below(ui);
                 },
-                |ui| clicked = trades::trades_card(ui, report),
+                |ui| chosen = trades::trades_card(ui, report),
             );
         } else {
             figures::strategy(ui, report, covered.as_deref());
             ui.add_space(chrome::SECTION);
-            clicked = trades::trades_card(ui, report);
+            chosen = trades::trades_card(ui, report);
             alerts_below(ui);
         }
     });
-    clicked
+    chosen
 }
 
 /// The alerts the script raised, newest first, with how many were live.

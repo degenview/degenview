@@ -38,8 +38,7 @@ pub use chart::card::PlotMap;
 pub use chart::card::supports_alerts;
 pub use chart::card::take_table_cell_selected;
 pub use chart::card::{
-    ChartCard, ChartCardAction, CrosshairInfo, ReplayGap, Scrolled, SeriesLine, TimeSpan,
-    WatchlistMembership,
+    ChartCard, ChartCardAction, CrosshairInfo, ReplayGap, Scrolled, SeriesLine, WatchlistMembership,
 };
 pub use chart::card::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 pub use chart::card::{SnapshotError, SnapshotFrame};

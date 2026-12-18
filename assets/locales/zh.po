@@ -26208,3 +26208,9 @@ msgstr "此策略已不在图表上。"
 #: src/workspace/pine/report/mod.rs
 msgid "{name} (hidden)"
 msgstr "{name}（已隐藏）"
+
+msgid "Show entry of trade {number} on chart"
+msgstr "在图表上查看交易 {number} 的开仓"
+
+msgid "Show exit of trade {number} on chart"
+msgstr "在图表上查看交易 {number} 的平仓"

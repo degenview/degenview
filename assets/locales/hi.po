@@ -26533,3 +26533,9 @@ msgstr "यह स्ट्रैटेजी अब चार्ट पर न�
 #: src/workspace/pine/report/mod.rs
 msgid "{name} (hidden)"
 msgstr "{name} (छिपी हुई)"
+
+msgid "Show entry of trade {number} on chart"
+msgstr "ट्रेड {number} की एंट्री चार्ट पर दिखाएँ"
+
+msgid "Show exit of trade {number} on chart"
+msgstr "ट्रेड {number} का एग्ज़िट चार्ट पर दिखाएँ"

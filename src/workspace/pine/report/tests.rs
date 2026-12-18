@@ -134,9 +134,9 @@ fn the_panel_closes_with_its_close_button_and_with_its_chart() {
     assert_eq!(rig.workspace.context.report.instance, None);
 }
 
-/// A trade clicked in the panel takes the panel's chart to it, marking the bar it went in on.
+/// A trade's entry or exit chosen in the panel takes the panel's chart to that bar.
 #[test]
-fn a_trade_clicked_takes_the_chart_to_its_entry() {
+fn a_trade_chosen_takes_the_chart_to_its_entry_or_exit() {
     let (mut rig, [first, ..]) = rig();
     rig.workspace.open_strategy_report(rig.chart, first);
     let Some(Shown::Report(visual, _)) = rig.workspace.report_shown() else {
@@ -148,11 +148,9 @@ fn a_trade_clicked_takes_the_chart_to_its_entry() {
         .and_then(|report| report.trades.first())
         .expect("the strategy traded")
         .clone();
-    let span = crate::ui::TimeSpan {
-        from_ms: trade.entry_time,
-        to_ms: Some(trade.exit_time),
-    };
-    rig.workspace
-        .apply_report_action(ReportAction::ShowTrade(span));
-    assert_eq!(card(&rig).bar_marker(), Some(trade.entry_time));
+    for time_ms in [trade.entry_time, trade.exit_time] {
+        rig.workspace
+            .apply_report_action(ReportAction::ShowTrade(time_ms));
+        assert_eq!(card(&rig).bar_marker(), Some(time_ms));
+    }
 }

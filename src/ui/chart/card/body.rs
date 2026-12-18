@@ -9,6 +9,7 @@ use crate::i18n::tr;
 use crate::model::MagnetMode;
 use crate::model::chart::session_choice;
 use crate::model::chart::sync::TimeAxis;
+use crate::model::chart::viewport::PriceRange;
 use crate::service::provider_message;
 use crate::ui::chart::time_tag;
 use crate::ui::kit::{click, loading};
@@ -679,6 +680,11 @@ impl ChartCard {
             delay: self.shown_delay(args.symbol, args.source),
         };
         self.advance_wheel_zoom(ui, &response, bars.len());
+        // Autoscaled for this one frame, so it measures the range the bars ask for.
+        let refit = std::mem::take(&mut self.refit_prices) && !self.viewport.vertical.is_auto();
+        if refit {
+            self.viewport.vertical.manual = None;
+        }
         let layout = self.frame_layout(
             &data,
             view::Framing {
@@ -705,6 +711,10 @@ impl ChartCard {
         let Some(view) = view else {
             return pointer;
         };
+        if refit {
+            self.viewport.vertical.manual =
+                Some(PriceRange::new(view.scale.minimum, view.scale.maximum));
+        }
         self.near_oldest = view.start <= self.viewport.horizontal.visible * NEAR_OLDEST_SCREENS;
         self.drawn = Some(view.geometry(plot, bars.len()));
         #[cfg(test)]

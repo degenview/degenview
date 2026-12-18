@@ -26499,3 +26499,9 @@ msgstr "Diese Strategie ist nicht mehr im Chart."
 #: src/workspace/pine/report/mod.rs
 msgid "{name} (hidden)"
 msgstr "{name} (ausgeblendet)"
+
+msgid "Show entry of trade {number} on chart"
+msgstr "Einstieg von Trade {number} im Chart zeigen"
+
+msgid "Show exit of trade {number} on chart"
+msgstr "Ausstieg von Trade {number} im Chart zeigen"

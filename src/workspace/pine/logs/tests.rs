@@ -272,7 +272,7 @@ fn scrolling_to_a_bar_moves_the_view_and_marks_it_without_touching_anything_else
     let (mut workspace, chart, _) = rig();
     chart_with_bars(&mut workspace, chart);
     let instances = card(&mut workspace, chart).pine_instances().len();
-    workspace.scroll_chart_to(chart, TimeSpan::at((1_000 + 120) * 3_600_000 + 5));
+    workspace.scroll_chart_to(chart, (1_000 + 120) * 3_600_000 + 5);
     assert!(workspace.context.notice.is_none());
     let card = card(&mut workspace, chart);
     assert_eq!(card.bar_marker(), Some((1_000 + 120) * 3_600_000));
@@ -285,7 +285,7 @@ fn scrolling_to_a_bar_moves_the_view_and_marks_it_without_touching_anything_else
 fn a_bar_older_than_the_candles_held_goes_to_the_oldest_and_says_so() {
     let (mut workspace, chart, _) = rig();
     chart_with_bars(&mut workspace, chart);
-    workspace.scroll_chart_to(chart, TimeSpan::at(5 * 3_600_000));
+    workspace.scroll_chart_to(chart, 5 * 3_600_000);
     assert!(card(&mut workspace, chart).bar_marker().is_none());
     let notice = workspace.context.notice.as_ref().expect("a note");
     assert!(notice.text.contains("oldest bar") && !notice.error);
@@ -303,7 +303,7 @@ fn scrolling_a_chart_that_is_gone_does_nothing() {
     let (mut workspace, chart, _) = rig();
     chart_with_bars(&mut workspace, chart);
     workspace.charts.retain(|candidate| candidate.id != chart);
-    workspace.scroll_chart_to(chart, TimeSpan::at(5 * 3_600_000));
+    workspace.scroll_chart_to(chart, 5 * 3_600_000);
     assert!(workspace.context.notice.is_none());
 }
 

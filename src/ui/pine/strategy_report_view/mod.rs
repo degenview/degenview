@@ -5,14 +5,14 @@
 //! A slim header (what the panel is, the chart's market and timeframe, the choice of strategy when
 //! the chart has several, close) over the drawer's own report, unchanged, or a line saying why
 //! there is none to show. It owns nothing: the run's output is lent for the frame, and what the
-//! person asks for (a trade clicked included) comes back as a [`ReportAction`].
+//! person asks for (a trade to show included) comes back as a [`ReportAction`].
 
 use crate::i18n::tr;
 use crate::pine_studio::drawer::{self, Coverage};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::pine::logs_view::ScriptEntry;
-use crate::ui::{TimeSpan, theme};
+use crate::ui::theme;
 use degenview_pine::compiler::program::VisualOutput;
 use eframe::egui::{self, Align, Layout, Ui, vec2};
 
@@ -38,8 +38,8 @@ pub enum ReportAction {
     Close,
     /// Show the strategy with this instance id.
     Select(u64),
-    /// Take the chart to a trade clicked in the list: the time from its entry to its exit.
-    ShowTrade(TimeSpan),
+    /// Take the chart to the bar of a trade's entry or exit chosen in the list.
+    ShowTrade(i64),
 }
 
 /// What the panel's body shows of the chosen strategy.
@@ -73,8 +73,8 @@ pub fn show(ui: &mut Ui, header: &Header, shown: Shown) -> Option<ReportAction> 
     ui.spacing_mut().item_spacing.y = spacing;
     match shown {
         Shown::Report(visual, coverage) => {
-            if let Some(span) = drawer::report(ui, Some(visual), coverage) {
-                action = Some(ReportAction::ShowTrade(span));
+            if let Some(time_ms) = drawer::report(ui, Some(visual), coverage) {
+                action = Some(ReportAction::ShowTrade(time_ms));
             }
         }
         Shown::Running => {

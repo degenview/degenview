@@ -155,12 +155,9 @@ impl PreviewState {
         self.card.set_pine_logging(PREVIEW_INSTANCE, enabled);
     }
 
-    /// Scrolls the preview chart to `span`: the bar holding a moment, or a trade.
-    pub(in crate::pine_studio) fn scroll_to_span(
-        &mut self,
-        span: crate::ui::TimeSpan,
-    ) -> crate::ui::Scrolled {
-        self.card.scroll_to_span(span, &self.candles)
+    /// Scrolls the preview chart to the bar holding `time_ms`.
+    pub(in crate::pine_studio) fn scroll_to_time(&mut self, time_ms: i64) -> crate::ui::Scrolled {
+        self.card.scroll_to_time(time_ms, &self.candles)
     }
 
     /// The last run's output, for the Report tab.

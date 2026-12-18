@@ -29041,3 +29041,9 @@ msgstr "Tej strategii nie ma już na wykresie."
 #: src/workspace/pine/report/mod.rs
 msgid "{name} (hidden)"
 msgstr "{name} (ukryta)"
+
+msgid "Show entry of trade {number} on chart"
+msgstr "Pokaż wejście transakcji {number} na wykresie"
+
+msgid "Show exit of trade {number} on chart"
+msgstr "Pokaż wyjście transakcji {number} na wykresie"
