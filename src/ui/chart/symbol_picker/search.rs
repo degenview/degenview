@@ -339,6 +339,17 @@ pub fn synthetic_indices() -> Vec<SearchResult> {
         .collect()
 }
 
+/// The indices known here that a script can run on, the crypto market caps and Deriv's synthetic
+/// indices: those `query` names by code or name, all of them for an empty one.
+pub fn script_indices(query: &str) -> Vec<SearchResult> {
+    let query = query.trim().to_lowercase();
+    crypto_caps()
+        .into_iter()
+        .chain(synthetic_indices())
+        .filter(|hit| hit.symbol.to_lowercase().contains(&query))
+        .collect()
+}
+
 /// Every future and currency pair Yahoo charts here: what the Forex and Futures tabs list before
 /// anything is typed and nothing has been picked yet.
 pub fn yahoo_contracts() -> Vec<SearchResult> {
