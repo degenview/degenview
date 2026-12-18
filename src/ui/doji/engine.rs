@@ -9,8 +9,6 @@ use eframe::egui::{self, Color32, Sense, Ui, vec2};
 
 /// The room the chevron takes after the words.
 const CHEVRON: f32 = 14.0;
-/// Where a marked menu row's label starts (`kit::menu_item_marked`).
-const LABEL_INSET: f32 = 32.0;
 
 /// The rows of the model menu: Claude Code's alias for it and its name.
 pub(crate) fn claude_models() -> [(&'static str, &'static str); 4] {
@@ -40,8 +38,9 @@ fn label(host: &DojiHost) -> String {
 }
 
 /// The engine as a line under the title, and a menu: a chevron follows it, it lights up under the
-/// pointer, and it opens the source (where Claude Code can be chosen), its model, and the way to
-/// Settings. True when the user asked for Settings.
+/// pointer, and it opens the source (where Claude Code can be chosen), then Claude Code's models,
+/// or with an API key the way to Settings, where its model is picked. True when the user asked for
+/// Settings.
 pub(super) fn picker(ui: &mut Ui, host: &mut DojiHost) -> bool {
     let words = label(host);
     if words.is_empty() {
@@ -105,12 +104,14 @@ pub(super) fn picker(ui: &mut Ui, host: &mut DojiHost) -> bool {
     let claude = current == Source::ClaudeCode;
     let alias = host.claude_model();
     let settings = tr!("Change model in Settings\u{2026}");
-    let mut rows: Vec<&str> = vec![settings];
+    let mut rows: Vec<&str> = Vec::new();
     if claude_offered {
         rows.extend(sources.iter().map(|(_, label)| *label));
     }
     if claude {
         rows.extend(claude_models().iter().map(|(_, label)| *label));
+    } else {
+        rows.push(settings);
     }
     kit::fitted_menu(ui, &response, egui::RectAlign::BOTTOM_START, &rows, |ui| {
         if claude_offered {
@@ -131,46 +132,16 @@ pub(super) fn picker(ui: &mut Ui, host: &mut DojiHost) -> bool {
                     ui.close();
                 }
             }
+            return false;
         }
         if claude_offered {
             kit::menu_separator(ui);
         }
-        let open = settings_link(ui, settings);
+        let open = kit::menu_item_marked(ui, Icon::Check, settings, false);
         if open {
             ui.close();
         }
         open
     })
     .unwrap_or(false)
-}
-
-/// A link among the menu's rows, in line with their labels: gray and underlined, as links are.
-fn settings_link(ui: &mut Ui, label: &str) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
-    let response = crate::ui::accessibility::label(response, label)
-        .on_hover_cursor(egui::CursorIcon::PointingHand);
-    let ink = if response.hovered() {
-        theme::text_primary()
-    } else {
-        theme::text_secondary()
-    };
-    let text = kit::galley(
-        ui,
-        label,
-        kit::size::BODY,
-        kit::REGULAR,
-        ink,
-        rect.width() - LABEL_INSET,
-    );
-    let at = egui::pos2(
-        rect.left() + LABEL_INSET,
-        rect.center().y - text.size().y / 2.0,
-    );
-    ui.painter().hline(
-        at.x..=at.x + text.size().x,
-        at.y + text.size().y,
-        egui::Stroke::new(1.0, ink),
-    );
-    ui.painter().galley(at, text, ink);
-    response.clicked()
 }

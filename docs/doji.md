@@ -84,8 +84,9 @@ The engine line under the chat's title (`ui/doji/engine.rs`) is a menu wherever 
 chooses `Source::{Api, ClaudeCode}` and, for Claude Code, the model (`Default model`, Sonnet, Opus, Haiku),
 saved in `ai.prefs` (`claudeCode`, `claudeModel`), which Settings and Pine Studio's panel read and
 write too; `doji.prefs` keeps one "read the disclosure" flag per source. A process that did not hear an
-exchange answered by the API key is ended, and the next one is told the chat so far. Below them, **Change model in Settings…** opens Settings ▸ AI Assistant, and
-is the whole menu when there is only the API key. It is not clickable while a request runs. It lives in the header because the box has no room for
+exchange answered by the API key is ended, and the next one is told the chat so far. With the API key chosen, a
+**Change model in Settings…** row opens Settings ▸ AI Assistant; it is the whole menu where Claude
+Code cannot be run. The line is not clickable while a request runs. It lives in the header because the box has no room for
 menus beside the switch, the paperclip and Send. With Claude Code the app starts
 the user's own, unmodified `claude` (`service/doji/claude`): it is found in the places it installs
 itself or through one login shell, must be at least `claude::MIN_VERSION`, and `claude auth status`

@@ -2,6 +2,7 @@ use super::*;
 use crate::host::doji::{AssistantTools, Problem};
 use crate::i18n::{Locale, with_locale};
 use crate::mcp::confirm::{Operation, Summary};
+use crate::model::doji::Source;
 use crate::store::{SharedStore, Store};
 use crate::ui::render_tests::{Clicker, Screen};
 use degenview_doji::agent::{Model, ModelError, Reply, Stop, ToolHost, ToolOutcome, ToolSpec};
@@ -480,7 +481,7 @@ fn claude_fixture() -> Fixture {
         }),
         start: Box::new(|_| Err("not started in this test".to_owned())),
     });
-    f.host.set_source(crate::model::doji::Source::ClaudeCode);
+    f.host.set_source(Source::ClaudeCode);
     f.host.set_disclosed();
     f.host.set_open(true);
     f
@@ -556,32 +557,47 @@ fn the_engine_under_the_title_opens_a_menu_of_sources_and_models() {
 }
 
 #[test]
-fn the_engines_menu_leads_to_settings() {
-    let mut f = claude_fixture();
-    let mut screen = Screen::new(SCREEN);
-    settle(&mut screen, &mut f);
-    let mut clicker = Clicker::new(SCREEN);
-    let asked = std::cell::Cell::new(false);
-    let mut body = |ui: &mut egui::Ui| {
-        let out = show(ui.ctx(), &mut f.host, &mut f.state, area(), &[]);
-        asked.set(asked.get() || out.open_settings);
-    };
-    for _ in 0..3 {
-        clicker.frame(Vec::new(), &mut body);
+fn the_engines_menu_leads_to_settings_with_an_api_key_only() {
+    const ROW: &str = "Change model in Settings\u{2026}";
+    for source in [Source::ClaudeCode, Source::Api] {
+        let mut f = claude_fixture();
+        f.host.set_source(source);
+        let engine = f.host.engine_label();
+        let engine = if source == Source::Api {
+            engine
+        } else {
+            "Claude Code".to_owned()
+        };
+        let mut screen = Screen::new(SCREEN);
+        settle(&mut screen, &mut f);
+        let mut clicker = Clicker::new(SCREEN);
+        let asked = std::cell::Cell::new(false);
+        let mut body = |ui: &mut egui::Ui| {
+            let out = show(ui.ctx(), &mut f.host, &mut f.state, area(), &[]);
+            asked.set(asked.get() || out.open_settings);
+        };
+        for _ in 0..3 {
+            clicker.frame(Vec::new(), &mut body);
+        }
+        clicker.click_text(&engine, &mut body);
+        for _ in 0..3 {
+            clicker.frame(Vec::new(), &mut body);
+        }
+        assert!(!asked.get());
+        let words = clicker.words();
+        if source == Source::ClaudeCode {
+            assert!(!words.iter().any(|w| w == ROW), "{words:?}");
+            continue;
+        }
+        // With `DEGENVIEW_GALLERY_DIR` set, the open menu is written out to look at.
+        clicker.save("doji-engine-menu", &mut body);
+        clicker.click_text(ROW, &mut body);
+        assert!(asked.get());
+        for _ in 0..3 {
+            clicker.frame(Vec::new(), &mut body);
+        }
+        assert!(!clicker.popup_open(), "the menu closes behind it");
     }
-    clicker.click_text("Claude Code", &mut body);
-    for _ in 0..3 {
-        clicker.frame(Vec::new(), &mut body);
-    }
-    assert!(!asked.get());
-    // With `DEGENVIEW_GALLERY_DIR` set, the open menu is written out to look at.
-    clicker.save("doji-engine-menu", &mut body);
-    clicker.click_text("Change model in Settings\u{2026}", &mut body);
-    assert!(asked.get());
-    for _ in 0..3 {
-        clicker.frame(Vec::new(), &mut body);
-    }
-    assert!(!clicker.popup_open(), "the menu closes behind it");
 }
 
 fn temp_file(name: &str, bytes: &[u8]) -> std::path::PathBuf {
