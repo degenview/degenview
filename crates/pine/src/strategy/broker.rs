@@ -273,6 +273,11 @@ impl Broker {
             - self.open_entry_commission()
     }
 
+    /// The equity recorded at the close of the last bar that ended, if one has.
+    pub fn last_equity(&self) -> Option<f64> {
+        self.equity_curve.as_slice().last().copied()
+    }
+
     pub fn record_equity(&mut self, close: f64) {
         self.last_close = close;
         let equity = self.equity(close);
@@ -461,6 +466,19 @@ impl Broker {
     }
 
     pub fn process(&mut self, bar: Kline, bar_index: usize, mintick: f64) {
+        self.process_within(bar, &[], bar_index, mintick);
+    }
+
+    /// Fills the bar's orders. With `sub_bars`, the lower-timeframe candles inside `bar` in time
+    /// order (the bar magnifier), price walks each of them in turn on its own assumed path instead
+    /// of the bar's; without them, the bar's own.
+    pub fn process_within(
+        &mut self,
+        bar: Kline,
+        sub_bars: &[super::magnifier::SubBar],
+        bar_index: usize,
+        mintick: f64,
+    ) {
         self.roll_day(bar.open_time);
         if self.orders.is_empty() {
             self.touch_bar(&bar);
@@ -474,7 +492,26 @@ impl Broker {
         };
         self.touch(open);
         self.fill_market_orders(open, &context);
-        let path = Self::price_path(&context.bar);
+        if sub_bars.is_empty() {
+            let path = Self::price_path(&context.bar);
+            self.walk(&path, &context);
+        } else {
+            for &[open, high, low, close] in sub_bars {
+                if self.orders.is_empty() {
+                    // Nothing left to fill: the trades only see how far the price went.
+                    self.touch(high);
+                    self.touch(low);
+                    continue;
+                }
+                self.walk(&ohlc_path(open, high, low, close), &context);
+            }
+        }
+        self.cull_exits();
+    }
+
+    /// Moves the price along `path`, filling what it reaches on the way.
+    fn walk(&mut self, path: &[f64], context: &BarContext) {
+        let mintick = context.mintick;
         for index in 0..path.len().saturating_sub(1) {
             let mut start = path[index];
             let end = path[index + 1];
@@ -487,22 +524,16 @@ impl Broker {
                 let trigger_price = trigger.price;
                 // The trades open now have been this far; one this trigger opens starts here.
                 self.touch(trigger_price);
-                self.apply(trigger, &context);
+                self.apply(trigger, context);
                 start = trigger_price;
             }
             self.touch(end);
         }
-        self.cull_exits();
     }
 
     /// TradingView's intrabar assumption: price goes to the nearer extreme first.
     fn price_path(bar: &Kline) -> [f64; 4] {
-        let toward_high_first = (bar.open - bar.high).abs() < (bar.open - bar.low).abs();
-        if toward_high_first {
-            [bar.open, bar.high, bar.low, bar.close]
-        } else {
-            [bar.open, bar.low, bar.high, bar.close]
-        }
+        ohlc_path(bar.open, bar.high, bar.low, bar.close)
     }
 
     pub fn fill_market_orders_at_close(&mut self, bar: Kline, bar_index: usize, mintick: f64) {
@@ -988,6 +1019,17 @@ impl Broker {
 impl Default for Broker {
     fn default() -> Self {
         Self::new(StrategySettings::default())
+    }
+}
+
+/// TradingView's intrabar assumption for a candle: from the open to the nearer extreme, then the
+/// other extreme, then the close.
+fn ohlc_path(open: f64, high: f64, low: f64, close: f64) -> [f64; 4] {
+    let toward_high_first = (open - high).abs() < (open - low).abs();
+    if toward_high_first {
+        [open, high, low, close]
+    } else {
+        [open, low, high, close]
     }
 }
 

@@ -25784,8 +25784,16 @@ msgid "Read strategy backtest reports."
 msgstr "Backtest-Berichte von Strategien lesen."
 
 #: src/model/mcp/mod.rs
+msgid "Run strategy backtests on market history in the background."
+msgstr "Strategie-Backtests im Hintergrund auf der Marktgeschichte ausführen."
+
+#: src/model/mcp/mod.rs
 msgid "Read strategy reports"
 msgstr "Strategieberichte lesen"
+
+#: src/model/mcp/mod.rs
+msgid "Run strategy backtests"
+msgstr "Strategie-Backtests ausführen"
 
 #: src/model/mcp/mod.rs
 msgid "Read the price candles a chart has loaded: open, high, low, close and volume."

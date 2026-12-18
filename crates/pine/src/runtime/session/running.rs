@@ -125,6 +125,13 @@ impl Session {
                 Some(is_last_history),
             )?;
             states.push(flags);
+            if let Some(mut stop) = self.history_stop.take() {
+                let ends = stop(self);
+                self.history_stop = Some(stop);
+                if ends {
+                    break;
+                }
+            }
         }
         Ok(states)
     }
@@ -150,6 +157,8 @@ impl Session {
             return;
         };
         let hooks = self.hooks.take();
+        // The bars before the failing one did not end the replay the first time.
+        let stop = self.history_stop.take();
         let logs = std::mem::take(&mut self.logs);
         self.deadline_at = None;
         self.bulk_replay = true;
@@ -166,6 +175,7 @@ impl Session {
         }
         self.bulk_replay = false;
         self.hooks = hooks;
+        self.history_stop = stop;
         self.logs = logs;
         self.halted = Some(error);
     }
@@ -356,8 +366,13 @@ impl Session {
         let candle = event.candle;
         let mut context = RuntimeContext::new(candle.clone(), flags);
         if self.is_strategy() {
-            self.working.broker.process(
+            let sub_bars = self
+                .magnifier
+                .as_deref()
+                .map_or(&[][..], |magnifier| magnifier.within(open_time));
+            self.working.broker.process_within(
                 candle.clone(),
+                sub_bars,
                 self.working.bar_index as usize,
                 self.mintick,
             );
