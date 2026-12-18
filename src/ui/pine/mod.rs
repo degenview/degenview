@@ -8,3 +8,4 @@ pub mod script_catalog;
 pub mod settings_popover;
 pub mod setup;
 pub mod style_view;
+pub mod trade_text;

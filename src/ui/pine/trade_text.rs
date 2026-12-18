@@ -1,0 +1,198 @@
+//! How a strategy's trade is written, alike in the Report's list of trades and on the chart where
+//! it is drawn: its number, side and size, the prices it went in and out at, what it made, when it
+//! ran and how long it was held.
+
+use crate::i18n::datetime;
+use crate::i18n::{tr, tr_n};
+use crate::service::system::timezone::local_utc_offset_secs;
+use crate::ui::kit::time_text::{clock_time, date_time_text};
+use crate::ui::pine::report::PineReportFormat;
+use degenview_market_core::calendar::civil_from_days;
+use degenview_pine::strategy::{OpenTrade, Trade};
+
+/// "Long" or "Short".
+pub fn side(is_long: bool) -> &'static str {
+    if is_long { tr!("Long") } else { tr!("Short") }
+}
+
+/// "#12".
+pub fn number(trade: &Trade) -> String {
+    format!("#{}", trade.id)
+}
+
+/// "Qty 3": how much was traded.
+pub fn size(quantity: f64) -> String {
+    tr!(
+        "Qty {quantity}",
+        quantity = PineReportFormat::price(quantity)
+    )
+}
+
+/// "3,086 \u{2192} 3,077": where the trade went in and out.
+pub fn prices(trade: &Trade) -> String {
+    format!(
+        "{} \u{2192} {}",
+        PineReportFormat::price(trade.entry_price),
+        PineReportFormat::price(trade.exit_price)
+    )
+}
+
+/// "+96.16": what the trade made.
+pub fn profit(trade: &Trade) -> String {
+    PineReportFormat::signed_money(trade.profit)
+}
+
+/// "1 bar", "12 bars": how long a trade was held.
+pub fn held(trade: &Trade) -> String {
+    let bars = trade.exit_bar.saturating_sub(trade.entry_bar);
+    tr_n!(bars, "{count} bar", "{count} bars")
+}
+
+/// "Jul 8, 2026 14:15 \u{2192} 14:45": when the trade opened and closed, `offset_secs` from UTC.
+/// The close leaves out the day when it is the entry's, and the year when that is. None while the
+/// trade has no times.
+fn when(trade: &Trade, offset_secs: impl Fn(i64) -> i64) -> Option<String> {
+    if trade.entry_time <= 0 || trade.exit_time <= 0 {
+        return None;
+    }
+    let local = |ms: i64| ms + offset_secs(ms) * 1_000;
+    let (entry, exit) = (local(trade.entry_time), local(trade.exit_time));
+    let day = |ms: i64| civil_from_days(ms.div_euclid(86_400_000));
+    let closed = match (day(entry), day(exit)) {
+        (opened, closed) if opened == closed => clock_time(exit, 0),
+        ((year, ..), closed) if year == closed.0 => {
+            let minutes = exit.rem_euclid(86_400_000) / 60_000;
+            datetime::month_day_time(closed, (minutes / 60, minutes % 60, 0), false)
+        }
+        _ => date_time_text(exit, 0),
+    };
+    Some(format!("{} \u{2192} {closed}", date_time_text(entry, 0)))
+}
+
+/// When the trade ran, in the system time zone, then how long it was held.
+pub fn times(trade: &Trade) -> String {
+    match when(trade, local_utc_offset_secs) {
+        Some(when) => format!("{when} \u{b7} {}", held(trade)),
+        None => held(trade),
+    }
+}
+
+/// The trade as the list of trades writes it, on its two lines: what pointing at the trade's
+/// marks on the chart says.
+pub fn record(trade: &Trade) -> String {
+    format!(
+        "{} {} \u{b7} {} \u{b7} {} \u{b7} {}\n{}",
+        number(trade),
+        side(trade.is_long),
+        size(trade.quantity),
+        prices(trade),
+        profit(trade),
+        times(trade)
+    )
+}
+
+/// A trade still open, at its entry: its side, size and price, and when it opened.
+pub fn open_record(trade: &OpenTrade) -> String {
+    let line = format!(
+        "{} \u{b7} {} \u{b7} {}",
+        side(trade.is_long),
+        size(trade.quantity),
+        PineReportFormat::price(trade.entry_price)
+    );
+    if trade.entry_time <= 0 {
+        return line;
+    }
+    let opened = date_time_text(trade.entry_time, local_utc_offset_secs(trade.entry_time));
+    format!("{line}\n{opened}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_trade_is_held_for_the_bars_between_its_entry_and_exit() {
+        let trade = |entry_bar, exit_bar| Trade {
+            entry_bar,
+            exit_bar,
+            ..Trade::default()
+        };
+        assert_eq!(held(&trade(10, 10)), "0 bars");
+        assert_eq!(held(&trade(10, 11)), "1 bar");
+        assert_eq!(held(&trade(10, 22)), "12 bars");
+    }
+
+    #[test]
+    fn the_close_leaves_out_what_it_shares_with_the_entry() {
+        // 2023-11-14 22:13:20 UTC.
+        let entry_time = 1_700_000_000_000;
+        let trade = |minutes: i64| Trade {
+            entry_time,
+            exit_time: entry_time + minutes * 60_000,
+            ..Trade::default()
+        };
+        let utc = |_| 0;
+        assert_eq!(
+            when(&trade(30), utc).as_deref(),
+            Some("Nov 14, 2023 22:13 \u{2192} 22:43")
+        );
+        assert_eq!(
+            when(&trade(120), utc).as_deref(),
+            Some("Nov 14, 2023 22:13 \u{2192} Nov 15, 00:13")
+        );
+        assert_eq!(
+            when(&trade(60 * 24 * 60), utc).as_deref(),
+            Some("Nov 14, 2023 22:13 \u{2192} Jan 13, 2024 22:13")
+        );
+        // Eight hours east both times fall on the next day.
+        assert_eq!(
+            when(&trade(120), |_| 8 * 3_600).as_deref(),
+            Some("Nov 15, 2023 06:13 \u{2192} 08:13")
+        );
+    }
+
+    #[test]
+    fn a_trade_without_times_says_only_how_long_it_was_held() {
+        let trade = Trade {
+            entry_bar: 4,
+            exit_bar: 7,
+            ..Trade::default()
+        };
+        assert_eq!(when(&trade, |_| 0), None);
+        assert_eq!(times(&trade), "3 bars");
+    }
+
+    #[test]
+    fn a_trade_on_the_chart_says_what_its_row_in_the_list_says() {
+        // Tests run in UTC.
+        let trade = Trade {
+            id: 12,
+            is_long: false,
+            quantity: 2.0,
+            entry_bar: 10,
+            entry_time: 1_700_000_000_000,
+            entry_price: 3_165.0,
+            exit_bar: 29,
+            exit_time: 1_700_000_000_000 + 17 * 3_600_000,
+            exit_price: 3_146.0,
+            profit: 183.69,
+            ..Trade::default()
+        };
+        assert_eq!(
+            record(&trade),
+            "#12 Short \u{b7} Qty 2 \u{b7} 3,165 \u{2192} 3,146 \u{b7} +183.69\n\
+             Nov 14, 2023 22:13 \u{2192} Nov 15, 15:13 \u{b7} 19 bars"
+        );
+        let open = OpenTrade {
+            is_long: true,
+            quantity: 1.0,
+            entry_time: 1_700_000_000_000,
+            entry_price: 3_100.0,
+            ..OpenTrade::default()
+        };
+        assert_eq!(
+            open_record(&open),
+            "Long \u{b7} Qty 1 \u{b7} 3,100\nNov 14, 2023 22:13"
+        );
+    }
+}
