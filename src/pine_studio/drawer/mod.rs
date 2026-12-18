@@ -646,7 +646,8 @@ fn coverage_text(coverage: Coverage) -> String {
 
 /// The Report tab: a toolbar with what the script reported, and under it the strategy's figures,
 /// equity curve, simulation and trades, and the alerts the script raised, as cards. Where the width
-/// allows, the trades stand beside the figures. Returns the entry time of a trade double-clicked.
+/// allows, the trades stand beside the figures, each side scrolling on its own. Returns the entry
+/// time of a trade double-clicked.
 pub(super) fn report(
     ui: &mut Ui,
     visual: Option<&VisualOutput>,
@@ -691,37 +692,46 @@ pub(super) fn report(
             focus.set(Some(trades::Focus { id, reveal: true }));
         }
     };
-    chrome::scroll(ui, "script-report-scroll", |ui| {
-        ui.spacing_mut().item_spacing.y = 0.0;
-        let Some(report) = strategy else {
+    let Some(report) = strategy else {
+        chrome::scroll(ui, "script-report-scroll", |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
             alerts_card(ui, alerts);
-            return;
-        };
-        let alerts_below = |ui: &mut Ui| {
-            if !alerts.is_empty() {
-                ui.add_space(chrome::SECTION);
-                alerts_card(ui, alerts);
-            }
-        };
-        let covered = coverage.map(coverage_text);
-        let bars = coverage.map_or(&[][..], |coverage| coverage.bars);
-        if !report.trades.is_empty() && chrome::wide(ui) {
-            chrome::columns(
-                ui,
-                0.5,
-                |ui| {
-                    pick(figures::strategy(ui, report, covered.as_deref(), bars));
-                    alerts_below(ui);
-                },
-                |ui| opened = trades::trades_card(ui, report, focus.get()),
-            );
-        } else {
+        });
+        return None;
+    };
+    let alerts_below = |ui: &mut Ui| {
+        if !alerts.is_empty() {
+            ui.add_space(chrome::SECTION);
+            alerts_card(ui, alerts);
+        }
+    };
+    let covered = coverage.map(coverage_text);
+    let bars = coverage.map_or(&[][..], |coverage| coverage.bars);
+    if !report.trades.is_empty() && chrome::wide(ui) {
+        // Side by side each column scrolls on its own, so the curve stays in view beside the trades.
+        chrome::scroll_columns(
+            ui,
+            "script-report",
+            0.5,
+            |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                pick(figures::strategy(ui, report, covered.as_deref(), bars));
+                alerts_below(ui);
+            },
+            |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                opened = trades::trades_card(ui, report, focus.get());
+            },
+        );
+    } else {
+        chrome::scroll(ui, "script-report-scroll", |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
             pick(figures::strategy(ui, report, covered.as_deref(), bars));
             ui.add_space(chrome::SECTION);
             opened = trades::trades_card(ui, report, focus.get());
             alerts_below(ui);
-        }
-    });
+        });
+    }
     if let Some(focus) = focus.get() {
         ui.data_mut(|data| {
             data.insert_temp(
