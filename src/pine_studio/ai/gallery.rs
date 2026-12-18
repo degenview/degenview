@@ -515,7 +515,7 @@ fn shoot_the_assistant(suffix: &str) {
             // The model menu, open, over a loaded list.
             scene.rig.manager.ai.models.insert(
                 ProviderKind::OpenAi,
-                super::models::ModelList::Ready(
+                crate::service::llm::models::ModelList::Ready(
                     ["gpt-5", "gpt-5-mini", "gpt-5-nano", "o3", "o4-mini"]
                         .iter()
                         .map(|m| (*m).to_owned())
@@ -533,7 +533,7 @@ fn shoot_the_assistant(suffix: &str) {
                 // The list failed with a provider's whole paragraph.
                 scene.rig.manager.ai.models.insert(
                     ProviderKind::OpenAi,
-                    super::models::ModelList::Failed(
+                    crate::service::llm::models::ModelList::Failed(
                         crate::service::llm::sample::server_error().report(),
                     ),
                 );
@@ -546,6 +546,24 @@ fn shoot_the_assistant(suffix: &str) {
                     repeat: false,
                     modifiers: egui::Modifiers::NONE,
                 }]);
+                // The same menu with Claude Code to choose, and chosen.
+                scene.rig.manager.ai.claude = Some(Arc::new(crate::host::doji::ClaudeLink {
+                    status: Box::new(|| crate::service::doji::claude::Status::Ready {
+                        path: "/usr/local/bin/claude".into(),
+                        version: (2, 1, 332),
+                    }),
+                    start: Box::new(|_| Err("a picture only".to_owned())),
+                }));
+                scene.rig.manager.cmds.push(Cmd::Ai(PanelAction::UseClaude));
+                scene.frames(3);
+                let chip = scene
+                    .screen
+                    .ctx
+                    .data(|data| data.get_temp::<egui::Rect>(egui::Id::unique("ai-model-chip")));
+                if let Some(chip) = chip {
+                    scene.click(chip.center());
+                    scene.save("model-menu-claude");
+                }
             }
         }
     }

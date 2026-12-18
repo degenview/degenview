@@ -1,7 +1,6 @@
 //! The building blocks of Swift's settings pages: a titled section, a `SettingsCardRow` (icon
 //! badge, title and hint on the left, the control anchored right) and the macOS switch.
 
-use crate::service::llm::report::ErrorReport;
 use crate::ui::icons::{self, Icon};
 use crate::ui::theme;
 use eframe::egui::{self, Align, CursorIcon, Layout, Role, Sense, Ui, Vec2, vec2};
@@ -508,8 +507,6 @@ pub struct StatusMessage {
     /// What the status says; for a provider's failure, its headline.
     words: Words,
     pub is_error: bool,
-    /// A provider's failure with more to say than its headline (detail, request id).
-    pub report: Option<ErrorReport>,
 }
 
 impl StatusMessage {
@@ -517,7 +514,6 @@ impl StatusMessage {
         Self {
             words: text.into(),
             is_error: false,
-            report: None,
         }
     }
 
@@ -525,7 +521,6 @@ impl StatusMessage {
         Self {
             words: text.into(),
             is_error: true,
-            report: None,
         }
     }
 
@@ -548,15 +543,6 @@ impl StatusMessage {
         Self::ok(Words::Written(Arc::new(|| {
             crate::i18n::tr!("Removed").to_owned()
         })))
-    }
-
-    /// A provider's failure: the headline is the text, the rest is kept for a card.
-    pub(crate) fn failure(report: ErrorReport) -> Self {
-        Self {
-            words: report.headline.clone().into(),
-            is_error: true,
-            report: report.has_more().then_some(report),
-        }
     }
 
     /// What the status says now.

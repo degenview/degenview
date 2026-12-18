@@ -804,7 +804,8 @@ fn failure(
             | RestError::NotJson
             | RestError::SecretInBody(_)
             | RestError::SecretInMessage(_)
-            | RestError::MessageAuth,
+            | RestError::MessageAuth
+            | RestError::Heartbeat,
         ) => (State::ConfigurationInvalid, Some(backed_off)),
         _ => (State::Error, Some(backed_off)),
     }

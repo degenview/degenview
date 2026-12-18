@@ -3,7 +3,7 @@
 
 use crate::error::{ErrorKind, ProviderError, Statuses};
 use degenview_market_core::DataSource;
-use degenview_market_core::market::yahoo_listing::{self, Region};
+use degenview_market_core::market::yahoo_listing;
 use degenview_market_core::market::{contract, index, option};
 use serde_json::Value;
 
@@ -58,13 +58,11 @@ pub(super) fn is_us_stock(
 }
 
 /// A listing outside the US is accepted only when its Yahoo suffix is supported ([`yahoo_listing`]:
-/// shares and ETFs in Toronto, ETFs in Europe) and any reported currency agrees with it.
+/// shares and ETFs in Toronto, in Saudi Arabia and in Colombia, ETFs in Europe) and any reported
+/// currency agrees with it.
 pub(super) fn is_listed_abroad(symbol: &str, kind: Option<&str>, currency: Option<&str>) -> bool {
     yahoo_listing::find(symbol).is_some_and(|listing| {
-        let charted = match listing.region {
-            Region::Europe => kind == Some("ETF"),
-            Region::Canada | Region::Saudi => matches!(kind, Some("EQUITY" | "ETF")),
-        };
+        let charted = kind == Some("ETF") || (listing.shares && kind == Some("EQUITY"));
         charted && currency.is_none_or(|reported| reported.eq_ignore_ascii_case(listing.currency))
     })
 }
@@ -190,6 +188,19 @@ mod tests {
             Some("XXX"),
             Some("ETF"),
             Some("EUR")
+        ));
+        assert!(is_charted(
+            "ECOPETROL.CL",
+            Some("BVC"),
+            Some("EQUITY"),
+            Some("COP")
+        ));
+        assert!(is_charted("BVC.CL", Some("BVC"), Some("ETF"), Some("COP")));
+        assert!(!is_charted(
+            "ECOPETROL.CL",
+            Some("BVC"),
+            Some("EQUITY"),
+            Some("USD")
         ));
     }
 

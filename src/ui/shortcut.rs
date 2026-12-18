@@ -251,6 +251,12 @@ pub const OPEN_SETTINGS: Shortcut = Shortcut::new(
     &[Chord::new(Key::Comma).primary()],
 );
 
+/// Show or hide Doji, the assistant. macOS gets ⌘J from View ▸ Doji; this is for every other platform.
+pub const TOGGLE_DOJI: Shortcut = Shortcut::new(
+    &[Chord::new(Key::J).primary()],
+    &[Chord::new(Key::J).primary()],
+);
+
 /// Create a script in the Pine Studio. macOS gets ⌘N from File ▸ New Script; this is for every
 /// other platform.
 pub const NEW_SCRIPT: Shortcut = Shortcut::new(
@@ -577,7 +583,7 @@ pub const REDO: Shortcut = Shortcut::new(
 mod tests {
     use super::*;
 
-    const ALL: [(&str, Shortcut); 58] = [
+    const ALL: [(&str, Shortcut); 59] = [
         ("object tree", OBJECT_TREE),
         ("reset view", RESET_VIEW),
         ("scroll to latest", SCROLL_TO_LATEST),
@@ -594,6 +600,7 @@ mod tests {
         ("save", SAVE),
         ("new tab", NEW_TAB),
         ("settings", OPEN_SETTINGS),
+        ("doji", TOGGLE_DOJI),
         ("new script", NEW_SCRIPT),
         ("close tab", CLOSE_TAB),
         ("next tab", NEXT_TAB),

@@ -501,6 +501,13 @@ mod tests {
         assert!(!holdable(DataSource::Yahoo, "2222.SR"));
     }
 
+    /// Colombian pesos are no `PortfolioCurrency` yet either: a BVC share would be valued as
+    /// dollars.
+    #[test]
+    fn a_colombian_share_is_not_an_asset_a_portfolio_holds() {
+        assert!(!holdable(DataSource::Yahoo, "ECOPETROL.CL"));
+    }
+
     #[test]
     fn an_option_is_not_an_asset_a_portfolio_holds() {
         assert!(holdable(DataSource::Yahoo, "AAPL"));

@@ -3,8 +3,8 @@
 # `default-members` is every one of them, so a plain `cargo build` or `cargo test` at the root covers
 # the whole workspace and not only the app package.
 [workspace]
-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core", "crates/bars", "crates/pine"]
-default-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core", "crates/bars", "crates/pine"]
+members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core", "crates/bars", "crates/pine", "crates/doji"]
+default-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core", "crates/bars", "crates/pine", "crates/doji"]
 
 [workspace.package]
 edition = "2024"
@@ -37,6 +37,8 @@ degenview-alert-core = { path = "crates/alert-core", version = "0.0.0" }
 degenview-bars = { path = "crates/bars", version = "0.0.0" }
 # The Pine engine (docs/architecture/pine.md).
 degenview-pine = { path = "crates/pine", version = "0.0.0" }
+# The assistant Doji: conversation, tool loop and the Claude Code stream (docs/doji.md).
+degenview-doji = { path = "crates/doji", version = "0.0.0" }
 # Custom data sources: what a user's own series is and how it is read (docs/custom-data.md).
 degenview-data = { path = "crates/data", version = "0.0.0" }
 degenview-data-core = { path = "crates/data-core", version = "0.0.0" }
@@ -149,8 +151,10 @@ rusqlite.workspace = true
 tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
 # 3.5.1 percent-encodes proxy credentials; `Spec::build` relies on it (3.4.x mangles `@`, `:`, `/`).
 ureq = { version = "3.5.1", features = ["socks-proxy"] }
-rmcp = { version = "3.5.1", features = ["transport-streamable-http-server"] }
-tokio = { version = "1.53.2", features = ["rt", "net", "sync", "macros", "time"] }
+# `client` and tokio's `io-util` are for the pipe the built-in assistant calls the tools through
+# (`mcp::inapp`): both ends of it are inside this process.
+rmcp = { version = "3.5.1", features = ["transport-streamable-http-server", "client"] }
+tokio = { version = "1.53.2", features = ["rt", "net", "sync", "macros", "time", "io-util"] }
 axum = "0.8.9"
 # The MCP server accepts connections itself, to cap header size, header time and open connections.
 hyper = { version = "1.12.0", features = ["http1", "server"] }
@@ -182,6 +186,7 @@ degenview-chart-core.workspace = true
 degenview-alert-core.workspace = true
 degenview-bars.workspace = true
 degenview-pine.workspace = true
+degenview-doji.workspace = true
 # Dividends, splits and company filings, in their own repository (degenview/fundamentals) and
 # published to crates.io. Its own HTTP client is off: requests go through `service::net`, which
 # follows the proxy setting.

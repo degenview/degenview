@@ -877,3 +877,27 @@ fn a_resolved_company_is_neither_saved_nor_an_edit_of_the_list() {
             .all(|row| row.name != "Anthropic, PBC Class A")
     );
 }
+
+#[test]
+fn a_preview_names_what_an_edit_takes_away_and_leaves_the_list_alone() {
+    let shared = SharedStore::new(std::sync::Mutex::new(
+        Store::open_in_memory().expect("store"),
+    ));
+    let mut store = WatchlistStore::new(shared);
+    let id = store.create_list("Majors", Some(item("BTCUSDT"))).unwrap();
+    store.add_section(id, "Stables").unwrap();
+    let list = store.lists().iter().find(|l| l.id == id).unwrap().clone();
+    let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
+    let changes = ListChanges {
+        remove: vec![
+            btc.clone(),
+            InstrumentId::new(DataSource::Binance, "SOLUSDT"),
+        ],
+        delete_sections: vec!["stables".into()],
+        ..ListChanges::default()
+    };
+    let edit = preview_edit(&list, &changes).unwrap();
+    assert_eq!(edit.removed, [btc]);
+    assert_eq!(edit.headers_deleted.len(), 1);
+    assert_eq!(store.lists().iter().find(|l| l.id == id), Some(&list));
+}

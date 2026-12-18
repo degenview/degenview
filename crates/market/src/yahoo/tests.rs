@@ -260,6 +260,31 @@ const SAUDI_QUOTES: &str = r#"{"quoteResponse":{"result":[
 {"symbol":"1120.SR","exchange":"SAU","quoteType":"EQUITY","currency":"USD","regularMarketPrice":59.15}],
 "error":null}}"#;
 
+const COLOMBIAN_QUOTES: &str = r#"{"quoteResponse":{"result":[
+{"symbol":"ECOPETROL.CL","exchange":"BVC","quoteType":"EQUITY","currency":"COP","regularMarketPrice":2185,
+"regularMarketPreviousClose":2135,"regularMarketVolume":33847070,"regularMarketTime":1797463200},
+{"symbol":"BVC.CL","exchange":"BVC","quoteType":"EQUITY","currency":"USD","regularMarketPrice":15.0}],
+"error":null}}"#;
+
+#[test]
+fn a_colombian_share_is_priced_in_pesos_and_one_priced_otherwise_is_refused() {
+    let rig = Rig::new();
+    rig.http.on("/v7/finance/quote?", COLOMBIAN_QUOTES);
+    let fetched = venue(&rig)
+        .fetch_quotes(
+            Market::Spot,
+            &[
+                QuoteRequest::plain(DataSource::Yahoo, "ECOPETROL.CL"),
+                QuoteRequest::plain(DataSource::Yahoo, "BVC.CL"),
+            ],
+        )
+        .expect("an answer");
+    let quote = &fetched.outcome.quotes["ECOPETROL.CL"];
+    assert_eq!(quote.price, 2185.0);
+    assert_eq!(quote.previous_day_price, Some(2135.0));
+    assert!(fetched.outcome.rejected.contains("BVC.CL"));
+}
+
 #[test]
 fn a_saudi_share_is_priced_in_riyals_and_one_priced_otherwise_is_refused() {
     let rig = Rig::new();

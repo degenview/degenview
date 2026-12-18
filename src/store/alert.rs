@@ -181,13 +181,21 @@ mod tests {
             origin: AlertEventOrigin::Live,
             delivery: Default::default(),
             sound: None,
-            candle: None,
         }];
         snapshot.settings.macos_notifications_enabled = false;
         snapshot.processed_command_ids = vec![1, 2];
         store
             .save_alert_snapshot_and_acknowledge(&snapshot, &[])
             .expect("save");
+        // Builds up to 0.6.0-rc.55 wrote a `candle` with each event, always null.
+        let older = store
+            .connection
+            .execute(
+                "UPDATE alert_event SET payload = json_set(payload, '$.candle', NULL)",
+                [],
+            )
+            .expect("an event as an older build wrote it");
+        assert_eq!(older, 1);
 
         let loaded = store.load_alert_snapshot().expect("load").expect("loaded");
         assert_eq!(loaded.revision, 3);

@@ -402,10 +402,13 @@ fn a_portable_setting_travels_and_local_ones_do_not() {
 }
 
 /// Keys this version keeps on the Mac, from security and consent state to a key it has never heard of.
-const LOCAL_ONLY_KEYS: [&str; 9] = [
+const LOCAL_ONLY_KEYS: [&str; 12] = [
     "mcp.settings",
     "mcp.permissions",
     "ai.prefs",
+    "doji.prefs",
+    "doji.history",
+    "doji.window",
     "net.proxy",
     "net.doh",
     "update.channel",
@@ -2006,7 +2009,6 @@ fn quote(price: f64, at: i64, fingerprint: &str) -> MarketQuote {
         received_at_ms: at,
         maximum_age_secs: 60.0,
         fingerprint: fingerprint.into(),
-        candle: None,
         own: Vec::new(),
     }
 }
