@@ -39,7 +39,7 @@ use degenview_market_core::Kline;
 use degenview_market_core::calendar::days_from_civil;
 use degenview_market_core::market::session;
 use degenview_market_core::market::session::SessionMode;
-use degenview_market_core::market::yahoo_listing::Region;
+use degenview_market_core::market::yahoo_listing::SessionDays;
 use degenview_pine::time::calendar;
 use degenview_pine::time::trading_session::MarketSessions;
 
@@ -400,10 +400,10 @@ impl MarketHours {
         } else if source == degenview_market_core::DataSource::Yahoo
             && let Some(listing) = degenview_market_core::market::yahoo_listing::find(symbol)
         {
-            match listing.region {
-                Region::Europe | Region::Colombia => Self::ExchangeDays,
-                Region::Canada => Self::TorontoStock,
-                Region::Saudi => Self::SaudiDays,
+            match listing.days {
+                SessionDays::CentralEurope => Self::ExchangeDays,
+                SessionDays::Toronto => Self::TorontoStock,
+                SessionDays::Riyadh => Self::SaudiDays,
             }
         } else {
             Self::for_source(source)

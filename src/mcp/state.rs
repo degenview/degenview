@@ -11,7 +11,9 @@ use crate::mcp::audit::AuditQueue;
 use crate::mcp::data::{AppData, DataWorld};
 use crate::mcp::transport::cancel::CallRegistry;
 use crate::mcp::transport::limits::{RateLimiter, RateLimits};
-use crate::model::mcp::{McpClient, Missing, Peer, Permission, PermissionSet};
+use crate::model::mcp::{
+    InAppMode, McpClient, Missing, Peer, Permission, PermissionSet, is_in_app_client,
+};
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::scripts::ScriptStore;
 use degenview_market::error::ProviderError;
@@ -19,6 +21,7 @@ use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
 use degenview_market_core::InstrumentId;
 use degenview_market_core::lock::{lock, read, write};
+use std::collections::HashMap;
 #[cfg(test)]
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -132,6 +135,11 @@ struct Config {
     global: PermissionSet,
     /// The most a client with remote access may do (`McpSettings::remote_ceiling`).
     remote_ceiling: PermissionSet,
+    /// What the assistant built into the app may do (`McpSettings::in_app`). Nothing until the
+    /// saved settings have been read and checked.
+    in_app: PermissionSet,
+    /// The sessions of that assistant that are open, and the mode each was opened in.
+    in_app_sessions: HashMap<String, InAppMode>,
 }
 
 /// A request's demand on the quote feed; released when dropped, even if the request is cancelled.
@@ -158,6 +166,9 @@ pub struct McpShared {
     generation: AtomicU64,
     usage_dirty: AtomicBool,
     require_confirmation: AtomicBool,
+    /// The assistant built into the app acts without asking (`McpSettings::in_app_always_allow`).
+    /// Starts off, so settings that have not loaded yet ask rather than act.
+    in_app_always_allow: AtomicBool,
     limiter: Mutex<RateLimiter>,
     calls: Arc<CallRegistry>,
     audit: AuditQueue,
@@ -174,6 +185,7 @@ pub struct McpShared {
     quotes: RwLock<Option<QuoteAccess>>,
     fundamentals: RwLock<Option<FundamentalsHost>>,
     next_quote_owner: AtomicU64,
+    next_in_app_session: AtomicU64,
 }
 
 impl McpShared {
@@ -187,6 +199,7 @@ impl McpShared {
             generation: AtomicU64::new(1),
             usage_dirty: AtomicBool::new(false),
             require_confirmation: AtomicBool::new(true),
+            in_app_always_allow: AtomicBool::new(false),
             limiter: Mutex::new(RateLimiter::new(RateLimits::default())),
             calls: Arc::new(CallRegistry::default()),
             audit: AuditQueue::default(),
@@ -205,6 +218,7 @@ impl McpShared {
             quotes: RwLock::new(None),
             fundamentals: RwLock::new(None),
             next_quote_owner: AtomicU64::new(QUOTE_OWNER_BASE),
+            next_in_app_session: AtomicU64::new(1),
         })
     }
 
@@ -218,6 +232,42 @@ impl McpShared {
 
     pub fn set_remote_ceiling(&self, ceiling: PermissionSet) {
         self.write().remote_ceiling = ceiling;
+    }
+
+    /// Replaces what the assistant built into the app may do. Every open session sees it on its
+    /// next call, like any other permission.
+    pub fn set_in_app(&self, permissions: PermissionSet) {
+        self.write().in_app = permissions;
+    }
+
+    /// Opens a session of the built-in assistant. Its identity is made here, never read from a
+    /// request: an id that was not issued by this call is not a session and has no permissions.
+    pub fn open_in_app_session(&self, mode: InAppMode) -> ClientIdentity {
+        let number = self.next_in_app_session.fetch_add(1, Ordering::AcqRel);
+        let id = format!("{}{number}", crate::model::mcp::IN_APP_ID_PREFIX);
+        self.write().in_app_sessions.insert(id.clone(), mode);
+        ClientIdentity {
+            id,
+            name: tr!("Doji").to_owned(),
+            peer: Peer::from_ip(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)),
+            remote: false,
+        }
+    }
+
+    /// Changes what an open session may do. A session that is closed stays closed.
+    pub fn set_in_app_mode(&self, client_id: &str, mode: InAppMode) {
+        if let Some(open) = self.write().in_app_sessions.get_mut(client_id) {
+            *open = mode;
+        }
+    }
+
+    pub fn close_in_app_session(&self, client_id: &str) {
+        self.write().in_app_sessions.remove(client_id);
+    }
+
+    /// The ids of the sessions that are open.
+    pub fn in_app_sessions(&self) -> Vec<String> {
+        self.read().in_app_sessions.keys().cloned().collect()
     }
 
     pub fn replace(&self, clients: Vec<McpClient>, global: PermissionSet) {
@@ -235,6 +285,15 @@ impl McpShared {
 
     pub fn set_require_confirmation(&self, required: bool) {
         self.require_confirmation.store(required, Ordering::Release);
+    }
+
+    /// Whether the assistant built into the app is let do what it was granted without asking.
+    pub fn in_app_always_allow(&self) -> bool {
+        self.in_app_always_allow.load(Ordering::Acquire)
+    }
+
+    pub fn set_in_app_always_allow(&self, always: bool) {
+        self.in_app_always_allow.store(always, Ordering::Release);
     }
 
     /// Rows for the activity log, waiting for the app thread to write them.
@@ -268,6 +327,21 @@ impl McpShared {
 
     pub fn clients(&self) -> Vec<McpClient> {
         self.read().clients.clone()
+    }
+
+    /// The name a question is asked in: a credential's, or the built-in assistant's own for one of
+    /// its sessions (which is no credential, so no row holds a name for it). Empty when unknown.
+    pub fn client_name(&self, client_id: &str) -> String {
+        let config = self.read();
+        if config.in_app_sessions.contains_key(client_id) {
+            return tr!("Doji").to_owned();
+        }
+        config
+            .clients
+            .iter()
+            .find(|client| client.id == client_id)
+            .map(|client| client.name.clone())
+            .unwrap_or_default()
     }
 
     pub fn global(&self) -> PermissionSet {
@@ -347,6 +421,9 @@ impl McpShared {
     /// revoked (unknown) client has nothing.
     pub fn effective(&self, client_id: &str) -> PermissionSet {
         let config = self.read();
+        if is_in_app_client(client_id) {
+            return config.in_app_effective(client_id);
+        }
         config
             .clients
             .iter()
@@ -359,6 +436,15 @@ impl McpShared {
     /// there is nothing to turn on).
     pub fn missing_in(&self, client_id: &str, permission: Permission) -> Missing {
         let config = self.read();
+        if is_in_app_client(client_id) {
+            // Only the assistant's own list (and its mode) is ever missing it: the cap and the
+            // ceiling are for credentials handed to other programs.
+            return Missing {
+                client: config.in_app_sessions.contains_key(client_id)
+                    && !config.in_app_effective(client_id).contains(permission),
+                ..Missing::default()
+            };
+        }
         config
             .clients
             .iter()
@@ -370,6 +456,9 @@ impl McpShared {
     /// Whether `client_id` may be used from other machines. A revoked (unknown) client counts as
     /// remote: a question about it is never skipped on the strength of a client that is gone.
     pub fn is_remote_client(&self, client_id: &str) -> bool {
+        if is_in_app_client(client_id) {
+            return false;
+        }
         self.read()
             .clients
             .iter()
@@ -382,6 +471,9 @@ impl McpShared {
     /// remote access switched off, or its address taken out of the allowed ranges, in between
     /// stops it.
     pub fn accepts_origin(&self, client_id: &str, origin: &Origin) -> bool {
+        if is_in_app_client(client_id) {
+            return !origin.remote && self.read().in_app_sessions.contains_key(client_id);
+        }
         self.read()
             .clients
             .iter()
@@ -524,6 +616,32 @@ impl McpShared {
 
     pub fn bump_generation(&self) -> u64 {
         self.generation.fetch_add(1, Ordering::AcqRel) + 1
+    }
+
+    /// The generation a request from `client_id` is held to. Stopping or restarting the server
+    /// for other programs ends what they had queued; the assistant built into the app does not
+    /// use that server, so its requests are not ended with it.
+    pub fn generation_of(&self, client_id: &str) -> u64 {
+        if is_in_app_client(client_id) {
+            IN_APP_GENERATION
+        } else {
+            self.generation()
+        }
+    }
+}
+
+/// The one generation of the built-in assistant's requests. It never moves.
+const IN_APP_GENERATION: u64 = 0;
+
+impl Config {
+    /// What an open session of the built-in assistant may do: its own list, and in `Ask` only
+    /// what looks without changing. A session that is not open has nothing.
+    fn in_app_effective(&self, client_id: &str) -> PermissionSet {
+        match self.in_app_sessions.get(client_id) {
+            Some(InAppMode::Act) => self.in_app.clone(),
+            Some(InAppMode::Ask) => self.in_app.intersect(&PermissionSet::read_only()),
+            None => PermissionSet::none(),
+        }
     }
 }
 

@@ -181,6 +181,12 @@ impl Clicker {
         self.nodes.absorb(output);
     }
 
+    /// Draws a frame and writes it as `name`.png, with a gallery folder set.
+    pub(crate) fn save(&mut self, name: &str, body: &mut impl FnMut(&mut egui::Ui)) {
+        let output = self.screen.run(Vec::new(), body);
+        self.screen.save(name, output);
+    }
+
     /// Clicks `at` and lets the screen settle.
     pub(crate) fn click_at(&mut self, at: egui::Pos2, body: &mut impl FnMut(&mut egui::Ui)) {
         let button = |pressed| egui::Event::PointerButton {

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "The AI assistant now uses GPT-6.2 Sol for OpenAI. OpenAI shut down GPT-5, the old suggestion, and a saved GPT-5 moves to the new model by itself.",
+      "de": "Der KI-Assistent verwendet für OpenAI jetzt GPT-6.2 Sol. OpenAI hat GPT-5, den bisherigen Vorschlag, abgeschaltet, und ein gespeichertes GPT-5 wechselt von selbst zum neuen Modell.",
+      "es": "El asistente de IA ahora usa GPT-6.2 Sol para OpenAI. OpenAI retiró GPT-5, la sugerencia anterior, y un GPT-5 guardado pasa solo al modelo nuevo.",
+      "hi": "AI सहायक अब OpenAI के लिए GPT-6.2 Sol इस्तेमाल करता है। OpenAI ने पुराना सुझाव GPT-5 बंद कर दिया है, और सहेजा हुआ GPT-5 अपने आप नए मॉडल पर चला जाता है।",
+      "pl": "Asystent AI używa teraz dla OpenAI modelu GPT-6.2 Sol. OpenAI wyłączyło GPT-5, poprzednią propozycję, a zapisany GPT-5 sam przechodzi na nowy model.",
+      "ru": "Для OpenAI ИИ-помощник теперь использует GPT-6.2 Sol. OpenAI отключила GPT-5, прежнюю модель по умолчанию, и сохранённая GPT-5 сама заменяется новой моделью.",
+      "zh-Hant": "AI 助理現在為 OpenAI 使用 GPT-6.2 Sol。OpenAI 已停用先前建議的 GPT-5，已儲存的 GPT-5 會自動改用新模型。",
+      "zh": "AI 助手现在为 OpenAI 使用 GPT-6.2 Sol。OpenAI 已停用此前推荐的 GPT-5，已保存的 GPT-5 会自动改用新模型。"
+    }
+  }
+]

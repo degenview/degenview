@@ -7,12 +7,9 @@ use crate::model::PriceFormat;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::custom;
-use degenview_market_core::market::moex_hours;
 use degenview_market_core::market::quote::{ExtendedQuote, OwnReading, SourceQuote, VolumeKind};
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::market::session::forex;
-use degenview_market_core::market::vietnam_hours;
-use degenview_market_core::market::yahoo_listing;
 
 /// Text for a value the provider did not supply.
 pub const MISSING: &str = "–";
@@ -430,20 +427,11 @@ pub fn evaluate_freshness(
         Some(_) => !source.trades_at(symbol, SessionMode::Regular, market_ms),
         None => kept && !forex::is_open(now_ms),
     };
-    // A European ETF or a Saudi share trades on its own exchange's hours.
-    let exchange_shut = source == DataSource::Yahoo
-        && yahoo_listing::keeps_hours(symbol)
-        && !yahoo_listing::is_open(symbol, market_ms);
-    // Vietnam's exchanges keep their own hours, with a lunch break.
-    let vietnam_shut = source == DataSource::Vci && !vietnam_hours::is_open(now_ms);
-    // The Moscow Exchange's shares trade mornings, days, evenings and weekends, on its own hours.
-    let moscow_shut = source == DataSource::Moex && !moex_hours::is_open(now_ms);
-    if (grid.is_us_session() && !grid.is_open(market_ms))
-        || shut
-        || exchange_shut
-        || vietnam_shut
-        || moscow_shut
-    {
+    // An exchange with hours of its own, not New York's.
+    let exchange_shut = source
+        .schedule(symbol)
+        .is_some_and(|schedule| !schedule.is_open(market_ms));
+    if (grid.is_us_session() && !grid.is_open(market_ms)) || shut || exchange_shut {
         return Freshness::MarketClosed;
     }
     Freshness::Live
@@ -972,6 +960,25 @@ mod tests {
         let night = evaluate_freshness(vci, at(21), at(21));
         assert_eq!(night, Freshness::MarketClosed);
         assert!(night.is_current(), "a closed price is current");
+    }
+
+    /// Moscow's free prices are a quarter hour old, so what they show trails the clock: the
+    /// session's first prices arrive at 07:05 on the Moscow clock, its last at 00:05.
+    #[test]
+    fn a_moscow_share_is_open_or_shut_by_the_time_its_late_prices_are_from() {
+        // Monday 2026-12-14 at `hour:minute` on the Moscow clock.
+        let at = |hour: i64, minute: i64| {
+            1_797_206_400_000 - 3 * 3_600_000 + hour * 3_600_000 + minute * 60_000
+        };
+        let sber = ("SBER", DataSource::Moex);
+        for (now, freshness) in [
+            (at(7, 4), Freshness::MarketClosed),
+            (at(7, 5), Freshness::Live),
+            (at(24, 4), Freshness::Live),
+            (at(24, 5), Freshness::MarketClosed),
+        ] {
+            assert_eq!(evaluate_freshness(sber, now, now), freshness, "{now}");
+        }
     }
 
     #[test]

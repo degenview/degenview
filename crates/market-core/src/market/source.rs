@@ -892,7 +892,6 @@ mod tests {
 
     #[test]
     fn a_future_or_a_currency_pair_of_yahoo_is_no_stock_and_keeps_the_forex_day() {
-        use crate::market::bucket::Grid;
         let yahoo = DataSource::Yahoo;
         for (symbol, kind, currency, volume, places) in [
             ("GC=F", "futures", "USD", true, 2),
@@ -951,6 +950,50 @@ mod tests {
         assert!(
             !yahoo.has_extended_hours("ECOPETROL.CL") && yahoo.sessions("ECOPETROL.CL").is_empty()
         );
+        // Which exchange's hours a market keeps: its own where no session grid says them.
+        use crate::market::schedule;
+        for (source, symbol, hours) in [
+            (
+                DataSource::Yahoo,
+                "DCAM.PA",
+                Some(&schedule::CENTRAL_EUROPE),
+            ),
+            (DataSource::Yahoo, "2222.SR", Some(&schedule::TADAWUL)),
+            (DataSource::Yahoo, "RY.TO", None),
+            (DataSource::Yahoo, "AAPL", None),
+            (DataSource::Alpaca, "2222.SR", None),
+            (DataSource::Vci, "FPT", Some(&schedule::VIETNAM)),
+            (DataSource::Moex, "SBER", Some(&schedule::MOEX)),
+            (DataSource::Binance, "BTCUSDT", None),
+        ] {
+            assert_eq!(source.schedule(symbol), hours, "{symbol}");
+        }
+        // Its open week is its own exchange's, else its grid's; a currency market quoted on the
+        // UTC grid rests at the weekend all the same.
+        for (source, symbol, grid, hours, days) in [
+            (DataSource::Yahoo, "AAPL", Grid::UsEquities, 5.0 * 6.5, 5),
+            (DataSource::Alpaca, "AAPL", Grid::UsExtended, 5.0 * 16.0, 5),
+            (DataSource::Alpaca, "AAPL", Grid::Us24h, 5.0 * 24.0, 5),
+            (DataSource::Alpaca, "AAPL", Grid::Us23h, 5.0 * 23.0, 5),
+            (DataSource::Yahoo, "^VIX", Grid::CboeFull, 5.0 * 13.0, 5),
+            (DataSource::Yahoo, "RY.TO", Grid::Toronto, 5.0 * 6.5, 5),
+            (
+                DataSource::Yahoo,
+                "2222.SR",
+                DataSource::Yahoo.market_grid("2222.SR"),
+                25.0,
+                5,
+            ),
+            (DataSource::Oanda, "EUR_USD", Grid::Utc, 120.0, 5),
+            (DataSource::Binance, "BTCUSDT", Grid::Utc, 168.0, 7),
+        ] {
+            let week = source.open_week(symbol, grid);
+            assert_eq!(
+                (week.ms, week.days),
+                ((hours * 3_600_000.0) as i64, days),
+                "{symbol} {grid:?}"
+            );
+        }
         // The suffix is Yahoo's way of writing it, nothing to another provider.
         assert_eq!(DataSource::Alpaca.market_grid("RY.TO"), Grid::UsEquities);
         assert!(!yahoo.has_extended_hours("DCAM.PA"));

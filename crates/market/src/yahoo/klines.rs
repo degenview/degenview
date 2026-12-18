@@ -46,7 +46,7 @@ use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
 use degenview_market_core::market::contract::ContractKind;
-use degenview_market_core::market::saudi_hours;
+use degenview_market_core::market::schedule::Schedule;
 use degenview_market_core::market::session::{self, forex};
 use degenview_market_core::market::yahoo_listing;
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
@@ -652,14 +652,15 @@ fn take_closing_print(bars: &mut Vec<Kline>, length: Timeframe, grid: Grid) {
     *bars = kept;
 }
 
-/// Yahoo stamps one more price at the moment a Saudi session shuts, 15:00 in Riyadh, with no
+/// Yahoo stamps one more price at the moment a session of `schedule` shuts
+/// ([`yahoo_listing::Listing::closing_print`]: a Saudi one, 15:00 in Riyadh), with no
 /// volume (measured 2026-12-15, `2222.SR`: 1m, 5m and 30m answers all end with one, a flat bar
 /// holding the closing price its daily bar closes at). No candle opens there, so it closes the
 /// session's last one, as for `^VIX`; where the answer holds no such candle it is left out.
-fn take_saudi_closing_print(bars: &mut Vec<Kline>, length: Timeframe) {
+fn take_session_close_print(bars: &mut Vec<Kline>, length: Timeframe, schedule: &Schedule) {
     let mut kept: Vec<Kline> = Vec::with_capacity(bars.len());
     for bar in bars.drain(..) {
-        if !saudi_hours::is_close(bar.open_time) {
+        if !schedule.is_close(bar.open_time) {
             kept.push(bar);
         } else if let Some(last) = kept
             .last_mut()
@@ -754,8 +755,11 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
     }
     if length.is_intraday() {
         take_closing_print(&mut out, length, grid);
-        if yahoo_listing::is_saudi(symbol) {
-            take_saudi_closing_print(&mut out, length);
+        if let Some(listing) = yahoo_listing::find(symbol)
+            && listing.closing_print
+            && let Some(schedule) = listing.schedule
+        {
+            take_session_close_print(&mut out, length, schedule);
         }
     }
     Ok(out)
@@ -902,7 +906,11 @@ mod tests {
             close: 26.1,
             volume: 0.0,
         }];
-        take_saudi_closing_print(&mut bars, Timeframe::MINUTE_30);
+        take_session_close_print(
+            &mut bars,
+            Timeframe::MINUTE_30,
+            &degenview_market_core::market::schedule::TADAWUL,
+        );
         assert!(bars.is_empty());
     }
 
