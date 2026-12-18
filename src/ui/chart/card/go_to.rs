@@ -26,6 +26,13 @@ impl ChartCard {
         self.apply_navigation(crate::ui::chart::buttons::NavAction::GoTo, 0);
     }
 
+    /// What every jump does with the price scale, as TradingView does: the prices refit the bars
+    /// landed on, and a range the user had placed or stretched stays placed.
+    pub(super) fn fit_prices_to_jump(&mut self) {
+        self.pin_prices |= !self.prices_fit_screen();
+        self.reset_price_scale();
+    }
+
     /// Shows what was asked, as TradingView does: the prices refit the bars shown, and a price
     /// scale the user had placed stays placed. A moment before the oldest bar held shows the
     /// oldest and says [`Scrolled::BeforeHistory`].
@@ -46,8 +53,7 @@ impl ChartCard {
         }
         // The frame that draws next measures the move from here, so linked charts follow it.
         self.scroll_from.get_or_insert(self.viewport.horizontal);
-        self.pin_prices |= !self.prices_fit_screen();
-        self.reset_price_scale();
+        self.fit_prices_to_jump();
         self.gesture = None;
         let asked = |moment: Moment| moment.bar(candles, grid, timeframe);
         match target {

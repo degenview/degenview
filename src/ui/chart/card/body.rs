@@ -9,6 +9,7 @@ use crate::i18n::tr;
 use crate::model::MagnetMode;
 use crate::model::chart::session_choice;
 use crate::model::chart::sync::BarPeriod;
+use crate::model::chart::viewport::PriceRange;
 use crate::ui::chart::time_tag;
 use crate::ui::kit::{click, loading};
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
@@ -807,7 +808,9 @@ impl ChartCard {
         };
         self.near_oldest = view.start <= self.viewport.horizontal.visible * NEAR_OLDEST_SCREENS;
         let drawn = view.geometry(plot, bars.len());
-        if std::mem::take(&mut self.pin_prices) {
+        // Under a maximized pane the price chart has no height to measure a range in: the pin
+        // waits for it to come back.
+        if layout.main_visible && std::mem::take(&mut self.pin_prices) {
             self.viewport.vertical.manual = Some(PriceRange::new(drawn.minimum, drawn.maximum));
         }
         self.drawn = Some(drawn);

@@ -19959,8 +19959,16 @@ msgstr ""
 msgid "Show earnings"
 msgstr ""
 
+#: src/pine_studio/drawer/trades.rs
+msgid "Show entry of trade {number} on chart"
+msgstr ""
+
 #: src/ui/workspace/empty_state/tiles.rs
 msgid "Show every favorite in the watchlist"
+msgstr ""
+
+#: src/pine_studio/drawer/trades.rs
+msgid "Show exit of trade {number} on chart"
 msgstr ""
 
 #: src/platform.rs
