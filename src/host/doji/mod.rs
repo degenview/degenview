@@ -289,6 +289,12 @@ impl DojiHost {
         self.claude.is_some()
     }
 
+    /// What is known of Claude Code, where it can be run at all.
+    pub fn claude_status(&self) -> Option<ClaudeStatus> {
+        let status = (self.claude.as_ref()?.status)();
+        (status != ClaudeStatus::Unavailable).then_some(status)
+    }
+
     /// Where answers come from. A chat that is going on keeps its history; the other source starts
     /// from what was said.
     pub fn set_source(&mut self, source: Source) {

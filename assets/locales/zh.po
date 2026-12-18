@@ -25875,10 +25875,6 @@ msgstr "侧边栏"
 msgid "Separate window"
 msgstr "独立窗口"
 
-#: src/ui/settings/window.rs
-msgid "Choose the AI behind Doji and the Pine assistant, with your own key, and what Doji may do on its own."
-msgstr "选择 Doji 和 Pine 助手背后的 AI（使用你自己的密钥），以及 Doji 可以自行执行的操作。"
-
 #: src/ui/settings/ai.rs
 msgid "Permissions"
 msgstr "权限"
@@ -25950,3 +25946,75 @@ msgstr "回答来源"
 #: src/ui/doji/transcript.rs
 msgid "Draw the trades from my CSV file on this chart"
 msgstr "把我的 CSV 文件里的交易画到这个图表上"
+
+#: src/ui/settings/window.rs
+msgid "Choose the AI behind Doji and the Pine assistant, with your Claude subscription or your own key, and what Doji may do on its own."
+msgstr "选择 Doji 和 Pine 助手使用的 AI（用 Claude 订阅或自己的密钥），以及 Doji 可以自行执行的操作。"
+
+#: src/ui/settings/ai.rs
+msgid "Claude subscription"
+msgstr "Claude 订阅"
+
+#: src/ui/settings/ai.rs
+msgid "Use my Claude subscription"
+msgstr "使用我的 Claude 订阅"
+
+#: src/ui/settings/ai.rs
+msgid "Doji answers through Claude Code on this computer, signed in to your Claude Pro or Max plan. No API key needed."
+msgstr "Doji 通过本机上的 Claude Code 回答，登录你的 Claude Pro 或 Max 套餐。无需 API 密钥。"
+
+#: src/ui/settings/ai.rs
+msgid "Not signed in"
+msgstr "未登录"
+
+#: src/ui/settings/ai.rs
+msgid "Not installed"
+msgstr "未安装"
+
+#: src/ui/settings/ai.rs
+msgid "Needs an update"
+msgstr "需要更新"
+
+#: src/ui/settings/ai.rs
+msgid "Not available"
+msgstr "不可用"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code {version} is installed and signed in ({path})."
+msgstr "Claude Code {version} 已安装并登录（{path}）。"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code is installed but not signed in. Run `claude auth login` in Terminal, then check again."
+msgstr "Claude Code 已安装但未登录。请在终端中运行 `claude auth login`，然后再次检查。"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."
+msgstr "未找到 Claude Code。请安装后运行 `claude auth login`，然后再次检查。"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code {version} is too old. Run `claude update`, then check again."
+msgstr "Claude Code {version} 版本过旧。请运行 `claude update`，然后再次检查。"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code cannot be run here."
+msgstr "此处无法运行 Claude Code。"
+
+#: src/ui/settings/ai.rs
+msgid "The check stopped unexpectedly."
+msgstr "检查意外停止。"
+
+#: src/ui/settings/ai.rs
+msgid "Check Claude Code"
+msgstr "检查 Claude Code"
+
+#: src/ui/settings/ai.rs
+msgid "Get Claude Code"
+msgstr "获取 Claude Code"
+
+#: src/ui/settings/ai.rs
+msgid "Your messages and what Doji reads go to Anthropic through Claude Code, under your own subscription. Anthropic has not formally said other apps may use it this way. The Pine assistant still needs an API key."
+msgstr "你的消息和 Doji 读取的内容会经由 Claude Code、以你自己的订阅发送给 Anthropic。Anthropic 尚未正式表示其他应用可以这样使用。Pine 助手仍需要 API 密钥。"
+
+#: src/ui/settings/ai.rs
+msgid "Doji uses your Claude subscription. These still set up the Pine assistant."
+msgstr "Doji 使用你的 Claude 订阅。以下设置仍用于 Pine 助手。"

@@ -4112,12 +4112,6 @@ msgstr ""
 msgid "Choose portfolio"
 msgstr ""
 
-#: src/ui/settings/window.rs
-msgid ""
-"Choose the AI behind Doji and the Pine assistant, with your own key, and what "
-"Doji may do on its own."
-msgstr ""
-
 #: src/ui/settings/broker_words.rs
 msgid "Choose the ECDSA signature algorithm if you are offered one."
 msgstr ""
@@ -28172,4 +28166,76 @@ msgstr ""
 
 #: src/ui/doji/transcript.rs
 msgid "Draw the trades from my CSV file on this chart"
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid "Choose the AI behind Doji and the Pine assistant, with your Claude subscription or your own key, and what Doji may do on its own."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Claude subscription"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Use my Claude subscription"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Doji answers through Claude Code on this computer, signed in to your Claude Pro or Max plan. No API key needed."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Not signed in"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Not installed"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Needs an update"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Not available"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code {version} is installed and signed in ({path})."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code is installed but not signed in. Run `claude auth login` in Terminal, then check again."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code {version} is too old. Run `claude update`, then check again."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code cannot be run here."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "The check stopped unexpectedly."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Check Claude Code"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Get Claude Code"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Your messages and what Doji reads go to Anthropic through Claude Code, under your own subscription. Anthropic has not formally said other apps may use it this way. The Pine assistant still needs an API key."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Doji uses your Claude subscription. These still set up the Pine assistant."
 msgstr ""

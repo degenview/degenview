@@ -669,3 +669,17 @@ fn files_alone_do_not_send_and_a_run_takes_no_files() {
     f.host.stop();
     finish(&mut f.host);
 }
+
+#[test]
+fn settings_hears_of_claude_code_only_where_it_can_run() {
+    let c = claude_fixture();
+    assert!(matches!(
+        c.f.host.claude_status(),
+        Some(ClaudeStatus::Ready { .. })
+    ));
+    *c.status.lock().unwrap() = ClaudeStatus::SignedOut;
+    assert_eq!(c.f.host.claude_status(), Some(ClaudeStatus::SignedOut));
+    *c.status.lock().unwrap() = ClaudeStatus::Unavailable;
+    assert_eq!(c.f.host.claude_status(), None);
+    assert_eq!(fixture().host.claude_status(), None);
+}

@@ -26191,10 +26191,6 @@ msgstr "साइडबार"
 msgid "Separate window"
 msgstr "अलग विंडो"
 
-#: src/ui/settings/window.rs
-msgid "Choose the AI behind Doji and the Pine assistant, with your own key, and what Doji may do on its own."
-msgstr "अपनी कुंजी के साथ Doji और Pine सहायक के पीछे का AI चुनें, और यह भी कि Doji अपने आप क्या कर सकता है।"
-
 #: src/ui/settings/ai.rs
 msgid "Permissions"
 msgstr "अनुमतियाँ"
@@ -26266,3 +26262,75 @@ msgstr "उत्तर किससे"
 #: src/ui/doji/transcript.rs
 msgid "Draw the trades from my CSV file on this chart"
 msgstr "मेरी CSV फ़ाइल के ट्रेड इस चार्ट पर बनाओ"
+
+#: src/ui/settings/window.rs
+msgid "Choose the AI behind Doji and the Pine assistant, with your Claude subscription or your own key, and what Doji may do on its own."
+msgstr "Doji और Pine सहायक के पीछे की AI चुनें, अपनी Claude सदस्यता या अपनी कुंजी के साथ, और यह कि Doji अपने आप क्या कर सकता है।"
+
+#: src/ui/settings/ai.rs
+msgid "Claude subscription"
+msgstr "Claude सदस्यता"
+
+#: src/ui/settings/ai.rs
+msgid "Use my Claude subscription"
+msgstr "मेरी Claude सदस्यता का उपयोग करें"
+
+#: src/ui/settings/ai.rs
+msgid "Doji answers through Claude Code on this computer, signed in to your Claude Pro or Max plan. No API key needed."
+msgstr "Doji इस कंप्यूटर पर Claude Code के ज़रिए जवाब देता है, जो आपके Claude Pro या Max प्लान से साइन इन है। API कुंजी की ज़रूरत नहीं।"
+
+#: src/ui/settings/ai.rs
+msgid "Not signed in"
+msgstr "साइन इन नहीं है"
+
+#: src/ui/settings/ai.rs
+msgid "Not installed"
+msgstr "इंस्टॉल नहीं है"
+
+#: src/ui/settings/ai.rs
+msgid "Needs an update"
+msgstr "अपडेट ज़रूरी है"
+
+#: src/ui/settings/ai.rs
+msgid "Not available"
+msgstr "उपलब्ध नहीं"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code {version} is installed and signed in ({path})."
+msgstr "Claude Code {version} इंस्टॉल है और साइन इन है ({path})।"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code is installed but not signed in. Run `claude auth login` in Terminal, then check again."
+msgstr "Claude Code इंस्टॉल है पर साइन इन नहीं है। Terminal में `claude auth login` चलाएँ, फिर दोबारा जाँचें।"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."
+msgstr "Claude Code नहीं मिला। इसे इंस्टॉल करें, `claude auth login` चलाएँ, फिर दोबारा जाँचें।"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code {version} is too old. Run `claude update`, then check again."
+msgstr "Claude Code {version} बहुत पुराना है। `claude update` चलाएँ, फिर दोबारा जाँचें।"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code cannot be run here."
+msgstr "Claude Code यहाँ नहीं चल सकता।"
+
+#: src/ui/settings/ai.rs
+msgid "The check stopped unexpectedly."
+msgstr "जाँच अचानक रुक गई।"
+
+#: src/ui/settings/ai.rs
+msgid "Check Claude Code"
+msgstr "Claude Code जाँचें"
+
+#: src/ui/settings/ai.rs
+msgid "Get Claude Code"
+msgstr "Claude Code पाएँ"
+
+#: src/ui/settings/ai.rs
+msgid "Your messages and what Doji reads go to Anthropic through Claude Code, under your own subscription. Anthropic has not formally said other apps may use it this way. The Pine assistant still needs an API key."
+msgstr "आपके संदेश और Doji जो पढ़ता है, वह Claude Code के ज़रिए आपकी अपनी सदस्यता के तहत Anthropic को जाता है। Anthropic ने औपचारिक रूप से नहीं कहा है कि दूसरे ऐप इसे इस तरह उपयोग कर सकते हैं। Pine सहायक को अब भी API कुंजी चाहिए।"
+
+#: src/ui/settings/ai.rs
+msgid "Doji uses your Claude subscription. These still set up the Pine assistant."
+msgstr "Doji आपकी Claude सदस्यता का उपयोग करता है। ये सेटिंग अब भी Pine सहायक के लिए हैं।"

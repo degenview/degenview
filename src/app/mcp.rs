@@ -82,6 +82,22 @@ pub(super) struct DojiShown {
 const DOJI_TOP_INSET: f32 = 96.0;
 
 impl DojiWindow {
+    /// What Settings ▸ AI shows of the assistant's source.
+    pub(super) fn engine(&self) -> Option<crate::ui::settings::ai::DojiEngine> {
+        let host = self.host.lock().ok()?;
+        Some(crate::ui::settings::ai::DojiEngine {
+            uses_claude: host.source() == crate::model::doji::Source::ClaudeCode,
+            status: host.claude_status()?,
+            busy: host.is_running(),
+        })
+    }
+
+    pub(super) fn set_source(&self, source: crate::model::doji::Source) {
+        if let Ok(mut host) = self.host.lock() {
+            host.set_source(source);
+        }
+    }
+
     /// Draws the window if it is open, and passes the user's answer to a question on to the host.
     pub(super) fn show(&self, ctx: &egui::Context) -> DojiShown {
         let (Ok(mut host), Ok(mut state)) = (self.host.lock(), self.state.lock()) else {

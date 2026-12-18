@@ -48,6 +48,8 @@ pub enum SettingsHostAction {
     EndpointDeleted(EndpointId),
     /// The MCP Server page asked for a change; the app queues it on the MCP host.
     Mcp(crate::model::mcp::McpAction),
+    /// Doji's source was switched; the app tells the assistant.
+    DojiSource(crate::model::doji::Source),
     /// The About page installed an update; quit so the helper can reopen the app.
     QuitForUpdate,
     /// The About page's Setup Assistant row: the app opens the assistant over a tab window.
@@ -237,6 +239,7 @@ impl SettingsHost {
         notifications: &AlertNotificationSettings,
         health: &AlertRuntimeHealth,
         mcp: crate::ui::settings::mcp::McpSettingsInput,
+        doji: Option<crate::ui::settings::ai::DojiEngine>,
         updates: &crate::host::update::UpdateHost,
         sync: &crate::host::sync::SyncHost,
         trading_hub: &std::sync::Arc<crate::host::trading::TradingHub>,
@@ -296,6 +299,7 @@ impl SettingsHost {
                 load_failed: false,
             },
             mcp,
+            doji,
             snapshots: crate::ui::settings::snapshots::SnapshotsInput {
                 prefs: &snapshot_prefs,
                 secrets: self.snapshots.secrets(),
@@ -382,6 +386,9 @@ impl SettingsHost {
                     out.push(SettingsHostAction::OpenNotificationSettings);
                 }
                 SettingsAction::Mcp(action) => out.push(SettingsHostAction::Mcp(action)),
+                SettingsAction::DojiSource(source) => {
+                    out.push(SettingsHostAction::DojiSource(source));
+                }
                 SettingsAction::QuitForUpdate => out.push(SettingsHostAction::QuitForUpdate),
                 SettingsAction::OpenSetupAssistant => {
                     out.push(SettingsHostAction::OpenSetupAssistant);

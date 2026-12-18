@@ -90,6 +90,17 @@ pub fn status() -> Status {
     probe.status.clone()
 }
 
+/// Looks again now, whatever is remembered, and keeps the answer for [`status`]. Waits for the
+/// programs it runs.
+pub fn refresh() -> Status {
+    let found = probe();
+    if let Ok(mut known) = PROBE.lock() {
+        known.status = found.clone();
+        known.at = Some(Instant::now());
+    }
+    found
+}
+
 /// Looks at the installation, waiting for the programs it runs.
 pub fn probe() -> Status {
     if crate::service::system::sandbox::is_flatpak() || cfg!(windows) {

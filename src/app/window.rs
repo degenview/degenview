@@ -526,6 +526,7 @@ impl DegenViewApp {
         let updates = self.updates.clone();
         let sync = self.sync.clone();
         let mcp_questions = self.mcp.questions().clone();
+        let doji = self.mcp.doji().clone();
         let trading_hub = Arc::clone(&self.trading_hub);
         let builder = crate::ui::window::chrome::branded(
             egui::ViewportBuilder::default()
@@ -542,6 +543,10 @@ impl DegenViewApp {
                 updates.close_review_in(settings_viewport_id());
                 return;
             }
+            // Read before the store is locked, and told of a switch after it is let go: the
+            // assistant keeps its source in the store.
+            let engine = doji.engine();
+            let mut doji_source = None;
             if let Ok(mut host) = host.lock() {
                 let store = lock(&store);
                 let (notifications, health, alerts) = {
@@ -612,6 +617,7 @@ impl DegenViewApp {
                     &notifications,
                     &health,
                     mcp_input,
+                    engine,
                     &updates,
                     &sync,
                     &trading_hub,
@@ -630,6 +636,7 @@ impl DegenViewApp {
                             }
                             ui.ctx().request_repaint();
                         }
+                        SettingsHostAction::DojiSource(source) => doji_source = Some(source),
                         SettingsHostAction::UpdateNotifications(settings) => {
                             let _ = store.enqueue_alert_command(&AlertRuntimeCommand::new(
                                 AlertRuntimeCommandPayload::UpdateSettings(settings),
@@ -713,6 +720,11 @@ impl DegenViewApp {
                         }
                     }
                 }
+            }
+            if let Some(source) = doji_source {
+                doji.set_source(source);
+                ui.ctx().request_repaint();
+                ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
             }
         });
     }

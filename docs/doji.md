@@ -87,6 +87,13 @@ kept). The look runs on a thread of its own and is cached for 30 s; `problem()` 
 Hidden on Flatpak and Windows. `ANTHROPIC_API_KEY` is removed from the child's environment so the
 subscription is what answers. Doji never touches Claude Code's credentials.
 
+Settings ▸ AI Assistant has the same choice as a card, **Claude subscription** (`ui/settings/ai.rs`):
+a switch for the source, what was last found of Claude Code, **Check Claude Code**, which looks again
+at once (`service::doji::claude::refresh`) and says which version was found, where, and whether it is
+signed in, and **Get Claude Code** when there is none. The card is absent where Claude Code cannot be
+run, and the switch is off limits while a request runs. The Pine assistant is unaffected: it needs an
+API key.
+
 The process runs its own loop with all of its tools off (`Launch::args`: `--restricted`,
 `--tools ""`, `--strict-mcp-config`, `dontAsk`) and reaches Doji's tools over `mcp::tool_proxy`: a
 loopback listener of its own for the length of one chat, behind a token made for it that lives in

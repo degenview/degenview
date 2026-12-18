@@ -3,8 +3,13 @@
 //! and server are the local `ai.prefs` setting, which the host saves when this page asks. Every
 //! rule (what may be saved, what the badge says, what a test reports) is a plain method tested
 //! against in-memory stores and a scripted provider.
+//!
+//! Doji alone can also answer through the user's own Claude Code; the card at the top turns that on
+//! and checks that it is installed and signed in.
 
 use crate::i18n::{tr, tr_n};
+use crate::model::doji::Source;
+use crate::service::doji::claude::{self, Status as ClaudeStatus};
 use crate::service::keychain::ai_keys::{self, AiKeyStore};
 use crate::service::llm::prefs::AiPrefs;
 use crate::service::llm::report::ErrorReport;
@@ -30,6 +35,9 @@ pub enum AiAction {
     /// Doji acts without asking (`true`), or asks first (`false`). Sealed with the MCP settings, so
     /// the page sends it to the MCP host, not to the saved assistant preferences.
     SetDojiAlwaysAllow(bool),
+    /// Where Doji's answers come from. Like the switch above it is not one of the saved assistant
+    /// preferences: it goes to the running assistant, which keeps it.
+    SetDojiSource(Source),
     /// Forget every saved assistant conversation.
     ClearHistory,
 }
@@ -38,6 +46,18 @@ pub struct AiSettingsInput<'a> {
     pub prefs: &'a AiPrefs,
     /// Doji does what it was granted without asking about deletes, saved scripts and paper orders.
     pub doji_always_allow: bool,
+    /// `None` where Claude Code cannot be run.
+    pub doji: Option<DojiEngine>,
+}
+
+/// Where Doji's answers come from, for the Claude Code card.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DojiEngine {
+    /// Doji answers through Claude Code, not with an API key.
+    pub uses_claude: bool,
+    pub status: ClaudeStatus,
+    /// A request is running, so the source cannot change now.
+    pub busy: bool,
 }
 
 #[derive(Default)]
@@ -53,6 +73,8 @@ pub struct AiSettingsState {
     pub status: Option<StatusMessage>,
     /// A test of what the Test button would send.
     test: ConnectionTest<TestRequest, Result<usize, ErrorReport>>,
+    /// The last press of the Claude Code check button.
+    claude_check: ConnectionTest<(), ClaudeStatus>,
     autosave: Autosave,
 }
 
@@ -235,6 +257,36 @@ impl AiSettingsState {
         });
     }
 
+    pub fn is_checking_claude(&self) -> bool {
+        self.claude_check.is_running()
+    }
+
+    /// Looks for Claude Code again on a worker; `poll_claude_check` picks up the answer.
+    pub fn check_claude(
+        &mut self,
+        repaint: Option<&egui::Context>,
+        look: impl FnOnce() -> ClaudeStatus + Send + 'static,
+    ) {
+        self.claude_check.start((), || {
+            work_queue::SNAPSHOTS.start(repaint.map(Into::into), look)
+        });
+    }
+
+    pub fn poll_claude_check(&mut self) {
+        self.claude_check.follow(&(), |outcome| match outcome {
+            Some(status) => claude_report(&status),
+            None => StatusMessage::error(tr!("The check stopped unexpectedly.")),
+        });
+    }
+
+    /// What the check said, unless Claude Code has since changed: the line never contradicts the
+    /// badge above it.
+    pub fn claude_answer(&self, status: &ClaudeStatus) -> Option<&StatusMessage> {
+        self.claude_check
+            .answer(&())
+            .filter(|said| **said == claude_report(status))
+    }
+
     /// What the page reports: what the test of this input said, and what saving did.
     pub fn statuses(&self) -> impl Iterator<Item = StatusMessage> {
         let tested = self.test.answer(&self.test_request()).cloned();
@@ -264,27 +316,34 @@ pub fn body(
 ) {
     // `setup` loads too; the badge above it needs the draft first.
     state.load(input.prefs);
-    summary(ui, state);
-    ui.add_space(18.0);
+    // With Claude Code answering, the card below is the first word on whether Doji is ready.
+    if !input.doji.as_ref().is_some_and(|doji| doji.uses_claude) {
+        summary(ui, state);
+        ui.add_space(18.0);
+    }
+    if let Some(engine) = &input.doji {
+        claude_section(ui, state, engine, actions);
+        ui.add_space(18.0);
+    }
     setup(ui, state, input, actions);
     permissions(ui, input, actions);
     privacy_notice(ui, state);
     conversations(ui, actions);
 }
 
-/// The page's first line: whether the assistant is ready, and which model it would ask.
+/// The page's first line while an API key answers: whether it is ready, and which model it asks.
 fn summary(ui: &mut egui::Ui, state: &AiSettingsState) {
     let (text, tone) = state.badge(AiKeyStore::shared());
     let kind = state.kind();
     let model = state.draft.model(kind);
+    let line = if model.is_empty() {
+        kind.title().to_owned()
+    } else {
+        format!("{} \u{00B7} {}", kind.title(), model)
+    };
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 10.0;
         kit::status_badge(ui, text, tone);
-        let line = if model.is_empty() {
-            kind.title().to_owned()
-        } else {
-            format!("{} \u{00B7} {}", kind.title(), model)
-        };
         ui.add(
             egui::Label::new(kit::text(
                 line,
@@ -294,6 +353,114 @@ fn summary(ui: &mut egui::Ui, state: &AiSettingsState) {
             ))
             .truncate()
             .selectable(false),
+        );
+    });
+}
+
+const CLAUDE_SETUP_PAGE: &str = "https://code.claude.com/docs/en/setup";
+
+fn claude_badge(status: &ClaudeStatus) -> (&'static str, Tone) {
+    match status {
+        ClaudeStatus::Ready { .. } => (tr!("Signed in"), Tone::Good),
+        ClaudeStatus::SignedOut => (tr!("Not signed in"), Tone::Warning),
+        ClaudeStatus::Missing => (tr!("Not installed"), Tone::Warning),
+        ClaudeStatus::TooOld(_) => (tr!("Needs an update"), Tone::Warning),
+        ClaudeStatus::Checking => (tr!("Checking\u{2026}"), Tone::Neutral),
+        ClaudeStatus::Unavailable => (tr!("Not available"), Tone::Neutral),
+    }
+}
+
+/// What the check button says about what it found.
+fn claude_report(status: &ClaudeStatus) -> StatusMessage {
+    let number = |(major, minor, patch): &(u32, u32, u32)| format!("{major}.{minor}.{patch}");
+    match status {
+        ClaudeStatus::Ready { path, version } => StatusMessage::ok(tr!(
+            "Claude Code {version} is installed and signed in ({path}).",
+            version = number(version),
+            path = path.display()
+        )),
+        ClaudeStatus::SignedOut => StatusMessage::error(tr!(
+            "Claude Code is installed but not signed in. Run `claude auth login` in Terminal, then check again."
+        )),
+        ClaudeStatus::Missing => StatusMessage::error(tr!(
+            "Claude Code was not found. Install it, run `claude auth login`, then check again."
+        )),
+        ClaudeStatus::TooOld(version) => StatusMessage::error(tr!(
+            "Claude Code {version} is too old. Run `claude update`, then check again.",
+            version = number(version)
+        )),
+        ClaudeStatus::Checking | ClaudeStatus::Unavailable => {
+            StatusMessage::error(tr!("Claude Code cannot be run here."))
+        }
+    }
+}
+
+/// Doji on the user's own Claude subscription: the switch, what was found of Claude Code, and the
+/// button that looks again.
+fn claude_section(
+    ui: &mut egui::Ui,
+    state: &mut AiSettingsState,
+    engine: &DojiEngine,
+    actions: &mut Vec<AiAction>,
+) {
+    state.poll_claude_check();
+    if state.is_checking_claude() || engine.status == ClaudeStatus::Checking {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(150));
+    }
+    section(ui, tr!("Claude subscription"), None, |ui| {
+        let mut on = engine.uses_claude;
+        super::card::card_below(
+            ui,
+            Icon::Sparkles,
+            tr!("Use my Claude subscription"),
+            Some(tr!(
+                "Doji answers through Claude Code on this computer, signed in to your Claude Pro or Max plan. No API key needed."
+            )),
+            super::card::CONTROL_RESERVE,
+            |ui| {
+                if super::card::switch_enabled(ui, &mut on, !engine.busy) {
+                    let source = if on { Source::ClaudeCode } else { Source::Api };
+                    actions.push(AiAction::SetDojiSource(source));
+                }
+            },
+            Some(|ui: &mut egui::Ui| {
+                kit::divider(ui);
+                ui.add_space(12.0);
+                // As tall as the buttons, so the badge sits on their middle line.
+                let row = vec2(ui.available_width(), kit::SHEET_BUTTON_HEIGHT);
+                let layout = egui::Layout::left_to_right(egui::Align::Center);
+                ui.allocate_ui_with_layout(row, layout, |ui| {
+                    ui.spacing_mut().item_spacing.x = 10.0;
+                    let (text, tone) = claude_badge(&engine.status);
+                    kit::status_badge(ui, text, tone);
+                    if state.is_checking_claude() {
+                        ui.add(LoadingIndicator::new().size(14.0));
+                    } else if kit::sheet_button(ui, tr!("Check Claude Code"), false, true).clicked()
+                    {
+                        state.check_claude(Some(ui.ctx()), claude::refresh);
+                    }
+                    if engine.status == ClaudeStatus::Missing {
+                        open_button(ui, tr!("Get Claude Code"), CLAUDE_SETUP_PAGE);
+                    }
+                });
+                if let Some(said) = state.claude_answer(&engine.status) {
+                    ui.add_space(10.0);
+                    status_message(ui, &said.text(), said.is_error);
+                }
+                ui.add_space(12.0);
+                ui.add(
+                    egui::Label::new(kit::text(
+                        tr!(
+                            "Your messages and what Doji reads go to Anthropic through Claude Code, under your own subscription. Anthropic has not formally said other apps may use it this way. The Pine assistant still needs an API key."
+                        ),
+                        kit::size::CAPTION + 0.5,
+                        kit::REGULAR,
+                        theme::text_secondary(),
+                    ))
+                    .wrap(),
+                );
+            }),
         );
     });
 }
@@ -405,14 +572,17 @@ fn setup(
             .request_repaint_after(std::time::Duration::from_millis(150));
     }
     failure_card(ui, state);
-    provider_section(ui, state);
+    let claude = input.doji.as_ref().is_some_and(|doji| doji.uses_claude);
+    provider_section(ui, state, claude);
     ui.add_space(18.0);
     access_section(ui, state, store, actions);
 }
 
 /// Which provider and model, and the server's address for a compatible one.
-fn provider_section(ui: &mut egui::Ui, state: &mut AiSettingsState) {
-    section(ui, tr!("Provider"), None, |ui| {
+fn provider_section(ui: &mut egui::Ui, state: &mut AiSettingsState, claude: bool) {
+    let subtitle = claude
+        .then(|| tr!("Doji uses your Claude subscription. These still set up the Pine assistant."));
+    section(ui, tr!("Provider"), subtitle, |ui| {
         card(ui, |ui| {
             // A chip for each provider, a green dot on those with a key ready.
             let store = AiKeyStore::shared();
@@ -799,5 +969,78 @@ mod tests {
         assert_eq!(state.draft.openai_model, "from-the-panel");
         state.load(&changed);
         assert_eq!(state.draft.openai_model, "from-the-panel");
+    }
+
+    fn ready() -> ClaudeStatus {
+        ClaudeStatus::Ready {
+            path: "/bin/claude".into(),
+            version: (2, 1, 332),
+        }
+    }
+
+    fn check(state: &mut AiSettingsState, found: ClaudeStatus) {
+        state.check_claude(None, move || found);
+        wait_until("the check never finished", || {
+            state.poll_claude_check();
+            !state.is_checking_claude()
+        });
+    }
+
+    #[test]
+    fn the_claude_check_says_what_it_found_and_what_to_do() {
+        let mut state = state();
+        for (found, says) in [
+            (ready(), "2.1.332 is installed and signed in (/bin/claude)"),
+            (ClaudeStatus::SignedOut, "claude auth login"),
+            (ClaudeStatus::Missing, "not found"),
+            (ClaudeStatus::TooOld((1, 0, 0)), "claude update"),
+        ] {
+            check(&mut state, found.clone());
+            let said = state.claude_answer(&found).expect("an answer");
+            assert!(said.text().contains(says), "{}", said.text());
+            assert_eq!(said.is_error, !matches!(found, ClaudeStatus::Ready { .. }));
+        }
+    }
+
+    #[test]
+    fn an_answer_the_badge_has_since_overtaken_is_not_shown() {
+        let mut state = state();
+        check(&mut state, ClaudeStatus::SignedOut);
+        assert!(state.claude_answer(&ready()).is_none());
+    }
+
+    #[test]
+    fn the_claude_switch_asks_for_the_other_source() {
+        use crate::ui::render_tests::Clicker;
+        const HINT: &str = "Doji answers through Claude Code on this computer, signed in to your Claude Pro or Max plan. No API key needed.";
+        for (uses_claude, wanted) in [(false, Source::ClaudeCode), (true, Source::Api)] {
+            let prefs = AiPrefs::default();
+            let input = AiSettingsInput {
+                prefs: &prefs,
+                doji_always_allow: false,
+                doji: Some(DojiEngine {
+                    uses_claude,
+                    status: ready(),
+                    busy: false,
+                }),
+            };
+            let mut state = AiSettingsState::default();
+            let mut actions = Vec::new();
+            let right = std::cell::Cell::new(0.0);
+            let mut clicker = Clicker::new(vec2(700.0, 900.0));
+            let mut draw = |ui: &mut egui::Ui| {
+                right.set(ui.max_rect().right());
+                body(ui, &mut state, &input, &mut actions);
+            };
+            for _ in 0..3 {
+                clicker.frame(Vec::new(), &mut draw);
+            }
+            let title = clicker.rects_of("Use my Claude subscription")[0];
+            let hint = clicker.rects_of(HINT)[0];
+            // The switch sits at the card's right edge, level with the middle of its words.
+            let switch = egui::pos2(right.get() - 33.0, (title.top() + hint.bottom()) / 2.0);
+            clicker.click_at(switch, &mut draw);
+            assert_eq!(actions, [AiAction::SetDojiSource(wanted)]);
+        }
     }
 }
