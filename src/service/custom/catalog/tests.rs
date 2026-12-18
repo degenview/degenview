@@ -56,6 +56,22 @@ fn a_code_belongs_to_one_source_and_goes_with_it() {
     assert_eq!(store.data_sources(), [source("two")]);
 }
 
+/// Every test of the process shares one list of series, and each keeps a catalogue of its own:
+/// one that replaced the list took away what another test was reading, now and then.
+#[test]
+fn a_tests_catalogue_does_not_replace_the_series_other_tests_read() {
+    crate::service::custom::add_for_test(series("SHARED_BY_TESTS"));
+    let store = Store::open_in_memory().unwrap();
+    save(&store, source("one"), vec![series("OF_ONE_STORE")])
+        .unwrap()
+        .activate()
+        .unwrap();
+
+    let library = crate::service::custom::library();
+    let held = degenview_market::ports::series::SeriesLibrary::definitions(&*library);
+    assert!(codes(&held).contains(&"SHARED_BY_TESTS"));
+}
+
 #[test]
 fn a_removed_source_takes_its_secret_with_it_whatever_kind_it_is() {
     let request = RestSettings {
