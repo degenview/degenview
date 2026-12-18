@@ -22,34 +22,57 @@ use std::sync::Mutex;
 
 /// How long a price a day ago is used before it is read again.
 const DAY_AGO_TTL_MS: i64 = 5 * 60_000;
+/// How soon a read that failed is tried again.
+const DAY_AGO_RETRY_MS: i64 = 60_000;
+/// The oldest reading still called a day ago, when newer ones cannot be had.
+const DAY_AGO_MAX_AGE_MS: i64 = 60 * 60_000;
 
-/// Each market's price a day ago, by Robinhood's name of it, with when it was read.
+#[derive(Clone, Copy, Default)]
+struct Reading {
+    /// Not asked again before this.
+    due_ms: i64,
+    /// The price a day ago and when it was read; none for a market that states none.
+    price: Option<(i64, f64)>,
+}
+
+/// Each market's price a day ago, by Robinhood's name of it.
 #[derive(Default)]
-pub(super) struct DayAgo(Mutex<HashMap<String, (i64, f64)>>);
+pub(super) struct DayAgo(Mutex<HashMap<String, Reading>>);
 
 impl DayAgo {
-    fn get(&self, code: &str) -> Option<f64> {
-        lock(&self.0).get(code).map(|(_, price)| *price)
+    fn get(&self, code: &str, now_ms: i64) -> Option<f64> {
+        lock(&self.0)
+            .get(code)?
+            .price
+            .filter(|(read_ms, _)| now_ms - read_ms < DAY_AGO_MAX_AGE_MS)
+            .map(|(_, price)| price)
     }
 
-    fn stale(&self, codes: &[String], now_ms: i64) -> Vec<String> {
+    fn due(&self, codes: &[String], now_ms: i64) -> Vec<String> {
         let kept = lock(&self.0);
         codes
             .iter()
-            .filter(|code| {
-                kept.get(*code)
-                    .is_none_or(|(at, _)| now_ms - at >= DAY_AGO_TTL_MS)
-            })
+            .filter(|code| kept.get(*code).is_none_or(|kept| now_ms >= kept.due_ms))
             .cloned()
             .collect()
     }
 
-    fn keep(&self, prices: HashMap<String, f64>, now_ms: i64) {
-        lock(&self.0).extend(
-            prices
-                .into_iter()
-                .map(|(code, price)| (code, (now_ms, price))),
-        );
+    /// What an answer about `asked` said: a market it gave no price has none until asked again.
+    fn answered(&self, asked: &[String], prices: &HashMap<String, f64>, now_ms: i64) {
+        let mut kept = lock(&self.0);
+        for code in asked {
+            let price = prices.get(code).map(|price| (now_ms, *price));
+            let due_ms = now_ms + DAY_AGO_TTL_MS;
+            kept.insert(code.clone(), Reading { due_ms, price });
+        }
+    }
+
+    /// `asked` could not be read: what is known stands, and they are tried again soon.
+    fn failed(&self, asked: &[String], now_ms: i64) {
+        let mut kept = lock(&self.0);
+        for code in asked {
+            kept.entry(code.clone()).or_default().due_ms = now_ms + DAY_AGO_RETRY_MS;
+        }
     }
 }
 
@@ -73,6 +96,7 @@ impl QuoteSource for Robinhood {
         let codes: Vec<String> = asked.iter().map(|(_, code)| code.clone()).collect();
         let prices = self.results(&format!("{BASE_URL}/quotes/?symbols={}", codes.join(",")))?;
         self.refresh_day_ago(&codes);
+        let now = self.clock.now_ms();
         Ok(Fetched::from_quotes(
             asked
                 .iter()
@@ -83,7 +107,7 @@ impl QuoteSource for Robinhood {
                         (*id).to_owned(),
                         SourceQuote {
                             price,
-                            previous_day_price: self.day_ago.get(code),
+                            previous_day_price: self.day_ago.get(code, now),
                             timestamp_ms: row
                                 .get("updated_at")
                                 .and_then(Value::as_str)
@@ -119,7 +143,7 @@ impl Robinhood {
     /// no reason to show no price: a failure is left for the next round.
     fn refresh_day_ago(&self, codes: &[String]) {
         let now = self.clock.now_ms();
-        let due = self.day_ago.stale(codes, now);
+        let due = self.day_ago.due(codes, now);
         if due.is_empty() {
             return;
         }
@@ -127,16 +151,18 @@ impl Robinhood {
             "{BASE_URL}/historicals/?symbols={}&interval=hour&span=day&bounds=24_7",
             due.join(",")
         );
-        if let Ok(rows) = self.results(&url) {
-            self.day_ago.keep(
-                rows.into_iter()
+        match self.results(&url) {
+            Ok(rows) => {
+                let prices = rows
+                    .into_iter()
                     .filter_map(|(code, row)| {
                         let price = number(row.get("previous_close_price"))?;
                         (price > 0.0).then_some((code, price))
                     })
-                    .collect(),
-                now,
-            );
+                    .collect();
+                self.day_ago.answered(&due, &prices, now);
+            }
+            Err(_) => self.day_ago.failed(&due, now),
         }
     }
 }
@@ -187,11 +213,9 @@ mod tests {
                 ),
             ]
         );
-        // Within the five minutes the day-old price is not asked again where it is known.
+        // Within the five minutes nothing is asked again, the markets that had none included.
         rig.clock.advance(Duration::from_secs(60));
-        let again = venue
-            .fetch_quotes(Market::Spot, &requests(&["BTC-USD"]))
-            .expect("quotes");
+        let again = venue.fetch_quotes(Market::Spot, &asked).expect("quotes");
         assert_eq!(
             again.outcome.quotes["BTC-USD"].previous_day_price,
             Some(65_000.0)
@@ -207,6 +231,30 @@ mod tests {
             .fetch_quotes(Market::Spot, &requests(&["BTC-USD"]))
             .expect("quotes");
         assert_eq!(round.outcome.quotes["BTC-USD"].previous_day_price, None);
+    }
+
+    #[test]
+    fn a_day_old_price_that_cannot_be_read_again_is_dropped_after_an_hour() {
+        let rig = Rig::new();
+        let venue = Robinhood::new(&rig.context());
+        for _ in 0..3 {
+            rig.http.on("/quotes/", QUOTES);
+        }
+        rig.http.on("/historicals/", DAY);
+        let asked = requests(&["BTC-USD"]);
+        let day_ago = |after: u64| {
+            rig.clock.advance(Duration::from_secs(after));
+            venue
+                .fetch_quotes(Market::Spot, &asked)
+                .expect("quotes")
+                .outcome
+                .quotes["BTC-USD"]
+                .previous_day_price
+        };
+        assert_eq!(day_ago(0), Some(65_000.0));
+        // The later reads are not answered.
+        assert_eq!(day_ago(10 * 60), Some(65_000.0));
+        assert_eq!(day_ago(60 * 60), None);
     }
 
     #[test]

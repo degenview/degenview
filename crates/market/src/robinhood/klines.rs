@@ -123,6 +123,12 @@ impl Windows {
             .flatten();
         fits.or(self.spans.last()).map(|(span, _)| *span)
     }
+
+    /// How far back the longest span reaches.
+    fn longest_ms(&self, base: Timeframe) -> Option<i64> {
+        let (_, rows) = self.spans.last()?;
+        Some(next_bucket_start_ms(base, 0) * i64::try_from(*rows).ok()?)
+    }
 }
 
 impl CandleSource for Robinhood {
@@ -152,6 +158,15 @@ impl Robinhood {
 impl KlineEndpoint for Robinhood {
     const SOURCE: DataSource = DataSource::Robinhood;
     const PAGING: Paging = PAGING;
+
+    /// The longest window is a known stretch of time, so rows that begin well inside it began with
+    /// the market. A twentieth of it is left for a window that runs a little short.
+    fn begins_market(&self, base: Timeframe, first_ms: i64) -> bool {
+        let Some(window_ms) = Windows::of(base).and_then(|windows| windows.longest_ms(base)) else {
+            return false;
+        };
+        first_ms > self.clock.now_ms() - window_ms + window_ms / 20
+    }
 
     fn page(
         &self,
@@ -365,6 +380,30 @@ mod tests {
             3,
             "what is at or after the cursor is not older"
         );
+    }
+
+    #[test]
+    fn a_market_listed_inside_one_month_shows_that_month() {
+        let rig = Rig::new();
+        let today = Rig::NOON - Rig::NOON.rem_euclid(DAY_MS);
+        // Rows from two days ago: the market is new, not cut off by the five year window.
+        rig.http.on(
+            "interval=day",
+            &rows(today - 2 * DAY_MS, DAY_MS, &[10.0, 20.0]),
+        );
+        rig.http.on(
+            "interval=minute",
+            &rows(today - MINUTE, MINUTE, &[29.0, 30.0]),
+        );
+        let candles = Robinhood::new(&rig.context())
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("BTC-USD"),
+                Timeframe::parse("1M").unwrap(),
+                500,
+            ))
+            .expect("candles");
+        let newest = candles.last().expect("the forming month");
+        assert_eq!(newest.close, 31.0);
     }
 
     #[test]

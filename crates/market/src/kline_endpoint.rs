@@ -28,6 +28,13 @@ pub(crate) trait KlineEndpoint {
         before: Option<i64>,
     ) -> Result<Vec<Kline>, ProviderError>;
 
+    /// For a rolling window: whether a candle of `base` opening at `first_ms` is the market's
+    /// first rather than the window's edge. An endpoint that cannot tell says no.
+    fn begins_market(&self, base: Timeframe, first_ms: i64) -> bool {
+        let _ = (base, first_ms);
+        false
+    }
+
     /// How many candles of `base` a request for those opening before `before_ms` may hold and
     /// stay within what the exchange reaches back to (it refuses a request that goes further
     /// back): none once the request would pass it. An answer that fills what is left is read as
@@ -76,7 +83,7 @@ fn latest<E: KlineEndpoint>(
         return page_back(endpoint, id, plan, 0, now_ms + 1, limit);
     }
     let rows = endpoint.page(id, plan.base(), requested, None)?;
-    Ok(match whole_from::<E>(&rows, 0) {
+    Ok(match whole_from(endpoint, plan.base(), &rows, 0) {
         Some(since) => plan.shape_since(rows, requested, since, limit),
         None => plan.shape(rows, requested, limit),
     })
@@ -123,16 +130,23 @@ fn page_back<E: KlineEndpoint>(
         }
         endpoint.page(id, base, wanted, Some(after))
     })?;
-    let since = whole_from::<E>(&candles, start_ms).unwrap_or(start_ms);
+    let since = whole_from(endpoint, base, &candles, start_ms).unwrap_or(start_ms);
     Ok(plan.shape_since(candles, requested, since, max))
 }
 
-/// For an exchange that keeps a rolling window, where what it answered is whole from: nothing says
-/// there were no candles before the first, so a fold that begins before it is a fragment.
-fn whole_from<E: KlineEndpoint>(candles: &[Kline], start_ms: i64) -> Option<i64> {
+/// For an exchange that keeps a rolling window, where what it answered is whole from: unless the
+/// endpoint knows the market began inside the window, nothing says there were no candles before the
+/// first, so a fold that begins before it is a fragment.
+fn whole_from<E: KlineEndpoint>(
+    endpoint: &E,
+    base: Timeframe,
+    candles: &[Kline],
+    start_ms: i64,
+) -> Option<i64> {
     (E::PAGING.history_start == HistoryStart::Rolling)
         .then(|| candles.first())
         .flatten()
+        .filter(|first| !endpoint.begins_market(base, first.open_time))
         .map(|first| first.open_time.max(start_ms))
 }
 
