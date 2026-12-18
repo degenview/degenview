@@ -107,9 +107,24 @@ fn folded_legend_keeps_every_pane_row() {
     let area = Rect::from_min_size(Pos2::ZERO, vec2(400.0, 200.0));
     let plan = Plan {
         stacks: vec![
-            Stack { pane: None, area, strip: false, rows: vec![] },
-            Stack { pane: Some(1), area, strip: false, rows: vec![] },
-            Stack { pane: Some(2), area, strip: true, rows: vec![] },
+            Stack {
+                pane: None,
+                area,
+                strip: false,
+                rows: vec![],
+            },
+            Stack {
+                pane: Some(1),
+                area,
+                strip: false,
+                rows: vec![],
+            },
+            Stack {
+                pane: Some(2),
+                area,
+                strip: true,
+                rows: vec![],
+            },
         ],
         collapsed: true,
     };
@@ -122,9 +137,24 @@ fn unfolded_legend_shows_all_stacks() {
     let area = Rect::from_min_size(Pos2::ZERO, vec2(400.0, 200.0));
     let plan = Plan {
         stacks: vec![
-            Stack { pane: None, area, strip: false, rows: vec![] },
-            Stack { pane: Some(1), area, strip: false, rows: vec![] },
-            Stack { pane: Some(2), area, strip: true, rows: vec![] },
+            Stack {
+                pane: None,
+                area,
+                strip: false,
+                rows: vec![],
+            },
+            Stack {
+                pane: Some(1),
+                area,
+                strip: false,
+                rows: vec![],
+            },
+            Stack {
+                pane: Some(2),
+                area,
+                strip: true,
+                rows: vec![],
+            },
         ],
         collapsed: false,
     };
