@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Pointing at a strategy's entry arrow or exit dot on a chart shows the trade as the Report's list of trades does: its number, side, size, prices, profit, when it opened and closed, and how many bars it was held.",
+      "de": "Wer im Chart auf den Einstiegspfeil oder Ausstiegspunkt einer Strategie zeigt, sieht den Trade wie in der Liste der Trades im Bericht: Nummer, Richtung, Größe, Preise, Gewinn, Eröffnung und Schließung sowie die Zahl der gehaltenen Balken.",
+      "es": "Al señalar en un gráfico la flecha de entrada o el punto de salida de una estrategia se muestra la operación como en la lista de operaciones del Informe: número, lado, tamaño, precios, beneficio, cuándo se abrió y se cerró y cuántas barras se mantuvo.",
+      "hi": "चार्ट पर किसी स्ट्रैटेजी के एंट्री तीर या एग्ज़िट बिंदु पर पॉइंटर ले जाने से ट्रेड वैसा ही दिखता है जैसा रिपोर्ट की ट्रेड सूची में: उसका नंबर, दिशा, आकार, कीमतें, लाभ, कब खुला और बंद हुआ, और कितने बार रखा गया।",
+      "pl": "Wskazanie na wykresie strzałki wejścia lub punktu wyjścia strategii pokazuje transakcję tak jak lista transakcji w raporcie: numer, stronę, wielkość, ceny, zysk, czas otwarcia i zamknięcia oraz liczbę trzymanych świec.",
+      "ru": "Наведение на графике на стрелку входа или точку выхода стратегии показывает сделку так же, как список сделок в отчёте: номер, направление, объём, цены, прибыль, время открытия и закрытия и число баров в позиции.",
+      "zh": "在图表上把鼠标停在策略的开仓箭头或平仓圆点上，会像报告的交易列表一样显示这笔交易：编号、方向、数量、价格、盈亏、开平仓时间和持有K线数。",
+      "zh-Hant": "在圖表上把滑鼠停在策略的開倉箭頭或平倉圓點上，會像報告的交易列表一樣顯示這筆交易：編號、方向、數量、價格、盈虧、開平倉時間和持有 K 線數。"
+    }
+  }
+]

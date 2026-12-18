@@ -27604,3 +27604,24 @@ msgstr "API-секрет"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 символа, из настроек API Bitvavo"
+
+msgid "Qty {quantity}"
+msgstr "Кол-во {quantity}"
+
+msgid "Double-click to show it on the chart"
+msgstr "Дважды щёлкните, чтобы показать её на графике"
+
+msgid "Long entry"
+msgstr "Вход в лонг"
+
+msgid "Short entry"
+msgstr "Вход в шорт"
+
+msgid "Long exit"
+msgstr "Выход из лонга"
+
+msgid "Short exit"
+msgstr "Выход из шорта"
+
+msgid "Still open"
+msgstr "Ещё открыта"

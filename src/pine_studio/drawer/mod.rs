@@ -644,8 +644,12 @@ fn coverage_text(coverage: Coverage) -> String {
 
 /// The Report tab: a toolbar with what the script reported, and under it the strategy's figures,
 /// equity curve, simulation and trades, and the alerts the script raised, as cards. Where the width
-/// allows, the trades stand beside the figures.
-pub(super) fn report(ui: &mut Ui, visual: Option<&VisualOutput>, coverage: Option<Coverage>) {
+/// allows, the trades stand beside the figures. Returns the entry time of a trade double-clicked.
+pub(super) fn report(
+    ui: &mut Ui,
+    visual: Option<&VisualOutput>,
+    coverage: Option<Coverage>,
+) -> Option<i64> {
     let strategy = visual.and_then(|v| v.strategy.as_ref());
     let alerts: &[AlertEvent] = visual.map_or(&[], |v| v.alerts.as_slice());
     chrome::toolbar(ui, |ui, width| {
@@ -674,8 +678,9 @@ pub(super) fn report(ui: &mut Ui, visual: Option<&VisualOutput>, coverage: Optio
     });
     if strategy.is_none() && alerts.is_empty() {
         intro::report(ui);
-        return;
+        return None;
     }
+    let mut opened = None;
     chrome::scroll(ui, "script-report-scroll", |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let Some(report) = strategy else {
@@ -697,15 +702,16 @@ pub(super) fn report(ui: &mut Ui, visual: Option<&VisualOutput>, coverage: Optio
                     figures::strategy(ui, report, covered.as_deref());
                     alerts_below(ui);
                 },
-                |ui| trades::trades_card(ui, report),
+                |ui| opened = trades::trades_card(ui, report),
             );
         } else {
             figures::strategy(ui, report, covered.as_deref());
             ui.add_space(chrome::SECTION);
-            trades::trades_card(ui, report);
+            opened = trades::trades_card(ui, report);
             alerts_below(ui);
         }
     });
+    opened
 }
 
 /// The alerts the script raised, newest first, with how many were live.

@@ -8,6 +8,7 @@ use crate::model::editor_theme::ThemeSelection;
 use crate::model::pine::bundled::BundledIndicator;
 use crate::model::pine::script::{ScriptId, ScriptType};
 use crate::service::work_queue;
+use crate::ui::Scrolled;
 use crate::ui::alert::pine_editor::{PineAlertEditorState, PineAlertMarket};
 use eframe::egui;
 use std::path::PathBuf;
@@ -44,6 +45,8 @@ pub(crate) enum Cmd {
     ToggleDrawer,
     /// Something chosen in the Logs tab.
     Logs(crate::ui::pine::logs_view::LogsAction),
+    /// Show the bar holding a time on the preview chart: a log's, or a trade's entry.
+    ScrollToBar(i64),
     /// A debugger command from the toolbar or the keyboard.
     Debug(degenview_pine::debug::DebugCommand),
     /// Something the debug panel asked for.
@@ -68,6 +71,23 @@ pub(crate) enum Cmd {
 }
 
 impl PineStudio {
+    /// Shows the preview chart on the bar holding `time_ms`, or says why it cannot.
+    pub(super) fn scroll_preview_to(&mut self, time_ms: i64) {
+        self.prefs.chart_visible = true;
+        match self.preview.scroll_to_time(time_ms) {
+            Scrolled::Done => {}
+            Scrolled::BeforeHistory => {
+                self.error = Some(
+                    tr!("That bar is older than the candles the preview chart has loaded.")
+                        .to_owned(),
+                )
+            }
+            Scrolled::NoBars => {
+                self.error = Some(tr!("The preview chart has no bars yet.").to_owned())
+            }
+        }
+    }
+
     pub(super) fn apply_cmds(&mut self, ctx: &egui::Context) {
         let cmds = std::mem::take(&mut self.cmds);
         for cmd in cmds {
@@ -190,6 +210,7 @@ impl PineStudio {
             }
             Cmd::ToggleDrawer => self.prefs.drawer_open = !self.prefs.drawer_open,
             Cmd::Logs(action) => self.apply_logs_action(action),
+            Cmd::ScrollToBar(time_ms) => self.scroll_preview_to(time_ms),
             Cmd::Debug(command) => self.debug_command(command, ctx),
             Cmd::DebugPanel(action) => self.debug_action(action, ctx),
             Cmd::Gutter(event) => self.debug_gutter(event),

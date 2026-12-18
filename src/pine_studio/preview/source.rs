@@ -155,8 +155,10 @@ impl PreviewState {
         self.card.set_pine_logging(PREVIEW_INSTANCE, enabled);
     }
 
-    /// Scrolls the preview chart to the bar holding `time_ms`.
+    /// Scrolls the preview chart to the bar holding `time_ms`, at the natural bar width with the
+    /// prices fitted to the bars around it, whatever zoom or price range the chart had.
     pub(in crate::pine_studio) fn scroll_to_time(&mut self, time_ms: i64) -> crate::ui::Scrolled {
+        self.card.reset_view_for_user();
         self.card.scroll_to_time(time_ms, &self.candles)
     }
 
