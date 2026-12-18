@@ -26262,3 +26262,7 @@ msgstr "टेक्स्ट फ़ाइल जोड़ें। उसकी
 #: src/ui/doji/engine.rs
 msgid "Answers from"
 msgstr "उत्तर किससे"
+
+#: src/ui/doji/transcript.rs
+msgid "Draw the trades from my CSV file on this chart"
+msgstr "मेरी CSV फ़ाइल के ट्रेड इस चार्ट पर बनाओ"

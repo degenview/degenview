@@ -102,7 +102,7 @@ fn attachments(ui: &mut Ui, host: &mut DojiHost) {
 }
 
 /// Asks the user for a file and attaches it.
-fn choose_file(host: &mut DojiHost) {
+pub(super) fn choose_file(host: &mut DojiHost) {
     if let Ok(Some(path)) = crate::service::system::file_dialog::choose_any(tr!("Attach a file")) {
         host.attach_path(&path);
     }

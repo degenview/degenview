@@ -26104,3 +26104,7 @@ msgstr "附加文字檔。其內容會傳送給模型。"
 #: src/ui/doji/engine.rs
 msgid "Answers from"
 msgstr "回答來源"
+
+#: src/ui/doji/transcript.rs
+msgid "Draw the trades from my CSV file on this chart"
+msgstr "把我的 CSV 檔案裡的交易畫到這個圖表上"

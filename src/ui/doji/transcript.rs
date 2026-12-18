@@ -43,17 +43,51 @@ pub(super) fn problem_text(problem: &Problem) -> String {
     }
 }
 
-fn examples(mode: Mode) -> [&'static str; 3] {
+/// Something to try on a fresh chat: a picture, the question it puts in the box, and whether that
+/// question is about a file, which is then asked for at once.
+#[derive(Clone, Copy)]
+struct Example {
+    icon: Icon,
+    text: &'static str,
+    wants_file: bool,
+}
+
+fn examples(mode: Mode) -> Vec<Example> {
+    let ask = |icon, text| Example {
+        icon,
+        text,
+        wants_file: false,
+    };
     match mode {
-        Mode::Ask => [
-            tr!("What is on my charts right now?"),
-            tr!("Compare the trend on all my open charts"),
-            tr!("Explain the Pine script on this chart"),
+        Mode::Ask => vec![
+            ask(Icon::BarChart, tr!("What is on my charts right now?")),
+            ask(
+                Icon::Compare,
+                tr!("Compare the trend on all my open charts"),
+            ),
+            ask(
+                Icon::AngleBrackets,
+                tr!("Explain the Pine script on this chart"),
+            ),
         ],
-        Mode::Act => [
-            tr!("Draw support and resistance on the focused chart"),
-            tr!("Write a Pine indicator that marks RSI divergences and add it to this chart"),
-            tr!("Alert me when this market closes above its 50-bar average"),
+        Mode::Act => vec![
+            ask(
+                Icon::Ruler,
+                tr!("Draw support and resistance on the focused chart"),
+            ),
+            ask(
+                Icon::AngleBrackets,
+                tr!("Write a Pine indicator that marks RSI divergences and add it to this chart"),
+            ),
+            ask(
+                Icon::Bell,
+                tr!("Alert me when this market closes above its 50-bar average"),
+            ),
+            Example {
+                icon: Icon::DocText,
+                text: tr!("Draw the trades from my CSV file on this chart"),
+                wants_file: true,
+            },
         ],
     }
 }
@@ -198,9 +232,12 @@ pub(super) fn show(
             });
         });
     }
-    if let Some(text) = draft_example {
-        *host.draft() = text.to_owned();
+    if let Some(example) = draft_example {
+        *host.draft() = example.text.to_owned();
         state.focus_box = true;
+        if example.wants_file {
+            super::composer::choose_file(host);
+        }
     }
 }
 
@@ -657,7 +694,7 @@ fn setup_card(ui: &mut Ui, problem: &str, settings: bool) -> bool {
 
 /// The empty chat: Doji's mark, a greeting, what it is for, and three things to try. Returns the
 /// one picked.
-fn empty_state(ui: &mut Ui, mode: Mode) -> Option<&'static str> {
+fn empty_state(ui: &mut Ui, mode: Mode) -> Option<Example> {
     ui.add_space(14.0);
     ui.vertical_centered(|ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
@@ -691,20 +728,12 @@ fn empty_state(ui: &mut Ui, mode: Mode) -> Option<&'static str> {
     ui.add_space(8.0);
     ui.spacing_mut().item_spacing.y = 6.0;
     let mut picked = None;
-    for (example, icon) in examples(mode).into_iter().zip(example_icons(mode)) {
-        if suggestion(ui, icon, example) {
+    for example in examples(mode) {
+        if suggestion(ui, example.icon, example.text) {
             picked = Some(example);
         }
     }
     picked
-}
-
-/// A picture for each of `examples`.
-fn example_icons(mode: Mode) -> [Icon; 3] {
-    match mode {
-        Mode::Ask => [Icon::BarChart, Icon::Compare, Icon::AngleBrackets],
-        Mode::Act => [Icon::Ruler, Icon::AngleBrackets, Icon::Bell],
-    }
 }
 
 fn suggestion(ui: &mut Ui, icon: Icon, text: &str) -> bool {

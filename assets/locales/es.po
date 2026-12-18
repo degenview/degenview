@@ -26172,3 +26172,7 @@ msgstr "Adjuntar un archivo de texto. Su contenido se envía al modelo."
 #: src/ui/doji/engine.rs
 msgid "Answers from"
 msgstr "Respuestas de"
+
+#: src/ui/doji/transcript.rs
+msgid "Draw the trades from my CSV file on this chart"
+msgstr "Dibuja en este gráfico las operaciones de mi archivo CSV"

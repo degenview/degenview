@@ -175,6 +175,7 @@ fn an_open_window_offers_the_modes_and_things_to_try() {
         "Ask",
         "Act",
         "Draw support and resistance on the focused chart",
+        "Draw the trades from my CSV file on this chart",
     ] {
         assert!(words.iter().any(|text| text == word), "{word}: {words:?}");
     }

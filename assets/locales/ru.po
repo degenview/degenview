@@ -27902,3 +27902,7 @@ msgstr "Прикрепить текстовый файл. Его содержи�
 #: src/ui/doji/engine.rs
 msgid "Answers from"
 msgstr "Ответы от"
+
+#: src/ui/doji/transcript.rs
+msgid "Draw the trades from my CSV file on this chart"
+msgstr "Нанеси на этот график сделки из моего CSV-файла"
