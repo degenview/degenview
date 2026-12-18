@@ -28,6 +28,9 @@ use eframe::egui::{
 };
 use placement::Handle;
 
+/// The smallest Doji's window of its own can be made.
+pub const MIN_WINDOW: [f32; 2] = [320.0, 360.0];
+
 /// The header's height: the strip the window is dragged by.
 const HEADER: f32 = 52.0;
 /// The width of the strip along an edge that resizes it, and the square at a corner.

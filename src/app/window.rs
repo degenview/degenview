@@ -494,7 +494,7 @@ impl DegenViewApp {
             egui::ViewportBuilder::default()
                 .with_title(tr!("Doji"))
                 .with_inner_size([420.0, 640.0])
-                .with_min_inner_size([320.0, 360.0]),
+                .with_min_inner_size(crate::ui::doji::MIN_WINDOW),
         );
         ctx.show_viewport_deferred(doji_viewport_id(), builder, move |ui, _class| {
             if ui.input(|input| input.viewport().close_requested()) {

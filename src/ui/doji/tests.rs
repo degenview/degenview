@@ -442,9 +442,11 @@ fn a_question_of_an_outside_client_is_not_asked_in_the_window() {
 #[test]
 fn a_question_of_an_outside_client_is_asked_in_dojis_own_window_while_it_is_in_front() {
     let mut f = fixture();
-    let screen = Screen::new(SCREEN);
+    // The smallest the window of its own can be made.
+    let size = egui::Vec2::from(MIN_WINDOW);
+    let screen = Screen::new(size);
     let open = [pending(8, false)];
-    let mut words = |focused: bool| {
+    let mut drawn = |focused: bool| {
         let mut last = None;
         for _ in 0..3 {
             let raw = egui::RawInput {
@@ -456,7 +458,7 @@ fn a_question_of_an_outside_client_is_asked_in_dojis_own_window_while_it_is_in_f
                     },
                 ))
                 .collect(),
-                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, SCREEN)),
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, size)),
                 ..Default::default()
             };
             let mut out = screen.ctx.run_ui(raw, |ui| {
@@ -466,11 +468,19 @@ fn a_question_of_an_outside_client_is_asked_in_dojis_own_window_while_it_is_in_f
             out.textures_delta.clear();
             last = Some(out);
         }
-        Screen::words(&last.expect("three frames ran"))
+        last.expect("three frames ran")
     };
-    let asks = |words: Vec<String>| words.iter().any(|text| text == "Allow Once");
-    assert!(!asks(words(false)));
-    assert!(asks(words(true)));
+    assert!(
+        !Screen::words(&drawn(false))
+            .iter()
+            .any(|text| text == "Allow Once")
+    );
+    let asked = drawn(true);
+    let window = Rect::from_min_size(egui::Pos2::ZERO, size);
+    for answer in ["Allow Once", "Deny"] {
+        let at = Screen::rect_of(&asked, answer).expect("the dialog offers both answers");
+        assert!(window.contains_rect(at), "{answer} at {at:?} in {window:?}");
+    }
 }
 
 #[test]
