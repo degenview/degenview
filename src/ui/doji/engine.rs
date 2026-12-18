@@ -59,7 +59,7 @@ pub(super) fn picker(ui: &mut Ui, host: &mut DojiHost) {
     // click reach past it.
     let (rect, _) = ui.allocate_exact_size(vec2(width, galley.size().y), Sense::hover());
     let pill = rect.expand2(vec2(6.0, 3.0));
-    let response = ui.interact(pill, ui.id().with("doji-engine"), sense);
+    let response = ui.interact(pill, ui.scope_id().with("doji-engine"), sense);
     let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&response));
     let lit = live && (response.hovered() || open);
     if lit {
