@@ -14,6 +14,8 @@ mod composer;
 mod engine;
 pub mod placement;
 mod transcript;
+pub(crate) use engine::claude_models;
+pub(crate) use transcript::problem_text;
 
 use crate::host::doji::DojiHost;
 use crate::mcp::confirm::PendingView;

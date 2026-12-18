@@ -88,11 +88,12 @@ Hidden on Flatpak and Windows. `ANTHROPIC_API_KEY` is removed from the child's e
 subscription is what answers. Doji never touches Claude Code's credentials.
 
 Settings ▸ AI Assistant has the same choice as a card, **Claude subscription** (`ui/settings/ai.rs`):
-a switch for the source, what was last found of Claude Code, **Check Claude Code**, which looks again
-at once (`service::doji::claude::refresh`) and says which version was found, where, and whether it is
-signed in, and **Get Claude Code** when there is none. The card is absent where Claude Code cannot be
-run, and the switch is off limits while a request runs. The Pine assistant is unaffected: it needs an
-API key.
+what was last found of Claude Code, a switch for Doji and one for the
+[Pine assistant](ai-assistant.md#claude-code-instead-of-a-key) (each chooses on its own),
+**Check Claude Code**, which looks again at once (`service::doji::claude::refresh`) and says which
+version was found, where, and whether it is signed in, and **Get Claude Code** when there is none. The
+card is absent where Claude Code cannot be run, and Doji's switch is off limits while its request
+runs.
 
 The process runs its own loop with all of its tools off (`Launch::args`: `--restricted`,
 `--tools ""`, `--strict-mcp-config`, `dontAsk`) and reaches Doji's tools over `mcp::tool_proxy`: a
@@ -107,7 +108,7 @@ The process is kept for the chat (`host/doji/claude.rs`: `Running`) so a follow-
 new chat, a different chat, a mode or model change, or a failed turn ends it, and the next one
 starts a new process that is told what was said (words only, not tool calls). Chats through Claude
 Code save their text, not their tool steps (the stream does not carry the arguments at the start).
-Whether a subscription may be used this way is Anthropic's to say: the card says so and API keys stay
+Whether a subscription may be used this way is Anthropic's to say; API keys stay
 equal. `cargo test -p degenview --lib mcp::tests::tool_proxy::live -- --ignored` runs the installed
 `claude` against the proxy.
 

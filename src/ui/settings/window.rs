@@ -1539,7 +1539,10 @@ mod tests {
         ] {
             let mut screen = Screen::new(WINDOW_SIZE - Vec2::new(SIDEBAR_WIDTH, 0.0));
             theme::apply(&screen.ctx, app_theme);
-            let prefs = AiPrefs::default();
+            let prefs = AiPrefs {
+                claude_code: name == "on",
+                ..AiPrefs::default()
+            };
             let mut state = ai::AiSettingsState::default();
             let input = AiSettingsInput {
                 prefs: &prefs,

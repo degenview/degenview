@@ -546,6 +546,24 @@ fn shoot_the_assistant(suffix: &str) {
                     repeat: false,
                     modifiers: egui::Modifiers::NONE,
                 }]);
+                // The same menu with Claude Code to choose, and chosen.
+                scene.rig.manager.ai.claude = Some(Arc::new(crate::host::doji::ClaudeLink {
+                    status: Box::new(|| crate::service::doji::claude::Status::Ready {
+                        path: "/usr/local/bin/claude".into(),
+                        version: (2, 1, 332),
+                    }),
+                    start: Box::new(|_| Err("a picture only".to_owned())),
+                }));
+                scene.rig.manager.cmds.push(Cmd::Ai(PanelAction::UseClaude));
+                scene.frames(3);
+                let chip = scene
+                    .screen
+                    .ctx
+                    .data(|data| data.get_temp::<egui::Rect>(egui::Id::unique("ai-model-chip")));
+                if let Some(chip) = chip {
+                    scene.click(chip.center());
+                    scene.save("model-menu-claude");
+                }
             }
         }
     }

@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// Calls to the model in one request. Each resends the whole conversation, so this bounds cost too.
 pub const MAX_ROUNDS: usize = 12;
 /// The same call, with the same arguments, this many times is a loop the model is not leaving.
-const MAX_REPEATS: usize = 3;
+pub const MAX_REPEATS: usize = 3;
 
 /// What the panel hears while a request runs.
 #[derive(Clone, Debug, Eq, PartialEq)]

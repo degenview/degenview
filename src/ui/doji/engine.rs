@@ -8,7 +8,7 @@ use crate::ui::{kit, theme};
 use eframe::egui::{self, Color32, Sense, Ui, vec2};
 
 /// The rows of the model menu: Claude Code's alias for it and its name.
-fn models() -> [(&'static str, &'static str); 4] {
+pub(crate) fn claude_models() -> [(&'static str, &'static str); 4] {
     [
         ("", tr!("Default model")),
         ("sonnet", tr!("Sonnet")),
@@ -24,7 +24,7 @@ fn label(host: &mut DojiHost) -> String {
         return host.engine_label();
     }
     let alias = host.claude_model().to_owned();
-    match models()
+    match claude_models()
         .into_iter()
         .find(|(known, _)| !known.is_empty() && *known == alias)
     {
@@ -104,7 +104,7 @@ pub(super) fn picker(ui: &mut Ui, host: &mut DojiHost) {
     let alias = host.claude_model().to_owned();
     let mut rows: Vec<&str> = sources.iter().map(|(_, label)| *label).collect();
     if claude {
-        rows.extend(models().iter().map(|(_, label)| *label));
+        rows.extend(claude_models().iter().map(|(_, label)| *label));
     }
     kit::fitted_menu(ui, &response, egui::RectAlign::BOTTOM_START, &rows, |ui| {
         kit::menu_heading(ui, tr!("Answers from"));
@@ -117,7 +117,7 @@ pub(super) fn picker(ui: &mut Ui, host: &mut DojiHost) {
         if claude {
             kit::menu_separator(ui);
             kit::menu_heading(ui, tr!("Model"));
-            for (known, name) in models() {
+            for (known, name) in claude_models() {
                 if kit::menu_item_marked(ui, Icon::Check, name, known == alias) {
                     host.set_claude_model(known);
                     ui.close();

@@ -24,7 +24,7 @@ pub(super) fn tool_label(name: &str) -> String {
 }
 
 /// What to say of a problem that stops a request.
-pub(super) fn problem_text(problem: &Problem) -> String {
+pub(crate) fn problem_text(problem: &Problem) -> String {
     match problem {
         Problem::Key(kind) => tr!(
             "Add your {provider} API key in Settings ▸ AI.",
@@ -35,7 +35,7 @@ pub(super) fn problem_text(problem: &Problem) -> String {
         Problem::ClaudeChecking => tr!("Looking for Claude Code…").to_owned(),
         Problem::ClaudeUnavailable => tr!("Claude Code cannot be used from this build.").to_owned(),
         Problem::ClaudeMissing => tr!("Claude Code was not found on this computer.").to_owned(),
-        Problem::ClaudeOld => tr!("Update Claude Code to use it with Doji.").to_owned(),
+        Problem::ClaudeOld => tr!("Update Claude Code to use it here.").to_owned(),
         Problem::ClaudeSignedOut => {
             tr!("Sign in to Claude Code: run `claude auth login`.").to_owned()
         }

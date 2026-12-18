@@ -26,11 +26,23 @@ where a key is saved), the model, the key, **Permissions** (Doji's "Ask before c
 switch, which is sealed MCP state and goes to the MCP host, not to `ai.prefs`: see
 [Doji](doji.md#ask-and-act)), the privacy note and "Clear saved conversations".
 
+## Claude Code instead of a key
+
+The assistant can answer through the user's own, signed-in Claude Code (`ai.prefs` `claudeCode`,
+`claudeModel`), chosen in the panel's model menu or with the **Pine assistant** switch of the Claude
+subscription card in Settings ▸ AI Assistant. Claude Code runs its own loop
+(`pine_studio/ai/claude.rs`) over the same [`ToolBox`](#tool-use) and draft, so a change is still a
+proposal and Ask still cannot write. It reaches the tools through the private loopback address Doji
+uses (`mcp::tool_proxy`, see [Doji](doji.md#claude-code-the-users-subscription)). The loop's limits
+hold: a submitted plan ends the request, as do a third identical call and more than `MAX_ROUNDS`
+calls. Each request starts its own process, told what was said so far.
+
 ## Why a user-supplied key
 
 - OpenAI and Anthropic API access is key-based. Neither offers "sign in and bill my account" OAuth
-  to a third-party desktop app, and consumer subscription logins (ChatGPT Plus, Claude Pro) are not
-  for third-party apps. Do not build on them.
+  to a third-party desktop app. DegenView never takes a subscription login or token: the only use of
+  a subscription is running the user's unmodified `claude` (above). Do not build on ChatGPT or
+  Claude logins of our own.
 - OpenRouter offers an OAuth PKCE flow that returns a key. That could be a later "one-click" option;
   it needs a loopback listener, which only the MCP server has today.
 - A hosted proxy would be the smoothest UX but means running a backend and billing. Out of scope.

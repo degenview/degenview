@@ -5,7 +5,6 @@
 //! mode and questions. What this adds is a way to start the process for a chat and to run a turn on
 //! it; the host keeps it between messages so a follow-up costs no start.
 
-use super::AssistantTools;
 use crate::mcp::tool_proxy::ToolProxy;
 use crate::service::doji::claude::{self, Chat, Status};
 use degenview_doji::agent::{Ended, ModelError, Progress, ToolHost};
@@ -17,7 +16,7 @@ use std::sync::atomic::AtomicBool;
 /// What the process is started with.
 pub struct StartRequest {
     pub path: PathBuf,
-    pub tools: Arc<dyn AssistantTools>,
+    pub tools: Arc<dyn ToolHost + Send + Sync>,
     pub system_prompt: String,
     pub model: String,
 }
@@ -47,8 +46,7 @@ impl Link {
         Self {
             status: Box::new(claude::status),
             start: Box::new(|request| {
-                let host: Arc<dyn ToolHost + Send + Sync> = request.tools;
-                let proxy = ToolProxy::start(host)?;
+                let proxy = ToolProxy::start(request.tools)?;
                 let dir = claude::scratch_dir()
                     .ok_or_else(|| "There is no folder to run Claude Code in.".to_owned())?;
                 let chat = Chat::start(&claude::Start {

@@ -28686,10 +28686,6 @@ msgid "Claude Code was not found on this computer."
 msgstr "Nie znaleziono Claude Code na tym komputerze."
 
 #: src/ui/doji/
-msgid "Update Claude Code to use it with Doji."
-msgstr "Zaktualizuj Claude Code, aby używać go z Doji."
-
-#: src/ui/doji/
 msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "Zaloguj się w Claude Code: uruchom `claude auth login`."
 
@@ -28821,10 +28817,6 @@ msgid "Use my Claude subscription"
 msgstr "Używaj mojej subskrypcji Claude"
 
 #: src/ui/settings/ai.rs
-msgid "Doji answers through Claude Code on this computer, signed in to your Claude Pro or Max plan. No API key needed."
-msgstr "Doji odpowiada przez Claude Code na tym komputerze, zalogowany na twój plan Claude Pro lub Max. Klucz API nie jest potrzebny."
-
-#: src/ui/settings/ai.rs
 msgid "Not signed in"
 msgstr "Niezalogowany"
 
@@ -28873,9 +28865,33 @@ msgid "Get Claude Code"
 msgstr "Pobierz Claude Code"
 
 #: src/ui/settings/ai.rs
-msgid "Your messages and what Doji reads go to Anthropic through Claude Code, under your own subscription. Anthropic has not formally said other apps may use it this way. The Pine assistant still needs an API key."
-msgstr "Twoje wiadomości i to, co czyta Doji, trafiają do Anthropic przez Claude Code w ramach twojej subskrypcji. Anthropic nie potwierdził formalnie, że inne aplikacje mogą tak z niego korzystać. Asystent Pine nadal wymaga klucza API."
-
-#: src/ui/settings/ai.rs
 msgid "Doji uses your Claude subscription. These still set up the Pine assistant."
 msgstr "Doji korzysta z twojej subskrypcji Claude. Te ustawienia nadal dotyczą asystenta Pine."
+
+#: src/ui/settings/ai.rs
+msgid "Answer through Claude Code on this computer, signed in to your Claude Pro or Max plan. No API key needed."
+msgstr "Odpowiedzi przez Claude Code na tym komputerze, zalogowany na twój plan Claude Pro lub Max. Klucz API nie jest potrzebny."
+
+#: src/ui/settings/ai.rs
+msgid "Your messages, your scripts and what Doji reads go to Anthropic through Claude Code, under your own subscription."
+msgstr "Twoje wiadomości, skrypty i to, co czyta Doji, trafiają do Anthropic przez Claude Code w ramach twojej subskrypcji."
+
+#: src/ui/settings/ai.rs
+msgid "Pine assistant"
+msgstr "Asystent Pine"
+
+#: src/ui/settings/ai.rs
+msgid "The Pine assistant uses your Claude subscription. These still set up Doji."
+msgstr "Asystent Pine korzysta z twojej subskrypcji Claude. Te ustawienia nadal dotyczą Doji."
+
+#: src/ui/settings/ai.rs
+msgid "Not needed while Doji and the Pine assistant use your Claude subscription."
+msgstr "Niepotrzebne, gdy Doji i asystent Pine korzystają z twojej subskrypcji Claude."
+
+#: src/pine_studio/ai/panel.rs
+msgid "The script is sent to Anthropic through Claude Code."
+msgstr "Skrypt jest wysyłany do Anthropic przez Claude Code."
+
+#: src/ui/doji/transcript.rs
+msgid "Update Claude Code to use it here."
+msgstr "Zaktualizuj Claude Code, aby używać go tutaj."

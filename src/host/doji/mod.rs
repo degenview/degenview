@@ -515,14 +515,7 @@ impl DojiHost {
     /// Whether a request could be made now, and if not why not.
     pub fn problem(&self) -> Option<Problem> {
         match (self.source, &self.claude) {
-            (Source::ClaudeCode, Some(link)) => match (link.status)() {
-                ClaudeStatus::Ready { .. } => None,
-                ClaudeStatus::Checking => Some(Problem::ClaudeChecking),
-                ClaudeStatus::Unavailable => Some(Problem::ClaudeUnavailable),
-                ClaudeStatus::Missing => Some(Problem::ClaudeMissing),
-                ClaudeStatus::TooOld(_) => Some(Problem::ClaudeOld),
-                ClaudeStatus::SignedOut => Some(Problem::ClaudeSignedOut),
-            },
+            (Source::ClaudeCode, Some(link)) => claude_problem(&(link.status)()),
             _ => (self.check_setup)(),
         }
     }
@@ -796,6 +789,18 @@ impl DojiHost {
     }
 }
 
+/// What keeps Claude Code from answering, if anything does.
+pub fn claude_problem(status: &ClaudeStatus) -> Option<Problem> {
+    match status {
+        ClaudeStatus::Ready { .. } => None,
+        ClaudeStatus::Checking => Some(Problem::ClaudeChecking),
+        ClaudeStatus::Unavailable => Some(Problem::ClaudeUnavailable),
+        ClaudeStatus::Missing => Some(Problem::ClaudeMissing),
+        ClaudeStatus::TooOld(_) => Some(Problem::ClaudeOld),
+        ClaudeStatus::SignedOut => Some(Problem::ClaudeSignedOut),
+    }
+}
+
 impl Problem {
     /// Whether Settings is where it is fixed.
     pub fn is_in_settings(&self) -> bool {
@@ -812,7 +817,7 @@ impl Problem {
             Self::ClaudeChecking => "Looking for Claude Code…".to_owned(),
             Self::ClaudeUnavailable => "Claude Code cannot be used from this build.".to_owned(),
             Self::ClaudeMissing => "Claude Code was not found on this Mac.".to_owned(),
-            Self::ClaudeOld => "Update Claude Code to use it with Doji.".to_owned(),
+            Self::ClaudeOld => "Update Claude Code to use it here.".to_owned(),
             Self::ClaudeSignedOut => "Sign in to Claude Code: run `claude auth login`.".to_owned(),
             Self::Other(text) => text.clone(),
         }

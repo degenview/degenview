@@ -22908,10 +22908,6 @@ msgstr ""
 msgid "Update"
 msgstr ""
 
-#: src/ui/doji/transcript.rs
-msgid "Update Claude Code to use it with Doji."
-msgstr ""
-
 #: src/model/chart/object_tree/mod.rs
 msgid "Update DegenView to see it"
 msgstr ""
@@ -28181,10 +28177,6 @@ msgid "Use my Claude subscription"
 msgstr ""
 
 #: src/ui/settings/ai.rs
-msgid "Doji answers through Claude Code on this computer, signed in to your Claude Pro or Max plan. No API key needed."
-msgstr ""
-
-#: src/ui/settings/ai.rs
 msgid "Not signed in"
 msgstr ""
 
@@ -28233,9 +28225,33 @@ msgid "Get Claude Code"
 msgstr ""
 
 #: src/ui/settings/ai.rs
-msgid "Your messages and what Doji reads go to Anthropic through Claude Code, under your own subscription. Anthropic has not formally said other apps may use it this way. The Pine assistant still needs an API key."
+msgid "Doji uses your Claude subscription. These still set up the Pine assistant."
 msgstr ""
 
 #: src/ui/settings/ai.rs
-msgid "Doji uses your Claude subscription. These still set up the Pine assistant."
+msgid "Answer through Claude Code on this computer, signed in to your Claude Pro or Max plan. No API key needed."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Your messages, your scripts and what Doji reads go to Anthropic through Claude Code, under your own subscription."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Pine assistant"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "The Pine assistant uses your Claude subscription. These still set up Doji."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Not needed while Doji and the Pine assistant use your Claude subscription."
+msgstr ""
+
+#: src/pine_studio/ai/panel.rs
+msgid "The script is sent to Anthropic through Claude Code."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Update Claude Code to use it here."
 msgstr ""

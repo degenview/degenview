@@ -7,6 +7,7 @@
 //! accepts or discards, and accepting goes through the editor as one undo step.
 
 pub(in crate::pine_studio) mod agent;
+pub(in crate::pine_studio) mod claude;
 #[cfg(test)]
 pub(in crate::pine_studio) mod gallery;
 pub mod history;
@@ -23,6 +24,7 @@ pub(in crate::pine_studio) mod studio_tests;
 pub(in crate::pine_studio) mod tools;
 
 use super::editor::diff::DiffSnapshot;
+use crate::host::doji::ClaudeLink;
 use crate::i18n::{tr, tr_n};
 use crate::model::pine::script::ScriptId;
 use crate::service::llm::prefs::AiPrefs;
@@ -189,6 +191,8 @@ pub struct Assistant {
     pub focus_input: bool,
     /// The transcript scrolls to its end on the next frame (a request started or ended).
     pub scroll_to_end: bool,
+    /// How Claude Code is reached; `None` where it is not offered (tests that do not set it up).
+    pub claude: Option<Arc<ClaudeLink>>,
     /// The provider and model, read from the store while the panel is open.
     pub prefs: AiPrefs,
     pub prefs_loaded_at: Option<Instant>,
@@ -324,6 +328,21 @@ impl Assistant {
         self.start_agent(provider, request, None, typed, base, mode, wake);
     }
 
+    /// Starts a request answered by the user's Claude Code.
+    pub fn start_claude(
+        &mut self,
+        request: claude::Request,
+        typed: String,
+        base: String,
+        mode: Mode,
+        wake: Arc<dyn Fn() + Send + Sync>,
+    ) {
+        let draft = Some(request.tools.draft().clone());
+        self.launch(draft, typed, base, mode, wake, move |cancel, emit| {
+            claude::run(request, cancel, emit)
+        });
+    }
+
     /// Starts a request that may call tools (`setup`), or an ordinary one (`None`).
     #[allow(clippy::too_many_arguments)]
     pub fn start_agent(
@@ -336,16 +355,33 @@ impl Assistant {
         mode: Mode,
         wake: Arc<dyn Fn() + Send + Sync>,
     ) {
+        let draft = setup.as_ref().map(|setup| setup.tools.draft().clone());
+        self.launch(draft, typed, base, mode, wake, move |cancel, emit| {
+            agent::run(&*provider, request, setup.as_ref(), cancel, emit)
+        });
+    }
+
+    /// Runs `work` on the request's thread and takes over the panel's state for it.
+    fn launch(
+        &mut self,
+        draft: Option<Draft>,
+        typed: String,
+        base: String,
+        mode: Mode,
+        wake: Arc<dyn Fn() + Send + Sync>,
+        work: impl FnOnce(&AtomicBool, &mut dyn FnMut(Progress)) -> Result<Ended, LlmError>
+        + Send
+        + 'static,
+    ) {
         let (sender, rx) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let flag = cancel.clone();
-        let draft = setup.as_ref().map(|setup| setup.tools.draft().clone());
         let spawned = std::thread::Builder::new()
             .name("ai-assistant".to_owned())
             .spawn(move || {
                 let progress = sender.clone();
                 let progress_wake = wake.clone();
-                let result = agent::run(&*provider, request, setup.as_ref(), &flag, &mut |piece| {
+                let result = work(&flag, &mut |piece| {
                     let _ = progress.send(Event::Progress(piece));
                     progress_wake();
                 });

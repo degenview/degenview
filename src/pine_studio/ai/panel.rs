@@ -9,6 +9,7 @@ use super::{Assistant, Entry, Notice, Proposal, ToolStep};
 use crate::i18n::{tr, tr_c, tr_n};
 use crate::pine_studio::editor::diff_view;
 use crate::service::llm::ProviderKind;
+use crate::ui::doji::claude_models;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::bar;
 use crate::ui::kit::error_notice::{self, ErrorEvent, ErrorNotice};
@@ -68,6 +69,12 @@ pub struct Setup {
     /// Each provider, and whether it can be used now (it has a key, or needs none).
     pub providers: Vec<(ProviderKind, bool)>,
     pub current: ProviderKind,
+    /// Claude Code answers, not the provider.
+    pub claude: bool,
+    /// Claude Code can be chosen here.
+    pub claude_offered: bool,
+    /// Claude Code is still being looked for.
+    pub checking: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -95,6 +102,8 @@ pub enum PanelAction {
     LoadModels,
     SetModel(String),
     SetProvider(ProviderKind),
+    /// Answer through the user's Claude Code from now on.
+    UseClaude,
     /// Ask the last message again.
     Retry,
     /// Put the last message back in the box to change it.
@@ -117,6 +126,10 @@ pub fn panel_button<A, M>(panel_open: bool, on_click: A) -> bar::Button<A, M> {
 
 pub fn show(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, script_name: &str) -> Vec<PanelAction> {
     let mut actions = Vec::new();
+    if setup.checking {
+        // The look at Claude Code runs on a thread that cannot wake the window: ask again soon.
+        ui.ctx().request_repaint_after(Duration::from_millis(250));
+    }
     let full = ui.available_rect_before_wrap();
     ui.allocate_rect(full, Sense::hover());
     ui.painter().rect_filled(full, 0.0, theme::background());
@@ -244,7 +257,7 @@ fn model_menu(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, actions: &mut Vec<
     kit::menu_heading(ui, tr!("Provider"));
     for (kind, ready) in &setup.providers {
         let mut row = kit::MenuRow::new(kind.title());
-        row.current = *kind == setup.current;
+        row.current = !setup.claude && *kind == setup.current;
         row.reserve_icon = false;
         row.shortcut = (!ready).then_some(tr!("needs a key"));
         if kit::menu_row(ui, row).clicked() {
@@ -256,8 +269,29 @@ fn model_menu(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, actions: &mut Vec<
             ui.close();
         }
     }
+    if setup.claude_offered {
+        let mut row = kit::MenuRow::new(tr!("Claude Code"));
+        row.current = setup.claude;
+        row.reserve_icon = false;
+        if kit::menu_row(ui, row).clicked() {
+            actions.push(PanelAction::UseClaude);
+            ui.close();
+        }
+    }
     kit::menu_separator(ui);
     kit::menu_heading(ui, tr!("Model"));
+    if setup.claude {
+        for (alias, name) in claude_models() {
+            let mut row = kit::MenuRow::new(name);
+            row.current = name == setup.model;
+            row.reserve_icon = false;
+            if kit::menu_row(ui, row).clicked() {
+                actions.push(PanelAction::SetModel(alias.to_owned()));
+                ui.close();
+            }
+        }
+        return;
+    }
     egui::Frame::new()
         .inner_margin(Margin::symmetric(MENU_INSET as i8, 4))
         .show(ui, |ui| {
@@ -367,7 +401,7 @@ fn transcript(
             ui.spacing_mut().item_spacing.y = 10.0;
             ui.add_space(8.0);
             if let Some(problem) = &setup.problem
-                && setup_card(ui, problem)
+                && setup_card(ui, problem, setup.claude)
             {
                 actions.push(PanelAction::OpenSettings);
             }
@@ -436,7 +470,7 @@ fn transcript(
     ui.data_mut(|data| data.insert_temp(Id::unique("ai-transcript-at-end"), at_end));
 }
 /// What to do before the first request, with the button under the text so it never crowds it.
-fn setup_card(ui: &mut Ui, problem: &str) -> bool {
+fn setup_card(ui: &mut Ui, problem: &str, claude: bool) -> bool {
     let mut clicked = false;
     egui::Frame::new()
         .fill(theme::with_alpha(kit::ACCENT, 0.08))
@@ -458,10 +492,14 @@ fn setup_card(ui: &mut Ui, problem: &str) -> bool {
             });
             ui.add(
                 egui::Label::new(kit::text(
-                    tr!(
-                        "{stored} The script is sent to the provider you pick.",
-                        stored = crate::platform::key_stays_stored()
-                    ),
+                    if claude {
+                        tr!("The script is sent to Anthropic through Claude Code.").to_owned()
+                    } else {
+                        tr!(
+                            "{stored} The script is sent to the provider you pick.",
+                            stored = crate::platform::key_stays_stored()
+                        )
+                    },
                     kit::size::CAPTION + 0.5,
                     kit::REGULAR,
                     theme::text_secondary(),
