@@ -97,12 +97,17 @@ impl Screen {
             .collect()
     }
 
-    /// Where the first text reading `word` was painted.
-    pub(crate) fn position_of(output: &egui::FullOutput, word: &str) -> Option<egui::Pos2> {
+    /// Where the first text reading `word` was painted, and how much room it takes.
+    pub(crate) fn rect_of(output: &egui::FullOutput, word: &str) -> Option<egui::Rect> {
         painted_texts(output)
             .into_iter()
             .find(|text| text.galley.text() == word)
-            .map(|text| text.pos)
+            .map(|text| egui::Rect::from_min_size(text.pos, text.galley.size()))
+    }
+
+    /// Where the first text reading `word` was painted.
+    pub(crate) fn position_of(output: &egui::FullOutput, word: &str) -> Option<egui::Pos2> {
+        Self::rect_of(output, word).map(|rect| rect.min)
     }
 
     /// Writes `output` (a frame this screen ran) as `name`.png in the gallery folder.

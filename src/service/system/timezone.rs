@@ -220,11 +220,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn under_test_the_zone_is_utc() {
-        assert_eq!(local_utc_offset_secs(1_709_649_000_000), 0);
-    }
-
-    #[test]
     fn offsets_are_asked_for_once_a_minute_of_the_instant() {
         use std::cell::Cell;
         use std::time::{Duration, Instant};

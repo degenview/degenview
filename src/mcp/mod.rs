@@ -5,14 +5,16 @@
 //! issued in Settings. Tools never touch app state directly: they queue commands
 //! through [`bridge`] and the app thread executes them.
 //!
-//! This is the one place with an async runtime. The server owns a single thread running a
-//! current-thread tokio runtime; the rest of the app stays on threads and channels.
+//! The app's two local servers, this one and the push API ([`crate::ingest`]), are the only places
+//! with an async runtime: each owns a single thread running a current-thread tokio runtime. The
+//! rest of the app stays on threads and channels.
 
 pub mod alert;
 pub mod audit;
 pub mod bridge;
 pub mod chart;
 pub mod confirm;
+pub mod data;
 pub mod fundamentals;
 pub mod indicator;
 pub mod market;
@@ -30,6 +32,7 @@ pub mod types;
 #[cfg(test)]
 mod tests;
 
+use crate::i18n::tr;
 use crate::mcp::bridge::BridgeClient;
 use crate::mcp::state::{McpShared, McpStatus};
 use crate::mcp::transport::tls::TlsIdentity;
@@ -81,21 +84,26 @@ impl Listen {
             match BindMode::interface(ip) {
                 Ok(BindMode::Interface(_)) => {}
                 Ok(BindMode::Loopback) => {
-                    return Err(format!("{ip} is this machine's own address: use loopback"));
+                    return Err(tr!(
+                        "{ip} is this machine's own address: use loopback",
+                        ip = ip
+                    ));
                 }
-                Err(error) => return Err(error.to_string()),
+                Err(error) => return Err(error.message()),
             }
         }
         match (&self.bind, &self.tls) {
             (BindMode::Loopback, _) => Ok(()),
             (BindMode::Interface(_), None) => Err(
-                "Listening on a network interface needs a TLS certificate; refusing to serve \
-                 bearer tokens over plain HTTP"
-                    .into(),
+                tr!(
+                    "Listening on a network interface needs a TLS certificate; refusing to serve bearer tokens over plain HTTP"
+                )
+                .into(),
             ),
-            (BindMode::Interface(ip), Some(tls)) if tls.address() != *ip => Err(format!(
-                "The TLS certificate was made for {}, not {ip}",
-                tls.address()
+            (BindMode::Interface(ip), Some(tls)) if tls.address() != *ip => Err(tr!(
+                "The TLS certificate was made for {made_for}, not {ip}",
+                made_for = tls.address(),
+                ip = ip
             )),
             (BindMode::Interface(_), Some(_)) => Ok(()),
         }
@@ -137,9 +145,13 @@ impl McpServer {
         let listener =
             TcpListener::bind(SocketAddr::new(listen.bind.address(), port)).map_err(|error| {
                 let message = if error.kind() == std::io::ErrorKind::AddrInUse {
-                    format!("Port {port} is already in use")
+                    tr!("Port {port} is already in use", port = port)
                 } else {
-                    format!("Could not listen on port {port}: {error}")
+                    tr!(
+                        "Could not listen on port {port}: {error}",
+                        port = port,
+                        error = error
+                    )
                 };
                 shared.set_status(McpStatus::Failed(message.clone()));
                 message
@@ -150,16 +162,24 @@ impl McpServer {
         };
         let port = listener
             .local_addr()
-            .map_err(|error| fail(format!("Could not read the listening address: {error}")))?
+            .map_err(|error| {
+                fail(tr!(
+                    "Could not read the listening address: {error}",
+                    error = error
+                ))
+            })?
             .port();
         // After the bind: with port 0 the system has just chosen it.
         let serving = Serving {
             allowed_hosts: listen.bind.allowed_hosts(port),
             tls: acceptor,
         };
-        listener
-            .set_nonblocking(true)
-            .map_err(|error| fail(format!("Could not configure the listener: {error}")))?;
+        listener.set_nonblocking(true).map_err(|error| {
+            fail(tr!(
+                "Could not configure the listener: {error}",
+                error = error
+            ))
+        })?;
 
         let cancel = CancellationToken::new();
         // The server thread reports once the runtime owns the listener (or why it never will).
@@ -185,11 +205,16 @@ impl McpServer {
                     // A panic is a failure, not a silent end; stopping on purpose is not.
                     if outcome.is_err() && !cancel.is_cancelled() {
                         shared.set_status(McpStatus::Failed(
-                            "The MCP server stopped unexpectedly".into(),
+                            tr!("The MCP server stopped unexpectedly").into(),
                         ));
                     }
                 })
-                .map_err(|error| fail(format!("Could not start the server thread: {error}")))?
+                .map_err(|error| {
+                    fail(tr!(
+                        "Could not start the server thread: {error}",
+                        error = error
+                    ))
+                })?
         };
         match started.recv_timeout(STARTUP_TIMEOUT) {
             Ok(Ok(())) => {}
@@ -201,7 +226,7 @@ impl McpServer {
                 // Timed out, or the thread ended before it could answer.
                 cancel.cancel();
                 let _ = thread.join();
-                return Err(fail("The MCP server did not start".into()));
+                return Err(fail(tr!("The MCP server did not start").into()));
             }
         }
         Ok(Self {
@@ -254,7 +279,10 @@ fn run(
     {
         Ok(runtime) => runtime,
         Err(error) => {
-            let _ = ready.send(Err(format!("Could not start the runtime: {error}")));
+            let _ = ready.send(Err(tr!(
+                "Could not start the runtime: {error}",
+                error = error
+            )));
             return;
         }
     };
@@ -285,7 +313,7 @@ fn run(
         )
         .await;
         if !cancel.is_cancelled() {
-            shared.set_status(McpStatus::Failed("Server stopped".into()));
+            shared.set_status(McpStatus::Failed(tr!("Server stopped").into()));
         }
     });
     // Do not wait on anything still parked in a connection: the port is already closed.

@@ -7,6 +7,8 @@ use super::credentials::Credentials;
 use super::diagnostics::Diagnostics;
 use super::http::Http;
 use super::ledger::RequestLedger;
+use super::legs::Legs;
+use super::series::SeriesLibrary;
 use crate::catalog::registry::Registry;
 use std::sync::Arc;
 
@@ -24,4 +26,8 @@ pub struct MarketContext {
     pub diagnostics: Arc<dyn Diagnostics>,
     /// The catalogs built from this context, which forget their lists when the cache is cleared.
     pub catalogs: Arc<Registry>,
+    /// Other venues' candles, for the formulas made of them.
+    pub legs: Arc<dyn Legs>,
+    /// The user's own series.
+    pub series: Arc<dyn SeriesLibrary>,
 }

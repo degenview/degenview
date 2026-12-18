@@ -8,9 +8,10 @@
 use crate::mcp::bridge::{McpError, McpReply, REQUEST_TIMEOUT};
 use crate::mcp::chart::control::parse_timeframe;
 use crate::mcp::market::{
-    MAX_EDIT_MARKETS, MAX_ENTRY_PAGE, MAX_QUOTE_MARKETS, QuoteInfo, QuotesResult,
-    SearchSourceError, SymbolSearchResult, WatchlistChangeResult, WatchlistCommand,
-    WatchlistDetail, WatchlistsResult, quote_info, source_id, symbol_hit,
+    DEFAULT_FEAR_GREED_DAYS, FearGreedResult, MAX_EDIT_MARKETS, MAX_ENTRY_PAGE,
+    MAX_FEAR_GREED_DAYS, MAX_QUOTE_MARKETS, QuoteInfo, QuotesResult, SearchSourceError,
+    SymbolSearchResult, WatchlistChangeResult, WatchlistCommand, WatchlistDetail, WatchlistsResult,
+    quote_info, source_id, symbol_hit,
 };
 use crate::mcp::state::ClientIdentity;
 use crate::mcp::tools::{
@@ -35,6 +36,7 @@ use std::time::{Duration, Instant};
 pub const SEARCH_SYMBOLS: &str = "degenview_search_symbols";
 pub const GET_QUOTES: &str = "degenview_get_quotes";
 pub const GET_MARKET_CANDLES: &str = "degenview_get_market_candles";
+pub const GET_FEAR_GREED: &str = "degenview_get_fear_greed";
 pub const LIST_WATCHLISTS: &str = "degenview_list_watchlists";
 pub const GET_WATCHLIST: &str = "degenview_get_watchlist";
 pub const CREATE_WATCHLIST: &str = "degenview_create_watchlist";
@@ -55,7 +57,7 @@ const QUOTE_POLL: Duration = Duration::from_millis(100);
 const DEFAULT_ENTRY_PAGE: usize = 100;
 
 /// Providers searched when the caller names none: every one a market can be charted from.
-const ALL_SOURCES: [McpSource; 18] = [
+const ALL_SOURCES: [McpSource; 20] = [
     McpSource::Binance,
     McpSource::Coinbase,
     McpSource::Okx,
@@ -73,6 +75,8 @@ const ALL_SOURCES: [McpSource; 18] = [
     McpSource::Yahoo,
     McpSource::Oanda,
     McpSource::Biquote,
+    McpSource::Vci,
+    McpSource::Moex,
     McpSource::Cryptocap,
 ];
 
@@ -84,8 +88,8 @@ pub struct MarketRef {
     /// The provider's own symbol, as `degenview_search_symbols` returns it: `BTCUSDT` (binance;
     /// `BTCUSDT.P` is its USDⓈ-M perpetual, which has no 1s candles),
     /// `BTC-USD` (coinbase), `BTC-USDT` (okx), `BTC/USD` (kraken), `BTCUSDT` (bybit; `BTCUSDT.P` is its linear perpetual, `BTCUSD.P` its inverse one), `BTCUSDT` (bitget; `BTCUSDT.P` is its USDT perpetual), `BTC_USDT` (gateio), `BTCUSDT` (mexc), `BTC-EUR` (bitvavo), `BTCUSD` (bitstamp), `bitcoin` (coingecko), `chain/address` (dexscreener), `AAPL`
-    /// (alpaca), `TOTAL` or `BTC.D` (cryptocap).
-    #[schemars(length(min = 1, max = 128))]
+    /// (alpaca), `FPT` or `VNINDEX` (vci), `TOTAL` or `BTC.D` (cryptocap).
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
 }
 
@@ -95,7 +99,7 @@ pub struct SearchSymbolsParams {
     /// What to look for: a ticker, a name or part of one (`btc`, `apple`).
     #[schemars(length(min = 1, max = 64))]
     pub query: String,
-    /// Providers to search. Default: all of them. Alpaca (US stocks) needs API keys in Settings.
+    /// Providers to search. Default: all of them. Alpaca (US stocks) needs a sign-in or API keys in Settings.
     #[schemars(length(min = 1, max = 5))]
     pub sources: Option<Vec<McpSource>>,
     /// Most results per provider, 1 to 25. Default 10.
@@ -120,7 +124,7 @@ pub struct MarketCandlesParams {
     /// The market data provider.
     pub source: McpSource,
     /// The provider's own symbol, as `degenview_search_symbols` returns it.
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
     /// The bar length: a count and a unit (s seconds, m minutes, h hours, D days, W weeks, M months, or 1Y),
     /// for example 15m, 4h, 1D, 2W, 3M.
@@ -133,6 +137,15 @@ pub struct MarketCandlesParams {
 
 /// Longest a provider fetch is waited for.
 const CANDLE_DEADLINE: Duration = Duration::from_secs(30);
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FearGreedParams {
+    /// Days of daily readings to return, 0 to 365. Default 30. 0 returns the current reading
+    /// and its comparisons only.
+    #[schemars(range(min = 0, max = 365))]
+    pub days: Option<u32>,
+}
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -180,7 +193,7 @@ pub struct AddMarket {
     /// The market data provider.
     pub source: McpSource,
     /// The provider's own symbol, as `degenview_search_symbols` returns it.
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
     /// The section to put it in: its id (a section entry's `entry_id`) or its title (case ignored), including
     /// one made by `add_sections` in the same call. Omit for the end of the list.
@@ -193,7 +206,7 @@ pub struct AddMarket {
 #[serde(deny_unknown_fields)]
 pub struct MoveMarket {
     pub source: McpSource,
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
     /// The section to move it to (its id or title). Omit to move it to the top of the
     /// list, ahead of every section.
@@ -466,7 +479,7 @@ fn search_all(
                     if data == DataSource::Alpaca && !alpaca_ready {
                         return (
                             source,
-                            Err("Alpaca needs API credentials: add them in DegenView Settings > API Keys"
+                            Err("Alpaca needs a login: connect it in DegenView Settings > Alpaca"
                                 .to_owned()),
                         );
                     }
@@ -501,7 +514,7 @@ fn search_all(
 impl DegenViewMcp {
     #[tool(
         name = "degenview_search_symbols",
-        description = "Search the market data providers for symbols by ticker or name. Returns, per hit, the `source` and `symbol` to pass to degenview_add_chart, degenview_get_quotes, degenview_create_price_alert and the watchlist tools, plus how the app labels it. Searches Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko, DEXScreener, Yahoo Finance stocks, indices, futures and currency pairs, biquote (currencies, metals, indices, shares and coins; indicative prices), the crypto market caps (source `cryptocap`: `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D`, `USDT.D`; CoinMarketCap's unofficial website data) and (with API keys) Alpaca stocks and Oanda forex side by side. Binance, Bybit and Bitget hits ending in `.P` (`BTCUSDT.P`) are perpetual futures, priced apart from the spot pair: linear (USDⓈ-M on Binance, USDT-margined on Bitget), except Bybit's `USD` ones (`BTCUSD.P`), which are inverse (coin-margined, volume in USD). Hyperliquid names are case-sensitive, as it lists them: perpetuals `BTC`, `kPEPE` and, on dexes others deploy, `xyz:SP500` (S&P 500); spot pairs `PURR/USDC` or numbered like `@107`; a provider that fails is reported in `source_errors` while the others still answer. Hits only prove the provider lists the market; ask degenview_get_quotes for a price.",
+        description = "Search the market data providers for symbols by ticker or name. Returns, per hit, the `source` and `symbol` to pass to degenview_add_chart, degenview_get_quotes, degenview_create_price_alert and the watchlist tools, plus how the app labels it. Searches Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko, DEXScreener, Yahoo Finance stocks, indices, futures and currency pairs, biquote (currencies, metals, indices, shares and coins; indicative prices), the crypto market caps (source `cryptocap`: `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D`, `USDT.D`; CoinMarketCap's unofficial website data) and (once connected) Alpaca stocks and Oanda forex side by side. Binance, Bybit and Bitget hits ending in `.P` (`BTCUSDT.P`) are perpetual futures, priced apart from the spot pair: linear (USDⓈ-M on Binance, USDT-margined on Bitget), except Bybit's `USD` ones (`BTCUSD.P`), which are inverse (coin-margined, volume in USD). Hyperliquid names are case-sensitive, as it lists them: perpetuals `BTC`, `kPEPE` and, on dexes others deploy, `xyz:SP500` (S&P 500); spot pairs `PURR/USDC` or numbered like `@107`; a provider that fails is reported in `source_errors` while the others still answer. Hits only prove the provider lists the market; ask degenview_get_quotes for a price.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -524,7 +537,14 @@ impl DegenViewMcp {
             )));
         }
         let mut sources: Vec<McpSource> = Vec::new();
-        let asked = params.sources.unwrap_or_else(|| ALL_SOURCES.to_vec());
+        // Naming no source searches the user's own data too, if the client may read it.
+        let asked = params.sources.unwrap_or_else(|| {
+            let mut all = ALL_SOURCES.to_vec();
+            if self.shared.allows(&client.id, Permission::DataSourcesRead) {
+                all.push(McpSource::Custom);
+            }
+            all
+        });
         if asked.is_empty() {
             return Err(invalid(
                 "sources is empty: name at least one provider or omit it",
@@ -563,6 +583,9 @@ impl DegenViewMcp {
             return Err(failure(&McpError::PermissionDenied(
                 "This credential no longer has the required permission".into(),
             )));
+        }
+        if sources.contains(&McpSource::Custom) {
+            self.still_allowed(&client, Permission::DataSourcesRead)?;
         }
 
         let (mut results, mut source_errors, mut truncated) = (Vec::new(), Vec::new(), false);
@@ -650,7 +673,7 @@ impl DegenViewMcp {
             .instrument;
         if source == DataSource::Alpaca && !alpaca_configured().await {
             return Err(failure(&McpError::Unsupported(
-                "Alpaca needs API credentials: add them in DegenView Settings > API Keys".into(),
+                "Alpaca needs a login: connect it in DegenView Settings > Alpaca".into(),
             )));
         }
         if source == DataSource::Oanda && !oanda_configured().await {
@@ -669,7 +692,8 @@ impl DegenViewMcp {
             let symbol = instrument.symbol.clone();
             // The chart's own lane for that provider, so a slow or rate-limited one queues here
             // exactly as it does for a chart.
-            crate::service::work_queue::submit_for(source, move || {
+            let asked = symbol.clone();
+            crate::service::work_queue::submit_for_market(source, &asked, move || {
                 let _permit = permit;
                 let _ = sender.send(fetch(source, &symbol, timeframe, limit as u32));
             });
@@ -692,6 +716,9 @@ impl DegenViewMcp {
             Err(_) => return Err(failure(&McpError::Timeout)),
         };
         self.still_allowed(&client, Permission::MarketsRead)?;
+        if source.reads_own_data(&instrument.symbol) {
+            self.still_allowed(&client, Permission::DataSourcesRead)?;
+        }
         let meta = CandleMeta {
             session: Default::default(),
             workspace_id: 0,
@@ -721,6 +748,60 @@ impl DegenViewMcp {
             bars: result.bars,
             notes,
         }))
+    }
+
+    #[tool(
+        name = "degenview_get_fear_greed",
+        description = "Read CoinMarketCap's Crypto Fear & Greed Index, the same figure as the app's CoinMarketCap gauge: the current value (0 extreme fear to 100 extreme greed), its classification (`extreme_fear`, `fear`, `neutral`, `greed`, `extreme_greed`), when it was taken, the readings a day, a week and a month earlier, and the daily readings of the last `days` days (default 30, max 365; 0 for none) oldest first as rows under `columns` (time, value) with their low, high and average. The index updates about once a day and responses are kept for an hour. Works without a CoinMarketCap API key at lower rate limits; a key saved in DegenView Settings is used when present. Not a price: it does not belong to any market, so pass no symbol.",
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = true
+        )
+    )]
+    async fn get_fear_greed(
+        &self,
+        Caller(client): Caller,
+        Parameters(params): Parameters<FearGreedParams>,
+    ) -> Result<Json<FearGreedResult>, CallToolResult> {
+        let days = params.days.unwrap_or(DEFAULT_FEAR_GREED_DAYS);
+        if days > MAX_FEAR_GREED_DAYS {
+            return Err(invalid(format!(
+                "days must be between 0 and {MAX_FEAR_GREED_DAYS}"
+            )));
+        }
+        let Some(permit) = self.shared.try_candle_job() else {
+            return Err(failure(&McpError::ResourceLimit(
+                "Too many provider requests are running; try again shortly".into(),
+            )));
+        };
+        let fetch = self.shared.fear_greed_fetch();
+        let (sender, receiver) = tokio::sync::oneshot::channel();
+        // CoinMarketCap's own lane, so a rate-limited answer queues as it does for a chart.
+        crate::service::work_queue::submit_for(DataSource::CoinMarketCap, move || {
+            let _permit = permit;
+            let _ = sender.send(fetch(true));
+        });
+        let reading = match tokio::time::timeout(CANDLE_DEADLINE, receiver).await {
+            Ok(Ok(Ok(found))) => found,
+            Ok(Ok(Err(error))) => {
+                return Err(failure(&McpError::AppUnavailable(
+                    provider_message::message(&error)
+                        .chars()
+                        .take(300)
+                        .collect::<String>(),
+                )));
+            }
+            Ok(Err(_)) => {
+                return Err(failure(&McpError::AppUnavailable(
+                    "The request was interrupted".into(),
+                )));
+            }
+            Err(_) => return Err(failure(&McpError::Timeout)),
+        };
+        self.still_allowed(&client, Permission::MarketsRead)?;
+        Ok(Json(crate::mcp::market::fear_greed_result(&reading, days)))
     }
 
     #[tool(
@@ -755,7 +836,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_get_watchlist",
-        description = "Read a watchlist's entries in order: markets (with `source` and `symbol` to pass to other tools), the section each sits in, and the section dividers themselves. Pages of up to 500 entries (`offset`, `limit`). With `include_quotes` each market also carries its price, change and volume (see degenview_get_quotes for the fields), limited to 50 markets per page; this needs the markets.read permission as well.",
+        description = "Read a watchlist's entries in order: markets (with `source` and `symbol` to pass to other tools), the section each sits in, and the section dividers themselves. Pages of up to 500 entries (`offset`, `limit`). With `include_quotes` each market also carries its price, change and volume (see degenview_get_quotes for the fields), limited to 50 markets per page; this needs the markets.read permission as well. Markets of the user's own data (`source` custom) get a quote only with data_sources.read.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -811,10 +892,28 @@ impl DegenViewMcp {
                     page.markets.len()
                 )));
             }
-            let (quotes, _) = self.read_quotes(&client, page.markets, wait).await?;
+            // The user's own markets are listed either way, priced only for a client that may
+            // read them.
+            let own_data = self.shared.allows(&client.id, Permission::DataSourcesRead);
+            let priced =
+                |market: &InstrumentId| own_data || !market.source.reads_own_data(&market.symbol);
+            let asked: Vec<InstrumentId> = page
+                .markets
+                .iter()
+                .filter(|market| priced(market))
+                .cloned()
+                .collect();
+            let quotes = if asked.is_empty() {
+                Vec::new()
+            } else {
+                self.read_quotes(&client, asked, wait).await?.0
+            };
             let mut quotes = quotes.into_iter();
-            for entry in detail.entries.iter_mut().filter(|e| e.kind == "market") {
-                entry.quote = quotes.next();
+            let entries = detail.entries.iter_mut().filter(|e| e.kind == "market");
+            for (entry, market) in entries.zip(&page.markets) {
+                if priced(market) {
+                    entry.quote = quotes.next();
+                }
             }
             // The page was read before the quote wait; the list is part of what is returned, so
             // the grant for it must still hold now (the markets grant is checked by `read_quotes`).
@@ -974,6 +1073,12 @@ impl DegenViewMcp {
             .iter()
             .filter(|quote| !is_settled(quote.as_ref()))
             .count();
+        if markets
+            .iter()
+            .any(|market| market.source.reads_own_data(&market.symbol))
+        {
+            self.still_allowed(client, Permission::DataSourcesRead)?;
+        }
         let quotes = markets
             .iter()
             .zip(&held)

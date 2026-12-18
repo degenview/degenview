@@ -13,7 +13,7 @@ pub use drag::PointMove;
 
 use super::*;
 use crate::host::pine::declaration::ScriptDeclaration;
-use crate::pine::inputs::points::{PointAxes, PointValue};
+use degenview_pine::inputs::points::{PointAxes, PointValue};
 
 /// A script being added that waits for its inputs: shown on the card, not yet on the chart.
 #[derive(Clone, Debug, PartialEq)]

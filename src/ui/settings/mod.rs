@@ -2,6 +2,7 @@
 
 pub mod about;
 pub mod ai;
+pub mod alpaca_sign_in;
 pub mod api_keys;
 pub(in crate::ui) mod appearance;
 pub mod art;
@@ -9,6 +10,7 @@ pub mod broker_words;
 pub mod brokers;
 pub mod card;
 pub mod connection_test;
+pub mod data_sources;
 pub mod forms;
 pub mod graphics;
 pub mod mcp;

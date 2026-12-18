@@ -8,7 +8,9 @@
       "es": "Los scripts de Pine Script v5 ahora se ejecutan tal cual, junto a los de v6, con las reglas, los colores y los ajustes de backtest propios de v5.",
       "hi": "Pine Script v5 की स्क्रिप्ट अब v6 के साथ बिना बदलाव के चलती हैं, v5 के अपने नियमों, रंगों और बैकटेस्ट सेटिंग के साथ।",
       "ru": "Скрипты Pine Script v5 теперь работают без изменений рядом с v6, по собственным правилам, цветам и настройкам бэктеста v5.",
-      "zh": "Pine Script v5 脚本现在无需修改即可与 v6 脚本一起运行，沿用 v5 自身的规则、颜色和回测设置。"
+      "zh": "Pine Script v5 脚本现在无需修改即可与 v6 脚本一起运行，沿用 v5 自身的规则、颜色和回测设置。",
+      "pl": "Skrypty Pine Script v5 działają teraz bez zmian obok skryptów v6, z własnymi regułami, kolorami i ustawieniami backtestu v5.",
+      "zh-Hant": "Pine Script v5 腳本現在無需修改即可與 v6 腳本一同執行，沿用 v5 自身的規則、顏色與回測設定。"
     }
   },
   {
@@ -20,7 +22,9 @@
       "es": "Pine Studio puede convertir un script v5 a v6 desde el menú Archivo y muestra qué puede comportarse de otra forma antes de cambiar nada.",
       "hi": "Pine Studio अब File मेनू से v5 स्क्रिप्ट को v6 में बदल सकता है और कुछ भी बदलने से पहले बताता है कि क्या अलग व्यवहार कर सकता है।",
       "ru": "Pine Studio может преобразовать скрипт v5 в v6 из меню «Файл» и до изменения показывает, что может работать иначе.",
-      "zh": "Pine Studio 可从“文件”菜单把 v5 脚本转换为 v6，并在修改前列出可能出现差异的地方。"
+      "zh": "Pine Studio 可从“文件”菜单把 v5 脚本转换为 v6，并在修改前列出可能出现差异的地方。",
+      "pl": "Pine Studio potrafi z menu Plik przekonwertować skrypt v5 do v6 i przed jakąkolwiek zmianą wymienia, co może działać inaczej.",
+      "zh-Hant": "Pine Studio 可從「檔案」選單將 v5 腳本轉換為 v6，並在變更任何內容前列出可能有不同行為之處。"
     }
   },
   {
@@ -32,7 +36,9 @@
       "es": "Los backtests de Pine v6 exigen ahora un margen del 100 % salvo que el script indique otro, y dimensionan y rechazan órdenes y lanzan llamadas de margen como TradingView, así que algunos resultados cambian.",
       "hi": "Pine v6 बैकटेस्ट अब 100% मार्जिन माँगते हैं जब तक स्क्रिप्ट कुछ और न कहे, और TradingView की तरह ऑर्डर का आकार तय करते, अस्वीकार करते और मार्जिन कॉल देते हैं, इसलिए कुछ नतीजे पहले से अलग होंगे।",
       "ru": "Бэктесты Pine v6 теперь требуют 100 % маржи, если скрипт не задаёт иное, а размер ордеров, отказы и маржин-коллы считаются как в TradingView, поэтому часть результатов изменится.",
-      "zh": "除非脚本另行指定，Pine v6 回测现在要求 100% 保证金，并按 TradingView 的方式计算订单数量、拒绝订单和追加保证金，因此部分结果会与以前不同。"
+      "zh": "除非脚本另行指定，Pine v6 回测现在要求 100% 保证金，并按 TradingView 的方式计算订单数量、拒绝订单和追加保证金，因此部分结果会与以前不同。",
+      "pl": "Backtesty Pine v6 wymagają teraz 100% marginesu, o ile skrypt nie mówi inaczej, a wielkość zleceń, ich odrzucanie i wezwania do uzupełnienia depozytu działają jak w TradingView, więc część wyników różni się od wcześniejszych.",
+      "zh-Hant": "除非腳本另有指定，Pine v6 回測現在要求 100% 保證金，並依 TradingView 的方式決定委託單數量、拒絕委託單及追繳保證金，因此部分結果會與以往不同。"
     }
   },
   {
@@ -44,7 +50,9 @@
       "es": "Una solicitud de datos de Pine dentro de un bucle de símbolos o temporalidades devuelve ahora los datos de cada uno en lugar de los del primero.",
       "hi": "सिंबल या टाइमफ़्रेम पर चलने वाले लूप के भीतर Pine का डेटा अनुरोध अब पहले वाले के बजाय हर एक का अपना डेटा लौटाता है।",
       "ru": "Запрос данных Pine внутри цикла по символам или таймфреймам теперь возвращает данные каждого из них, а не только первого.",
-      "zh": "在遍历品种或周期的循环中，Pine 数据请求现在返回各自的数据，而不再都是第一个的数据。"
+      "zh": "在遍历品种或周期的循环中，Pine 数据请求现在返回各自的数据，而不再都是第一个的数据。",
+      "pl": "Żądanie danych Pine w pętli po symbolach lub interwałach zwraca teraz dane każdego z nich, a nie tylko pierwszego.",
+      "zh-Hant": "在走訪商品或週期的迴圈中，Pine 資料請求現在會傳回各自的資料，而非都是第一個的資料。"
     }
   }
 ]

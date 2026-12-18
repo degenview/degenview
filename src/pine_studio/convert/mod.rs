@@ -6,11 +6,11 @@ use eframe::egui::{self, Key, ScrollArea};
 use super::sheets::SHEET_WIDTH;
 use super::{PineStudio, Sheet, editor};
 use crate::i18n::tr;
-use crate::pine::language::convert::{Concern, Conversion, Refusal, convert};
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, sheet};
 use crate::ui::theme;
+use degenview_pine::language::convert::{Concern, Conversion, Refusal, convert};
 
 #[cfg(test)]
 mod gallery;

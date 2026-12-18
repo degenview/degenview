@@ -1,7 +1,10 @@
 pub mod alert;
+pub mod alpaca_sign_in;
 pub mod annotation;
 pub mod archive;
 pub mod cache;
+pub(crate) mod chart_series;
+pub mod custom;
 pub mod depth;
 pub mod discovery;
 pub mod editor_theme;
@@ -30,6 +33,7 @@ pub mod work_queue;
 
 use degenview_market::candles::normalize;
 use degenview_market::error::{ErrorKind, ProviderError};
+use degenview_market::ports::credentials::AlpacaAuth;
 use degenview_market::venue::Venue;
 use degenview_market::venue::candles::{CandleRequest, Span};
 use degenview_market::venue::exchange::ExchangeVenue;
@@ -88,6 +92,15 @@ pub fn streams_candles(listing: Listing) -> bool {
         .is_some_and(|stream| stream.listings().contains(&listing))
 }
 
+/// Whether `source`'s trades come from one connection shared by everything that wants them
+/// (`live::trades`): a chart of one of its stocks extends its forming candle from them. A chart's
+/// own candle stream, where it has one, wins.
+pub fn streams_trades(source: DataSource) -> bool {
+    for_source(source)
+        .quote_stream()
+        .is_some_and(|stream| stream.named_only())
+}
+
 /// Whether the host of `source`'s provider keeps a schedule of its own for requests (one every few
 /// seconds), so its charts are asked for less often.
 pub fn is_paced(source: DataSource) -> bool {
@@ -99,7 +112,16 @@ pub fn is_paced(source: DataSource) -> bool {
 
 /// Settings ▸ Alpaca ▸ Test Connection, with the keys typed on the page.
 pub fn alpaca_test_connection(key_id: &str, secret_key: &str) -> Result<(), ProviderError> {
-    wiring::venues().alpaca.test_connection(key_id, secret_key)
+    wiring::venues()
+        .alpaca
+        .test_connection(&AlpacaAuth::keys(key_id, secret_key))
+}
+
+/// Settings ▸ Alpaca ▸ Test Connection, with the token Alpaca's sign-in gave.
+pub fn alpaca_test_sign_in(access_token: &str) -> Result<(), ProviderError> {
+    wiring::venues()
+        .alpaca
+        .test_connection(&AlpacaAuth::token(access_token))
 }
 
 /// Settings ▸ Oanda ▸ Test Connection, with the login typed on the page.
@@ -126,6 +148,12 @@ pub fn candle_archive_path() -> Option<std::path::PathBuf> {
 /// every frame: it reads what a fetch kept.
 pub fn cmc_latest_reading(symbol: &str) -> Option<LatestReading> {
     wiring::venues().cmc.latest_reading(symbol)
+}
+
+/// CoinMarketCap's Fear & Greed Index now, with its daily history (oldest first) when asked for.
+/// Blocks. Shares the venue's hour-long response cache with the chart.
+pub fn cmc_fear_greed(with_history: bool) -> Result<LatestReading, ProviderError> {
+    wiring::venues().cmc.fear_greed(with_history)
 }
 
 /// The names the venues that publish them call the assets they list, from their day-long market
@@ -155,14 +183,27 @@ pub fn month_trends() -> &'static discovery::trend::TrendLoader {
 pub fn fetch_candles(request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
     let source = request.symbol.source();
     let venue = for_source(source);
-    let fetch = |request: &CandleRequest<'_>| venue.candles().fetch(request).map(normalize);
+    // The user's own series are built whole from checked values, and may reach back before 1970,
+    // which in a provider's answer is only ever a time left out.
+    let fetch = |request: &CandleRequest<'_>| {
+        let candles = venue.candles().fetch(request)?;
+        Ok(if source.restates_history(request.symbol.as_str()) {
+            candles
+        } else {
+            normalize(candles)
+        })
+    };
     let Span::Latest(limit) = request.span else {
         return fetch(request);
     };
     let symbol = request.symbol;
     let timeframe = request.timeframe;
     let tail = |limit: u32| fetch(&CandleRequest::latest(symbol, timeframe, limit as usize));
-    match cache::policy(symbol.listing(), timeframe) {
+    // What may be rewritten is never held: a formula made with the user's data, as the data
+    // itself.
+    let policy = cache::policy(symbol.listing(), timeframe)
+        .filter(|_| !source.restates_history(symbol.as_str()));
+    match policy {
         Some(policy) => cache::fetch(symbol, timeframe, limit as u32, policy, tail),
         None => tail(limit as u32),
     }
@@ -233,21 +274,23 @@ pub fn fetch_klines_live(
     timeframe: Timeframe,
     limit: u32,
 ) -> Result<LiveCandles, ProviderError> {
-    let candles = fetch_candles(&CandleRequest::latest(symbol, timeframe, limit as usize))?;
-    let bars = symbol
-        .plan(timeframe)
-        .filter(|plan| !plan.is_native() && streams_candles(symbol.listing()))
-        .and_then(|plan| {
-            let base = fetch_candles(&CandleRequest::latest(
-                symbol,
-                plan.base(),
-                plan.per_target(),
-            ))
-            .ok()?;
-            Some(plan.newest_bucket(&base))
-        })
-        .unwrap_or_default();
-    Ok(LiveCandles { candles, bars })
+    chart_series::fetch(symbol, timeframe, limit, || {
+        let candles = fetch_candles(&CandleRequest::latest(symbol, timeframe, limit as usize))?;
+        let bars = symbol
+            .plan(timeframe)
+            .filter(|plan| !plan.is_native() && streams_candles(symbol.listing()))
+            .and_then(|plan| {
+                let base = fetch_candles(&CandleRequest::latest(
+                    symbol,
+                    plan.base(),
+                    plan.per_target(),
+                ))
+                .ok()?;
+                Some(plan.newest_bucket(&base))
+            })
+            .unwrap_or_default();
+        Ok(LiveCandles { candles, bars })
+    })
 }
 
 /// How many choices of an event are fetched at once.
@@ -295,15 +338,19 @@ pub fn known_matches(source: DataSource, query: &str) -> Vec<SearchResult> {
 }
 
 /// What a stock source lists a stock as, company and exchange, for a chart's header. Alpaca's
-/// reads the asset list searches use, so it may download it; Yahoo's is a search. Never from a
-/// frame.
+/// reads the asset list searches use, so it may download it; Yahoo's is a search and Vietcap's
+/// and the Moscow Exchange's read the list their search uses. Never from a frame.
 pub fn stock_listing(
     source: DataSource,
     ticker: &str,
 ) -> Result<Option<StockListing>, ProviderError> {
     match source {
+        DataSource::Alpaca => wiring::venues().alpaca.stock_listing(ticker),
         DataSource::Yahoo => wiring::venues().yahoo.stock_listing(ticker),
-        _ => wiring::venues().alpaca.stock_listing(ticker),
+        DataSource::Vci => wiring::venues().vci.stock_listing(ticker),
+        DataSource::Moex => wiring::venues().moex.stock_listing(ticker),
+        // No other source lists stocks: nothing is listed under its tickers.
+        _ => Ok(None),
     }
 }
 

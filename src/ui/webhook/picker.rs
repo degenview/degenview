@@ -106,10 +106,41 @@ pub fn send_section(
     } else {
         tr!("Choose where to post.").to_owned()
     };
-    toggle_card(ui, id, is_on, &subtitle, *is_on && picked.selected > 0);
+    kit::toggle_card(
+        ui,
+        id,
+        Icon::ArrowUpRightSquare,
+        tr!("Send to webhooks"),
+        &subtitle,
+        *is_on && picked.selected > 0,
+        is_on,
+    );
     if !*is_on {
         return false;
     }
+    endpoint_body(ui, id, selection, endpoints, message)
+}
+
+/// Compact switch for a delivery group that already supplies its own card.
+pub(crate) fn endpoint_options(
+    ui: &mut Ui,
+    id: Id,
+    is_on: &mut bool,
+    selection: &mut Vec<EndpointId>,
+    endpoints: &[WebhookEndpoint],
+) -> bool {
+    kit::switch_row(ui, tr!("Send to webhooks"), is_on);
+    *is_on && endpoint_body(ui, id, selection, endpoints, None)
+}
+
+fn endpoint_body(
+    ui: &mut Ui,
+    id: Id,
+    selection: &mut Vec<EndpointId>,
+    endpoints: &[WebhookEndpoint],
+    message: Option<(&mut String, &AlertMessageContext)>,
+) -> bool {
+    let picked = summary(selection, endpoints);
     let mut open_settings = false;
     ui.add_space(12.0);
     if endpoints.is_empty() {
@@ -160,69 +191,6 @@ fn badge(ui: &Ui, rect: Rect, on: bool) {
     );
 }
 
-fn toggle_card(ui: &mut Ui, id: Id, is_on: &mut bool, subtitle: &str, highlight: bool) {
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 50.0), Sense::hover());
-    let response = ui
-        .interact(rect, id.with("card"), Sense::click())
-        .on_hover_cursor(egui::CursorIcon::PointingHand);
-    let painter = ui.painter();
-    painter.rect_filled(
-        rect,
-        12.0,
-        theme::quaternary(if response.hovered() { 0.45 } else { 0.3 }),
-    );
-    painter.rect_stroke(
-        rect,
-        12.0,
-        Stroke::new(1.0, kit::hairline()),
-        StrokeKind::Inside,
-    );
-    let icon = Rect::from_min_size(
-        pos2(rect.left() + 12.0, rect.center().y - 15.0),
-        Vec2::splat(30.0),
-    );
-    badge(ui, icon, *is_on);
-    let left = icon.right() + 12.0;
-    let title = kit::galley(
-        ui,
-        tr!("Send to webhooks"),
-        size::SUBHEADLINE + 1.0,
-        SEMIBOLD,
-        theme::text_primary(),
-        rect.width(),
-    );
-    let detail = kit::galley(
-        ui,
-        subtitle,
-        size::CAPTION + 0.5,
-        REGULAR,
-        if highlight {
-            theme::text_primary()
-        } else {
-            theme::text_secondary()
-        },
-        rect.right() - 60.0 - left,
-    );
-    let top = rect.center().y - (title.size().y + 2.0 + detail.size().y) / 2.0;
-    let title_height = title.size().y;
-    ui.painter()
-        .galley(pos2(left, top), title, theme::text_primary());
-    ui.painter().galley(
-        pos2(left, top + title_height + 2.0),
-        detail,
-        theme::text_secondary(),
-    );
-    let switch = Rect::from_min_size(
-        pos2(rect.right() - 12.0 - 32.0, rect.center().y - 9.0),
-        vec2(32.0, 18.0),
-    );
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(switch));
-    let flipped = kit::switch(&mut child, is_on, tr!("Send to webhooks")).clicked();
-    if response.clicked() && !flipped {
-        *is_on = !*is_on;
-    }
-}
-
 fn empty_state(ui: &mut Ui) -> bool {
     let (rect, _) =
         ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT + 8.0), Sense::hover());
@@ -271,21 +239,6 @@ fn empty_state(ui: &mut Ui) -> bool {
             .layout(egui::Layout::right_to_left(egui::Align::Center)),
     );
     kit::push_button(&mut row, None, tr!("Add in Settings"), true).clicked()
-}
-
-/// The endpoint cards alone, or the empty card when there are none, for a sheet that only chooses
-/// endpoints. Returns whether "Add in Settings" was clicked.
-pub fn endpoint_picker(
-    ui: &mut Ui,
-    id: Id,
-    selection: &mut Vec<EndpointId>,
-    endpoints: &[WebhookEndpoint],
-) -> bool {
-    if endpoints.is_empty() {
-        return empty_state(ui);
-    }
-    endpoint_list(ui, id, selection, endpoints);
-    false
 }
 
 fn endpoint_list(

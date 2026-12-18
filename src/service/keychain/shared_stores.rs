@@ -6,7 +6,8 @@
 //! failed assertion included), leaves the stores empty for the next.
 
 use super::api_keys::{
-    AlpacaCredentials, AlpacaCredentialsStore, ApiKeyStore, OandaCredentialsStore,
+    AlpacaCredentials, AlpacaCredentialsStore, AlpacaSignIn, AlpacaSignInStore, ApiKeyStore,
+    OandaCredentialsStore,
 };
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::oanda::OandaCredentials;
@@ -32,6 +33,10 @@ impl SharedStores {
         AlpacaCredentialsStore::shared()
     }
 
+    pub fn alpaca_sign_in(&self) -> &'static AlpacaSignInStore {
+        AlpacaSignInStore::shared()
+    }
+
     pub fn oanda(&self) -> &'static OandaCredentialsStore {
         OandaCredentialsStore::shared()
     }
@@ -47,6 +52,7 @@ impl SharedStores {
     /// No key saved in any of them. The memory backends of a test run cannot fail to write.
     fn reset(&self) {
         let _ = self.alpaca().save(&AlpacaCredentials::default());
+        let _ = self.alpaca_sign_in().save(&AlpacaSignIn::default());
         let _ = self.oanda().save(&OandaCredentials::default());
         let _ = self.coinmarketcap().remove();
         let _ = self.tiingo().remove();

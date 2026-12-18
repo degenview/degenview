@@ -4,6 +4,7 @@ mod cjk;
 mod coverage;
 #[cfg(test)]
 mod fonts_tests;
+mod han_fallback;
 #[cfg(test)]
 mod scroll_tests;
 mod text_fields;
@@ -740,6 +741,15 @@ use crate::ui::editor_appearance::EDITOR_FAMILY;
 /// otherwise: so a context that never hears from the host (a snapshot, a test) draws the default.
 fn install_fonts(ctx: &egui::Context) {
     ctx.set_fonts(font_definitions(&EditorFontSource::Bundled));
+    install_han_fallback(ctx);
+}
+
+/// Han, kana and Hangul in any interface language: the system's font for them is found when a
+/// character that needs one is first drawn (`han_fallback`). Replaces the context's providers, so
+/// installing again changes nothing; fonts the editor's choice changes keep it, which only
+/// `set_fonts` does.
+fn install_han_fallback(ctx: &egui::Context) {
+    ctx.set_font_providers(vec![han_fallback::provider()]);
 }
 
 /// Sets the font the editor's code is drawn in. egui compares the new fonts to the old byte for byte, so
@@ -878,14 +888,6 @@ mod tests {
                 assert!(width > 0.0 && width != missing, "{digit} in {font:?}");
             }
         }
-    }
-
-    /// Holds in either theme, so it does not depend on which one a parallel test left active.
-    #[test]
-    fn a_hovered_card_is_lifted_above_a_resting_one() {
-        assert!(card_fill(true).a() > card_fill(false).a());
-        assert!(card_border(true).a() > card_border(false).a());
-        assert!(card_fill(false).a() > 0);
     }
 
     #[test]

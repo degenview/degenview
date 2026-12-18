@@ -149,7 +149,7 @@ impl Linked {
                         ui,
                         "BTCUSDT",
                         &member.candles,
-                        false,
+                        None,
                         None,
                         PriceScaleMode::Regular,
                         member.source,
@@ -765,6 +765,29 @@ fn a_reset_asked_for_outside_the_draw_is_followed_like_the_button() {
 }
 
 #[test]
+fn a_scroll_to_the_latest_bar_asked_for_outside_the_draw_is_followed() {
+    let mut linked = Linked::pair(BOTH);
+    linked.set_view(0, 40, 30.0);
+    linked.set_view(1, 40, 30.0);
+    linked.frames(2);
+
+    // What Alt+Shift+→ does.
+    linked.members[0].card.scroll_to_latest_for_user();
+    linked.frames(4);
+    assert_eq!(
+        linked.view(0),
+        HorizontalViewport {
+            visible: 40,
+            right_offset: 0.0
+        },
+        "the zoom stays"
+    );
+    let (a, b) = (linked.range(0), linked.range(1));
+    assert_eq!(a.right, b.right, "the follower followed the scroll");
+    assert!(near(a.left, b.left, HOUR as f64));
+}
+
+#[test]
 fn a_reset_is_newer_than_a_linked_pan_the_chart_has_not_heard_yet() {
     // After one step of the drag the first chart is still where it started, so the reset changes
     // nothing there is to publish; after six it has been following and the reset moves it back.
@@ -848,6 +871,8 @@ fn stays_linked(types: [ChartType; 2], steps: [i64; 2]) {
             2 => linked.drag(linked.on_time_axis(leader), Vec2::new(-60.0, 0.0)),
             _ => linked.drag(at, Vec2::new(-70.0, 0.0)),
         }
+        // A wheel zoom eases on both charts; it is where they agree once it has settled.
+        linked.time += 0.3;
         linked.frames(2);
         assert!(
             round > 0 || linked.view(0).right_offset > 0.0,
@@ -882,4 +907,39 @@ fn volume_candles_and_even_slots_draw_the_same_time_range() {
     stays_linked([VolumeCandles, VolumeCandles], [HOUR, HOUR]);
     stays_linked([VolumeCandles, Candles], [HOUR, 15 * MINUTE]);
     stays_linked([VolumeCandles, VolumeCandles], [HOUR, 15 * MINUTE]);
+}
+
+#[test]
+fn a_follower_eases_to_a_leaders_wheel_zoom_but_not_to_its_axis_drag() {
+    let mut linked = Linked::new(
+        BOTH,
+        vec![
+            Member::new(series(T0, HOUR, 800), 0.0, 560.0),
+            Member::new(series(T0, HOUR, 800), 580.0, 560.0),
+        ],
+    );
+    linked.frames(3);
+    let slot = |linked: &Linked| linked.members[1].card.probe.expect("drawn").slot_width;
+    let before = slot(&linked);
+    let at = linked.in_plot(0);
+    linked.wheel(at, Vec2::new(0.0, 90.0));
+    // The wheel's frames are 16 ms apart: well inside the 180 ms.
+    let middle = slot(&linked);
+    linked.time += 0.3;
+    linked.frames(2);
+    let after = slot(&linked);
+    assert!(after > before, "the follower zoomed in");
+    assert!(
+        middle > before && middle < after,
+        "{before} < {middle} < {after}"
+    );
+
+    let on_axis = linked.on_time_axis(0);
+    linked.drag(on_axis, Vec2::new(-60.0, 0.0));
+    let after_drag = slot(&linked);
+    assert!(
+        linked.members[1].card.wheel_zoom.is_none(),
+        "an axis drag moves the follower with it"
+    );
+    assert!(after_drag < after);
 }

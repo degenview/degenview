@@ -391,7 +391,7 @@ impl DrawingProperties {
         );
         let sources: Vec<(PriceSource, &str)> = PriceSource::ALL
             .iter()
-            .map(|source| (*source, source.label()))
+            .map(|source| (*source, crate::model::labels::price_source(*source)))
             .collect();
         picker_row(
             ui,

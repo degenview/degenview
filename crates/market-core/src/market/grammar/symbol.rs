@@ -74,11 +74,13 @@ impl VenueSymbol {
     /// ([`DataSource::market_grid`]). Ask this, not the listing, where the market is known. A
     /// listing says which feed serves a market, not when it trades.
     pub fn plan(&self, timeframe: Timeframe) -> Option<FoldPlan> {
+        let grid = self.grid();
         let natives = self
             .source
-            .own_natives(&self.id)
+            .own_natives(&self.id, grid)
             .unwrap_or_else(|| self.listing().natives());
-        FoldPlan::in_grid(self.grid(), timeframe, natives)
+        let session_cut = self.source.session_cut_natives(&self.id, grid);
+        FoldPlan::in_grid_cut(grid, timeframe, natives, session_cut)
     }
 }
 
@@ -111,11 +113,24 @@ mod tests {
             Timeframe::DAY_1,
             Timeframe::WEEK_1,
         ];
-        for source in DataSource::ALL {
+        // A formula keeps the hours of its legs, not of its source.
+        for source in DataSource::ALL
+            .into_iter()
+            .filter(|s| *s != DataSource::Formula)
+        {
             for text in ["AAPL", "^GSPC", "BTCUSDT", "EUR_USD"] {
                 let symbol = VenueSymbol::new(source, text);
                 assert_eq!(source.market_grid(symbol.as_str()), source.grid());
                 for timeframe in lengths {
+                    // A share's hour on Yahoo is its own, cut from the open (`own_natives`): any
+                    // name that is not a listed index or contract is a share until Yahoo says not.
+                    if source == DataSource::Yahoo
+                        && text != "^GSPC"
+                        && timeframe == Timeframe::HOUR_1
+                    {
+                        assert_eq!(symbol.plan(timeframe).unwrap().base(), Timeframe::HOUR_1);
+                        continue;
+                    }
                     assert_eq!(
                         symbol.plan(timeframe),
                         symbol.listing().plan(timeframe),

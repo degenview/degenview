@@ -83,13 +83,13 @@ src/host/pine/mod.rs
 src/host/pine/subscription.rs
 src/model/pine/instance.rs
 src/model/alert/pine.rs
-src/pine/compiler/mod.rs
-src/pine/syntax/lexer.rs
-src/pine/syntax/parser.rs
-src/pine/check/type_checker.rs
-src/pine/compiler/program.rs
-src/pine/outputs/mod.rs
-src/pine/strategy/broker.rs
+crates/pine/src/compiler/mod.rs
+crates/pine/src/syntax/lexer.rs
+crates/pine/src/syntax/parser.rs
+crates/pine/src/check/type_checker.rs
+crates/pine/src/compiler/program.rs
+crates/pine/src/outputs/mod.rs
+crates/pine/src/strategy/broker.rs
 src/pine_studio/
 src/ui/pine/report.rs
 src/ui/pine/settings_popover.rs
@@ -1029,7 +1029,9 @@ Return useful information:
 }
 ```
 
-Use actual alert-domain enums and values.
+Use actual alert-domain enums and values. `condition` is `crosses_above`, `crosses_below`,
+`crosses` (either direction), `rises_by`, `falls_by` or `unsupported`. Create and edit take
+`crosses_above`, `crosses_below` or `crosses`; a percentage alert keeps its condition.
 
 Preserve precise numeric representations where required.
 

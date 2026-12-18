@@ -158,13 +158,20 @@ impl ChartWorkspace {
     }
 
     /// Adds a chart for `instrument` through the same path as the Add Chart sheet: an existing
-    /// chart of the same market is reused (and focused) instead of duplicated, otherwise a new
+    /// chart of the same market is reused (and focused) instead of duplicated, an empty unnamed
+    /// tab opens the market into the last-used saved layout (when one exists), otherwise a new
     /// chart is placed in the grid, focused, and starts fetching.
     pub fn add_chart_for(
         &mut self,
         instrument: &InstrumentId,
         ctx: &egui::Context,
     ) -> AddChartOutcome {
+        if self.charts.is_empty()
+            && self.layout.active_view_id().is_none()
+            && let Some(outcome) = self.open_in_last_layout(instrument, ctx)
+        {
+            return outcome;
+        }
         if let Some(existing) = self
             .charts
             .iter()
@@ -330,6 +337,7 @@ impl ChartWorkspace {
         result: &SearchResult,
         ctx: &egui::Context,
     ) {
+        let was_empty = self.charts.is_empty();
         let instrument = InstrumentId::new(result.source, &result.full_symbol);
         let outcome = self.add_chart_for(&instrument, ctx);
         if result.source.is_opaque(&result.full_symbol)
@@ -358,6 +366,11 @@ impl ChartWorkspace {
         }
         if result.source.is_prediction_market() {
             self.title_prediction(outcome.chart_id, result, ctx);
+        }
+        // Only carry metadata to sibling panes when this pick seeded a linked saved layout on an
+        // empty tab; adding a chart to a populated workspace keeps the existing panes as they are.
+        if was_empty && self.layout.active_view_id().is_some() && self.sync.symbol {
+            self.follow_symbol(outcome.chart_id, ctx);
         }
     }
 
@@ -558,7 +571,7 @@ impl ChartWorkspace {
         let title = chart.display_title();
         // A stock's chart is titled by its ticker; its row carries the company as a search hit does.
         let title = match crate::service::discovery::names::stock_company(&chart.symbol)
-            .filter(|_| chart.source.trades_us_session() && chart.chart.title().is_none())
+            .filter(|_| chart.source.lists_stocks() && chart.chart.title().is_none())
         {
             Some(company) => format!(
                 "{title}{}{company}",
@@ -741,8 +754,7 @@ mod tests {
         let summaries = workspace.chart_summaries();
         assert_eq!(summaries.len(), 1);
         assert_eq!(summaries[0].id, btc.chart_id);
-        assert_eq!(workspace.pine_datasets().len(), 1);
-        assert_eq!(workspace.charts_candles().len(), 1);
+        assert_eq!(workspace.legacy_alert_charts().len(), 1);
         let card_chart = workspace
             .charts
             .iter()

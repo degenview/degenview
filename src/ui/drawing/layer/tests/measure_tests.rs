@@ -210,32 +210,35 @@ fn shift_on_a_drawing_selects_on_a_click_and_measures_on_a_drag() {
     rig.release(at + vec2(80.0, 30.0));
     rig.modifiers = Modifiers::NONE;
     assert_eq!(rig.drawings, before);
-    // Let go, it stays up; the click below takes it off with the selection.
-    // A click adds it to the selection, and takes it out again.
+    // With nothing selected a Shift-click on it starts a measurement too and selects nothing.
+    rig.layer.end_measure();
     shift_click(&mut rig, at);
-    assert_eq!(rig.selected, vec![id]);
-    assert!(ends(&rig).is_none());
-    shift_click(&mut rig, at);
+    assert!(rig.layer.is_measuring());
     assert!(rig.selected.is_empty());
-    // So does one that also takes a finished measurement off.
-    shift_drag(&mut rig, TO, AWAY);
-    shift_click(&mut rig, at);
-    assert!(ends(&rig).is_none());
-    assert_eq!(rig.selected, vec![id]);
 }
 
 #[test]
-fn shift_on_empty_chart_keeps_the_selection() {
+fn with_a_selection_shift_on_a_drawing_is_that_drawings() {
+    let mut rig = Rig::new();
+    let id = rig.rect_with(0.0);
+    let first = rig.rect_with(300.0);
+    rig.selected = vec![first];
+    rig.settle();
+    let at = rig.body(id);
+    shift_click(&mut rig, at);
+    assert!(ends(&rig).is_none());
+    assert_eq!(rig.selected, vec![id], "it replaces the selection");
+}
+
+#[test]
+fn shift_on_empty_chart_lets_go_of_the_selection() {
     let mut rig = Rig::new();
     let id = rig.rect_with(0.0);
     rig.selected = vec![id];
     rig.settle();
     shift_click(&mut rig, AWAY);
-    assert_eq!(rig.selected, vec![id]);
-    rig.click(TO);
-    assert_eq!(rig.selected, vec![id]);
-    shift_drag(&mut rig, AWAY, TO);
-    assert_eq!(rig.selected, vec![id]);
+    assert!(rig.selected.is_empty());
+    assert!(rig.layer.is_measuring());
 }
 
 #[test]
@@ -350,7 +353,7 @@ fn a_click_means_the_modifiers_it_was_made_with() {
     rig.move_to(TO);
     assert_ends(&rig, FROM, TO);
 
-    // The same click on a drawing adds it to the selection.
+    // The same click on a drawing, with a selection, selects it.
     let mut rig = Rig::new();
     let id = rig.rect_with(0.0);
     rig.selected.clear();
@@ -359,5 +362,5 @@ fn a_click_means_the_modifiers_it_was_made_with() {
     rig.settle();
     let at = rig.body(id);
     shift_click_letting_go_at_once(&mut rig, at);
-    assert!(rig.selected.contains(&first) && rig.selected.contains(&id));
+    assert_eq!(rig.selected, vec![id]);
 }

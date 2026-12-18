@@ -9,8 +9,9 @@
 //! ([`SessionMode`]) takes all of its bars from SIP, which has the exchanges' night too. The
 //! off-exchange night (Blue Ocean) is a feed of its own, which the 24 hour session adds.
 
-use crate::market::bucket::Grid;
+use crate::market::moex_hours;
 use crate::market::session::SessionMode;
+use crate::market::vietnam_hours;
 use crate::market::yahoo_listing;
 use crate::{DataSource, Timeframe};
 use std::time::Duration;
@@ -94,11 +95,28 @@ impl DataSource {
     /// shortly after a close to the next open of the hours `shown`. Asking then as often as inside
     /// them spends the account's requests on the same answer.
     pub fn bars_are_settled(self, symbol: &str, shown: SessionMode, now_ms: i64) -> bool {
+        // The user's own data can be corrected at any hour, on whatever hours it keeps.
+        if self.restates_history(symbol) {
+            return false;
+        }
+        let (held, name) = self.hours_market(symbol);
+        if held != self {
+            return held.bars_are_settled(&name, shown, now_ms);
+        }
         let grid = self.session_grid(symbol, shown);
-        if grid == Grid::WeekdayUtc {
-            // A European fund: the exchange's hours, not New York's.
+        if self == Self::Yahoo && yahoo_listing::keeps_hours(symbol) {
+            // A European fund or a Saudi share: the exchange's hours, not New York's.
             return !(yahoo_listing::is_open(symbol, now_ms)
                 || yahoo_listing::is_open(symbol, now_ms - SETTLING_MS));
+        }
+        if self == Self::Vci {
+            // Vietnam's exchanges: their own hours, not New York's.
+            return !(vietnam_hours::is_open(now_ms)
+                || vietnam_hours::is_open(now_ms - SETTLING_MS));
+        }
+        if self == Self::Moex {
+            // The Moscow Exchange: its own hours, evenings and weekends included.
+            return !(moex_hours::is_open(now_ms) || moex_hours::is_open(now_ms - SETTLING_MS));
         }
         if !grid.is_us_session() {
             return false;
@@ -140,17 +158,22 @@ impl DataSource {
 
     /// Whether a watchlist polls this source's quotes although its socket carries its prices:
     /// Tiingo's poll is what downloads the history it keeps, biquote's socket says neither
-    /// whether a market is open nor what its day's change is measured from, and Bitstamp's and
-    /// KuCoin's carry the last price alone.
+    /// whether a market is open nor what its day's change is measured from, Bitstamp's and
+    /// KuCoin's carry the last price alone, and Alpaca's trades say nothing of the previous close,
+    /// the volume or the extended hours' price.
     pub fn polls_beside_its_stream(self) -> bool {
         self.answers_from_kept_prices()
-            || matches!(self, Self::Biquote | Self::Bitstamp | Self::KuCoin)
+            || matches!(
+                self,
+                Self::Biquote | Self::Bitstamp | Self::KuCoin | Self::Alpaca
+            )
     }
 
     /// Whether a tick of this source's socket is the last trade's price and nothing else: the
-    /// day's figures beside it are the last poll's.
+    /// day's figures beside it are the last poll's. True of the crypto exchanges whose sockets
+    /// send prices, and of Alpaca's trades.
     pub fn ticks_are_bare_trades(self) -> bool {
-        matches!(self, Self::Bitstamp | Self::KuCoin)
+        matches!(self, Self::Bitstamp | Self::KuCoin | Self::Alpaca)
     }
 
     /// Whether a tick of this source's socket does not say whether its market is open, so only
@@ -163,7 +186,7 @@ impl DataSource {
     /// and biquote, which answers a request with a tick that may be minutes old. Paper trading
     /// ages such a quote from its tick, not from when it was read.
     pub fn prices_age_from_their_tick(self) -> bool {
-        self.answers_with_kept_readings() || self == Self::Biquote
+        self.answers_with_kept_readings() || matches!(self, Self::Biquote | Self::Custom)
     }
 
     /// Whether the last close of a chart of `symbol` at `timeframe` is the newest price there is
@@ -177,8 +200,16 @@ impl DataSource {
         timeframe: Timeframe,
         session: SessionMode,
     ) -> bool {
+        // A formula's bar is no newer than its oldest leg's.
+        let legs = self.legs(symbol);
+        if !legs.is_empty() {
+            return legs.iter().all(|leg| {
+                leg.source
+                    .bars_are_real_time(&leg.symbol, timeframe, session)
+            });
+        }
         !(self.answers_with_kept_readings()
-            || self == Self::Biquote
+            || matches!(self, Self::Biquote | Self::Custom)
             || self == Self::Alpaca
                 && self.option(symbol).is_none()
                 && AlpacaFeed::for_bars(timeframe, session).is_delayed())
@@ -189,6 +220,47 @@ impl DataSource {
 mod tests {
     use super::*;
     use crate::calendar::parse_iso8601;
+
+    #[test]
+    fn a_vietnamese_shares_bars_settle_after_its_own_close_not_new_yorks() {
+        let settled = |text: &str| {
+            DataSource::Vci.bars_are_settled(
+                "FPT",
+                SessionMode::Regular,
+                parse_iso8601(text).unwrap(),
+            )
+        };
+        // Monday 2026-12-14 on the Ho Chi Minh clock: 10:00 trades, 14:55 is the settling
+        // minutes after the close, 15:10 is settled, and so is the evening.
+        assert!(!settled("2026-12-14T03:00:00Z"));
+        assert!(!settled("2026-12-14T07:55:00Z"));
+        assert!(settled("2026-12-14T08:10:00Z"));
+        assert!(settled("2026-12-14T14:00:00Z"));
+        // Saturday.
+        assert!(settled("2026-12-12T03:00:00Z"));
+    }
+
+    #[test]
+    fn a_russian_shares_bars_settle_after_the_moscow_exchanges_own_hours() {
+        let settled = |text: &str| {
+            DataSource::Moex.bars_are_settled(
+                "SBER",
+                SessionMode::Regular,
+                parse_iso8601(text).unwrap(),
+            )
+        };
+        // Monday 2026-12-14 on the Moscow clock (UTC+3): 12:00 trades, the evening trades until
+        // 23:50, and the settling minutes after it pass by 00:10.
+        assert!(!settled("2026-12-14T09:00:00Z"));
+        assert!(!settled("2026-12-14T19:00:00Z"));
+        assert!(!settled("2026-12-14T20:55:00Z"));
+        assert!(settled("2026-12-14T21:10:00Z"));
+        // The night before the morning session.
+        assert!(settled("2026-12-14T02:00:00Z"));
+        // Saturday has its own session, until 19:00 on the Moscow clock.
+        assert!(!settled("2026-12-12T12:00:00Z"));
+        assert!(settled("2026-12-12T17:00:00Z"));
+    }
 
     #[test]
     fn a_stocks_bars_are_settled_outside_the_session_and_its_late_data() {
@@ -362,7 +434,12 @@ mod tests {
             );
             assert_eq!(
                 source.polls_beside_its_stream(),
-                matches!(source, Tiingo | Biquote | Bitstamp | KuCoin),
+                matches!(source, Tiingo | Biquote | Bitstamp | KuCoin | Alpaca),
+                "{source:?}"
+            );
+            assert_eq!(
+                source.ticks_are_bare_trades(),
+                matches!(source, Bitstamp | KuCoin | Alpaca),
                 "{source:?}"
             );
         }
@@ -420,5 +497,25 @@ mod tests {
         assert!(settled("^VIX", "2026-12-02T08:14:59Z"));
         assert!(!settled("^VIX", "2026-12-02T21:34:59Z"));
         assert!(settled("^VIX", "2026-12-02T21:35:00Z"));
+    }
+}
+
+#[cfg(test)]
+mod formula_tests {
+    use super::*;
+
+    #[test]
+    fn a_formula_settles_with_the_leg_whose_hours_it_keeps() {
+        // Thursday 2026-12-10, 11:00 UTC: Paris is trading.
+        let open = 20_797 * 86_400_000 + 11 * 3_600_000;
+        for symbol in [
+            "YAHOO:DCAM.PA/BINANCE:BTCUSDT",
+            "BINANCE:BTCUSDT/YAHOO:DCAM.PA",
+        ] {
+            assert!(
+                !DataSource::Formula.bars_are_settled(symbol, SessionMode::Regular, open),
+                "{symbol}"
+            );
+        }
     }
 }

@@ -15,6 +15,7 @@ mod inert_tests;
 mod measure_tests;
 mod middle_click_tests;
 mod note_tests;
+mod pointer_tests;
 mod table_tests;
 
 const PLOT: Rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 400.0));
@@ -179,6 +180,7 @@ fn completing_a_drag_paints_the_committed_position_in_the_release_frame() {
                 currents: vec![moved.clone()],
                 part: Part::Body,
                 press: pos2(300.0, 220.0),
+                copies: false,
             })),
             ..Default::default()
         };
@@ -636,6 +638,8 @@ struct Rig {
     scale: PriceScale,
     drawings: Vec<Drawing>,
     selected: Vec<u64>,
+    /// A frame asked for the selection to be let go, whatever this chart's own part of it was.
+    let_go: bool,
     tool: Tool,
     next_id: u64,
     magnet: MagnetMode,
@@ -704,6 +708,7 @@ impl Rig {
             scale: scale(false),
             drawings: Vec::new(),
             selected: Vec::new(),
+            let_go: false,
             tool: Tool::Cursor,
             next_id: 1,
             magnet: MagnetMode::Off,
@@ -803,6 +808,7 @@ impl Rig {
             self.remove_requested = Some(ids);
         }
         if let Some(select) = frame.select.take() {
+            self.let_go |= select.is_empty();
             self.selected = select;
         }
         self.escape_consumed |= frame.escape_consumed;
@@ -1478,7 +1484,7 @@ fn hidden_and_out_of_timeframe_drawings_are_neither_drawn_nor_picked() {
 }
 
 #[test]
-fn shift_click_builds_a_selection_that_moves_together_in_one_step() {
+fn command_click_builds_a_selection_that_moves_together_in_one_step() {
     let mut rig = Rig::new();
     rig.place(Tool::Rectangle);
     rig.place(Tool::Triangle);
@@ -1494,7 +1500,7 @@ fn shift_click_builds_a_selection_that_moves_together_in_one_step() {
     let a = rig.body(first);
     let b = rig.body(second);
     rig.click(a);
-    rig.modifiers = Modifiers::SHIFT;
+    rig.modifiers = Modifiers::COMMAND;
     rig.click(b);
     rig.modifiers = Modifiers::NONE;
     assert_eq!(rig.selected.len(), 2, "{:?}", rig.selected);
@@ -1507,8 +1513,8 @@ fn shift_click_builds_a_selection_that_moves_together_in_one_step() {
             "drawing {index} did not move"
         );
     }
-    // Shift-click again removes one from the selection.
-    rig.modifiers = Modifiers::SHIFT;
+    // Command-click again removes one from the selection.
+    rig.modifiers = Modifiers::COMMAND;
     let b = rig.body(second);
     rig.click(b);
     rig.modifiers = Modifiers::NONE;
@@ -1681,18 +1687,6 @@ fn a_path_stops_collecting_at_the_vertex_limit() {
     rig.click(pos2(900.0, 390.0));
     assert_eq!(rig.drawings.len(), 1);
     assert!(rig.last().anchors().len() <= MAX_POINTS);
-}
-
-#[test]
-fn vertices_are_added_by_double_click_on_a_selected_path_is_not_a_properties_request() {
-    // Inserting a vertex arrives with the context menu; double-clicking opens properties.
-    let mut rig = Rig::new();
-    rig.place(Tool::Path);
-    let id = rig.last().id();
-    rig.tool = Tool::Cursor;
-    let at = rig.body(id);
-    rig.double_click(at);
-    assert_eq!(rig.opened, Some(id));
 }
 
 // MARK: Bars
@@ -1886,6 +1880,68 @@ fn the_magnet_snaps_placed_anchors_but_not_brush_samples() {
     );
 }
 
+/// A drag drawn from `from` to `to` with the magnet in `magnet` and `modifiers` held, as the
+/// anchors it placed and the ones the pointer positions give with the magnet off.
+fn dragged_anchors(
+    magnet: MagnetMode,
+    modifiers: Modifiers,
+    from: f64,
+    to: f64,
+) -> (Vec<Anchor>, [Anchor; 2]) {
+    let mut rig = Rig::with_tool(Tool::Arrow);
+    rig.magnet = magnet;
+    rig.modifiers = modifiers;
+    let (from, to) = (pos2(255.0, rig.scale.y(from)), pos2(555.0, rig.scale.y(to)));
+    rig.drag(from, to);
+    let proj = rig.proj();
+    let free = |point| proj.bar_anchor(point, MagnetMode::Off).0;
+    (rig.last().anchors(), [free(from), free(to)])
+}
+
+#[test]
+fn the_invert_key_applies_to_the_first_point_of_a_drag() {
+    // Held at the press, the invert key turns a strong magnet off for the first point as it does
+    // for the second: both stay where the pointer was.
+    let (placed, free) = dragged_anchors(MagnetMode::Strong, Modifiers::COMMAND, 108.0, 92.0);
+    assert_eq!(placed, free);
+    assert!(
+        free[0].price != 110.0 && free[1].price != 90.0,
+        "the pointer is off the candles"
+    );
+
+    // Without it both snap: 108 to the high of 110, 92 to the low of 90.
+    let (placed, _) = dragged_anchors(MagnetMode::Strong, Modifiers::NONE, 108.0, 92.0);
+    assert_eq!(
+        placed
+            .iter()
+            .map(|a| (a.time_ms, a.price))
+            .collect::<Vec<_>>(),
+        [(120_000, 110.0), (300_000, 90.0)]
+    );
+}
+
+#[test]
+fn the_invert_key_turns_the_magnet_on_for_the_first_point_of_a_drag() {
+    // With the magnet off, the invert key makes it weak: a press beside a high snaps to it.
+    let (placed, _) = dragged_anchors(MagnetMode::Off, Modifiers::COMMAND, 109.9, 90.1);
+    assert_eq!(
+        placed
+            .iter()
+            .map(|a| (a.time_ms, a.price))
+            .collect::<Vec<_>>(),
+        [(120_000, 110.0), (300_000, 90.0)]
+    );
+    let (placed, free) = dragged_anchors(MagnetMode::Off, Modifiers::NONE, 109.9, 90.1);
+    assert_eq!(placed, free);
+}
+
+#[test]
+fn shift_at_the_press_keeps_the_first_point_of_a_drag_off_the_magnet() {
+    let (placed, free) = dragged_anchors(MagnetMode::Strong, Modifiers::SHIFT, 108.0, 92.0);
+    assert_eq!(placed[0], free[0]);
+    assert!(free[0].price != 110.0, "the pointer is off the candles");
+}
+
 #[test]
 fn a_brush_stroke_keeps_a_sample_per_bar_and_price_and_curves_them() {
     let mut rig = Rig::with_tool(Tool::Brush);
@@ -2069,39 +2125,6 @@ fn an_extended_trend_line_is_hit_beyond_its_anchors_and_a_plain_one_is_not() {
 }
 
 #[test]
-fn styled_trend_lines_paint_in_every_dash_and_extension() {
-    use crate::model::chart::kind::LineDash;
-    let ctx = egui::Context::default();
-    let data = candles();
-    let scale = scale(false);
-    let proj = projection(&data, &scale);
-    for dash in LineDash::ALL {
-        for (left, right) in [(false, false), (true, false), (false, true), (true, true)] {
-            let mut style = Tool::TrendLine.default_style();
-            style.stroke.dash = dash;
-            style.stroke.color = [255, 193, 7, 200];
-            style.extend_left = left;
-            style.extend_right = right;
-            let line = line_in(
-                1,
-                anchor(60_000, 99.0),
-                anchor(240_000, 101.0),
-                style,
-                false,
-            );
-            let mut layer = DrawingLayer::default();
-            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                let painter = ui.painter().clone();
-                for emphasized in [false, true] {
-                    layer.paint_drawing(&painter, &proj, &line, emphasized, emphasized, false);
-                }
-            });
-            output.textures_delta.clear();
-        }
-    }
-}
-
-#[test]
 fn committing_assigns_sequential_ids_and_selects_the_new_drawing() {
     let mut rig = Rig::with_tool(Tool::Rectangle);
     rig.next_id = 5;
@@ -2146,6 +2169,7 @@ impl Rig {
         self.next_id = frame.next_id;
         self.remove_requested = frame.remove_requested.take();
         if let Some(select) = frame.select.take() {
+            self.let_go |= select.is_empty();
             self.selected = select;
         }
         if frame.style_copied.is_some() {

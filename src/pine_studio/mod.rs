@@ -27,12 +27,10 @@ mod workspace;
 use crate::clock::now_ms;
 use crate::host::editor_theme::EditorThemeHost;
 use crate::i18n::tr;
-use crate::model::alert::pine::ChartKey;
+use crate::model::alert::pine::{ChartKey, PineAlertSubscription};
 use crate::model::indicators::catalog::EntryKey;
-use crate::model::pine::instance::{PineInstance, StoredInput};
+use crate::model::pine::instance::PineInstance;
 use crate::model::pine::script::{CompileStatus, LocalScript, ScriptDraft, ScriptId, ScriptType};
-use crate::pine::compiler;
-use crate::pine::syntax::token::Limits;
 use crate::service::work_queue::Pending;
 use crate::store::SharedStore;
 use crate::store::scripts::ScriptStore;
@@ -40,6 +38,8 @@ use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::shortcut;
 use crate::ui::theme;
 use commands::Cmd;
+use degenview_pine::compiler;
+use degenview_pine::syntax::token::Limits;
 use editor::EditorState;
 use eframe::egui::{self, Ui};
 use library::picker::Picker;
@@ -59,21 +59,12 @@ pub enum PineStudioAction {
         name: String,
         source: String,
     },
-    /// Create a Pine alert subscription on the focused chart.
-    CreateAlert {
-        on: ChartKey,
-        instance_id: u64,
-        script_id: Option<String>,
-        script_name: String,
-        source: String,
-        inputs: std::collections::HashMap<String, StoredInput>,
-        symbol_key: String,
-        timeframe: String,
-        note: String,
-        webhook_endpoint_ids: Vec<u64>,
-    },
-    /// Open Settings on the Alpaca tab.
+    /// Save a Pine alert from the selected script.
+    SavePineAlert(Box<PineAlertSubscription>),
+    /// Open the market provider's credential settings.
     OpenAlpacaSettings,
+    OpenOandaSettings,
+    OpenTiingoSettings,
     /// Open the webhooks list in Settings.
     OpenWebhookSettings,
     /// Open Settings on the AI Assistant page.
@@ -94,8 +85,8 @@ pub struct ChartInfo {
     pub timeframe: String,
     /// `"<SLUG>:<ticker>"`, what a subscription stores.
     pub symbol_key: String,
-    /// Applied scripts on this chart. Alerts are bound to one of these instances, never merely
-    /// to a similarly named library script.
+    pub construction: Option<crate::model::chart::synthetic::Construction>,
+    /// Applied scripts on this chart supply starting input values when there is one matching instance.
     pub instances: Vec<PineInstance>,
 }
 
@@ -139,18 +130,7 @@ pub(crate) enum Sheet {
     /// The review of File ▸ Convert to v6.
     Convert(Box<convert::ConvertSheet>),
     /// The Create Script Alert sheet for one script.
-    Alert(Box<AlertSheet>),
-}
-
-pub(crate) struct AlertSheet {
-    pub chart: ChartInfo,
-    pub instance: PineInstance,
-    pub name: String,
-    pub source: String,
-    pub state: crate::ui::alert::pine_editor::PineAlertEditorState,
-    pub call_sites: Vec<crate::pine::builtins::alert::call::AlertCallSite>,
-    pub endpoints: Vec<crate::model::webhook::WebhookEndpoint>,
-    pub duplicate_exists: bool,
+    Alert(Box<crate::ui::alert::pine_editor::PineAlertEditorState>),
 }
 
 pub struct PineStudio {

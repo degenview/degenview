@@ -2,6 +2,7 @@ use super::chart::source_slug;
 use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
 use crate::host::mcp::confirmation;
+use crate::mcp::alert::tools::LEVEL_RULE;
 use crate::mcp::alert::{AlertCommand, AlertCommandOutcome, AlertUpdate, NewAlert};
 use crate::mcp::bridge::{McpError, McpReply};
 use crate::mcp::confirm::Summary;
@@ -244,6 +245,7 @@ pub fn alert_info(alert: &PriceAlert, last_triggered_ms: Option<i64>) -> AlertIn
     let (condition, percent, reference) = match &alert.condition {
         AlertCondition::CrossesAbove { .. } => (AlertConditionKind::CrossesAbove, None, None),
         AlertCondition::CrossesBelow { .. } => (AlertConditionKind::CrossesBelow, None, None),
+        AlertCondition::Crosses { .. } => (AlertConditionKind::Crosses, None, None),
         AlertCondition::RisesBy {
             percent, reference, ..
         } => (
@@ -369,18 +371,14 @@ pub fn plan_create_alert(
     };
     let mut draft = PriceAlertDraft::new(asset, None);
     draft.set_unit(unit);
-    draft.direction = if request.crosses_above {
-        Direction::Above
-    } else {
-        Direction::Below
-    };
+    draft.direction = Direction::watching(request.way);
     draft.target = request.target_text.clone();
     draft.frequency = request.frequency;
     draft.note = request.note.clone();
     feed(&mut draft, book, rates);
-    let alert = draft.result(now_ms).ok_or_else(|| {
-        McpError::InvalidArgument("target_price must be a positive number".into())
-    })?;
+    let alert = draft
+        .result(now_ms)
+        .ok_or_else(|| McpError::InvalidArgument(LEVEL_RULE.into()))?;
     if let Some(existing) = host.find_identical(&alert) {
         return Ok(CreatePlan::Existing(Box::new(info_for(host, existing))));
     }
@@ -445,9 +443,7 @@ pub fn plan_update_alert(
         ));
     }
     if percentage
-        && (request.crosses_above.is_some()
-            || request.target_text.is_some()
-            || request.currency.is_some())
+        && (request.way.is_some() || request.target_text.is_some() || request.currency.is_some())
     {
         return Err(McpError::Unsupported(
             "A percentage alert can only have its frequency and note changed".into(),
@@ -457,12 +453,8 @@ pub fn plan_update_alert(
     if let Some(currency) = request.currency {
         draft.set_unit(unit_for(currency, &existing.asset)?);
     }
-    if let Some(above) = request.crosses_above {
-        draft.direction = if above {
-            Direction::Above
-        } else {
-            Direction::Below
-        };
+    if let Some(way) = request.way {
+        draft.direction = Direction::watching(way);
     }
     if let Some(target) = &request.target_text {
         draft.target = target.clone();
@@ -474,9 +466,9 @@ pub fn plan_update_alert(
         draft.note = note.clone();
     }
     feed(&mut draft, book, rates);
-    let mut alert = draft.result(now_ms).ok_or_else(|| {
-        McpError::InvalidArgument("target_price must be a positive number".into())
-    })?;
+    let mut alert = draft
+        .result(now_ms)
+        .ok_or_else(|| McpError::InvalidArgument(LEVEL_RULE.into()))?;
     let settings_changed = alert.condition != existing.condition
         || alert.unit != existing.unit
         || alert.frequency != existing.frequency;
@@ -510,7 +502,7 @@ pub enum StatePlan {
     },
 }
 
-pub(super) fn find_alert(host: &AlertHost, id: AlertId) -> Result<&PriceAlert, McpError> {
+pub fn find_alert(host: &AlertHost, id: AlertId) -> Result<&PriceAlert, McpError> {
     host.snapshot()
         .alerts
         .iter()

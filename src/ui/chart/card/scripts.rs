@@ -1,13 +1,13 @@
 //! The Pine scripts on a chart card: their instances and settings, the outputs the host's runs
 //! hand back, the pane buttons, and the own pane an `overlay=false` script draws in.
 
-use super::indicator_hit::{self, Meshes};
+use super::indicator_hit::{self, Targets};
 use super::*;
 use crate::model::SmallPrices;
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::value_format::ValueFormat;
 use crate::model::pine::command::ScriptCommand;
-use crate::pine::outputs::{MarkerLocation, YLocation};
+use degenview_pine::outputs::{MarkerLocation, YLocation};
 
 impl ChartCard {
     pub fn pine_instances(&self) -> &[PineInstance] {
@@ -150,6 +150,11 @@ impl ChartCard {
         if let Some(instance) = self.instances.iter_mut().find(|i| i.id == id) {
             instance.style_overrides = overrides;
         }
+    }
+
+    /// Whether a script on this card reads the user's own data.
+    pub fn pine_reads_own_data(&self) -> bool {
+        self.pine.read_own_data()
     }
 
     /// What the user can restyle in an instance's output, as the script itself draws it. `None`
@@ -585,7 +590,7 @@ pub(super) fn draw_script_pane(
     style: &CanvasStyle,
     tick_xs: &[f32],
     pointer: Option<Pos2>,
-    removal_click: Option<Pos2>,
+    click: Option<Pos2>,
 ) -> DrawnPane {
     let plot = pane_plot(price_plot, pane);
     if plot.height() <= 1.0 {
@@ -650,9 +655,9 @@ pub(super) fn draw_script_pane(
         .and_then(|pointer| {
             chart_render::target_at(&layer.hover_targets(painter), pointer).cloned()
         });
-    let removal_hit = removal_click.is_some_and(|at| {
+    let clicked = click.is_some_and(|at| {
         plot.contains(at)
-            && indicator_hit::covers(painter, at, Meshes::Targets, |painter| {
+            && indicator_hit::covers(painter, at, Targets::LINES_AND_MESHES, |painter| {
                 layer.draw_targets(painter);
                 layer.draw_trades_in_front(painter);
             })
@@ -660,7 +665,7 @@ pub(super) fn draw_script_pane(
     DrawnPane {
         tooltip,
         tables,
-        removal_hit,
+        clicked,
     }
 }
 
@@ -671,6 +676,6 @@ pub(super) struct DrawnPane {
     pub tooltip: Option<HoverTarget>,
     /// Where the script's tables stand, for the pane's buttons to keep clear of.
     pub tables: Vec<Rect>,
-    /// This frame's removing click landed on the script.
-    pub removal_hit: bool,
+    /// Whether the click given was on what the script drew.
+    pub clicked: bool,
 }

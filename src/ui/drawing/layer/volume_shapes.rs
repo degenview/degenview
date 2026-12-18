@@ -82,6 +82,7 @@ fn note(at: Pos2, edge: Vec2, text: &str) -> PivotLabel {
         push: vec2(0.0, -1.0),
         edge,
         on_select: false,
+        on_lines: 0..0,
     }
 }
 

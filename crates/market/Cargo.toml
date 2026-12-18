@@ -10,6 +10,7 @@ publish = false
 # The network, the clock, the credentials and the cache are ports (`ports`): nothing here opens a
 # socket, reads a file or draws.
 [dependencies]
+degenview-data-core.workspace = true
 degenview-market-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true

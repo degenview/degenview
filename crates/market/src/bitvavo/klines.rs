@@ -29,8 +29,12 @@ const PAGING: Paging = Paging {
     history_start: HistoryStart::EmptyPage,
 };
 
-/// Bitvavo's `interval` for a candle length it serves itself: `1m` to `12h`, `1d`, `1W` (weeks,
-/// from Monday) and `1M` (the calendar month).
+/// Bitvavo's `interval` for a candle length asked of it: `1m` to `12h` and `1d`.
+///
+/// It has `1W` and `1M` too, which are not used (measured 2026-12-10): such a candle is built from
+/// the days closed by `end`, or by `end` less a week or 30 days for an old `end`, so no `end` pages
+/// them without losing the candle before the cursor or cutting it short. Days page exactly and add
+/// up to the same weeks and months.
 pub(crate) fn interval(timeframe: Timeframe) -> Option<String> {
     if !DataSource::Bitvavo.natives().contains(&timeframe) {
         return None;
@@ -39,8 +43,6 @@ pub(crate) fn interval(timeframe: Timeframe) -> Option<String> {
         TimeUnit::Minute => "m",
         TimeUnit::Hour => "h",
         TimeUnit::Day => "d",
-        TimeUnit::Week => "W",
-        TimeUnit::Month => "M",
         _ => return None,
     };
     Some(format!("{}{unit}", timeframe.count()))
@@ -160,10 +162,10 @@ mod tests {
         assert_eq!(
             intervals,
             [
-                "1m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "1W", "1M"
+                "1m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d"
             ]
         );
-        for other in ["1s", "3m", "3h", "3D", "3M"] {
+        for other in ["1s", "3m", "3h", "3D", "1W", "1M", "3M"] {
             assert_eq!(interval(Timeframe::parse(other).unwrap()), None, "{other}");
         }
     }
@@ -192,11 +194,32 @@ mod tests {
         // Those that open before 05:00 have closed by 05:00; before 05:30, the 05:00 one too.
         assert_eq!(end(MONDAY + 5 * HOUR), MONDAY + 5 * HOUR);
         assert_eq!(end(MONDAY + 5 * HOUR + HOUR / 2), MONDAY + 6 * HOUR);
-        assert_eq!(
-            end_ms(Timeframe::WEEK_1, Some(MONDAY), now),
-            MONDAY,
-            "weeks end on Mondays"
-        );
+    }
+
+    #[test]
+    fn weeks_and_months_are_made_of_days() {
+        const DAY: i64 = 24 * HOUR;
+        // The Monday before the rig's, and the Sunday that ends its week.
+        let days: Vec<String> = [-7, -6, -1]
+            .iter()
+            .rev()
+            .map(|day| format!(r#"[{},"1","1","1","1","1"]"#, MONDAY + day * DAY))
+            .collect();
+        for (timeframe, volume) in [(Timeframe::WEEK_1, 3.0), (Timeframe::MONTH_1, 3.0)] {
+            let rig = Rig::new();
+            rig.http
+                .on("/candles", &format!("[{}]", days.join(",")))
+                .on("/candles", "[]");
+            let candles = Bitvavo::new(&rig.context())
+                .fetch_candles(&CandleRequest::between(&symbol(), timeframe, 0, MONDAY, 5))
+                .unwrap();
+            assert_eq!(candles.len(), 1, "{timeframe}");
+            assert_eq!(candles[0].volume, volume, "{timeframe}");
+            let urls = rig.http.urls();
+            assert!(urls[0].contains("?interval=1d&"), "{}", urls[0]);
+            // The page ends where the days wanted do.
+            assert!(urls[0].ends_with(&format!("&end={MONDAY}")), "{}", urls[0]);
+        }
     }
 
     #[test]

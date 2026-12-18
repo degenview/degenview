@@ -7,12 +7,12 @@
 
 use crate::i18n::tr;
 use crate::model::pine::logs_view::{LogsPrefs, SourceTarget};
-use crate::pine::logs::LogHistory;
 use crate::pine_studio::PineStudio;
 use crate::pine_studio::commands::Cmd;
 use crate::store::SharedStore;
 use crate::ui::pine::logs_view::{self as view, Feed, LogsAction, LogsState, ScriptEntry};
 use crate::ui::{PREVIEW_INSTANCE, Scrolled};
+use degenview_pine::logs::LogHistory;
 use eframe::egui::Ui;
 use std::cell::RefCell;
 
@@ -169,7 +169,7 @@ impl PineStudio {
         }
     }
 
-    fn logged(&self, sequence: u64) -> Option<crate::pine::logs::LogEvent> {
+    fn logged(&self, sequence: u64) -> Option<degenview_pine::logs::LogEvent> {
         if self.debug.has_logs() {
             return self
                 .debug

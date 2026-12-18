@@ -77,7 +77,10 @@ pub fn chart(
                     preview
                         .market
                         .source
-                        .metered_poll(None)
+                        .request_sources(&preview.market.ticker)
+                        .into_iter()
+                        .filter_map(|source| source.metered_poll(None))
+                        .reduce(|total, next| total + next)
                         .unwrap_or(REFRESH_INTERVAL)
                 }
         })
@@ -104,14 +107,18 @@ pub fn chart(
     let candles = std::mem::take(&mut preview.candles);
     let symbol = preview.market.ticker.clone();
     let source = preview.market.source;
-    let loading = preview.loading && candles.is_empty();
+    // Only the first fetch of a market or timeframe is a wait: a refresh is quiet.
+    let waited = preview
+        .last_fetch
+        .filter(|_| preview.loading && candles.is_empty())
+        .map(|at| at.elapsed());
     preview.card.set_timeframe(preview.timeframe);
     let error = preview.error.clone();
     preview.card.body(
         &mut chart_ui,
         &symbol,
         &candles,
-        loading,
+        waited,
         if candles.is_empty() {
             error.as_ref()
         } else {

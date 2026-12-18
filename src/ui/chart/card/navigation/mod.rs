@@ -6,7 +6,10 @@
 //! the price axis stretches the price range, the time axis stretches the bars, and a script pane
 //! pans through time with the main chart.
 
+mod motion;
 mod wheel;
+
+pub(super) use motion::WheelZoom;
 
 use std::sync::Arc;
 
@@ -202,6 +205,9 @@ impl ChartCard {
                 self.arrivals += arrived as u64;
                 if !self.viewport.horizontal.shows_newest(self.reserved_slots()) {
                     self.viewport.horizontal.right_offset += arrived;
+                    if let Some(zoom) = self.wheel_zoom.as_mut() {
+                        zoom.arrived(arrived);
+                    }
                     if let Some(active) = self.gesture.as_mut() {
                         active.arrived(arrived);
                     }
@@ -245,8 +251,9 @@ impl ChartCard {
                 nav.bar_axis(),
             );
         }
-        // Each wheel event is a step of its own, applied at once: egui's smoothed delta would
-        // spread a notch over several frames and lose where one ends and the next begins.
+        // Keep raw notches separate for the speed and clamp rules. Only the transition to
+        // their combined destination is smoothed.
+        let before = self.viewport.horizontal;
         for step in wheel {
             match pointer.filter(|_| on_price_axis) {
                 Some(point) => {
@@ -265,8 +272,12 @@ impl ChartCard {
                 }
             }
         }
+        if self.viewport.horizontal != before && ui.style().animation_time > 0.0 {
+            self.start_wheel_zoom(ui, nav, before);
+        }
         // A pinch spreading the fingers (above 1) shows fewer bars.
         if pinch.is_finite() && pinch > 0.0 && pinch != 1.0 {
+            self.wheel_zoom = None;
             let factor = f64::from((1.0 / pinch).clamp(0.5, 2.0));
             if on_price_axis {
                 self.stretch_prices(factor, nav);
@@ -411,7 +422,9 @@ impl ChartCard {
                     Region::Plot | Region::Pane if nav.picking => Some(CursorIcon::PointingHand),
                     // A drawing or its tool chose a cursor already: it keeps it.
                     Region::Plot | Region::Pane
-                        if ui.ctx().output(|output| output.cursor_icon) == CursorIcon::Default =>
+                        if !self.layer.is_over_drawing()
+                            && ui.ctx().output(|output| output.cursor_icon)
+                                == CursorIcon::Default =>
                     {
                         plot_pointer(self.cursor.caps().pointer)
                     }
@@ -470,6 +483,7 @@ impl ChartCard {
                 }
             }
             NavAction::Reset => self.reset_view(),
+            NavAction::ScrollToLatest => self.scroll_to_latest(),
         }
         self.viewport.horizontal.clamp(axis);
     }

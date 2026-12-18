@@ -23,6 +23,15 @@ pub const MAX_LEVERAGE: f64 = 1000.0;
 pub const DEFAULT_NAME: &str = "Paper Trading";
 pub const DEFAULT_BALANCE: f64 = 100_000.0;
 
+/// The balance a new account in `currency` starts with: about the size of the dollar default, so a
+/// dong account (a dollar is some 26,000 dong) is not left with the price of two shares.
+pub fn default_balance(currency: PaperCurrency) -> f64 {
+    match currency {
+        PaperCurrency::Vnd => 2_500_000_000.0,
+        _ => DEFAULT_BALANCE,
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CommissionKind {
     None,
@@ -109,7 +118,7 @@ impl PaperAccountSheetState {
             is_reset: false,
             base_settings: PaperAccountSettings::default(),
             name: DEFAULT_NAME.to_owned(),
-            balance_text: decimal_text(DEFAULT_BALANCE, false),
+            balance_text: decimal_text(default_balance(PaperCurrency::Usd), false),
             currency: PaperCurrency::Usd,
             leverage_text: "1".to_owned(),
             commission_kind: CommissionKind::None,
@@ -117,6 +126,17 @@ impl PaperAccountSheetState {
             focus_pending: true,
             submit_error: None,
         }
+    }
+
+    /// Picks the account's currency. A new account whose balance is still the old currency's
+    /// default takes the new one's; a typed balance, and a reset's, stay as they are.
+    pub fn select_currency(&mut self, currency: PaperCurrency) {
+        if !self.is_reset
+            && self.balance_text == decimal_text(default_balance(self.currency), false)
+        {
+            self.balance_text = decimal_text(default_balance(currency), false);
+        }
+        self.currency = currency;
     }
 
     /// Starts from the account's current settings, not the defaults.
@@ -386,7 +406,7 @@ fn form(ui: &mut egui::Ui, state: &mut PaperAccountSheetState) {
                 ui.set_width(currency_width);
                 field_label(ui, tr!("Currency"));
                 if let Some(index) = dropdown_field(ui, &labels, selected, true) {
-                    state.currency = PaperCurrency::ALL[index];
+                    state.select_currency(PaperCurrency::ALL[index]);
                 }
             },
         );
@@ -569,6 +589,27 @@ mod tests {
         assert_eq!(result.currency, PaperCurrency::Usd);
         assert_eq!(result.settings, PaperAccountSettings::default());
         assert_eq!(state.reset_note(), None);
+    }
+
+    #[test]
+    fn a_new_dong_account_starts_with_a_dong_sized_balance() {
+        let mut state = PaperAccountSheetState::create();
+        state.select_currency(PaperCurrency::Vnd);
+        assert_eq!(state.result().unwrap().balance, 2_500_000_000.0);
+        state.select_currency(PaperCurrency::Usd);
+        assert_eq!(state.result().unwrap().balance, 100_000.0, "and back");
+    }
+
+    #[test]
+    fn a_typed_balance_survives_a_currency_change() {
+        let mut state = PaperAccountSheetState::create();
+        state.balance_text = "5000".into();
+        state.select_currency(PaperCurrency::Vnd);
+        assert_eq!(state.result().unwrap().balance, 5000.0);
+        let mut reset = PaperAccountSheetState::reset(&account());
+        let kept = reset.balance_text.clone();
+        reset.select_currency(PaperCurrency::Vnd);
+        assert_eq!(reset.balance_text, kept, "a reset keeps its balance");
     }
 
     #[test]

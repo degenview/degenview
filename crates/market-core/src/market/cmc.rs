@@ -67,10 +67,15 @@ impl Classification {
     }
 }
 
+const DAY_MS: i64 = 86_400_000;
+
 /// The most recent reading behind a "Latest" chart.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LatestReading {
     pub value: f64,
+    /// When CoinMarketCap took the reading (epoch ms). Every "days ago" is counted from its date:
+    /// the history trails it, ending the day before until CoinMarketCap adds today's point.
+    pub taken_ms: i64,
     pub classification: Classification,
     /// Altcoin Season only: the yearly extremes with their dates, and the altcoin market cap.
     pub yearly_high: Option<(f64, String)>,
@@ -81,26 +86,35 @@ pub struct LatestReading {
 }
 
 impl LatestReading {
-    /// The reading `days` before the newest history point (the closest one at or before it).
+    /// The start of the day `days` before the reading's own (UTC), where the daily history is stamped.
+    fn day_before(&self, days: i64) -> i64 {
+        self.taken_ms.div_euclid(DAY_MS) * DAY_MS - days * DAY_MS
+    }
+
+    /// The history point of the day `days` before the reading's (the closest one at or before it).
+    /// `days_ago(1)` is yesterday even when the history has not caught up with today.
     pub fn days_ago(&self, days: i64) -> Option<(i64, f64)> {
-        let newest = self.history.last()?.0;
-        let target = newest - days * 86_400_000;
+        let target = self.day_before(days);
         self.history
             .iter()
             .rev()
-            .find(|(time, _)| *time <= target + 43_200_000)
+            .find(|(time, _)| *time <= target + DAY_MS / 2)
             .copied()
     }
 
-    /// The (low, high) readings over the trailing `days` of history, with their timestamps.
+    /// The history of the last `days` days before the reading's own, oldest first: `days` points
+    /// when the history is whole (today's, if CoinMarketCap has added it, makes one more).
+    pub fn window(&self, days: i64) -> &[(i64, f64)] {
+        let from = self.day_before(days);
+        let start = self.history.partition_point(|(time, _)| *time < from);
+        &self.history[start..]
+    }
+
+    /// The (low, high) readings over the last `days` days of history, with their timestamps.
     pub fn range(&self, days: i64) -> Option<((i64, f64), (i64, f64))> {
-        let newest = self.history.last()?.0;
-        let window = self
-            .history
-            .iter()
-            .filter(|(time, _)| *time >= newest - days * 86_400_000);
-        let low = window.clone().min_by(|a, b| a.1.total_cmp(&b.1))?;
-        let high = window.max_by(|a, b| a.1.total_cmp(&b.1))?;
+        let window = self.window(days);
+        let low = window.iter().min_by(|a, b| a.1.total_cmp(&b.1))?;
+        let high = window.iter().max_by(|a, b| a.1.total_cmp(&b.1))?;
         Some((*low, *high))
     }
 }
@@ -124,21 +138,46 @@ mod tests {
     #[test]
     fn history_lookbacks_and_range() {
         let day = 86_400_000;
+        // Forty daily points, days 0 to 39; the reading is today's (day 40), which has none yet.
         let reading = LatestReading {
             value: 50.0,
+            taken_ms: 40 * day + 9 * 3_600_000,
             classification: Classification::Neutral,
             yearly_high: None,
             yearly_low: None,
             altcoin_market_cap: None,
             history: (0..40).map(|i| (i * day, i as f64)).collect(),
         };
-        assert_eq!(reading.days_ago(1), Some((38 * day, 38.0)));
-        assert_eq!(reading.days_ago(30), Some((9 * day, 9.0)));
+        // Counted from the reading's date: yesterday is the newest point, not the one before it
+        // (CoinMarketCap's own "Yesterday", "Last Week" and "Last Month").
+        assert_eq!(reading.days_ago(1), Some((39 * day, 39.0)));
+        assert_eq!(reading.days_ago(7), Some((33 * day, 33.0)));
+        assert_eq!(reading.days_ago(30), Some((10 * day, 10.0)));
         assert_eq!(reading.days_ago(90), None);
+        let seven: Vec<f64> = reading.window(7).iter().map(|(_, value)| *value).collect();
+        assert_eq!(seven, [33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0]);
         assert_eq!(
             reading.range(7).map(|(low, high)| (low.1, high.1)),
-            Some((32.0, 39.0))
+            Some((33.0, 39.0))
         );
+        assert!(reading.window(0).is_empty());
+        assert_eq!(reading.window(365).len(), 40, "all it has");
+    }
+
+    #[test]
+    fn a_history_that_already_holds_today_does_not_move_the_comparisons() {
+        let day = 86_400_000;
+        let reading = LatestReading {
+            value: 50.0,
+            taken_ms: 40 * day + 9 * 3_600_000,
+            classification: Classification::Neutral,
+            yearly_high: None,
+            yearly_low: None,
+            altcoin_market_cap: None,
+            history: (0..=40).map(|i| (i * day, i as f64)).collect(),
+        };
+        assert_eq!(reading.days_ago(1), Some((39 * day, 39.0)));
+        assert_eq!(reading.window(7).len(), 8, "today's point comes on top");
     }
 
     #[test]

@@ -5,8 +5,8 @@
 
 use super::edit_ops::{self, CallAt};
 use super::symbols::{self, Kind, SymbolTable};
-use crate::pine::compiler::{signatures::signature_of, symbol_catalog};
-use crate::pine::language::{LanguageVersion, availability};
+use degenview_pine::compiler::{signatures::signature_of, symbol_catalog};
+use degenview_pine::language::{LanguageVersion, availability};
 
 /// What to show: the call, its parameters, and which one the caret is on.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -151,8 +151,8 @@ fn user_help(call: &CallAt, caret: usize, table: &SymbolTable) -> Option<Help> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::compiler::signatures;
     use crate::pine_studio::editor::completion;
+    use degenview_pine::compiler::signatures;
 
     #[test]
     fn every_signature_names_something_the_editor_offers() {

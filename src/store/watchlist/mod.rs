@@ -1,15 +1,20 @@
 //! Persistence and mutation for the tab's watchlists. Lists live in the `watchlist`
-//! document table; per-market flags live in the `watchlist.flags` setting.
+//! document table; per-market flags live in `watchlist.flags` and per-list symbol display choices
+//! live in `watchlist.symbolDisplay`.
 
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::text::ImportReport;
 use crate::model::watchlist::{
     EntryId, MAX_LISTS, Watchlist, WatchlistColumn, WatchlistError, WatchlistFlag,
-    WatchlistInstrument, WatchlistSort,
+    WatchlistInstrument, WatchlistSort, WatchlistSymbolDisplay,
 };
 use crate::store::{Document, SharedStore};
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, InstrumentId};
+use std::collections::HashMap;
+
+const SYMBOL_DISPLAY_KEY: &str = "watchlist.symbolDisplay";
+type SymbolDisplays = HashMap<String, WatchlistSymbolDisplay>;
 
 impl Document for Watchlist {
     fn document_id(&self) -> String {
@@ -65,8 +70,18 @@ pub struct WatchlistStore {
     store: SharedStore,
     lists: Vec<Watchlist>,
     flags: Flags,
+    symbol_displays: SymbolDisplays,
     load_failed: bool,
     last_error: Option<String>,
+}
+
+fn apply_symbol_displays(lists: &mut [Watchlist], displays: &SymbolDisplays) {
+    for list in lists {
+        list.display.symbol_display = displays
+            .get(&list.id.to_string())
+            .copied()
+            .unwrap_or_default();
+    }
 }
 
 /// Flags saved under a spelling `InstrumentId::key` no longer uses (`BINANCE:BTC`) move to the
@@ -94,38 +109,46 @@ fn respell_flags(flags: Flags) -> (Flags, bool) {
 
 impl WatchlistStore {
     pub fn new(store: SharedStore) -> Self {
-        let (mut lists, flags, load_failed, last_error) = {
+        let (mut lists, flags, symbol_displays, load_failed, last_error) = {
             let store = lock(&store);
             let loaded = store.documents_strict::<Watchlist>("watchlist");
             let loaded_flags = store.setting_strict::<Flags>("watchlist.flags");
+            let loaded_displays = store.setting_strict::<SymbolDisplays>(SYMBOL_DISPLAY_KEY);
             let error = loaded
                 .as_ref()
                 .err()
                 .map(ToString::to_string)
-                .or_else(|| loaded_flags.as_ref().err().map(ToString::to_string));
+                .or_else(|| loaded_flags.as_ref().err().map(ToString::to_string))
+                .or_else(|| loaded_displays.as_ref().err().map(ToString::to_string));
             (
                 loaded.unwrap_or_default(),
                 loaded_flags.unwrap_or_default().unwrap_or_default(),
+                loaded_displays.unwrap_or_default().unwrap_or_default(),
                 error.is_some(),
                 error,
             )
         };
-        if !lists.iter().any(|list| list.is_favorites) {
+        let had_favorites = lists.iter().any(|list| list.is_favorites);
+        if !had_favorites {
             let mut favorites = Watchlist::new("Favorites");
             favorites.is_favorites = true;
             lists.push(favorites);
         }
+        apply_symbol_displays(&mut lists, &symbol_displays);
         let (flags, flags_respelled) = respell_flags(flags);
         let mut this = Self {
             store,
             lists,
             flags,
+            symbol_displays,
             load_failed,
             last_error,
         };
         if !this.load_failed {
-            this.repair();
-            this.persist();
+            let repaired = this.repair();
+            if !had_favorites || repaired {
+                this.persist();
+            }
             if flags_respelled {
                 this.persist_flags();
             }
@@ -145,18 +168,20 @@ impl WatchlistStore {
     /// after another process or iCloud Sync wrote them: this store otherwise writes back from its
     /// own copy and would undo that change on the next edit.
     pub fn reload(&mut self) {
-        let (loaded, loaded_flags) = {
+        let (loaded, loaded_flags, loaded_displays) = {
             let store = lock(&self.store);
             (
                 store.documents_strict::<Watchlist>("watchlist"),
                 store.setting_strict::<Flags>("watchlist.flags"),
+                store.setting_strict::<SymbolDisplays>(SYMBOL_DISPLAY_KEY),
             )
         };
         let error = loaded
             .as_ref()
             .err()
             .map(ToString::to_string)
-            .or_else(|| loaded_flags.as_ref().err().map(ToString::to_string));
+            .or_else(|| loaded_flags.as_ref().err().map(ToString::to_string))
+            .or_else(|| loaded_displays.as_ref().err().map(ToString::to_string));
         if error.is_some() {
             // Keep what is in memory and refuse writes, as at startup.
             self.load_failed = true;
@@ -168,7 +193,9 @@ impl WatchlistStore {
         // them again as it takes them from sync, and the two would rewrite each other for as
         // long as both run. The next change to a flag, or the next start, saves these.
         let (flags, _) = respell_flags(loaded_flags.unwrap_or_default().unwrap_or_default());
+        let symbol_displays = loaded_displays.unwrap_or_default().unwrap_or_default();
         self.flags = flags;
+        self.symbol_displays = symbol_displays;
         self.load_failed = false;
         self.last_error = None;
         let had_favorites = lists.iter().any(|list| list.is_favorites);
@@ -177,6 +204,7 @@ impl WatchlistStore {
             favorites.is_favorites = true;
             lists.push(favorites);
         }
+        apply_symbol_displays(&mut lists, &self.symbol_displays);
         self.lists = lists;
         let repaired = self.repair();
         if !had_favorites || repaired {
@@ -232,6 +260,7 @@ impl WatchlistStore {
                             favorites.is_favorites = true;
                             lists.push(favorites);
                         }
+                        apply_symbol_displays(&mut lists, &self.symbol_displays);
                         self.lists = lists;
                     }
                     Err(_) => self.load_failed = true,
@@ -251,6 +280,27 @@ impl WatchlistStore {
             match store.setting_strict::<Flags>("watchlist.flags") {
                 Ok(flags) => self.flags = flags.unwrap_or_default(),
                 Err(_) => self.load_failed = true,
+            }
+        }
+    }
+
+    fn persist_symbol_displays(&mut self) -> bool {
+        if self.load_failed {
+            return false;
+        }
+        let store = lock(&self.store);
+        match store.set_setting(SYMBOL_DISPLAY_KEY, &self.symbol_displays) {
+            Ok(()) => true,
+            Err(error) => {
+                self.last_error = Some(format!("Could not save watchlist display: {error}"));
+                match store.setting_strict::<SymbolDisplays>(SYMBOL_DISPLAY_KEY) {
+                    Ok(displays) => {
+                        self.symbol_displays = displays.unwrap_or_default();
+                        apply_symbol_displays(&mut self.lists, &self.symbol_displays);
+                    }
+                    Err(_) => self.load_failed = true,
+                }
+                false
             }
         }
     }
@@ -366,7 +416,13 @@ impl WatchlistStore {
             .find(|list| list.id == id)
             .map(|list| list.duplicated(name))
             .ok_or(WatchlistError::NotFound)?;
-        self.insert(copy)
+        let display = copy.display.symbol_display;
+        let new_id = self.insert(copy)?;
+        if display != WatchlistSymbolDisplay::default() {
+            self.symbol_displays.insert(new_id.to_string(), display);
+            let _ = self.persist_symbol_displays();
+        }
+        Ok(new_id)
     }
 
     /// Deletes a list; Favorites never deletes (`Ok(false)`).
@@ -384,6 +440,9 @@ impl WatchlistStore {
         }
         self.lists.retain(|list| list.id != id);
         if self.persist() {
+            if self.symbol_displays.remove(&id.to_string()).is_some() {
+                let _ = self.persist_symbol_displays();
+            }
             Ok(true)
         } else {
             Err(WatchlistError::SaveFailed)
@@ -594,6 +653,36 @@ impl WatchlistStore {
             list.display.shows_chart = shows;
             Ok(())
         })
+    }
+
+    pub fn set_symbol_display(
+        &mut self,
+        list: EntryId,
+        display: WatchlistSymbolDisplay,
+    ) -> Result<bool, WatchlistError> {
+        if self.load_failed {
+            return Err(WatchlistError::PersistenceUnavailable);
+        }
+        let index = self
+            .lists
+            .iter()
+            .position(|candidate| candidate.id == list)
+            .ok_or(WatchlistError::NotFound)?;
+        if self.lists[index].display.symbol_display == display {
+            return Ok(false);
+        }
+        self.lists[index].display.symbol_display = display;
+        let key = list.to_string();
+        if display == WatchlistSymbolDisplay::default() {
+            self.symbol_displays.remove(&key);
+        } else {
+            self.symbol_displays.insert(key, display);
+        }
+        if self.persist_symbol_displays() {
+            Ok(true)
+        } else {
+            Err(WatchlistError::SaveFailed)
+        }
     }
 
     // MARK: Flags

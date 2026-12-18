@@ -57,6 +57,18 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   clock.
 - `axis_decimals` (0–12) and `axis_small_prices` stay chart-local across template application.
 
+## A chart with no candles
+
+`ChartCard::paint_placeholder` draws what stands there instead, in this order: the provider's error,
+the replay's gap, "Loading market data…", nothing (the market answered with no candles). The card
+is told how long the first answer has been awaited (`body`'s `waited`: `Chart::awaited_for`, and the
+same for Pine Studio's preview, which goes through the same card), never a bare "loading" flag:
+`Chart::loading` is also up for every refresh, and an empty market would flash the indicator at
+each. A refresh is `None`. The wait runs from the request, so a change of timeframe starts afresh,
+and the message shows after 400 ms (`kit::loading::SHOWN_AFTER`, the wait of a script's busy state
+too), so a quick change shows none. `forget_candles` is the one place that drops candles together
+with what is known of their arrival.
+
 ## The header over the plot
 
 - Plot reaches the card's top edge; the header (logo, symbol, timeframe, change) is drawn over it
@@ -97,7 +109,10 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
 
 - `model::chart::viewport::ChartViewport` is the only view state (bars, fractional offset from
   newest bar, manual price range), edited by gestures in `ui/chart/card/navigation/`. Never keep
-  another offset or range in a painter, the drawing layer or Pine rendering.
+  another offset or range in a painter, the drawing layer or Pine rendering. The one exception is a
+  wheel zoom's transition (`ChartCard::wheel_zoom`): it eases what is drawn toward the viewport's
+  destination as `Framing::eased`, into `view_with` and nowhere else
+  ([chart navigation](../chart-navigation.md#wheel-transition)).
 - Continuous window, edge bars may be cut: clip to the plot, place bars with `Window::lead`, never
   an integer count of blank slots.
 - A pan never rewrites drawings, emits `DrawingCommand`s, reruns scripts (only
@@ -138,7 +153,7 @@ Read [chart overlays](../chart-overlays.md) first.
 
 - The countdown to a bar's close (`model::chart::countdown`) is a function of the clock, resolved by the workspace once a frame (`Chart::bar_countdown`) and pushed into the card (`ChartCard::set_countdown`); the card and the snapshot path never read the clock. It lives on the last-price tag (`draw_last_price`), never as a widget or overlay, and the axis is measured with its widest text whatever it shows ([chart canvas](../chart-canvas.md#countdown-to-bar-close)).
 
-- Never modify canonical candles. `model::chart::synthetic` builds price-based types; cached
+- Never modify canonical candles. `degenview_bars::synthetic` builds price-based types; cached
   `constructed_series` feeds scale, indicators, Pine, alerts, drawings, replay. Standard types keep
   real OHLC for scripts.
 - Type and settings persist only via `ChartAppearance::style`; new fields need `#[serde(default)]`.

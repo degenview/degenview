@@ -1,0 +1,545 @@
+use super::sheet::Step;
+use super::*;
+use crate::model::custom::{AuthKind, Draft, EngineKind, Form, PageKind};
+use crate::ui::render_tests::{Screen, gallery_dir};
+use crate::ui::settings::window::{SettingsSection, WINDOW_SIZE, page_shell};
+use crate::ui::theme::AppTheme;
+use degenview_data::decode::Format;
+use degenview_data::detect::detect;
+use degenview_data::mapping::{Mapping, ValueColumns};
+use degenview_data_core::{DataKind, SymbolCode, Values};
+
+const CSV: &str = "Date,Open,High,Low,Close,Volume\n\
+    2024-03-04,61200.5,62950,60800,62400,1200\n\
+    2024-03-05,62400,69000,59005,63800,2900\n\
+    2024-03-06,63800,67600,62800,66100,1700\n";
+
+fn row(name: &str, state: ConnectionState, detail: Option<&str>, rejected: u64) -> SourceRow {
+    // One symbol each, named after the source: no two series can share a name.
+    let stem: String = name
+        .split('.')
+        .next()
+        .unwrap_or(name)
+        .chars()
+        .take(32)
+        .collect();
+    let code = SymbolCode::parse(&stem.replace(['-', ' '], "_")).unwrap();
+    SourceRow {
+        source: SourceDefinition {
+            id: name.to_owned(),
+            name: name.to_owned(),
+            enabled: state != ConnectionState::Disabled,
+            connector: Connector::File {
+                path: format!("/Users/someone/Documents/research/exports/{name}"),
+                format: Format::Ndjson,
+                watch: true,
+            },
+            mapping: Mapping::new("t", ValueColumns::Ticks { price: "p".into() }),
+            aliases: Default::default(),
+        },
+        series: vec![SymbolDefinition::new(code, name, DataKind::Candles)],
+        status: SourceStatus {
+            state,
+            last_success_ms: Some(1_000_000),
+            detail: detail.map(str::to_owned),
+            ..SourceStatus::default()
+        },
+        refusal: None,
+        history_failure: None,
+        rejected,
+        observations: 12_480,
+        covers: Some((1_600_000_000_000, 1_709_700_000_000)),
+        push: None,
+    }
+}
+
+fn push_row() -> SourceRow {
+    let mut row = row("My trading bot", ConnectionState::Connected, None, 0);
+    row.source.connector = Connector::Push {
+        token_sha256: String::new(),
+        register: true,
+        delete: false,
+    };
+    row.push = Some(PushRow {
+        port: 8766,
+        refused: Some((
+            1_100_000,
+            "nothing was stored: some observations are not valid (observation 0: time is missing)"
+                .to_owned(),
+        )),
+    });
+    row
+}
+
+/// The sheet that shows a token just made.
+fn token_sheet() -> PushSheet {
+    PushSheet {
+        name: "My trading bot".to_owned(),
+        port: "8766".to_owned(),
+        token: Some(crate::model::custom::Secret(format!(
+            "dvpush_{}",
+            "0123456789abcdef".repeat(4)
+        ))),
+        ..PushSheet::default()
+    }
+}
+
+/// The sheet of a source just made for the MetaTrader 5 bridge, which names `push_row()`'s source.
+fn metatrader_sheet(port: &str) -> PushSheet {
+    PushSheet {
+        name: "MetaTrader 5".to_owned(),
+        port: port.to_owned(),
+        preset: Some(Preset::MetaTrader5),
+        created: Some(push_row().source.id),
+        ..token_sheet()
+    }
+}
+
+fn rows() -> Vec<SourceRow> {
+    vec![
+        row("fund-nav.csv", ConnectionState::Connected, None, 0),
+        row("sentiment.ndjson", ConnectionState::Connected, None, 3),
+        row(
+            "a-very-long-file-name-from-a-research-notebook-final-v2.csv",
+            ConnectionState::ConfigurationInvalid,
+            Some("row 1: Date is missing"),
+            0,
+        ),
+    ]
+}
+
+fn sheet(step: Step) -> Sheet {
+    let found = detect(CSV.as_bytes(), true).unwrap();
+    let mut sheet = Sheet {
+        step,
+        path: "/Users/someone/fund.csv".to_owned(),
+        ..Sheet::default()
+    };
+    let connector = Connector::File {
+        path: sheet.path.clone(),
+        format: Format::Ndjson,
+        watch: false,
+    };
+    sheet.draft = Some(Draft::new(connector, found, Default::default()));
+    sheet
+}
+
+/// The first step for a web API, filled in; `advanced` with its less used options open.
+fn web_sheet(advanced: bool) -> Sheet {
+    let mut sheet = Sheet::web();
+    let Some(Form::Web(form)) = &mut sheet.form else {
+        panic!("a web sheet");
+    };
+    form.url = "https://api.example.com/v1/funding?since={since}".to_owned();
+    form.auth = AuthKind::Header;
+    form.auth_name = "X-API-Key".to_owned();
+    form.secret.0 = "not-a-real-key".to_owned();
+    if advanced {
+        sheet.advanced = true;
+        form.method = degenview_data::rest::Method::Post;
+        form.headers = vec![("Accept".to_owned(), "text/csv".to_owned())];
+        form.pages = PageKind::Cursor;
+        form.pointer = "/meta/next".to_owned();
+    }
+    sheet.fail("The server refused the sign-in (HTTP 401).".to_owned());
+    sheet
+}
+
+/// The first step for a stream with its less used options open.
+fn stream_sheet() -> Sheet {
+    let mut sheet = Sheet::stream();
+    let Some(Form::Web(form)) = &mut sheet.form else {
+        panic!("a stream sheet");
+    };
+    form.url = "ws://stream.example.com/ws".to_owned();
+    form.auth = AuthKind::Message;
+    form.secret.0 = "not-a-real-key".to_owned();
+    let fields = form.stream.as_mut().expect("a stream form");
+    fields.send = "{\"op\":\"auth\",\"key\":\"{secret}\"}\n{\"op\":\"subscribe\"}".to_owned();
+    fields.history = "https://api.example.com/v1/history?from={since_ms}".to_owned();
+    sheet.advanced = true;
+    sheet
+}
+
+/// The first step for a database on a server.
+fn database_sheet() -> Sheet {
+    let mut sheet = Sheet::database();
+    let Some(Form::Database(form)) = &mut sheet.form else {
+        panic!("a database sheet");
+    };
+    form.engine = EngineKind::Postgres;
+    form.host = "db.example.com".to_owned();
+    form.database = "markets".to_owned();
+    form.user = "reader".to_owned();
+    form.password.0 = "not-a-real-password".to_owned();
+    form.query =
+        "SELECT time, price FROM trades\nWHERE time >= {since_iso}\nORDER BY time".to_owned();
+    sheet
+}
+
+fn web_row() -> SourceRow {
+    let mut row = row("api.example.com", ConnectionState::RateLimited, None, 0);
+    row.source.connector = Connector::Rest {
+        request: degenview_data::rest::RestSettings {
+            url: "https://api.example.com/v1/funding?since={since}".to_owned(),
+            every_secs: 60,
+            ..Default::default()
+        },
+        format: Format::Ndjson,
+    };
+    row.refusal = Some("The server asks to slow down.".to_owned());
+    row
+}
+
+/// Draws the page until it settles and returns what it asked for and the last frame.
+fn draw(screen: &mut Screen, state: &mut State, input: &Input) -> (Vec<Action>, egui::FullOutput) {
+    let mut actions = Vec::new();
+    let mut last = None;
+    for _ in 0..4 {
+        last = Some(screen.run(Vec::new(), |ui| {
+            ui.painter()
+                .rect_filled(ui.max_rect(), 0.0, crate::ui::theme::background());
+            let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
+            page_shell(
+                &mut page,
+                SettingsSection::DataSources,
+                "Chart your own data. Each series is a symbol like CUSTOM:NAME.",
+                |ui| body(ui, state, input, &mut actions),
+            );
+        }));
+    }
+    (actions, last.expect("a frame"))
+}
+
+fn looking_into() -> State {
+    State {
+        detail: Some(DetailView {
+            id: "fund-nav.csv".to_owned(),
+            series: 0,
+        }),
+        ..State::default()
+    }
+}
+
+fn detail_input() -> Input {
+    let day = 86_400_000;
+    let at = 1_709_510_400_000;
+    let observations: Vec<Observation> = [0, 1, 2, 5, 6]
+        .iter()
+        .map(|n| {
+            Observation::at(
+                at + n * day,
+                Values::Bar {
+                    open: 61_200.5,
+                    high: 62_950.0,
+                    low: 60_800.0,
+                    close: 62_400.0,
+                    volume: Some(1_200.0),
+                },
+            )
+        })
+        .collect();
+    let code = SymbolCode::parse("MY_FUND").unwrap();
+    let mut definition = SymbolDefinition::new(code, "fund-nav.csv", DataKind::Candles);
+    definition.resolution = Some(degenview_market_core::Timeframe::DAY_1);
+    let inspection = degenview_data_core::inspect(&observations, &definition);
+    Input {
+        rows: rows(),
+        detail: Some(DetailInput {
+            gaps: None,
+            history: false,
+            refused_requests: Vec::new(),
+            name: "fund-nav.csv".to_owned(),
+            codes: vec!["MY_FUND".to_owned(), "MY_BENCHMARK".to_owned()],
+            count: 5,
+            covers: Some((at, at + 6 * day)),
+            last_arrived_ms: Some(at + 7 * day),
+            examined: 5,
+            inspection,
+            latest: observations.into_iter().rev().collect(),
+            refused: vec![(
+                7,
+                RowError::Missing {
+                    column: "Close".into(),
+                },
+            )],
+            unknown: vec!["OTHER_FUND".to_owned()],
+            web: false,
+            start: CSV.lines().map(str::to_owned).collect(),
+            now_ms: at + 8 * day,
+        }),
+        now_ms: at + 8 * day,
+    }
+}
+
+fn views() -> Vec<(&'static str, State, Input)> {
+    let input = |rows| Input {
+        rows,
+        detail: None,
+        now_ms: 1_200_000,
+    };
+    let state = |sheet| State {
+        sheet,
+        ..State::default()
+    };
+    vec![
+        ("empty", state(None), input(Vec::new())),
+        ("list", state(None), input(rows())),
+        ("file", state(Some(sheet(Step::File))), input(Vec::new())),
+        (
+            "columns",
+            state(Some(sheet(Step::Columns))),
+            input(Vec::new()),
+        ),
+        (
+            "series",
+            state(Some(sheet(Step::Series))),
+            input(Vec::new()),
+        ),
+        ("detail", looking_into(), detail_input()),
+        ("web-list", state(None), input(vec![web_row()])),
+        ("request", state(Some(web_sheet(false))), input(Vec::new())),
+        ("stream", state(Some(stream_sheet())), input(Vec::new())),
+        ("stream-detail", looking_into(), {
+            let mut input = detail_input();
+            let detail = input.detail.as_mut().expect("a detail");
+            detail.web = true;
+            detail.gaps = Some((3, input.now_ms - 120_000));
+            input
+        }),
+        (
+            "request-advanced",
+            state(Some(web_sheet(true))),
+            input(Vec::new()),
+        ),
+        ("database", state(Some(database_sheet())), input(Vec::new())),
+        ("push-list", state(None), input(vec![push_row()])),
+        (
+            "push-form",
+            State {
+                push: Some(PushSheet {
+                    port: "8766".to_owned(),
+                    ..PushSheet::default()
+                }),
+                ..State::default()
+            },
+            input(Vec::new()),
+        ),
+        (
+            "push-token",
+            State {
+                push: Some(token_sheet()),
+                ..State::default()
+            },
+            input(Vec::new()),
+        ),
+        (
+            "metatrader-waiting",
+            State {
+                push: Some(metatrader_sheet("8766")),
+                ..State::default()
+            },
+            input(Vec::new()),
+        ),
+        (
+            "metatrader-receiving",
+            State {
+                push: Some(metatrader_sheet("9000")),
+                ..State::default()
+            },
+            input(vec![push_row()]),
+        ),
+    ]
+}
+
+#[test]
+fn every_view_draws_without_asking_for_anything() {
+    for (name, mut state, input) in views() {
+        let mut screen = Screen::new(egui::vec2(616.0, 600.0));
+        let (actions, output) = draw(&mut screen, &mut state, &input);
+        assert_eq!(actions, [], "{name}");
+        assert!(!Screen::words(&output).is_empty(), "{name}");
+    }
+}
+
+#[test]
+fn the_metatrader_sheet_says_what_to_do_and_what_has_arrived() {
+    let words = |name: &str| {
+        let (_, mut state, input) = views()
+            .into_iter()
+            .find(|(view, ..)| *view == name)
+            .expect("a view");
+        let mut screen = Screen::new(egui::vec2(616.0, 700.0));
+        Screen::words(&draw(&mut screen, &mut state, &input).1).join("\n")
+    };
+    let waiting = words("metatrader-waiting");
+    assert!(waiting.contains("Connect MetaTrader 5"), "{waiting}");
+    assert!(waiting.contains("Download the bridge"), "{waiting}");
+    assert!(
+        waiting.contains("Waiting for the bridge to connect"),
+        "{waiting}"
+    );
+    // The bridge sends to port 8766 unless told: only another port is worth a line.
+    assert!(!waiting.contains("127.0.0.1"), "{waiting}");
+
+    let receiving = words("metatrader-receiving");
+    assert!(receiving.contains("Receiving"), "{receiving}");
+    assert!(!receiving.contains("Waiting for the bridge"), "{receiving}");
+    assert!(receiving.contains("http://127.0.0.1:9000"), "{receiving}");
+}
+
+#[test]
+fn the_metatrader_sheet_fits_in_a_longer_language() {
+    crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
+        for (name, mut state, input) in views()
+            .into_iter()
+            .filter(|(name, ..)| name.starts_with("metatrader"))
+        {
+            let mut screen = Screen::new(egui::vec2(616.0, 900.0));
+            let (_, output) = draw(&mut screen, &mut state, &input);
+            assert_eq!(
+                Screen::truncated_text(&output),
+                Vec::<String>::new(),
+                "{name}"
+            );
+        }
+    });
+}
+
+#[test]
+fn the_empty_page_offers_every_kind_of_source_at_once() {
+    let (_, mut state, input) = views()
+        .into_iter()
+        .find(|(view, ..)| *view == "empty")
+        .expect("a view");
+    let mut screen = Screen::new(egui::vec2(616.0, 600.0));
+    let words = Screen::words(&draw(&mut screen, &mut state, &input).1);
+    for title in [
+        "File",
+        "Web API",
+        "Stream",
+        "Database",
+        "Push source",
+        "MetaTrader 5",
+    ] {
+        assert!(words.iter().any(|word| word == title), "{title}: {words:?}");
+    }
+    // Nothing to open first: the menu belongs to a page that has sources.
+    assert!(
+        !words.iter().any(|word| word == "Add a source"),
+        "{words:?}"
+    );
+}
+
+#[test]
+fn pressing_a_card_starts_that_kind_of_source() {
+    use crate::ui::render_tests::Clicker;
+    for (title, expected) in [
+        ("File", None),
+        ("Web API", None),
+        ("Stream", None),
+        ("Database", None),
+        ("Push source", Some(Action::AddPush)),
+        ("MetaTrader 5", Some(Action::AddMetaTrader)),
+    ] {
+        let mut state = State::default();
+        let input = Input::default();
+        let mut actions = Vec::new();
+        let mut clicker = Clicker::new(egui::vec2(616.0, 600.0));
+        let mut body = |ui: &mut egui::Ui| body(ui, &mut state, &input, &mut actions);
+        clicker.frame(Vec::new(), &mut body);
+        clicker.frame(Vec::new(), &mut body);
+        clicker.click(title, &mut body);
+        drop(body);
+        match expected {
+            Some(action) => assert_eq!(actions, [action], "{title}"),
+            None => {
+                assert_eq!(actions, [], "{title}");
+                assert!(state.sheet.is_some(), "{title} opens its sheet");
+            }
+        }
+    }
+}
+
+#[test]
+fn tab_reaches_the_cards_and_return_presses_one() {
+    use crate::ui::render_tests::Clicker;
+    let mut state = State::default();
+    let input = Input::default();
+    let mut actions = Vec::new();
+    let mut clicker = Clicker::new(egui::vec2(616.0, 600.0));
+    let ctx = clicker.context();
+    let mut body = |ui: &mut egui::Ui| body(ui, &mut state, &input, &mut actions);
+    clicker.frame(Vec::new(), &mut body);
+    let key = |key, pressed| egui::Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    for _ in 0..5 {
+        clicker.frame(
+            vec![key(egui::Key::Tab, true), key(egui::Key::Tab, false)],
+            &mut body,
+        );
+        clicker.frame(Vec::new(), &mut body);
+    }
+    assert!(
+        ctx.memory(|memory| memory.focused()).is_some(),
+        "Tab focuses something"
+    );
+    clicker.frame(
+        vec![key(egui::Key::Enter, true), key(egui::Key::Enter, false)],
+        &mut body,
+    );
+    clicker.frame(Vec::new(), &mut body);
+    drop(body);
+    assert!(
+        state.sheet.is_some() || !actions.is_empty(),
+        "Return pressed the focused card"
+    );
+}
+
+#[test]
+fn the_cards_fit_in_a_longer_language_and_a_narrow_window() {
+    crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
+        for width in [616.0, 420.0] {
+            let mut state = State::default();
+            let mut screen = Screen::new(egui::vec2(width, 900.0));
+            let (_, output) = draw(&mut screen, &mut state, &Input::default());
+            assert_eq!(
+                Screen::truncated_text(&output),
+                Vec::<String>::new(),
+                "{width}"
+            );
+        }
+    });
+}
+
+/// Pictures for a person to look at. Run by hand:
+/// `DEGENVIEW_GALLERY_DIR=… cargo test --lib data_sources -- --ignored`.
+#[test]
+#[ignore = "writes images for a person to look at"]
+fn gallery_of_the_data_sources_page() {
+    if gallery_dir().is_none() {
+        return;
+    }
+    let _theme = crate::ui::theme::RestoreDefaultTheme;
+    let page = egui::vec2(WINDOW_SIZE.x - 224.0, WINDOW_SIZE.y);
+    for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
+        for (name, mut state, input) in views() {
+            // The view of one source is long: all of it in one picture.
+            let size = if name.ends_with("detail") {
+                egui::vec2(page.x, 1100.0)
+            } else {
+                page
+            };
+            let mut screen = Screen::new(size);
+            egui_extras::install_image_loaders(&screen.ctx);
+            crate::ui::theme::apply(&screen.ctx, app_theme);
+            let (_, output) = draw(&mut screen, &mut state, &input);
+            screen.save(&format!("data-sources-{name}-{theme_name}"), output);
+        }
+    }
+}

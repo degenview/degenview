@@ -128,6 +128,17 @@ pub fn segments<T: Copy + PartialEq>(
     segments_with(ui, id, options, selected, enabled, None)
 }
 
+/// [`segments`] stretched to `width`, as a field above it is wide.
+pub fn segments_filling<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    id: Id,
+    options: &[Segment<'_, T>],
+    selected: T,
+    width: f32,
+) -> Option<T> {
+    segments_with(ui, id, options, selected, true, Some(width))
+}
+
 /// The room [`segments`] takes for `options`, whichever one is chosen.
 pub fn segments_width<T>(ui: &Ui, options: &[Segment<'_, T>]) -> f32 {
     track_width(&segment_widths(ui, options, None))
@@ -314,11 +325,14 @@ pub fn stepper(
     .filter(|next| *next != value)
 }
 
+/// The size of [`stepper_arrows`]' capsule.
+pub const STEPPER_SIZE: egui::Vec2 = vec2(16.0, 22.0);
+
 /// The stepper's capsule alone: reports which chevron was clicked and leaves the arithmetic to
 /// the caller, for values that are not whole numbers.
 pub fn stepper_arrows(ui: &mut Ui, id: Id) -> Option<StepDirection> {
     use StepDirection as Direction;
-    let (rect, _) = ui.allocate_exact_size(vec2(16.0, 22.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(STEPPER_SIZE, Sense::hover());
     ui.painter().rect_filled(rect, 5.0, theme::control_fill());
     ui.painter().rect_stroke(
         rect,

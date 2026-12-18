@@ -113,7 +113,7 @@ fn parse(
         let symbol = request.symbol.as_str();
         let pair = split_market(symbol).0;
         if let Some(quote) = tickers.get(pair) {
-            outcome.quotes.insert(symbol.to_owned(), *quote);
+            outcome.quotes.insert(symbol.to_owned(), quote.clone());
         } else if outcome.complete && !listed.contains(pair) {
             outcome.rejected.insert(symbol.to_owned());
         }

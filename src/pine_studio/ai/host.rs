@@ -12,9 +12,6 @@ use super::review_view::{self, ReviewAction};
 use super::tools::ToolBox;
 use super::{Notice, auto_apply_check};
 use crate::i18n::{tr, tr_n};
-use crate::pine::compiler;
-use crate::pine::language::LanguageVersion;
-use crate::pine::syntax::token::{Diagnostic, Limits};
 use crate::pine_studio::drawer;
 use crate::pine_studio::{PineStudio, PineStudioAction, editor};
 use crate::service::keychain::ai_keys::{self, AiKeyStore};
@@ -22,6 +19,9 @@ use crate::service::llm::prefs::{AiMissing, AiPrefs};
 use crate::service::llm::{ChatRequest, HttpProvider, ProviderKind};
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::theme;
+use degenview_pine::compiler;
+use degenview_pine::language::LanguageVersion;
+use degenview_pine::syntax::token::{Diagnostic, Limits};
 use eframe::egui;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -415,7 +415,7 @@ impl PineStudio {
         let diagnostics = diagnostics_of(&merged);
         review.errors = diagnostics
             .iter()
-            .filter(|d| d.severity == crate::pine::syntax::token::DiagnosticSeverity::Error)
+            .filter(|d| d.severity == degenview_pine::syntax::token::DiagnosticSeverity::Error)
             .count();
         review.warnings = diagnostics.len() - review.errors;
     }

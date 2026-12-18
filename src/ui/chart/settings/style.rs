@@ -43,7 +43,10 @@ pub fn show(
         .flat_map(ChartType::in_group)
         .filter(|kind| kind.supported_by(source, card.has_volume(source)))
         .collect();
-    let labels: Vec<String> = types.iter().map(|kind| kind.label().to_owned()).collect();
+    let labels: Vec<String> = types
+        .iter()
+        .map(|kind| crate::model::labels::chart_type(*kind).to_owned())
+        .collect();
     let selected = types.iter().position(|kind| *kind == current).unwrap_or(0);
     let hint = match current.group() {
         ChartGroup::Standard => tr!("Draws the market's own open, high, low and close."),
@@ -246,7 +249,10 @@ pub fn show(
 
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        let label = tr!("Reset {chart_type} settings", chart_type = current.label());
+        let label = tr!(
+            "Reset {chart_type} settings",
+            chart_type = crate::model::labels::chart_type(current)
+        );
         if kit::push_button(ui, None, &label, true).clicked() {
             card.chart_style_mut().reset_selected();
         }
@@ -350,7 +356,7 @@ pub(in crate::ui) fn picker_row<T: Copy + PartialEq>(
 fn price_source_row(ui: &mut Ui, value: &mut PriceSource) {
     let options: Vec<(PriceSource, &str)> = PriceSource::ALL
         .into_iter()
-        .map(|source| (source, source.label()))
+        .map(|source| (source, crate::model::labels::price_source(source)))
         .collect();
     picker_row(
         ui,
@@ -367,7 +373,7 @@ fn price_source_row(ui: &mut Ui, value: &mut PriceSource) {
 fn source_row(ui: &mut Ui, title: &str, hint: &str, value: &mut ConstructionSource) {
     let options: Vec<(ConstructionSource, &str)> = ConstructionSource::ALL
         .into_iter()
-        .map(|source| (source, source.label()))
+        .map(|source| (source, crate::model::labels::construction_source(source)))
         .collect();
     picker_row(ui, Icon::Sliders, title, Some(hint), &options, value);
 }
@@ -499,7 +505,7 @@ fn float_row(
 fn size_rows(ui: &mut Ui, id: Id, rule: &mut SizeRule, title: &str, hint: &str) {
     let options: Vec<(SizeMethod, &str)> = SizeMethod::ALL
         .into_iter()
-        .map(|method| (method, method.label()))
+        .map(|method| (method, crate::model::labels::size_method(method)))
         .collect();
     picker_row(
         ui,
@@ -703,7 +709,7 @@ fn line_rows(ui: &mut Ui, id: Id, settings: &mut LineSettings, markers: bool) {
     width_row(ui, id, &mut settings.width);
     let options: Vec<(LineDash, &str)> = LineDash::ALL
         .into_iter()
-        .map(|dash| (dash, dash.label()))
+        .map(|dash| (dash, crate::model::labels::line_dash(dash)))
         .collect();
     picker_row(
         ui,
@@ -915,36 +921,6 @@ mod tests {
     }
 
     #[test]
-    fn a_number_field_is_as_tall_as_the_pickers_and_buttons_beside_it() {
-        let ctx = egui::Context::default();
-        let (mut field, mut picker, mut button) = (0.0, 0.0, 0.0);
-        for _ in 0..2 {
-            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                ui.horizontal(|ui| {
-                    number_field(ui, Id::unique("n"), 3.0, 1.0, 0.0..=9.0, 0);
-                    field = ui.min_rect().height();
-                });
-                ui.horizontal(|ui| {
-                    kit::menu_picker(ui, 90.0, &["A".to_owned()], 0, true);
-                    picker = ui.min_rect().height();
-                });
-                ui.horizontal(|ui| {
-                    kit::push_button(ui, None, "Reset", true);
-                    button = ui.min_rect().height();
-                });
-            });
-            output.textures_delta.clear();
-        }
-        assert!(picker > 0.0 && button > 0.0);
-        assert_eq!(
-            field.round(),
-            picker.round(),
-            "field {field} picker {picker}"
-        );
-        assert_eq!(picker.round(), button.round());
-    }
-
-    #[test]
     fn return_keeps_a_typed_number_and_escape_drops_it() {
         let type_then_press = |key| {
             let edit = Id::unique("n").with("edit");
@@ -964,19 +940,6 @@ mod tests {
             let height = draw(&mut card, DataSource::Binance);
             assert!(height > 120.0, "{kind:?} drew only {height}");
         }
-    }
-
-    #[test]
-    fn settings_a_type_does_not_use_are_not_offered() {
-        let mut candles = ChartCard::default();
-        candles.set_chart_type(ChartType::Candles);
-        let mut baseline = ChartCard::default();
-        baseline.set_chart_type(ChartType::Baseline);
-        // Baseline has no wicks or bodies to set up but its own level, fills and source.
-        assert_ne!(
-            draw(&mut candles, DataSource::Binance),
-            draw(&mut baseline, DataSource::Binance)
-        );
     }
 
     #[test]

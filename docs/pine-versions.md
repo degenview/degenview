@@ -5,7 +5,7 @@ written in. A v5 script runs as v5: nothing is converted behind the author's bac
 
 ## Detection
 
-`pine::language::annotation` reads `//@version=N` as TradingView does: a comment on a line of its
+`language::annotation` (in `degenview-pine`) reads `//@version=N` as TradingView does: a comment on a line of its
 own, anywhere in the script, blanks allowed around its parts, nothing after the number, the first
 one counts. `05` is 5.
 
@@ -23,7 +23,7 @@ imported library keeps its own version, and the runtime switches rules while its
 
 ## Architecture
 
-A difference is stated once in `src/pine/language/` and applied in one of three places. Nothing else
+A difference is stated once in `crates/pine/src/language/` and applied in one of three places. Nothing else
 compares version numbers without a reason written beside it.
 
 | File | Holds | Read by |
@@ -130,7 +130,7 @@ its body, `timeframe.period` comparisons, colour shades and label text colour.
 
 ## Testing
 
-`src/pine/tests/versions.rs` compiles and runs the same behaviour under both versions, including
+`crates/pine/src/tests/versions.rs` compiles and runs the same behaviour under both versions, including
 backtests and the converter (a converted script must trade as the original). The corpus
 (`--features corpus`) holds v6 scripts.
 
@@ -144,4 +144,4 @@ with each `//@version`. A compile error is read the same way.
 2. Its `Rules`; a new difference gets a new field, set for every version.
 3. Its names and parameters in `availability` (an ordered comparison, `version >= V6`, keeps working).
 4. What `lower` must write, if the types decide it.
-5. Tests in `pine/tests/versions.rs`, and the tables above.
+5. Tests in `tests/versions.rs`, and the tables above.

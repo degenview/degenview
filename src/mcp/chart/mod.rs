@@ -96,6 +96,56 @@ pub enum ChartCommand {
     },
 }
 
+impl ChartCommand {
+    /// See `McpCommand::shown_chart`.
+    pub fn shown_chart(&self) -> Option<(u64, u64)> {
+        match self {
+            Self::GetIndicatorValues {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::GetSessionStats {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::GetCandles {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::ListDrawings {
+                workspace_id,
+                chart_id,
+            }
+            | Self::AddDrawings {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::EditDrawing {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::RemoveDrawings {
+                workspace_id,
+                chart_id,
+                ..
+            } => Some((*workspace_id, *chart_id)),
+            Self::ListWorkspaces
+            | Self::ListCharts { .. }
+            | Self::AddChart { .. }
+            | Self::ApplyIndicator { .. }
+            | Self::RemoveIndicator { .. }
+            | Self::SetTimeframe { .. }
+            | Self::SetChartType { .. }
+            | Self::RemoveChart { .. } => None,
+        }
+    }
+}
+
 impl Confirm for ChartCommand {
     fn gate(&self) -> Gate {
         match self {

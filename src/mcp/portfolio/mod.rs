@@ -58,6 +58,7 @@ pub fn currency(currency: PortfolioCurrency) -> &'static str {
         PortfolioCurrency::Jpy => "jpy",
         PortfolioCurrency::Chf => "chf",
         PortfolioCurrency::Cad => "cad",
+        PortfolioCurrency::Vnd => "vnd",
         PortfolioCurrency::Btc => "btc",
     }
 }
@@ -83,7 +84,7 @@ pub struct PortfolioInfo {
     /// Pass it to the other portfolio tools.
     pub portfolio_id: String,
     pub name: String,
-    /// The currency the portfolio reports in: `usd`, `eur`, `gbp`, `jpy`, `chf` or `btc`.
+    /// The currency the portfolio reports in: `usd`, `eur`, `gbp`, `jpy`, `chf`, `cad`, `vnd` or `btc`.
     pub base_currency: String,
     pub is_archived: bool,
     pub transaction_count: usize,

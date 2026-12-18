@@ -131,6 +131,12 @@ pub enum WebhookDeliveryError {
     /// The server answered with a status outside 200…299. Redirects land here too: they
     /// are never followed.
     HttpFailure,
+    /// Never sent: the delivery queue was full, so the request was dropped instead of holding
+    /// up alert evaluation behind slow endpoints.
+    QueueFull,
+    /// Claimed, but the process that claimed it quit before recording an outcome. Never
+    /// resent, because the request may have reached the server.
+    Interrupted,
 }
 
 impl WebhookDeliveryError {
@@ -148,6 +154,8 @@ impl WebhookDeliveryError {
             Self::Timeout => "timeout",
             Self::NetworkFailure => "networkFailure",
             Self::HttpFailure => "httpFailure",
+            Self::QueueFull => "queueFull",
+            Self::Interrupted => "interrupted",
         }
     }
 
@@ -164,6 +172,8 @@ impl WebhookDeliveryError {
             "timeout" => Some(Self::Timeout),
             "networkFailure" => Some(Self::NetworkFailure),
             "httpFailure" => Some(Self::HttpFailure),
+            "queueFull" => Some(Self::QueueFull),
+            "interrupted" => Some(Self::Interrupted),
             _ => None,
         }
     }
@@ -232,8 +242,9 @@ impl WebhookDeliveryResult {
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum WebhookDeliveryState {
-    /// Claimed but not finished. A row that stays here was interrupted (the process quit
-    /// mid-request); it is never retried, because the request may have reached the server.
+    /// Claimed but not finished. A Pine attempt whose process quit mid-request is marked
+    /// failed (`Interrupted`) by the next owner of the Pine runtime; it is never retried, because
+    /// the request may have reached the server.
     Pending,
     Delivered,
     Failed,

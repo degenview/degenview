@@ -38,7 +38,7 @@ pub const CRYPTO_SOURCES: [DataSource; 14] = [
     DataSource::CoinGecko,
     DataSource::DexScreener,
 ];
-pub const STOCK_SOURCES: [DataSource; 2] = [DataSource::Alpaca, DataSource::Yahoo];
+pub const STOCK_SOURCES: [DataSource; 3] = [DataSource::Alpaca, DataSource::Yahoo, DataSource::Vci];
 
 /// A provider's ticker search: results, or why there are none.
 pub type SearchFn =
@@ -55,6 +55,17 @@ pub enum PickerTab {
 
 impl PickerTab {
     const ALL: [Self; 3] = [Self::Crypto, Self::Stocks, Self::Predictions];
+
+    /// The section whose search covers `source`: the one a recent market of it belongs to.
+    fn searching(source: DataSource) -> Option<Self> {
+        if STOCK_SOURCES.contains(&source) {
+            Some(Self::Stocks)
+        } else if CRYPTO_SOURCES.contains(&source) {
+            Some(Self::Crypto)
+        } else {
+            None
+        }
+    }
 
     pub fn title(self) -> &'static str {
         match self {
@@ -224,13 +235,12 @@ impl AssetPickerState {
         }
     }
 
-    /// Selects a recent market on the section that owns its source, switching to it.
+    /// Selects a recent market on the section that searches its source, switching to it. A source
+    /// no section searches leaves the section as it is.
     fn pick_recent(&mut self, result: SearchResult) {
-        self.select_tab(if result.source.trades_us_session() {
-            PickerTab::Stocks
-        } else {
-            PickerTab::Crypto
-        });
+        if let Some(tab) = PickerTab::searching(result.source) {
+            self.select_tab(tab);
+        }
         self.selected = Some(result);
     }
 
@@ -781,12 +791,13 @@ mod tests {
             asked,
             vec![
                 (DataSource::Alpaca, "aapl".to_owned()),
+                (DataSource::Vci, "aapl".to_owned()),
                 (DataSource::Yahoo, "aapl".to_owned())
             ]
         );
         state.select_tab(PickerTab::Stocks);
         assert!(
-            state.results().len() == 2,
+            state.results().len() == 3,
             "re-selecting the same tab changes nothing"
         );
         assert_eq!(state.sources(), STOCK_SOURCES);
@@ -968,6 +979,29 @@ mod tests {
         state.pick_recent(hit(DataSource::Binance, "BTC/USDT", "BTCUSDT"));
         assert_eq!(state.tab, PickerTab::Crypto);
         assert!(state.selected.is_some());
+    }
+
+    #[test]
+    fn a_recent_from_a_source_no_section_searches_leaves_the_section_alone() {
+        let mut state = AssetPickerState::new("Add Asset", "", "Continue");
+        state.select_tab(PickerTab::Stocks);
+        // MOEX lists stocks but is not searched here: rouble shares are not holdable.
+        state.pick_recent(hit(DataSource::Moex, "SBER", "SBER"));
+        assert_eq!(state.tab, PickerTab::Stocks);
+        state.select_tab(PickerTab::Crypto);
+        state.pick_recent(hit(DataSource::Moex, "SBER", "SBER"));
+        assert_eq!(state.tab, PickerTab::Crypto);
+    }
+
+    #[test]
+    fn a_recent_vietcap_share_switches_to_stocks() {
+        let mut state = AssetPickerState::new("Add Asset", "", "Continue");
+        state.pick_recent(hit(DataSource::Vci, "FPT", "FPT"));
+        assert_eq!(state.tab, PickerTab::Stocks);
+        assert_eq!(
+            state.selected.as_ref().map(|s| s.symbol.as_str()),
+            Some("FPT")
+        );
     }
 
     #[test]

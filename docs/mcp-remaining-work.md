@@ -26,6 +26,7 @@ next. Items below are not started unless they say otherwise.
 | 16 | Paper trading writes: place (dry run, request id), modify, cancel, close positions; never on an account another Mac runs | `paper.orders.place`, `paper.orders.cancel`, `paper.positions.close` |
 | 17 | More drawing tools: rays, extended lines, arrows, Fibonacci retracement, horizontal / vertical lines, crosslines, text | `drawings.write` |
 | 18 | Chart snapshot: a PNG of a chart as the camera draws it, returned as an image | `charts.snapshot.read` |
+| 21 | Crypto Fear & Greed Index (CoinMarketCap): the reading, its classification, the readings a day, a week and a month earlier, and up to 365 days of daily history | `markets.read` |
 | 20 | Approval step: deletes, saving over a script and paper orders wait for the user in the app; `CONFIRMATION_REQUIRED` / `CONFIRMATION_DENIED`, repeat the same call | none (Settings only) |
 | 19 | Activity log: a row per tool call (who, what, how it ended, how long), listed and cleared in Settings, local to this Mac | none (Settings only) |
 
@@ -138,9 +139,8 @@ Reading candles and drawing are done (phase 7, widened by the drawing-tools PR).
 
 ## 5. Script alert subscriptions and a log of what they fired
 
-- DegenView stores no history of fired script alerts (`pine_alert_event` keeps only a dedupe key), so
-  `degenview_list_pine_alerts` returns subscriptions only. Persisting fired events (script, time,
-  message, delivery state) is an app feature first; then expose it read-only.
+- `degenview_list_pine_alerts` includes the most recent 50 trigger summaries. Message bodies
+  and webhook destinations remain private.
 - Creating, pausing or deleting subscriptions over MCP has no tool yet; add them behind the
   confirmation step (item 3).
 
@@ -227,7 +227,7 @@ cancellation on disconnect (see [architecture/mcp.md](architecture/mcp.md)). Lef
   Studio opens.
 - Creating a price alert goes through the sheet's Save path, which may prompt for notification
   permission.
-- Alerts, script alerts and strategies run only while DegenView does.
+- Price and Pine alerts can also run in the macOS login item. Strategies on charts require the app.
 - A debug build is far too slow to use (about 5x the CPU of release); use `--release` for manual checks.
 
 ## 12. Cleanup

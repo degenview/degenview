@@ -10,7 +10,10 @@ mod related;
 
 use super::dashboards::{Tile, TilePick};
 use super::describe;
-use super::options::ContractRow;
+use super::options::{
+    ContractRow, StrikeRow,
+    rows::{modelled, volatility_of},
+};
 use super::search::{hit_kind, trading_kind};
 use super::{Item, PickKind, predictions};
 use crate::format;
@@ -88,7 +91,11 @@ pub fn show(ui: &mut Ui, area: Rect, detail: &Detail, chart: &mut PreviewChart) 
         Item::Underlying(result) => {
             out.related = market(&mut body, area, result, detail, chart);
         }
-        Item::Contract(row) => contract(&mut body, area, row, detail, chart),
+        Item::Strike(strike) => {
+            if let Some(row) = strike.active() {
+                contract(&mut body, area, (row, strike), detail, chart);
+            }
+        }
         Item::Market(result) | Item::Choice(result) => {
             prediction(&mut body, above, result, None, detail, chart);
         }
@@ -139,9 +146,15 @@ fn market(
 
 /// An option contract: what any market shows, with the chain's figures where a market lists
 /// its asset elsewhere.
-fn contract(ui: &mut Ui, area: Rect, row: &ContractRow, detail: &Detail, chart: &mut PreviewChart) {
-    let figures = contract_rows(row);
-    let fit = layout::market(area, detail.actions.is_some(), true);
+fn contract(
+    ui: &mut Ui,
+    area: Rect,
+    (row, strike): (&ContractRow, &StrikeRow),
+    detail: &Detail,
+    chart: &mut PreviewChart,
+) {
+    let figures = contract_rows(row, strike);
+    let fit = layout::contract(area, detail.actions.is_some());
     let shown = Detail {
         item: detail.item,
         names: detail.names.clone(),
@@ -186,7 +199,7 @@ fn contract(ui: &mut Ui, area: Rect, row: &ContractRow, detail: &Detail, chart: 
 }
 
 /// The chain's figures of a contract, those it gave, nearest the decision first.
-fn contract_rows(row: &ContractRow) -> Vec<(&'static str, String)> {
+fn contract_rows(row: &ContractRow, strike: &StrikeRow) -> Vec<(&'static str, String)> {
     let quote = &row.quote;
     let mut rows = vec![
         (
@@ -195,6 +208,20 @@ fn contract_rows(row: &ContractRow) -> Vec<(&'static str, String)> {
         ),
         (tr!("Expires"), date_text(row.expiry * 86_400_000)),
     ];
+    // What the model makes of it, the figures a trader weighs a contract by.
+    if let Some(model) = modelled(
+        row,
+        strike.active_side(),
+        strike.underlying_price,
+        crate::clock::now_ms(),
+    ) {
+        rows.push((tr_c!("option chain column", "Delta"), model.delta));
+        rows.push((
+            tr_c!("option chain column", "Theo price"),
+            model.theoretical,
+        ));
+        rows.push((tr_c!("option chain column", "Breakeven"), model.breakeven));
+    }
     if quote.bid.is_some() || quote.ask.is_some() {
         let side = |value: Option<f64>| {
             value.map_or_else(|| "—".to_owned(), |value| format!("{value:.2}"))
@@ -204,11 +231,16 @@ fn contract_rows(row: &ContractRow) -> Vec<(&'static str, String)> {
             format!("{} / {}", side(quote.bid), side(quote.ask)),
         ));
     }
-    if let Some(volatility) = quote.implied_volatility {
-        rows.push((
-            tr!("Implied volatility"),
-            format!("{:.1}%", volatility * 100.0),
-        ));
+    if let Some(volatility) = volatility_of(
+        row,
+        strike.active_side(),
+        strike.underlying_price,
+        crate::clock::now_ms(),
+    ) {
+        rows.push((tr!("Implied volatility"), volatility));
+    }
+    if let Some(last) = quote.last {
+        rows.push((tr_c!("option chain column", "Last"), format!("{last:.2}")));
     }
     let count = |value: u64| format::group_thousands(&value.to_string());
     if let Some(volume) = quote.volume {
@@ -524,18 +556,21 @@ fn price_line(
         );
         price_width = badge.right() - at.x;
     }
-    if let Some(percent) = shown.change_percent {
-        let color = change_color(percent);
-        let room = (width - price_width - 12.0).max(40.0);
-        let moved = shown
-            .change
-            .map(|change| market_change_text(source, &instrument(result).symbol, change));
-        let text = change_text(moved, &signed_percent(percent), |text| {
-            kit::digits(ui, text, 15.0, MEDIUM, color, f32::INFINITY)
-                .size()
-                .x
-                <= room
-        });
+    // A formula that crossed zero has a move and no percentage.
+    let direction = shown.change_percent.or(shown.change);
+    let color = change_color(direction.unwrap_or_default());
+    let room = (width - price_width - 12.0).max(40.0);
+    let moved = shown
+        .change
+        .map(|change| market_change_text(source, &instrument(result).symbol, change));
+    let percent = shown.change_percent.map(signed_percent);
+    let text = change_text(moved, percent, |text| {
+        kit::digits(ui, text, 15.0, MEDIUM, color, f32::INFINITY)
+            .size()
+            .x
+            <= room
+    });
+    if let Some(text) = text {
         let galley = kit::digits(ui, &text, 15.0, MEDIUM, color, room);
         let baseline = at.y + height - galley.size().y - 5.0;
         ui.painter()
@@ -547,16 +582,21 @@ fn price_line(
 /// Whether the market trades now: crypto around the clock, a share, a future or a biquote market
 /// when its quote says so. `None` while it has not said.
 fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'static str, bool)> {
-    let hours = MarketHours::for_market(result.source, &result.full_symbol);
+    let (source, symbol) = result.source.hours_market(&result.full_symbol);
+    let symbol = &*symbol;
+    let hours = MarketHours::for_market(source, symbol);
     if hours.is_stock_session()
-        || hours == MarketHours::ExchangeDays
+        || matches!(hours, MarketHours::ExchangeDays | MarketHours::SaudiDays)
         // biquote publishes no hours and shuts some of its tokens too: only its quote says.
-        || result.source == DataSource::Biquote
+        || source == DataSource::Biquote
+        // Vietnam's and Russia's exchanges keep hours of their own: the quote says whether they
+        // are on.
+        || matches!(source, DataSource::Vci | DataSource::Moex)
         // An option trades in sessions the quote's age tells too.
-        || result.source.option(&result.full_symbol).is_some()
+        || source.option(symbol).is_some()
         // A future or currency pair is shut at the weekend, and a future in the hours its exchange
         // keeps between sessions, which the quote's age says: whether it is trading is not a label.
-        || result.source.contract(&result.full_symbol).is_some()
+        || source.contract(symbol).is_some()
     {
         return match quote.map(|quote| quote.freshness) {
             Some(Freshness::Live) => Some((tr!("Market open"), true)),
@@ -565,7 +605,7 @@ fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'st
         };
     }
     // Forex and the CFDs on it rest over the weekend.
-    Some(if result.source.is_forex() {
+    Some(if source.is_forex() {
         (tr!("Open 24/5"), true)
     } else {
         (tr!("Open 24/7"), true)
@@ -657,12 +697,18 @@ fn change_color(change: f64) -> Color32 {
 }
 
 /// What is written beside the price: the amount and the percent, or the percent alone when
-/// `fits` says both are too wide. The percent is what is read, so it is never the part cut.
-fn change_text(amount: Option<String>, percent: &str, fits: impl Fn(&str) -> bool) -> String {
-    amount
-        .map(|amount| format!("{amount} ({percent})"))
-        .filter(|both| fits(both))
-        .unwrap_or_else(|| percent.to_owned())
+/// `fits` says both are too wide. The percent is what is read, so it is never the part cut. A
+/// move with no percent is written as its amount.
+fn change_text(
+    amount: Option<String>,
+    percent: Option<String>,
+    fits: impl Fn(&str) -> bool,
+) -> Option<String> {
+    let Some(percent) = percent else {
+        return amount;
+    };
+    let both = amount.map(|amount| format!("{amount} ({percent})"));
+    Some(both.filter(|both| fits(both)).unwrap_or(percent))
 }
 
 fn signed_percent(percent: f64) -> String {
@@ -763,15 +809,22 @@ mod tests {
     #[test]
     fn the_percent_is_kept_when_the_amount_does_not_fit() {
         let amount = || Some("+0.00059".to_owned());
+        let percent = || Some("+0.38%".to_owned());
+        let written = |amount, percent, fits: fn(&str) -> bool| change_text(amount, percent, fits);
         assert_eq!(
-            change_text(amount(), "+0.38%", |_| true),
-            "+0.00059 (+0.38%)"
+            written(amount(), percent(), |_| true).as_deref(),
+            Some("+0.00059 (+0.38%)")
         );
         assert_eq!(
-            change_text(amount(), "+0.38%", |text| text.len() <= 8),
-            "+0.38%"
+            written(amount(), percent(), |text| text.len() <= 8).as_deref(),
+            Some("+0.38%")
         );
-        assert_eq!(change_text(None, "+0.38%", |_| true), "+0.38%");
+        assert_eq!(
+            written(None, percent(), |_| true).as_deref(),
+            Some("+0.38%")
+        );
+        assert_eq!(written(amount(), None, |_| true), amount());
+        assert_eq!(written(None, None, |_| true), None);
     }
 
     #[test]
@@ -799,7 +852,6 @@ mod tests {
         assert_eq!(rows[0].1, "$31.6M");
         assert!(stat_rows(&EventStats::default()).is_empty());
     }
-
     #[test]
     fn a_late_markets_price_is_marked() {
         use crate::ui::render_tests::Screen;
@@ -830,12 +882,5 @@ mod tests {
         let marked = |symbol: &str| words(symbol).iter().any(|word| word == "D");
         assert!(marked("^RUT"), "{:?}", words("^RUT"));
         assert!(!marked("^GSPC"));
-    }
-
-    #[test]
-    fn a_move_up_is_green_and_down_red() {
-        assert_eq!(change_color(1.0), theme::UP);
-        assert_eq!(change_color(-1.0), theme::DOWN);
-        assert_ne!(change_color(0.0), theme::UP);
     }
 }

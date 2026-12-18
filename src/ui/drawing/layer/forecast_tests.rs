@@ -3,7 +3,7 @@
 //! x = 50 + 100 i), prices 80 to 120 down a 400 px plot (y = (120 - price) x 10), twelve bars of
 //! volume 1 each. Every expected number below is worked by hand from that.
 
-use super::line_tests::{PLOT, at, bars, near, projection, scale};
+use super::line_tests::{PLOT, at, bars, near, painted, projection, scale};
 use super::shape::{CandleLook, LabelLook, Screen, Tag};
 use super::*;
 use crate::model::DrawingStyle;
@@ -254,10 +254,11 @@ fn a_long_position_is_a_profit_zone_over_a_stop_zone_between_three_levels() {
             .iter()
             .all(|line| line[0].x == 250.0 && line[1].x == 550.0)
     );
-    // A handle on each anchor.
+    // Entry, target and stop on the left, the width on the right.
     assert!(near(screen.handles[0].pos, pos2(250.0, 200.0)));
-    assert!(near(screen.handles[1].pos, pos2(550.0, 100.0)));
-    assert!(near(screen.handles[2].pos, pos2(550.0, 250.0)));
+    assert!(near(screen.handles[1].pos, pos2(250.0, 100.0)));
+    assert!(near(screen.handles[2].pos, pos2(250.0, 250.0)));
+    assert!(near(screen.handles[3].pos, pos2(550.0, 200.0)));
 }
 
 #[test]
@@ -1212,29 +1213,6 @@ fn a_profile_scrolled_out_of_sight_keeps_its_note_with_it() {
     proj.start = 6;
     let screen = shape::build(&drawing, &proj).expect("projected");
     assert!(screen.labels.is_empty(), "{:?}", texts(&screen));
-}
-
-/// Where `text` is painted when the layer paints `drawing`, culling and clipping as it does on a
-/// chart: `None` if it paints no such text.
-fn painted(drawing: Drawing, proj: &Projection, text: &str) -> Option<Rect> {
-    let ctx = egui::Context::default();
-    let drawings = [drawing];
-    let mut layer = DrawingLayer::default();
-    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-        let frame = DrawingFrame::new(&drawings, Tool::Cursor, None, 2);
-        layer.paint(&ui.painter().clone(), proj, &frame);
-    });
-    output.textures_delta.clear();
-    output
-        .shapes
-        .iter()
-        .find_map(|clipped| match &clipped.shape {
-            egui::Shape::Text(shape) if shape.galley.job.text == text => {
-                let rect = shape.galley.rect.translate(shape.pos.to_vec2());
-                clipped.clip_rect.contains_rect(rect).then_some(rect)
-            }
-            _ => None,
-        })
 }
 
 fn drawn(tool: Tool, anchors: &[Anchor], style: DrawingStyle) -> Drawing {

@@ -398,6 +398,7 @@ impl<'a> TimeAxis<'a> {
                     day += 1;
                 }
             }
+            Some(Grid::Zoned(zone)) => day = zone.local_ms(open).div_euclid(DAY_MS),
             _ => {}
         }
         day
@@ -436,6 +437,7 @@ impl<'a> TimeAxis<'a> {
                 opens: match self.calendar.map(|calendar| calendar.grid) {
                     Some(grid) if grid.is_us_session() => grid.day_open_ms(day),
                     Some(grid) if grid.is_forex_day() => forex::day_open_ms(day),
+                    Some(Grid::Zoned(zone)) => zone.utc_ms(day.saturating_mul(DAY_MS)),
                     _ => from,
                 },
             });
@@ -817,6 +819,8 @@ pub struct SyncEvent {
     /// Grows with every event, so a chart applies each at most once.
     pub sequence: u64,
     pub change: HorizontalChange,
+    /// The leader got there by easing a zoom, so a follower may ease as well.
+    pub eased: bool,
 }
 
 /// The bar counts a zoom burst started from.
@@ -857,6 +861,7 @@ impl SyncHub {
             origin,
             sequence: self.sequence,
             change,
+            eased: false,
         });
         self.target = Some(change);
         match change.zoom {
@@ -872,6 +877,20 @@ impl SyncHub {
             }
             None => self.zoom = None,
         }
+    }
+
+    /// [`Self::publish`] for a change the leader is easing toward: its followers ease too.
+    pub fn publish_eased(&mut self, origin: u64, change: HorizontalChange) {
+        self.publish(origin, change);
+        if let Some(event) = self.event.as_mut() {
+            event.eased = true;
+        }
+    }
+
+    /// Whether the event chart `id` just heard of is one its leader is easing toward.
+    pub fn eased_for(&self, id: u64) -> bool {
+        self.event
+            .is_some_and(|event| event.origin != id && event.eased)
     }
 
     /// The user moved chart `id` by itself: what is queued for it is older, and is not applied

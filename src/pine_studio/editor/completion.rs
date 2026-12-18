@@ -8,9 +8,9 @@ use super::edit_ops;
 use super::symbols::SymbolTable;
 use super::syntax;
 use crate::i18n::tr_c;
-use crate::pine::compiler::symbol_catalog as catalog;
-use crate::pine::language::{LanguageVersion, availability};
-use crate::pine::{builtins::misc, builtins::ta::extra, compiler::registry};
+use degenview_pine::compiler::symbol_catalog as catalog;
+use degenview_pine::language::{LanguageVersion, availability};
+use degenview_pine::{builtins::misc, builtins::ta::extra, compiler::registry};
 use std::collections::BTreeSet;
 use std::ops::Range;
 use std::sync::OnceLock;
@@ -401,7 +401,7 @@ fn member_items(table: &SymbolTable, caret: usize, prefix: &str) -> Option<Vec<I
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::{builtins::array, builtins::map, builtins::matrix, outputs::drawings};
+    use degenview_pine::{builtins::array, builtins::map, builtins::matrix, outputs::drawings};
 
     fn labels(completion: &Completion) -> Vec<&str> {
         completion.items.iter().map(|i| i.label.as_str()).collect()
@@ -411,8 +411,8 @@ mod tests {
     /// computed by the session and missing from the `str` table the check reads.
     #[test]
     fn no_offered_function_is_reported_as_unknown() {
-        use crate::pine::check::name_check::UNKNOWN_MEMBER;
-        use crate::pine::compiler::{NoLibraries, compile};
+        use degenview_pine::check::name_check::UNKNOWN_MEMBER;
+        use degenview_pine::compiler::{NoLibraries, compile};
         let prefixes = ["array.", "map.", "matrix.", "math.", "str.", "ta."];
         let mut wrongly_unknown = Vec::new();
         for item in builtins() {
@@ -420,7 +420,7 @@ mod tests {
                 continue;
             }
             let source = format!("//@version=6\nindicator(\"T\")\nx = {}()\n", item.label);
-            let program = compile(&source, crate::pine::Limits::default(), &NoLibraries);
+            let program = compile(&source, degenview_pine::Limits::default(), &NoLibraries);
             if program.diagnostics.iter().any(|d| d.code == UNKNOWN_MEMBER) {
                 wrongly_unknown.push(item.label.clone());
             }
@@ -439,15 +439,15 @@ mod tests {
         for name in COLORS {
             check(
                 name,
-                crate::pine::builtins::color(name).is_some()
+                degenview_pine::builtins::color(name).is_some()
                     || matches!(name, "color.new" | "color.rgb"),
             );
         }
         for name in CONSTANTS {
             check(
                 name,
-                crate::pine::builtins::constant(name).is_some()
-                    || crate::pine::compiler::is_named_constant(name),
+                degenview_pine::builtins::constant(name).is_some()
+                    || degenview_pine::compiler::is_named_constant(name),
             );
         }
         assert!(unsupported.is_empty(), "{unsupported:?}");

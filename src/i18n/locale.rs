@@ -35,7 +35,7 @@ struct Language {
 }
 
 /// Every language, English first. Add a language here, with its catalog (`docs/localization.md`).
-const LANGUAGES: [Language; 7] = [
+const LANGUAGES: [Language; 9] = [
     Language {
         tag: "en",
         native_name: "English",
@@ -65,6 +65,13 @@ const LANGUAGES: [Language; 7] = [
         catalog: Some(include_str!("../../assets/locales/zh.po")),
     },
     Language {
+        tag: "zh-Hant",
+        native_name: "繁體中文",
+        kind: Kind::Natural,
+        capital_nouns: false,
+        catalog: Some(include_str!("../../assets/locales/zh-Hant.po")),
+    },
+    Language {
         tag: "ru",
         native_name: "Русский",
         kind: Kind::Natural,
@@ -77,6 +84,13 @@ const LANGUAGES: [Language; 7] = [
         kind: Kind::Natural,
         capital_nouns: false,
         catalog: Some(include_str!("../../assets/locales/hi.po")),
+    },
+    Language {
+        tag: "pl",
+        native_name: "Polski",
+        kind: Kind::Natural,
+        capital_nouns: false,
+        catalog: Some(include_str!("../../assets/locales/pl.po")),
     },
     Language {
         tag: "en-XA",
@@ -98,7 +112,7 @@ impl Locale {
     /// and tests, which shows clipped text, fixed widths and text that was never put through
     /// `tr!`. `en-XA` is the standard tag for it.
     #[cfg(test)]
-    pub const PSEUDO: Locale = Locale(6);
+    pub const PSEUDO: Locale = Locale(8);
 
     /// How many languages there are.
     pub(super) const COUNT: usize = LANGUAGES.len();
@@ -314,6 +328,31 @@ mod tests {
         for requested in ["zh-TW", "zh-HK", "zh-Hant", "zh-Hant-TW"] {
             assert_eq!(found(requested), None, "{requested}");
         }
+    }
+
+    #[test]
+    fn traditional_chinese_answers_the_regions_and_scripts_that_write_it_and_simplified_the_rest() {
+        let offered: Vec<Locale> = Locale::all().filter(|locale| locale.is_natural()).collect();
+        let tag = |requested: &str| Locale::negotiate(&[requested], &offered).tag();
+        for requested in [
+            "zh-TW",
+            "zh-HK",
+            "zh-MO",
+            "zh-Hant",
+            "zh-Hant-TW",
+            "zh_Hant_HK",
+        ] {
+            assert_eq!(tag(requested), "zh-Hant", "{requested}");
+        }
+        for requested in ["zh", "zh-CN", "zh-SG", "zh-Hans", "zh-Hans-HK"] {
+            assert_eq!(tag(requested), "zh", "{requested}");
+        }
+        // The first language the system lists that the app has, whichever script it is in.
+        assert_eq!(tag("zh-TW"), "zh-Hant");
+        assert_eq!(
+            Locale::negotiate(&["en-US", "zh-TW", "zh-CN"], &offered).tag(),
+            "en"
+        );
     }
 
     #[test]

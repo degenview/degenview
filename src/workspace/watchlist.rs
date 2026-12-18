@@ -170,7 +170,7 @@ impl ChartWorkspace {
                 self.watchlist_pane.file_result = None;
             }
         }
-        let actions = {
+        let (actions, selected) = {
             let watchlist = Arc::clone(&self.watchlist);
             let store = lock(&watchlist);
             let lists = store.lists();
@@ -207,7 +207,14 @@ impl ChartWorkspace {
                     .or(store_notice.as_ref()),
                 import_report: self.watchlist_pane.import_report.as_ref(),
             };
-            sidebar::show(ui, &mut self.watchlist_pane.sidebar, &input)
+            let actions = sidebar::show(ui, &mut self.watchlist_pane.sidebar, &input);
+            // The row the sidebar just drew lit: the only stock a focused socket follows.
+            let selected = self
+                .watchlist_pane
+                .sidebar
+                .shown_list(lists)
+                .and_then(|list| self.watchlist_pane.sidebar.selected_instrument(list));
+            (actions, selected)
         };
         // Only the rows on screen ask for prices, not every list in the library.
         self.quote_coordinator.set_sidebar_demand(
@@ -215,6 +222,7 @@ impl ChartWorkspace {
             self.watchlist_pane.sidebar.quote_demand().to_vec(),
             true,
         );
+        self.quote_coordinator.set_sidebar_focus(self.id, selected);
         let repaint = ctx.clone();
         let arrived: Arc<dyn Fn() + Send + Sync> = Arc::new(move || repaint.request_repaint());
         crate::service::month_trends().request(
@@ -233,6 +241,7 @@ impl ChartWorkspace {
     pub(super) fn suspend_watchlist_demand(&self) {
         self.quote_coordinator
             .set_sidebar_demand(self.id, Vec::new(), false);
+        self.quote_coordinator.set_sidebar_focus(self.id, None);
     }
 
     fn apply_watchlist_actions(&mut self, actions: Vec<WatchlistAction>, ctx: &egui::Context) {
@@ -365,6 +374,10 @@ impl ChartWorkspace {
                         let result = store.set_shows_chart(list, shows).map(|_| ());
                         report_watchlist(&mut self.watchlist_pane.notice, result);
                     }
+                    WatchlistAction::SetSymbolDisplay { list, display } => {
+                        let result = store.set_symbol_display(list, display).map(|_| ());
+                        report_watchlist(&mut self.watchlist_pane.notice, result);
+                    }
                     WatchlistAction::SetFlag { instrument, flag } => {
                         store.set_flag(&instrument, flag);
                     }
@@ -461,6 +474,7 @@ impl ChartWorkspace {
             self.add_card(card);
             return;
         }
+        let was_empty = self.charts.is_empty();
         let outcome = self.add_chart_for(&item.instrument, ctx);
         if let Some(chart) = self
             .charts
@@ -468,6 +482,9 @@ impl ChartWorkspace {
             .find(|chart| chart.id == outcome.chart_id)
         {
             chart.apply_watchlist_metadata(item);
+        }
+        if was_empty && self.layout.active_view_id().is_some() && self.sync.symbol {
+            self.follow_symbol(outcome.chart_id, ctx);
         }
     }
 }

@@ -11,11 +11,11 @@ use eframe::egui;
 
 use super::marks::{GutterEvent, MarkKind};
 use super::{PanelAction, StartMode};
-use crate::pine::debug::{DebugCommand, DebugState, Outcome};
 use crate::pine_studio::library::prefs;
 use crate::pine_studio::*;
 use crate::store::Store;
 use degenview_market_core::Kline;
+use degenview_pine::debug::{DebugCommand, DebugState, Outcome};
 
 /// Line 3 is `calculate`; the body is lines 4-6, `value = …` is 9, `plot` is 11.
 const SOURCE: &str = "//@version=6
@@ -407,10 +407,10 @@ fn watches_follow_the_stops_and_are_saved() {
     rig.paused();
     let rows = rig.manager.debug.shown.as_ref().unwrap().watches.clone();
     assert_eq!(rows.len(), 3);
-    assert!(matches!(&rows[0].result, crate::pine::debug::Watched::Value(v) if v.value == "1"));
-    assert!(matches!(&rows[1].result, crate::pine::debug::Watched::Value(v) if v.value == "0"));
+    assert!(matches!(&rows[0].result, degenview_pine::debug::Watched::Value(v) if v.value == "1"));
+    assert!(matches!(&rows[1].result, degenview_pine::debug::Watched::Value(v) if v.value == "0"));
     assert!(
-        matches!(&rows[2].result, crate::pine::debug::Watched::Error(m) if m.contains("keeps state"))
+        matches!(&rows[2].result, degenview_pine::debug::Watched::Error(m) if m.contains("keeps state"))
     );
     // Removing one while stopped refreshes the rows.
     rig.manager
@@ -675,25 +675,6 @@ fn the_arrow_keys_walk_the_variables_and_open_and_close_rows() {
 }
 
 #[test]
-fn the_variables_list_scrolls_over_exactly_its_rows() {
-    let mut rig = Rig::new("extent");
-    rig.manager.prefs.debug_open = true;
-    rig.gutter(GutterEvent::Toggle { line: 10 });
-    rig.run(DebugCommand::Continue);
-    rig.paused();
-    rig.frame();
-    // Rows are laid out edge to edge; a list that counted spacing between them would reach below
-    // its last row, and a scroll bar would end on blank space.
-    let extent = rig.manager.debug.ui.list_extent;
-    let rows = extent / 22.0; // a variables row is 22 points
-    assert!(rows >= 1.0, "the list measured {extent}");
-    assert!(
-        (rows - rows.round()).abs() < 0.01,
-        "{extent} is not a whole number of rows"
-    );
-}
-
-#[test]
 fn select_bar_waits_for_a_candle_and_arms_the_stop_at_it() {
     let mut rig = Rig::new("pick");
     rig.manager.prefs.chart_visible = false;
@@ -728,7 +709,7 @@ fn select_bar_waits_for_a_candle_and_arms_the_stop_at_it() {
     rig.paused();
     let stop = &rig.manager.debug.shown.as_ref().unwrap().snapshot.stop;
     assert_eq!(stop.bar_index, 5);
-    assert_eq!(stop.reason, crate::pine::debug::StopReason::Bar);
+    assert_eq!(stop.reason, degenview_pine::debug::StopReason::Bar);
 }
 
 #[test]

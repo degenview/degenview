@@ -231,7 +231,7 @@ most of its drawings were made on.
 - **Order**: cached responses are applied by the response time stored with each, so a newer delta
   deletes what an older one added.
 - **Choices** survive Reload and Choose Folder. Choose Folder shows only where the app has file
-  panels (`platform::has_file_dialogs`: not Windows).
+  panels (`platform::has_file_dialogs`: macOS, Linux and Windows).
 - **No chart with a market** (a dated future, say) while drawings have one: the first chart opens on
   the market most of the drawings are on, keeping its place, interval and indicators, and the preview
   says so.
@@ -246,7 +246,7 @@ those it limits to other intervals than the chart's.
 ## Not built
 
 - Shares and ETFs on non-US exchanges other than Toronto's are not matched by this importer to
-  Yahoo's suffixed tickers (`SAP.DE`, `VOD.L`; `TSX:RY` and `TSXV:` tickers are): the importer does not resolve those exchange prefixes to Yahoo ticker suffixes, so such a ticker would never be listed.
+  Yahoo's suffixed tickers (`SAP.DE`, `VOD.L`; `TSX:RY`, `TSXV:` and `TADAWUL:2222` tickers are): the importer does not resolve those exchange prefixes to Yahoo ticker suffixes, so such a ticker would never be listed.
 
 ## Layering
 

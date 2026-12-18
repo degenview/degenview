@@ -1,7 +1,10 @@
 //! Yahoo Finance listings outside the US, named by suffix: ETFs on supported central-European
-//! exchanges, and shares and ETFs on the Toronto exchanges (`.TO` the TSX, `.V` TSX Venture).
+//! exchanges, shares and ETFs on the Toronto exchanges (`.TO` the TSX, `.V` TSX Venture) and shares
+//! and funds on the Saudi Exchange (`.SR`, Tadawul).
 //!
-//! The Toronto exchanges keep New York's hours on their own calendar (`Grid::Toronto`). The
+//! The Saudi Exchange trades Sunday to Thursday on the Riyadh clock ([`saudi_hours`]) and cuts its
+//! buckets there (`Grid::Zoned`). The Toronto exchanges keep New York's hours on their own calendar
+//! (`Grid::Toronto`). The
 //! European ones do not use the New York session: we normalize Yahoo's local-midnight daily stamps
 //! to UTC dates and use a weekday UTC grid. All of these trade 09:00 to 17:30 in Central European
 //! time ([`is_open`]), which says when a quote is current; intraday candles are still cut on UTC,
@@ -12,6 +15,8 @@
 pub enum Region {
     Europe,
     Canada,
+    /// The Saudi Exchange, Tadawul: trades Sunday to Thursday on the Riyadh clock.
+    Saudi,
 }
 
 /// A supported listing outside the US, read from its symbol.
@@ -26,15 +31,19 @@ pub struct Listing {
 
 /// The suffix Yahoo writes after a ticker of `exchange`, an exchange as TradingView names it.
 pub fn suffix_of(exchange: &str) -> Option<&'static str> {
-    [("TSX", "TO"), ("TSXV", "V")]
+    [("TSX", "TO"), ("TSXV", "V"), ("TADAWUL", "SR")]
         .into_iter()
         .find(|(name, _)| name.eq_ignore_ascii_case(exchange.trim()))
         .map(|(_, suffix)| suffix)
 }
 
-/// The listing `symbol`'s suffix names; `None` for a US symbol and an unsupported suffix.
+/// The listing `symbol`'s suffix names; `None` for a US symbol, an unsupported suffix and no
+/// ticker before the suffix.
 pub fn find(symbol: &str) -> Option<Listing> {
     let (ticker, suffix) = symbol.rsplit_once('.')?;
+    if !is_ticker(ticker) {
+        return None;
+    }
     let europe = |currency| Listing {
         region: Region::Europe,
         currency,
@@ -55,8 +64,22 @@ pub fn find(symbol: &str) -> Option<Listing> {
         "SW" => europe("CHF"),
         "TO" => canada("TSX"),
         "V" => canada("TSXV"),
+        "SR" => Listing {
+            region: Region::Saudi,
+            currency: "SAR",
+            exchange: Some("TADAWUL"),
+        },
         _ => return None,
     })
+}
+
+/// Whether `text` is shaped like a ticker of these exchanges: letters and digits (`3USL`), with a
+/// hyphen before a class, unit or series (`AP-UN`, `ENB-PF-A`).
+fn is_ticker(text: &str) -> bool {
+    text.len() <= 20
+        && text
+            .split('-')
+            .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric()))
 }
 
 /// Quote currency for a supported listing outside the US.
@@ -77,11 +100,26 @@ pub fn day_open_ms(symbol: &str, stamp_ms: i64) -> Option<i64> {
     Some((stamp_ms + offset_ms(stamp_ms)).div_euclid(DAY_MS) * DAY_MS)
 }
 
-/// Whether the exchange `symbol` is listed on trades at `t_ms`: a weekday from 09:00 to 17:30
-/// Central European time (the continuous session of Paris, Amsterdam, Brussels, Frankfurt's Xetra,
-/// Milan, Madrid, Vienna and Zurich). Holidays count as weekdays. `false` for a symbol that is not
-/// a supported European listing.
+/// Whether `symbol` is a supported Saudi listing.
+pub fn is_saudi(symbol: &str) -> bool {
+    find(symbol).is_some_and(|listing| listing.region == Region::Saudi)
+}
+
+/// Whether the exchange of `symbol` has hours of its own that say when a quote is current: the
+/// European listings' and the Saudi Exchange's. Toronto keeps New York's, a session grid.
+pub fn keeps_hours(symbol: &str) -> bool {
+    is_european(symbol) || is_saudi(symbol)
+}
+
+/// Whether the exchange `symbol` is listed on trades at `t_ms`: for a European listing a weekday
+/// from 09:00 to 17:30 Central European time (the continuous session of Paris, Amsterdam, Brussels,
+/// Frankfurt's Xetra, Milan, Madrid, Vienna and Zurich), for a Saudi one Sunday to Thursday from
+/// 10:00 to 15:00 in Riyadh ([`saudi_hours`]). Holidays count as ordinary days. `false` for any
+/// other symbol.
 pub fn is_open(symbol: &str, t_ms: i64) -> bool {
+    if is_saudi(symbol) {
+        return crate::market::saudi_hours::is_open(t_ms);
+    }
     if !is_european(symbol) {
         return false;
     }
@@ -154,6 +192,37 @@ mod tests {
         assert_eq!(suffix_of("tsx"), Some("TO"));
         assert_eq!(suffix_of("TSXV"), Some("V"));
         assert_eq!(suffix_of("NYSE"), None);
+    }
+
+    #[test]
+    fn a_saudi_suffix_names_the_exchange_and_riyadh_hours() {
+        use super::{Region, find, is_open, is_saudi, keeps_hours, suffix_of};
+        let listing = find("2222.SR").expect("Aramco");
+        assert_eq!(listing.region, Region::Saudi);
+        assert_eq!(listing.exchange, Some("TADAWUL"));
+        assert_eq!(listing.currency, "SAR");
+        assert_eq!(currency("1120.sr"), Some("SAR"));
+        assert_eq!(suffix_of("tadawul"), Some("SR"));
+        assert!(is_saudi("2010.SR") && !is_saudi("2222") && !is_saudi("DCAM.PA"));
+        assert!(keeps_hours("2222.SR") && keeps_hours("DCAM.PA") && !keeps_hours("RY.TO"));
+        // Sunday 2026-12-13, 11:00 in Riyadh, is 08:00 UTC; Friday the 11th trades nothing.
+        let sunday = 1_797_206_400_000 - DAY_MS + 8 * HOUR_MS;
+        assert!(is_open("2222.SR", sunday));
+        assert!(!is_open("2222.SR", sunday - 2 * DAY_MS));
+        assert!(!is_open("2222.SR", sunday - DAY_MS));
+        assert!(is_open("2222.SR", sunday + 4 * DAY_MS));
+        assert!(!is_open("2222", sunday));
+    }
+
+    #[test]
+    fn a_suffix_without_a_ticker_names_no_listing() {
+        use super::find;
+        for symbol in ["3USL.MI", "ENB-PF-A.TO"] {
+            assert!(find(symbol).is_some(), "{symbol}");
+        }
+        for symbol in [".TO", "-.TO", "RY-.TO", "A B.TO", "RY.TO.TO", "TO"] {
+            assert_eq!(find(symbol), None, "{symbol}");
+        }
     }
 
     #[test]

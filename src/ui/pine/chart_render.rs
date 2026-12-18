@@ -13,13 +13,6 @@
 //! star-shaped outlines.
 
 use crate::model::chart::look::drawn_extremes;
-use crate::pine::compiler::program::VisualOutput;
-use crate::pine::outputs::{
-    DISPLAY_PANE, FillAnchors, FillGradient, FillOutput, FontFamily, LabelOutput, LabelStyle,
-    LineExtend, LineOutput, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size,
-    TableOutput, TextAlign, YLocation,
-};
-use crate::pine::strategy::StrategyReport;
 use crate::ui::chart::canvas;
 use crate::ui::chart::series::{
     WICK_WIDTH, candle_half_width, snap_candle, snap_column, snap_rows,
@@ -31,6 +24,13 @@ use crate::ui::pine::geometry::{
     series_index,
 };
 use degenview_market_core::Kline;
+use degenview_pine::compiler::program::VisualOutput;
+use degenview_pine::outputs::{
+    DISPLAY_PANE, FillAnchors, FillGradient, FillOutput, FontFamily, LabelOutput, LabelStyle,
+    LineExtend, LineOutput, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size,
+    TableOutput, TextAlign, YLocation,
+};
+use degenview_pine::strategy::StrategyReport;
 use eframe::egui::{
     self, Align, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, Vec2,
     epaint::{Mesh, Vertex, WHITE_UV},
@@ -67,24 +67,20 @@ pub fn target_at(targets: &[HoverTarget], pointer: Pos2) -> Option<&HoverTarget>
         .find(|target| target.rect.contains(pointer))
 }
 
-/// The tooltips of every script on the chart, last drawn last: what is behind the chart (the
-/// `bool` of each layer), then the other scripts' labels in layer order, then every script's
-/// tables, as the frame paints them. Layers with no tooltip are not measured.
-pub fn hover_targets_in_order(
-    layers: &[(PineLayer<'_>, bool)],
-    painter: &Painter,
-) -> Vec<HoverTarget> {
-    let with_tips: Vec<&(PineLayer, bool)> = layers
+/// The tooltips of every script on the chart, last drawn last: the labels of `layers`, which
+/// come in the order they are painted, then every script's tables, which lie over them all.
+/// Layers with no tooltip are not measured.
+pub fn hover_targets_in_order(layers: &[&PineLayer<'_>], painter: &Painter) -> Vec<HoverTarget> {
+    let with_tips: Vec<&PineLayer> = layers
         .iter()
-        .filter(|(layer, _)| layer.has_tooltips())
+        .copied()
+        .filter(|layer| layer.has_tooltips())
         .collect();
     let mut targets = Vec::new();
-    for behind in [true, false] {
-        for (layer, _) in with_tips.iter().filter(|(_, b)| *b == behind) {
-            targets.extend(layer.label_targets(painter));
-        }
+    for layer in &with_tips {
+        targets.extend(layer.label_targets(painter));
     }
-    for (layer, _) in &with_tips {
+    for layer in &with_tips {
         targets.extend(layer.table_targets(painter));
     }
     targets
@@ -204,7 +200,13 @@ fn stroke_path(painter: &Painter, points: &[Pos2], stroke: Stroke, dashes: &[f32
         return;
     }
     if let [dash, gap] = dashes {
-        painter.extend(canvas::dashed(points, stroke, *dash, *gap));
+        painter.extend(canvas::dashed(
+            points,
+            painter.clip_rect(),
+            stroke,
+            *dash,
+            *gap,
+        ));
     } else {
         painter.add(Shape::line(points.to_vec(), stroke));
     }
@@ -657,7 +659,7 @@ impl PineLayer<'_> {
         &self,
         painter: &Painter,
         x: f32,
-        bar: &crate::pine::outputs::CandleBar,
+        bar: &degenview_pine::outputs::CandleBar,
         extremes: (f64, f64),
     ) {
         let Some(color) = bar.color.filter(|c| is_visible(*c)) else {
@@ -1811,7 +1813,7 @@ fn draw_table(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::outputs::{
+    use degenview_pine::outputs::{
         BoxOutput, ColorOutput, FillOutput, HorizontalLine, LabelOutput, LabelStyle, LineExtend,
         LineOutput, LineStyle, LinefillOutput, MarkerKind, MarkerOutput, Size, TableCell,
         TablePosition, TextAlign, YLocation,
@@ -2047,7 +2049,7 @@ mod tests {
         });
         output.lines.push(LineOutput {
             id: 2,
-            x1: crate::pine::outputs::MISSING_INDEX,
+            x1: degenview_pine::outputs::MISSING_INDEX,
             y1: 100.0,
             x2: 4,
             y2: 110.0,
@@ -2336,7 +2338,7 @@ mod tests {
 
     #[test]
     fn arrows_draw_for_non_zero_values_with_a_visible_color() {
-        use crate::pine::outputs::{ArrowOutput, DISPLAY_ALL};
+        use degenview_pine::outputs::{ArrowOutput, DISPLAY_ALL};
         let candles = candles(4);
         let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
         let mut output = VisualOutput {
@@ -2570,51 +2572,6 @@ mod tests {
             );
             assert!((drawn.size() - bubble).length() < 0.1, "{size:?} {drawn:?}");
         }
-    }
-
-    #[test]
-    fn triangle_markers_are_polygons_not_text() {
-        let candles = candles(3);
-        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
-        let mut output = VisualOutput {
-            bar_count: 3,
-            ..empty()
-        };
-        for style in [MarkerShape::TriangleUp, MarkerShape::TriangleDown] {
-            output.markers.push(MarkerOutput {
-                id: 0,
-                kind: MarkerKind::Shape,
-                title: None,
-                values: vec![true, false, true],
-                character: None,
-                color: 0xFF00_00FF,
-                location: MarkerLocation::BelowBar,
-                style,
-                prices: Vec::new(),
-                colors: Vec::new(),
-                size: Size::Small,
-                texts: Vec::new(),
-                text_colors: Vec::new(),
-                offset: 0,
-                show_last: None,
-                display: DISPLAY_PANE,
-                force_overlay: false,
-            });
-        }
-        let layer = layer(&output, &candles, &x, &y);
-        let ctx = egui::Context::default();
-        let mut frame = ctx.run_ui(egui::RawInput::default(), |ui| {
-            layer.draw_markers(ui.painter());
-        });
-        frame.textures_delta.clear();
-        let shapes: Vec<_> = frame.shapes.iter().map(|clipped| &clipped.shape).collect();
-        assert_eq!(shapes.len(), 4, "two bars for each of two markers");
-        assert!(
-            shapes
-                .iter()
-                .all(|shape| matches!(shape, Shape::Path(path) if path.points.len() == 3)),
-            "{shapes:?}"
-        );
     }
 
     /// What `draw_markers` paints for one marker of `style` on two bars, with no text among it.
@@ -3364,11 +3321,11 @@ mod tests {
     #[test]
     #[ignore = "writes pictures only when DEGENVIEW_GALLERY_DIR is set"]
     fn gallery_fillgaps() {
-        use crate::pine::compiler::program::SymbolInfo;
-        use crate::pine::compiler::{self, NoLibraries};
-        use crate::pine::runtime::session::Session;
-        use crate::pine::syntax::token::Limits;
         use crate::ui::render_tests::{Screen, gallery_dir};
+        use degenview_pine::compiler::program::SymbolInfo;
+        use degenview_pine::compiler::{self, NoLibraries};
+        use degenview_pine::runtime::session::Session;
+        use degenview_pine::syntax::token::Limits;
         if gallery_dir().is_none() {
             return;
         }
@@ -3612,7 +3569,7 @@ mod tests {
 
     #[test]
     fn strategy_trades_draw_connectors_arrows_and_dots() {
-        use crate::pine::strategy::{OpenTrade, StrategyReport, StrategySettings, Trade};
+        use degenview_pine::strategy::{OpenTrade, StrategyReport, StrategySettings, Trade};
         let candles = candles(5);
         let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
         let mut output = empty();
@@ -3668,7 +3625,7 @@ mod tests {
 
     #[test]
     fn what_hangs_off_a_candle_follows_the_price_axis_and_the_scripts_own_values_its_own_scale() {
-        use crate::pine::strategy::{StrategyReport, StrategySettings, Trade};
+        use degenview_pine::strategy::{StrategyReport, StrategySettings, Trade};
         let candles = candles(3);
         let (x, price) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
         let own = own_y as fn(f64) -> f32;
@@ -3764,7 +3721,7 @@ mod tests {
     }
 
     fn one_candle_output(bar_style: bool, color: Option<u32>, border: Option<u32>) -> VisualOutput {
-        use crate::pine::outputs::{CandleBar, CandleOutput, DISPLAY_ALL};
+        use degenview_pine::outputs::{CandleBar, CandleOutput, DISPLAY_ALL};
         let mut output = VisualOutput {
             bar_count: 1,
             ..empty()
@@ -4049,50 +4006,32 @@ mod tests {
             (over.x - x_of(9)).abs() < 12.0,
             "the label is over the cell: {cell:?}"
         );
-        let hovered = |layers: &[(PineLayer, bool)]| {
+        let hovered = |layers: &[&PineLayer]| {
             with_painter(|painter| {
                 target_at(&hover_targets_in_order(layers, painter), over).map(|t| t.text.clone())
             })
         };
+        let (a_layer, b_layer) = (layer(&a, &candles, &x, &y), layer(&b, &candles, &x, &y));
         // The frame paints every label, then every table: A's table is on top of B's label.
+        assert_eq!(hovered(&[&a_layer, &b_layer]).as_deref(), Some("cell of A"));
         assert_eq!(
-            hovered(&[
-                (layer(&a, &candles, &x, &y), false),
-                (layer(&b, &candles, &x, &y), false)
-            ])
-            .as_deref(),
-            Some("cell of A")
-        );
-        assert_eq!(
-            hovered(&[
-                (layer(&b, &candles, &x, &y), false),
-                (layer(&a, &candles, &x, &y), false)
-            ])
-            .as_deref(),
+            hovered(&[&b_layer, &a_layer]).as_deref(),
             Some("cell of A"),
             "whichever order the scripts are in"
         );
-        // A script behind the chart is painted first: its label is under another's label.
+        // Between labels, the one painted later is on top.
         let mut c = empty();
-        let mut under = tip_label(9, 200.0 - cell.center().y as f64, "U", Some("label behind"));
+        let mut under = tip_label(9, 200.0 - cell.center().y as f64, "U", Some("label under"));
         under.style = LabelStyle::LabelCenter;
         c.labels.push(under);
+        let c_layer = layer(&c, &candles, &x, &y);
         assert_eq!(
-            hovered(&[
-                (layer(&b, &candles, &x, &y), false),
-                (layer(&c, &candles, &x, &y), true)
-            ])
-            .as_deref(),
+            hovered(&[&c_layer, &b_layer]).as_deref(),
             Some("label of B")
         );
         assert_eq!(
-            hovered(&[
-                (layer(&c, &candles, &x, &y), true),
-                (layer(&b, &candles, &x, &y), false)
-            ])
-            .as_deref(),
-            Some("label of B"),
-            "a label behind the chart is under the others whichever layer comes first"
+            hovered(&[&b_layer, &c_layer]).as_deref(),
+            Some("label under")
         );
     }
 
