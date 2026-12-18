@@ -86,7 +86,7 @@ impl TextEditing {
 /// The middle of where a drawing's text goes, whether or not any is there yet.
 fn place_center(place: TextPlace) -> Pos2 {
     match place {
-        TextPlace::Inside(rect) => rect.center(),
+        TextPlace::Inside(rect) | TextPlace::Label(rect) => rect.center(),
         TextPlace::At { point, above } => {
             egui::pos2(point.x, point.y + if above { -14.0 } else { 14.0 })
         }
@@ -98,7 +98,9 @@ fn place_center(place: TextPlace) -> Pos2 {
 /// How wide the editor of a drawing is: its text box's width when it has one, else the default.
 fn editor_width(place: TextPlace) -> f32 {
     match place {
-        TextPlace::Inside(rect) => rect.width().clamp(EDITOR_WIDTH, EDITOR_MAX_WIDTH),
+        TextPlace::Inside(rect) | TextPlace::Label(rect) => {
+            rect.width().clamp(EDITOR_WIDTH, EDITOR_MAX_WIDTH)
+        }
         _ => EDITOR_WIDTH,
     }
 }
