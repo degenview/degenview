@@ -99,3 +99,19 @@ fn older_candles_can_be_had_where_they_could_when_the_sources_were_listed_by_han
         }
     }
 }
+
+#[test]
+fn a_binance_perpetual_is_found_in_any_case() {
+    use super::binance_perpetual_pair;
+    assert_eq!(
+        binance_perpetual_pair(DataSource::Binance, "BTCUSDT.P").as_deref(),
+        Some("BTCUSDT")
+    );
+    assert_eq!(
+        binance_perpetual_pair(DataSource::Binance, "btcusdt.p").as_deref(),
+        Some("BTCUSDT")
+    );
+    assert_eq!(binance_perpetual_pair(DataSource::Binance, "BTCUSDT"), None);
+    assert_eq!(binance_perpetual_pair(DataSource::Binance, ".P"), None);
+    assert_eq!(binance_perpetual_pair(DataSource::Bybit, "BTCUSDT.P"), None);
+}
