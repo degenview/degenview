@@ -66,6 +66,9 @@ pub const LIST_CHART_PINE: &str = "degenview_list_chart_pine_instances";
 pub const GET_PINE_INSTANCE: &str = "degenview_get_pine_instance";
 pub const GET_PINE_STYLES: &str = "degenview_get_pine_styles";
 pub const GET_PINE_REPORT: &str = "degenview_get_pine_report";
+pub const START_BACKTEST: &str = "degenview_start_backtest";
+pub const GET_BACKTEST: &str = "degenview_get_backtest";
+pub const CANCEL_BACKTEST: &str = "degenview_cancel_backtest";
 pub const LIST_PINE_ALERTS: &str = "degenview_list_pine_alerts";
 pub const ADD_PINE_TO_CHART: &str = "degenview_add_pine_script_to_chart";
 pub const UPDATE_PINE_INSTANCE: &str = "degenview_update_pine_instance";
@@ -113,6 +116,7 @@ pub fn required_permission(tool: &str) -> Option<Permission> {
         LIST_CHART_PINE => Some(Permission::PineScriptsList),
         GET_PINE_STYLES => Some(Permission::PineStylesRead),
         GET_PINE_REPORT => Some(Permission::PineReportsRead),
+        START_BACKTEST | GET_BACKTEST | CANCEL_BACKTEST => Some(Permission::PineBacktestsRun),
         LIST_PINE_ALERTS => Some(Permission::PineAlertsRead),
         LIST_PAPER_ACCOUNTS | GET_PAPER_ACCOUNT | LIST_PAPER_FILLS | LIST_PAPER_TRADES => {
             Some(Permission::PaperRead)
@@ -328,6 +332,7 @@ impl DegenViewMcp {
             tool_router: Self::chart_router()
                 + Self::alert_router()
                 + Self::pine_router()
+                + Self::backtest_router()
                 + Self::market_router()
                 + Self::indicator_router()
                 + Self::session_stats_router()
@@ -544,7 +549,7 @@ fn with_standard_formats(mut tool: Tool) -> Tool {
 /// What a refused call tells the client (and so the user): the permission and every place in
 /// DegenView's Settings it is missing. Turning on only the client's grant when the cap forbids it
 /// would leave the next call refused again, so each place is named.
-fn denial_message(permission: Permission, missing: Missing) -> String {
+pub(in crate::mcp) fn denial_message(permission: Permission, missing: Missing) -> String {
     let mut steps = Vec::new();
     if missing.client {
         steps.push("turn it on for this client");
@@ -592,7 +597,7 @@ fn with_permission(mut tool: Tool, permission: Permission, granted: bool) -> Too
 #[tool_handler(
     router = self.tool_router,
     name = "DegenView",
-    instructions = "Inspect and change DegenView, a market dashboard, within what this credential is allowed. Charts: list workspaces first, then list or add charts and built-in indicators by workspace_id; read candles and indicator values (RSI, EMA, Bollinger, trend flips), add or remove built-in indicators, change a workspace's timeframe and a chart's type, control a workspace's replay, take a picture of a chart, remove charts, and add, edit or delete drawings. Pine scripts: list, read, compile and edit scripts (an edit is a draft until saved, and every edit needs the revision you last read), and apply a saved script to a chart. Price alerts: list, create, edit, pause and delete. Markets: search the providers for symbols, read quotes, read candles of any market, and read a US stock's company data (statements, ratios, earnings, dividends, filings). Watchlists: list and read them (optionally with quotes), create, edit and delete. Paper trading (simulated money): read accounts, positions, orders, fills and closed trades; place, change and cancel orders and close positions with their own permissions. The user's own data (`CUSTOM:` symbols, source `custom`) is listed and read with data_sources.read, which every tool that would show its values needs as well; programs' push sources also take symbols and values, each with its own permission. Some changes wait for the user's approval in DegenView: deleting alerts, charts, drawings, watchlists or script instances, saving over a script, and paper orders, changes and closes. Such a call answers CONFIRMATION_REQUIRED (with a confirmation_id and what it would do) and changes nothing; ask the user to approve it, then repeat the exact same call. CONFIRMATION_DENIED means the user said no: do not repeat it unless they ask. Every tool is listed; a call the credential may not make answers PERMISSION_DENIED and names the permission to turn on in DegenView's Settings, which applies to the next call."
+    instructions = "Inspect and change DegenView, a market dashboard, within what this credential is allowed. Charts: list workspaces first, then list or add charts and built-in indicators by workspace_id; read candles and indicator values (RSI, EMA, Bollinger, trend flips), add or remove built-in indicators, change a workspace's timeframe and a chart's type, control a workspace's replay, take a picture of a chart, remove charts, and add, edit or delete drawings. Pine scripts: list, read, compile and edit scripts (an edit is a draft until saved, and every edit needs the revision you last read), and apply a saved script to a chart. Backtests: run a Pine strategy in the background over up to 8 markets and many input sets with no chart (degenview_start_backtest), poll its table of metrics and read any row's full report (degenview_get_backtest), or cancel it. Price alerts: list, create, edit, pause and delete. Markets: search the providers for symbols, read quotes, read candles of any market, and read a US stock's company data (statements, ratios, earnings, dividends, filings). Watchlists: list and read them (optionally with quotes), create, edit and delete. Paper trading (simulated money): read accounts, positions, orders, fills and closed trades; place, change and cancel orders and close positions with their own permissions. The user's own data (`CUSTOM:` symbols, source `custom`) is listed and read with data_sources.read, which every tool that would show its values needs as well; programs' push sources also take symbols and values, each with its own permission. Some changes wait for the user's approval in DegenView: deleting alerts, charts, drawings, watchlists or script instances, saving over a script, and paper orders, changes and closes. Such a call answers CONFIRMATION_REQUIRED (with a confirmation_id and what it would do) and changes nothing; ask the user to approve it, then repeat the exact same call. CONFIRMATION_DENIED means the user said no: do not repeat it unless they ask. Every tool is listed; a call the credential may not make answers PERMISSION_DENIED and names the permission to turn on in DegenView's Settings, which applies to the next call."
 )]
 impl ServerHandler for DegenViewMcp {
     async fn call_tool(

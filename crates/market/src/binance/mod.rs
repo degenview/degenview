@@ -8,6 +8,7 @@ mod candle_stream;
 mod catalog;
 mod depth;
 mod endpoints;
+mod funding;
 mod klines;
 mod liquidations;
 mod quotes;

@@ -13,7 +13,7 @@ pub mod taker_flow;
 
 pub use market::grammar::symbol::VenueSymbol;
 pub use market::instrument::InstrumentId;
-pub use market::kline::Kline;
+pub use market::kline::{FundingRate, Kline};
 pub use market::listing::Listing;
 pub use market::pm_series::PmSeries;
 pub use market::source::DataSource;

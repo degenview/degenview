@@ -13,6 +13,7 @@
 pub mod tools;
 
 mod apply;
+mod backtest;
 mod edit;
 mod inputs;
 mod scripts;
