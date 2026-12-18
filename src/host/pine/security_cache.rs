@@ -233,6 +233,12 @@ impl SeriesHold {
         lock(&self.0).read_own = true;
     }
 
+    /// Marks the hold as having read own data, as a run that reached it would.
+    #[cfg(test)]
+    pub fn mark_own_data_for_tests(&self) {
+        self.note_own_data();
+    }
+
     /// Whether what the run computed may carry the user's own data.
     pub fn read_own_data(&self) -> bool {
         lock(&self.0).read_own

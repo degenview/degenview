@@ -77,6 +77,9 @@ entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
   Stateless `notifications/cancelled` arrives as a separate POST: `call_tool` registers calls in
   `McpShared::calls()`, `cancel::honour_cancellations` cancels them. That layer sits outside the
   concurrency cap, inside the bearer check.
+- The backtest registry (`mcp::backtests`) is the one exception: its jobs outlive the tool call
+  that started them on purpose (the client polls them), and `McpServer::stop` stops them
+  (`BacktestRegistry::cancel_all`). Only the client that started a job may cancel it.
 - `AuditGuard` in `call_tool` (`mcp/audit.rs`) records every `tools/call`; any new way to end a call
   goes through it. Rows hold only what `audit.rs` allows (id-shaped ids, a code), never an argument
   value or `McpError::message()`. `McpHost::tick` writes the log, not request threads; Settings and

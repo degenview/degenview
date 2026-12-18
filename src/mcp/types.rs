@@ -81,7 +81,13 @@ wire_words! {
     /// when the library could not be read.
     ScriptStatus { Unchanged, Changed, Deleted, Unlinked, Unknown }
     /// Where a strategy report's numbers come from.
-    ReportSource { ChartInstance }
+    ReportSource { ChartInstance, OnDemand }
+    /// Where a backtest job stands.
+    BacktestStatus { Queued, LoadingData, Running, Done, Failed, Cancelled }
+    /// Why a backtest row that ran is invalid: liquidated at the given leverage, history with
+    /// gaps on a market that trades around the clock, an entry larger than the leverage allows,
+    /// or the account wiped out.
+    BacktestInvalidReason { Liquidation, HistoryGaps, PositionAboveLeverage, AccountWipedOut }
     /// How a strategy sizes its orders.
     QuantityKind { Fixed, Cash, PercentOfEquity }
     /// How a strategy is charged commission.
@@ -512,13 +518,20 @@ pub struct PineStylesResult {
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct PineReportContext {
-    /// Where the numbers come from: `chart_instance` (the chart's own run).
+    /// Where the numbers come from: `chart_instance` (the chart's own run) or `on_demand` (a
+    /// backtest job's row).
     pub kind: ReportSource,
+    /// The saved script; null for Pine text, and in a backtest row for a caller without
+    /// pine.scripts.list.
     pub script_id: Option<String>,
+    /// The script's name. In a backtest row of a saved script, empty for a caller without
+    /// pine.scripts.list.
     pub script_name: String,
     /// SHA-256 of the source that produced the report.
     pub source_hash: String,
-    /// `unchanged`, `changed`, `deleted` or `unlinked` against the saved script now.
+    /// `unchanged`, `changed`, `deleted` or `unlinked` against the saved script now; `unknown`
+    /// when the library could not be read, and in a backtest row of a saved script for a caller
+    /// without pine.scripts.list.
     pub script_status: ScriptStatus,
     pub instrument: String,
     pub timeframe: String,
@@ -914,4 +927,144 @@ pub struct DrawingsChangeResult {
     pub drawings: Vec<DrawingInfo>,
     /// Drawings the chart holds afterwards.
     pub total_drawings: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct StartBacktestResult {
+    /// Poll `degenview_get_backtest` with it.
+    pub job_id: String,
+    /// Markets times parameter sets.
+    pub total_rows: usize,
+    /// How many bars each market's period holds, as the timeframe's length estimates it.
+    pub bars_estimate_per_market: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct BacktestLiquidations {
+    /// Positions the leverage would have liquidated.
+    pub count: usize,
+    pub first_time: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct BacktestRowInfo {
+    /// Pass it as `row` for the row's full report.
+    pub row: usize,
+    /// The market, as `PROVIDER:SYMBOL`.
+    pub market: String,
+    /// Which of the job's parameter sets, counted from 0.
+    pub param_set: usize,
+    /// The inputs that parameter set changed.
+    pub inputs: std::collections::BTreeMap<String, serde_json::Value>,
+    /// True for a row that ran and passed every check. False when it is invalid (see
+    /// `invalid_reasons`) and also for a row that failed (see `error`). Rows that are not valid
+    /// come after valid ones in every ordering.
+    pub valid: bool,
+    /// Why a row that ran is invalid: `liquidation` (liquidated at the given leverage),
+    /// `position_above_leverage` (an entry larger than that leverage allows), `account_wiped_out`
+    /// or `history_gaps` (only on a market whose bars the app cuts on the UTC clock at all hours:
+    /// a crypto exchange's. Elsewhere closed hours read as gaps; a crypto ticker typed on Yahoo,
+    /// which lists stocks, is charted on a stock's session and is not checked). Empty for a valid
+    /// row and for a failed one.
+    pub invalid_reasons: Vec<BacktestInvalidReason>,
+    /// What is worth knowing about a row that leaves it valid (its report not kept, for one).
+    pub warnings: Vec<String>,
+    /// Absent for a row that failed.
+    pub metrics: Option<crate::host::pine::backtest::RowMetrics>,
+    /// Present when the job was given a `leverage`.
+    pub liquidations: Option<BacktestLiquidations>,
+    /// Why the row has no result.
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct BacktestJobInfo {
+    pub job_id: String,
+    pub status: BacktestStatus,
+    pub done: usize,
+    pub total: usize,
+    pub created_at: String,
+    /// The saved script the job tests; null for Pine text, and for a caller without
+    /// pine.scripts.list.
+    pub script_id: Option<String>,
+    /// The saved script's name, or the strategy's title for Pine text. Empty for a saved script
+    /// when the caller lacks pine.scripts.list.
+    pub script_name: String,
+    pub markets: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct BacktestRange {
+    /// Open time of the first and of the last bar the row ran on.
+    pub from: String,
+    pub to: String,
+}
+
+/// One row's report: the shape of `degenview_get_pine_report`, its `context.kind` `on_demand`.
+/// No chart is involved: `workspace_id` is empty, `chart_id` is the job id and `instance_id` the row
+/// number.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct BacktestRowReport {
+    #[serde(flatten)]
+    pub report: PineReportResult,
+    pub range: BacktestRange,
+    pub bar_count: usize,
+    /// The return of each calendar month (UTC) of this report, oldest first: before funding, as
+    /// the rest of the report (the table's month extremes include funding). Null when the row
+    /// failed.
+    pub months: Option<Vec<crate::host::pine::backtest::MonthReturn>>,
+    /// Whether the table's figures for the row include funding this report (the chart's view)
+    /// leaves out; the answer's `notes` say so.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub funding_applied: bool,
+    /// Whether the report was rebuilt by running a light job's row again and differs from the
+    /// table's figures; the answer's `notes` say so.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub detail_differs: bool,
+}
+
+/// The answer of `degenview_get_backtest`: the job list when no `job_id` was given, a job's status
+/// and rows with a `job_id`, one row's report with a `row` too. The fields of the other two are
+/// absent.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct GetBacktestResult {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub jobs: Option<Vec<BacktestJobInfo>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub job_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<BacktestStatus>,
+    /// Rows finished, whether they came out or failed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub done: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warnings: Option<Vec<String>>,
+    /// What the numbers include and leave out, as far as it applies to the job: which perpetual
+    /// futures include their funding and which do not, mark price when a leverage was given, and
+    /// with a `row` whether that row's report leaves out funding the table includes. Possibly
+    /// empty.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<Vec<String>>,
+    /// The page asked for, in the order asked for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rows: Option<Vec<BacktestRowInfo>>,
+    /// Rows the job has so far, in all pages.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rows_total: Option<usize>,
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub row_report: Option<BacktestRowReport>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct CancelBacktestResult {
+    pub job_id: String,
+    pub status: BacktestStatus,
+    pub done: usize,
+    pub total: usize,
+    /// What the numbers leave out, as far as it applies to the job (see `degenview_get_backtest`).
+    pub notes: Vec<String>,
 }

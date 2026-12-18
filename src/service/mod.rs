@@ -42,7 +42,9 @@ use degenview_market::venue::search::{SearchResult, StockListing};
 use degenview_market_core::exchange::Exchange;
 use degenview_market_core::market::cmc::LatestReading;
 use degenview_market_core::market::oanda::OandaCredentials;
-use degenview_market_core::{DataSource, Kline, Listing, PmSeries, Timeframe, VenueSymbol};
+use degenview_market_core::{
+    DataSource, FundingRate, Kline, Listing, PmSeries, Timeframe, VenueSymbol,
+};
 
 /// The venue behind `source`.
 pub fn for_source(source: DataSource) -> &'static dyn Venue {
@@ -207,6 +209,36 @@ pub fn fetch_candles(request: &CandleRequest<'_>) -> Result<Vec<Kline>, Provider
         Some(policy) => cache::fetch(symbol, timeframe, limit as u32, policy, tail),
         None => tail(limit as u32),
     }
+}
+
+/// The funding payments of the Binance perpetual `symbol` (`BTCUSDT.P`) with a time in
+/// `[start_ms, end_ms]`, oldest first. Only Binance perpetuals have them here: any other market
+/// answers `ErrorKind::Unsupported`.
+pub fn fetch_funding_rates(
+    source: DataSource,
+    symbol: &str,
+    start_ms: i64,
+    end_ms: i64,
+) -> Result<Vec<FundingRate>, ProviderError> {
+    match binance_perpetual_pair(source, symbol) {
+        Some(pair) => wiring::venues()
+            .binance
+            .funding_rates(&pair, start_ms, end_ms),
+        None => Err(ProviderError::unsupported(
+            Listing::spot(source),
+            Timeframe::HOUR_1,
+        )),
+    }
+}
+
+/// The pair (`BTCUSDT`) of a Binance perpetual (`BTCUSDT.P`, in any case), whose funding rates
+/// Binance publishes; `None` for any other market. The one place that says which markets have
+/// funding, for the job, its notes and the fetch alike.
+pub fn binance_perpetual_pair(source: DataSource, symbol: &str) -> Option<String> {
+    let cut = symbol.len().checked_sub(2)?;
+    let (pair, suffix) = (symbol.get(..cut)?, symbol.get(cut..)?);
+    (source == DataSource::Binance && suffix.eq_ignore_ascii_case(".P") && !pair.is_empty())
+        .then(|| pair.to_ascii_uppercase())
 }
 
 /// The newest `limit` candles of the market `symbol` names on `source`: [`fetch_candles`] for a

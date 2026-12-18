@@ -1,5 +1,6 @@
 use super::alert::NOW;
 use super::*;
+use crate::host::pine::backtest::{MAX_EQUITY_POINTS, MAX_TRADES_PAGE};
 use crate::host::pine::subscription::PineSubscriptionHost;
 use crate::mcp::types::PineAlertFailureStage;
 use crate::model::pine::command::NewScript;
