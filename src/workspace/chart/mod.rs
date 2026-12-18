@@ -27,7 +27,6 @@ use crate::ui::ReplayGap;
 use crate::ui::{ChartCard, SeriesLine};
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market_core::market;
-use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::feed::SETTLED_POLL;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::market::live::{LiveFold, LiveMark};
@@ -711,19 +710,11 @@ impl Chart {
         let gap = (oldest - cut).max(0) / timeframe.nominal_ms();
         // A market with closing hours trades a part of the clock, so it needs that much less:
         // US equities six and a half hours of five days in seven, currencies five days in seven.
-        let (trading, clock) = match self.grid() {
-            Grid::UsEquities | Grid::Toronto if timeframe.is_intraday() => (13 * 5, 48 * 7),
-            // Sixteen, twenty-four and twenty-three hours of five days.
-            Grid::UsExtended if timeframe.is_intraday() => (16 * 5, 24 * 7),
-            Grid::Us24h if timeframe.is_intraday() => (24 * 5, 24 * 7),
-            Grid::Us23h if timeframe.is_intraday() => (23 * 5, 24 * 7),
-            // `^VIX` trades thirteen hours of its five days.
-            Grid::CboeFull if timeframe.is_intraday() => (13 * 5, 24 * 7),
-            Grid::Utc | Grid::Zoned(_) => (1, 1),
-            grid if grid.is_forex_day() && timeframe.is_intraday() => {
-                (grid.open_week_ms() / 60_000, 7 * 24 * 60)
-            }
-            _ => (5, 7),
+        let week = self.source.open_week(&self.symbol, self.grid());
+        let (trading, clock) = if timeframe.is_intraday() {
+            (week.ms / 60_000, 7 * 24 * 60)
+        } else {
+            (week.days, 7)
         };
         let needed = usize::try_from(gap.saturating_mul(trading) / clock).unwrap_or(usize::MAX);
         needed.saturating_add(self.candles.len()) < market::history::FULL_CANDLES
@@ -1554,6 +1545,25 @@ mod tests {
         assert_eq!(decoded.title, None);
         assert!(decoded.pm_series.is_empty());
         assert_eq!(decoded.image_url, None);
+    }
+
+    /// An exchange open a few hours a day is reached from much further back than a market open
+    /// around the clock: the same stretch of time holds that many fewer bars.
+    #[test]
+    fn a_replay_reaches_further_back_on_an_exchange_with_short_hours() {
+        let quarter = Timeframe::parse("15m").unwrap();
+        let step = quarter.nominal_ms();
+        let start = 2_000_000 * step;
+        let back = Some(start - 2 * market::history::FULL_CANDLES as i64 * step);
+        for (symbol, source, reaches) in [
+            ("BTCUSDT", DataSource::Binance, false),
+            ("2222.SR", DataSource::Yahoo, true),
+            ("FPT", DataSource::Vci, true),
+        ] {
+            let mut chart = Chart::blank(1, symbol, source);
+            chart.candles = (0..1_000).map(|n| candle(start + n * step, 1.0)).collect();
+            assert_eq!(chart.replay_wants_older(quarter, back), reaches, "{symbol}");
+        }
     }
 
     /// The history a chart first loads covers days on a short timeframe and years on a long one:
