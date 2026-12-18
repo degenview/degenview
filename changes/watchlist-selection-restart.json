@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Each tab remembers its selected watchlist when you restart DegenView, even if the sidebar is hidden.",
+      "de": "Jeder Tab merkt sich beim Neustart von DegenView die ausgewählte Watchlist, auch wenn die Seitenleiste ausgeblendet ist.",
+      "es": "Cada pestaña recuerda la lista de seguimiento seleccionada al reiniciar DegenView, aunque la barra lateral esté oculta.",
+      "hi": "DegenView को फिर से शुरू करने पर हर टैब अपनी चुनी हुई वॉचलिस्ट याद रखता है, भले ही साइडबार छिपा हो।",
+      "pl": "Każda karta pamięta wybraną listę obserwowanych po ponownym uruchomieniu DegenView, również gdy pasek boczny jest ukryty.",
+      "ru": "Каждая вкладка запоминает выбранный список наблюдения при перезапуске DegenView, даже если боковая панель скрыта.",
+      "zh-Hant": "重新啟動 DegenView 後，每個分頁都會保留所選的自選清單，即使側邊欄已隱藏。",
+      "zh": "重新启动 DegenView 后，每个标签页都会保留所选的自选列表，即使侧边栏已隐藏。"
+    }
+  }
+]

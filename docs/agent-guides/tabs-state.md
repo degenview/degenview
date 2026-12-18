@@ -8,7 +8,10 @@
   except a tab with an armed script alert, which the app keeps current from its own loop
   (`ChartWorkspace::update_market_data`). Fetching never belongs in `ui` alone.
   Stores and portfolio/paper/alert/webhook/Pine hosts are shared `Arc<Mutex>`; presentation state is
-  per tab/window.
+  per tab/window. The watchlist sidebar's selected list ID is saved in `PersistedWorkspace` alongside
+  visibility and detail-card state. It survives list renames and restarts, including with the sidebar
+  hidden, and missing lists use the existing Favorites/first-list fallback. The selection is local to
+  the tab and does not change a saved layout.
 - Layout dirty state (`ChartWorkspace::is_dirty`) is a comparison with what was saved, not a flag
   or an edit counter: a `LayoutSnapshot` fingerprint (timeframe, chart configs with their indicators and
   Pine scripts, columns, the sizes someone dragged, linking) and each chart's own drawings; not zoom,
