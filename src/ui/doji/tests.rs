@@ -270,6 +270,40 @@ fn the_setup_card_stays_in_reach_under_a_long_chat() {
 }
 
 #[test]
+fn a_long_chat_stays_at_its_end_when_a_question_is_pinned_under_it() {
+    let mut f = fixture();
+    let finish = |f: &mut Fixture| {
+        let until = Instant::now() + Duration::from_secs(5);
+        while f.host.is_running() {
+            f.host.poll();
+            assert!(Instant::now() < until);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    };
+    for index in 0..14 {
+        f.host.send(&format!("question number {index}"));
+        finish(&mut f);
+    }
+    let mut screen = Screen::new(SCREEN);
+    settle(&mut screen, &mut f);
+    // Sent from the box, as a person does, and then a question opens under the chat.
+    f.host.draft().push_str("the last question");
+    f.state.scroll_to_end = true;
+    f.host.send_draft();
+    let mut asked = Output::default();
+    frame(&mut screen, &mut f, Vec::new(), &[], &mut asked);
+    finish(&mut f);
+    let open = [pending(7, true)];
+    let mut last = frame(&mut screen, &mut f, Vec::new(), &open, &mut asked);
+    for _ in 0..6 {
+        last = frame(&mut screen, &mut f, Vec::new(), &open, &mut asked);
+    }
+    let sent = Screen::rect_of(&last, "the last question").expect("the message");
+    let answer = Screen::rect_of(&last, "Allow Once").expect("the question");
+    assert!(sent.bottom() < answer.top() - 40.0, "{sent:?} {answer:?}");
+}
+
+#[test]
 fn a_message_is_sent_with_the_button_and_answered_in_the_chat() {
     let mut f = fixture();
     *f.host.draft() = "hello doji".into();

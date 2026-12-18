@@ -133,6 +133,9 @@ pub(super) fn pinned(
         });
 }
 
+/// Further below the last message than any chat could leave the view.
+const PAST_END: f32 = 10_000.0;
+
 pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
     let scroll_to_end = std::mem::take(&mut state.scroll_to_end);
     let running = host.is_running();
@@ -197,9 +200,12 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
                         }
                         ui.add_space(8.0);
                         if scroll_to_end {
-                            // At once: a scroll that takes time ends short of what arrived
-                            // meanwhile, and the chat stops following.
-                            ui.scroll_to_cursor_animation(
+                            // Past the end, so the area stops exactly at it: a target a few
+                            // points short leaves it unstuck, and the chat stops following.
+                            // At once, for the same reason.
+                            let below = ui.cursor().min + vec2(0.0, PAST_END);
+                            ui.scroll_to_rect_animation(
+                                Rect::from_min_size(below, egui::Vec2::ZERO),
                                 Some(Align::BOTTOM),
                                 egui::style::ScrollAnimation::none(),
                             );
