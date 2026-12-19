@@ -7565,6 +7565,8 @@ fn run_a_future(declaration: &str, point_value: f64, currency: &str) -> Session 
          held = strategy.opentrades.size(0)\n\
          open = strategy.opentrades.profit(0)\n\
          open_total = strategy.openprofit\n\
+         to_account = strategy.convert_to_account(250.0)\n\
+         to_symbol = strategy.convert_to_symbol(2.5)\n\
          capital = strategy.opentrades.capital_held\n"
     );
     let program = compiler::compile(&source, Limits::default(), &NoLibraries);
@@ -7625,6 +7627,9 @@ fn a_dollar_strategy_on_a_market_in_cents_counts_dollars() {
     assert_eq!(number(&cents, "profit"), 178_000.0);
     let dollars = run_a_future(", currency=currency.USD", 5_000.0, "USX");
     assert_eq!(number(&dollars, "profit"), 1_780.0);
+    assert_eq!(number(&dollars, "to_account"), 2.5);
+    assert_eq!(number(&dollars, "to_symbol"), 250.0);
+    assert_eq!(number(&cents, "to_account"), 250.0);
     // What the script reads of the market is in its cents either way.
     assert_eq!(number(&dollars, "point"), 5_000.0);
 }
