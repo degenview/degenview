@@ -163,7 +163,7 @@ fn a_market_that_shuts_at_weekends_marks_releases() {
         Some(Arc::new(two_releases(&harness.candles[279]))),
         vec!["us"],
     );
-    let mut canvas = harness.card.appearance().canvas.clone();
+    let mut canvas = harness.card.appearance().canvas;
     canvas.events.economic_only_future = false;
     harness.card.appearance_mut().canvas = canvas;
     let (drawn, _) = shapes_of(&mut harness);
