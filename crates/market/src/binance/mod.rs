@@ -31,6 +31,7 @@ use catalog::Pair;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::{DataSource, Listing};
 use std::sync::Arc;
+use std::time::Duration;
 
 pub(crate) use endpoints::{Endpoints, endpoints};
 
@@ -88,7 +89,7 @@ impl SymbolSearch for Binance {
 
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Binance,
-    caching: Caching::WhenFolded,
+    caching: Caching::Always(Duration::ZERO),
     pace: None,
 };
 

@@ -27,6 +27,7 @@ use super::venue::streams::{CandleStream, QuoteStream};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::{DataSource, Listing};
 use std::sync::Arc;
+use std::time::Duration;
 
 pub(crate) const BASE_URL: &str = "https://api.bitget.com/api/v2";
 
@@ -67,7 +68,7 @@ impl Bitget {
 
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Bitget,
-    caching: Caching::WhenFolded,
+    caching: Caching::Always(Duration::ZERO),
     pace: None,
 };
 

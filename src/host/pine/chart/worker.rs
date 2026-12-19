@@ -44,6 +44,9 @@ pub(super) struct WorkerConfig {
     pub(super) bar_seconds: Option<f64>,
     /// The timeframe the chart is set to.
     pub(super) timeframe: Option<Timeframe>,
+    /// How long after a bar closes its feed may still change it: without it a late correction
+    /// to a closed bar reads as new history and the whole series is replayed.
+    pub(super) settle_delay_ms: Option<i64>,
     /// Keeps the `request.*` series the run reads.
     pub(super) series: SeriesHold,
 }
@@ -142,7 +145,10 @@ impl PineWorker {
                         Some(Arc::clone(&cancellation)),
                     ) {
                         Ok(controller) => {
-                            let controller = controller.with_theme(config.theme).with_logs();
+                            let controller = controller
+                                .with_theme(config.theme)
+                                .with_logs()
+                                .with_settle_delay(config.settle_delay_ms);
                             let controller = match config.timeframe {
                                 Some(timeframe) => controller.with_timeframe(timeframe),
                                 None => controller,
