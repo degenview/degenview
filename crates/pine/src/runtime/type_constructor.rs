@@ -61,10 +61,11 @@ impl Session {
                     field.name.clone(),
                     self.eval_in_library(initial, library.as_deref(), context)?,
                 );
-            } else if field
-                .type_ref
-                .as_ref()
-                .is_some_and(|reference| reference.kind == ValueType::Bool)
+            } else if !self.language.rules().na_bools
+                && field
+                    .type_ref
+                    .as_ref()
+                    .is_some_and(|reference| reference.kind == ValueType::Bool)
             {
                 values.insert(field.name.clone(), RuntimeValue::Bool(false));
             } else {
@@ -95,7 +96,9 @@ impl Session {
         let saved_locals = context.locals.clone();
         context.scope = library.map(str::to_owned);
         context.locals = library.map(|_| Default::default());
+        let caller_language = self.enter_language(library);
         let result = self.eval(expression, context);
+        self.language = caller_language;
         context.scope = saved_scope;
         context.locals = saved_locals;
         result

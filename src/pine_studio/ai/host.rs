@@ -24,6 +24,7 @@ use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::doji::{claude_models, problem_text};
 use crate::ui::theme;
 use degenview_pine::compiler;
+use degenview_pine::language::LanguageVersion;
 use degenview_pine::syntax::token::{Diagnostic, Limits};
 use eframe::egui;
 use std::sync::Arc;
@@ -364,6 +365,7 @@ impl PineStudio {
         // Compiled now, not read from the editor, which may still be waiting out its typing pause.
         let diagnostics = diagnostics_of(&source);
         let mode = self.ai.mode;
+        let version = LanguageVersion::of_source(&source);
         // The assistant works on a copy of what is in the editor now; the editor itself is not
         // touched until the user applies a proposal.
         let feed = self
@@ -371,7 +373,7 @@ impl PineStudio {
             .debug_feed(crate::clock::now_ms(), theme::is_light());
         let tools = ToolBox::new(mode, &source, diagnostics_of).with_bars(feed);
         let messages = prompt::build_messages(&self.ai.turns, &source, &typed, &diagnostics);
-        let system = prompt::agent_system_prompt(mode);
+        let system = prompt::agent_system_prompt(mode, version);
         let repaint = ctx.clone();
         let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || repaint.request_repaint());
         match answered_by {
@@ -400,7 +402,7 @@ impl PineStudio {
                 let setup = AgentSetup {
                     tools,
                     // A server that refuses tools is asked again with the whole-script prompt.
-                    fallback_system: prompt::system_prompt(mode),
+                    fallback_system: prompt::system_prompt(mode, version),
                 };
                 self.ai
                     .start_agent(provider, request, Some(setup), typed, source, mode, wake);

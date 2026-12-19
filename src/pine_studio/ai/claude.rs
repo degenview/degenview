@@ -231,6 +231,7 @@ mod tests {
     use super::*;
     use crate::host::doji::ClaudeDriver;
     use crate::service::doji::claude::Status;
+    use degenview_pine::language::LanguageVersion;
     use degenview_pine::syntax::token::Diagnostic;
     use serde_json::{Value, json};
 
@@ -444,7 +445,7 @@ mod tests {
                 link: Arc::new(ClaudeLink::for_app()),
                 path,
                 model: "haiku".to_owned(),
-                system: super::super::prompt::agent_system_prompt(Mode::Edit),
+                system: super::super::prompt::agent_system_prompt(Mode::Edit, LanguageVersion::V6),
                 messages: vec![ChatMessage::user(format!(
                     "Change len to 20 in this script.\n\n{SCRIPT}"
                 ))],

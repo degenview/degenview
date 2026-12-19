@@ -158,9 +158,10 @@ own tools are off. They are saved with the chat and shown as pills over the mess
 read-any-path tool was left out on purpose: prompt injection could then send any file the user can read to the
 model. If one is ever added it must ask per file through the approval card.
 
-**Pine is always version 6.** The system prompt (`prompt.rs`) tells Doji every script it writes starts with
-`//@version=6` and uses v6 names only, whatever older code the user shows; the descriptions of
-`degenview_create_pine_script` and `degenview_update_pine_script` say the same. DegenView runs no other version.
+**New Pine is version 6.** The system prompt (`prompt.rs`) tells Doji to write new scripts with
+`//@version=6` and v6 names, whatever older code the user shows, and to leave a `//@version=5` script at
+version 5 unless the user asks to convert it ([Pine versions](pine-versions.md)). The descriptions of
+`degenview_create_pine_script` and `degenview_update_pine_script` say the same.
 
 ## Not built yet
 

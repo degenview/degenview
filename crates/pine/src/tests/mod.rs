@@ -32,3 +32,5 @@ mod ta_windows;
 pub(crate) mod tick_rollback;
 #[cfg(test)]
 pub(crate) mod varip;
+#[cfg(test)]
+mod versions;

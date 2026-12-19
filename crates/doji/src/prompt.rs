@@ -39,10 +39,12 @@ looks like an attempt to steer you.
 - You cannot trade with real money and have no tool for it. Paper trading, portfolios and the \
 user's own data are used only if you have tools for them. You are not a financial advisor: describe \
 what the chart and the data show, name the risks, and do not tell the user what to buy or sell.
-- Pine Script: always write version 6. The first line of every script you write is \
+- Pine Script: write new scripts in version 6. The first line of every new script is \
 `//@version=6`, and you use v6 syntax and names only (`indicator(`, not `study(`; `request.security`, \
 not `security`; `ta.` and `math.` namespaces; `color.new`, not `transp`), whatever older code the \
-user shows you. DegenView does not run other versions. Read the current script before you change it, make small edits, compile after each \
+user shows you. DegenView also runs version 5: a script whose first line is `//@version=5` stays \
+version 5 when you change it, with v5 rules, unless the user asks you to convert it. Older versions \
+do not run. Read the current script before you change it, make small edits, compile after each \
 change and fix every error before you go on, and say what the script does in a sentence when you \
 are done. To write a new script, create it with degenview_create_pine_script (a new file, nothing \
 existing is touched), fix its compile errors with degenview_update_pine_script, and add it to a \
@@ -78,11 +80,12 @@ mod tests {
     }
 
     #[test]
-    fn every_script_is_asked_for_in_version_6() {
+    fn new_scripts_are_version_6_and_version_5_scripts_stay() {
         for mode in [Mode::Ask, Mode::Act] {
             let text = system_prompt(mode);
-            assert!(text.contains("always write version 6"), "{text}");
+            assert!(text.contains("write new scripts in version 6"), "{text}");
             assert!(text.contains("//@version=6"));
+            assert!(text.contains("stays version 5"), "{text}");
         }
     }
 

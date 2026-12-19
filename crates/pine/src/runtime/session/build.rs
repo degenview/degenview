@@ -7,6 +7,7 @@ use std::time::Instant;
 use super::{DEFAULT_MINTICK, STRATEGY_SERIES, Session};
 use crate::Limits;
 use crate::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
+use crate::language::LanguageVersion;
 use crate::outputs::drawings;
 use crate::runtime::fast_hash::FastMap;
 use crate::runtime::reclaim::Reclaimer;
@@ -14,6 +15,7 @@ use crate::runtime::security_slice;
 use crate::runtime::state::RuntimeState;
 use crate::runtime::support::{LibraryLinkage, SecurityDataProvider};
 use crate::runtime::types::RuntimeFunction;
+use crate::runtime::value::RuntimeValue;
 use crate::strategy::broker::Broker;
 use crate::syntax::ast::{DeclarationMode, Expression, Statement};
 use crate::syntax::rename;
@@ -21,6 +23,25 @@ use crate::syntax::traversal::for_each_statement_mut;
 use degenview_market_core::market::bucket::Grid;
 
 impl Session {
+    /// Takes on the version of `scope`'s code (a library's path; None for the script), returning
+    /// the one to put back afterwards.
+    pub(crate) fn enter_language(&mut self, scope: Option<&str>) -> LanguageVersion {
+        let entered = scope
+            .and_then(|path| self.linkage.languages.get(path).copied())
+            .unwrap_or(self.program.language);
+        std::mem::replace(&mut self.language, entered)
+    }
+
+    /// `value`, or `false` where it is `na`, was asked of a bool and the running version has no
+    /// `na` bools.
+    pub(crate) fn bool_or_na(&self, value: RuntimeValue, bool_asked: bool) -> RuntimeValue {
+        if bool_asked && value == RuntimeValue::Na && !self.language.rules().na_bools {
+            RuntimeValue::Bool(false)
+        } else {
+            value
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         program: CompiledProgram,
@@ -151,6 +172,7 @@ impl Session {
                 .or_insert_with(|| input.default_value.clone());
         }
         let mut session = Self {
+            language: program.language,
             program,
             inputs,
             limits,

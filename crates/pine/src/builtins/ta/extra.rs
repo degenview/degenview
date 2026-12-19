@@ -570,14 +570,11 @@ pub fn valuewhen(
     let Ok(back) = usize::try_from(occurrence) else {
         return RuntimeValue::Na;
     };
-    state.seconds.len().checked_sub(back + 1).map_or_else(
-        // A bool the condition has not caught yet reads `false`.
-        || match source {
-            RuntimeValue::Bool(_) => RuntimeValue::Bool(false),
-            _ => RuntimeValue::Na,
-        },
-        |index| state.seconds[index].clone(),
-    )
+    state
+        .seconds
+        .len()
+        .checked_sub(back + 1)
+        .map_or(RuntimeValue::Na, |index| state.seconds[index].clone())
 }
 
 /// `ta.mfi(series, length)`: the money flow index, `100 - 100 / (1 + up / down)` over the last
