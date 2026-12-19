@@ -198,7 +198,7 @@ fn show(ui: &mut Ui, box_size: Size, content: Content) -> SearchBoxEvent {
         },
     );
     let trailing = if query.is_empty() { 0.0 } else { 24.0 } + if searching { 24.0 } else { 0.0 };
-    let edit = egui::TextEdit::singleline(query)
+    let edit = crate::ui::kit::TextEdit::singleline(query)
         .id(id)
         .frame(egui::Frame::NONE)
         .font(FontId::proportional(box_size.text()))

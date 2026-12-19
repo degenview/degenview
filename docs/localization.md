@@ -403,12 +403,18 @@ It draws Arabic, Hebrew, Thai, the Indic scripts and whatever else an installed 
 is bundled, so a machine with no font for a script (some Linux installs) shows boxes. The installed
 fonts are listed once, on a thread of their own.
 
+**Text fields.** egui's cursor code takes a row's glyphs for its characters, and its layout makes
+more glyphs than characters for right-to-left text and for two-part vowel signs (Tamil, Bengali,
+Devanagari among others): deleting a word at the end of such a field panicked. `ui::kit::TextEdit`
+repairs the glyph list, so every field is made with it, never with `egui::TextEdit`; a test keeps it
+so. Drop it once egui fixes [egui#8576](https://github.com/emilk/egui/issues/8576).
+
 ## Not done yet
 
 - **Right-to-left languages.** Arabic, Hebrew and Persian draw with the system's font, and each word
   is shaped right, but egui has no bidirectional algorithm: the words of a phrase stand in the order
-  typed (left to right), the caret and selection in such text are wrong, and layouts are not
-  mirrored. An interface catalog in these languages waits on that. Upstream:
+  typed (left to right), the caret and selection in such text are drawn in the wrong places, and
+  layouts are not mirrored. An interface catalog in these languages waits on that. Upstream:
   [egui#8576](https://github.com/emilk/egui/issues/8576) (caret),
   [egui#8818](https://github.com/emilk/egui/pull/8818) (visual order).
 - **IME.** Pinyin composition on macOS works in the symbol search (a plain `TextEdit`) and in the Pine

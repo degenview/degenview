@@ -365,7 +365,7 @@ fn search(ui: &mut Ui, state: &mut TreeState) {
         pos2(well.left() + 30.0, well.top()),
         pos2(well.right() - clear_width, well.bottom()),
     );
-    let edit = egui::TextEdit::singleline(&mut state.filter)
+    let edit = crate::ui::kit::TextEdit::singleline(&mut state.filter)
         .id(id)
         .frame(egui::Frame::NONE)
         .hint_text(tr!("Filter objects"))
