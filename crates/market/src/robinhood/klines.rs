@@ -11,8 +11,8 @@
 //!   2018.
 //! * Rows marked `interpolated` are filler (a flat price where it has nothing, also in the
 //!   future), not candles.
-//! * **Only finished candles are answered.** The forming one is folded from the rows of a finer
-//!   interval, taken from that interval's short span.
+//! * **A named span answers only finished candles.** The forming one is folded from the rows of
+//!   a finer interval, taken from that interval's short span.
 
 use super::{BASE_URL, Robinhood, code};
 use crate::error::{ErrorKind, ProviderError, Statuses};
@@ -21,9 +21,12 @@ use crate::paging::{HistoryStart, Paging};
 use crate::ports::http::{Request, Retry};
 use crate::venue::candles::{CandleRequest, CandleSource};
 use degenview_market_core::calendar::{iso8601, parse_iso8601};
+use degenview_market_core::lock::lock;
 use degenview_market_core::market::bucket::{FoldPlan, next_bucket_start_ms};
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
 use serde_json::Value;
+use std::collections::HashMap;
+use std::sync::Mutex;
 use std::time::Duration;
 
 /// A page is a window of time, at most 500 candles long. One request reaches `max_candles` of
@@ -44,6 +47,12 @@ const DAY_MS: i64 = 24 * HOUR_MS;
 /// 2018-01-01, the year Robinhood began to trade crypto: it has no day before.
 const FIRST_DAY_MS: i64 = 1_514_764_800_000;
 
+/// The first day of each market whose older windows have all been read, by Robinhood's name of
+/// it. A chart of weeks or months asks for more days than a young market has, on every refresh:
+/// without this each one would walk back to 2018 again.
+#[derive(Default)]
+pub(super) struct FirstDays(Mutex<HashMap<String, i64>>);
+
 /// The finer rows the newest candles are folded from.
 #[derive(Clone, Copy)]
 struct Tail {
@@ -52,8 +61,8 @@ struct Tail {
     length: Timeframe,
     /// How far back its window reaches.
     covers_ms: i64,
-    /// How many whole candles of the base it holds, so that a request for no more needs no
-    /// history.
+    /// How many candles of the base it always holds whole, the forming one included, so that a
+    /// request for no more needs no history.
     holds: usize,
 }
 
@@ -65,13 +74,14 @@ struct Windows {
     tail: Tail,
 }
 
-/// Minutes over the last day: what the longer candles end with.
-fn minutes_of_a_day(holds: usize) -> Tail {
+/// Minutes over the last hour: enough for the forming candle of anything up to an hour, at a
+/// twentieth of the size of a day of them.
+fn minutes_of_an_hour(holds: usize) -> Tail {
     Tail {
         interval: "minute",
-        span: "day",
+        span: "hour",
         length: Timeframe::MINUTE_1,
-        covers_ms: DAY_MS,
+        covers_ms: HOUR_MS,
         holds,
     }
 }
@@ -94,23 +104,29 @@ impl Windows {
             (TimeUnit::Minute, 5) => Self {
                 interval: "5minute",
                 kept_ms: year,
-                tail: minutes_of_a_day(287),
+                tail: minutes_of_an_hour(11),
             },
             (TimeUnit::Minute, 30) => Self {
                 interval: "30minute",
                 kept_ms: year,
-                tail: minutes_of_a_day(47),
+                tail: minutes_of_an_hour(1),
             },
             (TimeUnit::Hour, 1) => Self {
                 interval: "hour",
                 kept_ms: year,
-                tail: minutes_of_a_day(23),
+                tail: minutes_of_an_hour(0),
             },
             // A day's minutes hold today and part of yesterday: no request is served by them alone.
             (TimeUnit::Day, 1) => Self {
                 interval: "day",
                 kept_ms: None,
-                tail: minutes_of_a_day(0),
+                tail: Tail {
+                    interval: "minute",
+                    span: "day",
+                    length: Timeframe::MINUTE_1,
+                    covers_ms: DAY_MS,
+                    holds: 0,
+                },
             },
             _ => return None,
         })
@@ -185,10 +201,12 @@ impl KlineEndpoint for Robinhood {
         let reaches = before.is_none_or(|before| before > now - tail.covers_ms);
         let fresh = if reaches {
             let rows = self.window(&code, tail.interval, tail.span, tail.length)?;
-            // The window starts inside a candle of the base: that one is not whole.
-            FoldPlan::new(base, &[tail.length])
+            let mut folded = FoldPlan::new(base, &[tail.length])
                 .ok_or_else(|| ProviderError::unsupported(DataSource::Robinhood, base))?
-                .fold(rows, true)
+                .fold(rows, false);
+            // A candle that opened before the window did is a fragment of one.
+            folded.retain(|candle| candle.open_time >= now - tail.covers_ms);
+            folded
         } else {
             Vec::new()
         };
@@ -206,9 +224,9 @@ impl KlineEndpoint for Robinhood {
             // An empty stretch of days is not the start of a coin's history: one Robinhood took
             // off its list for longer than a window holds, and listed again, has its older days
             // behind the hole. They are few, so a page short of them walks back to the first.
-            while windows.kept_ms.is_none()
-                && history.len() + fresh.len() < limit
-                && start > FIRST_DAY_MS
+            let first_day = lock(&self.first_days.0).get(&code).copied();
+            let floor = first_day.unwrap_or(FIRST_DAY_MS);
+            while windows.kept_ms.is_none() && history.len() + fresh.len() < limit && start > floor
             {
                 std::thread::sleep(PAGING.pause);
                 let end = start;
@@ -216,6 +234,12 @@ impl KlineEndpoint for Robinhood {
                 let mut older = self.between(&code, windows.interval, base, start, end)?;
                 older.append(&mut history);
                 history = older;
+            }
+            if windows.kept_ms.is_none()
+                && start <= FIRST_DAY_MS
+                && let Some(first) = history.first().or(fresh.first())
+            {
+                lock(&self.first_days.0).insert(code.clone(), first.open_time);
             }
             if let Some(first) = fresh.first() {
                 history.retain(|candle| candle.open_time < first.open_time);
@@ -487,6 +511,98 @@ mod tests {
         assert_eq!(
             candles.iter().map(|c| c.open).collect::<Vec<_>>(),
             [10.0, 11.0, 30.0, 31.0, 40.0]
+        );
+    }
+
+    #[test]
+    fn a_young_market_is_walked_to_its_beginning_once() {
+        let rig = Rig::new();
+        let today = Rig::NOON - Rig::NOON.rem_euclid(DAY_MS);
+        rig.http.on(
+            &format!("end={}", iso8601(today)),
+            &rows(today - 2 * DAY_MS, DAY_MS, &[10.0, 20.0]),
+        );
+        empty_days(&rig);
+        for _ in 0..2 {
+            rig.http
+                .on("interval=minute", &rows(today, MINUTE, &[30.0]));
+        }
+        let venue = Robinhood::new(&rig.context());
+        let month = Timeframe::parse("1M").unwrap();
+        let symbol = symbol("BTC-USD");
+        let refresh = || {
+            venue
+                .fetch_candles(&CandleRequest::latest(&symbol, month, TAIL_LIMIT as usize))
+                .expect("candles")
+        };
+        let first = refresh();
+        let walked = rig.http.urls().len();
+        // The second time the newest window is all there is to ask.
+        rig.http.on(
+            &format!("end={}", iso8601(today)),
+            &rows(today - 2 * DAY_MS, DAY_MS, &[10.0, 20.0]),
+        );
+        let second = refresh();
+        assert_eq!(rig.http.urls().len(), walked + 2);
+        assert_eq!(first.len(), second.len());
+    }
+
+    #[test]
+    fn a_refresh_up_to_an_hour_reads_an_hour_of_minutes() {
+        for (timeframe, history) in [
+            ("5m", None),
+            ("30m", Some("30minute")),
+            ("1h", Some("hour")),
+        ] {
+            let rig = Rig::new();
+            let timeframe = Timeframe::parse(timeframe).unwrap();
+            rig.http.on(
+                "span=hour",
+                &rows(Rig::NOON - 59 * MINUTE, MINUTE, &[5.0; 60]),
+            );
+            if let Some(interval) = history {
+                rig.http.on(
+                    "span=all",
+                    &rows(Rig::NOON - 4 * HOUR_MS, HOUR_MS, &[4.0; 4]),
+                );
+                assert!(Windows::of(timeframe).is_some_and(|w| w.interval == interval));
+            }
+            Robinhood::new(&rig.context())
+                .fetch_candles(&CandleRequest::latest(
+                    &symbol("BTC-USD"),
+                    timeframe,
+                    TAIL_LIMIT as usize,
+                ))
+                .expect("candles");
+            let urls = rig.http.urls();
+            assert_eq!(urls[0], url("minute", "hour"), "{timeframe:?}");
+            assert_eq!(urls.len(), if history.is_some() { 2 } else { 1 });
+        }
+    }
+
+    #[test]
+    fn an_hour_the_window_only_ends_is_left_to_the_history() {
+        let rig = Rig::new();
+        let now = Rig::NOON;
+        // Half a minute past the hour: every finished minute belongs to the hour before.
+        rig.clock.advance(Duration::from_secs(30));
+        rig.http
+            .on("span=hour", &rows(now - 59 * MINUTE, MINUTE, &[5.0; 59]));
+        rig.http.on(
+            "span=all",
+            &rows(now - 4 * HOUR_MS, HOUR_MS, &[1.0, 2.0, 3.0, 4.0]),
+        );
+        let candles = Robinhood::new(&rig.context())
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("BTC-USD"),
+                Timeframe::HOUR_1,
+                TAIL_LIMIT as usize,
+            ))
+            .expect("candles");
+        assert_eq!(
+            candles.iter().map(|c| c.open).collect::<Vec<_>>(),
+            [1.0, 2.0, 3.0, 4.0],
+            "the whole hour from the history, not its last 59 minutes"
         );
     }
 
