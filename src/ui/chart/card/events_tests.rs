@@ -587,10 +587,10 @@ fn a_drawing_dropped_on_a_marker_keeps_its_new_place() {
     harness.frame();
     harness.frame();
     assert!(
-        harness
-            .commands
-            .iter()
-            .any(|command| matches!(command, DrawingCommand::Replace { id: 1, .. })),
+        harness.commands.iter().any(
+            |command| matches!(command, DrawingCommand::ReplaceUnchanged(moved)
+                if moved.iter().any(|(_, to)| to.id() == 1))
+        ),
         "the drag was dropped: {} commands",
         harness.commands.len()
     );

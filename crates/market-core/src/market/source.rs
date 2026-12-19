@@ -586,10 +586,12 @@ impl DataSource {
     }
 
     /// The step between two prices of `symbol` around `price`, where it is known without
-    /// reading the chart: the one the market declares, else the places it is quoted in, else a
-    /// share's cent (a hundredth of one below 1).
+    /// reading the chart: a future's or pair's tick, else the one the market declares, else the
+    /// places it is quoted in, else a share's cent (a hundredth of one below 1).
     pub fn price_step(self, symbol: &str, price: f64) -> Option<f64> {
-        self.min_tick(symbol)
+        self.contract(symbol)
+            .map(|contract| contract.tick)
+            .or_else(|| self.min_tick(symbol))
             .or_else(|| {
                 self.quoted_decimals(symbol)
                     .map(|places| 1.0 / 10f64.powi(i32::from(places)))
@@ -1199,6 +1201,17 @@ mod tests {
                 .iter()
                 .all(|source| source.has_extended_hours("AAPL"))
         );
+    }
+
+    #[test]
+    fn a_future_has_its_exchanges_tick_not_the_last_place_it_is_quoted_in() {
+        for (symbol, tick) in [("ES=F", 0.25), ("GC=F", 0.1), ("ZN=F", 1.0 / 64.0)] {
+            assert_eq!(
+                DataSource::Yahoo.price_step(symbol, 100.0),
+                Some(tick),
+                "{symbol}"
+            );
+        }
     }
 
     #[test]

@@ -27,6 +27,26 @@ pub(super) struct Nudge {
     ups: f32,
 }
 
+/// Whether Escape was pressed while the move was still held: before any arrow was let go.
+fn escape_came_first(input: &egui::InputState) -> bool {
+    input
+        .events
+        .iter()
+        .take_while(|event| {
+            !matches!(event, egui::Event::Key { key, pressed: false, .. } if ARROWS.contains(key))
+        })
+        .any(|event| {
+            matches!(
+                event,
+                egui::Event::Key {
+                    key: egui::Key::Escape,
+                    pressed: true,
+                    ..
+                }
+            )
+        })
+}
+
 /// Whether an arrow is still down, or one was pressed in this frame and is yet to be applied.
 fn arrows_at_work(input: &egui::InputState) -> bool {
     ARROWS.iter().any(|key| input.key_down(*key))
@@ -67,11 +87,25 @@ fn raise(drawing: &mut Drawing, ticks: f32, known: Option<f64>, proj: &Projectio
     }
 }
 
+impl Nudge {
+    pub(super) fn into_moved(self) -> Vec<(Drawing, Drawing)> {
+        moved(self.originals, self.currents)
+    }
+}
+
 impl DrawingLayer {
     /// Stores the move as soon as something other than holding arrows happens. Escape is not
-    /// that: it puts the drawings back.
+    /// that: it puts the drawings back, also when the arrow is let go in the same frame.
     pub(super) fn settle_nudge(&mut self, ui: &egui::Ui, frame: &mut DrawingFrame) {
         if !matches!(self.gesture, Some(Gesture::Nudge(_))) {
+            return;
+        }
+        if !frame.escape_consumed
+            && crate::ui::kit::focus::escape_below_popups(ui.ctx())
+            && ui.input(escape_came_first)
+        {
+            self.gesture = None;
+            frame.escape_consumed = true;
             return;
         }
         let interrupted = ui.input(|input| {
@@ -190,14 +224,7 @@ impl DrawingLayer {
         if let Some(Gesture::Nudge(nudge)) =
             self.gesture.take_if(|g| matches!(g, Gesture::Nudge(_)))
         {
-            for (original, current) in nudge.originals.into_iter().zip(nudge.currents) {
-                if current != original {
-                    frame.commands.push(DrawingCommand::Replace {
-                        id: original.id(),
-                        drawing: current,
-                    });
-                }
-            }
+            frame.store_move(nudge.into_moved());
         }
     }
 }

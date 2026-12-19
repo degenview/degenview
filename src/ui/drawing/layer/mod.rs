@@ -60,6 +60,7 @@ use degenview_market_core::{Kline, Timeframe};
 use edit::{BoxHandle, Part};
 use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
 use shape::Screen;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 pub(in crate::ui) use text::TextMeasure;
@@ -84,7 +85,7 @@ const DIVIDER_REACH: f32 = 4.0;
 /// The workspace fills the inputs and applies the outputs after the card draws.
 pub struct DrawingFrame<'a> {
     // Inputs.
-    pub drawings: &'a [Drawing],
+    pub drawings: Cow<'a, [Drawing]>,
     pub tool: Tool,
     /// The selected drawings, only those that belong to this chart.
     pub selected: Vec<u64>,
@@ -196,7 +197,7 @@ impl<'a> DrawingFrame<'a> {
 
     pub fn new(drawings: &'a [Drawing], tool: Tool, selected: Option<u64>, next_id: u64) -> Self {
         Self {
-            drawings,
+            drawings: Cow::Borrowed(drawings),
             tool,
             selected: selected.into_iter().collect(),
             next_id,
@@ -310,7 +311,18 @@ impl<'a> DrawingFrame<'a> {
         self
     }
 
-    /// The drawings as this frame leaves them: what was stored earlier in it is not in
+    /// Stores a move and shows it for the rest of the frame: a press read in the same frame
+    /// lands on what is on screen.
+    fn store_move(&mut self, moved: Vec<(Drawing, Drawing)>) {
+        if moved.is_empty() {
+            return;
+        }
+        let command = DrawingCommand::ReplaceUnchanged(moved);
+        crate::model::drawings::apply_commands(self.drawings.to_mut(), vec![command.clone()]);
+        self.commands.push(command);
+    }
+
+    /// The drawings as this frame leaves them: what was stored earlier in it may not be in
     /// `drawings` yet. A move starts from these.
     fn drawings_after_commands(&self) -> Vec<Drawing> {
         let mut drawings = self.drawings.to_vec();
@@ -605,6 +617,15 @@ fn dragged_apart(press: Pos2, release: Pos2, from: Anchor, to: Anchor, proj: &Pr
     press.distance(release) >= MIN_DRAG && proj.point(from).distance(proj.point(to)) >= MIN_DRAG
 }
 
+/// What a move changed, each drawing as it started and as it ends.
+fn moved(originals: Vec<Drawing>, currents: Vec<Drawing>) -> Vec<(Drawing, Drawing)> {
+    originals
+        .into_iter()
+        .zip(currents)
+        .filter(|(from, to)| from != to)
+        .collect()
+}
+
 /// A placed drawing being moved or reshaped. Every drawing it touches commits together, so a
 /// move of several is one undo step.
 struct Edit {
@@ -865,6 +886,23 @@ impl DrawingLayer {
         self.menu = None;
     }
 
+    /// Ends a move under way before an undo or redo, and returns what to store first: a held
+    /// arrow's move, so that it is the step taken back. A drag is dropped, so that letting go
+    /// of it later does not count as a new edit and empty Redo.
+    pub(in crate::ui) fn end_move_for_history(&mut self) -> Option<DrawingCommand> {
+        match self.gesture.take_if(|g| !matches!(g, Gesture::Draft(_)))? {
+            Gesture::Nudge(nudge) => {
+                let moved = nudge.into_moved();
+                (!moved.is_empty()).then_some(DrawingCommand::ReplaceUnchanged(moved))
+            }
+            _ => {
+                // The press is still down, and must not go on to pan the plot.
+                self.cancelled_drag = true;
+                None
+            }
+        }
+    }
+
     /// Drops whatever gesture is in progress without committing anything.
     fn abort(&mut self) {
         self.gesture = None;
@@ -915,7 +953,7 @@ impl DrawingLayer {
         proj: &Projection,
         handles: bool,
     ) -> Option<Hit> {
-        let drawings = frame.drawings;
+        let drawings = &frame.drawings;
         let order: Vec<&Drawing> = [true, false]
             .into_iter()
             .flat_map(|selected| {
@@ -1506,16 +1544,7 @@ impl DrawingLayer {
                     frame.commands.push(DrawingCommand::Add(copy));
                 }
             }
-            Some(Gesture::Edit(edit)) => {
-                for (original, current) in edit.originals.iter().zip(&edit.currents) {
-                    if current != original {
-                        frame.commands.push(DrawingCommand::Replace {
-                            id: original.id(),
-                            drawing: current.clone(),
-                        });
-                    }
-                }
-            }
+            Some(Gesture::Edit(edit)) => frame.store_move(moved(edit.originals, edit.currents)),
             Some(Gesture::Draft(mut draft)) if draft.dragging => {
                 draft.dragging = false;
                 let tool = draft.tool;
@@ -1963,16 +1992,12 @@ impl DrawingLayer {
         self.textures.begin();
         // Input queues commands before painting; the workspace persists them after the frame.
         // Paint that same resulting state so completing an edit is visually continuous.
-        let resolved;
         let drawings = if frame.commands.is_empty() {
-            frame.drawings
+            Cow::Borrowed(&*frame.drawings)
         } else {
-            let mut drawings = frame.drawings.to_vec();
-            crate::model::drawings::apply_commands(&mut drawings, frame.commands.clone());
-            resolved = drawings;
-            &resolved
+            Cow::Owned(frame.drawings_after_commands())
         };
-        for stored in drawings {
+        for stored in drawings.iter() {
             live.insert(stored.id());
             if !frame.shows(stored) {
                 self.text_boxes.remove(&stored.id());

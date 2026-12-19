@@ -1723,6 +1723,10 @@ pub enum DrawingCommand {
         id: u64,
         drawing: Drawing,
     },
+    /// Stores a move: each drawing goes from what the move started from to where it ended, and
+    /// only if every one is still what it started from. An undo, another Mac or an MCP client
+    /// may have changed one since.
+    ReplaceUnchanged(Vec<(Drawing, Drawing)>),
     /// A restyle: like `Replace`, but consecutive restyles of one drawing in quick succession
     /// (dragging a colour picker) merge into one undo step.
     Style {
@@ -1790,6 +1794,17 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
                 match top_of_group {
                     Some(index) => drawings.insert(index + 1, drawing),
                     None => drawings.push(drawing),
+                }
+            }
+            DrawingCommand::ReplaceUnchanged(moved) => {
+                if !moved.iter().all(|(from, _)| drawings.contains(from)) {
+                    continue;
+                }
+                for (from, to) in moved {
+                    if let Some(slot) = drawings.iter_mut().find(|d| **d == from) {
+                        changed |= *slot != to && !slot.is_ruler();
+                        *slot = to;
+                    }
                 }
             }
             DrawingCommand::Replace { id, mut drawing }

@@ -268,3 +268,59 @@ fn a_move_does_not_overwrite_a_change_made_under_it() {
         assert_eq!(anchors(&rig, id), changed, "{case}");
     }
 }
+
+#[test]
+fn a_click_that_ends_a_move_finds_the_drawing_where_it_is_shown() {
+    let (mut rig, id) = selected_rect();
+    let from = rig.body(id);
+    for _ in 0..3 {
+        rig.frame(vec![key_event(Key::ArrowRight, true)]);
+    }
+    // The press arrives while the arrow is still down: what is on screen is the moved drawing.
+    rig.click(from + vec2(300.0, 0.0));
+    assert_eq!(rig.selected, vec![id]);
+}
+
+#[test]
+fn escape_and_a_release_read_in_one_frame_are_taken_in_order() {
+    let (press, release, escape) = (
+        key_event(Key::ArrowRight, true),
+        key_event(Key::ArrowRight, false),
+        key_event(Key::Escape, true),
+    );
+    let cases = [
+        ("escape first", [escape.clone(), release.clone()], 0),
+        ("release first", [release, escape], 1),
+    ];
+    for (case, late, stored) in cases {
+        let (mut rig, id) = selected_rect();
+        let before = anchors(&rig, id);
+        rig.frame(vec![press.clone()]);
+        rig.frame(late.to_vec());
+        let after = anchors(&rig, id);
+        assert_eq!(
+            after[0].time_ms,
+            before[0].time_ms + stored * 60_000,
+            "{case}"
+        );
+    }
+}
+
+#[test]
+fn a_drag_ended_for_undo_is_not_stored_when_let_go() {
+    let (mut rig, id) = selected_rect();
+    let before = anchors(&rig, id);
+    let steps = rig.undo_steps;
+    let at = rig.body(id);
+    rig.move_to(at);
+    rig.press(at);
+    rig.move_to(at + vec2(150.0, 0.0));
+    rig.move_to(at + vec2(200.0, 0.0));
+    assert!(rig.layer.gesture.is_some(), "a drag is under way");
+
+    assert!(rig.layer.end_move_for_history().is_none());
+    rig.release(at + vec2(200.0, 0.0));
+
+    assert_eq!(anchors(&rig, id), before);
+    assert_eq!(rig.undo_steps, steps);
+}
