@@ -204,16 +204,20 @@ impl DrawingProperties {
         }
     }
 
-    /// Gives the draft the template's style, and its text unless the user wrote some: a template
-    /// is applied for its look, which must not cost them their words. Text an earlier template
-    /// gave is not theirs, so trying one template after another leaves nothing of the first.
+    /// Gives the draft everything the template saved, as TradingView does: its style, and its text
+    /// in place of the draft's. The chart shows the result at once, and Cancel takes it back.
     pub(super) fn apply_template(&mut self, template: &DrawingTemplate) {
         self.set_style(template.style);
-        let text = self.draft.text();
-        if text.trim().is_empty() || self.template_text.as_deref() == Some(text) {
-            self.draft.set_text(&template.text);
-            self.template_text = Some(self.draft.text().to_owned());
+        if let Some(text) = &template.text {
+            self.draft.set_text(text);
         }
+    }
+
+    /// The text a template saved from the draft holds: the draft's, or `None` for a tool without
+    /// any.
+    fn text_to_save(&self) -> Option<String> {
+        let has_text = self.tool.caps().has(Caps::TEXT);
+        has_text.then(|| self.draft.text().to_owned())
     }
 
     /// Forgets the tool's default. The look on show stays on the drawing, and OK must not
@@ -297,7 +301,7 @@ impl DrawingProperties {
     pub(super) fn submit_prompt(&mut self, templates: &mut DrawingTemplateStore) {
         let tool = self.tool;
         let style = self.style();
-        let text = self.draft.text().to_owned();
+        let text = self.text_to_save();
         let Some(prompt) = &mut self.prompt else {
             return;
         };
@@ -372,7 +376,7 @@ impl DrawingProperties {
             return;
         };
         let style = self.style();
-        let text = self.draft.text().to_owned();
+        let text = self.text_to_save();
         if outcome == dialog::Outcome::Accepted {
             match templates.save_over(id, &style, text) {
                 Ok(()) => {

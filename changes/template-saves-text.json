@@ -3,14 +3,14 @@
     "kind": "fixed",
     "rank": 5,
     "text": {
-      "en": "Drawing templates now also save the drawing's text, such as “Resistance” on a rectangle. Applying one adds it to a drawing without text and never replaces text you wrote.",
-      "de": "Zeichnungsvorlagen speichern jetzt auch den Text der Zeichnung, etwa „Widerstand“ auf einem Rechteck. Beim Anwenden wird er in Zeichnungen ohne Text eingesetzt und ersetzt nie deinen eigenen Text.",
-      "es": "Las plantillas de dibujo ahora guardan también el texto del dibujo, como “Resistencia” en un rectángulo. Al aplicar una, el texto se añade a un dibujo que no lo tiene y nunca sustituye el que hayas escrito.",
-      "ru": "Шаблоны рисунков теперь сохраняют и текст рисунка, например «Сопротивление» на прямоугольнике. При применении он добавляется к рисунку без текста и никогда не заменяет написанный вами текст.",
-      "zh": "绘图模板现在还会保存绘图的文本，例如矩形上的“阻力位”。应用模板时，文本只会添加到没有文本的绘图，绝不会替换你写的文本。",
-      "zh-Hant": "繪圖範本現在也會儲存繪圖的文字，例如矩形上的「壓力位」。套用範本時，文字只會加到沒有文字的繪圖，絕不會取代你寫的文字。",
-      "hi": "ड्रॉइंग टेम्पलेट अब ड्रॉइंग का टेक्स्ट भी सहेजते हैं, जैसे आयत पर “प्रतिरोध”। टेम्पलेट लागू करने पर यह उसी ड्रॉइंग में जुड़ता है जिसमें टेक्स्ट नहीं है, और आपका लिखा टेक्स्ट कभी नहीं बदलता।",
-      "pl": "Szablony rysunków zapisują teraz także tekst rysunku, na przykład „Opór” na prostokącie. Przy stosowaniu szablonu tekst trafia do rysunku, który go nie ma, i nigdy nie zastępuje tekstu wpisanego przez ciebie."
+      "en": "Drawing templates now also save the drawing's text, such as “Resistance” on a rectangle. Applying a template sets the text together with the style.",
+      "de": "Zeichnungsvorlagen speichern jetzt auch den Text der Zeichnung, etwa „Widerstand“ auf einem Rechteck. Beim Anwenden einer Vorlage wird der Text zusammen mit dem Stil übernommen.",
+      "es": "Las plantillas de dibujo ahora guardan también el texto del dibujo, como “Resistencia” en un rectángulo. Al aplicar una plantilla, se ponen el texto y el estilo a la vez.",
+      "ru": "Шаблоны рисунков теперь сохраняют и текст рисунка, например «Сопротивление» на прямоугольнике. При применении шаблона текст задаётся вместе со стилем.",
+      "zh": "绘图模板现在还会保存绘图的文本，例如矩形上的“阻力位”。应用模板时，文本会与样式一起设置。",
+      "zh-Hant": "繪圖範本現在也會儲存繪圖的文字，例如矩形上的「壓力位」。套用範本時，文字會與樣式一起設定。",
+      "hi": "ड्रॉइंग टेम्पलेट अब ड्रॉइंग का टेक्स्ट भी सहेजते हैं, जैसे आयत पर “प्रतिरोध”। टेम्पलेट लागू करने पर टेक्स्ट और स्टाइल दोनों साथ में सेट होते हैं।",
+      "pl": "Szablony rysunków zapisują teraz także tekst rysunku, na przykład „Opór” na prostokącie. Zastosowanie szablonu ustawia tekst razem ze stylem."
     }
   }
 ]

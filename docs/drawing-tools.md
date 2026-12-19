@@ -510,13 +510,14 @@ shape instead. Kana and Chinese break between characters, but a line is never na
 cells) still break a word that does not fit.
 
 Templates (`model/drawings/template.rs`, `store/drawing_template.rs`) save a tool's style and its
-text, never its coordinates or visibility, and apply to the same tool only. Applying one gives its
-text only to a drawing that has none, or that still shows the text of a template tried just before
-(`DrawingProperties::apply_template`): it never replaces words someone wrote. That rule is ours, not
-measured on TradingView. A tool's default style is kept in the `drawing.defaults` setting. "Save as
-template…" under a name the tool already has (ignoring case) asks "Replace …?" first
-(`TemplateBook::named`, `save_over`): Replace gives that template the drawing's style and text and
-keeps its name and id; a rename onto a used name stays an error. They are separate from chart
+text, never its coordinates or visibility, and apply to the same tool only. Applying one replaces
+the drawing's text with the template's, and an empty one clears it
+(`DrawingProperties::apply_template`; measured on TradingView, 2026-12-19, signed in, on Trendline
+and Text). A template that saved no text at all (`text: None`: from before templates held any, or of
+a tool without text) leaves it alone. A tool's default style is kept in the `drawing.defaults`
+setting. "Save as template…" under a name the tool already has (ignoring case) asks "Replace …?"
+first (`TemplateBook::named`, `save_over`): Replace gives that template the drawing's style and text
+and keeps its name and id; a rename onto a used name stays an error. They are separate from chart
 appearance templates and share only the naming rules. Like the chart templates, the store re-reads
 the table before every write and refuses to write over a row it cannot decode.
 

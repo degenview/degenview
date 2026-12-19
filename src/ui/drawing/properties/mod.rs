@@ -130,9 +130,6 @@ pub struct DrawingProperties {
     /// The look the user has not chosen here: the one the dialog opened with, or the one it
     /// showed when they forgot the tool's default. OK remembers a look only when it differs.
     look_baseline: Option<DrawingStyle>,
-    /// The text a template applied here gave the draft. While the draft still holds it, the next
-    /// template may replace it; anything else is the user's own.
-    template_text: Option<String>,
     tab: Tab,
     coordinates: Vec<CoordinateText>,
     /// No frame has been drawn yet, so a calendar an earlier dialog left open is still to close.
@@ -207,7 +204,6 @@ impl DrawingProperties {
             draft: drawing.clone(),
             tool,
             look_baseline: drawing.style().copied(),
-            template_text: None,
             tab: Tab::Style,
             coordinates: Vec::new(),
             fresh: true,

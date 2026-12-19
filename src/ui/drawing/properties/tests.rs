@@ -333,12 +333,7 @@ fn a_saved_style_applies_to_the_draft_and_can_become_the_default() {
     dialog.set_style(thick);
     // Save as a template, as the prompt does.
     let id = store
-        .save(
-            "Thick zone",
-            Tool::Rectangle,
-            &dialog.style(),
-            String::new(),
-        )
+        .save("Thick zone", Tool::Rectangle, &dialog.style(), None)
         .unwrap();
     // Back to the built-in look, then apply the template to the draft.
     dialog.set_style(Tool::Rectangle.default_style());
@@ -360,33 +355,29 @@ fn a_saved_style_applies_to_the_draft_and_can_become_the_default() {
 }
 
 #[test]
-fn a_template_gives_its_text_only_where_the_user_wrote_none() {
+fn a_template_replaces_the_drawings_text_unless_it_saved_none() {
     let mut store = templates();
-    let mut saved = |name: &str, width: f32, text: &str| {
+    let mut saved = |name: &str, width: f32, text: Option<&str>| {
         let mut style = Tool::Rectangle.default_style();
         style.stroke.width = width;
         let id = store
-            .save(name, Tool::Rectangle, &style, text.to_owned())
+            .save(name, Tool::Rectangle, &style, text.map(str::to_owned))
             .unwrap();
         store.book().get(id).unwrap().clone()
     };
-    let support = saved("Support", 3.0, "Support");
-    let resistance = saved("Resistance", 5.0, "Resistance");
-    let plain = saved("Plain", 7.0, "");
+    let support = saved("Support", 3.0, Some("Support"));
+    let plain = saved("Plain", 7.0, Some(""));
+    let before_text_was_saved = saved("Old", 5.0, None);
 
-    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
-    dialog.draft.set_text("");
-    // Trying one after another leaves nothing of the one before.
-    for template in [&support, &resistance, &plain, &support] {
+    for (template, expected) in [
+        (&support, "Support"),
+        (&plain, ""),
+        (&before_text_was_saved, "My note"),
+    ] {
+        let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+        dialog.draft.set_text("My note");
         dialog.apply_template(template);
-        assert_eq!(dialog.draft.text(), template.text);
-        assert_eq!(dialog.style().stroke.width, template.style.stroke.width);
-    }
-    // Words the user wrote stay, whatever the template has.
-    dialog.draft.set_text("My note");
-    for template in [&resistance, &plain] {
-        dialog.apply_template(template);
-        assert_eq!(dialog.draft.text(), "My note");
+        assert_eq!(dialog.draft.text(), expected, "{}", template.name);
         assert_eq!(dialog.style().stroke.width, template.style.stroke.width);
     }
 }
@@ -401,7 +392,7 @@ fn prompting(name: &str) -> (DrawingProperties, DrawingTemplateStore, u64) {
             "Zone",
             Tool::Rectangle,
             &Tool::Rectangle.default_style(),
-            "Support".to_owned(),
+            Some("Support".to_owned()),
         )
         .unwrap();
     let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
@@ -458,7 +449,7 @@ fn replacing_a_template_keeps_its_name_and_takes_the_drawings_style_and_text() {
     let template = store.book().get(id).unwrap();
     assert_eq!(template.name, "Zone");
     assert_eq!(template.style.stroke.width, 9.0);
-    assert_eq!(template.text, "Resistance");
+    assert_eq!(template.text.as_deref(), Some("Resistance"));
 }
 
 #[test]
@@ -468,8 +459,13 @@ fn a_new_name_saves_without_asking_and_a_rename_onto_a_used_name_is_refused() {
     assert!(!dialog.asking_to_replace());
     assert_eq!(store.book().saved().len(), 2);
     assert_eq!(
-        store.book().named(Tool::Rectangle, "Other").unwrap().text,
-        "Resistance"
+        store
+            .book()
+            .named(Tool::Rectangle, "Other")
+            .unwrap()
+            .text
+            .as_deref(),
+        Some("Resistance")
     );
     // Renaming onto a name in use would silently drop that template: it stays an error.
     dialog.prompt = Some(Prompt {
