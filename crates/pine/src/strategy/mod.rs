@@ -52,6 +52,27 @@ impl Default for StrategySettings {
     }
 }
 
+impl StrategySettings {
+    /// The currency the results are in: the strategy's own, else the symbol's.
+    pub fn account_currency<'a>(&'a self, symbol_currency: &'a str) -> &'a str {
+        self.currency
+            .as_deref()
+            .map(|code| code.strip_prefix("currency.").unwrap_or(code))
+            .filter(|code| !code.is_empty() && *code != "NONE")
+            .unwrap_or(symbol_currency)
+    }
+
+    /// What one point of the price is worth on one contract in the account's currency. No rate
+    /// is applied between currencies, but cents are dollars' hundredths whatever the day.
+    pub fn account_point_value(&self, point_value: f64, symbol_currency: &str) -> f64 {
+        if symbol_currency == "USX" && self.account_currency(symbol_currency) == "USD" {
+            point_value / 100.0
+        } else {
+            point_value
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct OpenTrade {
     pub entry_id: String,
@@ -73,12 +94,13 @@ impl OpenTrade {}
 
 impl OpenTrade {
     /// The most the trade has been ahead and the most it has been behind (both as positive amounts
-    /// of money, before commission) at the best and the worst price it has seen.
-    pub fn excursions(&self) -> (f64, f64) {
+    /// of money, before commission) at the best and the worst price it has seen, at
+    /// `point_value` a point.
+    pub fn excursions(&self, point_value: f64) -> (f64, f64) {
         excursions(
             self.is_long,
             self.entry_price,
-            self.quantity,
+            self.quantity * point_value,
             self.highest_price,
             self.lowest_price,
         )
@@ -100,21 +122,16 @@ impl Trade {
     }
 }
 
-/// `(run-up, drawdown)` of `quantity` units entered at `entry` that the market has since taken to
-/// `highest` and `lowest`: how far the trade could have been in profit and how far in loss.
-pub fn excursions(
-    is_long: bool,
-    entry: f64,
-    quantity: f64,
-    highest: f64,
-    lowest: f64,
-) -> (f64, f64) {
+/// `(run-up, drawdown)` of a trade entered at `entry` that the market has since taken to
+/// `highest` and `lowest`, where one point of price is `value` of money to it (its quantity times
+/// the point value): how far it could have been in profit and how far in loss.
+pub fn excursions(is_long: bool, entry: f64, value: f64, highest: f64, lowest: f64) -> (f64, f64) {
     let (favourable, adverse) = if is_long {
         (highest - entry, entry - lowest)
     } else {
         (entry - lowest, highest - entry)
     };
-    (favourable.max(0.0) * quantity, adverse.max(0.0) * quantity)
+    (favourable.max(0.0) * value, adverse.max(0.0) * value)
 }
 
 /// A round trip closed by the broker emulator. `profit` is net of both commissions.

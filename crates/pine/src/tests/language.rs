@@ -7545,3 +7545,86 @@ fn colors_comments_and_invisible_characters() {
     assert_eq!(codes, ["PINE1001"]);
     assert!(hidden.diagnostics[0].message.contains("U+200B"));
 }
+
+/// Two contracts bought at 100 and sold at 120 with 1% commission, then a tenth of the equity
+/// held from 120 to 130, on a market whose point is worth `point_value`.
+fn run_a_future(declaration: &str, point_value: f64, currency: &str) -> Session {
+    let source = format!(
+        "//@version=6\nstrategy(\"F\", initial_capital=1000000, \
+         default_qty_type=strategy.percent_of_equity, default_qty_value=10, \
+         commission_type=strategy.commission.percent, commission_value=1{declaration})\n\
+         if bar_index == 0\n    strategy.entry(\"L\", strategy.long, qty=2)\n\
+         if bar_index == 2\n    strategy.close(\"L\")\n\
+         if bar_index == 3\n    strategy.entry(\"P\", strategy.long)\n\
+         point = syminfo.pointvalue\n\
+         profit = strategy.closedtrades.profit(0)\n\
+         profit_pct = strategy.closedtrades.profit_percent(0)\n\
+         commission = strategy.closedtrades.commission(0)\n\
+         runup = strategy.closedtrades.max_runup(0)\n\
+         runup_pct = strategy.closedtrades.max_runup_percent(0)\n\
+         held = strategy.opentrades.size(0)\n\
+         open = strategy.opentrades.profit(0)\n\
+         open_total = strategy.openprofit\n\
+         capital = strategy.opentrades.capital_held\n"
+    );
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let symbol = SymbolInfo {
+        currency: currency.to_owned(),
+        point_value,
+        ..SymbolInfo::default()
+    };
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        symbol,
+        None,
+        None,
+    );
+    let prices = [100.0, 100.0, 110.0, 120.0, 120.0, 130.0];
+    if let Err(error) = session.evaluate(&flat_bars(&prices)) {
+        panic!("{error:?}");
+    }
+    session
+}
+
+fn number(session: &Session, name: &str) -> f64 {
+    match value(session, name) {
+        RuntimeValue::Float(number) => number,
+        other => panic!("{name} is {other:?}"),
+    }
+}
+
+#[test]
+fn a_strategy_counts_money_by_the_point_value() {
+    let session = run_a_future("", 50.0, "USD");
+    let close = |name: &str, expected: f64| {
+        let got = number(&session, name);
+        assert!((got - expected).abs() < 1e-6, "{name}: {got} != {expected}");
+    };
+    close("point", 50.0);
+    // 2 x 20 points x 50, less 1% of 10,000 in and 12,000 out.
+    close("commission", 220.0);
+    close("profit", 1_780.0);
+    close("profit_pct", 17.8);
+    close("runup", 2_000.0);
+    close("runup_pct", 20.0);
+    // A tenth of 1,001,780 at 120 x 50 a contract.
+    let held = 100_178.0 / 6_000.0;
+    close("held", held);
+    close("open", held * 10.0 * 50.0);
+    close("open_total", held * 10.0 * 50.0);
+    close("capital", 100_178.0);
+}
+
+#[test]
+fn a_dollar_strategy_on_a_market_in_cents_counts_dollars() {
+    let cents = run_a_future("", 5_000.0, "USX");
+    assert_eq!(number(&cents, "profit"), 178_000.0);
+    let dollars = run_a_future(", currency=currency.USD", 5_000.0, "USX");
+    assert_eq!(number(&dollars, "profit"), 1_780.0);
+    // What the script reads of the market is in its cents either way.
+    assert_eq!(number(&dollars, "point"), 5_000.0);
+}

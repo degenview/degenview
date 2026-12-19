@@ -356,6 +356,8 @@ pub(in crate::ui) struct Projection<'a> {
     /// How the chart writes a price: the fib labels, the ruler's readout and the arrow's
     /// price labels follow it.
     pub format: PriceFormat,
+    /// What one point of the market's price is worth, in its money: a position is sized by it.
+    pub point_value: f64,
     pub scale: &'a PriceScale,
     pub times: TimeIndex<'a>,
     /// The market's own candles, cut at the replay cursor: the drawn bars, except on a price-based
@@ -382,6 +384,8 @@ struct ProjectionKey {
     lead: f32,
     /// The units before the first bar shown and of every bar, which uneven slots move.
     widths: Option<(u64, u64)>,
+    /// Another market's prices can be the same numbers; a position's amounts are not.
+    point_value: u64,
     /// The scale's range, its screen span, and whether it is logarithmic or inverted: turning
     /// the scale over moves every shape and leaves the rest of the tuple as it was.
     price: (f64, f64, f32, f32, bool, bool),
@@ -527,6 +531,7 @@ impl Projection<'_> {
             }),
             start: self.start,
             lead: self.lead,
+            point_value: self.point_value.to_bits(),
             price: (
                 self.scale.minimum,
                 self.scale.maximum,

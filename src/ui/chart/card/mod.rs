@@ -316,6 +316,9 @@ pub struct ChartCard {
     quoted_decimals: Option<u8>,
     /// Whether the market last drawn is written in units (`DataSource::quoted_in_units`).
     quoted_in_units: bool,
+    /// What one point of the market last drawn is worth (`DataSource::money_point_value`), which
+    /// a position drawing sizes by.
+    money_point_value: f64,
     appearance: ChartAppearance,
     /// Where the plot area was drawn at the last frame, in window points: what a snapshot is the
     /// size of, and what Select portion maps a selection from.
@@ -546,6 +549,7 @@ impl Default for ChartCard {
         Self {
             quoted_decimals: None,
             quoted_in_units: false,
+            money_point_value: 1.0,
             appearance: ChartAppearance::default(),
             body_rect: Rect::ZERO,
             axis_width: 0.0,

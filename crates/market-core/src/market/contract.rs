@@ -48,9 +48,9 @@ pub struct Contract {
     pub currency: &'static str,
     /// Whether its price is an index's level, written as a bare number, and not a sum of money.
     pub in_points: bool,
-    /// What one whole point of the price is worth on one contract, in [`Self::money`]: the
-    /// exchange's contract size, taken in cents' hundredth for a price in cents (corn's 5,000
-    /// bushels are 50 dollars a cent). `1.0` for a currency pair, whose amount is the quantity.
+    /// The contract's size: what one whole point of the price is worth on it, in
+    /// [`Self::currency`], so TradingView's `syminfo.pointvalue` (corn's 5,000 bushels: 5,000
+    /// cents a cent). `1.0` for a currency pair, whose amount is the quantity.
     pub multiplier: f64,
     /// The decimal places its price is quoted in.
     pub decimals: u8,
@@ -216,19 +216,19 @@ pub const CONTRACTS: [Contract; 58] = [
     treasury("ZF=F", "5-Year Treasury Note", &["ZF"], 128, 1_000.0),
     treasury("ZN=F", "10-Year Treasury Note", &["ZN"], 64, 1_000.0),
     treasury("ZB=F", "30-Year Treasury Bond", &["ZB"], 32, 1_000.0),
-    grain("ZC=F", "Corn", &["ZC", "CORN"], "USX", 2, 50.0),
-    grain("ZW=F", "Chicago Wheat", &["ZW", "WHEAT"], "USX", 2, 50.0),
+    grain("ZC=F", "Corn", &["ZC", "CORN"], "USX", 2, 5_000.0),
+    grain("ZW=F", "Chicago Wheat", &["ZW", "WHEAT"], "USX", 2, 5_000.0),
     grain(
         "KE=F",
         "KC Hard Red Wheat",
         &["KE", "KCWHEAT"],
         "USX",
         2,
-        50.0,
+        5_000.0,
     ),
-    grain("ZS=F", "Soybeans", &["ZS", "SOYBEANS"], "USX", 2, 50.0),
+    grain("ZS=F", "Soybeans", &["ZS", "SOYBEANS"], "USX", 2, 5_000.0),
     grain("ZM=F", "Soybean Meal", &["ZM", "SOYMEAL"], "USD", 1, 100.0),
-    grain("ZL=F", "Soybean Oil", &["ZL", "SOYOIL"], "USX", 2, 600.0),
+    grain("ZL=F", "Soybean Oil", &["ZL", "SOYOIL"], "USX", 2, 60_000.0),
     pair("EURUSD=X", "Euro / US Dollar", &["EURUSD"], "USD"),
     pair("GBPUSD=X", "British Pound / US Dollar", &["GBPUSD"], "USD"),
     pair(
@@ -399,6 +399,11 @@ impl Contract {
         } else {
             self.currency
         }
+    }
+
+    /// How many units of [`Self::currency`] make one of [`Self::money`].
+    pub fn units_per_money(&self) -> f64 {
+        if self.currency == "USX" { 100.0 } else { 1.0 }
     }
 
     /// Whether its day is the forex trading day, so that its grid says when it trades. A

@@ -390,11 +390,8 @@ impl Session {
                 self.working
                     .broker
                     .settings
-                    .currency
-                    .as_deref()
-                    .map(|code| code.strip_prefix("currency.").unwrap_or(code))
-                    .filter(|code| !code.is_empty() && *code != "NONE")
-                    .map_or_else(|| self.symbol.currency.clone(), str::to_owned),
+                    .account_currency(&self.symbol.currency)
+                    .to_owned(),
             )),
             "syminfo.minmove" | "syminfo.pricescale" => Some(
                 price_scale(self.mintick)
@@ -411,7 +408,7 @@ impl Session {
             "syminfo.tickerid" => Some(RuntimeValue::String(self.symbol.ticker_id.clone())),
             "syminfo.currency" => Some(RuntimeValue::String(self.symbol.currency.clone())),
             "syminfo.root" => Some(RuntimeValue::String(self.symbol.ticker.clone())),
-            "syminfo.pointvalue" => Some(RuntimeValue::Float(1.0)),
+            "syminfo.pointvalue" => Some(RuntimeValue::Float(self.symbol.point_value)),
             "syminfo.type" => Some(RuntimeValue::String(self.symbol.kind.clone())),
             "syminfo.basecurrency" => self
                 .symbol

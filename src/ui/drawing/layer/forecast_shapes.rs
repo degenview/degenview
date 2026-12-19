@@ -77,15 +77,14 @@ pub(super) fn project(
     screen?.finish(style.stroke.width / 2.0 + reach)
 }
 
-fn sizing(options: &PositionOptions) -> Sizing {
+fn sizing(options: &PositionOptions, point_value: f64) -> Sizing {
     Sizing {
         account: options.account,
         lot: options.lot,
         risk: options.risk,
         risk_is_percent: options.risk_percent,
         leverage: options.leverage,
-        // No contract multiplier is known for any market here.
-        point_value: 1.0,
+        point_value,
         qty_precision: options.qty_precision,
     }
 }
@@ -291,7 +290,7 @@ fn position(
         stop: stop.price,
         target: target.price,
     };
-    let stats = forecast::position::stats(side, levels, &sizing(options));
+    let stats = forecast::position::stats(side, levels, &sizing(options, proj.point_value));
     let tick = proj.format.tick_size(entry.price);
     let ticks = |distance: f64| forecast::measure::ticks_between(0.0, distance, tick);
     let evaluation = forecast::position::evaluate(
@@ -362,7 +361,7 @@ fn position(
                 entry.price,
                 found.exit_price,
                 quantity,
-                &sizing(options),
+                &sizing(options, proj.point_value),
             )
         });
     let closed = || amount.map(|amount| tr!("Closed P&L: {amount}", amount = signed_money(amount)));

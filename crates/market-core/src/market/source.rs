@@ -709,6 +709,25 @@ impl DataSource {
         self.quote_asset(symbol).unwrap_or_else(|| "USD".to_owned())
     }
 
+    /// What one point of the price is worth on one unit of `symbol`, in
+    /// [`Self::price_currency`], as TradingView's `syminfo.pointvalue`: an option's hundred
+    /// shares, a future's contract size, else one.
+    pub fn point_value(self, symbol: &str) -> f64 {
+        if self.option(symbol).is_some() {
+            return option::MULTIPLIER;
+        }
+        self.contract(symbol)
+            .map_or(1.0, |contract| contract.multiplier)
+    }
+
+    /// [`Self::point_value`] in [`Self::money_currency`].
+    pub fn money_point_value(self, symbol: &str) -> f64 {
+        self.point_value(symbol)
+            / self
+                .contract(symbol)
+                .map_or(1.0, |contract| contract.units_per_money())
+    }
+
     /// The money a position in `symbol` is worth, and so what an account needs to hold it:
     /// [`Self::price_currency`], but dollars for a future quoted in US cents.
     pub fn money_currency(self, symbol: &str) -> String {

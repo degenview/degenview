@@ -207,8 +207,9 @@ pub fn trade_property(
     let index = trade_number.and_then(|n| usize::try_from(n).ok());
     let float = |value: f64| RuntimeValue::Float(value);
     let signed = |is_long: bool, quantity: f64| if is_long { quantity } else { -quantity };
+    // Of what the entry was worth: its price on every contract's every point.
     let percent = |profit: f64, price: f64, quantity: f64| {
-        profit_percent(profit, price, quantity).map_or(RuntimeValue::Na, float)
+        profit_percent(profit, price, quantity * broker.point_value).map_or(RuntimeValue::Na, float)
     };
     if let Some(property) = closed {
         let known = CLOSED_TRADE_PROPERTIES.contains(&property);
@@ -248,8 +249,8 @@ pub fn trade_property(
     let Some(trade) = index.and_then(|i| broker.open_trades.get(i)) else {
         return Some(RuntimeValue::Na);
     };
-    let profit =
-        if trade.is_long { 1.0 } else { -1.0 } * (close - trade.entry_price) * trade.quantity;
+    let value = trade.quantity * broker.point_value;
+    let profit = if trade.is_long { 1.0 } else { -1.0 } * (close - trade.entry_price) * value;
     Some(match property {
         "entry_bar_index" => RuntimeValue::Int(trade.entry_bar as i64),
         "entry_id" => RuntimeValue::String(trade.entry_id.clone()),
@@ -260,7 +261,7 @@ pub fn trade_property(
         "profit_percent" => percent(profit, trade.entry_price, trade.quantity),
         "entry_comment" => RuntimeValue::String(trade.entry_comment.clone()),
         "max_runup" | "max_runup_percent" | "max_drawdown" | "max_drawdown_percent" => {
-            let (runup, drawdown) = trade.excursions();
+            let (runup, drawdown) = trade.excursions(broker.point_value);
             let amount = if property.contains("runup") {
                 runup
             } else {
@@ -311,8 +312,13 @@ fn statistic(name: &str, broker: &Broker, close: f64) -> Option<RuntimeValue> {
     let trades = &broker.closed_trades;
     let wins = || trades.iter().filter(|trade| trade.profit > 0.0);
     let losses = || trades.iter().filter(|trade| trade.profit < 0.0);
-    let percent =
-        |trade: &super::Trade| profit_percent(trade.profit, trade.entry_price, trade.quantity);
+    let percent = |trade: &super::Trade| {
+        profit_percent(
+            trade.profit,
+            trade.entry_price,
+            trade.quantity * broker.point_value,
+        )
+    };
     let initial = broker.settings.initial_capital;
     Some(match name {
         "strategy.avg_trade" => mean(trades.iter().map(|trade| trade.profit)),
@@ -379,7 +385,7 @@ fn statistic(name: &str, broker: &Broker, close: f64) -> Option<RuntimeValue> {
             broker
                 .open_trades
                 .iter()
-                .map(|trade| trade.entry_price * trade.quantity)
+                .map(|trade| trade.entry_price * trade.quantity * broker.point_value)
                 .sum(),
         ),
         _ => return None,

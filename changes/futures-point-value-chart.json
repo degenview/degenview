@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "On futures and option contracts, the Long and Short position tools, Pine's syminfo.pointvalue and the Strategy Tester now count a point of the price at the contract's size (50 dollars for one E-mini S&P 500, not 1).",
+      "de": "Bei Futures und Optionskontrakten rechnen die Werkzeuge Long- und Short-Position, Pines syminfo.pointvalue und der Strategietester einen Kurspunkt jetzt mit der Kontraktgröße (50 Dollar für einen E-mini S&P 500, nicht 1).",
+      "es": "En futuros y contratos de opciones, las herramientas de posición larga y corta, syminfo.pointvalue de Pine y el Probador de estrategias cuentan ahora un punto de precio según el tamaño del contrato (50 dólares en un E-mini S&P 500, no 1).",
+      "hi": "फ़्यूचर्स और ऑप्शन कॉन्ट्रैक्ट पर लॉन्ग और शॉर्ट पोज़िशन टूल, Pine का syminfo.pointvalue और स्ट्रैटेजी टेस्टर अब कीमत के एक पॉइंट को कॉन्ट्रैक्ट के आकार से गिनते हैं (एक E-mini S&P 500 के लिए 50 डॉलर, 1 नहीं)।",
+      "pl": "Na kontraktach futures i opcjach narzędzia pozycji długiej i krótkiej, syminfo.pointvalue w Pine i Tester strategii liczą teraz punkt ceny według wielkości kontraktu (50 dolarów dla jednego E-mini S&P 500, nie 1).",
+      "ru": "Для фьючерсов и опционных контрактов инструменты длинной и короткой позиции, syminfo.pointvalue в Pine и Тестер стратегий теперь считают пункт цены по размеру контракта (50 долларов для одного E-mini S&P 500, а не 1).",
+      "zh": "在期货和期权合约上，多头和空头头寸工具、Pine 的 syminfo.pointvalue 以及策略测试器现在按合约规模计算价格的一点（一手 E-mini 标普 500 为 50 美元，而不是 1 美元）。",
+      "zh-Hant": "在期貨和選擇權合約上，多頭和空頭部位工具、Pine 的 syminfo.pointvalue 以及策略測試器現在按合約規模計算價格的一點（一口 E-mini 標普 500 為 50 美元，而不是 1 美元）。"
+    }
+  }
+]
