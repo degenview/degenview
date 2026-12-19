@@ -210,3 +210,19 @@ fn arrows_do_nothing_without_a_selection() {
     }
     assert_eq!(rig.undo_steps, steps);
 }
+
+#[test]
+fn a_tap_read_with_the_release_of_the_one_before_is_not_lost() {
+    let (mut rig, id) = selected_rect();
+    let before = anchors(&rig, id);
+
+    rig.frame(vec![key_event(Key::ArrowRight, true)]);
+    // A slow frame: the key let go, then pressed and let go once more.
+    rig.frame(vec![
+        key_event(Key::ArrowRight, false),
+        key_event(Key::ArrowRight, true),
+        key_event(Key::ArrowRight, false),
+    ]);
+
+    assert_eq!(anchors(&rig, id)[0].time_ms, before[0].time_ms + 2 * 60_000);
+}
