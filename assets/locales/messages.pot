@@ -10744,6 +10744,10 @@ msgstr ""
 msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
 msgstr ""
 
+#: src/model/watchlist/text.rs
+msgid "Robinhood markets are written BASE-QUOTE, like BTC-USD"
+msgstr ""
+
 #: src/ui/trade/venue_pill.rs
 msgid "LIVE"
 msgstr ""

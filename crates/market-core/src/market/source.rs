@@ -37,6 +37,7 @@ pub enum DataSource {
     Mexc,
     Bitvavo,
     Bitstamp,
+    Robinhood,
     Hyperliquid,
     CoinGecko,
     DexScreener,
@@ -78,6 +79,7 @@ impl DataSource {
             Self::Mexc => "MEXC",
             Self::Bitvavo => "Bitvavo",
             Self::Bitstamp => "Bitstamp",
+            Self::Robinhood => "Robinhood",
             Self::Hyperliquid => "Hyperliquid",
             Self::CoinGecko => "CoinGecko",
             Self::DexScreener => "DEXScreener",
@@ -112,6 +114,7 @@ impl DataSource {
             Self::Mexc => "MEXC",
             Self::Bitvavo => "BITVAVO",
             Self::Bitstamp => "BITSTAMP",
+            Self::Robinhood => "ROBINHOOD",
             Self::Hyperliquid => "HYPERLIQUID",
             Self::CoinGecko => "COINGECKO",
             Self::DexScreener => "DEXSCREENER",
@@ -133,7 +136,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 28] = [
+    pub const ALL: [DataSource; 29] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -145,6 +148,7 @@ impl DataSource {
         DataSource::Mexc,
         DataSource::Bitvavo,
         DataSource::Bitstamp,
+        DataSource::Robinhood,
         DataSource::Hyperliquid,
         DataSource::CoinGecko,
         DataSource::DexScreener,
@@ -196,6 +200,7 @@ impl DataSource {
             | Self::Mexc
             | Self::Bitvavo
             | Self::Bitstamp
+            | Self::Robinhood
             | Self::Hyperliquid
             | Self::Deriv => Some(30 * SECOND),
             Self::Alpaca
@@ -458,7 +463,7 @@ impl DataSource {
 
     /// Whether this source reports a volume per candle at all: turnover, or for Oanda and most of
     /// biquote the count of price changes. CoinGecko's OHLC endpoint has no volume column, Tiingo's forex bars are
-    /// quotes with no traded amount, and the line charts report none at all.
+    /// quotes with no traded amount, Robinhood states none, and the line charts report none at all.
     pub fn reports_volume(self) -> bool {
         matches!(
             self,
@@ -609,6 +614,7 @@ impl DataSource {
             | Self::Mexc
             | Self::Bitvavo
             | Self::Bitstamp
+            | Self::Robinhood
             | Self::Hyperliquid
             | Self::CoinGecko
             | Self::DexScreener

@@ -2529,6 +2529,10 @@ msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
 msgstr "Los mercados de KuCoin se escriben BASE-COTIZADA, como BTC-USDT"
 
 #: src/model/watchlist/text.rs
+msgid "Robinhood markets are written BASE-QUOTE, like BTC-USD"
+msgstr "Los mercados de Robinhood se escriben BASE-COTIZADA, como BTC-USD"
+
+#: src/model/watchlist/text.rs
 msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
 msgstr "Los mercados de Hyperliquid se escriben como BTC, xyz:SP500 o PURR/USDC"
 
