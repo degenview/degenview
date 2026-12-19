@@ -26006,6 +26006,10 @@ msgid "A template with that name already exists. Replacing it gives it this draw
 msgstr "इस नाम का टेम्पलेट पहले से मौजूद है। बदलने पर उसे इस ड्रॉइंग की स्टाइल मिल जाती है। जो ड्रॉइंग पहले से इसका इस्तेमाल करती हैं, उनकी स्टाइल वैसी ही रहती है।"
 
 #: src/ui/drawing/properties/templates.rs
+msgid "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
+msgstr "इस नाम का टेम्पलेट पहले से मौजूद है। बदलने पर उसे इस ड्रॉइंग की स्टाइल और टेक्स्ट मिल जाते हैं। जो ड्रॉइंग पहले से इसका इस्तेमाल करती हैं, उनकी स्टाइल और टेक्स्ट वैसे ही रहते हैं।"
+
+#: src/ui/drawing/properties/templates.rs
 msgid "Replaced “{name}”"
 msgstr "“{name}” बदला गया"
 

@@ -180,7 +180,7 @@ fn a_search_looks_for_what_the_venue_lists_under_its_legacy_names() {
 #[test]
 fn kraken_is_asked_for_nano_by_its_own_name() {
     let kraken = of(DataSource::Kraken);
-    // Nano is `XNO` on the other venues and `NANO` on Kraken, which does not know `XNO`.
+    // Nano's ticker is `XNO`; Kraken lists it as `NANO` and does not know `XNO`.
     assert_eq!(
         kraken.pair_symbol("XNO", "USD").as_deref(),
         Some("NANO/USD")
@@ -191,4 +191,35 @@ fn kraken_is_asked_for_nano_by_its_own_name() {
     assert_eq!(kraken.listed_as("XNOUSD"), "NANOUSD");
     // Elsewhere `XNO` is Nano's name and stays.
     assert_eq!(of(DataSource::Binance).listed_as("XNOUSDT"), "XNOUSDT");
+}
+
+#[test]
+fn kraken_is_asked_for_luna_classic_as_luna() {
+    let kraken = of(DataSource::Kraken);
+    assert_eq!(
+        kraken.pair_symbol("LUNC", "USD").as_deref(),
+        Some("LUNA/USD")
+    );
+    assert_eq!(kraken.id("lunc/eur"), "LUNA/EUR");
+    assert_eq!(kraken.id("LUNA/USD"), "LUNA/USD");
+    assert_eq!(kraken.listed_as("LUNCUSD"), "LUNAUSD");
+    assert_eq!(of(DataSource::Binance).listed_as("LUNCUSDT"), "LUNCUSDT");
+}
+
+#[test]
+fn a_market_kraken_lists_under_its_own_name_wears_the_coin_the_coin_lists_know() {
+    let kraken = DataSource::Kraken;
+    assert_eq!(kraken.multiple_of("NANO/USD").as_deref(), Some("XNO"));
+    assert_eq!(kraken.multiple_of("nano/eur").as_deref(), Some("XNO"));
+    assert_eq!(kraken.multiple_of("NANO").as_deref(), Some("XNO"));
+    assert_eq!(kraken.multiple_of("LUNA/USD").as_deref(), Some("LUNC"));
+    // The market keeps its own name.
+    assert_eq!(kraken.base_asset("NANO/USD"), "NANO");
+    assert_eq!(kraken.base_asset("LUNA/USD"), "LUNA");
+    for own in ["BTC/USD", "ETH/BTC", "NANOX/USD", "USD/NANO", ""] {
+        assert_eq!(kraken.multiple_of(own), None, "{own}");
+    }
+    // Elsewhere `LUNA` is the new Terra.
+    assert_eq!(DataSource::Binance.multiple_of("LUNAUSDT"), None);
+    assert_eq!(DataSource::Binance.multiple_of("XNOUSDT"), None);
 }

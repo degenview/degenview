@@ -688,8 +688,9 @@ impl DataSource {
         grammar::of(self).is_opaque(symbol.trim())
     }
 
-    /// The coin `symbol` trades in multiples of; its name and artwork are looked up in place of
-    /// the market's own asset.
+    /// The asset whose name and artwork are looked up in place of the market's own: the coin
+    /// `symbol` trades in multiples of, the share an option is on, or the ticker the coin lists
+    /// know a coin by that the venue lists under another.
     pub fn multiple_of(self, symbol: &str) -> Option<String> {
         grammar::of(self).multiple_of(symbol.trim())
     }
