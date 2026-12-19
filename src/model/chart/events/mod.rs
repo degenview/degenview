@@ -6,7 +6,7 @@
 mod tests;
 pub mod text;
 
-use crate::model::calendar::EconomicEvent;
+use crate::model::calendar::{EconomicEvent, Offer};
 use crate::model::chart::canvas::LineAppearance;
 use crate::model::chart::kind::LineDash;
 use crate::model::chart::synthetic::SyntheticBar;
@@ -27,6 +27,8 @@ pub struct EventMarkers {
     pub earnings: bool,
     /// The important releases of the economies a market's currencies belong to.
     pub economic: bool,
+    /// The same switch for shares and cash indices, which are not marked unless asked.
+    pub economic_on_stocks: bool,
     /// Of those, only the ones still to come.
     pub economic_only_future: bool,
     /// A line down the plot at each marked release.
@@ -41,6 +43,7 @@ impl Default for EventMarkers {
             earnings: true,
             // TradingView's factory settings, seen 2026-12-19.
             economic: true,
+            economic_on_stocks: false,
             economic_only_future: true,
             economic_breaks: LineAppearance {
                 visible: false,
@@ -56,6 +59,20 @@ impl EventMarkers {
     /// Whether a marker needs the corporate actions.
     pub fn actions(self) -> bool {
         self.dividends || self.splits
+    }
+
+    /// The switch for releases on a market that offers them as `offer`.
+    pub fn economic_switch(&mut self, offer: Offer) -> &mut bool {
+        match offer {
+            Offer::Marked => &mut self.economic,
+            Offer::OnRequest => &mut self.economic_on_stocks,
+        }
+    }
+
+    /// These settings as they read on such a market: [`Self::economic`] is its own switch.
+    pub fn resolved(mut self, offer: Option<Offer>) -> Self {
+        self.economic = offer.is_some_and(|offer| *self.economic_switch(offer));
+        self
     }
 
     pub fn shows(self, kind: EventKind) -> bool {

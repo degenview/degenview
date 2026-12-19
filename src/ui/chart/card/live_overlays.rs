@@ -277,6 +277,7 @@ impl Overlays for LiveOverlays<'_> {
                 self.card.today(data),
                 self.card.event_pin,
                 self.card.appearance.canvas.events,
+                crate::model::calendar::offered(data.source, data.symbol),
                 self.markers_enabled,
             );
         }

@@ -5,11 +5,15 @@ prior figures. The behaviour follows TradingView's, measured on its chart on 202
 
 ## What is marked
 
-- Offered on crypto, forex and futures markets, index CFDs (Oanda's and biquote's), the dollar
-  index and crypto market caps (`model::calendar::offered`). Shares and the cash indices exchanges
-  publish (`^GSPC`, VN-Index) are offered none, nor are prediction markets, formulas or custom
-  series. Measured on TradingView: `AAPL` and `SP:SPX` have no switch; `TVC:DXY`,
-  `OANDA:SPX500USD`, `OANDA:DE30EUR` and `CRYPTOCAP:TOTAL` have it.
+- Marked on crypto, forex and futures markets, index CFDs (Oanda's and biquote's), the dollar
+  index and crypto market caps (`model::calendar::Offer::Marked`). Measured on TradingView:
+  `TVC:DXY`, `OANDA:SPX500USD`, `OANDA:DE30EUR` and `CRYPTOCAP:TOTAL` have the switch; `AAPL` and
+  `SP:SPX` do not.
+- Shares and the cash indices exchanges publish (`^GSPC`, VN-Index) are offered them off by default
+  (`Offer::OnRequest`), which TradingView does not: they move on these releases too. They have a
+  switch of their own (`EventMarkers::economic_on_stocks`), so a chart that goes from BTC to AAPL
+  marks nothing unasked.
+- Prediction markets, formulas, synthetic indices and custom series are offered none.
 - A market follows the economies of the currencies it names (`model::calendar::countries`):
   `EURUSD` the euro area and the US, `BTCUSD` and `XAUUSD` the US, `BTCEUR` the euro area,
   `ETHBTC` none. A stablecoin stands for its currency. An index follows its currency's economy
@@ -26,7 +30,7 @@ Chart settings ▸ Events, stored per chart in `EventMarkers` with TradingView's
 
 | Setting | Default |
 | --- | --- |
-| Economic events | on |
+| Economic events | on (off on shares and cash indices) |
 | Only future events | on |
 | Events breaks (colour, dash) | off |
 

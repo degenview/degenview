@@ -173,6 +173,7 @@ fn a_market_that_shuts_at_weekends_marks_releases() {
 #[test]
 fn a_replay_marks_a_release_that_is_still_to_come() {
     let (mut harness, _) = stock(ChartCanvas::default());
+    harness.source = DataSource::Binance;
     let releases = two_releases(&harness.candles[281]);
     harness
         .card
@@ -225,6 +226,31 @@ fn a_release_menu_opens_the_settings_or_hides_releases() {
     assert!(!harness.card.appearance().canvas.events.economic);
     let (drawn, _) = shapes_of(&mut harness);
     assert!(letters(&drawn, "2").is_empty());
+}
+
+#[test]
+fn a_stock_marks_releases_only_when_switched_on() {
+    let mut canvas = ChartCanvas::default();
+    canvas.events.economic_only_future = false;
+    let (mut harness, _) = stock(canvas);
+    let releases = two_releases(&harness.candles[281]);
+    harness
+        .card
+        .set_releases(Some(Arc::new(releases)), vec!["us"]);
+    let (drawn, _) = shapes_of(&mut harness);
+    assert!(letters(&drawn, "2").is_empty());
+
+    harness
+        .card
+        .appearance_mut()
+        .canvas
+        .events
+        .economic_on_stocks = true;
+    let marker = marker_at(&mut harness, "2");
+    pick_from_marker_menu(&mut harness, marker, "Hide events on chart");
+    let events = harness.card.appearance().canvas.events;
+    // The stock's own switch, not the one crypto and forex charts read.
+    assert!(!events.economic_on_stocks && events.economic);
 }
 
 #[test]

@@ -17,19 +17,30 @@ fn a_market_follows_the_economies_of_its_currencies() {
 }
 
 #[test]
-fn shares_cash_indices_and_probabilities_are_offered_none() {
-    for (source, symbol) in [
-        (Alpaca, "AAPL"),
-        (Biquote, "AAPL"),
-        (Yahoo, "^GSPC"),
-        (Deriv, "R_75"),
-        (Polymarket, "123"),
+fn shares_and_cash_indices_are_marked_only_on_request() {
+    for (source, symbol, expected) in [
+        (Alpaca, "AAPL", "us"),
+        (Biquote, "AAPL", "us"),
+        (Yahoo, "^GSPC", "us"),
+        (Yahoo, "SAP.DE", "eu"),
     ] {
-        assert!(!offered(source, symbol), "{source:?} {symbol}");
+        assert_eq!(
+            offered(source, symbol),
+            Some(Offer::OnRequest),
+            "{source:?} {symbol}"
+        );
+        assert_eq!(countries(source, symbol), [expected], "{source:?} {symbol}");
+    }
+}
+
+#[test]
+fn a_market_of_no_economy_is_offered_none() {
+    for (source, symbol) in [(Deriv, "R_75"), (Polymarket, "123")] {
+        assert_eq!(offered(source, symbol), None, "{source:?} {symbol}");
         assert!(countries(source, symbol).is_empty(), "{source:?} {symbol}");
     }
     // Offered, and following nothing.
-    assert!(offered(Binance, "ETHBTC"));
+    assert_eq!(offered(Binance, "ETHBTC"), Some(Offer::Marked));
 }
 
 #[test]
@@ -45,7 +56,11 @@ fn index_cfds_the_dollar_index_and_market_caps_follow_their_currency() {
         (CryptoCap, "TOTAL", "us"),
         (CryptoCap, "BTC.D", "us"),
     ] {
-        assert!(offered(source, symbol), "{source:?} {symbol}");
+        assert_eq!(
+            offered(source, symbol),
+            Some(Offer::Marked),
+            "{source:?} {symbol}"
+        );
         assert_eq!(countries(source, symbol), [expected], "{source:?} {symbol}");
     }
 }

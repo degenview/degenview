@@ -3,9 +3,9 @@
 //!
 //! The rules are TradingView's, seen on its chart on 2026-12-19: only the most important releases
 //! are marked; a market follows the economies of its currencies (`EURUSD`: the euro area and the
-//! US, `BTCUSD` and `XAUUSD`: the US, `BTCEUR`: the euro area, `ETHBTC`: none). Shares and the
-//! cash indices exchanges publish (`SP:SPX`) are offered none; index CFDs, the dollar index and
-//! crypto market caps are offered them.
+//! US, `BTCUSD` and `XAUUSD`: the US, `BTCEUR`: the euro area, `ETHBTC`: none). Index CFDs, the
+//! dollar index and crypto market caps are marked too. TradingView offers shares and the cash
+//! indices exchanges publish (`SP:SPX`) none; here they can be switched on.
 
 #[cfg(test)]
 mod tests;
@@ -65,20 +65,37 @@ impl EconomicEvent {
     }
 }
 
-/// Whether a chart of `symbol` can mark economic releases. A share marks its company's events
-/// instead, and a figure that is no market's price marks none.
-pub fn offered(source: DataSource, symbol: &str) -> bool {
-    !source.is_prediction_market()
-        && !source.is_line_chart()
-        && (matches!(source.syminfo_kind(symbol), "crypto" | "forex" | "futures")
-            || source.crypto_cap(symbol).is_some()
-            || source.biquote_class(symbol) == Some(biquote::Class::Index))
+/// How a chart of a market offers economic releases.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Offer {
+    /// Marked unless switched off: the markets TradingView marks.
+    Marked,
+    /// Marked only where switched on: shares and cash indices, which TradingView never marks.
+    OnRequest,
+}
+
+/// How a chart of `symbol` offers releases; `None` for a market of no economy (a prediction
+/// market, a formula, a synthetic index) and for a user's own series.
+pub fn offered(source: DataSource, symbol: &str) -> Option<Offer> {
+    if source.is_prediction_market() || source.is_line_chart() {
+        return None;
+    }
+    let kind = source.syminfo_kind(symbol);
+    if matches!(kind, "crypto" | "forex" | "futures")
+        || source.crypto_cap(symbol).is_some()
+        || source.biquote_class(symbol) == Some(biquote::Class::Index)
+    {
+        return Some(Offer::Marked);
+    }
+    let listed = matches!(kind, "stock" | "index")
+        && !matches!(source, DataSource::Deriv | DataSource::Custom);
+    listed.then_some(Offer::OnRequest)
 }
 
 /// The economies whose releases a chart of `symbol` marks, by the currencies it names; empty for
 /// a market of none (a coin priced in a coin) and where [`offered`] says no.
 pub fn countries(source: DataSource, symbol: &str) -> Vec<&'static str> {
-    if !offered(source, symbol) {
+    if offered(source, symbol).is_none() {
         return Vec::new();
     }
     if source.biquote_class(symbol) == Some(biquote::Class::Index) {

@@ -103,7 +103,8 @@ pub(super) fn feed_releases(
     card: &mut ChartCard,
     instrument: &InstrumentId,
 ) {
-    let countries = if card.appearance().canvas.events.economic {
+    let offer = calendar::offered(instrument.source, &instrument.symbol);
+    let countries = if card.appearance().canvas.events.resolved(offer).economic {
         calendar::countries(instrument.source, &instrument.symbol)
     } else {
         Vec::new()

@@ -86,7 +86,7 @@ impl Tab {
                 Self::Appearance,
                 Self::Canvas,
             ]
-        } else if source.is_us_stock(symbol) || calendar::offered(source, symbol) {
+        } else if source.is_us_stock(symbol) || calendar::offered(source, symbol).is_some() {
             &Self::ALL
         } else {
             &[
