@@ -632,6 +632,8 @@ struct Rig {
     /// The last removal left for the workspace to ask about.
     remove_requested: Option<Vec<u64>>,
     ctx: egui::Context,
+    /// The accessible names of the controls drawn last frame.
+    nodes: crate::ui::accessibility::AccessNodes,
     time: f64,
     layer: DrawingLayer,
     data: Vec<Kline>,
@@ -655,6 +657,9 @@ struct Rig {
     opened: Option<u64>,
     style_clipboard: Option<(Tool, DrawingStyle)>,
     style_copied: Option<(Tool, DrawingStyle)>,
+    defaults: HashMap<Tool, DrawingStyle>,
+    templates: crate::model::drawings::template::TemplateBook,
+    template_save: Option<TemplateSaveRequest>,
     background_click: Option<Pos2>,
     keys_blocked: bool,
     /// The next frame puts the held tool down, as the chart does for a right-click on it.
@@ -699,9 +704,12 @@ fn sample_picture() -> crate::model::annotation::image_content::Content {
 
 impl Rig {
     fn new() -> Self {
+        let ctx = egui::Context::default();
+        let nodes = crate::ui::accessibility::AccessNodes::start(&ctx);
         let mut rig = Self {
             remove_requested: None,
-            ctx: egui::Context::default(),
+            ctx,
+            nodes,
             time: 0.0,
             layer: DrawingLayer::default(),
             data: candles(),
@@ -723,6 +731,9 @@ impl Rig {
             opened: None,
             style_clipboard: None,
             style_copied: None,
+            defaults: HashMap::new(),
+            templates: crate::model::drawings::template::TemplateBook::default(),
+            template_save: None,
             background_click: None,
             keys_blocked: false,
             release_next: false,
@@ -775,6 +786,8 @@ impl Rig {
             .with_selection(self.selected.clone())
             .with_view(self.timeframe, self.hide_all)
             .with_behavior(self.magnet, self.keep_drawing)
+            .with_defaults(&self.defaults)
+            .with_templates(&self.templates)
             .with_style_clipboard(self.style_clipboard)
             .with_pending_content(self.pending.clone())
             .with_picture_work(std::mem::take(&mut self.place_now), self.replace.take())
@@ -782,7 +795,7 @@ impl Rig {
             .with_cursor(self.cursor);
         let (layer, data, scale, cover) = (&mut self.layer, &self.data, &self.scale, self.cover);
         let release = std::mem::take(&mut self.release_next);
-        let mut output = self.ctx.run_ui(input, |ui| {
+        let output = self.ctx.run_ui(input, |ui| {
             if let Some(cover) = cover {
                 egui::Area::new(egui::Id::unique("cover"))
                     .order(egui::Order::Foreground)
@@ -801,8 +814,8 @@ impl Rig {
             layer.paint(&ui.painter().clone(), &proj, &frame);
             layer.overlay(ui, &proj, &mut frame);
         });
-        output.textures_delta.clear();
         self.icon = output.platform_output.cursor_icon;
+        self.nodes.absorb(output);
         self.next_id = frame.next_id;
         if let Some(ids) = frame.remove_requested.take() {
             self.remove_requested = Some(ids);
@@ -823,6 +836,9 @@ impl Rig {
         }
         if frame.style_copied.is_some() {
             self.style_copied = frame.style_copied;
+        }
+        if let Some(request) = frame.template_save.take() {
+            self.template_save = Some(request);
         }
         self.background_click = self.background_click.or(frame.background_click);
         self.reveal_all |= frame.reveal_all;
@@ -2175,6 +2191,9 @@ impl Rig {
         if frame.style_copied.is_some() {
             self.style_copied = frame.style_copied;
         }
+        if let Some(request) = frame.template_save.take() {
+            self.template_save = Some(request);
+        }
         self.background_click = self.background_click.or(frame.background_click);
         if frame.open_properties.is_some() {
             self.opened = frame.open_properties;
@@ -2186,6 +2205,26 @@ impl Rig {
 
     fn ids(&self) -> Vec<u64> {
         self.drawings.iter().map(Drawing::id).collect()
+    }
+
+    /// The centre of the widget a screen reader names `label` on the last frame.
+    fn label_center(&self, label: &str) -> Pos2 {
+        let bounds = self
+            .nodes
+            .find(label)
+            .and_then(|node| node.bounds())
+            .unwrap_or_else(|| panic!("nothing named {label:?} on screen"));
+        pos2(
+            ((bounds.x0 + bounds.x1) / 2.0) as f32,
+            ((bounds.y0 + bounds.y1) / 2.0) as f32,
+        )
+    }
+
+    /// Clicks the widget named `label` and lets the frame settle.
+    fn click_label(&mut self, label: &str) {
+        let at = self.label_center(label);
+        self.click(at);
+        self.settle();
     }
 
     fn rect_with(&mut self, offset: f32) -> u64 {
@@ -2374,6 +2413,307 @@ fn style_can_be_copied_and_pasted_onto_the_same_tool_only() {
     rig.drawings[1] = other;
     rig.run(Action::PasteStyle, &[b]);
     assert_eq!(rig.drawings[1].style().unwrap().stroke.width, 3.0);
+}
+
+#[test]
+fn the_quick_templates_button_appears_only_for_an_unlocked_styled_drawing() {
+    let mut unlocked = Rig::new();
+    let id = unlocked.rect_with(0.0);
+    unlocked.selected = vec![id];
+    unlocked.settle();
+    assert!(unlocked.nodes.find("Templates").is_some());
+
+    let mut drawing = Drawing::build(
+        Tool::Rectangle,
+        7,
+        &[anchor(60_000, 95.0), anchor(180_000, 105.0)],
+        Tool::Rectangle.default_style(),
+    )
+    .expect("rectangle");
+    drawing.set_locked(true);
+    let mut locked = Rig::new();
+    locked.drawings = vec![drawing];
+    locked.selected = vec![7];
+    locked.settle();
+    assert!(
+        locked.nodes.find("Templates").is_none(),
+        "a locked drawing has no template menu"
+    );
+}
+
+#[test]
+fn the_quick_templates_menu_lists_one_tools_templates_and_applies_style_and_text() {
+    use crate::model::drawings::template::TemplateBook;
+    let mut rig = Rig::new();
+    let id = rig.rect_with(0.0);
+    rig.selected = vec![id];
+    let mut rect_style = Tool::Rectangle.default_style();
+    rect_style.stroke.width = 8.0;
+    rect_style.fill.color = [1, 2, 3, 40];
+    let mut book = TemplateBook::default();
+    book.save(1, "Support", Tool::Rectangle, rect_style, "Demand zone", 0)
+        .unwrap();
+    let mut ellipse_style = Tool::Ellipse.default_style();
+    ellipse_style.stroke.width = 5.0;
+    book.save(
+        2,
+        "Halo",
+        Tool::Ellipse,
+        ellipse_style,
+        "not for rectangles",
+        0,
+    )
+    .unwrap();
+    rig.templates = book;
+    rig.settle();
+
+    rig.click_label("Templates");
+    assert!(rig.nodes.find("Save as template…").is_some());
+    assert!(rig.nodes.find("Apply default template").is_some());
+    assert!(rig.nodes.find("Support").is_some());
+    assert!(
+        rig.nodes.find("Halo").is_none(),
+        "another tool's template is not listed"
+    );
+
+    let steps = rig.undo_steps;
+    rig.click_label("Support");
+    assert_eq!(rig.undo_steps, steps + 1);
+    assert!(!egui::Popup::is_any_open(&rig.ctx));
+    let styled = &rig.drawings[0];
+    assert_eq!(styled.style().unwrap().stroke.width, 8.0);
+    assert_eq!(styled.style().unwrap().fill.color, [1, 2, 3, 40]);
+    assert_eq!(styled.text(), "Demand zone");
+}
+
+#[test]
+fn the_quick_templates_menu_says_when_none_are_saved_and_applies_the_default_style() {
+    let mut rig = Rig::new();
+    let id = rig.rect_with(0.0);
+    rig.selected = vec![id];
+    let mut thick = *rig.drawings[0].style().unwrap();
+    thick.stroke.width = 9.0;
+    rig.drawings[0].set_style(thick);
+    rig.drawings[0].set_text("keep these words");
+    let mut default_style = Tool::Rectangle.default_style();
+    default_style.stroke.width = 4.0;
+    rig.defaults.insert(Tool::Rectangle, default_style);
+    rig.settle();
+
+    rig.click_label("Templates");
+    assert!(rig.nodes.find("No saved templates yet").is_some());
+    let steps = rig.undo_steps;
+    rig.click_label("Apply default template");
+    assert_eq!(rig.undo_steps, steps + 1);
+    assert_eq!(rig.drawings[0].style().unwrap().stroke.width, 4.0);
+    assert_eq!(
+        rig.drawings[0].text(),
+        "keep these words",
+        "resetting the look keeps the words"
+    );
+
+    // No stored default: the built-in look is applied, again keeping the text.
+    rig.defaults.clear();
+    let mut thick = *rig.drawings[0].style().unwrap();
+    thick.stroke.width = 9.0;
+    rig.drawings[0].set_style(thick);
+    rig.settle();
+    rig.click_label("Templates");
+    let steps = rig.undo_steps;
+    rig.click_label("Apply default template");
+    assert_eq!(rig.undo_steps, steps + 1);
+    assert_eq!(
+        rig.drawings[0].style().unwrap().stroke.width,
+        Tool::Rectangle.default_style().stroke.width
+    );
+    assert_eq!(rig.drawings[0].text(), "keep these words");
+}
+
+#[test]
+fn the_quick_templates_prompt_saves_the_drawings_style_and_text_to_the_store() {
+    use crate::store::Store;
+    use crate::store::drawing_template::DrawingTemplateStore;
+    use std::sync::{Arc, Mutex};
+    let mut rig = Rig::new();
+    let id = rig.rect_with(0.0);
+    rig.selected = vec![id];
+    let mut thick = *rig.drawings[0].style().unwrap();
+    thick.stroke.width = 9.0;
+    thick.fill.color = [9, 8, 7, 60];
+    rig.drawings[0].set_style(thick);
+    rig.drawings[0].set_text("Zone words");
+    rig.settle();
+
+    rig.click_label("Templates");
+    rig.click_label("Save as template…");
+    assert_eq!(
+        rig.layer
+            .template_prompt
+            .as_ref()
+            .map(|prompt| prompt.name.as_str()),
+        Some("My rectangle")
+    );
+    rig.click_label("Save");
+    assert!(rig.layer.template_prompt.is_none());
+    assert!(!egui::Popup::is_any_open(&rig.ctx));
+    let request = rig.template_save.take().expect("a save request");
+    assert_eq!(request.drawing_id, id);
+    assert_eq!(request.name, "My rectangle");
+    assert_eq!(request.drawing.text(), "Zone words");
+    assert_eq!(request.drawing.style().unwrap().stroke.width, 9.0);
+    assert_eq!(request.drawing.style().unwrap().fill.color, [9, 8, 7, 60]);
+
+    // The workspace saves what the frame reported, and a new session reads it back.
+    let shared = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
+    let mut store = DrawingTemplateStore::new(shared.clone());
+    let saved_id = store
+        .save(
+            &request.name,
+            request.drawing.tool().expect("a tool"),
+            request.drawing.style().expect("a style"),
+            request.drawing.text(),
+        )
+        .expect("saved");
+    let restarted = DrawingTemplateStore::new(shared);
+    let saved = restarted.book().get(saved_id).expect("saved template");
+    assert_eq!(saved.name, "My rectangle");
+    assert_eq!(saved.text.as_deref(), Some("Zone words"));
+    assert_eq!(saved.style.stroke.width, 9.0);
+    assert_eq!(saved.style.fill.color, [9, 8, 7, 60]);
+}
+
+#[test]
+fn the_quick_templates_prompt_saves_on_return() {
+    let mut rig = Rig::new();
+    let id = rig.rect_with(0.0);
+    rig.selected = vec![id];
+    rig.settle();
+
+    rig.click_label("Templates");
+    rig.click_label("Save as template…");
+    let field = egui::Id::unique(("drawing-template-quick-name", id));
+    let ctx = rig.ctx.clone();
+    crate::ui::kit::focus::testing::type_into(&ctx, field, Some("Zone"), |events| {
+        rig.frame(events);
+    });
+    rig.key(Key::Enter);
+    assert!(rig.layer.template_prompt.is_none());
+    assert!(!egui::Popup::is_any_open(&rig.ctx));
+    let request = rig.template_save.take().expect("a save request");
+    assert_eq!(request.drawing_id, id);
+    assert_eq!(request.name, "Zone");
+}
+
+#[test]
+fn the_quick_template_prompt_keeps_chart_hotkeys_while_it_is_open() {
+    let mut rig = Rig::new();
+    let id = rig.rect_with(0.0);
+    rig.selected = vec![id];
+    rig.settle();
+    rig.click_label("Templates");
+    rig.click_label("Save as template…");
+    assert!(rig.layer.template_prompt.is_some());
+    // The prompt belongs to the menu even when its name field does not hold the keyboard.
+    let field = egui::Id::unique(("drawing-template-quick-name", id));
+    rig.ctx.memory_mut(|memory| memory.surrender_focus(field));
+    rig.settle();
+    assert!(rig.layer.template_prompt.is_some());
+    assert!(
+        !rig.ctx.egui_wants_keyboard_input(),
+        "no widget holds the keyboard"
+    );
+
+    rig.key(Key::Delete);
+    rig.key(Key::Backspace);
+    assert_eq!(
+        rig.drawings.len(),
+        1,
+        "Delete and Backspace keep the drawing"
+    );
+    rig.modifiers = primary_key();
+    rig.key(Key::D);
+    rig.modifiers = Modifiers::NONE;
+    assert_eq!(rig.drawings.len(), 1, "so does the duplicate shortcut");
+    rig.key(Key::Enter);
+    assert_eq!(rig.opened, None, "Return does not open the dialog");
+    assert!(rig.layer.template_prompt.is_some());
+}
+
+#[test]
+fn the_quick_templates_prompt_refuses_a_name_in_use_without_overwriting() {
+    use crate::model::drawings::template::TemplateBook;
+    let mut rig = Rig::new();
+    let id = rig.rect_with(0.0);
+    rig.selected = vec![id];
+    rig.drawings[0].set_text("new words");
+    let mut book = TemplateBook::default();
+    book.save(
+        1,
+        "Taken",
+        Tool::Rectangle,
+        Tool::Rectangle.default_style(),
+        "old words",
+        0,
+    )
+    .unwrap();
+    rig.templates = book;
+    rig.settle();
+
+    rig.click_label("Templates");
+    rig.click_label("Save as template…");
+    let field = egui::Id::unique(("drawing-template-quick-name", id));
+    let ctx = rig.ctx.clone();
+    crate::ui::kit::focus::testing::type_into(&ctx, field, Some("taken"), |events| {
+        rig.frame(events);
+    });
+    rig.settle();
+    rig.click_label("Save");
+    assert!(rig.template_save.is_none(), "nothing was saved over it");
+    let prompt = rig.layer.template_prompt.as_ref().expect("prompt stays");
+    assert!(
+        prompt
+            .error
+            .as_deref()
+            .is_some_and(|error| error.contains("already exists")),
+        "{:?}",
+        prompt.error
+    );
+    assert!(egui::Popup::is_any_open(&rig.ctx));
+
+    rig.click_label("Cancel");
+    assert!(rig.layer.template_prompt.is_none());
+    assert!(rig.nodes.find("Save as template…").is_some());
+    let kept = rig.templates.get(1).expect("kept");
+    assert_eq!(kept.text.as_deref(), Some("old words"));
+}
+
+#[test]
+fn the_quick_template_prompt_is_dropped_when_its_menu_closes_or_the_selection_changes() {
+    let mut rig = Rig::new();
+    let first = rig.rect_with(0.0);
+    let second = rig.rect_with(300.0);
+    rig.selected = vec![first];
+    rig.settle();
+
+    rig.click_label("Templates");
+    rig.click_label("Save as template…");
+    assert!(rig.layer.template_prompt.is_some());
+    rig.key(Key::Escape);
+    rig.settle();
+    rig.key(Key::Escape);
+    rig.settle();
+    assert!(rig.layer.template_prompt.is_none());
+    assert!(!egui::Popup::is_any_open(&rig.ctx));
+
+    rig.click_label("Templates");
+    rig.click_label("Save as template…");
+    assert!(rig.layer.template_prompt.is_some());
+    rig.selected = vec![second];
+    rig.settle();
+    assert!(
+        rig.layer.template_prompt.is_none(),
+        "another drawing does not keep the old prompt"
+    );
 }
 
 #[test]

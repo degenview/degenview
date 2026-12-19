@@ -1976,6 +1976,10 @@ msgstr "Aplicar ajustes actuales a todos los gráficos…"
 msgid "Apply template {name}"
 msgstr "Aplicar plantilla {name}"
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Apply default template"
+msgstr "Aplicar plantilla predeterminada"
+
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Apply to All Charts"
 msgstr "Aplicar a todos los gráficos"
@@ -25906,8 +25910,8 @@ msgid "Replace “{name}”?"
 msgstr "¿Sustituir “{name}”?"
 
 #: src/ui/drawing/properties/templates.rs
-msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
-msgstr "Ya existe una plantilla con ese nombre. Al sustituirla, toma el estilo de este dibujo. Los dibujos que ya la usan conservan el suyo."
+msgid "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
+msgstr "Ya existe una plantilla con ese nombre. Al sustituirla, toma el estilo y el texto de este dibujo. Los dibujos que ya la usan conservan los suyos."
 
 #: src/ui/drawing/properties/templates.rs
 msgid "Replaced “{name}”"

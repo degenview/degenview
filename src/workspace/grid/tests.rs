@@ -363,3 +363,60 @@ fn only_a_chart_with_company_has_a_cross_to_remove_it() {
     beside.release(cross);
     assert!(beside.workspace.removing_chart.is_some());
 }
+
+#[test]
+fn a_template_that_cannot_be_saved_from_the_quick_menu_is_reported() {
+    let mut rig = rig(&["BTCUSDT"]);
+    let chart = rig.workspace.charts[0].id;
+    let last = rig.workspace.charts[0].candles.last().expect("a candle");
+    let drawing = Tool::Rectangle;
+    let selected = crate::model::Drawing::build(
+        drawing,
+        1,
+        &[
+            crate::model::Anchor {
+                time_ms: last.open_time - 3 * 3_600_000,
+                price: last.close - 2.0,
+            },
+            crate::model::Anchor {
+                time_ms: last.open_time - 3_600_000,
+                price: last.close + 2.0,
+            },
+        ],
+        drawing.default_style(),
+    )
+    .expect("a rectangle");
+    rig.workspace.charts[0].drawings.shown_mut().push(selected);
+    rig.workspace.select_drawings(chart, vec![1]);
+    // A row this version cannot read makes the store refuse every write.
+    let store = rig.workspace.store.clone();
+    store
+        .lock()
+        .unwrap()
+        .raw_connection()
+        .execute(
+            "INSERT INTO drawing_template (id, position, payload) VALUES ('1', 0, '{not json')",
+            [],
+        )
+        .unwrap();
+    rig.settle();
+
+    let click = |rig: &mut Rig, label: &str| {
+        let at = rig.label_at(label);
+        rig.press(at);
+        rig.release(at);
+    };
+    click(&mut rig, "Templates");
+    click(&mut rig, "Save as template…");
+    click(&mut rig, "Save");
+
+    let notice = rig
+        .workspace
+        .context
+        .notice
+        .as_ref()
+        .expect("the save error is shown");
+    assert!(notice.error, "{:?}", notice.text);
+    assert!(notice.text.contains("could not be read"), "{}", notice.text);
+    assert!(rig.workspace.drawing_templates().book().saved().is_empty());
+}

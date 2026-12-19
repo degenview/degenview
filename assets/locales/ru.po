@@ -2118,6 +2118,10 @@ msgstr "Применить текущие настройки ко всем гр�
 msgid "Apply template {name}"
 msgstr "Применить шаблон {name}"
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Apply default template"
+msgstr "Применить шаблон по умолчанию"
+
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Apply to All Charts"
 msgstr "Применить ко всем графикам"
@@ -27612,8 +27616,8 @@ msgid "Replace “{name}”?"
 msgstr "Заменить «{name}»?"
 
 #: src/ui/drawing/properties/templates.rs
-msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
-msgstr "Шаблон с таким именем уже существует. После замены он получит стиль этого рисунка. Рисунки, которые уже его используют, сохранят свой стиль."
+msgid "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
+msgstr "Шаблон с таким именем уже существует. После замены он получит стиль и текст этого рисунка. Рисунки, которые уже его используют, сохранят свой стиль и текст."
 
 #: src/ui/drawing/properties/templates.rs
 msgid "Replaced “{name}”"

@@ -1,6 +1,6 @@
-//! Persistence for drawing styles: the saved templates (the `drawing_template` document table),
-//! each tool's default style (the `drawing.defaults` setting) and the strip's drawing options
-//! (the `drawing.prefs` setting).
+//! Persistence for drawing templates and styles: the saved templates (the `drawing_template`
+//! document table, each a tool's style and text), each tool's default style (the
+//! `drawing.defaults` setting) and the strip's drawing options (the `drawing.prefs` setting).
 //!
 //! [`DrawingTemplateStore`] mirrors [`ChartTemplateStore`](super::chart::template): every change
 //! reads the table again first so a second window cannot overwrite a stale list, validates,
@@ -341,15 +341,23 @@ impl DrawingTemplateStore {
         name: &str,
         tool: Tool,
         style: &DrawingStyle,
+        text: &str,
     ) -> Result<TemplateId, String> {
         let style = *style;
-        self.mutate(|book| book.save(new_user_id(), name, tool, style, now_ms()))
+        let text = text.to_owned();
+        self.mutate(|book| book.save(new_user_id(), name, tool, style, &text, now_ms()))
     }
 
-    /// Saves over the template `id`: it keeps its name and takes `style`.
-    pub fn restyle(&mut self, id: TemplateId, style: &DrawingStyle) -> Result<(), String> {
+    /// Saves over the template `id`: it keeps its name and takes `style` and `text`.
+    pub fn restyle(
+        &mut self,
+        id: TemplateId,
+        style: &DrawingStyle,
+        text: &str,
+    ) -> Result<(), String> {
         let style = *style;
-        self.mutate(|book| book.restyle(id, style, now_ms()))
+        let text = text.to_owned();
+        self.mutate(|book| book.restyle(id, style, &text, now_ms()))
     }
 
     pub fn rename(&mut self, id: TemplateId, name: &str) -> Result<(), String> {
@@ -510,7 +518,7 @@ mod tests {
             custom.use_one_color = true;
             custom.text.size = 20.0;
             templates
-                .save("Mine", tool, &custom)
+                .save("Mine", tool, &custom, "")
                 .unwrap_or_else(|error| panic!("{tool:?}: {error}"));
             templates.set_default(tool, &custom).unwrap();
         }
@@ -536,10 +544,10 @@ mod tests {
         let store = shared();
         let mut templates = DrawingTemplateStore::new(store.clone());
         let id = templates
-            .save("Zone", Tool::Rectangle, &style(5.0))
+            .save("Zone", Tool::Rectangle, &style(5.0), "Zone note")
             .expect("saved");
         let other = templates
-            .save("Ring", Tool::Ellipse, &style(3.0))
+            .save("Ring", Tool::Ellipse, &style(3.0), "")
             .expect("saved");
         templates.rename(other, "Halo").expect("renamed");
 
@@ -548,23 +556,58 @@ mod tests {
         assert_eq!(saved.len(), 2);
         assert_eq!((saved[0].id, saved[0].name.as_str()), (id, "Zone"));
         assert_eq!(saved[0].style.stroke.width, 5.0);
+        assert_eq!(saved[0].text.as_deref(), Some("Zone note"));
         assert_eq!(saved[1].name, "Halo");
         assert!(restarted.load_error().is_none());
+    }
+
+    #[test]
+    fn a_row_saved_before_templates_held_text_reads_with_none() {
+        let store = shared();
+        let old = DrawingTemplate {
+            id: 7,
+            name: "Legacy".into(),
+            tool: Tool::Rectangle,
+            style: style(3.0),
+            text: None,
+            created_at: 1,
+            updated_at: 2,
+        };
+        let payload = serde_json::to_value(&old).unwrap();
+        assert!(
+            payload.as_object().unwrap().get("text").is_none(),
+            "{payload}"
+        );
+        store
+            .lock()
+            .unwrap()
+            .connection
+            .execute(
+                "INSERT INTO drawing_template (id, position, payload) VALUES ('7', 0, ?1)",
+                rusqlite::params![payload.to_string()],
+            )
+            .unwrap();
+        let templates = DrawingTemplateStore::new(store);
+        let read = templates.book().get(7).expect("read back");
+        assert_eq!(read.name, "Legacy");
+        assert_eq!(read.text, None);
+        assert_eq!(read.style.stroke.width, 3.0);
     }
 
     #[test]
     fn a_replaced_template_is_read_back_with_its_new_style() {
         let shared = shared();
         let mut first = DrawingTemplateStore::new(shared.clone());
-        let id = first.save("Zone", Tool::Rectangle, &style(2.0)).unwrap();
-        first.restyle(id, &style(7.0)).unwrap();
+        let id = first
+            .save("Zone", Tool::Rectangle, &style(2.0), "first")
+            .unwrap();
+        first.restyle(id, &style(7.0), "second").unwrap();
         let second = DrawingTemplateStore::new(shared);
         let template = second.book().get(id).expect("saved");
-        assert_eq!(
-            (template.name.as_str(), template.style.stroke.width),
-            ("Zone", 7.0)
-        );
-        assert!(first.restyle(id + 1, &style(1.0)).is_err());
+        assert_eq!(template.name, "Zone");
+        assert_eq!(template.style.stroke.width, 7.0);
+        assert_eq!(template.text.as_deref(), Some("second"));
+        assert!(first.restyle(id + 1, &style(1.0), "third").is_err());
     }
 
     #[test]
@@ -572,8 +615,8 @@ mod tests {
         let store = shared();
         let mut first = DrawingTemplateStore::new(store.clone());
         let mut second = DrawingTemplateStore::new(store.clone());
-        first.save("From one", Tool::Arc, &style(1.0)).unwrap();
-        second.save("From two", Tool::Arc, &style(2.0)).unwrap();
+        first.save("From one", Tool::Arc, &style(1.0), "").unwrap();
+        second.save("From two", Tool::Arc, &style(2.0), "").unwrap();
         let reread = DrawingTemplateStore::new(store);
         let names: Vec<&str> = reread
             .book()
@@ -583,7 +626,9 @@ mod tests {
             .collect();
         assert_eq!(names, vec!["From one", "From two"]);
         // A clash is reported and changes nothing.
-        let error = second.save("from ONE", Tool::Arc, &style(3.0)).unwrap_err();
+        let error = second
+            .save("from ONE", Tool::Arc, &style(3.0), "")
+            .unwrap_err();
         assert!(error.contains("already exists"), "{error}");
         assert_eq!(second.book().saved().len(), 2);
     }
@@ -602,7 +647,9 @@ mod tests {
             .unwrap();
         let mut templates = DrawingTemplateStore::new(store.clone());
         assert!(templates.load_error().is_some());
-        let error = templates.save("New", Tool::Arc, &style(1.0)).unwrap_err();
+        let error = templates
+            .save("New", Tool::Arc, &style(1.0), "")
+            .unwrap_err();
         assert!(error.contains("could not be read"), "{error}");
         assert!(store.lock().unwrap().drawing_templates_strict().is_err());
     }

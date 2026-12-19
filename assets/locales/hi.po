@@ -1829,6 +1829,10 @@ msgstr "मौजूदा सेटिंग सभी चार्ट पर �
 msgid "Apply template {name}"
 msgstr "टेम्पलेट {name} लागू करें"
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Apply default template"
+msgstr "डिफ़ॉल्ट टेम्पलेट लागू करें"
+
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Apply to All Charts"
 msgstr "सभी चार्ट पर लागू करें"
@@ -26002,8 +26006,8 @@ msgid "Replace “{name}”?"
 msgstr "“{name}” बदलें?"
 
 #: src/ui/drawing/properties/templates.rs
-msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
-msgstr "इस नाम का टेम्पलेट पहले से मौजूद है। बदलने पर उसे इस ड्रॉइंग की स्टाइल मिल जाती है। जो ड्रॉइंग पहले से इसका इस्तेमाल करती हैं, उनकी स्टाइल वैसी ही रहती है।"
+msgid "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
+msgstr "इस नाम का टेम्पलेट पहले से मौजूद है। बदलने पर उसे इस ड्रॉइंग का स्टाइल और टेक्स्ट मिल जाता है। जो ड्रॉइंग पहले से इसका इस्तेमाल करती हैं, उनका स्टाइल और टेक्स्ट वैसा ही रहता है।"
 
 #: src/ui/drawing/properties/templates.rs
 msgid "Replaced “{name}”"

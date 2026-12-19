@@ -2094,6 +2094,10 @@ msgstr "Zastosuj bieżące ustawienia do wszystkich wykresów…"
 msgid "Apply template {name}"
 msgstr "Zastosuj szablon {name}"
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Apply default template"
+msgstr "Zastosuj domyślny szablon"
+
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Apply to All Charts"
 msgstr "Zastosuj do wszystkich wykresów"
@@ -28507,8 +28511,8 @@ msgid "Replace “{name}”?"
 msgstr "Zamienić „{name}”?"
 
 #: src/ui/drawing/properties/templates.rs
-msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
-msgstr "Szablon o takiej nazwie już istnieje. Po zamianie przyjmie styl tego rysunku. Rysunki, które już go używają, zachowają swój styl."
+msgid "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
+msgstr "Szablon o takiej nazwie już istnieje. Po zamianie przyjmie styl i tekst tego rysunku. Rysunki, które już go używają, zachowają swój styl i tekst."
 
 #: src/ui/drawing/properties/templates.rs
 msgid "Replaced “{name}”"
