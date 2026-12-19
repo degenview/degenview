@@ -136,7 +136,15 @@ fn assert_calls(session: &Session, expected: &[(usize, f64, f64)]) {
         assert_eq!((*bar, *quantity), (want.0, want.1), "{calls:?}");
         // TradingView's figures were read to the cent.
         assert!((price - want.2).abs() < 0.006, "{calls:?}");
-        assert_eq!(id, "Margin call");
+        assert_eq!(id, "Close position order");
+        assert!(
+            session
+                .working
+                .broker
+                .closed_trades
+                .iter()
+                .all(|trade| trade.exit_comment == "Margin call")
+        );
     }
 }
 

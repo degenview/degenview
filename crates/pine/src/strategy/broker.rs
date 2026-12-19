@@ -10,6 +10,8 @@ pub const EPSILON: f64 = 1e-12;
 const MAX_FILLS_PER_SEGMENT: usize = 64;
 /// The exit id and comment of a forced liquidation.
 const MARGIN_CALL: &str = "Margin call";
+/// The exit id of every close the script did not name: `close_all`, a risk rule, a margin call.
+pub(crate) const CLOSE_POSITION: &str = "Close position order";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OrderKind {
@@ -444,7 +446,7 @@ impl Broker {
             Closing::Oldest,
             None,
             bar.close,
-            "Close position order",
+            CLOSE_POSITION,
             "",
             &context,
         );
@@ -770,7 +772,7 @@ impl Broker {
             Closing::Oldest,
             Some(quantity.min(size)),
             exit_price,
-            MARGIN_CALL,
+            CLOSE_POSITION,
             MARGIN_CALL,
             context,
         );

@@ -5,7 +5,7 @@
 //! (`strategy.position_size`, …) are read through [`strategy_value`], which the session's
 //! identifier resolver calls — they are not function calls.
 
-use super::broker::{Broker, OcaKind, Order, OrderKind, RiskLimit};
+use super::broker::{Broker, CLOSE_POSITION, OcaKind, Order, OrderKind, RiskLimit};
 use crate::outputs::drawings::{Arg, bind};
 use crate::runtime::state::RuntimeState;
 use crate::runtime::value::RuntimeValue;
@@ -54,7 +54,7 @@ pub fn call(
         "strategy.exit" => place_exit(args, state, range),
         "strategy.close" => place_close(args, state),
         "strategy.close_all" => {
-            let mut placed = order(OrderKind::CloseAll, "Close position order".to_owned());
+            let mut placed = order(OrderKind::CloseAll, CLOSE_POSITION.to_owned());
             placed.comment =
                 comment_of(bind(args, &["comment"]).get("comment")).unwrap_or_default();
             state.broker.place(placed);
