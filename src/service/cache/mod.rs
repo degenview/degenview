@@ -23,8 +23,10 @@ use std::time::{Duration, Instant};
 
 /// Series kept at once; the least recently fetched goes first.
 const MAX_ENTRIES: usize = 256;
-/// A series older than this is fetched whole again rather than patched.
-const MAX_PATCH_AGE: Duration = Duration::from_secs(3600);
+/// How long after a series was last fetched whole its tail is enough. Then it is fetched whole
+/// again, however often it was patched meanwhile: a candle the venue corrects behind the tail is
+/// seen only then.
+const MAX_PATCH_AGE: Duration = Duration::from_secs(600);
 
 /// How one source's candles are cached.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -43,7 +45,10 @@ pub fn policy(listing: impl Into<Listing>) -> Option<Policy> {
 }
 
 struct Entry {
+    /// When the series was last brought up to date.
     fetched: Instant,
+    /// When it was last fetched whole.
+    whole: Instant,
     /// The `limit` the series was fetched for: a request for more cannot be answered from it.
     requested: u32,
     candles: Vec<Kline>,
@@ -98,10 +103,23 @@ fn patched(candles: &[Kline], tail: &[Kline]) -> Option<Vec<Kline>> {
 
 /// Candles for `symbol`/`timeframe` through `fetch`, which asks the provider for a `limit`.
 ///
-/// Fresh candles are served as they are; older ones are patched with `fetch(TAIL_LIMIT)`; anything
-/// else, or a tail that failed for any reason but a rate limit, is fetched whole. Calls for one
+/// Fresh candles are served as they are; older ones are patched with `fetch(TAIL_LIMIT)` while the
+/// last whole fetch is recent ([`MAX_PATCH_AGE`]); anything else, or a tail that failed for any
+/// reason but a rate limit, is fetched whole. Calls for one
 /// series wait for each other, and the later ones find what the first brought.
 pub fn fetch(
+    symbol: &VenueSymbol,
+    timeframe: Timeframe,
+    limit: u32,
+    policy: Policy,
+    fetch: impl Fn(u32) -> Result<Vec<Kline>, ProviderError>,
+) -> Result<Vec<Kline>, ProviderError> {
+    fetch_at(Instant::now, symbol, timeframe, limit, policy, fetch)
+}
+
+/// [`fetch`] by the time `clock` tells.
+fn fetch_at(
+    clock: impl Fn() -> Instant,
     symbol: &VenueSymbol,
     timeframe: Timeframe,
     limit: u32,
@@ -134,21 +152,22 @@ pub fn fetch(
             .filter(|entry| entry.requested >= limit)
             .map(|entry| {
                 (
-                    entry.fetched.elapsed(),
+                    clock().saturating_duration_since(entry.fetched),
+                    entry.whole,
                     entry.requested,
                     entry.candles.clone(),
                 )
             })
     };
-    if let Some((age, requested, candles)) = current {
+    if let Some((age, whole, requested, candles)) = current {
         if age < policy.fresh {
             return Ok(newest(&candles, limit));
         }
-        if age < MAX_PATCH_AGE {
+        if clock().saturating_duration_since(whole) < MAX_PATCH_AGE {
             match fetch(TAIL_LIMIT) {
                 Ok(tail) => {
                     if let Some(merged) = patched(&candles, &tail) {
-                        return Ok(store(&key, requested, merged, limit));
+                        return Ok(store(&key, requested, merged, limit, whole, clock()));
                     }
                 }
                 // Asking again whole would only spend the limit that was just refused.
@@ -160,11 +179,19 @@ pub fn fetch(
         }
     }
     let candles = fetch(limit)?;
-    Ok(store(&key, limit, candles, limit))
+    let now = clock();
+    Ok(store(&key, limit, candles, limit, now, now))
 }
 
 /// Keeps `candles` and returns the newest `limit` of them.
-fn store(key: &str, requested: u32, mut candles: Vec<Kline>, limit: u32) -> Vec<Kline> {
+fn store(
+    key: &str,
+    requested: u32,
+    mut candles: Vec<Kline>,
+    limit: u32,
+    whole: Instant,
+    fetched: Instant,
+) -> Vec<Kline> {
     // A series stays as long as it was asked for, however many buckets arrived since.
     if candles.len() > requested as usize {
         candles.drain(..candles.len() - requested as usize);
@@ -184,7 +211,8 @@ fn store(key: &str, requested: u32, mut candles: Vec<Kline>, limit: u32) -> Vec<
         held.entries.insert(
             key.to_owned(),
             Entry {
-                fetched: Instant::now(),
+                fetched,
+                whole,
                 requested,
                 candles,
             },
@@ -285,6 +313,37 @@ mod tests {
         // More than was held needs a whole fetch.
         fetch(&symbol, Timeframe::HOUR_1, 50, LONG, provider).unwrap();
         assert_eq!(*asked.lock().unwrap(), [10, TAIL_LIMIT, 50]);
+    }
+
+    #[test]
+    fn a_series_patched_all_along_is_still_fetched_whole_in_time() {
+        let start = Instant::now();
+        let minutes = std::cell::Cell::new(0);
+        let clock = || start + Duration::from_secs(60 * minutes.get());
+        let corrected = std::cell::Cell::new(false);
+        let asked = Mutex::new(Vec::new());
+        let provider = |limit: u32| {
+            asked.lock().unwrap().push(limit);
+            let mut candles = series(0..10);
+            if corrected.get() {
+                candles[1].close = 99.0;
+            }
+            Ok(if limit == TAIL_LIMIT {
+                candles.split_off(6)
+            } else {
+                candles
+            })
+        };
+        let symbol = VenueSymbol::new(DataSource::Coinbase, "whole-test");
+        let refresh = || fetch_at(clock, &symbol, Timeframe::HOUR_1, 10, STALE, provider).unwrap();
+        refresh();
+        corrected.set(true);
+        minutes.set(6);
+        assert_eq!(refresh()[1].close, 1.0, "the tail does not reach it");
+        // Patched 6 minutes ago, fetched whole 12 minutes ago.
+        minutes.set(12);
+        assert_eq!(refresh()[1].close, 99.0);
+        assert_eq!(*asked.lock().unwrap(), [10, TAIL_LIMIT, 10]);
     }
 
     #[test]

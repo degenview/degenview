@@ -1025,9 +1025,10 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 ## Caches and live data
 
 - `service::cache::fetch`: slow providers' candles in memory by `(source, symbol, timeframe)`
-  (`cache::policy(source, timeframe)` lists them and TTLs: Binance only for a folded timeframe, where
-  a series takes a dozen requests); refreshes a held series with only its last `TAIL_LIMIT`
-  candles; concurrent requests for one series share one call. Add a provider to `policy` only if a
+  (`cache::policy(source)` says which sources are held and for how long, from each venue's
+  `Caching`); refreshes a held series with only its last `TAIL_LIMIT` candles, and fetches it whole
+  again every `MAX_PATCH_AGE` (10 minutes) so candles the venue corrected further back are seen;
+  concurrent requests for one series share one call. Add a provider to `policy` only if a
   whole fetch is slow; its `fetch_candles` must honour a small `Span::Latest` cheaply. `service::net::rate_limit`
   spaces CoinGecko and GeckoTerminal; `work_queue::submit_for` gives each its own worker; submit chart
   requests through it.

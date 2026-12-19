@@ -3,46 +3,18 @@
 
 use super::super::{KlineSecurityDataProvider, SeriesHold};
 use crate::store::scripts::registry::LibraryRegistry;
-use degenview_market_core::{Kline, Timeframe, lock::lock};
-use degenview_pine::compiler::program::{
-    ChartTheme, CompiledProgram, InputValue, SymbolInfo, VisualOutput,
-};
+use degenview_market_core::{Kline, Timeframe};
+use degenview_pine::compiler::program::{ChartTheme, InputValue, SymbolInfo, VisualOutput};
 use degenview_pine::logs::LogBatch;
 use degenview_pine::runtime::execution::ExecutionController;
 use degenview_pine::syntax::token::{Diagnostic, Limits};
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::{
-    Arc, LazyLock, Mutex,
+    Arc, Mutex,
     atomic::{AtomicBool, Ordering},
     mpsc::{self, Receiver, Sender},
 };
-
-/// Compiled forms of chart scripts by (source hash, library revision): switching a
-/// chart's symbol or timeframe recreates its workers, and recompiling the same source
-/// (lex/parse/check/rename) each time bought nothing. A library edit moves the
-/// revision and naturally misses; the cache is cleared whole past 32 entries.
-type ProgramCache = HashMap<(String, u64), Arc<CompiledProgram>>;
-
-static PROGRAM_CACHE: LazyLock<Mutex<ProgramCache>> = LazyLock::new(Mutex::default);
-
-fn cached_program(source: &str) -> CompiledProgram {
-    let key = (
-        crate::store::scripts::hash_source(source),
-        LibraryRegistry::revision(),
-    );
-    if let Some(program) = lock(&PROGRAM_CACHE).get(&key) {
-        return (**program).clone();
-    }
-    // Compiled with the cache unlocked, so one slow script holds up no other.
-    let program = degenview_pine::compiler::compile(source, Limits::default(), &LibraryRegistry);
-    let mut cache = lock(&PROGRAM_CACHE);
-    if cache.len() >= 32 {
-        cache.clear();
-    }
-    cache.insert(key, Arc::new(program.clone()));
-    program
-}
 
 pub(super) struct WorkerRequest {
     pub(super) generation: u64,
@@ -160,39 +132,38 @@ impl PineWorker {
                     (request, engine)
                 };
                 let mut engine = match engine {
-                    WorkerEngine::Uninitialized(config) => {
-                        match ExecutionController::new_with_program(
-                            cached_program(&config.source),
-                            config.inputs,
-                            config.symbol,
-                            request.visible_range,
-                            Limits::default(),
-                            Some(Box::new(KlineSecurityDataProvider::holding(
-                                config.series.clone(),
-                            ))),
-                            Some(Arc::clone(&cancellation)),
-                        ) {
-                            Ok(controller) => {
-                                let controller = controller
-                                    .with_theme(config.theme)
-                                    .with_logs()
-                                    .with_settle_delay(config.settle_delay_ms);
-                                let controller = match config.timeframe {
-                                    Some(timeframe) => controller.with_timeframe(timeframe),
-                                    None => controller,
-                                };
-                                WorkerEngine::Ready(Box::new(match config.bar_seconds {
-                                    Some(seconds) => controller.with_bar_seconds(seconds),
-                                    None => controller,
-                                }))
-                            }
-                            Err(error) => {
-                                // A script that does not compile reads nothing.
-                                config.series.settle();
-                                WorkerEngine::Failed(error)
-                            }
+                    WorkerEngine::Uninitialized(config) => match ExecutionController::new(
+                        &config.source,
+                        config.inputs,
+                        config.symbol,
+                        request.visible_range,
+                        Limits::default(),
+                        &LibraryRegistry,
+                        Some(Box::new(KlineSecurityDataProvider::holding(
+                            config.series.clone(),
+                        ))),
+                        Some(Arc::clone(&cancellation)),
+                    ) {
+                        Ok(controller) => {
+                            let controller = controller
+                                .with_theme(config.theme)
+                                .with_logs()
+                                .with_settle_delay(config.settle_delay_ms);
+                            let controller = match config.timeframe {
+                                Some(timeframe) => controller.with_timeframe(timeframe),
+                                None => controller,
+                            };
+                            WorkerEngine::Ready(Box::new(match config.bar_seconds {
+                                Some(seconds) => controller.with_bar_seconds(seconds),
+                                None => controller,
+                            }))
                         }
-                    }
+                        Err(error) => {
+                            // A script that does not compile reads nothing.
+                            config.series.settle();
+                            WorkerEngine::Failed(error)
+                        }
+                    },
                     engine => engine,
                 };
                 let result = match &mut engine {
