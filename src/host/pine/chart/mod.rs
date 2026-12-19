@@ -22,7 +22,7 @@ use eframe::egui;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use worker::{PineWorker, WorkerConfig, WorkerRequest};
 
 /// Whether a script asks where the chart is scrolled (`chart.left_visible_bar_time` and its
@@ -469,14 +469,24 @@ impl ChartRuns {
         }
         let now_ms = crate::clock::now_ms();
         let bars = self.handed_bars(chart.bars);
+        // A bar is over for a run once its feed is done with it, not as soon as the clock passes
+        // its close: the revision has to change then, or a bar no newer one follows (a shut
+        // market) is never run as closed.
+        let market_ms = chart.series.symbol.market_time_ms(now_ms);
+        let final_ms =
+            market_ms.saturating_sub(run_settle_delay_ms(&chart.series).unwrap_or_default());
         let revision = RunRevision {
             candles: bars.fingerprint,
             visible_range: chart.visible_range,
-            last_is_closed: last_candle_is_closed(
-                chart.bars,
-                chart.series.symbol.market_time_ms(now_ms),
-            ),
+            last_is_closed: last_candle_is_closed(chart.bars, final_ms),
         };
+        if let Some(last) = chart.bars.last()
+            && !revision.last_is_closed
+            && last.close_time <= market_ms
+        {
+            let left = last.close_time.saturating_sub(final_ms).max(0) as u64;
+            repaint.request_repaint_after(Duration::from_millis(left));
+        }
         let bars = Arc::clone(&bars.bars);
         let visible_ids: HashSet<u64> = instances
             .iter()
