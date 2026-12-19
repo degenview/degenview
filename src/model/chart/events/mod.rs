@@ -1,10 +1,14 @@
-//! Where corporate events sit on a chart: which bar an event's date falls on, and how markers
-//! that would overlap share a place. Prices play no part: markers never move a scale.
+//! Where events (a company's, or an economy's releases) sit on a chart: which bar one falls on,
+//! and how markers that would overlap share a place. Prices play no part: markers never move a
+//! scale.
 
 #[cfg(test)]
 mod tests;
 pub mod text;
 
+use crate::model::calendar::EconomicEvent;
+use crate::model::chart::canvas::LineAppearance;
+use crate::model::chart::kind::LineDash;
 use crate::model::chart::synthetic::SyntheticBar;
 use degenview_fundamentals::{CorporateActions, Day, ResultsRelease};
 use degenview_market_core::Kline;
@@ -21,6 +25,12 @@ pub struct EventMarkers {
     pub dividends: bool,
     pub splits: bool,
     pub earnings: bool,
+    /// The important releases of the economies a market's currencies belong to.
+    pub economic: bool,
+    /// Of those, only the ones still to come.
+    pub economic_only_future: bool,
+    /// A line down the plot at each marked release.
+    pub economic_breaks: LineAppearance,
 }
 
 impl Default for EventMarkers {
@@ -29,6 +39,15 @@ impl Default for EventMarkers {
             dividends: true,
             splits: true,
             earnings: true,
+            // TradingView's factory settings, seen 2026-12-19.
+            economic: true,
+            economic_only_future: true,
+            economic_breaks: LineAppearance {
+                visible: false,
+                color: None,
+                dash: LineDash::Dashed,
+                width: 1,
+            },
         }
     }
 }
@@ -44,6 +63,7 @@ impl EventMarkers {
             EventKind::Earnings => self.earnings,
             EventKind::Dividend => self.dividends,
             EventKind::Split => self.splits,
+            EventKind::Economic => self.economic,
         }
     }
 }
@@ -54,6 +74,7 @@ pub enum EventKind {
     Earnings,
     Dividend,
     Split,
+    Economic,
 }
 
 /// One event of a security: its kind, its New York date and its place in the list of its kind.
@@ -61,7 +82,8 @@ pub enum EventKind {
 pub struct EventRef {
     pub kind: EventKind,
     pub day: Day,
-    /// For results, the instant they became public. Actions take effect with their date.
+    /// For results and economic releases, the instant they became public. Actions take effect
+    /// with their date.
     pub public_ms: Option<i64>,
     pub index: usize,
 }
@@ -114,6 +136,56 @@ pub fn events(
         .collect()
 }
 
+/// The releases of `countries` that `shown` asks for, `now_ms` being the moment the chart stands
+/// at. `index` is the place in `releases`.
+pub fn releases(
+    releases: &[EconomicEvent],
+    countries: &[&str],
+    shown: EventMarkers,
+    now_ms: i64,
+) -> Vec<EventRef> {
+    if !shown.economic || countries.is_empty() {
+        return Vec::new();
+    }
+    releases
+        .iter()
+        .enumerate()
+        .filter(|(_, release)| countries.contains(&release.country.as_str()))
+        .filter(|(_, release)| !shown.economic_only_future || release.at_ms >= now_ms)
+        .map(|(index, release)| EventRef {
+            kind: EventKind::Economic,
+            day: new_york(release.at_ms).0,
+            public_ms: Some(release.at_ms),
+            index,
+        })
+        .collect()
+}
+
+/// The bar that holds the instant `at`: the one trading then, else the next to trade. Past the
+/// newest bar, the slot its bar will open in (`None` there when `future` is off); before the
+/// oldest, nowhere.
+pub fn bar_of_instant(
+    at: i64,
+    candles: &[Kline],
+    calendar: Calendar,
+    future: bool,
+) -> Option<usize> {
+    if at < candles.first()?.open_time {
+        return None;
+    }
+    let after = candles.partition_point(|candle| candle.open_time <= at);
+    let bar = after - 1;
+    if at < calendar.after(candles[bar].open_time, 1.0) {
+        return Some(bar);
+    }
+    if after < candles.len() {
+        return Some(after);
+    }
+    let last = candles.last()?;
+    let steps = calendar.steps(last.open_time, at).floor().max(1.0);
+    future.then(|| candles.len() - 1 + steps as usize)
+}
+
 /// The date whose bar marks `event`. A chart whose bars are shorter than a day shows a release
 /// made after the last hours it draws (the close, or 20:00 with the post market) on the next
 /// session; a daily or longer bar keeps the date of the release.
@@ -147,6 +219,10 @@ pub fn bar_of_event(
     calendar: Calendar,
     future: bool,
 ) -> Option<usize> {
+    // A release has an instant of its own, whatever the market's hours.
+    if let (EventKind::Economic, Some(at)) = (event.kind, event.public_ms) {
+        return bar_of_instant(at, candles, calendar, future);
+    }
     let first = bar_of(marked_day(event, calendar), candles, calendar, future)?;
     let Some(at) = event.public_ms.filter(|_| is_intraday(calendar)) else {
         return Some(first);
@@ -213,8 +289,8 @@ pub fn constructed_bar_of(source: usize, bars: &[SyntheticBar]) -> Option<usize>
     (at < bars.len()).then_some(at)
 }
 
-/// Which marker is meant, across frames: its kind and its newest event's date.
-pub type MarkerKey = (EventKind, Day);
+/// Which marker is meant, across frames: its kind and its newest event's date and instant.
+pub type MarkerKey = (EventKind, Day, Option<i64>);
 
 /// A marker to draw: one kind at one place, holding every event that landed there.
 #[derive(Clone, Debug, PartialEq)]
@@ -230,15 +306,18 @@ pub struct Marker {
 
 impl Marker {
     pub fn key(&self) -> Option<MarkerKey> {
-        self.events.last().map(|event| (self.kind, event.day))
+        self.events
+            .last()
+            .map(|event| (self.kind, event.day, event.public_ms))
     }
 }
 
 /// Lays out events at their horizontal positions with markers `width` points wide. Events of one
-/// kind closer than that share a marker, at the newest one's place; markers of different kinds
-/// that would cover one another are stacked.
+/// kind closer than that share a marker, at the newest one's place; markers that would cover one
+/// another are stacked. A marker of releases stays at its first one's place instead: releases
+/// come every few bars, and only so do two of their markers never stack as if of two kinds.
 pub fn arrange(mut placed: Vec<(f32, EventRef)>, width: f32) -> Vec<Marker> {
-    placed.sort_by_key(|(_, event)| (event.kind, event.day, event.index));
+    placed.sort_by_key(|(_, event)| (event.kind, event.day, event.public_ms, event.index));
     let mut markers: Vec<Marker> = Vec::new();
     // The left edge of the cluster being built: it does not creep with its members, so a long
     // run of close events still yields a marker every `width`.
@@ -246,7 +325,9 @@ pub fn arrange(mut placed: Vec<(f32, EventRef)>, width: f32) -> Vec<Marker> {
     for (x, event) in placed {
         match markers.last_mut() {
             Some(marker) if marker.kind == event.kind && x - opened_at < width => {
-                marker.x = x;
+                if event.kind != EventKind::Economic {
+                    marker.x = x;
+                }
                 marker.events.push(event);
             }
             _ => {

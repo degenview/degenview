@@ -10501,10 +10501,6 @@ msgstr "邊距"
 msgid "Mark"
 msgstr "標記價"
 
-#: src/ui/chart/settings/events.rs
-msgid "Mark corporate events along the bottom of the chart. Prices are not changed."
-msgstr "在圖表底部標記公司事件。價格不會改變。"
-
 #: src/ui/drawing/properties/style.rs
 msgid "Marker"
 msgstr "標記"
@@ -17054,6 +17050,62 @@ msgstr "拆股"
 #: src/ui/chart/settings/events.rs
 msgid "Splits"
 msgstr "拆股"
+
+#: src/ui/chart/settings/events.rs
+msgid "A flag at each important release of the economies behind the market's currencies."
+msgstr "在市場所涉貨幣的經濟體每次發布重要數據時顯示一面旗幟。"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Actual"
+msgstr "公布值"
+
+#: src/ui/chart/settings/events.rs
+msgid "Economic events"
+msgstr "經濟事件"
+
+#: src/ui/chart/settings/events.rs
+msgid "Events breaks"
+msgstr "事件分隔線"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Forecast"
+msgstr "預測值"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide events on chart"
+msgstr "在圖表上隱藏事件"
+
+#: src/ui/calendar/release_popover.rs
+msgid "High importance"
+msgstr "高重要性"
+
+#: src/ui/chart/settings/events.rs
+msgid "Mark events along the bottom of the chart. Prices are not changed."
+msgstr "在圖表底部標示事件。價格不會改變。"
+
+#: src/ui/chart/settings/events.rs
+msgid "Only future events"
+msgstr "僅未來事件"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Prior"
+msgstr "前值"
+
+#: src/ui/chart/card/events.rs
+msgid "Show dividends"
+msgstr "顯示股息"
+
+#: src/ui/chart/card/events.rs
+msgid "Show earnings"
+msgstr "顯示財報"
+
+#: src/ui/chart/card/events.rs
+msgid "Show splits"
+msgstr "顯示股票分割"
+
+#: src/ui/chart/settings/events.rs
+msgid "The economic calendar could not be loaded."
+msgstr "無法載入經濟行事曆。"
 
 #: src/ui/fundamentals/labels.rs
 msgid "Splits not loaded"

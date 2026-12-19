@@ -163,6 +163,7 @@ fn the_setting_picks_which_kinds_are_marked() {
         dividends: false,
         splits: true,
         earnings: false,
+        ..EventMarkers::default()
     };
     let kinds: Vec<EventKind> = events(Some(&actions), &[], only_splits)
         .iter()
@@ -328,4 +329,93 @@ fn a_chart_with_the_extended_hours_marks_the_hours_it_draws() {
         bar_of_event(&released(&bars[2]), &drawn, extended, true),
         Some(2)
     );
+}
+
+/// Hourly bars round the clock, as a coin's, from 2026-12-16 10:00 UTC, four of them.
+fn coin_hours() -> (Vec<Kline>, Calendar) {
+    let start = days_from_civil(2026, 12, 16) * DAY_MS + 10 * HOUR_MS;
+    let bars = (0..4)
+        .map(|hour| {
+            let open_time = start + hour * HOUR_MS;
+            Kline {
+                open_time,
+                close_time: open_time + HOUR_MS - 1,
+                open: 1.0,
+                high: 1.0,
+                low: 1.0,
+                close: 1.0,
+                volume: 0.0,
+            }
+        })
+        .collect();
+    let calendar = Calendar {
+        grid: Grid::Utc,
+        timeframe: Timeframe::HOUR_1,
+    };
+    (bars, calendar)
+}
+
+#[test]
+fn a_release_sits_on_the_bar_trading_at_its_instant_and_ahead_of_the_newest() {
+    let (bars, hours) = coin_hours();
+    let start = bars[0].open_time;
+    let at = |ms| bar_of_instant(ms, &bars, hours, true);
+    assert_eq!(at(start - 1), None);
+    assert_eq!(at(start), Some(0));
+    assert_eq!(at(start + HOUR_MS + HOUR_MS / 2), Some(1));
+    assert_eq!(at(start + 6 * HOUR_MS + HOUR_MS / 2), Some(6));
+    assert_eq!(
+        bar_of_instant(start + 6 * HOUR_MS, &bars, hours, false),
+        None
+    );
+}
+
+#[test]
+fn a_chart_marks_the_releases_of_its_economies_and_only_those_to_come_when_asked() {
+    let release = |at_ms, country: &str| EconomicEvent {
+        at_ms,
+        country: country.to_owned(),
+        name: "CPI".to_owned(),
+        actual: None,
+        forecast: None,
+        prior: None,
+        unit: Default::default(),
+        digits: 1,
+        exact_time: true,
+    };
+    let now = 10 * DAY_MS;
+    let held = [
+        release(now - 1, "us"),
+        release(now + 1, "us"),
+        release(now + 1, "jp"),
+        release(now + 2, "eu"),
+    ];
+    let marked = |shown| {
+        releases(&held, &["eu", "us"], shown, now)
+            .iter()
+            .map(|event| event.index)
+            .collect::<Vec<_>>()
+    };
+    let all = EventMarkers {
+        economic_only_future: false,
+        ..EventMarkers::default()
+    };
+    assert_eq!(marked(EventMarkers::default()), [1, 3]);
+    assert_eq!(marked(all), [0, 1, 3]);
+    let off = EventMarkers {
+        economic: false,
+        ..all
+    };
+    assert!(marked(off).is_empty());
+    assert!(releases(&held, &[], all, now).is_empty());
+}
+
+#[test]
+fn a_run_of_releases_stays_in_one_row() {
+    let placed = (0..12)
+        .map(|at| (at as f32 * 9.0, event(EventKind::Economic, at, at as usize)))
+        .collect();
+    let markers = arrange(placed, 17.0);
+    assert!(markers.len() > 1);
+    assert!(markers.iter().all(|marker| marker.row == 0));
 }

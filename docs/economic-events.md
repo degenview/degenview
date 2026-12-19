@@ -1,0 +1,49 @@
+# Economic events
+
+Important economic releases marked along the bottom of a chart, with their actual, forecast and
+prior figures. The behaviour follows TradingView's, measured on its chart on 2026-12-19.
+
+## What is marked
+
+- Offered on crypto, forex and futures markets (`model::calendar::offered`). Shares and stock
+  indices are offered none, as on TradingView; neither are prediction markets, formulas or custom
+  series.
+- A market follows the economies of the currencies it names (`model::calendar::countries`):
+  `EURUSD` the euro area and the US, `BTCUSD` and `XAUUSD` the US, `BTCEUR` the euro area,
+  `ETHBTC` none. A stablecoin stands for its currency.
+- Only releases the provider rates `high`.
+- One release in a marker wears its economy's flag; several show their number. A click opens the
+  list; hovering only draws the line down the plot.
+
+## Settings
+
+Chart settings ▸ Events, stored per chart in `EventMarkers` with TradingView's defaults:
+
+| Setting | Default |
+| --- | --- |
+| Economic events | on |
+| Only future events | on |
+| Events breaks (colour, dash) | off |
+
+A marker's right-click menu has **Settings…** and **Hide events on chart**. In a replay, "future"
+is from the replay's moment, and a release that had not come out yet shows no actual figure.
+
+## Data
+
+`service::calendar` reads `https://biquote.io/api/calendar` (no key), through `service::net`, so the
+proxy setting applies. Measured 2026-12-19:
+
+- The provider keeps about 90 days back and 90 ahead. Older bars have no markers.
+- An answer holds at most 500 events and has no next page: the window is asked for 30 days at a
+  time, and a full answer is halved and asked again. `from` equal to `to` is refused.
+- `eventId` names a series, `id` one row; neither is relied on beyond deduplicating one fetch.
+- A `timeMode` other than `exact` means the clock is a placeholder; only the date is shown.
+
+`host::calendar::CalendarHost` holds one list for every window, in memory. Only a chart that marks
+releases asks for it. It is fetched every 15 minutes, every minute while a release that is out
+still lacks its figure, and right after the next one is due; a failure keeps the last list.
+
+## Differences from TradingView
+
+- Which releases count as important is the provider's rating, not TradingView's.
+- There is no "See all economic events" button: DegenView has no calendar view.

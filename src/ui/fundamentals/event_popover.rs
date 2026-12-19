@@ -47,6 +47,8 @@ pub fn body(
         }
         let upcoming = event.day > today;
         match event.kind {
+            // A release has its own popover.
+            EventKind::Economic => {}
             EventKind::Earnings => {
                 if let Some(release) = known.results.get(event.index) {
                     title(ui, results_title(release), upcoming);

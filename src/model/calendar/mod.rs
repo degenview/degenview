@@ -1,0 +1,149 @@
+//! Economic releases (CPI, rate decisions, payrolls): what one is, which charts mark them and
+//! which economies' releases a market follows. Pure.
+//!
+//! The rules are TradingView's, seen on its chart on 2026-12-19: only the most important releases
+//! are marked; a market follows the economies of its currencies (`EURUSD`: the euro area and the
+//! US, `BTCUSD` and `XAUUSD`: the US, `BTCEUR`: the euro area, `ETHBTC`: none); shares and stock
+//! indices are offered none.
+
+#[cfg(test)]
+mod tests;
+
+use degenview_market_core::DataSource;
+
+/// One release or event of an economy.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EconomicEvent {
+    /// When it is published, or the day it falls on where [`Self::exact_time`] is off.
+    pub at_ms: i64,
+    /// The economy's two-letter code in lower case: `us`, `eu`.
+    pub country: String,
+    /// As the provider names it; data, not translated.
+    pub name: String,
+    pub actual: Option<f64>,
+    pub forecast: Option<f64>,
+    /// The figure before this one, as last revised.
+    pub prior: Option<f64>,
+    pub unit: Unit,
+    /// Decimals the figures are published with.
+    pub digits: u8,
+    /// Whether the time of day is known, not only the date.
+    pub exact_time: bool,
+}
+
+/// How a release's figures are written.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Unit {
+    pub percent: bool,
+    /// The letter of the figures' magnitude: `K`, `M`, `B`, `T`.
+    pub scale: Option<char>,
+}
+
+impl EconomicEvent {
+    /// A figure as TradingView writes it: `2.9%`, `181K`, `1.191M`; a dash for none.
+    pub fn figure(&self, value: Option<f64>) -> String {
+        let Some(value) = value else {
+            return "—".to_owned();
+        };
+        let mut text = format!("{value:.*}", usize::from(self.digits.min(6)));
+        if text.contains('.') {
+            text.truncate(text.trim_end_matches('0').trim_end_matches('.').len());
+        }
+        if text == "-0" {
+            text.remove(0);
+        }
+        if let Some(scale) = self.unit.scale {
+            text.push(scale);
+        }
+        if self.unit.percent {
+            text.push('%');
+        }
+        text
+    }
+}
+
+/// Whether a chart of `symbol` can mark economic releases. A share marks its company's events
+/// instead, and a figure that is no market's price marks none.
+pub fn offered(source: DataSource, symbol: &str) -> bool {
+    !source.is_prediction_market()
+        && !source.is_line_chart()
+        // An index CFD's script kind does not say index.
+        && !source.is_index(symbol)
+        && matches!(
+            source.syminfo_kind(symbol),
+            "crypto" | "forex" | "futures"
+        )
+}
+
+/// The economies whose releases a chart of `symbol` marks, by the currencies it names; empty for
+/// a market of none (a coin priced in a coin) and where [`offered`] says no.
+pub fn countries(source: DataSource, symbol: &str) -> Vec<&'static str> {
+    if !offered(source, symbol) {
+        return Vec::new();
+    }
+    let base = source.base_asset(symbol);
+    let quote = source.price_currency(symbol);
+    let mut countries: Vec<&'static str> = Vec::new();
+    for country in [country_of(&base), country_of(&quote)]
+        .into_iter()
+        .flatten()
+    {
+        if !countries.contains(&country) {
+            countries.push(country);
+        }
+    }
+    countries
+}
+
+/// The economy behind a currency, or a coin that stands for one.
+fn country_of(currency: &str) -> Option<&'static str> {
+    // London's pence.
+    if currency == "GBp" {
+        return Some("gb");
+    }
+    let code = currency.to_ascii_uppercase();
+    Some(match code.as_str() {
+        "USD" | "USDT" | "USDC" | "BUSD" | "FDUSD" | "TUSD" | "DAI" | "PYUSD" | "USDE" | "USD1" => {
+            "us"
+        }
+        "EUR" | "EURC" => "eu",
+        "GBP" | "GBX" => "gb",
+        "JPY" => "jp",
+        "CHF" => "ch",
+        "CAD" => "ca",
+        "AUD" => "au",
+        "NZD" => "nz",
+        "CNY" | "CNH" => "cn",
+        "HKD" => "hk",
+        "SGD" => "sg",
+        "SEK" => "se",
+        "NOK" => "no",
+        "DKK" => "dk",
+        "PLN" => "pl",
+        "CZK" => "cz",
+        "HUF" => "hu",
+        "RON" => "ro",
+        "BGN" => "bg",
+        "TRY" => "tr",
+        "ZAR" => "za",
+        "MXN" => "mx",
+        "BRL" => "br",
+        "INR" => "in",
+        "KRW" => "kr",
+        "IDR" => "id",
+        "ILS" => "il",
+        "RUB" | "RUR" => "ru",
+        "SAR" => "sa",
+        "AED" => "ae",
+        "THB" => "th",
+        "MYR" => "my",
+        "PHP" => "ph",
+        "TWD" => "tw",
+        "VND" => "vn",
+        "EGP" => "eg",
+        "UAH" => "ua",
+        "KZT" => "kz",
+        "GEL" => "ge",
+        _ => return None,
+    })
+}

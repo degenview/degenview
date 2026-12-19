@@ -23098,12 +23098,64 @@ msgid "Events"
 msgstr "Ereignisse"
 
 #: src/ui/chart/settings/events.rs
-msgid "Mark corporate events along the bottom of the chart. Prices are not changed."
-msgstr "Unternehmensereignisse am unteren Chartrand markieren. Kurse werden nicht verändert."
-
-#: src/ui/chart/settings/events.rs
 msgid "Splits"
 msgstr "Aktiensplits"
+
+#: src/ui/chart/settings/events.rs
+msgid "A flag at each important release of the economies behind the market's currencies."
+msgstr "Eine Flagge bei jeder wichtigen Veröffentlichung der Volkswirtschaften hinter den Währungen des Markts."
+
+#: src/ui/calendar/release_popover.rs
+msgid "Actual"
+msgstr "Aktuell"
+
+#: src/ui/chart/settings/events.rs
+msgid "Economic events"
+msgstr "Wirtschaftsereignisse"
+
+#: src/ui/chart/settings/events.rs
+msgid "Events breaks"
+msgstr "Ereignislinien"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Forecast"
+msgstr "Prognose"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide events on chart"
+msgstr "Ereignisse im Chart ausblenden"
+
+#: src/ui/calendar/release_popover.rs
+msgid "High importance"
+msgstr "Hohe Wichtigkeit"
+
+#: src/ui/chart/settings/events.rs
+msgid "Mark events along the bottom of the chart. Prices are not changed."
+msgstr "Ereignisse am unteren Chartrand markieren. Kurse werden nicht verändert."
+
+#: src/ui/chart/settings/events.rs
+msgid "Only future events"
+msgstr "Nur künftige Ereignisse"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Prior"
+msgstr "Vorher"
+
+#: src/ui/chart/card/events.rs
+msgid "Show dividends"
+msgstr "Dividenden anzeigen"
+
+#: src/ui/chart/card/events.rs
+msgid "Show earnings"
+msgstr "Quartalszahlen anzeigen"
+
+#: src/ui/chart/card/events.rs
+msgid "Show splits"
+msgstr "Aktiensplits anzeigen"
+
+#: src/ui/chart/settings/events.rs
+msgid "The economic calendar could not be loaded."
+msgstr "Der Wirtschaftskalender konnte nicht geladen werden."
 
 #: src/ui/fundamentals/message.rs
 msgid "Your {provider} plan does not include this data."
