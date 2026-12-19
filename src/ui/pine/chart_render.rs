@@ -461,7 +461,9 @@ impl PineLayer<'_> {
                     color(i)
                 };
                 if is_visible(raw) {
-                    points.push((self.y(value), rgba(raw), value));
+                    // Solid however see-through the line is (TradingView's way): the tag
+                    // carries text.
+                    points.push((self.y(value), rgba(raw | 0xFF), value));
                 }
                 break;
             }
