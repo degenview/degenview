@@ -709,6 +709,15 @@ impl DataSource {
         self.quote_asset(symbol).unwrap_or_else(|| "USD".to_owned())
     }
 
+    /// The money a position in `symbol` is worth, and so what an account needs to hold it:
+    /// [`Self::price_currency`], but dollars for a future quoted in US cents.
+    pub fn money_currency(self, symbol: &str) -> String {
+        self.contract(symbol).map_or_else(
+            || self.price_currency(symbol),
+            |contract| contract.money().to_owned(),
+        )
+    }
+
     /// The currency a price of `symbol` is written with, `None` for a formula, whose value is no
     /// sum of money, and for an index or a future on one quoted in its points: its level is written as a bare number, though `syminfo.currency` still reads dollars (dong for Vietnam's futures). A crypto market
     /// cap is a sum of dollars and says so; a dominance is a percent, a bare number.

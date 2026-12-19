@@ -28122,3 +28122,11 @@ msgstr[2] "Доступно {count} моделей."
 #: src/ui/doji/engine.rs
 msgid "Change model in Settings…"
 msgstr "Сменить модель в настройках…"
+
+#: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: it was not placed at the contract's size"
+msgstr "PAPER-ордер по {symbol} отменён: он выставлен без учёта размера контракта"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it was not opened at the contract's size"
+msgstr "PAPER-позиция {quantity} {symbol} удалена без прибыли и убытка: она открыта без учёта размера контракта"

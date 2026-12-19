@@ -69,6 +69,15 @@ pub enum PaperNote {
         quote: String,
         currency: PaperCurrency,
     },
+    /// A working order canceled because it valued a point of the price as the contract does not.
+    OrderResized {
+        symbol: String,
+    },
+    /// A position removed for the same reason, with no profit or loss.
+    PositionResized {
+        quantity: f64,
+        symbol: String,
+    },
 }
 
 impl PaperNote {
@@ -176,6 +185,15 @@ impl PaperNote {
                 symbol = symbol,
                 quote = quote,
                 currency = currency.code()
+            ),
+            Self::OrderResized { symbol } => tr!(
+                "PAPER order for {symbol} canceled: it was not placed at the contract's size",
+                symbol = symbol
+            ),
+            Self::PositionResized { quantity, symbol } => tr!(
+                "PAPER position of {quantity} {symbol} removed with no profit or loss: it was not opened at the contract's size",
+                quantity = quantity,
+                symbol = symbol
             ),
         }
     }
