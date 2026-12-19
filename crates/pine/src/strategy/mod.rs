@@ -80,11 +80,17 @@ impl StrategySettings {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct OpenTrade {
+    /// Which order opened it: tells two entries of one id apart.
+    pub number: usize,
     pub entry_id: String,
     /// The `comment` of the order that opened it.
     pub entry_comment: String,
     pub is_long: bool,
     pub quantity: f64,
+    /// The size it opened with; `quantity` is what is still open.
+    pub opened_quantity: f64,
+    /// The `strategy.exit` ids that have filled on it. Each closes an entry once.
+    pub exits_filled: Vec<String>,
     pub entry_bar: usize,
     pub entry_time: i64,
     pub entry_price: f64,
