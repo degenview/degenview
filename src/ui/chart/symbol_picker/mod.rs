@@ -758,18 +758,15 @@ impl SymbolPicker {
             .filter(in_scope)
             .collect();
         if recent.is_empty() && matches!(self.scope, Scope::Forex | Scope::Futures) {
-            // The popular markets are crypto and stocks: these tabs offer the markets Yahoo
-            // lists, which are few and all known.
+            // The popular markets are crypto and stocks: these tabs offer the futures and
+            // currency pairs of the fixed list, which are few and all known.
             let head = if self.scope == Scope::Futures {
                 tr!("Futures")
             } else {
                 tr!("Currency pairs")
             };
             Rows::of(
-                search::yahoo_contracts()
-                    .into_iter()
-                    .filter(in_scope)
-                    .collect(),
+                search::contracts().into_iter().filter(in_scope).collect(),
                 Some(head),
             )
         } else if recent.is_empty() {

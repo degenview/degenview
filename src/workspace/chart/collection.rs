@@ -570,15 +570,16 @@ impl ChartWorkspace {
         }
         let title = chart.display_title();
         // A stock's chart is titled by its ticker; its row carries the company as a search hit does.
-        let title = match crate::service::discovery::names::stock_company(&chart.symbol)
-            .filter(|_| chart.source.lists_stocks() && chart.chart.title().is_none())
-        {
-            Some(company) => format!(
-                "{title}{}{company}",
-                degenview_market::venue::search::NAME_SEPARATOR
-            ),
-            None => title,
-        };
+        let title =
+            match crate::service::discovery::names::stock_company(chart.source, &chart.symbol)
+                .filter(|_| chart.source.lists_stocks() && chart.chart.title().is_none())
+            {
+                Some(company) => format!(
+                    "{title}{}{company}",
+                    degenview_market::venue::search::NAME_SEPARATOR
+                ),
+                None => title,
+            };
         let mut item = WatchlistInstrument::from_market(chart.source, &title, &chart.symbol);
         item.image_url = chart.image_url.clone();
         item

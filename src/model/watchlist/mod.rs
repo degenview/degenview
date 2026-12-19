@@ -10,7 +10,7 @@ pub mod text;
 use crate::clock::now_ms;
 use crate::i18n::{tr, tr_c};
 use degenview_market_core::market::asset_name::company_name;
-use degenview_market_core::market::{contract, crypto_cap, index, well_known};
+use degenview_market_core::market::{crypto_cap, well_known};
 use degenview_market_core::{DataSource, InstrumentId};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -443,13 +443,13 @@ impl WatchlistSection {
 /// What a stock's row is called: the company without the security its listing appends
 /// ("Apple Inc. Common Stock" is "Apple Inc."). A listing that is only the ticker takes the name
 /// of a well-known company, else stays the ticker.
-fn stock_name(listed: &str, ticker: &str) -> String {
+fn stock_name(source: DataSource, listed: &str, ticker: &str) -> String {
     // An index, a future or a currency pair is no company: it has one name, whatever the caller
     // read it from.
-    if let Some(index) = index::find(ticker) {
+    if let Some(index) = source.index(ticker) {
         return index.name.to_owned();
     }
-    if let Some(contract) = contract::find(ticker) {
+    if let Some(contract) = source.contract(ticker) {
         return contract.name.to_owned();
     }
     let listed = listed.trim();
@@ -528,7 +528,7 @@ impl WatchlistInstrument {
                         None => symbol.to_owned(),
                     };
                     (
-                        stock_name(&name, full_symbol),
+                        stock_name(source, &name, full_symbol),
                         full_symbol.to_uppercase(),
                         None,
                     )
@@ -762,7 +762,7 @@ impl Watchlist {
             if item.instrument.source != DataSource::Alpaca || item.card.is_some() {
                 continue;
             }
-            let name = stock_name(&item.name, &item.instrument.symbol);
+            let name = stock_name(item.instrument.source, &item.name, &item.instrument.symbol);
             if name != item.name {
                 item.name = name;
                 changed = true;

@@ -2349,12 +2349,18 @@ fn the_venue_menu_names_its_categories_only_when_there_are_several() {
 }
 
 #[test]
-fn yahoos_futures_are_listed_under_futures_and_its_pairs_under_forex() {
+fn listed_futures_are_under_futures_and_yahoos_pairs_under_forex() {
     let gold = SearchResult::new(DataSource::Yahoo, "GC=F — Gold", "GC=F");
     let euro = SearchResult::new(DataSource::Yahoo, "EURUSD=X — Euro / US Dollar", "EURUSD=X");
     let stock = SearchResult::new(DataSource::Yahoo, "AAPL — Apple Inc.", "AAPL");
     let index = SearchResult::new(DataSource::Yahoo, "^GSPC — S&P 500", "^GSPC");
+    let vn30 = SearchResult::new(
+        DataSource::Vci,
+        "VN30F1M — VN30 Futures, 1st month",
+        "VN30F1M",
+    );
     for (result, own, other) in [
+        (&vn30, Scope::Futures, Scope::Forex),
         (&gold, Scope::Futures, Scope::Forex),
         (&euro, Scope::Forex, Scope::Futures),
     ] {
@@ -2365,15 +2371,19 @@ fn yahoos_futures_are_listed_under_futures_and_its_pairs_under_forex() {
         assert!(!Scope::Indices.shows(result));
         assert!(!Scope::Crypto.shows(result));
     }
-    // The stocks and the indices stay off the tabs Yahoo's futures and pairs are on.
+    // The stocks and the indices stay off the tabs the futures and pairs are on.
     for tab in [Scope::Forex, Scope::Futures] {
         assert!(!tab.shows(&stock) && !tab.shows(&index));
     }
     assert!(Scope::Stocks.shows(&stock) && Scope::Indices.shows(&index));
-    // Only Yahoo has futures here: a forex source's markets are never listed under them.
+    // Only Yahoo and Vietcap have futures here: a forex source's markets are never listed there.
     let oanda = SearchResult::new(DataSource::Oanda, "XAU_USD", "XAU_USD");
     assert!(!Scope::Futures.shows(&oanda));
-    assert_eq!(Scope::Futures.venues(), [DataSource::Yahoo]);
+    assert_eq!(
+        Scope::Futures.venues(),
+        [DataSource::Yahoo, DataSource::Vci]
+    );
+    assert_eq!(search::hit_kind(&vn30), "Futures");
     assert_eq!(search::hit_kind(&gold), "Futures");
     assert_eq!(search::hit_kind(&euro), "Forex");
     assert_eq!(search::hit_kind(&stock), "Stock");
@@ -2401,7 +2411,7 @@ fn the_forex_tab_offers_yahoos_currency_pairs_while_the_box_is_empty() {
 }
 
 #[test]
-fn the_futures_tab_offers_yahoos_futures_only_while_the_box_is_empty() {
+fn the_futures_tab_offers_the_known_futures_only_while_the_box_is_empty() {
     let mut rig = Rig::new(1100.0, "");
     rig.picker.set_scope(Scope::Futures);
     rig.settle();
@@ -2414,7 +2424,14 @@ fn the_futures_tab_offers_yahoos_futures_only_while_the_box_is_empty() {
     assert_eq!(names.len(), futures, "{names:?}");
     assert!(names.iter().any(|name| name == "GC=F — Gold"), "{names:?}");
     assert!(names.iter().any(|name| name == "ZC=F — Corn"), "{names:?}");
-    assert!(names.iter().all(|name| name.contains("=F")), "{names:?}");
+    let vietnam = "VN30F1M — VN30 Futures, 1st month";
+    assert!(names.iter().any(|name| name == vietnam), "{names:?}");
+    assert!(
+        names
+            .iter()
+            .all(|name| name.contains("=F") || name.starts_with("VN")),
+        "{names:?}"
+    );
 }
 
 #[test]

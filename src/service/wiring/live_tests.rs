@@ -2355,6 +2355,26 @@ fn live_vci_serves_candles_search_and_quotes() {
             );
         }
     }
+    // Every index future has candles, and a quote from the contract its name means now.
+    let futures: Vec<&str> = degenview_market_core::market::contract::listed_by(DataSource::Vci)
+        .map(|future| future.symbol)
+        .collect();
+    for id in &futures {
+        let candles = vci
+            .fetch_candles(&CandleRequest::latest(
+                &symbol(DataSource::Vci, id),
+                Timeframe::DAY_1,
+                3,
+            ))
+            .expect(id);
+        assert!(!candles.is_empty(), "{id}");
+    }
+    let asked: Vec<_> = futures
+        .iter()
+        .map(|id| QuoteRequest::plain(DataSource::Vci, id))
+        .collect();
+    let fetched = vci.fetch_quotes(Market::Spot, &asked).expect("futures");
+    assert_eq!(fetched.outcome.quotes.len(), futures.len(), "{fetched:?}");
     let asked: Vec<_> = ["FPT", "VNINDEX", "NOSUCHMARKET"]
         .map(|id| QuoteRequest::plain(DataSource::Vci, id))
         .into();

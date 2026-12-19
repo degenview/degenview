@@ -33,6 +33,27 @@ pub(super) fn granularity(base: Timeframe) -> &'static str {
     }
 }
 
+/// The codes of the index future contracts now listed (`41I1H1000`), from the board's group.
+/// An empty group is a broken answer, not a market with no futures.
+pub(super) fn parse_group(body: &str) -> Result<Vec<String>, ProviderError> {
+    let value = json(DataSource::Vci, body)?;
+    let codes: Vec<String> = value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|row| row.get("symbol")?.as_str())
+        .map(|code| code.trim().to_owned())
+        .filter(|code| !code.is_empty())
+        .collect();
+    if codes.is_empty() {
+        return Err(ProviderError::malformed(
+            DataSource::Vci,
+            "expected future contracts",
+        ));
+    }
+    Ok(codes)
+}
+
 /// A POST of `body` to `url`, answered whatever its status. A 404 names no such market here;
 /// every other status is told as at every venue (429 a rate limit, a broken or busy answer a
 /// transient transport failure), never as a refusal.
@@ -121,10 +142,20 @@ pub(super) fn parse_chart(body: &str, base: Timeframe) -> Result<Vec<Kline>, Pro
     Ok(candles)
 }
 
-/// The board answer keyed by upper-case symbol: `(last price, reference price)`. A row's price
+/// Which of a board row's names its quote is kept under.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum BoardKey {
+    /// A share's own ticker.
+    Symbol,
+    /// The rolling name a future contract trades under now: `VN30F1M` for `41I1H1000`.
+    RollingName,
+}
+
+/// The board answer keyed by upper-case `key`: `(last price, reference price)`. A row's price
 /// is its match object or, where the venue writes a bare number, the number itself.
 pub(super) fn parse_quotes(
     body: &str,
+    key: BoardKey,
 ) -> Result<HashMap<String, (f64, Option<f64>)>, ProviderError> {
     let value = json(DataSource::Vci, body)?;
     let rows = value
@@ -151,9 +182,13 @@ pub(super) fn parse_quotes(
     let mut quotes = HashMap::with_capacity(rows.len());
     for row in rows {
         let info = row.get("listingInfo");
-        let symbol = info
-            .and_then(|info| info.get("symbol"))
-            .or_else(|| row.get("matchPrice").and_then(|m| m.get("symbol")))
+        let name = match key {
+            BoardKey::Symbol => info
+                .and_then(|info| info.get("symbol"))
+                .or_else(|| row.get("matchPrice").and_then(|m| m.get("symbol"))),
+            BoardKey::RollingName => info.and_then(|info| info.get("mappingSymbol")),
+        };
+        let symbol = name
             .and_then(Value::as_str)
             .map(str::trim)
             .filter(|symbol| !symbol.is_empty());
