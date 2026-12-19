@@ -29,7 +29,9 @@ pub(super) fn kept(
         ProviderKind::Gemini => &[TOOL_EXTRA],
         ProviderKind::Mistral => &[THINKING],
         ProviderKind::OpenRouter => &[REASONING_DETAILS],
-        ProviderKind::Compatible => &[REASONING_TEXT, REASONING_DETAILS, THINKING, TOOL_EXTRA],
+        ProviderKind::OpenCode | ProviderKind::Compatible => {
+            &[REASONING_TEXT, REASONING_DETAILS, THINKING, TOOL_EXTRA]
+        }
         ProviderKind::OpenAi | ProviderKind::Anthropic | ProviderKind::Groq | ProviderKind::Xai => {
             &[]
         }
@@ -925,6 +927,30 @@ mod tests {
             ])
         );
         assert!(sent["content"].is_null());
+    }
+
+    #[test]
+    fn opencode_and_compatible_keep_all_four_provider_fields() {
+        let data = json!({
+            "reasoning_content": "r",
+            "reasoning_details": [{"type": "reasoning.text", "index": 0, "text": "d"}],
+            "thinking": [{"type": "thinking", "thinking": [{"type": "text", "text": "t"}]}],
+            "tool_extra": {"google": {"thought_signature": "SIG"}},
+            "unknown": "dropped",
+        });
+        let expected = json!({
+            "reasoning_content": "r",
+            "reasoning_details": [{"type": "reasoning.text", "index": 0, "text": "d"}],
+            "thinking": [{"type": "thinking", "thinking": [{"type": "text", "text": "t"}]}],
+            "tool_extra": {"google": {"thought_signature": "SIG"}},
+        });
+        for kind in [ProviderKind::OpenCode, ProviderKind::Compatible] {
+            assert_eq!(
+                kept(kind, &request(), Some(data.clone())),
+                Some(expected.clone()),
+                "{kind:?}"
+            );
+        }
     }
 
     #[test]

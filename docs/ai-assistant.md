@@ -58,16 +58,21 @@ calls. Each request starts its own process, told what was said so far.
 ## Providers
 
 `ProviderKind` is `OpenAi`, `Anthropic`, `Compatible` (any host that copies OpenAI's chat
-completions API at an address the user types: Ollama, LM Studio, ...) and six hosted services that
+completions API at an address the user types: Ollama, LM Studio, ...) and seven hosted services that
 copy the chat completions API with a built-in address, a suggested model and a "Get API Key" page, so
 the user only pastes a key: `DeepSeek` (`api.deepseek.com/v1`, `deepseek-flash`), `Gemini`
 (`generativelanguage.googleapis.com/v1beta/openai`, `gemini-3.8-flash`), `Xai` (`api.x.ai/v1`,
 `grok-4.7`), `Mistral` (`api.mistral.ai/v1`, `mistral-large-latest`), `Groq`
-(`api.groq.com/openai/v1`, `openai/gpt-oss-120b`) and `OpenRouter` (`openrouter.ai/api/v1`,
-`openrouter/auto`). Each has its own Keychain account (`kind.key()`) and variable
+(`api.groq.com/openai/v1`, `openai/gpt-oss-120b`), `OpenRouter` (`openrouter.ai/api/v1`,
+`openrouter/auto`) and `OpenCode` (`opencode.ai/inference/go/openai/v1`, `deepseek-v4.1-flash`;
+its Go gateway needs the `User-Agent` and `x-opencode-session` headers `HttpProvider` adds; the
+session id is made per provider instance, so it lasts for one request and its tool loop, not for a
+whole conversation). Each has its own Keychain account (`kind.key()`) and variable
 (`DEGENVIEW_<NAME>_KEY`), and its model is kept in `AiPrefs.other_models` by that key. The
 addresses were written from memory of each provider's docs, the model names checked against them in
-December 2026, and neither is **verified against live accounts**; OpenAI's suggested model is
+December 2026, and neither is **verified against live accounts**; the OpenCode Go gateway's model
+list was checked live during development on 2026-12-19 (its address and suggested model answer).
+OpenAI's suggested model is
 `gpt-6.2-sol`; a model name can still be typed, and loading the list checks the key. The suggested
 model is never stored as a choice (`AiPrefs::set_model`), so a later suggestion replaces it; a saved
 `gpt-5`, shut down on 2026-12-11, is dropped on load. Only
@@ -104,6 +109,7 @@ its source (provider, address and model), and `HttpProvider` sends it to that so
 | Gemini | each call's `extra_content` (the thought signature) | for the rest of the chat |
 | Mistral | the `thinking` chunks of the content | for the rest of the chat |
 | OpenRouter | `reasoning_details`, streamed pieces joined | within the tool loop |
+| OpenCode | any of the four fields above | within the tool loop |
 | Compatible | any of the four fields above | within the tool loop |
 
 - "Within the tool loop" data is never saved with the chat, and is dropped as soon as anything sent
