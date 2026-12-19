@@ -40,6 +40,9 @@ impl ChartCard {
         plot.x_range().contains(x).then_some(x)
     }
 
+    /// The crosshair on this chart: the lines, their tags and the rings on the bar under them.
+    /// `column` is [`Self::crosshair_column`]'s answer; without one only the horizontal line is
+    /// drawn, as the price needs no time. Returns the bar under the column, among `candles`.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_crosshair(
         &self,
@@ -51,7 +54,7 @@ impl ChartCard {
         visible: VisibleBars,
         crosshair: &CrosshairInfo,
         chart_id: u64,
-        x: f32,
+        column: Option<f32>,
         scale: &PriceScale,
         candles: &[Kline],
         slot_width: f32,
@@ -84,18 +87,20 @@ impl ChartCard {
         });
         let vertical_in = |area: Area| !matches!(answering, Some((on, axes)) if on == area && axes.time().is_none());
 
-        // Vertical line — every chart draws it at the shared column, through the price chart and
+        // Vertical line — every chart with a column draws it there, through the price chart and
         // on through each script pane under it.
-        if caps.lines && vertical_in(Area::Plot) && main_visible && !crosshair.frozen {
-            canvas::vertical(painter, x, (plot.top(), plot.bottom()), line);
-        }
-        for (index, pane) in pane_rects.iter().enumerate() {
-            if caps.lines
-                && !crosshair.frozen
-                && vertical_in(Area::Pane(index))
-                && pane.height() > crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT
-            {
-                canvas::vertical(painter, x, (pane.top(), pane.bottom()), line);
+        if let Some(x) = column {
+            if caps.lines && vertical_in(Area::Plot) && main_visible && !crosshair.frozen {
+                canvas::vertical(painter, x, (plot.top(), plot.bottom()), line);
+            }
+            for (index, pane) in pane_rects.iter().enumerate() {
+                if caps.lines
+                    && !crosshair.frozen
+                    && vertical_in(Area::Pane(index))
+                    && pane.height() > crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT
+                {
+                    canvas::vertical(painter, x, (pane.top(), pane.bottom()), line);
+                }
             }
         }
 
@@ -146,6 +151,8 @@ impl ChartCard {
             }
         }
 
+        // Everything below stands on the column.
+        let x = column?;
         // An index among the bars shown, as `candles` are.
         let raw_index = slots.at(x).floor() as isize - start as isize;
         let bar = usize::try_from(raw_index)

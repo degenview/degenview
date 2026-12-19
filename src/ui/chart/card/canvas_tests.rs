@@ -2503,6 +2503,54 @@ fn another_charts_price_level_is_drawn_on_this_charts_scale() {
     assert!(level_lines(&drawn).is_empty(), "{:?}", level_lines(&drawn));
 }
 
+/// The price needs no column: a chart that cannot place the time (a price-based one, one
+/// scrolled away from it, or any chart while the pointer is on a price-based one, which shares
+/// none) still draws the horizontal line and its tag, and no vertical line.
+#[test]
+fn another_charts_price_level_needs_no_column() {
+    let colour = Color32::from_rgba_unmultiplied(255, 128, 0, 200);
+    let mut renko = zoomed(120, 0.0);
+    renko.card.appearance_mut().style.chart_type = ChartType::Renko;
+    for (case, mut harness, time) in [
+        ("price based", renko, Some(290 * HOUR)),
+        ("time off screen", zoomed(60, 0.0), Some(100 * HOUR)),
+        ("no time shared", zoomed(60, 0.0), None),
+    ] {
+        let canvas = &mut harness.card.appearance_mut().canvas;
+        canvas.crosshair.color = Some([255, 128, 0, 200]);
+        canvas.crosshair.dash = LineDash::Solid;
+        harness.draw();
+        let probe = harness.card.probe.expect("a plot");
+        let price = 0.5 * (probe.minimum + probe.maximum);
+        harness.crosshair = Some(CrosshairInfo {
+            frozen: false,
+            owner_id: 99,
+            x_fraction: 0.5,
+            time: time.map(|from| BarPeriod {
+                from,
+                until: from + HOUR,
+                dated: false,
+                opens: from,
+            }),
+            level: Some(HoverLevel::Price(price)),
+        });
+        let (drawn, _) = harness.draw();
+        let lines = level_lines(&drawn);
+        assert_eq!(lines.len(), 1, "{case}: the shared price line: {lines:?}");
+        assert!(
+            !value_tags(&drawn, probe.plot.right(), lines[0], price).is_empty(),
+            "{case}: the price is tagged on this chart's axis: {price}"
+        );
+        assert!(
+            !drawn
+                .segments
+                .iter()
+                .any(|([a, b], stroke)| stroke.color == colour && a.x == b.x),
+            "{case}: no column"
+        );
+    }
+}
+
 #[test]
 fn a_bundled_indicator_gets_the_placement_it_declares() {
     for indicator in &crate::model::pine::bundled::ALL {

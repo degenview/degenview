@@ -185,8 +185,10 @@ slot cut by the plot's edge past its middle gives way to its neighbour; only the
 follows the pointer freely). The chart under the pointer reports the **period** of the bar
 under it (`TimeAxis::bar_period`), and every other chart marks, in the middle of its slot, its own
 bar for that period (`TimeAxis::slot_of`). The horizontal line is shared by **price**: every chart
-that draws the column draws the pointer's price on its own scale, in its own format and orientation,
-with its tag, when that price is on its plot; a different market's price usually falls outside it.
+of the tab draws the pointer's price on its own scale, in its own format and orientation, with its
+tag, when that price is on its plot; a different market's price usually falls outside it. It needs
+no column, so it is there too on a price-based chart, on one scrolled away from that time, and on
+every chart while the pointer is on a price-based one.
 A value read in a script pane (`HoverLevel::Pane`) belongs to that pane and is drawn only on the
 chart the pointer is over.
 

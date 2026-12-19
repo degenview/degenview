@@ -1,6 +1,6 @@
 [
   {
-    "kind": "fixed-rc",
+    "kind": "fixed",
     "rank": 4,
     "text": {
       "en": "In a chart grid, the crosshair's horizontal line now appears on the other charts too, at the shared price on each chart's own scale.",
