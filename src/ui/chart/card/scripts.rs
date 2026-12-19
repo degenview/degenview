@@ -651,11 +651,8 @@ pub(super) fn draw_script_pane(
     let pane_tags: Vec<_> = layer
         .last_plot_points()
         .into_iter()
-        .filter_map(|(y, color, value)| {
-            plot.y_range()
-                .contains(y)
-                .then(|| (y, color, pane_tag_label(pine, &scale, value)))
-        })
+        .filter(|(y, ..)| plot.y_range().contains(*y))
+        .map(|(y, color, value)| (y, color, pane_tag_label(pine, &scale, value)))
         .collect();
     let half = style.tag_half_height();
     for (y, fill, text) in super::overlays::spread(pane_tags, half, plot, None) {

@@ -555,3 +555,34 @@ fn a_restarted_run_keeps_the_series_until_it_has_run() {
         cache.live() == 0
     });
 }
+
+#[test]
+fn a_late_markets_delay_is_waited_for_once() {
+    const MINUTE: i64 = 60_000;
+    let symbol = SymbolInfo::of_market(
+        degenview_market_core::DataSource::Yahoo,
+        "^VIX",
+        degenview_market_core::market::session::SessionMode::Regular,
+    );
+    // Published 15 minutes late: a bar that closed 20 minutes ago is over.
+    assert_eq!(symbol.data_delay_ms, 15 * MINUTE);
+    let close = crate::clock::now_ms() - 20 * MINUTE;
+    let bars: Vec<Kline> = (0..3)
+        .map(|index| {
+            let open_time = close - (3 - index) * MINUTE;
+            Kline {
+                open_time,
+                close_time: open_time + MINUTE,
+                ..candle(10.0, 11.0)
+            }
+        })
+        .collect();
+    let source = "//@version=6\nindicator(\"Confirmed\")\nplot(barstate.isconfirmed ? 1 : 0)\n";
+    let instances = vec![PineInstance::new(1, None, "Confirmed", source)];
+    let output = wait_for_plots(
+        &mut ChartRuns::default(),
+        &frame(&bars, &symbol),
+        &instances,
+    );
+    assert_eq!(output.plots[0].values.last(), Some(&Some(1.0)));
+}

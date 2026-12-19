@@ -16,18 +16,14 @@ pub struct VenueInfo {
     pub pace: Option<Pace>,
 }
 
-/// Which of a venue's candle series are held in memory, and for how long they are then served
-/// without a request.
+/// Whether a venue's candle series are held in memory, and for how long they are then served
+/// without a request. A held series older than that is brought up to date by its tail.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Caching {
     /// None: the venue answers a series in one cheap request, or the series is small.
     Never,
     /// Every series. A request that is slow or rationed (CoinGecko, GeckoTerminal) or pages (OKX
     /// answers 300 candles a request, so even a chart of its own length takes two) is not made
-    /// twice for two charts of one market.
+    /// twice for two charts of one market, and a timeframe switched back to costs its tail.
     Always(Duration),
-    /// A series folded from finer candles, never one the venue serves itself. Binance answers a
-    /// length of its own in one cheap request and has a live feed; folded, a series can take a
-    /// dozen requests.
-    WhenFolded,
 }

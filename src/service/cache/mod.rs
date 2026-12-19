@@ -35,18 +35,11 @@ pub struct Policy {
 
 /// The series worth holding, and for how long they are served as they are: what the venue says of
 /// its own series (`Caching`). The line charts are small and not held.
-pub fn policy(listing: impl Into<Listing>, _timeframe: Timeframe) -> Option<Policy> {
-    let listing = listing.into();
-    let fresh = match for_source(listing.source).info().caching {
-        Caching::Never => return None,
-        Caching::Always(fresh) => fresh,
-        // Native lengths too, patched from the tail: holding the series in memory
-        // makes switching timeframes back (and Pine security asks) a tail fetch
-        // instead of a whole download. Freshness zero still revalidates the tail,
-        // and a tail that does not reach the held series falls back to a whole fetch.
-        Caching::WhenFolded => Duration::ZERO,
-    };
-    Some(Policy { fresh })
+pub fn policy(listing: impl Into<Listing>) -> Option<Policy> {
+    match for_source(listing.into().source).info().caching {
+        Caching::Never => None,
+        Caching::Always(fresh) => Some(Policy { fresh }),
+    }
 }
 
 struct Entry {
@@ -478,9 +471,7 @@ mod tests {
 
     #[test]
     fn each_source_is_held_for_the_time_it_always_was() {
-        let fresh = |source: DataSource| {
-            policy(source, Timeframe::HOUR_1).map(|policy| policy.fresh.as_secs())
-        };
+        let fresh = |source: DataSource| policy(source).map(|policy| policy.fresh.as_secs());
         let expected = [
             (DataSource::Binance, Some(0)),
             (DataSource::Coinbase, Some(0)),
@@ -514,19 +505,6 @@ mod tests {
         assert_eq!(expected.map(|(source, _)| source), DataSource::ALL);
         for (source, held) in expected {
             assert_eq!(fresh(source), held, "{source:?}");
-        }
-    }
-
-    #[test]
-    fn binance_is_cached_at_every_timeframe_with_tail_revalidation() {
-        for native in ["1m", "1h", "4h", "1d", "1w", "1M"] {
-            let timeframe = Timeframe::parse(native).unwrap();
-            let held = policy(DataSource::Binance, timeframe).expect(native);
-            assert_eq!(held.fresh, Duration::ZERO, "{native}");
-        }
-        for folded in ["22m", "3h", "3d", "2w", "3M", "1Y"] {
-            let timeframe = Timeframe::parse(folded).unwrap();
-            assert!(policy(DataSource::Binance, timeframe).is_some(), "{folded}");
         }
     }
 

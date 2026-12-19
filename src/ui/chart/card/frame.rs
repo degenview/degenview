@@ -786,11 +786,8 @@ impl ChartCard {
             .iter()
             .filter(|(layer, _, _)| !layer.in_pane)
             .flat_map(|(layer, _, _)| layer.last_plot_points())
-            .filter_map(|(y, color, value)| {
-                plot.y_range()
-                    .contains(y)
-                    .then(|| (y, color, scale.tag_label(format, value)))
-            })
+            .filter(|(y, ..)| plot.y_range().contains(*y))
+            .map(|(y, color, value)| (y, color, scale.tag_label(format, value)))
             .collect();
         self.paint_overlay_tags(
             &main_painter,

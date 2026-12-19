@@ -26,9 +26,9 @@ use crate::ui::pine::geometry::{
 use degenview_market_core::Kline;
 use degenview_pine::compiler::program::VisualOutput;
 use degenview_pine::outputs::{
-    DISPLAY_PANE, FillAnchors, FillGradient, FillOutput, FontFamily, LabelOutput, LabelStyle,
-    LineExtend, LineOutput, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size,
-    TableOutput, TextAlign, YLocation,
+    DISPLAY_PANE, DISPLAY_PRICE_SCALE, FillAnchors, FillGradient, FillOutput, FontFamily,
+    LabelOutput, LabelStyle, LineExtend, LineOutput, MarkerLocation, MarkerOutput, MarkerShape,
+    PlotOutput, PlotStyle, Size, TableOutput, TextAlign, YLocation,
 };
 use degenview_pine::strategy::StrategyReport;
 use eframe::egui::{
@@ -428,9 +428,10 @@ impl PineLayer<'_> {
         }
     }
 
-    /// The last visible point of each plot this layer draws, as (y, colour at that bar,
-    /// value): what axis tags are placed from, so a tag always sits on the line it
-    /// names, on the same scale the line was drawn with (`y_for`).
+    /// The last visible point of each plot this layer draws and the script shows on the price
+    /// scale (`display.price_scale`), as (y, colour at that bar, value): what axis tags are
+    /// placed from, so a tag always sits on the line it names, on the same scale the line was
+    /// drawn with (`y_for`).
     pub fn last_plot_points(&self) -> Vec<(f32, Color32, f64)> {
         let count = self.count();
         if count == 0 {
@@ -441,7 +442,7 @@ impl PineLayer<'_> {
             .pine
             .plots
             .iter()
-            .filter(|o| o.display & DISPLAY_PANE != 0)
+            .filter(|o| o.display & DISPLAY_PANE != 0 && o.display & DISPLAY_PRICE_SCALE != 0)
         {
             let color = |i: usize| self.visible_opt(&output.colors, i).unwrap_or(output.color);
             for i in (0..count).rev() {
@@ -453,7 +454,11 @@ impl PineLayer<'_> {
                 }
                 // The colour of a segment ending at a bar is taken from the next bar
                 // where there is one (see `draw_line_plot`); the last bar has none.
-                let raw = if i + 1 < count { color(i + 1) } else { color(i) };
+                let raw = if i + 1 < count {
+                    color(i + 1)
+                } else {
+                    color(i)
+                };
                 if is_visible(raw) {
                     points.push((self.y(value), rgba(raw), value));
                 }
@@ -1968,6 +1973,24 @@ mod tests {
         assert!(layer.text_under(MarkerLocation::AboveBar));
         assert!(layer.text_under(MarkerLocation::Top));
         assert!(!layer.text_under(MarkerLocation::Bottom));
+    }
+
+    #[test]
+    fn only_a_drawn_plot_kept_on_the_price_scale_is_tagged() {
+        let mut output = empty();
+        for display in [
+            DISPLAY_PANE | DISPLAY_PRICE_SCALE,
+            DISPLAY_PANE,
+            DISPLAY_PRICE_SCALE,
+        ] {
+            let mut plot = plot_output(vec![Some(101.0); 5], PlotStyle::Line);
+            plot.display = display;
+            output.plots.push(plot);
+        }
+        let candles = candles(5);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        let layer = layer(&output, &candles, &x, &y);
+        assert_eq!(layer.last_plot_points().len(), 1);
     }
 
     #[test]

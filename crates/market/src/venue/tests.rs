@@ -278,13 +278,25 @@ fn the_sources_whose_candles_are_held_are_the_ones_that_were_hand_listed() {
     let always = |seconds| Caching::Always(Duration::from_secs(seconds));
     assert_eq!(held(CoinGecko), always(120));
     assert_eq!(held(DexScreener), always(30));
-    for source in [Coinbase, Okx, Hyperliquid, Alpaca, Yahoo, Deriv] {
+    for source in [
+        Binance,
+        Bybit,
+        Bitget,
+        KuCoin,
+        Gate,
+        Mexc,
+        Bitvavo,
+        Bitstamp,
+        Coinbase,
+        Okx,
+        Hyperliquid,
+        Alpaca,
+        Yahoo,
+        Deriv,
+    ] {
         assert_eq!(held(source), always(0), "{source:?}");
     }
     assert_eq!(held(Tiingo), always(1), "drawn from the archive");
-    for source in [Binance, Bybit, Gate, Mexc, Bitvavo, Bitstamp] {
-        assert_eq!(held(source), Caching::WhenFolded, "{source:?}");
-    }
     for source in [
         Kraken,
         Oanda,

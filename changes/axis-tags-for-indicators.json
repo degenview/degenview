@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "The price scale now shows the latest value of each indicator line in the line's colour, on the chart and in indicator panes.",
+      "de": "Die Preisskala zeigt jetzt den neuesten Wert jeder Indikatorlinie in deren Farbe, im Chart und in den Indikatorbereichen.",
+      "es": "La escala de precios ahora muestra el último valor de cada línea de indicador en el color de la línea, en el gráfico y en los paneles de indicadores.",
+      "hi": "कीमत स्केल अब हर इंडिकेटर लाइन का नवीनतम मान उसी लाइन के रंग में दिखाता है, चार्ट पर और इंडिकेटर पेन में।",
+      "pl": "Skala cen pokazuje teraz ostatnią wartość każdej linii wskaźnika w kolorze tej linii, na wykresie i w panelach wskaźników.",
+      "ru": "Шкала цен теперь показывает последнее значение каждой линии индикатора в цвете этой линии — на графике и в панелях индикаторов.",
+      "zh": "价格刻度现在以指标线的颜色显示每条线的最新值，主图和指标窗格均适用。",
+      "zh-Hant": "價格刻度現在以指標線的顏色顯示每條線的最新值，主圖和指標窗格皆適用。"
+    }
+  }
+]

@@ -4,14 +4,16 @@
 use super::super::{KlineSecurityDataProvider, SeriesHold};
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market_core::{Kline, Timeframe, lock::lock};
-use degenview_pine::compiler::program::{ChartTheme, InputValue, SymbolInfo, VisualOutput};
+use degenview_pine::compiler::program::{
+    ChartTheme, CompiledProgram, InputValue, SymbolInfo, VisualOutput,
+};
 use degenview_pine::logs::LogBatch;
 use degenview_pine::runtime::execution::ExecutionController;
 use degenview_pine::syntax::token::{Diagnostic, Limits};
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::{
-    Arc, Mutex,
+    Arc, LazyLock, Mutex,
     atomic::{AtomicBool, Ordering},
     mpsc::{self, Receiver, Sender},
 };
@@ -20,23 +22,24 @@ use std::sync::{
 /// chart's symbol or timeframe recreates its workers, and recompiling the same source
 /// (lex/parse/check/rename) each time bought nothing. A library edit moves the
 /// revision and naturally misses; the cache is cleared whole past 32 entries.
-static PROGRAM_CACHE: std::sync::LazyLock<
-    Mutex<HashMap<(String, u64), Arc<degenview_pine::compiler::program::CompiledProgram>>>,
-> = std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+type ProgramCache = HashMap<(String, u64), Arc<CompiledProgram>>;
 
-fn cached_program(source: &str) -> degenview_pine::compiler::program::CompiledProgram {
+static PROGRAM_CACHE: LazyLock<Mutex<ProgramCache>> = LazyLock::new(Mutex::default);
+
+fn cached_program(source: &str) -> CompiledProgram {
     let key = (
         crate::store::scripts::hash_source(source),
         LibraryRegistry::revision(),
     );
-    let mut cache = lock(&PROGRAM_CACHE);
-    if let Some(program) = cache.get(&key) {
+    if let Some(program) = lock(&PROGRAM_CACHE).get(&key) {
         return (**program).clone();
     }
+    // Compiled with the cache unlocked, so one slow script holds up no other.
+    let program = degenview_pine::compiler::compile(source, Limits::default(), &LibraryRegistry);
+    let mut cache = lock(&PROGRAM_CACHE);
     if cache.len() >= 32 {
         cache.clear();
     }
-    let program = degenview_pine::compiler::compile(source, Limits::default(), &LibraryRegistry);
     cache.insert(key, Arc::new(program.clone()));
     program
 }
@@ -69,10 +72,9 @@ pub(super) struct WorkerConfig {
     pub(super) bar_seconds: Option<f64>,
     /// The timeframe the chart is set to.
     pub(super) timeframe: Option<Timeframe>,
-    /// How long after a bar closes its feed may still change it, as the alert runs get
-    /// (`settle_ms_of`): without it a late correction to a closed bar reads as new history
-    /// and the whole series is replayed.
-    pub(super) settle_ms: Option<i64>,
+    /// How long after a bar closes its feed may still change it: without it a late correction
+    /// to a closed bar reads as new history and the whole series is replayed.
+    pub(super) settle_delay_ms: Option<i64>,
     /// Keeps the `request.*` series the run reads.
     pub(super) series: SeriesHold,
 }
@@ -158,37 +160,39 @@ impl PineWorker {
                     (request, engine)
                 };
                 let mut engine = match engine {
-                    WorkerEngine::Uninitialized(config) => match ExecutionController::new_with_program(
-                        cached_program(&config.source),
-                        config.inputs,
-                        config.symbol,
-                        request.visible_range,
-                        Limits::default(),
-                        Some(Box::new(KlineSecurityDataProvider::holding(
-                            config.series.clone(),
-                        ))),
-                        Some(Arc::clone(&cancellation)),
-                    ) {
-                        Ok(controller) => {
-                            let controller = controller
-                                .with_theme(config.theme)
-                                .with_logs()
-                                .with_settle_delay(config.settle_ms);
-                            let controller = match config.timeframe {
-                                Some(timeframe) => controller.with_timeframe(timeframe),
-                                None => controller,
-                            };
-                            WorkerEngine::Ready(Box::new(match config.bar_seconds {
-                                Some(seconds) => controller.with_bar_seconds(seconds),
-                                None => controller,
-                            }))
+                    WorkerEngine::Uninitialized(config) => {
+                        match ExecutionController::new_with_program(
+                            cached_program(&config.source),
+                            config.inputs,
+                            config.symbol,
+                            request.visible_range,
+                            Limits::default(),
+                            Some(Box::new(KlineSecurityDataProvider::holding(
+                                config.series.clone(),
+                            ))),
+                            Some(Arc::clone(&cancellation)),
+                        ) {
+                            Ok(controller) => {
+                                let controller = controller
+                                    .with_theme(config.theme)
+                                    .with_logs()
+                                    .with_settle_delay(config.settle_delay_ms);
+                                let controller = match config.timeframe {
+                                    Some(timeframe) => controller.with_timeframe(timeframe),
+                                    None => controller,
+                                };
+                                WorkerEngine::Ready(Box::new(match config.bar_seconds {
+                                    Some(seconds) => controller.with_bar_seconds(seconds),
+                                    None => controller,
+                                }))
+                            }
+                            Err(error) => {
+                                // A script that does not compile reads nothing.
+                                config.series.settle();
+                                WorkerEngine::Failed(error)
+                            }
                         }
-                        Err(error) => {
-                            // A script that does not compile reads nothing.
-                            config.series.settle();
-                            WorkerEngine::Failed(error)
-                        }
-                    },
+                    }
                     engine => engine,
                 };
                 let result = match &mut engine {

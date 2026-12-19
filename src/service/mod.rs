@@ -202,8 +202,8 @@ pub fn fetch_candles(request: &CandleRequest<'_>) -> Result<Vec<Kline>, Provider
     let tail = |limit: u32| fetch(&CandleRequest::latest(symbol, timeframe, limit as usize));
     // What may be rewritten is never held: a formula made with the user's data, as the data
     // itself.
-    let policy = cache::policy(symbol.listing(), timeframe)
-        .filter(|_| !source.restates_history(symbol.as_str()));
+    let policy =
+        cache::policy(symbol.listing()).filter(|_| !source.restates_history(symbol.as_str()));
     match policy {
         Some(policy) => cache::fetch(symbol, timeframe, limit as u32, policy, tail),
         None => tail(limit as u32),
