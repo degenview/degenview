@@ -3,14 +3,17 @@
 //!
 //! The rules are TradingView's, seen on its chart on 2026-12-19: only the most important releases
 //! are marked; a market follows the economies of its currencies (`EURUSD`: the euro area and the
-//! US, `BTCUSD` and `XAUUSD`: the US, `BTCEUR`: the euro area, `ETHBTC`: none); shares and stock
-//! indices are offered none. The calendar panel's own rules are in [`week`].
+//! US, `BTCUSD` and `XAUUSD`: the US, `BTCEUR`: the euro area, `ETHBTC`: none). Shares and the
+//! cash indices exchanges publish (`SP:SPX`) are offered none; index CFDs, the dollar index and
+//! crypto market caps are offered them. The calendar panel's own rules are in [`week`].
 
 #[cfg(test)]
 mod tests;
 pub mod week;
 
 use degenview_market_core::DataSource;
+use degenview_market_core::market::emblem::{self, Mark};
+use degenview_market_core::market::grammar::biquote;
 use serde::{Deserialize, Serialize};
 
 /// One release or event of an economy.
@@ -125,12 +128,9 @@ impl EconomicEvent {
 pub fn offered(source: DataSource, symbol: &str) -> bool {
     !source.is_prediction_market()
         && !source.is_line_chart()
-        // An index CFD's script kind does not say index.
-        && !source.is_index(symbol)
-        && matches!(
-            source.syminfo_kind(symbol),
-            "crypto" | "forex" | "futures"
-        )
+        && (matches!(source.syminfo_kind(symbol), "crypto" | "forex" | "futures")
+            || source.crypto_cap(symbol).is_some()
+            || source.biquote_class(symbol) == Some(biquote::Class::Index))
 }
 
 /// The economies whose releases a chart of `symbol` marks, by the currencies it names; empty for
@@ -138,6 +138,9 @@ pub fn offered(source: DataSource, symbol: &str) -> bool {
 pub fn countries(source: DataSource, symbol: &str) -> Vec<&'static str> {
     if !offered(source, symbol) {
         return Vec::new();
+    }
+    if source.biquote_class(symbol) == Some(biquote::Class::Index) {
+        return index_economy(source, symbol).into_iter().collect();
     }
     let base = source.base_asset(symbol);
     let quote = source.price_currency(symbol);
@@ -151,6 +154,18 @@ pub fn countries(source: DataSource, symbol: &str) -> Vec<&'static str> {
         }
     }
     countries
+}
+
+/// The economy whose currency an index is in, for the indices whose id names none (biquote's
+/// `UK100`): the fallback to dollars would give every one of them the US.
+fn index_economy(source: DataSource, symbol: &str) -> Option<&'static str> {
+    let Some(Mark::Country(country)) = emblem::of(source, symbol)?.back else {
+        return None;
+    };
+    Some(match country {
+        "de" | "es" | "fr" | "nl" => "eu",
+        other => other,
+    })
 }
 
 /// The economy behind a currency, or a coin that stands for one.

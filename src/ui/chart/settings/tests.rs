@@ -74,7 +74,8 @@ fn the_events_page_is_offered_to_us_stocks_and_to_markets_of_currencies() {
     assert_eq!(Tab::for_market(DataSource::Alpaca, "AAPL"), &Tab::ALL);
     for (source, symbol, offered) in [
         (DataSource::Binance, "BTCUSDT", true),
-        (DataSource::Oanda, "SPX500_USD", false),
+        (DataSource::Oanda, "SPX500_USD", true),
+        (DataSource::CryptoCap, "TOTAL", true),
         (DataSource::Yahoo, "^GSPC", false),
         (DataSource::Polymarket, "1", false),
     ] {

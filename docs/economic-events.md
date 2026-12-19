@@ -5,12 +5,15 @@ prior figures. The behaviour follows TradingView's, measured on its chart on 202
 
 ## What is marked
 
-- Offered on crypto, forex and futures markets (`model::calendar::offered`). Shares and stock
-  indices are offered none, as on TradingView; neither are prediction markets, formulas or custom
-  series.
+- Offered on crypto, forex and futures markets, index CFDs (Oanda's and biquote's), the dollar
+  index and crypto market caps (`model::calendar::offered`). Shares and the cash indices exchanges
+  publish (`^GSPC`, VN-Index) are offered none, nor are prediction markets, formulas or custom
+  series. Measured on TradingView: `AAPL` and `SP:SPX` have no switch; `TVC:DXY`,
+  `OANDA:SPX500USD`, `OANDA:DE30EUR` and `CRYPTOCAP:TOTAL` have it.
 - A market follows the economies of the currencies it names (`model::calendar::countries`):
   `EURUSD` the euro area and the US, `BTCUSD` and `XAUUSD` the US, `BTCEUR` the euro area,
-  `ETHBTC` none. A stablecoin stands for its currency.
+  `ETHBTC` none. A stablecoin stands for its currency. An index follows its currency's economy
+  too (`DE30` the euro area, as TradingView's `DE30EUR`).
 - Only releases the provider rates `high`.
 - A release is placed by its instant, so it needs no bar clock. Past the newest bar of a market
   that shuts at weekends (`DataSource::bar_clock` is `None`), slots are counted on the forex week.
