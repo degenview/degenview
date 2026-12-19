@@ -106,10 +106,10 @@ pub trait SecurityDataProvider: Send {
         false
     }
 
-    /// Why the last ask for `symbol` got nothing, when it was not that the symbol has no data: its
+    /// Why the last ask for `key` got nothing, when it was not that the symbol has no data: its
     /// provider refused for asking too often, in words a person reads. Nothing unless said.
-    fn unserved_reason(&self, symbol: &str) -> Option<String> {
-        let _ = symbol;
+    fn unserved_reason(&self, key: &SecurityKey) -> Option<String> {
+        let _ = key;
         None
     }
 

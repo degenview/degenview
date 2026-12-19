@@ -110,6 +110,7 @@ impl Binance {
             .map(|index| first + index * page_ms)
             .take_while(|start| *start < end_ms)
             .collect();
+        let inherit = &self.http.inherit();
         let mut candles: Vec<Kline> = Vec::new();
         for batch in starts.chunks(PARALLEL) {
             let pages: Vec<Result<Vec<Kline>, ProviderError>> = std::thread::scope(|scope| {
@@ -118,6 +119,7 @@ impl Binance {
                     .map(|&from| {
                         let (interval, target) = (&interval, target);
                         scope.spawn(move || {
+                            inherit();
                             let to = (from + page_ms).min(end_ms) - 1;
                             let url = format!(
                                 "{}?symbol={}&interval={interval}&startTime={from}&endTime={to}&limit={PAGE}",
@@ -304,6 +306,11 @@ mod tests {
         ];
         expected.sort();
         assert_eq!(urls, expected);
+        assert_eq!(
+            rig.http.inherited(),
+            2,
+            "each page may wait if its asker may"
+        );
         assert_eq!(candles.len(), 1_500);
         assert_eq!(candles[0].open_time, first);
         assert_eq!(candles[1_499].open_time, end - MINUTE);

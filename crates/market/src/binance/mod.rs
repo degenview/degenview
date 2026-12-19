@@ -122,7 +122,11 @@ impl SymbolSearch for Binance {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Binance,
     caching: Caching::WhenFolded,
-    pace: None,
+    // The workers' lane; each request says its own host and weight.
+    pace: Some(Pace::Binance {
+        futures: false,
+        weight: 1,
+    }),
 };
 
 impl Venue for Binance {

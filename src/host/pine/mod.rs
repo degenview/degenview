@@ -20,6 +20,7 @@ use crate::service::keychain::api_keys;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::retry::while_transient;
+use degenview_market_core::lock::lock;
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
 use degenview_market_core::market::venue;
 use degenview_market_core::{Kline, Timeframe, VenueSymbol};
@@ -35,7 +36,7 @@ pub use security_cache::SeriesHold;
 use security_cache::{Reach, SeriesCache, is_finer};
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::{LazyLock, Mutex, PoisonError};
+use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 /// Fetches `request.security` series through the REST kline service, so a script can read a symbol
@@ -46,29 +47,32 @@ use std::time::Duration;
 pub struct KlineSecurityDataProvider {
     hold: SeriesHold,
     backs_off: bool,
-    /// Why the last ask of a symbol got nothing, by the symbol the script named: its provider
-    /// refused for asking too often.
-    unserved: Mutex<HashMap<String, String>>,
+    /// The series whose last ask got nothing because their provider refused for asking too often,
+    /// each with the refusal.
+    unserved: Mutex<HashMap<SecurityKey, ProviderError>>,
 }
 
 thread_local! {
     /// The refusal for asking too often that left the series being served on this thread without
-    /// candles, in words a person reads.
-    static REFUSED: RefCell<Option<String>> = const { RefCell::new(None) };
+    /// candles.
+    static REFUSED: RefCell<Option<ProviderError>> = const { RefCell::new(None) };
 }
 
-/// A request of a series' candles, asked again after a failure that may pass. A refusal for asking
-/// too often is kept for the script's error.
+/// `answer`, a refusal for asking too often in it kept for the script's error.
+fn noting_refusal(answer: Result<Vec<Kline>, ProviderError>) -> Result<Vec<Kline>, ProviderError> {
+    if let Err(error) = &answer
+        && error.is_rate_limited()
+    {
+        REFUSED.set(Some(error.clone()));
+    }
+    answer
+}
+
+/// A request of a series' candles, asked again after a failure that may pass.
 fn asking(
     operation: impl FnMut() -> Result<Vec<Kline>, ProviderError>,
 ) -> Result<Vec<Kline>, ProviderError> {
-    let result = while_transient(&INTRABAR_RETRY_DELAYS, operation);
-    if let Err(error) = &result
-        && error.is_rate_limited()
-    {
-        REFUSED.set(Some(crate::service::provider_message::message(error)));
-    }
-    result
+    noting_refusal(while_transient(&INTRABAR_RETRY_DELAYS, operation))
 }
 
 /// How long an intrabar fetch waits before asking again after a failure that may pass (a busy
@@ -103,17 +107,18 @@ impl KlineSecurityDataProvider {
         let refused = REFUSED
             .take()
             .or_else(|| served.is_none().then(|| refusal_now(key)).flatten());
-        let mut unserved = self.unserved.lock().unwrap_or_else(PoisonError::into_inner);
-        match (&served, refused) {
-            (None, Some(why)) => {
-                unserved.insert(key.symbol.clone(), why);
-            }
-            (Some(_), _) => {
-                unserved.remove(&key.symbol);
-            }
-            (None, None) => {}
-        }
+        self.note_unserved(key, refused.filter(|_| served.is_none()));
         served
+    }
+
+    /// Keeps why `key`'s last ask got nothing. `None`, it was served or failed for another reason,
+    /// forgets what an earlier ask met.
+    fn note_unserved(&self, key: &SecurityKey, refused: Option<ProviderError>) {
+        let mut unserved = lock(&self.unserved);
+        match refused {
+            Some(refusal) => unserved.insert(key.clone(), refusal),
+            None => unserved.remove(key),
+        };
     }
 
     /// The series `key` asks for, as far as the chart reaches: held from the last ask and extended,
@@ -427,15 +432,13 @@ fn newest_before(
             })
         },
         || {
-            asking(|| {
-                crate::service::fetch_candles(
-                    &degenview_market::venue::candles::CandleRequest::latest(
-                        venue_symbol,
-                        timeframe,
-                        count,
-                    ),
-                )
-            })
+            noting_refusal(crate::service::fetch_candles(
+                &degenview_market::venue::candles::CandleRequest::latest(
+                    venue_symbol,
+                    timeframe,
+                    count,
+                ),
+            ))
         },
     )
 }
@@ -501,25 +504,20 @@ impl SecurityDataProvider for KlineSecurityDataProvider {
         self.serve(key, Some(chart))
     }
 
-    fn unserved_reason(&self, symbol: &str) -> Option<String> {
-        self.unserved
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(symbol)
-            .cloned()
+    fn unserved_reason(&self, key: &SecurityKey) -> Option<String> {
+        // Worded when it is told: how long is left to wait is of that moment.
+        lock(&self.unserved)
+            .get(key)
+            .map(crate::service::provider_message::message)
     }
 }
 
-/// The refusal for asking too often that the host of `key`'s market is pausing this address for,
-/// in words a person reads.
-fn refusal_now(key: &SecurityKey) -> Option<String> {
+/// The refusal for asking too often that the host of `key`'s market is pausing this address for.
+fn refusal_now(key: &SecurityKey) -> Option<ProviderError> {
     let (plain, _) = ticker::split(&key.symbol);
-    let market = resolve_symbol(plain)?;
-    let listing = market.listing();
+    let listing = resolve_symbol(plain)?.listing();
     crate::service::rate_wait::pause_left(listing)?;
-    Some(crate::service::provider_message::message(
-        &ProviderError::new(listing, ErrorKind::RateLimited),
-    ))
+    Some(ProviderError::new(listing, ErrorKind::RateLimited))
 }
 
 /// Whether `key`'s candles are folded from finer ones of its venue.
@@ -705,20 +703,37 @@ mod tests {
         use degenview_market::error::{ErrorKind, ProviderError};
         let limited = ProviderError::new(DataSource::Bybit, ErrorKind::RateLimited);
         super::REFUSED.set(None);
-        let asked = std::cell::Cell::new(0);
-        let result = super::asking(|| {
-            asked.set(asked.get() + 1);
-            Err(limited.clone())
-        });
-        assert_eq!(result, Err(limited));
-        assert_eq!(asked.get(), 3);
         assert_eq!(
-            super::REFUSED.take().as_deref(),
+            super::noting_refusal(Err(limited.clone())),
+            Err(limited.clone())
+        );
+        assert_eq!(super::REFUSED.take(), Some(limited));
+        let unknown = ProviderError::new(DataSource::Bybit, ErrorKind::UnknownSymbol);
+        assert_eq!(super::noting_refusal(Err(unknown.clone())), Err(unknown));
+        assert_eq!(super::REFUSED.take(), None);
+    }
+
+    #[test]
+    fn a_refusal_is_told_for_its_own_series_until_that_one_is_asked_again() {
+        use super::{KlineSecurityDataProvider, SecurityDataProvider, SecurityKey, SeriesDepth};
+        use degenview_market::error::{ErrorKind, ProviderError};
+        let key = |interval| SecurityKey {
+            symbol: "NOSUCHVENUE:THING".to_owned(),
+            interval,
+            depth: SeriesDepth::Chart,
+        };
+        let provider = KlineSecurityDataProvider::default();
+        for interval in [60.0, 3_600.0] {
+            let limited = ProviderError::new(DataSource::Bybit, ErrorKind::RateLimited);
+            provider.note_unserved(&key(interval), Some(limited));
+        }
+        // Asked again, the hour's series fails for another reason: the symbol names no market.
+        assert_eq!(provider.candles(&key(3_600.0)), None);
+        assert_eq!(provider.unserved_reason(&key(3_600.0)), None);
+        assert_eq!(
+            provider.unserved_reason(&key(60.0)).as_deref(),
             Some("Rate limited by the provider")
         );
-        let unknown = ProviderError::new(DataSource::Bybit, ErrorKind::UnknownSymbol);
-        assert_eq!(super::asking(|| Err(unknown.clone())), Err(unknown));
-        assert_eq!(super::REFUSED.take(), None);
     }
 
     #[test]

@@ -77,7 +77,7 @@ impl SecurityDataProvider for WaitMeter {
         self.inner.point_in_time(symbol)
     }
 
-    fn unserved_reason(&self, symbol: &str) -> Option<String> {
-        self.inner.unserved_reason(symbol)
+    fn unserved_reason(&self, key: &SecurityKey) -> Option<String> {
+        self.inner.unserved_reason(key)
     }
 }

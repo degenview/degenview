@@ -729,7 +729,7 @@ impl Session {
                     if ignore_symbol {
                         return Ok(None);
                     }
-                    return Err(self.unserved_symbol(&symbol_name, range));
+                    return Err(self.unserved_series(&key, range));
                 }
             }
         } else {
@@ -936,17 +936,29 @@ impl Session {
             if name.is_empty() || self.security_data.is_none() {
                 "request.security only supports the chart's own symbol (syminfo.tickerid) here."
                     .to_owned()
-            } else if let Some(why) = self
-                .security_data
-                .as_ref()
-                .and_then(|data| data.unserved_reason(name))
-            {
-                format!("No data was loaded for symbol '{name}': {why}")
             } else {
                 unserved_symbol_message(name)
             },
             range,
         )
+    }
+
+    /// The error of a series its provider gave nothing for: why, where the provider says, else
+    /// that the symbol has no data.
+    fn unserved_series(&self, key: &SecurityKey, range: SourceRange) -> Diagnostic {
+        let reason = self
+            .security_data
+            .as_ref()
+            .and_then(|data| data.unserved_reason(key));
+        match reason {
+            Some(why) => Diagnostic::error(
+                "PINE4022",
+                DiagnosticCategory::Runtime,
+                format!("No data was loaded for symbol '{}': {why}", key.symbol),
+                range,
+            ),
+            None => self.unserved_symbol(&key.symbol, range),
+        }
     }
 
     fn security_interval(
@@ -2042,7 +2054,7 @@ mod tests {
             self.candles.get(key).cloned()
         }
 
-        fn unserved_reason(&self, _symbol: &str) -> Option<String> {
+        fn unserved_reason(&self, _key: &SecurityKey) -> Option<String> {
             self.refused.clone()
         }
     }

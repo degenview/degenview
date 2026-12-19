@@ -30,8 +30,8 @@ fn the_apps_lookup_cache_keeps_what_a_venue_puts_in_it() {
 }
 
 mod transport {
-    use super::super::http::{guarded, is_held, limiter, send, weight};
-    use crate::service::net::http::{self, MAX_BODY_BYTES};
+    use super::super::http::{HostTurn, is_held, limiter, send, weight};
+    use crate::service::net::http::{self, MAX_BODY_BYTES, Turn};
     use crate::service::net::rate_limit::{self, HostPause};
     use degenview_market::ports::http::{Error, Pace, Request, Retry};
     use std::cell::{Cell, RefCell};
@@ -56,18 +56,17 @@ mod transport {
             (weight(spot), weight(futures), weight(Pace::Kraken)),
             (2, 5, 1)
         );
-        // Every thread waits for Binance's budget: the pages of a backtest's history are asked
-        // from threads of their own.
-        assert!(is_held(futures, false));
+        // Only its own workers wait: a minute's sleep on any other would hold up other providers.
+        assert!(is_held(futures, true));
+        assert!(!is_held(futures, false));
     }
 
-    /// A host's pause on a clock the test moves; what `guarded` slept, and how often it sent.
+    /// A host's pause on a clock the test moves; what its turns slept, and how many were given.
     struct Paused {
         pause: HostPause,
         start: Instant,
         at: Cell<Duration>,
         slept: RefCell<Vec<Duration>>,
-        sent: Cell<usize>,
     }
 
     impl Paused {
@@ -77,94 +76,74 @@ mod transport {
                 start: Instant::now(),
                 at: Cell::new(Duration::ZERO),
                 slept: RefCell::new(Vec::new()),
-                sent: Cell::new(0),
             }
         }
 
-        fn ask(
-            &self,
-            answer: Result<String, Error>,
-            refusal_wait: Option<Duration>,
-        ) -> Result<String, Error> {
-            self.ask_after(answer, refusal_wait, || {})
-        }
-
-        /// As `ask`, with `budget` run as the wait for the host's budget.
-        fn ask_after(
-            &self,
-            answer: Result<String, Error>,
-            refusal_wait: Option<Duration>,
-            budget: impl FnOnce(),
-        ) -> Result<String, Error> {
-            guarded(
-                &self.pause,
-                || self.start + self.at.get(),
-                |wait| {
+        /// What `act` came to on one of the host's turns, with `budget` run as the wait for its
+        /// budget.
+        fn turn<T>(&self, budget: impl Fn(), act: impl FnOnce(&dyn Turn) -> T) -> T {
+            act(&HostTurn {
+                pause: &self.pause,
+                now: || self.start + self.at.get(),
+                sleep: |wait| {
                     self.slept.borrow_mut().push(wait);
                     self.at.set(self.at.get() + wait);
                 },
-                || refusal_wait,
                 budget,
-                || {
-                    self.sent.set(self.sent.get() + 1);
-                    answer
-                },
-            )
+            })
+        }
+
+        /// The status an attempt made now fails with without being sent; `None` when it goes.
+        fn denied(&self) -> Option<u16> {
+            status_of(self.turn(|| {}, |turn| turn.take()))
+        }
+
+        fn refuse(&self, status: u16, retry_after: Option<Duration>) {
+            self.turn(|| {}, |turn| turn.refused(status, retry_after));
+        }
+    }
+
+    fn status_of(turn: Result<(), http::Error>) -> Option<u16> {
+        match turn {
+            Ok(()) => None,
+            Err(http::Error::Status(status)) => Some(status),
+            Err(other) => panic!("{other:?}"),
         }
     }
 
     #[test]
     fn a_refusal_pauses_every_request_to_the_host_for_as_long_as_it_asked() {
         let host = Paused::new();
-        assert_eq!(
-            host.ask(Err(Error::Status(429)), Some(30 * SECOND)),
-            Err(Error::Status(429))
-        );
-        assert_eq!(host.sent.get(), 1);
-        // Paused: told the refusal without asking the host again.
+        assert_eq!(host.denied(), None);
+        host.refuse(429, Some(30 * SECOND));
         host.at.set(10 * SECOND);
-        assert_eq!(host.ask(Ok("ok".to_owned()), None), Err(Error::Status(429)));
-        assert_eq!(host.sent.get(), 1, "not sent while the host asked to wait");
+        assert_eq!(host.denied(), Some(429));
         // Near its end the request waits out the rest and goes.
         host.at.set(27 * SECOND);
-        assert_eq!(host.ask(Ok("ok".to_owned()), None), Ok("ok".to_owned()));
+        assert_eq!(host.denied(), None);
         assert_eq!(*host.slept.borrow(), [3 * SECOND]);
-        assert_eq!(host.sent.get(), 2);
     }
 
     #[test]
     fn a_request_that_waited_for_the_budget_while_the_host_refused_another_is_not_sent() {
         let host = Paused::new();
-        let result = host.ask_after(Ok("ok".to_owned()), None, || {
-            // Meanwhile another thread's request was banned.
-            host.pause.refused(host.start, 418, 120 * SECOND);
-        });
-        assert_eq!(result, Err(Error::Status(418)));
-        assert_eq!(host.sent.get(), 0);
-    }
-
-    #[test]
-    fn a_ban_without_a_wait_pauses_the_host_for_two_minutes() {
-        let host = Paused::new();
+        let banned_meanwhile = || host.pause.refused(host.start, 418, 120 * SECOND);
         assert_eq!(
-            host.ask(Err(Error::Status(418)), None),
-            Err(Error::Status(418))
+            status_of(host.turn(banned_meanwhile, |turn| turn.take())),
+            Some(418)
         );
-        host.at.set(110 * SECOND);
-        assert_eq!(host.ask(Ok("ok".to_owned()), None), Err(Error::Status(418)));
-        host.at.set(121 * SECOND);
-        assert_eq!(host.ask(Ok("ok".to_owned()), None), Ok("ok".to_owned()));
-        assert_eq!(host.sent.get(), 2);
     }
 
     #[test]
-    fn any_other_failure_leaves_the_host_unpaused() {
-        let host = Paused::new();
-        for status in [400, 403, 500, 503] {
-            let _ = host.ask(Err(Error::Status(status)), Some(60 * SECOND));
+    fn a_refusal_without_a_wait_pauses_the_host_for_a_minute_and_a_ban_for_two() {
+        for (status, lasts) in [(429, 60), (418, 120)] {
+            let host = Paused::new();
+            host.refuse(status, None);
+            host.at.set(Duration::from_secs(lasts - 10));
+            assert_eq!(host.denied(), Some(status));
+            host.at.set(Duration::from_secs(lasts + 1));
+            assert_eq!(host.denied(), None);
         }
-        assert_eq!(host.pause.left(host.start), None);
-        assert_eq!(host.ask(Ok("ok".to_owned()), None), Ok("ok".to_owned()));
     }
 
     #[test]

@@ -38,13 +38,15 @@ impl RateLimiter {
         }
     }
 
-    /// Counts a call made now without waiting for room: one that must not be held up still takes
-    /// its share from those that wait.
-    pub fn count(&self) {
+    /// Counts a call made now, `weight` times, without waiting for room: one that must not be held
+    /// up still takes its share from those that wait.
+    pub fn count(&self, weight: usize) {
         let now = Instant::now();
         let mut slots = lock(&self.slots);
         self.forget(&mut slots, now);
-        insert(&mut slots, now);
+        for _ in 0..weight {
+            insert(&mut slots, now);
+        }
     }
 
     /// The slot of a call asked for at `now`, taken.
@@ -180,7 +182,8 @@ pub fn alpaca() -> &'static RateLimiter {
 }
 
 /// Binance's spot API lets an address spend 6,000 of request weight a minute (a klines request of
-/// any length weighs 2); this leaves a fifth to the live feeds' REST calls and another process.
+/// any length weighs 2); this leaves a fifth to the requests that are counted and not held, and to
+/// another process.
 pub fn binance(futures: bool) -> &'static RateLimiter {
     if futures {
         // USDⓈ-M futures: 2,400 a minute (a klines request of 1,000 candles weighs 5).
@@ -271,8 +274,7 @@ mod tests {
     #[test]
     fn a_counted_call_takes_room_from_those_that_wait() {
         let limiter = RateLimiter::budget(2, 60 * SECOND);
-        limiter.count();
-        limiter.count();
+        limiter.count(2);
         let now = Instant::now();
         assert!(limiter.reserve(now) > now + 59 * SECOND);
     }

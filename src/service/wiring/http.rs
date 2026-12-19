@@ -1,4 +1,4 @@
-use crate::service::net::http::{self, MAX_BODY_BYTES};
+use crate::service::net::http::{self, AnyTurn, MAX_BODY_BYTES, Turn};
 use crate::service::net::rate_limit::{self, HostPause, RateLimiter};
 use crate::service::work_queue;
 use degenview_market::ports::http::{Answer, Error, Http, Pace, Request, Retry};
@@ -10,17 +10,27 @@ pub struct NetHttp;
 
 impl Http for NetHttp {
     fn get(&self, request: &Request<'_>) -> Result<String, Error> {
-        match request.pace {
-            Some(pace @ Pace::Binance { futures, .. }) => guarded(
-                rate_limit::binance_pause(futures),
-                Instant::now,
-                std::thread::sleep,
-                http::take_refusal_wait,
-                || wait(pace),
-                || send(request, |_| {}, http::get_text_with_limit),
-            ),
-            _ => send(request, wait, http::get_text_with_limit),
-        }
+        let turn: &dyn Turn = match request.pace {
+            Some(pace @ Pace::Binance { futures, .. }) => &HostTurn {
+                pause: rate_limit::binance_pause(futures),
+                now: Instant::now,
+                sleep: std::thread::sleep,
+                budget: move || wait(pace),
+            },
+            _ => &AnyTurn,
+        };
+        send(
+            request,
+            |pace| {
+                // Binance's is waited for by each attempt, not once for them all.
+                if !matches!(pace, Pace::Binance { .. }) {
+                    wait(pace);
+                }
+            },
+            |url, headers, retry, limit| {
+                http::get_text_with_limit(url, headers, retry, limit, turn)
+            },
+        )
     }
 
     fn get_raw(&self, request: &Request<'_>) -> Result<Answer, Error> {
@@ -49,6 +59,10 @@ impl Http for NetHttp {
         .map(answer)
         .map_err(Error::from)
     }
+
+    fn inherit(&self) -> Box<dyn Fn() + Send + Sync> {
+        Box::new(work_queue::pass_on_budget_leave())
+    }
 }
 
 fn answer(raw: http::Raw) -> Answer {
@@ -64,7 +78,7 @@ pub(super) fn wait(pace: Pace) {
     if is_held(pace, work_queue::may_wait_for_budget()) {
         limiter(pace).wait_for_slots(weight(pace));
     } else {
-        limiter(pace).count();
+        limiter(pace).count(weight(pace));
     }
 }
 
@@ -77,8 +91,7 @@ pub(super) fn weight(pace: Pace) -> usize {
 }
 
 /// The longest a request waits here for a host's pause to end; one that is paused longer is not
-/// sent, and fails as the host's refusal did. A worker is not held for minutes, and the caller that
-/// can wait (a backtest's loading) does so itself.
+/// sent, and fails as the host's refusal did, so no worker is held for minutes.
 const MOST_PAUSE_WAIT: Duration = Duration::from_secs(5);
 
 /// How long a host that refused this address and said nothing of how long is left alone: Binance
@@ -91,36 +104,41 @@ fn default_pause(status: u16) -> Duration {
     }
 }
 
-/// `send`, after the wait for its turn on the host's `budget`, kept to the host's `pause`: not sent
-/// while the host has asked this address to wait (beyond a short wait here), looked at before and
-/// after the wait for the budget, which can be long; and a refusal for asking too often (HTTP 418 or
-/// 429) pauses every request to the host for as long as it asked (`refusal_wait`, its
-/// `Retry-After`).
-pub(super) fn guarded(
-    pause: &HostPause,
-    now: impl Fn() -> Instant,
-    sleep: impl Fn(Duration),
-    refusal_wait: impl FnOnce() -> Option<Duration>,
-    budget: impl FnOnce(),
-    send: impl FnOnce() -> Result<String, Error>,
-) -> Result<String, Error> {
-    let kept = || match pause.left(now()) {
-        Some((left, status)) if left > MOST_PAUSE_WAIT => Err(Error::Status(status)),
-        Some((left, _)) => {
-            sleep(left);
-            Ok(())
+/// The turns of a host that charges a `budget` and, once it has refused this address for asking too
+/// often (HTTP 418 or 429), is not asked by anyone for as long as it said (`pause`).
+pub(super) struct HostTurn<'a, N, S, B> {
+    pub(super) pause: &'a HostPause,
+    pub(super) now: N,
+    pub(super) sleep: S,
+    pub(super) budget: B,
+}
+
+impl<N: Fn() -> Instant, S: Fn(Duration), B: Fn()> HostTurn<'_, N, S, B> {
+    /// Waits out the end of a pause, or fails as the refusal that began it did.
+    fn heed_pause(&self) -> Result<(), http::Error> {
+        match self.pause.left((self.now)()) {
+            Some((left, status)) if left > MOST_PAUSE_WAIT => Err(http::Error::Status(status)),
+            Some((left, _)) => {
+                (self.sleep)(left);
+                Ok(())
+            }
+            None => Ok(()),
         }
-        None => Ok(()),
-    };
-    kept()?;
-    budget();
-    kept()?;
-    let result = send();
-    if let Err(Error::Status(status @ (418 | 429))) = result {
-        let wait = refusal_wait().unwrap_or_else(|| default_pause(status));
-        pause.refused(now(), status, wait);
     }
-    result
+}
+
+impl<N: Fn() -> Instant, S: Fn(Duration), B: Fn()> Turn for HostTurn<'_, N, S, B> {
+    /// The pause is looked at before and after the wait for the budget, which can be long.
+    fn take(&self) -> Result<(), http::Error> {
+        self.heed_pause()?;
+        (self.budget)();
+        self.heed_pause()
+    }
+
+    fn refused(&self, status: u16, retry_after: Option<Duration>) {
+        let wait = retry_after.unwrap_or_else(|| default_pause(status));
+        self.pause.refused((self.now)(), status, wait);
+    }
 }
 
 /// Whether a request on `pace` waits for its turn, asked on a thread that `may_wait` for a budget
@@ -128,6 +146,7 @@ pub(super) fn guarded(
 pub(super) fn is_held(pace: Pace, may_wait: bool) -> bool {
     match pace {
         Pace::Alpaca { waits } => waits && may_wait,
+        Pace::Binance { .. } => may_wait,
         _ => true,
     }
 }
