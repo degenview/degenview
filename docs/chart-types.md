@@ -143,8 +143,9 @@ and the drawing tools' ghost and bars-pattern candles. `series::snap_candle` (co
 
 Builders live in `crates/bars/src/synthetic/` and are pure and deterministic. They read the candles oldest
 first and return bars with their own indexing; one candle can make several bars or none. Each bar
-records the source candles it came from (`first_source`..`last_source`), the open time of the first
-and close time of the last, whether it is confirmed, and its shape (`Ohlc`, `Kagi`, `Column`).
+records the source candles it came from (`first_source`..`last_source`), the time it is dated by
+(see *Bar times*) and the close time of the last, whether it is confirmed, and its shape (`Ohlc`,
+`Kagi`, `Column`).
 The prefix property holds for every builder and is tested: a prefix of the candles gives a prefix
 of the bars, which is what makes replay safe and realtime updates well-defined.
 
@@ -178,8 +179,11 @@ that can still grow (the last Kagi segment, the last P&F column, a Range bar sho
 The renderer fades unconfirmed bars; scripts see the last one as the realtime bar (its close time
 is `UNCONFIRMED_CLOSE_TIME`). Unconfirmed bars are never persisted; they are rebuilt from candles.
 
-Bar times: a script needs strictly increasing times, but several bricks can come from one candle.
-Each bar's time is the open of the first candle that fed it, and a bar whose time would not
+Bar times follow TradingView (checked on AAPL daily bars, 2026-12-19). A Renko brick or Line Break
+line exists only once complete and is dated by the candle that completes it. A bar that is shown
+while it grows (Kagi segment, Point & Figure column) is dated by the candle that starts it; Range
+bars follow the same rule, which was not verified against TradingView. A script needs strictly
+increasing times, but several bricks can come from one candle, so a bar whose time would not
 increase is nudged one millisecond. That stays inside the candle's own interval and is only an
 ordering key; the true source candles are in the bar's source range. A script's
 `timeframe.in_seconds()` is the market candles' length (`ExecutionController::with_bar_seconds`),

@@ -107,8 +107,9 @@ opacity. Every row writes straight into the chart, which repaints at once.
   only when the chart has a pane; with none, the row says so. The line is also the handle that
   resizes the pane below it (see Panes).
 - **Crosshair.** Colour, opacity, thickness (1–4 pt) and style. The vertical line runs through the
-  price chart and on through every pane; the horizontal line and price tag belong to the chart
-  under the pointer. It is drawn above the series, the scripts and the drawings. Restyling does
+  price chart and on through every pane; the horizontal line and price tag are drawn on every chart
+  of a grid at the shared price on its own scale (a value in a script pane belongs to the chart
+  under the pointer). It is drawn above the series, the scripts and the drawings. Restyling does
   not move it. (The crosshair's vertical line stands in the middle of the bar slot under the pointer; only its horizontal line follows the pointer freely.)
 - **Status line.** The switches live on their own page: Chart values, Bar change values, and the
   legend's titles, inputs and values (see [Indicator legend](indicator-legend.md)).

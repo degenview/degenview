@@ -994,42 +994,36 @@ impl ChartCard {
                 .map(|(_, output)| &***output)
                 .collect(),
         };
-        let hovered_slot = decor
-            .crosshair
-            .and_then(|crosshair| {
-                let slots = view.geometry(plot, bars.len()).slots();
-                self.crosshair_column(
-                    crosshair,
-                    decor.chart_id,
-                    (data.symbol, data.source),
-                    plot,
-                    slots,
-                    bars,
-                )
-                .map(|x| (crosshair, x))
-            })
-            .and_then(|(crosshair, x)| {
-                self.draw_crosshair(
-                    painter,
-                    plot,
-                    rect,
-                    &layout.pane_rects,
-                    &layout.pane_outputs,
-                    view.visible,
-                    crosshair,
-                    decor.chart_id,
-                    x,
-                    scale,
-                    shown,
-                    slot_width,
-                    &slots,
-                    view.start,
-                    style,
-                    main_visible,
-                    &info,
-                )
-                .map(|index| (crosshair, index))
-            });
+        let hovered_slot = decor.crosshair.and_then(|crosshair| {
+            let column = self.crosshair_column(
+                crosshair,
+                decor.chart_id,
+                (data.symbol, data.source),
+                plot,
+                view.geometry(plot, bars.len()).slots(),
+                bars,
+            );
+            self.draw_crosshair(
+                painter,
+                plot,
+                rect,
+                &layout.pane_rects,
+                &layout.pane_outputs,
+                view.visible,
+                crosshair,
+                decor.chart_id,
+                column,
+                scale,
+                shown,
+                slot_width,
+                &slots,
+                view.start,
+                style,
+                main_visible,
+                &info,
+            )
+            .map(|index| (crosshair, index))
+        });
 
         // The line says the volume only while no legend row does.
         let volume_listed = !legend.collapsed

@@ -59,7 +59,10 @@ pub struct SyntheticBar {
     pub first_source: usize,
     /// Index of the last source candle that contributed (or the one that completed the bar).
     pub last_source: usize,
-    /// Open time of the first contributing candle.
+    /// The open time of the candle that dates the bar, as TradingView dates it: a Renko brick or
+    /// Line Break line, which exists only once complete, takes the candle that completes it; a
+    /// bar that is shown while it grows (Kagi, Point & Figure, Range, Heikin Ashi) takes the
+    /// candle that starts it.
     pub open_time: i64,
     /// Close time of the last contributing candle; the unconfirmed marker for a bar that can
     /// still change.

@@ -107,7 +107,7 @@ pub(super) fn build(
                     volume: formed.volume,
                     first_source: formed.first_source,
                     last_source: index,
-                    open_time: source[formed.first_source].open_time,
+                    open_time: candle.open_time,
                     close_time: candle.close_time,
                     confirmed: forming != Some(index),
                     shape: BarShape::Ohlc,
@@ -172,6 +172,20 @@ mod tests {
     fn one_candle_can_run_several_bricks_and_a_quiet_one_none() {
         let bricks = run(&[10.0, 10.2, 13.5, 13.6], 1.0);
         assert_eq!(bricks, vec![(10.0, 11.0), (11.0, 12.0), (12.0, 13.0)]);
+    }
+
+    /// A brick exists only once a candle completes it, so it carries that candle's time, as on
+    /// TradingView; `first_source` still says where the price it covers began.
+    #[test]
+    fn a_brick_is_dated_by_the_candle_that_completes_it() {
+        let source = closes(&[10.0, 10.2, 13.5, 13.6, 14.0]);
+        let bars = build(&source, 1.0, ConstructionSource::Close, false, None);
+        assert_eq!(
+            bars.iter()
+                .map(|bar| (bar.open_time / STEP, bar.first_source))
+                .collect::<Vec<_>>(),
+            vec![(2, 0), (2, 2), (2, 2), (4, 2)]
+        );
     }
 
     #[test]

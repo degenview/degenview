@@ -8,7 +8,7 @@ use super::*;
 use crate::i18n::tr;
 use crate::model::MagnetMode;
 use crate::model::chart::session_choice;
-use crate::model::chart::sync::TimeAxis;
+use crate::model::chart::sync::BarPeriod;
 use crate::service::provider_message;
 use crate::ui::chart::time_tag;
 use crate::ui::kit::{click, loading};
@@ -483,14 +483,14 @@ impl ChartCard {
 /// Where the pointer is on the chart, for the workspace's crosshair and the other charts'. The
 /// price plot and the script panes under it share the time axis, so either gives a column; each
 /// gives a level on its own scale. The time shared is the period of the bar under the pointer.
-/// `time` is the chart's time scale, given only when its slots are time (see [`ChartCard::takes_part_in_sync`]): the other charts find the pointer's column by it.
+/// `period_at` names the time of a slot (see [`ChartCard::shared_period`]): the other charts find the pointer's column by it.
 pub(super) fn report_hover(
     pointer: &mut ChartPointer,
     response: &Response,
     layout: &FrameLayout,
     view: &View,
     projection: &Projection,
-    time: Option<TimeAxis>,
+    period_at: &dyn Fn(f64) -> Option<BarPeriod>,
 ) {
     let Some(position) = response.hover_pos() else {
         return;
@@ -506,12 +506,10 @@ pub(super) fn report_hover(
         return;
     }
     pointer.hover_x_fraction = Some(((position.x - plot.left()) / plot.width()) as f64);
-    pointer.hover_time = time.and_then(|axis| {
-        let slots = view.geometry(plot, axis.len()).slots();
-        // The slot the column stands on, which at an edge of the plot is not always the pointer's.
-        let column = slots.middle_under(position.x, (plot.left(), plot.right()));
-        axis.bar_period(slots.at(column))
-    });
+    let slots = view.geometry(plot, layout.bars.len()).slots();
+    // The slot the column stands on, which at an edge of the plot is not always the pointer's.
+    let column = slots.middle_under(position.x, (plot.left(), plot.right()));
+    pointer.hover_time = period_at(slots.at(column));
     if on_plot {
         pointer.hover_level = Some(HoverLevel::Price(view.scale.price(position.y)));
         pointer.hover_anchor = Some(projection.bar_anchor(position, MagnetMode::Off).0);
@@ -838,10 +836,14 @@ impl ChartCard {
             );
         }
         self.paint_markers(&painter, &layout, &view, &projection);
-        let time = self
-            .takes_part_in_sync(source)
-            .then(|| self.sync_axis((symbol, source), bars));
-        body::report_hover(&mut pointer, &response, &layout, &view, &projection, time);
+        body::report_hover(
+            &mut pointer,
+            &response,
+            &layout,
+            &view,
+            &projection,
+            &|at| self.shared_period((symbol, source), bars, at),
+        );
 
         pointer.clicked = response.clicked() && !self.marker_claims_drag();
         pointer
