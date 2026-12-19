@@ -76,7 +76,8 @@ fn the_events_page_is_offered_to_us_stocks_and_to_markets_of_currencies() {
         (DataSource::Binance, "BTCUSDT", true),
         (DataSource::Oanda, "SPX500_USD", true),
         (DataSource::CryptoCap, "TOTAL", true),
-        (DataSource::Yahoo, "^GSPC", false),
+        (DataSource::Yahoo, "^GSPC", true),
+        (DataSource::Deriv, "R_75", false),
         (DataSource::Polymarket, "1", false),
     ] {
         let tabs = Tab::for_market(source, symbol);

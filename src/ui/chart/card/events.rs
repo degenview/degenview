@@ -8,7 +8,7 @@ use super::view::View;
 use crate::clock::now_ms;
 use crate::i18n::tr;
 use crate::model::Tool;
-use crate::model::calendar::EconomicEvent;
+use crate::model::calendar::{self, EconomicEvent, Offer};
 use crate::model::chart::events::{self, EventKind, EventMarkers, Marker, MarkerKey};
 use crate::service::image::icon;
 use crate::ui::calendar::release_popover;
@@ -227,7 +227,10 @@ impl ChartCard {
         let releases = events::releases(
             self.known_releases(),
             &self.release_countries,
-            self.appearance.canvas.events,
+            self.appearance
+                .canvas
+                .events
+                .resolved(calendar::offered(data.source, data.symbol)),
             self.now(data),
         );
         let positioned = events::events(
@@ -458,6 +461,7 @@ pub(super) fn pointer(
     today: Day,
     pinned: Option<MarkerKey>,
     shown: EventMarkers,
+    offer: Option<Offer>,
     enabled: bool,
 ) -> PointerOutcome {
     let mut outcome = PointerOutcome::default();
@@ -485,7 +489,14 @@ pub(super) fn pointer(
         } else if pinned == Some(key) {
             outcome.pinned = Some(key);
         }
-        marker_menu(ui, &response, placed.marker.kind, shown, &mut outcome);
+        marker_menu(
+            ui,
+            &response,
+            placed.marker.kind,
+            shown,
+            offer,
+            &mut outcome,
+        );
     }
     let open = outcome.pinned.and_then(|key| {
         markers
@@ -571,6 +582,7 @@ fn marker_menu(
     response: &egui::Response,
     kind: EventKind,
     shown: EventMarkers,
+    offer: Option<Offer>,
     outcome: &mut PointerOutcome,
 ) {
     if kind == EventKind::Economic {
@@ -583,10 +595,11 @@ fn marker_menu(
                 ui.close();
             }
             if kit::menu_item(ui, Icon::EyeSlash, hide, true, false) {
-                outcome.shown = Some(EventMarkers {
-                    economic: false,
-                    ..shown
-                });
+                let mut hidden = shown;
+                if let Some(offer) = offer {
+                    *hidden.economic_switch(offer) = false;
+                }
+                outcome.shown = Some(hidden);
                 outcome.pinned = None;
                 ui.close();
             }
