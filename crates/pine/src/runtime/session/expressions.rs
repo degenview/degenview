@@ -385,6 +385,11 @@ impl Session {
     fn symbol_value(&self, name: &str) -> Option<RuntimeValue> {
         match name {
             "syminfo.mintick" => Some(RuntimeValue::Float(self.mintick)),
+            "syminfo.mincontract" => Some(
+                self.symbol
+                    .min_contract
+                    .map_or(RuntimeValue::Na, RuntimeValue::Float),
+            ),
             // The currency the results are in: the strategy's own, else the symbol's.
             "strategy.account_currency" => Some(RuntimeValue::String(
                 self.working

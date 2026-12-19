@@ -77,6 +77,7 @@ pub const VARIABLES: &[&str] = &[
     "syminfo.basecurrency",
     "syminfo.mintick",
     "syminfo.pointvalue",
+    "syminfo.mincontract",
     "chart.fg_color",
     "chart.bg_color",
     "barstate.isfirst",
@@ -129,7 +130,6 @@ pub const VARIABLES: &[&str] = &[
     "ta.wvad",
     "ta.vwap",
     // Pine variables DegenView cannot supply (reading one gives `na`, with a warning).
-    "syminfo.mincontract",
     "syminfo.description",
     "syminfo.volumetype",
 ];
@@ -303,7 +303,6 @@ pub const RESERVED_CONSTANTS: &[&str] = &[
 
 /// Pine variables this release does not implement (they evaluate to `na`).
 pub const UNIMPLEMENTED_VARIABLES: &[&str] = &[
-    "syminfo.mincontract",
     "syminfo.description",
     "syminfo.volumetype",
     "syminfo.isin",
@@ -327,7 +326,6 @@ pub const UNIMPLEMENTED_VARIABLES: &[&str] = &[
     "syminfo.recommendations_sell",
     "syminfo.recommendations_sell_strong",
     "syminfo.recommendations_total",
-    "strategy.margin_liquidation_price",
     "dividends.future_amount",
     "dividends.future_ex_date",
     "dividends.future_pay_date",

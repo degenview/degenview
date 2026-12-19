@@ -380,7 +380,10 @@ fn statistic(name: &str, broker: &Broker, close: f64) -> Option<RuntimeValue> {
         ),
         // Every closed trade is kept, so the oldest is trade 0.
         "strategy.closedtrades.first_index" => RuntimeValue::Int(0),
-        // What the open trades put in; there is no margin, so none of it is borrowed.
+        "strategy.margin_liquidation_price" => broker
+            .margin_liquidation_price()
+            .map_or(RuntimeValue::Na, RuntimeValue::Float),
+        // What the open trades put in: their whole value, whatever share of it margin asks for.
         "strategy.opentrades.capital_held" => RuntimeValue::Float(
             broker
                 .open_trades
@@ -473,6 +476,7 @@ fn order(kind: OrderKind, id: String) -> Order {
         comment_profit: None,
         comment_loss: None,
         oca: None,
+        signal_price: None,
     }
 }
 

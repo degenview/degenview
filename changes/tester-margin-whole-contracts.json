@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 7,
+    "text": {
+      "en": "The Strategy Tester now trades as TradingView does: whole shares and contracts, no entry the account can't afford, and margin calls. margin_long and margin_short work, so results of existing strategies can change.",
+      "de": "Der Strategietester handelt jetzt wie TradingView: ganze Aktien und Kontrakte, kein Einstieg, den das Konto nicht tragen kann, und Margin Calls. margin_long und margin_short wirken, daher können sich Ergebnisse bestehender Strategien ändern.",
+      "es": "El Probador de estrategias opera ahora como TradingView: acciones y contratos enteros, ninguna entrada que la cuenta no pueda pagar y llamadas de margen. margin_long y margin_short funcionan, así que los resultados de estrategias existentes pueden cambiar.",
+      "hi": "स्ट्रैटेजी टेस्टर अब TradingView की तरह ट्रेड करता है: पूरे शेयर और कॉन्ट्रैक्ट, ऐसी कोई एंट्री नहीं जिसे खाता वहन न कर सके, और मार्जिन कॉल। margin_long और margin_short काम करते हैं, इसलिए मौजूदा स्ट्रैटेजी के नतीजे बदल सकते हैं।",
+      "pl": "Tester strategii handluje teraz tak jak TradingView: całe akcje i kontrakty, żadnego wejścia, na które konta nie stać, oraz wezwania do uzupełnienia depozytu. margin_long i margin_short działają, więc wyniki istniejących strategii mogą się zmienić.",
+      "ru": "Тестер стратегий теперь торгует как TradingView: целые акции и контракты, никаких входов, на которые не хватает средств, и маржин-коллы. margin_long и margin_short работают, поэтому результаты существующих стратегий могут измениться.",
+      "zh": "策略测试器现在按 TradingView 的方式交易：整股和整手合约，账户负担不起的入场不会成交，并会触发追加保证金强平。margin_long 和 margin_short 已生效，因此现有策略的结果可能会改变。",
+      "zh-Hant": "策略測試器現在按 TradingView 的方式交易：整股和整口合約，帳戶負擔不起的進場不會成交，並會觸發追繳保證金平倉。margin_long 和 margin_short 已生效，因此現有策略的結果可能會改變。"
+    }
+  }
+]
