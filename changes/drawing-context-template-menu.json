@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Right-clicking a drawing now offers a Template submenu to apply any saved template for that tool or reset to its default style.",
+      "de": "Das Rechtsklick-Menü einer Zeichnung bietet jetzt ein Vorlagen-Untermenü, um gespeicherte Vorlagen für dieses Werkzeug anzuwenden oder den Standardstil wiederherzustellen.",
+      "es": "Hacer clic derecho en un dibujo ahora ofrece un submenú de Plantilla para aplicar cualquier plantilla guardada de esa herramienta o restablecer su estilo predeterminado.",
+      "hi": "किसी ड्रॉइंग पर राइट-क्लिक करने पर अब उस टूल के सहेजे गए टेम्पलेट लागू करने या उसकी डिफ़ॉल्ट शैली पर रीसेट करने के लिए एक टेम्पलेट सबमेनू मिलता है।",
+      "pl": "Kliknięcie rysunku prawym przyciskiem myszy wyświetla teraz podmenu Szablon, pozwalające zastosować zapisany szablon dla tego narzędzia lub przywrócić styl domyślny.",
+      "ru": "В контекстном меню графического инструмента теперь есть подменю «Шаблон» для применения сохранённых шаблонов этого инструмента или сброса к стилю по умолчанию.",
+      "zh": "右键点击绘图现在会显示“模板”子菜单，可应用该工具已保存的任意模板或重置为默认样式。"
+    }
+  }
+]
