@@ -632,6 +632,8 @@ fn notice_line(ui: &mut Ui, notice: &Notice) {
                         kit::REGULAR,
                         theme::text_primary(),
                     ))
+                    // Beside the icon, where a label does not wrap unless told to.
+                    .wrap()
                     .selectable(true),
                 );
             });

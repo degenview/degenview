@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 3,
+    "text": {
+      "en": "Long messages from Doji, such as why a provider refused a request, now wrap instead of being cut off at the panel's edge.",
+      "de": "Lange Meldungen von Doji, etwa warum ein Anbieter eine Anfrage abgelehnt hat, werden jetzt umgebrochen, statt am Rand des Bereichs abgeschnitten zu werden.",
+      "es": "Los mensajes largos de Doji, como el motivo por el que un proveedor rechazó una solicitud, ahora se ajustan en varias líneas en lugar de cortarse en el borde del panel.",
+      "hi": "Doji के लंबे संदेश, जैसे किसी प्रदाता ने अनुरोध क्यों अस्वीकार किया, अब पैनल के किनारे पर कटने के बजाय अगली पंक्ति में चले जाते हैं।",
+      "pl": "Długie komunikaty Doji, na przykład dlaczego dostawca odrzucił żądanie, są teraz zawijane zamiast obcinane na krawędzi panelu.",
+      "ru": "Длинные сообщения Doji, например о том, почему провайдер отклонил запрос, теперь переносятся по строкам, а не обрезаются у края панели.",
+      "zh": "Doji 的长消息（例如服务商拒绝请求的原因）现在会自动换行，不再在面板边缘被截断。",
+      "zh-Hant": "Doji 的長訊息（例如服務商拒絕請求的原因）現在會自動換行，不再在面板邊緣被截斷。"
+    }
+  }
+]
