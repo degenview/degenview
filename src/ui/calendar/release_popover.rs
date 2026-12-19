@@ -83,7 +83,7 @@ fn entry(ui: &mut Ui, known: Known, release: &EconomicEvent) {
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         flag(ui, known.countries, &release.country);
-        ui.add_space(2.0);
+        ui.add_space(6.0);
         ui.add(
             egui::Label::new(kit::text(
                 release.name.as_str(),
