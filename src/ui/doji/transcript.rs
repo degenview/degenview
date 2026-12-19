@@ -110,7 +110,7 @@ pub(super) fn pinned(
     if !needed {
         return;
     }
-    egui::Panel::bottom(Id::unique("doji-pinned"))
+    egui::Panel::bottom(ui.scope_id().with("doji-pinned"))
         .frame(egui::Frame::NONE)
         .show_separator_line(false)
         .resizable(false)
@@ -164,7 +164,11 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
                                 Item::User(text) => user_message(ui, text),
                                 Item::Attached(files) => attached_files(ui, files),
                                 Item::Assistant(text) => {
-                                    assistant_message(ui, Id::unique(("doji-reply", index)), text);
+                                    assistant_message(
+                                        ui,
+                                        ui.scope_id().with(("doji-reply", index)),
+                                        text,
+                                    );
                                 }
                                 Item::Tool(_) => {
                                     // Consecutive tool calls are one section, shut until it is opened.
@@ -179,7 +183,11 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
                                             _ => None,
                                         })
                                         .collect();
-                                    tool_group(ui, Id::unique(("doji-tools", index)), &steps);
+                                    tool_group(
+                                        ui,
+                                        ui.scope_id().with(("doji-tools", index)),
+                                        &steps,
+                                    );
                                     index = end;
                                     continue;
                                 }
@@ -193,7 +201,7 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
                             } else {
                                 assistant_message(
                                     ui,
-                                    Id::unique("doji-streaming"),
+                                    ui.scope_id().with("doji-streaming"),
                                     &view.streaming,
                                 );
                             }

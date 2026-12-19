@@ -6,7 +6,7 @@ use crate::i18n::{tr, tr_c};
 use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, theme};
 use degenview_doji::chat::{AttachError, MAX_FILE_BYTES, MAX_FILES, MAX_FILES_BYTES, Mode};
-use eframe::egui::{self, Align, FontId, Id, Key, Layout, Margin, Modifiers, Rect, Ui, vec2};
+use eframe::egui::{self, Align, FontId, Key, Layout, Margin, Modifiers, Rect, Ui, vec2};
 
 /// The room the box and its row of controls take at the bottom of the window.
 pub(super) const HEIGHT: f32 = 112.0;
@@ -110,7 +110,10 @@ pub(super) fn choose_file(host: &mut DojiHost) {
 
 pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State, output: &mut Output) {
     let _ = output;
-    let id = Id::unique("doji-input");
+    // Scoped to where the chat is drawn: a click on the dock button moves the chat from the card
+    // to the sidebar within one frame, so both draw it once, and one shared id would be two
+    // widgets in two layers.
+    let id = ui.scope_id().with("doji-input");
     let running = host.is_running();
     let problem = host.problem();
     if problem == Some(crate::host::doji::Problem::ClaudeChecking) {
@@ -243,7 +246,7 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State, output: 
             left.add_enabled_ui(!running, |ui| {
                 kit::segmented(
                     ui,
-                    Id::unique("doji-mode"),
+                    ui.scope_id().with("doji-mode"),
                     &[(Mode::Ask, tr!("Ask")), (Mode::Act, tr!("Act"))],
                     &mut mode,
                 );

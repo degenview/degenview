@@ -157,6 +157,21 @@ fn pending(id: u64, in_app: bool) -> PendingView {
 }
 
 #[test]
+fn a_dock_change_mid_frame_draws_the_chat_in_two_layers_without_clashing_ids() {
+    // The dock button runs inside the card, so the sidebar sees the new dock in the same frame
+    // and draws the chat a second time, in another layer. egui's debug assert fires on a widget
+    // id that moves layers within one frame.
+    let mut f = fixture();
+    let mut screen = Screen::new(SCREEN);
+    settle(&mut screen, &mut f);
+    screen.run(Vec::new(), |ui| {
+        let _ = show(ui.ctx(), &mut f.host, &mut f.state, area(), &[]);
+        f.host.set_dock(Dock::Sidebar);
+        let _ = show_sidebar(ui, &mut f.host, &mut f.state, &[]);
+    });
+}
+
+#[test]
 fn a_closed_window_draws_nothing() {
     let mut f = fixture();
     f.host.set_open(false);
