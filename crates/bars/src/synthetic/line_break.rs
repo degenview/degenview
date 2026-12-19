@@ -101,7 +101,7 @@ pub(super) fn build(source: &[Kline], lines: usize, forming: Option<usize>) -> V
             volume: formed.volume,
             first_source: formed.first_source,
             last_source: index,
-            open_time: source[formed.first_source].open_time,
+            open_time: candle.open_time,
             close_time: candle.close_time,
             confirmed: forming != Some(index),
             shape: BarShape::Ohlc,
@@ -132,6 +132,20 @@ mod tests {
     #[test]
     fn closes_that_do_not_break_the_last_line_draw_nothing() {
         assert_eq!(run(&[10.0, 12.0, 11.5, 12.0, 11.9], 3), vec![(10.0, 12.0)]);
+    }
+
+    /// A line exists only once a close breaks out, so it carries that candle's time, as on
+    /// TradingView; `first_source` still says where the price it covers began.
+    #[test]
+    fn a_line_is_dated_by_the_candle_that_completes_it() {
+        let lines = build(&closes(&[10.0, 10.0, 12.0, 11.0, 13.0]), 3, None);
+        assert_eq!(
+            lines
+                .iter()
+                .map(|bar| (bar.open_time / STEP, bar.first_source))
+                .collect::<Vec<_>>(),
+            vec![(2, 0), (4, 2)]
+        );
     }
 
     #[test]
