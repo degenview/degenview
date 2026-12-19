@@ -180,6 +180,7 @@ impl ChartWorkspace {
         // The chart a script's point is being picked on answers with a crosshair.
         let asking_chart = self.script_setups.asking_chart();
         let drawing_defaults = self.drawing_templates().defaults().clone();
+        let drawing_templates = self.drawing_templates().book().saved().to_vec();
         let drawing_preview: Option<(u64, Drawing)> = self.tools.previewed_draft();
         let mut drawing_escape = false;
         // A click on an empty part of a plot lets go of the selected indicator.
@@ -439,6 +440,7 @@ impl ChartWorkspace {
                         .with_view(timeframe, hide_all_drawings)
                         .with_behavior(magnet, keep_drawing)
                         .with_style_clipboard(style_clipboard)
+                        .with_templates(drawing_templates.clone())
                         .with_keys_blocked(dialog_open)
                         .with_cursor(cursor)
                         .with_defaults(&drawing_defaults)

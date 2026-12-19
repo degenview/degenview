@@ -4,6 +4,7 @@ use super::{DrawingProperties, Notice, PAGE_MARGIN, Prompt};
 use crate::i18n::tr;
 use crate::model::Tool;
 use crate::model::chart::template::TemplateId;
+use crate::model::drawings::template::DrawingTemplate;
 use crate::model::drawings::template::style_for;
 use crate::store::drawing_template::DrawingTemplateStore;
 use crate::ui::icons::Icon;
@@ -146,8 +147,7 @@ impl DrawingProperties {
             match template_row(ui, &name) {
                 Some(RowAction::Apply) => {
                     if let Some(template) = templates.book().get(id) {
-                        let style = template.style;
-                        self.set_style(style);
+                        self.apply_template(template);
                         self.say(tr!("Applied “{name}”", name = name), false);
                     }
                     ui.close();
@@ -203,6 +203,12 @@ impl DrawingProperties {
             }
             ui.close();
         }
+    }
+
+    /// Gives the draft the template's look and the timeframes it is shown on.
+    pub(super) fn apply_template(&mut self, template: &DrawingTemplate) {
+        self.set_style(template.style);
+        self.draft.set_visibility(template.visibility);
     }
 
     /// Forgets the tool's default. The look on show stays on the drawing, and OK must not
@@ -286,6 +292,7 @@ impl DrawingProperties {
     pub(super) fn submit_prompt(&mut self, templates: &mut DrawingTemplateStore) {
         let tool = self.tool;
         let style = self.style();
+        let visibility = self.draft.visibility();
         let Some(prompt) = &mut self.prompt else {
             return;
         };
@@ -300,7 +307,7 @@ impl DrawingProperties {
                     return;
                 }
                 templates
-                    .save(&name, tool, &style)
+                    .save(&name, tool, &style, visibility)
                     .map(|_| tr!("Saved “{name}”", name = name.trim()))
             }
         };
@@ -353,8 +360,9 @@ impl DrawingProperties {
             return;
         };
         let style = self.style();
+        let visibility = self.draft.visibility();
         if outcome == dialog::Outcome::Accepted {
-            match templates.restyle(id, &style) {
+            match templates.restyle(id, &style, visibility) {
                 Ok(()) => {
                     self.prompt = None;
                     self.say(tr!("Replaced “{name}”", name = name), false);

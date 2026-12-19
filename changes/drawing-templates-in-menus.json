@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Saved drawing templates are one click away: pick one from the drawing's floating toolbar or its right-click menu.",
+      "de": "Gespeicherte Zeichenvorlagen sind nur einen Klick entfernt: Wähle eine in der schwebenden Symbolleiste der Zeichnung oder in ihrem Rechtsklickmenü.",
+      "es": "Las plantillas de dibujo guardadas están a un clic: elige una en la barra flotante del dibujo o en su menú contextual.",
+      "hi": "सहेजे गए ड्रॉइंग टेम्पलेट अब एक क्लिक दूर हैं: ड्रॉइंग के फ़्लोटिंग टूलबार या उसके राइट-क्लिक मेनू से एक चुनें।",
+      "pl": "Zapisane szablony rysunków są na wyciągnięcie ręki: wybierz jeden na pływającym pasku rysunku lub w jego menu prawego przycisku.",
+      "ru": "Сохранённые шаблоны рисунков теперь под рукой: выберите шаблон на плавающей панели рисунка или в его контекстном меню.",
+      "zh": "已保存的绘图模板只需一键即可使用：在绘图的浮动工具栏或右键菜单中选择即可。",
+      "zh-Hant": "已儲存的繪圖範本只需一鍵即可使用：在繪圖的浮動工具列或右鍵選單中選擇即可。"
+    }
+  }
+]
