@@ -27,6 +27,14 @@ pub(super) struct Nudge {
     ups: f32,
 }
 
+/// Whether an arrow is still down, or one was pressed in this frame and is yet to be applied.
+fn arrows_at_work(input: &egui::InputState) -> bool {
+    ARROWS.iter().any(|key| input.key_down(*key))
+        || input.events.iter().any(|event| {
+            matches!(event, egui::Event::Key { key, pressed: true, .. } if ARROWS.contains(key))
+        })
+}
+
 fn pointer_busy(input: &egui::InputState) -> bool {
     input.pointer.any_down() || input.pointer.any_pressed()
 }
@@ -74,7 +82,7 @@ impl DrawingLayer {
         }
         let interrupted = ui.input(|input| {
             !input.focused
-                || !ARROWS.iter().any(|key| input.key_down(*key))
+                || !arrows_at_work(input)
                 || !input.modifiers.is_none()
                 || pointer_busy(input)
                 || input.events.iter().any(|event| {
@@ -107,6 +115,7 @@ impl DrawingLayer {
             // A button held is the pointer's gesture, whatever it is on.
             || ui.input(pointer_busy)
         {
+            self.commit_released(ui, frame);
             return;
         }
         let (mut bars, mut ups, mut fresh) = (0.0, 0.0, false);
@@ -175,7 +184,12 @@ impl DrawingLayer {
                 }
             }
         }
-        // A tap over within one frame holds nothing down any more.
+        self.commit_released(ui, frame);
+    }
+
+    /// Stores the move once no arrow is down, after this frame's presses have gone into it: a
+    /// tap, or a last repeat, can be read in the same frame as its release.
+    fn commit_released(&mut self, ui: &egui::Ui, frame: &mut DrawingFrame) {
         if !ui.input(|input| ARROWS.iter().any(|key| input.key_down(*key))) {
             self.commit_nudge(frame);
         }
