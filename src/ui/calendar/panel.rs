@@ -207,9 +207,16 @@ fn filter_button(ui: &mut Ui, input: &Input, action: &mut Option<Action>) {
         format!("{categories}    "),
         format!("{countries}    "),
     ];
-    let labels = [&widths[0], &widths[1], &widths[2]];
+    let width = kit::menu_width_for(ui, &widths, 0.0);
     let mut wanted = None;
-    kit::fitted_menu(ui, &button, egui::RectAlign::BOTTOM_END, &labels, |ui| {
+    // Open until a click outside: a filter is rarely the only one wanted.
+    let popup = kit::menu_popup(&button)
+        .align(egui::RectAlign::BOTTOM_END)
+        .gap(4.0)
+        .width(width);
+    kit::show_popup(&button, popup, |ui| {
+        ui.set_width(width - kit::MENU_FRAME_MARGIN);
+        ui.spacing_mut().item_spacing = Vec2::ZERO;
         if kit::menu_row(
             ui,
             MenuRow {
@@ -297,8 +304,13 @@ fn countries_menu(
     wanted: &mut Option<Filters>,
 ) {
     let top = tr!("Top 20 economies");
+    let mut named: Vec<(&str, &Country)> = countries
+        .iter()
+        .map(|country| (super::countries::name(country), country))
+        .collect();
+    named.sort_by_key(|(name, _)| *name);
     let mut labels = vec![top];
-    labels.extend(countries.iter().map(|country| country.name.as_str()));
+    labels.extend(named.iter().map(|(name, _)| *name));
     kit::menu_fit(ui, &labels);
     if kit::menu_row(
         ui,
@@ -320,13 +332,13 @@ fn countries_menu(
     egui::ScrollArea::vertical()
         .max_height(kit::MENU_MAX_HEIGHT)
         .show(ui, |ui| {
-            for country in countries {
+            for (name, country) in &named {
                 let checked = filters.countries.contains(&country.code);
                 if kit::menu_row(
                     ui,
                     MenuRow {
                         checked,
-                        ..MenuRow::new(&country.name)
+                        ..MenuRow::new(name)
                     },
                 )
                 .clicked()

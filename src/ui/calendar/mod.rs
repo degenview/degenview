@@ -1,6 +1,7 @@
 //! Views of the economic calendar: the popover of a chart's marker and the panel listing a week.
 //! What both say of a release is here.
 
+mod countries;
 pub mod panel;
 pub mod release_popover;
 

@@ -46,6 +46,8 @@ of the tab (`ui::calendar::panel`, `workspace::calendar`), as TradingView's Cale
 - filters (kept in the `calendar.filters` setting, this Mac only): only high importance,
   categories (the provider's `sector`) and countries. The default is the G20, TradingView's
   "Top 20 economies"; a country picked adds to it, and with nothing picked every country shows;
+- country names are the app's own, translated (`ui::calendar::countries`): the provider names many
+  only by code;
 - in a replay, no actual figure for what had not come out yet.
 
 The panel is not tied to a chart and is not kept across sessions.
