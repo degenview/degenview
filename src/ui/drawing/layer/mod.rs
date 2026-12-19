@@ -27,6 +27,7 @@ mod line_tests;
 mod measure;
 mod menu;
 mod note_shapes;
+mod nudge;
 mod pattern_shapes;
 #[cfg(test)]
 mod pattern_tests;
@@ -113,6 +114,9 @@ pub struct DrawingFrame<'a> {
     /// The values tooltip has the press, so the long touch that follows it is not also a
     /// right-click. Set by the card, which knows whether it does.
     pub long_press_values: bool,
+    /// The step between two prices where it is known of the market; else the arrow keys work it
+    /// out from the chart.
+    pub price_step: Option<f64>,
     // Outputs.
     pub commands: Vec<DrawingCommand>,
     /// `Some(x)` means set the selection to `x` (`Some(vec![])` clears it).
@@ -204,6 +208,7 @@ impl<'a> DrawingFrame<'a> {
             defaults: None,
             style_clipboard: None,
             keys_blocked: false,
+            price_step: None,
             preview: None,
             cursor: CursorMode::Cross,
             long_press_values: false,
@@ -302,6 +307,19 @@ impl<'a> DrawingFrame<'a> {
 
     pub fn with_preview(mut self, preview: Option<&'a Drawing>) -> Self {
         self.preview = preview;
+        self
+    }
+
+    /// The drawings as this frame leaves them: what was stored earlier in it is not in
+    /// `drawings` yet. A move starts from these.
+    fn drawings_after_commands(&self) -> Vec<Drawing> {
+        let mut drawings = self.drawings.to_vec();
+        crate::model::drawings::apply_commands(&mut drawings, self.commands.clone());
+        drawings
+    }
+
+    pub fn with_price_step(mut self, price_step: Option<f64>) -> Self {
+        self.price_step = price_step;
         self
     }
 
@@ -601,6 +619,8 @@ struct Edit {
 enum Gesture {
     Draft(Draft),
     Edit(Edit),
+    /// The selection moving while an arrow key is held.
+    Nudge(nudge::Nudge),
 }
 
 impl Gesture {
@@ -610,6 +630,7 @@ impl Gesture {
         match self {
             Self::Draft(draft) => draft.dragging,
             Self::Edit(_) => true,
+            Self::Nudge(_) => false,
         }
     }
 }
@@ -849,6 +870,19 @@ impl DrawingLayer {
         self.gesture = None;
     }
 
+    /// Whether the drawings a move started from have changed since: an undo, another Mac or an
+    /// MCP client. Storing the move would put back what was changed.
+    fn move_is_overtaken(&self, frame: &DrawingFrame) -> bool {
+        let originals = match &self.gesture {
+            Some(Gesture::Edit(edit)) if !edit.copies => &edit.originals,
+            Some(Gesture::Nudge(nudge)) => &nudge.originals,
+            _ => return false,
+        };
+        originals
+            .iter()
+            .any(|original| !frame.drawings.contains(original))
+    }
+
     /// The cached screen shape of `drawing` under `proj`, built if it is new or changed.
     fn screen(&mut self, drawing: &Drawing, proj: &Projection) -> Option<Arc<Screen>> {
         let key = proj.key();
@@ -991,7 +1025,16 @@ impl DrawingLayer {
         // (another tab), the window losing focus, or the tool being switched.
         let frame_nr = ui.ctx().cumulative_frame_nr();
         let unseen = frame_nr > self.last_frame + 1;
-        if self.gesture.is_some() && (!focused || unseen) {
+        if unseen {
+            self.abort();
+        }
+        if self.move_is_overtaken(frame) {
+            // A drag let go of this way must not go on to pan the plot.
+            self.cancelled_drag = response.dragged();
+            self.abort();
+        }
+        self.settle_nudge(ui, frame);
+        if !focused {
             self.abort();
         }
         self.last_frame = frame_nr;
@@ -1038,6 +1081,7 @@ impl DrawingLayer {
         self.place_waiting_content(frame, proj);
         self.replace_picture(frame);
         self.handle_table_keys(ui, frame, proj);
+        self.handle_nudge_keys(ui, frame, proj);
         self.handle_keys(ui, response, frame, proj);
 
         self.hover = None;
@@ -1185,6 +1229,7 @@ impl DrawingLayer {
                     frame.escape_consumed = true;
                     self.cancelled_drag = response.dragged();
                 }
+                Some(Gesture::Nudge(_)) => frame.escape_consumed = true,
                 None => {}
             }
         }
@@ -1323,8 +1368,8 @@ impl DrawingLayer {
             let moving = hit.part == Part::Body;
             let copies = moving && modifiers.command;
             let mut originals: Vec<Drawing> = frame
-                .drawings
-                .iter()
+                .drawings_after_commands()
+                .into_iter()
                 .filter(|drawing| {
                     if moving {
                         selection.contains(&drawing.id())
@@ -1334,7 +1379,6 @@ impl DrawingLayer {
                         drawing.id() == hit.id
                     }
                 })
-                .cloned()
                 .collect();
             if copies {
                 originals = originals
@@ -1871,6 +1915,7 @@ impl DrawingLayer {
             Some(Gesture::Edit(edit)) if edit.part == Part::Body => Some(CursorIcon::Grabbing),
             Some(Gesture::Edit(edit)) => Some(self.handle_cursor(edit.currents.first(), edit.part)),
             Some(Gesture::Draft(_)) => Some(CursorIcon::Crosshair),
+            Some(Gesture::Nudge(_)) => None,
             None if !over_plot => None,
             None if self.is_measuring() => Some(CursorIcon::Crosshair),
             None if frame.erases() && self.erase_blocked => Some(CursorIcon::NotAllowed),
@@ -1902,14 +1947,15 @@ impl DrawingLayer {
         let clipped = painter.with_clip_rect(proj.plot);
         // The gesture is borrowed while painting, so it is lifted out and put back.
         let gesture = self.gesture.take();
-        let editing: HashMap<u64, &Drawing> = match &gesture {
-            Some(Gesture::Edit(edit)) => edit
-                .currents
-                .iter()
-                .map(|drawing| (drawing.id(), drawing))
-                .collect(),
-            _ => HashMap::new(),
+        let moving: &[Drawing] = match &gesture {
+            Some(Gesture::Edit(edit)) => &edit.currents,
+            Some(Gesture::Nudge(nudge)) => &nudge.currents,
+            _ => &[],
         };
+        let editing: HashMap<u64, &Drawing> = moving
+            .iter()
+            .map(|drawing| (drawing.id(), drawing))
+            .collect();
         let hovered = self.hover.map(|hit| hit.id);
         let single = frame.selected.len() == 1;
         let mut live = HashSet::new();
