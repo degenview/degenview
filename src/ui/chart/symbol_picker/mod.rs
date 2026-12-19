@@ -740,6 +740,15 @@ impl SymbolPicker {
                     .push((rows.items.len(), tr!("Vietnam indices").to_owned()));
                 rows.items.extend(vietnam.into_iter().map(Item::Market));
             }
+            let synthetic: Vec<SearchResult> = search::synthetic_indices()
+                .into_iter()
+                .filter(in_scope)
+                .collect();
+            if !synthetic.is_empty() {
+                rows.heads
+                    .push((rows.items.len(), tr!("Synthetic indices").to_owned()));
+                rows.items.extend(synthetic.into_iter().map(Item::Market));
+            }
             return rows;
         }
         let recent: Vec<SearchResult> = self

@@ -121,6 +121,12 @@ pub fn of(source: DataSource, symbol: &str) -> Option<Emblem> {
             Art::Coin(_) => None,
         };
     }
+    if let Some(market) = source.synthetic(symbol) {
+        return Some(Emblem {
+            front: market.mark,
+            back: None,
+        });
+    }
     if source.is_index(symbol) {
         return index(&match source {
             DataSource::Yahoo => symbol.trim().to_ascii_uppercase(),

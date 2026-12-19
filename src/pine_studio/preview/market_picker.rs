@@ -1,5 +1,5 @@
 //! The market picker under the toolbar's market button: crypto and stock search, recent
-//! markets, the user's own series, and the rows they are listed in.
+//! markets, the indices and the user's own series known here, and the rows they are listed in.
 
 use super::{PreviewMarket, PreviewState};
 use crate::i18n::tr;
@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 const SEARCH_DELAY: Duration = Duration::from_millis(300);
 
 /// The crypto sources the picker searches, in order.
-const CRYPTO_SOURCES: [DataSource; 14] = [
+const CRYPTO_SOURCES: [DataSource; 15] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -37,6 +37,7 @@ const CRYPTO_SOURCES: [DataSource; 14] = [
     DataSource::Mexc,
     DataSource::Bitvavo,
     DataSource::Bitstamp,
+    DataSource::Robinhood,
     DataSource::Hyperliquid,
     DataSource::CoinGecko,
     DataSource::DexScreener,
@@ -46,6 +47,8 @@ const CRYPTO_SOURCES: [DataSource; 14] = [
 enum AssetType {
     Crypto,
     Stock,
+    /// The crypto market caps and synthetic indices. Known here like [`Self::Own`].
+    Indices,
     /// The user's own series. They are known here, so the tab lists them all and searches them
     /// as one types.
     Own,
@@ -56,8 +59,31 @@ impl AssetType {
     fn of(source: DataSource) -> Self {
         match source {
             DataSource::Custom => Self::Own,
+            DataSource::CryptoCap | DataSource::Deriv => Self::Indices,
             source if source.lists_stocks() => Self::Stock,
             _ => Self::Crypto,
+        }
+    }
+
+    /// Whether the tab's markets are known here: it lists them all before anything is typed and
+    /// asks no provider.
+    fn is_local(self) -> bool {
+        matches!(self, Self::Indices | Self::Own)
+    }
+
+    /// The sources the tab offers, in order; `alpaca` is whether its keys are set.
+    fn sources(self, alpaca: bool) -> &'static [DataSource] {
+        match self {
+            Self::Crypto => &CRYPTO_SOURCES,
+            Self::Stock if alpaca => &[
+                DataSource::Alpaca,
+                DataSource::Yahoo,
+                DataSource::Vci,
+                DataSource::Moex,
+            ],
+            Self::Stock => &[DataSource::Yahoo, DataSource::Vci, DataSource::Moex],
+            Self::Indices => &[DataSource::CryptoCap, DataSource::Deriv],
+            Self::Own => &[DataSource::Custom],
         }
     }
 }
@@ -66,6 +92,7 @@ pub(super) struct Picker {
     asset: AssetType,
     crypto_text: String,
     stock_text: String,
+    index_text: String,
     own_text: String,
     /// Whether the user has series of their own, which is what gives them a tab.
     has_own: bool,
@@ -84,9 +111,10 @@ impl Picker {
             asset: AssetType::of(current.source),
             crypto_text: String::new(),
             stock_text: String::new(),
+            index_text: String::new(),
             own_text: String::new(),
             has_own: !symbol_picker::search::own_series().is_empty(),
-            // The user's own tab fills itself before anything is typed.
+            // A local tab fills itself before anything is typed.
             last_edit: Some(Instant::now()),
             results: Vec::new(),
             search: None,
@@ -99,6 +127,7 @@ impl Picker {
         match self.asset {
             AssetType::Crypto => &mut self.crypto_text,
             AssetType::Stock => &mut self.stock_text,
+            AssetType::Indices => &mut self.index_text,
             AssetType::Own => &mut self.own_text,
         }
     }
@@ -184,6 +213,12 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
             icon: Icon::BuildingColumns,
             count: 0,
         },
+        kit::TabItem {
+            value: AssetType::Indices,
+            title: tr!("Indices"),
+            icon: Icon::ChartLine,
+            count: 0,
+        },
     ];
     if picker.has_own || picker.asset == AssetType::Own {
         tabs.push(kit::TabItem {
@@ -215,9 +250,8 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
         .filter(|m| m.source != DataSource::Alpaca || alpaca_configured())
         .cloned()
         .collect();
-    // Before anything is typed a market tab offers the recent ones; one's own series are all
-    // listed instead.
-    let browsing = picker.asset != AssetType::Own && picker.text().trim().is_empty();
+    // Before anything is typed a searched tab offers the recent ones; a local one lists all it has.
+    let browsing = !picker.asset.is_local() && picker.text().trim().is_empty();
     let rows = if browsing {
         recents.len()
     } else {
@@ -246,7 +280,7 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
     let placeholder = match picker.asset {
         AssetType::Crypto => tr!("Search coins and tokens, e.g. BTC, ETH, PEPE"),
         AssetType::Stock => tr!("Search US stocks and ETFs, e.g. AAPL, Tesla"),
-        AssetType::Own => tr!("Search symbol…"),
+        AssetType::Indices | AssetType::Own => tr!("Search symbol…"),
     };
     let field_id = Id::unique("script-preview-search");
     let searching = picker.search.is_some();
@@ -520,11 +554,15 @@ fn drive_search(picker: &mut Picker, ctx: &egui::Context) {
     let Some(at) = picker.last_edit else {
         return;
     };
-    if picker.asset == AssetType::Own {
+    if picker.asset.is_local() {
         picker.last_edit = None;
         picker.search = None;
         let query = picker.text().trim().to_owned();
-        picker.results = symbol_picker::search::own_matching(&query);
+        picker.results = if picker.asset == AssetType::Own {
+            symbol_picker::search::own_matching(&query)
+        } else {
+            symbol_picker::search::script_indices(&query)
+        };
         picker.cursor = 0;
         return;
     }
@@ -540,20 +578,8 @@ fn drive_search(picker: &mut Picker, ctx: &egui::Context) {
         picker.results.clear();
         return;
     }
-    let sources: Vec<DataSource> = match picker.asset {
-        AssetType::Crypto => CRYPTO_SOURCES.to_vec(),
-        AssetType::Stock if alpaca_configured() => {
-            vec![
-                DataSource::Alpaca,
-                DataSource::Yahoo,
-                DataSource::Vci,
-                DataSource::Moex,
-            ]
-        }
-        AssetType::Stock => vec![DataSource::Yahoo, DataSource::Vci, DataSource::Moex],
-        AssetType::Own => return,
-    };
-    let searches = sources.into_iter().map(|source| {
+    let sources = picker.asset.sources(alpaca_configured());
+    let searches = sources.iter().map(|&source| {
         let query = query.clone();
         work_queue::start_search(source, Some(ctx.into()), move || {
             service::search(source, &query)
@@ -567,6 +593,45 @@ fn drive_search(picker: &mut Picker, ctx: &egui::Context) {
 mod tests {
     use super::*;
     use degenview_data_core::{DataKind, SymbolCode, SymbolDefinition};
+
+    #[test]
+    fn every_market_a_script_runs_on_is_offered_by_its_tab() {
+        for source in DataSource::ALL {
+            if PreviewMarket::is_supported(source) {
+                assert!(
+                    AssetType::of(source).sources(true).contains(&source),
+                    "{source:?} cannot be picked"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_indices_are_all_listed_and_found_by_code_or_name() {
+        let current = PreviewMarket {
+            ticker: "R_75".to_owned(),
+            source: DataSource::Deriv,
+        };
+        let ctx = egui::Context::default();
+        let mut picker = Picker::new(&current);
+        assert_eq!(picker.asset, AssetType::Indices);
+        drive_search(&mut picker, &ctx);
+        for source in AssetType::Indices.sources(false) {
+            assert!(picker.results.iter().any(|hit| hit.source == *source));
+        }
+        for query in ["r_75", "Volatility 75 Index"] {
+            picker.index_text = query.to_owned();
+            picker.last_edit = Some(Instant::now());
+            drive_search(&mut picker, &ctx);
+            assert!(picker.results.iter().any(|hit| hit.full_symbol == "R_75"));
+            assert!(
+                picker
+                    .results
+                    .iter()
+                    .all(|hit| hit.source == DataSource::Deriv)
+            );
+        }
+    }
 
     #[test]
     fn a_series_of_ones_own_is_offered_before_anything_is_typed_and_found_as_one_types() {

@@ -49,7 +49,7 @@ fn answer(raw: http::Raw) -> Answer {
 }
 
 /// Waits for the turn of a request on `pace`, or counts it and lets it go where it is not held.
-fn wait(pace: Pace) {
+pub(super) fn wait(pace: Pace) {
     if is_held(pace, work_queue::may_wait_for_budget()) {
         limiter(pace).wait_for_slot();
     } else {
@@ -74,6 +74,8 @@ pub(super) fn limiter(pace: Pace) -> &'static RateLimiter {
         Pace::Kraken => rate_limit::kraken(),
         Pace::Tiingo => rate_limit::tiingo(),
         Pace::CryptoCap => rate_limit::crypto_cap(),
+        Pace::Deriv => rate_limit::deriv(),
+        Pace::DerivHistory => rate_limit::deriv_history(),
         Pace::Alpaca { .. } => rate_limit::alpaca(),
     }
 }

@@ -15,10 +15,17 @@ pub struct AiPrefs {
     pub compatible_model: String,
     /// The server the compatible provider talks to.
     pub compatible_base_url: String,
+    /// The model typed for each of the hosted providers with a built-in address, by `kind.key()`.
+    pub other_models: std::collections::BTreeMap<String, String>,
     /// Apply a clean change from an Edit request to the editor without asking. Off (Manual) until
     /// the user turns it on. A safety choice about this user's own scripts, so it stays on this Mac
     /// with the rest of `ai.prefs`.
     pub auto_apply: bool,
+    /// Doji answers through the user's Claude Code, not through `provider`, in its window and in
+    /// Pine Studio alike.
+    pub claude_code: bool,
+    /// The model picked for that: a Claude Code alias, or empty for its own choice.
+    pub claude_model: String,
 }
 
 /// What stops a request being made with these preferences, the first thing the user must fix.
@@ -36,7 +43,25 @@ impl AiPrefs {
     pub const KEY: &'static str = "ai.prefs";
 
     pub fn load(store: &Store) -> Self {
-        store.setting(Self::KEY).unwrap_or_default()
+        let mut prefs: Self = store.setting(Self::KEY).unwrap_or_default();
+        prefs.forget_saved_suggestions();
+        prefs
+    }
+
+    /// Settings used to save the suggested model along with the key, as if the user had chosen it.
+    /// One that is only the suggestion, past or present, is dropped, so that it follows the current
+    /// one and does not keep asking for a model the provider has shut down.
+    fn forget_saved_suggestions(&mut self) {
+        /// `gpt-5`, suggested until it was shut down on 2026-12-11.
+        const RETIRED_OPENAI: &str = "gpt-5";
+        if self.openai_model == RETIRED_OPENAI
+            || self.openai_model == ProviderKind::OpenAi.default_model()
+        {
+            self.openai_model.clear();
+        }
+        if self.anthropic_model == ProviderKind::Anthropic.default_model() {
+            self.anthropic_model.clear();
+        }
     }
 
     pub fn save(&self, store: &Store) -> Result<(), String> {
@@ -51,6 +76,10 @@ impl AiPrefs {
             ProviderKind::OpenAi => &self.openai_model,
             ProviderKind::Anthropic => &self.anthropic_model,
             ProviderKind::Compatible => &self.compatible_model,
+            other => self
+                .other_models
+                .get(other.key())
+                .map_or("", String::as_str),
         }
         .trim();
         if typed.is_empty() {
@@ -60,12 +89,25 @@ impl AiPrefs {
         }
     }
 
+    /// Keeps the user's choice of model. The suggested one is not a choice: it is kept as none,
+    /// so a later suggestion replaces it.
     pub fn set_model(&mut self, kind: ProviderKind, model: &str) {
-        let model = model.trim().to_owned();
+        let model = model.trim();
+        let model = if model == kind.default_model() {
+            String::new()
+        } else {
+            model.to_owned()
+        };
         match kind {
             ProviderKind::OpenAi => self.openai_model = model,
             ProviderKind::Anthropic => self.anthropic_model = model,
             ProviderKind::Compatible => self.compatible_model = model,
+            other if model.is_empty() => {
+                self.other_models.remove(other.key());
+            }
+            other => {
+                self.other_models.insert(other.key().to_owned(), model);
+            }
         }
     }
 
@@ -104,6 +146,34 @@ mod tests {
         assert_eq!(prefs, AiPrefs::default());
         let prefs: AiPrefs = serde_json::from_str(r#"{"provider":"anthropic"}"#).unwrap();
         assert_eq!(prefs.provider, ProviderKind::Anthropic);
+    }
+
+    #[test]
+    fn a_saved_suggestion_follows_the_current_one_and_a_retired_one_is_left() {
+        let store = Store::open_in_memory().unwrap();
+        let saved = |openai: &str, anthropic: &str| {
+            AiPrefs {
+                openai_model: openai.into(),
+                anthropic_model: anthropic.into(),
+                ..AiPrefs::default()
+            }
+            .save(&store)
+            .unwrap();
+            AiPrefs::load(&store)
+        };
+        let old = saved("gpt-5", ProviderKind::Anthropic.default_model());
+        assert_eq!(
+            old.model(ProviderKind::OpenAi),
+            ProviderKind::OpenAi.default_model()
+        );
+        assert!(old.openai_model.is_empty() && old.anthropic_model.is_empty());
+        let chosen = saved("o4-mini", "my-model");
+        assert_eq!(chosen.model(ProviderKind::OpenAi), "o4-mini");
+        assert_eq!(chosen.model(ProviderKind::Anthropic), "my-model");
+
+        let mut prefs = AiPrefs::default();
+        prefs.set_model(ProviderKind::OpenAi, ProviderKind::OpenAi.default_model());
+        assert!(prefs.openai_model.is_empty(), "the suggestion is no choice");
     }
 
     #[test]
@@ -207,5 +277,45 @@ mod tests {
             crate::sync::record::policy::setting_policy(AiPrefs::KEY),
             crate::sync::record::policy::SettingPolicy::Local
         );
+    }
+
+    #[test]
+    fn a_hosted_provider_keeps_its_own_model_and_suggests_one() {
+        let mut prefs = AiPrefs::default();
+        assert_eq!(
+            prefs.model(ProviderKind::DeepSeek),
+            ProviderKind::DeepSeek.default_model()
+        );
+        prefs.set_model(ProviderKind::DeepSeek, " deepseek-reasoner ");
+        prefs.set_model(ProviderKind::Groq, "llama-x");
+        assert_eq!(prefs.model(ProviderKind::DeepSeek), "deepseek-reasoner");
+        assert_eq!(prefs.model(ProviderKind::Groq), "llama-x");
+        assert_eq!(
+            prefs.model(ProviderKind::Mistral),
+            ProviderKind::Mistral.default_model()
+        );
+        // Cleared, it goes back to the suggestion, and the saved setting round-trips.
+        prefs.set_model(ProviderKind::Groq, "  ");
+        assert_eq!(
+            prefs.model(ProviderKind::Groq),
+            ProviderKind::Groq.default_model()
+        );
+        let again: AiPrefs = serde_json::from_str(&serde_json::to_string(&prefs).unwrap()).unwrap();
+        assert_eq!(again, prefs);
+        // A setting saved before these providers existed still decodes.
+        let old: AiPrefs =
+            serde_json::from_str(r#"{"provider":"openAi","openaiModel":"x"}"#).unwrap();
+        assert!(old.other_models.is_empty());
+        assert_eq!(old.base_url(ProviderKind::DeepSeek), "");
+    }
+
+    #[test]
+    fn a_hosted_provider_needs_only_its_key() {
+        let prefs = AiPrefs {
+            provider: ProviderKind::Gemini,
+            ..AiPrefs::default()
+        };
+        assert_eq!(prefs.problem(&|_| false), Some(AiMissing::Key));
+        assert_eq!(prefs.problem(&|kind| kind == ProviderKind::Gemini), None);
     }
 }

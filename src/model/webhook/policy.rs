@@ -1217,9 +1217,7 @@ mod tests {
     }
 
     fn sendable_trigger(origin: AlertEventOrigin, timestamp_ms: i64) -> AlertTriggerEvent {
-        use crate::model::alert::{
-            AlertAsset, AlertCandleSnapshot, AlertDeliveryRecord, PriceUnit,
-        };
+        use crate::model::alert::{AlertAsset, AlertDeliveryRecord, PriceUnit};
         use degenview_market_core::{DataSource, InstrumentId};
         AlertTriggerEvent {
             id: 1,
@@ -1237,15 +1235,6 @@ mod tests {
             origin,
             delivery: AlertDeliveryRecord::default(),
             sound: None,
-            candle: Some(AlertCandleSnapshot {
-                open_time_ms: 1_714_571_130_000,
-                open: 69_900.0,
-                high: 70_100.0,
-                low: 69_800.0,
-                close: 70_020.5,
-                volume: 12.0,
-                interval: "1h".into(),
-            }),
         }
     }
 

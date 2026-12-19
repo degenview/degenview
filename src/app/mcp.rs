@@ -1,6 +1,6 @@
 use super::DegenViewApp;
 use super::tabs::{TabContent, TabState};
-use super::window::settings_viewport_id;
+use super::window::{doji_viewport_id, settings_viewport_id};
 use crate::host::mcp;
 use crate::host::mcp::alert::AlertAccess;
 use crate::host::mcp::confirmation::{self, ConfirmationHost};
@@ -28,23 +28,156 @@ pub(super) struct McpQuestions(Arc<Mutex<ConfirmationHost>>);
 impl McpQuestions {
     /// The question an MCP client's request raises, if one is open. Drawn by the focused window
     /// only, so one question shows however many windows are open; the answer goes to the host.
-    pub(super) fn show(&self, ctx: &egui::Context) {
+    pub(super) fn show(&self, ctx: &egui::Context, in_app_asked_elsewhere: bool) {
         let now = Instant::now();
-        let pending = self
-            .0
-            .lock()
-            .map(|host| host.pending(now))
-            .unwrap_or_default();
+        let mut pending = self.pending(now);
+        // Doji's questions are asked in its own window while that is open.
+        pending.retain(|view| !(in_app_asked_elsewhere && view.in_app));
         let answer = crate::ui::mcp::confirmation::show(ctx, &pending);
         let Some(answer) = answer else {
             return;
         };
+        self.answer(answer);
+    }
+
+    /// Every open question, oldest first.
+    fn pending(&self, now: Instant) -> Vec<crate::mcp::confirm::PendingView> {
+        self.0
+            .lock()
+            .map(|host| host.pending(now))
+            .unwrap_or_default()
+    }
+
+    /// The user's answer to a question.
+    fn answer(&self, answer: crate::ui::mcp::confirmation::Answer) {
+        let now = Instant::now();
         if let Ok(mut host) = self.0.lock() {
             match answer {
                 crate::ui::mcp::confirmation::Answer::Allow(id) => host.approve(now, id),
                 crate::ui::mcp::confirmation::Answer::Deny(id) => host.deny(now, id),
             }
         }
+    }
+}
+
+/// What the window of the built-in assistant is made of: the assistant, what the window itself
+/// remembers, and the questions its tools raise. Cheap to clone; every window's callback holds one.
+#[derive(Clone)]
+pub(super) struct DojiWindow {
+    host: Arc<Mutex<crate::host::doji::DojiHost>>,
+    state: Arc<Mutex<crate::ui::doji::State>>,
+    questions: McpQuestions,
+}
+
+/// What drawing the assistant's window found.
+#[derive(Default)]
+pub(super) struct DojiShown {
+    /// The window is open, so it asks its own questions.
+    pub open: bool,
+    /// The user asked to set up the AI provider.
+    pub open_settings: bool,
+}
+
+/// The room under the tab bar and the toolbar that the window floats in.
+const DOJI_TOP_INSET: f32 = 96.0;
+
+impl DojiWindow {
+    /// What Settings ▸ AI shows of the assistant's source.
+    pub(super) fn engine(&self) -> Option<crate::ui::settings::ai::DojiEngine> {
+        let host = self.host.lock().ok()?;
+        Some(crate::ui::settings::ai::DojiEngine {
+            status: host.claude_status()?,
+            busy: host.is_running(),
+        })
+    }
+
+    /// Draws the window if it is open, and passes the user's answer to a question on to the host.
+    /// The floating card shows over a chart tab only.
+    pub(super) fn show(&self, ctx: &egui::Context, chart_tab: bool) -> DojiShown {
+        let (Ok(mut host), Ok(mut state)) = (self.host.lock(), self.state.lock()) else {
+            return DojiShown::default();
+        };
+        if !chart_tab && host.dock() == crate::model::doji::Dock::Floating {
+            return DojiShown::default();
+        }
+        let mut area = ctx.content_rect();
+        area.min.y = (area.min.y + DOJI_TOP_INSET).min(area.max.y);
+        let pending = self.questions.pending(Instant::now());
+        let out = crate::ui::doji::show(ctx, &mut host, &mut state, area, &pending);
+        let open = host.shows_chat();
+        drop(host);
+        self.finish(out, open)
+    }
+
+    /// Draws the sidebar, if the assistant sits there, in the panel the window made for it.
+    pub(super) fn show_sidebar(&self, ui: &mut egui::Ui) -> DojiShown {
+        let (Ok(mut host), Ok(mut state)) = (self.host.lock(), self.state.lock()) else {
+            return DojiShown::default();
+        };
+        let pending = self.questions.pending(Instant::now());
+        let out = crate::ui::doji::show_sidebar(ui, &mut host, &mut state, &pending);
+        let open = host.shows_chat();
+        drop(host);
+        self.finish(out, open)
+    }
+
+    /// Draws the assistant's own window.
+    pub(super) fn show_window(&self, ui: &mut egui::Ui) -> DojiShown {
+        let (Ok(mut host), Ok(mut state)) = (self.host.lock(), self.state.lock()) else {
+            return DojiShown::default();
+        };
+        let pending = self.questions.pending(Instant::now());
+        let out = crate::ui::doji::show_window(ui, &mut host, &mut state, &pending);
+        let open = host.shows_chat();
+        drop(host);
+        self.finish(out, open)
+    }
+
+    fn finish(&self, out: crate::ui::doji::Output, open: bool) -> DojiShown {
+        if let Some(answer) = out.answer {
+            self.questions.answer(answer);
+        }
+        DojiShown {
+            open,
+            open_settings: out.open_settings,
+        }
+    }
+
+    /// Whether the assistant sits in a window of its own, and is open.
+    pub(super) fn wants_window(&self) -> bool {
+        self.host
+            .lock()
+            .is_ok_and(|host| host.is_open() && host.dock() == crate::model::doji::Dock::Window)
+    }
+
+    /// Closes the assistant (its window's close button).
+    pub(super) fn close(&self) {
+        if let Ok(mut host) = self.host.lock() {
+            host.set_open(false);
+        }
+    }
+
+    /// The assistant itself, for the toolbar's button.
+    pub(super) fn host(&self) -> &Arc<Mutex<crate::host::doji::DojiHost>> {
+        &self.host
+    }
+
+    /// The shortcut and View ▸ Doji, with `tab` in front. Where the floating card is not shown,
+    /// Pine Studio's own Doji panel is what opens.
+    pub(super) fn toggle(&self, tab: Option<&Mutex<TabContent>>) {
+        let Ok(mut host) = self.host.lock() else {
+            return;
+        };
+        if host.dock() == crate::model::doji::Dock::Floating
+            && let Some(Ok(mut content)) = tab.map(Mutex::lock)
+        {
+            match &mut *content {
+                TabContent::Chart(_) => {}
+                TabContent::Pine(studio) => return studio.toggle_ai_panel(),
+                TabContent::Portfolio(_) => return,
+            }
+        }
+        host.toggle();
     }
 }
 
@@ -58,6 +191,8 @@ pub(super) struct McpState {
     orders: Mutex<OrderMemory>,
     /// Chart pictures being made for MCP clients.
     snapshots: Mutex<SnapshotJobs>,
+    /// Doji, the built-in assistant: it reaches the tools through the same checks as the clients.
+    doji: DojiWindow,
 }
 
 impl McpState {
@@ -68,15 +203,39 @@ impl McpState {
         wake: Arc<dyn Fn() + Send + Sync>,
         quotes: crate::mcp::state::QuoteAccess,
     ) -> Self {
-        let host = McpHost::load(store, wake);
+        let host = McpHost::load(store.clone(), wake.clone());
         let questions = McpQuestions(Arc::new(Mutex::new(ConfirmationHost::new(host.shared()))));
+        let doji = crate::host::doji::DojiHost::for_app(
+            store,
+            host.shared(),
+            host.bridge(),
+            Arc::new(confirmation::HostApprovals(questions.0.clone())),
+            wake,
+        );
         // The server reads quotes from the feed the watchlists already run, on its own threads.
         host.shared().attach_quotes(quotes);
         Self {
             host: Arc::new(Mutex::new(host)),
-            questions,
             orders: Mutex::new(OrderMemory::default()),
             snapshots: Mutex::new(SnapshotJobs::default()),
+            doji: DojiWindow {
+                host: Arc::new(Mutex::new(doji)),
+                state: Arc::default(),
+                questions: questions.clone(),
+            },
+            questions,
+        }
+    }
+
+    /// The built-in assistant, for the window that shows it.
+    pub(super) fn doji(&self) -> &DojiWindow {
+        &self.doji
+    }
+
+    /// Takes in what a request of the assistant has reported since the last frame.
+    fn poll_doji(&self) {
+        if let Ok(mut doji) = self.doji.host.lock() {
+            doji.poll();
         }
     }
 
@@ -161,6 +320,7 @@ impl DegenViewApp {
     pub(super) fn tick_mcp(&mut self, ctx: &egui::Context) {
         /// Requests run per frame; the rest wait for the next one.
         const REQUESTS_PER_FRAME: usize = 8;
+        self.mcp.poll_doji();
         let Some((requests, shared)) = self.mcp.begin_frame(REQUESTS_PER_FRAME) else {
             return;
         };
@@ -204,12 +364,7 @@ impl DegenViewApp {
             mcp::own_data::check(&command, &self.tabs, &self.mcp.snapshots, own_alert)?;
         }
         if crate::mcp::confirm::needs_approval(shared, client_id, remote_origin, &command) {
-            let name = shared
-                .clients()
-                .into_iter()
-                .find(|client| client.id == client_id)
-                .map(|client| client.name)
-                .unwrap_or_default();
+            let name = shared.client_name(client_id);
             self.mcp
                 .gate(client_id, &name, remote_origin, &command, || {
                     self.confirmation_summary(shared, &command)
@@ -251,6 +406,7 @@ impl DegenViewApp {
     fn announce_questions(&self, ctx: &egui::Context, fresh: &[crate::mcp::confirm::PendingView]) {
         ctx.request_repaint_of(egui::ViewportId::ROOT);
         ctx.request_repaint_of(settings_viewport_id());
+        ctx.request_repaint_of(doji_viewport_id());
         self.tabs.repaint_windows(ctx);
         let enabled = self.alerts.host().lock().is_ok_and(|host| {
             crate::model::alert::notification::notifications_enabled(host.settings())

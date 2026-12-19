@@ -119,6 +119,7 @@ mod tests {
             caps: TicketCaps {
                 order_classes: vec![OrderClass::Limit],
                 time_in_force: Vec::new(),
+                stop_limit_time_in_force: Vec::new(),
                 post_only: true,
                 reduce_only: false,
                 brackets: false,

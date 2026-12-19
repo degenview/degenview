@@ -7,7 +7,7 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit::outline::{self, Wash};
 use crate::ui::kit::{REGULAR, galley, size};
 use crate::ui::theme;
-use eframe::egui::{self, Rect, Sense, Ui, Vec2, pos2, vec2};
+use eframe::egui::{self, Rect, Response, Sense, Ui, Vec2, pos2, vec2};
 
 /// `Picker` in the `.menu` style: an outlined pull-down showing the current choice with up/down
 /// chevrons. Returns the index chosen from `labels` this frame.
@@ -103,67 +103,10 @@ fn menu_picker_of_height(
     enabled: bool,
     hint: &str,
 ) -> Option<usize> {
-    let chosen_label = labels.get(selected).map(String::as_str);
-    let color = if enabled && chosen_label.is_some() {
-        theme::text_primary()
-    } else {
-        theme::text_tertiary()
-    };
-    let current = chosen_label.unwrap_or(hint);
-    let text = galley(
-        ui,
-        current,
-        size::BODY,
-        REGULAR,
-        color,
-        width - TRIGGER_INSET,
-    );
-    let truncated = galley(ui, current, size::BODY, REGULAR, color, f32::INFINITY)
-        .size()
-        .x
-        > width - TRIGGER_INSET + 0.5;
-    let sense = if enabled {
-        Sense::click()
-    } else {
-        Sense::hover()
-    };
-    let (rect, response) = ui.allocate_exact_size(vec2(width, height), sense);
-    let response = crate::ui::accessibility::label(response, current);
-    let response = if truncated && !current.is_empty() {
-        response.on_hover_text(current)
-    } else {
-        response
-    };
+    let current = labels.get(selected).map(String::as_str);
+    let response = picker_trigger(ui, width, height, current, hint, enabled);
     let popup_id = egui::Popup::default_response_id(&response);
     let open = egui::Popup::is_id_open(ui.ctx(), popup_id);
-    let wash = if !enabled {
-        Wash::Disabled
-    } else if open || response.is_pointer_button_down_on() {
-        Wash::Open
-    } else if response.hovered() {
-        Wash::Hover
-    } else {
-        Wash::Rest
-    };
-    outline::paint_track(ui.painter(), rect, outline::RADIUS, wash);
-    ui.painter().galley(
-        pos2(rect.left() + 12.0, rect.center().y - text.size().y / 2.0),
-        text,
-        color,
-    );
-    icons::paint(
-        ui.painter(),
-        Rect::from_center_size(
-            pos2(rect.right() - 12.0, rect.center().y),
-            Vec2::splat(10.0),
-        ),
-        Icon::ChevronUpDown,
-        if enabled {
-            theme::text_secondary()
-        } else {
-            theme::text_tertiary()
-        },
-    );
     // The chosen row is scrolled into view once per opening, not every frame (that would fight
     // the user's own scrolling).
     let scrolled = popup_id.with("scrolled-to-choice");
@@ -203,4 +146,76 @@ fn menu_picker_of_height(
             });
     });
     chosen
+}
+
+/// The outlined pull-down a picker opens from: `current`, or `hint` quietly while there is none,
+/// with up/down chevrons. Draws no menu: hang one on the response.
+pub fn picker_trigger(
+    ui: &mut Ui,
+    width: f32,
+    height: f32,
+    current: Option<&str>,
+    hint: &str,
+    enabled: bool,
+) -> Response {
+    let color = if enabled && current.is_some() {
+        theme::text_primary()
+    } else {
+        theme::text_tertiary()
+    };
+    let current = current.unwrap_or(hint);
+    let text = galley(
+        ui,
+        current,
+        size::BODY,
+        REGULAR,
+        color,
+        width - TRIGGER_INSET,
+    );
+    let truncated = galley(ui, current, size::BODY, REGULAR, color, f32::INFINITY)
+        .size()
+        .x
+        > width - TRIGGER_INSET + 0.5;
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, response) = ui.allocate_exact_size(vec2(width, height), sense);
+    let response = crate::ui::accessibility::label(response, current);
+    let response = if truncated && !current.is_empty() {
+        response.on_hover_text(current)
+    } else {
+        response
+    };
+    let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&response));
+    let wash = if !enabled {
+        Wash::Disabled
+    } else if open || response.is_pointer_button_down_on() {
+        Wash::Open
+    } else if response.hovered() {
+        Wash::Hover
+    } else {
+        Wash::Rest
+    };
+    outline::paint_track(ui.painter(), rect, outline::RADIUS, wash);
+    ui.painter().galley(
+        pos2(rect.left() + 12.0, rect.center().y - text.size().y / 2.0),
+        text,
+        color,
+    );
+    icons::paint(
+        ui.painter(),
+        Rect::from_center_size(
+            pos2(rect.right() - 12.0, rect.center().y),
+            Vec2::splat(10.0),
+        ),
+        Icon::ChevronUpDown,
+        if enabled {
+            theme::text_secondary()
+        } else {
+            theme::text_tertiary()
+        },
+    );
+    response
 }

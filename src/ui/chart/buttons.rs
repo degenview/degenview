@@ -178,25 +178,27 @@ impl PaneState {
 
 // MARK: Geometry
 
-/// The least plot that has room for the navigation group.
+/// The least plot that has room for the navigation group: its pill and its inset above and
+/// below, which a script pane's foot has.
 pub fn navigation_fits(plot: Rect) -> bool {
     plot.width() >= group_width(NavAction::ALL.len()) + 2.0 * INSET
-        && plot.height() >= 3.0 * BUTTON + 2.0 * INSET
+        && plot.height() >= BUTTON + 2.0 * PADDING + 2.0 * INSET
 }
 
 fn group_width(count: usize) -> f32 {
     count as f32 * BUTTON + count.saturating_sub(1) as f32 * GAP + 2.0 * PADDING
 }
 
-/// The group's pill and the rect of each button, bottom-left of `plot`, or further right along
-/// its foot where a script table (`tables`) stands in the corner.
+/// The group's pill and the rect of each button, in the middle of `plot`'s foot as TradingView
+/// has them, or at the nearest clear place along it where something (`taken`: a script table, the
+/// DegenView mark) stands there.
 pub fn navigation_rects(plot: Rect, tables: &[Rect]) -> (Rect, [Rect; 5]) {
     let size = vec2(group_width(NavAction::ALL.len()), BUTTON + 2.0 * PADDING);
     let lane = Rect::from_x_y_ranges(
         plot.left() + INSET..=plot.right() - INSET,
         plot.bottom() - INSET - size.y..=plot.bottom() - INSET,
     );
-    let pill = clear_place(lane, size.x, Edge::Left, tables);
+    let pill = clear_place(lane, size.x, Edge::Centre, tables);
     (pill, button_rects(pill))
 }
 
@@ -235,13 +237,14 @@ pub fn pane_rects(pane: Rect, right: f32, title: Rect, tables: &[Rect]) -> (Rect
 /// The end of a lane a group starts from.
 #[derive(Clone, Copy)]
 enum Edge {
-    Left,
     Right,
+    /// The middle of the lane: a blocked group moves to the nearest clear place on either side.
+    Centre,
 }
 
-/// Where a group `width` wide stands in `lane`: at its `home` end when nothing `taken` is in
-/// the way, else just past the nearest of it, towards the other end. With no clear place it stays
-/// home: a script never takes a chart's controls away, and a maximized pane's buttons are the only
+/// Where a group `width` wide stands in `lane`: at its `home` when nothing `taken` is in the way,
+/// else just past the nearest of it (for the middle, the nearest to the middle on either side). With
+/// no clear place it stays home: a script never takes a chart's controls away, and a maximized pane's buttons are the only
 /// way back.
 fn clear_place(lane: Rect, width: f32, home: Edge, taken: &[Rect]) -> Rect {
     let at = |left: f32| Rect::from_x_y_ranges(left..=left + width, lane.y_range());
@@ -255,19 +258,22 @@ fn clear_place(lane: Rect, width: f32, home: Edge, taken: &[Rect]) -> Rect {
         })
     };
     let (start, mut lefts): (f32, Vec<f32>) = match home {
-        Edge::Left => (
-            lane.left(),
-            taken.iter().map(|t| t.right() + CLEARANCE).collect(),
-        ),
         Edge::Right => (
             lane.right() - width,
             taken.iter().map(|t| t.left() - CLEARANCE - width).collect(),
         ),
+        Edge::Centre => (
+            lane.center().x - width / 2.0,
+            taken
+                .iter()
+                .flat_map(|t| [t.right() + CLEARANCE, t.left() - CLEARANCE - width])
+                .collect(),
+        ),
     };
     lefts.retain(|left| (lane.left()..=lane.right() - width).contains(left));
     match home {
-        Edge::Left => lefts.sort_by(f32::total_cmp),
         Edge::Right => lefts.sort_by(|a, b| b.total_cmp(a)),
+        Edge::Centre => lefts.sort_by(|a, b| (a - start).abs().total_cmp(&(b - start).abs())),
     }
     std::iter::once(start)
         .chain(lefts)
@@ -535,36 +541,49 @@ mod tests {
     }
 
     #[test]
-    fn a_bottom_left_table_keeps_the_navigation_group_beside_it() {
-        // Pine pins a bottom-left table at the same inset the group stands at.
-        let table = table_at_bottom_left(plot(), vec2(90.0, 30.0));
-        assert!(table.intersects(navigation_rects(plot(), &[]).0));
-        let (pill, buttons) = navigation_rects(plot(), &[table]);
-        assert!(clear_of(pill, &[table]), "{pill:?} covers {table:?}");
-        assert_eq!(pill.left(), table.right() + CLEARANCE);
+    fn the_navigation_group_stands_in_the_middle_of_the_plots_foot() {
+        let (pill, buttons) = navigation_rects(plot(), &[]);
+        assert!((pill.center().x - plot().center().x).abs() < 0.5);
         assert_eq!(pill.bottom(), plot().bottom() - INSET);
         assert!(pill.contains_rect(buttons[0]) && pill.contains_rect(buttons[4]));
     }
 
     #[test]
-    fn the_navigation_group_slides_past_every_table_on_the_plots_foot() {
-        let left = table_at_bottom_left(plot(), vec2(90.0, 30.0));
-        // A bottom-centre table that leaves no room between the two.
-        let centre = Rect::from_center_size(
-            Pos2::new(left.right() + 60.0, left.center().y),
-            vec2(80.0, 30.0),
+    fn a_table_in_the_middle_of_the_foot_moves_the_group_to_the_nearest_clear_place() {
+        let home = navigation_rects(plot(), &[]).0;
+        // Pine pins a bottom-left table at the same inset the group stands at; this one reaches
+        // the middle, a little more to the left of it than to the right.
+        let table = Rect::from_min_max(
+            Pos2::new(home.left() - 40.0, home.top()),
+            Pos2::new(home.center().x + 10.0, home.bottom()),
         );
-        let (pill, _) = navigation_rects(plot(), &[centre, left]);
-        assert!(clear_of(pill, &[left, centre]));
-        assert_eq!(pill.left(), centre.right() + CLEARANCE);
+        let (pill, _) = navigation_rects(plot(), &[table]);
+        assert!(clear_of(pill, &[table]), "{pill:?} covers {table:?}");
+        assert_eq!(pill.left(), table.right() + CLEARANCE);
         assert!(plot().contains_rect(pill));
     }
 
     #[test]
-    fn a_table_away_from_the_corner_leaves_the_navigation_group_home() {
+    fn the_navigation_group_slides_past_every_table_on_the_plots_foot() {
+        let home = navigation_rects(plot(), &[]).0;
+        let near = Rect::from_center_size(home.center(), vec2(60.0, 30.0));
+        // One more beside it that leaves no room between the two on the right.
+        let next = Rect::from_min_size(
+            Pos2::new(near.right() + CLEARANCE + 20.0, near.top()),
+            vec2(80.0, 30.0),
+        );
+        let (pill, _) = navigation_rects(plot(), &[near, next]);
+        assert!(clear_of(pill, &[near, next]), "{pill:?}");
+        assert!(plot().contains_rect(pill));
+    }
+
+    #[test]
+    fn a_table_away_from_the_middle_leaves_the_navigation_group_home() {
         let home = navigation_rects(plot(), &[]).0;
         let top_right = table_at_top_right(plot(), vec2(90.0, 30.0));
+        let bottom_left = table_at_bottom_left(plot(), vec2(90.0, 30.0));
         assert_eq!(navigation_rects(plot(), &[top_right]).0, home);
+        assert_eq!(navigation_rects(plot(), &[bottom_left]).0, home);
     }
 
     #[test]

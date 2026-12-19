@@ -81,6 +81,7 @@ impl Directory {
             | DataSource::Mexc
             | DataSource::Bitvavo
             | DataSource::Bitstamp
+            | DataSource::Robinhood
             | DataSource::Hyperliquid => AssetNames {
                 base: own.base.or_else(|| {
                     let multiple = result.source.multiple_of(&result.full_symbol);
@@ -129,6 +130,14 @@ impl Directory {
                 quote: quote
                     .and_then(|quote| currency_name(&quote))
                     .map(str::to_owned),
+            },
+            DataSource::Deriv => AssetNames {
+                base: result
+                    .source
+                    .synthetic(&result.full_symbol)
+                    .map(|index| index.name.to_owned())
+                    .or_else(|| result.company().and_then(sanitize)),
+                quote: None,
             },
             // The list's own name describes the whole index: there is no pair to name.
             DataSource::CryptoCap => AssetNames {

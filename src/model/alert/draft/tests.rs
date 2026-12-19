@@ -366,10 +366,10 @@ fn the_webhook_preview_renders_with_this_alerts_own_market() {
     );
     assert_eq!(
         render(
-            "{{exchange}} {{ticker}} {{interval}} {{time}} {{open}}",
+            "{{exchange}} {{ticker}} {{timenow}} {{interval}} {{time}}",
             &context
         ),
-        "Binance BTCUSDT 1 2024-05-01T13:45:30Z {{open}}",
+        "Binance BTCUSDT 2024-05-01T13:45:30Z {{interval}} {{time}}",
         "a value the alert does not have stays a placeholder"
     );
 }

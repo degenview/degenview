@@ -1,11 +1,12 @@
-//! The models a key can use, for the panel's model menu. A provider's list is whatever the key may
-//! call, which for OpenAI includes embedding, speech and image models that cannot answer a chat; the
-//! menu hides those, and a "type a name" row stays as the way out when the filter is wrong.
+//! The models a key can use, for the model menus of Pine Studio and Settings. A provider's
+//! list is whatever the key may call, which for OpenAI includes embedding, speech and image models
+//! that cannot answer a chat; the menus hide those, and a "type a name" row stays as the way out
+//! when the filter is wrong.
 
-use crate::service::llm::report::ErrorReport;
-use crate::service::llm::{LlmProvider, ProviderKind};
+use super::report::ErrorReport;
+use super::{LlmProvider, ProviderKind};
+use crate::service::notify::Notify;
 use crate::service::work_queue::{self, Pending};
-use eframe::egui;
 
 /// Where a provider's list stands.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -45,7 +46,7 @@ pub fn usable_chat_models(kind: ProviderKind, ids: &[String]) -> Vec<String> {
             chat_family && !NOT_CHAT.iter().any(|word| lower.contains(word))
         }
         // Anthropic lists only models that chat; a compatible server may call them anything.
-        ProviderKind::Anthropic | ProviderKind::Compatible => true,
+        _ => true,
     };
     let mut out: Vec<String> = ids.iter().filter(|id| keep(id)).cloned().collect();
     out.sort();
@@ -62,12 +63,12 @@ pub fn matching<'a>(models: &'a [String], query: &str) -> Vec<&'a String> {
         .collect()
 }
 
-/// Asks `provider` for its models on a worker; `repaint` is woken when the answer is in.
+/// Asks `provider` for its models on a worker; `notify` is called when the answer is in.
 pub fn fetch(
     provider: Box<dyn LlmProvider>,
-    repaint: Option<&egui::Context>,
+    notify: Option<Notify>,
 ) -> Pending<Result<Vec<String>, ErrorReport>> {
-    work_queue::start(repaint.map(Into::into), move || {
+    work_queue::start(notify, move || {
         provider.list_models().map_err(|error| error.report())
     })
 }

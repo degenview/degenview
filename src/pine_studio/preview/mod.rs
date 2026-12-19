@@ -76,12 +76,14 @@ impl PreviewMarket {
                 | DataSource::Mexc
                 | DataSource::Bitvavo
                 | DataSource::Bitstamp
+                | DataSource::Robinhood
                 | DataSource::Hyperliquid
                 | DataSource::CoinGecko
                 | DataSource::DexScreener
                 | DataSource::Alpaca
                 | DataSource::Yahoo
                 | DataSource::CryptoCap
+                | DataSource::Deriv
                 | DataSource::Custom
         )
     }

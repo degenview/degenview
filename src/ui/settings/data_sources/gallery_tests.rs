@@ -1,6 +1,8 @@
 use super::sheet::Step;
 use super::*;
-use crate::model::custom::{AuthKind, Draft, EngineKind, Form, PageKind};
+use crate::model::custom::{
+    AuthKind, Draft, DxFeedLength, DxFeedMarket, EngineKind, Form, PageKind, Secret,
+};
 use crate::ui::render_tests::{Screen, gallery_dir};
 use crate::ui::settings::window::{SettingsSection, WINDOW_SIZE, page_shell};
 use crate::ui::theme::AppTheme;
@@ -157,6 +159,7 @@ fn stream_sheet() -> Sheet {
     let fields = form.stream.as_mut().expect("a stream form");
     fields.send = "{\"op\":\"auth\",\"key\":\"{secret}\"}\n{\"op\":\"subscribe\"}".to_owned();
     fields.history = "https://api.example.com/v1/history?from={since_ms}".to_owned();
+    fields.heartbeat = r#"{"type":"KEEPALIVE"}"#.to_owned();
     sheet.advanced = true;
     sheet
 }
@@ -209,6 +212,44 @@ fn draw(screen: &mut Screen, state: &mut State, input: &Input) -> (Vec<Action>, 
         }));
     }
     (actions, last.expect("a frame"))
+}
+
+/// The page after the open sheet's options were scrolled into view.
+fn scroll_sheet(
+    screen: &mut Screen,
+    state: &mut State,
+    input: &Input,
+    size: egui::Vec2,
+) -> egui::FullOutput {
+    let mut last = None;
+    for step in 0..6 {
+        let events = if step < 3 {
+            vec![
+                egui::Event::PointerMoved(egui::pos2(size.x / 2.0, size.y * 0.6)),
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: egui::vec2(0.0, -500.0),
+                    phase: egui::TouchPhase::Move,
+                    modifiers: egui::Modifiers::NONE,
+                    source: egui::MouseWheelSource::Unknown,
+                },
+            ]
+        } else {
+            Vec::new()
+        };
+        last = Some(screen.run(events, |ui| {
+            ui.painter()
+                .rect_filled(ui.max_rect(), 0.0, crate::ui::theme::background());
+            let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
+            page_shell(
+                &mut page,
+                SettingsSection::DataSources,
+                "Chart your own data. Each series is a symbol like CUSTOM:NAME.",
+                |ui| body(ui, state, input, &mut Vec::new()),
+            );
+        }));
+    }
+    last.expect("a frame")
 }
 
 fn looking_into() -> State {
@@ -300,6 +341,11 @@ fn views() -> Vec<(&'static str, State, Input)> {
         ("web-list", state(None), input(vec![web_row()])),
         ("request", state(Some(web_sheet(false))), input(Vec::new())),
         ("stream", state(Some(stream_sheet())), input(Vec::new())),
+        (
+            "stream-options",
+            state(Some(stream_sheet())),
+            input(Vec::new()),
+        ),
         ("stream-detail", looking_into(), {
             let mut input = detail_input();
             let detail = input.detail.as_mut().expect("a detail");
@@ -313,6 +359,41 @@ fn views() -> Vec<(&'static str, State, Input)> {
             input(Vec::new()),
         ),
         ("database", state(Some(database_sheet())), input(Vec::new())),
+        (
+            "dxfeed",
+            State {
+                dxfeed: Some(DxFeedSheet {
+                    form: DxFeedForm {
+                        symbols: "SPY, AAPL".to_owned(),
+                        ..DxFeedForm::default()
+                    },
+                    problem: None,
+                }),
+                ..State::default()
+            },
+            input(Vec::new()),
+        ),
+        (
+            "dxfeed-account",
+            State {
+                dxfeed: Some(DxFeedSheet {
+                    form: DxFeedForm {
+                        account: true,
+                        address: "wss://feed.example.com/dxlink-ws".to_owned(),
+                        token: Secret("not-a-real-token".to_owned()),
+                        symbols: "/ES:XCME".to_owned(),
+                        length: DxFeedLength::Hour,
+                        market: DxFeedMarket::Futures,
+                        days: "30".to_owned(),
+                    },
+                    problem: Some(
+                        "Type the days of history as a whole number from 1 to 3650.".to_owned(),
+                    ),
+                }),
+                ..State::default()
+            },
+            input(Vec::new()),
+        ),
         ("push-list", state(None), input(vec![push_row()])),
         (
             "push-form",
@@ -407,6 +488,79 @@ fn the_metatrader_sheet_fits_in_a_longer_language() {
 }
 
 #[test]
+fn the_dxfeed_sheet_fits_in_a_longer_language() {
+    crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
+        for (name, mut state, input) in views()
+            .into_iter()
+            .filter(|(name, ..)| name.starts_with("dxfeed"))
+        {
+            let mut screen = Screen::new(egui::vec2(616.0, 1100.0));
+            let (_, output) = draw(&mut screen, &mut state, &input);
+            assert_eq!(
+                Screen::truncated_text(&output),
+                Vec::<String>::new(),
+                "{name}"
+            );
+        }
+    });
+}
+
+#[test]
+fn the_dxfeed_sheet_scrolls_in_a_short_window_and_keeps_its_title_and_buttons_in_view() {
+    for name in ["dxfeed", "dxfeed-account"] {
+        for height in [520.0, 700.0, 1100.0] {
+            let (_, mut state, input) = views()
+                .into_iter()
+                .find(|(view, ..)| *view == name)
+                .expect("a view");
+            let mut screen = Screen::new(egui::vec2(616.0, height));
+            let (_, output) = draw(&mut screen, &mut state, &input);
+            for word in ["Add dxFeed", "Cancel"] {
+                let rect = Screen::rect_of(&output, word)
+                    .unwrap_or_else(|| panic!("{name} at {height}: {word} is drawn"));
+                assert!(
+                    rect.top() >= 0.0 && rect.bottom() <= height,
+                    "{name} at {height}: {word} at {rect:?} is on screen"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn typing_a_symbol_and_pressing_add_asks_for_that_dxfeed_source() {
+    use crate::ui::render_tests::Clicker;
+    let mut state = State {
+        dxfeed: Some(DxFeedSheet::default()),
+        ..State::default()
+    };
+    let input = Input::default();
+    let mut actions = Vec::new();
+    let mut clicker = Clicker::new(egui::vec2(616.0, 900.0));
+    let mut body = |ui: &mut egui::Ui| body(ui, &mut state, &input, &mut actions);
+    clicker.frame(Vec::new(), &mut body);
+    clicker.frame(Vec::new(), &mut body);
+    // Nothing to add until a symbol is typed.
+    clicker.click("Add", &mut body);
+    // The field, by its prompt.
+    let field = clicker.rects_of("SPY, AAPL, /ES:XCME")[0].center();
+    clicker.click_at(field, &mut body);
+    clicker.frame(vec![egui::Event::Text("spy".to_owned())], &mut body);
+    clicker.frame(Vec::new(), &mut body);
+    clicker.click("1h", &mut body);
+    clicker.click("Add", &mut body);
+    drop(body);
+    assert_eq!(
+        actions,
+        [Action::SaveDxFeed(Box::new(DxFeedForm {
+            symbols: "spy".to_owned(),
+            length: DxFeedLength::Hour,
+            ..DxFeedForm::default()
+        }))]
+    );
+}
+
+#[test]
 fn the_empty_page_offers_every_kind_of_source_at_once() {
     let (_, mut state, input) = views()
         .into_iter()
@@ -421,6 +575,7 @@ fn the_empty_page_offers_every_kind_of_source_at_once() {
         "Database",
         "Push source",
         "MetaTrader 5",
+        "dxFeed",
     ] {
         assert!(words.iter().any(|word| word == title), "{title}: {words:?}");
     }
@@ -441,6 +596,7 @@ fn pressing_a_card_starts_that_kind_of_source() {
         ("Database", None),
         ("Push source", Some(Action::AddPush)),
         ("MetaTrader 5", Some(Action::AddMetaTrader)),
+        ("dxFeed", None),
     ] {
         let mut state = State::default();
         let input = Input::default();
@@ -455,7 +611,10 @@ fn pressing_a_card_starts_that_kind_of_source() {
             Some(action) => assert_eq!(actions, [action], "{title}"),
             None => {
                 assert_eq!(actions, [], "{title}");
-                assert!(state.sheet.is_some(), "{title} opens its sheet");
+                assert!(
+                    state.sheet.is_some() || state.dxfeed.is_some(),
+                    "{title} opens its sheet"
+                );
             }
         }
     }
@@ -529,6 +688,10 @@ fn gallery_of_the_data_sources_page() {
     let page = egui::vec2(WINDOW_SIZE.x - 224.0, WINDOW_SIZE.y);
     for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
         for (name, mut state, input) in views() {
+            // `DEGENVIEW_GALLERY_ONLY=stream` draws one view, which takes seconds, not minutes.
+            if std::env::var("DEGENVIEW_GALLERY_ONLY").is_ok_and(|only| only != name) {
+                continue;
+            }
             // The view of one source is long: all of it in one picture.
             let size = if name.ends_with("detail") {
                 egui::vec2(page.x, 1100.0)
@@ -538,7 +701,10 @@ fn gallery_of_the_data_sources_page() {
             let mut screen = Screen::new(size);
             egui_extras::install_image_loaders(&screen.ctx);
             crate::ui::theme::apply(&screen.ctx, app_theme);
-            let (_, output) = draw(&mut screen, &mut state, &input);
+            let (_, mut output) = draw(&mut screen, &mut state, &input);
+            if name == "stream-options" {
+                output = scroll_sheet(&mut screen, &mut state, &input, size);
+            }
             screen.save(&format!("data-sources-{name}-{theme_name}"), output);
         }
     }

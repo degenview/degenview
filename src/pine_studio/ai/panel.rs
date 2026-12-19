@@ -2,13 +2,13 @@
 //! the box to ask for the next one. A view only: it reads the [`Assistant`] and reports what was
 //! pressed; `ai::host` acts on it.
 
-use super::models::{self, ModelList};
 use super::plan::Plan;
 use super::prompt::{self, Mode, Turn};
 use super::{Assistant, Entry, Notice, Proposal, ToolStep};
 use crate::i18n::{tr, tr_c, tr_n};
 use crate::pine_studio::editor::diff_view;
 use crate::service::llm::ProviderKind;
+use crate::ui::doji::claude_models;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::bar;
 use crate::ui::kit::error_notice::{self, ErrorEvent, ErrorNotice};
@@ -29,10 +29,6 @@ const BOTTOM_HEIGHT: f32 = 128.0;
 /// The model menu's width. A text field inside a menu must not ask for more, or the menu grows to
 /// fill the window.
 const MENU_WIDTH: f32 = 300.0;
-/// Space between the menu's edge and its fields and cards.
-const MENU_INSET: f32 = 8.0;
-/// Where a menu's text starts: the headings' and rows' own inset.
-const MENU_TEXT_INSET: f32 = 14.0;
 /// How long a Copy button says "Copied".
 const COPIED_FOR: Duration = Duration::from_millis(1400);
 
@@ -68,6 +64,12 @@ pub struct Setup {
     /// Each provider, and whether it can be used now (it has a key, or needs none).
     pub providers: Vec<(ProviderKind, bool)>,
     pub current: ProviderKind,
+    /// Claude Code answers, not the provider.
+    pub claude: bool,
+    /// Claude Code can be chosen here.
+    pub claude_offered: bool,
+    /// Claude Code is still being looked for.
+    pub checking: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -95,6 +97,8 @@ pub enum PanelAction {
     LoadModels,
     SetModel(String),
     SetProvider(ProviderKind),
+    /// Answer through the user's Claude Code from now on.
+    UseClaude,
     /// Ask the last message again.
     Retry,
     /// Put the last message back in the box to change it.
@@ -105,18 +109,22 @@ pub enum PanelAction {
 /// The toolbar's assistant button: lit while its panel is open.
 pub fn panel_button<A, M>(panel_open: bool, on_click: A) -> bar::Button<A, M> {
     let tip = if panel_open {
-        tr!("Hide the assistant")
+        tr!("Hide Doji")
     } else {
-        tr!("Ask an AI assistant to change this script")
+        tr!("Ask Doji to change this script")
     };
     bar::Button::new("ai", tip)
-        .icon(Icon::Sparkles)
+        .icon(Icon::Doji)
         .active(panel_open)
         .on_click(on_click)
 }
 
 pub fn show(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, script_name: &str) -> Vec<PanelAction> {
     let mut actions = Vec::new();
+    if setup.checking {
+        // The look at Claude Code runs on a thread that cannot wake the window: ask again soon.
+        ui.ctx().request_repaint_after(Duration::from_millis(250));
+    }
     let full = ui.available_rect_before_wrap();
     ui.allocate_rect(full, Sense::hover());
     ui.painter().rect_filled(full, 0.0, theme::background());
@@ -153,9 +161,9 @@ pub fn show(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, script_name: &str) -
 fn header_bar(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, actions: &mut Vec<PanelAction>) {
     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
         ui.add_space(12.0);
-        icons::inline(ui, Icon::Sparkles, 13.0, kit::ACCENT);
+        icons::inline(ui, Icon::Doji, 15.0, theme::text_primary());
         ui.label(kit::text(
-            tr!("Assistant"),
+            tr!("Doji"),
             kit::size::HEADLINE,
             kit::SEMIBOLD,
             theme::text_primary(),
@@ -175,7 +183,7 @@ fn header_bar(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, actions: &mut Vec<
                 Icon::Xmark,
                 24.0,
                 theme::text_secondary(),
-                tr!("Hide the assistant"),
+                tr!("Hide Doji"),
             )
             .clicked()
             {
@@ -240,11 +248,10 @@ fn model_menu(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, actions: &mut Vec<
     kit::menu_scope(ui, MENU_WIDTH);
     // However long a provider's error is, the menu is this wide and no wider.
     ui.set_max_width(MENU_WIDTH);
-    let inner = MENU_WIDTH - 2.0 * MENU_INSET;
     kit::menu_heading(ui, tr!("Provider"));
     for (kind, ready) in &setup.providers {
         let mut row = kit::MenuRow::new(kind.title());
-        row.current = *kind == setup.current;
+        row.current = !setup.claude && *kind == setup.current;
         row.reserve_icon = false;
         row.shortcut = (!ready).then_some(tr!("needs a key"));
         if kit::menu_row(ui, row).clicked() {
@@ -256,100 +263,37 @@ fn model_menu(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, actions: &mut Vec<
             ui.close();
         }
     }
-    kit::menu_separator(ui);
-    kit::menu_heading(ui, tr!("Model"));
-    egui::Frame::new()
-        .inner_margin(Margin::symmetric(MENU_INSET as i8, 4))
-        .show(ui, |ui| {
-            let field = kit::search_field(
-                ui,
-                Id::unique("ai-model-filter"),
-                &mut ai.model_filter,
-                tr!("Filter, or type a model name"),
-                inner,
-            );
-            let typed = ai.model_filter.trim().to_owned();
-            if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) && !typed.is_empty() {
-                actions.push(PanelAction::SetModel(typed));
-                ai.model_filter.clear();
-                ui.close();
-            }
-        });
-    let note = |ui: &mut Ui, text: &str, color: Color32| {
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            ui.add_space(MENU_TEXT_INSET);
-            ui.add(
-                egui::Label::new(kit::text(text, kit::size::SUBHEADLINE, kit::REGULAR, color))
-                    .wrap(),
-            );
-        });
-        ui.add_space(4.0);
-    };
-    let typed = ai.model_filter.trim().to_owned();
-    let mut listed = false;
-    match ai.models.get(&setup.current).cloned().unwrap_or_default() {
-        ModelList::Unloaded | ModelList::Loading => {
-            ui.horizontal(|ui| {
-                ui.add_space(MENU_TEXT_INSET);
-                ui.add(LoadingIndicator::new().size(12.0));
-                ui.add_space(6.0);
-                ui.label(kit::text(
-                    tr!("Loading models…"),
-                    kit::size::SUBHEADLINE,
-                    kit::REGULAR,
-                    theme::text_secondary(),
-                ));
-            });
-            ui.add_space(6.0);
-        }
-        ModelList::Failed(report) => {
-            ui.add_space(4.0);
-            egui::Frame::new()
-                .inner_margin(Margin::symmetric(MENU_INSET as i8, 0))
-                .show(ui, |ui| {
-                    ui.set_width(inner);
-                    let notice = ErrorNotice::new("models", &report).retry(tr!("Try again"));
-                    if error_notice::show(ui, &notice) == Some(ErrorEvent::Retry) {
-                        actions.push(PanelAction::LoadModels);
-                    }
-                });
-            ui.add_space(6.0);
-        }
-        ModelList::Ready(ids) => {
-            listed = ids.contains(&typed);
-            let shown = models::matching(&ids, &ai.model_filter);
-            if shown.is_empty() {
-                note(ui, tr!("No model matches."), theme::text_tertiary());
-            }
-            egui::ScrollArea::vertical()
-                .max_height(240.0)
-                .auto_shrink([true, true])
-                .show(ui, |ui| {
-                    for id in shown {
-                        let mut row = kit::MenuRow::new(id);
-                        row.current = *id == setup.model;
-                        row.reserve_icon = false;
-                        if kit::menu_row(ui, row).clicked() {
-                            actions.push(PanelAction::SetModel(id.clone()));
-                            ui.close();
-                        }
-                    }
-                });
-        }
-    }
-    // A name the provider's list does not show: a new model, or a compatible server's own.
-    if !typed.is_empty() && !listed {
-        let label = tr!("Use \"{model}\"", model = typed);
-        let mut row = kit::MenuRow::new(&label);
+    if setup.claude_offered {
+        let mut row = kit::MenuRow::new(tr!("Claude Code"));
+        row.current = setup.claude;
         row.reserve_icon = false;
         if kit::menu_row(ui, row).clicked() {
-            actions.push(PanelAction::SetModel(typed));
-            ai.model_filter.clear();
+            actions.push(PanelAction::UseClaude);
             ui.close();
         }
     }
+    kit::menu_separator(ui);
+    kit::menu_heading(ui, tr!("Model"));
+    if setup.claude {
+        for (alias, name) in claude_models() {
+            let mut row = kit::MenuRow::new(name);
+            row.current = name == setup.model;
+            row.reserve_icon = false;
+            if kit::menu_row(ui, row).clicked() {
+                actions.push(PanelAction::SetModel(alias.to_owned()));
+                ui.close();
+            }
+        }
+        return;
+    }
+    let list = ai.models.get(&setup.current).cloned().unwrap_or_default();
+    match kit::model_menu(ui, &list, &setup.model, &mut ai.model_filter, MENU_WIDTH) {
+        Some(kit::ModelMenuEvent::Pick(model)) => actions.push(PanelAction::SetModel(model)),
+        Some(kit::ModelMenuEvent::Retry) => actions.push(PanelAction::LoadModels),
+        None => {}
+    }
 }
+
 fn transcript(
     ui: &mut Ui,
     ai: &mut Assistant,
@@ -367,7 +311,7 @@ fn transcript(
             ui.spacing_mut().item_spacing.y = 10.0;
             ui.add_space(8.0);
             if let Some(problem) = &setup.problem
-                && setup_card(ui, problem)
+                && setup_card(ui, problem, setup.claude)
             {
                 actions.push(PanelAction::OpenSettings);
             }
@@ -436,7 +380,7 @@ fn transcript(
     ui.data_mut(|data| data.insert_temp(Id::unique("ai-transcript-at-end"), at_end));
 }
 /// What to do before the first request, with the button under the text so it never crowds it.
-fn setup_card(ui: &mut Ui, problem: &str) -> bool {
+fn setup_card(ui: &mut Ui, problem: &str, claude: bool) -> bool {
     let mut clicked = false;
     egui::Frame::new()
         .fill(theme::with_alpha(kit::ACCENT, 0.08))
@@ -458,10 +402,14 @@ fn setup_card(ui: &mut Ui, problem: &str) -> bool {
             });
             ui.add(
                 egui::Label::new(kit::text(
-                    tr!(
-                        "{stored} The script is sent to the provider you pick.",
-                        stored = crate::platform::key_stays_stored()
-                    ),
+                    if claude {
+                        tr!("The script is sent to Anthropic through Claude Code.").to_owned()
+                    } else {
+                        tr!(
+                            "{stored} The script is sent to the provider you pick.",
+                            stored = crate::platform::key_stays_stored()
+                        )
+                    },
                     kit::size::CAPTION + 0.5,
                     kit::REGULAR,
                     theme::text_secondary(),
@@ -486,7 +434,7 @@ fn empty_state(ui: &mut Ui, ai: &mut Assistant, script_name: &str) {
         ),
         Mode::Plan => (
             tr!(
-                "Say what you want from {script}. The assistant looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode.",
+                "Say what you want from {script}. Doji looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode.",
                 script = script_name
             ),
             examples(Mode::Plan),
@@ -870,7 +818,7 @@ fn plan_card(ui: &mut Ui, plan: &Plan, actions: &mut Vec<PanelAction>) {
                     actions.push(PanelAction::ApprovePlan);
                 }
                 if kit::sheet_button(ui, tr!("Revise"), false, true)
-                    .on_hover_text(tr!("Tell the assistant what to change in the plan"))
+                    .on_hover_text(tr!("Tell Doji what to change in the plan"))
                     .clicked()
                 {
                     actions.push(PanelAction::RevisePlan);
@@ -1145,14 +1093,14 @@ fn composer(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, actions: &mut Vec<Pa
                         .inner
                         .on_hover_text(if auto {
                             tr!(
-                                "Auto: a change that compiles is applied when the assistant finishes, as one undo step. Click to review each change yourself."
+                                "Auto: a change that compiles is applied when Doji finishes, as one undo step. Click to review each change yourself."
                             )
                         } else {
                             tr!(
                                 "Manual: you review and apply each change. Click to apply changes that compile automatically."
                             )
                         })
-                        .on_disabled_hover_text(tr!("Wait for the assistant to finish."));
+                        .on_disabled_hover_text(tr!("Wait for Doji to finish."));
                     if chip.clicked() {
                         actions.push(PanelAction::SetAuto(!auto));
                     }

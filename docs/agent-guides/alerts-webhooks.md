@@ -95,6 +95,11 @@
 - Endpoints are global `store::webhook` documents. URLs and headers are plaintext templates with a
   `{{secret}}` placeholder, never the secret. Settings ▸ Webhooks shows the address in full, as
   typed. Logs and any text not the user's own configuration go through `webhook_policy::redact`.
+- A price alert's message fills `{{ticker}}`, `{{exchange}}`, `{{close}}` (the price that crossed the
+  target, in the alert's unit) and `{{timenow}}`, and its editor offers those four
+  (`alert::message::PRICE_ALERT_PLACEHOLDERS`). It is judged from a quote and has no bar, so the bar's
+  placeholders, which script alerts fill, stay as written: never invent a value. The message and the
+  editor's example take their values from the one `price_alert_context`.
 - The single Keychain secret enters only at `{{secret}}`: percent-encoded in URLs, raw in headers,
   never in hostnames or bodies. Never log or persist resolved URLs or headers.
 - `service::webhook::delivery` is the only transport (currently osascript-backed). Claim the delivery

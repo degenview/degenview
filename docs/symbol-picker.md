@@ -25,7 +25,7 @@ a new mode or action is added there. The footer therefore hints ⇧↵ and ⌥�
 menu offers them: not for a market already on the chart, nor for an add that Return already does.
 
 - **Opens searching for the market on the focused chart** (`Chart::picker_query`): the exchange's own
-  name for Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid (the pair's label for a numbered one such as `@107`), Alpaca and CoinGecko, the base token for a DEX pair, nothing for a
+  name for Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Robinhood, Hyperliquid (the pair's label for a numbered one such as `@107`), Alpaca and CoinGecko, the base token for a DEX pair, nothing for a
   prediction market or a CoinMarketCap gauge. The text is selected, so typing replaces it. Add,
   Compare and Watchlist modes open empty.
 - **Return replaces** the focused chart's market (`replace_focused_market`, which is
@@ -65,7 +65,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
 - **Tabs** All, Stocks, ETFs, Indices, Crypto, Forex, Futures, Options, Predictions, Dashboards, Watchlists (Tab cycles the tabs of the mode)
   and a filter pull-down at their right: the exchange ("All venues"), the prediction provider, or on
   Dashboards the portfolio ("All Portfolios"), or in an option chain the expiry date. With venues of several categories the venue list is headed
-  "Crypto exchanges", "DEX & aggregators" and "Stocks & forex" (`search::venue_group`). All is every
+  "Crypto exchanges", "DEX & aggregators", "Stocks & forex" and "Synthetic indices" (Deriv alone, on All and Indices; `search::venue_group`). All is every
   spot and index market together; prediction markets and CoinMarketCap's gauges never appear in All
   or Watchlists. Yahoo's few futures have their own tab, and its currency pairs are under Forex.
   - **ETFs** lists the funds of Alpaca and Yahoo (`SearchResult::etf`; [Market data](agent-guides/market-data.md)
@@ -77,7 +77,8 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     `SPX` too; see [Market data](agent-guides/market-data.md)) and Oanda's and Tiingo's CFDs on
     them. They say "Index" and are in All too; Yahoo's are not under Stocks, and the CFDs stay
     under Forex. With the box empty the tab lists all of Yahoo's, not the recent picks, and under a
-    second heading "Crypto market cap" the six of `CRYPTOCAP` (below). The **Crypto** tab lists them when
+    second heading "Crypto market cap" the six of `CRYPTOCAP` (below), then Vietcap's headline
+    indices and, under "Synthetic indices", all of Deriv's (`search::synthetic_indices`). The **Crypto** tab lists them when
     something typed finds them, but its empty box stays on recents or popular markets: it has no
     headed list of its own.
   - **Crypto market caps** (`DataSource::CryptoCap`, `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D`,
@@ -184,7 +185,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     contract symbol (`AAPL261218C00200000`) typed on All also finds it.
 - **Typed `VENUE:SYMBOL`** (`lookup.rs`, in every mode): `BINANCE:BTCUSDT`, `nasdaq: aapl`. The prefix
   is read by `degenview_market_core::market::venue`, the same parser the watchlist import uses (a provider's
-  watchlist slug, `TSX`, `TSXV` or `TADAWUL` (Yahoo Finance's `.TO`, `.V` and `.SR`), or a US exchange, which is
+  watchlist slug, `TSX`, `TSXV`, `TADAWUL` or `BVC` (Yahoo Finance's `.TO`, `.V`, `.SR` and `.CL`), or a US exchange, which is
   Alpaca's with keys saved and else Yahoo Finance's,
   `api_keys::stock_source`), in any case and with spaces. The symbol is the
   query and the prefix's provider the venue filter, over whatever the pull-down says (the pull-down
@@ -196,7 +197,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     symbol is searched on every venue of the tab (a venue picked in the pull-down does not narrow it,
     as the prefix overrides it) and listed under "POLONIEX isn't supported · matches from
     other venues", and with no match the card reads "POLONIEX isn't supported. Searched: Binance,
-    Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Oanda, and biquote." A plain miss reads
+    Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Oanda, biquote, and Deriv." A plain miss reads
     "Nothing matches “zzz”. Searched:
     …" with the venues asked (the pull-down's one, or the tab's). Return on no result does nothing.
   - **A builder's dex is not a venue.** Hyperliquid writes the markets of a third party's dex
@@ -219,7 +220,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   the amount beside it, trimmed of trailing zeros, only while both fit), one line with the exchange
   and, to its right, "Open 24/7" for crypto or the stock's market state (a long exchange name is cut
   before that is), the **last day's chart** (below), "Also trades as" (the other dollar markets of
-  the asset on Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp and Hyperliquid,
+  the asset on Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Robinhood and Hyperliquid,
   `SymbolSearch::related`; clicking one uses it. Of Hyperliquid only the main dex's perpetuals are
   listed: anyone may list a spot pair or a builder dex there under any ticker, so those markets
   show no such list and appear under no other) and a **button** doing what Return does ("Replace chart", "Add chart",
@@ -265,7 +266,7 @@ The Description column and the line under the preview's ticker come from
 | Bitvavo | `/assets` `name` | same |
 | Bitstamp | `/markets/` `description` (`Bitcoin / Euro`) | same |
 | KuCoin | `/v3/currencies` `fullName` | same |
-| Hyperliquid | built-in names for the S&P 500 and Nasdaq 100 markets | coin ranking, currency table; nothing for any other market of a third party's dex |
+| Hyperliquid | built-in names for the S&P 500, Nasdaq 100 and gold perpetuals (`xyz:GOLD`, `PAXG`) | coin ranking, currency table; nothing for any other market of a third party's dex |
 | Binance, Coinbase, OKX, Bybit, Bitget, Kraken | none in the lists used | coin ranking, Gate.io/MEXC/Bitvavo names, currency table |
 | CoinGecko | `/search` `name` | coin ranking by id, the title-cased id |
 | DEXScreener | `baseToken.name`, `quoteToken.name` | nothing: a ticker would name another token |
@@ -289,7 +290,7 @@ store the pair and the provider's names. Searching "bitcoin" does not find excha
 
 `service/discovery/rank.rs` is the one rule, used for each provider's hits (`settle`: a venue leaves
 its matches unordered and says what it looked for and how many to keep) and across all of them (`merge_ranked`). A query is normalised to letters and digits, so `btc/usd`, `BTC-USD` and `BTC USD`
-are one query, and Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo and Bitstamp match it against their own lists the same way
+are one query, and Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp and Robinhood match it against their own lists the same way
 (`BTC-USDT` finds Binance's `BTCUSDT`, Coinbase's `BTC-USDT` and OKX's `BTC-USDT`; Kraken's legacy `XBT`
 is read as `BTC`, so `xbtusd` finds its `BTC/USD` and ranks it as `btcusd` does, and `XNO` as its `NANO`). Tiers:
 
@@ -303,8 +304,8 @@ is read as `BTC`, so `xbtusd` finds its `BTC/USD` and ranks it as `btcusd` does,
 5. the rest.
 
 A prediction market has no pair to rank: the Predictions tab keeps each provider's own order,
-Polymarket first. Inside a tier: provider order (Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Oanda, biquote), then quote (the
-exchange's main quote first: EUR on Bitvavo, USDT on Binance, OKX, Bybit, Bitget, KuCoin, Gate.io and MEXC, USD on Coinbase, Kraken and Bitstamp, USDC on Hyperliquid, whose perpetuals name no quote and count as that; then USD, USDT, USDC...), then
+Polymarket first. Inside a tier: provider order (Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Oanda, biquote, Deriv), then quote (the
+exchange's main quote first: EUR on Bitvavo, USDT on Binance, OKX, Bybit, Bitget, KuCoin, Gate.io and MEXC, USD on Coinbase, Kraken, Bitstamp and Robinhood, USDC on Hyperliquid, whose perpetuals name no quote and count as that; then USD, USDT, USDC...), then
 a pair before its perpetual (Binance, Bybit and Bitget list `BTCUSDT`, then `BTCUSDT.P`, labelled "Perpetual"), then
 the provider's own order. A coin or a share has no quote and counts as dollars. Each provider still
 keeps its first 20 (`catalog::search::HITS`; `WIDE_HITS`, 30, for Alpaca and Tiingo; 50 for Oanda,

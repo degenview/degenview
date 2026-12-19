@@ -77,11 +77,11 @@ pub use form::{
     segments, segments_filling, segments_width, stepper, stepper_arrows, switch, switch_row,
 };
 pub use menu::{
-    HEADING_INSET, MenuRow, context_popup, fitted_context_menu, fitted_context_menu_min,
-    fitted_menu, fitted_menu_rows, menu_fill, menu_fit, menu_fit_rows, menu_frame, menu_heading,
-    menu_item, menu_item_marked, menu_item_with_shortcut, menu_picker, menu_picker_field,
-    menu_picker_fitted, menu_picker_hinted, menu_popup, menu_row, menu_scope, menu_separator,
-    menu_submenu, show_popup,
+    HEADING_INSET, MenuRow, ModelMenuEvent, context_popup, fitted_context_menu,
+    fitted_context_menu_min, fitted_menu, fitted_menu_rows, menu_fill, menu_fit, menu_fit_rows,
+    menu_frame, menu_heading, menu_item, menu_item_marked, menu_item_with_shortcut, menu_picker,
+    menu_picker_field, menu_picker_fitted, menu_picker_hinted, menu_popup, menu_row, menu_scope,
+    menu_separator, menu_submenu, model_menu, picker_trigger, show_popup,
 };
 pub(crate) use menu::{
     MENU_FRAME_MARGIN, MENU_MAX_HEIGHT, MENU_ROW_HEIGHT, menu_width_for, menu_width_for_rows,
@@ -97,7 +97,8 @@ pub use promise::promises;
 pub use star::{paint_star, star_button};
 pub use steps::{Opens, Step, steps, steps_bare};
 pub use tab_bar::{
-    TabItem, tab_bar, tab_bar_regular, tab_bar_regular_width, tab_bar_slim, tab_bar_tight,
+    TabItem, tab_bar, tab_bar_fitting, tab_bar_regular, tab_bar_regular_width, tab_bar_slim,
+    tab_bar_tight,
 };
 pub use text::{
     BOLD, MEDIUM, REGULAR, SEMIBOLD, centered_paragraph, digits, galley, galley_fitted, galley_on,

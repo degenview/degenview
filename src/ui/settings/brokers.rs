@@ -408,8 +408,8 @@ fn header(
         kit::paint_status_badge(ui, right, rect.center().y, &label, tone).left()
     };
     // A test environment wears a chip, so it is not taken for the real account; so does a broker
-    // that has not yet been checked with a real key.
-    let chip_text = if !descriptor.real_money {
+    // that has not yet been checked with a real key, and one for United States customers only.
+    let standing = if !descriptor.real_money {
         Some(tr_c!("test environment badge", "Test"))
     } else if descriptor.experimental {
         Some(tr_c!(
@@ -419,17 +419,27 @@ fn header(
     } else {
         None
     };
-    let chip = chip_text.map(|text| {
-        kit::galley(
-            ui,
-            text,
-            kit::size::CAPTION,
-            kit::SEMIBOLD,
-            theme::text_secondary(),
-            f32::INFINITY,
+    let region = descriptor.us_only.then(|| {
+        tr_c!(
+            "badge on a broker that only takes customers in the United States",
+            "US only"
         )
     });
-    let chip_room = chip.as_ref().map_or(0.0, |chip| chip.size().x + 14.0 + 8.0);
+    let chips: Vec<_> = [standing, region]
+        .into_iter()
+        .flatten()
+        .map(|text| {
+            kit::galley(
+                ui,
+                text,
+                kit::size::CAPTION,
+                kit::SEMIBOLD,
+                theme::text_secondary(),
+                f32::INFINITY,
+            )
+        })
+        .collect();
+    let chip_room: f32 = chips.iter().map(|chip| chip.size().x + 14.0 + 8.0).sum();
     let room = state_left - 12.0 - left;
     let name = fitted(
         ui,
@@ -452,11 +462,13 @@ fn header(
     let name_width = name.size().x;
     ui.painter()
         .galley(egui::pos2(left, top), name, theme::text_primary());
-    if let Some(chip) = chip {
+    let mut chip_left = left + name_width + 8.0;
+    for chip in chips {
         let pill = egui::Rect::from_min_size(
-            egui::pos2(left + name_width + 8.0, top + name_height / 2.0 - 8.0),
+            egui::pos2(chip_left, top + name_height / 2.0 - 8.0),
             vec2(chip.size().x + 14.0, 16.0),
         );
+        chip_left = pill.right() + 8.0;
         ui.painter().rect_filled(pill, 8.0, theme::ink(10));
         ui.painter().galley(
             egui::pos2(pill.left() + 7.0, pill.center().y - chip.size().y / 2.0),
@@ -1172,6 +1184,7 @@ mod tests {
             account_model: degenview_brokers::AccountModel::Flat,
             real_money: true,
             experimental: false,
+            us_only: false,
             min_request_gap_ms: 100,
         }
     }

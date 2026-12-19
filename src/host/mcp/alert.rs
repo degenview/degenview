@@ -19,6 +19,7 @@ use crate::model::alert::{
 use crate::service::watchlist_quotes::WatchlistQuoteBook;
 use crate::store::{SharedStore, Store};
 use crate::workspace::ChartWorkspace;
+use degenview_market_core::decimal::without_float_noise;
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard};
@@ -230,14 +231,11 @@ pub(super) const ALERT_PAGE: usize = 200;
 /// No further alert is accepted from a client beyond this many in total.
 pub const MAX_ALERTS: usize = 500;
 
-/// A number as a plain decimal (`70000`, `0.00000278`, `2.5`): rounded to 15 significant digits,
-/// the most an `f64` holds exactly in decimal, which drops float noise (`110.00000000000001`,
-/// `0.1 + 0.2`) but not any digit a quote carries (a market cap such as `TOTAL` has 15:
-/// `1725565071861.83`), and never written in exponent form. The one rule of every number the MCP
-/// tells a client or a person in a confirmation.
+/// A number as a plain decimal (`70000`, `0.00000278`, `2.5`), without float noise
+/// ([`without_float_noise`]) and never written in exponent form. The one rule of every number the
+/// MCP tells a client or a person in a confirmation.
 pub(super) fn decimal(value: f64) -> String {
-    let rounded = format!("{value:.14e}").parse::<f64>().unwrap_or(value);
-    format!("{rounded}")
+    format!("{}", without_float_noise(value))
 }
 
 pub fn alert_info(alert: &PriceAlert, last_triggered_ms: Option<i64>) -> AlertInfo {

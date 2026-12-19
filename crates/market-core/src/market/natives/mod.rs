@@ -13,10 +13,11 @@ use super::source::DataSource;
 use crate::market::formula;
 use crate::market::index::IndexHours;
 use crate::market::option;
+use crate::market::schedule::{self, OpenWeek, Schedule};
 use crate::market::session::SessionMode;
-use crate::market::yahoo_listing::Region;
 use crate::{InstrumentId, TimeUnit, Timeframe};
 use std::borrow::Cow;
+use std::cmp::Reverse;
 use std::time::Duration;
 
 const fn seconds(count: u16) -> Timeframe {
@@ -187,6 +188,16 @@ const BYBIT: [Timeframe; 13] = [
     Timeframe::MONTH_1,
 ];
 
+/// Robinhood's candle intervals: 1, 5 and 30 minutes, an hour and `day`. Its 10 minutes, `week`
+/// and `month` are left out: they reach no further back than what they fold from.
+const ROBINHOOD: [Timeframe; 5] = [
+    minutes(1),
+    minutes(5),
+    minutes(30),
+    hours(1),
+    Timeframe::DAY_1,
+];
+
 /// Bitvavo's candle intervals: 1, 5, 15 and 30 minutes, 1, 2, 4, 6, 8 and 12 hours and `1d`. Left
 /// out: its `1W` and `1M`, which paging with `end` returns cut off, or not at all (the week or
 /// short month before the cursor), so weeks, months and years fold from days.
@@ -202,6 +213,24 @@ const BITVAVO: [Timeframe; 11] = [
     hours(8),
     hours(12),
     Timeframe::DAY_1,
+];
+
+/// Deriv's `granularity` steps: 1, 2, 3, 5, 10, 15 and 30 minutes, 1, 2, 4 and 8 hours and a day,
+/// all cut on the UTC clock (checked against the API, 2026-12-18); it has no week or month, which
+/// fold from days.
+const DERIV: [Timeframe; 12] = [
+    minutes(1),
+    minutes(2),
+    minutes(3),
+    minutes(5),
+    minutes(10),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(2),
+    hours(4),
+    hours(8),
+    days(1),
 ];
 
 /// Bitstamp's candle steps: 1, 3, 5, 15 and 30 minutes, 1, 2, 4, 6 and 12 hours, one day and
@@ -416,6 +445,8 @@ impl DataSource {
             Self::Mexc => &MEXC,
             Self::Bitvavo => &BITVAVO,
             Self::Bitstamp => &BITSTAMP,
+            Self::Robinhood => &ROBINHOOD,
+            Self::Deriv => &DERIV,
             Self::Hyperliquid => &HYPERLIQUID,
             Self::Alpaca => &ALPACA,
             Self::Yahoo => &YAHOO,
@@ -499,7 +530,9 @@ impl DataSource {
     }
 
     /// The market whose hours the market `symbol` names keeps: itself, and for a formula, which
-    /// has candles only where every leg has one, the leg that trades the least. A leg whose value
+    /// has candles only where every leg has one, the leg that is open the least of its week
+    /// ([`Self::open_week`]); of those open equally long, one with a session of its own
+    /// (`contract`) before one cut on UTC, else the last written. A leg whose value
     /// stands ([`Self::holds_last_value`]) takes no candle away, so its hours count only where
     /// every leg is such a one.
     pub fn hours_market(self, symbol: &str) -> (Self, Cow<'_, str>) {
@@ -511,7 +544,13 @@ impl DataSource {
             legs.retain(|leg| !leg.source.holds_last_value(&leg.symbol));
         }
         legs.into_iter()
-            .max_by_key(|leg| leg.source.closing_rank(&leg.symbol))
+            .max_by_key(|leg| {
+                let grid = leg.source.market_grid(&leg.symbol);
+                (
+                    Reverse(leg.source.open_week(&leg.symbol, grid).ms),
+                    leg.source.contract(&leg.symbol).is_some(),
+                )
+            })
             .map_or((self, symbol.into()), |leg| (leg.source, leg.symbol.into()))
     }
 
@@ -556,24 +595,6 @@ impl DataSource {
             .unwrap_or_default()
     }
 
-    /// How much of the week the market `symbol` names is shut, in order: never, at weekends, at
-    /// weekends and between sessions, outside an exchange's day.
-    fn closing_rank(self, symbol: &str) -> u8 {
-        let grid = self.market_grid(symbol);
-        if grid.is_us_session()
-            || grid == Grid::WeekdayUtc
-            || (self == Self::Yahoo && crate::market::yahoo_listing::is_saudi(symbol))
-        {
-            3
-        } else if self.contract(symbol).is_some() {
-            2
-        } else if self.is_forex() || self.is_shutting_biquote_market(symbol) {
-            1
-        } else {
-            0
-        }
-    }
-
     /// Where the market `symbol` names cuts its buckets. Hours belong to a market, not to its
     /// provider, so this is what everything outside this crate asks. Yahoo's currency pairs keep
     /// the forex grid, its futures the grid of their session, and `^VIX` hours of its own.
@@ -588,11 +609,7 @@ impl DataSource {
         if self == Self::Yahoo
             && let Some(listing) = crate::market::yahoo_listing::find(symbol)
         {
-            return match listing.region {
-                Region::Europe => Grid::WeekdayUtc,
-                Region::Canada => Grid::Toronto,
-                Region::Saudi => Grid::Zoned(&crate::market::bucket::RIYADH_ZONE),
-            };
+            return listing.grid;
         }
         if let Some(contract) = self.contract(symbol) {
             return contract.grid;
@@ -600,6 +617,44 @@ impl DataSource {
         match self.index(symbol).map(|index| index.hours) {
             Some(IndexHours::CboeFull) => Grid::CboeFull,
             Some(IndexHours::Stocks) | None => self.grid(),
+        }
+    }
+
+    /// The hours of the exchange of `symbol`, where they are its own and not a session grid's.
+    pub fn schedule(self, symbol: &str) -> Option<&'static Schedule> {
+        let (held, name) = self.hours_market(symbol);
+        if held != self {
+            return held.schedule(&name);
+        }
+        match self {
+            Self::Yahoo => {
+                crate::market::yahoo_listing::find(symbol).and_then(|listing| listing.schedule)
+            }
+            Self::Vci => Some(&schedule::VIETNAM),
+            Self::Moex => Some(&schedule::MOEX),
+            _ => None,
+        }
+    }
+
+    /// How much of a week the market `symbol` names trades, shown on `grid`: its exchange's
+    /// hours where it keeps its own, else the grid's.
+    pub fn open_week(self, symbol: &str, grid: Grid) -> OpenWeek {
+        let (held, name) = self.hours_market(symbol);
+        if held != self {
+            return held.open_week(&name, grid);
+        }
+        if let Some(schedule) = self.schedule(symbol) {
+            return schedule.open_week();
+        }
+        // A currency market quoted on the UTC grid still rests at the weekend.
+        let resting = grid == Grid::Utc
+            && (self.is_forex()
+                || self.is_shutting_biquote_market(symbol)
+                || self.is_shutting_synthetic(symbol));
+        let grid = if resting { Grid::WeekdayUtc } else { grid };
+        OpenWeek {
+            ms: grid.open_week_ms(),
+            days: grid.open_days(),
         }
     }
 
@@ -664,6 +719,7 @@ impl DataSource {
             | Self::Mexc
             | Self::Bitvavo
             | Self::Bitstamp
+            | Self::Robinhood
             | Self::Hyperliquid
             | Self::CoinGecko
             | Self::DexScreener
@@ -672,6 +728,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::Biquote
+            | Self::Deriv
             | Self::Vci
             | Self::CryptoCap
             | Self::Polymarket
@@ -792,7 +849,9 @@ impl DataSource {
         if held != self {
             return held.bar_clock(&name);
         }
-        let shuts = self == Self::Oanda || self.is_shutting_biquote_market(symbol);
+        let shuts = self == Self::Oanda
+            || self.is_shutting_biquote_market(symbol)
+            || self.is_shutting_synthetic(symbol);
         (!self.is_line_chart() && !shuts).then(|| self.market_grid(symbol))
     }
 
@@ -816,10 +875,14 @@ impl DataSource {
         // its provider to say it is trading, which is not asked for a formula.
         if !legs.is_empty() {
             return legs.iter().all(|leg| {
-                leg.source.counts_down_bars() && !leg.source.counts_down_only_while_said_open()
+                leg.source.counts_down_bars()
+                    && !leg.source.counts_down_only_while_said_open()
+                    && !leg.source.is_shutting_synthetic(&leg.symbol)
             });
         }
-        self.counts_down_bars() || self.contract(symbol).is_some() || self.keeps_session(symbol)
+        (self.counts_down_bars() && !self.is_shutting_synthetic(symbol))
+            || self.contract(symbol).is_some()
+            || self.keeps_session(symbol)
     }
 
     /// Whether the market `symbol` names has candles of its own on a session of the New York clock
@@ -894,6 +957,7 @@ impl DataSource {
             | Self::Mexc
             | Self::Bitvavo
             | Self::Bitstamp
+            | Self::Robinhood
             | Self::Hyperliquid
             | Self::Alpaca
             | Self::Yahoo
@@ -902,6 +966,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::Biquote
+            | Self::Deriv
             | Self::DexScreener => self.plan(timeframe).is_some(),
             Self::CoinGecko => samples::chart_days(timeframe, 1).is_some(),
             // Its readings are five minutes apart, or coarser where a longer candle is built.

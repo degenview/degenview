@@ -2,6 +2,7 @@ use crate::market::bucket::Grid;
 use crate::market::contract::{self, Contract, ContractKind};
 use crate::market::crypto_cap::{self, CryptoCap, Unit};
 use crate::market::custom;
+use crate::market::deriv::{self, SyntheticIndex};
 use crate::market::grammar;
 use crate::market::grammar::biquote;
 use crate::market::index::{self, StockIndex};
@@ -36,6 +37,7 @@ pub enum DataSource {
     Mexc,
     Bitvavo,
     Bitstamp,
+    Robinhood,
     Hyperliquid,
     CoinGecko,
     DexScreener,
@@ -44,6 +46,9 @@ pub enum DataSource {
     Oanda,
     Tiingo,
     Biquote,
+    /// Deriv's synthetic indices ([`crate::market::deriv`]): prices Deriv generates itself, trading
+    /// around the clock.
+    Deriv,
     /// Vietcap (VCI): HOSE, HNX and UPCOM listings and the Vietnamese indices, in dong.
     Vci,
     /// The Moscow Exchange (MOEX): shares and funds of its main board, in roubles.
@@ -74,6 +79,7 @@ impl DataSource {
             Self::Mexc => "MEXC",
             Self::Bitvavo => "Bitvavo",
             Self::Bitstamp => "Bitstamp",
+            Self::Robinhood => "Robinhood",
             Self::Hyperliquid => "Hyperliquid",
             Self::CoinGecko => "CoinGecko",
             Self::DexScreener => "DEXScreener",
@@ -82,6 +88,7 @@ impl DataSource {
             Self::Oanda => "Oanda",
             Self::Tiingo => "Tiingo",
             Self::Biquote => "biquote",
+            Self::Deriv => "Deriv",
             Self::Vci => "Vietcap",
             Self::Moex => "Moscow Exchange",
             Self::CryptoCap => "CRYPTOCAP",
@@ -107,6 +114,7 @@ impl DataSource {
             Self::Mexc => "MEXC",
             Self::Bitvavo => "BITVAVO",
             Self::Bitstamp => "BITSTAMP",
+            Self::Robinhood => "ROBINHOOD",
             Self::Hyperliquid => "HYPERLIQUID",
             Self::CoinGecko => "COINGECKO",
             Self::DexScreener => "DEXSCREENER",
@@ -115,6 +123,7 @@ impl DataSource {
             Self::Oanda => "OANDA",
             Self::Tiingo => "TIINGO",
             Self::Biquote => "BIQUOTE",
+            Self::Deriv => "DERIV",
             Self::Vci => "VCI",
             Self::Moex => "MOEX",
             Self::CryptoCap => "CRYPTOCAP",
@@ -127,7 +136,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 27] = [
+    pub const ALL: [DataSource; 29] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -139,6 +148,7 @@ impl DataSource {
         DataSource::Mexc,
         DataSource::Bitvavo,
         DataSource::Bitstamp,
+        DataSource::Robinhood,
         DataSource::Hyperliquid,
         DataSource::CoinGecko,
         DataSource::DexScreener,
@@ -147,6 +157,7 @@ impl DataSource {
         DataSource::Oanda,
         DataSource::Tiingo,
         DataSource::Biquote,
+        DataSource::Deriv,
         DataSource::Vci,
         DataSource::Moex,
         DataSource::CryptoCap,
@@ -189,7 +200,9 @@ impl DataSource {
             | Self::Mexc
             | Self::Bitvavo
             | Self::Bitstamp
-            | Self::Hyperliquid => Some(30 * SECOND),
+            | Self::Robinhood
+            | Self::Hyperliquid
+            | Self::Deriv => Some(30 * SECOND),
             Self::Alpaca
             | Self::Yahoo
             | Self::Vci
@@ -275,6 +288,9 @@ impl DataSource {
         if self.is_vci_index(symbol) {
             return Some(2);
         }
+        if let Some(market) = self.synthetic(symbol) {
+            return Some(market.decimals);
+        }
         if self.index(symbol).is_some() {
             return Some(index::DECIMALS);
         }
@@ -320,6 +336,12 @@ impl DataSource {
     /// The stock market index `symbol` names on this source: Yahoo's `^GSPC`.
     pub fn index(self, symbol: &str) -> Option<&'static StockIndex> {
         (self == Self::Yahoo).then(|| index::find(symbol)).flatten()
+    }
+
+    /// The synthetic index `symbol` names on this source, where this build knows it: Deriv's
+    /// `R_75`.
+    pub fn synthetic(self, symbol: &str) -> Option<&'static SyntheticIndex> {
+        (self == Self::Deriv).then(|| deriv::find(symbol)).flatten()
     }
 
     /// The crypto market-cap index `symbol` names on this source: TradingView's `TOTAL2`.
@@ -378,15 +400,24 @@ impl DataSource {
             .is_some_and(|class| class != biquote::Class::Crypto)
     }
 
+    /// Whether `symbol` is a synthetic index that has hours: Deriv's baskets of currencies and
+    /// gold shut at weekends, the rest never do.
+    pub fn is_shutting_synthetic(self, symbol: &str) -> bool {
+        self.synthetic(symbol)
+            .is_some_and(|market| market.shuts_weekends)
+    }
+
     /// Whether `symbol` is one of Vietcap's index boards.
     pub fn is_vci_index(self, symbol: &str) -> bool {
         self == Self::Vci && grammar::vci::is_index(symbol)
     }
 
     /// Whether `symbol` is an index: one of Yahoo's stock indices, a Vietcap index, one biquote
-    /// quotes, the CFD Oanda or Tiingo quotes on one, or a crypto market-cap index.
+    /// quotes, the CFD Oanda or Tiingo quotes on one, a synthetic index, or a crypto market-cap
+    /// index.
     pub fn is_index(self, symbol: &str) -> bool {
         self.index(symbol).is_some()
+            || self == Self::Deriv
             || self.is_vci_index(symbol)
             || self.crypto_cap(symbol).is_some()
             || self.biquote_class(symbol) == Some(biquote::Class::Index)
@@ -432,7 +463,7 @@ impl DataSource {
 
     /// Whether this source reports a volume per candle at all: turnover, or for Oanda and most of
     /// biquote the count of price changes. CoinGecko's OHLC endpoint has no volume column, Tiingo's forex bars are
-    /// quotes with no traded amount, and the line charts report none at all.
+    /// quotes with no traded amount, Robinhood states none, and the line charts report none at all.
     pub fn reports_volume(self) -> bool {
         matches!(
             self,
@@ -505,6 +536,7 @@ impl DataSource {
         }
         let class = self.biquote_class(symbol);
         if self.index(symbol).is_some()
+            || self == Self::Deriv
             || self.is_vci_index(symbol)
             || self.crypto_cap(symbol).is_some()
             || class == Some(biquote::Class::Index)
@@ -582,6 +614,7 @@ impl DataSource {
             | Self::Mexc
             | Self::Bitvavo
             | Self::Bitstamp
+            | Self::Robinhood
             | Self::Hyperliquid
             | Self::CoinGecko
             | Self::DexScreener
@@ -592,6 +625,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::Biquote
+            | Self::Deriv
             | Self::Polymarket
             | Self::Kalshi => true,
             Self::CryptoCap | Self::CoinMarketCap | Self::Formula | Self::Custom => false,
@@ -686,6 +720,7 @@ impl DataSource {
             .crypto_cap(symbol)
             .is_some_and(|cap| cap.unit == Unit::Percent);
         (self.index(symbol).is_none()
+            && self != Self::Deriv
             && !self.is_vci_index(symbol)
             && self != Self::Formula
             && self.biquote_class(symbol) != Some(biquote::Class::Index)
@@ -892,7 +927,6 @@ mod tests {
 
     #[test]
     fn a_future_or_a_currency_pair_of_yahoo_is_no_stock_and_keeps_the_forex_day() {
-        use crate::market::bucket::Grid;
         let yahoo = DataSource::Yahoo;
         for (symbol, kind, currency, volume, places) in [
             ("GC=F", "futures", "USD", true, 2),
@@ -936,6 +970,65 @@ mod tests {
         );
         assert_eq!(yahoo.price_currency("2222.SR"), "SAR");
         assert!(!yahoo.has_extended_hours("2222.SR") && yahoo.sessions("2222.SR").is_empty());
+        // A Colombian share is a stock in pesos on the Bogotá clock, with no US company data and
+        // no pre or post market.
+        assert!(yahoo.is_stock("ECOPETROL.CL") && !yahoo.is_us_stock("ECOPETROL.CL"));
+        assert_eq!(
+            yahoo.market_grid("ECOPETROL.CL"),
+            Grid::Zoned(&crate::market::bucket::BOGOTA_ZONE)
+        );
+        assert_eq!(yahoo.price_currency("ECOPETROL.CL"), "COP");
+        assert_eq!(
+            yahoo.written_currency("ECOPETROL.CL").as_deref(),
+            Some("COP")
+        );
+        assert!(
+            !yahoo.has_extended_hours("ECOPETROL.CL") && yahoo.sessions("ECOPETROL.CL").is_empty()
+        );
+        // Which exchange's hours a market keeps: its own where no session grid says them.
+        use crate::market::schedule;
+        for (source, symbol, hours) in [
+            (
+                DataSource::Yahoo,
+                "DCAM.PA",
+                Some(&schedule::CENTRAL_EUROPE),
+            ),
+            (DataSource::Yahoo, "2222.SR", Some(&schedule::TADAWUL)),
+            (DataSource::Yahoo, "RY.TO", None),
+            (DataSource::Yahoo, "AAPL", None),
+            (DataSource::Alpaca, "2222.SR", None),
+            (DataSource::Vci, "FPT", Some(&schedule::VIETNAM)),
+            (DataSource::Moex, "SBER", Some(&schedule::MOEX)),
+            (DataSource::Binance, "BTCUSDT", None),
+        ] {
+            assert_eq!(source.schedule(symbol), hours, "{symbol}");
+        }
+        // Its open week is its own exchange's, else its grid's; a currency market quoted on the
+        // UTC grid rests at the weekend all the same.
+        for (source, symbol, grid, hours, days) in [
+            (DataSource::Yahoo, "AAPL", Grid::UsEquities, 5.0 * 6.5, 5),
+            (DataSource::Alpaca, "AAPL", Grid::UsExtended, 5.0 * 16.0, 5),
+            (DataSource::Alpaca, "AAPL", Grid::Us24h, 5.0 * 24.0, 5),
+            (DataSource::Alpaca, "AAPL", Grid::Us23h, 5.0 * 23.0, 5),
+            (DataSource::Yahoo, "^VIX", Grid::CboeFull, 5.0 * 13.0, 5),
+            (DataSource::Yahoo, "RY.TO", Grid::Toronto, 5.0 * 6.5, 5),
+            (
+                DataSource::Yahoo,
+                "2222.SR",
+                DataSource::Yahoo.market_grid("2222.SR"),
+                25.0,
+                5,
+            ),
+            (DataSource::Oanda, "EUR_USD", Grid::Utc, 120.0, 5),
+            (DataSource::Binance, "BTCUSDT", Grid::Utc, 168.0, 7),
+        ] {
+            let week = source.open_week(symbol, grid);
+            assert_eq!(
+                (week.ms, week.days),
+                ((hours * 3_600_000.0) as i64, days),
+                "{symbol} {grid:?}"
+            );
+        }
         // The suffix is Yahoo's way of writing it, nothing to another provider.
         assert_eq!(DataSource::Alpaca.market_grid("RY.TO"), Grid::UsEquities);
         assert!(!yahoo.has_extended_hours("DCAM.PA"));

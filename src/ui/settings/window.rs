@@ -193,6 +193,7 @@ pub enum SettingsAction {
     Snapshots(crate::ui::settings::snapshots::SnapshotsAction),
     /// The MCP Server page asked the MCP host to change something.
     Mcp(McpAction),
+    /// Doji's source was switched on the AI Assistant page.
     /// A key or address form (AI Assistant, SEC EDGAR) asked for something.
     Form(FormAction),
     /// The Network page changed the proxy.
@@ -212,6 +213,8 @@ pub struct SettingsInput<'a> {
     pub health: &'a AlertRuntimeHealth,
     pub webhooks: WebhookSettingsInput<'a>,
     pub mcp: McpSettingsInput<'a>,
+    /// Where Doji's answers come from; `None` where Claude Code cannot be run.
+    pub doji: Option<crate::ui::settings::ai::DojiEngine>,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsInput<'a>,
     pub data_sources: &'a crate::ui::settings::data_sources::Input,
     pub network: crate::ui::settings::network::NetworkInput<'a>,
@@ -396,7 +399,7 @@ impl SettingsSection {
             Self::CoinMarketCap => Icon::CoinMarketCapMark,
             Self::SecEdgar => Icon::SecEdgarMark,
             Self::DataSources => Icon::DocText,
-            Self::Ai => Icon::Sparkles,
+            Self::Ai => Icon::Doji,
             Self::Notifications => Icon::BellBadge,
             Self::Webhooks => Icon::ArrowUpRightSquare,
             Self::Snapshots => Icon::Camera,
@@ -601,7 +604,7 @@ pub fn show(
                 &mut page,
                 section,
                 tr!(
-                    "Describe a change and an AI model edits your Pine script, using your own API key."
+                    "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
                 ),
                 |ui| {
                     crate::ui::settings::ai::body(
@@ -609,16 +612,20 @@ pub fn show(
                         &mut forms.ai,
                         &AiSettingsInput {
                             prefs: &form_inputs.ai_prefs,
+                            doji_always_allow: input.mcp.settings.in_app_always_allow,
+                            doji: input.doji.clone(),
                         },
                         &mut ai_actions,
                     )
                 },
             );
-            actions.extend(
-                ai_actions
-                    .into_iter()
-                    .map(|action| SettingsAction::Form(FormAction::Ai(action))),
-            );
+            actions.extend(ai_actions.into_iter().map(|action| match action {
+                // Sealed with the MCP settings, so it goes where those are kept.
+                crate::ui::settings::ai::AiAction::SetDojiAlwaysAllow(always) => {
+                    SettingsAction::Mcp(crate::model::mcp::McpAction::SetInAppAlwaysAllow(always))
+                }
+                action => SettingsAction::Form(FormAction::Ai(action)),
+            }));
         }
         SettingsSection::SecEdgar => {
             page_shell(
@@ -1133,36 +1140,91 @@ mod tests {
     #[test]
     fn the_ai_page_shows_a_long_error_as_a_card_and_has_no_bar_under_it() {
         use crate::service::keychain::ai_keys::AiKeyStore;
+        use crate::service::llm::models::ModelList;
         use crate::service::llm::prefs::AiPrefs;
         use crate::ui::render_tests::{Screen, gallery_dir};
         use crate::ui::settings::ai::{self, AiSettingsInput};
-        use crate::ui::settings::card::StatusMessage;
         use crate::ui::theme::AppTheme;
         let _theme = crate::ui::theme::RestoreDefaultTheme;
         let failure = crate::service::llm::sample::server_error().report();
-        let _ = AiKeyStore::shared();
         for (name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
             let mut screen = Screen::new(WINDOW_SIZE - Vec2::new(SIDEBAR_WIDTH, 0.0));
             theme::apply(&screen.ctx, app_theme);
-            let prefs = AiPrefs::default();
+            // A server of the user's own needs no key, so its list can fail without one.
+            let prefs = AiPrefs {
+                provider: crate::service::llm::ProviderKind::Compatible,
+                compatible_base_url: "http://localhost:11434/v1".to_owned(),
+                ..AiPrefs::default()
+            };
             let mut state = ai::AiSettingsState::default();
-            state.status = Some(StatusMessage::failure(failure.clone()));
+            state.load(&prefs);
+            state.answer_models(AiKeyStore::shared(), ModelList::Failed(failure.clone()));
             let mut actions = Vec::new();
             let mut last = None;
             for _ in 0..3 {
                 last = Some(screen.run(Vec::new(), |ui| {
                     let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
-                    page_shell(&mut page, SettingsSection::Ai, "Describe a change and an AI model edits your Pine script, using your own API key.", |ui| {
-                        ai::body(ui, &mut state, &AiSettingsInput { prefs: &prefs }, &mut actions)
+                    page_shell(&mut page, SettingsSection::Ai, "Choose the AI behind Doji, with your own key, and what it may do on its own.", |ui| {
+                        ai::body(ui, &mut state, &AiSettingsInput { prefs: &prefs, doji_always_allow: false, doji: None }, &mut actions)
                     });
                 }));
             }
             assert!(
-                state.status.is_some(),
-                "{name}: nothing dismissed the error"
+                matches!(state.models(AiKeyStore::shared()), ModelList::Failed(_)),
+                "{name}: the list is not asked for again by itself"
             );
             if gallery_dir().is_some() {
                 screen.save(&format!("settings-ai-{name}"), last.expect("a frame"));
+            }
+        }
+    }
+
+    /// The AI page with its provider chips and the permission switch, on and off, and the switch
+    /// reporting what it was turned to.
+    #[test]
+    fn the_ai_page_offers_the_providers_and_the_permission_switch() {
+        use crate::service::llm::prefs::AiPrefs;
+        use crate::ui::render_tests::{Screen, gallery_dir};
+        use crate::ui::settings::ai::{self, AiAction, AiSettingsInput};
+        use crate::ui::theme::AppTheme;
+        let _theme = crate::ui::theme::RestoreDefaultTheme;
+        for (name, always) in [("asks", false), ("always", true)] {
+            let mut screen = Screen::new(WINDOW_SIZE - Vec2::new(SIDEBAR_WIDTH, 0.0));
+            theme::apply(&screen.ctx, AppTheme::Dark);
+            let prefs = AiPrefs {
+                provider: crate::service::llm::ProviderKind::DeepSeek,
+                ..AiPrefs::default()
+            };
+            let mut state = ai::AiSettingsState::default();
+            let mut actions: Vec<AiAction> = Vec::new();
+            let mut last = None;
+            for _ in 0..3 {
+                last = Some(screen.run(Vec::new(), |ui| {
+                    let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
+                    page_shell(&mut page, SettingsSection::Ai, "AI", |ui| {
+                        ai::body(
+                            ui,
+                            &mut state,
+                            &AiSettingsInput {
+                                prefs: &prefs,
+                                doji_always_allow: always,
+                                doji: None,
+                            },
+                            &mut actions,
+                        )
+                    });
+                }));
+            }
+            let words = Screen::words(last.as_ref().expect("a frame"));
+            for word in ["DeepSeek", "Google Gemini"] {
+                assert!(words.iter().any(|text| text == word), "{word}: {words:?}");
+            }
+            assert!(actions.is_empty());
+            if gallery_dir().is_some() {
+                screen.save(
+                    &format!("settings-ai-permissions-{name}"),
+                    last.expect("a frame"),
+                );
             }
         }
     }
@@ -1456,5 +1518,64 @@ mod tests {
             NotificationSwitch::MacosNotifications.title(),
             "macOS Notifications"
         );
+    }
+
+    /// The AI page with the Claude subscription card: off, on, and not signed in.
+    #[test]
+    fn the_ai_page_offers_the_claude_subscription() {
+        use crate::service::doji::claude::Status;
+        use crate::service::llm::prefs::AiPrefs;
+        use crate::ui::render_tests::{Screen, gallery_dir};
+        use crate::ui::settings::ai::{self, AiSettingsInput, DojiEngine};
+        use crate::ui::theme::AppTheme;
+        let _theme = crate::ui::theme::RestoreDefaultTheme;
+        let ready = Status::Ready {
+            path: "/usr/local/bin/claude".into(),
+            version: (2, 1, 332),
+        };
+        for (name, status, app_theme) in [
+            ("off", ready.clone(), AppTheme::Dark),
+            ("on", ready, AppTheme::Light),
+            ("missing", Status::Missing, AppTheme::Dark),
+        ] {
+            let mut screen = Screen::new(WINDOW_SIZE - Vec2::new(SIDEBAR_WIDTH, 0.0));
+            theme::apply(&screen.ctx, app_theme);
+            let prefs = AiPrefs {
+                claude_code: name != "off",
+                ..AiPrefs::default()
+            };
+            let mut state = ai::AiSettingsState::default();
+            let input = AiSettingsInput {
+                prefs: &prefs,
+                doji_always_allow: false,
+                doji: Some(DojiEngine {
+                    status,
+                    busy: false,
+                }),
+            };
+            let mut actions = Vec::new();
+            let mut last = None;
+            for _ in 0..3 {
+                last = Some(screen.run(Vec::new(), |ui| {
+                    let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
+                    page_shell(&mut page, SettingsSection::Ai, "AI", |ui| {
+                        ai::body(ui, &mut state, &input, &mut actions)
+                    });
+                }));
+            }
+            let words = Screen::words(last.as_ref().expect("a frame"));
+            assert!(words.iter().any(|text| text == "Check Claude Code"));
+            assert_eq!(
+                words.iter().any(|text| text == "Get Claude Code"),
+                name == "missing",
+                "{words:?}"
+            );
+            if gallery_dir().is_some() {
+                screen.save(
+                    &format!("settings-ai-claude-{name}"),
+                    last.expect("a frame"),
+                );
+            }
+        }
     }
 }

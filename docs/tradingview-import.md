@@ -246,7 +246,7 @@ those it limits to other intervals than the chart's.
 ## Not built
 
 - Shares and ETFs on non-US exchanges other than Toronto's are not matched by this importer to
-  Yahoo's suffixed tickers (`SAP.DE`, `VOD.L`; `TSX:RY`, `TSXV:` and `TADAWUL:2222` tickers are): the importer does not resolve those exchange prefixes to Yahoo ticker suffixes, so such a ticker would never be listed.
+  Yahoo's suffixed tickers (`SAP.DE`, `VOD.L`; `TSX:RY`, `TSXV:`, `TADAWUL:2222` and `BVC:ECOPETROL` tickers are): the importer does not resolve those exchange prefixes to Yahoo ticker suffixes, so such a ticker would never be listed.
 
 ## Layering
 

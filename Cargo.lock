@@ -1168,7 +1168,7 @@ checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
 name = "degenview"
-version = "0.6.0-rc.55"
+version = "0.6.0-rc.56"
 dependencies = [
  "axum",
  "block2 0.6.2",
@@ -1180,6 +1180,7 @@ dependencies = [
  "degenview-data",
  "degenview-data-core",
  "degenview-data-sqlite",
+ "degenview-doji",
  "degenview-eframe",
  "degenview-fundamentals",
  "degenview-market",
@@ -1265,9 +1266,9 @@ dependencies = [
 
 [[package]]
 name = "degenview-brokers"
-version = "0.9.0"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0256fcd8910cbad0df4263a61f40870ab52fdc815cc0acddbee109dc00ac1fe7"
+checksum = "0e217fc6b5c1a8a1eb2957164c72591df199b3788dea343fb478d22e6cee5062"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.4.3",
@@ -1323,6 +1324,15 @@ dependencies = [
  "degenview-market-core",
  "rusqlite",
  "serde_json",
+]
+
+[[package]]
+name = "degenview-doji"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
