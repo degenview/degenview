@@ -21,7 +21,7 @@ use crate::i18n::tr;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::contract::ContractKind;
 use degenview_market_core::market::currency::is_dollar_quote;
-use degenview_market_core::market::{option, session};
+use degenview_market_core::market::session;
 pub use note::PaperNote;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
@@ -289,7 +289,7 @@ impl PaperInstrument {
         // A premium is quoted for one share of the hundred a contract is on, and the contract ends
         // with the session of its expiry date.
         let option = source.option(&symbol);
-        let multiplier = Self::market_point_value(source, &symbol);
+        let multiplier = source.money_point_value(&symbol);
         let expiration = option.map(|option| session::close_ms(option.expiry_day));
         let tick_size = match source {
             DataSource::Polymarket => 0.001,
@@ -318,21 +318,10 @@ impl PaperInstrument {
         }
     }
 
-    /// What one point of the price is worth on one unit of the market: a contract's size, else
-    /// one. In [`Self::money_currency`].
-    fn market_point_value(source: DataSource, symbol: &str) -> f64 {
-        if source.option(symbol).is_some() {
-            return option::MULTIPLIER;
-        }
-        source
-            .contract(symbol)
-            .map_or(1.0, |contract| contract.multiplier)
-    }
-
     /// Whether a stored copy values a point as the market does. An earlier build booked every
     /// future at one.
     pub fn point_value_is_current(&self) -> bool {
-        let value = Self::market_point_value(self.source, &self.symbol);
+        let value = self.source.money_point_value(&self.symbol);
         self.contract_multiplier == value && self.point_value == value
     }
 

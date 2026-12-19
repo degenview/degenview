@@ -60,8 +60,9 @@ The formulas are TradingView's published ones ("How to use long and short positi
 - Quantity (in lots): the smaller of the **risk quantity** `risk size / (stop distance x point value) / lot`
   and the **leverage quantity** `account x leverage / (entry x point value) / lot`, rounded to the
   quantity precision. TradingView words the second as "divided by entry price, times point value, divided by
-  lot size"; with a point value of one the readings agree, and this one keeps a quantity's unit. The
-  point value is one: no market here has a contract multiplier to follow.
+  lot size"; with a lot of one the readings agree, and this one keeps a quantity's unit. The
+  point value is the market's, in money (`DataSource::money_point_value`): a future's contract
+  size, an option's hundred, else one. A price in US cents is sized in dollars.
 - Profit at the target is `distance x quantity x point value x lot`, the loss at the stop the same with
   its distance; the **Amount** on each tag is the account after it.
 - Reward over risk: `(target - entry) / (entry - stop)` for a long, with the entry first for a short.
@@ -259,8 +260,8 @@ move a position's stop and draw another ghost run (each uploads one record), and
 - **No account integration**: the account size is typed, never the paper account's; no "trade this" action, since
   no order-from-drawing flow exists to reuse (the only drawing-to-action path is an alert at a horizontal line's price, which
   opens the alert editor without saving).
-- **No contract specifications**: no tick size, lot size, multiplier or quote currency is known for any market, so a
-  position's point value is one and its amounts carry no currency.
+- **Few contract specifications**: a position takes the market's point value, but no lot size, and its amounts carry
+  no currency.
 - **Not offered**: a position's reverse action, its alerts, "Open P&L" for a position whose entry no bar
   has traded, one drawn in the future included (TradingView shows one; here `P&L: —`), the volume
   profile's developing lines and value labels, anchored VWAP's other band modes, a measurer's extend

@@ -33,6 +33,8 @@ pub(super) struct View {
     pub(super) widths: Option<Arc<BarWidths>>,
     /// The free slots kept past the newest bar.
     pub(super) reserved: usize,
+    /// The market's money for one point of its price, for what a drawing works out.
+    pub(super) point_value: f64,
     /// The script bars on screen: what every script value range is fitted to.
     pub(super) visible: VisibleBars,
 }
@@ -233,6 +235,7 @@ impl View {
             pixels_per_point: ctx.pixels_per_point(),
             measure: TextMeasure::new(ctx),
             format,
+            point_value: self.point_value,
             scale: &self.scale,
             times: TimeIndex::new(bars, calendar),
             market,
@@ -473,6 +476,7 @@ impl ChartCard {
             lead: window.lead,
             widths,
             reserved: framing.reserved,
+            point_value: self.money_point_value,
             visible: VisibleBars::from_window(window, candles.len()),
         })
     }

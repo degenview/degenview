@@ -152,6 +152,8 @@ pub struct Trigger {
 #[derive(Clone, Debug)]
 pub struct Broker {
     pub settings: StrategySettings,
+    /// What one point of the price is worth on one contract, in the account's currency.
+    pub point_value: f64,
     pub open_trades: Vec<OpenTrade>,
     pub closed_trades: Log<Trade>,
     pub net_profit: f64,
@@ -175,6 +177,7 @@ impl Broker {
         let extremes = super::EquityExtremes::starting_at(settings.initial_capital);
         Self {
             settings,
+            point_value: 1.0,
             open_trades: Vec::new(),
             closed_trades: Log::default(),
             net_profit: 0.0,
@@ -263,7 +266,7 @@ impl Broker {
             .iter()
             .map(|trade| {
                 let direction = if trade.is_long { 1.0 } else { -1.0 };
-                direction * (price - trade.entry_price) * trade.quantity
+                direction * (price - trade.entry_price) * trade.quantity * self.point_value
             })
             .sum()
     }
@@ -577,9 +580,11 @@ impl Broker {
             super::QuantityType::Fixed => self.settings.quantity_value,
             // No sum of money buys a quantity of something priced at nothing or less.
             _ if price <= 0.0 => 0.0,
-            super::QuantityType::Cash => self.settings.quantity_value / price,
+            super::QuantityType::Cash => self.settings.quantity_value / (price * self.point_value),
             super::QuantityType::PercentOfEquity => {
-                self.equity(price).max(0.0) * self.settings.quantity_value / 100.0 / price
+                self.equity(price).max(0.0) * self.settings.quantity_value
+                    / 100.0
+                    / (price * self.point_value)
             }
         }
     }
@@ -588,7 +593,7 @@ impl Broker {
         match self.settings.commission_type {
             // Of the trade's size: a spread below zero is charged, not paid for trading it.
             super::CommissionType::Percent => {
-                quantity * price.abs() * self.settings.commission_value / 100.0
+                quantity * price.abs() * self.point_value * self.settings.commission_value / 100.0
             }
             super::CommissionType::CashPerContract => quantity * self.settings.commission_value,
             super::CommissionType::CashPerOrder => {
@@ -827,12 +832,13 @@ impl Broker {
             let exit_commission = self.commission(closing, price, !charged_order);
             charged_order = true;
             let direction = if trade.is_long { 1.0 } else { -1.0 };
+            let value = closing * self.point_value;
             let profit =
-                (price - trade.entry_price) * direction * closing - entry_share - exit_commission;
+                (price - trade.entry_price) * direction * value - entry_share - exit_commission;
             let (max_runup, max_drawdown) = super::excursions(
                 trade.is_long,
                 trade.entry_price,
-                closing,
+                value,
                 trade.highest_price,
                 trade.lowest_price,
             );
@@ -1285,10 +1291,10 @@ mod tests {
         broker.place(order(OrderKind::Entry, "L", true, Some(2.0)));
         // Opened at the open of a bar that ranged 90 to 110.
         broker.process(bar(100.0, 110.0, 90.0, 105.0), 0, 0.01);
-        assert_eq!(broker.open_trades[0].excursions(), (20.0, 20.0));
+        assert_eq!(broker.open_trades[0].excursions(1.0), (20.0, 20.0));
         // A bar with no orders pending still widens them: this one reached 120 and 85.
         broker.process(bar(105.0, 120.0, 85.0, 118.0), 1, 0.01);
-        assert_eq!(broker.open_trades[0].excursions(), (40.0, 30.0));
+        assert_eq!(broker.open_trades[0].excursions(1.0), (40.0, 30.0));
         // Closed at the next open (112): the bar's own range is not counted, the close price is.
         broker.place(order(OrderKind::CloseAll, "close", true, None));
         broker.process(bar(112.0, 130.0, 60.0, 125.0), 2, 0.01);
@@ -1302,7 +1308,7 @@ mod tests {
         let mut broker = Broker::new(settings());
         broker.place(order(OrderKind::Entry, "S", false, Some(1.0)));
         broker.process(bar(100.0, 104.0, 92.0, 95.0), 0, 0.01);
-        assert_eq!(broker.open_trades[0].excursions(), (8.0, 4.0));
+        assert_eq!(broker.open_trades[0].excursions(1.0), (8.0, 4.0));
     }
 
     #[test]
@@ -1319,7 +1325,7 @@ mod tests {
             (closed.quantity, closed.max_runup, closed.max_drawdown),
             (1.0, 10.0, 10.0)
         );
-        assert_eq!(broker.open_trades[0].excursions(), (30.0, 30.0));
+        assert_eq!(broker.open_trades[0].excursions(1.0), (30.0, 30.0));
     }
 
     #[test]
