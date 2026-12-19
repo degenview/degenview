@@ -206,6 +206,25 @@ fn a_crypto_markets_asset_is_its_base_and_nothing_else_has_one() {
 }
 
 #[test]
+fn an_asset_kraken_lists_under_a_name_of_its_own_has_the_flow_of_its_coin() {
+    use crate::DataSource;
+    // Kraken's `NANO` is Nano, `XNOUSDT` on Binance; its `LUNA` is Luna Classic, whose `LUNAUSDT`
+    // elsewhere is the new Terra.
+    assert_eq!(
+        asset_of(DataSource::Kraken, "NANO/USD").as_deref(),
+        Some("XNO")
+    );
+    assert_eq!(
+        asset_of(DataSource::Kraken, "LUNA/EUR").as_deref(),
+        Some("LUNC")
+    );
+    assert_eq!(
+        asset_of(DataSource::Binance, "LUNAUSDT").as_deref(),
+        Some("LUNA")
+    );
+}
+
+#[test]
 fn a_one_letter_asset_has_flow_however_its_exchange_spells_the_pair() {
     use crate::DataSource;
     for (source, symbol) in [

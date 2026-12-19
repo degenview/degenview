@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Taker flow on Kraken's Nano and Luna Classic charts, which Kraken lists as NANO and LUNA, now adds up those coins' trades on the other exchanges, instead of missing Nano's markets listed as XNO and counting the new Terra's trades as Luna Classic's.",
+      "de": "Der Taker-Flow auf Krakens Nano- und Luna-Classic-Charts, die Kraken als NANO und LUNA führt, zählt jetzt die Trades dieser Coins auf den anderen Börsen zusammen, statt die als XNO geführten Nano-Märkte zu übersehen und die Trades des neuen Terra als die von Luna Classic zu zählen.",
+      "es": "El flujo de taker en los gráficos de Nano y Luna Classic de Kraken, que Kraken lista como NANO y LUNA, ahora suma las operaciones de esas monedas en los demás exchanges, en lugar de pasar por alto los mercados de Nano listados como XNO y contar las operaciones del nuevo Terra como si fueran de Luna Classic.",
+      "pl": "Przepływ wykonawców na wykresach Nano i Luna Classic na Kraken, które Kraken oznacza jako NANO i LUNA, sumuje teraz transakcje tych monet na pozostałych giełdach, zamiast pomijać rynki Nano oznaczone jako XNO i liczyć transakcje nowej Terry jako transakcje Luna Classic.",
+      "ru": "Поток тейкеров на графиках Nano и Luna Classic на Kraken, которые Kraken называет NANO и LUNA, теперь суммирует сделки этих монет на других биржах, а не пропускает рынки Nano под тикером XNO и не считает сделки новой Terra сделками Luna Classic.",
+      "zh": "Kraken 以 NANO 和 LUNA 列出的 Nano 与 Luna Classic 图表上的主动成交流，现在汇总这些币种在其他交易所的成交，而不再漏掉以 XNO 列出的 Nano 市场，也不再把新 Terra 的成交算作 Luna Classic 的。",
+      "zh-Hant": "Kraken 以 NANO 和 LUNA 列出的 Nano 與 Luna Classic 圖表上的主動成交流，現在彙總這些幣種在其他交易所的成交，而不再漏掉以 XNO 列出的 Nano 市場，也不再把新 Terra 的成交算作 Luna Classic 的。",
+      "hi": "Kraken के Nano और Luna Classic चार्ट, जिन्हें Kraken NANO और LUNA नाम से सूचीबद्ध करता है, पर टेकर फ़्लो अब दूसरे एक्सचेंजों पर इन्हीं कॉइनों के ट्रेड जोड़ता है, न कि XNO नाम से सूचीबद्ध Nano बाज़ारों को छोड़ देता है और नए Terra के ट्रेड को Luna Classic के ट्रेड के रूप में गिनता है।"
+    }
+  }
+]
