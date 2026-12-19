@@ -373,7 +373,7 @@ fn shifted(anchor: Anchor, delta: Vec2, proj: &Projection) -> Anchor {
 }
 
 /// Whether the drawing is a table pinned to the screen.
-fn pinned(drawing: &Drawing) -> bool {
+pub(super) fn pinned(drawing: &Drawing) -> bool {
     matches!(drawing.geometry(), Some(Geometry::Table(table)) if table.screen.is_some())
 }
 
