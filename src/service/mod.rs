@@ -44,6 +44,7 @@ use degenview_market_core::exchange::Exchange;
 use degenview_market_core::market::cmc::LatestReading;
 use degenview_market_core::market::oanda::OandaCredentials;
 use degenview_market_core::{DataSource, Kline, Listing, PmSeries, Timeframe, VenueSymbol};
+use std::time::Duration;
 
 /// The venue behind `source`.
 pub fn for_source(source: DataSource) -> &'static dyn Venue {
@@ -255,6 +256,8 @@ pub struct LiveCandles {
     /// length merge with bar by bar. Empty when the candles are native, the source has no feed or
     /// the request for them failed.
     pub bars: Vec<Kline>,
+    /// How long before this answer the provider gave the candles: zero unless they were held.
+    pub age: Duration,
 }
 
 impl From<Vec<Kline>> for LiveCandles {
@@ -262,6 +265,7 @@ impl From<Vec<Kline>> for LiveCandles {
         Self {
             candles,
             bars: Vec::new(),
+            age: Duration::ZERO,
         }
     }
 }
@@ -277,6 +281,7 @@ pub fn fetch_klines_live(
 ) -> Result<LiveCandles, ProviderError> {
     chart_series::fetch(symbol, timeframe, limit, || {
         let candles = fetch_candles(&CandleRequest::latest(symbol, timeframe, limit as usize))?;
+        let age = cache::age(symbol, timeframe).unwrap_or_default();
         let bars = symbol
             .plan(timeframe)
             .filter(|plan| !plan.is_native() && streams_candles(symbol.listing()))
@@ -290,7 +295,7 @@ pub fn fetch_klines_live(
                 Some(plan.newest_bucket(&base))
             })
             .unwrap_or_default();
-        Ok(LiveCandles { candles, bars })
+        Ok(LiveCandles { candles, bars, age })
     })
 }
 
