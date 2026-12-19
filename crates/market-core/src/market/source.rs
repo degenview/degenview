@@ -346,11 +346,17 @@ impl DataSource {
             .flatten()
     }
 
-    /// The future or currency pair `symbol` names on this source: Yahoo's `GC=F` and `EURUSD=X`.
+    /// The future or currency pair `symbol` names on this source: Yahoo's `GC=F` and `EURUSD=X`,
+    /// Vietcap's `VN30F1M`.
     pub fn contract(self, symbol: &str) -> Option<&'static Contract> {
-        (self == Self::Yahoo)
-            .then(|| contract::find(symbol))
-            .flatten()
+        contract::find(self, symbol)
+    }
+
+    /// [`Self::contract`] where the market's day is the forex trading day, whose hours the
+    /// contract knows ([`Contract::keeps_trading_day`]).
+    pub fn trading_day_contract(self, symbol: &str) -> Option<&'static Contract> {
+        self.contract(symbol)
+            .filter(|contract| contract.keeps_trading_day())
     }
 
     /// The venue's name beside its option chains and contracts. Alpaca's
@@ -704,7 +710,7 @@ impl DataSource {
     }
 
     /// The currency a price of `symbol` is written with, `None` for a formula, whose value is no
-    /// sum of money, and for an index: its level is points, written as a bare number, though `syminfo.currency` still reads dollars. A crypto market
+    /// sum of money, and for an index or a future on one quoted in its points: its level is written as a bare number, though `syminfo.currency` still reads dollars (dong for Vietnam's futures). A crypto market
     /// cap is a sum of dollars and says so; a dominance is a percent, a bare number.
     pub fn written_currency(self, symbol: &str) -> Option<String> {
         if self == Self::Custom {
@@ -716,6 +722,7 @@ impl DataSource {
         (self.index(symbol).is_none()
             && self != Self::Deriv
             && !self.is_vci_index(symbol)
+            && !self.contract(symbol).is_some_and(|c| c.in_points)
             && self != Self::Formula
             && self.biquote_class(symbol) != Some(biquote::Class::Index)
             && !percent)
@@ -1121,6 +1128,32 @@ mod tests {
             let regular = source.market_time_ms("AAPL", SessionMode::Regular, now);
             assert_eq!(regular, now, "{source:?}");
         }
+    }
+
+    #[test]
+    fn a_vietcap_index_future_is_a_future_counted_in_points() {
+        let vci = DataSource::Vci;
+        for future in ["VN30F1M", "vn30f2q", "VN100F1Q"] {
+            assert!(!vci.is_stock(future), "{future}");
+            assert!(!vci.is_index(future), "{future}");
+            assert_eq!(vci.syminfo_kind(future), "futures", "{future}");
+            assert_eq!(vci.written_currency(future), None, "{future}");
+            assert_eq!(vci.price_currency(future), "VND", "{future}");
+            assert_eq!(vci.quoted_decimals(future), Some(1), "{future}");
+            // Its hours are Vietcap's, not the forex trading day's.
+            assert!(vci.contract(future).is_some(), "{future}");
+            assert!(vci.trading_day_contract(future).is_none(), "{future}");
+            assert_eq!(
+                vci.schedule(future),
+                Some(&crate::market::schedule::VIETNAM),
+                "{future}"
+            );
+            assert_eq!(vci.market_grid(future), vci.market_grid("FPT"), "{future}");
+            assert!(!vci.counts_down_bars_of(future), "{future}");
+        }
+        assert!(DataSource::Yahoo.trading_day_contract("GC=F").is_some());
+        assert!(DataSource::Yahoo.contract("VN30F1M").is_none());
+        assert!(vci.contract("GC=F").is_none());
     }
 
     #[test]

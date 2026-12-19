@@ -1,6 +1,7 @@
-//! The futures and currency pairs Yahoo charts. A fixed list, as [`index`](super::index)'s is, so
-//! that every answer about one (its name, the places it is quoted in, whether it has volume, that
-//! it is no share) comes from the symbol alone, with no request.
+//! The futures and currency pairs Yahoo charts, and the index futures Vietcap charts. A fixed
+//! list, as [`index`](super::index)'s is, so that every answer about one (its name, the places it
+//! is quoted in, whether it has volume, that it is no share) comes from the symbol alone, with no
+//! request.
 //!
 //! Yahoo's `GC=F` is the front month of COMEX gold, rolled by Yahoo, and `EURUSD=X` a spot rate.
 //! All trade from Sunday evening to Friday evening and name a trading day by the date it closes
@@ -9,12 +10,18 @@
 //! metal's, energy, index or Treasury future's from 18:00, a grain's from 20:00 with most of the afternoon
 //! shut. Yahoo lists many more (`ZO=F`, `LE=F`, `DX-Y.NYB`); those keep other hours or are too
 //! thin to chart and are not here.
+//!
+//! Vietcap's `VN30F1M` is the front month of HNX's VN30 index future, rolled by Vietcap, and
+//! likewise the next month (`F2M`) and the two quarter ends after it (`F1Q`, `F2Q`), for the
+//! VN30 and the VN100. They keep the hours of Vietcap's other markets, not the forex trading day,
+//! and their prices are index points.
 
 use std::time::Duration;
 
-use super::bucket::Grid;
+use super::bucket::{Grid, VIETNAM_ZONE};
 use super::search_text::normalize;
 use super::session::forex;
+use crate::DataSource;
 
 /// What a contract is.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -25,21 +32,30 @@ pub enum ContractKind {
     Currency,
 }
 
-/// One market, as Yahoo names it.
-#[derive(Debug, Eq, PartialEq)]
+/// One market, as its source names it.
+#[derive(Debug, PartialEq)]
 pub struct Contract {
-    /// Yahoo's id: `GC=F`.
+    /// Who charts it: Yahoo or Vietcap.
+    pub source: DataSource,
+    /// The source's id: `GC=F`, `VN30F1M`.
     pub symbol: &'static str,
     pub name: &'static str,
     /// Other tickers people type for it (`GOLD`, TradingView's `EURUSD`).
     pub aliases: &'static [&'static str],
     pub kind: ContractKind,
-    /// What its prices are in, as Yahoo's chart `currency` says: a pair's second currency.
+    /// What its prices are in, as Yahoo's chart `currency` says: a pair's second currency. For
+    /// one quoted [in points](Self::in_points), what a point is paid in.
     pub currency: &'static str,
+    /// Whether its price is an index's level, written as a bare number, and not a sum of money.
+    pub in_points: bool,
+    /// How much of [`Self::currency`] one whole point of one contract is worth, which paper
+    /// trading multiplies by. Known for Vietnam's; `1.0` for Yahoo's.
+    pub multiplier: f64,
     /// The decimal places its price is quoted in.
     pub decimals: u8,
-    /// Where its bars are cut, which says when it trades: [`Grid::Forex`] for a currency pair,
-    /// [`Grid::Globex`] or [`Grid::Grains`] for a future.
+    /// Where its bars are cut: [`Grid::Forex`] for a currency pair, [`Grid::Globex`] or
+    /// [`Grid::Grains`] for a US future, which also say when it trades
+    /// ([`Self::keeps_trading_day`]); Ho Chi Minh's clock for a Vietnamese one.
     pub grid: Grid,
     /// Whether its daily volume is the day's. Yahoo's is not for the grains: a day holds a few
     /// thousand contracts, where its half hours add up to more than a hundred thousand.
@@ -64,11 +80,14 @@ const fn future(
     decimals: u8,
 ) -> Contract {
     Contract {
+        source: DataSource::Yahoo,
         symbol,
         name,
         aliases,
         kind: ContractKind::Future,
         currency: "USD",
+        in_points: false,
+        multiplier: 1.0,
         decimals,
         grid: Grid::Globex,
         has_daily_volume: true,
@@ -101,11 +120,14 @@ const fn grain(
     decimals: u8,
 ) -> Contract {
     Contract {
+        source: DataSource::Yahoo,
         symbol,
         name,
         aliases,
         kind: ContractKind::Future,
         currency,
+        in_points: false,
+        multiplier: 1.0,
         decimals,
         grid: Grid::Grains,
         has_daily_volume: false,
@@ -121,11 +143,14 @@ const fn pair(
     currency: &'static str,
 ) -> Contract {
     Contract {
+        source: DataSource::Yahoo,
         symbol,
         name,
         aliases,
         kind: ContractKind::Currency,
         currency,
+        in_points: false,
+        multiplier: 1.0,
         // Five places, three where the second currency is the yen: as OANDA and TradingView quote
         // them ([`DataSource::quoted_decimals`](crate::DataSource::quoted_decimals)).
         decimals: if matches!(currency.as_bytes(), b"JPY") {
@@ -140,10 +165,31 @@ const fn pair(
     }
 }
 
-/// Measured 2026-12-06, the Treasuries and the crosses 2026-12-07: each answers a chart with its `instrumentType` and `currency` as above,
+/// One of HNX's index futures as Vietcap rolls it: quoted in points to one place, each point
+/// worth 100,000 dong a contract (both the VN30's and the VN100's).
+const fn vietnam_future(symbol: &'static str, name: &'static str) -> Contract {
+    Contract {
+        source: DataSource::Vci,
+        symbol,
+        name,
+        aliases: &[],
+        kind: ContractKind::Future,
+        currency: "VND",
+        in_points: true,
+        multiplier: 100_000.0,
+        decimals: 1,
+        grid: Grid::Zoned(&VIETNAM_ZONE),
+        has_daily_volume: true,
+        delay: None,
+        steps_per_point: None,
+    }
+}
+
+/// Yahoo's: measured 2026-12-06, the Treasuries and the crosses 2026-12-07: each answers a chart with its `instrumentType` and `currency` as above,
 /// bars of 1 minute to a day from Sunday 18:00 New York to Friday 17:00 (futures send an empty row
 /// for the hour of the break, which no bar is made of), and a quote.
-pub const CONTRACTS: [Contract; 50] = [
+/// Vietcap's: measured 2026-12-19, each answers minute, hour and day bars.
+pub const CONTRACTS: [Contract; 58] = [
     future("GC=F", "Gold", &["GC", "GOLD"], 2),
     future("SI=F", "Silver", &["SI", "SILVER"], 3),
     future("CL=F", "WTI Crude Oil", &["CL", "WTI", "USOIL"], 2),
@@ -279,14 +325,27 @@ pub const CONTRACTS: [Contract; 50] = [
         "CHF",
     ),
     pair("CHFJPY=X", "Swiss Franc / Japanese Yen", &["CHFJPY"], "JPY"),
+    vietnam_future("VN30F1M", "VN30 Futures, 1st month"),
+    vietnam_future("VN30F2M", "VN30 Futures, 2nd month"),
+    vietnam_future("VN30F1Q", "VN30 Futures, 1st quarter"),
+    vietnam_future("VN30F2Q", "VN30 Futures, 2nd quarter"),
+    vietnam_future("VN100F1M", "VN100 Futures, 1st month"),
+    vietnam_future("VN100F2M", "VN100 Futures, 2nd month"),
+    vietnam_future("VN100F1Q", "VN100 Futures, 1st quarter"),
+    vietnam_future("VN100F2Q", "VN100 Futures, 2nd quarter"),
 ];
 
-/// The contract Yahoo calls `symbol`, in any case.
-pub fn find(symbol: &str) -> Option<&'static Contract> {
-    let symbol = symbol.trim();
+/// The contracts `source` charts, in the list's order.
+pub fn listed_by(source: DataSource) -> impl Iterator<Item = &'static Contract> {
     CONTRACTS
         .iter()
-        .find(|contract| contract.symbol.eq_ignore_ascii_case(symbol))
+        .filter(move |contract| contract.source == source)
+}
+
+/// The contract `source` calls `symbol`, in any case.
+pub fn find(source: DataSource, symbol: &str) -> Option<&'static Contract> {
+    let symbol = symbol.trim();
+    listed_by(source).find(|contract| contract.symbol.eq_ignore_ascii_case(symbol))
 }
 
 impl Contract {
@@ -315,7 +374,14 @@ impl Contract {
         })
     }
 
-    /// Whether the market trades at `t_ms` ([`Grid::trades_at`]).
+    /// Whether its day is the forex trading day, so that its grid says when it trades. A
+    /// Vietnamese future's hours are its exchange's, as for its source's other markets.
+    pub fn keeps_trading_day(&self) -> bool {
+        !matches!(self.grid, Grid::Zoned(_))
+    }
+
+    /// Whether the market trades at `t_ms` ([`Grid::trades_at`]), for one that
+    /// [keeps the trading day](Self::keeps_trading_day).
     pub fn trades_at(&self, t_ms: i64) -> bool {
         self.grid.trades_at(t_ms)
     }
@@ -363,12 +429,10 @@ impl Contract {
     }
 }
 
-/// The contracts a search for `query` finds, in the list's order.
-pub fn matching(query: &str) -> impl Iterator<Item = &'static Contract> {
+/// The contracts of `source` that a search for `query` finds, in the list's order.
+pub fn matching(source: DataSource, query: &str) -> impl Iterator<Item = &'static Contract> {
     let needle = normalize(query);
-    CONTRACTS
-        .iter()
-        .filter(move |contract| !needle.is_empty() && contract.is_found_by(&needle))
+    listed_by(source).filter(move |contract| !needle.is_empty() && contract.is_found_by(&needle))
 }
 
 #[cfg(test)]
@@ -378,6 +442,15 @@ mod tests {
     const MINUTE_MS: i64 = 60_000;
     const HOUR_MS: i64 = 3_600_000;
     const DAY_MS: i64 = 86_400_000;
+
+    /// Yahoo's, which most of these are about.
+    fn find(symbol: &str) -> Option<&'static Contract> {
+        super::find(DataSource::Yahoo, symbol)
+    }
+
+    fn matching(query: &str) -> impl Iterator<Item = &'static Contract> {
+        super::matching(DataSource::Yahoo, query)
+    }
 
     fn found(query: &str) -> Vec<&'static str> {
         matching(query).map(|contract| contract.symbol).collect()

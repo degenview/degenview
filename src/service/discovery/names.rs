@@ -8,7 +8,7 @@ use degenview_market_core::DataSource;
 use degenview_market_core::market::asset_name::{
     AssetNames, company_name, currency_name, sanitize,
 };
-use degenview_market_core::market::{contract, index, well_known};
+use degenview_market_core::market::well_known;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -29,14 +29,18 @@ pub fn remember_stock_companies(hits: &[SearchResult]) {
 
 /// The company trading as `ticker`: one a search named, else a well-known one, else the index,
 /// future or currency pair of that id.
-pub fn stock_company(ticker: &str) -> Option<String> {
+pub fn stock_company(source: DataSource, ticker: &str) -> Option<String> {
     let ticker = ticker.trim().to_uppercase();
     degenview_market_core::lock::lock(&STOCK_COMPANIES)
         .get(&ticker)
         .cloned()
         .or_else(|| well_known::company(&ticker).map(str::to_owned))
-        .or_else(|| index::find(&ticker).map(|index| index.name.to_owned()))
-        .or_else(|| contract::find(&ticker).map(|contract| contract.name.to_owned()))
+        .or_else(|| source.index(&ticker).map(|index| index.name.to_owned()))
+        .or_else(|| {
+            source
+                .contract(&ticker)
+                .map(|contract| contract.name.to_owned())
+        })
 }
 
 /// Asset names by upper-case ticker, as the exchanges that publish them list their markets.
@@ -312,9 +316,15 @@ mod tests {
             SearchResult::new(DataSource::Yahoo, "ZZQX — Zed Quartz Inc.", "ZZQX"),
             SearchResult::new(DataSource::Binance, "ZZBTC — Not A Stock", "ZZBTC"),
         ]);
-        assert_eq!(stock_company("zzqx").as_deref(), Some("Zed Quartz Inc."));
-        assert_eq!(stock_company("ZZBTC"), None);
+        assert_eq!(
+            stock_company(DataSource::Alpaca, "zzqx").as_deref(),
+            Some("Zed Quartz Inc.")
+        );
+        assert_eq!(stock_company(DataSource::Alpaca, "ZZBTC"), None);
         // Without a search, a well-known company still has its name.
-        assert_eq!(stock_company("aapl").as_deref(), Some("Apple Inc."));
+        assert_eq!(
+            stock_company(DataSource::Alpaca, "aapl").as_deref(),
+            Some("Apple Inc.")
+        );
     }
 }

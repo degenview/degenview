@@ -36,7 +36,7 @@ No account. No subscription.
 - **US stocks and ETFs** through Yahoo Finance with no key, or through Alpaca with a free key for its feed and longer intraday history.
 - **Russian shares and funds** from the Moscow Exchange (MOEX) with no key: charts, search by ticker or company name and watchlist prices, 15 minutes delayed as the exchange publishes them for free.
 - **Forex, metals and index CFDs** through Oanda or Tiingo, in charts, symbol search and watchlists. Oanda needs your account ID and access token, of a live or a practice account; Tiingo needs your own free API token.
-- **Vietnamese shares and indices** (HOSE, HNX and UPCOM) from Vietcap, with no key.
+- **Vietnamese shares and indices** (HOSE, HNX and UPCOM) and the VN30 and VN100 index futures from Vietcap, with no key.
 - **Forex, metals, oil, indices, US shares, crypto and Turkish bazaar gold** from [biquote](https://biquote.io), with no key and nothing to set up. Prices are indicative and the chart history is short.
 - **Your own data** as ordinary markets: files, web APIs, streams and SQLite databases, or values pushed from a script, as `CUSTOM:` symbols.
 - **Prediction markets** from Polymarket and Kalshi, charted as probabilities.

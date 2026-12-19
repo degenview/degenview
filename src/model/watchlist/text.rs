@@ -558,7 +558,7 @@ fn stock_index(symbol: &str) -> Result<WatchlistInstrument, String> {
 
 /// `GC=F`, `EURUSD=X`: one of the futures and currency pairs Yahoo charts here.
 fn yahoo_contract(symbol: &str) -> Result<WatchlistInstrument, String> {
-    let contract = contract::find(symbol)
+    let contract = contract::find(DataSource::Yahoo, symbol)
         .ok_or_else(|| tr!("Not a future or currency pair DegenView charts").to_owned())?;
     Ok(item(
         DataSource::Yahoo,

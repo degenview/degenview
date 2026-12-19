@@ -869,7 +869,7 @@ impl DataSource {
             });
         }
         (self.counts_down_bars() && !self.is_shutting_synthetic(symbol))
-            || self.contract(symbol).is_some()
+            || self.trading_day_contract(symbol).is_some()
             || self.keeps_session(symbol)
     }
 
@@ -886,7 +886,7 @@ impl DataSource {
     /// chart's (a holiday and the nights and weekends around a session are shut). Any other
     /// market is taken to, as a source's candles say.
     pub fn trades_at(self, symbol: &str, session: SessionMode, t_ms: i64) -> bool {
-        if let Some(contract) = self.contract(symbol) {
+        if let Some(contract) = self.trading_day_contract(symbol) {
             return contract.trades_at(t_ms);
         }
         let grid = self.session_grid(symbol, session);
@@ -906,7 +906,7 @@ impl DataSource {
         opened_ms: i64,
         next_ms: i64,
     ) -> i64 {
-        if let Some(contract) = self.contract(symbol) {
+        if let Some(contract) = self.trading_day_contract(symbol) {
             return contract.bar_end_ms(opened_ms, next_ms);
         }
         let grid = self.session_grid(symbol, session);

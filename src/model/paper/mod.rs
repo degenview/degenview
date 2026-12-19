@@ -271,12 +271,13 @@ impl PaperInstrument {
         source: DataSource,
     ) -> Self {
         let symbol = symbol.into();
-        let contract = source.contract(&symbol).map(|contract| contract.kind);
+        let contract = source.contract(&symbol);
         // Shares and contracts are whole; a currency pair is traded in any amount.
-        let whole_units = contract.map_or(source.trades_whole_units(&symbol), |kind| {
+        let kind = contract.map(|contract| contract.kind);
+        let whole_units = kind.map_or(source.trades_whole_units(&symbol), |kind| {
             kind == ContractKind::Future
         });
-        let asset_class = match contract {
+        let asset_class = match kind {
             Some(ContractKind::Future) => PaperAssetClass::Futures,
             Some(ContractKind::Currency) => PaperAssetClass::Forex,
             None if whole_units => PaperAssetClass::Stock,
@@ -288,7 +289,11 @@ impl PaperInstrument {
         // A premium is quoted for one share of the hundred a contract is on, and the contract ends
         // with the session of its expiry date.
         let option = source.option(&symbol);
-        let multiplier = option.as_ref().map_or(1.0, |_| option::MULTIPLIER);
+        let multiplier = match (&option, contract) {
+            (Some(_), _) => option::MULTIPLIER,
+            (None, Some(contract)) => contract.multiplier,
+            (None, None) => 1.0,
+        };
         let expiration = option.map(|option| session::close_ms(option.expiry_day));
         let tick_size = match source {
             DataSource::Polymarket => 0.001,
@@ -799,6 +804,18 @@ mod tests {
             (0.000_01, 0.000_000_01)
         );
         assert_eq!(chart("AAPL").asset_class, PaperAssetClass::Stock);
+    }
+
+    #[test]
+    fn a_vietnamese_future_is_whole_contracts_of_100_000_dong_a_point() {
+        let future = PaperInstrument::chart("VN30F1M", "VN30F1M", DataSource::Vci);
+        assert_eq!(future.asset_class, PaperAssetClass::Futures);
+        assert_eq!((future.tick_size, future.minimum_quantity), (0.1, 1.0));
+        assert_eq!(
+            (future.contract_multiplier, future.point_value),
+            (100_000.0, 100_000.0)
+        );
+        assert_eq!(future.expiration, None);
     }
 
     #[test]
