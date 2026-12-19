@@ -266,7 +266,7 @@ The Description column and the line under the preview's ticker come from
 | Bitvavo | `/assets` `name` | same |
 | Bitstamp | `/markets/` `description` (`Bitcoin / Euro`) | same |
 | KuCoin | `/v3/currencies` `fullName` | same |
-| Hyperliquid | built-in names for the S&P 500 and Nasdaq 100 markets | coin ranking, currency table; nothing for any other market of a third party's dex |
+| Hyperliquid | built-in names for the S&P 500, Nasdaq 100 and gold perpetuals (`xyz:GOLD`, `PAXG`) | coin ranking, currency table; nothing for any other market of a third party's dex |
 | Binance, Coinbase, OKX, Bybit, Bitget, Kraken | none in the lists used | coin ranking, Gate.io/MEXC/Bitvavo names, currency table |
 | CoinGecko | `/search` `name` | coin ranking by id, the title-cased id |
 | DEXScreener | `baseToken.name`, `quoteToken.name` | nothing: a ticker would name another token |
