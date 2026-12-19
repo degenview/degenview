@@ -11,6 +11,7 @@
 mod tests;
 
 use degenview_market_core::DataSource;
+use degenview_market_core::market::contract::ContractKind;
 use degenview_market_core::market::emblem::{self, Mark};
 use degenview_market_core::market::grammar::biquote;
 
@@ -101,10 +102,20 @@ pub fn countries(source: DataSource, symbol: &str) -> Vec<&'static str> {
     if source.biquote_class(symbol) == Some(biquote::Class::Index) {
         return index_economy(source, symbol).into_iter().collect();
     }
-    let base = source.base_asset(symbol);
+    let base = match source.contract(symbol) {
+        // Yahoo's pairs are named `EURUSD=X`, and typed `EURUSD`.
+        Some(contract) if contract.kind == ContractKind::Currency => contract
+            .aliases
+            .first()
+            .and_then(|pair| pair.get(..3))
+            .map(str::to_owned),
+        // A share's ticker may spell a currency (`NOK`).
+        _ if matches!(source.syminfo_kind(symbol), "stock" | "index") => None,
+        _ => Some(source.base_asset(symbol)),
+    };
     let quote = source.price_currency(symbol);
     let mut countries: Vec<&'static str> = Vec::new();
-    for country in [country_of(&base), country_of(&quote)]
+    for country in [base.as_deref().and_then(country_of), country_of(&quote)]
         .into_iter()
         .flatten()
     {

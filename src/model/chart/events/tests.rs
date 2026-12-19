@@ -419,3 +419,101 @@ fn a_run_of_releases_stays_in_one_row() {
     assert!(markers.len() > 1);
     assert!(markers.iter().all(|marker| marker.row == 0));
 }
+
+fn release_at(at_ms: i64, exact_time: bool) -> EconomicEvent {
+    EconomicEvent {
+        at_ms,
+        country: "us".to_owned(),
+        name: "CPI".to_owned(),
+        actual: None,
+        forecast: None,
+        prior: None,
+        unit: Default::default(),
+        digits: 1,
+        exact_time,
+    }
+}
+
+#[test]
+fn a_release_in_a_shut_market_waits_for_the_next_bar() {
+    let open = 9 * HOUR_MS + HOUR_MS / 2;
+    let bars = vec![
+        candle((2024, 8, 8), open),
+        candle((2024, 8, 9), open),
+        candle((2024, 8, 12), open),
+    ];
+    let hours = calendar(Timeframe::HOUR_1);
+    let at = |date, ms| candle(date, ms).open_time;
+    let marked = |instant| bar_of_instant(instant, &bars, hours, true);
+    // Before Friday's open, and over the weekend.
+    assert_eq!(marked(at((2024, 8, 9), 8 * HOUR_MS)), Some(1));
+    assert_eq!(marked(at((2024, 8, 10), open)), Some(2));
+    assert_eq!(marked(at((2024, 8, 9), open)), Some(1));
+    // Past the newest bar, the slot of Tuesday's open: the seven hours of Monday on.
+    assert_eq!(marked(at((2024, 8, 13), 8 * HOUR_MS)), Some(9));
+
+    // A daily bar holds its whole date, the hours after the close included.
+    let days = daily()
+        .into_iter()
+        .map(|bar| Kline {
+            close_time: bar.open_time + DAY_MS - 1,
+            ..bar
+        })
+        .collect::<Vec<_>>();
+    let marked = |instant| bar_of_instant(instant, &days, calendar(Timeframe::DAY_1), true);
+    assert_eq!(marked(at((2024, 8, 9), 17 * HOUR_MS)), Some(2));
+    assert_eq!(marked(at((2024, 8, 10), 12 * HOUR_MS)), Some(3));
+}
+
+#[test]
+fn a_currency_day_stamped_by_its_date_takes_the_releases_of_its_trading_day() {
+    let midnight = |date: i64| days_from_civil(2024, 8, date) * DAY_MS;
+    let bars = [8, 9, 12].map(|date| Kline {
+        open_time: midnight(date),
+        close_time: midnight(date) + DAY_MS - 1,
+        open: 1.0,
+        high: 1.0,
+        low: 1.0,
+        close: 1.0,
+        volume: 0.0,
+    });
+    let days = Calendar {
+        grid: Grid::Forex,
+        timeframe: Timeframe::DAY_1,
+    };
+    let marked = |instant| bar_of_instant(instant, &bars, days, true);
+    // 23:50 UTC on Thursday is past New York's 17:00: Friday's trading day.
+    assert_eq!(marked(midnight(8) + 23 * HOUR_MS), Some(1));
+    assert_eq!(marked(midnight(8) + 12 * HOUR_MS), Some(0));
+    // Saturday waits for Monday.
+    assert_eq!(marked(midnight(10) + 12 * HOUR_MS), Some(2));
+}
+
+#[test]
+fn a_release_of_an_unknown_time_stays_to_the_end_of_its_date() {
+    let date = days_from_civil(2024, 8, 9) * DAY_MS;
+    let held = [release_at(date, false), release_at(date, true)];
+    let marked = |now| {
+        releases(&held, &["us"], EventMarkers::default(), now)
+            .iter()
+            .map(|event| (event.index, event.public_ms))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        marked(date + 20 * HOUR_MS),
+        [(0, Some(date + 12 * HOUR_MS))]
+    );
+    assert!(marked(date + DAY_MS).is_empty());
+}
+
+#[test]
+fn a_market_without_a_session_trades_to_the_end_of_its_bar() {
+    let (bars, hours) = coin_hours();
+    // 22:00 New York is past a stock's close, which a coin has none of.
+    let late = Kline {
+        open_time: days_from_civil(2024, 8, 9) * DAY_MS + 2 * HOUR_MS,
+        close_time: days_from_civil(2024, 8, 9) * DAY_MS + 3 * HOUR_MS - 1,
+        ..bars[0]
+    };
+    assert_eq!(traded_until(&late, hours), late.close_time);
+}
