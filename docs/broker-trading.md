@@ -270,7 +270,8 @@ request descriptions for the checklist.
   Robinhood shows and the private half of an Ed25519 pair the user generates, plus which order action
   was enabled (with fee tiers or without). There is no stream (the runtime's refreshes do the
   following), no edit, and the preview is an estimate from Robinhood's `estimated_price`, not an
-  exchange preview. Nothing that needs a key has run against Robinhood; the crate's
+  exchange preview. Without fee tiers the ticket offers good til cancelled only: it has one list of times in
+  force, and Robinhood's limit order there takes none. Nothing that needs a key has run against Robinhood; the crate's
   `docs/robinhood.md` lists what is verified and what is inferred. Its words are translated in
   `ui/settings/broker_words.rs`.
 * Two Coinbase portfolios have not been tried together against the real service. The account id is
