@@ -39,30 +39,24 @@ fn pointer_busy(input: &egui::InputState) -> bool {
     input.pointer.any_down() || input.pointer.any_pressed()
 }
 
-/// The step between two prices of this market: the one it declares, else the last place it is
-/// quoted in, else the one its candles are written in, which scripts read as `syminfo.mintick`.
-fn tick(price: f64, declared: Option<f64>, proj: &Projection) -> f64 {
-    declared
+/// The step between two prices of this market: the one known of it (`DataSource::price_step`),
+/// else the one its candles are written in, which scripts read as `syminfo.mintick`.
+fn tick(known: Option<f64>, proj: &Projection) -> f64 {
+    known
         .filter(|tick| tick.is_finite() && *tick > 0.0)
-        .unwrap_or_else(|| {
-            if proj.format.decimals.is_some() {
-                proj.format.tick_size(price)
-            } else {
-                Session::inferred_mintick(proj.market)
-            }
-        })
+        .unwrap_or_else(|| Session::inferred_mintick(proj.market))
 }
 
 /// Raises `drawing` by `ticks`, counted at its first point. Every point rises by the same price,
 /// or on a logarithmic scale by the same ratio, so the drawing keeps its shape on screen.
-fn raise(drawing: &mut Drawing, ticks: f32, declared: Option<f64>, proj: &Projection) {
+fn raise(drawing: &mut Drawing, ticks: f32, known: Option<f64>, proj: &Projection) {
     let Some(first) = drawing.anchors().first().map(|anchor| anchor.price) else {
         return;
     };
     if ticks == 0.0 {
         return;
     }
-    let by = f64::from(ticks) * tick(first, declared, proj);
+    let by = f64::from(ticks) * tick(known, proj);
     let ratio =
         (proj.scale.logarithmic && first > 0.0 && first + by > 0.0).then(|| (first + by) / first);
     for anchor in drawing.anchors_mut() {
@@ -177,7 +171,7 @@ impl DrawingLayer {
                     edit::translate(drawing, delta, proj);
                 } else {
                     edit::translate(drawing, egui::vec2(across, 0.0), proj);
-                    raise(drawing, nudge.ups, frame.min_tick, proj);
+                    raise(drawing, nudge.ups, frame.price_step, proj);
                 }
             }
         }

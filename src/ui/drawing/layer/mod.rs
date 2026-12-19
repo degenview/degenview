@@ -114,9 +114,9 @@ pub struct DrawingFrame<'a> {
     /// The values tooltip has the press, so the long touch that follows it is not also a
     /// right-click. Set by the card, which knows whether it does.
     pub long_press_values: bool,
-    /// The step between two prices where the market declares one; else the arrow keys work it
+    /// The step between two prices where it is known of the market; else the arrow keys work it
     /// out from the chart.
-    pub min_tick: Option<f64>,
+    pub price_step: Option<f64>,
     // Outputs.
     pub commands: Vec<DrawingCommand>,
     /// `Some(x)` means set the selection to `x` (`Some(vec![])` clears it).
@@ -208,7 +208,7 @@ impl<'a> DrawingFrame<'a> {
             defaults: None,
             style_clipboard: None,
             keys_blocked: false,
-            min_tick: None,
+            price_step: None,
             preview: None,
             cursor: CursorMode::Cross,
             long_press_values: false,
@@ -318,8 +318,8 @@ impl<'a> DrawingFrame<'a> {
         drawings
     }
 
-    pub fn with_min_tick(mut self, min_tick: Option<f64>) -> Self {
-        self.min_tick = min_tick;
+    pub fn with_price_step(mut self, price_step: Option<f64>) -> Self {
+        self.price_step = price_step;
         self
     }
 

@@ -59,7 +59,7 @@ fn the_tick_is_the_markets_own_where_it_has_one() {
         bar.close = 105.25;
         bar
     };
-    let declared = |rig: &mut Rig| rig.min_tick = Some(0.5);
+    let declared = |rig: &mut Rig| rig.price_step = Some(0.5);
     let from_candles = |rig: &mut Rig| {
         rig.data = std::mem::take(&mut rig.data)
             .into_iter()

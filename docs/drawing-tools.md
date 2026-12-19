@@ -311,8 +311,9 @@ is selected or moves: a press places a point.
   client), so storing it cannot put the old state back.
 - **Arrow keys** move the selection: Left and Right by one candle, Up and Down by one tick of the
   price (`nudge.rs`), as TradingView (measured on its charting library demo, 2026-12-19). The tick
-  is the one the market declares, else its quoted places, else the one its candles are written in
-  (`syminfo.mintick`). On a logarithmic scale the first point moves by the tick and the others by
+  is the one the market declares, else its quoted places, else a share's cent (0.0001 below 1),
+  else the one its candles are written in (`DataSource::price_step`). Candles alone would not do
+  for shares: Yahoo's AAPL reads 0.01 on daily bars and 0.0001 on 1-minute ones. On a logarithmic scale the first point moves by the tick and the others by
   the same ratio. Locked drawings and ones not on screen stay. A table pinned to the screen moves
   10 px (not measured). **Different here:** a held key is one gesture, as a drag is, stored once as
   one undo step, and Escape puts the drawings back (TradingView stores every key repeat as a step
