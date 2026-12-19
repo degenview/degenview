@@ -19,7 +19,7 @@ const ARROWS: [egui::Key; 4] = [
 
 /// The selection on its way, while an arrow key is down.
 pub(super) struct Nudge {
-    originals: Vec<Drawing>,
+    pub(super) originals: Vec<Drawing>,
     pub(super) currents: Vec<Drawing>,
     /// Candles to the right and presses upwards so far. Counted, so that going there and back
     /// ends exactly where it began.
@@ -149,15 +149,12 @@ impl DrawingLayer {
             if !fresh {
                 return;
             }
-            // A move stored earlier this frame is not in `frame.drawings` yet.
-            let mut drawings = frame.drawings.to_vec();
-            crate::model::drawings::apply_commands(&mut drawings, frame.commands.clone());
-            let originals: Vec<Drawing> = drawings
-                .iter()
+            let originals: Vec<Drawing> = frame
+                .drawings_after_commands()
+                .into_iter()
                 .filter(|drawing| {
                     frame.is_selected(drawing.id()) && !drawing.locked() && frame.shows(drawing)
                 })
-                .cloned()
                 .collect();
             if originals.is_empty() {
                 return;

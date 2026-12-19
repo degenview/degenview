@@ -307,6 +307,8 @@ is selected or moves: a press places a point.
 - **Ctrl/⌘-click** adds or takes away; **Ctrl/⌘-drag** of a body moves a copy of the selection.
   Shift does not build a selection ([measuring](#measuring-with-shift)).
 - A locked drawing is selected but does not move: the drag pans.
+- A drag or an arrow move is dropped if its drawings change under it (undo, another Mac, an MCP
+  client), so storing it cannot put the old state back.
 - **Arrow keys** move the selection: Left and Right by one candle, Up and Down by one tick of the
   price (`nudge.rs`), as TradingView (measured on its charting library demo, 2026-12-19). The tick
   is the one the market declares, else its quoted places, else the one its candles are written in
