@@ -434,7 +434,8 @@ impl PineLayer<'_> {
     /// drawn with (`y_for`).
     pub fn last_plot_points(&self) -> Vec<(f32, Color32, f64)> {
         let count = self.count();
-        if count == 0 {
+        // An overlay on `scale.none` is drawn against a scale of its own that no axis shows.
+        if count == 0 || (self.pine.scale_none && !self.in_pane) {
             return Vec::new();
         }
         let mut points = Vec::new();
@@ -1991,6 +1992,19 @@ mod tests {
         let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
         let layer = layer(&output, &candles, &x, &y);
         assert_eq!(layer.last_plot_points().len(), 1);
+    }
+
+    #[test]
+    fn a_script_on_a_hidden_scale_has_no_tag() {
+        let mut output = empty();
+        output.scale_none = true;
+        let mut plot = plot_output(vec![Some(101.0); 5], PlotStyle::Line);
+        plot.display = DISPLAY_PANE | DISPLAY_PRICE_SCALE;
+        output.plots.push(plot);
+        let candles = candles(5);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        let layer = layer(&output, &candles, &x, &y);
+        assert!(layer.last_plot_points().is_empty());
     }
 
     #[test]
