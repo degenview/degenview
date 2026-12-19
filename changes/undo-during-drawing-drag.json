@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "Undo pressed while dragging a drawing is no longer overwritten when you let go.",
+      "de": "Ein Rückgängig während des Ziehens einer Zeichnung wird beim Loslassen nicht mehr überschrieben.",
+      "es": "Deshacer mientras arrastras un dibujo ya no se sobrescribe al soltarlo.",
+      "hi": "किसी चित्र को खींचते समय किया गया पूर्ववत अब छोड़ने पर दोबारा नहीं बदलता।",
+      "pl": "Cofnięcie wykonane podczas przeciągania rysunku nie jest już nadpisywane po puszczeniu.",
+      "ru": "Отмена во время перетаскивания рисунка больше не перезаписывается, когда вы отпускаете кнопку.",
+      "zh": "拖动绘图时按下撤销，松开后不会再被覆盖。",
+      "zh-Hant": "拖曳繪圖時按下復原，放開後不會再被覆蓋。"
+    }
+  }
+]

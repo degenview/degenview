@@ -585,6 +585,23 @@ impl DataSource {
             .and_then(|market| market.min_tick)
     }
 
+    /// The step between two prices of `symbol` around `price`, where it is known without
+    /// reading the chart: a future's or pair's tick, else the one the market declares, else the
+    /// places it is quoted in, else a share's cent (a hundredth of one below 1).
+    pub fn price_step(self, symbol: &str, price: f64) -> Option<f64> {
+        self.contract(symbol)
+            .map(|contract| contract.tick)
+            .or_else(|| self.min_tick(symbol))
+            .or_else(|| {
+                self.quoted_decimals(symbol)
+                    .map(|places| 1.0 / 10f64.powi(i32::from(places)))
+            })
+            .or_else(|| {
+                let share = if price < 1.0 { 0.0001 } else { 0.01 };
+                self.trades_whole_units(symbol).then_some(share)
+            })
+    }
+
     /// Whether this source's data is drawn as a line rather than candles.
     pub fn is_line_chart(self) -> bool {
         self.is_prediction_market() || matches!(self, Self::CoinMarketCap)
@@ -1184,5 +1201,25 @@ mod tests {
                 .iter()
                 .all(|source| source.has_extended_hours("AAPL"))
         );
+    }
+
+    #[test]
+    fn a_future_has_its_exchanges_tick_not_the_last_place_it_is_quoted_in() {
+        for (symbol, tick) in [("ES=F", 0.25), ("GC=F", 0.1), ("ZN=F", 1.0 / 64.0)] {
+            assert_eq!(
+                DataSource::Yahoo.price_step(symbol, 100.0),
+                Some(tick),
+                "{symbol}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_price_step_of_a_share_does_not_depend_on_its_candles() {
+        let step = DataSource::price_step;
+        assert_eq!(step(DataSource::Yahoo, "AAPL", 337.76), Some(0.01));
+        assert_eq!(step(DataSource::Yahoo, "AAPL", 0.42), Some(0.0001));
+        assert_eq!(step(DataSource::Oanda, "EUR_USD", 1.1), Some(0.00001));
+        assert_eq!(step(DataSource::Binance, "BTCUSDT", 46_000.0), None);
     }
 }
