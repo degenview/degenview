@@ -143,7 +143,10 @@ pub struct MarketRules {
     /// What the venue calls the market, for display (`BTC-USD`).
     pub name: String,
     pub base_asset: String,
+    /// The money an order's total, fee and spend are in.
     pub quote_asset: String,
+    /// What a price is written in: [`Self::quote_asset`], but for a market quoted in cents.
+    pub price_unit: String,
     pub price_increment: Decimal,
     pub size_increment: Decimal,
     pub min_size: Decimal,

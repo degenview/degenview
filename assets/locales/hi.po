@@ -26509,3 +26509,11 @@ msgstr[1] "{count} मॉडल उपलब्ध।"
 #: src/ui/doji/engine.rs
 msgid "Change model in Settings…"
 msgstr "सेटिंग्स में मॉडल बदलें…"
+
+#: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: it was not placed at the contract's size"
+msgstr "{symbol} का पेपर ऑर्डर रद्द: यह कॉन्ट्रैक्ट के आकार पर नहीं लगाया गया था"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it was not opened at the contract's size"
+msgstr "{quantity} {symbol} की पेपर पोज़िशन बिना मुनाफ़े या घाटे के हटाई गई: यह कॉन्ट्रैक्ट के आकार पर नहीं खोली गई थी"

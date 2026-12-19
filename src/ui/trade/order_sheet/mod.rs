@@ -283,7 +283,7 @@ fn hero(
         &Hero {
             symbol: &market.symbol,
             source: face.map(|face| face.source),
-            subtitle: rules.map(|rules| format!("{} / {}", rules.base_asset, rules.quote_asset)),
+            subtitle: rules.map(|rules| format!("{} / {}", rules.base_asset, rules.price_unit)),
             price: last.map(|last| figures::price_label(last, increment)),
             change: face.and_then(|face| face.change).map(|(delta, percent)| {
                 (

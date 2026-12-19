@@ -289,11 +289,7 @@ impl PaperInstrument {
         // A premium is quoted for one share of the hundred a contract is on, and the contract ends
         // with the session of its expiry date.
         let option = source.option(&symbol);
-        let multiplier = match (&option, contract) {
-            (Some(_), _) => option::MULTIPLIER,
-            (None, Some(contract)) => contract.multiplier,
-            (None, None) => 1.0,
-        };
+        let multiplier = Self::market_point_value(source, &symbol);
         let expiration = option.map(|option| session::close_ms(option.expiry_day));
         let tick_size = match source {
             DataSource::Polymarket => 0.001,
@@ -322,16 +318,40 @@ impl PaperInstrument {
         }
     }
 
+    /// What one point of the price is worth on one unit of the market: a contract's size, else
+    /// one. In [`Self::money_currency`].
+    fn market_point_value(source: DataSource, symbol: &str) -> f64 {
+        if source.option(symbol).is_some() {
+            return option::MULTIPLIER;
+        }
+        source
+            .contract(symbol)
+            .map_or(1.0, |contract| contract.multiplier)
+    }
+
+    /// Whether a stored copy values a point as the market does. An earlier build booked every
+    /// future at one.
+    pub fn point_value_is_current(&self) -> bool {
+        let value = Self::market_point_value(self.source, &self.symbol);
+        self.contract_multiplier == value && self.point_value == value
+    }
+
     /// The market's name as it is shown: `EURUSD` for the `eurusd` Tiingo files it under. The
     /// raw `symbol` is the id, which is not always how a name is written.
     pub fn written(&self) -> String {
         self.source.display_symbol(&self.symbol)
     }
 
-    /// What the market's prices are in. Read from the market every time and never stored: rows
-    /// written by earlier builds say dollars for every market.
-    pub fn quote_currency(&self) -> String {
+    /// What the market's prices are written in. Read from the market every time and never
+    /// stored: rows written by earlier builds say dollars for every market.
+    pub fn price_unit(&self) -> String {
         self.source.price_currency(&self.symbol)
+    }
+
+    /// What its value, profit and margin are counted in; not [`Self::price_unit`] for a price
+    /// in cents.
+    pub fn money_currency(&self) -> String {
+        self.source.money_currency(&self.symbol)
     }
 }
 
@@ -356,7 +376,7 @@ pub struct PaperAccount {
 impl PaperAccount {
     /// Refuses a market this account cannot book: see [`PaperCurrency::books`].
     pub fn check_currency(&self, instrument: &PaperInstrument) -> Result<(), PaperTradingError> {
-        let quote = instrument.quote_currency();
+        let quote = instrument.money_currency();
         if self.base_currency.books(&quote) {
             Ok(())
         } else {
@@ -804,6 +824,46 @@ mod tests {
             (0.000_01, 0.000_000_01)
         );
         assert_eq!(chart("AAPL").asset_class, PaperAssetClass::Stock);
+    }
+
+    #[test]
+    fn a_yahoo_future_is_worth_its_contract_size_a_point() {
+        // Dollars a whole point, from each exchange's contract unit. Corn, wheat, soybeans and
+        // soybean oil are quoted in cents: 5,000 bushels and 60,000 pounds of a cent.
+        for (symbol, value) in [
+            ("ES=F", 50.0),
+            ("NQ=F", 20.0),
+            ("YM=F", 5.0),
+            ("RTY=F", 50.0),
+            ("GC=F", 100.0),
+            ("SI=F", 5_000.0),
+            ("CL=F", 1_000.0),
+            ("BZ=F", 1_000.0),
+            ("NG=F", 10_000.0),
+            ("HG=F", 25_000.0),
+            ("PL=F", 50.0),
+            ("PA=F", 100.0),
+            ("ZT=F", 2_000.0),
+            ("ZF=F", 1_000.0),
+            ("ZN=F", 1_000.0),
+            ("ZB=F", 1_000.0),
+            ("ZC=F", 50.0),
+            ("ZW=F", 50.0),
+            ("KE=F", 50.0),
+            ("ZS=F", 50.0),
+            ("ZM=F", 100.0),
+            ("ZL=F", 600.0),
+        ] {
+            let future = PaperInstrument::chart(symbol, symbol, DataSource::Yahoo);
+            assert_eq!(
+                (future.contract_multiplier, future.point_value),
+                (value, value),
+                "{symbol}"
+            );
+            assert_eq!(future.money_currency(), "USD", "{symbol}");
+        }
+        let corn = PaperInstrument::chart("ZC=F", "Corn", DataSource::Yahoo);
+        assert_eq!(corn.price_unit(), "USX");
     }
 
     #[test]

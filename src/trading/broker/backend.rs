@@ -793,6 +793,7 @@ impl TradingBackend for BrokerBackend {
                         name: spec.display_name.clone(),
                         base_asset: spec.base.clone(),
                         quote_asset: spec.quote.clone(),
+                        price_unit: spec.quote.clone(),
                         price_increment: spec.price_increment,
                         size_increment: spec.base_increment,
                         min_size: spec.base_min,

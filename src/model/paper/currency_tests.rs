@@ -111,7 +111,7 @@ fn a_euro_account_refuses_a_dollar_market() {
 fn a_dollar_account_refuses_a_vietcap_share_and_names_the_dong_account() {
     let (mut engine, id) = engine_with(PaperCurrency::Usd);
     let market = instrument(DataSource::Vci, "FPT");
-    assert_eq!(market.quote_currency(), "VND");
+    assert_eq!(market.money_currency(), "VND");
     engine.process(quote(&market, 47_700.0)).unwrap();
     assert_eq!(
         engine.submit(buy(id, market, PaperOrderType::Market)),
@@ -210,7 +210,7 @@ fn a_row_that_still_names_its_currency_is_read_and_the_market_decides() {
         "quote_currency": "usd",
     });
     let instrument: PaperInstrument = serde_json::from_value(stored).unwrap();
-    assert_eq!(instrument.quote_currency(), "EUR");
+    assert_eq!(instrument.money_currency(), "EUR");
     assert!(
         serde_json::to_value(&instrument)
             .unwrap()
@@ -229,4 +229,104 @@ fn a_market_with_no_tradable_price_takes_no_order_and_records_nothing() {
         Err(PaperTradingError::UnsupportedSymbol)
     );
     assert!(engine.snapshot().orders.is_empty());
+}
+
+#[test]
+fn a_dollar_account_trades_corn_quoted_in_cents() {
+    let (mut engine, id) = engine_with(PaperCurrency::Usd);
+    let corn = instrument(DataSource::Yahoo, "ZC=F");
+    engine.process(quote(&corn, 430.0)).unwrap();
+    engine
+        .submit(buy(id, corn.clone(), PaperOrderType::Market))
+        .unwrap();
+    // 5,000 bushels at $4.30.
+    assert_eq!(engine.metrics(id).position_margin, 21_500.0);
+    engine.process(quote(&corn, 440.0)).unwrap();
+    assert_eq!(engine.metrics(id).unrealized_pnl, 500.0);
+}
+
+/// What a build that booked every future at one a point left behind: a gold position with a
+/// bracket and a resting limit order, beside a share that was right all along.
+fn stored_at_one_a_point() -> (PaperTradingSnapshot, u64) {
+    let (mut engine, id) = engine_with(PaperCurrency::Usd);
+    let mut gold = instrument(DataSource::Yahoo, "GC=F");
+    gold.contract_multiplier = 1.0;
+    gold.point_value = 1.0;
+    let mut engine_snapshot = {
+        let share = instrument(DataSource::Yahoo, "AAPL");
+        engine.process(quote(&share, 200.0)).unwrap();
+        engine
+            .submit(buy(id, share, PaperOrderType::Market))
+            .unwrap();
+        engine.snapshot().clone()
+    };
+    let (mut old, old_id) = engine_with(PaperCurrency::Usd);
+    let stand_in = instrument(DataSource::Binance, "BTCUSDT");
+    old.process(quote(&stand_in, 2_000.0)).unwrap();
+    let mut entry = buy(old_id, stand_in.clone(), PaperOrderType::Market);
+    entry.take_profit = Some(2_100.0);
+    entry.stop_loss = Some(1_900.0);
+    old.submit(entry).unwrap();
+    old.submit(buy(old_id, stand_in, PaperOrderType::Limit))
+        .unwrap();
+    // The same rows, as gold's: the engine of this build would not book them at one.
+    let old = old.snapshot();
+    for order in &old.orders {
+        let mut order = order.clone();
+        order.id += 1_000;
+        order.account_id = id;
+        order.instrument = gold.clone();
+        engine_snapshot.orders.push(order);
+    }
+    for position in &old.positions {
+        let mut position = position.clone();
+        position.account_id = id;
+        position.instrument = gold.clone();
+        engine_snapshot.positions.push(position);
+    }
+    (engine_snapshot, id)
+}
+
+#[test]
+fn stored_rows_at_one_a_point_are_retired_without_profit_or_loss() {
+    let (snapshot, id) = stored_at_one_a_point();
+    let cash = snapshot.accounts[0].cash_balance;
+    let fills = snapshot.fills.clone();
+    let mut engine = PaperTradingEngine::new(snapshot);
+    assert!(engine.has_unbookable(id));
+
+    engine.retire_unbookable(id);
+
+    let after = engine.snapshot();
+    assert!(!engine.has_unbookable(id));
+    let held: Vec<&str> = after
+        .positions
+        .iter()
+        .map(|position| position.instrument.symbol.as_str())
+        .collect();
+    assert_eq!(held, ["AAPL"]);
+    assert!(after.orders.iter().all(|order| !order.status.is_working()));
+    assert_eq!(after.accounts[0].cash_balance, cash);
+    assert_eq!(after.fills, fills);
+    assert!(after.closed_trades.is_empty());
+    let resized = |note: &Option<PaperNote>| {
+        matches!(
+            note,
+            Some(PaperNote::OrderResized { .. } | PaperNote::PositionResized { .. })
+        )
+    };
+    // Take profit, stop loss, resting limit and the position.
+    assert_eq!(after.journal.iter().filter(|e| resized(&e.note)).count(), 4);
+}
+
+#[test]
+fn a_stored_order_at_one_a_point_never_fills() {
+    let (snapshot, _) = stored_at_one_a_point();
+    let fills = snapshot.fills.len();
+    let mut engine = PaperTradingEngine::new(snapshot);
+    let gold = instrument(DataSource::Yahoo, "GC=F");
+
+    engine.process(quote(&gold, 50.0)).unwrap();
+
+    assert_eq!(engine.snapshot().fills.len(), fills);
 }

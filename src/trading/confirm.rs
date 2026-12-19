@@ -53,7 +53,7 @@ pub fn lines(
                     format!(
                         "{} {}",
                         price_at(value, rules.price_increment),
-                        rules.quote_asset
+                        rules.price_unit
                     )
                 },
             )
@@ -112,6 +112,7 @@ mod tests {
             name: "BTC-USD".to_owned(),
             base_asset: "BTC".to_owned(),
             quote_asset: "USD".to_owned(),
+            price_unit: "USD".to_owned(),
             price_increment: "0.01".parse().unwrap(),
             size_increment: "0.00000001".parse().unwrap(),
             min_size: "0.00000001".parse().unwrap(),
