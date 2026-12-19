@@ -3,15 +3,14 @@
 
 use crate::i18n::tr;
 use crate::model::calendar::EconomicEvent;
+use crate::model::calendar::{Importance, week};
 use crate::model::chart::events::EventRef;
 use crate::model::chart::moment_format;
-use crate::service::image::icon;
 use crate::ui::chart::time_tag;
 use crate::ui::{kit, theme};
 use degenview_market_core::Timeframe;
 use degenview_market_core::market::bucket::Grid;
-use degenview_market_core::market::emblem::Mark;
-use eframe::egui::{self, Align, Layout, Rect, Sense, Ui, Vec2, pos2};
+use eframe::egui::{self, Align, Layout, Ui};
 
 /// How wide the popover is.
 pub const WIDTH: f32 = 248.0;
@@ -19,20 +18,24 @@ pub const WIDTH: f32 = 248.0;
 pub const PADDING: i8 = 12;
 /// The most the list grows before it scrolls.
 const HEIGHT: f32 = 300.0;
-const FLAG: f32 = 14.0;
 
 /// What the releases of a marker are read from.
 #[derive(Clone, Copy)]
 pub struct Known<'a> {
     pub releases: &'a [EconomicEvent],
-    /// The economies the chart marks, whose flags it flies.
-    pub countries: &'a [&'static str],
     /// The moment the chart stands at: a replay has no figure for what came out later.
     pub now_ms: i64,
     pub grid: Grid,
 }
 
-pub fn body(ui: &mut Ui, known: Known, events: &[EventRef]) {
+/// What the popover asked for.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Action {
+    /// The calendar, at this day.
+    SeeAll(i64),
+}
+
+pub fn body(ui: &mut Ui, known: Known, events: &[EventRef]) -> Option<Action> {
     ui.label(kit::text(
         tr!("Economic events"),
         kit::size::HEADLINE,
@@ -56,6 +59,21 @@ pub fn body(ui: &mut Ui, known: Known, events: &[EventRef]) {
                 entry(ui, known, release);
             }
         });
+    let first = events
+        .iter()
+        .find_map(|event| known.releases.get(event.index))?;
+    ui.add_space(10.0);
+    let width = ui.available_width();
+    kit::neutral_button(
+        ui,
+        tr!("See all economic events"),
+        false,
+        true,
+        false,
+        width,
+    )
+    .clicked()
+    .then_some(Action::SeeAll(week::day_of(first)))
 }
 
 fn entry(ui: &mut Ui, known: Known, release: &EconomicEvent) {
@@ -78,11 +96,13 @@ fn entry(ui: &mut Ui, known: Known, release: &EconomicEvent) {
             kit::REGULAR,
             theme::text_secondary(),
         ));
-        ui.with_layout(Layout::right_to_left(Align::Center), importance);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            super::importance_bars(ui, Importance::High);
+        });
     });
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        flag(ui, known.countries, &release.country);
+        super::flag(ui, &release.country);
         ui.add_space(6.0);
         ui.add(
             egui::Label::new(kit::text(
@@ -94,59 +114,5 @@ fn entry(ui: &mut Ui, known: Known, release: &EconomicEvent) {
             .wrap(),
         );
     });
-    let actual = release.actual.filter(|_| release.at_ms <= known.now_ms);
-    // A speech or a meeting has no figures to list.
-    if actual.is_none() && release.forecast.is_none() && release.prior.is_none() {
-        return;
-    }
-    ui.add_space(4.0);
-    ui.columns(3, |columns| {
-        let figures = [
-            (tr!("Actual"), actual),
-            (tr!("Forecast"), release.forecast),
-            (tr!("Prior"), release.prior),
-        ];
-        for (column, (label, value)) in columns.iter_mut().zip(figures) {
-            column.spacing_mut().item_spacing.y = 2.0;
-            column.label(kit::text(
-                label,
-                kit::size::SUBHEADLINE,
-                kit::REGULAR,
-                theme::text_secondary(),
-            ));
-            column.label(kit::text(
-                release.figure(value),
-                kit::size::CALLOUT,
-                kit::MEDIUM,
-                theme::text_primary(),
-            ));
-        }
-    });
-}
-
-/// Three rising bars: every release listed is of the highest importance.
-fn importance(ui: &mut Ui) {
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(11.0, 10.0), Sense::hover());
-    for (at, height) in [4.0, 7.0, 10.0].into_iter().enumerate() {
-        let left = rect.left() + at as f32 * 4.0;
-        let bar = Rect::from_min_max(
-            pos2(left, rect.bottom() - height),
-            pos2(left + 3.0, rect.bottom()),
-        );
-        ui.painter().rect_filled(bar, 1.0, theme::event_release());
-    }
-    response.on_hover_text(tr!("High importance"));
-}
-
-fn flag(ui: &mut Ui, countries: &[&'static str], country: &str) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::splat(FLAG), Sense::hover());
-    let Some(country) = countries.iter().find(|known| **known == country) else {
-        return;
-    };
-    if let Some(url) = icon::flag_url(Mark::Country(country)) {
-        egui::Image::new(url)
-            .fit_to_exact_size(rect.size())
-            .show_loading_spinner(false)
-            .paint_at(ui, rect);
-    }
+    super::figures(ui, release, known.now_ms);
 }

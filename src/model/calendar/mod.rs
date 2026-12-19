@@ -4,12 +4,14 @@
 //! The rules are TradingView's, seen on its chart on 2026-12-19: only the most important releases
 //! are marked; a market follows the economies of its currencies (`EURUSD`: the euro area and the
 //! US, `BTCUSD` and `XAUUSD`: the US, `BTCEUR`: the euro area, `ETHBTC`: none); shares and stock
-//! indices are offered none.
+//! indices are offered none. The calendar panel's own rules are in [`week`].
 
 #[cfg(test)]
 mod tests;
+pub mod week;
 
 use degenview_market_core::DataSource;
+use serde::{Deserialize, Serialize};
 
 /// One release or event of an economy.
 #[derive(Clone, Debug, PartialEq)]
@@ -29,6 +31,62 @@ pub struct EconomicEvent {
     pub digits: u8,
     /// Whether the time of day is known, not only the date.
     pub exact_time: bool,
+    /// How much the provider rates it. Charts mark only [`Importance::High`].
+    pub importance: Importance,
+    /// The provider's category; none for one it names no category of, or one not known here.
+    pub sector: Option<Sector>,
+}
+
+/// How much a release matters, as the provider rates it.
+#[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
+pub enum Importance {
+    /// A holiday.
+    #[default]
+    None,
+    Low,
+    Medium,
+    High,
+}
+
+/// What a release is about.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Sector {
+    Gdp,
+    Jobs,
+    Prices,
+    Money,
+    Trade,
+    Government,
+    Business,
+    Consumer,
+    Housing,
+    Market,
+    Holidays,
+}
+
+impl Sector {
+    pub const ALL: [Self; 11] = [
+        Self::Gdp,
+        Self::Jobs,
+        Self::Prices,
+        Self::Money,
+        Self::Trade,
+        Self::Government,
+        Self::Business,
+        Self::Consumer,
+        Self::Housing,
+        Self::Market,
+        Self::Holidays,
+    ];
+}
+
+/// An economy the calendar carries, named as the provider names it; data, not translated.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+pub struct Country {
+    /// The two-letter code, in lower case once read.
+    pub code: String,
+    pub name: String,
 }
 
 /// How a release's figures are written.

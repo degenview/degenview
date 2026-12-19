@@ -45,6 +45,8 @@ pub(super) struct PointerOutcome {
     pub financials: Option<Place>,
     /// A marker's menu asked for the Events page of the settings.
     pub settings: bool,
+    /// A popover asked for the calendar at this day.
+    pub calendar: Option<i64>,
     /// What a marker's menu left marked.
     pub shown: Option<EventMarkers>,
 }
@@ -102,6 +104,11 @@ impl ChartCard {
     /// Whether a marker's menu asked for the Events page since this was last read.
     pub fn take_events_settings_request(&mut self) -> bool {
         std::mem::take(&mut self.events_settings_requested)
+    }
+
+    /// The day a popover asked to see the calendar at, once.
+    pub fn take_calendar_request(&mut self) -> Option<i64> {
+        self.calendar_requested.take()
     }
 
     /// The releases held, for the popover of a marker.
@@ -503,18 +510,24 @@ pub(super) fn pointer(
     let anchor = marker.rect.expand(2.0);
     // A release's popover is opened by a click only, as TradingView's is.
     if marker.marker.kind == EventKind::Economic {
-        if open.is_some()
-            && popover::show(
+        if open.is_some() {
+            let mut action = None;
+            if popover::show(
                 ui.ctx(),
                 id,
                 anchor,
                 release_popover::WIDTH,
                 release_popover::PADDING,
                 true,
-                |ui| release_popover::body(ui, *releases, &marker.marker.events),
-            )
-        {
-            outcome.pinned = None;
+                |ui| action = release_popover::body(ui, *releases, &marker.marker.events),
+            ) {
+                outcome.pinned = None;
+            }
+            if let Some(release_popover::Action::SeeAll(day)) = action {
+                outcome.calendar = Some(day);
+                // The panel takes over; the popover has done its job.
+                outcome.pinned = None;
+            }
         }
         return outcome;
     }

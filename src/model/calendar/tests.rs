@@ -43,6 +43,8 @@ fn a_figure_is_written_with_its_magnitude_and_no_idle_decimals() {
         unit,
         digits,
         exact_time: true,
+        importance: Default::default(),
+        sector: None,
     };
     let percent = Unit {
         percent: true,

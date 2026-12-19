@@ -28235,3 +28235,114 @@ msgstr "Без уровней комиссий"
 msgctxt "badge on a broker that only takes customers in the United States"
 msgid "US only"
 msgstr "Только США"
+
+#: src/ui/calendar/panel.rs
+msgid "Economic calendar"
+msgstr "Экономический календарь"
+
+#: src/ui/calendar/panel.rs
+msgid "Close economic calendar"
+msgstr "Закрыть экономический календарь"
+
+#: src/ui/calendar/panel.rs
+msgid "Filters"
+msgstr "Фильтры"
+
+#: src/ui/calendar/panel.rs
+msgid "Only high importance"
+msgstr "Только высокая важность"
+
+#: src/ui/calendar/panel.rs
+msgid "Categories"
+msgstr "Категории"
+
+#: src/ui/calendar/panel.rs
+msgid "All categories"
+msgstr "Все категории"
+
+#: src/ui/calendar/panel.rs
+msgid "Countries"
+msgstr "Страны"
+
+#: src/ui/calendar/panel.rs
+msgid "Top 20 economies"
+msgstr "20 крупнейших экономик"
+
+#: src/ui/calendar/panel.rs
+msgid "Loading the economic calendar…"
+msgstr "Загрузка экономического календаря…"
+
+#: src/ui/calendar/panel.rs
+msgid "No releases for this week. The calendar reaches about 90 days back and ahead."
+msgstr "На этой неделе публикаций нет. Календарь охватывает около 90 дней назад и вперёд."
+
+#: src/ui/calendar/panel.rs
+msgid "No releases match the filters this week."
+msgstr "На этой неделе нет публикаций, подходящих под фильтры."
+
+#: src/ui/calendar/mod.rs
+msgid "Low importance"
+msgstr "Низкая важность"
+
+#: src/ui/calendar/mod.rs
+msgid "Medium importance"
+msgstr "Средняя важность"
+
+#: src/ui/calendar/release_popover.rs
+msgid "See all economic events"
+msgstr "Все экономические события"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "GDP"
+msgstr "ВВП"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Jobs"
+msgstr "Рынок труда"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Prices"
+msgstr "Цены"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Money"
+msgstr "Деньги"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Trade"
+msgstr "Торговля"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Government"
+msgstr "Государство"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Business"
+msgstr "Бизнес"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Consumer"
+msgstr "Потребители"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Housing"
+msgstr "Жильё"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Markets"
+msgstr "Рынки"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Holidays"
+msgstr "Праздники"

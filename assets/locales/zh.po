@@ -26297,3 +26297,114 @@ msgstr "不带费率等级"
 msgctxt "badge on a broker that only takes customers in the United States"
 msgid "US only"
 msgstr "仅限美国"
+
+#: src/ui/calendar/panel.rs
+msgid "Economic calendar"
+msgstr "财经日历"
+
+#: src/ui/calendar/panel.rs
+msgid "Close economic calendar"
+msgstr "关闭财经日历"
+
+#: src/ui/calendar/panel.rs
+msgid "Filters"
+msgstr "筛选"
+
+#: src/ui/calendar/panel.rs
+msgid "Only high importance"
+msgstr "仅高重要性"
+
+#: src/ui/calendar/panel.rs
+msgid "Categories"
+msgstr "类别"
+
+#: src/ui/calendar/panel.rs
+msgid "All categories"
+msgstr "所有类别"
+
+#: src/ui/calendar/panel.rs
+msgid "Countries"
+msgstr "国家和地区"
+
+#: src/ui/calendar/panel.rs
+msgid "Top 20 economies"
+msgstr "前 20 大经济体"
+
+#: src/ui/calendar/panel.rs
+msgid "Loading the economic calendar…"
+msgstr "正在加载财经日历…"
+
+#: src/ui/calendar/panel.rs
+msgid "No releases for this week. The calendar reaches about 90 days back and ahead."
+msgstr "本周没有数据发布。日历覆盖前后约 90 天。"
+
+#: src/ui/calendar/panel.rs
+msgid "No releases match the filters this week."
+msgstr "本周没有符合筛选条件的数据。"
+
+#: src/ui/calendar/mod.rs
+msgid "Low importance"
+msgstr "低重要性"
+
+#: src/ui/calendar/mod.rs
+msgid "Medium importance"
+msgstr "中重要性"
+
+#: src/ui/calendar/release_popover.rs
+msgid "See all economic events"
+msgstr "查看所有财经事件"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "GDP"
+msgstr "GDP"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Jobs"
+msgstr "就业"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Prices"
+msgstr "物价"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Money"
+msgstr "货币"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Trade"
+msgstr "贸易"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Government"
+msgstr "政府"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Business"
+msgstr "企业"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Consumer"
+msgstr "消费"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Housing"
+msgstr "房地产"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Markets"
+msgstr "市场"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Holidays"
+msgstr "假日"

@@ -32,11 +32,16 @@ impl Mark {
             Self::Country(code) => code.to_owned(),
             Self::Metal(_) | Self::Energy | Self::Index(_) => return None,
         };
-        // The set files the union's flag under its name; its `eu` is only a link to that.
-        Some(match country.as_str() {
-            "eu" => "european_union".to_owned(),
-            _ => country,
-        })
+        Some(country_flag(&country))
+    }
+}
+
+/// The name of a country's flag in the circle-flags set, by its two-letter code in lower case.
+pub fn country_flag(code: &str) -> String {
+    // The set files the union's flag under its name; its `eu` is only a link to that.
+    match code {
+        "eu" => "european_union".to_owned(),
+        _ => code.to_owned(),
     }
 }
 

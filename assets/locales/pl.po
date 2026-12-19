@@ -29127,3 +29127,114 @@ msgstr "Bez progów opłat"
 msgctxt "badge on a broker that only takes customers in the United States"
 msgid "US only"
 msgstr "Tylko USA"
+
+#: src/ui/calendar/panel.rs
+msgid "Economic calendar"
+msgstr "Kalendarz ekonomiczny"
+
+#: src/ui/calendar/panel.rs
+msgid "Close economic calendar"
+msgstr "Zamknij kalendarz ekonomiczny"
+
+#: src/ui/calendar/panel.rs
+msgid "Filters"
+msgstr "Filtry"
+
+#: src/ui/calendar/panel.rs
+msgid "Only high importance"
+msgstr "Tylko o dużym znaczeniu"
+
+#: src/ui/calendar/panel.rs
+msgid "Categories"
+msgstr "Kategorie"
+
+#: src/ui/calendar/panel.rs
+msgid "All categories"
+msgstr "Wszystkie kategorie"
+
+#: src/ui/calendar/panel.rs
+msgid "Countries"
+msgstr "Kraje"
+
+#: src/ui/calendar/panel.rs
+msgid "Top 20 economies"
+msgstr "20 największych gospodarek"
+
+#: src/ui/calendar/panel.rs
+msgid "Loading the economic calendar…"
+msgstr "Wczytywanie kalendarza ekonomicznego…"
+
+#: src/ui/calendar/panel.rs
+msgid "No releases for this week. The calendar reaches about 90 days back and ahead."
+msgstr "Brak publikacji w tym tygodniu. Kalendarz sięga około 90 dni wstecz i w przód."
+
+#: src/ui/calendar/panel.rs
+msgid "No releases match the filters this week."
+msgstr "W tym tygodniu żadna publikacja nie pasuje do filtrów."
+
+#: src/ui/calendar/mod.rs
+msgid "Low importance"
+msgstr "Małe znaczenie"
+
+#: src/ui/calendar/mod.rs
+msgid "Medium importance"
+msgstr "Średnie znaczenie"
+
+#: src/ui/calendar/release_popover.rs
+msgid "See all economic events"
+msgstr "Zobacz wszystkie wydarzenia ekonomiczne"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "GDP"
+msgstr "PKB"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Jobs"
+msgstr "Rynek pracy"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Prices"
+msgstr "Ceny"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Money"
+msgstr "Pieniądz"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Trade"
+msgstr "Handel"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Government"
+msgstr "Sektor publiczny"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Business"
+msgstr "Biznes"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Consumer"
+msgstr "Konsumenci"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Housing"
+msgstr "Nieruchomości"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Markets"
+msgstr "Rynki"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Holidays"
+msgstr "Święta"

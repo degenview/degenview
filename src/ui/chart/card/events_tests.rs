@@ -89,6 +89,8 @@ fn two_releases(candle: &Kline) -> Vec<EconomicEvent> {
         unit: Default::default(),
         digits: 1,
         exact_time: true,
+        importance: Default::default(),
+        sector: None,
     };
     vec![release.clone(), release]
 }
@@ -163,7 +165,7 @@ fn a_market_that_shuts_at_weekends_marks_releases() {
         Some(Arc::new(two_releases(&harness.candles[279]))),
         vec!["us"],
     );
-    let mut canvas = harness.card.appearance().canvas.clone();
+    let mut canvas = harness.card.appearance().canvas;
     canvas.events.economic_only_future = false;
     harness.card.appearance_mut().canvas = canvas;
     let (drawn, _) = shapes_of(&mut harness);
@@ -183,6 +185,24 @@ fn a_replay_marks_a_release_that_is_still_to_come() {
         .set_series_cutoff(Some(harness.candles[279].open_time));
     let (drawn, _) = shapes_of(&mut harness);
     assert_eq!(letters(&drawn, "2").len(), 1);
+}
+
+#[test]
+fn a_release_popover_asks_for_the_calendar_at_its_day() {
+    let (mut harness, _) = stock(ChartCanvas::default());
+    harness.source = DataSource::Binance;
+    let releases = two_releases(&harness.candles[281]);
+    let day = crate::model::calendar::week::day_of(&releases[0]);
+    harness
+        .card
+        .set_releases(Some(Arc::new(releases)), vec!["us"]);
+    let mut canvas = harness.card.appearance().canvas;
+    canvas.events.economic_only_future = false;
+    harness.card.appearance_mut().canvas = canvas;
+    let marker = marker_at(&mut harness, "2");
+    press_popover_button(&mut harness, marker, "See all economic events");
+    assert_eq!(harness.card.take_calendar_request(), Some(day));
+    assert_eq!(harness.card.take_calendar_request(), None);
 }
 
 #[test]
