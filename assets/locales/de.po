@@ -26479,3 +26479,51 @@ msgstr[1] "{count} Modelle verfügbar."
 #: src/ui/doji/engine.rs
 msgid "Change model in Settings…"
 msgstr "Modell in den Einstellungen ändern…"
+
+#: src/ui/settings/broker_words.rs
+msgid "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
+msgstr "Robinhood verlangt einen öffentlichen Schlüssel und speichert nur diesen. Erzeuge ein Ed25519-Schlüsselpaar mit dem Skript aus der API-Dokumentation von Robinhood (docs.robinhood.com/crypto/trading, „Creating a key pair“)."
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to robinhood.com in a web browser, open your crypto account settings (robinhood.com/account/crypto) and select Add key."
+msgstr "Melde dich im Browser bei robinhood.com an, öffne die Einstellungen deines Krypto-Kontos (robinhood.com/account/crypto) und wähle „Add key“."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the public key, and enable the actions to read accounts, holdings, orders, products and quotes. Enable placing and cancelling orders only if you want to trade from DegenView, and tell DegenView below which placing action you enabled: with fee tiers or without."
+msgstr "Füge den öffentlichen Schlüssel ein und aktiviere die Aktionen zum Lesen von Konten, Beständen, Orders, Produkten und Kursen. Aktiviere das Aufgeben und Stornieren von Orders nur, wenn du aus DegenView handeln willst, und gib DegenView unten an, welche Order-Aktion du aktiviert hast: mit Gebührenstufen oder ohne."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key Robinhood shows you."
+msgstr "Kopiere den API-Schlüssel, den Robinhood anzeigt."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the API key and your private key into the fields below. The private key never leaves this computer."
+msgstr "Füge den API-Schlüssel und deinen privaten Schlüssel in die Felder unten ein. Der private Schlüssel verlässt diesen Computer nie."
+
+#: src/ui/settings/broker_words.rs
+msgid "Reading lets DegenView read balances and orders. Placing and cancelling orders lets it trade. The Crypto Trading API cannot move money or crypto out of the account."
+msgstr "Mit Leserechten kann DegenView Guthaben und Orders lesen. Mit dem Aufgeben und Stornieren von Orders kann es handeln. Die Crypto Trading API kann weder Geld noch Kryptowährungen vom Konto abziehen."
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders the key may place"
+msgstr "Orders, die der Schlüssel aufgeben darf"
+
+#: src/ui/settings/broker_words.rs
+msgid "rh-api-…, shown by Robinhood after you add a key"
+msgstr "rh-api-…, zeigt Robinhood nach dem Hinzufügen eines Schlüssels"
+
+#: src/ui/settings/broker_words.rs
+msgid "The base64 private key of the pair you generated"
+msgstr "Der private Schlüssel (Base64) des erzeugten Paars"
+
+#: src/ui/settings/broker_words.rs
+msgid "The order action you enabled for this key in Robinhood"
+msgstr "Die Order-Aktion, die du in Robinhood für diesen Schlüssel aktiviert hast"
+
+#: src/ui/settings/broker_words.rs
+msgid "With fee tiers, where the account has them"
+msgstr "Mit Gebührenstufen, falls das Konto welche hat"
+
+#: src/ui/settings/broker_words.rs
+msgid "Without fee tiers"
+msgstr "Ohne Gebührenstufen"

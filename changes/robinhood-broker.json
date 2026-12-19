@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "Robinhood can be connected for live trading of its crypto markets in Settings ▸ Brokers. It is marked experimental: it has not been tried with a real key yet.",
+      "de": "Robinhood lässt sich unter Einstellungen ▸ Broker für den Live-Handel in seinen Kryptomärkten verbinden. Es ist als experimentell markiert: Mit einem echten Schlüssel wurde es noch nicht ausprobiert.",
+      "es": "Robinhood se puede conectar para operar en vivo sus mercados de criptomonedas en Ajustes ▸ Brókers. Está marcado como experimental: todavía no se ha probado con una clave real.",
+      "hi": "Robinhood को सेटिंग ▸ ब्रोकर में उसके क्रिप्टो बाज़ारों की लाइव ट्रेडिंग के लिए जोड़ा जा सकता है। यह प्रायोगिक है: इसे अभी असली कुंजी से आज़माया नहीं गया है।",
+      "pl": "Robinhood można połączyć do handlu na żywo na jego rynkach kryptowalut w Ustawienia ▸ Brokerzy. Jest oznaczony jako eksperymentalny: nie był jeszcze sprawdzany z prawdziwym kluczem.",
+      "ru": "Robinhood можно подключить для живой торговли на его крипторынках в Настройки ▸ Брокеры. Функция помечена как экспериментальная: её ещё не проверяли с реальным ключом.",
+      "zh": "现在可以在“设置 ▸ 券商”中连接 Robinhood，对其加密货币市场进行实盘交易。该功能被标记为实验性：尚未用真实密钥试过。",
+      "zh-Hant": "現在可以在「設定 ▸ 券商」中連接 Robinhood，對其加密貨幣市場進行實盤交易。此功能被標記為實驗性：尚未用真實金鑰試過。"
+    }
+  }
+]

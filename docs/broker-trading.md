@@ -265,6 +265,14 @@ request descriptions for the checklist.
   `docs/alpaca.md` lists what is verified (only keyless refusals) and what is inferred. Its words
   are translated in `ui/settings/broker_words.rs`. Sign-in with Alpaca (OAuth) is for market data
   only and does not trade.
+* **Robinhood** (the crate's `robinhood` feature; US dollar crypto markets such as `BTC-USD`, the
+  `robinhood` source's charts) is experimental: same chip, same wording. A key is the API key
+  Robinhood shows and the private half of an Ed25519 pair the user generates, plus which order action
+  was enabled (with fee tiers or without). There is no stream (the runtime's refreshes do the
+  following), no edit, and the preview is an estimate from Robinhood's `estimated_price`, not an
+  exchange preview. Nothing that needs a key has run against Robinhood; the crate's
+  `docs/robinhood.md` lists what is verified and what is inferred. Its words are translated in
+  `ui/settings/broker_words.rs`.
 * Two Coinbase portfolios have not been tried together against the real service. The account id is
   the key's `portfolio_uuid`; a key without one is the account `default`, which two such keys would
   share. The two-account behaviour is tested against two fake exchanges sharing one journal.

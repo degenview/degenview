@@ -26513,3 +26513,51 @@ msgstr[1] "{count} मॉडल उपलब्ध।"
 #: src/ui/doji/engine.rs
 msgid "Change model in Settings…"
 msgstr "सेटिंग्स में मॉडल बदलें…"
+
+#: src/ui/settings/broker_words.rs
+msgid "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
+msgstr "Robinhood आपसे पब्लिक कुंजी माँगता है और केवल वही रखता है। Robinhood के API दस्तावेज़ की स्क्रिप्ट से Ed25519 कुंजी-जोड़ी बनाएँ (docs.robinhood.com/crypto/trading, \"Creating a key pair\")।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to robinhood.com in a web browser, open your crypto account settings (robinhood.com/account/crypto) and select Add key."
+msgstr "वेब ब्राउज़र में robinhood.com पर साइन इन करें, अपने क्रिप्टो खाते की सेटिंग (robinhood.com/account/crypto) खोलें और Add key चुनें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the public key, and enable the actions to read accounts, holdings, orders, products and quotes. Enable placing and cancelling orders only if you want to trade from DegenView, and tell DegenView below which placing action you enabled: with fee tiers or without."
+msgstr "पब्लिक कुंजी चिपकाएँ और खाते, होल्डिंग, ऑर्डर, प्रोडक्ट और कोट पढ़ने की कार्रवाइयाँ चालू करें। ऑर्डर लगाना और रद्द करना तभी चालू करें जब आप DegenView से ट्रेड करना चाहें, और नीचे DegenView को बताएँ कि आपने ऑर्डर लगाने की कौन-सी कार्रवाई चालू की है: फ़ीस टियर वाली या बिना फ़ीस टियर वाली।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key Robinhood shows you."
+msgstr "Robinhood जो API कुंजी दिखाए, उसे कॉपी करें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the API key and your private key into the fields below. The private key never leaves this computer."
+msgstr "API कुंजी और अपनी प्राइवेट कुंजी नीचे के खानों में चिपकाएँ। प्राइवेट कुंजी इस कंप्यूटर से कभी बाहर नहीं जाती।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Reading lets DegenView read balances and orders. Placing and cancelling orders lets it trade. The Crypto Trading API cannot move money or crypto out of the account."
+msgstr "पढ़ने की अनुमति से DegenView बैलेंस और ऑर्डर देख सकता है। ऑर्डर लगाने और रद्द करने की अनुमति से वह ट्रेड कर सकता है। Crypto Trading API खाते से पैसा या क्रिप्टो बाहर नहीं भेज सकती।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders the key may place"
+msgstr "कुंजी कौन-से ऑर्डर लगा सकती है"
+
+#: src/ui/settings/broker_words.rs
+msgid "rh-api-…, shown by Robinhood after you add a key"
+msgstr "rh-api-…, कुंजी जोड़ने के बाद Robinhood दिखाता है"
+
+#: src/ui/settings/broker_words.rs
+msgid "The base64 private key of the pair you generated"
+msgstr "आपकी बनाई जोड़ी की base64 प्राइवेट कुंजी"
+
+#: src/ui/settings/broker_words.rs
+msgid "The order action you enabled for this key in Robinhood"
+msgstr "Robinhood में इस कुंजी के लिए आपकी चालू की गई ऑर्डर कार्रवाई"
+
+#: src/ui/settings/broker_words.rs
+msgid "With fee tiers, where the account has them"
+msgstr "फ़ीस टियर के साथ, जहाँ खाते में हों"
+
+#: src/ui/settings/broker_words.rs
+msgid "Without fee tiers"
+msgstr "बिना फ़ीस टियर के"

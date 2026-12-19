@@ -29021,3 +29021,51 @@ msgstr[2] "{count} modeli dostępnych."
 #: src/ui/doji/engine.rs
 msgid "Change model in Settings…"
 msgstr "Zmień model w Ustawieniach…"
+
+#: src/ui/settings/broker_words.rs
+msgid "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
+msgstr "Robinhood prosi o klucz publiczny i przechowuje tylko jego. Wygeneruj parę kluczy Ed25519 skryptem z dokumentacji API Robinhood (docs.robinhood.com/crypto/trading, „Creating a key pair”)."
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to robinhood.com in a web browser, open your crypto account settings (robinhood.com/account/crypto) and select Add key."
+msgstr "Zaloguj się na robinhood.com w przeglądarce, otwórz ustawienia konta kryptowalut (robinhood.com/account/crypto) i wybierz Add key."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the public key, and enable the actions to read accounts, holdings, orders, products and quotes. Enable placing and cancelling orders only if you want to trade from DegenView, and tell DegenView below which placing action you enabled: with fee tiers or without."
+msgstr "Wklej klucz publiczny i włącz działania odczytu kont, pozycji, zleceń, produktów i kwotowań. Składanie i anulowanie zleceń włącz tylko, jeśli chcesz handlować z DegenView, i wskaż poniżej, które działanie składania włączono: z progami opłat czy bez."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key Robinhood shows you."
+msgstr "Skopiuj klucz API, który pokaże Robinhood."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the API key and your private key into the fields below. The private key never leaves this computer."
+msgstr "Wklej klucz API i swój klucz prywatny w pola poniżej. Klucz prywatny nigdy nie opuszcza tego komputera."
+
+#: src/ui/settings/broker_words.rs
+msgid "Reading lets DegenView read balances and orders. Placing and cancelling orders lets it trade. The Crypto Trading API cannot move money or crypto out of the account."
+msgstr "Odczyt pozwala DegenView czytać salda i zlecenia. Składanie i anulowanie zleceń pozwala handlować. Crypto Trading API nie może wyprowadzić z konta pieniędzy ani kryptowalut."
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders the key may place"
+msgstr "Zlecenia, które może składać klucz"
+
+#: src/ui/settings/broker_words.rs
+msgid "rh-api-…, shown by Robinhood after you add a key"
+msgstr "rh-api-…, Robinhood pokazuje go po dodaniu klucza"
+
+#: src/ui/settings/broker_words.rs
+msgid "The base64 private key of the pair you generated"
+msgstr "Klucz prywatny (base64) z wygenerowanej pary"
+
+#: src/ui/settings/broker_words.rs
+msgid "The order action you enabled for this key in Robinhood"
+msgstr "Działanie zleceń włączone dla tego klucza w Robinhood"
+
+#: src/ui/settings/broker_words.rs
+msgid "With fee tiers, where the account has them"
+msgstr "Z progami opłat, jeśli konto je ma"
+
+#: src/ui/settings/broker_words.rs
+msgid "Without fee tiers"
+msgstr "Bez progów opłat"

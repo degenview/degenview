@@ -28126,3 +28126,51 @@ msgstr[2] "Доступно {count} моделей."
 #: src/ui/doji/engine.rs
 msgid "Change model in Settings…"
 msgstr "Сменить модель в настройках…"
+
+#: src/ui/settings/broker_words.rs
+msgid "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
+msgstr "Robinhood запрашивает публичный ключ и хранит только его. Создайте пару ключей Ed25519 скриптом из документации API Robinhood (docs.robinhood.com/crypto/trading, «Creating a key pair»)."
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to robinhood.com in a web browser, open your crypto account settings (robinhood.com/account/crypto) and select Add key."
+msgstr "Войдите на robinhood.com в браузере, откройте настройки криптосчёта (robinhood.com/account/crypto) и выберите Add key."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the public key, and enable the actions to read accounts, holdings, orders, products and quotes. Enable placing and cancelling orders only if you want to trade from DegenView, and tell DegenView below which placing action you enabled: with fee tiers or without."
+msgstr "Вставьте публичный ключ и включите действия на чтение счетов, позиций, ордеров, инструментов и котировок. Размещение и отмену ордеров включайте, только если хотите торговать из DegenView, и укажите ниже, какое действие размещения вы включили: с уровнями комиссий или без них."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key Robinhood shows you."
+msgstr "Скопируйте API-ключ, который покажет Robinhood."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the API key and your private key into the fields below. The private key never leaves this computer."
+msgstr "Вставьте API-ключ и ваш приватный ключ в поля ниже. Приватный ключ никогда не покидает этот компьютер."
+
+#: src/ui/settings/broker_words.rs
+msgid "Reading lets DegenView read balances and orders. Placing and cancelling orders lets it trade. The Crypto Trading API cannot move money or crypto out of the account."
+msgstr "Чтение позволяет DegenView видеть балансы и ордера. Размещение и отмена ордеров позволяют торговать. Crypto Trading API не может вывести со счёта деньги или криптовалюту."
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders the key may place"
+msgstr "Ордера, которые разрешены ключу"
+
+#: src/ui/settings/broker_words.rs
+msgid "rh-api-…, shown by Robinhood after you add a key"
+msgstr "rh-api-…, Robinhood показывает его после добавления ключа"
+
+#: src/ui/settings/broker_words.rs
+msgid "The base64 private key of the pair you generated"
+msgstr "Приватный ключ в base64 из созданной пары"
+
+#: src/ui/settings/broker_words.rs
+msgid "The order action you enabled for this key in Robinhood"
+msgstr "Действие с ордерами, включённое для этого ключа в Robinhood"
+
+#: src/ui/settings/broker_words.rs
+msgid "With fee tiers, where the account has them"
+msgstr "С уровнями комиссий, если они есть на счёте"
+
+#: src/ui/settings/broker_words.rs
+msgid "Without fee tiers"
+msgstr "Без уровней комиссий"

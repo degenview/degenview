@@ -26188,3 +26188,51 @@ msgstr[0] "可用模型：{count} 个。"
 #: src/ui/doji/engine.rs
 msgid "Change model in Settings…"
 msgstr "在设置中更换模型…"
+
+#: src/ui/settings/broker_words.rs
+msgid "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
+msgstr "Robinhood 只要求并保存公钥。请用 Robinhood API 文档中的脚本生成一对 Ed25519 密钥（docs.robinhood.com/crypto/trading，“Creating a key pair”）。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to robinhood.com in a web browser, open your crypto account settings (robinhood.com/account/crypto) and select Add key."
+msgstr "在网页浏览器中登录 robinhood.com，打开加密货币账户设置（robinhood.com/account/crypto），然后选择 Add key。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the public key, and enable the actions to read accounts, holdings, orders, products and quotes. Enable placing and cancelling orders only if you want to trade from DegenView, and tell DegenView below which placing action you enabled: with fee tiers or without."
+msgstr "粘贴公钥，并启用读取账户、持仓、订单、产品和报价的操作。仅当你要从 DegenView 交易时才启用下单和撤单，并在下方告诉 DegenView 你启用的是哪种下单操作：带费率等级还是不带。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key Robinhood shows you."
+msgstr "复制 Robinhood 显示的 API 密钥。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the API key and your private key into the fields below. The private key never leaves this computer."
+msgstr "将 API 密钥和你的私钥粘贴到下面的字段中。私钥绝不会离开这台电脑。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Reading lets DegenView read balances and orders. Placing and cancelling orders lets it trade. The Crypto Trading API cannot move money or crypto out of the account."
+msgstr "读取权限让 DegenView 查看余额和订单。下单和撤单权限让它可以交易。Crypto Trading API 无法将资金或加密货币转出账户。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders the key may place"
+msgstr "密钥可下的订单"
+
+#: src/ui/settings/broker_words.rs
+msgid "rh-api-…, shown by Robinhood after you add a key"
+msgstr "rh-api-…，添加密钥后由 Robinhood 显示"
+
+#: src/ui/settings/broker_words.rs
+msgid "The base64 private key of the pair you generated"
+msgstr "你生成的密钥对中的私钥（base64）"
+
+#: src/ui/settings/broker_words.rs
+msgid "The order action you enabled for this key in Robinhood"
+msgstr "你在 Robinhood 中为此密钥启用的下单操作"
+
+#: src/ui/settings/broker_words.rs
+msgid "With fee tiers, where the account has them"
+msgstr "带费率等级（如账户有）"
+
+#: src/ui/settings/broker_words.rs
+msgid "Without fee tiers"
+msgstr "不带费率等级"
