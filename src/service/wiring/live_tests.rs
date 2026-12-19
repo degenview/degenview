@@ -20,6 +20,55 @@ fn search(venue: &dyn SymbolSearch, query: &str) -> Result<Vec<SearchResult>, Pr
     Ok(settle(venue.search_tickers(query)?))
 }
 
+/// An index's days begin before 1970: an older page asked "from 0" reaches them (`^GSPC` from
+/// 1927-12-30, a day Yahoo serves).
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_serves_an_index_before_1970() {
+    let market = symbol(DataSource::Yahoo, "^GSPC");
+    let end = 0;
+    let page = fetch_candles(&CandleRequest::between(
+        &market,
+        Timeframe::DAY_1,
+        0,
+        end,
+        20_000,
+    ))
+    .expect("page");
+    assert!(!page.is_empty());
+    assert!(page.iter().all(|candle| candle.open_time < end));
+    let first = page[0].open_time;
+    println!("first day {first}, {} days before 1970", page.len());
+    // 1928-01-01: the first day is the 1927-12-30 one, and no other index history is older.
+    assert!(first < -1_325_000_000_000, "{first}");
+}
+
+/// The start of history is 1900 for every Yahoo market, so a listing newer than that (a share, a
+/// future, a pair) must answer its own first day, not an error.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_serves_the_start_of_history_of_any_market() {
+    for (text, timeframe) in [
+        ("AAPL", Timeframe::DAY_1),
+        ("RDDT", Timeframe::DAY_1),
+        ("^VIX", Timeframe::DAY_1),
+        ("GC=F", Timeframe::DAY_1),
+        ("EURUSD=X", Timeframe::DAY_1),
+        ("AAPL", Timeframe::MINUTE_30),
+    ] {
+        let market = symbol(DataSource::Yahoo, text);
+        let end = degenview_market_core::calendar::days_from_civil(2026, 12, 1) * 86_400_000;
+        let page = fetch_candles(&CandleRequest::between(&market, timeframe, 0, end, 20_000))
+            .unwrap_or_else(|error| panic!("{text} {timeframe}: {error:?}"));
+        assert!(!page.is_empty(), "{text} {timeframe}");
+        println!(
+            "{text} {timeframe}: {} bars from {}",
+            page.len(),
+            page[0].open_time
+        );
+    }
+}
+
 #[test]
 #[ignore = "needs the network"]
 fn live_okx_serves_candles_pairs_and_a_chart_of_every_native() {
