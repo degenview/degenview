@@ -59,7 +59,8 @@ impl AccessNodes {
     pub(crate) fn absorb(&mut self, mut output: eframe::egui::FullOutput) {
         output.textures_delta.clear();
         if let Some(update) = output.platform_output.accesskit_update {
-            self.nodes.extend(update.nodes);
+            // An update is egui's whole tree: what is not in it is gone from the screen.
+            self.nodes = update.nodes.into_iter().collect();
         }
     }
 
