@@ -1,5 +1,5 @@
 use super::*;
-use DataSource::{Alpaca, Binance, Biquote, Coinbase, Oanda, Polymarket, Yahoo};
+use DataSource::{Alpaca, Binance, Biquote, Coinbase, CryptoCap, Deriv, Oanda, Polymarket, Yahoo};
 
 #[test]
 fn a_market_follows_the_economies_of_its_currencies() {
@@ -17,11 +17,12 @@ fn a_market_follows_the_economies_of_its_currencies() {
 }
 
 #[test]
-fn shares_indices_and_probabilities_are_offered_none() {
+fn shares_cash_indices_and_probabilities_are_offered_none() {
     for (source, symbol) in [
         (Alpaca, "AAPL"),
+        (Biquote, "AAPL"),
         (Yahoo, "^GSPC"),
-        (Oanda, "SPX500_USD"),
+        (Deriv, "R_75"),
         (Polymarket, "123"),
     ] {
         assert!(!offered(source, symbol), "{source:?} {symbol}");
@@ -29,6 +30,24 @@ fn shares_indices_and_probabilities_are_offered_none() {
     }
     // Offered, and following nothing.
     assert!(offered(Binance, "ETHBTC"));
+}
+
+#[test]
+fn index_cfds_the_dollar_index_and_market_caps_follow_their_currency() {
+    for (source, symbol, expected) in [
+        (Oanda, "SPX500_USD", "us"),
+        (Oanda, "DE30_EUR", "eu"),
+        (Biquote, "US500", "us"),
+        (Biquote, "DE30", "eu"),
+        (Biquote, "UK100", "gb"),
+        (Biquote, "JP225", "jp"),
+        (Biquote, "DXY", "us"),
+        (CryptoCap, "TOTAL", "us"),
+        (CryptoCap, "BTC.D", "us"),
+    ] {
+        assert!(offered(source, symbol), "{source:?} {symbol}");
+        assert_eq!(countries(source, symbol), [expected], "{source:?} {symbol}");
+    }
 }
 
 #[test]
