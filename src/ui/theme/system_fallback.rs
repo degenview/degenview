@@ -38,12 +38,11 @@ impl egui::FontProvider for SystemBaseline {
     }
 }
 
-#[cfg(test)]
+/// On a Mac, which ships a font for each of the scripts tried.
+#[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
 
-    /// On a Mac, which ships a font for each of these.
-    #[cfg(target_os = "macos")]
     #[test]
     fn a_context_draws_other_scripts_only_with_the_system_s_fonts() {
         let draws = |text: &str, with_provider: bool| {
