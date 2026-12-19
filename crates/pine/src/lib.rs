@@ -13,6 +13,7 @@ pub mod debug;
 pub mod fixtures;
 pub mod footprint;
 pub mod inputs;
+pub mod language;
 pub mod logs;
 pub mod outputs;
 pub mod profile;

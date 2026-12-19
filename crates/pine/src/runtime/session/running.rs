@@ -380,6 +380,16 @@ impl Session {
         }
         if self.is_strategy() {
             self.finish_strategy_bar(candle.clone());
+            if self.working.broker.is_over_the_trade_limit() {
+                let error = Diagnostic::error(
+                    "PINE4045",
+                    DiagnosticCategory::Runtime,
+                    "The strategy made more than 9000 trades, which Pine Script v5 does not allow.",
+                    SourceRange::ZERO,
+                );
+                self.halt(&error);
+                return Err(RunError::Script(error));
+            }
         }
         if !confirmed {
             self.mark_parted_slices();

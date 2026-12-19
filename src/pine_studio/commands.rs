@@ -32,6 +32,8 @@ pub(crate) enum Cmd {
     AskDelete(ScriptId),
     NewScript,
     AddExamples,
+    /// Rewrite the open v5 script as v6, after a review.
+    ConvertToV6,
     AddToChart(ScriptId),
     CreateAlert(ScriptId),
     Save,
@@ -137,6 +139,7 @@ impl PineStudio {
                     needs_focus: true,
                 });
             }
+            Cmd::ConvertToV6 => self.begin_conversion(),
             Cmd::AddExamples => {
                 self.with_store(library::demo::add_missing);
                 self.refresh();

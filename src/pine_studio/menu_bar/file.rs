@@ -15,6 +15,8 @@ pub(in crate::pine_studio) struct FileState {
     pub script_type: ScriptType,
     /// The editor holds text that is not saved.
     pub dirty: bool,
+    /// The text is a Pine Script v5 script, which can be converted.
+    pub is_v5: bool,
 }
 
 pub(super) fn entries(state: &FileState) -> Vec<Entry> {
@@ -51,6 +53,13 @@ pub(super) fn entries(state: &FileState) -> Vec<Entry> {
     // Delete stays last; what adds scripts comes before it.
     let delete = per_script.pop();
     groups.extend(per_script);
+    if state.is_v5 {
+        groups.push(vec![
+            Item::new(tr!("Convert to v6…"), Cmd::ConvertToV6)
+                .icon(Icon::Pencil)
+                .into(),
+        ]);
+    }
     groups.push(vec![
         Item::new(tr!("Add Example Scripts"), Cmd::AddExamples)
             .icon(Icon::Layers)

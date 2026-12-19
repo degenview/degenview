@@ -495,6 +495,8 @@ pub struct Overload {
 
 #[derive(Clone, Debug)]
 pub struct CompiledProgram {
+    /// The Pine Script the program is read and run as.
+    pub language: crate::language::LanguageVersion,
     pub source: String,
     pub statements: Vec<Statement>,
     pub declaration: DeclarationMetadata,

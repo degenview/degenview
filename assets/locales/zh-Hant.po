@@ -532,6 +532,10 @@ msgstr "金鑰已儲存在你的鑰匙圈中。輸入新金鑰即可取代。"
 msgid "A label at the end of the line with its latest value."
 msgstr "線條末端顯示最新值的標籤。"
 
+#: src/pine_studio/convert/mod.rs
+msgid "A label's text is white by default in v6, not black."
+msgstr "v6 的標籤文字預設為白色，而非黑色。"
+
 #: src/model/session_stats/mod.rs
 msgid "A later bar trades above the day's first bar high. Needs the 1H timeframe."
 msgstr "之後有 K 線突破當天首根 K 線的最高價。需要 1H 週期。"
@@ -1739,6 +1743,10 @@ msgstr "提醒價位必須大於零。"
 #: src/ui/alert/center.rs
 msgid "An alert that fires once waits here until you re-enable it."
 msgstr "只觸發一次的提醒會停在這裡，直到你重新啟用。"
+
+#: src/pine_studio/convert/mod.rs
+msgid "An argument given twice was reduced to the first."
+msgstr "重複傳入的引數只保留第一個。"
 
 #: src/trading/broker/backend.rs
 msgid "An estimate: {assets} could not be priced and is left out."
@@ -4467,6 +4475,18 @@ msgstr "控制回放"
 #: src/ui/settings/ai.rs
 msgid "Conversations"
 msgstr "對話"
+
+#: src/pine_studio/convert/mod.rs
+msgid "Convert"
+msgstr "轉換"
+
+#: src/pine_studio/convert/mod.rs
+msgid "Convert to Pine Script v6"
+msgstr "轉換為 Pine Script v6"
+
+#: src/pine_studio/menu_bar/file.rs
+msgid "Convert to v6…"
+msgstr "轉換為 v6…"
 
 #: src/ui/drawing/properties/mod.rs
 msgid "Coordinates"
@@ -12525,6 +12545,14 @@ msgstr "1 秒 K 線"
 msgid "Only PNG and JPEG pictures can be added."
 msgstr "只能新增 PNG 和 JPEG 圖片。"
 
+#: src/pine_studio/convert/mod.rs
+msgid "Only a Pine Script v5 script can be converted."
+msgstr "只能轉換 Pine Script v5 腳本。"
+
+#: src/pine_studio/convert/mod.rs
+msgid "Only a script that compiles can be converted. Fix its errors first."
+msgstr "只有能通過編譯的腳本才能轉換。請先修正錯誤。"
+
 #: src/ui/settings/graphics.rs
 msgid "Only change this if the app fails to start or still feels wrong."
 msgstr "僅在 App 無法啟動或操作感受仍不對勁時才變更。"
@@ -18653,6 +18681,11 @@ msgstr "乘數必須是非零數字。"
 msgid "The name is also the tab title."
 msgstr "名稱同時也是分頁標題。"
 
+#: src/pine_studio/convert/mod.rs
+msgid ""
+"The new script may not behave exactly as the old one. Compare their results."
+msgstr "新腳本的行為可能與舊腳本不完全相同。請比較兩者的結果。"
+
 #: src/ui/chart/session_menu.rs
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "夜間資料來自夜盤交易場所 Blue Ocean。"
@@ -18712,6 +18745,12 @@ msgstr "委託單資訊不完整。"
 #: src/ui/broker/panel.rs
 msgid "The order was found and is placed."
 msgstr "已找到該委託單，並已下單。"
+
+#: src/pine_studio/convert/mod.rs
+msgid ""
+"The order's arguments are now worked out only when the condition holds. Keep "
+"ta.* results in variables above the if."
+msgstr "委託單的引數現在只在條件成立時計算。請把 ta.* 的結果存放在 if 上方的變數中。"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "The page the chart is drawn on. Colors you leave alone follow the app theme."
@@ -18904,6 +18943,10 @@ msgstr "走勢的級別：決定波浪的標註方式。"
 #: src/pine_studio/ai/mod.rs
 msgid "The script already does this. Nothing to change."
 msgstr "腳本已經是這樣，不需要變更。"
+
+#: src/pine_studio/convert/mod.rs
+msgid "The script changed since. Convert it again."
+msgstr "腳本在此之後已變更。請重新轉換。"
 
 #: src/pine_studio/ai/host.rs
 msgid "The script changed while Doji was writing. Ask again to base the change on the current text."
@@ -21488,6 +21531,12 @@ msgstr "勝率"
 msgid "With an address in place of a name, such as https://192.0.2.1/dns-query, your system is not asked for the server either."
 msgstr "如果用位址代替名稱（例如 https://192.0.2.1/dns-query），連該伺服器本身也無需向系統查詢。"
 
+#: src/pine_studio/convert/mod.rs
+msgid ""
+"With both a price and a distance in ticks, v5 used the price. v6 uses the one "
+"reached first."
+msgstr "同時指定價格與以跳動點計的距離時，v5 使用價格，v6 使用先觸及的那一個。"
+
 #: src/ui/settings/data_sources/sheet/database.rs
 msgid "With {placeholder} only what is new is asked for."
 msgstr "使用 {placeholder} 時只查詢新資料。"
@@ -22313,6 +22362,12 @@ msgstr "取消"
 msgid "today"
 msgstr "今天"
 
+#: src/pine_studio/convert/mod.rs
+msgid ""
+"transp was removed. Give the colour its transparency with color.new() to keep "
+"the plot faded."
+msgstr "已移除 transp。若要讓繪圖保持淡色，請用 color.new() 為顏色設定透明度。"
+
 #: src/model/editor_theme/roles.rs
 msgid "true, false and na"
 msgstr "true、false 和 na"
@@ -22337,6 +22392,33 @@ msgstr "解壓縮耗時過長"
 msgid "unreadable reply from GitHub"
 msgstr "GitHub 傳回了無法讀取的回覆"
 
+#: src/pine_studio/convert/mod.rs
+msgid ""
+"v6 asks for a margin of 100% where none is named: entries beyond the funds are"
+" refused and margin calls close positions. margin_long = 0 and margin_short = "
+"0 keep the v5 results."
+msgstr "未指定時，v6 要求 100% 保證金：超出資金的進場會被拒絕，追繳保證金會平掉部位。margin_long = 0 與 margin_short = 0 可保留 v5 的結果。"
+
+#: src/pine_studio/convert/mod.rs
+msgid "v6 draws this colour in another shade."
+msgstr "v6 以另一種色調繪製此顏色。"
+
+#: src/pine_studio/convert/mod.rs
+msgid ""
+"v6 reads the loop's end again on every pass, and the loop changes it. Keep it "
+"in a variable before the loop."
+msgstr "v6 每次迭代都會重新讀取迴圈終值，而迴圈會改變它。請在迴圈前將它存入變數。"
+
+#: src/pine_studio/convert/mod.rs
+msgid ""
+"v6 runs this call only when the left side of and/or asks for it. Assign it to "
+"a variable first to keep the v5 results."
+msgstr "v6 只有在 and/or 左側需要時才執行此呼叫。若要保留 v5 的結果，請先將它指派給變數。"
+
+#: src/pine_studio/convert/mod.rs
+msgid "v6 writes timeframe.period with its number: 1D, 1W, 1M."
+msgstr "v6 的 timeframe.period 帶有數字：1D、1W、1M。"
+
 #: src/model/editor_theme/roles.rs
 msgid "var, import, export, method, type, enum, and, or, not."
 msgstr "var、import、export、method、type、enum、and、or、not。"
@@ -22352,6 +22434,10 @@ msgstr "等待載入"
 #: src/mcp/market/mod.rs
 msgid "watchlist {id}"
 msgstr "自選清單 {id}"
+
+#: src/pine_studio/convert/mod.rs
+msgid "when could not be moved. Put the call in an if of its own."
+msgstr "無法移動 when。請將此呼叫單獨放入一個 if。"
 
 #: src/pine_studio/library/unsaved.rs
 msgid "whitespace only"
