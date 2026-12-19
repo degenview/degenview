@@ -9,7 +9,7 @@
 
 use crate::i18n::tr;
 use degenview_brokers::{CredentialField, Descriptor, FieldChoice};
-use degenview_brokers::{alpaca, binance, bitvavo, coinbase, kraken, okx};
+use degenview_brokers::{alpaca, binance, bitvavo, coinbase, kraken, okx, robinhood};
 
 /// How to create a credential, one entry per step.
 pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
@@ -89,6 +89,22 @@ pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
             tr!("Copy the API key and the API secret now. Bitvavo shows the secret only once."),
             tr!("Paste both into the fields below."),
         ]
+    } else if descriptor.id == robinhood::ID {
+        vec![
+            tr!(
+                "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
+            ),
+            tr!(
+                "Sign in to robinhood.com in a web browser, open your crypto account settings (robinhood.com/account/crypto) and select Add key."
+            ),
+            tr!(
+                "Paste the public key, and enable the actions to read accounts, holdings, orders, products and quotes. Enable placing and cancelling orders only if you want to trade from DegenView, and tell DegenView below which placing action you enabled: with fee tiers or without."
+            ),
+            tr!("Copy the API key Robinhood shows you."),
+            tr!(
+                "Paste the API key and your private key into the fields below. The private key never leaves this computer."
+            ),
+        ]
     } else if descriptor.id == alpaca::ID {
         vec![
             tr!(
@@ -152,6 +168,10 @@ pub fn permission_note(descriptor: &Descriptor) -> &'static str {
         tr!(
             "View and Trade digital assets are needed (Bitvavo shows orders and trades only to a key that can trade). Never tick Withdraw digital assets: DegenView does not use it."
         )
+    } else if descriptor.id == robinhood::ID {
+        tr!(
+            "Reading lets DegenView read balances and orders. Placing and cancelling orders lets it trade. The Crypto Trading API cannot move money or crypto out of the account."
+        )
     } else if descriptor.id == alpaca::ID {
         tr!(
             "Alpaca's keys all read and trade; none can be restricted, and none can move funds. DegenView only places orders you review and confirm."
@@ -204,6 +224,14 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
             _ => {}
         }
     }
+    if descriptor.id == robinhood::ID {
+        match field.key {
+            robinhood::FIELD_API_KEY => return tr!("API key"),
+            robinhood::FIELD_PRIVATE_KEY => return tr!("Private key"),
+            robinhood::FIELD_ORDERS => return tr!("Orders the key may place"),
+            _ => {}
+        }
+    }
     if descriptor.id == alpaca::ID || descriptor.id == alpaca::PAPER_ID {
         match field.key {
             alpaca::FIELD_KEY_ID => return tr!("API key ID"),
@@ -252,6 +280,20 @@ pub fn field_hint(descriptor: &Descriptor, field: &CredentialField) -> &'static 
             _ => {}
         }
     }
+    if descriptor.id == robinhood::ID {
+        match field.key {
+            robinhood::FIELD_API_KEY => {
+                return tr!("rh-api-…, shown by Robinhood after you add a key");
+            }
+            robinhood::FIELD_PRIVATE_KEY => {
+                return tr!("The base64 private key of the pair you generated");
+            }
+            robinhood::FIELD_ORDERS => {
+                return tr!("The order action you enabled for this key in Robinhood");
+            }
+            _ => {}
+        }
+    }
     if descriptor.id == alpaca::ID || descriptor.id == alpaca::PAPER_ID {
         match field.key {
             alpaca::FIELD_KEY_ID => {
@@ -279,6 +321,13 @@ pub fn choice_label(
             _ => {}
         }
     }
+    if descriptor.id == robinhood::ID && field.key == robinhood::FIELD_ORDERS {
+        match choice.value {
+            "fee_tiers" => return tr!("With fee tiers, where the account has them"),
+            robinhood::ORDERS_WITHOUT_FEE_TIERS => return tr!("Without fee tiers"),
+            _ => {}
+        }
+    }
     choice.label
 }
 
@@ -288,7 +337,7 @@ mod tests {
     use crate::i18n::{Locale, with_locale};
     use degenview_brokers::FieldKind;
 
-    fn known() -> [&'static Descriptor; 8] {
+    fn known() -> [&'static Descriptor; 9] {
         [
             &coinbase::DESCRIPTOR,
             &coinbase::SANDBOX_DESCRIPTOR,
@@ -298,6 +347,7 @@ mod tests {
             &alpaca::DESCRIPTOR,
             &alpaca::PAPER_DESCRIPTOR,
             &bitvavo::DESCRIPTOR,
+            &robinhood::DESCRIPTOR,
         ]
     }
 
