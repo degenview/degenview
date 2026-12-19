@@ -140,8 +140,10 @@ impl DrawingLayer {
             if !fresh {
                 return;
             }
-            let originals: Vec<Drawing> = frame
-                .drawings
+            // A move stored earlier this frame is not in `frame.drawings` yet.
+            let mut drawings = frame.drawings.to_vec();
+            crate::model::drawings::apply_commands(&mut drawings, frame.commands.clone());
+            let originals: Vec<Drawing> = drawings
                 .iter()
                 .filter(|drawing| {
                     frame.is_selected(drawing.id()) && !drawing.locked() && frame.shows(drawing)
