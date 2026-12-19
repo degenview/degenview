@@ -26465,3 +26465,8 @@ msgstr "Con niveles de comisión, si la cuenta los tiene"
 #: src/ui/settings/broker_words.rs
 msgid "Without fee tiers"
 msgstr "Sin niveles de comisión"
+
+#: src/ui/settings/brokers.rs
+msgctxt "badge on a broker that only takes customers in the United States"
+msgid "US only"
+msgstr "Solo EE. UU."

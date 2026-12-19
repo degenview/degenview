@@ -28174,3 +28174,8 @@ msgstr "С уровнями комиссий, если они есть на сч
 #: src/ui/settings/broker_words.rs
 msgid "Without fee tiers"
 msgstr "Без уровней комиссий"
+
+#: src/ui/settings/brokers.rs
+msgctxt "badge on a broker that only takes customers in the United States"
+msgid "US only"
+msgstr "Только США"
