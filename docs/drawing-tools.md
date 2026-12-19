@@ -307,6 +307,11 @@ is selected or moves: a press places a point.
 - **Ctrl/⌘-click** adds or takes away; **Ctrl/⌘-drag** of a body moves a copy of the selection.
   Shift does not build a selection ([measuring](#measuring-with-shift)).
 - A locked drawing is selected but does not move: the drag pans.
+- **Arrow keys** move the selection: Left and Right by one candle, Up and Down by 10 px of price
+  (`nudge.rs`). Locked drawings and ones not on screen stay. A held key is one gesture, as a drag
+  is: the drawings follow it, and letting go stores them once, as one undo step; Escape puts them
+  back. Plain arrows only: with Shift, Alt, Ctrl or ⌘ they are left to others. The step has not
+  been compared with TradingView's.
 - Pointer: the hand on a body or a locked drawing, the arrow on a point handle, resize arrows on
   box edges and corners, the grabbing hand while moving. Hovered and selected drawings show their
   handles.

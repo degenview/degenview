@@ -27,6 +27,7 @@ mod line_tests;
 mod measure;
 mod menu;
 mod note_shapes;
+mod nudge;
 mod pattern_shapes;
 #[cfg(test)]
 mod pattern_tests;
@@ -57,7 +58,7 @@ use crate::ui::chart::card::PriceScale;
 use crate::ui::kit::click;
 use degenview_market_core::{Kline, Timeframe};
 use edit::{BoxHandle, Part};
-use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response, Vec2};
+use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
 use shape::Screen;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -601,6 +602,8 @@ struct Edit {
 enum Gesture {
     Draft(Draft),
     Edit(Edit),
+    /// The selection moving while an arrow key is held.
+    Nudge(nudge::Nudge),
 }
 
 impl Gesture {
@@ -610,6 +613,7 @@ impl Gesture {
         match self {
             Self::Draft(draft) => draft.dragging,
             Self::Edit(_) => true,
+            Self::Nudge(_) => false,
         }
     }
 }
@@ -991,7 +995,11 @@ impl DrawingLayer {
         // (another tab), the window losing focus, or the tool being switched.
         let frame_nr = ui.ctx().cumulative_frame_nr();
         let unseen = frame_nr > self.last_frame + 1;
-        if self.gesture.is_some() && (!focused || unseen) {
+        if unseen {
+            self.abort();
+        }
+        self.settle_nudge(ui, frame);
+        if !focused {
             self.abort();
         }
         self.last_frame = frame_nr;
@@ -1038,6 +1046,7 @@ impl DrawingLayer {
         self.place_waiting_content(frame, proj);
         self.replace_picture(frame);
         self.handle_table_keys(ui, frame, proj);
+        self.handle_nudge_keys(ui, frame, proj);
         self.handle_keys(ui, response, frame, proj);
 
         self.hover = None;
@@ -1185,6 +1194,7 @@ impl DrawingLayer {
                     frame.escape_consumed = true;
                     self.cancelled_drag = response.dragged();
                 }
+                Some(Gesture::Nudge(_)) => frame.escape_consumed = true,
                 None => {}
             }
         }
@@ -1217,49 +1227,7 @@ impl DrawingLayer {
             self.duplicate_selection(frame, proj);
             return;
         }
-        if self.gesture.is_none() && !typing && !frame.selected.is_empty() {
-            let (left, right, up, down) = ui.input(|input| {
-                (
-                    input.key_pressed(egui::Key::ArrowLeft),
-                    input.key_pressed(egui::Key::ArrowRight),
-                    input.key_pressed(egui::Key::ArrowUp),
-                    input.key_pressed(egui::Key::ArrowDown),
-                )
-            });
-            if left || right || up || down {
-                let mut commands = Vec::new();
-                for id in &frame.selected {
-                    if let Some(drawing) = frame.drawings.iter().find(|d| d.id() == *id)
-                        && !drawing.locked()
-                    {
-                        let mut moved = drawing.clone();
-                        let delta_x = if left {
-                            -proj.slot_width
-                        } else if right {
-                            proj.slot_width
-                        } else {
-                            0.0
-                        };
-                        let delta_y = if up {
-                            -10.0
-                        } else if down {
-                            10.0
-                        } else {
-                            0.0
-                        };
-                        if delta_x != 0.0 || delta_y != 0.0 {
-                            edit::translate(&mut moved, Vec2::new(delta_x, delta_y), proj);
-                            commands.push(DrawingCommand::Replace {
-                                id: *id,
-                                drawing: moved,
-                            });
-                        }
-                    }
-                }
-                if !commands.is_empty() {
-                    frame.commands.extend(commands);
-                }
-            }
+        if self.gesture.is_none() && !typing {
             if (delete || backspace) && !frame.selected.is_empty() {
                 let ids = frame.selected.clone();
                 frame.remove(&ids);
@@ -1913,6 +1881,7 @@ impl DrawingLayer {
             Some(Gesture::Edit(edit)) if edit.part == Part::Body => Some(CursorIcon::Grabbing),
             Some(Gesture::Edit(edit)) => Some(self.handle_cursor(edit.currents.first(), edit.part)),
             Some(Gesture::Draft(_)) => Some(CursorIcon::Crosshair),
+            Some(Gesture::Nudge(_)) => None,
             None if !over_plot => None,
             None if self.is_measuring() => Some(CursorIcon::Crosshair),
             None if frame.erases() && self.erase_blocked => Some(CursorIcon::NotAllowed),
@@ -1944,14 +1913,15 @@ impl DrawingLayer {
         let clipped = painter.with_clip_rect(proj.plot);
         // The gesture is borrowed while painting, so it is lifted out and put back.
         let gesture = self.gesture.take();
-        let editing: HashMap<u64, &Drawing> = match &gesture {
-            Some(Gesture::Edit(edit)) => edit
-                .currents
-                .iter()
-                .map(|drawing| (drawing.id(), drawing))
-                .collect(),
-            _ => HashMap::new(),
+        let moving: &[Drawing] = match &gesture {
+            Some(Gesture::Edit(edit)) => &edit.currents,
+            Some(Gesture::Nudge(nudge)) => &nudge.currents,
+            _ => &[],
         };
+        let editing: HashMap<u64, &Drawing> = moving
+            .iter()
+            .map(|drawing| (drawing.id(), drawing))
+            .collect();
         let hovered = self.hover.map(|hit| hit.id);
         let single = frame.selected.len() == 1;
         let mut live = HashSet::new();
