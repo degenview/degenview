@@ -510,8 +510,8 @@ shape instead. Kana and Chinese break between characters, but a line is never na
 cells) still break a word that does not fit.
 
 Templates (`model/drawings/template.rs`, `store/drawing_template.rs`) save a tool's style, never its
-coordinates, text or visibility, and apply to the same tool only. A tool's default style is kept in
-the `drawing.defaults` setting. "Save as template…" under a name the tool already has (ignoring
+coordinates or text, and apply to the same tool only. They also keep the timeframes the drawing is shown on (`DrawingTemplate::visibility`, as on TradingView), which applying one sets too; a template saved before that was kept shows everywhere. Visibility is not part of a tool's default style. A tool's default style is kept in
+the `drawing.defaults` setting. The floating toolbar's Templates button and the right-click menu's Templates submenu (a side menu) list the saved templates of the selected drawing's tool and apply one in a click (`Action::Template`, like Paste style: one undo step, locked drawings skipped); saving and renaming stay in the dialog. "Save as template…" under a name the tool already has (ignoring
 case) asks "Replace …?" first (`TemplateBook::named`, `restyle`): Replace gives that template the
 drawing's style and keeps its name and id; a rename onto a used name stays an error. They are separate from chart appearance templates and share only
 the naming rules. Like the chart templates, the store re-reads the table before every write and

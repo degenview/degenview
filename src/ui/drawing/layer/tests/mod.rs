@@ -654,6 +654,7 @@ struct Rig {
     escape_consumed: bool,
     opened: Option<u64>,
     style_clipboard: Option<(Tool, DrawingStyle)>,
+    templates: Vec<crate::model::drawings::template::DrawingTemplate>,
     style_copied: Option<(Tool, DrawingStyle)>,
     background_click: Option<Pos2>,
     keys_blocked: bool,
@@ -722,6 +723,7 @@ impl Rig {
             escape_consumed: false,
             opened: None,
             style_clipboard: None,
+            templates: Vec::new(),
             style_copied: None,
             background_click: None,
             keys_blocked: false,
@@ -776,6 +778,7 @@ impl Rig {
             .with_view(self.timeframe, self.hide_all)
             .with_behavior(self.magnet, self.keep_drawing)
             .with_style_clipboard(self.style_clipboard)
+            .with_templates(self.templates.clone())
             .with_pending_content(self.pending.clone())
             .with_picture_work(std::mem::take(&mut self.place_now), self.replace.take())
             .with_keys_blocked(self.keys_blocked)
@@ -2163,7 +2166,8 @@ impl Rig {
     fn run(&mut self, action: Action, ids: &[u64]) {
         let mut frame = DrawingFrame::new(&self.drawings, self.tool, None, self.next_id)
             .with_selection(self.selected.clone())
-            .with_style_clipboard(self.style_clipboard);
+            .with_style_clipboard(self.style_clipboard)
+            .with_templates(self.templates.clone());
         let proj = projection(&self.data, &self.scale);
         self.layer.run(action, ids, None, &mut frame, &proj);
         self.next_id = frame.next_id;
@@ -2374,6 +2378,56 @@ fn style_can_be_copied_and_pasted_onto_the_same_tool_only() {
     rig.drawings[1] = other;
     rig.run(Action::PasteStyle, &[b]);
     assert_eq!(rig.drawings[1].style().unwrap().stroke.width, 3.0);
+}
+
+#[test]
+fn a_saved_template_restyles_drawings_of_its_tool_only() {
+    use crate::model::drawings::template::DrawingTemplate;
+    let mut rig = Rig::new();
+    let a = rig.rect_with(0.0);
+    rig.tool = Tool::Ellipse;
+    rig.click(pos2(200.0, 100.0));
+    rig.click(pos2(300.0, 160.0));
+    rig.tool = Tool::Cursor;
+    let ellipse = rig.last().id();
+    let mut style = *rig.drawings[0].style().unwrap();
+    style.stroke.width = 7.0;
+    style.fill.color = [9, 8, 7, 60];
+    rig.templates = vec![DrawingTemplate {
+        id: 1_001,
+        name: "Bold".into(),
+        tool: Tool::Rectangle,
+        style,
+        visibility: crate::model::Visibility::ALL
+            .with_row(crate::model::VisibilityRow::Weeks, false)
+            .with_row(crate::model::VisibilityRow::Months, false),
+        created_at: 0,
+        updated_at: 0,
+    }];
+
+    let steps = rig.undo_steps;
+    rig.run(Action::Template(1_001), &[a, ellipse]);
+    assert_eq!(rig.undo_steps, steps + 1);
+    assert_eq!(rig.drawings[0].style().unwrap().stroke.width, 7.0);
+    assert_eq!(rig.drawings[0].style().unwrap().fill.color, [9, 8, 7, 60]);
+    assert!(
+        rig.drawings[1].style().unwrap().stroke.width != 7.0,
+        "an ellipse is not a rectangle"
+    );
+    // The timeframes it is shown on come with the template.
+    let hidden = rig.templates[0].visibility;
+    assert_eq!(rig.drawings[0].visibility(), hidden);
+    assert!(!hidden.is_all());
+    assert!(rig.drawings[1].visibility().is_all());
+    // A locked drawing keeps its style.
+    rig.run(Action::ToggleLock, &[a]);
+    let mut other = rig.drawings[0].clone();
+    let mut restored = *other.style().unwrap();
+    restored.stroke.width = 3.0;
+    other.set_style(restored);
+    rig.drawings[0] = other;
+    rig.run(Action::Template(1_001), &[a]);
+    assert_eq!(rig.drawings[0].style().unwrap().stroke.width, 3.0);
 }
 
 #[test]

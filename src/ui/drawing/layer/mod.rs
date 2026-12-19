@@ -49,6 +49,7 @@ use crate::model::chart::viewport::BarWidths;
 use crate::model::chart::viewport::zoom::Slots;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::synced::{FIRST_ID, Reach, SyncedDrawing};
+use crate::model::drawings::template::DrawingTemplate;
 use crate::model::{
     Anchor, Caps, CursorMode, Drawing, DrawingCommand, Geometry, MAX_POINTS, MagnetMode, Placement,
     PriceFormat, Tool,
@@ -102,6 +103,8 @@ pub struct DrawingFrame<'a> {
     pub defaults: Option<&'a HashMap<Tool, DrawingStyle>>,
     /// The style the user copied, for the menu's Paste style.
     pub style_clipboard: Option<(Tool, DrawingStyle)>,
+    /// The saved drawing templates, for the toolbar's and the menu's Templates.
+    pub templates: Vec<DrawingTemplate>,
     /// A dialog or sheet has the keyboard: Return, Delete and the duplicate shortcut are its.
     pub keys_blocked: bool,
     /// A drawing shown in place of the stored one with its id: the properties dialog's live
@@ -203,6 +206,7 @@ impl<'a> DrawingFrame<'a> {
             keep_drawing: true,
             defaults: None,
             style_clipboard: None,
+            templates: Vec::new(),
             keys_blocked: false,
             preview: None,
             cursor: CursorMode::Cross,
@@ -275,6 +279,18 @@ impl<'a> DrawingFrame<'a> {
     pub fn with_style_clipboard(mut self, clipboard: Option<(Tool, DrawingStyle)>) -> Self {
         self.style_clipboard = clipboard;
         self
+    }
+
+    pub fn with_templates(mut self, templates: Vec<DrawingTemplate>) -> Self {
+        self.templates = templates;
+        self
+    }
+
+    /// The saved templates of `tool`, in the order they were made.
+    pub fn templates_for(&self, tool: Tool) -> impl Iterator<Item = &DrawingTemplate> {
+        self.templates
+            .iter()
+            .filter(move |template| template.tool == tool)
     }
 
     pub fn with_keys_blocked(mut self, blocked: bool) -> Self {
