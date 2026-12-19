@@ -42,6 +42,8 @@ pub struct Robinhood {
     catalog: Catalog<Pair>,
     /// Each priced market's price a day ago.
     day_ago: DayAgo,
+    /// The first day of each market that has been walked back to it.
+    first_days: klines::FirstDays,
 }
 
 impl Robinhood {
@@ -55,6 +57,7 @@ impl Robinhood {
                 context,
             ),
             day_ago: DayAgo::default(),
+            first_days: klines::FirstDays::default(),
         }
     }
 }

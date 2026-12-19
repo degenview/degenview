@@ -3,8 +3,10 @@
 //! know. `mark_price` is the middle of its bid and ask, which hold its spread.
 //!
 //! The open, high and low beside it are those of the day in New York, so the 24 hour change is
-//! measured against `previous_close_price` of a one-day window, which the same batch form of
+//! measured against the first hour of a one-day window, which the same batch form of
 //! `historicals` answers for many markets. It moves once an hour and is read every five minutes.
+//! The window's `previous_close_price` is not used: it is the close of the New York day before
+//! the window, 24 to 48 hours back (measured 2026-12-19).
 
 use super::{BASE_URL, Robinhood, STATUSES, code};
 use crate::error::ProviderError;
@@ -155,16 +157,23 @@ impl Robinhood {
             Ok(rows) => {
                 let prices = rows
                     .into_iter()
-                    .filter_map(|(code, row)| {
-                        let price = number(row.get("previous_close_price"))?;
-                        (price > 0.0).then_some((code, price))
-                    })
+                    .filter_map(|(code, row)| day_ago_price(&row).map(|price| (code, price)))
                     .collect();
                 self.day_ago.answered(&due, &prices, now);
             }
             Err(_) => self.day_ago.failed(&due, now),
         }
     }
+}
+
+/// The open of the oldest hour of a one-day window: the price a day ago. Filler rows are passed
+/// over, so a market listed within the day is measured from its first hour.
+fn day_ago_price(row: &Value) -> Option<f64> {
+    row.get("data_points")?
+        .as_array()?
+        .iter()
+        .filter(|point| point.get("interpolated").and_then(Value::as_bool) != Some(true))
+        .find_map(|point| number(point.get("open_price")).filter(|price| *price > 0.0))
 }
 
 #[cfg(test)]
@@ -179,7 +188,13 @@ mod tests {
         null,
         {"symbol":"ETHUSD","mark_price":"0"}
     ]}"#;
-    const DAY: &str = r#"{"results":[{"symbol":"BTCUSD","previous_close_price":"65000"},null]}"#;
+    // As answered: the previous close is older than the window, and filler rows may lead it.
+    const DAY: &str = r#"{"results":[{"symbol":"BTCUSD","previous_close_price":"60000",
+        "data_points":[
+            {"begins_at":"2026-12-17T21:00:00Z","open_price":"61000","interpolated":true},
+            {"begins_at":"2026-12-17T22:00:00Z","open_price":"65000","interpolated":false},
+            {"begins_at":"2026-12-17T23:00:00Z","open_price":"65050","interpolated":false}
+        ]},null]}"#;
 
     fn requests(ids: &[&str]) -> Vec<QuoteRequest> {
         ids.iter()
