@@ -1,6 +1,250 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.56",
+      "date": "2026-12-18",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 9,
+          "text": {
+            "en": "Meet Doji, an AI assistant that floats over your charts. Ask about any open chart, have it draw levels, set alerts and write Pine scripts; it edits scripts in Pine Studio too. It uses your AI key from Settings ▸ AI or your Claude subscription through Claude Code, and asks before deleting anything. Open it from the toolbar or with ⌘J (Ctrl+J).",
+            "de": "Lerne Doji kennen, einen KI-Assistenten über deinen Charts. Frag ihn zu jedem offenen Chart, lass ihn Niveaus zeichnen, Alarme setzen und Pine-Skripte schreiben, auch im Pine Studio. Er nutzt deinen KI-Schlüssel aus Einstellungen ▸ KI oder dein Claude-Abo über Claude Code und fragt, bevor er etwas löscht. Öffne ihn über die Symbolleiste oder mit ⌘J (Strg+J).",
+            "es": "Conoce a Doji, un asistente de IA sobre tus gráficos. Pregúntale por cualquier gráfico abierto y pídele niveles, alertas y scripts de Pine, también en Pine Studio. Usa tu clave de IA de Ajustes ▸ IA o tu suscripción a Claude mediante Claude Code, y pregunta antes de borrar nada. Ábrelo desde la barra de herramientas o con ⌘J (Ctrl+J).",
+            "hi": "Doji से मिलिए, आपके चार्ट के ऊपर तैरने वाला AI असिस्टेंट। किसी भी खुले चार्ट के बारे में पूछें, स्तर बनवाएँ, अलर्ट लगवाएँ और Pine स्क्रिप्ट लिखवाएँ, Pine Studio में भी। यह सेटिंग्स ▸ AI की आपकी AI कुंजी या Claude Code के ज़रिए आपकी Claude सदस्यता इस्तेमाल करता है, और कुछ हटाने से पहले पूछता है। इसे टूलबार से या ⌘J (Ctrl+J) से खोलें।",
+            "pl": "Poznaj Doji, asystenta AI nad twoimi wykresami. Pytaj o dowolny otwarty wykres, każ rysować poziomy, ustawiać alerty i pisać skrypty Pine, także w Pine Studio. Używa twojego klucza AI z Ustawień ▸ AI albo subskrypcji Claude przez Claude Code i pyta, zanim cokolwiek usunie. Otwórz go z paska narzędzi lub przez ⌘J (Ctrl+J).",
+            "ru": "Знакомьтесь: Doji, ИИ-помощник поверх ваших графиков. Спрашивайте о любом открытом графике, просите рисовать уровни, ставить оповещения и писать скрипты Pine, в том числе в Pine Studio. Он использует ваш ключ ИИ из «Настройки ▸ ИИ» или подписку Claude через Claude Code и спрашивает перед удалением. Откройте на панели инструментов или клавишами ⌘J (Ctrl+J).",
+            "zh": "认识 Doji，一个悬浮在图表之上的 AI 助手。询问任意已打开的图表，让它绘制价位、设置提醒、编写 Pine 脚本，在 Pine Studio 中同样可用。它使用你在“设置 ▸ AI”中保存的 AI 密钥，或通过 Claude Code 使用你的 Claude 订阅，删除任何内容前会先征求同意。从工具栏或用 ⌘J（Ctrl+J）打开。",
+            "zh-Hant": "認識 Doji，一個懸浮在圖表之上的 AI 助理。詢問任何已開啟的圖表，讓它繪製價位、設定提醒、編寫 Pine 腳本，在 Pine Studio 中同樣可用。它使用你在「設定 ▸ AI」中儲存的 AI 金鑰，或透過 Claude Code 使用你的 Claude 訂閱，刪除任何內容前會先徵求同意。從工具列或用 ⌘J（Ctrl+J）開啟。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Deriv's synthetic indices (Volatility, Boom, Crash, Jump, Step and more) can now be charted, with search, history, live prices and watchlists, and no API key.",
+            "de": "Die synthetischen Indizes von Deriv (Volatility, Boom, Crash, Jump, Step und weitere) lassen sich jetzt charten, mit Suche, Historie, Live-Kursen und Watchlists, ohne API-Schlüssel.",
+            "es": "Los índices sintéticos de Deriv (Volatility, Boom, Crash, Jump, Step y más) ya se pueden graficar, con búsqueda, historial, precios en vivo y listas de seguimiento, sin clave API.",
+            "hi": "Deriv के सिंथेटिक इंडेक्स (Volatility, Boom, Crash, Jump, Step और अन्य) अब चार्ट किए जा सकते हैं, खोज, इतिहास, लाइव कीमतों और वॉचलिस्ट के साथ, बिना API key के।",
+            "pl": "Indeksy syntetyczne Deriv (Volatility, Boom, Crash, Jump, Step i inne) można teraz wyświetlać na wykresach, z wyszukiwaniem, historią, cenami na żywo i listami obserwowanych, bez klucza API.",
+            "ru": "Синтетические индексы Deriv (Volatility, Boom, Crash, Jump, Step и другие) теперь можно строить на графиках: поиск, история, цены в реальном времени и списки наблюдения без API-ключа.",
+            "zh": "现在可以绘制 Deriv 合成指数（Volatility、Boom、Crash、Jump、Step 等）的图表，支持搜索、历史数据、实时价格和自选列表，无需 API 密钥。",
+            "zh-Hant": "現在可以繪製 Deriv 合成指數（Volatility、Boom、Crash、Jump、Step 等）的圖表，支援搜尋、歷史資料、即時價格和自選清單，無需 API 金鑰。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Pick more AI providers for Doji in Settings ▸ AI: DeepSeek, Google Gemini, xAI Grok, Mistral, Groq and OpenRouter now come with their address and a suggested model, so you only paste your key.",
+            "de": "Wähle in den Einstellungen ▸ KI weitere KI-Anbieter für Doji: DeepSeek, Google Gemini, xAI Grok, Mistral, Groq und OpenRouter bringen ihre Adresse und ein vorgeschlagenes Modell mit, du fügst nur deinen Schlüssel ein.",
+            "es": "Elige más proveedores de IA para Doji en Ajustes ▸ IA: DeepSeek, Google Gemini, xAI Grok, Mistral, Groq y OpenRouter traen su dirección y un modelo sugerido, así que solo pegas tu clave.",
+            "hi": "सेटिंग्स ▸ AI में Doji के लिए और AI प्रदाता चुनें: DeepSeek, Google Gemini, xAI Grok, Mistral, Groq और OpenRouter अब अपने पते और सुझाए गए मॉडल के साथ आते हैं, आपको बस अपनी कुंजी चिपकानी है।",
+            "pl": "Wybierz więcej dostawców AI dla Doji w Ustawienia ▸ AI: DeepSeek, Google Gemini, xAI Grok, Mistral, Groq i OpenRouter mają wbudowany adres i sugerowany model, więc wystarczy wkleić klucz.",
+            "ru": "Выбирайте больше ИИ-провайдеров для Doji в «Настройки ▸ ИИ»: DeepSeek, Google Gemini, xAI Grok, Mistral, Groq и OpenRouter теперь идут с готовым адресом и предложенной моделью, остаётся вставить ключ.",
+            "zh": "在“设置 ▸ AI”中为 Doji 选择更多 AI 提供商：DeepSeek、Google Gemini、xAI Grok、Mistral、Groq 和 OpenRouter 现已内置地址和推荐模型，只需粘贴密钥。",
+            "zh-Hant": "在「設定 ▸ AI」中為 Doji 選擇更多 AI 供應商：DeepSeek、Google Gemini、xAI Grok、Mistral、Groq 和 OpenRouter 現已內建位址和建議模型，只需貼上金鑰。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "Doji, the AI assistant, works again with OpenAI's GPT-5 models. It used to fail with \"Function tools with reasoning_effort are not supported\".",
+            "de": "Der KI-Assistent Doji funktioniert wieder mit OpenAIs GPT-5-Modellen. Zuvor scheiterte er mit „Function tools with reasoning_effort are not supported“.",
+            "es": "El asistente de IA Doji vuelve a funcionar con los modelos GPT-5 de OpenAI. Antes fallaba con «Function tools with reasoning_effort are not supported».",
+            "hi": "AI असिस्टेंट Doji अब OpenAI के GPT-5 मॉडल के साथ फिर से काम करता है। पहले वह \"Function tools with reasoning_effort are not supported\" त्रुटि के साथ विफल हो जाता था।",
+            "pl": "Asystent AI Doji znów działa z modelami GPT-5 od OpenAI. Wcześniej kończył się błędem „Function tools with reasoning_effort are not supported”.",
+            "ru": "ИИ-помощник Doji снова работает с моделями GPT-5 от OpenAI. Раньше он завершался ошибкой «Function tools with reasoning_effort are not supported».",
+            "zh": "AI 助手 Doji 现在可以再次使用 OpenAI 的 GPT-5 模型。此前它会报错“Function tools with reasoning_effort are not supported”。",
+            "zh-Hant": "AI 助理 Doji 現在可以再次使用 OpenAI 的 GPT-5 模型。先前它會出現錯誤「Function tools with reasoning_effort are not supported」。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "The AI assistant now uses GPT-6.2 Sol for OpenAI. OpenAI shut down GPT-5, the old suggestion, and a saved GPT-5 moves to the new model by itself.",
+            "de": "Der KI-Assistent verwendet für OpenAI jetzt GPT-6.2 Sol. OpenAI hat GPT-5, den bisherigen Vorschlag, abgeschaltet, und ein gespeichertes GPT-5 wechselt von selbst zum neuen Modell.",
+            "es": "El asistente de IA ahora usa GPT-6.2 Sol para OpenAI. OpenAI retiró GPT-5, la sugerencia anterior, y un GPT-5 guardado pasa solo al modelo nuevo.",
+            "hi": "AI सहायक अब OpenAI के लिए GPT-6.2 Sol इस्तेमाल करता है। OpenAI ने पुराना सुझाव GPT-5 बंद कर दिया है, और सहेजा हुआ GPT-5 अपने आप नए मॉडल पर चला जाता है।",
+            "pl": "Asystent AI używa teraz dla OpenAI modelu GPT-6.2 Sol. OpenAI wyłączyło GPT-5, poprzednią propozycję, a zapisany GPT-5 sam przechodzi na nowy model.",
+            "ru": "Для OpenAI ИИ-помощник теперь использует GPT-6.2 Sol. OpenAI отключила GPT-5, прежнюю модель по умолчанию, и сохранённая GPT-5 сама заменяется новой моделью.",
+            "zh-Hant": "AI 助理現在為 OpenAI 使用 GPT-6.2 Sol。OpenAI 已停用先前建議的 GPT-5，已儲存的 GPT-5 會自動改用新模型。",
+            "zh": "AI 助手现在为 OpenAI 使用 GPT-6.2 Sol。OpenAI 已停用此前推荐的 GPT-5，已保存的 GPT-5 会自动改用新模型。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Settings ▸ Data Sources has a dxFeed card: type symbols, pick a candle length and chart dxFeed's candles from the public demo or your own account.",
+            "de": "Unter Einstellungen ▸ Datenquellen gibt es eine dxFeed-Karte: Symbole eingeben, Kerzenlänge wählen und dxFeed-Kerzen aus der öffentlichen Demo oder deinem eigenen Konto im Chart ansehen.",
+            "es": "Ajustes ▸ Fuentes de datos tiene una tarjeta de dxFeed: escribe símbolos, elige la duración de la vela y grafica las velas de dxFeed de la demo pública o de tu propia cuenta.",
+            "hi": "सेटिंग्स ▸ डेटा स्रोत में dxFeed कार्ड है: सिंबल लिखें, कैंडल की अवधि चुनें और सार्वजनिक डेमो या अपने खाते से dxFeed की कैंडल चार्ट पर देखें।",
+            "pl": "W Ustawienia ▸ Źródła danych jest karta dxFeed: wpisz symbole, wybierz długość świecy i oglądaj świece dxFeed z publicznego demo lub własnego konta na wykresie.",
+            "ru": "В Настройки ▸ Источники данных появилась карточка dxFeed: введите символы, выберите длину свечи и стройте график по свечам dxFeed из публичного демо или со своего счёта.",
+            "zh": "设置 ▸ 数据源新增 dxFeed 卡片：输入标的、选择蜡烛周期，即可用公开演示或你自己的账户在图表上查看 dxFeed 的蜡烛图。",
+            "zh-Hant": "設定 ▸ 資料來源新增 dxFeed 卡片：輸入標的、選擇 K 線週期，即可用公開示範或你自己的帳戶在圖表上查看 dxFeed 的 K 線。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "The default webhook message of a price alert now contains the price that triggered it instead of the text {{close}}, and the alert's editor offers only the placeholders a price alert can fill.",
+            "de": "Die Standardnachricht eines Preisalarms an einen Webhook enthält jetzt den Preis, der ihn ausgelöst hat, statt des Textes {{close}}, und der Editor des Alarms bietet nur noch Platzhalter an, die ein Preisalarm füllen kann.",
+            "es": "El mensaje predeterminado que una alerta de precio envía a un webhook ahora contiene el precio que la activó en lugar del texto {{close}}, y el editor de la alerta solo ofrece los marcadores que una alerta de precio puede rellenar.",
+            "hi": "कीमत अलर्ट का डिफ़ॉल्ट webhook मैसेज अब {{close}} टेक्स्ट के बजाय वह कीमत भेजता है जिस पर अलर्ट ट्रिगर हुआ, और अलर्ट का एडिटर सिर्फ़ वही प्लेसहोल्डर दिखाता है जिन्हें कीमत अलर्ट भर सकता है।",
+            "pl": "Domyślna wiadomość alarmu cenowego wysyłana do webhooka zawiera teraz cenę, która go wywołała, zamiast tekstu {{close}}, a edytor alarmu proponuje tylko symbole zastępcze, które alarm cenowy może wypełnić.",
+            "ru": "Стандартное сообщение ценового оповещения для вебхука теперь содержит цену, при которой оно сработало, а не текст {{close}}, а редактор оповещения предлагает только те подстановки, которые ценовое оповещение может заполнить.",
+            "zh": "价格提醒的默认 Webhook 消息现在包含触发提醒的价格，而不是文本 {{close}}；提醒编辑器也只提供价格提醒能够填充的占位符。",
+            "zh-Hant": "價格提醒的預設 Webhook 訊息現在包含觸發提醒的價格，而不是文字 {{close}}；提醒編輯器也只提供價格提醒能夠填入的預留位置。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "\"Countdown to bar close\" now works on US and Toronto stocks, ETFs and indices. It follows the hours the chart shows (regular, extended, 24 or 23 hours), ends the last bar of a session at the close, and stays off on holidays and while the market is shut.",
+            "de": "„Countdown bis Balkenschluss“ funktioniert jetzt bei US- und Toronto-Aktien, ETFs und Indizes. Er folgt den Stunden, die der Chart zeigt (regulär, erweitert, 24 oder 23 Stunden), beendet den letzten Balken einer Sitzung zum Handelsschluss und bleibt an Feiertagen und bei geschlossenem Markt aus.",
+            "es": "La «Cuenta atrás al cierre de la barra» ahora funciona en acciones, ETF e índices de EE. UU. y Toronto. Sigue las horas que muestra el gráfico (regular, ampliado, 24 o 23 horas), termina la última barra de una sesión al cierre y se apaga en festivos y con el mercado cerrado.",
+            "hi": "\"बार क्लोज़ का काउंटडाउन\" अब अमेरिकी और टोरंटो के शेयरों, ETF और इंडेक्स पर काम करता है। यह चार्ट के दिखाए घंटों (नियमित, विस्तारित, 24 या 23 घंटे) का पालन करता है, सत्र का आख़िरी बार क्लोज़ पर ख़त्म करता है, और छुट्टियों में या बाज़ार बंद होने पर बंद रहता है।",
+            "pl": "„Odliczanie do zamknięcia świecy” działa teraz na akcjach, ETF-ach i indeksach z USA i Toronto. Podąża za godzinami pokazanymi na wykresie (zwykłymi, rozszerzonymi, 24 lub 23 godziny), kończy ostatnią świecę sesji o zamknięciu i pozostaje wyłączone w święta oraz przy zamkniętym rynku.",
+            "ru": "«Обратный отсчёт до закрытия бара» теперь работает на акциях, ETF и индексах США и Торонто. Он следует часам, которые показывает график (обычные, расширенные, 24 или 23 часа), завершает последний бар сессии на закрытии и не показывается в праздники и при закрытом рынке.",
+            "zh": "“当前K线收盘倒计时”现已支持美国和多伦多的股票、ETF 和指数。它跟随图表显示的时段（常规、延长、24 小时或 23 小时），在收盘时结束一个交易时段的最后一根K线，并在节假日和休市期间不显示。",
+            "zh-Hant": "「目前 K 線收盤倒數」現在支援美國與多倫多的股票、ETF 和指數。它跟隨圖表顯示的時段（一般、延長、24 小時或 23 小時），在收盤時結束一個交易時段的最後一根 K 線，並於假日及休市期間不顯示。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "In Settings ▸ AI Assistant you pick a provider, enter its API key, then choose from the models that key can use, with no model name to type.",
+            "de": "In Einstellungen ▸ KI-Assistent wählst du einen Anbieter, gibst seinen API-Schlüssel ein und wählst dann aus den Modellen, die dieser Schlüssel nutzen kann, ohne einen Modellnamen zu tippen.",
+            "es": "En Ajustes ▸ Asistente de IA eliges un proveedor, introduces su clave de API y luego escoges entre los modelos que esa clave puede usar, sin escribir ningún nombre de modelo.",
+            "hi": "सेटिंग्स ▸ AI सहायक में आप प्रदाता चुनते हैं, उसकी API कुंजी दर्ज करते हैं, फिर उन मॉडलों में से चुनते हैं जिन्हें वह कुंजी इस्तेमाल कर सकती है, बिना कोई मॉडल नाम टाइप किए।",
+            "pl": "W Ustawieniach ▸ Asystent AI wybierasz dostawcę, wpisujesz jego klucz API, a potem wybierasz spośród modeli dostępnych dla tego klucza, bez wpisywania nazwy modelu.",
+            "ru": "В «Настройки ▸ ИИ-помощник» вы выбираете провайдера, вводите его ключ API, а затем выбираете из моделей, доступных этому ключу, не набирая название модели.",
+            "zh": "在“设置 ▸ AI 助手”中，先选择服务商，输入其 API 密钥，然后从该密钥可用的模型中选择，无需手动输入模型名称。",
+            "zh-Hant": "在「設定 ▸ AI 助理」中，先選擇供應商，輸入其 API 金鑰，然後從該金鑰可用的模型中選擇，不需要手動輸入模型名稱。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "Colombian shares and ETFs on the Bolsa de Valores de Colombia, such as ECOPETROL.CL, can be searched, charted and watched through Yahoo Finance, priced in Colombian pesos. Type ECOPETROL.CL or BVC:ECOPETROL.",
+            "de": "Kolumbianische Aktien und ETFs an der Börse von Kolumbien, etwa ECOPETROL.CL, lassen sich über Yahoo Finance suchen, als Chart anzeigen und beobachten, in kolumbianischen Pesos. Gib ECOPETROL.CL oder BVC:ECOPETROL ein.",
+            "es": "Las acciones y ETF colombianos de la Bolsa de Valores de Colombia, como ECOPETROL.CL, se pueden buscar, graficar y seguir a través de Yahoo Finance, en pesos colombianos. Escribe ECOPETROL.CL o BVC:ECOPETROL.",
+            "hi": "कोलंबिया के स्टॉक एक्सचेंज (बोल्सा डे वालोरेस डे कोलंबिया) के शेयर और ETF, जैसे ECOPETROL.CL, अब Yahoo Finance के ज़रिए कोलंबियाई पेसो में खोजे, चार्ट किए और देखे जा सकते हैं। ECOPETROL.CL या BVC:ECOPETROL लिखें।",
+            "pl": "Kolumbijskie akcje i ETF-y z giełdy w Bogocie, takie jak ECOPETROL.CL, można wyszukiwać, wyświetlać na wykresach i obserwować przez Yahoo Finance, wycenione w peso kolumbijskim. Wpisz ECOPETROL.CL lub BVC:ECOPETROL.",
+            "ru": "Колумбийские акции и ETF с фондовой биржи Колумбии, например ECOPETROL.CL, можно искать, строить графики и отслеживать через Yahoo Finance в колумбийских песо. Введите ECOPETROL.CL или BVC:ECOPETROL.",
+            "zh": "哥伦比亚证券交易所的股票和 ETF（如 ECOPETROL.CL）现在可以通过 Yahoo Finance 搜索、绘制图表并关注，以哥伦比亚比索计价。输入 ECOPETROL.CL 或 BVC:ECOPETROL。",
+            "zh-Hant": "哥倫比亞證券交易所的股票和 ETF（如 ECOPETROL.CL）現在可以透過 Yahoo Finance 搜尋、繪製圖表並關注，以哥倫比亞披索計價。輸入 ECOPETROL.CL 或 BVC:ECOPETROL。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "The labels of the left toolbar's buttons now always appear when you rest the pointer on them, even after another menu was opened or left open elsewhere.",
+            "de": "Die Beschriftungen der Schaltflächen in der linken Werkzeugleiste erscheinen jetzt immer, wenn du den Zeiger darauf ruhen lässt, auch nachdem anderswo ein Menü geöffnet wurde oder offen blieb.",
+            "es": "Las etiquetas de los botones de la barra de herramientas izquierda ahora aparecen siempre al dejar el puntero sobre ellos, incluso después de abrir otro menú o de que quedara abierto en otro lugar.",
+            "ru": "Подписи кнопок левой панели инструментов теперь всегда появляются, когда вы задерживаете на них указатель, даже если где-то ещё было открыто или осталось открытым другое меню.",
+            "zh": "将指针停在左侧工具栏的按钮上时，其提示标签现在总会出现，即使其他位置打开过菜单或菜单仍保持打开。",
+            "hi": "बाएँ टूलबार के बटनों पर पॉइंटर रुकने पर उनके लेबल अब हमेशा दिखते हैं, भले ही कहीं और कोई दूसरा मेनू खोला गया हो या खुला रह गया हो।",
+            "pl": "Etykiety przycisków lewego paska narzędzi pojawiają się teraz zawsze, gdy zatrzymasz na nich wskaźnik, także gdy gdzie indziej otwarto inne menu lub pozostało ono otwarte.",
+            "zh-Hant": "將指標停在左側工具列的按鈕上時，其提示標籤現在總會出現，即使其他位置開啟過選單或選單仍保持開啟。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "Connected AI programs can now create a new Pine script in your library, not only edit the ones you have.",
+            "de": "Verbundene KI-Programme können jetzt ein neues Pine-Skript in deiner Bibliothek anlegen, nicht nur vorhandene bearbeiten.",
+            "es": "Los programas de IA conectados ahora pueden crear un script de Pine nuevo en tu biblioteca, y no solo editar los que ya tienes.",
+            "hi": "जुड़े हुए AI प्रोग्राम अब आपकी लाइब्रेरी में नई Pine स्क्रिप्ट बना सकते हैं, सिर्फ़ मौजूदा स्क्रिप्ट में बदलाव नहीं।",
+            "pl": "Podłączone programy AI mogą teraz utworzyć nowy skrypt Pine w Twojej bibliotece, a nie tylko edytować istniejące.",
+            "ru": "Подключённые ИИ-программы теперь могут создавать новый скрипт Pine в вашей библиотеке, а не только менять существующие.",
+            "zh": "已连接的 AI 程序现在可以在你的脚本库中新建 Pine 脚本，而不只是编辑现有脚本。",
+            "zh-Hant": "已連線的 AI 程式現在可以在你的腳本庫中新增 Pine 腳本，而不只是編輯現有腳本。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "Pine Studio's market picker now has an Indices tab, so a script can be run on a crypto market cap, a dominance figure or a synthetic index.",
+            "de": "Die Marktauswahl im Pine Studio hat jetzt einen Tab „Indizes“, sodass ein Skript auf einer Krypto-Marktkapitalisierung, einem Dominanzwert oder einem synthetischen Index laufen kann.",
+            "es": "El selector de mercados de Pine Studio ahora tiene una pestaña Índices, así que un script puede ejecutarse sobre una capitalización del mercado cripto, una cifra de dominancia o un índice sintético.",
+            "hi": "Pine Studio के मार्केट पिकर में अब इंडेक्स टैब है, इसलिए कोई स्क्रिप्ट क्रिप्टो मार्केट कैप, डॉमिनेंस आंकड़े या सिंथेटिक इंडेक्स पर चलाई जा सकती है।",
+            "pl": "Wybór rynku w Pine Studio ma teraz kartę Indeksy, więc skrypt można uruchomić na kapitalizacji rynku kryptowalut, wskaźniku dominacji lub indeksie syntetycznym.",
+            "ru": "В выборе рынка Pine Studio появилась вкладка «Индексы»: скрипт можно запустить на капитализации крипторынка, показателе доминирования или синтетическом индексе.",
+            "zh": "Pine Studio 的市场选择器现在有“指数”标签页，脚本可以在加密货币市值、占比数据或合成指数上运行。",
+            "zh-Hant": "Pine Studio 的市場選擇器現在有「指數」分頁，指令碼可以在加密貨幣市值、市佔數據或合成指數上執行。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Text in a narrow rectangle, circle or ellipse keeps its words whole instead of stacking them letter by letter.",
+            "de": "Text in einem schmalen Rechteck, Kreis oder einer Ellipse behält ganze Wörter, statt sie Buchstabe für Buchstabe zu stapeln.",
+            "es": "El texto en un rectángulo, círculo o elipse estrechos mantiene las palabras enteras en lugar de apilarlas letra por letra.",
+            "hi": "संकरे आयत, वृत्त या दीर्घवृत्त में लिखे शब्द अब पूरे रहते हैं, एक-एक अक्षर करके ऊपर-नीचे नहीं टूटते।",
+            "pl": "Tekst w wąskim prostokącie, okręgu lub elipsie zachowuje całe słowa, zamiast układać je litera pod literą.",
+            "ru": "Текст в узком прямоугольнике, круге или эллипсе сохраняет слова целыми, а не выстраивает их по одной букве.",
+            "zh-Hant": "窄矩形、圓形或橢圓中的文字現在保持單字完整，不再一字一行地直排。",
+            "zh": "窄矩形、圆形或椭圆中的文字现在保持单词完整，不再一字一行地竖排。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 2,
+          "text": {
+            "en": "Formula charts now take their trading hours from the market in them that is open the fewest hours a week, whichever side of the formula it is written on.",
+            "de": "Formel-Charts übernehmen ihre Handelszeiten jetzt von dem Markt darin, der in der Woche die wenigsten Stunden geöffnet ist, egal auf welcher Seite der Formel er steht.",
+            "es": "Los gráficos de fórmula toman ahora su horario de negociación del mercado que esté abierto menos horas a la semana, esté en el lado de la fórmula en que esté.",
+            "hi": "फ़ॉर्मूला चार्ट अब अपने ट्रेडिंग घंटे उस बाज़ार से लेते हैं जो हफ़्ते में सबसे कम घंटे खुला रहता है, चाहे वह फ़ॉर्मूले में किसी भी ओर लिखा हो।",
+            "pl": "Wykresy formuł przejmują teraz godziny handlu od tego ich rynku, który jest otwarty najmniej godzin w tygodniu, po którejkolwiek stronie formuły jest zapisany.",
+            "ru": "Графики формул теперь берут торговые часы у того рынка в них, который открыт меньше всего часов в неделю, с какой бы стороны формулы он ни стоял.",
+            "zh": "公式图表现在采用其中每周开市时间最短的市场的交易时间，无论它写在公式的哪一侧。",
+            "zh-Hant": "公式圖表現在採用其中每週開市時間最短的市場的交易時間，無論它寫在公式的哪一側。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 2,
+          "text": {
+            "en": "Moscow Exchange quotes, which arrive 15 minutes late, no longer read Market closed while the last prices of a session are still coming in.",
+            "de": "Kurse der Moskauer Börse, die 15 Minuten verzögert eintreffen, zeigen nicht mehr „Markt geschlossen“, solange die letzten Preise einer Sitzung noch eingehen.",
+            "es": "Las cotizaciones de la Bolsa de Moscú, que llegan con 15 minutos de retraso, ya no indican Mercado cerrado mientras aún llegan los últimos precios de una sesión.",
+            "hi": "मॉस्को एक्सचेंज के भाव, जो 15 मिनट देर से आते हैं, अब सत्र के आखिरी भाव आते रहने के दौरान मार्केट बंद नहीं दिखाते।",
+            "pl": "Notowania z giełdy w Moskwie, które docierają z 15-minutowym opóźnieniem, nie pokazują już „Rynek zamknięty”, gdy wciąż napływają ostatnie ceny sesji.",
+            "ru": "Котировки Московской биржи, приходящие с задержкой 15 минут, больше не показывают «Рынок закрыт», пока ещё поступают последние цены сессии.",
+            "zh": "延迟 15 分钟送达的莫斯科交易所行情，在某个交易时段的最后价格仍在传入时，不再显示“休市”。",
+            "zh-Hant": "延遲 15 分鐘送達的莫斯科交易所行情，在某個交易時段的最後價格仍在傳入時，不再顯示「休市」。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 2,
+          "text": {
+            "en": "A stream data source can send a message of your choice every few seconds, so servers that close a silent connection, such as dxFeed's, stay connected.",
+            "de": "Eine Stream-Datenquelle kann alle paar Sekunden eine Nachricht nach Wahl senden, damit Server, die eine stille Verbindung schließen, etwa der von dxFeed, verbunden bleiben.",
+            "es": "Una fuente de datos en flujo puede enviar un mensaje a tu elección cada pocos segundos, para que los servidores que cierran una conexión en silencio, como el de dxFeed, sigan conectados.",
+            "hi": "स्ट्रीम डेटा स्रोत हर कुछ सेकंड में आपके चुने संदेश भेज सकता है, ताकि चुप कनेक्शन बंद करने वाले सर्वर, जैसे dxFeed का, जुड़े रहें।",
+            "pl": "Źródło danych typu strumień może co kilka sekund wysyłać wybraną wiadomość, dzięki czemu serwery zamykające ciche połączenia, jak ten dxFeed, pozostają połączone.",
+            "ru": "Источник данных типа поток может каждые несколько секунд отправлять выбранное вами сообщение, чтобы серверы, закрывающие молчащее соединение, например dxFeed, оставались на связи.",
+            "zh": "数据流类型的数据源现在可以每隔几秒发送一条你指定的消息，使 dxFeed 这类会断开静默连接的服务器保持连接。",
+            "zh-Hant": "串流類型的資料來源現在可以每隔幾秒傳送一則你指定的訊息，讓 dxFeed 這類會斷開靜默連線的伺服器保持連線。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.55",
       "date": "2026-12-16",
       "changes": [
