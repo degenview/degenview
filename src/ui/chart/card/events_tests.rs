@@ -205,6 +205,61 @@ fn a_release_popover_asks_for_the_calendar_at_its_day() {
     assert_eq!(harness.card.take_calendar_request(), None);
 }
 
+/// Right-clicks the marker at `marker`, then picks `label` from its menu.
+fn pick_from_marker_menu(harness: &mut Harness, marker: Pos2, label: &str) {
+    harness.pointer = Some(marker);
+    frames(harness, 2);
+    harness.held_button = eframe::egui::PointerButton::Secondary;
+    press(harness);
+    harness.held_button = eframe::egui::PointerButton::Primary;
+    let open = frames(harness, 4);
+    let row = open
+        .texts
+        .iter()
+        .find(|(_, text, _)| text == label)
+        .map(|(at, _, _)| *at)
+        .unwrap_or_else(|| panic!("no menu row {label}"));
+    harness.pointer = Some(row + eframe::egui::vec2(4.0, 4.0));
+    frames(harness, 2);
+    press(harness);
+}
+
+#[test]
+fn a_release_menu_opens_the_settings_or_hides_releases() {
+    let (mut harness, _) = stock(ChartCanvas::default());
+    harness.source = DataSource::Binance;
+    let releases = two_releases(&harness.candles[281]);
+    harness
+        .card
+        .set_releases(Some(Arc::new(releases)), vec!["us"]);
+    let mut canvas = harness.card.appearance().canvas;
+    canvas.events.economic_only_future = false;
+    harness.card.appearance_mut().canvas = canvas;
+
+    let marker = marker_at(&mut harness, "2");
+    pick_from_marker_menu(&mut harness, marker, "Settings…");
+    assert!(harness.card.take_events_settings_request());
+
+    let marker = marker_at(&mut harness, "2");
+    pick_from_marker_menu(&mut harness, marker, "Hide events on chart");
+    assert!(!harness.card.appearance().canvas.events.economic);
+    let (drawn, _) = shapes_of(&mut harness);
+    assert!(letters(&drawn, "2").is_empty());
+}
+
+#[test]
+fn a_company_marker_menu_ticks_what_is_marked() {
+    let (mut harness, actions) = stock(ChartCanvas::default());
+    harness
+        .card
+        .set_corporate_events(Some(Arc::new(actions)), None);
+    let marker = marker_at(&mut harness, "D");
+    pick_from_marker_menu(&mut harness, marker, "Show dividends");
+    let (drawn, _) = shapes_of(&mut harness);
+    assert!(letters(&drawn, "D").is_empty());
+    assert_eq!(letters(&drawn, "S").len(), 1);
+}
+
 #[test]
 fn a_kind_switched_off_is_not_marked() {
     let mut canvas = ChartCanvas::default();
