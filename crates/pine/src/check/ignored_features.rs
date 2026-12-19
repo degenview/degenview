@@ -293,10 +293,10 @@ fn states_the_default(function: &str, argument: &str, value: &Expression) -> boo
     let Expression::Literal(literal, _) = value else {
         return false;
     };
-    match (function, argument, literal) {
-        ("strategy", "calc_on_order_fills", Literal::Bool(false)) => true,
-        _ => false,
-    }
+    matches!(
+        (function, argument, literal),
+        ("strategy", "calc_on_order_fills", Literal::Bool(false))
+    )
 }
 
 /// The parameter each argument of a call to `function` fills, by name or by position. A method-style
