@@ -2,6 +2,24 @@
 
 use crate::i18n::tr_c;
 use crate::model::calendar::Country;
+use icu_normalizer::DecomposingNormalizerBorrowed;
+
+/// What `name` is listed by: its letters without their accents, so Ägypten stands with the A's.
+pub fn sort_key(name: &str) -> String {
+    DecomposingNormalizerBorrowed::new_nfd()
+        .normalize(name)
+        .chars()
+        .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
+        .flat_map(char::to_lowercase)
+        // Letters of their own to Unicode, which readers look for beside the plain one.
+        .map(|c| match c {
+            'ł' => 'l',
+            'ø' => 'o',
+            'đ' => 'd',
+            other => other,
+        })
+        .collect()
+}
 
 /// The name of `country` in the app's language; the provider's for a code not known here.
 pub fn name(country: &Country) -> &str {
@@ -64,5 +82,20 @@ pub fn name(country: &Country) -> &str {
         "ww" => tr_c!("country", "World"),
         "za" => tr_c!("country", "South Africa"),
         _ => &country.name,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sort_key;
+
+    #[test]
+    fn accented_names_are_listed_with_their_plain_letters() {
+        let mut names = ["Zypern", "Österreich", "Ägypten", "Łotwa", "Norwegen"];
+        names.sort_by_cached_key(|name| sort_key(name));
+        assert_eq!(
+            names,
+            ["Ägypten", "Łotwa", "Norwegen", "Österreich", "Zypern"]
+        );
     }
 }

@@ -110,3 +110,18 @@ fn economies_are_listed_by_name_with_their_codes_lowered() {
     let codes: Vec<&str> = read.iter().map(|country| country.code.as_str()).collect();
     assert_eq!(codes, ["au", "us"]);
 }
+
+#[test]
+fn a_week_is_asked_for_with_the_whole_day_either_side_of_it() {
+    let asked = std::cell::RefCell::new(Vec::new());
+    // Monday 2026-12-21: Sunday evening west of UTC is already the next Monday there.
+    week_with(20_808, &|url| {
+        asked.borrow_mut().push(url.to_owned());
+        Ok("[]".to_owned())
+    })
+    .expect("week");
+    assert_eq!(
+        asked.into_inner(),
+        [format!("{URL}?limit={PAGE}&from=2026-12-20&to=2026-12-29")]
+    );
+}

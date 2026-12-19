@@ -26693,3 +26693,6 @@ msgstr "全球"
 msgctxt "country"
 msgid "South Africa"
 msgstr "南非"
+
+msgid "No events"
+msgstr "无事件"

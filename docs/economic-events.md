@@ -51,6 +51,8 @@ of the tab (`ui::calendar::panel`, `workspace::calendar`), as TradingView's Cale
 
 - one week from Monday, the week and day of the release clicked; the week button opens a month to
   pick another, with **Today**;
+- every day of the week has its heading, today's with a bar at its side; a day with nothing listed
+  says **No events**. A change of filters keeps the day at the top;
 - releases grouped by day in the chart's time zone (`model::calendar::week`), each with its time,
   flag, importance, name, actual, forecast and prior. A release with no time of day keeps its own
   date;
@@ -68,7 +70,8 @@ The panel is not tied to a chart and is not kept across sessions.
 
 `service::calendar` reads `https://biquote.io/api/calendar` (no key), through `service::net`, so the
 proxy setting applies. Charts ask for the important releases of the whole window; the panel asks
-for every release of one week, and for `/api/calendar/countries` once. Measured 2026-12-19:
+for every release of one week (with the day either side: the provider's `to` takes its first
+midnight only), and for `/api/calendar/countries` once. Measured 2026-12-19:
 
 - The provider keeps about 90 days back and 90 ahead. Older bars have no markers.
 - An answer holds at most 500 events and has no next page: the window is asked for 30 days at a

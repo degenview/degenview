@@ -76,7 +76,13 @@ pub fn fetch(now_ms: i64) -> Result<Vec<EconomicEvent>, Error> {
 /// Every release of the week from `monday` (a day counted from 1970), whatever its rating, oldest
 /// first. A day either side comes too: a time zone moves releases across midnight.
 pub fn fetch_week(monday: i64) -> Result<Vec<EconomicEvent>, Error> {
-    days(monday - 1, monday + 7, Rated::Any, &get)
+    week_with(monday, &get)
+}
+
+fn week_with(monday: i64, get: &Get) -> Result<Vec<EconomicEvent>, Error> {
+    // The provider's `to` takes its first midnight only: the Monday after the week is wholly
+    // asked for with the day after it.
+    days(monday - 1, monday + 8, Rated::Any, get)
 }
 
 /// The economies the calendar carries, by name.

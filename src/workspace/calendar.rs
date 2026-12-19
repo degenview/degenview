@@ -50,6 +50,7 @@ impl ChartWorkspace {
                     countries: &countries,
                     filters: &filters,
                     now_ms,
+                    tab: self.id,
                 };
                 panel::show(ui, state, &input)
             })

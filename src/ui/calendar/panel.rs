@@ -27,6 +27,8 @@ pub struct PanelState {
     pub monday: i64,
     /// A day to bring into view once its releases are listed.
     pub reveal: Option<i64>,
+    /// The day at the top of the list, which a change of filters keeps in place.
+    top: Option<i64>,
 }
 
 impl PanelState {
@@ -35,6 +37,7 @@ impl PanelState {
         Self {
             monday: week::monday_of(day),
             reveal: Some(day),
+            top: None,
         }
     }
 }
@@ -49,6 +52,8 @@ pub struct Input<'a> {
     pub filters: &'a Filters,
     /// The moment the charts stand at: a replay has no figure for what came out later.
     pub now_ms: i64,
+    /// The tab the panel is in: popovers of two windows must not share an id.
+    pub tab: u64,
 }
 
 /// What the panel asks for.
@@ -68,29 +73,42 @@ pub fn show(ui: &mut Ui, state: &mut PanelState, input: &Input) -> Option<Action
     kit::panel_divider(ui);
     let days = week::days(input.releases, state.monday, input.filters);
     if days.is_empty() {
-        empty(ui, input);
+        empty(ui, input, state.monday);
         return action;
     }
+    let today = week::local_day(input.now_ms);
+    let time_width = time_width(ui);
     egui::ScrollArea::vertical()
         .id_salt(("economic-calendar", state.monday))
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing = Vec2::ZERO;
             let reveal = state.reveal.take();
-            // The day asked for, or the next one that has releases.
-            let reveal = reveal
-                .and_then(|wanted| days.iter().map(|(day, _)| *day).find(|day| *day >= wanted));
-            for (day, releases) in &days {
-                let heading = day_heading(ui, *day);
-                if reveal == Some(*day) {
+            let mut listed = days.iter().peekable();
+            // Every day of the week has its heading, as TradingView's panel does.
+            for day in state.monday..state.monday + 7 {
+                let heading = day_heading(ui, day, day == today);
+                if reveal == Some(day) {
                     ui.scroll_to_rect(heading, Some(Align::TOP));
                 }
-                for release in releases {
-                    row(ui, release, input.now_ms);
-                    kit::divider(ui);
+                if heading.top() <= ui.clip_rect().top() + 1.0 || day == state.monday {
+                    state.top = Some(day);
+                }
+                match listed.next_if(|(of, _)| *of == day) {
+                    Some((_, releases)) => {
+                        for release in releases {
+                            row(ui, release, input.now_ms, time_width);
+                            kit::divider(ui);
+                        }
+                    }
+                    None => no_events(ui),
                 }
             }
         });
+    // The rows above the day at the top change with the filters: the day stays.
+    if matches!(action, Some(Action::SetFilters(_))) {
+        state.reveal = state.top;
+    }
     action
 }
 
@@ -132,7 +150,7 @@ fn week_bar(ui: &mut Ui, state: &mut PanelState, input: &Input, action: &mut Opt
         Layout::left_to_right(Align::Center),
         |ui| {
             ui.add_space(MARGIN - 6.0);
-            week_button(ui, state, input.now_ms);
+            week_button(ui, state, input.now_ms, input.tab);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(12.0);
                 filter_button(ui, input, action);
@@ -146,14 +164,14 @@ fn short_date(day: i64) -> String {
     datetime::month_day(year, month, day)
 }
 
-fn week_button(ui: &mut Ui, state: &mut PanelState, now_ms: i64) {
+fn week_button(ui: &mut Ui, state: &mut PanelState, now_ms: i64, tab: u64) {
     let range = tr!(
         "{from} – {to}",
         from = short_date(state.monday),
         to = short_date(state.monday + 6)
     );
     let response = kit::push_button(ui, Some(Icon::Calendar), &range, true);
-    let id = Id::unique("calendar-week");
+    let id = Id::unique(("calendar-week", tab));
     let today = week::local_day(now_ms);
     let picked =
         date_picker::show_week_popover(ui, id, &response, date_of(state.monday), date_of(today));
@@ -308,7 +326,7 @@ fn countries_menu(
         .iter()
         .map(|country| (super::countries::name(country), country))
         .collect();
-    named.sort_by_key(|(name, _)| *name);
+    named.sort_by_cached_key(|(name, _)| super::countries::sort_key(name));
     let mut labels = vec![top];
     labels.extend(named.iter().map(|(name, _)| *name));
     kit::menu_fit(ui, &labels);
@@ -353,10 +371,14 @@ fn countries_menu(
         });
 }
 
-/// The day's name over its releases; returns where it was drawn.
-fn day_heading(ui: &mut Ui, day: i64) -> Rect {
+/// The day's name over its releases, today's with a bar at its side; returns where it was drawn.
+fn day_heading(ui: &mut Ui, day: i64, today: bool) -> Rect {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::hover());
     ui.painter().rect_filled(rect, 0.0, theme::quaternary(0.35));
+    if today {
+        let bar = Rect::from_min_size(rect.min, vec2(3.0, rect.height()));
+        ui.painter().rect_filled(bar, 0.0, theme::text_primary());
+    }
     let name = datetime::weekday_month_day(civil_from_days(day), false);
     let galley = kit::galley(
         ui,
@@ -389,14 +411,50 @@ fn time_of(release: &EconomicEvent) -> String {
     moment_format::active().time_text(seconds / 3_600, seconds % 3_600 / 60, None)
 }
 
-fn row(ui: &mut Ui, release: &EconomicEvent, now_ms: i64) {
+/// What stands under the heading of a day with nothing listed.
+fn no_events(ui: &mut Ui) {
+    egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(MARGIN as i8, 8))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(kit::text(
+                tr!("No events"),
+                kit::size::SUBHEADLINE,
+                kit::REGULAR,
+                theme::text_secondary(),
+            ));
+        });
+}
+
+/// The width of the times' column: a 12-hour clock writes longer ones.
+fn time_width(ui: &Ui) -> f32 {
+    [0, 10, 22]
+        .map(|hour| moment_format::active().time_text(hour, 30, None))
+        .iter()
+        .map(|time| {
+            kit::galley(
+                ui,
+                time,
+                kit::size::SUBHEADLINE,
+                kit::REGULAR,
+                theme::text_secondary(),
+                f32::INFINITY,
+            )
+            .size()
+            .x
+            .ceil()
+        })
+        .fold(TIME_WIDTH, f32::max)
+}
+
+fn row(ui: &mut Ui, release: &EconomicEvent, now_ms: i64, time_width: f32) {
     egui::Frame::new()
         .inner_margin(egui::Margin::symmetric(MARGIN as i8, 8))
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(8.0, 0.0);
             ui.horizontal_top(|ui| {
                 ui.vertical(|ui| {
-                    ui.set_width(TIME_WIDTH);
+                    ui.set_width(time_width);
                     ui.label(kit::text(
                         time_of(release),
                         kit::size::SUBHEADLINE,
@@ -428,15 +486,20 @@ fn row(ui: &mut Ui, release: &EconomicEvent, now_ms: i64) {
 }
 
 /// What stands where the rows would: loading, a failure, or a week with nothing to list.
-fn empty(ui: &mut Ui, input: &Input) {
+fn empty(ui: &mut Ui, input: &Input, monday: i64) {
     let area = ui.available_rect_before_wrap();
     if !input.answered {
         kit::loading::message(ui, area, tr!("Loading the economic calendar…"));
         return;
     }
-    let text = if input.releases.is_empty() && input.failed {
+    // The days either side of the week come with it, and are not the week's.
+    let none = !input
+        .releases
+        .iter()
+        .any(|release| (monday..monday + 7).contains(&week::day_of(release)));
+    let text = if none && input.failed {
         tr!("The economic calendar could not be loaded.")
-    } else if input.releases.is_empty() {
+    } else if none {
         tr!("No releases for this week. The calendar reaches about 90 days back and ahead.")
     } else {
         tr!("No releases match the filters this week.")

@@ -13164,6 +13164,10 @@ msgstr ""
 msgid "No entries match these filters."
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+msgid "No events"
+msgstr ""
+
 #: src/ui/tradingview/words.rs
 msgid "No exchange here lists it"
 msgstr ""

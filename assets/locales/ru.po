@@ -28631,3 +28631,6 @@ msgstr "Весь мир"
 msgctxt "country"
 msgid "South Africa"
 msgstr "ЮАР"
+
+msgid "No events"
+msgstr "Нет событий"

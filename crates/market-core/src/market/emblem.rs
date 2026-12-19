@@ -41,6 +41,8 @@ pub fn country_flag(code: &str) -> String {
     // The set files the union's flag under its name; its `eu` is only a link to that.
     match code {
         "eu" => "european_union".to_owned(),
+        // The calendar's "World" (the IEA's releases, say).
+        "ww" => "un".to_owned(),
         _ => code.to_owned(),
     }
 }

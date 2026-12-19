@@ -29523,3 +29523,6 @@ msgstr "Świat"
 msgctxt "country"
 msgid "South Africa"
 msgstr "Republika Południowej Afryki"
+
+msgid "No events"
+msgstr "Brak zdarzeń"

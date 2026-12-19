@@ -27018,3 +27018,6 @@ msgstr "विश्व"
 msgctxt "country"
 msgid "South Africa"
 msgstr "दक्षिण अफ़्रीका"
+
+msgid "No events"
+msgstr "कोई इवेंट नहीं"

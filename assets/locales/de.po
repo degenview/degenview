@@ -26984,3 +26984,6 @@ msgstr "Welt"
 msgctxt "country"
 msgid "South Africa"
 msgstr "Südafrika"
+
+msgid "No events"
+msgstr "Keine Ereignisse"
