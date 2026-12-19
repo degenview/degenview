@@ -63,6 +63,13 @@ fn thinks(request: &ChatRequest) -> bool {
             .all(|message| field(message, REASONING_TEXT).is_some())
 }
 
+/// Whether a turn's provider data is reasoning text and nothing else: no signature binds it to
+/// what was sent before it.
+pub(super) fn is_plain_reasoning(data: &Value) -> bool {
+    data.as_object()
+        .is_some_and(|fields| fields.keys().all(|name| name == REASONING_TEXT))
+}
+
 /// A field of the provider data a message carries.
 fn field<'a>(message: &'a ChatMessage, name: &str) -> Option<&'a Value> {
     message.provider.as_ref()?.data.get(name)
@@ -77,6 +84,18 @@ pub fn build(
     let mut messages = vec![json!({"role": "system", "content": request.system})];
     for message in &request.messages {
         push_message(&mut messages, message);
+    }
+    // DeepSeek refuses a history with tools in which an assistant message lacks its reasoning
+    // (another model's turn, a history that kept only words). Behind OpenCode's gateway it is sent
+    // an empty one, as OpenCode's own client does.
+    if kind == ProviderKind::OpenCode && request.model.contains("deepseek") {
+        for message in messages.iter_mut().filter(|m| m["role"] == "assistant") {
+            if let Some(fields) = message.as_object_mut() {
+                fields
+                    .entry(REASONING_TEXT)
+                    .or_insert_with(|| Value::String(String::new()));
+            }
+        }
     }
     let mut body = json!({
         "model": request.model,
@@ -927,6 +946,31 @@ mod tests {
             ])
         );
         assert!(sent["content"].is_null());
+    }
+
+    #[test]
+    fn deepseek_behind_opencode_gets_reasoning_on_every_assistant_turn() {
+        let sent = |kind, model: &str| -> Value {
+            let request = ChatRequest {
+                model: model.to_owned(),
+                tools: vec![lookup_tool()],
+                ..request()
+            };
+            let wire = build(kind, "https://example.com", None, &request);
+            let body: Value = serde_json::from_slice(&wire.body).unwrap();
+            body["messages"].clone()
+        };
+        // "yo" has no reasoning to give: a history that kept only words.
+        let messages = sent(ProviderKind::OpenCode, "deepseek-v4.1-flash");
+        assert_eq!(messages[2]["reasoning_content"], "");
+        assert!(messages[1].get("reasoning_content").is_none(), "{messages}");
+        for (kind, model) in [
+            (ProviderKind::OpenCode, "glm-5.3"),
+            (ProviderKind::Compatible, "deepseek-v4.1-flash"),
+        ] {
+            let messages = sent(kind, model);
+            assert!(messages[2].get("reasoning_content").is_none(), "{messages}");
+        }
     }
 
     #[test]

@@ -172,15 +172,18 @@ impl ProviderKind {
         )
     }
 
-    /// Whether the provider takes what it sent with a turn (`ProviderData`) only during the tool
-    /// loop it was made in. Claude's signed thinking is bound to everything sent before it, which
-    /// changes between questions (the mode's tools, dropped pictures); a router may hand a chat to
-    /// Claude, and a server of the user's own may refuse old reasoning.
-    fn replays_this_turn_only(self) -> bool {
-        matches!(
-            self,
-            Self::Anthropic | Self::OpenRouter | Self::OpenCode | Self::Compatible
-        )
+    /// Whether the provider takes what it sent with a turn (`ProviderData`, here `data`) only
+    /// during the tool loop it was made in. Claude's signed thinking is bound to everything sent
+    /// before it, which changes between questions (the mode's tools, dropped pictures); a router
+    /// may hand a chat to Claude, and a server of the user's own may refuse old reasoning.
+    /// OpenCode's gateway serves models of many makers: reasoning that is only text goes back for
+    /// the whole chat, as DeepSeek's and Kimi's require, and anything that may be signed does not.
+    fn replays_this_turn_only(self, data: &Value) -> bool {
+        match self {
+            Self::Anthropic | Self::OpenRouter | Self::Compatible => true,
+            Self::OpenCode => !openai::is_plain_reasoning(data),
+            _ => false,
+        }
     }
 
     /// Where a person makes a key for this provider.
@@ -635,15 +638,27 @@ pub struct HttpProvider {
     kind: ProviderKind,
     base_url: String,
     api_key: Option<String>,
-    /// The OpenCode Go gateway needs `x-opencode-session` on every request. One id is made for
-    /// this provider instance, so requests sent through it (a request and its tool loop) share
-    /// it; a new instance, built for the next message, gets a new one.
+    /// The OpenCode Go gateway needs `x-opencode-session` on every request, the same one for a
+    /// whole conversation: it routes and caches by it. Set by [`HttpProvider::in_conversation`];
+    /// until then it is this instance's own.
     opencode_session: Option<String>,
     /// Follows the proxy setting; asked for the agent per request, on the request's worker.
     agent: FollowingAgent,
 }
 
-/// A fresh OpenCode session id, in the `ses_…` form its gateway reads.
+/// The OpenCode session id of a conversation. Hashed, so the header holds nothing of the app's own
+/// ids and is always a legal value.
+fn conversation_session(conversation: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let hex: String = Sha256::digest(conversation.as_bytes())
+        .iter()
+        .take(16)
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    format!("ses_degenview_{hex}")
+}
+
+/// A session id for requests of no conversation (the model list), in the same `ses_…` form.
 fn opencode_session() -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -703,6 +718,15 @@ impl HttpProvider {
             opencode_session: (kind == ProviderKind::OpenCode).then(opencode_session),
             agent,
         })
+    }
+
+    /// Names the conversation this provider's requests belong to, by an id that stays the same
+    /// from one message to the next. Only OpenCode Go is told of it.
+    pub fn in_conversation(mut self, id: &str) -> Self {
+        if let Some(session) = &mut self.opencode_session {
+            *session = conversation_session(id);
+        }
+        self
     }
 
     /// The headers OpenCode Go asks a client to send: its own user agent and the session id.
@@ -889,7 +913,7 @@ impl LlmProvider for HttpProvider {
         };
         let data = data.map(|data| ProviderData {
             source: self.source(&request.model),
-            this_turn_only: self.kind.replays_this_turn_only(),
+            this_turn_only: self.kind.replays_this_turn_only(&data),
             data,
         });
         Ok((reply, data))
@@ -904,7 +928,11 @@ impl LlmProvider for HttpProvider {
             .lossy_utf8(true)
             .read_to_string()
             .map_err(|error| LlmError::Network(self.scrub(&error.to_string())))?;
-        parse_models(&text)
+        let ids = parse_models(&text)?;
+        Ok(match self.kind {
+            ProviderKind::OpenCode => chat_models(&text, ids),
+            _ => ids,
+        })
     }
 }
 
@@ -923,6 +951,28 @@ pub(crate) fn parse_models(text: &str) -> Result<Vec<String>, LlmError> {
         .collect();
     ids.sort();
     Ok(ids)
+}
+
+/// OpenCode's list also holds embedding and decision models, which cannot chat: each entry names
+/// its `type`. Not a rule of the shared list format, where Anthropic's `type` is always `model`.
+fn chat_models(text: &str, ids: Vec<String>) -> Vec<String> {
+    let value: Value = serde_json::from_str(text).unwrap_or_default();
+    let other: std::collections::HashSet<&str> = value
+        .get("data")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|model| {
+            model
+                .get("type")
+                .and_then(Value::as_str)
+                .is_some_and(|kind| kind != "chat")
+        })
+        .filter_map(|model| model.get("id").and_then(Value::as_str))
+        .collect();
+    ids.into_iter()
+        .filter(|id| !other.contains(id.as_str()))
+        .collect()
 }
 
 /// Maps a failed HTTP answer to an error, using the provider's own message when the body has one
@@ -1624,8 +1674,8 @@ mod tests {
         );
         assert_eq!(header(&models.headers, "x-opencode-session"), Some(session));
         assert_eq!(header(&models.headers, "user-agent"), Some(agent));
-        // One provider instance keeps one session for all its requests; a new instance gets a
-        // new one.
+        // One provider instance keeps one session for all its requests; a new instance of no
+        // named conversation gets a new one.
         assert_eq!(
             header(
                 &provider.chat_request(&hello_request()).headers,
@@ -1642,6 +1692,35 @@ mod tests {
             ),
             Some(session)
         );
+        // Every message builds its own provider: the conversation's id is what they share.
+        let of = |conversation: &str| {
+            let provider = HttpProvider::new(ProviderKind::OpenCode, "", Some("oc-key".to_owned()))
+                .unwrap()
+                .in_conversation(conversation);
+            let wire = provider.chat_request(&hello_request());
+            header(&wire.headers, "x-opencode-session").map(str::to_owned)
+        };
+        assert_eq!(of("chat-1"), of("chat-1"));
+        assert_ne!(of("chat-1"), of("chat-2"));
+    }
+
+    #[test]
+    fn opencode_replays_plain_reasoning_for_the_whole_chat() {
+        let this_turn = |data| ProviderKind::OpenCode.replays_this_turn_only(&data);
+        assert!(!this_turn(serde_json::json!({"reasoning_content": "r"})));
+        // What may be signed is bound to what preceded it.
+        assert!(this_turn(serde_json::json!({
+            "reasoning_content": "r",
+            "reasoning_details": [{"type": "reasoning.encrypted", "data": "x"}],
+        })));
+    }
+
+    #[test]
+    fn opencodes_model_list_leaves_out_what_cannot_chat() {
+        let list = r#"{"data":[{"id":"talk","type":"chat"},{"id":"embed","type":"embedding"},
+            {"id":"judge","type":"decision"},{"id":"plain"}]}"#;
+        let ids = parse_models(list).unwrap();
+        assert_eq!(chat_models(list, ids), vec!["plain", "talk"]);
     }
 
     #[test]

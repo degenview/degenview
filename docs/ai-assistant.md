@@ -65,14 +65,16 @@ the user only pastes a key: `DeepSeek` (`api.deepseek.com/v1`, `deepseek-flash`)
 `grok-4.7`), `Mistral` (`api.mistral.ai/v1`, `mistral-large-latest`), `Groq`
 (`api.groq.com/openai/v1`, `openai/gpt-oss-120b`), `OpenRouter` (`openrouter.ai/api/v1`,
 `openrouter/auto`) and `OpenCode` (`opencode.ai/inference/go/openai/v1`, `deepseek-v4.1-flash`;
-its Go gateway needs the `User-Agent` and `x-opencode-session` headers `HttpProvider` adds; the
-session id is made per provider instance, so it lasts for one request and its tool loop, not for a
-whole conversation). Each has its own Keychain account (`kind.key()`) and variable
+its Go gateway asks for the `User-Agent` and `x-opencode-session` headers `HttpProvider` adds;
+the session is the hash of the conversation's id, a Doji chat or a script's history, so it stays the
+same from one message to the next). Each has its own Keychain account (`kind.key()`) and variable
 (`DEGENVIEW_<NAME>_KEY`), and its model is kept in `AiPrefs.other_models` by that key. The
 addresses were written from memory of each provider's docs, the model names checked against them in
-December 2026, and neither is **verified against live accounts**; the OpenCode Go gateway's model
-list was checked live during development on 2026-12-19 (its address and suggested model answer).
-OpenAI's suggested model is
+December 2026, and neither is **verified against live accounts**. Only the OpenCode Go model list
+was read live, on 2026-12-19: no chat has been sent to it with a real key. Its list also holds
+embedding and decision models, which are left out, and models whose own API is Anthropic's,
+Responses or Google's, which its docs say the chat completions address translates (**not
+verified**). OpenAI's suggested model is
 `gpt-6.2-sol`; a model name can still be typed, and loading the list checks the key. The suggested
 model is never stored as a choice (`AiPrefs::set_model`), so a later suggestion replaces it; a saved
 `gpt-5`, shut down on 2026-12-11, is dropped on load. Only
@@ -109,7 +111,7 @@ its source (provider, address and model), and `HttpProvider` sends it to that so
 | Gemini | each call's `extra_content` (the thought signature) | for the rest of the chat |
 | Mistral | the `thinking` chunks of the content | for the rest of the chat |
 | OpenRouter | `reasoning_details`, streamed pieces joined | within the tool loop |
-| OpenCode | any of the four fields above | within the tool loop |
+| OpenCode | any of the four fields above | for the rest of the chat when it is `reasoning_content` alone, else within the tool loop |
 | Compatible | any of the four fields above | within the tool loop |
 
 - "Within the tool loop" data is never saved with the chat, and is dropped as soon as anything sent
@@ -117,6 +119,8 @@ its source (provider, address and model), and `HttpProvider` sends it to that so
 - DeepSeek refuses a request with tools whose history lacks the reasoning of any assistant turn
   (one another model wrote, say), so thinking is switched off for such a request. Pine Studio's
   history keeps only words, so its later requests run without thinking.
+- A DeepSeek model behind OpenCode's gateway is instead sent an empty `reasoning_content` on every
+  assistant turn that has none, as OpenCode's own client does (**not verified** with a real key).
 - Claude Sonnet 5.5 and later send their notes between tool calls as thinking, with no text unless
   the request asks for it (a beta), so the panel does not show them.
 

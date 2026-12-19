@@ -48,7 +48,7 @@ impl AssistantTools for crate::mcp::doji_tools::DojiTools {
 /// identity, not worth having before then).
 pub type OpenTools = Box<dyn Fn(Mode) -> Result<Arc<dyn AssistantTools>, String> + Send + Sync>;
 /// Builds the model for a request from what is saved now (provider, model, key).
-pub type OpenModel = Box<dyn Fn() -> Result<Box<dyn Model + Send>, Problem> + Send + Sync>;
+pub type OpenModel = Box<dyn Fn(&str) -> Result<Box<dyn Model + Send>, Problem> + Send + Sync>;
 
 /// What stops a request being made now, without reading a key (reading may prompt the Keychain).
 pub type CheckSetup = Box<dyn Fn() -> Option<Problem> + Send + Sync>;
@@ -214,7 +214,7 @@ impl DojiHost {
                     ));
                 Ok(tools)
             }),
-            Box::new(move || api_model(&model_store)),
+            Box::new(move |chat| api_model(&model_store, chat)),
             Box::new(move || api_problem(&check_store)),
             wake,
         )
@@ -575,7 +575,7 @@ impl DojiHost {
             _ => None,
         };
         let model = if claude.is_none() {
-            match (self.open_model)() {
+            match (self.open_model)(&self.chat_id) {
                 Ok(model) => Some(model),
                 Err(problem) => {
                     self.view
@@ -1012,14 +1012,15 @@ fn api_problem(store: &SharedStore) -> Option<Problem> {
 }
 
 /// The model the user chose in Settings ▸ AI, or what is missing.
-fn api_model(store: &SharedStore) -> Result<Box<dyn Model + Send>, Problem> {
+fn api_model(store: &SharedStore, chat: &str) -> Result<Box<dyn Model + Send>, Problem> {
     let prefs = api_prefs(store)?;
     if let Some(problem) = missing(&prefs) {
         return Err(problem);
     }
     let kind = prefs.provider;
     let provider = HttpProvider::new(kind, prefs.base_url(kind), ai_keys::key(kind))
-        .map_err(|error| Problem::Other(error.report().copy_text()))?;
+        .map_err(|error| Problem::Other(error.report().copy_text()))?
+        .in_conversation(chat);
     Ok(Box::new(ApiModel::new(
         Box::new(provider),
         prefs.model(kind),
