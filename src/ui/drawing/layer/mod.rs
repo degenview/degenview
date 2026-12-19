@@ -310,6 +310,14 @@ impl<'a> DrawingFrame<'a> {
         self
     }
 
+    /// The drawings as this frame leaves them: what was stored earlier in it is not in
+    /// `drawings` yet. A move starts from these.
+    fn drawings_after_commands(&self) -> Vec<Drawing> {
+        let mut drawings = self.drawings.to_vec();
+        crate::model::drawings::apply_commands(&mut drawings, self.commands.clone());
+        drawings
+    }
+
     pub fn with_min_tick(mut self, min_tick: Option<f64>) -> Self {
         self.min_tick = min_tick;
         self
@@ -862,6 +870,19 @@ impl DrawingLayer {
         self.gesture = None;
     }
 
+    /// Whether the drawings a move started from have changed since: an undo, another Mac or an
+    /// MCP client. Storing the move would put back what was changed.
+    fn move_is_overtaken(&self, frame: &DrawingFrame) -> bool {
+        let originals = match &self.gesture {
+            Some(Gesture::Edit(edit)) if !edit.copies => &edit.originals,
+            Some(Gesture::Nudge(nudge)) => &nudge.originals,
+            _ => return false,
+        };
+        originals
+            .iter()
+            .any(|original| !frame.drawings.contains(original))
+    }
+
     /// The cached screen shape of `drawing` under `proj`, built if it is new or changed.
     fn screen(&mut self, drawing: &Drawing, proj: &Projection) -> Option<Arc<Screen>> {
         let key = proj.key();
@@ -1005,6 +1026,11 @@ impl DrawingLayer {
         let frame_nr = ui.ctx().cumulative_frame_nr();
         let unseen = frame_nr > self.last_frame + 1;
         if unseen {
+            self.abort();
+        }
+        if self.move_is_overtaken(frame) {
+            // A drag let go of this way must not go on to pan the plot.
+            self.cancelled_drag = response.dragged();
             self.abort();
         }
         self.settle_nudge(ui, frame);
@@ -1342,8 +1368,8 @@ impl DrawingLayer {
             let moving = hit.part == Part::Body;
             let copies = moving && modifiers.command;
             let mut originals: Vec<Drawing> = frame
-                .drawings
-                .iter()
+                .drawings_after_commands()
+                .into_iter()
                 .filter(|drawing| {
                     if moving {
                         selection.contains(&drawing.id())
@@ -1353,7 +1379,6 @@ impl DrawingLayer {
                         drawing.id() == hit.id
                     }
                 })
-                .cloned()
                 .collect();
             if copies {
                 originals = originals

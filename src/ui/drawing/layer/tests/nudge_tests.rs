@@ -231,3 +231,40 @@ fn presses_read_with_a_release_in_one_frame_are_not_lost() {
         assert_eq!(after[0].time_ms, before[0].time_ms + 2 * 60_000, "{case}");
     }
 }
+
+#[test]
+fn a_move_does_not_overwrite_a_change_made_under_it() {
+    // An undo, another Mac or an MCP client, while the arrow or the button is still down.
+    type Hold<'a> = &'a dyn Fn(&mut Rig, u64);
+    type LetGo<'a> = &'a dyn Fn(&mut Rig);
+    let arrow: (Hold, LetGo) = (
+        &|rig, _| rig.frame(vec![key_event(Key::ArrowRight, true)]),
+        &|rig| rig.frame(vec![key_event(Key::ArrowRight, false)]),
+    );
+    let mouse: (Hold, LetGo) = (
+        &|rig, id| {
+            let at = rig.body(id);
+            rig.move_to(at);
+            rig.press(at);
+            rig.move_to(at + vec2(150.0, 0.0));
+            rig.move_to(at + vec2(200.0, 0.0));
+        },
+        &|rig| {
+            let at = rig.ctx.input(|input| input.pointer.latest_pos());
+            rig.release(at.expect("a pointer"));
+        },
+    );
+    for (case, (hold, let_go)) in [("arrow", arrow), ("mouse", mouse)] {
+        let (mut rig, id) = selected_rect();
+        hold(&mut rig, id);
+        assert!(rig.layer.gesture.is_some(), "{case}: a move is under way");
+        for anchor in rig.drawings[0].anchors_mut() {
+            anchor.price += 5.0;
+        }
+        let changed = anchors(&rig, id);
+        rig.settle();
+        let_go(&mut rig);
+        rig.settle();
+        assert_eq!(anchors(&rig, id), changed, "{case}");
+    }
+}
