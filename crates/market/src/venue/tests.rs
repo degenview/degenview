@@ -13,7 +13,7 @@ use crate::venues::Venues;
 use DataSource::{
     Alpaca, Binance, Biquote, Bitget, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap, Coinbase,
     CryptoCap, Custom, Deriv, DexScreener, Formula, Gate, Hyperliquid, Kalshi, Kraken, KuCoin,
-    Mexc, Moex, Oanda, Okx, Polymarket, Tiingo, Vci, Yahoo,
+    Mexc, Moex, Oanda, Okx, Polymarket, Robinhood, Tiingo, Vci, Yahoo,
 };
 use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
 use degenview_market_core::{DataSource, Listing, Timeframe};
@@ -42,7 +42,7 @@ fn every_source_has_the_venue_that_names_it() {
 }
 
 #[test]
-fn a_time_range_of_candles_is_asked_of_twenty_one_venues() {
+fn a_time_range_of_candles_is_asked_of_twenty_two_venues() {
     assert_eq!(
         having(|venue| venue.candles().serves_ranges()),
         [
@@ -57,6 +57,7 @@ fn a_time_range_of_candles_is_asked_of_twenty_one_venues() {
             Mexc,
             Bitvavo,
             Bitstamp,
+            Robinhood,
             Hyperliquid,
             DexScreener,
             Alpaca,
@@ -198,6 +199,7 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (Mexc, Some(2_500)),
         (Bitvavo, Some(2_500)),
         (Bitstamp, Some(2_500)),
+        (Robinhood, Some(50)),
         (Hyperliquid, Some(2_000)),
         (CoinGecko, Some(250)),
         (DexScreener, Some(30)),
@@ -245,10 +247,10 @@ fn only_coingecko_ranks_coins_by_market_cap() {
 }
 
 #[test]
-fn kucoin_gate_mexc_bitvavo_biquote_vci_and_moex_name_the_assets_they_list() {
+fn the_venues_that_name_the_assets_they_list() {
     assert_eq!(
         having(|venue| venue.asset_names().is_some()),
-        [KuCoin, Gate, Mexc, Bitvavo, Biquote, Vci, Moex]
+        [KuCoin, Gate, Mexc, Bitvavo, Robinhood, Biquote, Vci, Moex]
     );
 }
 
@@ -289,6 +291,7 @@ fn the_sources_whose_candles_are_held_are_the_ones_that_were_hand_listed() {
         Bitstamp,
         Coinbase,
         Okx,
+        Robinhood,
         Hyperliquid,
         Alpaca,
         Yahoo,

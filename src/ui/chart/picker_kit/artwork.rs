@@ -37,6 +37,7 @@ fn supports_ticker_icon_lookup(source: DataSource) -> bool {
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Robinhood
         | DataSource::Hyperliquid
         | DataSource::CoinGecko
         | DataSource::DexScreener
@@ -122,6 +123,7 @@ fn shares_a_coins_artwork(source: DataSource, symbol: &str) -> bool {
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Robinhood
         | DataSource::Hyperliquid
         | DataSource::CoinGecko => !source.is_builder_market(symbol),
         _ => source.biquote_class(symbol) == Some(Class::Crypto),

@@ -42,7 +42,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 23] = [
+pub const PROVIDERS: [DataSource; 24] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -54,6 +54,7 @@ pub const PROVIDERS: [DataSource; 23] = [
     DataSource::Mexc,
     DataSource::Bitvavo,
     DataSource::Bitstamp,
+    DataSource::Robinhood,
     DataSource::Hyperliquid,
     // Figures of the whole crypto market, aggregated like CoinGecko's, not a market anything
     // trades on. A short list of what someone looks for, so it is asked before the pools and coins
@@ -466,6 +467,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Robinhood
         | DataSource::Hyperliquid => tr!("Crypto exchanges"),
         // CoinMarketCap's figures of the whole market are an aggregate as CoinGecko's coins are.
         DataSource::DexScreener | DataSource::CoinGecko | DataSource::CryptoCap => {
@@ -514,6 +516,7 @@ pub fn trading_kind(result: &SearchResult) -> &'static str {
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Robinhood
         | DataSource::Hyperliquid => tr!("Spot"),
         DataSource::DexScreener => tr!("DEX"),
         DataSource::CoinGecko => tr!("Aggregate"),
@@ -805,6 +808,7 @@ fn related_markets(asset: &str) -> Vec<SearchResult> {
         DataSource::Mexc,
         DataSource::Bitvavo,
         DataSource::Bitstamp,
+        DataSource::Robinhood,
         DataSource::Hyperliquid,
     ]
     .into_iter()
@@ -1077,6 +1081,7 @@ mod tests {
             DataSource::Mexc,
             DataSource::Bitvavo,
             DataSource::Bitstamp,
+            DataSource::Robinhood,
             DataSource::Hyperliquid,
             DataSource::DexScreener,
             DataSource::CoinGecko,

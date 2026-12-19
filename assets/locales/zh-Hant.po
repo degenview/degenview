@@ -9486,6 +9486,10 @@ msgstr "關鍵字"
 msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
 msgstr "KuCoin 市場的寫法為 基礎幣-計價幣，例如 BTC-USDT"
 
+#: src/model/watchlist/text.rs
+msgid "Robinhood markets are written BASE-QUOTE, like BTC-USD"
+msgstr "Robinhood 市場的寫法為 基礎幣-計價幣，例如 BTC-USD"
+
 #: src/ui/trade/venue_pill.rs
 msgid "LIVE"
 msgstr "實盤"

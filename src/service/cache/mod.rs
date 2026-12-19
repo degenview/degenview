@@ -484,6 +484,7 @@ mod tests {
             (DataSource::Mexc, Some(0)),
             (DataSource::Bitvavo, Some(0)),
             (DataSource::Bitstamp, Some(0)),
+            (DataSource::Robinhood, Some(0)),
             (DataSource::Hyperliquid, Some(0)),
             (DataSource::CoinGecko, Some(120)),
             (DataSource::DexScreener, Some(30)),

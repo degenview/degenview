@@ -40,6 +40,7 @@ mod paging;
 mod polymarket;
 pub mod ports;
 pub mod retry;
+mod robinhood;
 pub mod tiingo;
 pub mod url;
 mod vci;
