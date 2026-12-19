@@ -15,8 +15,9 @@ use std::collections::HashMap;
 const MINUTE: i64 = 60_000;
 const HOUR: i64 = 60 * MINUTE;
 const DAY: i64 = 24 * HOUR;
-/// 24 Nov 2026 00:00 UTC; standard time, so the session is 14:30 to 21:00 UTC.
-const TUESDAY: i64 = 1_795_564_800_000;
+/// 17 Nov 2026 00:00 UTC, a Tuesday with two ordinary sessions after it (Thanksgiving is on the
+/// 26th); standard time, so the session is 14:30 to 21:00 UTC.
+const TUESDAY: i64 = 1_794_873_600_000;
 
 fn open(day: i64) -> i64 {
     TUESDAY + day * DAY + 14 * HOUR + 30 * MINUTE

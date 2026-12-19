@@ -24,7 +24,7 @@ use degenview_data_core::SeriesRef;
 use degenview_market_core::market::formula::{self, Formula, FormulaError};
 use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::venue::{self, VenueQuery};
-use degenview_market_core::market::{contract, crypto_cap, index, yahoo_listing};
+use degenview_market_core::market::{contract, crypto_cap, deriv, index, yahoo_listing};
 use degenview_market_core::{DataSource, InstrumentId};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -295,6 +295,17 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             };
             let symbol = name.to_string();
             Ok(item(source, &symbol, &symbol, &symbol))
+        }
+        DataSource::Deriv => {
+            let code = |c: char| c.is_ascii_alphanumeric() || c == '_';
+            if !(2..=30).contains(&rest.len()) || !rest.chars().all(code) {
+                return Err(
+                    tr!("Deriv indices are written by their code, like R_75 or BOOM1000")
+                        .to_owned(),
+                );
+            }
+            let name = deriv::find(&rest).map_or(rest.as_str(), |index| index.name);
+            Ok(item(source, &rest, name, &rest))
         }
         DataSource::Binance | DataSource::Bybit | DataSource::Bitget => {
             let symbol = rest.to_uppercase();
@@ -698,9 +709,9 @@ mod tests {
     #[test]
     fn a_yahoo_listing_abroad_imports_and_exports_as_yahoo_writes_it() {
         let text = "YAHOO:ry.to\nYAHOO:DCAM.PA\nYAHOO:AP-UN.TO\nYAHOO:3USL.MI\n\
-                    TSX:ENB\ntsx:bbd.b\nTSXV:DEF";
+                    TSX:ENB\ntsx:bbd.b\nTSXV:DEF\nYAHOO:ECOPETROL.CL\nBVC:ECOPETROL";
         let expected = "YAHOO:RY.TO\nYAHOO:DCAM.PA\nYAHOO:AP-UN.TO\nYAHOO:3USL.MI\n\
-                        YAHOO:ENB.TO\nYAHOO:BBD-B.TO\nYAHOO:DEF.V";
+                        YAHOO:ENB.TO\nYAHOO:BBD-B.TO\nYAHOO:DEF.V\nYAHOO:ECOPETROL.CL";
         let mut list = Watchlist::new("L");
         let report = import_into(&mut list, &parse(text)).unwrap();
         assert!(report.skipped.is_empty(), "{:?}", report.skipped);
@@ -712,6 +723,10 @@ mod tests {
         assert_eq!(
             validate_market(DataSource::Yahoo, "ry.to").map(|id| id.symbol),
             Ok("RY.TO".to_owned())
+        );
+        assert_eq!(
+            validate_market(DataSource::Yahoo, "ecopetrol.cl").map(|id| id.symbol),
+            Ok("ECOPETROL.CL".to_owned())
         );
         // Alpaca lists none of them, and an exchange Yahoo has no support for here is refused.
         assert!(validate_market(DataSource::Alpaca, "RY.TO").is_err());

@@ -7,11 +7,11 @@
 //! accepts or discards, and accepting goes through the editor as one undo step.
 
 pub(in crate::pine_studio) mod agent;
+pub(in crate::pine_studio) mod claude;
 #[cfg(test)]
 pub(in crate::pine_studio) mod gallery;
 pub mod history;
 pub(in crate::pine_studio) mod host;
-pub(in crate::pine_studio) mod models;
 pub(in crate::pine_studio) mod panel;
 pub(in crate::pine_studio) mod plan;
 pub(in crate::pine_studio) mod profile;
@@ -23,8 +23,10 @@ pub(in crate::pine_studio) mod studio_tests;
 pub(in crate::pine_studio) mod tools;
 
 use super::editor::diff::DiffSnapshot;
+use crate::host::doji::ClaudeLink;
 use crate::i18n::{tr, tr_n};
 use crate::model::pine::script::ScriptId;
+use crate::service::llm::models::{self, ModelList};
 use crate::service::llm::prefs::AiPrefs;
 use crate::service::llm::report::ErrorReport;
 use crate::service::llm::{ChatRequest, LlmError, LlmProvider, ProviderKind};
@@ -32,7 +34,6 @@ use crate::service::work_queue::Pending;
 use agent::{AgentSetup, Ended, Progress};
 use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use eframe::egui;
-use models::ModelList;
 use plan::Plan;
 use prompt::{Mode, Turn};
 use review::Review;
@@ -189,6 +190,8 @@ pub struct Assistant {
     pub focus_input: bool,
     /// The transcript scrolls to its end on the next frame (a request started or ended).
     pub scroll_to_end: bool,
+    /// How Claude Code is reached; `None` where it is not offered (tests that do not set it up).
+    pub claude: Option<Arc<ClaudeLink>>,
     /// The provider and model, read from the store while the panel is open.
     pub prefs: AiPrefs,
     pub prefs_loaded_at: Option<Instant>,
@@ -278,7 +281,7 @@ impl Assistant {
         repaint: Option<&egui::Context>,
     ) {
         self.models.insert(kind, ModelList::Loading);
-        self.models_rx = Some((kind, models::fetch(provider, repaint)));
+        self.models_rx = Some((kind, models::fetch(provider, repaint.map(Into::into))));
     }
 
     /// Takes in a model list that has arrived.
@@ -324,6 +327,21 @@ impl Assistant {
         self.start_agent(provider, request, None, typed, base, mode, wake);
     }
 
+    /// Starts a request answered by the user's Claude Code.
+    pub fn start_claude(
+        &mut self,
+        request: claude::Request,
+        typed: String,
+        base: String,
+        mode: Mode,
+        wake: Arc<dyn Fn() + Send + Sync>,
+    ) {
+        let draft = Some(request.tools.draft().clone());
+        self.launch(draft, typed, base, mode, wake, move |cancel, emit| {
+            claude::run(request, cancel, emit)
+        });
+    }
+
     /// Starts a request that may call tools (`setup`), or an ordinary one (`None`).
     #[allow(clippy::too_many_arguments)]
     pub fn start_agent(
@@ -336,16 +354,33 @@ impl Assistant {
         mode: Mode,
         wake: Arc<dyn Fn() + Send + Sync>,
     ) {
+        let draft = setup.as_ref().map(|setup| setup.tools.draft().clone());
+        self.launch(draft, typed, base, mode, wake, move |cancel, emit| {
+            agent::run(&*provider, request, setup.as_ref(), cancel, emit)
+        });
+    }
+
+    /// Runs `work` on the request's thread and takes over the panel's state for it.
+    fn launch(
+        &mut self,
+        draft: Option<Draft>,
+        typed: String,
+        base: String,
+        mode: Mode,
+        wake: Arc<dyn Fn() + Send + Sync>,
+        work: impl FnOnce(&AtomicBool, &mut dyn FnMut(Progress)) -> Result<Ended, LlmError>
+        + Send
+        + 'static,
+    ) {
         let (sender, rx) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let flag = cancel.clone();
-        let draft = setup.as_ref().map(|setup| setup.tools.draft().clone());
         let spawned = std::thread::Builder::new()
             .name("ai-assistant".to_owned())
             .spawn(move || {
                 let progress = sender.clone();
                 let progress_wake = wake.clone();
-                let result = agent::run(&*provider, request, setup.as_ref(), &flag, &mut |piece| {
+                let result = work(&flag, &mut |piece| {
                     let _ = progress.send(Event::Progress(piece));
                     progress_wake();
                 });
@@ -439,7 +474,7 @@ impl Assistant {
                 Err(TryRecvError::Empty) => return None,
                 Err(TryRecvError::Disconnected) => {
                     return Some(self.end(Err(LlmError::Protocol(
-                        tr!("The assistant stopped unexpectedly.").to_owned(),
+                        tr!("Doji stopped unexpectedly.").to_owned(),
                     ))));
                 }
             }
@@ -509,7 +544,7 @@ impl Assistant {
                 });
                 if ended.tools_refused {
                     self.notice = Some(Notice::info(tr!(
-                        "This server does not accept tools, so the assistant answered without them."
+                        "This server does not accept tools, so Doji answered without them."
                     )));
                 }
                 if mode == Mode::Plan {
@@ -594,7 +629,7 @@ pub fn auto_apply_check(proposal: &Proposal, editor_source: &str) -> Result<(), 
         ));
     }
     if editor_source != proposal.base {
-        return Err(tr!("the script changed while the assistant worked.").to_owned());
+        return Err(tr!("the script changed while Doji worked.").to_owned());
     }
     Ok(())
 }

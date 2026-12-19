@@ -61,6 +61,14 @@ impl Confirm for WatchlistCommand {
         }
     }
 
+    fn removes(&self) -> bool {
+        matches!(
+            self,
+            Self::Update { changes, .. }
+                if !changes.remove.is_empty() || !changes.delete_sections.is_empty()
+        )
+    }
+
     fn plain_summary(&self) -> Option<(Operation, String)> {
         Some(match self {
             Self::Create { name, .. } => (Operation::CreateWatchlist, name.clone()),
@@ -102,6 +110,7 @@ pub fn source_id(source: DataSource) -> &'static str {
         DataSource::Oanda => "oanda",
         DataSource::Tiingo => "tiingo",
         DataSource::Biquote => "biquote",
+        DataSource::Deriv => "deriv",
         DataSource::Vci => "vci",
         DataSource::Moex => "moex",
         DataSource::CryptoCap => "cryptocap",

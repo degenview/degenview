@@ -99,6 +99,7 @@ pub(super) fn show_tab(
             workspace.set_card_env(&env.card_env);
             workspace.set_trading_hub(&env.trading_hub);
             workspace.set_snapshots(&env.snapshots);
+            workspace.set_doji(env.doji.host());
             workspace.set_market_flow(&env.liquidations, &env.taker_flow, &env.depth);
             workspace.set_fundamentals(env.fundamentals.as_ref());
             workspace.set_link_host(env.tabs.links());
@@ -364,6 +365,10 @@ impl TabState {
 
     pub(super) fn focused_tab(&self) -> u64 {
         self.shared.focused_tab()
+    }
+
+    pub(super) fn content(&self, tab: u64) -> Option<Arc<Mutex<TabContent>>> {
+        self.shared.content(tab)
     }
 
     /// Every open tab, in the order they were opened.

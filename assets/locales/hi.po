@@ -10,6 +10,16 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
+#: src/host/mcp/confirmation.rs
+msgid "Also deletes {count} section."
+msgid_plural "Also deletes {count} sections."
+msgstr[0] "{count} सेक्शन भी हटाता है।"
+msgstr[1] "{count} सेक्शन भी हटाता है।"
+
+#: src/ui/settings/ai.rs
+msgid "Doji needs Claude Code to answer straight through a personal Claude Pro or Max plan. Team and Enterprise accounts, cloud providers, gateways and API keys are not used. Sign in with `claude auth login`, remove any such setup, then check again."
+msgstr "Doji को ऐसा Claude Code चाहिए जो सीधे आपके निजी Claude Pro या Max प्लान से जवाब दे। Team और Enterprise खाते, क्लाउड प्रोवाइडर, गेटवे और API कुंजियाँ इस्तेमाल नहीं की जातीं। `claude auth login` से साइन इन करें, ऐसा कोई भी सेटअप हटाएँ और फिर दोबारा जाँचें।"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "\"fontFamily\" इस्तेमाल करने लायक फ़ॉन्ट नाम नहीं है।"
@@ -365,6 +375,12 @@ msgstr "एक दिन एक UTC तारीख है: यह एक्स�
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
+"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
+"York time."
+msgstr "एक दिन एक UTC तारीख है: कोलंबियाई एक्सचेंज न्यूयॉर्क के समय में 09:30 से 16:00 तक कारोबार करता है।"
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
 msgstr "एक दिन एक UTC तारीख है: सऊदी एक्सचेंज रियाद के समय में 10:00 से 15:00 तक कारोबार करता है।"
@@ -428,6 +444,10 @@ msgstr "प्रतिशत अलर्ट के लिए ताज़ा �
 #: src/ui/settings/data_sources/words.rs
 msgid "A key in a message is only for streams."
 msgstr "संदेश में कुंजी केवल स्ट्रीम के लिए है।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
+msgstr "हार्टबीट के लिए कुंजी के बिना एक संदेश और 1 से 3600 के बीच पूर्णांक सेकंड चाहिए।"
 
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
@@ -841,6 +861,10 @@ msgstr "फ़ाइल जोड़ें…"
 #: src/ui/webhook/editor.rs
 msgid "Add a header"
 msgstr "कोई हेडर जोड़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Add a new saved script to your library."
+msgstr "अपनी लाइब्रेरी में नई सहेजी हुई स्क्रिप्ट जोड़ें।"
 
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs
 #: src/ui/portfolio/transaction_editor.rs
@@ -1457,6 +1481,10 @@ msgid "Allow “{client}” to remove an indicator from a chart?"
 msgstr "“{client}” को चार्ट से इंडिकेटर हटाने की अनुमति दें?"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to remove from a watchlist?"
+msgstr "“{client}” को वॉचलिस्ट से हटाने की अनुमति दें?"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to resume a price alert?"
 msgstr "“{client}” को कीमत अलर्ट फिर शुरू करने की अनुमति दें?"
 
@@ -1467,6 +1495,10 @@ msgstr "“{client}” को स्क्रिप्ट के सहेजे
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to write a script draft?"
 msgstr "“{client}” को स्क्रिप्ट का ड्राफ़्ट लिखने की अनुमति दें?"
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to create a script?"
+msgstr "“{client}” को स्क्रिप्ट बनाने की अनुमति दें?"
 
 #: src/ui/settings/brokers.rs
 msgid "Allowed"
@@ -1923,8 +1955,8 @@ msgid "Ask again"
 msgstr "दोबारा पूछें"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Ask an AI assistant to change this script"
-msgstr "AI सहायक से इस स्क्रिप्ट में बदलाव करवाएँ"
+msgid "Ask Doji to change this script"
+msgstr "Doji से इस स्क्रिप्ट में बदलाव करवाएँ"
 
 #: src/ui/settings/brokers.rs
 msgid "Ask before cancelling a single order"
@@ -1984,10 +2016,6 @@ msgstr "इस खाते में रखे एसेट यहाँ दि
 msgid "Assets you hold appear here."
 msgstr "आपके पास मौजूद एसेट यहाँ दिखते हैं।"
 
-#: src/pine_studio/ai/panel.rs src/pine_studio/menu_bar/view.rs
-msgid "Assistant"
-msgstr "सहायक"
-
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "At a loss"
 msgstr "घाटे में"
@@ -2036,8 +2064,8 @@ msgid "Auto-matched"
 msgstr "अपने-आप मिलान"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Auto: a change that compiles is applied when the assistant finishes, as one undo step. Click to review each change yourself."
-msgstr "ऑटो: कंपाइल होने वाला बदलाव सहायक का काम पूरा होते ही एक अनडू चरण के रूप में लागू हो जाता है। हर बदलाव खुद जाँचने के लिए क्लिक करें।"
+msgid "Auto: a change that compiles is applied when Doji finishes, as one undo step. Click to review each change yourself."
+msgstr "ऑटो: कंपाइल होने वाला बदलाव Doji का काम पूरा होते ही एक अनडू चरण के रूप में लागू हो जाता है। हर बदलाव खुद जाँचने के लिए क्लिक करें।"
 
 #: src/ui/settings/graphics.rs
 msgid "Automatic"
@@ -3854,6 +3882,10 @@ msgstr "पेन समेटें"
 msgid "Collapse section"
 msgstr "सेक्शन समेटें"
 
+#: src/model/session_stats/mod.rs
+msgid "Colombian exchange days"
+msgstr "कोलंबियाई एक्सचेंज के दिन"
+
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
 msgstr "रंग"
@@ -4149,12 +4181,6 @@ msgstr "कनेक्ट हो रहा है…"
 #: src/ui/settings/api_keys.rs
 msgid "Connection successful."
 msgstr "कनेक्शन सफल।"
-
-#: src/ui/settings/ai.rs
-msgid "Connection successful. {count} model available."
-msgid_plural "Connection successful. {count} models available."
-msgstr[0] "कनेक्शन सफल। {count} मॉडल उपलब्ध है।"
-msgstr[1] "कनेक्शन सफल। {count} मॉडल उपलब्ध हैं।"
 
 #: src/ui/settings/network/mod.rs
 msgid "Connects directly, whatever the system or the environment says."
@@ -5529,6 +5555,10 @@ msgstr "जमा राशि"
 msgid "Depreciation & amortization"
 msgstr "मूल्यह्रास और परिशोधन"
 
+#: src/model/watchlist/text.rs
+msgid "Deriv indices are written by their code, like R_75 or BOOM1000"
+msgstr "Deriv के इंडेक्स उनके कोड से लिखे जाते हैं, जैसे R_75 या BOOM1000"
+
 #: src/ui/fundamentals/financials/grid.rs
 msgid "Derived from year-to-date figures"
 msgstr "साल की शुरुआत से अब तक के आँकड़ों से निकाला गया"
@@ -5540,10 +5570,6 @@ msgstr "घटते क्रम में"
 #: src/pine_studio/ai/panel.rs
 msgid "Describe a change"
 msgstr "बदलाव बताएँ"
-
-#: src/ui/settings/window.rs
-msgid "Describe a change and an AI model edits your Pine script, using your own API key."
-msgstr "बदलाव बताएँ और AI मॉडल आपकी अपनी API कुंजी से आपकी Pine स्क्रिप्ट संपादित करेगा।"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Describe a change to {script}."
@@ -6106,12 +6132,12 @@ msgid "Each run is shorter than the clock can tell apart ({resolution}), so its 
 msgstr "हर रन इतना छोटा है कि क्लॉक उसे अलग से नहीं माप सकती ({resolution}), इसलिए उसका हिस्सा अनुमानित है।"
 
 #: src/platform.rs
-msgid "Each script's conversation with the assistant is kept on this Mac so it is there after a restart. It is never synced."
-msgstr "हर स्क्रिप्ट की असिस्टेंट से हुई बातचीत इस Mac पर रखी जाती है ताकि रीस्टार्ट के बाद भी मिले। वह कभी सिंक नहीं होती।"
+msgid "Each script's conversation with Doji is kept on this Mac so it is there after a restart. It is never synced."
+msgstr "हर स्क्रिप्ट की Doji से हुई बातचीत इस Mac पर रखी जाती है ताकि रीस्टार्ट के बाद भी मिले। वह कभी सिंक नहीं होती।"
 
 #: src/platform.rs
-msgid "Each script's conversation with the assistant is kept on this computer so it is there after a restart. It is never synced."
-msgstr "हर स्क्रिप्ट की असिस्टेंट से हुई बातचीत इस कंप्यूटर पर रखी जाती है ताकि रीस्टार्ट के बाद भी मिले। वह कभी सिंक नहीं होती।"
+msgid "Each script's conversation with Doji is kept on this computer so it is there after a restart. It is never synced."
+msgstr "हर स्क्रिप्ट की Doji से हुई बातचीत इस कंप्यूटर पर रखी जाती है ताकि रीस्टार्ट के बाद भी मिले। वह कभी सिंक नहीं होती।"
 
 #: src/pine_studio/drawer/trades.rs
 msgid "Each trade is listed here once the strategy closes it."
@@ -6488,10 +6514,6 @@ msgstr "सुनने के लिए इस कंप्यूटर का 
 #: src/model/chart/snapshot/mod.rs
 msgid "Enter the address uploads are sent to."
 msgstr "वह पता डालें जहाँ अपलोड भेजे जाते हैं।"
-
-#: src/ui/settings/ai.rs
-msgid "Enter the model name your server expects."
-msgstr "वह मॉडल नाम डालें जो आपका सर्वर स्वीकार करता है।"
 
 #: src/model/webhook/policy.rs
 msgid "Enter the secret."
@@ -7961,8 +7983,8 @@ msgid "Hide settings"
 msgstr "सेटिंग छिपाएँ"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Hide the assistant"
-msgstr "सहायक छिपाएँ"
+msgid "Hide Doji"
+msgstr "Doji छिपाएँ"
 
 #: src/pine_studio/debug/panel/toolbar.rs
 msgid "Hide the debugger"
@@ -10244,10 +10266,6 @@ msgstr "मोड"
 msgid "Model"
 msgstr "मॉडल"
 
-#: src/ui/settings/ai.rs
-msgid "Model names change often. Suggested: {suggestion}."
-msgstr "मॉडल के नाम अक्सर बदलते हैं। सुझाव: {suggestion}।"
-
 #: src/model/paper/format.rs
 msgid "Modified"
 msgstr "संशोधित"
@@ -11473,6 +11491,10 @@ msgstr "यहाँ निगरानी नहीं"
 #: src/ui/fundamentals/financials/overview.rs
 msgid "Not yet reported"
 msgstr "अभी रिपोर्ट नहीं"
+
+#: src/ui/settings/ai.rs
+msgid "Not your subscription"
+msgstr "आपकी सदस्यता नहीं"
 
 #: src/model/drawings/tool.rs
 msgid "Note"
@@ -13762,6 +13784,18 @@ msgstr "फिर कनेक्ट करें"
 msgid "Reconnect after seconds of silence"
 msgstr "इतने सेकंड की खामोशी के बाद फिर कनेक्ट करें"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Message to send now and then"
+msgstr "समय-समय पर भेजा जाने वाला संदेश"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that closes a connection that says nothing, such as {example}. Empty sends none."
+msgstr "ऐसे सर्वर के लिए जो क्लाइंट के चुप रहने पर कनेक्शन बंद कर देता है, जैसे {example}। खाली होने पर कुछ नहीं भेजा जाता।"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Seconds between those messages"
+msgstr "इन संदेशों के बीच सेकंड"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Reconnecting"
 msgstr "फिर कनेक्ट हो रहा है"
@@ -13997,6 +14031,10 @@ msgstr "हालिया सूची से हटाएँ"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Remove from Watchlist"
+msgstr "वॉचलिस्ट से हटाएँ"
+
+#: src/model/mcp/operation.rs
+msgid "Remove from a watchlist"
 msgstr "वॉचलिस्ट से हटाएँ"
 
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_picker/mod.rs
@@ -15082,8 +15120,8 @@ msgid "Saving the key…"
 msgstr "कुंजी सहेजी जा रही है…"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Say what you want from {script}. The assistant looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode."
-msgstr "बताएँ कि आपको {script} से क्या चाहिए। सहायक उसे पढ़ता और मापता है, फिर मंज़ूरी के लिए आपको एक प्लान देता है। प्लान मोड में कुछ भी संपादित नहीं होता।"
+msgid "Say what you want from {script}. Doji looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode."
+msgstr "बताएँ कि आपको {script} से क्या चाहिए। Doji उसे पढ़ता और मापता है, फिर मंज़ूरी के लिए आपको एक प्लान देता है। प्लान मोड में कुछ भी संपादित नहीं होता।"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Say where it is as a JSON Pointer, such as /meta/next."
@@ -16964,6 +17002,10 @@ msgstr "सिंक हो रहा है…"
 msgid "Syntax"
 msgstr "सिंटैक्स"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Synthetic indices"
+msgstr "सिंथेटिक इंडेक्स"
+
 #: src/ui/settings/network/mod.rs src/ui/theme/mod.rs
 msgid "System"
 msgstr "सिस्टम"
@@ -17083,8 +17125,8 @@ msgid "Tell me when orders are placed, fill, cancel or are rejected"
 msgstr "ऑर्डर लगने, फ़िल, रद्द या अस्वीकार होने पर सूचित करें"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Tell the assistant what to change in the plan"
-msgstr "सहायक को बताएँ कि प्लान में क्या बदलना है"
+msgid "Tell Doji what to change in the plan"
+msgstr "Doji को बताएँ कि प्लान में क्या बदलना है"
 
 #: src/ui/drawing/properties/templates.rs src/ui/drawing/properties/tests.rs
 msgid "Template"
@@ -17402,8 +17444,8 @@ msgid "The arrow's angle as drawn on screen."
 msgstr "स्क्रीन पर बने तीर का कोण।"
 
 #: src/pine_studio/ai/mod.rs
-msgid "The assistant stopped unexpectedly."
-msgstr "सहायक अचानक रुक गया।"
+msgid "Doji stopped unexpectedly."
+msgstr "Doji अचानक रुक गया।"
 
 #: src/model/pine/bundled/mod.rs
 msgid "The average price weighted by volume since the start of the day, with bands a multiple of the volume-weighted standard deviation away. Traders use it as the fair price of the session. It needs volume."
@@ -18114,6 +18156,10 @@ msgstr "जवाब मॉडल की लंबाई सीमा तक प
 msgid "The request stopped before it answered"
 msgstr "जवाब मिलने से पहले ही अनुरोध रुक गया"
 
+#: src/service/llm/report.rs
+msgid "The request was declined"
+msgstr "अनुरोध अस्वीकार कर दिया गया"
+
 #: src/ui/chart/settings/canvas.rs
 msgid "The room around the price range."
 msgstr "कीमत की रेंज के आसपास की जगह।"
@@ -18155,8 +18201,8 @@ msgid "The script already does this. Nothing to change."
 msgstr "स्क्रिप्ट पहले से यही करती है। बदलने को कुछ नहीं।"
 
 #: src/pine_studio/ai/host.rs
-msgid "The script changed while the assistant was writing. Ask again to base the change on the current text."
-msgstr "सहायक के लिखते समय स्क्रिप्ट बदल गई। मौजूदा टेक्स्ट के आधार पर बदलाव के लिए दोबारा पूछें।"
+msgid "The script changed while Doji was writing. Ask again to base the change on the current text."
+msgstr "Doji के लिखते समय स्क्रिप्ट बदल गई। मौजूदा टेक्स्ट के आधार पर बदलाव के लिए दोबारा पूछें।"
 
 #: src/pine_studio/profiler/mod.rs
 msgid "The script could not be profiled."
@@ -18355,8 +18401,8 @@ msgid "The underline under code the compiler warns about."
 msgstr "जिस कोड पर कंपाइलर चेतावनी देता है, उसके नीचे की रेखा।"
 
 #: src/host/mcp/confirmation.rs
-msgid "The user can undo it in the app."
-msgstr "उपयोगकर्ता ऐप में इसे पहले जैसा कर सकता है।"
+msgid "You can undo it in the app."
+msgstr "आप ऐप में इसे पहले जैसा कर सकते हैं।"
 
 #: src/ui/chart/settings/style.rs
 msgid "The value of each bar the chart follows. Scripts still read the real OHLC."
@@ -18775,8 +18821,8 @@ msgid "This script has no inputs yet."
 msgstr "इस स्क्रिप्ट में अभी कोई इनपुट नहीं।"
 
 #: src/pine_studio/ai/host.rs
-msgid "This script is too long to send to the assistant."
-msgstr "यह स्क्रिप्ट सहायक को भेजने के लिए बहुत लंबी है।"
+msgid "This script is too long to send to Doji."
+msgstr "यह स्क्रिप्ट Doji को भेजने के लिए बहुत लंबी है।"
 
 #: src/pine_studio/open_script.rs
 msgid "This script was edited after that message was written, so the line may have moved."
@@ -18797,8 +18843,8 @@ msgstr[0] "इस सीरीज़ का कोई अपडेट शेड�
 msgstr[1] "इस सीरीज़ का कोई अपडेट शेड्यूल नहीं है, इसलिए केवल पिछले {count} मिनट का मान ही अलर्ट चला सकता है। सेटिंग्स ▸ डेटा स्रोत में “नया डेटा हर … में अपेक्षित” सेट करें।"
 
 #: src/pine_studio/ai/mod.rs
-msgid "This server does not accept tools, so the assistant answered without them."
-msgstr "यह सर्वर टूल स्वीकार नहीं करता, इसलिए सहायक ने उनके बिना जवाब दिया।"
+msgid "This server does not accept tools, so Doji answered without them."
+msgstr "यह सर्वर टूल स्वीकार नहीं करता, इसलिए Doji ने उनके बिना जवाब दिया।"
 
 #: src/host/custom/mod.rs
 msgid "This setup was saved by a newer version of DegenView."
@@ -19424,6 +19470,10 @@ msgstr "हेडर या पैरामीटर का नाम, या �
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
 msgstr "खामोशी के सेकंड पूर्णांक में लिखें।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds between heartbeats as a whole number."
+msgstr "हार्टबीट के बीच के सेकंड पूर्णांक में लिखें।"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the server's name, such as db.example.com."
@@ -20126,8 +20176,8 @@ msgid "Volume: {volume}"
 msgstr "वॉल्यूम: {volume}"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Wait for the assistant to finish."
-msgstr "सहायक का काम पूरा होने तक रुकें।"
+msgid "Wait for Doji to finish."
+msgstr "Doji का काम पूरा होने तक रुकें।"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Waiting for bars"
@@ -20453,8 +20503,8 @@ msgid "When it happens"
 msgstr "ऐसा कब होता है"
 
 #: src/ui/settings/ai.rs
-msgid "When you ask the assistant for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage."
-msgstr "जब आप सहायक से कोई बदलाव माँगते हैं, तो खुली स्क्रिप्ट और आपका संदेश आपकी कुंजी के साथ {provider} को भेजे जाते हैं। बीच में DegenView का कोई सर्वर नहीं है, और उपयोग का भुगतान आप {provider} को करते हैं।"
+msgid "When you ask Doji for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage."
+msgstr "जब आप Doji से कोई बदलाव माँगते हैं, तो खुली स्क्रिप्ट और आपका संदेश आपकी कुंजी के साथ {provider} को भेजे जाते हैं। बीच में DegenView का कोई सर्वर नहीं है, और उपयोग का भुगतान आप {provider} को करते हैं।"
 
 #: src/ui/settings/snapshots.rs
 msgid "Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn one on to share; only one is used at a time."
@@ -20594,6 +20644,10 @@ msgstr "टेक्स्ट रैप करें"
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
 msgstr "स्क्रिप्ट का ड्राफ़्ट लिखें"
+
+#: src/model/mcp/operation.rs
+msgid "Create a script"
+msgstr "स्क्रिप्ट बनाएँ"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."
@@ -21324,8 +21378,8 @@ msgid "the read stopped unexpectedly"
 msgstr "पढ़ना अचानक रुक गया"
 
 #: src/pine_studio/ai/mod.rs
-msgid "the script changed while the assistant worked."
-msgstr "सहायक के काम करते समय स्क्रिप्ट बदल गई।"
+msgid "the script changed while Doji worked."
+msgstr "Doji के काम करते समय स्क्रिप्ट बदल गई।"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "the time is not in the chosen format"
@@ -22044,10 +22098,10 @@ msgstr[0] "इनमें से {count} सिंक है और दूस�
 msgstr[1] "इनमें से {count} सिंक हैं और दूसरे चार्ट से भी हट जाएँगी।"
 
 #: src/host/mcp/confirmation.rs
-msgid "{count} of them is synced and goes from other charts too. The user can undo it in the app."
-msgid_plural "{count} of them are synced and go from other charts too. The user can undo it in the app."
-msgstr[0] "इनमें से {count} सिंक की गई है और दूसरे चार्ट से भी हट जाएगी। उपयोगकर्ता ऐप में इसे पहले जैसा कर सकता है।"
-msgstr[1] "इनमें से {count} सिंक की गई हैं और दूसरे चार्ट से भी हट जाएँगी। उपयोगकर्ता ऐप में इसे पहले जैसा कर सकता है।"
+msgid "{count} of them is synced and goes from other charts too. You can undo it in the app."
+msgid_plural "{count} of them are synced and go from other charts too. You can undo it in the app."
+msgstr[0] "इनमें से {count} सिंक की गई है और दूसरे चार्ट से भी हट जाएगी। आप ऐप में इसे पहले जैसा कर सकते हैं।"
+msgstr[1] "इनमें से {count} सिंक की गई हैं और दूसरे चार्ट से भी हट जाएँगी। आप ऐप में इसे पहले जैसा कर सकते हैं।"
 
 #: src/ui/tradingview/choose/cards.rs
 msgid "{count} of {total} selected"
@@ -23551,6 +23605,18 @@ msgid "“{name}” with {count} market"
 msgid_plural "“{name}” with {count} markets"
 msgstr[0] "“{name}”, {count} मार्केट के साथ"
 msgstr[1] "“{name}”, {count} मार्केट के साथ"
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} market"
+msgid_plural "“{name}”: {count} markets"
+msgstr[0] "“{name}”: {count} मार्केट"
+msgstr[1] "“{name}”: {count} मार्केट"
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} section"
+msgid_plural "“{name}”: {count} sections"
+msgstr[0] "“{name}”: {count} सेक्शन"
+msgstr[1] "“{name}”: {count} सेक्शन"
 
 #: src/pine_studio/editor/navigation.rs
 msgid "↑↓  navigate      ↵  open      esc  close"
@@ -25648,6 +25714,10 @@ msgid "Create and edit watchlists"
 msgstr "वॉचलिस्ट बनाएँ और संपादित करें"
 
 #: src/model/mcp/mod.rs
+msgid "Create new scripts"
+msgstr "नई स्क्रिप्ट बनाएँ"
+
+#: src/model/mcp/mod.rs
 msgid "Create price alerts"
 msgstr "कीमत अलर्ट बनाएँ"
 
@@ -25962,3 +26032,480 @@ msgstr "API सीक्रेट"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 अक्षर, Bitvavo की API सेटिंग से"
+
+msgid "A series called {code} already exists. Remove it first, or use another symbol."
+msgstr "{code} नाम की शृंखला पहले से मौजूद है। पहले उसे हटाएँ या कोई दूसरा सिंबल इस्तेमाल करें।"
+
+msgid "Add dxFeed"
+msgstr "dxFeed जोड़ें"
+
+msgid "Add dxFeed…"
+msgstr "dxFeed जोड़ें…"
+
+msgid "Candle length"
+msgstr "कैंडल की अवधि"
+
+msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
+msgstr "dxFeed के बाज़ार डेटा से कैंडल। हर सिंबल {example} जैसी एक शृंखला बन जाता है, जो चार्ट, वॉचलिस्ट, स्क्रिप्ट और अलर्ट में दिखती है।"
+
+msgid "Candles from dxFeed, the public demo or your own account."
+msgstr "dxFeed से कैंडल, सार्वजनिक डेमो या आपके अपने खाते से।"
+
+msgid "Days of history"
+msgstr "इतिहास के दिन"
+
+msgid "From your dxFeed welcome letter."
+msgstr "आपके dxFeed स्वागत पत्र में दिया होता है।"
+
+msgid "Hours of the market"
+msgstr "बाज़ार के घंटे"
+
+msgid "How far back the first read goes. Empty takes the usual for the length."
+msgstr "पहली बार पढ़ना कितना पीछे तक जाए। खाली छोड़ने पर अवधि के हिसाब से सामान्य मान लिया जाता है।"
+
+msgid "My account"
+msgstr "मेरा खाता"
+
+msgid "Public demo"
+msgstr "सार्वजनिक डेमो"
+
+msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
+msgstr "अल्पविराम या स्पेस से अलग करें, जैसे dxFeed उन्हें लिखता है। जो सिंबल वह नहीं जानता, उसका कुछ नहीं दिखेगा।"
+
+msgid "Symbols"
+msgstr "सिंबल"
+
+msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
+msgstr "सार्वजनिक डेमो में अमेरिकी शेयर और ETF हैं, लगभग 15 मिनट की देरी से। इसके लिए खाते की ज़रूरत नहीं।"
+
+msgid "Token"
+msgstr "टोकन"
+
+msgid "Type at least one symbol, such as SPY."
+msgstr "कम से कम एक सिंबल लिखें, जैसे SPY।"
+
+msgid "Type the days of history as a whole number from 1 to {max}."
+msgstr "इतिहास के दिन 1 से {max} तक की पूर्ण संख्या में लिखें।"
+
+msgid "Type the token for your dxFeed account."
+msgstr "अपने dxFeed खाते का टोकन लिखें।"
+
+msgid "US stocks"
+msgstr "अमेरिकी शेयर"
+
+msgid "Use at most {count} symbols in one source."
+msgstr "एक स्रोत में अधिकतम {count} सिंबल रखें।"
+
+msgid "WebSocket address"
+msgstr "WebSocket पता"
+
+msgid "dxFeed"
+msgstr "dxFeed"
+
+msgid "{symbol} and another symbol would be the same series."
+msgstr "{symbol} और एक दूसरा सिंबल एक ही शृंखला बन जाएँगे।"
+
+msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
+msgstr "{symbol} यहाँ dxFeed सिंबल के रूप में इस्तेमाल नहीं हो सकता: केवल अक्षर, अंक और / . : ^ - , अधिकतम 24 वर्ण।"
+
+#: src/mcp/state.rs
+msgid "Doji"
+msgstr "Doji"
+
+#: src/ui/doji/
+msgid "Act"
+msgstr "कार्य"
+
+#: src/ui/doji/
+msgid "Act: Doji may also draw, edit scripts and change your charts. Deleting anything asks you first."
+msgstr "कार्य: Doji ड्रॉ भी कर सकता है, स्क्रिप्ट संपादित कर सकता है और आपके चार्ट बदल सकता है। कुछ भी हटाने से पहले वह आपसे पूछता है।"
+
+#: src/ui/doji/
+msgid "Add your {provider} API key in Settings ▸ AI."
+msgstr "सेटिंग्स ▸ AI में अपनी {provider} API कुंजी जोड़ें।"
+
+#: src/ui/doji/
+msgid "Alert me when this market closes above its 50-bar average"
+msgstr "जब यह बाज़ार अपने 50-बार औसत से ऊपर बंद हो तो मुझे अलर्ट करें"
+
+#: src/ui/doji/
+msgid "Ask Doji ({shortcut})"
+msgstr "Doji से पूछें ({shortcut})"
+
+#: src/ui/doji/
+msgid "Ask about any chart you have open. Nothing is changed in Ask mode."
+msgstr "अपने खुले किसी भी चार्ट के बारे में पूछें। पूछें मोड में कुछ नहीं बदलता।"
+
+#: src/ui/doji/
+msgid "Ask about your charts"
+msgstr "अपने चार्ट के बारे में पूछें"
+
+#: src/ui/doji/
+msgid "Ask for analysis, drawings and Pine scripts. Deleting anything asks you first."
+msgstr "विश्लेषण, ड्रॉइंग और Pine स्क्रिप्ट माँगें। कुछ भी हटाने से पहले आपसे पूछा जाता है।"
+
+#: src/ui/doji/
+msgid "Ask for something to be done"
+msgstr "कुछ करने को कहें"
+
+#: src/ui/doji/
+msgid "Ask: Doji looks at your markets and answers. Nothing is changed."
+msgstr "पूछें: Doji आपके बाज़ार देखता है और जवाब देता है। कुछ नहीं बदलता।"
+
+#: src/ui/doji/
+msgid "Back to the chat"
+msgstr "चैट पर वापस"
+
+#: src/ui/doji/
+msgid "Before you ask"
+msgstr "पूछने से पहले"
+
+#: src/ui/doji/
+msgid "Chats"
+msgstr "चैट"
+
+#: src/ui/doji/
+msgid "Choose a model in Settings ▸ AI."
+msgstr "सेटिंग्स ▸ AI में कोई मॉडल चुनें।"
+
+#: src/ui/doji/
+msgid "Close Doji"
+msgstr "Doji बंद करें"
+
+#: src/ui/doji/
+msgid "Compare the trend on all my open charts"
+msgstr "मेरे सभी खुले चार्ट पर ट्रेंड की तुलना करें"
+
+#: src/ui/doji/
+msgid "Delete all chats"
+msgstr "सभी चैट हटाएँ"
+
+#: src/ui/doji/
+msgid "Delete this chat"
+msgstr "यह चैट हटाएँ"
+
+#: src/ui/doji/
+msgid "Doji kept repeating the same call and was stopped."
+msgstr "Doji वही कॉल बार-बार दोहराता रहा, इसलिए उसे रोक दिया गया।"
+
+#: src/ui/doji/
+msgid "Doji took 40 steps and paused. Send a message to let it go on."
+msgstr "Doji ने 40 चरण पूरे किए और रुक गया। आगे बढ़ाने के लिए संदेश भेजें।"
+
+#: src/ui/doji/
+msgid "Draw support and resistance on the focused chart"
+msgstr "फ़ोकस वाले चार्ट पर सपोर्ट और रेज़िस्टेंस बनाएँ"
+
+#: src/ui/doji/
+msgid "Earlier chats"
+msgstr "पिछली चैट"
+
+#: src/ui/doji/
+msgid "Enter your server's address in Settings ▸ AI."
+msgstr "सेटिंग्स ▸ AI में अपने सर्वर का पता दर्ज करें।"
+
+#: src/ui/doji/
+msgid "Explain the Pine script on this chart"
+msgstr "इस चार्ट की Pine स्क्रिप्ट समझाएँ"
+
+#: src/ui/doji/
+msgid "Got it"
+msgstr "समझ गया"
+
+#: src/ui/doji/
+msgid "Hide Doji ({shortcut})"
+msgstr "Doji छिपाएँ ({shortcut})"
+
+#: src/ui/doji/
+msgid "New chat"
+msgstr "नई चैट"
+
+#: src/ui/doji/
+msgid "No saved chats yet."
+msgstr "अभी कोई सहेजी हुई चैट नहीं है।"
+
+#: src/ui/doji/
+msgid "The answer was cut off at the model's limit."
+msgstr "उत्तर मॉडल की सीमा पर कट गया।"
+
+#: src/ui/doji/
+msgid "What is on my charts right now?"
+msgstr "मेरे चार्ट पर अभी क्या है?"
+
+#: src/ui/doji/
+msgid "Write a Pine indicator that marks RSI divergences and add it to this chart"
+msgstr "RSI डाइवर्जेंस को चिह्नित करने वाला Pine इंडिकेटर लिखें और उसे इस चार्ट में जोड़ें"
+
+#: src/ui/doji/
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to the AI provider you chose in Settings ▸ AI. {stored}"
+msgstr "आपके संदेश और जवाब देने के लिए Doji जो पढ़ता है (कीमतें, ड्रॉइंग, स्क्रिप्ट और चार्ट की तस्वीरें) उस AI प्रदाता को भेजे जाते हैं जिसे आपने सेटिंग्स ▸ AI में चुना है। {stored}"
+
+#: src/ui/doji/transcript.rs
+msgid "{count} picture"
+msgid_plural "{count} pictures"
+msgstr[0] "{count} तस्वीर"
+msgstr[1] "{count} तस्वीरें"
+
+#: src/ui/doji/
+msgid "Claude Code"
+msgstr "Claude Code"
+
+#: src/ui/doji/
+msgid "Sonnet"
+msgstr "Sonnet"
+
+#: src/ui/doji/
+msgid "Opus"
+msgstr "Opus"
+
+#: src/ui/doji/
+msgid "Haiku"
+msgstr "Haiku"
+
+#: src/ui/doji/
+msgid "Default model"
+msgstr "डिफ़ॉल्ट मॉडल"
+
+#: src/ui/doji/
+msgid "Where Doji's answers come from"
+msgstr "Doji के उत्तर कहाँ से आते हैं"
+
+#: src/ui/doji/
+msgid "Looking for Claude Code…"
+msgstr "Claude Code खोजा जा रहा है…"
+
+#: src/ui/doji/
+msgid "Claude Code cannot be used from this build."
+msgstr "इस बिल्ड से Claude Code का उपयोग नहीं किया जा सकता।"
+
+#: src/ui/doji/
+msgid "Claude Code was not found on this computer."
+msgstr "इस कंप्यूटर पर Claude Code नहीं मिला।"
+
+#: src/ui/doji/
+msgid "Sign in to Claude Code: run `claude auth login`."
+msgstr "Claude Code में साइन इन करें: `claude auth login` चलाएँ।"
+
+#: src/ui/doji/
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
+msgstr "आपके संदेश और उनका उत्तर देने के लिए Doji जो पढ़ता है (कीमतें, ड्रॉइंग, स्क्रिप्ट और चार्ट चित्र), इस कंप्यूटर के Claude Code द्वारा आपके अपने Claude साइन-इन से Anthropic को भेजे जाते हैं; Doji उसे कभी न देखता है न रखता है। सब्सक्रिप्शन का उपयोग किसलिए हो सकता है, यह Anthropic तय करता है: संदेह हो तो इसके बजाय API कुंजी का उपयोग करें।"
+
+#: src/ui/doji/transcript.rs
+msgid "Asked"
+msgstr "अनुरोध"
+
+#: src/ui/doji/transcript.rs
+msgid "Answered"
+msgstr "उत्तर"
+
+#: src/ui/doji/transcript.rs
+msgid "Used {count} tool"
+msgid_plural "Used {count} tools"
+msgstr[0] "{count} टूल उपयोग किया"
+msgstr[1] "{count} टूल उपयोग किए"
+
+#: src/ui/doji/body.rs
+msgid "Open Doji"
+msgstr "Doji खोलें"
+
+#: src/ui/doji/body.rs
+msgid "Shrink to a ball"
+msgstr "गेंद में छोटा करें"
+
+#: src/ui/doji/body.rs
+msgid "Where Doji sits"
+msgstr "Doji कहाँ रहे"
+
+#: src/ui/doji/body.rs
+msgid "Floating window"
+msgstr "तैरती विंडो"
+
+#: src/ui/doji/body.rs
+msgid "Sidebar"
+msgstr "साइडबार"
+
+#: src/ui/doji/body.rs
+msgid "Separate window"
+msgstr "अलग विंडो"
+
+#: src/ui/settings/ai.rs
+msgid "Permissions"
+msgstr "अनुमतियाँ"
+
+#: src/ui/settings/ai.rs
+msgid "Ask before changing things"
+msgstr "बदलाव से पहले पूछें"
+
+#: src/ui/settings/ai.rs
+msgid "Doji asks first before it deletes charts, drawings, alerts or watchlists, or saves over a script. Turn this off to always allow them."
+msgstr "चार्ट, ड्रॉइंग, अलर्ट या वॉचलिस्ट हटाने, या किसी स्क्रिप्ट को ओवरराइट करने से पहले Doji पूछता है। हमेशा अनुमति देने के लिए इसे बंद करें।"
+
+#: src/ui/settings/ai.rs
+msgid "Doji now acts without asking"
+msgstr "Doji अब बिना पूछे काम करता है"
+
+#: src/ui/settings/ai.rs
+msgid "A script, a web page or a news item it reads could steer it. Keep this off unless you trust what it reads."
+msgstr "वह जो स्क्रिप्ट, वेब पेज या समाचार पढ़ता है, वह उसे भटका सकता है। जब तक आप उसके पढ़े पर भरोसा न करें, इसे बंद रखें।"
+
+#: src/ui/settings/ai.rs
+msgid "Hi, I'm Doji"
+msgstr "नमस्ते, मैं Doji हूँ"
+
+#: src/ui/settings/ai.rs
+msgid "Latest message"
+msgstr "नवीनतम संदेश"
+
+#: src/ui/doji/transcript.rs
+msgid "{size} KB"
+msgstr "{size} KB"
+
+#: src/ui/doji/composer.rs
+msgid "{name} is not a text file, so Doji cannot read it."
+msgstr "{name} टेक्स्ट फ़ाइल नहीं है, इसलिए Doji इसे पढ़ नहीं सकता।"
+
+#: src/ui/doji/composer.rs
+msgid "{name} is {size} KB. Doji reads files up to {limit} KB."
+msgstr "{name} {size} KB की है। Doji {limit} KB तक की फ़ाइलें पढ़ता है।"
+
+#: src/ui/doji/composer.rs
+msgid "{name} is empty."
+msgstr "{name} खाली है।"
+
+#: src/ui/doji/composer.rs
+msgid "A message takes up to {count} files."
+msgstr "एक संदेश में अधिकतम {count} फ़ाइलें जा सकती हैं।"
+
+#: src/ui/doji/composer.rs
+msgid "Those files are too large together. The limit is {limit} KB."
+msgstr "ये फ़ाइलें मिलाकर बहुत बड़ी हैं। सीमा {limit} KB है।"
+
+#: src/ui/doji/composer.rs
+msgid "Remove file"
+msgstr "फ़ाइल हटाएँ"
+
+#: src/ui/doji/composer.rs
+msgid "Attach a file"
+msgstr "फ़ाइल जोड़ें"
+
+#: src/ui/doji/composer.rs
+msgid "Attach a text file. Its contents are sent to the model."
+msgstr "टेक्स्ट फ़ाइल जोड़ें। उसकी सामग्री मॉडल को भेजी जाती है।"
+
+#: src/ui/doji/engine.rs
+msgid "Answers from"
+msgstr "उत्तर किससे"
+
+#: src/ui/doji/transcript.rs
+msgid "Draw the trades from my CSV file on this chart"
+msgstr "मेरी CSV फ़ाइल के ट्रेड इस चार्ट पर बनाओ"
+
+#: src/ui/settings/window.rs
+msgid "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
+msgstr "Doji के पीछे की AI चुनें, अपनी Claude सदस्यता या अपनी कुंजी के साथ, और यह कि वह अपने आप क्या कर सकता है।"
+
+#: src/ui/settings/ai.rs
+msgid "Claude subscription"
+msgstr "Claude सदस्यता"
+
+#: src/ui/settings/ai.rs
+msgid "Use my Claude subscription"
+msgstr "मेरी Claude सदस्यता का उपयोग करें"
+
+#: src/ui/settings/ai.rs
+msgid "Not signed in"
+msgstr "साइन इन नहीं है"
+
+#: src/ui/settings/ai.rs
+msgid "Not installed"
+msgstr "इंस्टॉल नहीं है"
+
+#: src/ui/settings/ai.rs
+msgid "Needs an update"
+msgstr "अपडेट ज़रूरी है"
+
+#: src/ui/settings/ai.rs
+msgid "Not available"
+msgstr "उपलब्ध नहीं"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code {version} is installed and signed in ({path})."
+msgstr "Claude Code {version} इंस्टॉल है और साइन इन है ({path})।"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code is installed but not signed in. Run `claude auth login` in Terminal, then check again."
+msgstr "Claude Code इंस्टॉल है पर साइन इन नहीं है। Terminal में `claude auth login` चलाएँ, फिर दोबारा जाँचें।"
+
+#: src/ui/doji/transcript.rs
+msgid "Claude Code is not set to use your Claude subscription."
+msgstr "Claude Code आपकी Claude सदस्यता इस्तेमाल करने के लिए सेट नहीं है।"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."
+msgstr "Claude Code नहीं मिला। इसे इंस्टॉल करें, `claude auth login` चलाएँ, फिर दोबारा जाँचें।"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code {version} is too old. Run `claude update`, then check again."
+msgstr "Claude Code {version} बहुत पुराना है। `claude update` चलाएँ, फिर दोबारा जाँचें।"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code cannot be run here."
+msgstr "Claude Code यहाँ नहीं चल सकता।"
+
+#: src/ui/settings/ai.rs
+msgid "The check stopped unexpectedly."
+msgstr "जाँच अचानक रुक गई।"
+
+#: src/ui/settings/ai.rs
+msgid "Check Claude Code"
+msgstr "Claude Code जाँचें"
+
+#: src/ui/settings/ai.rs
+msgid "Get Claude Code"
+msgstr "Claude Code पाएँ"
+
+#: src/ui/settings/ai.rs
+msgid "Answer through Claude Code on this computer, signed in to your Claude Pro or Max plan. No API key needed."
+msgstr "इस कंप्यूटर पर Claude Code के ज़रिए जवाब पाएँ, जो आपके Claude Pro या Max प्लान से साइन इन है। API कुंजी की ज़रूरत नहीं।"
+
+#: src/ui/settings/ai.rs
+msgid "Your messages, your scripts and what Doji reads go to Anthropic through Claude Code, under your own subscription."
+msgstr "आपके संदेश, आपकी स्क्रिप्ट और Doji जो पढ़ता है, वह Claude Code के ज़रिए आपकी अपनी सदस्यता के तहत Anthropic को जाता है।"
+
+#: src/ui/settings/ai.rs
+msgid "Not needed while Doji uses your Claude subscription."
+msgstr "जब तक Doji आपकी Claude सदस्यता का उपयोग करता है, इनकी ज़रूरत नहीं।"
+
+#: src/pine_studio/ai/panel.rs
+msgid "The script is sent to Anthropic through Claude Code."
+msgstr "स्क्रिप्ट Claude Code के ज़रिए Anthropic को भेजी जाती है।"
+
+#: src/ui/doji/transcript.rs
+msgid "Update Claude Code to use it here."
+msgstr "इसे यहाँ उपयोग करने के लिए Claude Code अपडेट करें।"
+
+#: src/ui/settings/ai.rs
+msgid "Choose a model"
+msgstr "मॉडल चुनें"
+
+#: src/ui/settings/ai.rs
+msgid "Refresh"
+msgstr "रीफ़्रेश करें"
+
+#: src/ui/settings/ai.rs
+msgid "Enter the server's base URL above to see its models."
+msgstr "सर्वर के मॉडल देखने के लिए ऊपर उसका बेस URL दर्ज करें।"
+
+#: src/ui/settings/ai.rs
+msgid "Enter your API key above to see the models you can use."
+msgstr "आप कौन-से मॉडल इस्तेमाल कर सकते हैं, यह देखने के लिए ऊपर अपनी API कुंजी दर्ज करें।"
+
+#: src/ui/settings/ai.rs
+msgid "{count} model available."
+msgid_plural "{count} models available."
+msgstr[0] "{count} मॉडल उपलब्ध।"
+msgstr[1] "{count} मॉडल उपलब्ध।"
+
+#: src/ui/doji/engine.rs
+msgid "Change model in Settings…"
+msgstr "सेटिंग्स में मॉडल बदलें…"

@@ -9,10 +9,7 @@
 //! ([`SessionMode`]) takes all of its bars from SIP, which has the exchanges' night too. The
 //! off-exchange night (Blue Ocean) is a feed of its own, which the 24 hour session adds.
 
-use crate::market::moex_hours;
 use crate::market::session::SessionMode;
-use crate::market::vietnam_hours;
-use crate::market::yahoo_listing;
 use crate::{DataSource, Timeframe};
 use std::time::Duration;
 
@@ -104,19 +101,9 @@ impl DataSource {
             return held.bars_are_settled(&name, shown, now_ms);
         }
         let grid = self.session_grid(symbol, shown);
-        if self == Self::Yahoo && yahoo_listing::keeps_hours(symbol) {
-            // A European fund or a Saudi share: the exchange's hours, not New York's.
-            return !(yahoo_listing::is_open(symbol, now_ms)
-                || yahoo_listing::is_open(symbol, now_ms - SETTLING_MS));
-        }
-        if self == Self::Vci {
-            // Vietnam's exchanges: their own hours, not New York's.
-            return !(vietnam_hours::is_open(now_ms)
-                || vietnam_hours::is_open(now_ms - SETTLING_MS));
-        }
-        if self == Self::Moex {
-            // The Moscow Exchange: its own hours, evenings and weekends included.
-            return !(moex_hours::is_open(now_ms) || moex_hours::is_open(now_ms - SETTLING_MS));
+        // An exchange with hours of its own keeps those, not New York's.
+        if let Some(schedule) = self.schedule(symbol) {
+            return !(schedule.is_open(now_ms) || schedule.is_open(now_ms - SETTLING_MS));
         }
         if !grid.is_us_session() {
             return false;
@@ -158,22 +145,25 @@ impl DataSource {
 
     /// Whether a watchlist polls this source's quotes although its socket carries its prices:
     /// Tiingo's poll is what downloads the history it keeps, biquote's socket says neither
-    /// whether a market is open nor what its day's change is measured from, Bitstamp's and
-    /// KuCoin's carry the last price alone, and Alpaca's trades say nothing of the previous close,
+    /// whether a market is open nor what its day's change is measured from, Bitstamp's,
+    /// Deriv's and KuCoin's carry the last price alone, and Alpaca's trades say nothing of the previous close,
     /// the volume or the extended hours' price.
     pub fn polls_beside_its_stream(self) -> bool {
         self.answers_from_kept_prices()
             || matches!(
                 self,
-                Self::Biquote | Self::Bitstamp | Self::KuCoin | Self::Alpaca
+                Self::Biquote | Self::Bitstamp | Self::Deriv | Self::KuCoin | Self::Alpaca
             )
     }
 
     /// Whether a tick of this source's socket is the last trade's price and nothing else: the
     /// day's figures beside it are the last poll's. True of the crypto exchanges whose sockets
-    /// send prices, and of Alpaca's trades.
+    /// send prices, of Deriv's ticks and of Alpaca's trades.
     pub fn ticks_are_bare_trades(self) -> bool {
-        matches!(self, Self::Bitstamp | Self::KuCoin | Self::Alpaca)
+        matches!(
+            self,
+            Self::Bitstamp | Self::Deriv | Self::KuCoin | Self::Alpaca
+        )
     }
 
     /// Whether a tick of this source's socket does not say whether its market is open, so only
@@ -434,12 +424,15 @@ mod tests {
             );
             assert_eq!(
                 source.polls_beside_its_stream(),
-                matches!(source, Tiingo | Biquote | Bitstamp | KuCoin | Alpaca),
+                matches!(
+                    source,
+                    Tiingo | Biquote | Bitstamp | Deriv | KuCoin | Alpaca
+                ),
                 "{source:?}"
             );
             assert_eq!(
                 source.ticks_are_bare_trades(),
-                matches!(source, Bitstamp | KuCoin | Alpaca),
+                matches!(source, Bitstamp | Deriv | KuCoin | Alpaca),
                 "{source:?}"
             );
         }

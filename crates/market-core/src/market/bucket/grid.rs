@@ -144,14 +144,33 @@ impl Grid {
         (day, forex::day_open_ms(day) + after)
     }
 
-    /// How long a market of the forex trading day trades in a week: five sessions.
+    /// On how many days of a week a market on this grid trades.
+    pub fn open_days(self) -> i64 {
+        match self {
+            Self::Utc | Self::Zoned(_) => 7,
+            _ => 5,
+        }
+    }
+
+    /// How long a market on this grid trades in a week of whole sessions: five of them, or all
+    /// of every day on a grid that never shuts.
     pub fn open_week_ms(self) -> i64 {
-        let session: i64 = self
-            .session_windows()
-            .iter()
-            .map(|(from, to)| to - from)
-            .sum();
-        5 * session
+        let day = if self.is_forex_day() {
+            self.session_windows()
+                .iter()
+                .map(|(from, to)| to - from)
+                .sum()
+        } else if self.is_us_session() {
+            let close = match self {
+                Self::CboeFull => session::CLOSE_MS + session::CBOE_LATE_MS,
+                Self::UsExtended | Self::Us24h | Self::Us23h => session::NIGHT_MS,
+                _ => session::CLOSE_MS,
+            };
+            close - self.open_offset_ms()
+        } else {
+            DAY_MS
+        };
+        self.open_days() * day
     }
 
     /// Whether a market of the forex trading day trades at `t_ms`: in a window of a session that
@@ -238,6 +257,15 @@ impl Grid {
         trades && (self.day_open_ms(day)..self.day_close_ms(day)).contains(&t_ms)
     }
 
+    /// Whether the market trades at `t_ms` on a session grid: the session is open
+    /// ([`Self::is_open`]) on a day its exchange is not shut for a holiday, which a candle's grid
+    /// does not ask (a holiday holds no candle, so it needs no cut). What a countdown asks, since
+    /// no bar forms in a shut market. A session that opens the evening before belongs to the day it
+    /// leads into, so the evening before a holiday is shut too.
+    pub fn is_trading(self, t_ms: i64) -> bool {
+        self.is_open(t_ms) && self.exchanges().is_trading_day(self.session_day(t_ms))
+    }
+
     /// Whether a candle that opens at `t_ms`, of a day or shorter, falls on a holiday this grid
     /// leaves out. Its date is the UTC one, for a day's candle and an intraday one alike.
     fn on_holiday(self, t_ms: i64) -> bool {
@@ -303,9 +331,9 @@ impl Grid {
     }
 
     /// Where trading in the bucket that opens at `start_ms` stops: the next bucket's open, except
-    /// that a stock's day, week or month ends at the close of its last weekday, and a currency
-    /// pair's week or month at the close of its last trading day that holds prices (Friday 17:00
-    /// for a week).
+    /// that a stock's day, week or month ends at the close of its last trading day (a week with
+    /// Good Friday in it, on Thursday's), and a currency pair's week or month at the close of its
+    /// last trading day that holds prices (Friday 17:00 for a week).
     pub fn session_end_ms(self, timeframe: Timeframe, start_ms: i64) -> i64 {
         let next = self.next_bucket_start_ms(timeframe, start_ms);
         if matches!(self, Self::Utc | Self::WeekdayUtc | Self::Zoned(_)) || timeframe.is_intraday()
@@ -322,7 +350,7 @@ impl Grid {
             }
             _ => {
                 let mut day = (next - 1).div_euclid(DAY_MS);
-                while !session::is_weekday(day) {
+                while !self.exchanges().is_trading_day(day) {
                     day -= 1;
                 }
                 self.day_close_ms(day)

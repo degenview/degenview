@@ -82,6 +82,7 @@ impl PreviewMarket {
                 | DataSource::Alpaca
                 | DataSource::Yahoo
                 | DataSource::CryptoCap
+                | DataSource::Deriv
                 | DataSource::Custom
         )
     }

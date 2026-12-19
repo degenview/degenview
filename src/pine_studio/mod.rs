@@ -171,10 +171,12 @@ pub struct PineStudio {
 
 impl PineStudio {
     pub fn new(id: u64, shared: SharedStore, themes: EditorThemeHost) -> Self {
-        Self {
+        let mut studio = Self {
             themes,
             ..Self::with_script_store(id, shared, ScriptStore::default_location())
-        }
+        };
+        studio.ai.claude = Some(std::sync::Arc::new(crate::host::doji::ClaudeLink::for_app()));
+        studio
     }
 
     pub fn with_script_store(

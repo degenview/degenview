@@ -42,15 +42,32 @@ pub struct Changed {
 impl Changed {
     /// Makes the app's charts and its reading of sources follow the change.
     pub fn activate(self) -> Result<(), CatalogError> {
+        // Those are the process's. Under test one process runs every test, each with a store of
+        // its own, so taking one's catalogue into use would take away the series another test is
+        // reading, and start reading its sources. A test adds what it reads with `add_for_test`.
+        if cfg!(test) {
+            return Ok(());
+        }
         let _no_writes = super::push_writes()
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         // First, so that nothing is still writing a series about to be cleared.
-        match &self.saved {
-            Some(saved) => super::supervisor().apply_saved(saved, &self.sources, &self.series),
-            None => super::supervisor().apply(&self.sources, &self.series),
+        #[cfg(not(test))]
+        {
+            match &self.saved {
+                Some(saved) => super::supervisor().apply_saved(saved, &self.sources, &self.series),
+                None => super::supervisor().apply(&self.sources, &self.series),
+            }
+            super::set_definitions(self.series);
         }
-        super::set_definitions(self.series);
+        // The supervisor and the list of series are one for the process, while every test has a
+        // store of its own: replacing them would take away the other tests' series. A test adds
+        // its series and takes away those it dropped, and nothing is connected.
+        #[cfg(test)]
+        {
+            let _ = (&self.saved, &self.sources);
+            super::change_for_test(self.series, &self.dropped);
+        }
         if !self.dropped.is_empty() {
             let observations = super::library().observations()?;
             for code in &self.dropped {

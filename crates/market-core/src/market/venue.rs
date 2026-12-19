@@ -183,6 +183,9 @@ mod tests {
             ("TSX:", ""),
             ("TADAWUL:2222", "2222.SR"),
             ("tadawul: 1120.SR", "1120.SR"),
+            ("BVC:ECOPETROL", "ECOPETROL.CL"),
+            (" bvc : ECOPETROL.CL ", "ECOPETROL.CL"),
+            ("bvc:ecopetrol.cl", "ecopetrol.CL"),
         ] {
             let query = parse(text).expect(text);
             assert_eq!(query.source, Some(DataSource::Yahoo), "{text}");
@@ -216,6 +219,7 @@ mod tests {
             ("MEXC", DataSource::Mexc),
             ("MOEX", DataSource::Moex),
             ("BITSTAMP", DataSource::Bitstamp),
+            ("DERIV", DataSource::Deriv),
             ("HYPERLIQUID", DataSource::Hyperliquid),
             ("COINGECKO", DataSource::CoinGecko),
             ("DEXSCREENER", DataSource::DexScreener),

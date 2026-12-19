@@ -7,12 +7,9 @@ use crate::model::PriceFormat;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::custom;
-use degenview_market_core::market::moex_hours;
 use degenview_market_core::market::quote::{ExtendedQuote, OwnReading, SourceQuote, VolumeKind};
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::market::session::forex;
-use degenview_market_core::market::vietnam_hours;
-use degenview_market_core::market::yahoo_listing;
 
 /// Text for a value the provider did not supply.
 pub const MISSING: &str = "–";
@@ -43,6 +40,7 @@ impl ChangeBasis {
             | DataSource::DexScreener
             | DataSource::Oanda
             | DataSource::Tiingo
+            | DataSource::Deriv
             | DataSource::CryptoCap => Self::Rolling24h,
             // Its price is the newest day's close against the one before it.
             DataSource::Alpaca
@@ -298,6 +296,8 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         // A request for every leg.
         | DataSource::Formula => 10,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 30,
+        // Every market is a request of its own, out of 220 a minute; its socket brings the price.
+        DataSource::Deriv => 30,
         // Its readings come every five minutes and are kept for one.
         DataSource::CryptoCap => 60,
         DataSource::CoinMarketCap => 0,
@@ -348,8 +348,9 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Vci
         | DataSource::Moex => 45,
         DataSource::DexScreener | DataSource::Hyperliquid | DataSource::Formula => 60,
-        // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet.
-        DataSource::Coinbase => 90,
+        // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet, and
+        // Deriv is polled that often.
+        DataSource::Coinbase | DataSource::Deriv => 90,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 120,
         DataSource::CryptoCap => CRYPTO_CAP_PRICE_AGE_SECS,
         DataSource::CoinMarketCap => 0,
@@ -427,23 +428,14 @@ pub fn evaluate_freshness(
     // A currency market rests over the weekend, and a future also in the hours its exchange keeps
     // between sessions.
     let shut = match source.contract(symbol) {
-        Some(_) => !source.trades_at(symbol, market_ms),
+        Some(_) => !source.trades_at(symbol, SessionMode::Regular, market_ms),
         None => kept && !forex::is_open(now_ms),
     };
-    // A European ETF or a Saudi share trades on its own exchange's hours.
-    let exchange_shut = source == DataSource::Yahoo
-        && yahoo_listing::keeps_hours(symbol)
-        && !yahoo_listing::is_open(symbol, market_ms);
-    // Vietnam's exchanges keep their own hours, with a lunch break.
-    let vietnam_shut = source == DataSource::Vci && !vietnam_hours::is_open(now_ms);
-    // The Moscow Exchange's shares trade mornings, days, evenings and weekends, on its own hours.
-    let moscow_shut = source == DataSource::Moex && !moex_hours::is_open(now_ms);
-    if (grid.is_us_session() && !grid.is_open(market_ms))
-        || shut
-        || exchange_shut
-        || vietnam_shut
-        || moscow_shut
-    {
+    // An exchange with hours of its own, not New York's.
+    let exchange_shut = source
+        .schedule(symbol)
+        .is_some_and(|schedule| !schedule.is_open(market_ms));
+    if (grid.is_us_session() && !grid.is_open(market_ms)) || shut || exchange_shut {
         return Freshness::MarketClosed;
     }
     Freshness::Live
@@ -790,7 +782,6 @@ mod tests {
             received_at_ms: judged_at,
             maximum_age_secs: limit as f64,
             fingerprint: String::new(),
-            candle: None,
             own: Vec::new(),
         };
         assert!(market(9 * 60).is_fresh());
@@ -972,6 +963,25 @@ mod tests {
         let night = evaluate_freshness(vci, at(21), at(21));
         assert_eq!(night, Freshness::MarketClosed);
         assert!(night.is_current(), "a closed price is current");
+    }
+
+    /// Moscow's free prices are a quarter hour old, so what they show trails the clock: the
+    /// session's first prices arrive at 07:05 on the Moscow clock, its last at 00:05.
+    #[test]
+    fn a_moscow_share_is_open_or_shut_by_the_time_its_late_prices_are_from() {
+        // Monday 2026-12-14 at `hour:minute` on the Moscow clock.
+        let at = |hour: i64, minute: i64| {
+            1_797_206_400_000 - 3 * 3_600_000 + hour * 3_600_000 + minute * 60_000
+        };
+        let sber = ("SBER", DataSource::Moex);
+        for (now, freshness) in [
+            (at(7, 4), Freshness::MarketClosed),
+            (at(7, 5), Freshness::Live),
+            (at(24, 4), Freshness::Live),
+            (at(24, 5), Freshness::MarketClosed),
+        ] {
+            assert_eq!(evaluate_freshness(sber, now, now), freshness, "{now}");
+        }
     }
 
     #[test]

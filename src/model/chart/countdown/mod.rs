@@ -33,10 +33,10 @@ const CLOSE_TOLERANCE_MS: i64 = SECOND_MS;
 /// Whether a chart of `chart_type` on `source` has bars that close on a clock. A price-based type
 /// (Renko, Kagi, Line Break, Point & Figure, Range) closes a bar when the price has moved, which
 /// no countdown can promise. Heikin Ashi has one bar per source candle and counts down with it.
-/// A source whose candles are not cut on the UTC grid, or are not real-time bars, has no
-/// countdown either (see [`DataSource::counts_down_bars_of`]). A source that publishes no hours
-/// counts down only while it answers that the market is trading
-/// ([`DataSource::counts_down_only_while_said_open`]).
+/// A source whose candles are not cut on a clock known here (the UTC day, the forex day, the hours
+/// of a future or of a US or Toronto stock), or are not real-time bars, has no countdown either
+/// (see [`DataSource::counts_down_bars_of`]). A source that publishes no hours counts down only
+/// while it answers that the market is trading ([`DataSource::counts_down_only_while_said_open`]).
 pub fn eligible(chart_type: ChartType, source: DataSource, symbol: &str) -> bool {
     chart_type.is_time_based() && source.counts_down_bars_of(symbol)
 }
@@ -49,6 +49,9 @@ pub struct CountdownInput<'a> {
     pub source: DataSource,
     pub symbol: &'a str,
     pub timeframe: Timeframe,
+    /// The hours of its day the chart shows (`Chart::shown_session`): a stock's bars close within
+    /// them, and the market is shut outside them. Nothing else has hours to choose.
+    pub session: SessionMode,
     /// The newest candle of the market, which is the forming bar while the market is live.
     pub newest: Option<&'a Kline>,
     pub now_ms: i64,
@@ -83,17 +86,18 @@ impl Countdown {
             return None;
         }
         // A late market is still filling the bar it traded that long ago, so its hours and the
-        // close of its bar are read at the time its data has reached. No stock counts down, so
-        // no market that gets here has a trading session to choose.
-        let market_ms =
-            input
-                .source
-                .market_time_ms(input.symbol, SessionMode::Regular, input.now_ms);
+        // close of its bar are read at the time its data has reached.
+        let market_ms = input
+            .source
+            .market_time_ms(input.symbol, input.session, input.now_ms);
         // A market that is shut has no bar forming, whatever its last answer says.
-        if !input.source.trades_at(input.symbol, market_ms) {
+        if !input
+            .source
+            .trades_at(input.symbol, input.session, market_ms)
+        {
             return None;
         }
-        let grid = input.source.market_grid(input.symbol);
+        let grid = input.source.session_grid(input.symbol, input.session);
         let newest = input.newest?;
         // A clock set back makes the last answer look as if it came from the future: as far from
         // now as it is out, it is not to be trusted either way.
@@ -109,8 +113,15 @@ impl Countdown {
             return None;
         }
         // A bar stops trading where its market shuts, which is not always where the next bucket
-        // opens: a week ends on Friday, and a grain's hour that begins at 14:00 at 14:20.
-        let close_ms = input.source.bar_end_ms(input.symbol, opened, next_ms);
+        // opens: a week ends on Friday, a grain's hour that begins at 14:00 at 14:20, and a
+        // stock's day at the close.
+        let close_ms = input.source.bar_end_ms(
+            input.symbol,
+            input.timeframe,
+            input.session,
+            opened,
+            next_ms,
+        );
         // A bar that has just opened has just under its length left, so the text of a bar of an
         // hour never reads `01:00:00` for the instant it opens in: the form a bar passes through
         // depends on its length alone.

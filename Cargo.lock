@@ -1168,7 +1168,7 @@ checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
 name = "degenview"
-version = "0.6.0-rc.54"
+version = "0.6.0-rc.56"
 dependencies = [
  "axum",
  "block2 0.6.2",
@@ -1180,6 +1180,7 @@ dependencies = [
  "degenview-data",
  "degenview-data-core",
  "degenview-data-sqlite",
+ "degenview-doji",
  "degenview-eframe",
  "degenview-fundamentals",
  "degenview-market",
@@ -1323,6 +1324,15 @@ dependencies = [
  "degenview-market-core",
  "rusqlite",
  "serde_json",
+]
+
+[[package]]
+name = "degenview-doji"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

@@ -538,6 +538,12 @@ impl WatchlistInstrument {
                     Some(cap) => (cap.name.to_owned(), cap.symbol.to_owned(), None),
                     None => (symbol.to_owned(), symbol.to_uppercase(), None),
                 },
+                DataSource::Deriv => {
+                    let name = source
+                        .synthetic(full_symbol)
+                        .map_or_else(|| full_symbol.to_owned(), |index| index.name.to_owned());
+                    (name, full_symbol.to_owned(), None)
+                }
                 DataSource::CoinGecko => {
                     let name = full_symbol
                         .split('-')
