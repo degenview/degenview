@@ -206,6 +206,8 @@ mod tests {
             coins: Arc::new(CoinIndex::of(&[
                 ("bitcoin", "btc", "Bitcoin"),
                 ("mantle", "mnt", "Mantle"),
+                ("terra-luna", "lunc", "Terra Luna Classic"),
+                ("terra-luna-2", "luna", "Terra"),
             ])),
             listed: Arc::new(Listed::from([("PEPE".to_owned(), "Pepe".to_owned())])),
         }
@@ -252,6 +254,18 @@ mod tests {
         assert_eq!(
             names(SearchResult::new(Binance, "BTCUSDT", "BTCUSDT")),
             (some("Bitcoin"), some("Tether"))
+        );
+    }
+
+    #[test]
+    fn krakens_luna_is_luna_classic_and_not_the_new_terra() {
+        assert_eq!(
+            names(pair(DataSource::Kraken, "LUNA/USD", "LUNA", "USD")).0,
+            some("Terra Luna Classic")
+        );
+        assert_eq!(
+            names(pair(DataSource::Binance, "LUNAUSDT", "LUNA", "USDT")).0,
+            some("Terra")
         );
     }
 

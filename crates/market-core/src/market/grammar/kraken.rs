@@ -1,6 +1,6 @@
 //! Kraken writes `BASE/QUOTE` in the common tickers, never the legacy `XBT` and `XDG` its own
-//! answers use in places, and an asset it lists under a name of its own (Nano's `NANO`, `XNO`
-//! elsewhere) by that name; a bare asset is quoted in USD.
+//! answers use in places, and an asset it lists under a name of its own (Nano's `NANO`, whose
+//! ticker is `XNO`) by that name; a bare asset is quoted in USD.
 
 use super::{SymbolGrammar, joined, split_at_longest_quote};
 
@@ -11,9 +11,11 @@ const TOKENS_READING_AS_PAIRS: [&str; 6] = ["AIXBT", "APXUSD", "CMETH", "LSSOL",
 
 const LEGACY: [(&str, &str); 2] = [("XBT", "BTC"), ("XDG", "DOGE")];
 
-/// The assets Kraken lists under a name of its own: Nano is `NANO` there and `XNO` on the other
-/// venues, and Kraken does not know `XNO`.
-const OWN_NAMES: [(&str, &str); 1] = [("XNO", "NANO")];
+/// The assets Kraken lists under a name of its own, each by the ticker the coin lists know it by
+/// and the name Kraken uses; Kraken does not know that ticker. Nano (`XNO`) is `NANO` there. Terra
+/// Luna Classic (`LUNC`) kept the `LUNA` it had before the new Terra took that ticker elsewhere
+/// (checked by price on 2026-12-19).
+const OWN_NAMES: [(&str, &str); 2] = [("XNO", "NANO"), ("LUNC", "LUNA")];
 
 /// What Kraken prices pairs in besides the shared quotes (checked against its listing on
 /// 2026-12-08), without the two of [`LOOKALIKE_PAIRS`].
@@ -88,8 +90,8 @@ impl SymbolGrammar for Grammar {
         Some(format!("{}/{quote}", common_ticker(base)))
     }
 
-    /// A market of an asset Kraken lists under a name of its own wears the coin's name and artwork
-    /// as the other venues and the coin lists know it: `NANO/USD` is Nano's, `XNO`.
+    /// A market of an asset Kraken lists under a name of its own wears the name and artwork of the
+    /// coin the coin lists know by another ticker: `LUNA/USD` is Luna Classic's, `LUNC`.
     fn multiple_of(&self, id: &str) -> Option<String> {
         let base = self.base_asset(id);
         OWN_NAMES

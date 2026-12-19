@@ -97,7 +97,8 @@ pub trait SymbolGrammar: Sync {
 
     /// The asset whose name and artwork stand for a market that is not that asset itself, when
     /// the market's name says so: the coin Hyperliquid's `kPEPE` is 1,000 of, the share an option
-    /// is on. The market keeps its own name.
+    /// is on. Also the ticker the coin lists know an asset by, where the venue lists it under
+    /// another (Kraken's `LUNA` is `LUNC`). The market keeps its own name.
     fn multiple_of(&self, _id: &str) -> Option<String> {
         None
     }
