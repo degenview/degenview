@@ -307,6 +307,11 @@ fn a_long_chat_stays_at_its_end_when_a_question_is_pinned_under_it() {
 fn a_message_is_sent_with_the_button_and_answered_in_the_chat() {
     let mut f = fixture();
     *f.host.draft() = "hello doji".into();
+    // With as many files as a message takes, the button is still there to be clicked.
+    for index in 0..degenview_doji::chat::MAX_FILES {
+        let name = format!("my_trades_of_the_year_{index}.csv");
+        f.host.attach_path(&temp_file(&name, b"a\n"));
+    }
     let mut screen = Screen::new(SCREEN);
     settle(&mut screen, &mut f);
     let mut clicker = Clicker::new(SCREEN);
@@ -723,12 +728,12 @@ fn chosen_files_show_as_pills_that_can_be_taken_back_and_a_refusal_says_why() {
     let mut f = fixture();
     let mut screen = Screen::new(SCREEN);
     settle(&mut screen, &mut f);
-    let bare = composer::height(&f.host);
+    let bare = composer::height(&f.host, &f.state);
     f.host.attach_path(&temp_file("levels.csv", b"a,b\n1,2\n"));
     f.host
         .attach_path(&temp_file("picture.png", &[0x89, b'P', 0, 1]));
     assert!(
-        composer::height(&f.host) > bare,
+        composer::height(&f.host, &f.state) > bare,
         "the box grows for the row"
     );
     let output = settle(&mut screen, &mut f);
@@ -742,7 +747,7 @@ fn chosen_files_show_as_pills_that_can_be_taken_back_and_a_refusal_says_why() {
     );
     f.host.remove_attachment(0);
     assert!(f.host.attachments().is_empty());
-    assert_eq!(composer::height(&f.host), bare);
+    assert_eq!(composer::height(&f.host, &f.state), bare);
 }
 
 #[test]

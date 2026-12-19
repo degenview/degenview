@@ -52,6 +52,8 @@ pub struct State {
     focus_box: bool,
     /// The chat scrolls to its end on the next frame.
     scroll_to_end: bool,
+    /// How tall the attached files were on the last frame, in as many rows as they took.
+    files_height: f32,
 }
 
 /// What the window asks of the app.
@@ -251,7 +253,7 @@ fn chat(
     );
 
     take_drops(ui, full, host);
-    let box_height = composer::height(host);
+    let box_height = composer::height(host, state);
     let content = Rect::from_min_max(
         header.left_bottom(),
         egui::pos2(

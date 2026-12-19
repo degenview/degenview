@@ -12,5 +12,19 @@
       "zh": "Doji 的长消息（例如服务商拒绝请求的原因）现在会自动换行，不再在面板边缘被截断。",
       "zh-Hant": "Doji 的長訊息（例如服務商拒絕請求的原因）現在會自動換行，不再在面板邊緣被截斷。"
     }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "Attaching several files to a message in Doji no longer pushes the Send button out of the panel.",
+      "de": "Wenn Sie in Doji mehrere Dateien an eine Nachricht anhängen, wird die Schaltfläche zum Senden nicht mehr aus dem Bereich geschoben.",
+      "es": "Adjuntar varios archivos a un mensaje en Doji ya no empuja el botón de enviar fuera del panel.",
+      "hi": "Doji में किसी संदेश के साथ कई फ़ाइलें जोड़ने पर अब भेजने का बटन पैनल से बाहर नहीं खिसकता।",
+      "pl": "Dołączenie kilku plików do wiadomości w Doji nie wypycha już przycisku wysyłania poza panel.",
+      "ru": "Если прикрепить к сообщению в Doji несколько файлов, кнопка отправки больше не уезжает за край панели.",
+      "zh": "在 Doji 中为一条消息附加多个文件时，发送按钮不再被挤出面板。",
+      "zh-Hant": "在 Doji 中為一則訊息附加多個檔案時，傳送按鈕不再被擠出面板。"
+    }
   }
 ]

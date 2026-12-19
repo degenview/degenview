@@ -13,14 +13,19 @@ pub(super) const HEIGHT: f32 = 112.0;
 /// What a row of attached files adds, and what a line about a refused file adds.
 const FILES_ROW: f32 = 30.0;
 const ERROR_ROW: f32 = 22.0;
+/// A pill's height, the size of its cross, and what it takes besides its name: margins, hairline,
+/// icon, gaps and cross.
+const PILL_HEIGHT: f32 = 24.0;
+const CROSS: f32 = 14.0;
+const PILL_CHROME: f32 = 16.0 + 2.0 + 12.0 + 6.0 + 6.0 + CROSS;
 
 /// The room the box takes now: more while files are attached or one was refused.
-pub(super) fn height(host: &DojiHost) -> f32 {
+pub(super) fn height(host: &DojiHost, state: &State) -> f32 {
     HEIGHT
         + if host.attachments().is_empty() {
             0.0
         } else {
-            FILES_ROW
+            state.files_height.max(FILES_ROW)
         }
         + if host.attach_error().is_some() {
             ERROR_ROW
@@ -56,44 +61,64 @@ fn attachments(ui: &mut Ui, host: &mut DojiHost) {
     let mut remove = None;
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
+        let row = ui.available_width();
         for (index, file) in host.attachments().iter().enumerate() {
             let label = format!(
                 "{} \u{00B7} {}",
                 file.name,
                 super::transcript::size_label(file.text.len())
             );
-            egui::Frame::new()
-                .fill(theme::ink(7))
-                .stroke(egui::Stroke::new(1.0, kit::hairline()))
-                .corner_radius(8.0)
-                .inner_margin(Margin::symmetric(8, 3))
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 6.0;
-                        icons::inline(ui, Icon::DocText, 12.0, theme::text_secondary());
-                        ui.add(
-                            egui::Label::new(kit::text(
-                                label,
-                                kit::size::SUBHEADLINE,
-                                kit::REGULAR,
-                                theme::text_secondary(),
-                            ))
-                            .truncate()
-                            .selectable(false),
-                        );
-                        if icons::button(
-                            ui,
-                            Icon::Xmark,
-                            14.0,
-                            theme::text_tertiary(),
-                            tr!("Remove file"),
-                        )
-                        .clicked()
-                        {
-                            remove = Some(index);
-                        }
-                    });
-                });
+            // A frame's width is not known when it starts, so the row cannot be broken for it:
+            // the pill's is measured and asked for, and it moves down when it does not fit.
+            let name = kit::galley(
+                ui,
+                &label,
+                kit::size::SUBHEADLINE,
+                kit::REGULAR,
+                theme::text_secondary(),
+                f32::INFINITY,
+            );
+            let width = (name.size().x.ceil() + PILL_CHROME).min(row);
+            ui.allocate_ui_with_layout(
+                vec2(width, PILL_HEIGHT),
+                Layout::left_to_right(Align::Center),
+                |ui| {
+                    egui::Frame::new()
+                        .fill(theme::ink(7))
+                        .stroke(egui::Stroke::new(1.0, kit::hairline()))
+                        .corner_radius(8.0)
+                        .inner_margin(Margin::symmetric(8, 3))
+                        .show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            icons::inline(ui, Icon::DocText, 12.0, theme::text_secondary());
+                            // A name longer than the box is cut short of the cross.
+                            ui.scope(|ui| {
+                                ui.set_max_width((ui.available_width() - CROSS - 6.0).max(0.0));
+                                ui.add(
+                                    egui::Label::new(kit::text(
+                                        label,
+                                        kit::size::SUBHEADLINE,
+                                        kit::REGULAR,
+                                        theme::text_secondary(),
+                                    ))
+                                    .truncate()
+                                    .selectable(false),
+                                );
+                            });
+                            if icons::button(
+                                ui,
+                                Icon::Xmark,
+                                CROSS,
+                                theme::text_tertiary(),
+                                tr!("Remove file"),
+                            )
+                            .clicked()
+                            {
+                                remove = Some(index);
+                            }
+                        });
+                },
+            );
         }
     });
     if let Some(index) = remove {
@@ -156,8 +181,15 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State, output: 
                 Mode::Act => tr!("Ask for something to be done"),
             };
             if !host.attachments().is_empty() {
+                let top = ui.cursor().top();
                 attachments(ui, host);
                 ui.add_space(2.0);
+                let taken = ui.cursor().top() - top;
+                if (taken - state.files_height).abs() > 0.5 {
+                    // The room for them is reserved before they are drawn: once more.
+                    state.files_height = taken;
+                    ui.ctx().request_repaint();
+                }
             }
             if let Some(error) = host.attach_error() {
                 ui.add(
