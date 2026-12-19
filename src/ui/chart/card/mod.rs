@@ -140,8 +140,8 @@ pub struct CrosshairInfo {
     /// Where the pointer is on the owner's plot, as a share of its width; the column stands in
     /// the middle of the slot under it. Only the owner reads it: another chart's plot has other bars under that share.
     pub x_fraction: f64,
-    /// The period of the bar under the pointer, when the owner's slots are time. A price-based
-    /// chart's are not, and then no other chart has a column to draw.
+    /// The period of the bar under the pointer (see `ChartCard::shared_period`), by which every
+    /// other chart places its column.
     pub time: Option<BarPeriod>,
     /// What the pointer is level with: a price, which every chart draws on its own scale, or a
     /// value in the pane of the script instance `id`, which only the chart the pointer is over

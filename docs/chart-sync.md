@@ -28,7 +28,8 @@ DegenView-specific:
 
 - Position and zoom are **two** switches, not one "date range" switch (the brief's request).
 - Different timeframes and different widths are first-class (see below).
-- Charts with price-based types opt out, and the menu says which.
+- Charts with price-based types opt out of position and zoom, and the menu says which. They share
+  the crosshair's time all the same.
 
 ## Symbol
 
@@ -187,8 +188,7 @@ under it (`TimeAxis::bar_period`), and every other chart marks, in the middle of
 bar for that period (`TimeAxis::slot_of`). The horizontal line is shared by **price**: every chart
 of the tab draws the pointer's price on its own scale, in its own format and orientation, with its
 tag, when that price is on its plot; a different market's price usually falls outside it. It needs
-no column, so it is there too on a price-based chart, on one scrolled away from that time, and on
-every chart while the pointer is on a price-based one.
+no column, so it is there too on a chart scrolled away from that time.
 A value read in a script pane (`HoverLevel::Pane`) belongs to that pane and is drawn only on the
 chart the pointer is over.
 
@@ -215,9 +215,22 @@ These are TradingView's answers too, measured by handing its own `setExternalPos
 one chart shares (`points().roughTime`) and reading the bar the other marks (AAPL and BTCUSDT,
 days, hours and weeks around Thanksgiving, 2026-12-04; the test
 `linked_charts_mark_the_bars_tradingview_marks`).
-A chart whose bar is off its screen draws no column. Price-based types (Renko, Kagi, ...) have no
-time: they neither report one nor draw another chart's column, but still draw their own crosshair
-under the pointer. `CrosshairInfo.x_fraction` stays for that, read only by the chart that owns the
+A chart whose bar is off its screen draws no column.
+
+Price-based types (Renko, Kagi, ...) share the time too (`ChartCard::shared_period`,
+`ChartCard::shared_slot`), though not position and zoom. Their bar is dated by the candle it opens
+on, which is the one that completed the bar before:
+
+- Under the pointer, the chart shares that candle's period.
+- Following, it marks the bar that holds the time: it lasts until the next one opens.
+- Past the newest bar both count on in the market's candles from the one that completed it, one
+  empty slot each. A bar still forming has no such candle. Before the oldest bar no time is shared.
+
+TradingView dates a brick by the candle that **completes** it (checked on ten AAPL daily Renko
+bricks, 2026-12-19), a follower marks the first brick dated at or after the shared time, and past
+the last brick counts the source bars: the same bricks and slots, under dates one brick apart.
+
+`CrosshairInfo.x_fraction` stays for the chart's own column, read only by the chart that owns the
 crosshair, which turns it into a slot as it draws, so a pan or a new candle cannot leave the column
 between two bars. No setting was added. The readout's bar pick is made from the resulting x, as it was.
 
@@ -319,5 +332,5 @@ and CPU in the running app, hundreds of drawings or several Pine overlays togeth
 - Replay and the paper-trading, alert and Pine overlays were not exercised with linking beyond
   sharing the same viewport transform.
 - The crosshair's column is tested headlessly (same instant on charts of different zoom, none
-  for price-based types or a time off screen); it was not looked at in a window, nor across a
+  for a time off screen; price-based charts on hand-built bricks); it was not looked at in a window, nor across a
   weekend gap or on the second window of a tab.

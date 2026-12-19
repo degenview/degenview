@@ -14,6 +14,7 @@ use crate::model::{ChartCanvas, IndicatorConfig, MomentFormat, SmallPrices};
 use crate::service::work_queue::wait_until;
 use crate::ui::chart::buttons::NavAction;
 use crate::ui::replay::overlay::ReplayChartFrame;
+use degenview_bars::synthetic::UNCONFIRMED_CLOSE_TIME;
 use eframe::egui::epaint::ClippedShape;
 use eframe::egui::vec2;
 
@@ -1482,11 +1483,95 @@ fn a_crosshair_time_off_the_screen_or_unknown_draws_no_column() {
     assert_eq!(crosshair_time_on(zoomed(60, 0.0), None), None);
 }
 
+/// An hour's candle shared by a time-based chart, as `crosshair_column` takes it.
+fn shared_hour(hour: i64) -> BarPeriod {
+    BarPeriod {
+        from: hour * HOUR,
+        until: (hour + 1) * HOUR,
+        dated: false,
+        opens: hour * HOUR,
+    }
+}
+
+/// Price-based bars as the constructions date them: each opens on the candle that completed the
+/// one before it (two bricks of one candle a millisecond apart) and closes with its own.
+fn bricks() -> Vec<Kline> {
+    [
+        (0, 4 * HOUR),
+        (3 * HOUR, 8 * HOUR),
+        (7 * HOUR, 8 * HOUR),
+        (7 * HOUR + 1, 12 * HOUR),
+    ]
+    .into_iter()
+    .map(|(open_time, end)| Kline {
+        open_time,
+        close_time: end - 1,
+        open: 1.0,
+        high: 1.0,
+        low: 1.0,
+        close: 1.0,
+        volume: 0.0,
+    })
+    .collect()
+}
+
 #[test]
-fn a_price_based_chart_draws_no_shared_column() {
+fn a_price_based_chart_marks_the_bar_that_holds_the_shared_time() {
+    let mut harness = zoomed(60, 0.0);
+    harness.card.appearance_mut().style.chart_type = ChartType::Renko;
+    let bars = bricks();
+    let market = ("BTCUSDT", DataSource::Binance);
+    let slot = |hour| {
+        harness
+            .card
+            .shared_slot(market, &bars, shared_hour(hour))
+            .expect("a slot")
+    };
+    // Deep inside a brick that took many candles, and on the candle one opens on.
+    assert_eq!([slot(1), slot(3), slot(5), slot(10)], [0.0, 1.0, 1.0, 3.0]);
+    // Of one candle's two bricks, the first.
+    assert_eq!(slot(7), 2.0);
+    // Past the candle that completed the newest, one empty slot per candle, as TradingView.
+    assert_eq!([slot(12), slot(14)], [4.0, 6.0]);
+}
+
+#[test]
+fn a_price_based_chart_shares_the_time_of_the_bar_under_the_pointer() {
+    let mut harness = zoomed(60, 0.0);
+    harness.card.appearance_mut().style.chart_type = ChartType::Renko;
+    let mut bars = bricks();
+    let market = ("BTCUSDT", DataSource::Binance);
+    let shared = |bars: &[Kline], at: f64| harness.card.shared_period(market, bars, at);
+    let from = |bars: &[Kline], at: f64| shared(bars, at).map(|period| period.from);
+    assert_eq!(from(&bars, 1.5), Some(3 * HOUR));
+    // Past the newest bar, the market's candles after the one that completed it.
+    assert_eq!(
+        [from(&bars, 4.5), from(&bars, 5.5)],
+        [Some(12 * HOUR), Some(13 * HOUR)]
+    );
+    assert_eq!(from(&bars, -0.5), None);
+    // Every bar's time finds that bar again on a chart of the same bars.
+    for index in 0..bars.len() {
+        let period = shared(&bars, index as f64 + 0.5).expect("a time");
+        assert_eq!(
+            harness.card.shared_slot(market, &bars, period),
+            Some(index as f64)
+        );
+    }
+    // A bar still forming has no completing candle to count on from.
+    bars.last_mut().expect("bars").close_time = UNCONFIRMED_CLOSE_TIME;
+    assert_eq!(from(&bars, 4.5), None);
+    assert_eq!(
+        harness.card.shared_slot(market, &bars, shared_hour(40)),
+        Some(3.0)
+    );
+}
+
+#[test]
+fn a_price_based_chart_draws_the_shared_column() {
     let mut renko = zoomed(120, 0.0);
     renko.card.appearance_mut().style.chart_type = ChartType::Renko;
-    assert_eq!(crosshair_time_on(renko, Some(290.0 * HOUR as f64)), None);
+    assert!(crosshair_time_on(renko, Some(290.0 * HOUR as f64)).is_some());
 }
 
 #[test]
@@ -1512,7 +1597,7 @@ fn a_price_based_chart_still_draws_its_own_column_under_the_pointer() {
 }
 
 #[test]
-fn a_chart_reports_the_time_under_its_pointer_only_when_its_slots_are_time() {
+fn a_chart_reports_the_time_of_the_bar_under_its_pointer() {
     let mut harness = zoomed(100, 20.0);
     harness.draw();
     let probe = harness.card.probe.expect("a frame was drawn");
@@ -1537,10 +1622,16 @@ fn a_chart_reports_the_time_under_its_pointer_only_when_its_slots_are_time() {
         }
     );
 
+    // A price-based chart's bar is dated by the candle it opens on.
     harness.card.appearance_mut().style.chart_type = ChartType::Kagi;
+    harness.draw();
     let (_, pointer) = harness.draw();
-    assert!(pointer.hover_x_fraction.is_some());
-    assert_eq!(pointer.hover_time, None);
+    let bars = harness
+        .card
+        .constructed_bars(&harness.candles, ("BTCUSDT", harness.source))
+        .expect("built bars");
+    let from = pointer.hover_time.expect("a time").from;
+    assert!(bars.iter().any(|bar| bar.open_time == from), "{from}");
 }
 
 #[test]
@@ -2503,16 +2594,13 @@ fn another_charts_price_level_is_drawn_on_this_charts_scale() {
     assert!(level_lines(&drawn).is_empty(), "{:?}", level_lines(&drawn));
 }
 
-/// The price needs no column: a chart that cannot place the time (a price-based one, one
-/// scrolled away from it, or any chart while the pointer is on a price-based one, which shares
-/// none) still draws the horizontal line and its tag, and no vertical line.
+/// The price needs no column: a chart scrolled away from the time, or one handed none (the
+/// pointer past what a chart can date), still draws the horizontal line and its tag, and no
+/// vertical line.
 #[test]
 fn another_charts_price_level_needs_no_column() {
     let colour = Color32::from_rgba_unmultiplied(255, 128, 0, 200);
-    let mut renko = zoomed(120, 0.0);
-    renko.card.appearance_mut().style.chart_type = ChartType::Renko;
     for (case, mut harness, time) in [
-        ("price based", renko, Some(290 * HOUR)),
         ("time off screen", zoomed(60, 0.0), Some(100 * HOUR)),
         ("no time shared", zoomed(60, 0.0), None),
     ] {
