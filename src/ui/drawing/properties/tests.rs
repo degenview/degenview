@@ -343,7 +343,7 @@ fn a_saved_style_applies_to_the_draft_and_can_become_the_default() {
     // Back to the built-in look, then apply the template to the draft.
     dialog.set_style(Tool::Rectangle.default_style());
     assert!(dialog.style().stroke.width != 9.0);
-    dialog.set_style(store.book().get(id).expect("saved").style);
+    dialog.apply_template(store.book().get(id).expect("saved"));
     assert_eq!(dialog.style().stroke.width, 9.0);
     // Making it the default changes what a new rectangle starts with, nothing already drawn.
     store.set_default(Tool::Rectangle, &dialog.style()).unwrap();
@@ -359,17 +359,56 @@ fn a_saved_style_applies_to_the_draft_and_can_become_the_default() {
     );
 }
 
-/// A dialog for a rectangle drawn 9 thick, whose "Save as template" prompt holds `name`, and a
-/// store that already has the template "Zone" with the built-in look.
+#[test]
+fn a_template_gives_its_text_only_where_the_user_wrote_none() {
+    let mut store = templates();
+    let mut saved = |name: &str, width: f32, text: &str| {
+        let mut style = Tool::Rectangle.default_style();
+        style.stroke.width = width;
+        let id = store
+            .save(name, Tool::Rectangle, &style, text.to_owned())
+            .unwrap();
+        store.book().get(id).unwrap().clone()
+    };
+    let support = saved("Support", 3.0, "Support");
+    let resistance = saved("Resistance", 5.0, "Resistance");
+    let plain = saved("Plain", 7.0, "");
+
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.draft.set_text("");
+    // Trying one after another leaves nothing of the one before.
+    for template in [&support, &resistance, &plain, &support] {
+        dialog.apply_template(template);
+        assert_eq!(dialog.draft.text(), template.text);
+        assert_eq!(dialog.style().stroke.width, template.style.stroke.width);
+    }
+    // Words the user wrote stay, whatever the template has.
+    dialog.draft.set_text("My note");
+    for template in [&resistance, &plain] {
+        dialog.apply_template(template);
+        assert_eq!(dialog.draft.text(), "My note");
+        assert_eq!(dialog.style().stroke.width, template.style.stroke.width);
+    }
+}
+
+/// A dialog for a rectangle drawn 9 thick that says "Resistance", whose "Save as template" prompt
+/// holds `name`, and a store that already has the template "Zone" with the built-in look and the
+/// text "Support".
 fn prompting(name: &str) -> (DrawingProperties, DrawingTemplateStore, u64) {
     let mut store = templates();
     let id = store
-        .save("Zone", Tool::Rectangle, &Tool::Rectangle.default_style())
+        .save(
+            "Zone",
+            Tool::Rectangle,
+            &Tool::Rectangle.default_style(),
+            "Support".to_owned(),
+        )
         .unwrap();
     let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
     let mut thick = dialog.style();
     thick.stroke.width = 9.0;
     dialog.set_style(thick);
+    dialog.draft.set_text("Resistance");
     dialog.prompt = Some(Prompt {
         rename: None,
         name: name.to_owned(),
@@ -406,7 +445,7 @@ fn saving_under_a_name_in_use_asks_before_replacing_it() {
 }
 
 #[test]
-fn replacing_a_template_keeps_its_name_and_takes_the_drawings_style() {
+fn replacing_a_template_keeps_its_name_and_takes_the_drawings_style_and_text() {
     let ctx = egui::Context::default();
     let (mut dialog, mut store, id) = prompting("ZONE");
     dialog.submit_prompt(&mut store);
@@ -419,6 +458,7 @@ fn replacing_a_template_keeps_its_name_and_takes_the_drawings_style() {
     let template = store.book().get(id).unwrap();
     assert_eq!(template.name, "Zone");
     assert_eq!(template.style.stroke.width, 9.0);
+    assert_eq!(template.text, "Resistance");
 }
 
 #[test]
@@ -427,6 +467,10 @@ fn a_new_name_saves_without_asking_and_a_rename_onto_a_used_name_is_refused() {
     dialog.submit_prompt(&mut store);
     assert!(!dialog.asking_to_replace());
     assert_eq!(store.book().saved().len(), 2);
+    assert_eq!(
+        store.book().named(Tool::Rectangle, "Other").unwrap().text,
+        "Resistance"
+    );
     // Renaming onto a name in use would silently drop that template: it stays an error.
     dialog.prompt = Some(Prompt {
         rename: Some(id),

@@ -28511,6 +28511,10 @@ msgid "A template with that name already exists. Replacing it gives it this draw
 msgstr "Szablon o takiej nazwie już istnieje. Po zamianie przyjmie styl tego rysunku. Rysunki, które już go używają, zachowają swój styl."
 
 #: src/ui/drawing/properties/templates.rs
+msgid "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
+msgstr "Szablon o takiej nazwie już istnieje. Po zamianie przyjmie styl i tekst tego rysunku. Rysunki, które już go używają, zachowają swój styl i tekst."
+
+#: src/ui/drawing/properties/templates.rs
 msgid "Replaced “{name}”"
 msgstr "Zamieniono „{name}”"
 

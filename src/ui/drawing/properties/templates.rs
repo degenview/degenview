@@ -2,9 +2,9 @@
 
 use super::{DrawingProperties, Notice, PAGE_MARGIN, Prompt};
 use crate::i18n::tr;
-use crate::model::Tool;
 use crate::model::chart::template::TemplateId;
-use crate::model::drawings::template::style_for;
+use crate::model::drawings::template::{DrawingTemplate, style_for};
+use crate::model::{Caps, Tool};
 use crate::store::drawing_template::DrawingTemplateStore;
 use crate::ui::icons::Icon;
 use crate::ui::{
@@ -146,12 +146,7 @@ impl DrawingProperties {
             match template_row(ui, &name) {
                 Some(RowAction::Apply) => {
                     if let Some(template) = templates.book().get(id) {
-                        let style = template.style;
-                        self.set_style(style);
-                        // Also apply the text content from the template.
-                        if !template.text.is_empty() {
-                            self.draft.set_text(&template.text);
-                        }
+                        self.apply_template(template);
                         self.say(tr!("Applied “{name}”", name = name), false);
                     }
                     ui.close();
@@ -206,6 +201,18 @@ impl DrawingProperties {
                 Err(error) => self.say(error, true),
             }
             ui.close();
+        }
+    }
+
+    /// Gives the draft the template's style, and its text unless the user wrote some: a template
+    /// is applied for its look, which must not cost them their words. Text an earlier template
+    /// gave is not theirs, so trying one template after another leaves nothing of the first.
+    pub(super) fn apply_template(&mut self, template: &DrawingTemplate) {
+        self.set_style(template.style);
+        let text = self.draft.text();
+        if text.trim().is_empty() || self.template_text.as_deref() == Some(text) {
+            self.draft.set_text(&template.text);
+            self.template_text = Some(self.draft.text().to_owned());
         }
     }
 
@@ -326,7 +333,7 @@ impl DrawingProperties {
     }
 
     /// "Replace “name”?": a template of this tool already has the name typed. Replace gives it
-    /// this drawing's style, keeping its name; Cancel goes back to the name.
+    /// this drawing's style and text, keeping its name; Cancel goes back to the name.
     fn replace_dialog(&mut self, ctx: &egui::Context, templates: &mut DrawingTemplateStore) {
         let Some(id) = self.prompt.as_ref().and_then(|prompt| prompt.replace) else {
             return;
@@ -343,13 +350,20 @@ impl DrawingProperties {
             return;
         };
         let title = tr!("Replace “{name}”?", name = name);
+        let detail = if self.tool.caps().has(Caps::TEXT) {
+            tr!(
+                "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
+            )
+        } else {
+            tr!(
+                "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
+            )
+        };
         let spec = dialog::Dialog::new(
             Icon::Layers,
             theme::text_secondary(),
             &title,
-            tr!(
-                "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
-            ),
+            detail,
             tr!("Replace"),
         );
         let Some(outcome) =
@@ -358,8 +372,9 @@ impl DrawingProperties {
             return;
         };
         let style = self.style();
+        let text = self.draft.text().to_owned();
         if outcome == dialog::Outcome::Accepted {
-            match templates.restyle(id, &style) {
+            match templates.save_over(id, &style, text) {
                 Ok(()) => {
                     self.prompt = None;
                     self.say(tr!("Replaced “{name}”", name = name), false);

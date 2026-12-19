@@ -1,6 +1,7 @@
 //! Reusable drawing styles. A template is a named copy of one drawing's [`DrawingStyle`] and its
 //! text content for one tool: its colours, thickness, fill, text style and the like, never its
-//! coordinates or visibility, so applying it restyles a drawing and moves nothing. It follows
+//! coordinates or visibility, so applying it restyles a drawing and moves nothing. The text goes
+//! only to a drawing that has none: words someone wrote are never replaced. The rest follows
 //! TradingView's drawing templates (save a drawing's look, apply it to another drawing of the same
 //! kind, make it the tool's default).
 //!
@@ -18,8 +19,9 @@ pub struct DrawingTemplate {
     pub name: String,
     pub tool: Tool,
     pub style: DrawingStyle,
-    /// The text content saved with the template. Empty for tools that don't use text.
-    #[serde(default)]
+    /// The words saved with the style, for a drawing that has none yet. Left out of the row while
+    /// empty, so a template without any reads the same in a build that does not know the field.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub text: String,
     #[serde(default)]
     pub created_at: i64,
@@ -64,7 +66,7 @@ impl TemplateBook {
         })
     }
 
-    /// Saves `style` as a template of `tool` named `name`.
+    /// Saves `style` and `text` as a template of `tool` named `name`.
     pub fn save(
         &mut self,
         id: TemplateId,
@@ -99,11 +101,13 @@ impl TemplateBook {
             .find(|template| template.tool == tool && template.name.to_lowercase() == name)
     }
 
-    /// Gives the template `style`, keeping its name and id. This is saving over a template.
-    pub fn restyle(
+    /// Gives the template `style` and `text`, keeping its name and id. This is saving over a
+    /// template, so an empty `text` empties the template's.
+    pub fn save_over(
         &mut self,
         id: TemplateId,
         style: DrawingStyle,
+        text: String,
         now: i64,
     ) -> Result<(), TemplateError> {
         let template = self
@@ -112,6 +116,7 @@ impl TemplateBook {
             .find(|template| template.id == id)
             .ok_or(TemplateError::Missing)?;
         template.style = style.sanitized();
+        template.text = text;
         template.updated_at = now;
         Ok(())
     }
@@ -224,8 +229,15 @@ mod tests {
     #[test]
     fn a_name_finds_the_template_it_would_collide_with() {
         let mut book = TemplateBook::default();
-        book.save(1, "Support zone", Tool::Rectangle, style(2.0), 5)
-            .unwrap();
+        book.save(
+            1,
+            "Support zone",
+            Tool::Rectangle,
+            style(2.0),
+            String::new(),
+            5,
+        )
+        .unwrap();
         assert_eq!(
             book.named(Tool::Rectangle, " support ZONE ").map(|t| t.id),
             Some(1)
@@ -236,16 +248,38 @@ mod tests {
     }
 
     #[test]
-    fn restyling_keeps_the_name_the_id_and_the_creation_time() {
+    fn saving_over_keeps_the_name_the_id_and_the_creation_time() {
         let mut book = TemplateBook::default();
-        book.save(1, "Zone", Tool::Rectangle, style(2.0), 5)
+        book.save(1, "Zone", Tool::Rectangle, style(2.0), "Support".into(), 5)
             .unwrap();
-        book.restyle(1, style(4.0), 9).unwrap();
+        book.save_over(1, style(4.0), "Resistance".into(), 9)
+            .unwrap();
         let template = book.get(1).unwrap();
         assert_eq!(template.name, "Zone");
         assert_eq!(template.style.stroke.width, 4.0);
+        assert_eq!(template.text, "Resistance");
         assert_eq!((template.created_at, template.updated_at), (5, 9));
-        assert_eq!(book.restyle(7, style(1.0), 9), Err(TemplateError::Missing));
+        assert_eq!(
+            book.save_over(7, style(1.0), String::new(), 9),
+            Err(TemplateError::Missing)
+        );
+    }
+
+    #[test]
+    fn a_row_holds_text_only_when_there_is_some() {
+        let mut book = TemplateBook::default();
+        book.save(1, "Plain", Tool::Rectangle, style(1.0), String::new(), 0)
+            .unwrap();
+        book.save(2, "Zone", Tool::Rectangle, style(1.0), "Support".into(), 0)
+            .unwrap();
+        // A row without the field is also what every build before it wrote.
+        let plain = serde_json::to_value(book.get(1).unwrap()).unwrap();
+        assert!(plain.get("text").is_none(), "{plain}");
+        for template in book.saved() {
+            let row = serde_json::to_string(template).unwrap();
+            let read: DrawingTemplate = serde_json::from_str(&row).unwrap();
+            assert_eq!(&read, template);
+        }
     }
 
     #[test]
