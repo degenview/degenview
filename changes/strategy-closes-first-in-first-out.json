@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "The Strategy Tester now closes the oldest trades first, as TradingView does, and close_entries_rule=\"ANY\" works, so results of existing strategies can change.",
+      "de": "Der Strategietester schließt jetzt wie TradingView die ältesten Trades zuerst, und close_entries_rule=\"ANY\" wirkt. Ergebnisse bestehender Strategien können sich ändern.",
+      "es": "El Probador de estrategias cierra ahora primero las operaciones más antiguas, como TradingView, y close_entries_rule=\"ANY\" funciona, así que los resultados de estrategias existentes pueden cambiar.",
+      "hi": "स्ट्रैटेजी टेस्टर अब TradingView की तरह सबसे पुराने ट्रेड पहले बंद करता है, और close_entries_rule=\"ANY\" काम करता है, इसलिए मौजूदा रणनीतियों के नतीजे बदल सकते हैं।",
+      "pl": "Tester strategii zamyka teraz najpierw najstarsze transakcje, tak jak TradingView, a close_entries_rule=\"ANY\" działa, więc wyniki istniejących strategii mogą się zmienić.",
+      "ru": "Тестер стратегий теперь, как TradingView, первыми закрывает самые старые сделки, а close_entries_rule=\"ANY\" работает, поэтому результаты существующих стратегий могут измениться.",
+      "zh": "策略测试器现在像 TradingView 一样先平最早的交易，close_entries_rule=\"ANY\" 也已生效，因此现有策略的结果可能改变。",
+      "zh-Hant": "策略測試器現在像 TradingView 一樣先平最早的交易，close_entries_rule=\"ANY\" 也已生效，因此現有策略的結果可能改變。"
+    }
+  }
+]

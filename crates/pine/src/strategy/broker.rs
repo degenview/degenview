@@ -153,6 +153,34 @@ pub struct Trigger {
     pub sequence: usize,
 }
 
+/// What an entry still has to be closed under its id. With FIFO closing, the contracts a close
+/// takes are the oldest trades', whosever they are, so this is counted apart from the open trades;
+/// a reduction that names no entry spends the oldest first.
+#[derive(Clone, Debug)]
+struct Lot {
+    /// The order that opened it.
+    number: usize,
+    entry_id: String,
+    is_long: bool,
+    /// What `profit` and `loss` ticks are counted from.
+    entry_price: f64,
+    opened_quantity: f64,
+    quantity: f64,
+    /// The `strategy.exit` ids that have filled on it. Each closes an entry once.
+    exits_filled: Vec<String>,
+}
+
+/// Whose quantity a close spends.
+#[derive(Clone, Copy)]
+enum Closing<'a> {
+    /// No entry in particular: `close_all`, a reversal, `strategy.order`, a margin call.
+    Oldest,
+    /// `strategy.close`.
+    Entry(&'a str),
+    /// An exit, on one entry.
+    Lot(usize),
+}
+
 #[derive(Clone, Debug)]
 pub struct Broker {
     pub settings: StrategySettings,
@@ -162,6 +190,8 @@ pub struct Broker {
     /// and quantities stay as computed.
     pub quantity_step: Option<f64>,
     pub open_trades: Vec<OpenTrade>,
+    /// One per open entry, oldest first.
+    lots: Vec<Lot>,
     pub closed_trades: Log<Trade>,
     pub net_profit: f64,
     pub orders: Vec<Order>,
@@ -190,6 +220,7 @@ impl Broker {
             point_value: 1.0,
             quantity_step: None,
             open_trades: Vec::new(),
+            lots: Vec::new(),
             closed_trades: Log::default(),
             net_profit: 0.0,
             orders: Vec::new(),
@@ -410,7 +441,7 @@ impl Broker {
             mintick,
         };
         let _ = self.close(
-            &|_| true,
+            Closing::Oldest,
             None,
             bar.close,
             "Close position order",
@@ -595,12 +626,12 @@ impl Broker {
             .filter(|order| order.kind.is_entry_like())
             .cloned()
             .collect();
-        let trades = self.open_trades.clone();
+        let lots = &self.lots;
         self.orders.retain(|order| {
             if order.kind != OrderKind::Exit {
                 return true;
             }
-            if trades.iter().any(|trade| order.protects(&trade.entry_id)) {
+            if lots.iter().any(|lot| order.protects(&lot.entry_id)) {
                 return true;
             }
             pending.iter().any(|entry| order.protects(&entry.id))
@@ -736,7 +767,7 @@ impl Broker {
         };
         let exit_price = self.slipped(price, !is_long, context.mintick);
         self.close(
-            &|_| true,
+            Closing::Oldest,
             Some(quantity.min(size)),
             exit_price,
             MARGIN_CALL,
@@ -819,7 +850,7 @@ impl Broker {
                     .is_some_and(|long| long != order.is_long);
                 if opposes_position {
                     filled |= self.close(
-                        &|trade| trade.is_long != order.is_long,
+                        Closing::Oldest,
                         None,
                         price,
                         &order.id,
@@ -867,7 +898,7 @@ impl Broker {
                 if opposes_position {
                     let reduce = remaining.min(position.abs());
                     filled |= self.close(
-                        &|trade| trade.is_long != order.is_long,
+                        Closing::Oldest,
                         Some(reduce),
                         price,
                         &order.id,
@@ -894,6 +925,15 @@ impl Broker {
         if !self.affords(order.is_long, quantity, price, signal) {
             return false;
         }
+        self.lots.push(Lot {
+            number: order.sequence,
+            entry_id: order.id.clone(),
+            is_long: order.is_long,
+            entry_price: price,
+            opened_quantity: quantity,
+            quantity,
+            exits_filled: Vec::new(),
+        });
         self.open_trades.push(OpenTrade {
             number: order.sequence,
             entry_id: order.id.clone(),
@@ -902,8 +942,6 @@ impl Broker {
             lowest_price: price,
             is_long: order.is_long,
             quantity,
-            opened_quantity: quantity,
-            exits_filled: Vec::new(),
             entry_bar: context.bar_index,
             entry_time: context.bar.open_time,
             entry_price: price,
@@ -956,20 +994,18 @@ impl Broker {
     // MARK: Orders that close
 
     fn execute_close(&mut self, order: Order, price: f64, context: &BarContext) {
-        let matching: Vec<&OpenTrade> = self
-            .open_trades
-            .iter()
-            .filter(|trade| trade.entry_id == order.id)
-            .collect();
-        let total: f64 = matching.iter().map(|trade| trade.quantity).sum();
+        let matching = || self.lots.iter().filter(|lot| lot.entry_id == order.id);
+        let total: f64 = matching().map(|lot| lot.quantity).sum();
+        let Some(is_long) = matching().next().map(|lot| lot.is_long) else {
+            return;
+        };
         let quantity = order
             .quantity
             .or_else(|| order.quantity_percent.map(|p| total * p / 100.0))
-            .map(|requested| self.closing_steps(requested));
-        let is_long = matching.first().is_none_or(|trade| trade.is_long);
+            .map_or(total, |requested| self.closing_steps(requested).min(total));
         let closed = self.close(
-            &|trade| trade.entry_id == order.id,
-            quantity,
+            Closing::Entry(&order.id),
+            Some(quantity),
             self.slipped(price, !is_long, context.mintick),
             &format!("Close entry(s) order {}", order.id),
             &order.comment,
@@ -983,7 +1019,7 @@ impl Broker {
     fn execute_close_all(&mut self, order: Order, price: f64, context: &BarContext) {
         let is_long = self.position_size() > 0.0;
         let closed = self.close(
-            &|_| true,
+            Closing::Oldest,
             None,
             self.slipped(price, !is_long, context.mintick),
             &order.id,
@@ -995,17 +1031,25 @@ impl Broker {
         }
     }
 
-    /// Closes up to `quantity` (None = everything) of the open trades `selects` chooses.
+    /// Closes up to `quantity` (None = everything), oldest trade first, and spends it from the
+    /// entries `closing` names. Under `ANY` only their own trades go.
     fn close(
         &mut self,
-        selects: &impl Fn(&OpenTrade) -> bool,
+        closing: Closing,
         quantity: Option<f64>,
         price: f64,
         exit_id: &str,
         exit_comment: &str,
         context: &BarContext,
     ) -> bool {
+        let any = self.settings.close_any_entry;
+        let selects = |trade: &OpenTrade| match closing {
+            Closing::Entry(id) if any => trade.entry_id == id,
+            Closing::Lot(number) if any => trade.number == number,
+            _ => true,
+        };
         let mut remaining = quantity.unwrap_or(f64::INFINITY);
+        let mut spent = 0.0;
         let mut charged_order = false;
         let mut index = 0;
         while index < self.open_trades.len() && remaining > EPSILON {
@@ -1017,12 +1061,12 @@ impl Broker {
             // The price it closes at is one the trade has seen.
             trade.highest_price = trade.highest_price.max(price);
             trade.lowest_price = trade.lowest_price.min(price);
-            let closing = trade.quantity.min(remaining);
-            let entry_share = trade.entry_commission * (closing / trade.quantity);
-            let exit_commission = self.commission(closing, price, !charged_order);
+            let quantity_closed = trade.quantity.min(remaining);
+            let entry_share = trade.entry_commission * (quantity_closed / trade.quantity);
+            let exit_commission = self.commission(quantity_closed, price, !charged_order);
             charged_order = true;
             let direction = if trade.is_long { 1.0 } else { -1.0 };
-            let value = closing * self.point_value;
+            let value = quantity_closed * self.point_value;
             let profit =
                 (price - trade.entry_price) * direction * value - entry_share - exit_commission;
             let (max_runup, max_drawdown) = super::excursions(
@@ -1041,7 +1085,7 @@ impl Broker {
                 max_drawdown,
                 exit_id: exit_id.to_owned(),
                 is_long: trade.is_long,
-                quantity: closing,
+                quantity: quantity_closed,
                 entry_bar: trade.entry_bar,
                 entry_time: trade.entry_time,
                 entry_price: trade.entry_price,
@@ -1052,16 +1096,39 @@ impl Broker {
                 profit,
             });
             self.net_profit += profit;
-            remaining -= closing;
-            if closing >= trade.quantity - EPSILON {
+            remaining -= quantity_closed;
+            spent += quantity_closed;
+            if quantity_closed >= trade.quantity - EPSILON {
                 self.open_trades.remove(index);
             } else {
-                self.open_trades[index].quantity -= closing;
+                self.open_trades[index].quantity -= quantity_closed;
                 self.open_trades[index].entry_commission -= entry_share;
                 index += 1;
             }
         }
+        self.spend(closing, spent);
         charged_order
+    }
+
+    /// Takes `quantity` off the entries `closing` names, the oldest first.
+    fn spend(&mut self, closing: Closing, mut quantity: f64) {
+        for lot in &mut self.lots {
+            let named = match closing {
+                Closing::Oldest => true,
+                Closing::Entry(id) => lot.entry_id == id,
+                Closing::Lot(number) => lot.number == number,
+            };
+            if named {
+                let taken = lot.quantity.min(quantity);
+                lot.quantity -= taken;
+                quantity -= taken;
+            }
+        }
+        self.lots.retain(|lot| lot.quantity > EPSILON);
+        // Rounding must not leave an entry with nothing open behind it.
+        if self.open_trades.is_empty() {
+            self.lots.clear();
+        }
     }
 
     // MARK: Triggers
@@ -1077,20 +1144,20 @@ impl Broker {
                     }
                 }
                 OrderKind::Exit => {
-                    for (index, trade) in self.open_trades.iter().enumerate() {
-                        if !order.protects(&trade.entry_id)
-                            || self.exit_quantity(order, trade) <= EPSILON
+                    for lot in &self.lots {
+                        if !order.protects(&lot.entry_id)
+                            || self.exit_quantity(order, lot) <= EPSILON
                         {
                             continue;
                         }
-                        let (stop, limit) = exit_levels(order, trade, mintick);
+                        let (stop, limit) = exit_levels(order, lot, mintick);
                         if let Some(stop) = stop
-                            && let Some(hit) = reach(stop, !trade.is_long, from, to)
+                            && let Some(hit) = reach(stop, !lot.is_long, from, to)
                         {
                             consider(
                                 &mut best,
                                 Trigger {
-                                    action: TriggerAction::Exit(order.clone(), index, true),
+                                    action: TriggerAction::Exit(order.clone(), lot.number, true),
                                     price: hit.0,
                                     distance: hit.1,
                                     sequence: order.sequence,
@@ -1098,12 +1165,12 @@ impl Broker {
                             );
                         }
                         if let Some(limit) = limit
-                            && let Some(hit) = reach(limit, trade.is_long, from, to)
+                            && let Some(hit) = reach(limit, lot.is_long, from, to)
                         {
                             consider(
                                 &mut best,
                                 Trigger {
-                                    action: TriggerAction::Exit(order.clone(), index, false),
+                                    action: TriggerAction::Exit(order.clone(), lot.number, false),
                                     price: hit.0,
                                     distance: hit.1,
                                     sequence: order.sequence,
@@ -1133,22 +1200,22 @@ impl Broker {
                 self.orders.retain(|o| o.sequence != order.sequence);
                 self.execute_entry(order, trigger.price, via_stop, context);
             }
-            TriggerAction::Exit(order, trade_index, via_stop) => {
-                self.apply_exit(order, trade_index, via_stop, trigger.price, context);
+            TriggerAction::Exit(order, lot, via_stop) => {
+                self.apply_exit(order, lot, via_stop, trigger.price, context);
             }
         }
     }
 
-    /// How much of `trade` the pending exit `exit` closes. Each exit order reserves its quantity
+    /// How much of the entry `lot` the pending exit `exit` closes. Each exit order reserves its quantity
     /// on every entry it covers, in the order they were first placed, so a later one only has what
     /// the earlier ones left. One that has filled on an entry is done with it. `qty_percent` is of
     /// the size the entry opened with.
-    fn exit_quantity(&self, exit: &Order, trade: &OpenTrade) -> f64 {
-        let mut left = trade.quantity;
+    fn exit_quantity(&self, exit: &Order, lot: &Lot) -> f64 {
+        let mut left = lot.quantity;
         for order in &self.orders {
             if order.kind != OrderKind::Exit
-                || !order.protects(&trade.entry_id)
-                || trade.exits_filled.contains(&order.id)
+                || !order.protects(&lot.entry_id)
+                || lot.exits_filled.contains(&order.id)
             {
                 continue;
             }
@@ -1157,7 +1224,7 @@ impl Broker {
                 .or_else(|| {
                     order
                         .quantity_percent
-                        .map(|percent| trade.opened_quantity * percent / 100.0)
+                        .map(|percent| lot.opened_quantity * percent / 100.0)
                 })
                 .map_or(left, |asked| self.closing_steps(asked).min(left));
             if order.id == exit.id {
@@ -1171,22 +1238,20 @@ impl Broker {
     fn apply_exit(
         &mut self,
         order: Order,
-        trade_index: usize,
+        number: usize,
         via_stop: bool,
         trigger_price: f64,
         context: &BarContext,
     ) {
-        if trade_index >= self.open_trades.len() {
+        let Some(index) = self.lots.iter().position(|lot| lot.number == number) else {
             return;
-        }
-        let trade = self.open_trades[trade_index].clone();
-        let quantity = self.exit_quantity(&order, &trade);
+        };
+        let quantity = self.exit_quantity(&order, &self.lots[index]);
+        let is_long = self.lots[index].is_long;
         // Its one fill on this entry: what the close leaves open is not this order's any more.
-        self.open_trades[trade_index]
-            .exits_filled
-            .push(order.id.clone());
+        self.lots[index].exits_filled.push(order.id.clone());
         let price = if via_stop {
-            self.slipped(trigger_price, !trade.is_long, context.mintick)
+            self.slipped(trigger_price, !is_long, context.mintick)
         } else {
             trigger_price
         };
@@ -1198,7 +1263,7 @@ impl Broker {
         };
         let comment = specific.unwrap_or(&order.comment).clone();
         let closed = self.close(
-            &|t| t.number == trade.number,
+            Closing::Lot(number),
             Some(quantity),
             price,
             &order.id,
@@ -1208,7 +1273,7 @@ impl Broker {
         if closed {
             self.note_fill();
         }
-        if !self.open_trades.iter().any(|t| order.protects(&t.entry_id)) {
+        if !self.lots.iter().any(|lot| order.protects(&lot.entry_id)) {
             self.orders.retain(|o| o.sequence != order.sequence);
         }
     }
@@ -1279,17 +1344,17 @@ fn entry_trigger(order: &Order, from: f64, to: f64) -> Option<Trigger> {
     None
 }
 
-fn exit_levels(order: &Order, trade: &OpenTrade, mintick: f64) -> (Option<f64>, Option<f64>) {
-    let direction = if trade.is_long { 1.0 } else { -1.0 };
+fn exit_levels(order: &Order, lot: &Lot, mintick: f64) -> (Option<f64>, Option<f64>) {
+    let direction = if lot.is_long { 1.0 } else { -1.0 };
     let limit = order.limit.or_else(|| {
         order
             .profit_ticks
-            .map(|ticks| trade.entry_price + direction * ticks * mintick)
+            .map(|ticks| lot.entry_price + direction * ticks * mintick)
     });
     let stop = order.stop.or_else(|| {
         order
             .loss_ticks
-            .map(|ticks| trade.entry_price - direction * ticks * mintick)
+            .map(|ticks| lot.entry_price - direction * ticks * mintick)
     });
     (stop, limit)
 }
@@ -1389,6 +1454,30 @@ mod tests {
         assert_eq!(broker.closed_trades.len(), 1);
         assert!((broker.closed_trades[0].profit - 40.0).abs() < 1e-9);
         assert!((broker.net_profit - 40.0).abs() < 1e-9);
+    }
+
+    /// First in, first out: the contracts are the oldest trade's, the level the named entry's.
+    #[test]
+    fn an_exits_ticks_count_from_its_own_entrys_price() {
+        for (close_any_entry, closed) in [(false, ("A", 100.0)), (true, ("B", 110.0))] {
+            let mut broker = Broker::new(StrategySettings {
+                pyramiding: 2,
+                close_any_entry,
+                ..settings()
+            });
+            broker.place(order(OrderKind::Entry, "A", true, Some(1.0)));
+            broker.process(bar(100.0, 100.0, 100.0, 100.0), 0, 0.01);
+            broker.place(order(OrderKind::Entry, "B", true, Some(1.0)));
+            broker.process(bar(110.0, 110.0, 110.0, 110.0), 1, 0.01);
+            let mut exit = order(OrderKind::Exit, "x", true, None);
+            exit.from_entry = Some("B".into());
+            exit.loss_ticks = Some(500.0);
+            broker.place(exit);
+            broker.process(bar(108.0, 108.0, 102.0, 103.0), 2, 0.01);
+            let trade = broker.closed_trades.iter().next().unwrap();
+            assert_eq!((trade.entry_id.as_str(), trade.entry_price), closed);
+            assert_eq!(trade.exit_price, 105.0);
+        }
     }
 
     fn protecting_exit(id: &str, from_entry: &str) -> Order {

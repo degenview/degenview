@@ -32,10 +32,6 @@ fn ignored_arguments() -> HashMap<&'static str, HashMap<&'static str, &'static s
         "calc_on_order_fills",
         "The script runs once per bar, so an order placed after a fill cannot fill again within that bar.",
     );
-    strategy.insert(
-        "close_entries_rule",
-        "Trades are always closed in the order they were opened (FIFO).",
-    );
     table.insert("strategy", strategy);
     table.insert("strategy.entry", entry());
     table.insert("strategy.order", entry());
@@ -299,7 +295,6 @@ fn states_the_default(function: &str, argument: &str, value: &Expression) -> boo
     };
     match (function, argument, literal) {
         ("strategy", "calc_on_order_fills", Literal::Bool(false)) => true,
-        ("strategy", "close_entries_rule", Literal::String(rule)) => rule == "FIFO",
         _ => false,
     }
 }

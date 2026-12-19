@@ -30,6 +30,9 @@ pub struct StrategySettings {
     /// Adverse slippage, in ticks, on market and stop fills.
     pub slippage: usize,
     pub pyramiding: usize,
+    /// `close_entries_rule="ANY"`: a close or exit takes its own entry's trades. By default
+    /// (FIFO) it takes the oldest ones, whichever entry it names.
+    pub close_any_entry: bool,
     /// The share of a position's value an account must hold for it, in percent; 0 asks for none.
     pub margin_long: f64,
     pub margin_short: f64,
@@ -48,6 +51,7 @@ impl Default for StrategySettings {
             commission_value: 0.0,
             slippage: 0,
             pyramiding: 1,
+            close_any_entry: false,
             margin_long: 100.0,
             margin_short: 100.0,
             currency: None,
@@ -80,17 +84,13 @@ impl StrategySettings {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct OpenTrade {
-    /// Which order opened it: tells two entries of one id apart.
+    /// Which order opened it: under `close_entries_rule="ANY"` an exit takes this very trade.
     pub number: usize,
     pub entry_id: String,
     /// The `comment` of the order that opened it.
     pub entry_comment: String,
     pub is_long: bool,
     pub quantity: f64,
-    /// The size it opened with; `quantity` is what is still open.
-    pub opened_quantity: f64,
-    /// The `strategy.exit` ids that have filled on it. Each closes an entry once.
-    pub exits_filled: Vec<String>,
     pub entry_bar: usize,
     pub entry_time: i64,
     pub entry_price: f64,
