@@ -452,6 +452,10 @@ impl ChartCard {
         self.event_pin = events.pinned;
         self.event_hits = events.hits;
         self.financials_requested = events.financials.or(self.financials_requested);
+        self.events_settings_requested |= events.settings;
+        if let Some(shown) = events.shown {
+            self.appearance_mut().canvas.events = shown;
+        }
         for (id, action) in pane_actions {
             self.apply_pane_action(id, action);
         }

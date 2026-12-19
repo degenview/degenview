@@ -9988,10 +9988,6 @@ msgstr "मार्जिन"
 msgid "Mark"
 msgstr "मार्क"
 
-#: src/ui/chart/settings/events.rs
-msgid "Mark corporate events along the bottom of the chart. Prices are not changed."
-msgstr "चार्ट के निचले किनारे पर कॉर्पोरेट इवेंट चिह्नित करें। कीमतें नहीं बदलतीं।"
-
 #: src/ui/drawing/properties/style.rs
 msgid "Marker"
 msgstr "मार्कर"
@@ -16413,6 +16409,62 @@ msgstr "स्प्लिट"
 #: src/ui/chart/settings/events.rs
 msgid "Splits"
 msgstr "स्प्लिट"
+
+#: src/ui/chart/settings/events.rs
+msgid "A flag at each important release of the economies behind the market's currencies."
+msgstr "बाज़ार की मुद्राओं वाली अर्थव्यवस्थाओं के हर अहम आँकड़े पर एक झंडा।"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Actual"
+msgstr "वास्तविक"
+
+#: src/ui/chart/settings/events.rs
+msgid "Economic events"
+msgstr "आर्थिक इवेंट"
+
+#: src/ui/chart/settings/events.rs
+msgid "Events breaks"
+msgstr "इवेंट रेखाएँ"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Forecast"
+msgstr "पूर्वानुमान"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide events on chart"
+msgstr "चार्ट पर इवेंट छिपाएँ"
+
+#: src/ui/calendar/release_popover.rs
+msgid "High importance"
+msgstr "अधिक महत्व"
+
+#: src/ui/chart/settings/events.rs
+msgid "Mark events along the bottom of the chart. Prices are not changed."
+msgstr "चार्ट के निचले हिस्से पर इवेंट चिह्नित करें। भाव नहीं बदलते।"
+
+#: src/ui/chart/settings/events.rs
+msgid "Only future events"
+msgstr "केवल आने वाले इवेंट"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Prior"
+msgstr "पिछला"
+
+#: src/ui/chart/card/events.rs
+msgid "Show dividends"
+msgstr "लाभांश दिखाएँ"
+
+#: src/ui/chart/card/events.rs
+msgid "Show earnings"
+msgstr "अर्निंग दिखाएँ"
+
+#: src/ui/chart/card/events.rs
+msgid "Show splits"
+msgstr "स्प्लिट दिखाएँ"
+
+#: src/ui/chart/settings/events.rs
+msgid "The economic calendar could not be loaded."
+msgstr "आर्थिक कैलेंडर लोड नहीं हो सका।"
 
 #: src/ui/fundamentals/labels.rs
 msgid "Splits not loaded"

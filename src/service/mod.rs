@@ -3,6 +3,7 @@ pub mod alpaca_sign_in;
 pub mod annotation;
 pub mod archive;
 pub mod cache;
+pub mod calendar;
 pub(crate) mod chart_series;
 pub mod custom;
 pub mod depth;

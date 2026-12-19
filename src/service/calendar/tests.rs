@@ -1,0 +1,73 @@
+use super::*;
+use std::cell::RefCell;
+
+/// 2026-12-19 12:00 UTC.
+const NOW: i64 = 1_797_681_600_000;
+
+fn row(id: &str, time: &str) -> String {
+    format!(
+        r#"{{"id":"{id}","time":"{time}","countryCode":"US","name":"Retail Sales m/m",
+        "importance":"high","unit":"percent","multiplier":"none","digits":1,"actual":0,
+        "forecast":0.3,"previous":0.2,"revisedPrevious":0.3,"timeMode":"exact"}}"#
+    )
+}
+
+#[test]
+fn a_release_is_read_with_its_revised_prior() {
+    let asked = RefCell::new(Vec::new());
+    let answer = format!(
+        "[{},{{\"junk\":true}},{}]",
+        row("a", "2026-12-16T13:30:00Z"),
+        row("a", "2026-12-16T13:30:00Z"),
+    );
+    let events = fetch_with(NOW, &|url| {
+        asked.borrow_mut().push(url.to_owned());
+        Ok(answer.clone())
+    })
+    .expect("events");
+    // One release, however many stretches answered it, and a row of nothing left out.
+    assert_eq!(events.len(), 1);
+    let event = &events[0];
+    assert_eq!(event.at_ms, 1_797_427_800_000);
+    assert_eq!(event.country, "us");
+    assert_eq!(event.prior, Some(0.3));
+    assert_eq!(event.figure(event.actual), "0%");
+    assert!(event.exact_time);
+    // The whole window, a stretch at a time, each starting where the last ended.
+    let asked = asked.into_inner();
+    assert!(asked[0].contains("importance=high&limit=500&from=2026-09-18&to=2026-10-18"));
+    assert!(asked[1].contains("from=2026-10-18"));
+    assert!(asked.last().expect("asked").ends_with("to=2027-03-21"));
+}
+
+#[test]
+fn a_full_page_is_asked_again_in_halves() {
+    let full = format!(
+        "[{}]",
+        vec![row("x", "2026-12-16T13:30:00Z"); PAGE].join(",")
+    );
+    let asked = RefCell::new(0usize);
+    let events = fetch_with(NOW, &|_| {
+        let mut asked = asked.borrow_mut();
+        *asked += 1;
+        // Only the first request answers a full page.
+        Ok(if *asked == 1 {
+            full.clone()
+        } else {
+            "[]".to_owned()
+        })
+    })
+    .expect("events");
+    assert!(
+        events.is_empty(),
+        "a full page is thrown away, not half kept"
+    );
+    // Seven stretches, one of them asked once more as two.
+    assert_eq!(asked.into_inner(), 9);
+}
+
+#[test]
+fn an_answer_that_is_no_list_is_an_error() {
+    let answer = fetch_with(NOW, &|_| Ok("<html>".to_owned()));
+    assert_eq!(answer, Err(Error::Unreadable));
+}

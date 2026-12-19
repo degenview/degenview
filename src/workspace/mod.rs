@@ -1,4 +1,5 @@
 use crate::clock::now_ms;
+use crate::host::calendar::CalendarHost;
 use crate::host::fundamentals::FundamentalsHost;
 use crate::host::paper::PaperHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
@@ -295,6 +296,8 @@ pub struct ChartWorkspace {
     market_flow: market_flow::MarketFlowPane,
     /// Where stock charts read their corporate events; set by the window that draws this tab.
     fundamentals: Option<FundamentalsHost>,
+    /// Where charts read economic releases; set by the window that draws this tab.
+    calendar: Option<CalendarHost>,
     /// The order sheet and the orders panel, and the venue they trade on.
     trade: TradeSide,
     /// The chart menu's state: the open menu, its messages, and the panels it toggles.
@@ -437,6 +440,7 @@ impl ChartWorkspace {
             watchlist_pane: WatchlistPane::default(),
             market_flow: market_flow::MarketFlowPane::default(),
             fundamentals: None,
+            calendar: None,
             trade: TradeSide::default(),
             context: ContextState::default(),
             snapshot: SnapshotState::default(),
@@ -820,6 +824,7 @@ impl ChartWorkspace {
         actions.extend(self.show_context_ui(&ctx, &mut lock(paper)));
         actions.extend(self.take_logs_actions());
         actions.extend(self.take_financials_requests());
+        self.take_event_settings_requests();
         if self.watchlist_pane.take_sec_settings_request() {
             actions.push(WorkspaceAction::OpenSecSettings);
         }
