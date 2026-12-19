@@ -1234,6 +1234,40 @@ fn with_no_chart_to_replace_the_menu_only_adds() {
 }
 
 #[test]
+fn typing_still_searches_after_a_click_on_a_tab_or_a_menu() {
+    let mut rig = Rig::new(1100.0, "BTCUSDT");
+    let search = Id::unique("symbol_picker_search");
+    let has_keyboard = |rig: &Rig| rig.screen.ctx.memory(|memory| memory.has_focus(search));
+    let click = |rig: &mut Rig, pos: egui::Pos2| {
+        rig.frame(vec![egui::Event::PointerMoved(pos)]);
+        // A person's press and release come in frames of their own.
+        for event in click_at(pos) {
+            rig.frame(vec![event]);
+        }
+        rig.settle();
+    };
+
+    let crypto = rig.at_text("Crypto");
+    click(&mut rig, crypto);
+    assert_eq!(rig.picker.scope, Scope::Crypto);
+    // The text it opened with is still selected, so typing replaces it.
+    rig.type_text("btc");
+    assert_eq!(rig.picker.query(), "btc");
+
+    // The box does not take the keyboard back while a menu is open, and does once it closes.
+    let row = rig.at_text("BTCUSDC");
+    rig.frame(vec![egui::Event::PointerMoved(row)]);
+    rig.frame(right_click_at(row));
+    rig.settle();
+    assert!(egui::Popup::is_any_open(&rig.screen.ctx));
+    assert!(!has_keyboard(&rig));
+    let beside = rig.at_text("Crypto");
+    click(&mut rig, beside);
+    assert!(!egui::Popup::is_any_open(&rig.screen.ctx));
+    assert!(has_keyboard(&rig));
+}
+
+#[test]
 fn a_click_outside_the_sheet_closes_it_and_a_click_inside_does_not() {
     let mut rig = Rig::new(1100.0, "btc");
     // The sheet is centred: its empty footer is inside it and the window's corner is not.

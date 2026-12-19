@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "In the symbol search you can keep typing after clicking a tab or a button, without clicking the search box again.",
+      "de": "In der Symbolsuche kannst du nach dem Klick auf einen Tab oder eine Schaltfläche weitertippen, ohne wieder in das Suchfeld zu klicken.",
+      "es": "En la búsqueda de símbolos puedes seguir escribiendo después de hacer clic en una pestaña o un botón, sin volver a hacer clic en el cuadro de búsqueda.",
+      "hi": "सिंबल खोज में किसी टैब या बटन पर क्लिक करने के बाद आप टाइप करना जारी रख सकते हैं, सर्च बॉक्स पर दोबारा क्लिक किए बिना।",
+      "pl": "W wyszukiwaniu symboli możesz pisać dalej po kliknięciu zakładki lub przycisku, bez ponownego klikania pola wyszukiwania.",
+      "ru": "В поиске символов можно продолжать ввод после щелчка по вкладке или кнопке, не щёлкая снова по полю поиска.",
+      "zh": "在标的搜索中，点击标签页或按钮后可以继续输入，无需再次点击搜索框。",
+      "zh-Hant": "在標的搜尋中，點擊分頁或按鈕後可以繼續輸入，無需再次點擊搜尋框。"
+    }
+  }
+]
