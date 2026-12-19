@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Saved drawing templates now keep the drawing's text as well as its style and apply both together. Templates saved before this change still apply only their style.",
+      "de": "Gespeicherte Zeichnungsvorlagen übernehmen jetzt neben dem Stil auch den Text der Zeichnung und wenden beides gemeinsam an. Vorher gespeicherte Vorlagen wenden weiterhin nur ihren Stil an.",
+      "es": "Las plantillas de dibujo guardadas ahora conservan el texto del dibujo además de su estilo y aplican ambos a la vez. Las plantillas guardadas antes solo aplican su estilo.",
+      "hi": "सहेजे गए ड्रॉइंग टेम्पलेट अब ड्रॉइंग की स्टाइल के साथ उसका टेक्स्ट भी रखते हैं और दोनों को साथ लागू करते हैं। पहले सहेजे गए टेम्पलेट केवल उनकी स्टाइल लागू करते हैं।",
+      "pl": "Zapisane szablony rysunków przechowują teraz także tekst rysunku obok jego stylu i stosują oba razem. Szablony zapisane wcześniej stosują nadal tylko swój styl.",
+      "ru": "Сохранённые шаблоны рисунков теперь хранят и текст рисунка вместе с его стилем и применяют оба вместе. Ранее сохранённые шаблоны по-прежнему применяют только свой стиль.",
+      "zh": "保存的绘图模板现在除样式外还会保留绘图文本，并将两者一起应用。之前保存的模板仍只应用其样式。",
+      "zh-Hant": "儲存的繪圖範本現在除了樣式外也會保留繪圖文字，並將兩者一起套用。先前儲存的範本仍只套用其樣式。"
+    }
+  },
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "The floating toolbar of a selected drawing has a Templates menu to save a template, apply the tool's default style or apply one of that tool's saved templates.",
+      "de": "Die schwebende Leiste einer ausgewählten Zeichnung bietet ein Vorlagen-Menü zum Speichern einer Vorlage, zum Anwenden des Standardstils des Werkzeugs oder zum Anwenden einer gespeicherten Vorlage dieses Werkzeugs.",
+      "es": "La barra flotante de un dibujo seleccionado tiene un menú Plantillas para guardar una plantilla, aplicar el estilo predeterminado de la herramienta o aplicar una plantilla guardada de esa herramienta.",
+      "hi": "चुने गए ड्रॉइंग की तैरती पट्टी में टेम्पलेट मेन्यू है जिससे टेम्पलेट सहेजा जा सकता है, टूल की डिफ़ॉल्ट स्टाइल लागू की जा सकती है या उस टूल का सहेजा गया कोई टेम्पलेट लागू किया जा सकता है।",
+      "pl": "Pływający pasek zaznaczonego rysunku ma menu Szablony do zapisania szablonu, zastosowania domyślnego stylu narzędzia lub zastosowania zapisanego szablonu tego narzędzia.",
+      "ru": "На плавающей панели выбранного рисунка появилось меню «Шаблоны» для сохранения шаблона, применения стиля инструмента по умолчанию или одного из сохранённых шаблонов этого инструмента.",
+      "zh": "选中绘图的浮动工具栏新增“模板”菜单，可保存模板、应用工具的默认样式或应用该工具已保存的模板。",
+      "zh-Hant": "選取繪圖的浮動工具列新增「範本」選單，可儲存範本、套用工具的預設樣式或套用該工具已儲存的範本。"
+    }
+  }
+]

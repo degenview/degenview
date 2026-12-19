@@ -1976,6 +1976,10 @@ msgstr "Aktuelle Einstellungen auf alle Charts anwenden …"
 msgid "Apply template {name}"
 msgstr "Vorlage {name} anwenden"
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Apply default template"
+msgstr "Standardvorlage anwenden"
+
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Apply to All Charts"
 msgstr "Auf alle Charts anwenden"
@@ -25968,8 +25972,8 @@ msgid "Replace “{name}”?"
 msgstr "„{name}“ ersetzen?"
 
 #: src/ui/drawing/properties/templates.rs
-msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
-msgstr "Eine Vorlage mit diesem Namen gibt es bereits. Beim Ersetzen übernimmt sie den Stil dieser Zeichnung. Zeichnungen, die sie bereits nutzen, behalten ihren."
+msgid "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
+msgstr "Eine Vorlage mit diesem Namen gibt es bereits. Beim Ersetzen übernimmt sie den Stil und den Text dieser Zeichnung. Zeichnungen, die sie bereits nutzen, behalten ihren eigenen Stil und Text."
 
 #: src/ui/drawing/properties/templates.rs
 msgid "Replaced “{name}”"

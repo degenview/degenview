@@ -1968,6 +1968,10 @@ msgstr "將目前設定套用到所有圖表…"
 msgid "Apply template {name}"
 msgstr "套用範本 {name}"
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Apply default template"
+msgstr "套用預設範本"
+
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Apply to All Charts"
 msgstr "套用到所有圖表"
@@ -25844,8 +25848,8 @@ msgid "Replace “{name}”?"
 msgstr "取代「{name}」？"
 
 #: src/ui/drawing/properties/templates.rs
-msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
-msgstr "已存在同名範本。取代後，它會採用此繪圖的樣式。已使用該範本的繪圖保持各自的樣式。"
+msgid "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
+msgstr "已存在同名範本。取代後，它會採用此繪圖的樣式與文字。已使用該範本的繪圖保持各自的樣式與文字。"
 
 #: src/ui/drawing/properties/templates.rs
 msgid "Replaced “{name}”"

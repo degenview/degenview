@@ -173,6 +173,7 @@ impl ChartWorkspace {
         let mut drawing_removal = None;
         let mut drawing_share = None;
         let mut drawing_alert: Option<(u64, f64)> = None;
+        let mut drawing_template_saves: Vec<ui::TemplateSaveRequest> = Vec::new();
         self.reconcile_setups();
         self.reconcile_selection();
         // The point prompt floats above whatever it is drawn with: it steps aside for a sheet.
@@ -180,6 +181,7 @@ impl ChartWorkspace {
         // The chart a script's point is being picked on answers with a crosshair.
         let asking_chart = self.script_setups.asking_chart();
         let drawing_defaults = self.drawing_templates().defaults().clone();
+        let drawing_templates = self.drawing_templates().book().clone();
         let drawing_preview: Option<(u64, Drawing)> = self.tools.previewed_draft();
         let mut drawing_escape = false;
         // A click on an empty part of a plot lets go of the selected indicator.
@@ -442,6 +444,7 @@ impl ChartWorkspace {
                         .with_keys_blocked(dialog_open)
                         .with_cursor(cursor)
                         .with_defaults(&drawing_defaults)
+                        .with_templates(&drawing_templates)
                         .with_preview(
                             drawing_preview
                                 .as_ref()
@@ -544,6 +547,9 @@ impl ChartWorkspace {
                         }
                         if let Some(price) = frame.alert_price {
                             drawing_alert = Some((chart_id, price));
+                        }
+                        if let Some(request) = frame.template_save.take() {
+                            drawing_template_saves.push(request);
                         }
                         if frame.style_copied.is_some() {
                             drawing_style_copied = frame.style_copied;
@@ -744,6 +750,21 @@ impl ChartWorkspace {
 
         for (chart_id, drawing) in drawing_commands {
             self.apply_drawing_commands(chart_id, drawing);
+        }
+        for request in drawing_template_saves {
+            if let (Some(tool), Some(style)) =
+                (request.drawing.tool(), request.drawing.style().copied())
+            {
+                let saved = self.drawing_templates().save(
+                    &request.name,
+                    tool,
+                    &style,
+                    request.drawing.text(),
+                );
+                if let Err(error) = saved {
+                    self.say(error, true);
+                }
+            }
         }
         if deselect_indicator {
             self.selected_indicator = None;

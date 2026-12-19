@@ -6,8 +6,10 @@ use super::edit::{self, Part};
 use super::{DrawingFrame, DrawingLayer, Projection};
 use crate::i18n::{tr, tr_c};
 use crate::model::chart::kind::LineDash;
+use crate::model::chart::template::{TemplateError, TemplateId, clean_name};
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::synced::Reach;
+use crate::model::drawings::template::TemplateBook;
 use crate::model::{Caps, Drawing, DrawingCommand, Geometry, MagnetMode, Tool};
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::sync;
@@ -31,6 +33,31 @@ const WIDTHS: [f32; 9] = [1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 20.0, 40.0];
 pub(super) struct MenuState {
     at: Pos2,
     target: Target,
+}
+
+/// The name being asked for by the toolbar's Templates menu, while its popup is open.
+#[derive(Default)]
+pub(super) struct TemplatePrompt {
+    pub(super) drawing_id: u64,
+    pub(super) name: String,
+    pub(super) error: Option<String>,
+    pub(super) focus: bool,
+}
+
+/// What the quick Templates menu asked for, applied after the toolbar has drawn.
+enum TemplateChoice {
+    Save {
+        drawing_id: u64,
+        name: String,
+    },
+    ApplyDefault {
+        drawing_id: u64,
+        tool: Tool,
+    },
+    Apply {
+        drawing_id: u64,
+        template_id: TemplateId,
+    },
 }
 
 #[derive(Clone, Copy)]
@@ -174,6 +201,7 @@ impl DrawingLayer {
             || self.menu.is_some()
             || self.is_editing_text()
         {
+            self.template_prompt = None;
             return;
         }
         let selected: Vec<&Drawing> = frame
@@ -213,6 +241,19 @@ impl DrawingLayer {
         let single = (selected.len() == 1).then(|| selected[0].clone());
         let ids: Vec<u64> = selected.iter().map(|drawing| drawing.id()).collect();
         let all_locked = selected.iter().all(|drawing| drawing.locked());
+        let template_target = single
+            .as_ref()
+            .filter(|drawing| !drawing.locked() && drawing.style().is_some())
+            .and_then(|drawing| drawing.tool().map(|_| drawing.id()));
+        if self
+            .template_prompt
+            .as_ref()
+            .is_some_and(|prompt| Some(prompt.drawing_id) != template_target)
+        {
+            self.template_prompt = None;
+        }
+        let templates = frame.templates;
+        let mut template_choice: Option<TemplateChoice> = None;
         let mut action: Option<Action> = None;
         let mut restyled: Option<Drawing> = None;
 
@@ -281,6 +322,12 @@ impl DrawingLayer {
                                 {
                                     action = Some(Action::Alert);
                                 }
+                                self.template_controls(
+                                    ui,
+                                    drawing,
+                                    templates,
+                                    &mut template_choice,
+                                );
                                 if icons::button(
                                     ui,
                                     Icon::Sliders,
@@ -342,6 +389,61 @@ impl DrawingLayer {
                     });
             });
 
+        if let Some(choice) = template_choice {
+            match choice {
+                TemplateChoice::Save { drawing_id, name } => {
+                    if let Some(drawing) = frame.drawings.iter().find(|d| d.id() == drawing_id) {
+                        frame.template_save = Some(super::TemplateSaveRequest {
+                            drawing_id,
+                            name,
+                            drawing: drawing.clone(),
+                        });
+                    }
+                }
+                TemplateChoice::ApplyDefault { drawing_id, tool } => {
+                    let updated = frame
+                        .drawings
+                        .iter()
+                        .find(|d| d.id() == drawing_id && !d.locked())
+                        .and_then(|drawing| {
+                            let mut changed = drawing.clone();
+                            changed.set_style(frame.style_for(tool));
+                            (changed != *drawing).then_some(changed)
+                        });
+                    if let Some(drawing) = updated {
+                        frame.commands.push(DrawingCommand::Style {
+                            id: drawing_id,
+                            drawing,
+                        });
+                    }
+                }
+                TemplateChoice::Apply {
+                    drawing_id,
+                    template_id,
+                } => {
+                    let updated =
+                        templates
+                            .and_then(|book| book.get(template_id))
+                            .and_then(|template| {
+                                frame
+                                    .drawings
+                                    .iter()
+                                    .find(|d| d.id() == drawing_id && !d.locked())
+                                    .and_then(|drawing| {
+                                        let mut changed = drawing.clone();
+                                        (template.apply_to(&mut changed) && changed != *drawing)
+                                            .then_some(changed)
+                                    })
+                            });
+                    if let Some(drawing) = updated {
+                        frame.commands.push(DrawingCommand::Style {
+                            id: drawing_id,
+                            drawing,
+                        });
+                    }
+                }
+            }
+        }
         if let Some(drawing) = restyled {
             frame.commands.push(DrawingCommand::Style {
                 id: drawing.id(),
@@ -351,6 +453,23 @@ impl DrawingLayer {
         if let Some(action) = action {
             self.run(action, &ids, None, frame, proj);
         }
+    }
+
+    /// The floating toolbar's Templates button and its popup menu for `drawing`.
+    fn template_controls(
+        &mut self,
+        ui: &mut Ui,
+        drawing: &Drawing,
+        templates: Option<&TemplateBook>,
+        choice: &mut Option<TemplateChoice>,
+    ) {
+        let Some(tool) = drawing.tool().filter(|_| drawing.style().is_some()) else {
+            return;
+        };
+        let prompt = &mut self.template_prompt;
+        ui.push_id(("drawing-templates", drawing.id()), |ui| {
+            quick_templates(ui, drawing, tool, templates, prompt, choice);
+        });
     }
 
     /// The toolbar's controls for a table: rows and columns to add, and (with a cell selected)
@@ -1093,7 +1212,204 @@ impl DrawingLayer {
     }
 }
 
-/// The vertex limits of a path or polyline: its minimum and its current count.
+/// The quick Templates button and its menu for `drawing` of `tool`: saving a new template,
+/// applying the tool's default style, and the saved templates of that tool.
+fn quick_templates(
+    ui: &mut Ui,
+    drawing: &Drawing,
+    tool: Tool,
+    templates: Option<&TemplateBook>,
+    prompt: &mut Option<TemplatePrompt>,
+    choice: &mut Option<TemplateChoice>,
+) {
+    let button = icons::button(
+        ui,
+        Icon::Layers,
+        26.0,
+        theme::text_primary(),
+        tr!("Templates"),
+    );
+    let wanted = button.clicked()
+        || egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&button));
+    if !wanted {
+        if prompt
+            .as_ref()
+            .is_some_and(|prompt| prompt.drawing_id == drawing.id())
+        {
+            *prompt = None;
+        }
+        return;
+    }
+    let saved: Vec<(TemplateId, String)> = templates
+        .map(|book| {
+            book.for_tool(tool)
+                .into_iter()
+                .map(|template| (template.id, template.name.clone()))
+                .collect()
+        })
+        .unwrap_or_default();
+    let save_label = tr!("Save as template…");
+    let default_label = tr!("Apply default template");
+    let none_label = tr!("No saved templates yet");
+    let prompt_open = prompt
+        .as_ref()
+        .is_some_and(|prompt| prompt.drawing_id == drawing.id());
+    let mut labels: Vec<&str> = vec![save_label, default_label, none_label];
+    labels.extend(saved.iter().map(|(_, name)| name.as_str()));
+    if prompt_open {
+        labels.extend([tr!("Template name"), tr!("Save"), tr!("Cancel")]);
+    }
+    let width = kit::menu_width_for(ui, &labels, 0.0);
+    let popup = kit::menu_popup(&button).width(width);
+    let shown = kit::show_popup(&button, popup, |ui| {
+        ui.set_width(width - kit::MENU_FRAME_MARGIN);
+        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+        if prompt_open {
+            prompt_row(ui, drawing, tool, templates, prompt, choice);
+            return;
+        }
+        if kit::menu_item(ui, Icon::Plus, save_label, true, false) {
+            let base = tr!("My {tool}", tool = crate::i18n::in_sentence(tool.label()));
+            let name = templates.map_or(base.clone(), |book| book.free_name(tool, &base));
+            *prompt = Some(TemplatePrompt {
+                drawing_id: drawing.id(),
+                name,
+                error: None,
+                focus: true,
+            });
+        }
+        if kit::menu_item(ui, Icon::Undo, default_label, true, false) {
+            *choice = Some(TemplateChoice::ApplyDefault {
+                drawing_id: drawing.id(),
+                tool,
+            });
+            ui.close();
+        }
+        kit::menu_separator(ui);
+        if saved.is_empty() {
+            kit::menu_item(ui, Icon::Layers, none_label, false, false);
+        }
+        for (id, name) in &saved {
+            if kit::menu_item(ui, Icon::Layers, name, true, false) {
+                *choice = Some(TemplateChoice::Apply {
+                    drawing_id: drawing.id(),
+                    template_id: *id,
+                });
+                ui.close();
+            }
+        }
+    });
+    if shown.is_none()
+        && prompt
+            .as_ref()
+            .is_some_and(|prompt| prompt.drawing_id == drawing.id())
+    {
+        *prompt = None;
+    }
+}
+
+/// The inline name prompt of the quick Templates menu: a field, Save and Cancel.
+fn prompt_row(
+    ui: &mut Ui,
+    drawing: &Drawing,
+    tool: Tool,
+    templates: Option<&TemplateBook>,
+    prompt: &mut Option<TemplatePrompt>,
+    choice: &mut Option<TemplateChoice>,
+) {
+    let mut save_as: Option<String> = None;
+    let mut cancelled = false;
+    {
+        let Some(active) = prompt
+            .as_mut()
+            .filter(|active| active.drawing_id == drawing.id())
+        else {
+            return;
+        };
+        let id = Id::unique(("drawing-template-quick-name", drawing.id()));
+        let field_width = (ui.available_width() - 16.0).max(120.0);
+        let focused = ui.memory(|memory| memory.has_focus(id));
+        let response = kit::field_frame(focused)
+            .corner_radius(6.0)
+            .inner_margin(egui::Margin::symmetric(8, 0))
+            .show(ui, |ui| {
+                ui.allocate_ui_with_layout(
+                    vec2(field_width, 22.0),
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| {
+                        kit::plain_field(
+                            ui,
+                            id,
+                            &mut active.name,
+                            tr!("Template name"),
+                            12.0,
+                            kit::REGULAR,
+                            field_width,
+                        )
+                    },
+                )
+                .inner
+            })
+            .inner;
+        if active.focus {
+            response.request_focus();
+            active.focus = false;
+        }
+        let enter = response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
+        ui.add_space(6.0);
+        let mut submitted: Option<bool> = None;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+            if kit::push_button(ui, None, tr!("Save"), true).clicked() || enter {
+                submitted = Some(true);
+            }
+            if kit::push_button(ui, None, tr!("Cancel"), true).clicked() {
+                submitted = Some(false);
+            }
+        });
+        if let Some(error) = &active.error {
+            ui.add_space(4.0);
+            ui.add(
+                egui::Label::new(kit::text(
+                    error,
+                    kit::size::SUBHEADLINE,
+                    kit::REGULAR,
+                    kit::RED,
+                ))
+                .wrap(),
+            );
+        }
+        match submitted {
+            Some(true) => {
+                let name = active.name.clone();
+                match clean_name(&name) {
+                    Err(error) => active.error = Some(error.message()),
+                    Ok(cleaned) => {
+                        if templates.is_some_and(|book| book.named(tool, &cleaned).is_some()) {
+                            active.error = Some(TemplateError::DuplicateName.message());
+                        } else {
+                            active.error = None;
+                            save_as = Some(cleaned);
+                        }
+                    }
+                }
+            }
+            Some(false) => cancelled = true,
+            None => {}
+        }
+    }
+    if let Some(name) = save_as {
+        *choice = Some(TemplateChoice::Save {
+            drawing_id: drawing.id(),
+            name,
+        });
+        *prompt = None;
+        ui.close();
+    } else if cancelled {
+        *prompt = None;
+    }
+}
+
 /// Whether the drawing marks one price: a horizontal line or ray, or a crossline. An alert needs
 /// a price that does not change with time, so a sloped line offers none.
 pub(super) fn is_price_line(drawing: &Drawing) -> bool {
@@ -1103,6 +1419,7 @@ pub(super) fn is_price_line(drawing: &Drawing) -> bool {
     )
 }
 
+/// The vertex limits of a path or polyline: its minimum and its current count.
 fn vertex_kind(drawing: &Drawing) -> Option<(usize, usize)> {
     match drawing.geometry()? {
         Geometry::Path { points } => Some((2, points.len())),

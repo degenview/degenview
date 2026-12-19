@@ -43,5 +43,5 @@ pub use chart::card::{
 pub use chart::card::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 pub use chart::card::{SnapshotError, SnapshotFrame};
 pub use chart::card::{ViewMove, ViewStep};
-pub use drawing::layer::{DrawingFrame, LinkRequest};
+pub use drawing::layer::{DrawingFrame, LinkRequest, TemplateSaveRequest};
 pub use replay::overlay::{PickKind, ReplayChartFrame};

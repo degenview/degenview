@@ -1,4 +1,5 @@
-//! Saved styles: the template bar and menu, the name prompt and a template's row in the menu.
+//! Saved styles and text: the template bar and menu, the name prompt and a template's row in the
+//! menu.
 
 use super::{DrawingProperties, Notice, PAGE_MARGIN, Prompt};
 use crate::i18n::tr;
@@ -145,9 +146,10 @@ impl DrawingProperties {
         for (id, name) in saved {
             match template_row(ui, &name) {
                 Some(RowAction::Apply) => {
-                    if let Some(template) = templates.book().get(id) {
-                        let style = template.style;
-                        self.set_style(style);
+                    let template = templates.book().get(id).cloned();
+                    if let Some(template) = template
+                        && template.apply_to(&mut self.draft)
+                    {
                         self.say(tr!("Applied “{name}”", name = name), false);
                     }
                     ui.close();
@@ -286,6 +288,7 @@ impl DrawingProperties {
     pub(super) fn submit_prompt(&mut self, templates: &mut DrawingTemplateStore) {
         let tool = self.tool;
         let style = self.style();
+        let text = self.draft.text().to_owned();
         let Some(prompt) = &mut self.prompt else {
             return;
         };
@@ -300,7 +303,7 @@ impl DrawingProperties {
                     return;
                 }
                 templates
-                    .save(&name, tool, &style)
+                    .save(&name, tool, &style, &text)
                     .map(|_| tr!("Saved “{name}”", name = name.trim()))
             }
         };
@@ -321,7 +324,7 @@ impl DrawingProperties {
     }
 
     /// "Replace “name”?": a template of this tool already has the name typed. Replace gives it
-    /// this drawing's style, keeping its name; Cancel goes back to the name.
+    /// this drawing's style and text, keeping its name; Cancel goes back to the name.
     fn replace_dialog(&mut self, ctx: &egui::Context, templates: &mut DrawingTemplateStore) {
         let Some(id) = self.prompt.as_ref().and_then(|prompt| prompt.replace) else {
             return;
@@ -343,7 +346,7 @@ impl DrawingProperties {
             theme::text_secondary(),
             &title,
             tr!(
-                "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
+                "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
             ),
             tr!("Replace"),
         );
@@ -353,8 +356,9 @@ impl DrawingProperties {
             return;
         };
         let style = self.style();
+        let text = self.draft.text().to_owned();
         if outcome == dialog::Outcome::Accepted {
-            match templates.restyle(id, &style) {
+            match templates.restyle(id, &style, &text) {
                 Ok(()) => {
                     self.prompt = None;
                     self.say(tr!("Replaced “{name}”", name = name), false);

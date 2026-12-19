@@ -721,7 +721,7 @@ msgstr ""
 #: src/ui/drawing/properties/templates.rs
 msgid ""
 "A template with that name already exists. Replacing it gives it this drawing's"
-" style. Drawings that already use it keep theirs."
+" style and text. Drawings that already use it keep theirs."
 msgstr ""
 
 #: src/model/editor_theme/theme/mod.rs
@@ -2209,6 +2209,10 @@ msgstr ""
 msgid "Apply current settings to all charts…"
 msgstr ""
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Apply default template"
+msgstr ""
+
 #: src/ui/drawing/properties/templates.rs
 msgid "Apply template {name}"
 msgstr ""
@@ -3399,6 +3403,7 @@ msgstr ""
 #: src/ui/chart/settings/compare.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/content/sheet.rs
+#: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/mod.rs
 #: src/ui/drawing/properties/templates.rs
 #: src/ui/drawing/properties/tests.rs
@@ -12462,6 +12467,7 @@ msgstr ""
 msgid "My templates"
 msgstr ""
 
+#: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/templates.rs
 msgid "My {tool}"
 msgstr ""
@@ -13258,6 +13264,7 @@ msgstr ""
 msgid "No saved scripts yet. Open Pine Studio to write one."
 msgstr ""
 
+#: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/templates.rs
 msgid "No saved templates yet"
 msgstr ""
@@ -17572,6 +17579,7 @@ msgstr ""
 #: src/pine_studio/menu_bar/file.rs
 #: src/ui/alert/pine_editor.rs
 #: src/ui/chart/settings/templates/mod.rs
+#: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/templates.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
@@ -17605,6 +17613,7 @@ msgstr ""
 msgid "Save as Template"
 msgstr ""
 
+#: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/templates.rs
 msgid "Save as template…"
 msgstr ""
@@ -20032,11 +20041,13 @@ msgid "Template"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
+#: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/templates.rs
 msgid "Template name"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
+#: src/ui/drawing/layer/menu.rs
 msgid "Templates"
 msgstr ""
 

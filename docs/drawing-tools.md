@@ -205,7 +205,9 @@ dialog edits it through the tool's capabilities. Drawings an MCP client makes us
 
 Common to all: a floating toolbar and a properties dialog (Style, Text where the tool has text,
 Coordinates, Visibility), a right-click menu, drag to move, handles to reshape, lock, hide,
-duplicate, copy and paste style, stacking order, templates and a default style per tool.
+duplicate, copy and paste style, stacking order, templates (styles and text) and a default style
+per tool, with a Template menu in the properties dialog and a Templates menu on the selected
+drawing's floating toolbar.
 
 ## Geometry
 
@@ -509,13 +511,29 @@ only between words: in a shape narrower than a word, as after zooming out, it is
 shape instead. Kana and Chinese break between characters, but a line is never narrower than four of them. Text boxes of their own width (notes, table
 cells) still break a word that does not fit.
 
-Templates (`model/drawings/template.rs`, `store/drawing_template.rs`) save a tool's style, never its
-coordinates, text or visibility, and apply to the same tool only. A tool's default style is kept in
-the `drawing.defaults` setting. "Save as template…" under a name the tool already has (ignoring
-case) asks "Replace …?" first (`TemplateBook::named`, `restyle`): Replace gives that template the
-drawing's style and keeps its name and id; a rename onto a used name stays an error. They are separate from chart appearance templates and share only
-the naming rules. Like the chart templates, the store re-reads the table before every write and
-refuses to write over a row it cannot decode.
+Templates (`model/drawings/template.rs`, `store/drawing_template.rs`) save a tool's style and text,
+never its coordinates or visibility, and apply both to the same tool only. A template saved before
+templates held text has no text: applying it changes only the style and leaves the drawing's words
+as they are. A template saved since then always holds its drawing's text (even an empty one, which
+clears the recipient's text) and applies it with the style. A tool's default style is kept in the
+`drawing.defaults` setting.
+
+In the properties dialog, the **Template** menu saves the draft's style and text and applies both
+when a template is picked. It also lists the tool's templates with Rename and Delete, makes the
+draft's style the default ("Make this the default …"), resets the style to the default and forgets
+the tool's default. "Save as template…" under a name the tool already has (ignoring case) asks
+"Replace …?" first (`TemplateBook::named`, `restyle`): Replace gives that template the drawing's
+style and text and keeps its name and id; a rename onto a used name stays an error.
+
+The floating toolbar of one unlocked drawing has a **Templates** button with only these actions for
+the selected drawing: "Save as template…" (a name prompt; a name already used by the tool shows an
+error rather than overwriting), "Apply default template" (the tool's default or built-in style,
+keeping the drawing's text), and the templates saved for that tool, which apply their style and
+text. It has no Rename, Delete, Make default or Forget rows.
+
+They are separate from chart appearance templates and share only the naming rules. Like the chart
+templates, the store re-reads the table before every write and refuses to write over a row it
+cannot decode.
 
 **The last look a user gave a tool is its next default** (measured on TradingView, 2026-12-02, signed
 in, on the Trendline and Ray). Picking 4 px in the floating toolbar, or in the Settings dialog's Style

@@ -49,6 +49,7 @@ use crate::model::chart::viewport::BarWidths;
 use crate::model::chart::viewport::zoom::Slots;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::synced::{FIRST_ID, Reach, SyncedDrawing};
+use crate::model::drawings::template::TemplateBook;
 use crate::model::{
     Anchor, Caps, CursorMode, Drawing, DrawingCommand, Geometry, MAX_POINTS, MagnetMode, Placement,
     PriceFormat, Tool,
@@ -100,6 +101,8 @@ pub struct DrawingFrame<'a> {
     pub keep_drawing: bool,
     /// Per-tool styles that replace the built-in defaults.
     pub defaults: Option<&'a HashMap<Tool, DrawingStyle>>,
+    /// The saved drawing templates, for the quick toolbar's Templates menu.
+    pub templates: Option<&'a TemplateBook>,
     /// The style the user copied, for the menu's Paste style.
     pub style_clipboard: Option<(Tool, DrawingStyle)>,
     /// A dialog or sheet has the keyboard: Return, Delete and the duplicate shortcut are its.
@@ -158,6 +161,17 @@ pub struct DrawingFrame<'a> {
     /// The user asked for a price alert at this price (a horizontal line's); the workspace opens
     /// the alert editor for them to review.
     pub alert_price: Option<f64>,
+    /// The quick toolbar's "Save as template…": the workspace saves the drawing's style and text
+    /// under this name.
+    pub template_save: Option<TemplateSaveRequest>,
+}
+
+/// A drawing to save as a template, as asked for by the quick toolbar's Templates menu.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TemplateSaveRequest {
+    pub drawing_id: u64,
+    pub name: String,
+    pub drawing: Drawing,
 }
 
 /// What can be asked of a Post card that only the workspace can do.
@@ -202,6 +216,7 @@ impl<'a> DrawingFrame<'a> {
             hide_all: false,
             keep_drawing: true,
             defaults: None,
+            templates: None,
             style_clipboard: None,
             keys_blocked: false,
             preview: None,
@@ -227,6 +242,7 @@ impl<'a> DrawingFrame<'a> {
             copy_image: None,
             link_request: None,
             alert_price: None,
+            template_save: None,
         }
     }
 
@@ -269,6 +285,11 @@ impl<'a> DrawingFrame<'a> {
 
     pub fn with_defaults(mut self, defaults: &'a HashMap<Tool, DrawingStyle>) -> Self {
         self.defaults = Some(defaults);
+        self
+    }
+
+    pub fn with_templates(mut self, templates: &'a TemplateBook) -> Self {
+        self.templates = Some(templates);
         self
     }
 
@@ -658,6 +679,8 @@ pub(in crate::ui) struct DrawingLayer {
     pending_clone: Option<Vec<u64>>,
     /// The right-click menu, while it is open.
     menu: Option<menu::MenuState>,
+    /// The name being asked for by the toolbar's Templates menu, while its popup is open.
+    template_prompt: Option<menu::TemplatePrompt>,
     /// The frame the layer last ran on: a gap means the card was not shown, and a gesture
     /// begun before it must not wait for a pointer that is long gone.
     last_frame: u64,
@@ -842,6 +865,7 @@ impl DrawingLayer {
         self.pending_cell = None;
         self.table_cell = None;
         self.menu = None;
+        self.template_prompt = None;
     }
 
     /// Drops whatever gesture is in progress without committing anything.
@@ -1158,7 +1182,9 @@ impl DrawingLayer {
                 input.key_pressed(egui::Key::Backspace),
             )
         });
-        let typing = ui.ctx().egui_wants_keyboard_input() || frame.keys_blocked;
+        let typing = ui.ctx().egui_wants_keyboard_input()
+            || frame.keys_blocked
+            || self.template_prompt.is_some();
         if escape
             && self.gesture.is_none()
             && !self.is_editing_text()
