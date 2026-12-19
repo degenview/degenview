@@ -133,6 +133,33 @@ fn a_field_is_laid_out_as_egui_lays_it_out() {
 }
 
 /// A field made with `egui::TextEdit` would panic again.
+/// The numbered lines of `source` outside its `#[cfg(test)]` modules. Leans on rustfmt: a module
+/// ends at the first closing brace indented as its `mod` line is.
+fn app_lines(source: &str) -> Vec<(usize, &str)> {
+    let mut lines = Vec::new();
+    let mut module_end: Option<String> = None;
+    let mut test_only = false;
+    for (number, line) in source.lines().enumerate() {
+        let code = line.trim_start();
+        if let Some(end) = &module_end {
+            if line == end {
+                module_end = None;
+            }
+        } else if code == "#[cfg(test)]" {
+            test_only = true;
+        } else {
+            let module = code.starts_with("mod ") || code.contains(" mod ");
+            if test_only && module && code.ends_with('{') {
+                module_end = Some(format!("{}}}", &line[..line.len() - code.len()]));
+            } else {
+                lines.push((number, line));
+            }
+            test_only &= code.starts_with("#[");
+        }
+    }
+    lines
+}
+
 #[test]
 fn no_field_is_made_from_egui_s_text_edit_outside_this_module() {
     fn walk(folder: &std::path::Path, found: &mut Vec<String>) {
@@ -147,9 +174,7 @@ fn no_field_is_made_from_egui_s_text_edit_outside_this_module() {
                 && !name.ends_with("kit\\text_edit.rs")
             {
                 let source = std::fs::read_to_string(&path).expect("source");
-                // What follows a file's first test module is not the app.
-                let code = source.split("#[cfg(test)]").next().unwrap_or_default();
-                for (number, line) in code.lines().enumerate() {
+                for (number, line) in app_lines(&source) {
                     // Only the calls that make a field: `TextEdit::load_state` is fine.
                     let makes = [
                         "egui::TextEdit::singleline(",
@@ -157,8 +182,8 @@ fn no_field_is_made_from_egui_s_text_edit_outside_this_module() {
                         ".text_edit_singleline(",
                         ".text_edit_multiline(",
                     ];
-                    let imported = code.contains(" TextEdit,")
-                        && !code.contains("kit::TextEdit")
+                    let imported = source.contains(" TextEdit,")
+                        && !source.contains("kit::TextEdit")
                         && (line.contains(" TextEdit::singleline(")
                             || line.contains(" TextEdit::multiline("));
                     if imported || makes.iter().any(|call| line.contains(call)) {

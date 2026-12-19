@@ -1196,7 +1196,7 @@ fn name_field(
     let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(field.shrink2(vec2(4.0, 0.0))));
     let response = inside.add_sized(
         field.shrink2(vec2(4.0, 0.0)).size(),
-        egui::TextEdit::singleline(&mut renaming.text)
+        crate::ui::kit::TextEdit::singleline(&mut renaming.text)
             .id(id)
             .frame(egui::Frame::NONE)
             .char_limit(crate::model::drawings::filing::MAX_NAME_CHARS)

@@ -1042,7 +1042,7 @@ fn secret_block(ui: &mut egui::Ui, edit_id: egui::Id, title: &str, hint: &str, t
             // first typed character would drop the rest of what is being typed.
             if text.is_empty() || revealed || ui.memory(|memory| memory.has_focus(edit_id)) {
                 ui.add(
-                    egui::TextEdit::multiline(text)
+                    crate::ui::kit::TextEdit::multiline(text)
                         .id(edit_id)
                         .frame(egui::Frame::NONE)
                         .font(egui::FontId::monospace(kit::size::CAPTION + 0.5))
