@@ -1493,14 +1493,14 @@ fn shared_hour(hour: i64) -> BarPeriod {
     }
 }
 
-/// Price-based bars as the constructions date them: each opens on the candle that completed the
-/// one before it (two bricks of one candle a millisecond apart) and closes with its own.
+/// Price-based bars dated on hours 3, 7 (two of one candle, a millisecond apart) and 11. The
+/// first covers one candle, as a brick does; the last runs on, as a Kagi segment can.
 fn bricks() -> Vec<Kline> {
     [
-        (0, 4 * HOUR),
-        (3 * HOUR, 8 * HOUR),
+        (3 * HOUR, 4 * HOUR),
         (7 * HOUR, 8 * HOUR),
-        (7 * HOUR + 1, 12 * HOUR),
+        (7 * HOUR + 1, 8 * HOUR),
+        (11 * HOUR, 16 * HOUR),
     ]
     .into_iter()
     .map(|(open_time, end)| Kline {
@@ -1516,7 +1516,7 @@ fn bricks() -> Vec<Kline> {
 }
 
 #[test]
-fn a_price_based_chart_marks_the_bar_that_holds_the_shared_time() {
+fn a_price_based_chart_marks_the_first_bar_dated_at_or_after_the_shared_time() {
     let mut harness = zoomed(60, 0.0);
     harness.card.appearance_mut().style.chart_type = ChartType::Renko;
     let bars = bricks();
@@ -1527,12 +1527,14 @@ fn a_price_based_chart_marks_the_bar_that_holds_the_shared_time() {
             .shared_slot(market, &bars, shared_hour(hour))
             .expect("a slot")
     };
-    // Deep inside a brick that took many candles, and on the candle one opens on.
-    assert_eq!([slot(1), slot(3), slot(5), slot(10)], [0.0, 1.0, 1.0, 3.0]);
-    // Of one candle's two bricks, the first.
-    assert_eq!(slot(7), 2.0);
-    // Past the candle that completed the newest, one empty slot per candle, as TradingView.
+    // On a bar's own date, and between two dates, where the next one is marked.
+    assert_eq!([slot(3), slot(4), slot(8), slot(11)], [0.0, 1.0, 3.0, 3.0]);
+    // Of one candle's two bars, the first.
+    assert_eq!(slot(7), 1.0);
+    // Past the newest date, one empty slot per candle, even while that bar still covers them.
     assert_eq!([slot(12), slot(14)], [4.0, 6.0]);
+    // Older than every bar is off the left of them.
+    assert!(slot(1) < 0.0);
 }
 
 #[test]
@@ -1543,27 +1545,28 @@ fn a_price_based_chart_shares_the_time_of_the_bar_under_the_pointer() {
     let market = ("BTCUSDT", DataSource::Binance);
     let shared = |bars: &[Kline], at: f64| harness.card.shared_period(market, bars, at);
     let from = |bars: &[Kline], at: f64| shared(bars, at).map(|period| period.from);
-    assert_eq!(from(&bars, 1.5), Some(3 * HOUR));
-    // Past the newest bar, the market's candles after the one that completed it.
+    assert_eq!(from(&bars, 0.5), Some(3 * HOUR));
+    // Past the newest bar, the market's candles after the one that dates it.
     assert_eq!(
         [from(&bars, 4.5), from(&bars, 5.5)],
         [Some(12 * HOUR), Some(13 * HOUR)]
     );
     assert_eq!(from(&bars, -0.5), None);
-    // Every bar's time finds that bar again on a chart of the same bars.
-    for index in 0..bars.len() {
-        let period = shared(&bars, index as f64 + 0.5).expect("a time");
-        assert_eq!(
-            harness.card.shared_slot(market, &bars, period),
-            Some(index as f64)
-        );
-    }
-    // A bar still forming has no completing candle to count on from.
+    // A bar's time finds that bar again on a chart of the same bars; the second bar of one
+    // candle shares that candle's time, so it finds the first.
+    let found: Vec<_> = (0..bars.len())
+        .map(|index| {
+            let period = shared(&bars, index as f64 + 0.5).expect("a time");
+            harness.card.shared_slot(market, &bars, period)
+        })
+        .collect();
+    assert_eq!(found, [Some(0.0), Some(1.0), Some(1.0), Some(3.0)]);
+    // A bar still forming is dated all the same, and counted on from.
     bars.last_mut().expect("bars").close_time = UNCONFIRMED_CLOSE_TIME;
-    assert_eq!(from(&bars, 4.5), None);
+    assert_eq!(from(&bars, 4.5), Some(12 * HOUR));
     assert_eq!(
-        harness.card.shared_slot(market, &bars, shared_hour(40)),
-        Some(3.0)
+        harness.card.shared_slot(market, &bars, shared_hour(14)),
+        Some(6.0)
     );
 }
 

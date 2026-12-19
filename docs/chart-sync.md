@@ -218,17 +218,16 @@ days, hours and weeks around Thanksgiving, 2026-12-04; the test
 A chart whose bar is off its screen draws no column.
 
 Price-based types (Renko, Kagi, ...) share the time too (`ChartCard::shared_period`,
-`ChartCard::shared_slot`), though not position and zoom. Their bar is dated by the candle it opens
-on, which is the one that completed the bar before:
+`ChartCard::shared_slot`), though not position and zoom. They go by the date of each bar, the
+candle `degenview_bars` dates it by:
 
-- Under the pointer, the chart shares that candle's period.
-- Following, it marks the bar that holds the time: it lasts until the next one opens.
-- Past the newest bar both count on in the market's candles from the one that completed it, one
-  empty slot each. A bar still forming has no such candle. Before the oldest bar no time is shared.
+- Under the pointer, the chart shares that bar's time.
+- Following, it marks the first bar dated at or after the shared time, taken in its own candles'
+  terms; of one candle's several bars, the first. Older than every bar is off the left edge.
+- Past the newest date both count on in the market's candles from it, one empty slot each.
 
-TradingView dates a brick by the candle that **completes** it (checked on ten AAPL daily Renko
-bricks, 2026-12-19), a follower marks the first brick dated at or after the shared time, and past
-the last brick counts the source bars: the same bricks and slots, under dates one brick apart.
+TradingView's follower does the same (checked on AAPL daily Renko, Kagi and Point & Figure,
+2026-12-19).
 
 `CrosshairInfo.x_fraction` stays for the chart's own column, read only by the chart that owns the
 crosshair, which turns it into a slot as it draws, so a pan or a new candle cannot leave the column

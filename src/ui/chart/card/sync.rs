@@ -9,7 +9,6 @@ use crate::model::ChartType;
 use crate::model::chart::sync::{
     BarPeriod, ChartSyncSettings, HorizontalChange, SyncHub, TimeAxis,
 };
-use degenview_bars::synthetic::UNCONFIRMED_CLOSE_TIME;
 use degenview_market_core::market::bucket::Calendar;
 use degenview_market_core::{DataSource, Kline};
 
@@ -59,16 +58,17 @@ impl ChartCard {
         if at < 0.0 {
             return None;
         }
-        let (completed, calendar) = self.completing_candle(market, bars)?;
-        TimeAxis::new(&[completed])
+        let (newest, calendar) = self.newest_bar_date(market, bars)?;
+        TimeAxis::new(&[newest])
             .counted_by(Some(calendar))
             .bar_period(at.floor() - (bars.len() - 1) as f64)
     }
 
     /// The slot of `bars` for another chart's `shared` period.
     ///
-    /// A price-based bar lasts until the next one opens, however many candles that is. Past the
-    /// newest one the empty slots count the market's candles, as TradingView's do.
+    /// A price-based chart marks the first of its bars dated at or after that time, in its own
+    /// candles' terms, and past the newest date counts the market's candles into the empty slots,
+    /// as TradingView's does.
     pub(super) fn shared_slot(
         &self,
         market: (&str, DataSource),
@@ -79,32 +79,36 @@ impl ChartCard {
         if self.takes_part_in_sync(market.1) {
             return axis.slot_of(shared);
         }
-        if shared.opens > bars.last()?.close_time
-            && let Some((completed, calendar)) = self.completing_candle(market, bars)
-        {
-            let past = TimeAxis::new(&[completed])
-                .counted_by(Some(calendar))
-                .slot_of(shared)?;
-            return Some((bars.len() - 1) as f64 + past);
+        let Some((newest, calendar)) = self.newest_bar_date(market, bars) else {
+            return axis.of_length(None).slot_of(shared);
+        };
+        let from = calendar
+            .grid
+            .bucket_start_ms(calendar.timeframe, shared.opens);
+        if from < bars.first()?.open_time {
+            return axis.of_length(None).slot_of(shared);
         }
-        axis.of_length(None).slot_of(shared)
+        if from <= newest.open_time {
+            return Some(bars.partition_point(|bar| bar.open_time < from) as f64);
+        }
+        let past = TimeAxis::new(&[newest])
+            .counted_by(Some(calendar))
+            .slot_of(shared)?;
+        Some((bars.len() - 1) as f64 + past)
     }
 
-    /// The market's candle that completed the newest price-based bar, and the calendar the
-    /// candles after it are counted by. `None` while that bar is still forming, or for a market
-    /// without a bar clock.
-    fn completing_candle(
+    /// The market's candle that dates the newest price-based bar, and the calendar the candles
+    /// after it are counted by. `None` for a market without a bar clock.
+    fn newest_bar_date(
         &self,
         market: (&str, DataSource),
         bars: &[Kline],
     ) -> Option<(Kline, Calendar)> {
-        let newest = bars
-            .last()
-            .filter(|bar| bar.close_time < UNCONFIRMED_CLOSE_TIME)?;
+        let newest = bars.last()?;
         let calendar = self.bar_calendar(ChartType::Candles, market)?;
         let open = calendar
             .grid
-            .bucket_start_ms(calendar.timeframe, newest.close_time);
+            .bucket_start_ms(calendar.timeframe, newest.open_time);
         let candle = Kline {
             open_time: open,
             close_time: open,
