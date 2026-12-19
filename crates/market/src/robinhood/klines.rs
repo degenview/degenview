@@ -41,6 +41,9 @@ const STATUSES: Statuses = &[(403, ErrorKind::Blocked), (404, ErrorKind::Unknown
 const HOUR_MS: i64 = 3_600_000;
 const DAY_MS: i64 = 24 * HOUR_MS;
 
+/// 2018-01-01, the year Robinhood began to trade crypto: it has no day before.
+const FIRST_DAY_MS: i64 = 1_514_764_800_000;
+
 /// The finer rows the newest candles are folded from.
 #[derive(Clone, Copy)]
 struct Tail {
@@ -138,6 +141,21 @@ impl Robinhood {
     }
 }
 
+impl Robinhood {
+    /// The finished candles of length `length` that open in `[start_ms, end_ms)`, at most a page.
+    fn between(
+        &self,
+        code: &str,
+        interval: &str,
+        length: Timeframe,
+        start_ms: i64,
+        end_ms: i64,
+    ) -> Result<Vec<Kline>, ProviderError> {
+        let span = format!("all&start={}&end={}", iso8601(start_ms), iso8601(end_ms));
+        self.window(code, interval, &span, length)
+    }
+}
+
 impl KlineEndpoint for Robinhood {
     const SOURCE: DataSource = DataSource::Robinhood;
     const PAGING: Paging = PAGING;
@@ -182,13 +200,23 @@ impl KlineEndpoint for Robinhood {
             let step = next_bucket_start_ms(base, 0);
             let end = before.map_or(now, |before| before.min(now));
             let end = end - end.rem_euclid(step);
-            let count = i64::try_from(limit.min(PAGING.page)).unwrap_or(1);
-            let span = format!(
-                "all&start={}&end={}",
-                iso8601(end - count * step),
-                iso8601(end)
-            );
-            let mut history = self.window(&code, windows.interval, &span, base)?;
+            let count = limit.min(PAGING.page);
+            let mut start = end - i64::try_from(count).unwrap_or(1) * step;
+            let mut history = self.between(&code, windows.interval, base, start, end)?;
+            // An empty stretch of days is not the start of a coin's history: one Robinhood took
+            // off its list for longer than a window holds, and listed again, has its older days
+            // behind the hole. They are few, so a page short of them walks back to the first.
+            while windows.kept_ms.is_none()
+                && history.len() + fresh.len() < limit
+                && start > FIRST_DAY_MS
+            {
+                std::thread::sleep(PAGING.pause);
+                let end = start;
+                start = end - i64::try_from(PAGING.page).unwrap_or(1) * step;
+                let mut older = self.between(&code, windows.interval, base, start, end)?;
+                older.append(&mut history);
+                history = older;
+            }
             if let Some(first) = fresh.first() {
                 history.retain(|candle| candle.open_time < first.open_time);
             }
@@ -423,6 +451,45 @@ mod tests {
         assert_eq!(candles.len(), 600);
     }
 
+    /// Every further window of days, back to the first, holds nothing.
+    fn empty_days(rig: &Rig) {
+        for _ in 0..10 {
+            rig.http.on("interval=day", r#"{"data_points":[]}"#);
+        }
+    }
+
+    #[test]
+    fn days_behind_a_hole_longer_than_a_window_are_reached() {
+        let rig = Rig::new();
+        let today = Rig::NOON - Rig::NOON.rem_euclid(DAY_MS);
+        let window = |back: i64| today - back * 500 * DAY_MS;
+        // Listed again lately, gone for a whole window, traded before that.
+        rig.http.on(
+            &format!("end={}", iso8601(window(0))),
+            &rows(today - 2 * DAY_MS, DAY_MS, &[30.0, 31.0]),
+        );
+        rig.http.on(
+            &format!("end={}", iso8601(window(2))),
+            &rows(window(2) - 2 * DAY_MS, DAY_MS, &[10.0, 11.0]),
+        );
+        empty_days(&rig);
+        rig.http.on(
+            "interval=minute",
+            &rows(today - MINUTE, MINUTE, &[39.0, 40.0]),
+        );
+        let candles = Robinhood::new(&rig.context())
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("SOL-USD"),
+                Timeframe::DAY_1,
+                500,
+            ))
+            .expect("candles");
+        assert_eq!(
+            candles.iter().map(|c| c.open).collect::<Vec<_>>(),
+            [10.0, 11.0, 30.0, 31.0, 40.0]
+        );
+    }
+
     #[test]
     fn filler_rows_are_not_candles() {
         let body = r#"{"data_points":[
@@ -443,6 +510,7 @@ mod tests {
             "interval=day",
             &rows(today - 2 * DAY_MS, DAY_MS, &[10.0, 20.0]),
         );
+        empty_days(&rig);
         rig.http.on(
             "interval=minute",
             &rows(today - MINUTE, MINUTE, &[29.0, 30.0]),
