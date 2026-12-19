@@ -5,6 +5,7 @@ use super::canvas_tests::{Drawn, Harness, gather};
 use super::snapshot_tests::{dumped, settled};
 use super::*;
 use crate::model::ChartCanvas;
+use crate::model::calendar::EconomicEvent;
 use degenview_fundamentals::{CorporateActions, Day, Dividend, Payment, Split};
 use degenview_market_core::calendar::days_from_civil;
 
@@ -76,6 +77,22 @@ fn stock(canvas: ChartCanvas) -> (Harness, CorporateActions) {
     (harness, actions)
 }
 
+/// Two releases at the open of `candle`, so their marker writes a number.
+fn two_releases(candle: &Kline) -> Vec<EconomicEvent> {
+    let release = EconomicEvent {
+        at_ms: candle.open_time,
+        country: "us".into(),
+        name: "CPI".into(),
+        actual: Some(1.0),
+        forecast: None,
+        prior: None,
+        unit: Default::default(),
+        digits: 1,
+        exact_time: true,
+    };
+    vec![release.clone(), release]
+}
+
 fn shapes_of(harness: &mut Harness) -> (Drawn, Rect) {
     let (shapes, rect) = settled(harness);
     (gather(&shapes), rect)
@@ -135,6 +152,37 @@ fn a_replay_shows_nothing_it_has_not_reached() {
     let (drawn, _) = shapes_of(&mut harness);
     assert_eq!(letters(&drawn, "D").len(), 1);
     assert!(letters(&drawn, "S").is_empty());
+}
+
+#[test]
+fn a_market_that_shuts_at_weekends_marks_releases() {
+    let (mut harness, _) = stock(ChartCanvas::default());
+    harness.source = DataSource::Oanda;
+    harness.candles.truncate(280);
+    harness.card.set_releases(
+        Some(Arc::new(two_releases(&harness.candles[279]))),
+        vec!["us"],
+    );
+    let mut canvas = harness.card.appearance().canvas.clone();
+    canvas.events.economic_only_future = false;
+    harness.card.appearance_mut().canvas = canvas;
+    let (drawn, _) = shapes_of(&mut harness);
+    assert_eq!(letters(&drawn, "2").len(), 1);
+}
+
+#[test]
+fn a_replay_marks_a_release_that_is_still_to_come() {
+    let (mut harness, _) = stock(ChartCanvas::default());
+    let releases = two_releases(&harness.candles[281]);
+    harness
+        .card
+        .set_releases(Some(Arc::new(releases)), vec!["us"]);
+    harness.candles.truncate(280);
+    harness
+        .card
+        .set_series_cutoff(Some(harness.candles[279].open_time));
+    let (drawn, _) = shapes_of(&mut harness);
+    assert_eq!(letters(&drawn, "2").len(), 1);
 }
 
 #[test]

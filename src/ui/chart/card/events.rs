@@ -18,7 +18,7 @@ use crate::ui::icons::Icon;
 use crate::ui::kit::popover;
 use crate::ui::{accessibility, kit, theme};
 use degenview_fundamentals::{CompanyFilings, CorporateActions, Day, Filing, ResultsRelease};
-use degenview_market_core::market::bucket::Calendar;
+use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_market_core::market::emblem::{Emblem, Mark};
 use degenview_market_core::market::session;
 use eframe::egui::{self, Id, Rect, Sense, Shape, Stroke, StrokeKind, Vec2, pos2};
@@ -200,16 +200,23 @@ impl ChartCard {
 
     /// The markers of the events in view, at the foot of `plot`.
     pub(super) fn event_markers(&self, data: &FrameData, view: &View, plot: Rect) -> Vec<Placed> {
-        let Some(calendar) = self.event_calendar(data) else {
+        let Some(timeframe) = self.timeframe else {
             return Vec::new();
         };
+        let company = self.event_calendar(data);
+        // A release is an instant, marked on any market. One with no clock of its own for bars
+        // still to come shuts at weekends, as the forex week does.
+        let release = company.unwrap_or(Calendar {
+            grid: Grid::Forex,
+            timeframe,
+        });
         // A type that closes its bars by price movement has bars of its own and no slot for a
         // date. Every other type, Heikin Ashi included, has one bar per candle.
         let by_price = data
             .constructed
             .filter(|built| !built.series.chart_type.is_time_based());
-        // A replay has not reached what lies past its newest bar.
-        let future = self.series_cutoff.is_none() && by_price.is_none();
+        // Slots past the newest bar, which bars made by price movement do not have.
+        let ahead = by_price.is_none();
         let releases = events::releases(
             self.known_releases(),
             &self.release_countries,
@@ -224,6 +231,15 @@ impl ChartCard {
         .into_iter()
         .chain(releases)
         .filter_map(|event| {
+            // A replay has not reached what lies past its newest bar, but a release was on the
+            // calendar before it came: TradingView marks it too.
+            let future =
+                ahead && (event.kind == EventKind::Economic || self.series_cutoff.is_none());
+            let calendar = if event.kind == EventKind::Economic {
+                release
+            } else {
+                company?
+            };
             let source = events::bar_of_event(&event, data.candles, calendar, future)?;
             let bar = match by_price {
                 Some(built) => events::constructed_bar_of(source, &built.series.bars)?,

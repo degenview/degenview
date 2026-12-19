@@ -12,6 +12,8 @@ prior figures. The behaviour follows TradingView's, measured on its chart on 202
   `EURUSD` the euro area and the US, `BTCUSD` and `XAUUSD` the US, `BTCEUR` the euro area,
   `ETHBTC` none. A stablecoin stands for its currency.
 - Only releases the provider rates `high`.
+- A release is placed by its instant, so it needs no bar clock. Past the newest bar of a market
+  that shuts at weekends (`DataSource::bar_clock` is `None`), slots are counted on the forex week.
 - One release in a marker wears its economy's flag; several show their number. A click opens the
   list; hovering only draws the line down the plot.
 
@@ -26,7 +28,9 @@ Chart settings ▸ Events, stored per chart in `EventMarkers` with TradingView's
 | Events breaks (colour, dash) | off |
 
 A marker's right-click menu has **Settings…** and **Hide events on chart**. In a replay, "future"
-is from the replay's moment, and a release that had not come out yet shows no actual figure.
+is from the replay's moment, and releases past the newest bar are marked, as TradingView marks them
+(company events are not: nobody knew their date ahead). Unlike TradingView, a release that has not
+come out at the replay's moment shows no actual figure.
 
 ## Data
 
