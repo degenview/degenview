@@ -20,7 +20,6 @@ use crate::ui::{accessibility, kit, theme};
 use degenview_fundamentals::{CompanyFilings, CorporateActions, Day, Filing, ResultsRelease};
 use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_market_core::market::emblem::{Emblem, Mark};
-use degenview_market_core::market::session;
 use eframe::egui::{self, Id, Rect, Sense, Shape, Stroke, StrokeKind, Vec2, pos2};
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -295,9 +294,10 @@ impl ChartCard {
     /// release after that is not yet known. `None` when live.
     fn replay_clock(&self, data: &FrameData) -> Option<i64> {
         let candle = self.series_cutoff.and_then(|_| data.candles.last())?;
-        Some(match self.event_calendar(data) {
-            Some(calendar) => events::traded_until(candle, calendar),
-            None => session::traded_until(candle.close_time),
+        let grid = self.grid(data.symbol, data.source);
+        Some(match self.timeframe {
+            Some(timeframe) => events::traded_until(candle, Calendar { grid, timeframe }),
+            None => candle.close_time,
         })
     }
 

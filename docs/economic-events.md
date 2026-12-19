@@ -17,9 +17,14 @@ prior figures. The behaviour follows TradingView's, measured on its chart on 202
 - A market follows the economies of the currencies it names (`model::calendar::countries`):
   `EURUSD` the euro area and the US, `BTCUSD` and `XAUUSD` the US, `BTCEUR` the euro area,
   `ETHBTC` none. A stablecoin stands for its currency. An index follows its currency's economy
-  too (`DE30` the euro area, as TradingView's `DE30EUR`).
+  too (`DE30` the euro area, as TradingView's `DE30EUR`). A share or cash index follows its price
+  currency only: its ticker may spell another (`NOK`).
 - Only releases the provider rates `high`.
-- A release is placed by its instant, so it needs no bar clock. Past the newest bar of a market
+- A release is placed by its instant, on the bar that holds it; one made while the market is shut
+  goes to the next bar to trade, never the one before. Yahoo stamps currency days by trading date,
+  which is looked up as such. A release whose time is unknown is placed at noon UTC of its date and
+  counts as future until the date ends.
+- It needs no bar clock. Past the newest bar of a market
   that shuts at weekends (`DataSource::bar_clock` is `None`), slots are counted on the forex week.
 - One release in a marker wears its economy's flag; several show their number. A click opens the
   list; hovering only draws the line down the plot.

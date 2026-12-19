@@ -11,6 +11,10 @@ fn a_market_follows_the_economies_of_its_currencies() {
         (Binance, "ETHBTC", &[]),
         (Oanda, "XAU_USD", &["us"]),
         (Oanda, "GBP_JPY", &["gb", "jp"]),
+        (Yahoo, "EURUSD=X", &["eu", "us"]),
+        (Yahoo, "USDJPY=X", &["us", "jp"]),
+        (Yahoo, "EURGBP=X", &["eu", "gb"]),
+        (Alpaca, "NOK", &["us"]),
     ] {
         assert_eq!(countries(source, symbol), expected, "{source:?} {symbol}");
     }
