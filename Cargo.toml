@@ -88,7 +88,7 @@ dev-mock-broker = ["degenview-brokers/testing"]
 # their first painted frame; issue #622 and #733): AGENTS.md "Supply chain".
 # The library is still called `eframe`, so `use eframe::...` is unchanged.
 # Its default features are listed, all but `system_fonts` (on-demand system font fallback, new in 0.37):
-# the app picks its own fonts (`ui::theme`).
+# the app picks its own fonts and wraps that lookup itself (`ui::theme`).
 eframe = { package = "degenview-eframe", version = "=0.37.4", default-features = false, features = [
     "accesskit",
     "clipboard",
@@ -107,6 +107,10 @@ egui = { version = "0.37.0", default-features = false, features = [
     "experimental",
     "monochrome_emoji_fonts",
 ] }
+# egui's system-font lookup (CoreText, DirectWrite, fontconfig) for the writing systems no font of
+# ours has. `eframe` can install it itself (`system_fonts`), but the app sets its own providers and
+# wraps this one (`ui::theme::system_fallback`).
+egui_system_font_provider = "0.37.0"
 # Only for winit's default features (Wayland loaded at run time, client-side decorations), which
 # eframe's own defaults turn on and the list above cannot name. Not used from code.
 winit = "0.30.13"
