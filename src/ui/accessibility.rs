@@ -38,8 +38,7 @@ pub fn selected_as(
     response
 }
 
-/// The accessibility tree a test reads, built from every frame's update (egui sends a node again
-/// only when it changed).
+/// The accessibility tree a test reads: that of the latest frame that sent one.
 #[cfg(test)]
 #[derive(Default)]
 pub(crate) struct AccessNodes {
