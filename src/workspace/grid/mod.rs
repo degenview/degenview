@@ -440,6 +440,7 @@ impl ChartWorkspace {
                         .with_behavior(magnet, keep_drawing)
                         .with_style_clipboard(style_clipboard)
                         .with_keys_blocked(dialog_open)
+                        .with_min_tick(chart.source.min_tick(&chart.symbol))
                         .with_cursor(cursor)
                         .with_defaults(&drawing_defaults)
                         .with_preview(

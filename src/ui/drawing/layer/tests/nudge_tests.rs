@@ -27,7 +27,7 @@ fn anchors(rig: &Rig, id: u64) -> Vec<Anchor> {
 }
 
 #[test]
-fn arrows_move_a_candle_across_and_a_step_up_or_down() {
+fn arrows_move_a_candle_across_and_a_tick_up_or_down() {
     let (mut rig, id) = selected_rect();
     let before = anchors(&rig, id);
     let steps = rig.undo_steps;
@@ -40,16 +40,59 @@ fn arrows_move_a_candle_across_and_a_step_up_or_down() {
     rig.key(Key::ArrowLeft);
     assert_eq!(anchors(&rig, id), before);
 
+    // The rig's candles are written in whole numbers, so their tick is 1.
     rig.key(Key::ArrowUp);
     for (after, before) in anchors(&rig, id).iter().zip(&before) {
         assert_eq!(after.time_ms, before.time_ms);
-        assert!(after.price > before.price);
+        assert_eq!(after.price, before.price + 1.0);
     }
     rig.key(Key::ArrowDown);
     for (after, before) in anchors(&rig, id).iter().zip(&before) {
-        assert!((after.price - before.price).abs() < 1e-3);
+        assert!((after.price - before.price).abs() < 1e-9);
     }
     assert_eq!(rig.undo_steps, steps + 4, "each press is a step");
+}
+
+#[test]
+fn the_tick_is_the_markets_own_where_it_has_one() {
+    let finer = |mut bar: Kline| {
+        bar.close = 105.25;
+        bar
+    };
+    let declared = |rig: &mut Rig| rig.min_tick = Some(0.5);
+    let from_candles = |rig: &mut Rig| {
+        rig.data = std::mem::take(&mut rig.data)
+            .into_iter()
+            .map(finer)
+            .collect()
+    };
+    type Setup<'a> = &'a dyn Fn(&mut Rig);
+    let cases: [(Setup, f64); 2] = [(&declared, 0.5), (&from_candles, 0.01)];
+    for (setup, tick) in cases {
+        let (mut rig, id) = selected_rect();
+        setup(&mut rig);
+        let before = anchors(&rig, id);
+        rig.key(Key::ArrowUp);
+        let after = anchors(&rig, id);
+        assert!(
+            (after[0].price - before[0].price - tick).abs() < 1e-9,
+            "{tick}"
+        );
+    }
+}
+
+#[test]
+fn on_a_logarithmic_scale_a_nudge_keeps_the_shape() {
+    let (mut rig, id) = selected_rect();
+    rig.scale = scale(true);
+    let before = anchors(&rig, id);
+
+    rig.key(Key::ArrowUp);
+
+    let after = anchors(&rig, id);
+    assert!((after[0].price - before[0].price - 1.0).abs() < 1e-9);
+    let ratio = |anchors: &[Anchor]| anchors[1].price / anchors[0].price;
+    assert!((ratio(&after) - ratio(&before)).abs() < 1e-12);
 }
 
 #[test]

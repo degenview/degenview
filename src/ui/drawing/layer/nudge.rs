@@ -1,12 +1,14 @@
 //! Moving the selection with the arrow keys.
 //!
+//! Left and Right move by a candle and Up and Down by one tick of the price, as TradingView's.
 //! A held key is one move, as a drag is: the drawings follow it live, and letting go stores
 //! them once, as one undo step.
 
 use super::*;
+use degenview_pine::runtime::session::Session;
 
-/// How far one press of Up or Down moves a drawing, in px.
-const NUDGE_STEP: f32 = 10.0;
+/// How far one press of Up or Down moves a table pinned to the screen, which has no price.
+const PINNED_STEP: f32 = 10.0;
 
 const ARROWS: [egui::Key; 4] = [
     egui::Key::ArrowLeft,
@@ -19,14 +21,48 @@ const ARROWS: [egui::Key; 4] = [
 pub(super) struct Nudge {
     originals: Vec<Drawing>,
     pub(super) currents: Vec<Drawing>,
-    /// Candles to the right and steps down so far. Counted, so that going there and back ends
-    /// exactly where it began.
+    /// Candles to the right and presses upwards so far. Counted, so that going there and back
+    /// ends exactly where it began.
     bars: f32,
-    rows: f32,
+    ups: f32,
 }
 
 fn pointer_busy(input: &egui::InputState) -> bool {
     input.pointer.any_down() || input.pointer.any_pressed()
+}
+
+/// The step between two prices of this market: the one it declares, else the last place it is
+/// quoted in, else the one its candles are written in, which scripts read as `syminfo.mintick`.
+fn tick(price: f64, declared: Option<f64>, proj: &Projection) -> f64 {
+    declared
+        .filter(|tick| tick.is_finite() && *tick > 0.0)
+        .unwrap_or_else(|| {
+            if proj.format.decimals.is_some() {
+                proj.format.tick_size(price)
+            } else {
+                Session::inferred_mintick(proj.market)
+            }
+        })
+}
+
+/// Raises `drawing` by `ticks`, counted at its first point. Every point rises by the same price,
+/// or on a logarithmic scale by the same ratio, so the drawing keeps its shape on screen.
+fn raise(drawing: &mut Drawing, ticks: f32, declared: Option<f64>, proj: &Projection) {
+    let Some(first) = drawing.anchors().first().map(|anchor| anchor.price) else {
+        return;
+    };
+    if ticks == 0.0 {
+        return;
+    }
+    let by = f64::from(ticks) * tick(first, declared, proj);
+    let ratio =
+        (proj.scale.logarithmic && first > 0.0 && first + by > 0.0).then(|| (first + by) / first);
+    for anchor in drawing.anchors_mut() {
+        anchor.price = match ratio {
+            Some(ratio) => anchor.price * ratio,
+            None => anchor.price + by,
+        };
+    }
 }
 
 impl DrawingLayer {
@@ -51,7 +87,7 @@ impl DrawingLayer {
         }
     }
 
-    /// Moves the selection by the arrows pressed this frame: a candle across, a step up or
+    /// Moves the selection by the arrows pressed this frame: a candle across, a tick up or
     /// down. Only plain arrows, and only a fresh press starts a move, so a key still held after
     /// the move ended (Escape, a click) does not start another.
     pub(super) fn handle_nudge_keys(
@@ -73,7 +109,7 @@ impl DrawingLayer {
         {
             return;
         }
-        let (mut bars, mut rows, mut fresh) = (0.0, 0.0, false);
+        let (mut bars, mut ups, mut fresh) = (0.0, 0.0, false);
         ui.input_mut(|input| {
             input.events.retain(|event| {
                 let egui::Event::Key {
@@ -92,8 +128,8 @@ impl DrawingLayer {
                 match key {
                     egui::Key::ArrowLeft => bars -= 1.0,
                     egui::Key::ArrowRight => bars += 1.0,
-                    egui::Key::ArrowUp => rows -= 1.0,
-                    _ => rows += 1.0,
+                    egui::Key::ArrowUp => ups += 1.0,
+                    _ => ups -= 1.0,
                 }
                 fresh |= !repeat;
                 false
@@ -119,16 +155,22 @@ impl DrawingLayer {
                 currents: originals.clone(),
                 originals,
                 bars: 0.0,
-                rows: 0.0,
+                ups: 0.0,
             }));
         }
         if let Some(Gesture::Nudge(nudge)) = &mut self.gesture {
             nudge.bars += bars;
-            nudge.rows += rows;
-            let delta = egui::vec2(nudge.bars * proj.slot_width, nudge.rows * NUDGE_STEP);
+            nudge.ups += ups;
             nudge.currents.clone_from(&nudge.originals);
+            let across = nudge.bars * proj.slot_width;
             for drawing in &mut nudge.currents {
-                edit::translate(drawing, delta, proj);
+                if edit::pinned(drawing) {
+                    let delta = egui::vec2(across, -nudge.ups * PINNED_STEP);
+                    edit::translate(drawing, delta, proj);
+                } else {
+                    edit::translate(drawing, egui::vec2(across, 0.0), proj);
+                    raise(drawing, nudge.ups, frame.min_tick, proj);
+                }
             }
         }
         // A tap over within one frame holds nothing down any more.
