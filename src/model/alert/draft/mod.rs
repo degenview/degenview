@@ -4,7 +4,7 @@
 //! a window.
 
 use crate::i18n::{tr, tr_n};
-use crate::model::alert::message::AlertMessageContext;
+use crate::model::alert::message::{AlertMessageContext, price_alert_context};
 use crate::model::alert::{
     AlertAsset, AlertCondition, AlertFrequency, AlertSoundChoice, AlertState, FxRates, PriceAlert,
     PriceUnit, Way,
@@ -466,19 +466,7 @@ impl PriceAlertDraft {
     /// Example values for the webhook message preview: what this alert would send for its
     /// own market.
     pub fn example_context(&self, now_ms: i64) -> AlertMessageContext {
-        AlertMessageContext {
-            ticker: Some(self.asset.instrument.canonical_symbol()),
-            exchange: Some(self.asset.source().display_name().to_owned()),
-            interval: Some("1".to_owned()),
-            // A converted quote carries float noise (`83356.00999999998`); show what a person
-            // would read, as the alert states prices.
-            close: self
-                .current_price
-                .and_then(|price| self.unit.plain_price_text(&self.asset, price).parse().ok()),
-            time_ms: Some(now_ms),
-            now_ms,
-            ..AlertMessageContext::default()
-        }
+        price_alert_context(&self.asset, self.unit, self.current_price, now_ms)
     }
 }
 

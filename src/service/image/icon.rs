@@ -218,6 +218,7 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Robinhood
         | DataSource::Hyperliquid
         | DataSource::Biquote => source.base_asset(symbol).to_lowercase(),
         _ => symbol.to_lowercase(),
@@ -263,8 +264,12 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
         };
     }
     // A Vietnamese or a Russian share has no artwork service: a coin sharing its ticker would lend
-    // it the coin's picture, and a US logo service would fetch the wrong company.
-    if matches!(source, DataSource::Vci | DataSource::Moex) {
+    // it the coin's picture, and a US logo service would fetch the wrong company. A synthetic
+    // index has nothing behind it: its emblem is put together.
+    if matches!(
+        source,
+        DataSource::Vci | DataSource::Moex | DataSource::Deriv
+    ) {
         return (None, false);
     }
     if has_no_artwork(source, ticker) {

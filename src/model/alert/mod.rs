@@ -595,20 +595,6 @@ impl PriceAlert {
 
 // MARK: Events
 
-/// The candle a price quote was read from. Webhook placeholders (`{{open}}`,
-/// `{{volume}}`, …) come from here, in the asset's own quote currency.
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-pub struct AlertCandleSnapshot {
-    pub open_time_ms: i64,
-    pub open: f64,
-    pub high: f64,
-    pub low: f64,
-    pub close: f64,
-    pub volume: f64,
-    /// The candle size the quote was polled at, in DegenView's names (`1m`, `1h`).
-    pub interval: String,
-}
-
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub enum AlertEventOrigin {
     #[default]
@@ -653,9 +639,6 @@ pub struct AlertTriggerEvent {
     pub origin: AlertEventOrigin,
     #[serde(default)]
     pub delivery: AlertDeliveryRecord,
-    /// The candle the quote came from; `None` for catch-up events.
-    #[serde(default)]
-    pub candle: Option<AlertCandleSnapshot>,
     /// The sound this trigger plays, decided when it fired: the alert's own choice, unless the
     /// master sound switch was off. The chime on the notification is silenced by this alone, so
     /// the two are never heard together whatever happens to the alert or the switch afterwards.
@@ -680,7 +663,6 @@ pub struct MarketQuote {
     pub received_at_ms: i64,
     pub maximum_age_secs: f64,
     pub fingerprint: String,
-    pub candle: Option<AlertCandleSnapshot>,
     /// For a formula made with the user's data: the newest of each series in it.
     pub own: Vec<OwnReading>,
 }
@@ -1154,7 +1136,6 @@ mod tests {
             received_at_ms: received,
             maximum_age_secs: 30.0,
             fingerprint: "f".into(),
-            candle: None,
             own: Vec::new(),
         };
         assert!(quote(1_030_000).is_fresh());

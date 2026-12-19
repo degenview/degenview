@@ -17,8 +17,8 @@ enum Area {
 impl ChartCard {
     /// Where the crosshair's column lies on this chart's plot: always the middle of a slot. The
     /// owner's is the slot under its pointer, as TradingView's, which jumps from bar to bar.
-    /// Any other chart's is on its own bar that holds the time of the bar under that pointer; a chart
-    /// without a time scale, or one that does not reach the instant on screen, has none.
+    /// Any other chart's is on its own bar that holds the time of the bar under that pointer; one
+    /// that does not reach the instant on screen has none.
     pub(super) fn crosshair_column(
         &self,
         crosshair: &CrosshairInfo,
@@ -32,14 +32,14 @@ impl ChartCard {
             let pointer = plot.left() + plot.width() * crosshair.x_fraction as f32;
             return Some(slots.middle_under(pointer, (plot.left(), plot.right())));
         }
-        if !self.takes_part_in_sync(market.1) {
-            return None;
-        }
-        let slot = self.sync_axis(market, bars).slot_of(crosshair.time?)?;
+        let slot = self.shared_slot(market, bars, crosshair.time?)?;
         let x = slots.centre(slot);
         plot.x_range().contains(x).then_some(x)
     }
 
+    /// The crosshair on this chart: the lines, their tags and the rings on the bar under them.
+    /// `column` is [`Self::crosshair_column`]'s answer; without one only the horizontal line is
+    /// drawn, as the price needs no time. Returns the bar under the column, among `candles`.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_crosshair(
         &self,
@@ -51,7 +51,7 @@ impl ChartCard {
         visible: VisibleBars,
         crosshair: &CrosshairInfo,
         chart_id: u64,
-        x: f32,
+        column: Option<f32>,
         scale: &PriceScale,
         candles: &[Kline],
         slot_width: f32,
@@ -84,26 +84,29 @@ impl ChartCard {
         });
         let vertical_in = |area: Area| !matches!(answering, Some((on, axes)) if on == area && axes.time().is_none());
 
-        // Vertical line — every chart draws it at the shared column, through the price chart and
+        // Vertical line — every chart with a column draws it there, through the price chart and
         // on through each script pane under it.
-        if caps.lines && vertical_in(Area::Plot) && main_visible && !crosshair.frozen {
-            canvas::vertical(painter, x, (plot.top(), plot.bottom()), line);
-        }
-        for (index, pane) in pane_rects.iter().enumerate() {
-            if caps.lines
-                && !crosshair.frozen
-                && vertical_in(Area::Pane(index))
-                && pane.height() > crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT
-            {
-                canvas::vertical(painter, x, (pane.top(), pane.bottom()), line);
+        if let Some(x) = column {
+            if caps.lines && vertical_in(Area::Plot) && main_visible && !crosshair.frozen {
+                canvas::vertical(painter, x, (plot.top(), plot.bottom()), line);
+            }
+            for (index, pane) in pane_rects.iter().enumerate() {
+                if caps.lines
+                    && !crosshair.frozen
+                    && vertical_in(Area::Pane(index))
+                    && pane.height() > crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT
+                {
+                    canvas::vertical(painter, x, (pane.top(), pane.bottom()), line);
+                }
             }
         }
 
-        // Horizontal line + value tag: only the chart the pointer is over, in the part of it the
-        // pointer is on, read on that part's scale.
+        // Horizontal line + value tag: a price is read on every chart's own scale, so charts of
+        // the same market share the level. A value in a script pane belongs to that pane, which
+        // only the chart the pointer is over has.
         let level = crosshair
             .level
-            .filter(|_| crosshair.owner_id == chart_id && !crosshair.frozen)
+            .filter(|_| !crosshair.frozen)
             .and_then(|level| match level {
                 HoverLevel::Price(price) => {
                     let y = scale.y(price);
@@ -112,7 +115,7 @@ impl ChartCard {
                         (Area::Plot, y, label)
                     })
                 }
-                HoverLevel::Pane { id, value } => {
+                HoverLevel::Pane { id, value } if crosshair.owner_id == chart_id => {
                     let index = pane_outputs.iter().position(|(pane, _)| *pane == id)?;
                     let pane = *pane_rects.get(index)?;
                     let scale = readable_pane_scale(
@@ -131,6 +134,7 @@ impl ChartCard {
                             (Area::Pane(index), y, label)
                         })
                 }
+                HoverLevel::Pane { .. } => None,
             })
             .filter(|(area, ..)| {
                 !matches!(answering, Some((on, axes)) if on == *area && axes.price().is_none())
@@ -144,6 +148,8 @@ impl ChartCard {
             }
         }
 
+        // Everything below stands on the column.
+        let x = column?;
         // An index among the bars shown, as `candles` are.
         let raw_index = slots.at(x).floor() as isize - start as isize;
         let bar = usize::try_from(raw_index)

@@ -18,6 +18,7 @@ pub mod chart;
 mod custom;
 pub mod daily_change;
 mod deferred;
+pub mod doji;
 pub mod drawing_favorites;
 pub mod drawing_template;
 pub mod editor_theme;

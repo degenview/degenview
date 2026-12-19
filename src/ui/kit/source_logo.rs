@@ -17,6 +17,9 @@ fn source(source: DataSource) -> ImageSource<'static> {
         DataSource::Mexc => egui::include_image!("../../../assets/source_logos/mexc.svg"),
         DataSource::Bitvavo => egui::include_image!("../../../assets/source_logos/bitvavo.svg"),
         DataSource::Bitstamp => egui::include_image!("../../../assets/source_logos/bitstamp.svg"),
+        DataSource::Robinhood => {
+            egui::include_image!("../../../assets/source_logos/robinhood.svg")
+        }
         DataSource::Hyperliquid => {
             egui::include_image!("../../../assets/source_logos/hyperliquid.svg")
         }
@@ -29,6 +32,7 @@ fn source(source: DataSource) -> ImageSource<'static> {
         DataSource::Oanda => egui::include_image!("../../../assets/source_logos/oanda.svg"),
         DataSource::Tiingo => egui::include_image!("../../../assets/source_logos/tiingo.svg"),
         DataSource::Biquote => egui::include_image!("../../../assets/source_logos/biquote.svg"),
+        DataSource::Deriv => egui::include_image!("../../../assets/source_logos/deriv.svg"),
         DataSource::Vci => egui::include_image!("../../../assets/source_logos/vci.svg"),
         DataSource::Moex => egui::include_image!("../../../assets/source_logos/moex.svg"),
         // Crypto market caps are CoinMarketCap's website data.

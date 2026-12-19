@@ -52,6 +52,8 @@ pub struct CanvasStyle {
     pub separator: Option<LineStyle>,
     pub crosshair: LineStyle,
     pub watermark: Color32,
+    /// Whether the DegenView mark stands in the corner of the lowest pane.
+    pub brand_mark: bool,
     pub text_color: Color32,
     /// The price axis' size in points; the time axis reads one smaller.
     pub price_size: f32,
@@ -72,6 +74,8 @@ pub struct Restyle {
     /// Draw neither grid.
     pub hide_grid: bool,
     pub hide_watermark: bool,
+    /// Leave out the DegenView mark in the pane's corner (a picture that carries its own).
+    pub hide_brand_mark: bool,
     /// How much larger the axis text is drawn (the axes grow with it); `1.0` is the settings'.
     pub text_scale: f32,
 }
@@ -81,6 +85,7 @@ impl Default for Restyle {
         Self {
             hide_grid: false,
             hide_watermark: false,
+            hide_brand_mark: false,
             text_scale: 1.0,
         }
     }
@@ -183,6 +188,7 @@ impl CanvasStyle {
             )
             .expect("a crosshair is always drawn"),
             watermark: canvas.watermark.color.map_or(colors.ink, rgba),
+            brand_mark: true,
             text_color: canvas.scales.text_color.map_or(colors.text, rgba),
             price_size: size.points(),
             time_size: size.time_points(),
@@ -202,6 +208,9 @@ impl CanvasStyle {
         }
         if restyle.hide_watermark {
             self.watermark = Color32::TRANSPARENT;
+        }
+        if restyle.hide_brand_mark {
+            self.brand_mark = false;
         }
         if restyle.text_scale.is_finite() && restyle.text_scale > 0.0 {
             self.price_size *= restyle.text_scale;
@@ -970,6 +979,21 @@ mod tests {
             );
         });
         assert!(shapes.is_empty());
+    }
+
+    #[test]
+    fn the_brand_mark_is_on_until_a_picture_that_carries_its_own_leaves_it_out() {
+        let style = CanvasStyle::resolve_with(&ChartCanvas::default(), dark());
+        assert!(style.brand_mark);
+        assert!(style.restyled(Restyle::default()).brand_mark);
+        let hidden = style.restyled(Restyle {
+            hide_brand_mark: true,
+            ..Restyle::default()
+        });
+        assert!(!hidden.brand_mark);
+        // Only the mark: the grid and the watermark stay as the settings have them.
+        assert_eq!(hidden.watermark, style.watermark);
+        assert_eq!(hidden.horizontal_grid, style.horizontal_grid);
     }
 
     #[test]

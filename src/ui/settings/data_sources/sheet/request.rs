@@ -242,6 +242,27 @@ fn stream_advanced(ui: &mut egui::Ui, form: &mut WebForm) {
         "60",
         &mut fields.silence_secs,
     );
+    text_field(
+        ui,
+        "data-source-heartbeat",
+        tr!("Message to send now and then"),
+        Some(&tr!(
+            "For a server that closes a connection that says nothing, such as {example}. Empty sends none.",
+            example = r#"{"type":"KEEPALIVE"}"#
+        )),
+        r#"{"type":"KEEPALIVE"}"#,
+        &mut fields.heartbeat,
+    );
+    if !fields.heartbeat.trim().is_empty() {
+        text_field(
+            ui,
+            "data-source-heartbeat-secs",
+            tr!("Seconds between those messages"),
+            None,
+            "30",
+            &mut fields.heartbeat_secs,
+        );
+    }
     kit::divider(ui);
     text_field(
         ui,

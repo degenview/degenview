@@ -46,7 +46,7 @@ use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
 use degenview_market_core::market::contract::ContractKind;
-use degenview_market_core::market::saudi_hours;
+use degenview_market_core::market::schedule::Schedule;
 use degenview_market_core::market::session::{self, forex};
 use degenview_market_core::market::yahoo_listing;
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
@@ -652,14 +652,15 @@ fn take_closing_print(bars: &mut Vec<Kline>, length: Timeframe, grid: Grid) {
     *bars = kept;
 }
 
-/// Yahoo stamps one more price at the moment a Saudi session shuts, 15:00 in Riyadh, with no
+/// Yahoo stamps one more price at the moment a session of `schedule` shuts
+/// ([`yahoo_listing::Listing::closing_print`]: a Saudi one, 15:00 in Riyadh), with no
 /// volume (measured 2026-12-15, `2222.SR`: 1m, 5m and 30m answers all end with one, a flat bar
 /// holding the closing price its daily bar closes at). No candle opens there, so it closes the
 /// session's last one, as for `^VIX`; where the answer holds no such candle it is left out.
-fn take_saudi_closing_print(bars: &mut Vec<Kline>, length: Timeframe) {
+fn take_session_close_print(bars: &mut Vec<Kline>, length: Timeframe, schedule: &Schedule) {
     let mut kept: Vec<Kline> = Vec::with_capacity(bars.len());
     for bar in bars.drain(..) {
-        if !saudi_hours::is_close(bar.open_time) {
+        if !schedule.is_close(bar.open_time) {
             kept.push(bar);
         } else if let Some(last) = kept
             .last_mut()
@@ -754,8 +755,11 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
     }
     if length.is_intraday() {
         take_closing_print(&mut out, length, grid);
-        if yahoo_listing::is_saudi(symbol) {
-            take_saudi_closing_print(&mut out, length);
+        if let Some(listing) = yahoo_listing::find(symbol)
+            && listing.closing_print
+            && let Some(schedule) = listing.schedule
+        {
+            take_session_close_print(&mut out, length, schedule);
         }
     }
     Ok(out)
@@ -842,6 +846,25 @@ mod tests {
         assert_eq!(bars[1].volume, 8_952_668.0);
     }
 
+    /// `ECOPETROL.CL` as Yahoo answers its days: stamped 09:30 New York (14:30 UTC in December),
+    /// the same instant as 09:30 in Bogotá; the day is the Bogotá date's midnight.
+    #[test]
+    fn a_colombian_days_bar_opens_at_midnight_in_bogota() {
+        let body = r#"{"chart":{"result":[{"meta":{"symbol":"ECOPETROL.CL","currency":"COP",
+        "exchangeName":"BVC","instrumentType":"EQUITY","dataGranularity":"1d"},
+        "timestamp":[1797258600,1797345000],"indicators":{"quote":[{"open":[2245,2240],
+        "high":[2250,2255],"low":[2230,2235],"close":[2240,2250],
+        "volume":[9830567,20015813]}]}}],"error":null}}"#;
+        let bars = parse_bars(body, Timeframe::DAY_1, i64::MAX).expect("bars");
+        // Monday 14 and Tuesday 15 December at 00:00 in Bogotá, 05:00 UTC (14:30 UTC is 09:30).
+        let monday = degenview_market_core::calendar::days_from_civil(2026, 12, 14) * DAY_MS;
+        assert_eq!(bars[0].open_time, monday + 5 * 3_600_000);
+        assert_eq!(bars[1].open_time, bars[0].open_time + DAY_MS);
+        assert_eq!(bars[0].close_time, bars[1].open_time - 1);
+        assert_eq!(bars[1].close, 2250.0);
+        assert_eq!(bars[1].volume, 20_015_813.0);
+    }
+
     /// The last rows of `2222.SR`'s 30 minute answer: the session's last half hour from 11:30 UTC,
     /// and a flat row with no volume stamped at 12:00 UTC, 15:00 in Riyadh, where the session shuts.
     fn saudi_half_hours(print: f64) -> String {
@@ -883,7 +906,11 @@ mod tests {
             close: 26.1,
             volume: 0.0,
         }];
-        take_saudi_closing_print(&mut bars, Timeframe::MINUTE_30);
+        take_session_close_print(
+            &mut bars,
+            Timeframe::MINUTE_30,
+            &degenview_market_core::market::schedule::TADAWUL,
+        );
         assert!(bars.is_empty());
     }
 

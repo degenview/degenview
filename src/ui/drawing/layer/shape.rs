@@ -32,8 +32,12 @@ pub(super) struct HandleSpot {
 /// Where a shape's text sits.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum TextPlace {
-    /// Aligned within a box, by the text's own alignment.
+    /// Aligned within a box made for the text (a note, a table's cell), by the text's own
+    /// alignment, and wrapped at the box's width.
     Inside(Rect),
+    /// A shape's label, aligned within the shape. The shape is as wide as the zoom makes it, so
+    /// the label wraps at its width only between words, and is wider than the shape when a word is.
+    Label(Rect),
     /// Centred on a point, above or below it.
     At { point: Pos2, above: bool },
     /// Along the visible piece of a line from `from` to `to`: the text's horizontal alignment
@@ -794,7 +798,7 @@ fn shape(
             }
             screen.fill = polygon;
             screen.handles = box_handles(rect);
-            screen.text = Some(TextPlace::Inside(rect));
+            screen.text = Some(TextPlace::Label(rect));
         }
         Geometry::RotatedRectangle { .. } => {
             let (a, b, c) = (anchors[0], anchors[1], anchors[2]);
@@ -863,7 +867,7 @@ fn shape(
                     control: true,
                 },
             ];
-            screen.text = Some(TextPlace::Inside(Rect::from_center_size(
+            screen.text = Some(TextPlace::Label(Rect::from_center_size(
                 center,
                 eframe::egui::vec2(radius * 2.0, radius * 2.0),
             )));
@@ -878,7 +882,7 @@ fn shape(
             screen.outlines.push(polygon.clone());
             screen.fill = polygon;
             screen.handles = box_handles(rect);
-            screen.text = Some(TextPlace::Inside(rect));
+            screen.text = Some(TextPlace::Label(rect));
         }
         Geometry::Triangle { .. } => {
             screen.outlines.push(anchors.clone());

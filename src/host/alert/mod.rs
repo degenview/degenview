@@ -327,7 +327,6 @@ impl AlertHost {
                     } else {
                         source_timestamp_ms.to_string()
                     },
-                    candle: None,
                     own: quote.own.clone(),
                 };
                 events.extend(self.engine.process(&market, None, Some(unit)));
@@ -679,6 +678,16 @@ mod tests {
             let events = host.evaluate_from_book_with_rates(&book, &Default::default(), now_ms);
             assert_eq!(events.len(), 1, "the alert fires");
             (host, events, store)
+        }
+
+        /// From the quote that crosses the target to the text posted, with no message typed.
+        #[test]
+        fn the_default_webhook_message_posts_the_price_that_fired_the_alert() {
+            let (_, events, _store) = fire(true, AlertNotificationSettings::default(), 1_000);
+            assert_eq!(
+                render_for_event(None, &events[0], 2_000),
+                "BTCUSDT alert: 110"
+            );
         }
 
         /// The three combinations a person can set: one sound, never two.

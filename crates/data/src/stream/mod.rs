@@ -26,6 +26,19 @@ fn silence_secs() -> u64 {
     60
 }
 
+/// The most seconds between two heartbeats a setting may ask for.
+pub const MAX_HEARTBEAT_SECS: u64 = 3600;
+/// What a form starts with: well within the minute most servers wait.
+pub const DEFAULT_HEARTBEAT_SECS: u64 = 30;
+
+/// A message the client sends on its own, again and again, for a server that closes a connection
+/// that says nothing (dxFeed's `{"type":"KEEPALIVE"}` within 60 seconds).
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct Heartbeat {
+    pub message: String,
+    pub every_secs: u64,
+}
+
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct StreamSettings {
     /// `wss://…`, or `ws://…` on this computer.
@@ -45,6 +58,9 @@ pub struct StreamSettings {
     pub sequence: String,
     #[serde(default)]
     pub backfill: Option<Backfill>,
+    /// A message to send every so often once connected, as long as the connection lasts.
+    #[serde(default)]
+    pub heartbeat: Option<Heartbeat>,
     /// A connection silent for this long is made again; 0 waits for ever.
     #[serde(default = "silence_secs")]
     pub silence_secs: u64,
@@ -75,6 +91,20 @@ impl StreamSettings {
         check_headers(&self.headers, &self.auth)?;
         for message in &self.send {
             if let Ok(value) = serde_json::from_str::<Value>(message)
+                && let Some(name) = literal_secret(&value)
+            {
+                return Err(RestError::SecretInMessage(name));
+            }
+        }
+        if let Some(heartbeat) = &self.heartbeat {
+            // It is sent as written, and never with the secret.
+            if heartbeat.message.trim().is_empty()
+                || heartbeat.message.contains(SECRET)
+                || !(1..=MAX_HEARTBEAT_SECS).contains(&heartbeat.every_secs)
+            {
+                return Err(RestError::Heartbeat);
+            }
+            if let Ok(value) = serde_json::from_str::<Value>(&heartbeat.message)
                 && let Some(name) = literal_secret(&value)
             {
                 return Err(RestError::SecretInMessage(name));

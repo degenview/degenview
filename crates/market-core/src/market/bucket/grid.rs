@@ -144,14 +144,33 @@ impl Grid {
         (day, forex::day_open_ms(day) + after)
     }
 
-    /// How long a market of the forex trading day trades in a week: five sessions.
+    /// On how many days of a week a market on this grid trades.
+    pub fn open_days(self) -> i64 {
+        match self {
+            Self::Utc | Self::Zoned(_) => 7,
+            _ => 5,
+        }
+    }
+
+    /// How long a market on this grid trades in a week of whole sessions: five of them, or all
+    /// of every day on a grid that never shuts.
     pub fn open_week_ms(self) -> i64 {
-        let session: i64 = self
-            .session_windows()
-            .iter()
-            .map(|(from, to)| to - from)
-            .sum();
-        5 * session
+        let day = if self.is_forex_day() {
+            self.session_windows()
+                .iter()
+                .map(|(from, to)| to - from)
+                .sum()
+        } else if self.is_us_session() {
+            let close = match self {
+                Self::CboeFull => session::CLOSE_MS + session::CBOE_LATE_MS,
+                Self::UsExtended | Self::Us24h | Self::Us23h => session::NIGHT_MS,
+                _ => session::CLOSE_MS,
+            };
+            close - self.open_offset_ms()
+        } else {
+            DAY_MS
+        };
+        self.open_days() * day
     }
 
     /// Whether a market of the forex trading day trades at `t_ms`: in a window of a session that

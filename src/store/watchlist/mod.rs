@@ -64,6 +64,79 @@ pub struct ListEdit {
     pub sections_added: Vec<String>,
     pub sections_renamed: Vec<String>,
     pub sections_deleted: Vec<String>,
+    /// The ids of the headers that went.
+    pub headers_deleted: Vec<EntryId>,
+}
+
+/// [`WatchlistStore::edit_list`] on one list.
+fn apply_changes(list: &mut Watchlist, changes: &ListChanges) -> Result<ListEdit, WatchlistError> {
+    let mut edit = ListEdit::default();
+    if let Some(name) = &changes.rename {
+        let name = Watchlist::validated(name)?;
+        edit.renamed = list.name != name;
+        list.name = name;
+    }
+    for title in &changes.add_sections {
+        let section = list.add_section(title, None)?;
+        edit.sections_added.push(section.title);
+    }
+    for (reference, title) in &changes.rename_sections {
+        let section = list.resolve_section(reference)?;
+        list.rename_section(section, title)?;
+        edit.sections_renamed.push(Watchlist::validated(title)?);
+    }
+    for instrument in &changes.remove {
+        if list.remove_instrument(instrument) {
+            edit.removed.push(instrument.clone());
+        } else {
+            edit.not_present.push(instrument.clone());
+        }
+    }
+    for (instrument, place) in &changes.moves {
+        let Some(entry) = list.entry_for(instrument).map(|item| item.id) else {
+            edit.not_present.push(instrument.clone());
+            continue;
+        };
+        let section = match place {
+            Place::Section(reference) => Some(list.resolve_section(reference)?),
+            Place::Top | Place::End => None,
+        };
+        list.move_instrument(entry, section)?;
+        edit.moved.push(instrument.clone());
+    }
+    for (item, place) in &changes.add {
+        if list.contains(&item.instrument) {
+            edit.already_present.push(item.instrument.clone());
+            continue;
+        }
+        let instrument = item.instrument.clone();
+        let entry = item.id;
+        match place {
+            Place::End => list.add(item.clone(), None)?,
+            Place::Top => {
+                list.add(item.clone(), None)?;
+                list.move_instrument(entry, None)?;
+            }
+            Place::Section(reference) => {
+                let section = list.resolve_section(reference)?;
+                list.add(item.clone(), Some(section))?;
+            }
+        }
+        edit.added.push(instrument);
+    }
+    for reference in &changes.delete_sections {
+        let section = list.resolve_section(reference)?;
+        list.delete_section(section)?;
+        edit.headers_deleted.push(section);
+        edit.sections_deleted.push(reference.trim().to_owned());
+    }
+    Ok(edit)
+}
+
+/// What [`WatchlistStore::edit_list`] would do to `list`, without doing it: what a question about
+/// the change names.
+pub fn preview_edit(list: &Watchlist, changes: &ListChanges) -> Result<ListEdit, WatchlistError> {
+    apply_changes(&mut list.clone(), changes)
 }
 
 pub struct WatchlistStore {
@@ -480,70 +553,9 @@ impl WatchlistStore {
         id: EntryId,
         changes: ListChanges,
     ) -> Result<(ListEdit, bool), WatchlistError> {
-        let rename = changes
-            .rename
-            .as_deref()
-            .map(Watchlist::validated)
-            .transpose()?;
         let mut edit = ListEdit::default();
         let changed = self.modify(id, true, |list| {
-            if let Some(name) = rename {
-                edit.renamed = list.name != name;
-                list.name = name;
-            }
-            for title in &changes.add_sections {
-                let section = list.add_section(title, None)?;
-                edit.sections_added.push(section.title);
-            }
-            for (reference, title) in &changes.rename_sections {
-                let section = list.resolve_section(reference)?;
-                list.rename_section(section, title)?;
-                edit.sections_renamed.push(Watchlist::validated(title)?);
-            }
-            for instrument in &changes.remove {
-                if list.remove_instrument(instrument) {
-                    edit.removed.push(instrument.clone());
-                } else {
-                    edit.not_present.push(instrument.clone());
-                }
-            }
-            for (instrument, place) in &changes.moves {
-                let Some(entry) = list.entry_for(instrument).map(|item| item.id) else {
-                    edit.not_present.push(instrument.clone());
-                    continue;
-                };
-                let section = match place {
-                    Place::Section(reference) => Some(list.resolve_section(reference)?),
-                    Place::Top | Place::End => None,
-                };
-                list.move_instrument(entry, section)?;
-                edit.moved.push(instrument.clone());
-            }
-            for (item, place) in &changes.add {
-                if list.contains(&item.instrument) {
-                    edit.already_present.push(item.instrument.clone());
-                    continue;
-                }
-                let instrument = item.instrument.clone();
-                let entry = item.id;
-                match place {
-                    Place::End => list.add(item.clone(), None)?,
-                    Place::Top => {
-                        list.add(item.clone(), None)?;
-                        list.move_instrument(entry, None)?;
-                    }
-                    Place::Section(reference) => {
-                        let section = list.resolve_section(reference)?;
-                        list.add(item.clone(), Some(section))?;
-                    }
-                }
-                edit.added.push(instrument);
-            }
-            for reference in &changes.delete_sections {
-                let section = list.resolve_section(reference)?;
-                list.delete_section(section)?;
-                edit.sections_deleted.push(reference.trim().to_owned());
-            }
+            edit = apply_changes(list, &changes)?;
             Ok(())
         })?;
         Ok((edit, changed))

@@ -14,6 +14,7 @@ use crate::model::{ChartCanvas, IndicatorConfig, MomentFormat, SmallPrices};
 use crate::service::work_queue::wait_until;
 use crate::ui::chart::buttons::NavAction;
 use crate::ui::replay::overlay::ReplayChartFrame;
+use degenview_bars::synthetic::UNCONFIRMED_CLOSE_TIME;
 use eframe::egui::epaint::ClippedShape;
 use eframe::egui::vec2;
 
@@ -1256,6 +1257,125 @@ fn the_watermark_names_the_market_timeframe_and_source_and_sits_behind_the_candl
     );
 }
 
+// MARK: DegenView mark
+
+/// The names of the mark in the pane's corner, centred where they are written.
+fn brand_marks(drawn: &Drawn) -> Vec<Pos2> {
+    drawn
+        .texts
+        .iter()
+        .filter(|(_, text, _)| text == "DegenView")
+        .map(|(at, ..)| *at)
+        .collect()
+}
+
+#[test]
+fn the_degenview_mark_stands_in_the_price_charts_bottom_left_corner_over_the_bars() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.frame();
+    let (shapes, _) = harness.frame();
+    let marks: Vec<usize> = shapes
+        .iter()
+        .enumerate()
+        .filter(|(_, clipped)| {
+            let mut one = Drawn::default();
+            collect(&clipped.shape, &mut one);
+            !brand_marks(&one).is_empty()
+        })
+        .map(|(index, _)| index)
+        .collect();
+    assert_eq!(marks.len(), 1, "one mark");
+    let drawn = gather(&shapes);
+    let at = brand_marks(&drawn)[0];
+    let body = harness.card.body_rect;
+    assert!(
+        at.x < body.left() + 120.0 && at.y > body.center().y && at.y < body.bottom(),
+        "{at:?} in {body:?}"
+    );
+    // After the first candle, so over the bars.
+    let first_candle = shapes
+        .iter()
+        .position(|clipped| {
+            matches!(&clipped.shape, Shape::Rect(rect) if rect.fill == Color32::from_rgb(8, 153, 129)
+                || rect.fill == Color32::from_rgb(242, 54, 69))
+        })
+        .expect("candles are drawn");
+    assert!(marks[0] > first_candle, "{} vs {first_candle}", marks[0]);
+}
+
+#[test]
+fn the_navigation_group_stands_in_the_middle_of_the_foot_on_the_degenview_marks_row() {
+    let mut canvas = ChartCanvas::default();
+    canvas.buttons.navigation = ButtonVisibility::Always;
+    let mut harness = Harness::new(canvas);
+    let (drawn, _) = harness.draw();
+    let [mark] = brand_marks(&drawn)[..] else {
+        panic!("one mark");
+    };
+    let pill = drawn
+        .rects
+        .iter()
+        .map(|(rect, _)| *rect)
+        .find(|rect| {
+            rect.width() > 100.0
+                && rect.width() < 140.0
+                && rect.height() > 20.0
+                && rect.height() < 30.0
+        })
+        .expect("the navigation group");
+    // The name is centred at `mark`: its whole width is to the left of the group, which is in
+    // the middle of the plot.
+    assert!(
+        pill.left() > mark.x + 30.0 && (pill.center().y - mark.y).abs() < 6.0,
+        "{pill:?} against the mark at {mark:?}"
+    );
+}
+
+#[test]
+fn the_navigation_group_follows_the_degenview_mark_into_the_lowest_pane() {
+    let mut canvas = ChartCanvas::default();
+    canvas.buttons.navigation = ButtonVisibility::Always;
+    let mut harness = with_panes(canvas);
+    let (drawn, _) = harness.draw();
+    let [mark] = brand_marks(&drawn)[..] else {
+        panic!("one mark");
+    };
+    let (heights, _) = pane_heights(&harness);
+    let last_top = harness.card.body_rect.bottom() - heights.panes.last().copied().expect("panes");
+    let pill = drawn
+        .rects
+        .iter()
+        .map(|(rect, _)| *rect)
+        .find(|rect| {
+            rect.width() > 100.0
+                && rect.width() < 140.0
+                && rect.height() > 20.0
+                && rect.height() < 30.0
+                && rect.top() > last_top
+        })
+        .expect("the navigation group, in the lowest pane");
+    assert!(
+        (pill.center().y - mark.y).abs() < 6.0,
+        "{pill:?} vs {mark:?}"
+    );
+}
+
+#[test]
+fn the_degenview_mark_moves_to_the_lowest_pane_when_scripts_have_panes() {
+    let mut harness = with_panes(ChartCanvas::default());
+    let (drawn, _) = harness.draw();
+    let marks = brand_marks(&drawn);
+    assert_eq!(marks.len(), 1, "one mark, not one per pane");
+    let (heights, _) = pane_heights(&harness);
+    let last = heights.panes.last().copied().expect("two panes");
+    let last_top = harness.card.body_rect.bottom() - last;
+    assert!(
+        marks[0].y > last_top && marks[0].y < harness.card.body_rect.bottom(),
+        "{:?} not in the last pane from {last_top}",
+        marks[0]
+    );
+}
+
 // MARK: Crosshair
 
 /// A chart drawn with another chart's crosshair at `time`: the time its vertical line lies at,
@@ -1363,11 +1483,98 @@ fn a_crosshair_time_off_the_screen_or_unknown_draws_no_column() {
     assert_eq!(crosshair_time_on(zoomed(60, 0.0), None), None);
 }
 
+/// An hour's candle shared by a time-based chart, as `crosshair_column` takes it.
+fn shared_hour(hour: i64) -> BarPeriod {
+    BarPeriod {
+        from: hour * HOUR,
+        until: (hour + 1) * HOUR,
+        dated: false,
+        opens: hour * HOUR,
+    }
+}
+
+/// Price-based bars dated on hours 3, 7 (two of one candle, a millisecond apart) and 11. The
+/// first covers one candle, as a brick does; the last runs on, as a Kagi segment can.
+fn bricks() -> Vec<Kline> {
+    [
+        (3 * HOUR, 4 * HOUR),
+        (7 * HOUR, 8 * HOUR),
+        (7 * HOUR + 1, 8 * HOUR),
+        (11 * HOUR, 16 * HOUR),
+    ]
+    .into_iter()
+    .map(|(open_time, end)| Kline {
+        open_time,
+        close_time: end - 1,
+        open: 1.0,
+        high: 1.0,
+        low: 1.0,
+        close: 1.0,
+        volume: 0.0,
+    })
+    .collect()
+}
+
 #[test]
-fn a_price_based_chart_draws_no_shared_column() {
+fn a_price_based_chart_marks_the_first_bar_dated_at_or_after_the_shared_time() {
+    let mut harness = zoomed(60, 0.0);
+    harness.card.appearance_mut().style.chart_type = ChartType::Renko;
+    let bars = bricks();
+    let market = ("BTCUSDT", DataSource::Binance);
+    let slot = |hour| {
+        harness
+            .card
+            .shared_slot(market, &bars, shared_hour(hour))
+            .expect("a slot")
+    };
+    // On a bar's own date, and between two dates, where the next one is marked.
+    assert_eq!([slot(3), slot(4), slot(8), slot(11)], [0.0, 1.0, 3.0, 3.0]);
+    // Of one candle's two bars, the first.
+    assert_eq!(slot(7), 1.0);
+    // Past the newest date, one empty slot per candle, even while that bar still covers them.
+    assert_eq!([slot(12), slot(14)], [4.0, 6.0]);
+    // Older than every bar is off the left of them.
+    assert!(slot(1) < 0.0);
+}
+
+#[test]
+fn a_price_based_chart_shares_the_time_of_the_bar_under_the_pointer() {
+    let mut harness = zoomed(60, 0.0);
+    harness.card.appearance_mut().style.chart_type = ChartType::Renko;
+    let mut bars = bricks();
+    let market = ("BTCUSDT", DataSource::Binance);
+    let shared = |bars: &[Kline], at: f64| harness.card.shared_period(market, bars, at);
+    let from = |bars: &[Kline], at: f64| shared(bars, at).map(|period| period.from);
+    assert_eq!(from(&bars, 0.5), Some(3 * HOUR));
+    // Past the newest bar, the market's candles after the one that dates it.
+    assert_eq!(
+        [from(&bars, 4.5), from(&bars, 5.5)],
+        [Some(12 * HOUR), Some(13 * HOUR)]
+    );
+    assert_eq!(from(&bars, -0.5), None);
+    // A bar's time finds that bar again on a chart of the same bars; the second bar of one
+    // candle shares that candle's time, so it finds the first.
+    let found: Vec<_> = (0..bars.len())
+        .map(|index| {
+            let period = shared(&bars, index as f64 + 0.5).expect("a time");
+            harness.card.shared_slot(market, &bars, period)
+        })
+        .collect();
+    assert_eq!(found, [Some(0.0), Some(1.0), Some(1.0), Some(3.0)]);
+    // A bar still forming is dated all the same, and counted on from.
+    bars.last_mut().expect("bars").close_time = UNCONFIRMED_CLOSE_TIME;
+    assert_eq!(from(&bars, 4.5), Some(12 * HOUR));
+    assert_eq!(
+        harness.card.shared_slot(market, &bars, shared_hour(14)),
+        Some(6.0)
+    );
+}
+
+#[test]
+fn a_price_based_chart_draws_the_shared_column() {
     let mut renko = zoomed(120, 0.0);
     renko.card.appearance_mut().style.chart_type = ChartType::Renko;
-    assert_eq!(crosshair_time_on(renko, Some(290.0 * HOUR as f64)), None);
+    assert!(crosshair_time_on(renko, Some(290.0 * HOUR as f64)).is_some());
 }
 
 #[test]
@@ -1393,7 +1600,7 @@ fn a_price_based_chart_still_draws_its_own_column_under_the_pointer() {
 }
 
 #[test]
-fn a_chart_reports_the_time_under_its_pointer_only_when_its_slots_are_time() {
+fn a_chart_reports_the_time_of_the_bar_under_its_pointer() {
     let mut harness = zoomed(100, 20.0);
     harness.draw();
     let probe = harness.card.probe.expect("a frame was drawn");
@@ -1418,10 +1625,16 @@ fn a_chart_reports_the_time_under_its_pointer_only_when_its_slots_are_time() {
         }
     );
 
+    // A price-based chart's bar is dated by the candle it opens on.
     harness.card.appearance_mut().style.chart_type = ChartType::Kagi;
+    harness.draw();
     let (_, pointer) = harness.draw();
-    assert!(pointer.hover_x_fraction.is_some());
-    assert_eq!(pointer.hover_time, None);
+    let bars = harness
+        .card
+        .constructed_bars(&harness.candles, ("BTCUSDT", harness.source))
+        .expect("built bars");
+    let from = pointer.hover_time.expect("a time").from;
+    assert!(bars.iter().any(|bar| bar.open_time == from), "{from}");
 }
 
 #[test]
@@ -1635,12 +1848,14 @@ fn the_navigation_buttons_follow_their_visibility() {
             harness.frame();
         }
         let (shapes, _) = harness.frame();
-        // The group is a rounded pill with a border, bottom-left of the plot.
+        // The group is a rounded pill with a border, in the middle of the plot's foot.
+        let body = harness.card.body_rect;
         shapes.iter().any(|clipped| {
             matches!(&clipped.shape, Shape::Rect(rect)
                 if rect.rect.width() > 100.0 && rect.rect.width() < 140.0
                     && rect.rect.height() > 20.0 && rect.rect.height() < 30.0
-                    && rect.rect.left() < 40.0)
+                    && (rect.rect.center().x - body.center().x).abs() < 100.0
+                    && rect.rect.bottom() > body.center().y)
         })
     };
     let over = Some(Pos2::new(300.0, 200.0));
@@ -2311,7 +2526,7 @@ fn a_pane_level_is_the_owners_alone_and_goes_with_a_folded_pane() {
         panic!("{:?}", pointer.hover_level);
     };
 
-    // Another chart's crosshair shares only the column.
+    // Another chart's crosshair does not share a value read in this chart's pane.
     let (_, drawn) = hovered_panes(&mut harness, y, 99);
     assert!(level_lines(&drawn).is_empty());
 
@@ -2340,6 +2555,90 @@ fn a_pane_level_is_the_owners_alone_and_goes_with_a_folded_pane() {
             "at {y}"
         );
         y += 3.0;
+    }
+}
+
+/// A price from another chart is a level here too: the horizontal line and its tag are placed
+/// on this chart's own scale, and no line is drawn when the price is off it.
+#[test]
+fn another_charts_price_level_is_drawn_on_this_charts_scale() {
+    let mut harness = zoomed(60, 0.0);
+    let canvas = &mut harness.card.appearance_mut().canvas;
+    canvas.crosshair.color = Some([255, 128, 0, 200]);
+    canvas.crosshair.dash = LineDash::Solid;
+    harness.draw();
+    let probe = harness.card.probe.expect("a plot");
+    let price = 0.5 * (probe.minimum + probe.maximum);
+    let mut crosshair = CrosshairInfo {
+        frozen: false,
+        owner_id: 99,
+        x_fraction: 0.5,
+        time: Some(BarPeriod {
+            from: 290 * HOUR,
+            until: 291 * HOUR,
+            dated: false,
+            opens: 290 * HOUR,
+        }),
+        level: Some(HoverLevel::Price(price)),
+    };
+    harness.crosshair = Some(crosshair);
+    let (drawn, _) = harness.draw();
+    let lines = level_lines(&drawn);
+    assert_eq!(lines.len(), 1, "the shared price line: {lines:?}");
+    assert!(
+        !value_tags(&drawn, probe.plot.right(), lines[0], price).is_empty(),
+        "the price is tagged on this chart's axis: {price}"
+    );
+
+    // Outside this chart's scale there is no line or tag to draw.
+    crosshair.level = Some(HoverLevel::Price(probe.maximum * 2.0));
+    harness.crosshair = Some(crosshair);
+    let (drawn, _) = harness.draw();
+    assert!(level_lines(&drawn).is_empty(), "{:?}", level_lines(&drawn));
+}
+
+/// The price needs no column: a chart scrolled away from the time, or one handed none (the
+/// pointer past what a chart can date), still draws the horizontal line and its tag, and no
+/// vertical line.
+#[test]
+fn another_charts_price_level_needs_no_column() {
+    let colour = Color32::from_rgba_unmultiplied(255, 128, 0, 200);
+    for (case, mut harness, time) in [
+        ("time off screen", zoomed(60, 0.0), Some(100 * HOUR)),
+        ("no time shared", zoomed(60, 0.0), None),
+    ] {
+        let canvas = &mut harness.card.appearance_mut().canvas;
+        canvas.crosshair.color = Some([255, 128, 0, 200]);
+        canvas.crosshair.dash = LineDash::Solid;
+        harness.draw();
+        let probe = harness.card.probe.expect("a plot");
+        let price = 0.5 * (probe.minimum + probe.maximum);
+        harness.crosshair = Some(CrosshairInfo {
+            frozen: false,
+            owner_id: 99,
+            x_fraction: 0.5,
+            time: time.map(|from| BarPeriod {
+                from,
+                until: from + HOUR,
+                dated: false,
+                opens: from,
+            }),
+            level: Some(HoverLevel::Price(price)),
+        });
+        let (drawn, _) = harness.draw();
+        let lines = level_lines(&drawn);
+        assert_eq!(lines.len(), 1, "{case}: the shared price line: {lines:?}");
+        assert!(
+            !value_tags(&drawn, probe.plot.right(), lines[0], price).is_empty(),
+            "{case}: the price is tagged on this chart's axis: {price}"
+        );
+        assert!(
+            !drawn
+                .segments
+                .iter()
+                .any(|([a, b], stroke)| stroke.color == colour && a.x == b.x),
+            "{case}: no column"
+        );
     }
 }
 

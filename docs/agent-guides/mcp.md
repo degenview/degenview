@@ -3,8 +3,10 @@
 ## Threads and authorization
 
 - Only the two local servers may use async: `src/mcp/` (one current-thread Tokio runtime on the
-  `mcp-server` thread, for rmcp/axum) and the [push API](../push-api.md) in `src/ingest/`. Keep MCP
-  egui-free; `host/mcp/mod.rs` bridges stateful workspace access.
+  `mcp-server` thread, for rmcp/axum; one more per open session of the built-in assistant, thread
+  `doji-tools`, see [the assistant](#the-assistant-built-into-the-app)) and the
+  [push API](../push-api.md) in `src/ingest/`. Keep MCP egui-free; `host/mcp/mod.rs` bridges stateful
+  workspace access.
 - Tools validate and enqueue `mcp::bridge::Request`; `DegenViewApp::tick_mcp` hands it to its
   domain's `host::mcp::<domain>::run` on the app thread. Tool/HTTP threads never lock
   `TabSlot`/`ChartWorkspace` or write SQLite. A domain gets the parts of the app it reaches (an
@@ -52,6 +54,44 @@ entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
   verifier; never a list index.
 - Settings holds the store lock: its MCP UI returns `McpAction`s for `McpHost::queue`; never call
   `McpHost::apply` inside the Settings closure.
+
+## The assistant built into the app
+
+The app's own assistant calls the same tools through `mcp::inapp`, with no socket and no token:
+`Session::open` makes an identity (`in-app:doji:<n>`, `McpShared::open_in_app_session`), serves
+`InAppServer` (a `DegenViewMcp` that puts that identity on each request as `InAppCaller`) over an
+in-memory pipe, and gives the assistant's thread blocking `tools()` and `call()`. Every check a
+client goes through still runs: `required_permission`, `run_tool`, the activity log, the gate, the
+bridge round trip.
+
+- **Identity is never read from a request.** `identity()` takes `InAppCaller` only from the pipe's own
+  server end; over HTTP it takes the connection's `ClientIdentity`. A credential whose id merely starts
+  with `in-app:doji:` is not a session: `McpShared::effective` finds no open session and grants nothing.
+- **Permissions are `McpSettings::in_app`**, sealed with the rest (`Sealed::in_app`, absent while the
+  default so older seals verify) and changed only with `McpAction::SetInAppPermissions`. They are not
+  capped by "Maximum permissions" (that cap is for credentials handed to other programs; its default has
+  no write permission, so it would stop the assistant drawing), nor by the remote ceiling. A failed seal
+  check sets them to nothing (`fail_closed`). Defaults (`default_in_app_permissions`): look at
+  everything; change charts, drawings, indicators, scripts, alerts and watchlists; off: portfolio, paper
+  trading, replay and the user's own data.
+- **Ask is enforced here**: `Config::in_app_effective` intersects the list with `PermissionSet::read_only()`
+  for an `Ask` session, so a model that calls a changing tool is refused whatever it was told.
+  `Session::set_mode` applies from the next call.
+- **Questions**: `confirm::needs_approval` asks about every `Gate::Ask` command for the assistant, whatever
+  "Ask before high-impact requests" says (that switch is for other programs), and never about `AskRemote`
+  ones. The one way to stop them is **Settings ▸ AI Assistant ▸ Permissions ▸ "Ask before changing
+  things"**, `McpSettings::in_app_always_allow` (sealed like `in_app`, skipped while false so older seals
+  verify, changed only with `McpAction::SetInAppAlwaysAllow`, mirrored to `McpShared::in_app_always_allow`,
+  and false again after a failed seal check). It lifts only the questions; the permissions still hold,
+  and nothing it allows reaches live trading. A watchlist question counts both the markets and the
+  section headers it takes out, and its `Summary::scope` holds the approval to those very ones.
+  Outside clients' questions are a dialog in the window in front, Doji's own window included. `Session::call` waits for the answer (through `Approvals`; the app implements it over
+  `ConfirmationHost` as `HostApprovals`) and repeats the identical call, at most three questions per call.
+  Cancel ends the wait at once; the question is left to expire.
+- **Generation**: its requests are held to a generation that never moves (`McpShared::generation_of`), so
+  turning the user's MCP server off or changing its port neither refuses them nor clears their
+  questions (`ConfirmationHost::tick`).
+- A session lasts as long as its `Session` value: drop removes its permissions first, then stops the thread.
 
 ## Sealed trust state
 
@@ -128,6 +168,11 @@ entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
   alert history require real results.
 - Apply validated saved scripts and inputs via `ChartWorkspace::{insert_script,
   edit_script}` for undo, never `add_script` (it asks a person for `confirm` inputs). Drafts stay in the editor.
+- `degenview_create_pine_script` (`mcp::pine::create_script`, app thread) adds a new file: a taken name
+  is a `CONFLICT`, never an overwrite, so it needs no revision and is asked about only of a remote
+  credential (`Gate::AskRemote`). It has a permission of its own (`pine.scripts.create`): a grant made
+  to edit drafts does not write new files. A script's type is what its own declaration says; `kind` only picks
+  the template when there is no source.
 - Run revision-checked `mcp::pine::{update_draft, save_script}` on the app thread via
   `McpTabs::find_in_pine_studios`, then `PineStudio::adopt_external_text`. Saves compare
   `open_disk_state` with disk via `ScriptStore::save_if_unchanged` and refuse unresolved
@@ -187,7 +232,9 @@ entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
   (then anywhere, or only `allowed_cidrs` if set). Local = `Peer.local`: loopback or the address the
   connection arrived on (this Mac via the bound LAN address counts); use `Peer::of_connection`, never
   `is_loopback()`. A refused address looks like an unknown token (401, failed-auth bucket), records
-  no use. No peer = remote. Never add a second way to authenticate.
+  no use. No peer = remote. Never add a second way to authenticate. (`mcp::tool_proxy`, the private
+  door Doji's Claude Code backend uses, is not one: it authenticates nobody, it serves a `ToolHost`
+  that is already the in-app session, behind a per-chat in-memory token. See [Doji](../doji.md).)
 - `McpClient::effective(global, remote_ceiling)` caps a `remote_allowed` client by
   `McpSettings::remote_ceiling` (default: every read-only permission), wherever it calls from. These
   client, settings and ceiling fields are sealed and omitted from the stored form while default, so

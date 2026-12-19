@@ -19,6 +19,8 @@ mod forecast_tests;
 mod gann_shapes;
 #[cfg(test)]
 mod gann_tests;
+#[cfg(test)]
+mod label_wrap_tests;
 mod line_shapes;
 #[cfg(test)]
 mod line_tests;

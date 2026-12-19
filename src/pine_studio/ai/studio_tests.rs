@@ -9,14 +9,16 @@ use std::time::Duration;
 use super::agent::AgentSetup;
 use super::history::History;
 use super::host::diagnostics_of;
-use super::models::ModelList;
 use super::panel::PanelAction;
 use super::prompt::Mode;
 use super::review_view::ReviewAction;
 use super::tools::ToolBox;
+use crate::host::doji::{ClaudeDriver, ClaudeLink};
 use crate::pine_studio::debug::studio_tests::Rig;
 use crate::pine_studio::*;
+use crate::service::doji::claude::Status as ClaudeStatus;
 use crate::service::llm::mock::{MockProvider, Scripted};
+use crate::service::llm::models::ModelList;
 use crate::service::llm::prefs::AiPrefs;
 use crate::service::llm::{ChatMessage, ChatRequest, LlmError, ProviderKind};
 use eframe::egui;
@@ -815,6 +817,23 @@ fn choosing_a_model_or_provider_is_saved_where_settings_reads_it() {
 }
 
 #[test]
+fn a_choice_in_the_panel_keeps_what_was_switched_elsewhere_meanwhile() {
+    let mut rig = Rig::new("ai-prefs-elsewhere");
+    open_panel(&mut rig);
+    {
+        // Doji's window switches to the subscription while the panel holds its older copy.
+        let store = rig.shared.lock().unwrap();
+        let mut prefs = AiPrefs::load(&store);
+        prefs.claude_code = true;
+        prefs.save(&store).unwrap();
+    }
+    rig.manager.cmds.push(Cmd::Ai(PanelAction::SetAuto(true)));
+    rig.frame();
+    let saved = AiPrefs::load(&rig.shared.lock().unwrap());
+    assert!(saved.auto_apply && saved.claude_code, "{saved:?}");
+}
+
+#[test]
 fn opening_the_model_menu_without_a_key_says_why_instead_of_loading() {
     let mut rig = Rig::new("ai-models-nokey");
     open_panel(&mut rig);
@@ -849,7 +868,7 @@ fn the_setup_describes_what_a_request_sends_and_which_providers_are_usable() {
     let setup = rig.manager.ai_setup();
     assert!(setup.context.contains("lines"), "{}", setup.context);
     assert!(setup.context.contains("problem"), "{}", setup.context);
-    assert_eq!(setup.providers.len(), 3);
+    assert_eq!(setup.providers.len(), ProviderKind::ALL.len());
     // With no keys only the keyless provider is ready.
     let ready: Vec<ProviderKind> = setup
         .providers
@@ -1248,7 +1267,7 @@ fn auto_does_not_overwrite_text_typed_while_the_assistant_worked() {
     assert_eq!(source(&rig), typed);
     let note = rig.manager.ai.proposal.clone().expect("held").note.unwrap();
     assert!(
-        note.contains("the script changed while the assistant worked"),
+        note.contains("the script changed while Doji worked"),
         "{note}"
     );
 }
@@ -1371,4 +1390,74 @@ fn a_file_edited_outside_makes_a_waiting_proposal_stale_instead_of_being_overwri
     assert_eq!(source(&rig), outside);
     assert!(rig.manager.ai.proposal.is_none());
     assert!(rig.manager.ai.notice.as_ref().unwrap().error);
+}
+
+/// Claude Code for the studio: signed in or not, answering every request with `reply`.
+fn claude_link(status: ClaudeStatus, reply: &'static str) -> Arc<ClaudeLink> {
+    struct Fake(&'static str);
+    impl ClaudeDriver for Fake {
+        fn turn(
+            &mut self,
+            _: &str,
+            _: &std::sync::atomic::AtomicBool,
+            _: &mut dyn FnMut(degenview_doji::agent::Progress),
+        ) -> Result<degenview_doji::agent::Ended, degenview_doji::agent::ModelError> {
+            Ok(degenview_doji::agent::Ended {
+                text: self.0.to_owned(),
+                truncated: false,
+                limit: None,
+            })
+        }
+    }
+    Arc::new(ClaudeLink {
+        status: Box::new(move || status.clone()),
+        start: Box::new(move |_| Ok(Box::new(Fake(reply)))),
+    })
+}
+
+fn use_claude(rig: &mut Rig, status: ClaudeStatus, reply: &'static str) {
+    rig.manager.ai.claude = Some(claude_link(status, reply));
+    open_panel(rig);
+    rig.manager
+        .ai_action(PanelAction::UseClaude, &rig.ctx.clone());
+}
+
+#[test]
+fn the_assistant_answers_through_claude_code_without_a_key() {
+    let mut rig = Rig::new("ai-claude");
+    let ready = ClaudeStatus::Ready {
+        path: "/bin/claude".into(),
+        version: (2, 1, 332),
+    };
+    use_claude(&mut rig, ready, "It plots the close.");
+    let setup = rig.manager.ai_setup();
+    assert_eq!(setup.provider, "Claude Code");
+    assert_eq!(setup.problem, None);
+    rig.manager.ai.input = "what does it do?".to_owned();
+    rig.manager.ai_action(PanelAction::Send, &rig.ctx.clone());
+    wait_for_request(&mut rig);
+    assert!(
+        matches!(rig.manager.ai.turns.last(), Some(ai::prompt::Turn::Assistant { text, .. }) if text == "It plots the close."),
+        "{:?}",
+        rig.manager.ai.notice
+    );
+    // Picking a provider again leaves Claude Code.
+    rig.manager.ai_action(
+        PanelAction::SetProvider(ProviderKind::OpenAi),
+        &rig.ctx.clone(),
+    );
+    assert_eq!(rig.manager.ai_setup().provider, "OpenAI");
+}
+
+#[test]
+fn a_signed_out_claude_code_is_said_and_nothing_is_sent() {
+    let mut rig = Rig::new("ai-claude-out");
+    use_claude(&mut rig, ClaudeStatus::SignedOut, "never");
+    let problem = rig.manager.ai_setup().problem.expect("a problem");
+    assert!(problem.contains("claude auth login"), "{problem}");
+    rig.manager.ai.input = "hello".to_owned();
+    rig.manager.ai_action(PanelAction::Send, &rig.ctx.clone());
+    assert!(!rig.manager.ai.is_running());
+    assert_eq!(rig.manager.ai.input, "hello");
+    assert!(rig.manager.ai.notice.is_some());
 }

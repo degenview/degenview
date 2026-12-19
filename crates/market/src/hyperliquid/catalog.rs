@@ -18,11 +18,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
-/// The names traders search the index perpetuals of trade.xyz by: Hyperliquid lists them as
-/// `xyz:SP500` and `xyz:XYZ100`, which "S&P", "SPX" or "Nasdaq" would not find.
-const ALSO_CALLED: [(&str, &str); 2] = [
+/// The names traders search some perpetuals by, which the listed name would not find: "S&P",
+/// "SPX" or "Nasdaq" for trade.xyz's indices, "XAU" or "XAUUSD" for gold.
+const ALSO_CALLED: [(&str, &str); 4] = [
     ("xyz:SP500", "S&P 500 (SPX)"),
     ("xyz:XYZ100", "Nasdaq 100 (NDX)"),
+    ("xyz:GOLD", "Gold (XAUUSD)"),
+    ("PAXG", "PAX Gold (XAUUSD)"),
 ];
 
 /// One market the search can offer.

@@ -107,8 +107,9 @@ opacity. Every row writes straight into the chart, which repaints at once.
   only when the chart has a pane; with none, the row says so. The line is also the handle that
   resizes the pane below it (see Panes).
 - **Crosshair.** Colour, opacity, thickness (1–4 pt) and style. The vertical line runs through the
-  price chart and on through every pane; the horizontal line and price tag belong to the chart
-  under the pointer. It is drawn above the series, the scripts and the drawings. Restyling does
+  price chart and on through every pane; the horizontal line and price tag are drawn on every chart
+  of a grid at the shared price on its own scale (a value in a script pane belongs to the chart
+  under the pointer). It is drawn above the series, the scripts and the drawings. Restyling does
   not move it. (The crosshair's vertical line stands in the middle of the bar slot under the pointer; only its horizontal line follows the pointer freely.)
 - **Status line.** The switches live on their own page: Chart values, Bar change values, and the
   legend's titles, inputs and values (see [Indicator legend](indicator-legend.md)).
@@ -153,13 +154,16 @@ opacity. Every row writes straight into the chart, which repaints at once.
   Only the visible range counts, so an old high out of view does not widen it. The width changes
   by a step when the range crosses a digit boundary. The 44 pt floor and the 4 pt step are
   inferred, not taken from TradingView.
-- **Buttons.** Navigation (bottom-left of the plot: zoom in, zoom out, scroll left, scroll right,
-  reset view) and Pane (top-right of each script pane: move up/down, collapse/expand,
-  maximize/restore, remove). Each is Always, On hover or Never. Pine tables pin to the same
-  corners at the same inset, so a group gives way: navigation slides right along the plot's foot,
-  a pane's group left along its top (never over the pane's title), to the first place 6 pt clear
-  of every table. With no clear place it stays home: a script never takes the controls away.
-  Tables keep TradingView's place; what TradingView's own buttons do over a table is not checked.
+- **Buttons.** Navigation (the middle of the foot of the lowest pane, as on TradingView: zoom in,
+  zoom out, scroll left, scroll right, reset view; the scroll-to-latest button is at its right end)
+  and Pane (top-right of each script pane: move up/down, collapse/expand, maximize/restore,
+  remove). Each is Always, On hover or Never. Pine tables pin to corners at the same inset, so a
+  group gives way: navigation moves along the foot to the nearest place 6 pt clear of every table
+  and of the [DegenView mark](#degenview-mark) (`Written::brand_mark`), a pane's group left along
+  its top (never over the pane's title). With no clear place it stays home: a script never takes
+  the controls away, and navigation is then painted over the table. Tables keep TradingView's
+  place; what TradingView's own buttons do over a table is not checked. TradingView's group
+  stands about 20 px right of the plot's middle (measured 2026-12-17); ours is on the middle.
   The group fades; it counts as hovered while the pointer is over it, so it does not vanish under
   the pointer. The fade state is kept per window, since chart ids repeat across windows. A collapsed or
   maximized pane keeps its buttons, they are its way back. Hiding them never disables the wheel,
@@ -316,7 +320,8 @@ Not offered: an eyedropper and a numeric RGB/HSB mode.
 ## Layering
 
 Back to front: backdrop → grid → watermark → script backgrounds → the price chart's sources →
-strategy trades → drawings → replay overlay → last-price tag → time axis → script panes and their
+strategy trades → [DegenView mark, when the price chart is the lowest pane] → drawings → replay
+overlay → last-price tag → time axis → script panes ([DegenView mark] in the lowest one) and their
 separators → crosshair → paper-trading markers → navigation buttons.
 
 ### The price chart's sources
@@ -344,6 +349,27 @@ does not. **Different here:** TradingView marks a selected study with dots along
 Script label and table-cell tooltips are not a layer: the live chart asks egui for one over the
 hovered label or cell after the tables are drawn (see the Pine guide), and a snapshot has none.
 A snapshot lifts nothing.
+
+## DegenView mark
+
+`ui::chart::brand_mark`. The app icon in a circle and "DegenView" beside it, in the bottom-left
+corner of the lowest pane, as TradingView puts its logo. Measured on the live TradingView chart
+(2026-12-17): the logo is the last thing painted on the pane's background canvas, so it stands over
+the grid, the volume, the bars and every indicator line of that pane; drawings, the crosshair, the
+legend and the header are on the canvas above it. A chart with panes under the price chart carries
+it in the lowest one only, where the navigation buttons also stand (`FrameLayout::mark_pane`, `foot`: the last pane that shows values, not a title
+strip); otherwise it is in the price chart, above the stock event markers on the plot's foot, with
+the navigation group on the same row, in the middle of the foot.
+
+- **Look.** 22 pt tall, 10 pt from the pane's left and bottom edges, 70 % of its colour. The name
+  is ink chosen against the fill at the pane's foot (`ink_on`: near black on a light canvas, near
+  white on a dark one). The icon's texture is uploaded once per context (`icon_texture`).
+- **Room.** Drawn in full; as the icon alone when the name does not fit; not at all in a pane
+  shorter than three marks (the legend row stands at the pane's top) or narrower than the icon.
+- **No setting.** It is not a template field and is never saved. A
+  snapshot in the Chart look carries it like the live chart. The Styled look leaves it out
+  (`Restyle::hide_brand_mark`): its title strip holds the mark, and the Include toggle for it must
+  turn the only one off.
 
 ## Countdown to bar close
 

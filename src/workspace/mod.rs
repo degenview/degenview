@@ -303,6 +303,8 @@ pub struct ChartWorkspace {
     snapshot: SnapshotState,
     /// The snapshot settings all windows share (set by the app).
     snapshots: Option<crate::host::snapshot::SnapshotHost>,
+    /// Doji, the assistant: the toolbar's button shows and hides its window.
+    doji: Option<std::sync::Arc<std::sync::Mutex<crate::host::doji::DojiHost>>>,
     /// The bell's count and the price-alert sheet.
     alerts: AlertUi,
     /// What the empty page reads from the database and Keychain, loaded once per visit.
@@ -439,6 +441,7 @@ impl ChartWorkspace {
             context: ContextState::default(),
             snapshot: SnapshotState::default(),
             snapshots: None,
+            doji: None,
             alerts: AlertUi::default(),
             empty_page: EmptyPageCache::default(),
             store,
