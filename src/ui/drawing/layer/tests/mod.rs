@@ -15,6 +15,7 @@ mod inert_tests;
 mod measure_tests;
 mod middle_click_tests;
 mod note_tests;
+mod nudge_tests;
 mod pointer_tests;
 mod table_tests;
 
@@ -2249,135 +2250,6 @@ fn the_duplicate_shortcut_copies_the_selection() {
     rig.modifiers = Modifiers::NONE;
     assert_eq!(rig.drawings.len(), 2);
     assert_eq!(rig.selected, vec![2]);
-}
-
-#[test]
-fn arrow_keys_move_selected_drawings() {
-    let mut rig = Rig::new();
-    let a = rig.rect_with(0.0);
-    rig.selected = vec![a];
-
-    let before = rig.drawings[0].anchors().to_vec();
-    let initial_steps = rig.undo_steps;
-
-    // Right arrow: moves 1 bar right
-    rig.key(Key::ArrowRight);
-    let after_right = rig.drawings[0].anchors().to_vec();
-    assert_eq!(after_right[0].time_ms, before[0].time_ms + 60_000);
-    assert_eq!(after_right[1].time_ms, before[1].time_ms + 60_000);
-    assert_eq!(after_right[0].price, before[0].price);
-    assert_eq!(after_right[1].price, before[1].price);
-
-    // Left arrow: moves 1 bar left (back to original)
-    rig.key(Key::ArrowLeft);
-    let after_left = rig.drawings[0].anchors().to_vec();
-    assert_eq!(after_left, before);
-
-    // Up arrow: moves up by ~10px
-    rig.key(Key::ArrowUp);
-    let after_up = rig.drawings[0].anchors().to_vec();
-    assert!(after_up[0].price > before[0].price);
-    assert!(after_up[1].price > before[1].price);
-    assert_eq!(after_up[0].time_ms, before[0].time_ms);
-    assert_eq!(after_up[1].time_ms, before[1].time_ms);
-
-    // Down arrow: moves down by ~10px (back to original)
-    rig.key(Key::ArrowDown);
-    let after_down = rig.drawings[0].anchors().to_vec();
-    // Allow small floating point difference
-    assert!((after_down[0].price - before[0].price).abs() < 1e-3);
-    assert!((after_down[1].price - before[1].price).abs() < 1e-3);
-    assert_eq!(after_down[0].time_ms, before[0].time_ms);
-    assert_eq!(after_down[1].time_ms, before[1].time_ms);
-
-    // Each arrow press is one undo step (4 total, plus initial placement)
-    assert_eq!(rig.undo_steps, initial_steps + 4);
-}
-
-#[test]
-fn arrow_keys_move_multiple_selected_drawings() {
-    let mut rig = Rig::new();
-    let a = rig.rect_with(0.0);
-    let b = rig.rect_with(300.0);
-    rig.selected = vec![a, b];
-
-    let before_a = rig
-        .drawings
-        .iter()
-        .find(|d| d.id() == a)
-        .unwrap()
-        .anchors()
-        .to_vec();
-    let before_b = rig
-        .drawings
-        .iter()
-        .find(|d| d.id() == b)
-        .unwrap()
-        .anchors()
-        .to_vec();
-    let initial_steps = rig.undo_steps;
-
-    rig.key(Key::ArrowRight);
-
-    let after_a = rig
-        .drawings
-        .iter()
-        .find(|d| d.id() == a)
-        .unwrap()
-        .anchors()
-        .to_vec();
-    let after_b = rig
-        .drawings
-        .iter()
-        .find(|d| d.id() == b)
-        .unwrap()
-        .anchors()
-        .to_vec();
-
-    assert_eq!(after_a[0].time_ms, before_a[0].time_ms + 60_000);
-    assert_eq!(after_b[0].time_ms, before_b[0].time_ms + 60_000);
-    assert_eq!(
-        rig.undo_steps,
-        initial_steps + 1,
-        "one step for all selected"
-    );
-}
-
-#[test]
-fn arrow_keys_do_not_move_locked_drawings() {
-    let mut rig = Rig::new();
-    let a = rig.rect_with(0.0);
-    rig.run(Action::ToggleLock, &[a]);
-    rig.selected = vec![a];
-
-    let before = rig.drawings[0].anchors().to_vec();
-    let initial_steps = rig.undo_steps;
-    rig.key(Key::ArrowRight);
-    let after = rig.drawings[0].anchors().to_vec();
-
-    assert_eq!(after, before, "locked drawing does not move");
-    assert_eq!(
-        rig.undo_steps, initial_steps,
-        "no undo step for locked drawing"
-    );
-}
-
-#[test]
-fn arrow_keys_do_nothing_when_no_selection() {
-    let mut rig = Rig::new();
-    let _a = rig.rect_with(0.0);
-    rig.selected.clear(); // Clear selection after placement
-    let initial_steps = rig.undo_steps;
-
-    rig.key(Key::ArrowRight);
-    rig.key(Key::ArrowLeft);
-    rig.key(Key::ArrowUp);
-    rig.key(Key::ArrowDown);
-
-    let after = rig.drawings[0].anchors().to_vec();
-    let before = rig.drawings[0].anchors().to_vec();
-    assert_eq!(after, before);
-    assert_eq!(rig.undo_steps, initial_steps);
 }
 
 #[test]
