@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "A filled partial strategy.exit no longer fills again, and several exits now share the position as on TradingView, so results of existing strategies can change.",
+      "de": "Ein ausgeführter Teilausstieg mit strategy.exit wird nicht mehr erneut ausgeführt, und mehrere Ausstiege teilen sich die Position wie bei TradingView. Ergebnisse bestehender Strategien können sich ändern.",
+      "es": "Un strategy.exit parcial ya ejecutado no vuelve a ejecutarse, y varias salidas se reparten la posición como en TradingView, así que los resultados de estrategias existentes pueden cambiar.",
+      "hi": "पूरा हो चुका आंशिक strategy.exit अब दोबारा नहीं चलता, और कई निकास TradingView की तरह पोज़िशन को बाँटते हैं, इसलिए मौजूदा रणनीतियों के नतीजे बदल सकते हैं।",
+      "pl": "Zrealizowany częściowy strategy.exit nie realizuje się już ponownie, a kilka wyjść dzieli pozycję tak jak w TradingView, więc wyniki istniejących strategii mogą się zmienić.",
+      "ru": "Исполненный частичный strategy.exit больше не срабатывает повторно, а несколько выходов делят позицию как в TradingView, поэтому результаты существующих стратегий могут измениться.",
+      "zh": "已成交的部分 strategy.exit 不再重复成交，多个离场单按 TradingView 的方式分配持仓，因此现有策略的结果可能改变。",
+      "zh-Hant": "已成交的部分 strategy.exit 不再重複成交，多個出場單依 TradingView 的方式分配部位，因此現有策略的結果可能改變。"
+    }
+  }
+]

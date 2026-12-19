@@ -641,6 +641,10 @@ workers that fetch candles.
   `SymbolInfo::min_contract` (`DataSource::min_contract`, None for coins); an entry's size is fixed in
   `Broker::place`; an entry unaffordable at its signal close or fill is dropped; `margin_call` runs at
   open, high, low and close. Fixtures: `tests/margin.rs`.
+- `strategy.exit` fills each entry once (`OpenTrade::exits_filled`) and reserves its quantity on
+  every entry it covers in placement order (`Broker::exit_quantity`); changing an order keeps its
+  turn, cancelling frees it. `qty_percent` is of the opened size. Closes attribute to the reserved
+  entry, not first in, first out as TradingView does. Fixtures: `tests/exits.rs`.
 - Trades carry order comments (`OpenTrade::entry_comment`, `Trade::{entry,exit}_comment`; exit
   `comment_profit` / `comment_loss` replace `comment` on limit / stop fill), shown in trade-list hover
   (`Trade::comments`) and MCP, and highest/lowest seen price for

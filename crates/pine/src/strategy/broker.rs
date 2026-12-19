@@ -433,6 +433,24 @@ impl Broker {
         if order.kind.is_entry_like() {
             self.size(&mut order);
         }
+        if order.kind == OrderKind::Exit {
+            let pending = |other: &Order| other.kind == OrderKind::Exit && other.id == order.id;
+            // An exit with no level at all cancels the previous one.
+            if order.stop.is_none()
+                && order.limit.is_none()
+                && order.profit_ticks.is_none()
+                && order.loss_ticks.is_none()
+            {
+                self.orders.retain(|other| !pending(other));
+                return;
+            }
+            // A changed exit keeps its turn at the quantity it reserves (see `exit_quantity`).
+            if let Some(other) = self.orders.iter_mut().find(|other| pending(other)) {
+                order.sequence = other.sequence;
+                *other = order;
+                return;
+            }
+        }
         // `retain` keeps what is true: drop the pending order this one replaces (same family and
         // id) and nothing else, so an exit placed beside a pending entry leaves the entry alone.
         let replaced = |other: &Order| match order.kind {
@@ -443,15 +461,6 @@ impl Broker {
             OrderKind::CloseAll => other.kind == OrderKind::CloseAll,
         };
         self.orders.retain(|other| !replaced(other));
-        // An exit with no level at all cancels the previous one.
-        if order.kind == OrderKind::Exit
-            && order.stop.is_none()
-            && order.limit.is_none()
-            && order.profit_ticks.is_none()
-            && order.loss_ticks.is_none()
-        {
-            return;
-        }
         self.orders.push(order);
     }
 
@@ -886,12 +895,15 @@ impl Broker {
             return false;
         }
         self.open_trades.push(OpenTrade {
+            number: order.sequence,
             entry_id: order.id.clone(),
             entry_comment: order.comment.clone(),
             highest_price: price,
             lowest_price: price,
             is_long: order.is_long,
             quantity,
+            opened_quantity: quantity,
+            exits_filled: Vec::new(),
             entry_bar: context.bar_index,
             entry_time: context.bar.open_time,
             entry_price: price,
@@ -1066,7 +1078,9 @@ impl Broker {
                 }
                 OrderKind::Exit => {
                     for (index, trade) in self.open_trades.iter().enumerate() {
-                        if !order.protects(&trade.entry_id) {
+                        if !order.protects(&trade.entry_id)
+                            || self.exit_quantity(order, trade) <= EPSILON
+                        {
                             continue;
                         }
                         let (stop, limit) = exit_levels(order, trade, mintick);
@@ -1125,6 +1139,35 @@ impl Broker {
         }
     }
 
+    /// How much of `trade` the pending exit `exit` closes. Each exit order reserves its quantity
+    /// on every entry it covers, in the order they were first placed, so a later one only has what
+    /// the earlier ones left. One that has filled on an entry is done with it. `qty_percent` is of
+    /// the size the entry opened with.
+    fn exit_quantity(&self, exit: &Order, trade: &OpenTrade) -> f64 {
+        let mut left = trade.quantity;
+        for order in &self.orders {
+            if order.kind != OrderKind::Exit
+                || !order.protects(&trade.entry_id)
+                || trade.exits_filled.contains(&order.id)
+            {
+                continue;
+            }
+            let reserved = order
+                .quantity
+                .or_else(|| {
+                    order
+                        .quantity_percent
+                        .map(|percent| trade.opened_quantity * percent / 100.0)
+                })
+                .map_or(left, |asked| self.closing_steps(asked).min(left));
+            if order.id == exit.id {
+                return reserved;
+            }
+            left -= reserved;
+        }
+        0.0
+    }
+
     fn apply_exit(
         &mut self,
         order: Order,
@@ -1137,10 +1180,11 @@ impl Broker {
             return;
         }
         let trade = self.open_trades[trade_index].clone();
-        let requested = order
-            .quantity
-            .or_else(|| order.quantity_percent.map(|p| trade.quantity * p / 100.0))
-            .map(|requested| self.closing_steps(requested));
+        let quantity = self.exit_quantity(&order, &trade);
+        // Its one fill on this entry: what the close leaves open is not this order's any more.
+        self.open_trades[trade_index]
+            .exits_filled
+            .push(order.id.clone());
         let price = if via_stop {
             self.slipped(trigger_price, !trade.is_long, context.mintick)
         } else {
@@ -1154,8 +1198,8 @@ impl Broker {
         };
         let comment = specific.unwrap_or(&order.comment).clone();
         let closed = self.close(
-            &|t| t.entry_id == trade.entry_id && t.entry_bar == trade.entry_bar,
-            Some(requested.unwrap_or(trade.quantity).min(trade.quantity)),
+            &|t| t.number == trade.number,
+            Some(quantity),
             price,
             &order.id,
             &comment,
