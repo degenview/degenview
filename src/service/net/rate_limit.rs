@@ -26,33 +26,48 @@ impl RateLimiter {
         }
     }
 
-    pub fn wait_for_slot(&self) {
+    /// Waits for room for a call that counts `weight` times (Binance charges a request by its
+    /// weight).
+    pub fn wait_for_slots(&self, weight: usize) {
         let now = Instant::now();
-        let wait = self.reserve(now).saturating_duration_since(now);
+        let wait = self
+            .reserve_weight(now, weight)
+            .saturating_duration_since(now);
         if !wait.is_zero() {
             std::thread::sleep(wait);
         }
     }
 
-    /// Counts a call made now without waiting for room: one that must not be held up still takes
-    /// its share from those that wait.
-    pub fn count(&self) {
+    /// Counts a call made now, `weight` times, without waiting for room: one that must not be held
+    /// up still takes its share from those that wait.
+    pub fn count(&self, weight: usize) {
         let now = Instant::now();
         let mut slots = lock(&self.slots);
         self.forget(&mut slots, now);
-        insert(&mut slots, now);
+        for _ in 0..weight {
+            insert(&mut slots, now);
+        }
     }
 
     /// The slot of a call asked for at `now`, taken.
+    #[cfg(test)]
     fn reserve(&self, now: Instant) -> Instant {
+        self.reserve_weight(now, 1)
+    }
+
+    /// The slot of a call that counts `weight` times, asked for at `now`, taken: the time when all
+    /// of its weight fits, every unit of which is counted from then.
+    fn reserve_weight(&self, now: Instant, weight: usize) -> Instant {
+        let weight = weight.clamp(1, self.most);
         let mut slots = lock(&self.slots);
         self.forget(&mut slots, now);
-        // Room opens a span after the `most`th newest call.
-        let slot = slots
-            .len()
-            .checked_sub(self.most)
+        // Room for `weight` opens a span after the call `weight` places past the `most`th newest.
+        let slot = (slots.len() + weight)
+            .checked_sub(self.most + 1)
             .map_or(now, |index| (slots[index] + self.span).max(now));
-        insert(&mut slots, slot);
+        for _ in 0..weight {
+            insert(&mut slots, slot);
+        }
         slot
     }
 
@@ -74,6 +89,46 @@ static KRAKEN: OnceLock<RateLimiter> = OnceLock::new();
 static TIINGO: OnceLock<RateLimiter> = OnceLock::new();
 static CRYPTO_CAP: OnceLock<RateLimiter> = OnceLock::new();
 static ALPACA: OnceLock<RateLimiter> = OnceLock::new();
+static BINANCE_SPOT: OnceLock<RateLimiter> = OnceLock::new();
+static BINANCE_FUTURES: OnceLock<RateLimiter> = OnceLock::new();
+static BINANCE_SPOT_PAUSE: HostPause = HostPause::new();
+static BINANCE_FUTURES_PAUSE: HostPause = HostPause::new();
+
+/// A host that refused this address for asking too often and said how long to wait: no request is
+/// sent to it until then.
+pub struct HostPause {
+    /// Until when, and the status the host refused with.
+    until: Mutex<Option<(Instant, u16)>>,
+}
+
+impl HostPause {
+    pub const fn new() -> Self {
+        Self {
+            until: Mutex::new(None),
+        }
+    }
+
+    /// The host refused a request at `now` with `status`, asking to wait `wait`. A later end of a
+    /// pause already kept stays.
+    pub fn refused(&self, now: Instant, status: u16, wait: Duration) {
+        let until = now + wait;
+        let mut held = lock(&self.until);
+        if held.is_none_or(|(end, _)| end < until) {
+            *held = Some((until, status));
+        }
+    }
+
+    /// How much of the pause is left at `now`, and the status it began with; `None` once it is
+    /// over.
+    pub fn left(&self, now: Instant) -> Option<(Duration, u16)> {
+        let held = *lock(&self.until);
+        held.and_then(|(until, status)| {
+            let left = until.saturating_duration_since(now);
+            (!left.is_zero()).then_some((left, status))
+        })
+    }
+}
+
 static DERIV: OnceLock<RateLimiter> = OnceLock::new();
 static DERIV_HISTORY: OnceLock<RateLimiter> = OnceLock::new();
 
@@ -126,6 +181,27 @@ pub fn alpaca() -> &'static RateLimiter {
     ALPACA.get_or_init(|| RateLimiter::budget(150, Duration::from_secs(60)))
 }
 
+/// Binance's spot API lets an address spend 6,000 of request weight a minute (a klines request of
+/// any length weighs 2); this leaves a fifth to the requests that are counted and not held, and to
+/// another process.
+pub fn binance(futures: bool) -> &'static RateLimiter {
+    if futures {
+        // USDⓈ-M futures: 2,400 a minute (a klines request of 1,000 candles weighs 5).
+        BINANCE_FUTURES.get_or_init(|| RateLimiter::budget(1_800, Duration::from_secs(60)))
+    } else {
+        BINANCE_SPOT.get_or_init(|| RateLimiter::budget(4_800, Duration::from_secs(60)))
+    }
+}
+
+/// The pause of Binance's spot API or of its futures API after it refused this address.
+pub fn binance_pause(futures: bool) -> &'static HostPause {
+    if futures {
+        &BINANCE_FUTURES_PAUSE
+    } else {
+        &BINANCE_SPOT_PAUSE
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -160,10 +236,45 @@ mod tests {
     }
 
     #[test]
+    fn a_weighty_call_waits_until_all_of_its_weight_fits() {
+        let limiter = RateLimiter::budget(10, 60 * SECOND);
+        let now = Instant::now();
+        assert_eq!(limiter.reserve_weight(now, 5), now);
+        assert_eq!(limiter.reserve_weight(now + SECOND, 5), now + SECOND);
+        // Spent: the next waits for the first five to be a span old.
+        assert_eq!(
+            limiter.reserve_weight(now + 2 * SECOND, 5),
+            now + 60 * SECOND
+        );
+        // And a light one after it for the second five.
+        assert_eq!(
+            limiter.reserve_weight(now + 2 * SECOND, 1),
+            now + 61 * SECOND
+        );
+        // A weight past the whole budget is charged the whole budget, never waiting forever.
+        let small = RateLimiter::budget(2, 60 * SECOND);
+        assert_eq!(small.reserve_weight(now, 5), now);
+        assert_eq!(small.reserve_weight(now, 1), now + 60 * SECOND);
+    }
+
+    #[test]
+    fn a_pause_holds_until_its_end_and_a_shorter_one_does_not_cut_it() {
+        let pause = HostPause::new();
+        let now = Instant::now();
+        assert_eq!(pause.left(now), None);
+        pause.refused(now, 429, 60 * SECOND);
+        assert_eq!(pause.left(now + 10 * SECOND), Some((50 * SECOND, 429)));
+        pause.refused(now + 10 * SECOND, 418, 120 * SECOND);
+        assert_eq!(pause.left(now + 10 * SECOND), Some((120 * SECOND, 418)));
+        pause.refused(now + 20 * SECOND, 429, SECOND);
+        assert_eq!(pause.left(now + 20 * SECOND), Some((110 * SECOND, 418)));
+        assert_eq!(pause.left(now + 130 * SECOND), None);
+    }
+
+    #[test]
     fn a_counted_call_takes_room_from_those_that_wait() {
         let limiter = RateLimiter::budget(2, 60 * SECOND);
-        limiter.count();
-        limiter.count();
+        limiter.count(2);
         let now = Instant::now();
         assert!(limiter.reserve(now) > now + 59 * SECOND);
     }
