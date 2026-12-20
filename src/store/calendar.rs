@@ -1,7 +1,7 @@
 //! What the calendar panel lists: its filters, one `setting` kept on this Mac.
 
 use super::Store;
-use crate::model::calendar::week::Filters;
+use degenview_calendar::week::Filters;
 use std::sync::Arc;
 
 const KEY: &str = "calendar.filters";

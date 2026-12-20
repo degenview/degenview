@@ -2,12 +2,12 @@
 //! as TradingView lists them.
 
 use crate::i18n::tr;
-use crate::model::calendar::EconomicEvent;
-use crate::model::calendar::{Importance, week};
 use crate::model::chart::events::EventRef;
 use crate::model::chart::moment_format;
+use crate::model::timezone::effective_offset_secs;
 use crate::ui::chart::time_tag;
 use crate::ui::{kit, theme};
+use degenview_calendar::{EconomicEvent, Importance, week};
 use degenview_market_core::Timeframe;
 use degenview_market_core::market::bucket::Grid;
 use eframe::egui::{self, Align, Layout, Ui};
@@ -73,7 +73,7 @@ pub fn body(ui: &mut Ui, known: Known, events: &[EventRef]) -> Option<Action> {
         width,
     )
     .clicked()
-    .then_some(Action::SeeAll(week::day_of(first)))
+    .then_some(Action::SeeAll(week::day_of(first, effective_offset_secs)))
 }
 
 fn entry(ui: &mut Ui, known: Known, release: &EconomicEvent) {

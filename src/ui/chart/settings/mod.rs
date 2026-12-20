@@ -19,7 +19,6 @@ use super::settings::compare::CompareInput;
 use super::settings::templates::{TemplateAction, TemplateState};
 use crate::i18n::tr;
 use crate::model::IndicatorConfig;
-use crate::model::calendar;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::pine::command::{NewScript, ScriptCommand};
 use crate::store::SharedStore;
@@ -28,6 +27,7 @@ use crate::ui::kit::sheet;
 use crate::ui::kit::{self, TabItem};
 use crate::ui::theme;
 use appearance::appearance_page;
+use degenview_calendar::concern;
 use degenview_market_core::DataSource;
 use eframe::egui::{self, Align, Id, Layout, Margin, Rect, Sense, Ui, Vec2, vec2};
 use indicators::indicators_page;
@@ -86,7 +86,7 @@ impl Tab {
                 Self::Appearance,
                 Self::Canvas,
             ]
-        } else if source.is_us_stock(symbol) || calendar::offered(source, symbol).is_some() {
+        } else if source.is_us_stock(symbol) || concern::offered(source, symbol).is_some() {
             &Self::ALL
         } else {
             &[

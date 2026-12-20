@@ -6,9 +6,9 @@ pub mod panel;
 pub mod release_popover;
 
 use crate::i18n::tr;
-use crate::model::calendar::{EconomicEvent, Importance};
 use crate::service::image::icon;
 use crate::ui::{kit, theme};
+use degenview_calendar::{EconomicEvent, Importance};
 use eframe::egui::{self, Rect, Sense, Ui, Vec2, pos2};
 
 const FLAG: f32 = 14.0;

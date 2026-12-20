@@ -5,7 +5,7 @@ use super::canvas_tests::{Drawn, Harness, gather};
 use super::snapshot_tests::{dumped, settled};
 use super::*;
 use crate::model::ChartCanvas;
-use crate::model::calendar::EconomicEvent;
+use degenview_calendar::EconomicEvent;
 use degenview_fundamentals::{CorporateActions, Day, Dividend, Payment, Split};
 use degenview_market_core::calendar::days_from_civil;
 
@@ -273,7 +273,10 @@ fn a_release_popover_asks_for_the_calendar_at_its_day() {
     let (mut harness, _) = stock(ChartCanvas::default());
     harness.source = DataSource::Binance;
     let releases = two_releases(&harness.candles[281]);
-    let day = crate::model::calendar::week::day_of(&releases[0]);
+    let day = degenview_calendar::week::day_of(
+        &releases[0],
+        crate::model::timezone::effective_offset_secs,
+    );
     harness
         .card
         .set_releases(Some(Arc::new(releases)), vec!["us"]);

@@ -1,51 +1,34 @@
 use super::*;
-use crate::model::calendar::Unit;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
-const NOW: i64 = 1_797_681_600_000;
-
-fn release(at_ms: i64, forecast: Option<f64>, actual: Option<f64>) -> EconomicEvent {
-    EconomicEvent {
-        at_ms,
-        country: "us".into(),
-        name: "CPI".into(),
-        actual,
-        forecast,
-        prior: None,
-        unit: Unit::default(),
-        digits: 1,
-        exact_time: true,
-        importance: Default::default(),
-        sector: None,
-    }
+/// Runs `frames` of a window asking for the releases through `fetch`, until an answer is held.
+fn ask(
+    host: &CalendarHost,
+    asked: &mut Asked<Vec<EconomicEvent>>,
+    calls: &Arc<AtomicUsize>,
+) -> Calendar {
+    let ctx = egui::Context::default();
+    let count = Arc::clone(calls);
+    host.ask(&ctx, now_ms(), asked, releases_due, move || {
+        count.fetch_add(1, Ordering::SeqCst);
+        Ok(Vec::new())
+    })
 }
 
 #[test]
-fn a_release_that_is_due_is_asked_about_until_its_figure_is_in() {
-    let out = [release(NOW - 60_000, Some(1.0), None)];
-    assert_eq!(next_due(&out, NOW), NOW + AWAITING_MS);
-    // In, or long past, or a speech with no figure to wait for.
-    for events in [
-        [release(NOW - 60_000, Some(1.0), Some(1.1))],
-        [release(NOW - 2 * AWAITED_FOR_MS, Some(1.0), None)],
-        [release(NOW - 60_000, None, None)],
-    ] {
-        assert_eq!(next_due(&events, NOW), NOW + FRESH_MS);
+fn one_request_is_under_way_at_a_time_and_a_fresh_answer_is_not_asked_again() {
+    let host = CalendarHost::default();
+    let mut asked = Asked::default();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let started = std::time::Instant::now();
+    while !ask(&host, &mut asked, &calls).answered {
+        assert!(started.elapsed() < Duration::from_secs(10), "no answer");
+        std::thread::sleep(Duration::from_millis(5));
     }
-    let soon = [release(NOW + 120_000, Some(1.0), None)];
-    assert_eq!(next_due(&soon, NOW), NOW + 150_000);
-    let tomorrow = [release(NOW + 86_400_000, Some(1.0), None)];
-    assert_eq!(next_due(&tomorrow, NOW), NOW + FRESH_MS);
-}
-
-#[test]
-fn a_failed_fetch_keeps_what_was_held() {
-    let mut held: Held<Vec<EconomicEvent>> = Held::default();
-    assert!(!held.calendar().answered);
-    held.take(Ok(vec![release(NOW, None, None)]), NOW, releases_due);
-    held.take(Err(Error::Unreadable), NOW, releases_due);
-    let known = held.calendar();
-    assert!(known.answered);
-    assert_eq!(known.events.len(), 1);
-    assert_eq!(known.error, Some(Error::Unreadable));
-    assert_eq!(held.due_ms, NOW + RETRY_MS);
+    for _ in 0..3 {
+        let known = ask(&host, &mut asked, &calls);
+        assert!(known.answered && known.error.is_none());
+    }
+    assert!(asked.pending.is_none());
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
 }

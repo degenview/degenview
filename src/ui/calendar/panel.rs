@@ -3,14 +3,14 @@
 //! handed and returns what it was asked to change.
 
 use crate::i18n::{datetime, tr, tr_c};
-use crate::model::calendar::week::{self, Filters};
-use crate::model::calendar::{Country, EconomicEvent, Sector};
 use crate::model::chart::moment_format;
 use crate::model::timezone::effective_offset_secs;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::date_picker;
 use crate::ui::kit::{self, MenuRow};
 use crate::ui::theme;
+use degenview_calendar::week::{self, Filters};
+use degenview_calendar::{Country, EconomicEvent, Sector};
 use degenview_market_core::calendar::{civil_from_days, days_from_civil};
 use eframe::egui::{self, Align, Id, Layout, Rect, Sense, Ui, Vec2, vec2};
 
@@ -71,12 +71,17 @@ pub fn show(ui: &mut Ui, state: &mut PanelState, input: &Input) -> Option<Action
     kit::panel_divider(ui);
     week_bar(ui, state, input, &mut action);
     kit::panel_divider(ui);
-    let days = week::days(input.releases, state.monday, input.filters);
+    let days = week::days(
+        input.releases,
+        state.monday,
+        input.filters,
+        effective_offset_secs,
+    );
     if days.is_empty() {
         empty(ui, input, state.monday);
         return action;
     }
-    let today = week::local_day(input.now_ms);
+    let today = week::local_day(input.now_ms, effective_offset_secs);
     let time_width = time_width(ui);
     egui::ScrollArea::vertical()
         .id_salt(("economic-calendar", state.monday))
@@ -174,7 +179,7 @@ fn week_button(ui: &mut Ui, state: &mut PanelState, now_ms: i64, tab: u64) {
     );
     let response = kit::push_button(ui, Some(Icon::Calendar), &range, true);
     let id = Id::unique(("calendar-week", tab));
-    let today = week::local_day(now_ms);
+    let today = week::local_day(now_ms, effective_offset_secs);
     let picked =
         date_picker::show_week_popover(ui, id, &response, date_of(state.monday), date_of(today));
     if let Some(day) = picked {
@@ -495,10 +500,9 @@ fn empty(ui: &mut Ui, input: &Input, monday: i64) {
         return;
     }
     // The days either side of the week come with it, and are not the week's.
-    let none = !input
-        .releases
-        .iter()
-        .any(|release| (monday..monday + 7).contains(&week::day_of(release)));
+    let none = !input.releases.iter().any(|release| {
+        (monday..monday + 7).contains(&week::day_of(release, effective_offset_secs))
+    });
     let text = if none && input.failed {
         tr!("The economic calendar could not be loaded.")
     } else if none {

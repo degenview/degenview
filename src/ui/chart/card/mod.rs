@@ -354,7 +354,7 @@ pub struct ChartCard {
     results: Vec<degenview_fundamentals::ResultsRelease>,
     /// The economic releases of every economy, and the ones this market's chart marks. Set each
     /// frame.
-    releases: Option<std::sync::Arc<Vec<crate::model::calendar::EconomicEvent>>>,
+    releases: Option<std::sync::Arc<Vec<degenview_calendar::EconomicEvent>>>,
     release_countries: Vec<&'static str>,
     /// A marker's menu asked for the Events page of the settings.
     events_settings_requested: bool,

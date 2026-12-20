@@ -8,7 +8,6 @@ use super::view::View;
 use crate::clock::now_ms;
 use crate::i18n::tr;
 use crate::model::Tool;
-use crate::model::calendar::{self, EconomicEvent, Offer};
 use crate::model::chart::events::{self, EventKind, EventMarkers, Marker, MarkerKey};
 use crate::service::image::icon;
 use crate::ui::calendar::release_popover;
@@ -17,6 +16,8 @@ use crate::ui::fundamentals::financials::Place;
 use crate::ui::icons::Icon;
 use crate::ui::kit::popover;
 use crate::ui::{accessibility, kit, theme};
+use degenview_calendar::EconomicEvent;
+use degenview_calendar::concern::{self, Offer};
 use degenview_fundamentals::{CompanyFilings, CorporateActions, Day, Filing, ResultsRelease};
 use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_market_core::market::emblem::{Emblem, Mark};
@@ -229,7 +230,7 @@ impl ChartCard {
             self.appearance
                 .canvas
                 .events
-                .resolved(calendar::offered(data.source, data.symbol)),
+                .resolved(concern::offered(data.source, data.symbol)),
             self.now(data),
         );
         let positioned = events::events(
@@ -296,7 +297,7 @@ impl ChartCard {
         let candle = self.series_cutoff.and_then(|_| data.candles.last())?;
         let grid = self.grid(data.symbol, data.source);
         Some(match self.timeframe {
-            Some(timeframe) => events::traded_until(candle, Calendar { grid, timeframe }),
+            Some(timeframe) => Calendar { grid, timeframe }.traded_until(candle),
             None => candle.close_time,
         })
     }

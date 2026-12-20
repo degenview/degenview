@@ -5,8 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::{EconomicEvent, Importance, Sector};
-use crate::model::timezone::effective_offset_secs;
+use crate::{EconomicEvent, Importance, Sector};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -18,16 +17,17 @@ pub const TOP_ECONOMIES: [&str; 20] = [
     "sa", "tr", "us", "za",
 ];
 
-/// The day `at_ms` falls on in the chart's time zone, counted from 1970.
-pub fn local_day(at_ms: i64) -> i64 {
-    let offset_ms = effective_offset_secs(at_ms).saturating_mul(1_000);
+/// The day `at_ms` falls on in the chart's time zone, counted from 1970. `offset_secs` says how far
+/// that zone is from UTC at an instant.
+pub fn local_day(at_ms: i64, offset_secs: impl Fn(i64) -> i64) -> i64 {
+    let offset_ms = offset_secs(at_ms).saturating_mul(1_000);
     at_ms.saturating_add(offset_ms).div_euclid(DAY_MS)
 }
 
 /// The day `release` is listed under: its own date where only the date is known.
-pub fn day_of(release: &EconomicEvent) -> i64 {
+pub fn day_of(release: &EconomicEvent, offset_secs: impl Fn(i64) -> i64) -> i64 {
     if release.exact_time {
-        local_day(release.at_ms)
+        local_day(release.at_ms, offset_secs)
     } else {
         release.at_ms.div_euclid(DAY_MS)
     }
@@ -83,11 +83,12 @@ pub fn days<'a>(
     releases: &'a [EconomicEvent],
     monday: i64,
     filters: &Filters,
+    offset_secs: impl Fn(i64) -> i64,
 ) -> Vec<(i64, Vec<&'a EconomicEvent>)> {
     let mut listed: Vec<(i64, &EconomicEvent)> = releases
         .iter()
         .filter(|release| filters.shows(release))
-        .map(|release| (day_of(release), release))
+        .map(|release| (day_of(release, &offset_secs), release))
         .filter(|(day, _)| (monday..monday + 7).contains(day))
         .collect();
     // Stable: releases of one time keep the provider's order.

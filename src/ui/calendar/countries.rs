@@ -1,7 +1,7 @@
 //! The economies' names. The provider names many of them only by code.
 
 use crate::i18n::tr_c;
-use crate::model::calendar::Country;
+use degenview_calendar::Country;
 use icu_normalizer::DecomposingNormalizerBorrowed;
 
 /// What `name` is listed by: its letters without their accents, so Ägypten stands with the A's.

@@ -1,7 +1,6 @@
 pub mod alert;
 pub mod annotation;
 pub mod broker;
-pub mod calendar;
 pub mod changelog;
 pub mod chart;
 pub mod cursor;

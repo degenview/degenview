@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::calendar::Unit;
+use crate::Unit;
 
 /// Monday 2026-12-21, in days from 1970.
 const MONDAY: i64 = 20_808;
@@ -59,10 +59,28 @@ fn releases_are_listed_day_by_day_within_the_week() {
         release(MONDAY - 1, "us", Importance::Low),
         release(MONDAY + 7, "us", Importance::Low),
     ];
-    let listed = days(&releases, MONDAY, &Filters::default());
+    let listed = days(&releases, MONDAY, &Filters::default(), |_| 0);
     let shape: Vec<(i64, usize)> = listed
         .iter()
         .map(|(day, rows)| (*day, rows.len()))
         .collect();
     assert_eq!(shape, [(MONDAY, 1), (MONDAY + 2, 2)]);
+}
+
+/// Sunday 23:30 UTC is Monday an hour east, and a release of a date alone keeps its date anywhere.
+#[test]
+fn a_release_is_listed_on_its_day_in_the_charts_zone() {
+    let at_ms = (MONDAY - 1) * DAY_MS + DAY_MS - 1_800_000;
+    let timed = EconomicEvent {
+        at_ms,
+        ..release(MONDAY, "us", Importance::Low)
+    };
+    let dated = EconomicEvent {
+        exact_time: false,
+        ..timed.clone()
+    };
+    let east = |_| 3_600;
+    assert_eq!(day_of(&timed, |_| 0), MONDAY - 1);
+    assert_eq!(day_of(&timed, east), MONDAY);
+    assert_eq!(day_of(&dated, east), MONDAY - 1);
 }
