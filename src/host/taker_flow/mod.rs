@@ -6,10 +6,13 @@
 use crate::clock::now_ms;
 use crate::host::lease_map::{LeaseMap, Running};
 use crate::host::memo::Memo;
-use crate::service::taker_flow::{EuroRate, TakerFlowFeed};
+use crate::service::taker_flow::{EuroRate, TakerFlowFeed, lists_traditional};
+use degenview_market_core::DataSource;
+use degenview_market_core::exchange::Exchange;
 use degenview_market_core::lock::lock;
-use degenview_market_core::taker_flow::{Flow, Snapshot};
+use degenview_market_core::taker_flow::{Flow, FlowAsset, Snapshot, perpetual_of};
 use eframe::egui;
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -19,12 +22,20 @@ const REFRESH: Duration = Duration::from_secs(1);
 /// What a snapshot was made for: the flow's revision and the second.
 type Made = (u64, i64);
 
-type Feeds<F> = LeaseMap<String, Flow, F, Memo<Made, Snapshot>>;
+type Feeds<F> = LeaseMap<FlowAsset, Flow, F, Memo<Made, Snapshot>>;
+
+/// What the exchanges' lists said of the perpetuals charts have asked about; `None` while one is
+/// being looked up.
+type Kinds = Arc<Mutex<HashMap<(Exchange, String), Option<bool>>>>;
+
+/// How long a list that could not be had is left before it is asked for again.
+const LOOKUP_RETRY: Duration = Duration::from_secs(10);
 
 /// A cheap handle: clones share the feeds.
 #[derive(Clone)]
 pub struct TakerFlowHost {
     feeds: Arc<Mutex<Feeds<TakerFlowFeed>>>,
+    kinds: Kinds,
     euro: EuroRate,
 }
 
@@ -39,21 +50,59 @@ impl TakerFlowHost {
     pub fn new(euro: EuroRate) -> Self {
         Self {
             feeds: Arc::new(Mutex::new(LeaseMap::default())),
+            kinds: Kinds::default(),
             euro,
         }
     }
 
-    /// Called by a panel each frame it is drawn: keeps the sockets of `asset` open (opening them,
-    /// with an empty record, if they are not) and returns what they have traded.
-    pub fn watch(&self, ctx: &egui::Context, asset: &str) -> Arc<Snapshot> {
+    /// Called by a panel each frame it is drawn for a chart of `symbol` on `source`: keeps the
+    /// sockets of its asset open (opening them, with an empty record, if they are not) and returns
+    /// what they have traded. `None` for a chart without a flow, and while the exchange's list has
+    /// not yet said what the chart's perpetual is of.
+    pub fn watch(
+        &self,
+        ctx: &egui::Context,
+        source: DataSource,
+        symbol: &str,
+    ) -> Option<Arc<Snapshot>> {
+        let traditional = match perpetual_of(source, symbol) {
+            Some(perpetual) => self.traditional(ctx, perpetual)?,
+            None => false,
+        };
+        let asset = FlowAsset::of_chart(source, symbol, traditional)?;
         let mut feeds = lock(&self.feeds);
         let now = now_ms();
-        let entry = feeds.entry_for(&asset.to_owned(), now, Flow::default, |flow, lease| {
+        let entry = feeds.entry_for(&asset, now, Flow::default, |flow, lease| {
             let euro = Arc::clone(&self.euro);
-            TakerFlowFeed::start(asset, Arc::clone(flow), euro, lease.clone(), ctx.into())
+            TakerFlowFeed::start(&asset, Arc::clone(flow), euro, lease.clone(), ctx.into())
         });
         ctx.request_repaint_after(REFRESH);
-        snapshot(&entry.record, &mut entry.cache, now)
+        Some(snapshot(&entry.record, &mut entry.cache, now))
+    }
+
+    /// What the exchange's list says of a chart's perpetual, looked up off the UI thread the first
+    /// time it is asked for and kept: a listing does not change what its ticker names.
+    fn traditional(&self, ctx: &egui::Context, perpetual: (Exchange, String)) -> Option<bool> {
+        let mut kinds = lock(&self.kinds);
+        if let Some(known) = kinds.get(&perpetual) {
+            return *known;
+        }
+        kinds.insert(perpetual.clone(), None);
+        let (kinds, ctx) = (Arc::clone(&self.kinds), ctx.clone());
+        std::thread::spawn(move || {
+            match lists_traditional(perpetual.0, &perpetual.1) {
+                Some(traditional) => {
+                    lock(&kinds).insert(perpetual, Some(traditional));
+                }
+                // Forgotten after a wait, so that a panel still drawn asks again.
+                None => {
+                    std::thread::sleep(LOOKUP_RETRY);
+                    lock(&kinds).remove(&perpetual);
+                }
+            }
+            ctx.request_repaint();
+        });
+        None
     }
 }
 

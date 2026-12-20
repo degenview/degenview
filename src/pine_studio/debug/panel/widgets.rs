@@ -115,7 +115,7 @@ pub fn flat_filter(ui: &mut Ui, id: Id, value: &mut String, hint: &str, width: f
     );
     let response = ui.put(
         field,
-        egui::TextEdit::singleline(value)
+        crate::ui::kit::TextEdit::singleline(value)
             .id(id)
             .hint_text(hint)
             .frame(egui::Frame::NONE)
@@ -179,7 +179,7 @@ pub fn text_field(
             // The well's margins and ring take 8 points of the height.
             ui.spacing_mut().interact_size.y = FIELD_HEIGHT - 8.0;
             ui.add(
-                egui::TextEdit::singleline(value)
+                crate::ui::kit::TextEdit::singleline(value)
                     .id(id)
                     .frame(egui::Frame::NONE)
                     .align(egui::Align2::LEFT_CENTER)

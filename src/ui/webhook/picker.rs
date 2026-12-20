@@ -437,7 +437,7 @@ fn message_editor(ui: &mut Ui, id: Id, text: &mut String, context: &AlertMessage
             ui.add_space(0.0);
             icons::inline(ui, Icon::TextFormat, 13.0, theme::text_secondary());
             ui.add(
-                egui::TextEdit::multiline(text)
+                crate::ui::kit::TextEdit::multiline(text)
                     .id(editor)
                     .frame(egui::Frame::NONE)
                     .font(egui::FontId::monospace(size::BODY - 1.0))
