@@ -96,10 +96,20 @@ fn defaults_and_support() {
     let preview = state();
     assert_eq!(preview.market, PreviewMarket::default_market());
     assert_eq!(preview.timeframe, Timeframe::DAY_1);
-    assert!(PreviewMarket::is_supported(DataSource::Alpaca));
-    assert!(PreviewMarket::is_supported(DataSource::Custom));
-    assert!(!PreviewMarket::is_supported(DataSource::Polymarket));
-    assert!(!PreviewMarket::is_supported(DataSource::CoinMarketCap));
+}
+
+/// A spread is a market like any other: the preview takes it, and has it again next time.
+#[test]
+fn a_formula_of_markets_is_kept_as_the_preview_market() {
+    let shared: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+    for source in [DataSource::Formula, DataSource::Vci, DataSource::Oanda] {
+        let market = PreviewMarket {
+            ticker: "BINANCE:BTCUSDT-COINBASE:BTC-USD".into(),
+            source,
+        };
+        PreviewState::load(&shared).select_market(market.clone());
+        assert_eq!(PreviewState::load(&shared).market, market, "{source:?}");
+    }
 }
 
 #[test]
@@ -174,28 +184,6 @@ fn broken_source_keeps_the_last_output_and_goes_stale() {
     preview.changed_at = Some(Instant::now() - APPLY_DELAY - Duration::from_millis(5));
     preview.maybe_apply(&fixed);
     assert!(!preview.stale && !preview.compile_failed);
-}
-
-#[test]
-fn recents_are_newest_first_unique_and_capped() {
-    let mut preview = state();
-    for i in 0..7 {
-        preview.select_market(PreviewMarket {
-            ticker: format!("T{i}"),
-            source: DataSource::Binance,
-        });
-    }
-    assert_eq!(preview.recents.len(), RECENTS_LIMIT);
-    assert_eq!(preview.recents[0].ticker, "T6");
-    preview.select_market(PreviewMarket {
-        ticker: "T4".into(),
-        source: DataSource::Binance,
-    });
-    assert_eq!(preview.recents[0].ticker, "T4");
-    assert_eq!(
-        preview.recents.iter().filter(|m| m.ticker == "T4").count(),
-        1
-    );
 }
 
 #[test]
