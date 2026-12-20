@@ -58,6 +58,8 @@ pub struct State {
     files_room: f32,
     /// The place picked in the dock menu, taken up by `take_up_dock`.
     next_dock: Option<Dock>,
+    /// The mode switch does not fit beside the buttons and has a row above them.
+    switch_apart: bool,
 }
 
 /// What the window asks of the app.
