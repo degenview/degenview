@@ -9,8 +9,9 @@
 //! - An na seed is not "no seed": it draws the sequence of Java's seed 0.
 //! - No generator is rolled back with an unconfirmed bar: every tick of the live bar draws anew.
 //!
-//! TradingView gives a *computed* zero (`bar_index * 0`) a fixed sequence of its own, unlike a
-//! written `0`; the two cannot be told apart here, so both mean no seed.
+//! Not copied: TradingView gives a *series* zero (a loop counter at 0, `bar_index` on the first
+//! bar) the fixed sequence of a generator whose state is 0, while a constant or input zero is no
+//! seed. A value here does not say which it was, so every zero is no seed.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
