@@ -544,3 +544,38 @@ fn a_rewritten_series_of_your_own_replaces_the_history_a_long_range_kept() {
     preview.take_newest(days(10_001, 300));
     assert_eq!(preview.candles.len(), 300);
 }
+
+#[test]
+fn the_preview_chart_follows_the_look_new_charts_get() {
+    use crate::model::chart::template::BUILT_INS;
+    let shared: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+    let mut preview = PreviewState::load(&shared);
+    let canvas = |preview: &PreviewState| preview.card.appearance().canvas;
+
+    // Default Dark until another look is chosen.
+    preview.follow_default_look();
+    assert_eq!(canvas(&preview), BUILT_INS[0].appearance().canvas);
+    let own_type = preview.card.appearance().style.chart_type;
+
+    // A change of the choice restyles it, and keeps the preview's own chart type.
+    shared
+        .lock()
+        .unwrap()
+        .set_default_chart_template(Some(BUILT_INS[3].id))
+        .unwrap();
+    preview.follow_default_look();
+    assert_eq!(canvas(&preview), BUILT_INS[3].appearance().canvas);
+    assert_eq!(preview.card.appearance().style.chart_type, own_type);
+
+    // The app's own look is a choice too.
+    shared
+        .lock()
+        .unwrap()
+        .set_default_chart_template(None)
+        .unwrap();
+    preview.follow_default_look();
+    assert_eq!(
+        canvas(&preview),
+        crate::model::ChartAppearance::default().canvas
+    );
+}

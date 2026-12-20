@@ -1,6 +1,6 @@
 use super::*;
 use crate::model::chart::canvas::BackgroundMode;
-use crate::model::chart::template::BUILT_INS;
+use crate::model::chart::template::{BUILT_INS, DEFAULT_PRESET};
 use std::sync::{Arc, Mutex};
 
 fn shared() -> SharedStore {
@@ -183,7 +183,7 @@ fn a_row_that_turns_bad_after_the_sheet_opened_blocks_the_next_change() {
 }
 
 #[test]
-fn deleting_the_template_new_charts_use_puts_them_back_to_the_app_look() {
+fn deleting_the_template_new_charts_use_puts_them_back_to_default_dark() {
     let store = shared();
     let mut templates = ChartTemplateStore::new(store.clone());
     let id = templates.save("Mine", "", &look()).expect("saved");
@@ -199,7 +199,11 @@ fn deleting_the_template_new_charts_use_puts_them_back_to_the_app_look() {
     assert_eq!(lock(&store).default_chart_template().id, Some(id));
 
     templates.delete(id).expect("deleted");
-    assert_eq!(lock(&store).default_chart_template().id, None);
+    assert_eq!(
+        lock(&store).default_chart_template().id,
+        Some(DEFAULT_PRESET),
+        "back to Default Dark"
+    );
 }
 
 #[test]
@@ -207,7 +211,10 @@ fn a_template_that_does_not_exist_cannot_become_the_default() {
     let store = shared();
     let mut templates = ChartTemplateStore::new(store.clone());
     assert!(templates.set_default(Some(424_242)).is_err());
-    assert_eq!(lock(&store).default_chart_template().id, None);
+    assert_eq!(
+        lock(&store).default_chart_template().id,
+        Some(DEFAULT_PRESET)
+    );
     // A preset can.
     let preset = BUILT_INS[2].id;
     templates.set_default(Some(preset)).expect("chosen");

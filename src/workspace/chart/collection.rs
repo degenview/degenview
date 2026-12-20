@@ -640,10 +640,11 @@ mod tests {
                 .chart
                 .appearance()
         };
+        let default_dark = crate::model::chart::template::BUILT_INS[0].appearance();
         assert_eq!(
-            look_of(&workspace, before.chart_id),
-            app_look,
-            "none chosen"
+            look_of(&workspace, before.chart_id).canvas,
+            default_dark.canvas,
+            "none chosen yet: Default Dark"
         );
 
         let preset = &crate::model::chart::template::BUILT_INS[3];
@@ -658,12 +659,12 @@ mod tests {
         );
         assert_ne!(preset.appearance().canvas, app_look.canvas);
         assert_eq!(
-            look_of(&workspace, before.chart_id),
-            app_look,
+            look_of(&workspace, before.chart_id).canvas,
+            default_dark.canvas,
             "an open chart is left alone"
         );
 
-        // Choosing none again puts the app's look back for the next chart.
+        // Choosing none puts the app's look back for the next chart.
         degenview_market_core::lock::lock(&workspace.store)
             .set_default_chart_template(None)
             .expect("cleared");
