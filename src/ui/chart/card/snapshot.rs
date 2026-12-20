@@ -297,6 +297,8 @@ impl ChartCard {
                 .reserved
                 .unwrap_or_else(|| self.reserved_slots_with(&extent)),
             extended: input.extended.map(|extended| extended.price),
+            // A picture is of the view the viewport asks for, never of one in motion.
+            eased: None,
         };
         let data = FrameData {
             symbol: input.symbol,

@@ -182,6 +182,18 @@ pub fn choose_json(prompt: &str) -> Result<Option<PathBuf>, String> {
     }
 }
 
+/// Asks for any one file: the user attaches it to a message and it is read only if it is text.
+pub fn choose_any(prompt: &str) -> Result<Option<PathBuf>, String> {
+    #[cfg(any(target_os = "linux", windows))]
+    {
+        Ok(panel::any(prompt))
+    }
+    #[cfg(not(any(target_os = "linux", windows)))]
+    {
+        run(&open_script(prompt, &[]))
+    }
+}
+
 /// Asks for a PNG or JPEG picture to read.
 pub fn choose_image(prompt: &str) -> Result<Option<PathBuf>, String> {
     #[cfg(any(target_os = "linux", windows))]

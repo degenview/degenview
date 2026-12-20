@@ -3,8 +3,8 @@ use super::super::*;
 use super::{PendingScript, PickView, SetupEvent, SetupView};
 use crate::model::chart::canvas::ChartCanvas;
 use crate::model::chart::kind::LineDash;
-use crate::pine::inputs::points::PointAxes;
 use crate::service::work_queue::wait_until;
+use degenview_pine::inputs::points::PointAxes;
 
 fn asking(pane: Option<u64>) -> SetupView {
     SetupView {
@@ -310,7 +310,7 @@ fn marked() -> (Harness, Pos2, f32) {
         id,
         &std::collections::HashMap::from([(
             "from".to_owned(),
-            crate::pine::compiler::program::InputValue::Int(at),
+            degenview_pine::compiler::program::InputValue::Int(at),
         )]),
     );
     harness.card.set_marked_script(Some(id));
@@ -630,7 +630,7 @@ fn a_time_on_a_pane_with_no_price_scale_is_still_there_to_drag() {
         id,
         &std::collections::HashMap::from([(
             "from".to_owned(),
-            crate::pine::compiler::program::InputValue::Int(at),
+            degenview_pine::compiler::program::InputValue::Int(at),
         )]),
     );
     harness.card.set_marked_script(Some(id));
@@ -676,7 +676,7 @@ fn a_held_point_whose_input_changes_under_it_is_let_go() {
             id,
             &std::collections::HashMap::from([(
                 "from".to_owned(),
-                crate::pine::compiler::program::InputValue::Int(elsewhere),
+                degenview_pine::compiler::program::InputValue::Int(elsewhere),
             )]),
         );
         harness.frame();

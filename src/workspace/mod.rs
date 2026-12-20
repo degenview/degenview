@@ -1,4 +1,5 @@
 use crate::clock::now_ms;
+use crate::host::calendar::CalendarHost;
 use crate::host::fundamentals::FundamentalsHost;
 use crate::host::paper::PaperHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
@@ -12,6 +13,7 @@ use crate::model::tab::title::{MAX_CUSTOM_TITLE_CHARS, TabChart};
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{ChartSyncSettings, Drawing, DrawingCommand, LayoutSnapshot};
 use crate::service::live::LiveFeed;
+use crate::service::live::trades::TradeFeed;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
 use crate::store::indicator_picker::PickerPlace;
@@ -50,6 +52,7 @@ use undo::UndoHistory;
 use watchlist::WatchlistPane;
 
 mod alerts;
+mod calendar;
 mod chart;
 mod drawing;
 mod empty_page;
@@ -100,7 +103,9 @@ pub enum WorkspaceAction {
         alert: Box<PriceAlert>,
         baseline: Option<f64>,
     },
-    /// The price-alert sheet's "Add in Settings".
+    /// Save a Pine alert from an applied chart script.
+    SavePineAlert(Box<crate::model::alert::pine::PineAlertSubscription>),
+    /// An alert sheet's "Add in Settings".
     OpenWebhookSettings,
     /// Open Settings on the SEC EDGAR page (the watchlist's "Set up SEC EDGAR").
     OpenSecSettings,
@@ -110,6 +115,8 @@ pub enum WorkspaceAction {
     OpenOandaSettings,
     /// Open Settings on the Tiingo page (the symbol picker's "Set up Tiingo to search forex" notice).
     OpenTiingoSettings,
+    /// Open Settings on the Bitpanda page.
+    OpenBitpandaSettings,
     /// Open Settings on the Brokers page (the live trading panel).
     OpenBrokerSettings,
     /// Open Settings on the Snapshots page (the camera menu's "Configure Snapshots…").
@@ -253,6 +260,9 @@ pub struct ChartWorkspace {
     card_env: Option<PortfolioCardEnv>,
     /// The live candle streams, by listing and the candle length streamed.
     live_feeds: HashMap<(Listing, Timeframe), LiveFeed>,
+    /// The charts' hold on each source's shared trade socket (`service::live::trades`): the
+    /// markets of the stock charts that follow its trades.
+    trade_feeds: HashMap<DataSource, TradeFeed>,
     /// The candles of every overlay market on this workspace's charts, fetched once per market.
     overlay_hub: overlay::OverlayHub,
     settings_chart: Option<u64>,
@@ -289,6 +299,10 @@ pub struct ChartWorkspace {
     market_flow: market_flow::MarketFlowPane,
     /// Where stock charts read their corporate events; set by the window that draws this tab.
     fundamentals: Option<FundamentalsHost>,
+    /// Where charts read economic releases; set by the window that draws this tab.
+    calendar: Option<CalendarHost>,
+    /// The economic calendar panel, while it is open.
+    calendar_panel: Option<crate::ui::calendar::panel::PanelState>,
     /// The order sheet and the orders panel, and the venue they trade on.
     trade: TradeSide,
     /// The chart menu's state: the open menu, its messages, and the panels it toggles.
@@ -297,6 +311,8 @@ pub struct ChartWorkspace {
     snapshot: SnapshotState,
     /// The snapshot settings all windows share (set by the app).
     snapshots: Option<crate::host::snapshot::SnapshotHost>,
+    /// Doji, the assistant: the toolbar's button shows and hides its window.
+    doji: Option<std::sync::Arc<std::sync::Mutex<crate::host::doji::DojiHost>>>,
     /// The bell's count and the price-alert sheet.
     alerts: AlertUi,
     /// What the empty page reads from the database and Keychain, loaded once per visit.
@@ -407,6 +423,7 @@ impl ChartWorkspace {
             symbol_picker: SymbolPicker::new(store.clone()),
             card_env: None,
             live_feeds: HashMap::new(),
+            trade_feeds: HashMap::new(),
             overlay_hub: overlay::OverlayHub::new(),
             settings_chart: None,
             script_popover: None,
@@ -428,10 +445,13 @@ impl ChartWorkspace {
             watchlist_pane: WatchlistPane::default(),
             market_flow: market_flow::MarketFlowPane::default(),
             fundamentals: None,
+            calendar: None,
+            calendar_panel: None,
             trade: TradeSide::default(),
             context: ContextState::default(),
             snapshot: SnapshotState::default(),
             snapshots: None,
+            doji: None,
             alerts: AlertUi::default(),
             empty_page: EmptyPageCache::default(),
             store,
@@ -706,6 +726,7 @@ impl ChartWorkspace {
         actions.extend(rail_actions);
 
         self.show_watchlist_panel(ui, &ctx);
+        self.show_calendar_panel(ui);
         self.show_market_flow_panel(ui, &ctx);
 
         actions.extend(self.show_trade_panels(ui, paper));
@@ -804,11 +825,14 @@ impl ChartWorkspace {
         }
         self.show_setup_dialog(&ctx);
         actions.extend(self.show_alert_editor(&ctx));
+        actions.extend(self.show_pine_alert_editor(&ctx));
         // Before the notices (in the context UI), so a result is drawn over the window.
         self.show_studio(&ctx);
         actions.extend(self.show_context_ui(&ctx, &mut lock(paper)));
         actions.extend(self.take_logs_actions());
         actions.extend(self.take_financials_requests());
+        self.take_event_settings_requests();
+        self.take_calendar_requests();
         if self.watchlist_pane.take_sec_settings_request() {
             actions.push(WorkspaceAction::OpenSecSettings);
         }

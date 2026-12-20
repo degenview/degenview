@@ -173,6 +173,8 @@ pub fn source_slug(source: DataSource) -> &'static str {
         DataSource::Mexc => "mexc",
         DataSource::Bitvavo => "bitvavo",
         DataSource::Bitstamp => "bitstamp",
+        DataSource::Bitpanda => "bitpanda",
+        DataSource::Robinhood => "robinhood",
         DataSource::Hyperliquid => "hyperliquid",
         DataSource::CoinGecko => "coingecko",
         DataSource::DexScreener => "dexscreener",
@@ -181,6 +183,9 @@ pub fn source_slug(source: DataSource) -> &'static str {
         DataSource::Oanda => "oanda",
         DataSource::Tiingo => "tiingo",
         DataSource::Biquote => "biquote",
+        DataSource::Deriv => "deriv",
+        DataSource::Vci => "vci",
+        DataSource::Moex => "moex",
         DataSource::CryptoCap => "cryptocap",
         DataSource::Polymarket => "polymarket",
         DataSource::Kalshi => "kalshi",
@@ -620,7 +625,7 @@ pub fn set_chart_type(
         Err(ChartTypeError::Unsupported(reason)) => {
             return Err(McpError::Unsupported(format!(
                 "{} is not available on this chart: {reason}",
-                chart_type.label()
+                crate::model::labels::chart_type(chart_type)
             )));
         }
     };

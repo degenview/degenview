@@ -4,9 +4,9 @@
 
 use crate::model::IndicatorKey;
 use crate::model::pine::command::{ScriptChange, ScriptCommand};
-use crate::pine::inputs::values;
 use crate::ui::PointMove;
 use crate::workspace::ChartWorkspace;
+use degenview_pine::inputs::values;
 
 impl ChartWorkspace {
     pub(in crate::workspace) fn select_indicator(&mut self, chart_id: u64, kind: IndicatorKey) {
@@ -114,9 +114,9 @@ mod tests {
     use super::*;
     use crate::model::BuiltIn;
     use crate::model::pine::command::NewScript;
-    use crate::pine::compiler::program::InputValue;
     use crate::workspace::test_support::empty_workspace;
     use degenview_market_core::{DataSource, InstrumentId};
+    use degenview_pine::compiler::program::InputValue;
     use eframe::egui;
 
     const SCRIPT: &str = "//@version=6\nindicator(\"R\", overlay = true)\n\

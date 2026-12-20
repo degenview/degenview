@@ -1,9 +1,9 @@
 use super::*;
 use crate::model::IndicatorConfig;
 use crate::model::chart::value_format::NO_VALUE;
-use crate::pine::compiler;
-use crate::pine::syntax::token::Limits;
 use crate::store::scripts::registry::LibraryRegistry;
+use degenview_pine::compiler;
+use degenview_pine::syntax::token::Limits;
 
 fn schema(source: &str) -> InputSchema {
     compiler::compile(source, Limits::default(), &LibraryRegistry).input_schema
@@ -97,7 +97,7 @@ fn a_hidden_built_in_keeps_its_row_without_values() {
 
 #[test]
 fn a_scripts_values_follow_the_bar_and_a_hidden_plot_is_left_out() {
-    use crate::pine::outputs::{DISPLAY_ALL, DISPLAY_PANE, PlotOutput, PlotStyle};
+    use degenview_pine::outputs::{DISPLAY_ALL, DISPLAY_PANE, PlotOutput, PlotStyle};
     let plot = |id, values: Vec<Option<f64>>, display| PlotOutput {
         id,
         title: None,

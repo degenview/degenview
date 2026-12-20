@@ -30,6 +30,7 @@ pub fn paint(ui: &Ui, rect: Rect, section: SettingsSection) {
         SettingsSection::Alpaca => art.alpaca(),
         SettingsSection::Oanda => art.oanda(),
         SettingsSection::Tiingo => art.tiingo(),
+        SettingsSection::Bitpanda => art.bitpanda(),
         SettingsSection::Brokers => art.brokers(),
         SettingsSection::CoinMarketCap => art.coinmarketcap(),
         SettingsSection::SecEdgar => art.sec_edgar(),
@@ -365,6 +366,37 @@ impl Art<'_> {
         );
     }
 
+    /// Rising candles and a chip with the market's mark.
+    fn bitpanda(&self) {
+        let card = self.scene();
+        let base = card.bottom() - 10.0;
+        let candles = [
+            (2.0, 9.0, true),
+            (6.0, 12.0, false),
+            (5.0, 15.0, true),
+            (11.0, 21.0, true),
+            (10.0, 17.0, false),
+            (14.0, 27.0, true),
+        ];
+        for (index, (low, high, up)) in candles.into_iter().enumerate() {
+            let x = card.left() + 12.0 + index as f32 * 8.0;
+            let color = if up { kit::GREEN } else { kit::RED };
+            self.painter.vline(
+                x,
+                base - high - 2.5..=base - low + 2.5,
+                Stroke::new(1.0, color),
+            );
+            self.painter.rect_filled(
+                Rect::from_min_max(pos2(x - 2.0, base - high), pos2(x + 2.0, base - low)),
+                1.0,
+                color,
+            );
+        }
+        let chip = Rect::from_center_size(card.right_bottom() + vec2(-3.0, -1.0), vec2(24.0, 15.0));
+        self.chip(chip);
+        self.glyph(Icon::BitpandaMark, chip.center(), 9.0, Color32::WHITE);
+    }
+
     /// A ring with a gap at the top and a dot in the gap, like the Oanda mark.
     fn oanda(&self) {
         let card = self.scene();
@@ -382,43 +414,51 @@ impl Art<'_> {
         self.painter.circle_filled(dot, 3.2, self.tint);
     }
 
-    /// A prompt, the change it asked for as a diff, and sparkles.
+    /// A chat: what was asked, on the right, and Doji's answer on the left under its mark, with
+    /// sparkles.
     fn ai(&self) {
         let card = self.scene();
-        let prompt = Rect::from_min_size(
-            card.left_top() + vec2(7.0, 7.0),
-            vec2(card.width() - 14.0, 12.0),
+        let ask = Rect::from_min_size(
+            pos2(card.right() - 7.0 - 36.0, card.top() + 7.0),
+            vec2(36.0, 12.0),
         );
-        self.painter.rect_filled(prompt, 6.0, theme::well_fill());
-        self.line(prompt.left_center() + vec2(6.0, 0.0), 22.0, ghost());
-        self.painter.vline(
-            prompt.left() + 32.0,
-            prompt.center().y - 3.5..=prompt.center().y + 3.5,
-            Stroke::new(1.5, self.tint),
+        self.painter.rect_filled(
+            ask,
+            CornerRadius {
+                nw: 6,
+                ne: 6,
+                sw: 6,
+                se: 2,
+            },
+            theme::well_fill(),
         );
-        for (index, (color, minus)) in [(kit::RED, true), (kit::GREEN, false)]
-            .into_iter()
-            .enumerate()
-        {
-            let row = Rect::from_min_size(
-                card.left_top() + vec2(7.0, 24.0 + index as f32 * 12.0),
-                vec2(card.width() - 14.0, 9.0),
-            );
-            self.painter
-                .rect_filled(row, 3.0, color.gamma_multiply(0.18));
-            let mark = row.left_center() + vec2(5.0, 0.0);
-            self.painter
-                .hline(mark.x - 2.0..=mark.x + 2.0, mark.y, Stroke::new(1.5, color));
-            if !minus {
-                self.painter
-                    .vline(mark.x, mark.y - 2.0..=mark.y + 2.0, Stroke::new(1.5, color));
-            }
-            self.line(
-                row.left_center() + vec2(13.0, 0.0),
-                if minus { 24.0 } else { 30.0 },
-                color.gamma_multiply(0.8),
-            );
-        }
+        self.line(ask.left_center() + vec2(6.0, 0.0), 22.0, ghost());
+        let mark = Rect::from_min_size(card.left_top() + vec2(6.0, 25.0), Vec2::splat(15.0));
+        crate::ui::icons::paint(self.painter, mark, Icon::Doji, self.tint);
+        let reply = Rect::from_min_max(
+            pos2(mark.right() + 3.0, card.top() + 24.0),
+            pos2(card.right() - 7.0, card.top() + 44.0),
+        );
+        self.painter.rect_filled(
+            reply,
+            CornerRadius {
+                nw: 6,
+                ne: 6,
+                sw: 2,
+                se: 6,
+            },
+            self.tint.gamma_multiply(0.22),
+        );
+        self.line(
+            reply.left_top() + vec2(6.0, 6.5),
+            reply.width() - 12.0,
+            self.tint.gamma_multiply(0.85),
+        );
+        self.line(
+            reply.left_top() + vec2(6.0, 13.0),
+            (reply.width() - 12.0) * 0.6,
+            self.tint.gamma_multiply(0.55),
+        );
         self.star(card.right_top() + vec2(0.0, 0.0), 8.5, self.tint);
         self.star(
             card.left_bottom() + vec2(-3.0, -2.0),

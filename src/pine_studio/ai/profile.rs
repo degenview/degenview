@@ -15,12 +15,12 @@ use std::time::{Duration, Instant};
 use super::tools::Outcome;
 use crate::host::pine::KlineSecurityDataProvider;
 use crate::i18n::tr_n;
-use crate::pine::profile::{
-    Completeness, Interruption, ProfileConfig, ProfileOutcome, ProfileReport, ProfileSession,
-};
 use crate::pine_studio::debug::DebugFeed;
 use crate::pine_studio::profiler::marks::{ProfileMarks, count, duration, percent};
 use crate::store::scripts::registry::LibraryRegistry;
+use degenview_pine::profile::{
+    Completeness, Interruption, ProfileConfig, ProfileOutcome, ProfileReport, ProfileSession,
+};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 const POLL: Duration = Duration::from_millis(15);
@@ -264,8 +264,8 @@ fn describe(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::compiler::program::{ChartTheme, SymbolInfo};
     use degenview_market_core::Kline;
+    use degenview_pine::compiler::program::{ChartTheme, SymbolInfo};
     use std::collections::HashMap;
 
     const LOOP: &str = "//@version=6\nindicator(\"T\")\ntotal = 0.0\nfor i = 0 to 49\n    total += math.sin(i)\nplot(total)\n";

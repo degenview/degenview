@@ -74,14 +74,19 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         | DataSource::Bitget
         | DataSource::Mexc
         | DataSource::Bitstamp) => source.base_asset(symbol),
-        DataSource::Coinbase | DataSource::Okx | DataSource::KuCoin | DataSource::Bitvavo => {
-            symbol.split('-').next().unwrap_or(symbol).to_uppercase()
-        }
+        DataSource::Coinbase
+        | DataSource::Okx
+        | DataSource::KuCoin
+        | DataSource::Bitvavo
+        | DataSource::Bitpanda
+        | DataSource::Robinhood => symbol.split('-').next().unwrap_or(symbol).to_uppercase(),
         DataSource::Kraken => symbol.split('/').next().unwrap_or(symbol).to_uppercase(),
         DataSource::Gate | DataSource::Oanda => {
             symbol.split('_').next().unwrap_or(symbol).to_uppercase()
         }
-        source @ (DataSource::Tiingo | DataSource::Biquote) => source.base_asset(symbol),
+        source @ (DataSource::Tiingo | DataSource::Biquote | DataSource::Deriv) => {
+            source.base_asset(symbol)
+        }
         source @ DataSource::Hyperliquid if !source.is_opaque(symbol) => source.base_asset(symbol),
         DataSource::CoinGecko | DataSource::DexScreener | DataSource::Hyperliquid => item
             .label
@@ -96,6 +101,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         DataSource::Alpaca | DataSource::Yahoo | DataSource::CryptoCap | DataSource::Custom => {
             symbol.to_uppercase()
         }
+        source @ (DataSource::Vci | DataSource::Moex) => source.display_symbol(symbol),
         DataSource::CoinMarketCap => "CMC".to_owned(),
         source @ DataSource::Formula => source.display_symbol(symbol),
     }

@@ -18,15 +18,15 @@ use eframe::egui::{
 };
 
 use crate::i18n::tr;
-use crate::pine::debug::{
-    BarContext, BreakpointState, DebugCommand, DebugState, Outcome, StopReason,
-};
 use crate::pine_studio::debug::{DebugPanel, PanelAction, PanelUi, Section};
 use crate::pine_studio::library::prefs::LayoutPrefs;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::kit::split::{self, Axis, DefaultLength, SplitSpec, SplitState};
 use crate::ui::theme;
+use degenview_pine::debug::{
+    BarContext, BreakpointState, DebugCommand, DebugState, Outcome, StopReason,
+};
 
 pub use toolbar::panel_button;
 
@@ -390,7 +390,7 @@ fn bar_strip(ui: &mut Ui, rect: Rect, bar: &BarContext, label: &str, stopped: bo
             row.label(dim(format!(
                 "{} / {}",
                 request.symbol,
-                crate::pine::debug::timeframe_label(request.interval_seconds)
+                degenview_pine::debug::timeframe_label(request.interval_seconds)
             )));
             row.label(dim(tr!("chart bar {bar}", bar = request.chart_bar_index)));
         }
@@ -434,8 +434,8 @@ fn bar_strip(ui: &mut Ui, rect: Rect, bar: &BarContext, label: &str, stopped: bo
 }
 
 fn number(value: f64) -> String {
-    crate::pine::builtins::number_format::text(
-        &crate::pine::runtime::value::RuntimeValue::Float(value),
+    degenview_pine::builtins::number_format::text(
+        &degenview_pine::runtime::value::RuntimeValue::Float(value),
         0.01,
     )
 }
@@ -738,7 +738,7 @@ mod tests {
 
     #[test]
     fn a_picked_bar_round_trips_through_the_text_the_break_parses() {
-        use crate::pine::debug::BarBreak;
+        use degenview_pine::debug::BarBreak;
         for ms in [
             0,
             1_792_843_200_000,

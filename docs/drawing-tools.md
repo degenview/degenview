@@ -116,6 +116,21 @@ moves. Nothing derived is stored: a drawing holds its anchors and its style.
 - **Text** along a line is turned to follow it (never upside down) by `TextShape`; its
   horizontal alignment places it along the visible stretch and its vertical alignment above, on or
   below. A vertical line's text reads up the line or across it (`TextOrientation`).
+  Text set **on** the line is not struck through: a line's with vertical alignment Middle, a
+  vertical line's centred across it (`TextPlace::Column`). The line is stroked around the text's
+  turned box plus `CUT_MARGIN` (`Shown::room_on_line`, `geometry::line::cut_out`), every line it
+  crosses (a channel's other edge is cut only where the box reaches it). Text above or below,
+  hidden, being edited, or only the "Add text" invitation leaves the line whole. The box is the
+  one `line_text_box` / `column_text_box` places the text by, so the gap cannot drift from the
+  text. Pieces of line under 3 px left beside the text are not stroked (a stray dot). Dashes
+  start afresh after the gap. **Measured on TradingView 2026-12-15** (built-in browser, canvas
+  pixels): the line is cut on sloped, vertical and left-aligned text and behind a Fibonacci level's
+  centred label, with about 7 px between glyphs and line each side (14 and 12 px type), hence
+  `CUT_MARGIN` 6 from the laid-out box. A line sloped 32° left 6.5 px along the line each side of
+  the glyphs, the same as a level one. The text and
+  level labels are laid out before any line is stroked (`layout_labels`, `shown_in_place`).
+  `text_gap_tests.rs` sweeps every tool and alignment; its ignored `text_gap_gallery` writes
+  pictures (`DEGENVIEW_GALLERY_DIR=<dir>`).
 
 ### Text on lines, edited in place
 
@@ -212,7 +227,10 @@ a theme switch.
   flattened to within 0.25 px (at most 256 segments). A new curve is straight until its control
   is placed.
 - **Arrow marks**: a fixed 20 × 26 px glyph whose tip sits 4 px from the anchor; never stretched
-  by the price scale.
+  by the price scale. Their text follows the mark's colour until it is given one of its own, as a
+  wave's labels do (`DrawingStyle::recolor`). The style remembers that it has one
+  (`TextStyle::own_color`), so the mark may take the same colour without taking the text along;
+  picking the mark's colour for the text ties them together again.
 - **Polygons**: filled with the **even-odd** rule, exactly, by horizontal bands split where edges
   cross. Concave and self-intersecting polylines fill and hit-test the same way; a pentagram has a
   hole.
@@ -266,8 +284,9 @@ A middle click no drawing is under takes off the indicator under it, built-in or
 price chart or in its own pane (one undo step). `ui/chart/card/indicator_hit.rs` runs each
 indicator's own painter once more into a painter that shows nothing and tests the shapes: lines,
 marks, labels and plot columns are targets; backgrounds, fills, box and band interiors and tables
-are not. Where two meet the one painted on top goes, so a built-in wins over a script put behind the
-chart (`behind_chart = true`, or the user's visual order). **Different here:** TradingView's middle click also removes a compared market, which this
+are not. Where two meet the one painted on top goes
+([draw order](chart-canvas.md#the-price-charts-sources)), and an indicator hidden under a candle is
+out of reach. **Different here:** TradingView's middle click also removes a compared market, which this
 one leaves.
 
 ## Picking and moving
@@ -291,6 +310,23 @@ is selected or moves: a press places a point.
 - **Ctrl/⌘-click** adds or takes away; **Ctrl/⌘-drag** of a body moves a copy of the selection.
   Shift does not build a selection ([measuring](#measuring-with-shift)).
 - A locked drawing is selected but does not move: the drag pans.
+- A drag or an arrow move is stored with `ReplaceUnchanged`: only if its drawings are still what
+  it started from, so an undo, another Mac or an MCP client is not written over. The preview
+  drops as soon as the change is seen.
+- Undo or Redo during a move settles it first: a held arrow's move is stored, so it is the step
+  taken back; a drag is dropped. Neither leaves an edit to be stored afterwards, which would
+  empty Redo.
+- **Arrow keys** move the selection: Left and Right by one candle, Up and Down by one tick of the
+  price (`nudge.rs`), as TradingView (measured on its charting library demo, 2026-12-19). The tick
+  is a future's or pair's own (`Contract::tick`), else the one a custom series declares, else its quoted places, else a share's cent (0.0001 below 1),
+  else the one its candles are written in (`DataSource::price_step`). Candles alone would not do
+  for shares: Yahoo's AAPL reads 0.01 on daily bars and 0.0001 on 1-minute ones.
+  On a logarithmic scale the first point moves by the tick and the others by
+  the same ratio. Locked drawings and ones not on screen stay. A table pinned to the screen moves
+  10 px (not measured). **Different here:** a held key is one gesture, as a drag is, stored once as
+  one undo step, and Escape puts the drawings back (TradingView stores every key repeat as a step
+  of its own, which would fill our 200-step history); only plain arrows move drawings
+  (TradingView also answers with Shift, Alt, Ctrl or ⌘, which are replay and scroll keys here).
 - Pointer: the hand on a body or a locked drawing, the arrow on a point handle, resize arrows on
   box edges and corners, the grabbing hand while moving. Hovered and selected drawings show their
   handles.
@@ -488,11 +524,22 @@ heads, middle point, price labels and statistics, every field with a serde defau
 `sanitized()` on every write. `Tool::spec().caps` lists what a tool offers; the toolbar and the
 dialog read it, so a control a tool cannot honour is never shown.
 
-Templates (`model/drawings/template.rs`, `store/drawing_template.rs`) save a tool's style, never its
-coordinates, text or visibility, and apply to the same tool only. A tool's default style is kept in
-the `drawing.defaults` setting. They are separate from chart appearance templates and share only
-the naming rules. Like the chart templates, the store re-reads the table before every write and
-refuses to write over a row it cannot decode.
+The label inside a rectangle, circle or ellipse (`TextPlace::Label`) wraps at the shape's width, but
+only between words: in a shape narrower than a word, as after zooming out, it is wider than the
+shape instead. Kana and Chinese break between characters, but a line is never narrower than four of them. Text boxes of their own width (notes, table
+cells) still break a word that does not fit.
+
+Templates (`model/drawings/template.rs`, `store/drawing_template.rs`) save a tool's style and its
+text, never its coordinates or visibility, and apply to the same tool only. Applying one replaces
+the drawing's text with the template's, and an empty one clears it
+(`DrawingProperties::apply_template`; measured on TradingView, 2026-12-19, signed in, on Trendline
+and Text). A template that saved no text at all (`text: None`: from before templates held any, or of
+a tool without text) leaves it alone. A tool's default style is kept in the `drawing.defaults`
+setting. "Save as template…" under a name the tool already has (ignoring case) asks "Replace …?"
+first (`TemplateBook::named`, `save_over`): Replace gives that template the drawing's style and text
+and keeps its name and id; a rename onto a used name stays an error. They are separate from chart
+appearance templates and share only the naming rules. Like the chart templates, the store re-reads
+the table before every write and refuses to write over a row it cannot decode.
 
 **The last look a user gave a tool is its next default** (measured on TradingView, 2026-12-02, signed
 in, on the Trendline and Ray). Picking 4 px in the floating toolbar, or in the Settings dialog's Style

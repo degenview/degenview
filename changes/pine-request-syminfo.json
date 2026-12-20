@@ -8,6 +8,7 @@
       "es": "Los scripts de Pine que leen otro símbolo con request.security reciben ahora el nombre, el tipo, la divisa, el tamaño del tick y la sesión de ese símbolo, no los del gráfico.",
       "ru": "Скрипты Pine, читающие другой символ через request.security, теперь получают название, тип, валюту, шаг цены и торговую сессию этого символа, а не графика.",
       "zh": "使用 request.security 读取其他品种的 Pine 脚本，现在得到该品种的名称、类型、货币、最小变动价位和交易时段，而不是图表品种的。",
+      "zh-Hant": "使用 request.security 讀取其他標的的 Pine 腳本，現在會取得該標的的名稱、類型、貨幣、最小跳動單位和交易時段，而不是圖表標的的。",
       "hi": "request.security से दूसरा सिंबल पढ़ने वाली Pine स्क्रिप्ट को अब चार्ट का नहीं, उसी सिंबल का नाम, प्रकार, मुद्रा, टिक आकार और ट्रेडिंग सत्र मिलता है।",
       "pl": "Skrypty Pine, które odczytują inny symbol przez request.security, otrzymują teraz nazwę, typ, walutę, wielkość ticka i sesję handlową tego symbolu, a nie wykresu."
     }

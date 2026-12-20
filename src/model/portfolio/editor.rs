@@ -388,16 +388,19 @@ impl TransactionDraft {
     pub fn text_for_market_price(&self, value: f64) -> String {
         let (min, max) = price_fraction_digits(
             value.abs(),
-            self.currency == PortfolioCurrency::Jpy,
+            matches!(
+                self.currency,
+                PortfolioCurrency::Jpy | PortfolioCurrency::Vnd
+            ),
             (self.currency == PortfolioCurrency::Btc).then_some(0),
         );
         format_grouped(value, min, max)
     }
 
-    /// A derived total in the currency's own precision: cents, whole yen, satoshis.
+    /// A derived total in the currency's own precision: cents, whole yen or dong, satoshis.
     pub fn text_for_total(&self, value: f64) -> String {
         let (min, max) = match self.currency {
-            PortfolioCurrency::Jpy => (0, 0),
+            PortfolioCurrency::Jpy | PortfolioCurrency::Vnd => (0, 0),
             PortfolioCurrency::Btc => (0, 8),
             _ => (2, 2),
         };
@@ -589,6 +592,17 @@ mod tests {
         );
         assert_eq!(price_fraction_digits(2_000.0, false, Some(0)), (2, 2));
         assert_eq!(price_fraction_digits(0.05, false, Some(0)), (0, 5));
+    }
+
+    #[test]
+    fn a_dong_draft_writes_whole_units() {
+        let mut transaction = transaction();
+        transaction.price_currency = PortfolioCurrency::Vnd;
+        transaction.fee_currency = PortfolioCurrency::Vnd;
+        let draft = TransactionDraft::new(&transaction, 0);
+        assert_eq!(draft.text_for_market_price(47_700.0), "47,700");
+        assert_eq!(draft.text_for_total(95_400.0), "95,400");
+        assert_eq!(draft.text_for_total(95_400.6), "95,401");
     }
 
     #[test]

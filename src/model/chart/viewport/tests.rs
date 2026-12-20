@@ -967,3 +967,68 @@ fn the_slot_middle_under_a_point_stays_inside_the_plot() {
     };
     assert_eq!(none.middle_under(150.0, (150.0, 150.0)), 150.0);
 }
+
+// MARK: Zoom transitions
+
+/// The ease for a zoom from `from_span` to `to_span` slots about the point `f` of the way across
+/// the plot, and the units that point lies at.
+fn anchored_ease(
+    axis: BarAxis<'_>,
+    (from_span, from_offset): (f64, f64),
+    to_span: f64,
+    f: f64,
+) -> (ease::HorizontalEase, f64) {
+    let anchor = axis.right_edge(from_offset) - (1.0 - f) * from_span;
+    let ease = ease::HorizontalEase {
+        from_span,
+        from_offset,
+        to_span,
+        to_offset: axis.offset_at(anchor + (1.0 - f) * to_span),
+    };
+    (ease, anchor)
+}
+
+#[test]
+fn a_zoom_transition_keeps_the_anchor_still_on_even_and_uneven_slots() {
+    let widths = uneven();
+    for (axis, f) in [
+        (BarAxis::new(1000, 10, None), 0.3),
+        (BarAxis::new(1000, 10, Some(&widths)), 0.7),
+        (BarAxis::new(1000, 10, Some(&widths)), 1.0),
+    ] {
+        for (from, to) in [((110.0, 200.0), 330.0), ((330.0, 40.0), 30.0)] {
+            let (ease, anchor) = anchored_ease(axis, from, to, f);
+            for progress in [0.0, 0.1, 0.5, 0.9, 1.0] {
+                let (span, offset) = ease.at(progress, axis);
+                let seen = axis.right_edge(offset) - (1.0 - f) * span;
+                assert!(close(seen, anchor), "{progress}: {seen} vs {anchor}");
+            }
+            let (span, offset) = ease.at(1.0, axis);
+            assert!(close(span, to) && close(offset, ease.to_offset));
+            let (span, offset) = ease.at(0.0, axis);
+            assert!(close(span, from.0) && close(offset, from.1));
+        }
+    }
+}
+
+#[test]
+fn a_zoom_transition_changes_spacing_at_an_even_pace_and_never_overshoots() {
+    let axis = BarAxis::new(1000, 0, None);
+    let (ease, _) = anchored_ease(axis, (100.0, 50.0), 25.0, 0.5);
+    let spacing = |progress: f64| 1.0 / ease.at(progress, axis).0;
+    let step = spacing(0.25) - spacing(0.0);
+    assert!(close(spacing(0.5) - spacing(0.25), step));
+    assert!(close(spacing(1.0) - spacing(0.75), step));
+    assert_eq!(ease::cubic_out(0.0), 0.0);
+    assert_eq!(ease::cubic_out(1.0), 1.0);
+    assert!(ease::cubic_out(0.5) > 0.5 && ease::cubic_out(2.0) == 1.0);
+}
+
+#[test]
+fn bars_that_arrive_move_both_ends_of_a_transition() {
+    let axis = BarAxis::new(1000, 0, None);
+    let (mut ease, _) = anchored_ease(axis, (100.0, 50.0), 50.0, 1.0);
+    let before = ease.at(0.5, axis).1;
+    ease.arrived(3.0);
+    assert!(close(ease.at(0.5, axis).1, before + 3.0));
+}

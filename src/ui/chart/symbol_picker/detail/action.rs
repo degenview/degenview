@@ -39,6 +39,7 @@ impl Actions {
             Primary::Fold { .. } => return None,
             Primary::OpenChain => (tr!("Show options"), Icon::ChevronRight),
             Primary::Replace => (tr!("Replace chart"), Icon::Exchange),
+            Primary::Select => (tr!("Select"), Icon::Check),
             Primary::AddChart => (tr!("Add chart"), Icon::Plus),
             Primary::AddCard => (tr!("Add card"), Icon::Plus),
             Primary::Compare => (tr!("Compare"), Icon::Compare),

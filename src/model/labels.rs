@@ -4,6 +4,9 @@
 //! here, and every caller asks for it by function.
 
 use crate::i18n::{tr, tr_c, tr_n};
+use degenview_bars::kind::{
+    ChartGroup, ChartType, ConstructionSource, LineDash, PriceSource, SizeMethod, Unsupported,
+};
 use degenview_market_core::exchange::{ExchangeMarket, Market};
 use degenview_market_core::liquidation::MinSize;
 use degenview_market_core::market::formula::{self, FormulaError};
@@ -141,6 +144,111 @@ pub fn formula_problem(text: &str, error: &FormulaError) -> String {
     }
 }
 
+// MARK: Chart kinds and sessions (`degenview_bars`)
+
+/// A group in the chart-type menu.
+pub fn chart_group(group: ChartGroup) -> &'static str {
+    match group {
+        ChartGroup::Standard => tr!("Standard"),
+        ChartGroup::LinesAndAreas => tr!("Lines & Areas"),
+        ChartGroup::PriceBased => tr!("Price-Based"),
+    }
+}
+
+/// A chart type in the menu.
+pub fn chart_type(chart_type: ChartType) -> &'static str {
+    match chart_type {
+        ChartType::Candles => tr!("Candles"),
+        ChartType::HollowCandles => tr!("Hollow Candles"),
+        ChartType::Bars => tr!("Bars"),
+        ChartType::HighLowBars => tr!("High-Low Bars"),
+        ChartType::VolumeCandles => tr!("Volume Candles"),
+        ChartType::HeikinAshi => tr!("Heikin Ashi"),
+        ChartType::Renko => tr!("Renko"),
+        ChartType::Kagi => tr!("Kagi"),
+        ChartType::LineBreak => tr!("Line Break"),
+        ChartType::PointAndFigure => tr!("Point & Figure"),
+        ChartType::Range => tr!("Range"),
+        ChartType::Line => tr_c!("chart type", "Line"),
+        ChartType::LineWithMarkers => tr!("Line with Markers"),
+        ChartType::StepLine => tr!("Step Line"),
+        ChartType::Area => tr!("Area"),
+        ChartType::HlcArea => tr!("HLC Area"),
+        ChartType::Baseline => tr!("Baseline"),
+        ChartType::Columns => tr!("Columns"),
+    }
+}
+
+/// Why a source cannot show a chart type, for a screen. MCP clients get the English
+/// `ChartType::unsupported_reason`.
+pub fn unsupported_reason(reason: Unsupported) -> &'static str {
+    match reason {
+        Unsupported::DrawnAsLine => tr!("This market is drawn as a line"),
+        Unsupported::NoVolume => tr!("This source reports no volume"),
+        Unsupported::NoVolumeHere => tr!("This market has no volume at this timeframe"),
+    }
+}
+
+/// The series a line, area, baseline or column chart follows.
+pub fn price_source(source: PriceSource) -> &'static str {
+    match source {
+        PriceSource::Open => tr_c!("price", "Open"),
+        PriceSource::High => tr!("High"),
+        PriceSource::Low => tr!("Low"),
+        PriceSource::Close => tr_c!("price", "Close"),
+        // Pine's own names for the series, the same in every language.
+        PriceSource::Hl2 => "HL2",
+        PriceSource::Hlc3 => "HLC3",
+        PriceSource::Ohlc4 => "OHLC4",
+    }
+}
+
+/// How a line is dashed.
+pub fn line_dash(dash: LineDash) -> &'static str {
+    match dash {
+        LineDash::Solid => tr!("Solid"),
+        LineDash::Dashed => tr!("Dashed"),
+        LineDash::Dotted => tr!("Dotted"),
+    }
+}
+
+/// How a Renko or Point & Figure box is sized.
+pub fn size_method(method: SizeMethod) -> &'static str {
+    match method {
+        SizeMethod::Traditional => tr!("Traditional"),
+        SizeMethod::Atr => "ATR",
+        SizeMethod::Percent => tr!("Percent of price"),
+    }
+}
+
+/// What a constructed bar reads.
+pub fn construction_source(source: ConstructionSource) -> &'static str {
+    match source {
+        ConstructionSource::Close => tr_c!("price", "Close"),
+        ConstructionSource::HighLow => tr!("High/Low"),
+    }
+}
+
+/// What the chart's session button says: TradingView's short names.
+pub fn session_button(session: SessionMode) -> &'static str {
+    match session {
+        SessionMode::Regular => tr_c!("session button: regular trading hours", "RTH"),
+        SessionMode::Extended => tr_c!("session button: extended trading hours", "ETH"),
+        SessionMode::Hours24 => tr_c!("session button", "24h"),
+        SessionMode::Hours23 => tr_c!("session button", "23h"),
+    }
+}
+
+/// The name of a session choice in a menu.
+pub fn session_name(session: SessionMode) -> &'static str {
+    match session {
+        SessionMode::Regular => tr_c!("trading session", "Regular"),
+        SessionMode::Extended => tr_c!("trading session", "Extended"),
+        SessionMode::Hours24 => tr_c!("trading session", "24 hours"),
+        SessionMode::Hours23 => tr_c!("trading session", "23 hours"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -252,5 +360,98 @@ mod tests {
         assert_eq!(described(tf(6, TimeUnit::Month)), "6-month candles");
         assert_eq!(described(tf(30, TimeUnit::Second)), "30-second candles");
         assert_eq!(described(Timeframe::SECOND_1), "One-second candles");
+    }
+
+    /// Each variant's English name, as the methods these functions replaced wrote them: a name on
+    /// the wrong arm would show a person the wrong thing in a menu and no catalog check would see it.
+    #[test]
+    fn every_chart_kind_name_is_the_one_the_menus_always_showed() {
+        for (value, name) in [
+            (ChartGroup::Standard, "Standard"),
+            (ChartGroup::LinesAndAreas, "Lines & Areas"),
+            (ChartGroup::PriceBased, "Price-Based"),
+        ] {
+            assert_eq!(chart_group(value), name, "{value:?}");
+        }
+        for (value, name) in [
+            (ChartType::Candles, "Candles"),
+            (ChartType::HollowCandles, "Hollow Candles"),
+            (ChartType::Bars, "Bars"),
+            (ChartType::HighLowBars, "High-Low Bars"),
+            (ChartType::VolumeCandles, "Volume Candles"),
+            (ChartType::HeikinAshi, "Heikin Ashi"),
+            (ChartType::Renko, "Renko"),
+            (ChartType::Kagi, "Kagi"),
+            (ChartType::LineBreak, "Line Break"),
+            (ChartType::PointAndFigure, "Point & Figure"),
+            (ChartType::Range, "Range"),
+            (ChartType::Line, "Line"),
+            (ChartType::LineWithMarkers, "Line with Markers"),
+            (ChartType::StepLine, "Step Line"),
+            (ChartType::Area, "Area"),
+            (ChartType::HlcArea, "HLC Area"),
+            (ChartType::Baseline, "Baseline"),
+            (ChartType::Columns, "Columns"),
+        ] {
+            assert_eq!(chart_type(value), name, "{value:?}");
+        }
+        for (value, name) in [
+            (PriceSource::Open, "Open"),
+            (PriceSource::High, "High"),
+            (PriceSource::Low, "Low"),
+            (PriceSource::Close, "Close"),
+            (PriceSource::Hl2, "HL2"),
+            (PriceSource::Hlc3, "HLC3"),
+            (PriceSource::Ohlc4, "OHLC4"),
+        ] {
+            assert_eq!(price_source(value), name, "{value:?}");
+        }
+        for (value, name) in [
+            (LineDash::Solid, "Solid"),
+            (LineDash::Dashed, "Dashed"),
+            (LineDash::Dotted, "Dotted"),
+        ] {
+            assert_eq!(line_dash(value), name, "{value:?}");
+        }
+        for (value, name) in [
+            (SizeMethod::Traditional, "Traditional"),
+            (SizeMethod::Atr, "ATR"),
+            (SizeMethod::Percent, "Percent of price"),
+        ] {
+            assert_eq!(size_method(value), name, "{value:?}");
+        }
+        for (value, name) in [
+            (ConstructionSource::Close, "Close"),
+            (ConstructionSource::HighLow, "High/Low"),
+        ] {
+            assert_eq!(construction_source(value), name, "{value:?}");
+        }
+    }
+
+    #[test]
+    fn every_session_name_is_the_one_the_menus_always_showed() {
+        for (session, button, name) in [
+            (SessionMode::Regular, "RTH", "Regular"),
+            (SessionMode::Extended, "ETH", "Extended"),
+            (SessionMode::Hours24, "24h", "24 hours"),
+            (SessionMode::Hours23, "23h", "23 hours"),
+        ] {
+            assert_eq!(session_button(session), button, "{session:?}");
+            assert_eq!(session_name(session), name, "{session:?}");
+        }
+    }
+
+    #[test]
+    fn the_reasons_a_market_cannot_show_a_chart_type_are_worded_as_before() {
+        for (reason, text) in [
+            (Unsupported::DrawnAsLine, "This market is drawn as a line"),
+            (Unsupported::NoVolume, "This source reports no volume"),
+            (
+                Unsupported::NoVolumeHere,
+                "This market has no volume at this timeframe",
+            ),
+        ] {
+            assert_eq!(unsupported_reason(reason), text, "{reason:?}");
+        }
     }
 }

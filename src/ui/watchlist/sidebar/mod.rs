@@ -368,12 +368,16 @@ impl WatchlistSidebarState {
     }
 
     /// The list this window shows: its pick if it still exists, else Favorites, else the first.
-    fn resolved<'a>(&mut self, lists: &'a [Watchlist]) -> Option<&'a Watchlist> {
-        let found = self
-            .selected_list
+    pub fn shown_list<'a>(&self, lists: &'a [Watchlist]) -> Option<&'a Watchlist> {
+        self.selected_list
             .and_then(|id| lists.iter().find(|list| list.id == id))
             .or_else(|| lists.iter().find(|list| list.is_favorites))
-            .or_else(|| lists.first());
+            .or_else(|| lists.first())
+    }
+
+    /// The list this window shows, keeping its pick: see [`Self::shown_list`].
+    fn resolved<'a>(&mut self, lists: &'a [Watchlist]) -> Option<&'a Watchlist> {
+        let found = self.shown_list(lists);
         self.selected_list = found.map(|list| list.id);
         found
     }
@@ -396,6 +400,15 @@ impl WatchlistSidebarState {
         } else {
             &[]
         }
+    }
+
+    /// The market the person's highlighted row names, once drawn: what a socket that follows the
+    /// focused row streams, and nothing for an unselected or filtered-out row.
+    pub fn selected_instrument(&self, list: &Watchlist) -> Option<InstrumentId> {
+        let id = self.selected_entry?;
+        list.instruments()
+            .find(|item| item.id == id)
+            .map(|item| item.instrument.clone())
     }
 
     /// Keeps the highlight on a row that is drawn: a filter, a collapsed section or

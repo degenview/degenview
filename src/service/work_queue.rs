@@ -8,7 +8,9 @@
 use crate::service::notify::Notify;
 use degenview_market::ports::http::Pace;
 use degenview_market_core::DataSource;
+use degenview_market_core::exchange::Market;
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::grammar::perpetual::split_market;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::hash::Hash;
@@ -355,9 +357,17 @@ struct Lanes {
     kraken: WorkQueue,
     tiingo: WorkQueue,
     crypto_cap: WorkQueue,
+    deriv: WorkQueue,
+    /// Deriv's older pages, which may sleep up to a minute on the small allowance for old
+    /// history: no chart's newest candles wait behind them.
+    deriv_older: WorkQueue,
     /// Alpaca's requests go at once while its budget has room, so as many as the general workers.
     /// The only workers that wait for it: elsewhere its requests are counted and go.
     alpaca: WorkQueue,
+    /// Binance's, as Alpaca's. Its futures API keeps a budget of its own, so a wait for that one
+    /// holds up no spot chart.
+    binance: WorkQueue,
+    binance_futures: WorkQueue,
     /// A formula's candles wait on whatever its markets' venues keep to, so they take none of the
     /// workers above and may wait for a budget.
     formula: WorkQueue,
@@ -376,7 +386,11 @@ impl Lanes {
             kraken: WorkQueue::new(1),
             tiingo: WorkQueue::new(1),
             crypto_cap: WorkQueue::new(1),
+            deriv: WorkQueue::new(1),
+            deriv_older: WorkQueue::new(1),
             alpaca: WorkQueue::set_aside(4),
+            binance: WorkQueue::set_aside(4),
+            binance_futures: WorkQueue::set_aside(4),
             formula: WorkQueue::set_aside(4),
             paced_formula: WorkQueue::set_aside(2),
         }
@@ -394,7 +408,10 @@ impl Lanes {
             Some(Pace::Kraken) => &self.kraken,
             Some(Pace::Tiingo) => &self.tiingo,
             Some(Pace::CryptoCap) => &self.crypto_cap,
+            Some(Pace::Deriv | Pace::DerivHistory) => &self.deriv,
             Some(Pace::Alpaca { .. }) => &self.alpaca,
+            Some(Pace::Binance { futures: true, .. }) => &self.binance_futures,
+            Some(Pace::Binance { .. }) => &self.binance,
             None => &self.general,
         }
     }
@@ -404,7 +421,18 @@ impl Lanes {
         if source == DataSource::Formula && is_paced_formula(symbol) {
             return &self.paced_formula;
         }
+        if source == DataSource::Binance && split_market(symbol).1 == Market::Perpetual {
+            return &self.binance_futures;
+        }
         self.of(source)
+    }
+
+    /// [`Self::of_market`] for the candles before the ones a chart holds.
+    fn of_older(&self, source: DataSource, symbol: &str) -> &WorkQueue {
+        if source == DataSource::Deriv {
+            return &self.deriv_older;
+        }
+        self.of_market(source, symbol)
     }
 
     /// The workers that suit a search of `source`'s provider: its lane where its host spaces
@@ -460,6 +488,21 @@ pub fn submit_for_market(source: DataSource, symbol: &str, job: impl FnOnce() + 
     LANES.of_market(source, symbol).submit(job);
 }
 
+/// [`submit_for_market`] a request for the candles before the ones a chart holds.
+pub fn submit_for_older(source: DataSource, symbol: &str, job: impl FnOnce() + Send + 'static) {
+    LANES.of_older(source, symbol).submit(job);
+}
+
+/// [`submit_for_older`] as [`WorkQueue::start`].
+pub fn start_for_older<T: Send + 'static>(
+    source: DataSource,
+    symbol: &str,
+    notify: Option<Notify>,
+    job: impl FnOnce() -> T + Send + 'static,
+) -> Pending<T> {
+    LANES.of_older(source, symbol).start(notify, job)
+}
+
 /// [`submit_for_market`] as [`WorkQueue::start`].
 pub fn start_for_market<T: Send + 'static>(
     source: DataSource,
@@ -483,6 +526,20 @@ pub fn start_search<T: Send + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_history_that_waits_for_its_allowance_holds_up_no_newest_candles() {
+        let lanes = Lanes::new();
+        let newest = lanes.of_market(DataSource::Deriv, "R_75");
+        assert!(!std::ptr::eq(
+            lanes.of_older(DataSource::Deriv, "R_75"),
+            newest
+        ));
+        assert!(std::ptr::eq(
+            lanes.of_older(DataSource::Kraken, "BTC/USD"),
+            lanes.of_market(DataSource::Kraken, "BTC/USD")
+        ));
+    }
 
     #[test]
     fn a_formula_with_a_paced_market_waits_apart() {
@@ -629,12 +686,14 @@ mod tests {
     }
 
     #[test]
-    fn only_the_workers_of_alpacas_lane_may_wait_for_its_budget() {
+    fn only_the_workers_of_a_budgets_lane_may_wait_for_it() {
         let lanes = Lanes::new();
         let may_wait = |queue: &WorkQueue| {
             poll_until(&mut queue.start(None, may_wait_for_budget)).expect("an answer")
         };
         assert!(may_wait(lanes.of(DataSource::Alpaca)));
+        assert!(may_wait(lanes.of(DataSource::Binance)));
+        assert!(may_wait(lanes.of_market(DataSource::Binance, "BTCUSDT.P")));
         assert!(!may_wait(&lanes.general), "Pine scripts and the like");
         assert!(!may_wait(&lanes.searches));
         assert!(!may_wait_for_budget(), "any other thread, the UI one too");
@@ -682,6 +741,15 @@ mod tests {
             &lanes.searches
         ));
         assert!(!crate::service::is_paced(DataSource::Alpaca));
+        let spot = lanes.of_market(DataSource::Binance, "BTCUSDT");
+        let futures = lanes.of_market(DataSource::Binance, "BTCUSDT.P");
+        assert!(std::ptr::eq(spot, &lanes.binance));
+        assert!(std::ptr::eq(futures, &lanes.binance_futures));
+        assert!(std::ptr::eq(
+            lanes.of_search(DataSource::Binance),
+            &lanes.searches
+        ));
+        assert!(!crate::service::is_paced(DataSource::Binance));
         // A formula may wait for any of them, on workers of its own, and so may its legs' threads.
         assert!(std::ptr::eq(lanes.of(DataSource::Formula), &lanes.formula));
         let mut pending = lanes.formula.start(None, || {
@@ -694,16 +762,19 @@ mod tests {
         });
         assert!(matches!(poll_until(&mut pending), Some(Ok(true))));
         // An unlimited provider keeps the general workers, and its searches the search ones.
-        for source in DataSource::ALL
-            .into_iter()
-            .filter(|source| !matches!(source, DataSource::Alpaca | DataSource::Formula))
-        {
+        for source in DataSource::ALL.into_iter().filter(|source| {
+            !matches!(
+                source,
+                DataSource::Alpaca | DataSource::Binance | DataSource::Formula
+            )
+        }) {
             let limited = [
                 DataSource::CoinGecko,
                 DataSource::DexScreener,
                 DataSource::Kraken,
                 DataSource::Tiingo,
                 DataSource::CryptoCap,
+                DataSource::Deriv,
             ];
             let unlimited = !limited.contains(&source);
             assert_eq!(
@@ -731,8 +802,8 @@ mod tests {
                 let _ = lock(&released).recv();
             });
         }
-        let candles = lanes.of(DataSource::Binance).start(None, || 1);
-        let search = lanes.of_search(DataSource::Binance).start(None, || 2);
+        let candles = lanes.of(DataSource::Bybit).start(None, || 1);
+        let search = lanes.of_search(DataSource::Bybit).start(None, || 2);
         assert_eq!(candles.wait(), Some(1));
         assert_eq!(search.wait(), Some(2));
         drop(release);

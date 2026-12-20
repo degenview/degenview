@@ -3,14 +3,14 @@
 use eframe::egui::{self, Align, Align2, FontId, Id, Layout, Rect, Sense, Stroke, Ui, pos2, vec2};
 
 use crate::i18n::{tr, tr_c};
-use crate::pine::debug::{
-    BreakpointState, FrameKind, Template, Variable, WatchRow, Watched, parse_expression,
-};
 use crate::pine_studio::debug::state::StoredBreakpoint;
 use crate::pine_studio::debug::{BreakpointEdit, DebugPanel, HitKind, PanelAction, PanelUi};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
+use degenview_pine::debug::{
+    BreakpointState, FrameKind, Template, Variable, WatchRow, Watched, parse_expression,
+};
 
 use super::tree;
 use super::widgets::{ROW, icon_button, mono, pill, placeholder, text_field};
@@ -423,8 +423,8 @@ pub fn breakpoints(
     }
 }
 
-fn hits_text(rule: crate::pine::debug::HitRule) -> Option<String> {
-    use crate::pine::debug::HitRule;
+fn hits_text(rule: degenview_pine::debug::HitRule) -> Option<String> {
+    use degenview_pine::debug::HitRule;
     match rule {
         HitRule::Always => None,
         HitRule::Equals(n) => Some(tr!("hit #{n}", n = n)),

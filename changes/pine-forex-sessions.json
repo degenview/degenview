@@ -8,6 +8,7 @@
       "es": "Los scripts de Pine en gráficos de divisas, metales y CFD de índices leen ahora el mismo tipo de mercado, la zona horaria de Nueva York y las mismas sesiones que en TradingView.",
       "ru": "Скрипты Pine на графиках форекса, металлов и CFD на индексы теперь читают тот же тип рынка, часовой пояс Нью-Йорка и торговые сессии, что и в TradingView.",
       "zh": "在外汇、贵金属和指数差价合约图表上，Pine 脚本现在读取与 TradingView 相同的市场类型、纽约时区和交易时段。",
+      "zh-Hant": "在外匯、貴金屬和指數差價合約圖表上，Pine 腳本現在讀到與 TradingView 相同的市場類型、紐約時區和交易時段。",
       "hi": "फ़ॉरेक्स, धातु और इंडेक्स CFD चार्ट पर Pine स्क्रिप्ट अब TradingView जैसा ही बाज़ार प्रकार, न्यूयॉर्क टाइम ज़ोन और ट्रेडिंग सत्र पढ़ती हैं।",
       "pl": "Skrypty Pine na wykresach forex, metali i CFD na indeksy odczytują teraz ten sam typ rynku, strefę czasową Nowego Jorku i sesje handlowe co w TradingView."
     }

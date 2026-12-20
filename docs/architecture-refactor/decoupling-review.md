@@ -33,7 +33,7 @@ outside tests):
 | `store → pine_studio` | 1 | `store::scripts` imported the editor's name rules and library registry, the one item the first plan named before a crate split | Fixed (#642) |
 | `service → mcp`, `service → sync` | 1 / 1 | The seal key size lived in the MCP transport; the iCloud container id lived in the sync engine | Fixed (#640, #643) |
 | `crash_report → store`, `crash_report → host` | 1 / 1 | Only to find the data folder and name the build | Fixed (#638): `paths` and `build_info` are leaves |
-| `model ↔ pine` | 5 / 26 | `pine` uses `Kline`, `Timeframe`, `ChartKind`, `market::bucket`, the synthetic ticker, the volume-profile POC and alert-message rendering from `model`; `model::pine::*`, `model::alert::pine` and `session_stats` use engine types from `pine` | **Open**, the main crate blocker (see Left to do) |
+| `model ↔ pine` | 5 / 26 | `pine` used `ChartKind`, the synthetic ticker, the trading-session choice, the volume-profile POC and alert-message rendering from `model` (`Kline`, `Timeframe` and `bucket` had moved to `degenview-market-core`); `model::pine::*`, `model::alert::pine` and `session_stats` use engine types from `pine` | Fixed: those moved to `degenview-bars` (`crates/bars`), `model` re-exports them, and the layering test forbids `pine → model` |
 | `trading → host`, `pine_studio → host` | 2 / 7 | Venue adapters over the paper and broker hosts; the studio reaching hosts for the Pine worker and themes | Acceptable today: both are coordinator-level code |
 
 ### 2. Coupling through god objects and globals
@@ -105,12 +105,10 @@ Pine registry is fine because it is immutable. The mutable ones (`store::scripts
 
 In order of how much each one blocks a crate split or invites bugs:
 
-1. **Break `model ↔ pine`.** Put a `core` crate under both. It would hold `Kline`, `Timeframe`,
-   `TimeUnit`, `ChartKind` and its construction rules, `market::bucket`, the synthetic ticker,
-   volume-profile POC/value-area and alert-message rendering. Then `pine` depends on `core` only,
-   and `model` on `core` and `pine`. The unpushed `refactor/market-crate` branch already moves
-   `Kline`, `Timeframe`, `bucket`, the calendar and the viewport into `crates/market`. Finish that
-   branch and the rest follows. Add `("pine", ["model"])` to the test once it holds.
+1. **Pine in its own crate.** Done: `degenview-bars` and `degenview-pine` are crates, `pine` imports
+   no app module, and `model` depends on it. The wall clock (`timenow`) is still read inside the
+   engine (`time::now_ms`, named in `layout_tests.rs`); injecting it through the session's `now_ms` is
+   the open piece.
 2. **A storage seam.** Give each domain that persists a small trait in its own layer (`AlertStore`,
    `PaperStore`, `SettingsStore`, …) and have `Store` implement them. Hosts, sync and MCP take the
    trait, so they can move to crates that don't depend on SQLite. This is the plan's "Store as

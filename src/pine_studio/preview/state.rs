@@ -8,22 +8,22 @@ use super::{
 };
 use crate::i18n::{tr, tr_n};
 use crate::model::pine::script::ScriptType;
-use crate::pine::compiler::program::InputSchema;
-use crate::pine::inputs::values::InputValues;
 use crate::pine_studio::inputs::InputsStore;
 use crate::store::SharedStore;
 use crate::ui::{ChartCard, PREVIEW_INSTANCE};
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{Kline, Timeframe};
+use degenview_pine::compiler::program::InputSchema;
+use degenview_pine::inputs::values::InputValues;
 use eframe::egui;
 use serde::Serialize;
 use std::time::{Duration, Instant};
 
 #[cfg(test)]
-use crate::pine::compiler::program::InputValue;
-#[cfg(test)]
 use degenview_market_core::DataSource;
+#[cfg(test)]
+use degenview_pine::compiler::program::InputValue;
 
 impl PreviewState {
     pub fn load(shared: &SharedStore) -> Self {
@@ -262,9 +262,9 @@ impl PreviewState {
             now_ms,
             visible_range: self.card.visible_open_range(&self.candles),
             theme: if light {
-                crate::pine::compiler::program::ChartTheme::LIGHT
+                degenview_pine::compiler::program::ChartTheme::LIGHT
             } else {
-                crate::pine::compiler::program::ChartTheme::DARK
+                degenview_pine::compiler::program::ChartTheme::DARK
             },
             timeframe: Some(self.timeframe),
             label: format!("{} · {}", self.market.ticker, self.timeframe.label()),

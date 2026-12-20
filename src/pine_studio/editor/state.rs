@@ -9,9 +9,9 @@ use super::{
     text_hash,
 };
 use crate::model::pine::script::CompileStatus;
-use crate::pine::syntax::token::Diagnostic;
 use crate::pine_studio::debug::marks::DebugMarks;
 use crate::pine_studio::profiler::marks::ProfileColumn;
+use degenview_pine::syntax::token::Diagnostic;
 use eframe::egui::{
     self, Id,
     text::{CCursor, CCursorRange},

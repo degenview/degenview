@@ -111,10 +111,6 @@ impl DnsDraft {
                     .inner;
                 self.autosave.watch(&names, false);
                 check(ui, input, actions);
-                caption(
-                    ui,
-                    tr!("Live trading requests still use your system's DNS."),
-                );
             });
         });
         if let Some(problem) = self.problem() {

@@ -7,11 +7,11 @@
 use eframe::egui::{self, Align2, Color32, FontId, Rect, Sense, Stroke, Ui, pos2, vec2};
 
 use crate::i18n::tr;
-use crate::pine::debug::{Group, ValueRef, Variable, VariableGroup};
 use crate::pine_studio::debug::{PanelAction, Shown};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
+use degenview_pine::debug::{Group, ValueRef, Variable, VariableGroup};
 
 use super::widgets::ROW;
 

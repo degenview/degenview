@@ -16,6 +16,12 @@ use crate::ui::theme;
 use eframe::egui::{
     Color32, Painter, Rect, Response, Role, Sense, Stroke, Ui, Vec2, Widget, pos2, vec2,
 };
+use std::time::Duration;
+
+/// How long something has to take before it says it is busy. Most work finishes sooner, and an
+/// indicator that flashed for each of those would be noise: a script re-run on every live tick, a
+/// chart changing timeframe.
+pub const SHOWN_AFTER: Duration = Duration::from_millis(400);
 
 /// Seconds a candle takes to move one slot to the left.
 const STEP: f64 = 0.6;

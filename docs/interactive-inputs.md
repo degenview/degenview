@@ -37,6 +37,42 @@ Probed live on TradingView; "manual" marks what comes from the Pine manual alone
   the axes. A separate-pane script's are in its own pane. A double click on the name opens the
   settings; a click on empty chart lets go.
 
+## Inline rows, as measured (2026-12-15)
+
+Probed live on TradingView's Inputs tab with three scripts (`pine_studio::inputs::sections` follows
+them and its tests carry them):
+
+- Inputs with the same non-empty `inline` key **and the same declared `group`** share one row, in
+  declaration order, **whether or not they are adjacent**: a later one moves up to the row of the
+  first, past any inputs between. The row sits where its first input is.
+- Group titles and keys match exactly: `G1` and `g1` are two sections, `X`, `x` and `x ` three
+  keys. `group = ""` is no group.
+- The same key in another group, or with no group, is another row. `inline = ""` is no key: each
+  such input has a row of its own.
+- A row reads `Title [field]  Title [field]`, left to right; an input alone on its row has its field
+  at the right edge. TradingView warns (`CW10026`) when more than one input of a row has a title,
+  as the fields then do not line up: title the first and leave the rest empty.
+- An input with no `group` declared after a grouped one is shown under the group most recently
+  *started* (a group met again does not count), after that group's own inputs, in declaration
+  order: `a(G1) u(none) g(G2) b(G1) v(none)` reads G1: a, b, u; G2: g, v. Only the ungrouped ones
+  before any group stay at the top, with no heading. Their `inline` keys still join across that
+  split (two ungrouped inputs with one key share a row, wherever each would sit).
+
+### Wrapping (probed 2026-12-16)
+
+A row of eight inputs (bool, int, colour, string, float, source, timeframe, int) in the 550 px
+settings dialog (510 px of content):
+
+- An item is its title and its field together, and never splits. Items fill a line left to right
+  and the first one that does not fit moves whole to the next line: `Enable, Length, Colour, Text`
+  on line one (77 + 161 + 93 + 143 px, 12 px apart, exactly the 510 px), `Mult, Source, TF` on the
+  second, `Another` alone on the third. Declaration order is kept; nothing is balanced.
+- Fields keep one fixed width (100 px; a string longer than that is clipped, not squeezed), so no
+  control ever overflows or shrinks to make room.
+- A wrapped line starts 12 px in from the first line (the gap before each item is kept), so it has
+  12 px less room. Lines are 8 px apart between their fields. We copy the indent
+  (`INLINE_HANG`); we do not copy the 100 px text field, which also serves single inputs.
+
 ## Decided, not measured
 
 - The empty pane of a script being added says "Click the price chart above": its own addition,
@@ -101,7 +137,6 @@ gestures do, so dragging one never pans.
 ## Not done
 
 - A click on a script's plotted line does not select it (TradingView does); only its legend row does.
-- `inline` inputs are not laid out on one row in the settings or the sheet.
 - Time inputs are a text field, not a date picker.
 - The Pine Studio preview does not ask; it uses its Inputs tab.
 - Symbol change mid-pick, a second add mid-pick, a half-`confirm` pair and a reset on a running

@@ -54,6 +54,10 @@ pub enum Block {
         closed: bool,
     },
     Rule,
+    Table {
+        header: Vec<Vec<Span>>,
+        rows: Vec<Vec<Vec<Span>>>,
+    },
 }
 
 // MARK: Parsing
@@ -98,6 +102,23 @@ pub fn parse(text: &str) -> Vec<Block> {
                 closed,
             });
             i += 1;
+            continue;
+        }
+        if let Some(header) = table_head(trimmed, lines.get(i + 1).copied()) {
+            flush(&mut paragraph, &mut blocks);
+            let columns = header.len();
+            let mut rows = Vec::new();
+            i += 2;
+            while let Some(row) = lines.get(i).map(|line| line.trim()) {
+                if !row.contains('|') {
+                    break;
+                }
+                let mut cells = cells(row);
+                cells.resize_with(columns, Vec::new);
+                rows.push(cells);
+                i += 1;
+            }
+            blocks.push(Block::Table { header, rows });
             continue;
         }
         if trimmed.is_empty() {
@@ -146,6 +167,45 @@ fn flush(paragraph: &mut Vec<&str>, blocks: &mut Vec<Block>) {
         blocks.push(Block::Paragraph(inline(&paragraph.join("\n"))));
         paragraph.clear();
     }
+}
+
+/// The header of a table, if `line` is one: it has a `|` and the next line is the rule under
+/// it (`|---|:--:|`) with as many columns. Until that rule arrives, a streaming table is text.
+fn table_head(line: &str, next: Option<&str>) -> Option<Vec<Vec<Span>>> {
+    let next = next?.trim();
+    if !line.contains('|') || !next.contains('|') {
+        return None;
+    }
+    let rule = split_row(next);
+    let ruled = rule.iter().all(|cell| {
+        let dashes = cell.trim_start_matches(':').trim_end_matches(':');
+        !dashes.is_empty() && dashes.chars().all(|c| c == '-')
+    });
+    let header = cells(line);
+    (ruled && header.len() == rule.len()).then_some(header)
+}
+
+fn cells(row: &str) -> Vec<Vec<Span>> {
+    split_row(row).iter().map(|cell| inline(cell)).collect()
+}
+
+/// The cells of a table row. The outer bars are optional and `\|` is a bar in a cell.
+fn split_row(row: &str) -> Vec<String> {
+    let row = row.strip_prefix('|').unwrap_or(row);
+    let mut cells = vec![String::new()];
+    let mut chars = row.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' if chars.peek() == Some(&'|') => {
+                chars.next();
+                cells.last_mut().expect("never empty").push('|');
+            }
+            '|' if chars.peek().is_none() => {}
+            '|' => cells.push(String::new()),
+            _ => cells.last_mut().expect("never empty").push(c),
+        }
+    }
+    cells.iter().map(|cell| cell.trim().to_owned()).collect()
 }
 
 /// The width of an opening fence (three or more backticks), if the line is one.
@@ -416,7 +476,11 @@ fn job(spans: &[Span], size: f32, color: Color32, wrap: f32) -> LayoutJob {
             0.0,
             TextFormat {
                 font_id: font,
-                color: if linked { kit::ACCENT } else { color },
+                color: if linked {
+                    theme::text_secondary()
+                } else {
+                    color
+                },
                 coords: egui::epaint::text::VariationCoords::new([("wght", weight)]),
                 italics: style.italic,
                 background: if style.code {
@@ -425,7 +489,7 @@ fn job(spans: &[Span], size: f32, color: Color32, wrap: f32) -> LayoutJob {
                     Color32::TRANSPARENT
                 },
                 underline: if linked {
-                    Stroke::new(1.0, kit::ACCENT)
+                    Stroke::new(1.0, theme::text_secondary())
                 } else {
                     Stroke::NONE
                 },
@@ -497,10 +561,11 @@ pub fn show(ui: &mut Ui, id: Id, blocks: &[Block]) {
                 ui.painter().rect_filled(
                     egui::Rect::from_min_max(bar.min, egui::pos2(bar.min.x + 2.0, bar.max.y)),
                     1.0,
-                    theme::with_alpha(kit::ACCENT, 0.5),
+                    theme::with_alpha(theme::text_secondary(), 0.5),
                 );
             }
             Block::Code { lang, text, closed } => code_block(ui, id, lang, text, *closed),
+            Block::Table { header, rows } => table(ui, id, header, rows),
             Block::Rule => {
                 let (rect, _) =
                     ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), Sense::hover());
@@ -512,6 +577,74 @@ pub fn show(ui: &mut Ui, id: Id, blocks: &[Block]) {
             }
         }
     }
+}
+
+/// The narrowest a table's wrapped column gets; past that the table is scrolled sideways.
+const CELL_MIN_WIDTH: f32 = 72.0;
+const CELL_SPACING: f32 = 16.0;
+
+/// The widths of a table's columns in `room`: their own where those fit, else the widest give
+/// way first, none below [`CELL_MIN_WIDTH`].
+fn column_widths(natural: &[f32], room: f32) -> Vec<f32> {
+    let mut sorted = natural.to_vec();
+    sorted.sort_by(f32::total_cmp);
+    let mut left = room;
+    let mut cap = f32::INFINITY;
+    for (index, width) in sorted.iter().enumerate() {
+        let share = left / (sorted.len() - index) as f32;
+        if *width > share {
+            cap = share.max(CELL_MIN_WIDTH);
+            break;
+        }
+        left -= width;
+    }
+    natural.iter().map(|width| width.min(cap)).collect()
+}
+
+/// A table in a hairline frame. Cells wrap to fit the reply; a table with too many columns for
+/// that is scrolled sideways.
+fn table(ui: &mut Ui, id: Id, header: &[Vec<Span>], rows: &[Vec<Vec<Span>>]) {
+    egui::Frame::new()
+        .stroke(Stroke::new(1.0, kit::hairline()))
+        .corner_radius(8.0)
+        .inner_margin(Margin::symmetric(10, 6))
+        .show(ui, |ui| {
+            // Laid out here, not by the label: a grid tells its labels never to wrap.
+            let cell = |ui: &Ui, spans: &[Span], bold: bool, wrap: f32| {
+                let mut spans = spans.to_vec();
+                for span in &mut spans {
+                    span.style.bold |= bold;
+                }
+                let job = job(&spans, BODY_SIZE, theme::text_primary(), wrap);
+                ui.fonts_mut(|fonts| fonts.layout_job(job))
+            };
+            let lines = || {
+                std::iter::once((header, true))
+                    .chain(rows.iter().map(|row| (row.as_slice(), false)))
+            };
+            let mut natural = vec![0.0_f32; header.len()];
+            for (row, bold) in lines() {
+                for (widest, spans) in natural.iter_mut().zip(row) {
+                    *widest = widest.max(cell(ui, spans, bold, f32::INFINITY).size().x);
+                }
+            }
+            let gaps = CELL_SPACING * header.len().saturating_sub(1) as f32;
+            let widths = column_widths(&natural, ui.available_width() - gaps);
+            egui::ScrollArea::horizontal().id_salt(id).show(ui, |ui| {
+                egui::Grid::new(id.with("grid"))
+                    .num_columns(header.len())
+                    .spacing(egui::vec2(CELL_SPACING, 6.0))
+                    .show(ui, |ui| {
+                        for (row, bold) in lines() {
+                            for (width, spans) in widths.iter().zip(row) {
+                                let galley = cell(ui, spans, bold, *width);
+                                ui.add(egui::Label::new(galley).selectable(true));
+                            }
+                            ui.end_row();
+                        }
+                    });
+            });
+        });
 }
 
 /// A wrapped, selectable run of text whose links open in the browser.
@@ -537,6 +670,8 @@ fn text_block(ui: &mut Ui, spans: &[Span], size: f32, color: Color32) {
         if response.clicked() {
             ui.ctx().open_url(egui::OpenUrl::new_tab(url));
         }
+        // The label can say anything, and a model writes it: show where a click goes.
+        response.on_hover_text_at_pointer(url);
     }
 }
 
@@ -618,6 +753,40 @@ fn code_block(ui: &mut Ui, id: Id, lang: &str, text: &str, closed: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::render_tests::Screen;
+
+    #[test]
+    fn a_tables_widest_columns_give_way_to_fit() {
+        assert_eq!(column_widths(&[100.0, 150.0], 300.0), [100.0, 150.0]);
+        assert_eq!(column_widths(&[100.0, 500.0], 300.0), [100.0, 200.0]);
+        assert_eq!(column_widths(&[400.0, 500.0], 300.0), [150.0, 150.0]);
+        assert_eq!(column_widths(&[400.0; 6], 300.0), [CELL_MIN_WIDTH; 6]);
+    }
+
+    #[test]
+    fn long_table_cells_wrap_inside_a_narrow_reply() {
+        let blocks = parse(
+            "| What | Summary |\n|---|---|\n| Trend | Bearish: lower highs and lower lows \
+             despite a small bounce over the last few sessions of the month |",
+        );
+        let mut screen = Screen::new(egui::vec2(320.0, 400.0));
+        let mut out = None;
+        for _ in 0..3 {
+            out = Some(screen.run(Vec::new(), |ui| show(ui, Id::unique("table"), &blocks)));
+        }
+        let mut wrapped = false;
+        for clipped in &out.expect("three frames ran").shapes {
+            if let egui::Shape::Text(text) = &clipped.shape {
+                assert!(
+                    text.pos.x + text.galley.size().x <= 320.0,
+                    "cut off: {}",
+                    text.galley.text()
+                );
+                wrapped |= text.galley.rows.len() > 2;
+            }
+        }
+        assert!(wrapped);
+    }
 
     fn plain(text: &str) -> String {
         plain_text(&inline(text))
@@ -758,6 +927,21 @@ mod tests {
     fn crlf_is_read_like_lf() {
         assert_eq!(parse("a\r\n\r\nb"), parse("a\n\nb"));
         assert_eq!(parse("```\r\nx\r\n```"), parse("```\nx\n```"));
+    }
+
+    #[test]
+    fn a_table_needs_its_rule_and_keeps_every_column() {
+        let blocks = parse("| a | b |\n|---|:-:|\n| 1 | `x\\|y` |\n| 2 |\n\nafter");
+        let Block::Table { header, rows } = &blocks[0] else {
+            panic!("{blocks:?}");
+        };
+        let row = |cells: &[Vec<Span>]| cells.iter().map(|c| plain_text(c)).collect::<Vec<_>>();
+        assert_eq!(row(header), ["a", "b"]);
+        assert_eq!(row(&rows[0]), ["1", "x|y"]);
+        assert_eq!(row(&rows[1]), ["2", ""]);
+        assert!(matches!(blocks[1], Block::Paragraph(_)));
+        // While it streams, before the rule, it is text.
+        assert!(matches!(parse("| a | b |\n")[0], Block::Paragraph(_)));
     }
 
     #[test]

@@ -4,8 +4,8 @@ use super::gutter::changes::apply_hunk_edit;
 use super::indent_guides::indent_levels;
 use super::status::status_chip;
 use super::*;
-use crate::pine::syntax::token::DiagnosticSeverity;
-use crate::pine::syntax::token::{DiagnosticCategory, SourcePosition, SourceRange};
+use degenview_pine::syntax::token::DiagnosticSeverity;
+use degenview_pine::syntax::token::{DiagnosticCategory, SourcePosition, SourceRange};
 use eframe::egui::Color32;
 
 fn diagnostic(
@@ -663,7 +663,7 @@ const PROFILED: &str =
     "//@version=6\nindicator(\"T\")\nt = 0.0\nfor i = 0 to 9\n    t += i\nplot(t)\n";
 
 fn profile_marks() -> std::sync::Arc<crate::pine_studio::profiler::marks::ProfileMarks> {
-    let report = crate::pine::profile::support::report(
+    let report = degenview_pine::profile::support::report(
         "t = 0.0\nfor i = 0 to 9\n    t += i\nplot(t)\n",
         20,
         1_000,

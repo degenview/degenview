@@ -3,14 +3,16 @@
 //! something on screen); the pictures are written by hand:
 //! `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib broker_panel_gallery -- --ignored`.
 
-use crate::service::work_queue::wait_until;
+use crate::service::work_queue::{WorkQueue, wait_until};
+use std::cell::Cell;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
 use degenview_brokers::testing::conformance::Exchange as _;
 use degenview_brokers::{
-    BrokerId, MemorySecretStore, OrderDraft, OrderKind, ProductId, Side, Status, TimeInForce,
+    BrokerId, Credentials, MemorySecretStore, OrderDraft, OrderKind, ProductId, SecretStore,
+    SecretStoreError, Side, Status, TimeInForce,
 };
 use eframe::egui::{self, Vec2};
 
@@ -22,8 +24,57 @@ use crate::ui::{settings::brokers, theme};
 
 const ID: BrokerId = BrokerId::new("coinbase");
 
+/// The worker [`on_the_screen`] draws on: one of its own, so that a frame's jobs never wait behind
+/// the frames.
+static SCREEN: WorkQueue = WorkQueue::new(2);
+
+thread_local! {
+    /// Set on the worker that draws.
+    static DRAWS_THE_SCREEN: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The secrets of a [`rig`]. Any call may sit on a Keychain prompt for as long as the user takes,
+/// so one from the thread that draws the screen fails the test.
+#[derive(Default)]
+struct OffScreenSecrets(MemorySecretStore);
+
+impl OffScreenSecrets {
+    fn keychain(&self) -> &MemorySecretStore {
+        assert!(
+            !DRAWS_THE_SCREEN.get(),
+            "the screen waited for the secret store"
+        );
+        &self.0
+    }
+}
+
+impl SecretStore for OffScreenSecrets {
+    fn load(
+        &self,
+        broker: BrokerId,
+        profile: &str,
+    ) -> Result<Option<Credentials>, SecretStoreError> {
+        self.keychain().load(broker, profile)
+    }
+    fn save(
+        &self,
+        broker: BrokerId,
+        profile: &str,
+        credentials: &Credentials,
+    ) -> Result<(), SecretStoreError> {
+        self.keychain().save(broker, profile, credentials)
+    }
+    fn delete(&self, broker: BrokerId, profile: &str) -> Result<(), SecretStoreError> {
+        self.keychain().delete(broker, profile)
+    }
+    fn is_configured(&self, broker: BrokerId, profile: &str) -> bool {
+        self.keychain().is_configured(broker, profile)
+    }
+}
+
 struct Rig {
     exchange: CoinbaseExchange,
+    store: Arc<Mutex<Store>>,
     host: Arc<BrokerHost>,
     hub: Arc<crate::host::trading::TradingHub>,
 }
@@ -33,7 +84,7 @@ fn rig() -> Rig {
     let store = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
     let env = test_support::env(&exchange);
     let host = BrokerHost::new(
-        Arc::new(MemorySecretStore::new()),
+        Arc::new(OffScreenSecrets::default()),
         Arc::new(store_journal(store.clone())),
         Some(store.clone()),
         env,
@@ -42,9 +93,10 @@ fn rig() -> Rig {
     let paper = Arc::new(Mutex::new(crate::host::paper::PaperHost::load(
         store.clone(),
     )));
-    let hub = crate::host::trading::TradingHub::new(host.clone(), paper, Some(store));
+    let hub = crate::host::trading::TradingHub::new(host.clone(), paper, Some(store.clone()));
     Rig {
         exchange,
+        store,
         host,
         hub,
     }
@@ -600,109 +652,120 @@ fn a_review_of_an_edit_does_not_survive_the_order_changing_under_it() {
     assert_eq!(posts(&rig, "/orders/edit"), 0, "nothing was sent");
 }
 
-/// Typing a key and pressing Connect must never stall a frame: the check and the save happen off
-/// the interface thread or are quick, and the page after connecting draws at once.
+/// Runs `draws` as the screen and fails, instead of hanging, when it never comes back: what a
+/// frame does that waits for a lock its own window holds.
+fn on_the_screen(draws: impl FnOnce() + Send + 'static) {
+    let screen = SCREEN.start(None, move || {
+        DRAWS_THE_SCREEN.set(true);
+        draws();
+    });
+    assert!(screen.wait().is_some(), "a frame panicked, see above");
+}
+
+/// One frame of the Brokers settings page, drawn as the Settings window draws it: with the shared
+/// store locked. The pause after it, unlocked, is when the workers get at the store.
+fn settings_frame(
+    screen: &mut Screen,
+    rig: &Rig,
+    state: &mut brokers::BrokersState,
+    events: Vec<egui::Event>,
+) {
+    let held = rig.store.lock().expect("the store");
+    screen.run(events, |ui| {
+        theme::sync(ui.ctx());
+        egui::CentralPanel::default().show(ui, |ui| {
+            brokers::body(ui, state, &rig.hub);
+        });
+    });
+    drop(held);
+    std::thread::sleep(Duration::from_millis(5));
+}
+
+/// Typing a key and pressing Connect must never stall a frame. What can stall one is waiting on the
+/// interface thread for the secret store or for the store the window holds (that froze the app), so
+/// both are out of reach here; the check, the save and the connection happen elsewhere.
 #[test]
 fn connecting_a_key_from_the_settings_page_never_stalls_a_frame() {
     let rig = rig();
-    let broker = degenview_brokers::registry::by_id(ID).expect("coinbase");
-    let key = credentials(&generate_key_pem());
-    let mut state = brokers::BrokersState::default();
-    let mut screen = Screen::new(Vec2::new(600.0, 900.0));
-    let mut slowest = Duration::ZERO;
-    let mut draw = |state: &mut brokers::BrokersState| {
-        let start = Instant::now();
-        frames(&mut screen, 1, |ui| {
-            egui::CentralPanel::default().show(ui, |ui| {
-                brokers::body(ui, state, &rig.hub);
-            });
+    on_the_screen(move || {
+        let broker = degenview_brokers::registry::by_id(ID).expect("coinbase");
+        let key = credentials(&generate_key_pem());
+        let mut state = brokers::BrokersState::default();
+        let mut screen = Screen::new(Vec2::new(600.0, 900.0));
+        settings_frame(&mut screen, &rig, &mut state, vec![]);
+        state.connect_for_test(
+            &rig.host,
+            broker,
+            &[
+                ("name", key.get("name").unwrap()),
+                ("private_key", key.get("private_key").unwrap()),
+            ],
+        );
+        wait_until("the key never connected", || {
+            settings_frame(&mut screen, &rig, &mut state, vec![]);
+            rig.host
+                .snapshot(ID)
+                .is_some_and(|s| s.status == Status::Live)
         });
-        slowest = slowest.max(start.elapsed() - Duration::from_millis(15));
-    };
-    draw(&mut state);
-    state.connect_for_test(
-        &rig.host,
-        broker,
-        &[
-            ("name", key.get("name").unwrap()),
-            ("private_key", key.get("private_key").unwrap()),
-        ],
-    );
-    wait_until("the key never connected", || {
-        draw(&mut state);
-        rig.host
-            .snapshot(ID)
-            .is_some_and(|s| s.status == Status::Live)
+        for _ in 0..20 {
+            settings_frame(&mut screen, &rig, &mut state, vec![]);
+        }
+        assert!(rig.host.snapshot(ID).is_some(), "connected");
     });
-    for _ in 0..20 {
-        draw(&mut state);
-    }
-    assert!(rig.host.snapshot(ID).is_some(), "connected");
-    assert!(
-        slowest < Duration::from_millis(250),
-        "a frame took {slowest:?}"
-    );
 }
 
 /// A base64 secret (Coinbase's Ed25519 form) typed or pasted into the secret box, character by
-/// character and at once, draws every frame quickly.
+/// character and at once: every character arrives and no frame waits on anything.
 #[test]
 fn typing_a_base64_secret_never_stalls_a_frame() {
     let rig = rig();
-    let broker = degenview_brokers::registry::by_id(ID).expect("coinbase");
-    let credential = &broker.descriptor().credential_fields[1];
-    let secret = "M".repeat(86) + "==";
-    let mut state = brokers::BrokersState::default();
-    state.open_for_test("coinbase");
-    let mut screen = Screen::new(Vec2::new(600.0, 900.0));
-    let ctx = screen.ctx.clone();
-    let slowest = std::cell::Cell::new(Duration::ZERO);
-    let mut step = |events: Vec<egui::Event>, state: &mut brokers::BrokersState| {
-        let start = Instant::now();
-        screen.run(events, |ui| {
-            theme::sync(ui.ctx());
-            egui::CentralPanel::default().show(ui, |ui| {
-                brokers::body(ui, state, &rig.hub);
-            });
-        });
-        slowest.set(slowest.get().max(start.elapsed()));
-    };
-    step(vec![], &mut state);
-    let id = crate::ui::settings::brokers::secret_block_id(broker.descriptor().id, credential.key);
-    // One by one, as a person types (focus is kept as long as the box stays).
-    for (index, ch) in secret.chars().enumerate() {
-        if index == 0 {
-            ctx.memory_mut(|m| m.request_focus(id));
+    on_the_screen(move || {
+        let broker = degenview_brokers::registry::by_id(ID).expect("coinbase");
+        let credential = &broker.descriptor().credential_fields[1];
+        let secret = "M".repeat(86) + "==";
+        let mut screen = Screen::new(Vec2::new(600.0, 900.0));
+        let ctx = screen.ctx.clone();
+        let id =
+            crate::ui::settings::brokers::secret_block_id(broker.descriptor().id, credential.key);
+        let mut step = |events: Vec<egui::Event>, state: &mut brokers::BrokersState| {
+            settings_frame(&mut screen, &rig, state, events);
+        };
+        let typed = |state: &brokers::BrokersState| state.typed_for_test("coinbase", "private_key");
+
+        // One by one, as a person types (focus is kept as long as the box stays).
+        let mut state = brokers::BrokersState::default();
+        state.open_for_test("coinbase");
+        step(vec![], &mut state);
+        for (index, ch) in secret.chars().enumerate() {
+            if index == 0 {
+                ctx.memory_mut(|m| m.request_focus(id));
+            }
+            step(vec![egui::Event::Text(ch.to_string())], &mut state);
         }
-        step(vec![egui::Event::Text(ch.to_string())], &mut state);
-    }
-    for _ in 0..10 {
+        for _ in 0..10 {
+            step(vec![], &mut state);
+        }
+        assert_eq!(
+            typed(&state).as_deref(),
+            Some(secret.as_str()),
+            "every typed character reaches the form"
+        );
+
+        // And all at once.
+        let mut state = brokers::BrokersState::default();
+        state.open_for_test("coinbase");
         step(vec![], &mut state);
-    }
-    assert_eq!(
-        state.typed_for_test("coinbase", "private_key").as_deref(),
-        Some(secret.as_str()),
-        "every typed character reaches the form"
-    );
-    assert!(
-        slowest.get() < Duration::from_millis(250),
-        "a frame took {:?}",
-        slowest.get()
-    );
-    // And all at once.
-    let mut state = brokers::BrokersState::default();
-    state.open_for_test("coinbase");
-    step(vec![], &mut state);
-    ctx.memory_mut(|m| m.request_focus(id));
-    step(vec![egui::Event::Paste(secret.clone())], &mut state);
-    for _ in 0..10 {
-        step(vec![], &mut state);
-    }
-    assert!(
-        slowest.get() < Duration::from_millis(250),
-        "a frame took {:?}",
-        slowest.get()
-    );
+        ctx.memory_mut(|m| m.request_focus(id));
+        step(vec![egui::Event::Paste(secret.clone())], &mut state);
+        for _ in 0..10 {
+            step(vec![], &mut state);
+        }
+        assert_eq!(
+            typed(&state).as_deref(),
+            Some(secret.as_str()),
+            "the pasted secret reaches the form"
+        );
+    });
 }
 
 /// The header of a chart with live SELL and BUY pills and long prices: both pills are inside the
@@ -817,7 +880,21 @@ fn the_sandbox_connects_without_a_key_and_is_listed_beside_coinbase() {
         .iter()
         .map(|b| b.descriptor().id)
         .collect();
-    assert_eq!(ids, vec![ID, SANDBOX_ID, degenview_brokers::binance::ID]);
+    assert_eq!(
+        ids,
+        vec![
+            ID,
+            SANDBOX_ID,
+            degenview_brokers::binance::ID,
+            degenview_brokers::kraken::ID,
+            degenview_brokers::okx::ID,
+            degenview_brokers::bitvavo::ID,
+            degenview_brokers::robinhood::ID,
+            degenview_brokers::bitpanda::ID,
+            degenview_brokers::alpaca::ID,
+            degenview_brokers::alpaca::PAPER_ID
+        ]
+    );
     let sandbox = degenview_brokers::registry::by_id(SANDBOX_ID).expect("the sandbox");
     assert!(sandbox.descriptor().credential_fields.is_empty());
 
@@ -932,6 +1009,13 @@ const PANEL_DATA: &[&str] = &["Coinbase", "Default portfolio", "BTC-USD"];
 const PAGE_DATA: &[&str] = &[
     "Coinbase",
     "Binance",
+    "Kraken",
+    "OKX",
+    "Alpaca",
+    "Alpaca Paper",
+    "Bitvavo",
+    "Robinhood",
+    "Bitpanda Fusion",
     "Default portfolio",
     "Its answers are fixed examples",
     "Use it to try the order ticket",
@@ -990,5 +1074,49 @@ fn the_brokers_page_and_the_panel_draw_in_the_pseudo_locale() {
                 page.save(&format!("live-settings-pseudo-{suffix}"), output);
             }
         }
+    });
+}
+
+/// The History tab reads finished orders once when it opens. An order that ends while it is open
+/// (cancelled or filled at the broker) must reach it without the user switching filters, and one
+/// that ended while another tab was shown must be there when the tab is opened again.
+#[test]
+fn history_follows_orders_that_finish_while_the_panel_is_open() {
+    let _restore = theme::RestoreDefaultTheme;
+    let rig = live_rig();
+    let mut screen = Screen::new(Vec2::new(1_100.0, 420.0));
+    let mut state = BrokerPanelState::default();
+    state.set_tab(BrokerTab::History);
+    wait("the first read of History", || {
+        show_panel(&mut screen, &mut state, &rig.host, 380.0);
+        state.history_loaded()
+    });
+    assert_eq!(state.history_len(), 0, "nothing has finished yet");
+
+    let ids: Vec<_> = rig
+        .host
+        .snapshot(ID)
+        .unwrap()
+        .working_orders()
+        .map(|v| v.order.id.as_str().to_owned())
+        .collect();
+    let working = |rig: &Rig| rig.host.snapshot(ID).unwrap().working_orders().count();
+    rig.exchange.change_order(&ids[0], "CANCELLED", "0", true);
+    wait("History to list the cancelled order", || {
+        show_panel(&mut screen, &mut state, &rig.host, 380.0);
+        state.history_len() == 1
+    });
+
+    // Another order ends while the Orders tab is shown: History has it when it is opened again.
+    state.set_tab(BrokerTab::Orders);
+    rig.exchange.change_order(&ids[1], "CANCELLED", "0", true);
+    wait("the second order to end", || {
+        show_panel(&mut screen, &mut state, &rig.host, 380.0);
+        working(&rig) == 1
+    });
+    state.set_tab(BrokerTab::History);
+    wait("History to list both", || {
+        show_panel(&mut screen, &mut state, &rig.host, 380.0);
+        state.history_len() == 2
     });
 }

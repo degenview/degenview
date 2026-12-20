@@ -287,5 +287,105 @@ impl Fork {
     }
 }
 
+// MARK: Room kept for text
+
+/// A rectangle turned about its centre: the room a piece of text takes on a line, which is not
+/// stroked through it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Turned {
+    pub center: Pos2,
+    /// Half its width and height, before the turn.
+    pub half: Vec2,
+    /// Radians clockwise (the way `egui` turns text).
+    pub angle: f32,
+}
+
+impl Turned {
+    /// The same rectangle `by` px larger on every side.
+    pub fn grown(self, by: f32) -> Self {
+        Self {
+            half: self.half + vec2(by, by),
+            ..self
+        }
+    }
+
+    /// The range of `a`→`b`'s parameter (0 at `a`, 1 at `b`) inside the rectangle, if the segment
+    /// enters it. Slab clipping in the rectangle's own frame.
+    fn within(&self, a: Pos2, b: Pos2) -> Option<(f32, f32)> {
+        let (sin, cos) = self.angle.sin_cos();
+        let local = |point: Pos2| {
+            let d = point - self.center;
+            vec2(d.x * cos + d.y * sin, -d.x * sin + d.y * cos)
+        };
+        let (from, to) = (local(a), local(b));
+        let delta = to - from;
+        let (mut near, mut far) = (0.0_f32, 1.0_f32);
+        for (start, step, half) in [
+            (from.x, delta.x, self.half.x),
+            (from.y, delta.y, self.half.y),
+        ] {
+            if step.abs() < 1e-6 {
+                if start.abs() > half {
+                    return None;
+                }
+                continue;
+            }
+            let (t0, t1) = ((-half - start) / step, (half - start) / step);
+            near = near.max(t0.min(t1));
+            far = far.min(t0.max(t1));
+            if near >= far {
+                return None;
+            }
+        }
+        Some((near, far))
+    }
+}
+
+/// `path` with the parts inside any of `rooms` taken out: the pieces left, each a polyline of its
+/// own. The path itself, whole, when no room touches it.
+pub fn cut_out(path: &[Pos2], rooms: &[Turned]) -> Vec<Vec<Pos2>> {
+    let mut pieces: Vec<Vec<Pos2>> = Vec::new();
+    let mut open: Vec<Pos2> = Vec::new();
+    fn close(open: &mut Vec<Pos2>, pieces: &mut Vec<Vec<Pos2>>) {
+        if open.len() >= 2 {
+            pieces.push(std::mem::take(open));
+        }
+        open.clear();
+    }
+    for pair in path.windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        let mut gone: Vec<(f32, f32)> = rooms.iter().filter_map(|room| room.within(a, b)).collect();
+        gone.sort_by(|x, y| x.0.total_cmp(&y.0));
+        // What is left of the segment (0..1) once every span in `gone` is out.
+        let mut kept: Vec<(f32, f32)> = Vec::new();
+        let mut at = 0.0_f32;
+        for (from, to) in gone {
+            if from > at {
+                kept.push((at, from));
+            }
+            at = at.max(to);
+        }
+        if at < 1.0 {
+            kept.push((at, 1.0));
+        }
+        for &(from, to) in &kept {
+            if from == 0.0 && !open.is_empty() {
+                open.push(a.lerp(b, to));
+            } else {
+                close(&mut open, &mut pieces);
+                open = vec![a.lerp(b, from), a.lerp(b, to)];
+            }
+            if to < 1.0 {
+                close(&mut open, &mut pieces);
+            }
+        }
+        if kept.is_empty() {
+            close(&mut open, &mut pieces);
+        }
+    }
+    close(&mut open, &mut pieces);
+    pieces
+}
+
 #[cfg(test)]
 mod tests;

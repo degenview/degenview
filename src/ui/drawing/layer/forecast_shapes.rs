@@ -116,6 +116,7 @@ fn plate(
         push: vec2(0.0, push),
         edge: vec2(0.0, 0.0),
         on_select: false,
+        on_lines: 0..0,
     }
 }
 

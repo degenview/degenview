@@ -25,7 +25,18 @@ impl FoldPlan {
 
     /// The plan for `target` over a source's `natives`, cut on `grid`.
     pub fn in_grid(grid: Grid, target: Timeframe, natives: &[Timeframe]) -> Option<Self> {
-        grid.fold_base(target, natives)
+        Self::in_grid_cut(grid, target, natives, &[])
+    }
+
+    /// [`FoldPlan::in_grid`] for a source whose `session_cut` natives are cut as the grid cuts
+    /// its own ([`Grid::fold_base_cut`]).
+    pub fn in_grid_cut(
+        grid: Grid,
+        target: Timeframe,
+        natives: &[Timeframe],
+        session_cut: &[Timeframe],
+    ) -> Option<Self> {
+        grid.fold_base_cut(target, natives, session_cut)
             .map(|base| Self { target, base, grid })
     }
 

@@ -375,6 +375,10 @@ mod tests {
             "tiingo.backgroundFill",
             // Their prompts about their own scripts, and the model's replies.
             "ai.history",
+            // What Doji may do on this Mac, and the user's questions to it and its answers.
+            "doji.prefs",
+            "doji.history",
+            "doji.window",
             "scriptPreview.market",
             "scripts.demosSeeded",
             "addTicker.recentMarkets",

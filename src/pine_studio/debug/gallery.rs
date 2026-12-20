@@ -8,11 +8,11 @@ use eframe::egui;
 use super::marks::GutterEvent;
 use super::studio_tests::Rig;
 use super::{BreakpointEdit, PanelAction};
-use crate::pine::debug::{DebugCommand, HitRule};
 use crate::pine_studio::library::prefs;
 use crate::pine_studio::*;
 use crate::ui::render_tests::{Screen, gallery_dir};
 use crate::ui::theme::AppTheme;
+use degenview_pine::debug::{DebugCommand, HitRule};
 
 struct Scene<'a> {
     rig: &'a mut Rig,
@@ -244,7 +244,7 @@ fn gallery_of_series_and_select_bar() {
         // The breakpoint's editor: a hit rule with its number, and a logpoint.
         scene.push(Cmd::DebugPanel(PanelAction::EditBreakpoint {
             id,
-            edit: BreakpointEdit::Hit(crate::pine::debug::HitRule::EveryNth(3)),
+            edit: BreakpointEdit::Hit(degenview_pine::debug::HitRule::EveryNth(3)),
         }));
         scene.push(Cmd::DebugPanel(PanelAction::EditBreakpoint {
             id,
