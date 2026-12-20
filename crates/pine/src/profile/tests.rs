@@ -1130,8 +1130,11 @@ impl crate::runtime::support::SecurityDataProvider for SlowFetch {
         Some(bars(40, (key.interval * 1000.0) as i64))
     }
 
-    fn grid(&self, _symbol: &str) -> degenview_market_core::market::bucket::Grid {
-        degenview_market_core::market::bucket::Grid::UsEquities
+    fn symbol_info(&self, symbol: &str) -> crate::compiler::program::SymbolInfo {
+        crate::compiler::program::SymbolInfo {
+            grid: degenview_market_core::market::bucket::Grid::UsEquities,
+            ..crate::compiler::program::SymbolInfo::of_ticker_id(symbol)
+        }
     }
 }
 
@@ -1165,7 +1168,7 @@ fn the_meter_forwards_every_request_and_counts_the_time() {
     );
     // A profiled run cuts a market's buckets where the provider says, as any other run does.
     assert_eq!(
-        meter.grid("X"),
+        meter.symbol_info("X").grid,
         degenview_market_core::market::bucket::Grid::UsEquities
     );
 }

@@ -21,6 +21,8 @@ mod matrix_for_in;
 #[cfg(test)]
 pub(crate) mod request_builtin_history;
 #[cfg(test)]
+mod request_symbol;
+#[cfg(test)]
 pub(crate) mod security;
 #[cfg(test)]
 pub(crate) mod stock_session;
