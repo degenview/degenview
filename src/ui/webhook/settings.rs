@@ -309,7 +309,7 @@ pub fn body(
         |ui| {
             card(ui, |ui| {
                 ui.add(
-                    egui::TextEdit::multiline(&mut state.test_payload)
+                    crate::ui::kit::TextEdit::multiline(&mut state.test_payload)
                         .frame(egui::Frame::NONE)
                         .font(egui::FontId::monospace(kit::size::BODY - 0.5))
                         .text_color(theme::text_primary())

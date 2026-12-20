@@ -508,7 +508,7 @@ pub(super) fn filter_field(ui: &mut egui::Ui, state: &mut WatchlistSidebarState)
     );
     let response = ui.put(
         text_rect,
-        egui::TextEdit::singleline(&mut state.filter.text)
+        crate::ui::kit::TextEdit::singleline(&mut state.filter.text)
             .hint_text(tr!("Filter symbols"))
             .frame(egui::Frame::NONE),
     );

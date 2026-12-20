@@ -116,11 +116,16 @@ fn a_dialog_offers_only_the_pages_its_tool_supports() {
 }
 
 #[test]
-fn every_page_of_every_tool_draws() {
+fn every_page_of_every_tool_draws_and_leaves_the_style_as_it_was() {
     let ctx = egui::Context::default();
     let mut store = templates();
     for tool in Tool::GROUPED {
         let mut dialog = DrawingProperties::new(1, &drawing(tool)).expect("dialog");
+        let mut style = dialog.style();
+        style.stroke.color = [255, 0, 0, 255];
+        style.text.color = [0, 255, 0, 255];
+        dialog.set_style(style);
+        let style = dialog.style();
         for tab in dialog.tabs() {
             dialog.tab = tab;
             for _ in 0..2 {
@@ -129,6 +134,7 @@ fn every_page_of_every_tool_draws() {
                     Outcome::Open
                 );
             }
+            assert_eq!(dialog.style(), style, "{tool:?} {tab:?}");
         }
     }
 }

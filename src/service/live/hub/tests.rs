@@ -1,5 +1,6 @@
 use super::*;
 use crate::service::notify::counting::counter;
+use std::sync::atomic::AtomicUsize;
 
 const SOURCE: DataSource = DataSource::Binance;
 
@@ -51,6 +52,8 @@ impl Opened {
 struct Venue {
     opened: Mutex<Vec<Arc<Opened>>>,
     refuses: AtomicBool,
+    /// The newest set comes up while the next one is being opened, once.
+    comes_up_meanwhile: AtomicBool,
     per_session: usize,
 }
 
@@ -59,6 +62,7 @@ impl Venue {
         Arc::new(Self {
             opened: Mutex::default(),
             refuses: AtomicBool::new(false),
+            comes_up_meanwhile: AtomicBool::new(false),
             per_session,
         })
     }
@@ -68,6 +72,10 @@ impl Venue {
         Arc::new(move |symbols, wiring| {
             if venue.refuses.load(Ordering::Acquire) {
                 return false;
+            }
+            if venue.comes_up_meanwhile.swap(false, Ordering::AcqRel) {
+                let newest = venue.set(venue.sets() - 1);
+                newest.up();
             }
             let chunks: Vec<&[VenueSymbol]> = symbols.chunks(venue.per_session).collect();
             wiring.expect(chunks.len());
@@ -200,6 +208,22 @@ fn a_set_that_never_came_up_is_replaced_not_kept() {
     assert_eq!(venue.running(), 1);
 }
 
+/// A replaced set's session may connect as it is stopped: that says nothing of the set which
+/// replaced it, so what serves goes on serving.
+#[test]
+fn a_replaced_set_that_connects_late_ends_nothing() {
+    let (hub, venue) = (Hub::default(), Venue::new(10));
+    let _first = venue.subscribe(&hub, &["BTCUSDT"]).unwrap();
+    venue.set(0).up();
+    let _second = venue.subscribe(&hub, &["ETHUSDT"]).unwrap();
+    let _third = venue.subscribe(&hub, &["SOLUSDT"]).unwrap();
+    assert!(venue.set(1).stopped(), "never up, so replaced");
+    venue.set(1).up();
+    assert!(!venue.set(0).stopped(), "still the only one that is up");
+    venue.set(2).up();
+    assert_eq!(venue.running(), 1);
+}
+
 /// The set that serves keeps delivering until the one replacing it is up, so a rebuild loses no
 /// candle and is no gap.
 #[test]
@@ -219,6 +243,22 @@ fn a_rebuild_is_gapless() {
         Vec::<String>::new(),
         "ending it on purpose is no gap"
     );
+}
+
+/// A socket thread can bring a set up while its replacement is being opened: it then serves until
+/// that one is up, and ends with it.
+#[test]
+fn a_set_that_comes_up_while_its_replacement_opens_serves_until_that_is_up() {
+    let (hub, venue) = (Hub::default(), Venue::new(10));
+    let (first, _) = venue.subscribe(&hub, &["BTCUSDT"]).unwrap();
+    venue.comes_up_meanwhile.store(true, Ordering::Release);
+    let (second, _) = venue.subscribe(&hub, &["ETHUSDT"]).unwrap();
+    assert!(!venue.set(0).stopped(), "still serving");
+    venue.set(1).up();
+    assert!(venue.set(0).stopped());
+    unsubscribe(&hub, &first);
+    unsubscribe(&hub, &second);
+    assert_eq!(venue.running(), 0, "no set is left running");
 }
 
 /// A market nobody wants is taken off the sockets, so one the venue refuses cannot keep the

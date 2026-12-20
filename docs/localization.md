@@ -221,12 +221,11 @@ verification are in [Translation](agent-guides/translation.md). The steps for th
    `Plural-Forms` is the standard GNU one for the language. Translate every message before adding the
    row: the tests fail on a shipped catalog with a gap.
 3. Add the language's formula to `the_plural_formulas_translators_write_agree_with_cldr`.
-4. **Fonts.** egui draws from the fonts it is given and has no system fallback. Latin, Cyrillic and
-   Greek are in the macOS system font and egui's own; Chinese, Japanese, Korean, Thai, Arabic, Hebrew
-   and Indic scripts need a font added to `ui::theme::base_fonts` (a system font on macOS, a bundled
-   or found one elsewhere; Han characters need the font order set per language). Han, kana and Hangul
-   typed into any interface already draw through `ui::theme::han_fallback`; only a catalog in one of
-   them needs its font installed at start.
+4. **Fonts.** Latin, Cyrillic, Greek and Devanagari need nothing. Text of any other script that a
+   person or a script writes already draws with the system's font (`ui::theme::han_fallback`, then
+   `ui::theme::system_fallback`). A catalog in such a script may still want its font installed at
+   start in `ui::theme::base_fonts`, as Chinese has, to choose the face and not to depend on what
+   the machine has.
 5. Draw Settings and a chart screen in the language and in the pseudo-locale at the smallest window
    size, in both themes, and look at the pictures.
 6. Add the language to the packaging that names languages (below) once those carry translations.
@@ -398,11 +397,26 @@ such as Pine in English. Plural forms follow CLDR (`plural=(n==1 ? 0 : n%10>=2 &
 n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2)`). Holdings is *Aktywa* everywhere (*Pozycje* is reserved for Positions), and Buy and Sell are the nouns *Kupno* and *Sprzedaż* in both the order form and the transaction lists. The Windows installer uses Inno Setup's own Polish file.
 It has had no native speaker's review and no pass over screens.
 
+**Every other script.** `ui::theme::system_fallback` is the second provider: egui's own system font
+lookup (`egui_system_font_provider`: CoreText, DirectWrite, fontconfig), moved onto Inter's baseline.
+It draws Arabic, Hebrew, Thai, the Indic scripts and whatever else an installed font covers. Nothing
+is bundled, so a machine with no font for a script (some Linux installs) shows boxes. The installed
+fonts are listed once, on a thread of their own.
+
+**Text fields.** egui's cursor code takes a row's glyphs for its characters, and its layout makes
+more glyphs than characters for right-to-left text and for two-part vowel signs (Tamil, Bengali,
+Devanagari among others): deleting a word at the end of such a field panicked. `ui::kit::TextEdit`
+repairs the glyph list, so every field is made with it, never with `egui::TextEdit`; a test keeps it
+so. Drop it once egui fixes [egui#8576](https://github.com/emilk/egui/issues/8576).
+
 ## Not done yet
 
-- **Right-to-left languages.** egui's text layout does not apply the bidirectional algorithm
-  (`epaint` `TODO(emilk): heed bidi characters`) and the layouts are not mirrored. Arabic, Hebrew and
-  Persian wait on that.
+- **Right-to-left languages.** Arabic, Hebrew and Persian draw with the system's font, and each word
+  is shaped right, but egui has no bidirectional algorithm: the words of a phrase stand in the order
+  typed (left to right), the caret and selection in such text are drawn in the wrong places, and
+  layouts are not mirrored. An interface catalog in these languages waits on that. Upstream:
+  [egui#8576](https://github.com/emilk/egui/issues/8576) (caret),
+  [egui#8818](https://github.com/emilk/egui/pull/8818) (visual order).
 - **IME.** Pinyin composition on macOS works in the symbol search (a plain `TextEdit`) and in the Pine
   editor: the preedit is drawn underlined and the committed text arrives. Windows, Linux and the other
   input methods (Japanese, Korean) are unchecked.
