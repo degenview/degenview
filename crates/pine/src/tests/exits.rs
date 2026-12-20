@@ -861,3 +861,58 @@ if barstate.islast
         "ec,M ec>cc M>Close entry(s) order M L>xc L>o L>Close position order || 0:L4-Close entry(s) order L@3 0:M4-Close entry(s) order M@3 0:L4-x@7 0:L4-o@1"
     );
 }
+
+/// Of the size it was placed with, what the fills before it have taken it opens the other way, as
+/// far as the entries still to fill will take it back; with its side already gone too. An entry
+/// cut to no contract is none of them.
+#[test]
+fn a_close_all_opens_what_later_entries_close_again() {
+    let cases = r#"if n == 0 and j == 0
+    strategy.entry("a", strategy.long, qty=4)
+    strategy.entry("b", strategy.long, qty=4)
+if n == 0 and j == 2
+    strategy.close("a")
+    strategy.entry("c", strategy.long, qty=0.5)
+    strategy.close_all()
+if n >= 1 and n <= 5 and j == 0
+    strategy.entry("a", strategy.short, qty=4)
+if n == 1 and j == 2
+    strategy.close("a")
+    strategy.entry("c", strategy.short, qty=4)
+    strategy.close_all()
+if n == 2 and j == 2
+    strategy.order("x", strategy.long, qty=8)
+    strategy.entry("c", strategy.short, qty=4)
+    strategy.close_all()
+if n == 3 and j == 2
+    strategy.order("x", strategy.long, qty=4)
+    strategy.entry("c", strategy.short, qty=4)
+    strategy.close_all()
+if n == 4 and j == 2
+    strategy.close("a")
+    strategy.entry("c", strategy.short, qty=2)
+    strategy.close_all()
+if n == 5 and j == 2
+    strategy.close("a")
+    strategy.entry("c", strategy.short, qty=6)
+    strategy.close_all()"#;
+    assert_eq!(
+        run(cases, 6),
+        "#0=4 #1=0 #2=0 #3=0 #4=0 #5=-2 || 0:a4-Close entry(s) order a@3 1:a-4-Close entry(s) order a@3 1:Close position order4-c@3 2:a-4-x@3 2:x4-c@3 2:Close position order4-c@3 3:a-4-x@3 3:Close position order4-c@3 4:a-4-Close entry(s) order a@3 4:Close position order2-c@3 5:a-4-Close entry(s) order a@3 5:Close position order4-c@3"
+    );
+}
+
+/// What is projected for a later entry's size limit is what fills.
+#[test]
+fn an_entry_after_a_close_all_is_sized_for_what_it_will_leave() {
+    let cases = r#"strategy.risk.max_position_size(8)
+if n == 0 and j == 0
+    strategy.entry("a", strategy.short, qty=4)
+    strategy.entry("b", strategy.short, qty=4)
+if n == 0 and j == 2
+    strategy.close("a")
+    strategy.entry("c", strategy.short, qty=4)
+    strategy.close_all()
+    strategy.entry("d", strategy.short, qty=8)"#;
+    assert!(run(cases, 1).starts_with("#0=-8 "));
+}

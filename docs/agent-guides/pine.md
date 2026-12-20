@@ -681,9 +681,11 @@ workers that fetch candles.
   first has spent the entry; a second `close_all` waiting beside one is ignored.
 - `close_all` is not placed at all where the market orders waiting before it use up what some entry
   order bought (`Broker::uses_up_an_entry`; a part of each entry is not enough), unless one adding
-  to the position waits. Where it is placed it trades the size the position had: on a short, whose
-  sells fill after it, what a close has already bought back it opens long, and the waiting short
-  closes that. Not matched: `close_entries_rule="ANY"`, where TradingView splits a `close_all` beside
+  to the position waits (one cut to no whole contract adds nothing). Where it is placed it trades
+  the size the position had (`close_all_trade`, the same for the fill and for the projection later
+  entries are sized with): what fills before it have taken, it opens the other way, as far as the
+  entries still to fill will take it back, even with its own side gone. Only sells fill after it,
+  so this shows on a short. Not matched: `close_entries_rule="ANY"`, where TradingView splits a `close_all` beside
   a `close` by rules not worked out (the position agrees in the plain cases).
 - A trade's comment read by a script is the order's ID where the order gave none or an empty one,
   entry and exit side; the stored comment stays empty, so the report shows no comment line. An
