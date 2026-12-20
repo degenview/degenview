@@ -4421,7 +4421,6 @@ msgstr ""
 msgid "Clear saved conversations"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/kit/field.rs
 #: src/ui/kit/search_box.rs
 #: src/ui/pine/logs_view/mod.rs
@@ -6097,7 +6096,6 @@ msgstr ""
 msgid "Crown"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/search.rs
 #: src/ui/portfolio/asset_picker.rs
 msgid "Crypto"
@@ -8869,10 +8867,6 @@ msgstr ""
 msgid "Find Usages"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Find a symbol to run this script on."
-msgstr ""
-
 #: src/pine_studio/profiler/ui.rs
 msgid "Find what makes a script slow"
 msgstr ""
@@ -10485,7 +10479,6 @@ msgstr ""
 msgid "Indicators: this chart takes none"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Indices"
 msgstr ""
@@ -13313,10 +13306,6 @@ msgstr ""
 msgid ""
 "No market matches “{query}”. Searched: {searched}. Try a topic like "
 "Bitcoin or the Fed."
-msgstr ""
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "No markets found"
 msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
@@ -16524,7 +16513,6 @@ msgstr ""
 msgid "Receiving"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/picker_kit/widgets.rs
 #: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/kit/color_picker/mod.rs
@@ -18173,10 +18161,6 @@ msgstr ""
 msgid "Search Failed"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search US stocks and ETFs, e.g. AAPL, Tesla"
-msgstr ""
-
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Search a US stock or ETF for its options"
 msgstr ""
@@ -18210,10 +18194,6 @@ msgstr ""
 msgid "Search chart types"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search coins and tokens, e.g. BTC, ETH, PEPE"
-msgstr ""
-
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Search colors"
 msgstr ""
@@ -18238,7 +18218,6 @@ msgstr ""
 msgid "Search logs"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/workspace/empty_state/mod.rs
 msgid "Search markets"
@@ -18273,7 +18252,6 @@ msgstr ""
 msgid "Search symbol ({shortcut})"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Search symbol…"
 msgstr ""
@@ -19819,7 +19797,6 @@ msgstr ""
 msgid "Stock dividend"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/search.rs
 #: src/ui/portfolio/asset_picker.rs
 msgid "Stocks"
@@ -23081,10 +23058,6 @@ msgstr ""
 msgid "Try again"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Try another symbol or name."
-msgstr ""
-
 #: src/pine_studio/drawer/intro.rs
 msgid "Tune a script without editing it"
 msgstr ""
@@ -24827,7 +24800,6 @@ msgstr ""
 msgid "Your contact address"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Your data"
@@ -27926,10 +27898,6 @@ msgstr[1] ""
 
 #: src/pine_studio/editor/navigation.rs
 msgid "↑↓  navigate      ↵  open      esc  close"
-msgstr ""
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "↑↓ Navigate    ↩ Select    esc Close"
 msgstr ""
 
 #: src/pine_studio/ai/review_view.rs

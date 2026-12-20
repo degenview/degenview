@@ -6866,10 +6866,6 @@ msgstr "查找上一个"
 msgid "Find Usages"
 msgstr "查找用法"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Find a symbol to run this script on."
-msgstr "查找要运行此脚本的标的。"
-
 #: src/pine_studio/profiler/ui.rs
 msgid "Find what makes a script slow"
 msgstr "找出脚本慢在哪里"
@@ -10353,10 +10349,6 @@ msgstr "没有匹配“{query}”的市场"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "No market matches “{query}”. Searched: {searched}. Try a topic like Bitcoin or the Fed."
 msgstr "没有匹配“{query}”的市场。已搜索：{searched}。试试比特币或美联储这样的话题。"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "No markets found"
-msgstr "未找到市场"
 
 #: src/pine_studio/debug/panel/mod.rs src/pine_studio/library/picker.rs
 #: src/ui/chart/object_tree/mod.rs
@@ -14142,10 +14134,6 @@ msgstr "搜索"
 msgid "Search Failed"
 msgstr "搜索失败"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search US stocks and ETFs, e.g. AAPL, Tesla"
-msgstr "搜索美股和 ETF，例如 AAPL、Tesla"
-
 #: src/ui/workspace/empty_state/mod.rs
 msgid "Search a market, or pick up where you left off."
 msgstr "搜索市场，或从上次离开的地方继续。"
@@ -14169,10 +14157,6 @@ msgstr "搜索资产、备注或来源"
 #: src/ui/chart/type_menu.rs
 msgid "Search chart types"
 msgstr "搜索图表类型"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search coins and tokens, e.g. BTC, ETH, PEPE"
-msgstr "搜索币种和代币，例如 BTC、ETH、PEPE"
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Search colors"
@@ -17891,10 +17875,6 @@ msgstr "重试…"
 #: src/workspace/chart/snapshot/mod.rs
 msgid "Try again"
 msgstr "重试"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Try another symbol or name."
-msgstr "试试其他标的或名称。"
 
 #: src/pine_studio/drawer/intro.rs
 msgid "Tune a script without editing it"
@@ -21666,10 +21646,6 @@ msgstr[0] "“{name}”：{count} 个分区"
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  导航      ↵  打开      esc  关闭"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "↑↓ Navigate    ↩ Select    esc Close"
-msgstr "↑↓ 导航    ↩ 选择    esc 关闭"
-
 #: src/pine_studio/ai/review_view.rs
 msgid "↑↓ move · space toggles"
 msgstr "↑↓ 移动 · 空格切换"
@@ -24776,6 +24752,7 @@ msgid "{provider} did not accept the saved login."
 msgstr "{provider} 未接受已保存的登录。"
 
 
+
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "登录 kraken.com，打开账户的 API 设置（Settings，然后 API）。"
@@ -26770,3 +26747,4 @@ msgstr "在网页浏览器中登录 Bitpanda，在账户设置中打开 API 密�
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "切换到 Fusion 标签页。Bitpanda Public API 的密钥在这里无法使用。"
+
