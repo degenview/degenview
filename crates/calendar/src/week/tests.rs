@@ -84,3 +84,15 @@ fn a_release_is_listed_on_its_day_in_the_charts_zone() {
     assert_eq!(day_of(&timed, east), MONDAY);
     assert_eq!(day_of(&dated, east), MONDAY - 1);
 }
+
+#[test]
+fn a_days_releases_are_listed_by_time_and_those_of_one_time_as_held() {
+    let at = |hour: i64, country: &str| EconomicEvent {
+        at_ms: MONDAY * DAY_MS + hour * 3_600_000,
+        ..release(MONDAY, country, Importance::Low)
+    };
+    let held = [at(14, "us"), at(8, "jp"), at(14, "de"), at(9, "gb")];
+    let listed = days(&held, MONDAY, &Filters::default(), |_| 0);
+    let order: Vec<&str> = listed[0].1.iter().map(|one| one.country.as_str()).collect();
+    assert_eq!(order, ["jp", "gb", "us", "de"]);
+}

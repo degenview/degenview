@@ -5,9 +5,9 @@
 mod tests;
 
 use crate::EconomicEvent;
-use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Calendar;
 use degenview_market_core::market::session::forex;
+use degenview_market_core::{Kline, TimeUnit};
 
 const DAY_MS: i64 = 86_400_000;
 
@@ -97,8 +97,9 @@ pub fn bar_of_instant(
 /// The last instant `candle` holds: a bar shorter than a day until it stops trading, a longer
 /// one to the end of its day, week or month, hours after the market shut.
 fn covered_until(candle: &Kline, calendar: Calendar) -> i64 {
-    // A series of samples has no bar ends of its own.
-    if candle.close_time <= candle.open_time {
+    // A series of samples has no bar ends of its own, and a feed stamps a month's end thirty
+    // days after its open, short of a 31st and past the end of February.
+    if candle.close_time <= candle.open_time || calendar.timeframe.unit() == TimeUnit::Month {
         calendar.after(candle.open_time, 1.0) - 1
     } else if calendar.is_shorter_than_a_day() {
         calendar.traded_until(candle)

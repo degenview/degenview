@@ -41,7 +41,8 @@ impl ChartWorkspace {
                     .inner_margin(egui::Margin::ZERO),
             )
             .show(ui, |ui| {
-                let week = host.week(ui.ctx(), state.monday);
+                let monday = state.monday;
+                let week = host.week(ui.ctx(), monday);
                 let countries = host.countries(ui.ctx());
                 let input = panel::Input {
                     releases: &week.events,
@@ -50,6 +51,7 @@ impl ChartWorkspace {
                     countries: &countries,
                     filters: &filters,
                     now_ms,
+                    monday,
                     tab: self.id,
                 };
                 panel::show(ui, state, &input)

@@ -52,6 +52,8 @@ pub struct Input<'a> {
     pub filters: &'a Filters,
     /// The moment the charts stand at: a replay has no figure for what came out later.
     pub now_ms: i64,
+    /// The Monday of the week [`Self::releases`] were asked for.
+    pub monday: i64,
     /// The tab the panel is in: popovers of two windows must not share an id.
     pub tab: u64,
 }
@@ -71,6 +73,11 @@ pub fn show(ui: &mut Ui, state: &mut PanelState, input: &Input) -> Option<Action
     kit::panel_divider(ui);
     week_bar(ui, state, input, &mut action);
     kit::panel_divider(ui);
+    // Another week was just picked: the releases at hand are still the last one's.
+    if state.monday != input.monday {
+        ui.ctx().request_repaint();
+        return action;
+    }
     let days = week::days(
         input.releases,
         state.monday,
@@ -529,13 +536,15 @@ fn empty(ui: &mut Ui, input: &Input, monday: i64) {
 mod tests {
     use super::*;
 
-    #[test]
-    fn the_day_asked_for_is_the_one_a_change_of_filters_keeps() {
-        /// Monday 2026-12-21, in days from 1970.
-        const MONDAY: i64 = 20_808;
-        let releases: Vec<EconomicEvent> = (0..60)
-            .map(|index| EconomicEvent {
-                at_ms: (MONDAY + index / 30) * 86_400_000 + 43_200_000,
+    /// Monday 2026-12-21, in days from 1970.
+    const MONDAY: i64 = 20_808;
+
+    /// Thirty releases on each of `days`, at noon UTC.
+    fn releases_on(days: &[i64]) -> Vec<EconomicEvent> {
+        days.iter()
+            .flat_map(|&day| std::iter::repeat_n(day, 30))
+            .map(|day| EconomicEvent {
+                at_ms: day * 86_400_000 + 43_200_000,
                 country: "us".into(),
                 name: "CPI".into(),
                 actual: None,
@@ -547,18 +556,22 @@ mod tests {
                 importance: Default::default(),
                 sector: None,
             })
-            .collect();
+            .collect()
+    }
+
+    /// Draws the panel for a few frames with the releases of the week from `monday`.
+    fn draw(state: &mut PanelState, releases: &[EconomicEvent], monday: i64) {
         let filters = Filters::default();
         let input = Input {
-            releases: &releases,
+            releases,
             answered: true,
             failed: false,
             countries: &[],
             filters: &filters,
             now_ms: MONDAY * 86_400_000,
+            monday,
             tab: 1,
         };
-        let mut state = PanelState::at(MONDAY + 1);
         let ctx = egui::Context::default();
         crate::ui::theme::install_offscreen(&ctx);
         for frame in 0..6 {
@@ -568,10 +581,32 @@ mod tests {
                 ..Default::default()
             };
             let mut output = ctx.run_ui(raw, |ui| {
-                show(ui, &mut state, &input);
+                show(ui, state, &input);
             });
             output.textures_delta.clear();
         }
+    }
+
+    #[test]
+    fn the_day_asked_for_is_the_one_a_change_of_filters_keeps() {
+        let mut state = PanelState::at(MONDAY + 1);
+        draw(&mut state, &releases_on(&[MONDAY, MONDAY + 1]), MONDAY);
         assert_eq!(state.top, Some(MONDAY + 1));
+    }
+
+    /// The frame a week is picked in still has the last week's releases, which reach into the
+    /// next Monday: listing them would scroll to a day that is about to move.
+    #[test]
+    fn a_picked_day_waits_for_its_own_week() {
+        let thursday = MONDAY + 10;
+        let mut state = PanelState::at(thursday);
+        draw(&mut state, &releases_on(&[MONDAY + 1, MONDAY + 7]), MONDAY);
+        assert_eq!(state.reveal, Some(thursday));
+        draw(
+            &mut state,
+            &releases_on(&[MONDAY + 7, thursday]),
+            MONDAY + 7,
+        );
+        assert_eq!(state.top, Some(thursday));
     }
 }
