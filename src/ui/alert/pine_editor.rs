@@ -1311,7 +1311,7 @@ fn condition_message(ui: &mut Ui, state: &mut PineAlertEditorState, site: usize,
         .inner_margin(egui::Margin::symmetric(10, 8))
         .show(ui, |ui| {
             ui.add(
-                egui::TextEdit::multiline(&mut text)
+                crate::ui::kit::TextEdit::multiline(&mut text)
                     .id(id)
                     .frame(egui::Frame::NONE)
                     .font(egui::FontId::proportional(size::BODY))

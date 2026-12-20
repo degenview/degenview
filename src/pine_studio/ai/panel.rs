@@ -1000,7 +1000,7 @@ fn composer(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, actions: &mut Vec<Pa
                 .show(ui, |ui| {
                     let response = ui.add_enabled(
                         !ai.is_running(),
-                        egui::TextEdit::multiline(&mut ai.input)
+                        crate::ui::kit::TextEdit::multiline(&mut ai.input)
                             .id(id)
                             .frame(egui::Frame::NONE)
                             .font(FontId::proportional(kit::size::BODY))

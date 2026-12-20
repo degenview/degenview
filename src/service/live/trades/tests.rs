@@ -941,6 +941,9 @@ mod fake_alpaca {
         /// The first `slow_first` connections complete their handshake `handshake_ms` late.
         pub slow_first: AtomicUsize,
         pub handshake_ms: AtomicU64,
+        /// How long a connection that has gone still counts against the account: a venue does not
+        /// hear of a close the moment the client makes it.
+        pub release_ms: AtomicU64,
         /// Every subscribe message of every connection, in order: `(connection, symbols)`.
         pub subscribes: Mutex<Vec<(usize, Vec<String>)>>,
         /// How many connections signed in, as the one that signed in.
@@ -1118,6 +1121,9 @@ mod fake_alpaca {
             }
         }
         if authed {
+            std::thread::sleep(Duration::from_millis(
+                state.release_ms.load(Ordering::SeqCst),
+            ));
             state.authed_now.fetch_sub(1, Ordering::SeqCst);
         }
         lock(&state.subs).remove(&no);
@@ -1381,6 +1387,27 @@ fn fake_alpaca_a_changed_login_never_meets_a_406_even_ten_times_over() {
 }
 
 #[test]
+fn fake_alpaca_a_replacement_waits_until_the_venue_has_let_the_old_connection_go() {
+    let world = World::new(30);
+    world.server.release_ms.store(500, Ordering::SeqCst);
+    let chart = world.reader();
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    assert!(world.settle(10, || world.server.subscribed() == ["AAPL"]));
+    world.venue.stamp.store(2, Ordering::SeqCst);
+    assert!(
+        world.settle(15, || world.server.auths.load(Ordering::SeqCst) == 2),
+        "auths {}, 406s {}",
+        world.server.auths.load(Ordering::SeqCst),
+        world.server.refused_406.load(Ordering::SeqCst)
+    );
+    assert_eq!(
+        world.server.refused_406.load(Ordering::SeqCst),
+        0,
+        "a 406 was seen"
+    );
+}
+
+#[test]
 fn fake_alpaca_a_cut_connection_reconnects_resubscribes_and_names_the_gap() {
     let world = World::new(30);
     let row = world.reader();
@@ -1438,7 +1465,8 @@ fn fake_alpaca_another_tool_holding_the_connection_is_a_typed_refusal_and_it_hea
     );
     assert!(world.server.refused_406.load(Ordering::SeqCst) >= 1);
 
-    // The other tool lets go: the hub's retry gets in, subscribes, and a trade clears the refusal.
+    // The other tool lets go: the hub's retry gets in, subscribes, and the refusal is over once the
+    // venue's acknowledgement is in.
     drop(other);
     let began = std::time::Instant::now();
     assert!(
@@ -1447,7 +1475,12 @@ fn fake_alpaca_another_tool_holding_the_connection_is_a_typed_refusal_and_it_hea
     );
     println!("got in {:?} after the holder left", began.elapsed());
     assert!(!world.hears(&row, "SPY", 1_800_000_000_200, 10).is_empty());
-    assert_eq!(world.hub.status(SOURCE).refusal, None);
+    // The server holds the subscription before the hub has heard that it does.
+    assert!(
+        world.settle(10, || world.hub.status(SOURCE).refusal.is_none()),
+        "still refused: {:?}",
+        world.hub.status(SOURCE).refusal
+    );
 }
 
 #[test]
