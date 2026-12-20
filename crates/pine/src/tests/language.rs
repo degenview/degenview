@@ -2473,6 +2473,19 @@ fn a_constant_zero_divisor_is_a_compile_error() {
         "z = 5\nz -= 5\nplot(close / z)",
         "z = 0\nplot(close / math.abs(z))",
         "z = 0\ny = close / z\nplot(y)",
+        // Explicit qualifiers and a later reassignment do not stop it (2026-12-20).
+        "series float z = 0\nplot(close / z)",
+        "simple int z = 0\nplot(close / z)",
+        "z = 0\nplot(close / z)\nz := 1\nplot(z)",
+        "z = 0\nif close / z > 0\n    z = 1\nplot(close)",
+        // A condition that certainly runs the division.
+        "z = 0\nplot(true ? close / z : close)",
+        "z = 0\nplot(z == 0 ? close / z : close)",
+        "z = 0\ny = z != 0 ? close : close / z\nplot(y)",
+        "z = 0\nb = close / z > 1 and close > 0\nplot(b ? 1 : 0)",
+        // A literal zero is refused wherever it stands.
+        "plot(false ? close / 0 : close)",
+        "z = 0\nplot(z != 0 ? close / 0 : close)",
     ] {
         assert_eq!(errors(body), vec!["Division by zero".to_string()], "{body}");
     }
@@ -2506,6 +2519,20 @@ fn a_constant_zero_divisor_is_a_compile_error() {
         "plot(close / int(close))",
         "plot(close / int(1.5))",
         "plot(close / math.floor(0.5))",
+        // A constant condition rules the division out (TradingView, 2026-12-20).
+        "z = 0\ny = z != 0 ? close / z : 0.0\nplot(y)",
+        "z = 0\nplot(z == 0 ? close : close / z)",
+        "z = 0\nb = z != 0 and close / z > 1\nplot(b ? 1 : 0)",
+        "z = 0\nb = z == 0 or close / z > 1\nplot(b ? 1 : 0)",
+        "z = 0\nb = close > 0 and z != 0 and close / z > 1\nplot(b ? 1 : 0)",
+        "z = 0\nplot(z != 0 ? close > 0 ? close / z : 1 : close)",
+        "z = 0\nok = z != 0\nplot(ok ? close / z : close)",
+        "z = 0\nplot(math.floor(z) != 0 ? close / z : close)",
+        "plot(false ? close / math.abs(0) : close)",
+        "x = close\nif false\n    x := close / math.abs(0)\nplot(x)",
+        // Not certain to run, so left to the run although TradingView refuses some of these.
+        "z = 0\nplot(close > 0 ? close / z : 0.0)",
+        "z = 0\nswitch\n    z == 0 => 1\n    close / z > 1 => 2\nplot(close)",
     ] {
         assert!(errors(body).is_empty(), "{body}");
     }

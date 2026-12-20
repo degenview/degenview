@@ -414,10 +414,17 @@ workers that fetch candles.
     constant (`Flow`; the calls fold through `compiler::folded` with `Folding::Numbers`, which
     `constant_value`'s other callers, input settings, do not use). A zero that a branch may change
     compiles (`z = 0`, `if …` / `z := 1`), so a name assigned inside any block is never followed.
+    A constant condition that rules a division out saves it (measured 2026-12-20):
+    `z != 0 ? close / z : 0.0`, `z != 0 and close / z > 1`, `false ? close / math.abs(0) : close`;
+    a literal `0` is refused even there. So names, `math.abs` and `int` are followed only in code
+    certain to run; blocks, ternary arms, the right side of `and`/`or` and later `switch` conditions
+    otherwise take literals only. TradingView also refuses `close > 0 ? close / z : 0.0`, which this
+    leaves to the run. `false ? close / (1 - 1) : close` is refused here and not there.
+    Probe compile errors through the Pine Editor (`save/new_draft`): `translate_light` misses every
+    followed case.
     **Not measured, so not refused** (a stricter rule breaks working scripts; probe on TradingView
-    before widening): a name read inside a block, loop, `switch` arm or function, a tuple's names,
-    `varip`, a `var` that is reassigned, object fields and defaults, and number functions other than
-    `math.abs` and `int` (`math.floor(0.5)`).
+    before widening): a tuple's names, `varip`, a `var` that is reassigned, object fields and
+    defaults, and number functions other than `math.abs` and `int` (`math.floor(0.5)`).
   - Still unmeasured, chosen conservatively: `ta.*` inputs, `int()`, `fixnan` see an infinity as na and
     `float()` keeps it; a `for` bound that is not finite runs no iteration; an `input.*` default that
     folds to an infinity is `PINE3010`.

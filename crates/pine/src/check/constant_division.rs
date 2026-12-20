@@ -10,17 +10,26 @@
 //! - `math.abs(0)` and `int(0.5)`.
 //!
 //! It compiles when the variable is assigned inside an `if` (`z = 0`, `if close > 0` / `z := 1`),
-//! comes from an input, or is the parameter of a function called with 0.
+//! comes from an input, or is the parameter of a function called with 0. It also compiles where a
+//! constant condition rules the division out: `z != 0 ? close / z : 0.0`, `z != 0 and close / z > 1`,
+//! `false ? close / math.abs(0) : close` (2026-12-20). A literal `0` is refused even there.
 //!
-//! Only what was measured is refused, because a wrong rule here stops a working script from
-//! compiling. Everything else is left to the run: a name read inside a block, loop, `switch` arm or
-//! function, a name assigned inside any block, a tuple's names, a `varip` or a `var` that is
-//! reassigned, an object's field, and any other builtin call.
+//! So variables, `math.abs` and `int` are followed only in code that is certain to run: not in a
+//! block, not in a ternary's arm or the right side of `and`/`or` unless the condition folds to run
+//! it, and not in a `switch` condition after the first. Elsewhere only what folds by itself from
+//! literals and builtin constants is refused. TradingView also refuses some of what that leaves
+//! (`close > 0 ? close / z : 0.0`), but telling those apart needs every constant condition it can
+//! fold, and a wrong rule here stops a working script from compiling.
+//!
+//! Only what was measured is refused, for that reason. Also left to the run: a name assigned inside
+//! any block, a tuple's names, a `varip` or a `var` that is reassigned, an object's field, and any
+//! other builtin call.
 
 use std::collections::{HashMap, HashSet};
 
-use crate::compiler::{Folding, folded};
+use crate::compiler::{Folding, constant_value, folded};
 use crate::runtime::operators;
+use crate::runtime::session::Session;
 use crate::runtime::value::RuntimeValue;
 use crate::syntax::ast::{
     AssignmentOperator, BinaryOperator, DeclarationMode, Expression, Statement,
@@ -39,7 +48,7 @@ pub fn validate(statements: &[Statement]) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     let mut flow = Flow::new(statements);
     for statement in statements {
-        visit_statement(statement, &flow.known, &mut diagnostics);
+        visit_statement(statement, Some(&flow.known), &mut diagnostics);
         flow.follow(statement);
     }
     diagnostics.sort_by_key(|diagnostic| diagnostic.range.start.offset);
@@ -125,23 +134,21 @@ impl Flow {
     }
 }
 
-/// A block below the script's own level: no name is known there.
+/// The names that may be followed where the check stands, or None in code that is not certain to
+/// run, where only what folds by itself is refused.
+type Scope<'a> = Option<&'a Known>;
+
+/// A block below the script's own level, which may never run.
 fn visit_block(statements: &[Statement], diagnostics: &mut Vec<Diagnostic>) {
-    let known = Known::new();
     for statement in statements {
-        visit_statement(statement, &known, diagnostics);
+        visit_statement(statement, None, diagnostics);
     }
 }
 
-fn visit_statement(statement: &Statement, known: &Known, diagnostics: &mut Vec<Diagnostic>) {
+fn visit_statement(statement: &Statement, known: Scope, diagnostics: &mut Vec<Diagnostic>) {
     // A field's default is read where its type is declared, not where the script stands there:
     // whether TradingView follows a variable into it is unmeasured.
-    let nothing = Known::new();
-    let known = if matches!(statement, Statement::TypeDeclaration { .. }) {
-        &nothing
-    } else {
-        known
-    };
+    let known = known.filter(|_| !matches!(statement, Statement::TypeDeclaration { .. }));
     if let Statement::Assignment {
         op, value, range, ..
     }
@@ -153,29 +160,64 @@ fn visit_statement(statement: &Statement, known: &Known, diagnostics: &mut Vec<D
     {
         diagnostics.push(division_by_zero(*range));
     }
-    for expression in expressions(statement) {
+    // A `switch` reads its subject and first condition; the rest only if none matched before.
+    let certain = match statement {
+        Statement::Switch { subject, .. } => usize::from(subject.is_some()) + 1,
+        _ => usize::MAX,
+    };
+    for (index, expression) in expressions(statement).into_iter().enumerate() {
+        let known = known.filter(|_| index < certain);
         visit_expression(expression, known, diagnostics);
     }
     for_each_nested_block(statement, |block| visit_block(block, diagnostics));
 }
 
-fn visit_expression(expression: &Expression, known: &Known, diagnostics: &mut Vec<Diagnostic>) {
-    if let Expression::Binary {
-        op: BinaryOperator::Divide,
-        rhs,
-        range,
-        ..
-    } = expression
-        && is_zero(rhs, known)
-    {
-        diagnostics.push(division_by_zero(*range));
+fn visit_expression(expression: &Expression, known: Scope, diagnostics: &mut Vec<Diagnostic>) {
+    match expression {
+        Expression::Binary {
+            op,
+            lhs,
+            rhs,
+            range,
+        } => {
+            if *op == BinaryOperator::Divide && is_zero(rhs, known) {
+                diagnostics.push(division_by_zero(*range));
+            }
+            visit_expression(lhs, known, diagnostics);
+            let rhs_scope = match op {
+                BinaryOperator::And => known.filter(|known| truth(lhs, known) == Some(true)),
+                BinaryOperator::Or => known.filter(|known| truth(lhs, known) == Some(false)),
+                _ => known,
+            };
+            visit_expression(rhs, rhs_scope, diagnostics);
+        }
+        Expression::Ternary {
+            condition,
+            when_true,
+            when_false,
+            ..
+        } => {
+            visit_expression(condition, known, diagnostics);
+            let holds = known.and_then(|known| truth(condition, known));
+            let when_true_scope = known.filter(|_| holds == Some(true));
+            visit_expression(when_true, when_true_scope, diagnostics);
+            let when_false_scope = known.filter(|_| holds == Some(false));
+            visit_expression(when_false, when_false_scope, diagnostics);
+        }
+        Expression::Statement(statement, _) => {
+            visit_block(std::slice::from_ref(statement.as_ref()), diagnostics);
+        }
+        _ => {
+            for child in children(expression) {
+                visit_expression(child, known, diagnostics);
+            }
+        }
     }
-    if let Expression::Statement(statement, _) = expression {
-        visit_block(std::slice::from_ref(statement.as_ref()), diagnostics);
-    }
-    for child in children(expression) {
-        visit_expression(child, known, diagnostics);
-    }
+}
+
+/// Whether the condition holds, where `known` settles it.
+fn truth(condition: &Expression, known: &Known) -> Option<bool> {
+    Session::truth(folded(condition, known, Folding::Numbers)?)
 }
 
 fn division_by_zero(range: SourceRange) -> Diagnostic {
@@ -187,9 +229,13 @@ fn division_by_zero(range: SourceRange) -> Diagnostic {
     )
 }
 
-/// Whether the expression folds to zero (or minus zero) from `known` and what needs no name.
-fn is_zero(expression: &Expression, known: &Known) -> bool {
-    match folded(expression, known, Folding::Numbers) {
+/// Whether the expression folds to zero (or minus zero).
+fn is_zero(expression: &Expression, known: Scope) -> bool {
+    let value = match known {
+        Some(known) => folded(expression, known, Folding::Numbers),
+        None => constant_value(expression, &Known::new()),
+    };
+    match value {
         Some(RuntimeValue::Int(value)) => value == 0,
         Some(RuntimeValue::Float(value)) => value == 0.0,
         _ => false,
