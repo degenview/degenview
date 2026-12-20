@@ -6,9 +6,7 @@ use crate::i18n::tr;
 use crate::ui::icons::{self, Icon};
 use crate::ui::shortcut;
 use crate::ui::theme;
-use eframe::egui::{
-    self, Align, Id, Key, Layout, Margin, Rect, RichText, Stroke, Ui, UiBuilder, Vec2,
-};
+use eframe::egui::{Align, Id, Key, Layout, Margin, Rect, RichText, Stroke, Ui, UiBuilder, Vec2};
 use std::ops::Range;
 
 pub const BAR_HEIGHT: f32 = 34.0;
@@ -92,7 +90,7 @@ pub fn show(ui: &mut Ui, rect: Rect, state: &mut FindState, count: usize) -> Fin
     icons::inline(&mut inner, Icon::Magnifier, 13.0, theme::text_secondary());
     let id = Id::unique("script-find-field");
     let field = inner.add(
-        egui::TextEdit::singleline(&mut state.query)
+        crate::ui::kit::TextEdit::singleline(&mut state.query)
             .id(id)
             .hint_text(tr!("Find"))
             .desired_width(220.0)

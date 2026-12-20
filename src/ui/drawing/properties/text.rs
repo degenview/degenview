@@ -48,7 +48,7 @@ impl DrawingProperties {
             let focused = ui.memory(|memory| memory.has_focus(focused_id));
             kit::field_frame(focused).show(ui, |ui| {
                 let response = ui.add(
-                    egui::TextEdit::multiline(&mut text)
+                    crate::ui::kit::TextEdit::multiline(&mut text)
                         .id(focused_id)
                         .frame(egui::Frame::NONE)
                         .hint_text(tr!("Add text to this drawing"))
