@@ -117,6 +117,13 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
   keyboard. Starring a timeframe that is
   not listed (a custom one, a removed preset) lists it. Favorites are the `timeframePicker.favorites`
   setting; a favorite that arrives without being listed (the lists sync apart) still gets a chip.
+- **Typing on the chart** (`ui/workspace/interval_jump.rs`, `workspace/timeframe`), TradingView's "Change
+  interval": a digit typed while nothing takes the keyboard (no text field, popup or picker, and a
+  chart a pick would reach) opens a small box at the top of the tab with the digit in the field.
+  The field reads as the picker's does (`Timeframe::parse`: `5` is minutes, `2h`, `1D`, `1W`); a line
+  under it says what it is or why it is refused. Return charts it (`pick_timeframe`, so Tab Linking
+  hears of it), Esc or a click away closes it, a refusal stays up. Only bare digits open it: a
+  letter, a chord or a shifted digit is left to the rest of the app.
 - **Chips** by section (`Timeframe::section`), one row each: SECONDS `1s 5s 10s 15s 30s 45s`, MINUTES
   `1m 2m 3m 5m 10m 15m 30m`, HOURS `1h 2h 3h 4h 6h 8h 12h`, DAYS AND UP `1D 2D 3D 1W 1M 3M 1Y`
   (`Timeframe::PRESETS`; a chip a chart's source cannot serve only warns). Custom timeframes join

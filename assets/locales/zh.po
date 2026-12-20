@@ -26745,3 +26745,17 @@ msgstr "在网页浏览器中登录 Bitpanda，在账户设置中打开 API 密�
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "切换到 Fusion 标签页。Bitpanda Public API 的密钥在这里无法使用。"
+
+
+
+#: src/ui/workspace/interval_jump.rs
+msgid "Change interval"
+msgstr "切换周期"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "22m, 3h, 2D"
+msgstr "22m、3h、2D"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "{timeframe} now"
+msgstr "当前 {timeframe}"

@@ -27,6 +27,7 @@ use crate::ui::indicator_picker::IndicatorPicker;
 use crate::ui::paper::chart_trading::PaperOverlayAction;
 use crate::ui::pine::settings_popover::PineSettingsPopover;
 use crate::ui::watchlist::sidebar::WatchlistSidebarState;
+use crate::ui::workspace::interval_jump::IntervalJump;
 use crate::ui::{self, CrosshairInfo, replay::bar, workspace::tool_sidebar};
 use alerts::AlertUi;
 use chart::context::ContextState;
@@ -256,6 +257,8 @@ pub struct ChartWorkspace {
     next_id: u64,
     indicator_picker: IndicatorPicker,
     symbol_picker: SymbolPicker,
+    /// The "Change interval" box a typed digit opens; `None` while closed.
+    interval_jump: Option<IntervalJump>,
     /// How portfolio cards reach the app's portfolios; set by the window that draws this tab.
     card_env: Option<PortfolioCardEnv>,
     /// The live candle streams, by listing and the candle length streamed.
@@ -421,6 +424,7 @@ impl ChartWorkspace {
                 egui::Id::unique(("indicator_picker", id)),
             ),
             symbol_picker: SymbolPicker::new(store.clone()),
+            interval_jump: None,
             card_env: None,
             live_feeds: HashMap::new(),
             trade_feeds: HashMap::new(),
@@ -793,6 +797,7 @@ impl ChartWorkspace {
         }
 
         actions.extend(self.show_symbol_picker(&ctx));
+        self.show_interval_jump(&ctx);
         self.show_tradingview_import(&ctx, &mut actions);
         if self.indicator_picker.is_open() {
             let target = self.indicator_target();

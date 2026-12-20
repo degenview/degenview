@@ -27036,3 +27036,17 @@ msgstr "Melde dich im Browser bei Bitpanda an und öffne in den Kontoeinstellung
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Wechsle zum Tab „Fusion“. Ein Schlüssel für die Bitpanda Public API funktioniert hier nicht."
+
+
+
+#: src/ui/workspace/interval_jump.rs
+msgid "Change interval"
+msgstr "Intervall ändern"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "22m, 3h, 2D"
+msgstr "22m, 3h, 2D"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "{timeframe} now"
+msgstr "{timeframe} aktuell"

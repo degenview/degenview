@@ -7,6 +7,7 @@
 use super::ChartWorkspace;
 use super::chart::Chart;
 use crate::model::ChartSyncSettings;
+use crate::ui::workspace::interval_jump::{self, IntervalJump};
 use degenview_market_core::Timeframe;
 use eframe::egui;
 
@@ -62,6 +63,42 @@ impl ChartWorkspace {
     pub(super) fn pick_timeframe(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
         if self.apply_timeframe(timeframe, ctx) {
             self.announce_timeframe();
+        }
+    }
+
+    /// Opens the interval box with the digit the person just typed, when nothing else is taking
+    /// the keyboard: no text field, popup or picker, and a chart a pick would reach.
+    pub(super) fn open_interval_jump_on_typing(&mut self, ui: &egui::Ui) {
+        if self.interval_jump.is_some()
+            || self.symbol_picker.is_open()
+            || self.indicator_picker.is_open()
+            || self.market_charts() == 0
+            || !self.can_pick_timeframe()
+            || egui::Popup::is_any_open(ui.ctx())
+            || !crate::ui::kit::focus::keys_reach(ui)
+        {
+            return;
+        }
+        let seed = ui.input_mut(|input| {
+            let modifiers = input.modifiers;
+            IntervalJump::take_seed(&mut input.events, modifiers)
+        });
+        self.interval_jump = seed.map(IntervalJump::new);
+    }
+
+    /// Draws the interval box while it is open and applies what it asks for.
+    pub(super) fn show_interval_jump(&mut self, ctx: &egui::Context) {
+        let current = self.timeframe();
+        let Some(jump) = self.interval_jump.as_mut() else {
+            return;
+        };
+        match jump.show(ctx, current) {
+            Some(interval_jump::Outcome::Chart(timeframe)) => {
+                self.interval_jump = None;
+                self.pick_timeframe(timeframe, ctx);
+            }
+            Some(interval_jump::Outcome::Close) => self.interval_jump = None,
+            None => {}
         }
     }
 

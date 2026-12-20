@@ -28681,3 +28681,17 @@ msgstr "Войдите в Bitpanda в браузере и откройте API-�
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Перейдите на вкладку Fusion. Ключ Bitpanda Public API здесь не подходит."
+
+
+
+#: src/ui/workspace/interval_jump.rs
+msgid "Change interval"
+msgstr "Сменить интервал"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "22m, 3h, 2D"
+msgstr "22m, 3h, 2D"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "{timeframe} now"
+msgstr "Сейчас {timeframe}"

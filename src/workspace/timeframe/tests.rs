@@ -554,3 +554,44 @@ fn the_mcp_answers_follow_each_charts_timeframe() {
         "the person's switch stays as it was"
     );
 }
+
+/// Runs one frame of `workspace`'s keyboard handling with `events` typed.
+fn type_on_chart(workspace: &mut ChartWorkspace, ctx: &egui::Context, events: Vec<egui::Event>) {
+    let input = egui::RawInput {
+        events,
+        ..Default::default()
+    };
+    let mut output = ctx.run_ui(input, |ui| workspace.open_interval_jump_on_typing(ui));
+    output.textures_delta.clear();
+}
+
+#[test]
+fn a_digit_typed_on_the_chart_opens_the_interval_box_and_return_charts_it() {
+    let ctx = egui::Context::default();
+    let (mut workspace, ..) = rig(&ctx);
+    type_on_chart(&mut workspace, &ctx, vec![egui::Event::Text("5".into())]);
+    assert!(workspace.interval_jump.is_some());
+    let enter = egui::Event::Key {
+        key: egui::Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let input = egui::RawInput {
+        events: vec![enter],
+        ..Default::default()
+    };
+    let mut output = ctx.run_ui(input, |_| workspace.show_interval_jump(&ctx));
+    output.textures_delta.clear();
+    assert!(workspace.interval_jump.is_none());
+    assert_eq!(timeframes(&workspace), [Timeframe::parse("5m").unwrap(); 2]);
+}
+
+#[test]
+fn letters_typed_on_the_chart_leave_the_interval_box_closed() {
+    let ctx = egui::Context::default();
+    let (mut workspace, ..) = rig(&ctx);
+    type_on_chart(&mut workspace, &ctx, vec![egui::Event::Text("h".into())]);
+    assert!(workspace.interval_jump.is_none());
+}
