@@ -466,7 +466,6 @@ impl SymbolPicker {
             return None;
         }
         let search_id = Id::unique("symbol_picker_search");
-        self.claim_keys(ctx, search_id);
         self.caches.names.poll(ctx, self.backend);
         let keys = Keys::read(ctx, self.chain_keys());
 
@@ -572,21 +571,6 @@ impl SymbolPicker {
             self.close();
         }
         output
-    }
-
-    /// Keeps Tab and the arrows with the picker while the box has focus, instead of moving focus.
-    fn claim_keys(&self, ctx: &egui::Context, id: Id) {
-        ctx.memory_mut(|memory| {
-            memory.set_focus_lock_filter(
-                id,
-                egui::EventFilter {
-                    tab: true,
-                    horizontal_arrows: false,
-                    vertical_arrows: true,
-                    escape: false,
-                },
-            );
-        });
     }
 
     /// What the providers answered for the box, and (on the Predictions tab) the events that
@@ -1151,7 +1135,7 @@ impl SymbolPicker {
             vec2(full.width() - 2.0 * PADDING, kit::search_box::LARGE_HEIGHT),
         );
         let mut field = ui.new_child(egui::UiBuilder::new().max_rect(search_area));
-        // egui takes the keyboard from the box on any press outside it. The box is the picker's only
+        // egui takes the keyboard from the box on any click outside it. The box is the picker's only
         // field, so it takes it back, but not from under an open menu.
         let unclaimed = kit::focus::keys_reach(ui) && !egui::Popup::is_any_open(ui.ctx());
         let focus = self.focus_frames > 0 || unclaimed;

@@ -648,6 +648,10 @@ fn tab_walks_the_market_tabs_and_each_narrows_the_list() {
     assert_eq!(rig.picker.scope, Scope::Watchlists);
     rig.key(Key::Tab, Modifiers::NONE);
     assert_eq!(rig.picker.scope, Scope::All);
+
+    // Tab moves no focus: the box still has the keyboard, so typing searches.
+    rig.type_text("eth");
+    assert_eq!(rig.picker.query(), "eth");
 }
 
 /// A picker on the Options tab with AAPL's chain open.
