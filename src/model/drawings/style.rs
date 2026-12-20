@@ -118,6 +118,11 @@ pub struct TextStyle {
     /// row that keeps the default.
     #[serde(skip_serializing_if = "is_default_orientation")]
     pub orientation: TextOrientation,
+    /// A mark's or a wave's text was given a colour of its own, so it no longer follows the
+    /// symbol's, even while the two happen to be the same. Set by [`DrawingStyle::recolor`] and
+    /// [`DrawingStyle::recolor_text`].
+    #[serde(skip_serializing_if = "is_false")]
+    pub own_color: bool,
 }
 
 impl Default for TextStyle {
@@ -130,6 +135,7 @@ impl Default for TextStyle {
             align: HorizontalAlign::Center,
             valign: VerticalAlign::Middle,
             orientation: TextOrientation::Along,
+            own_color: false,
         }
     }
 }
@@ -745,11 +751,29 @@ impl DrawingStyle {
     /// Gives the drawing's line or symbol `color`. The text of a mark and the labels of a wave are
     /// in that colour too until they are given one of their own.
     pub fn recolor(&mut self, color: Rgba, caps: Caps) {
+        if color == self.stroke.color {
+            return;
+        }
         let one_color = caps.has(Caps::WAVE) || !caps.has(Caps::WIDTH) && !caps.has(Caps::BOX);
-        if one_color && self.text.color == self.stroke.color {
-            self.text.color = color;
+        if one_color {
+            // A text unlike the symbol has its own colour, whoever gave it: remembered before the
+            // symbol can pass through that colour and take the text along.
+            self.text.own_color |= self.text.color != self.stroke.color;
+            if !self.text.own_color {
+                self.text.color = color;
+            }
         }
         self.stroke.color = color;
+    }
+
+    /// Gives the text a colour picked for it. Picking the symbol's colour ties the two together
+    /// again.
+    pub fn recolor_text(&mut self, color: Rgba) {
+        if color == self.text.color {
+            return;
+        }
+        self.text.color = color;
+        self.text.own_color = color != self.stroke.color;
     }
 
     /// The style with every value brought into its valid range: finite, positive widths and
@@ -1109,6 +1133,14 @@ mod tests {
             style.recolor(WHITE, tool.caps());
             assert_eq!(style.stroke.color, WHITE, "{tool:?}");
             assert_eq!(style.text.color, GREEN, "{tool:?}");
+            // A colour of its own stays its own while the symbol passes through it.
+            style.recolor(GREEN, tool.caps());
+            style.recolor(RED, tool.caps());
+            assert_eq!(style.text.color, GREEN, "{tool:?}");
+            // The symbol's colour, picked for the text, ties the two together again.
+            style.recolor_text(RED);
+            style.recolor(WHITE, tool.caps());
+            assert_eq!(style.text.color == WHITE, follows, "{tool:?}");
         }
     }
 

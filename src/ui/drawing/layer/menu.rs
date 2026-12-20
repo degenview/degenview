@@ -1281,7 +1281,7 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
             Alpha::OnlyBlend,
         )
     {
-        next.text.color = picked.to_srgba_unmultiplied();
+        next.recolor_text(picked.to_srgba_unmultiplied());
     }
     if caps.has(Caps::BOX) && has_text {
         let labels: Vec<String> = FONT_SIZES.iter().map(|size| format!("{size:.0}")).collect();

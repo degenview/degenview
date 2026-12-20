@@ -67,13 +67,9 @@ impl DrawingProperties {
         let mut style = self.style();
         let before = style;
         page.section(ui, tr!("Font"), None);
-        color_card(
-            ui,
-            Icon::Palette,
-            tr!("Text color"),
-            None,
-            &mut style.text.color,
-        );
+        let mut color = style.text.color;
+        color_card(ui, Icon::Palette, tr!("Text color"), None, &mut color);
+        style.recolor_text(color);
         if let Some(size) = card::card(
             ui,
             Icon::TextFormat,

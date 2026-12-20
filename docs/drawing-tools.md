@@ -228,7 +228,9 @@ a theme switch.
   is placed.
 - **Arrow marks**: a fixed 20 × 26 px glyph whose tip sits 4 px from the anchor; never stretched
   by the price scale. Their text follows the mark's colour until it is given one of its own, as a
-  wave's labels do (`DrawingStyle::recolor`).
+  wave's labels do (`DrawingStyle::recolor`). The style remembers that it has one
+  (`TextStyle::own_color`), so the mark may take the same colour without taking the text along;
+  picking the mark's colour for the text ties them together again.
 - **Polygons**: filled with the **even-odd** rule, exactly, by horizontal bands split where edges
   cross. Concave and self-intersecting polylines fill and hit-test the same way; a pentagram has a
   hole.
