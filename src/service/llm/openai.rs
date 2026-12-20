@@ -29,7 +29,9 @@ pub(super) fn kept(
         ProviderKind::Gemini => &[TOOL_EXTRA],
         ProviderKind::Mistral => &[THINKING],
         ProviderKind::OpenRouter => &[REASONING_DETAILS],
-        ProviderKind::Compatible => &[REASONING_TEXT, REASONING_DETAILS, THINKING, TOOL_EXTRA],
+        ProviderKind::OpenCode | ProviderKind::Compatible => {
+            &[REASONING_TEXT, REASONING_DETAILS, THINKING, TOOL_EXTRA]
+        }
         ProviderKind::OpenAi | ProviderKind::Anthropic | ProviderKind::Groq | ProviderKind::Xai => {
             &[]
         }
@@ -61,6 +63,13 @@ fn thinks(request: &ChatRequest) -> bool {
             .all(|message| field(message, REASONING_TEXT).is_some())
 }
 
+/// Whether a turn's provider data is reasoning text and nothing else: no signature binds it to
+/// what was sent before it.
+pub(super) fn is_plain_reasoning(data: &Value) -> bool {
+    data.as_object()
+        .is_some_and(|fields| fields.keys().all(|name| name == REASONING_TEXT))
+}
+
 /// A field of the provider data a message carries.
 fn field<'a>(message: &'a ChatMessage, name: &str) -> Option<&'a Value> {
     message.provider.as_ref()?.data.get(name)
@@ -76,6 +85,18 @@ pub fn build(
     for message in &request.messages {
         push_message(&mut messages, message);
     }
+    // DeepSeek refuses a history with tools in which an assistant message lacks its reasoning
+    // (another model's turn, a history that kept only words). Behind OpenCode's gateway it is sent
+    // an empty one, as OpenCode's own client does.
+    if kind == ProviderKind::OpenCode && request.model.contains("deepseek") {
+        for message in messages.iter_mut().filter(|m| m["role"] == "assistant") {
+            if let Some(fields) = message.as_object_mut() {
+                fields
+                    .entry(REASONING_TEXT)
+                    .or_insert_with(|| Value::String(String::new()));
+            }
+        }
+    }
     let mut body = json!({
         "model": request.model,
         "messages": messages,
@@ -84,6 +105,11 @@ pub fn build(
     });
     if kind == ProviderKind::DeepSeek && !thinks(request) {
         body["thinking"] = json!({"type": "disabled"});
+    }
+    // MiniMax M3 puts its thinking into the reply's words, between `<think>` tags, unless asked to
+    // send it in fields of its own.
+    if kind == ProviderKind::OpenCode && request.model.starts_with("minimax") {
+        body["reasoning_split"] = json!(true);
     }
     if !request.tools.is_empty() {
         body["tools"] = request
@@ -925,6 +951,75 @@ mod tests {
             ])
         );
         assert!(sent["content"].is_null());
+    }
+
+    #[test]
+    fn deepseek_behind_opencode_gets_reasoning_on_every_assistant_turn() {
+        let sent = |kind, model: &str| -> Value {
+            let request = ChatRequest {
+                model: model.to_owned(),
+                tools: vec![lookup_tool()],
+                ..request()
+            };
+            let wire = build(kind, "https://example.com", None, &request);
+            let body: Value = serde_json::from_slice(&wire.body).unwrap();
+            body["messages"].clone()
+        };
+        // "yo" has no reasoning to give: a history that kept only words.
+        let messages = sent(ProviderKind::OpenCode, "deepseek-v4.1-flash");
+        assert_eq!(messages[2]["reasoning_content"], "");
+        assert!(messages[1].get("reasoning_content").is_none(), "{messages}");
+        for (kind, model) in [
+            (ProviderKind::OpenCode, "glm-5.3"),
+            (ProviderKind::Compatible, "deepseek-v4.1-flash"),
+        ] {
+            let messages = sent(kind, model);
+            assert!(messages[2].get("reasoning_content").is_none(), "{messages}");
+        }
+    }
+
+    #[test]
+    fn minimax_behind_opencode_is_asked_to_keep_its_thinking_out_of_the_reply() {
+        let split = |kind, model: &str| {
+            let request = ChatRequest {
+                model: model.to_owned(),
+                ..request()
+            };
+            let wire = build(kind, "https://example.com", None, &request);
+            let body: Value = serde_json::from_slice(&wire.body).unwrap();
+            body.get("reasoning_split").cloned()
+        };
+        assert_eq!(
+            split(ProviderKind::OpenCode, "minimax-m3"),
+            Some(json!(true))
+        );
+        // Nothing else is sent a field it may not know.
+        assert_eq!(split(ProviderKind::OpenCode, "glm-5.3"), None);
+        assert_eq!(split(ProviderKind::Compatible, "minimax-m3"), None);
+    }
+
+    #[test]
+    fn opencode_and_compatible_keep_all_four_provider_fields() {
+        let data = json!({
+            "reasoning_content": "r",
+            "reasoning_details": [{"type": "reasoning.text", "index": 0, "text": "d"}],
+            "thinking": [{"type": "thinking", "thinking": [{"type": "text", "text": "t"}]}],
+            "tool_extra": {"google": {"thought_signature": "SIG"}},
+            "unknown": "dropped",
+        });
+        let expected = json!({
+            "reasoning_content": "r",
+            "reasoning_details": [{"type": "reasoning.text", "index": 0, "text": "d"}],
+            "thinking": [{"type": "thinking", "thinking": [{"type": "text", "text": "t"}]}],
+            "tool_extra": {"google": {"thought_signature": "SIG"}},
+        });
+        for kind in [ProviderKind::OpenCode, ProviderKind::Compatible] {
+            assert_eq!(
+                kept(kind, &request(), Some(data.clone())),
+                Some(expected.clone()),
+                "{kind:?}"
+            );
+        }
     }
 
     #[test]

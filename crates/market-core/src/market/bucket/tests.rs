@@ -1947,3 +1947,15 @@ fn a_stocks_week_ends_at_the_close_of_its_last_trading_day() {
         at(2026, 1, 16, 21, 0)
     );
 }
+
+#[test]
+fn a_market_without_a_session_trades_to_the_end_of_its_bar() {
+    // 22:00 New York is past a stock's close, which a coin has none of.
+    let late = candle(at(2024, 8, 10, 2, 0), HOUR_MS, 1.0);
+    let hours = |grid| Calendar {
+        grid,
+        timeframe: Timeframe::HOUR_1,
+    };
+    assert_eq!(hours(Grid::Utc).traded_until(&late), late.close_time);
+    assert!(hours(Grid::UsEquities).traded_until(&late) < late.open_time);
+}

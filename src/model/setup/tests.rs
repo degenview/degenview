@@ -21,6 +21,7 @@ fn keys_are_stable() {
         "alpaca",
         "oanda",
         "tiingo",
+        "bitpanda",
         "coinmarketcap",
         "sec-edgar",
         "icloud-sync",
@@ -111,7 +112,7 @@ fn first_launch_opens_with_every_step() {
 
 #[test]
 fn first_launch_with_everything_set_up_opens_nothing() {
-    let done = set(&StepKey::ORDER[..6]);
+    let done = set(&StepKey::ORDER[..7]);
     // TradingView is an action and never done, so it alone still opens the assistant.
     let plan = on_launch(&Seen::default(), &all(), &done).unwrap();
     assert_eq!(plan.occasion(), Occasion::First);
@@ -126,7 +127,7 @@ fn everything_seen_opens_nothing() {
 
 #[test]
 fn one_new_step_opens_alone() {
-    let known = seen(&StepKey::ORDER[..6]);
+    let known = seen(&StepKey::ORDER[..7]);
     let plan = on_launch(&known, &all(), &StepSet::new()).unwrap();
     assert_eq!(plan.occasion(), Occasion::New);
     assert_eq!(plan.steps().collect::<Vec<_>>(), [TradingView]);
@@ -183,7 +184,7 @@ fn opened_lists_every_available_step_in_order() {
 #[test]
 fn advance_skips_done_steps() {
     let mut plan = opened(&all());
-    let done = set(&[Alpaca, Tiingo, CoinMarketCap]);
+    let done = set(&[Alpaca, Tiingo, Bitpanda, CoinMarketCap]);
     assert!(plan.advance(&done));
     assert_eq!(plan.page(), Page::Step(Oanda));
     assert!(plan.advance(&done));
@@ -256,9 +257,9 @@ fn position_counts_steps_only() {
     let mut plan = opened(&all());
     assert_eq!(plan.position(), None);
     plan.show(Tiingo);
-    assert_eq!(plan.position(), Some((3, 7)));
+    assert_eq!(plan.position(), Some((3, 8)));
     assert_eq!(plan.index_of(Tiingo), Some(2));
-    assert_eq!(plan.index_of(Sync), Some(5));
+    assert_eq!(plan.index_of(Sync), Some(6));
     while plan.advance(&StepSet::new()) {}
     assert_eq!(plan.page(), Page::Finish);
     assert_eq!(plan.position(), None);

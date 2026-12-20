@@ -249,21 +249,20 @@ pub fn show_popover(
     changed
 }
 
-/// What the pop-over shows for `shown` (year, month); returns the new moment when one is
-/// picked or the time is stepped.
-fn popover(
+/// A month's header with its chevrons, the weekday initials and its days, `selected` ones filled.
+/// `shown` is the (year, month) on view, which the chevrons and a pick move; returns the day
+/// clicked.
+fn month_view(
     ui: &mut Ui,
     month_key: Id,
-    shown: (i64, i64),
-    now: i64,
-    utc_offset_secs: i64,
-) -> Option<i64> {
+    shown: &mut (i64, i64),
+    selected: impl Fn(Day) -> bool,
+    today: Day,
+) -> Option<Day> {
     ui.set_width(POPOVER_WIDTH);
     ui.spacing_mut().item_spacing = Vec2::ZERO;
-    let (selected, hour, minute) = fields(now, utc_offset_secs);
-    let (today, ..) = fields(crate::clock::now_ms(), utc_offset_secs);
     let mut picked = None;
-    let (mut year, mut month) = shown;
+    let (mut year, mut month) = *shown;
 
     // Month header: the name, and chevrons to either side of it.
     let (header, _) = ui.allocate_exact_size(vec2(POPOVER_WIDTH, 26.0), Sense::hover());
@@ -341,7 +340,7 @@ fn popover(
                     Sense::click(),
                 )
                 .on_hover_cursor(CursorIcon::PointingHand);
-            let is_selected = day == selected;
+            let is_selected = selected(day);
             let is_today = day == today;
             let color = if is_selected {
                 theme::selected_plate()
@@ -386,12 +385,75 @@ fn popover(
                 Color32::PLACEHOLDER,
             );
             if response.clicked() {
-                picked = Some(instant(day, hour, minute, utc_offset_secs));
+                picked = Some(day);
                 year = day.year;
                 month = day.month;
             }
         }
     }
+    *shown = (year, month);
+    picked
+}
+
+/// The month pop-over under `anchor` for picking a week: the week from `monday` is filled, and
+/// "Today" goes back to `today`. Returns the day picked.
+pub fn show_week_popover(
+    ui: &mut Ui,
+    id: Id,
+    anchor: &egui::Response,
+    monday: Day,
+    today: Day,
+) -> Option<Day> {
+    let popup_id = popup_id(id);
+    let mut open = is_open(ui.ctx(), id);
+    if anchor.clicked() {
+        open = !open;
+    }
+    let month_key = popup_id.with("month");
+    if !open {
+        ui.data_mut(|data| data.remove::<(i64, i64)>(month_key));
+    }
+    let first = days_from_civil(monday.year, monday.month, monday.day);
+    let in_week =
+        |day: Day| (first..first + 7).contains(&days_from_civil(day.year, day.month, day.day));
+    let mut picked = None;
+    egui::Popup::from_response(anchor)
+        .id(popup_id)
+        .open_bool(&mut open)
+        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+        .frame(kit::menu_frame().inner_margin(egui::Margin::same(12)))
+        .gap(4.0)
+        .show(|ui| {
+            let mut shown = ui
+                .data_mut(|data| data.get_temp::<(i64, i64)>(month_key))
+                .unwrap_or((monday.year, monday.month));
+            picked = month_view(ui, month_key, &mut shown, in_week, today);
+            ui.add_space(8.0);
+            if kit::neutral_button(ui, tr!("Today"), false, true, false, POPOVER_WIDTH).clicked() {
+                picked = Some(today);
+                shown = (today.year, today.month);
+            }
+            ui.data_mut(|data| data.insert_temp(month_key, shown));
+        });
+    ui.data_mut(|data| data.insert_temp(open_key(id), open && picked.is_none()));
+    picked
+}
+
+/// What the pop-over shows for `shown` (year, month); returns the new moment when one is
+/// picked or the time is stepped.
+fn popover(
+    ui: &mut Ui,
+    month_key: Id,
+    shown: (i64, i64),
+    now: i64,
+    utc_offset_secs: i64,
+) -> Option<i64> {
+    let (selected, hour, minute) = fields(now, utc_offset_secs);
+    let (today, ..) = fields(crate::clock::now_ms(), utc_offset_secs);
+    let mut year_month = shown;
+    let mut picked = month_view(ui, month_key, &mut year_month, |day| day == selected, today)
+        .map(|day| instant(day, hour, minute, utc_offset_secs));
+    let (mut year, mut month) = year_month;
     ui.add_space(8.0);
     let (rule, _) = ui.allocate_exact_size(vec2(POPOVER_WIDTH, 1.0), Sense::hover());
     ui.painter().hline(
