@@ -160,6 +160,8 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
                 let scrolled = egui::ScrollArea::vertical()
                     .id_salt("doji-transcript")
                     .auto_shrink([false, false])
+                    // Only the room the pinned cards leave, however little, or it lies over them.
+                    .min_scrolled_height(0.0)
                     .stick_to_bottom(stick)
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());

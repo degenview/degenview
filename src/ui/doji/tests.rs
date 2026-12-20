@@ -378,6 +378,36 @@ fn a_full_message_in_the_least_window_leaves_the_setup_button_to_click() {
 }
 
 #[test]
+fn a_click_on_a_waiting_question_does_not_reach_the_chat_behind_it() {
+    let mut f = fixture();
+    f.host.set_placement(crate::model::doji::WindowPrefs {
+        open: true,
+        x: 0.0,
+        y: 0.0,
+        width: placement::MIN.x,
+        height: placement::MIN.y,
+        ..crate::model::doji::WindowPrefs::default()
+    });
+    f.host.attach_path(&temp_file("levels.csv", b"a\n"));
+    let waiting = [pending(1, true)];
+    let mut clicker = Clicker::new(SCREEN);
+    {
+        let mut body = |ui: &mut egui::Ui| {
+            show(ui.ctx(), &mut f.host, &mut f.state, area(), &waiting);
+        };
+        for _ in 0..4 {
+            clicker.frame(Vec::new(), &mut body);
+        }
+        // The question's title, where a suggestion of the empty chat would lie under it.
+        clicker.click_text(
+            "Allow \u{201c}Doji\u{201d} to delete a price alert?",
+            &mut body,
+        );
+    }
+    assert!(f.host.draft().is_empty(), "{:?}", f.host.draft());
+}
+
+#[test]
 fn the_header_drags_the_window_and_the_place_is_saved_on_release() {
     let mut f = fixture();
     let mut screen = Screen::new(SCREEN);
