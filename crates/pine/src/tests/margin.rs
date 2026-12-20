@@ -345,6 +345,43 @@ fn orders_filling_together_are_each_affordable_and_then_called() {
     }
 }
 
+/// TradingView sizes the call as a fill leaves the account short, and makes it after every order
+/// at that price: from what is then open, whichever way round.
+#[test]
+fn a_fill_that_leaves_the_account_short_is_called_even_if_a_later_one_covers_it() {
+    for (sells, left) in [
+        // Covers the shortfall: the call for 8000 stands.
+        (
+            "strategy.order(\"s\", strategy.short, qty=3000, limit=1)",
+            1000.0,
+        ),
+        // Still short: the call is sized again, for 4000.
+        (
+            "strategy.order(\"s\", strategy.short, qty=1000, limit=1)",
+            7000.0,
+        ),
+        // As a market order.
+        ("strategy.order(\"s\", strategy.short, qty=3000)", 1000.0),
+        // Turns the position round: the call takes from the other side.
+        (
+            "strategy.order(\"s\", strategy.short, qty=9000, limit=1)\n    \
+             strategy.order(\"t\", strategy.short, qty=9000, limit=1)",
+            0.0,
+        ),
+    ] {
+        let body = format!(
+            "if bar_index == 0\n    strategy.entry(\"a\", strategy.long, qty=6000)\n    \
+             strategy.entry(\"b\", strategy.long, qty=6000)\n    {sells}"
+        );
+        let session = run(
+            ", pyramiding=2",
+            &body,
+            &[[100.0; 4], [100.0; 4], [100.0; 4]],
+        );
+        assert_eq!(number(&session, "size"), left, "{sells}");
+    }
+}
+
 /// The limit is reached bars after the position it was not checked against.
 #[test]
 fn a_resting_order_is_not_checked_against_later_fills() {

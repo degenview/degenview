@@ -298,6 +298,9 @@ pub struct Broker {
     mark: f64,
     mintick: f64,
     next_sequence: usize,
+    /// The contracts a forced liquidation is to close: set by the last fill that left the account
+    /// short, made once every order filling at that price has filled.
+    called: Option<f64>,
     pub risk: RiskRules,
     halt: Halt,
     day: Option<Day>,
@@ -325,6 +328,7 @@ impl Broker {
             last_close: 0.0,
             mark: 0.0,
             mintick: 0.0,
+            called: None,
             next_sequence: 0,
             risk: RiskRules::default(),
             halt: Halt::Running,
@@ -844,6 +848,8 @@ impl Broker {
 
     /// Fills what the price reaches on its way from `start` to `end`, nearest first.
     fn fill_between(&mut self, mut start: f64, end: f64, context: &BarContext) {
+        // As at the open: what fills here fills together.
+        let one_price = start == end;
         for _ in 0..MAX_FILLS_PER_SEGMENT {
             let Some(trigger) = self.next_trigger(start, end, context.mintick) else {
                 return;
@@ -853,6 +859,9 @@ impl Broker {
             self.touch(start);
             self.apply(trigger, context);
             self.cull_exits();
+            if one_price {
+                self.note_shortfall(start);
+            }
         }
     }
 
@@ -899,6 +908,7 @@ impl Broker {
                 OrderKind::CloseAll => self.execute_close_all(order, price, context),
                 OrderKind::Exit => {}
             }
+            self.note_shortfall(price);
         }
         self.cull_exits();
     }
@@ -1073,29 +1083,47 @@ impl Broker {
             && !self.covers_margin(order.is_long, account, quantity, price)
     }
 
-    /// TradingView's forced liquidation: when the equity no longer covers the position's margin,
-    /// the broker closes four times what would cover the shortfall, oldest trades first.
-    fn margin_call(&mut self, price: f64, context: &BarContext) {
-        let Some(is_long) = self.open_trades.first().map(|trade| trade.is_long) else {
-            return;
-        };
+    /// The contracts a forced liquidation would close with the account as it is at `price`: four
+    /// times what would cover the shortfall. None while the equity covers the position's margin.
+    fn shortfall(&self, price: f64) -> Option<f64> {
+        let is_long = self.open_trades.first()?.is_long;
         let margin = self.margin(is_long);
         if margin <= 0.0 || price <= 0.0 {
-            return;
+            return None;
         }
-        let size = self.position_size().abs();
         let unit = price * self.point_value;
-        let required = size * unit * margin;
+        let required = self.position_size().abs() * unit * margin;
         let shortfall = required - self.equity(price);
         if shortfall <= required * 1e-9 {
-            return;
+            return None;
         }
         let cover = self.whole_steps(shortfall / margin / unit);
-        let quantity = match self.quantity_step {
+        Some(match self.quantity_step {
             // Less than one step short still costs a step.
             Some(step) if cover <= EPSILON => step,
             _ => cover * 4.0,
+        })
+    }
+
+    /// After a fill: the liquidation it leaves the account owing, which a later fill at the same
+    /// price does not take back.
+    fn note_shortfall(&mut self, price: f64) {
+        if let Some(quantity) = self.shortfall(price) {
+            self.called = Some(quantity);
+        }
+    }
+
+    /// TradingView's forced liquidation, oldest trades first: of what the account is short at
+    /// `price`, or of what a fill there left it owing, from whatever is then open.
+    fn margin_call(&mut self, price: f64, context: &BarContext) {
+        self.note_shortfall(price);
+        let Some(quantity) = self.called.take() else {
+            return;
         };
+        let Some(is_long) = self.open_trades.first().map(|trade| trade.is_long) else {
+            return;
+        };
+        let size = self.position_size().abs();
         let exit_price = self.slipped(price, !is_long, context.mintick);
         self.close(
             Closing::Oldest,
