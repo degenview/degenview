@@ -70,11 +70,12 @@ the session is the hash of the conversation's id, a Doji chat or a script's hist
 same from one message to the next). Each has its own Keychain account (`kind.key()`) and variable
 (`DEGENVIEW_<NAME>_KEY`), and its model is kept in `AiPrefs.other_models` by that key. The
 addresses were written from memory of each provider's docs, the model names checked against them in
-December 2026, and neither is **verified against live accounts**. Only the OpenCode Go model list
-was read live, on 2026-12-19: no chat has been sent to it with a real key. Its list also holds
-embedding and decision models, which are left out, and models whose own API is Anthropic's,
-Responses or Google's, which its docs say the chat completions address translates (**not
-verified**). OpenAI's suggested model is
+December 2026, and, OpenCode apart, neither is **verified against live accounts**. OpenCode Go was
+tried with a real key on 2026-12-20. Its list also holds embedding and decision models, which are
+left out, and models whose own API is Anthropic's, Responses or Google's, which the chat
+completions address translates: tool calls, reopened chats and changes of model worked for every
+model the workspace's privacy settings allowed. MiniMax models are sent `reasoning_split`, without
+which M3 puts its thinking into the reply. OpenAI's suggested model is
 `gpt-6.2-sol`; a model name can still be typed, and loading the list checks the key. The suggested
 model is never stored as a choice (`AiPrefs::set_model`), so a later suggestion replaces it; a saved
 `gpt-5`, shut down on 2026-12-11, is dropped on load. Only
@@ -120,7 +121,7 @@ its source (provider, address and model), and `HttpProvider` sends it to that so
   (one another model wrote, say), so thinking is switched off for such a request. Pine Studio's
   history keeps only words, so its later requests run without thinking.
 - A DeepSeek model behind OpenCode's gateway is instead sent an empty `reasoning_content` on every
-  assistant turn that has none, as OpenCode's own client does (**not verified** with a real key).
+  assistant turn that has none, as OpenCode's own client does.
 - Claude Sonnet 5.5 and later send their notes between tool calls as thinking, with no text unless
   the request asks for it (a beta), so the panel does not show them.
 

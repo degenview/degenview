@@ -106,6 +106,11 @@ pub fn build(
     if kind == ProviderKind::DeepSeek && !thinks(request) {
         body["thinking"] = json!({"type": "disabled"});
     }
+    // MiniMax M3 puts its thinking into the reply's words, between `<think>` tags, unless asked to
+    // send it in fields of its own.
+    if kind == ProviderKind::OpenCode && request.model.starts_with("minimax") {
+        body["reasoning_split"] = json!(true);
+    }
     if !request.tools.is_empty() {
         body["tools"] = request
             .tools
@@ -971,6 +976,26 @@ mod tests {
             let messages = sent(kind, model);
             assert!(messages[2].get("reasoning_content").is_none(), "{messages}");
         }
+    }
+
+    #[test]
+    fn minimax_behind_opencode_is_asked_to_keep_its_thinking_out_of_the_reply() {
+        let split = |kind, model: &str| {
+            let request = ChatRequest {
+                model: model.to_owned(),
+                ..request()
+            };
+            let wire = build(kind, "https://example.com", None, &request);
+            let body: Value = serde_json::from_slice(&wire.body).unwrap();
+            body.get("reasoning_split").cloned()
+        };
+        assert_eq!(
+            split(ProviderKind::OpenCode, "minimax-m3"),
+            Some(json!(true))
+        );
+        // Nothing else is sent a field it may not know.
+        assert_eq!(split(ProviderKind::OpenCode, "glm-5.3"), None);
+        assert_eq!(split(ProviderKind::Compatible, "minimax-m3"), None);
     }
 
     #[test]
