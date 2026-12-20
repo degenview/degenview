@@ -66,6 +66,10 @@ msgstr "Строка {line}: {message}"
 msgid "Price history"
 msgstr "История цен"
 
+#: src/model/pine/bundled/mod.rs
+msgid "SMA"
+msgstr "SMA"
+
 #: src/ui/alert/script_list.rs
 msgid "Script doesn't compile"
 msgstr "Скрипт не компилируется"
@@ -81,6 +85,10 @@ msgstr "Настройте Tiingo, чтобы искать на форексе"
 #: src/service/provider_message.rs
 msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
 msgstr "Настройте API-ключ Tiingo в Настройках перед использованием графиков Tiingo."
+
+#: src/model/pine/bundled/mod.rs
+msgid "Simple moving average, drawn on the price scale."
+msgstr "Простая скользящая средняя на ценовой шкале."
 
 #: src/ui/settings/tiingo.rs
 msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
@@ -101,6 +109,10 @@ msgstr "В истории столбцы называются иначе, чем
 #: src/host/settings/mod.rs
 msgid "The history was deleted, but its file could not be made smaller: {error}"
 msgstr "История удалена, но уменьшить её файл не удалось: {error}"
+
+#: src/model/pine/bundled/mod.rs
+msgid "The plain average of the last N values, each weighing the same. It smooths out noise to show the trend and turns later than an EMA. Set the length and source in its settings, and add more copies to compare lengths such as 50 and 200."
+msgstr "Обычное среднее последних N значений с равным весом каждого. Сглаживает шум, показывает тренд и разворачивается позже, чем EMA. Длину и источник задают в настройках; добавьте ещё копии, чтобы сравнить длины, например 50 и 200."
 
 #: src/service/provider_message.rs
 msgid "The price history saved on this computer could not be read or written: {error}"

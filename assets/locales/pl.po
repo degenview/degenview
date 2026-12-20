@@ -541,6 +541,14 @@ msgstr ""
 msgid "A key in a message is only for streams."
 msgstr "Klucz w komunikacie może być użyty tylko dla strumieni."
 
+#: src/model/pine/bundled/mod.rs
+msgid "SMA"
+msgstr "SMA"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Simple moving average, drawn on the price scale."
+msgstr "Prosta średnia ruchoma, rysowana na skali cen."
+
 #: src/ui/settings/data_sources/words.rs
 msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
 msgstr "Heartbeat wymaga wiadomości bez klucza i liczby całkowitej sekund od 1 do 3600."
@@ -3164,6 +3172,10 @@ msgstr "Nie może być ujemne"
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Can't trade this market here"
 msgstr "Nie można handlować tym rynkiem tutaj"
+
+#: src/model/pine/bundled/mod.rs
+msgid "The plain average of the last N values, each weighing the same. It smooths out noise to show the trend and turns later than an EMA. Set the length and source in its settings, and add more copies to compare lengths such as 50 and 200."
+msgstr "Zwykła średnia z ostatnich N wartości, każda o tej samej wadze. Wygładza szum, pokazuje trend i zawraca później niż EMA. Długość i źródło ustawisz w jej ustawieniach, a kolejne kopie pozwolą porównać długości takie jak 50 i 200."
 
 #: src/model/portfolio/mod.rs
 msgid "Vietnamese Dong"

@@ -17784,6 +17784,10 @@ msgstr ""
 msgid "SELL"
 msgstr ""
 
+#: src/model/pine/bundled/mod.rs
+msgid "SMA"
+msgstr ""
+
 #: src/ui/chart/object_tree/mod.rs
 msgid "SYMBOL"
 msgstr ""
@@ -19261,6 +19265,10 @@ msgstr ""
 
 #: src/model/drawings/tool.rs
 msgid "Signpost"
+msgstr ""
+
+#: src/model/pine/bundled/mod.rs
+msgid "Simple moving average, drawn on the price scale."
 msgstr ""
 
 #: src/ui/trade/connect_list.rs
@@ -21440,6 +21448,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/content.rs
 msgid "The picture is not available yet"
+msgstr ""
+
+#: src/model/pine/bundled/mod.rs
+msgid "The plain average of the last N values, each weighing the same. It smooths out noise to show the trend and turns later than an EMA. Set the length and source in its settings, and add more copies to compare lengths such as 50 and 200."
 msgstr ""
 
 #: src/ui/settings/network/mod.rs

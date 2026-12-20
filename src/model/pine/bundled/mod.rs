@@ -62,7 +62,7 @@ macro_rules! indicator {
 }
 
 /// Every bundled indicator: overlays first, then the ones with a pane of their own.
-pub static ALL: [BundledIndicator; 22] = [
+pub static ALL: [BundledIndicator; 23] = [
     indicator!(
         "ichimoku-cloud",
         tr_noop!("Ichimoku Cloud"),
@@ -117,6 +117,17 @@ pub static ALL: [BundledIndicator; 22] = [
             "The average price weighted by volume since the start of the day, with bands a multiple of the volume-weighted standard deviation away. Traders use it as the fair price of the session. It needs volume."
         ),
         ["volume weighted average price", "anchored vwap"]
+    ),
+    indicator!(
+        "sma",
+        tr_noop!("SMA"),
+        Trend,
+        true,
+        tr_noop!("Simple moving average, drawn on the price scale."),
+        tr_noop!(
+            "The plain average of the last N values, each weighing the same. It smooths out noise to show the trend and turns later than an EMA. Set the length and source in its settings, and add more copies to compare lengths such as 50 and 200."
+        ),
+        ["simple moving average", "moving average", "ma"]
     ),
     indicator!(
         "moving-average-ribbon",

@@ -60,6 +60,10 @@ msgstr "历史数据保存在这台电脑上"
 msgid "Price history"
 msgstr "价格历史"
 
+#: src/model/pine/bundled/mod.rs
+msgid "SMA"
+msgstr "SMA"
+
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Set up Tiingo to search forex"
 msgstr "配置 Tiingo 以搜索外汇"
@@ -67,6 +71,10 @@ msgstr "配置 Tiingo 以搜索外汇"
 #: src/service/provider_message.rs
 msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
 msgstr "使用 Tiingo 图表前，先在设置中配置 Tiingo API 密钥。"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Simple moving average, drawn on the price scale."
+msgstr "简单移动平均线，绘制在价格坐标上。"
 
 #: src/ui/settings/tiingo.rs
 msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
@@ -87,6 +95,10 @@ msgstr "历史数据的列名与消息不同：缺少 {column}。"
 #: src/host/settings/mod.rs
 msgid "The history was deleted, but its file could not be made smaller: {error}"
 msgstr "历史数据已删除，但无法缩小其文件：{error}"
+
+#: src/model/pine/bundled/mod.rs
+msgid "The plain average of the last N values, each weighing the same. It smooths out noise to show the trend and turns later than an EMA. Set the length and source in its settings, and add more copies to compare lengths such as 50 and 200."
+msgstr "最近 N 个数值的算术平均，每个权重相同。它过滤噪音、显示趋势，转向比 EMA 慢。长度和数据源可在设置中调整，也可以添加多个副本来比较不同长度，例如 50 和 200。"
 
 #: src/service/provider_message.rs
 msgid "The price history saved on this computer could not be read or written: {error}"

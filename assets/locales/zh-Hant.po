@@ -508,6 +508,14 @@ msgstr "百分比提醒需要最新的目前價格。"
 msgid "A key in a message is only for streams."
 msgstr "只有串流可以在訊息中放金鑰。"
 
+#: src/model/pine/bundled/mod.rs
+msgid "SMA"
+msgstr "SMA"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Simple moving average, drawn on the price scale."
+msgstr "簡單移動平均線，繪製在價格座標上。"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
 msgstr "心跳需要一則不含金鑰的訊息，以及 1 到 3600 的整數秒數。"
@@ -2998,6 +3006,10 @@ msgstr "無法在此交易該市場"
 #: src/model/portfolio/mod.rs
 msgid "Canadian Dollar"
 msgstr "加幣"
+
+#: src/model/pine/bundled/mod.rs
+msgid "The plain average of the last N values, each weighing the same. It smooths out noise to show the trend and turns later than an EMA. Set the length and source in its settings, and add more copies to compare lengths such as 50 and 200."
+msgstr "最近 N 個數值的算術平均，每個權重相同。它過濾雜訊、顯示趨勢，轉向比 EMA 慢。長度和資料來源可在設定中調整，也可以新增多個副本來比較不同長度，例如 50 和 200。"
 
 #: src/model/portfolio/mod.rs
 msgid "Vietnamese Dong"
