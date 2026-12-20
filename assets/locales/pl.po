@@ -1624,6 +1624,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr "Pozwolić „{client}” na zmianę listy obserwowanych?"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr "Zezwolić „{client}” na zmianę symbolu wykresu?"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr "Pozwolić „{client}” na zmianę typu wykresu?"
 
@@ -3493,6 +3497,10 @@ msgid ""
 msgstr ""
 "Zmień kolory składni, tła edytora, kolory wyboru i inne kolory, które maluje "
 "edytor"
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
+msgstr "Zmień symbol wykresu"
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
@@ -8024,10 +8032,6 @@ msgstr "Znajdź poprzedni"
 msgid "Find Usages"
 msgstr "Znajdź użycia"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Find a symbol to run this script on."
-msgstr "Znajdź symbol do uruchomienia tego skryptu."
-
 #: src/pine_studio/profiler/ui.rs
 msgid "Find what makes a script slow"
 msgstr "Znajdź, co spowalnia skrypt."
@@ -12322,10 +12326,6 @@ msgstr ""
 "Brak rynków pasujących do „{query}”. Wyszukano: {searched}. Spróbuj tematu, "
 "jak Bitcoin lub Fed."
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "No markets found"
-msgstr "Brak znalezionych rynków"
-
 #: src/pine_studio/debug/panel/mod.rs src/ui/chart/object_tree/mod.rs
 msgid "No matches"
 msgstr "Brak dopasowań"
@@ -13511,20 +13511,12 @@ msgid "OpenAI-compatible"
 msgstr "Kompatybilny z OpenAI"
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this Mac."
-msgstr ""
-"OpenRouter, Ollama, LM Studio i podobne. Użyj https:// lub http:// dla "
-"serwera na tym Macu."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio i podobne. Użyj https:// lub http:// dla tego Maca, adresu IP w sieci lokalnej albo nazwy .local."
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this computer."
-msgstr ""
-"OpenRouter, Ollama, LM Studio i podobne. Użyj https:// lub http:// dla "
-"serwera na tym komputerze."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio i podobne. Użyj https:// lub http:// dla tego komputera, adresu IP w sieci lokalnej albo nazwy .local."
 
 #: src/ui/settings/about.rs
 msgid "Open…"
@@ -16767,10 +16759,6 @@ msgstr "Szukaj ponownie"
 msgid "Search Failed"
 msgstr "Szukanie nie powiodło się"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search US stocks and ETFs, e.g. AAPL, Tesla"
-msgstr "Wyszukaj amerykańskie akcje i ETF-y, np. AAPL, Tesla"
-
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Search a US stock or ETF for its options"
 msgstr "Wyszukaj amerykańską akcję lub ETF, aby sprawdzić jej opcje"
@@ -16798,10 +16786,6 @@ msgstr "Wyszukaj aktywa, notatki lub źródło"
 #: src/ui/chart/type_menu.rs
 msgid "Search chart types"
 msgstr "Wyszukaj typy wykresów"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search coins and tokens, e.g. BTC, ETH, PEPE"
-msgstr "Wyszukaj kryptowaluty i tokeny, np. BTC, ETH, PEPE"
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Search colors"
@@ -21516,10 +21500,6 @@ msgstr "Spróbuj ponownie…"
 msgid "Try again"
 msgstr "Spróbuj ponownie"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Try another symbol or name."
-msgstr "Spróbuj inny symbol lub nazwę."
-
 #: src/pine_studio/drawer/intro.rs
 msgid "Tune a script without editing it"
 msgstr "Dostosuj skrypt bez jego edycji"
@@ -21985,12 +21965,12 @@ msgid "Use from other machines"
 msgstr "Użyj z innych maszyn"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
-msgstr "Użyj https://, lub http:// tylko dla serwera na tym Macu."
+msgid "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+msgstr "Użyj https:// lub http:// tylko dla tego Maca, adresu IP w sieci lokalnej albo nazwy .local."
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
-msgstr "Użyj https://, lub http:// tylko dla serwera na tym komputerze."
+msgid "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+msgstr "Użyj https:// lub http:// tylko dla tego komputera, adresu IP w sieci lokalnej albo nazwy .local."
 
 #: src/ui/settings/sync.rs
 msgid "Use iCloud's Data"
@@ -26415,10 +26395,6 @@ msgstr[2] "{name}: {count} sekcji"
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  nawigacja      ↵  otwórz      esc  zamknij"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "↑↓ Navigate    ↩ Select    esc Close"
-msgstr "↑↓ Nawiguj      esc Zamknij"
-
 #: src/pine_studio/ai/review_view.rs
 msgid "↑↓ move · space toggles"
 msgstr "↑↓ Przesuń · spacja przełącza"
@@ -27592,6 +27568,7 @@ msgid "{provider} did not accept the saved login."
 msgstr "{provider} nie zaakceptował zapisanego logowania."
 
 
+
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "Zaloguj się na kraken.com i otwórz ustawienia API swojego konta (Settings, potem API)."
@@ -28260,8 +28237,8 @@ msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr "Zmienia cenę, kierunek, walutę, częstotliwość lub notatkę alarmu."
 
 #: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
-msgstr "Zmiana interwału i typu wykresu"
+msgid "Change symbol, timeframe and chart type"
+msgstr "Zmiana symbolu, interwału i typu wykresu"
 
 #: src/model/mcp/mod.rs
 msgid "Close paper positions at the market, one or all of an account's."
@@ -28496,8 +28473,8 @@ msgid "Start, step, seek and stop a workspace's replay. While it runs every char
 msgstr "Uruchamia, przesuwa krokowo, przewija i zatrzymuje odtwarzanie obszaru roboczego. Gdy trwa, każdy wykres w obszarze roboczym pokazuje przeszłość, a narzędzia do świec ją odczytują."
 
 #: src/model/mcp/mod.rs
-msgid "Switch a workspace to another timeframe and a chart to another chart type."
-msgstr "Przełącza obszar roboczy na inny interwał, a wykres na inny typ wykresu."
+msgid "Switch a chart to another market or chart type, and a workspace to another timeframe."
+msgstr "Przełączanie wykresu na inny rynek lub typ wykresu, a obszaru roboczego na inny interwał."
 
 #: src/model/mcp/mod.rs
 msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
@@ -29542,32 +29519,17 @@ msgstr "Brak zdarzeń"
 msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
 msgstr "Dodaj klucz API Bitpanda Fusion, aby wyszukiwać rynki Bitpanda i wyświetlać ich wykresy."
 
-msgid "Bitpanda Fusion gives its prices only to a signed-in account. A key with the Read scope is enough."
-msgstr "Bitpanda Fusion podaje ceny tylko zalogowanym kontom. Wystarczy klucz z uprawnieniem Read."
-
 msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Rynki Bitpanda zapisuje się jako BAZA-KWOTOWANA, np. BTC-EUR"
 
-msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
-msgstr "Świece i ceny na listę obserwowanych dla rynków, na których handluje Bitpanda Fusion"
-
 msgid "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
 msgstr "Połącz klucz API Bitpanda Fusion, aby wyszukiwać rynki kryptowalut Bitpanda i wyświetlać ich wykresy."
-
-msgid "Crypto from Bitpanda Fusion"
-msgstr "Kryptowaluty z Bitpanda Fusion"
-
-msgid "Free with a Bitpanda account"
-msgstr "Bezpłatnie z kontem Bitpanda"
 
 msgid "On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key does not work."
 msgstr "Na karcie Fusion utwórz klucz z uprawnieniem Read. Klucz Bitpanda Public API nie działa."
 
 msgid "Open Bitpanda’s API keys page"
 msgstr "Otwórz stronę kluczy API Bitpanda"
-
-msgid "Search by ticker or coin name"
-msgstr "Wyszukiwanie po symbolu lub nazwie monety"
 
 msgid "Set up Bitpanda to search its markets"
 msgstr "Skonfiguruj Bitpanda, aby wyszukiwać jej rynki"

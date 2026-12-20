@@ -160,11 +160,11 @@ pub fn credential_saved_hint() -> &'static str {
 pub fn ai_server_url_hint() -> &'static str {
     if cfg!(target_os = "macos") {
         tr!(
-            "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this Mac."
+            "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
         )
     } else {
         tr!(
-            "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this computer."
+            "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
         )
     }
 }
@@ -172,9 +172,13 @@ pub fn ai_server_url_hint() -> &'static str {
 /// Why a plain HTTP address elsewhere is refused.
 pub fn ai_plain_http_refused() -> &'static str {
     if cfg!(target_os = "macos") {
-        tr!("Use https://, or http:// only for a server on this Mac.")
+        tr!(
+            "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+        )
     } else {
-        tr!("Use https://, or http:// only for a server on this computer.")
+        tr!(
+            "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+        )
     }
 }
 

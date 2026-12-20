@@ -156,6 +156,21 @@ pub struct DeleteDrawingsParams {
     pub drawing_ids: Vec<String>,
 }
 
+/// Refuses a provider that answers nothing until it is connected.
+pub(super) async fn require_login(source: DataSource) -> Result<(), CallToolResult> {
+    if source == DataSource::Alpaca && !alpaca_configured().await {
+        return Err(failure(&McpError::Unsupported(
+            "Alpaca needs a login: connect it in DegenView Settings > Alpaca".into(),
+        )));
+    }
+    if source == DataSource::Oanda && !oanda_configured().await {
+        return Err(failure(&McpError::Unsupported(
+            "Oanda needs API credentials: add them in DegenView Settings > Oanda".into(),
+        )));
+    }
+    Ok(())
+}
+
 #[tool_router(router = chart_router, vis = "pub(in crate::mcp)")]
 impl DegenViewMcp {
     #[tool(
@@ -310,16 +325,7 @@ impl DegenViewMcp {
         let workspace_id = parse_workspace_id(&params.workspace_id)?;
         let source = params.source.data_source();
         let instrument = validate_market(source, &params.symbol).map_err(invalid)?;
-        if source == DataSource::Alpaca && !alpaca_configured().await {
-            return Err(failure(&McpError::Unsupported(
-                "Alpaca needs a login: connect it in DegenView Settings > Alpaca".into(),
-            )));
-        }
-        if source == DataSource::Oanda && !oanda_configured().await {
-            return Err(failure(&McpError::Unsupported(
-                "Oanda needs API credentials: add them in DegenView Settings > Oanda".into(),
-            )));
-        }
+        require_login(source).await?;
         match self
             .bridge
             .call(

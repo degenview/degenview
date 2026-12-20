@@ -12,7 +12,7 @@ use super::PickMode;
 use super::lookup::Lookup;
 use crate::i18n::{tr, tr_c};
 use crate::service::discovery::coin_index::CoinIndex;
-use crate::service::discovery::names::{self, Listed};
+use crate::service::discovery::names::{self, Listed, Traditional};
 use crate::service::discovery::rank;
 use crate::service::discovery::trend::Fetch;
 use crate::service::work_queue::{self, Pending};
@@ -240,7 +240,7 @@ impl Scope {
             .into_iter()
             .filter(|tab| match mode {
                 PickMode::Compare => !matches!(tab, Self::Predictions | Self::Dashboards),
-                PickMode::Alert => {
+                PickMode::Script => {
                     !matches!(tab, Self::Predictions | Self::Dashboards | Self::Watchlists)
                 }
                 PickMode::Watchlist => *tab != Self::Watchlists,
@@ -338,17 +338,6 @@ pub fn synthetic_indices() -> Vec<SearchResult> {
                 index.code,
             )
         })
-        .collect()
-}
-
-/// The indices known here that a script can run on, the crypto market caps and Deriv's synthetic
-/// indices: those `query` names by code or name, all of them for an empty one.
-pub fn script_indices(query: &str) -> Vec<SearchResult> {
-    let query = query.trim().to_lowercase();
-    crypto_caps()
-        .into_iter()
-        .chain(synthetic_indices())
-        .filter(|hit| hit.symbol.to_lowercase().contains(&query))
         .collect()
 }
 
@@ -551,6 +540,8 @@ pub struct Backend {
     pub coin_names: fn() -> Arc<CoinIndex>,
     /// The names the exchanges that publish them list.
     pub listed_names: fn() -> Arc<Listed>,
+    /// The perpetuals that are not coins, so none is named as one.
+    pub traditional: fn() -> Arc<Traditional>,
     /// The candles the preview's chart draws.
     pub candles: Fetch,
     /// The options on a stock.
@@ -565,6 +556,7 @@ impl Backend {
         trending: service::trending,
         coin_names: names::load_coins,
         listed_names: service::listed_asset_names,
+        traditional: service::traditional_perpetuals,
         candles: service::glance_klines,
         chain: service::option_chain,
     };

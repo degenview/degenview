@@ -1411,6 +1411,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr "“{client}” को वॉचलिस्ट बदलने की अनुमति दें?"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr "क्या “{client}” को चार्ट का सिंबल बदलने दें?"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr "“{client}” को चार्ट प्रकार बदलने की अनुमति दें?"
 
@@ -3125,6 +3129,10 @@ msgstr "पिछले क्लोज़ से बदलाव"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Change syntax colors, editor backgrounds, selection colors and the other colors the editor paints."
 msgstr "सिंटैक्स के रंग, एडिटर का बैकग्राउंड, सिलेक्शन के रंग और एडिटर के बाकी रंग बदलें।"
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
+msgstr "चार्ट का सिंबल बदलें"
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
@@ -7220,10 +7228,6 @@ msgstr "पिछला खोजें"
 msgid "Find Usages"
 msgstr "उपयोग खोजें"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Find a symbol to run this script on."
-msgstr "यह स्क्रिप्ट चलाने के लिए कोई सिंबल खोजें।"
-
 #: src/pine_studio/profiler/ui.rs
 msgid "Find what makes a script slow"
 msgstr "जानें कि स्क्रिप्ट धीमी क्यों है"
@@ -11104,10 +11108,6 @@ msgstr "“{query}” से कोई मार्केट मेल नही
 msgid "No market matches “{query}”. Searched: {searched}. Try a topic like Bitcoin or the Fed."
 msgstr "“{query}” से कोई मार्केट मेल नहीं खाता। यहाँ खोजा गया: {searched}। Bitcoin या Fed जैसा कोई विषय आज़माएँ।"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "No markets found"
-msgstr "कोई मार्केट नहीं मिला"
-
 #: src/pine_studio/debug/panel/mod.rs src/pine_studio/library/picker.rs
 #: src/ui/chart/object_tree/mod.rs
 msgid "No matches"
@@ -12132,12 +12132,12 @@ msgid "OpenAI-compatible"
 msgstr "OpenAI-संगत"
 
 #: src/platform.rs
-msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this Mac."
-msgstr "OpenRouter, Ollama, LM Studio और ऐसे अन्य। https:// इस्तेमाल करें, या इस Mac पर चल रहे सर्वर के लिए http://।"
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio और ऐसे अन्य। https:// इस्तेमाल करें, या इस Mac, लोकल नेटवर्क के IP पते या .local नाम के लिए http://।"
 
 #: src/platform.rs
-msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this computer."
-msgstr "OpenRouter, Ollama, LM Studio और ऐसे अन्य। https:// इस्तेमाल करें, या इस कंप्यूटर पर चल रहे सर्वर के लिए http://।"
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio और ऐसे अन्य। https:// इस्तेमाल करें, या इस कंप्यूटर, लोकल नेटवर्क के IP पते या .local नाम के लिए http://।"
 
 #: src/ui/settings/about.rs
 msgid "Open…"
@@ -15227,10 +15227,6 @@ msgstr "फिर खोजें"
 msgid "Search Failed"
 msgstr "खोज विफल"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search US stocks and ETFs, e.g. AAPL, Tesla"
-msgstr "अमेरिकी स्टॉक और ETF खोजें, जैसे AAPL, Tesla"
-
 #: src/ui/workspace/empty_state/mod.rs
 msgid "Search a market, or pick up where you left off."
 msgstr "कोई मार्केट खोजें, या वहीं से शुरू करें जहाँ छोड़ा था।"
@@ -15254,10 +15250,6 @@ msgstr "एसेट, नोट या स्रोत खोजें"
 #: src/ui/chart/type_menu.rs
 msgid "Search chart types"
 msgstr "चार्ट प्रकार खोजें"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search coins and tokens, e.g. BTC, ETH, PEPE"
-msgstr "कॉइन और टोकन खोजें, जैसे BTC, ETH, PEPE"
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Search colors"
@@ -19406,10 +19398,6 @@ msgstr "फिर कोशिश करें…"
 msgid "Try again"
 msgstr "फिर कोशिश करें"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Try another symbol or name."
-msgstr "कोई दूसरा सिंबल या नाम आज़माएँ।"
-
 #: src/pine_studio/drawer/intro.rs
 msgid "Tune a script without editing it"
 msgstr "संपादन किए बिना स्क्रिप्ट ट्यून करें"
@@ -19874,12 +19862,12 @@ msgid "Use from other machines"
 msgstr "दूसरी मशीनों से उपयोग"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
-msgstr "https:// इस्तेमाल करें, या http:// सिर्फ़ इस Mac पर चल रहे सर्वर के लिए।"
+msgid "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+msgstr "https:// इस्तेमाल करें, या http:// सिर्फ़ इस Mac, लोकल नेटवर्क के IP पते या .local नाम के लिए।"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
-msgstr "https:// इस्तेमाल करें, या http:// सिर्फ़ इस कंप्यूटर पर चल रहे सर्वर के लिए।"
+msgid "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+msgstr "https:// इस्तेमाल करें, या http:// सिर्फ़ इस कंप्यूटर, लोकल नेटवर्क के IP पते या .local नाम के लिए।"
 
 #: src/ui/settings/sync.rs
 msgid "Use iCloud's Data"
@@ -23690,10 +23678,6 @@ msgstr[1] "“{name}”: {count} सेक्शन"
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  नेविगेट करें      ↵  खोलें      esc  बंद करें"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "↑↓ Navigate    ↩ Select    esc Close"
-msgstr "↑↓ नेविगेट करें    ↩ चुनें    esc बंद करें"
-
 #: src/pine_studio/ai/review_view.rs
 msgid "↑↓ move · space toggles"
 msgstr "↑↓ आगे-पीछे · Space टॉगल"
@@ -25093,6 +25077,7 @@ msgid "{provider} did not accept the saved login."
 msgstr "{provider} ने सहेजा गया लॉगिन स्वीकार नहीं किया।"
 
 
+
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "kraken.com में साइन इन करें और अपने खाते की API सेटिंग खोलें (Settings, फिर API)।"
@@ -25758,8 +25743,8 @@ msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr "अलर्ट की कीमत, दिशा, मुद्रा, आवृत्ति या नोट बदलें।"
 
 #: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
-msgstr "टाइमफ़्रेम और चार्ट प्रकार बदलें"
+msgid "Change symbol, timeframe and chart type"
+msgstr "सिंबल, टाइमफ़्रेम और चार्ट का प्रकार बदलें"
 
 #: src/model/mcp/mod.rs
 msgid "Close paper positions at the market, one or all of an account's."
@@ -25994,8 +25979,8 @@ msgid "Start, step, seek and stop a workspace's replay. While it runs every char
 msgstr "वर्कस्पेस का रीप्ले शुरू करें, एक-एक कदम बढ़ाएँ, किसी बिंदु पर ले जाएँ और रोकें। चलते समय वर्कस्पेस का हर चार्ट अतीत दिखाता है, और कैंडल टूल वही पढ़ते हैं।"
 
 #: src/model/mcp/mod.rs
-msgid "Switch a workspace to another timeframe and a chart to another chart type."
-msgstr "वर्कस्पेस को दूसरे टाइमफ़्रेम पर और चार्ट को दूसरे चार्ट प्रकार पर ले जाएँ।"
+msgid "Switch a chart to another market or chart type, and a workspace to another timeframe."
+msgstr "चार्ट को दूसरे मार्केट या चार्ट प्रकार पर, और वर्कस्पेस को दूसरे टाइमफ़्रेम पर ले जाएँ।"
 
 #: src/model/mcp/mod.rs
 msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
@@ -27037,32 +27022,17 @@ msgstr "कोई इवेंट नहीं"
 msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
 msgstr "Bitpanda के मार्केट खोजने और चार्ट करने के लिए Bitpanda Fusion की API कुंजी जोड़ें।"
 
-msgid "Bitpanda Fusion gives its prices only to a signed-in account. A key with the Read scope is enough."
-msgstr "Bitpanda Fusion अपने भाव सिर्फ़ साइन-इन किए हुए खाते को देता है। Read स्कोप वाली कुंजी काफ़ी है।"
-
 msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Bitpanda के मार्केट BASE-QUOTE के रूप में लिखे जाते हैं, जैसे BTC-EUR"
 
-msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
-msgstr "Bitpanda Fusion पर ट्रेड होने वाले मार्केट की कैंडल और वॉचलिस्ट भाव"
-
 msgid "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
 msgstr "Bitpanda पर ट्रेड होने वाले क्रिप्टो मार्केट खोजने और चार्ट करने के लिए Bitpanda Fusion की API कुंजी जोड़ें।"
-
-msgid "Crypto from Bitpanda Fusion"
-msgstr "Bitpanda Fusion से क्रिप्टो"
-
-msgid "Free with a Bitpanda account"
-msgstr "Bitpanda खाते के साथ मुफ़्त"
 
 msgid "On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key does not work."
 msgstr "Fusion टैब पर Read स्कोप वाली कुंजी बनाएँ। Bitpanda Public API की कुंजी काम नहीं करती।"
 
 msgid "Open Bitpanda’s API keys page"
 msgstr "Bitpanda का API कुंजी पेज खोलें"
-
-msgid "Search by ticker or coin name"
-msgstr "टिकर या कॉइन के नाम से खोज"
 
 msgid "Set up Bitpanda to search its markets"
 msgstr "Bitpanda के मार्केट खोजने के लिए इसे सेट अप करें"

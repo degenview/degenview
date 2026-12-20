@@ -237,6 +237,15 @@ fn declaration_keywords_and_control_flow_are_apart() {
 }
 
 #[test]
+fn once_is_a_keyword_only_where_it_is_not_the_scripts_name() {
+    let f = found("once close > open\n    x = 1\nonce\n    x = 2\n");
+    assert!(has(&f, "once", SyntaxRole::ControlKeyword), "{f:?}");
+    let f = found("once = 1\ny = once\n");
+    assert!(!has(&f, "once", SyntaxRole::ControlKeyword), "{f:?}");
+    assert!(has(&f, "once", SyntaxRole::UserVariable), "{f:?}");
+}
+
+#[test]
 fn punctuation_has_a_role() {
     let f = found("x = array.from(1, 2)\ny = x.get(0)\nz = x[0]\n");
     assert!(has(&f, "(", SyntaxRole::Punctuation), "{f:?}");

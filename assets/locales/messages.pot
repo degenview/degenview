@@ -1723,6 +1723,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr ""
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr ""
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr ""
 
@@ -2968,12 +2972,6 @@ msgstr ""
 msgid "Bitcoin price"
 msgstr ""
 
-#: src/ui/setup/words.rs
-msgid ""
-"Bitpanda Fusion gives its prices only to a signed-in account. A key with the "
-"Read scope is enough."
-msgstr ""
-
 #: src/model/watchlist/text.rs
 msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
 msgstr ""
@@ -3632,10 +3630,6 @@ msgstr ""
 msgid "Candles"
 msgstr ""
 
-#: src/ui/setup/words.rs
-msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
-msgstr ""
-
 #: src/ui/settings/data_sources/dxfeed.rs
 msgid ""
 "Candles from dxFeed's market data. Each symbol becomes a series called "
@@ -3796,10 +3790,18 @@ msgstr ""
 msgid "Change since the previous close"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Change symbol, timeframe and chart type"
+msgstr ""
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid ""
 "Change syntax colors, editor backgrounds, selection colors and the other "
 "colors the editor paints."
+msgstr ""
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
 msgstr ""
 
 #: src/model/mcp/operation.rs
@@ -3812,10 +3814,6 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Change the timeframe"
-msgstr ""
-
-#: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
 msgstr ""
 
 #: src/ui/portfolio/transaction_editor.rs
@@ -4421,7 +4419,6 @@ msgstr ""
 msgid "Clear saved conversations"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/kit/field.rs
 #: src/ui/kit/search_box.rs
 #: src/ui/pine/logs_view/mod.rs
@@ -6097,7 +6094,6 @@ msgstr ""
 msgid "Crown"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/search.rs
 #: src/ui/portfolio/asset_picker.rs
 msgid "Crypto"
@@ -6109,10 +6105,6 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Crypto exchanges"
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid "Crypto from Bitpanda Fusion"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
@@ -8869,10 +8861,6 @@ msgstr ""
 msgid "Find Usages"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Find a symbol to run this script on."
-msgstr ""
-
 #: src/pine_studio/profiler/ui.rs
 msgid "Find what makes a script slow"
 msgstr ""
@@ -9191,10 +9179,6 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid "Free practice account"
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid "Free with a Bitpanda account"
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -10485,7 +10469,6 @@ msgstr ""
 msgid "Indicators: this chart takes none"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Indices"
 msgstr ""
@@ -13315,10 +13298,6 @@ msgid ""
 "Bitcoin or the Fed."
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "No markets found"
-msgstr ""
-
 #: src/pine_studio/debug/panel/mod.rs
 #: src/ui/chart/object_tree/mod.rs
 msgid "No matches"
@@ -13730,6 +13709,7 @@ msgid "Not read yet"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
+#: src/ui/settings/brokers.rs
 msgid "Not reported"
 msgstr ""
 
@@ -14571,14 +14551,14 @@ msgstr ""
 
 #: src/platform.rs
 msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this Mac."
+"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this "
+"Mac, a local network IP address or a .local name."
 msgstr ""
 
 #: src/platform.rs
 msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this computer."
+"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this "
+"computer, a local network IP address or a .local name."
 msgstr ""
 
 #: src/ui/settings/about.rs
@@ -14650,15 +14630,11 @@ msgid "Order not changed"
 msgstr ""
 
 #: src/model/broker/ticket.rs
-msgid "Order partly filled"
-msgstr ""
-
-#: src/model/broker/ticket.rs
 msgid "Order not placed"
 msgstr ""
 
 #: src/model/broker/ticket.rs
-msgid "{what}. The broker has no record of it, so nothing was placed."
+msgid "Order partly filled"
 msgstr ""
 
 #: src/model/broker/ticket.rs
@@ -16516,7 +16492,6 @@ msgstr ""
 msgid "Receiving"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/picker_kit/widgets.rs
 #: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/kit/color_picker/mod.rs
@@ -18165,10 +18140,6 @@ msgstr ""
 msgid "Search Failed"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search US stocks and ETFs, e.g. AAPL, Tesla"
-msgstr ""
-
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Search a US stock or ETF for its options"
 msgstr ""
@@ -18194,16 +18165,8 @@ msgstr ""
 msgid "Search asset, notes, or source"
 msgstr ""
 
-#: src/ui/setup/words.rs
-msgid "Search by ticker or coin name"
-msgstr ""
-
 #: src/ui/chart/type_menu.rs
 msgid "Search chart types"
-msgstr ""
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search coins and tokens, e.g. BTC, ETH, PEPE"
 msgstr ""
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
@@ -18230,7 +18193,6 @@ msgstr ""
 msgid "Search logs"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/workspace/empty_state/mod.rs
 msgid "Search markets"
@@ -18265,7 +18227,6 @@ msgstr ""
 msgid "Search symbol ({shortcut})"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Search symbol…"
 msgstr ""
@@ -19811,7 +19772,6 @@ msgstr ""
 msgid "Stock dividend"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/search.rs
 #: src/ui/portfolio/asset_picker.rs
 msgid "Stocks"
@@ -20076,13 +20036,14 @@ msgstr ""
 msgid "Swiss Franc"
 msgstr ""
 
-#: src/ui/chart/settings/scripts/mod.rs
-msgid "Switch a script on to run it on this chart."
-msgstr ""
-
 #: src/model/mcp/mod.rs
 msgid ""
-"Switch a workspace to another timeframe and a chart to another chart type."
+"Switch a chart to another market or chart type, and a workspace to another "
+"timeframe."
+msgstr ""
+
+#: src/ui/chart/settings/scripts/mod.rs
+msgid "Switch a script on to run it on this chart."
 msgstr ""
 
 #: src/ui/paper/header.rs
@@ -23073,10 +23034,6 @@ msgstr ""
 msgid "Try again"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Try another symbol or name."
-msgstr ""
-
 #: src/pine_studio/drawer/intro.rs
 msgid "Tune a script without editing it"
 msgstr ""
@@ -23627,11 +23584,15 @@ msgid "Use from other machines"
 msgstr ""
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
+msgid ""
+"Use https://, or http:// only for this Mac, a local network IP address or a "
+".local name."
 msgstr ""
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
+msgid ""
+"Use https://, or http:// only for this computer, a local network IP address or"
+" a .local name."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -24819,7 +24780,6 @@ msgstr ""
 msgid "Your contact address"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Your data"
@@ -25562,8 +25522,6 @@ msgid "{allowed} of {total}"
 msgstr ""
 
 #: src/model/broker/ticket.rs
-#: src/ui/broker/panel.rs
-#: src/ui/trade/tables.rs
 msgid "{amount} (spend)"
 msgstr ""
 
@@ -27809,6 +27767,10 @@ msgid "{what}, on"
 msgstr ""
 
 #: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr ""
+
+#: src/model/broker/ticket.rs
 msgid "{what}. {reason}"
 msgstr ""
 
@@ -27916,10 +27878,6 @@ msgstr[1] ""
 
 #: src/pine_studio/editor/navigation.rs
 msgid "↑↓  navigate      ↵  open      esc  close"
-msgstr ""
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "↑↓ Navigate    ↩ Select    esc Close"
 msgstr ""
 
 #: src/pine_studio/ai/review_view.rs

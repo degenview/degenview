@@ -163,12 +163,15 @@ impl Stream {
         });
     }
 
-    /// Whether every thread started still runs. One that ended (the lease lapsed, or it gave up)
-    /// leaves the stream short of an exchange, so it counts as ended and a new stream is needed:
-    /// never one that serves some of the feeds it was made for.
+    /// Whether every thread started still runs and none was told to stop. One that ended (it gave
+    /// up) leaves the stream short of an exchange, and one told to stop (the lease lapsed) serves
+    /// nothing more however long closing its socket takes: either way a new stream is needed, never
+    /// one that serves some of the feeds it was made for.
     pub fn is_running(&self) -> bool {
         let started = self.worker.started.load(Ordering::Acquire);
-        started > 0 && self.worker.running.load(Ordering::Acquire) == started
+        !self.worker.shutdown.load(Ordering::Acquire)
+            && started > 0
+            && self.worker.running.load(Ordering::Acquire) == started
     }
 }
 
@@ -311,9 +314,16 @@ mod tests {
         let lease = Lease::default();
         lease.renew(Duration::from_millis(100));
         let stream = stream(&lease, Notify::new(|| {}));
+        // A thread that takes its time to end, as one closing its socket does.
+        let (release, wait) = std::sync::mpsc::channel::<()>();
+        stream.spawn(move |_| {
+            let _ = wait.recv();
+        });
         crate::service::work_queue::wait_until("the watchdog never fired", || {
             stream.worker.shutdown.load(Ordering::Acquire)
         });
+        assert!(!stream.is_running(), "told to stop, it serves nothing more");
+        drop(release);
     }
 
     #[test]

@@ -31,6 +31,7 @@ use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use super::venue::streams::{CandleStream, QuoteStream};
+use crate::venue::search::TraditionalListings;
 use crate::venue::socket::Keepalive;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::{DataSource, Listing};
@@ -55,7 +56,7 @@ impl Bybit {
             spot_catalog: Catalog::new(Listing::spot(DataSource::Bybit), "catalog_bybit", context),
             perpetual_catalog: Catalog::new(
                 Listing::BYBIT_PERPETUAL,
-                "catalog_bybit_linear",
+                "catalog_bybit_perpetual_listings",
                 context,
             ),
         }
@@ -87,6 +88,10 @@ static INFO: VenueInfo = VenueInfo {
 impl Venue for Bybit {
     fn info(&self) -> &'static VenueInfo {
         &INFO
+    }
+
+    fn traditional(&self) -> Option<&dyn TraditionalListings> {
+        Some(self)
     }
 
     fn candles(&self) -> Candles<'_> {

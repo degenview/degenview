@@ -1710,6 +1710,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr "Разрешить «{client}» изменить список наблюдения?"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr "Разрешить «{client}» изменить символ графика?"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr "Разрешить «{client}» изменить тип графика?"
 
@@ -3408,6 +3412,10 @@ msgid ""
 msgstr ""
 "Измените цвета синтаксиса, фона редактора, выделения и другие цвета "
 "оформления редактора."
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
+msgstr "Изменить символ графика"
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
@@ -7326,10 +7334,6 @@ msgstr "Найти ранее"
 msgid "Find Usages"
 msgstr "Найти использования"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Find a symbol to run this script on."
-msgstr "Найдите символ для запуска этого скрипта."
-
 #: src/pine_studio/profiler/ui.rs
 msgid "Find what makes a script slow"
 msgstr "Найти, что замедляет скрипт"
@@ -11073,10 +11077,6 @@ msgstr ""
 "Нет рынков по запросу «{query}». Поиск выполнен в: {searched}. Попробуйте "
 "тему, например Bitcoin или Fed."
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "No markets found"
-msgstr "Рынки не найдены"
-
 #: src/pine_studio/debug/panel/mod.rs src/pine_studio/library/picker.rs
 #: src/ui/chart/object_tree/mod.rs
 msgid "No matches"
@@ -12133,18 +12133,12 @@ msgid "OpenAI-compatible"
 msgstr "Совместимый с OpenAI"
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this Mac."
-msgstr ""
-"OpenRouter, Ollama, LM Studio и аналоги. Используйте https:// или http:// "
-"для сервера на этом Mac."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio и подобные. Используйте https:// или http:// для этого Mac, IP-адреса в локальной сети или имени .local."
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this computer."
-msgstr "OpenRouter, Ollama, LM Studio и подобные. Используйте https:// или http:// для сервера на этом компьютере."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio и подобные. Используйте https:// или http:// для этого компьютера, IP-адреса в локальной сети или имени .local."
 
 #: src/model/editor_theme/roles.rs
 msgid "Operators"
@@ -15075,10 +15069,6 @@ msgstr "Поиск"
 msgid "Search Failed"
 msgstr "Ошибка поиска"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search US stocks and ETFs, e.g. AAPL, Tesla"
-msgstr "Поиск акций США и ETF, напр. AAPL, Tesla"
-
 #: src/ui/workspace/empty_state/mod.rs
 msgid "Search a market, or pick up where you left off."
 msgstr "Найдите рынок или продолжите с того места, где остановились."
@@ -15102,10 +15092,6 @@ msgstr "Поиск актива, заметок или биржи…"
 #: src/ui/chart/type_menu.rs
 msgid "Search chart types"
 msgstr "Поиск типов графиков"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search coins and tokens, e.g. BTC, ETH, PEPE"
-msgstr "Поиск монет и токенов, напр. BTC, ETH, PEPE"
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Search colors"
@@ -19185,10 +19171,6 @@ msgstr "Повторить…"
 msgid "Try again"
 msgstr "Повторить"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Try another symbol or name."
-msgstr "Попробуйте другой символ или название."
-
 #: src/pine_studio/drawer/intro.rs
 msgid "Tune a script without editing it"
 msgstr "Настройка скрипта без его редактирования"
@@ -19645,12 +19627,12 @@ msgid "Use from other machines"
 msgstr "Использовать с других устройств"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
-msgstr "Используйте https://, а http:// только для сервера на этом Mac."
+msgid "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+msgstr "Используйте https://, а http:// только для этого Mac, IP-адреса в локальной сети или имени .local."
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
-msgstr "Используйте https://, а http:// только для сервера на этом компьютере."
+msgid "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+msgstr "Используйте https://, а http:// только для этого компьютера, IP-адреса в локальной сети или имени .local."
 
 #: src/ui/settings/sync.rs
 msgid "Use iCloud's Data"
@@ -23441,10 +23423,6 @@ msgstr[2] "«{name}»: {count} разделов"
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  навигация      ↵  открыть      esc  закрыть"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "↑↓ Navigate    ↩ Select    esc Close"
-msgstr "↑↓ Навигация    ↩ Выбрать    esc Закрыть"
-
 #: src/pine_studio/ai/review_view.rs
 msgid "↑↓ move · space toggles"
 msgstr "↑↓ перемещение · пробел переключает"
@@ -26699,6 +26677,7 @@ msgid "{provider} did not accept the saved login."
 msgstr "{provider} не принял сохранённый вход."
 
 
+
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "Войдите на kraken.com и откройте настройки API вашего аккаунта (Settings, затем API)."
@@ -27075,6 +27054,7 @@ msgid "Pick where the data comes from."
 msgstr "Выберите, откуда берутся данные."
 
 
+
 #: src/model/mcp/mod.rs
 msgid "A broadcast address cannot be listened on"
 msgstr "Широковещательный адрес нельзя прослушивать"
@@ -27367,8 +27347,8 @@ msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr "Изменение цены, направления, валюты, частоты или заметки оповещения."
 
 #: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
-msgstr "Изменять таймфрейм и тип графика"
+msgid "Change symbol, timeframe and chart type"
+msgstr "Изменение символа, таймфрейма и типа графика"
 
 #: src/model/mcp/mod.rs
 msgid "Close paper positions at the market, one or all of an account's."
@@ -27603,8 +27583,8 @@ msgid "Start, step, seek and stop a workspace's replay. While it runs every char
 msgstr "Запуск, пошаговое воспроизведение, перемотка и остановка воспроизведения рабочего пространства. Пока оно идёт, все графики рабочего пространства показывают прошлое, и инструменты чтения свечей читают его."
 
 #: src/model/mcp/mod.rs
-msgid "Switch a workspace to another timeframe and a chart to another chart type."
-msgstr "Переключение рабочего пространства на другой таймфрейм, а графика на другой тип."
+msgid "Switch a chart to another market or chart type, and a workspace to another timeframe."
+msgstr "Переключать график на другой рынок или тип графика, а рабочую область — на другой таймфрейм."
 
 #: src/model/mcp/mod.rs
 msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
@@ -27617,6 +27597,7 @@ msgstr "Делать снимки графиков"
 #: src/model/mcp/mod.rs
 msgid "Turn built-in indicators on a chart and set their period."
 msgstr "Включение встроенных индикаторов на графике и настройка их периода."
+
 
 
 #: src/ui/settings/broker_words.rs
@@ -28650,32 +28631,17 @@ msgstr "Нет событий"
 msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
 msgstr "Добавьте API-ключ Bitpanda Fusion, чтобы искать рынки Bitpanda и строить по ним графики."
 
-msgid "Bitpanda Fusion gives its prices only to a signed-in account. A key with the Read scope is enough."
-msgstr "Bitpanda Fusion отдаёт цены только авторизованному аккаунту. Достаточно ключа с правом Read."
-
 msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Рынки Bitpanda записываются как БАЗА-КОТИРОВКА, например BTC-EUR"
 
-msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
-msgstr "Свечи и цены для списка наблюдения по рынкам, которыми торгует Bitpanda Fusion"
-
 msgid "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
 msgstr "Подключите API-ключ Bitpanda Fusion, чтобы искать криптовалютные рынки Bitpanda и строить по ним графики."
-
-msgid "Crypto from Bitpanda Fusion"
-msgstr "Криптовалюты с Bitpanda Fusion"
-
-msgid "Free with a Bitpanda account"
-msgstr "Бесплатно с аккаунтом Bitpanda"
 
 msgid "On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key does not work."
 msgstr "На вкладке Fusion создайте ключ с правом Read. Ключ Bitpanda Public API не подходит."
 
 msgid "Open Bitpanda’s API keys page"
 msgstr "Открыть страницу API-ключей Bitpanda"
-
-msgid "Search by ticker or coin name"
-msgstr "Поиск по тикеру или названию монеты"
 
 msgid "Set up Bitpanda to search its markets"
 msgstr "Настройте Bitpanda, чтобы искать на её рынках"

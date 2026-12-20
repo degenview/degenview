@@ -499,7 +499,11 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   are calculated over the regular stock session (probed 2026-12-04), so they sit on
   `Grid::UsEquities`. Others Yahoo lists have other hours (`^VIX9D` to 16:15, `^VXN` daily only,
   `^TNX` 08:20-15:00, `DX-Y.NYB` nearly round the clock) and need hours of their own; a `^` symbol
-  outside the list is unknown. Search is the list
+  outside the list is unknown. **Days reach back before 1970** (`^GSPC` from 1927-12-30): an older page is
+  asked "from 0", which Yahoo reads as the start of its history (`EARLIEST_MS`, 1900, `period1` is negative
+  seconds), and `candles::normalize` keeps every open time, 0 included (January 1970's month, quarter
+  and year open there). Measured 2026-12-16: `^GSPC` days from 1927-12-30 (10,496 before 1970, weekdays
+  only: `live_yahoo_serves_an_index_before_1970`). Search is the list
   itself, with the tickers people type (`SPX`, `DJI`, `US100`): Yahoo's own search does not answer
   `SPX` with `^GSPC`, and the list answers even when Yahoo's search is refused. Volume depends on
   the bar length (`index::IndexVolume`, measured 2026-12-04): `^GSPC`, `^IXIC` and `^DJI` have it
@@ -969,7 +973,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   answered from memory however old the fetch. Candles opening at or after the chart's end are never
   given.
 - `service::fetch_candles` (and `fetch_klines`, the newest candles of a market held as text) runs every provider through `service::normalize` (ascending, one candle per
-  open time, finite prices, range holds open and close). GeckoTerminal lists only traded intervals;
+  open time, those before 1970 included; finite prices, range holds open and close). GeckoTerminal lists only traded intervals;
   `bucket::fill_gaps` adds flat zero-volume candles for even spacing. Volume units differ (base asset,
   shares, USD); CoinGecko has none.
 - GeckoTerminal charts a pool's base token, the contract sorting first on chain, so a pool can read
@@ -1054,6 +1058,15 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   class (`BRK.B`, `BRK-B`) is a ticker here (`is_stock_ticker`).
 - `service::image::icon` keys by `"<source>:<ticker>"`, never chart id: static CDN (unthrottled HEAD), then
   rate-limited CoinGecko search, then a letter monogram.
+- A perpetual on Binance, Bybit or Bitget may be of a stock, fund, commodity or currency under a
+  coin's ticker (`CAT`, `ON`, `META`); only the venue's list says which. Its catalog keeps a
+  `TraditionalAsset` (US ticker, name) per such market (`TraditionalListings`), read by the artwork
+  (`icon::resolve`: the company's logo for a US ticker, else the monogram, never a coin's), the
+  picker's names (`names::Directory`; unnamed until the list is had) and the taker flow. Such a
+  market is looked up under its own id (`DataSource::may_be_traditional`), never its coin's.
+  Binance says `underlyingType` `EQUITY` for US listings, Bybit `marketRegion`/`underlyingTicker`.
+  Bitget only flags `isRwa`, gold tokens included, so `bitget/catalog.rs` hand-lists what is no US
+  share. A new venue with such perpetuals implements `TraditionalListings`.
 - A currency pair, a metal, oil or gas and a stock index have no logo anywhere. Their emblem
   (`degenview_market_core::market::emblem::of`) is worked out from the id alone: two flags, a metal's
   symbol, an index's number beside its country. `ui::kit::emblem` draws it, and `kit::cached_logo`,

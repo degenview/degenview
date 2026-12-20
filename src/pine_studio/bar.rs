@@ -19,6 +19,7 @@ use eframe::egui::{RectAlign, Response, Ui};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum BarAction {
+    Market,
     Scripts,
     Timeframe(TimeframePick),
     Range(BacktestRange),
@@ -26,7 +27,6 @@ enum BarAction {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum BarMenu {
-    Market,
     Timeframe,
     Range,
 }
@@ -39,6 +39,7 @@ struct BarState {
     /// The open script's name.
     script_name: Option<String>,
     picker_open: bool,
+    market_picker_open: bool,
     chart_visible: bool,
     market: preview::Summary,
     /// The custom timeframes pinned in the picker.
@@ -57,7 +58,8 @@ fn items(state: &BarState) -> (Vec<BarItem>, Vec<BarItem>) {
         .icon(Icon::Magnifier)
         .label(state.market.title.as_str())
         .enabled(preview_shown)
-        .with_menu(BarMenu::Market);
+        .active(state.market_picker_open)
+        .on_click(BarAction::Market);
     market.weight = BOLD;
     market.keep_label = true;
     market.suffix = state.market.price.clone();
@@ -128,6 +130,7 @@ impl PineStudio {
         let state = BarState {
             script_name: self.open.as_ref().map(|open| open.name.clone()),
             picker_open: self.picker.is_open(),
+            market_picker_open: self.preview.picking_market(),
             chart_visible: self.prefs.chart_visible,
             market: self.preview.summary(),
             pinned,
@@ -135,13 +138,11 @@ impl PineStudio {
             favorites,
         };
         let (left, right) = items(&state);
-        let preview = &mut self.preview;
         let actions = bar::show(
             ui,
             &left,
             &right,
             |ui, menu, response, actions| match menu {
-                BarMenu::Market => preview::market_picker::market_picker(ui, preview, response),
                 BarMenu::Timeframe => {
                     let input = timeframe_picker::TimeframePickerInput {
                         current: state.market.timeframe,
@@ -163,6 +164,7 @@ impl PineStudio {
         );
         for action in actions {
             match action {
+                BarAction::Market => self.preview.open_market_picker(),
                 BarAction::Scripts => self.cmds.push(Cmd::OpenScriptPicker),
                 BarAction::Range(range) => self.preview.select_range(range),
                 BarAction::Timeframe(TimeframePick::Chart(timeframe)) => {
@@ -202,6 +204,7 @@ mod tests {
         BarState {
             script_name: script_open.then(|| "Trend Bands".to_owned()),
             picker_open: false,
+            market_picker_open: false,
             chart_visible,
             market: preview::Summary {
                 title: "BTCUSDT".to_owned(),
@@ -243,7 +246,7 @@ mod tests {
             let (left, _) = items(&state(open, visible));
             let preview_controls: Vec<_> = buttons(&left)
                 .into_iter()
-                .filter(|button| button.menu.is_some())
+                .filter(|button| button.menu.is_some() || button.action == Some(BarAction::Market))
                 .collect();
             assert_eq!(preview_controls.len(), 3, "market, timeframe and range");
             for button in preview_controls {
@@ -374,7 +377,7 @@ mod tests {
         let (left, _) = items(&state(true, true));
         let market = buttons(&left)
             .into_iter()
-            .find(|b| b.menu == Some(BarMenu::Market))
+            .find(|b| b.action == Some(BarAction::Market))
             .expect("a market button");
         assert_eq!(market.label.as_deref(), Some("BTCUSDT"));
         assert_eq!(market.suffix.as_deref(), Some("64,210.50  +1.20%"));

@@ -11,6 +11,79 @@ pub struct LexResult {
     pub diagnostics: Vec<Diagnostic>,
 }
 
+/// Whether a statement that begins with the word `once` is a `once` block, told by the tokens
+/// `rest` after it on its line and by whether an `indented` block is under that line.
+///
+/// TradingView lets `once` name a variable, parameter or function, and reads a block where the word
+/// stands alone or in front of a condition with a block under it (measured 2026-12-20). So
+/// `once (x)` and `once -x` are a block over one and a call or a subtraction without one.
+pub fn once_opens_block<'a>(rest: impl IntoIterator<Item = &'a TokenKind>, indented: bool) -> bool {
+    let mut rest = rest.into_iter();
+    match rest.next() {
+        None => indented,
+        // No statement goes on from a name to one of these, so only a condition does: with no block
+        // under it, it is a block that lacks one. `once x = …` declares an `x` of a type `once`.
+        Some(
+            TokenKind::Identifier(_)
+            | TokenKind::TypeKeyword(_)
+            | TokenKind::Number { .. }
+            | TokenKind::String(_)
+            | TokenKind::Color(_)
+            | TokenKind::Bool(_)
+            | TokenKind::Na
+            | TokenKind::Not,
+        ) => rest.next() != Some(&TokenKind::Assign),
+        // These also go on from a name. A `=>` makes the line a function or a switch arm. Not
+        // `[`, which TradingView reads as a history or an array type, never as a condition.
+        Some(TokenKind::LeftParen | TokenKind::Plus | TokenKind::Minus) => {
+            indented && !rest.any(|kind| *kind == TokenKind::Arrow)
+        }
+        Some(_) => false,
+    }
+}
+
+/// Gives the word `once` its keyword token where [`once_opens_block`] reads a block.
+fn mark_once_blocks(tokens: &mut [Token]) {
+    let mut depth = 0usize;
+    // Where the line being looked at ends, found once for all the statements on it.
+    let mut line_end = 0;
+    for index in 0..tokens.len() {
+        match &tokens[index].kind {
+            TokenKind::LeftParen | TokenKind::LeftBracket => depth += 1,
+            TokenKind::RightParen | TokenKind::RightBracket => depth = depth.saturating_sub(1),
+            TokenKind::Identifier(word) if word == "once" && depth == 0 => {
+                let starts_statement = index.checked_sub(1).is_none_or(|before| {
+                    matches!(
+                        tokens[before].kind,
+                        TokenKind::Newline
+                            | TokenKind::Indent
+                            | TokenKind::Dedent
+                            | TokenKind::Comma
+                            | TokenKind::Arrow
+                    )
+                });
+                if !starts_statement {
+                    continue;
+                }
+                if line_end <= index {
+                    line_end = tokens[index..]
+                        .iter()
+                        .position(|token| matches!(token.kind, TokenKind::Newline | TokenKind::Eof))
+                        .map_or(tokens.len(), |offset| index + offset);
+                }
+                let indented = tokens
+                    .get(line_end + 1)
+                    .is_some_and(|token| token.kind == TokenKind::Indent);
+                let rest = tokens[index + 1..line_end].iter().map(|token| &token.kind);
+                if once_opens_block(rest, indented) {
+                    tokens[index].kind = TokenKind::Once;
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 pub struct Lexer<'source> {
     source: &'source str,
     limits: Limits,
@@ -75,6 +148,7 @@ impl<'source> Lexer<'source> {
             state.tokens.push(Token::new(TokenKind::Dedent, eof_range));
         }
         state.tokens.push(Token::new(TokenKind::Eof, eof_range));
+        mark_once_blocks(&mut state.tokens);
 
         LexResult {
             tokens: state.tokens,
@@ -383,7 +457,6 @@ impl<'source> Lexer<'source> {
             "break" => TokenKind::Break,
             "continue" => TokenKind::Continue,
             "while" => TokenKind::While,
-            "once" => TokenKind::Once,
             "switch" => TokenKind::Switch,
             "int" => TokenKind::TypeKeyword(ValueType::Int),
             "float" => TokenKind::TypeKeyword(ValueType::Float),
