@@ -703,3 +703,39 @@ if n == 7 and j == 2
         "#0=0 #1=0 #2=4 #3=0 #4=2 #5=4 #6=0 #7=4 || 0:A4-Close entry(s) order A@3 0:B4-Close entry(s) order A@3 1:A4-s@3 1:B4-Close entry(s) order A@3 2:A4-s@3 3:A4-Close entry(s) order A@3 3:B4-Close entry(s) order A@3 3:D4-Close entry(s) order A@3 4:A2-Close entry(s) order A@3 4:A2-Close entry(s) order A@3 4:B2-Close entry(s) order A@3 5:A4-Close entry(s) order A@3 5:B4-Close entry(s) order A@3 6:A4-s@3 6:B2-s@3 6:B2-Close entry(s) order A@3"
     );
 }
+
+/// A short closed and opened again on one bar buys back first, so it is flat in between: the old
+/// exit is gone, and so is one placed beside those two calls. Another entry staying open changes
+/// nothing for an exit naming the closed one; an exit for every entry stays while the position
+/// does. A long opens before it closes, is never flat, and keeps its exit.
+#[test]
+fn an_exit_does_not_outlive_its_entry_between_two_fills() {
+    let cases = r#"if j == 0 and (n == 0 or n == 1 or n == 2)
+    strategy.entry("A", strategy.short, qty=4)
+    strategy.entry("B", strategy.short, qty=4)
+if j == 0 and n == 3
+    strategy.entry("A", strategy.short, qty=4)
+if j == 0 and n == 4
+    strategy.entry("A", strategy.long, qty=4)
+if j == 2 and n == 0
+    strategy.exit("x", "A", limit=L)
+if j == 2 and (n == 2 or n == 3)
+    strategy.exit("x", limit=L)
+if j == 4 and n >= 0 and n <= 3
+    strategy.close("A")
+    strategy.entry("A", strategy.short, qty=4)
+if j == 4 and n == 1
+    strategy.exit("z", "A", limit=H)
+if j == 6 and (n == 0 or n == 2 or n == 3)
+    strategy.exit("y", "A", limit=H)
+if j == 4 and n == 4
+    strategy.close("A")
+    strategy.entry("A", strategy.long, qty=4)
+    strategy.exit("x", "A", limit=H)
+if j == 6 and n == 4
+    strategy.exit("y", "A", limit=L)"#;
+    assert_eq!(
+        run(cases, 5),
+        "#0=-4 #1=-8 #2=-8 #3=0 #4=4 || 0:A-4-Close entry(s) order A@5 0:B-4-y@7 1:A-4-Close entry(s) order A@5 2:A-4-Close entry(s) order A@5 3:A-4-Close entry(s) order A@5 3:A-4-y@7 4:A4-Close entry(s) order A@5"
+    );
+}

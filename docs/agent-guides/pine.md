@@ -670,7 +670,8 @@ workers that fetch candles.
   `Broker::exit_quantity`); changing, narrowing or widening an exit keeps its turn, cancelling
   frees it. `qty_percent` is of the opened size. It is ignored with no open or
   pending entry to cover, waits while it has covered nothing, and ends once the trades it covered are
-  closed (`Order::covered_side`, `Broker::cull_exits`). Exits are one per (id, `from_entry`): a call
+  closed (`Order::covered_side`, `Broker::cull_exits`, run after every fill: an entry closed and
+  opened again between two fills of one bar does not inherit the exit). Exits are one per (id, `from_entry`): a call
   for one entry takes that entry from an exit for every entry, and the reverse replaces all
   (`Order::overridden`).
 - `strategy.close` and `close_all` take what is open as they are called: flat they are ignored. Two

@@ -1020,8 +1020,10 @@ impl Broker {
                 OrderKind::CloseAll => self.execute_close_all(order, price, context),
                 OrderKind::Exit => {}
             }
+            // After each fill: an entry closed here and opened again by a later order of the batch
+            // is a new one, which the old exit must not see.
+            self.cull_exits();
         }
-        self.cull_exits();
     }
 
     /// After fills: drops the exits whose trades are all closed, whatever is still waiting to
