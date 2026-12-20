@@ -28,6 +28,9 @@ pub(super) struct Pair {
     id: String,
     base: String,
     quote: String,
+    /// A perpetual of a stock, fund, commodity or currency, not of a coin.
+    #[serde(default)]
+    traditional: bool,
 }
 
 impl ListedMarket for Pair {
@@ -47,6 +50,19 @@ impl ListedMarket for Pair {
 const CATALOG_PAGES: usize = 10;
 
 impl Bybit {
+    /// Whether the perpetual of `ticker` is one of a traditional asset; see
+    /// [`crate::venue::flows::TakerFlowStream::lists_traditional`].
+    pub(super) fn traditional_perpetual(&self, ticker: &str) -> Result<bool, ProviderError> {
+        let id = join_market(&format!("{ticker}USDT"), Market::Perpetual);
+        let pairs = self.catalog(Market::Perpetual).get_listing(
+            |listed| listed.id == id,
+            || self.download_pairs(Market::Perpetual),
+        )?;
+        Ok(pairs
+            .iter()
+            .any(|listed| listed.id == id && listed.traditional))
+    }
+
     fn download_pairs(&self, market: Market) -> Result<Vec<Pair>, ProviderError> {
         let mut pairs = Vec::new();
         for &category in Category::all(market) {
@@ -107,6 +123,10 @@ fn parse_pairs(
                 id: join_market(field("symbol")?, market),
                 base: field("baseCoin")?.to_owned(),
                 quote: field("quoteCoin")?.to_owned(),
+                traditional: matches!(
+                    field("symbolType"),
+                    Some("stock" | "ETF" | "commodity" | "forex")
+                ),
             })
         })
         .collect();
@@ -163,11 +183,13 @@ mod tests {
                 id: "BTCUSDT".into(),
                 base: "BTC".into(),
                 quote: "USDT".into(),
+                traditional: false,
             },
             Pair {
                 id: "ETHBTC".into(),
                 base: "ETH".into(),
                 quote: "BTC".into(),
+                traditional: false,
             },
         ];
         let pairs = Arc::new(pairs);
@@ -309,5 +331,23 @@ mod tests {
         let linear = venue(&rig).search_tickers("BTCUSDT.P").expect("hits").hits;
         assert_eq!(linear.len(), 1);
         assert_eq!(found[0].quote.as_deref(), Some("USD"));
+    }
+
+    #[test]
+    fn a_perpetual_of_a_traditional_asset_is_told_from_a_coins() {
+        let rig = Rig::new();
+        rig.http.on(
+            "instruments-info?category=linear&limit=1000",
+            r#"{"retCode":0,"result":{"nextPageCursor":"","list":[
+                {"symbol":"ONUSDT","baseCoin":"ON","quoteCoin":"USDT","status":"Trading","contractType":"LinearPerpetual","symbolType":"stock"},
+                {"symbol":"BTCUSDT","baseCoin":"BTC","quoteCoin":"USDT","status":"Trading","contractType":"LinearPerpetual","symbolType":""}]}}"#,
+        );
+        rig.http.on(
+            "instruments-info?category=inverse&limit=1000",
+            r#"{"retCode":0,"result":{"nextPageCursor":"","list":[]}}"#,
+        );
+        let venue = venue(&rig);
+        assert_eq!(venue.traditional_perpetual("ON"), Ok(true));
+        assert_eq!(venue.traditional_perpetual("BTC"), Ok(false));
     }
 }

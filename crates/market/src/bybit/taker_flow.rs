@@ -3,6 +3,7 @@
 
 use super::wire::Category;
 use super::{Bybit, KEEPALIVE};
+use crate::error::ProviderError;
 use crate::venue::flows::{Heard, TakerFlowStream, TradeParser};
 use crate::venue::socket::Session;
 use degenview_market_core::exchange::{ExchangeMarket, Market};
@@ -98,6 +99,10 @@ fn parse_row(venue: ExchangeMarket, row: &Value) -> Option<Trade> {
 impl TakerFlowStream for Bybit {
     fn open(&self, market: Market, asset: &str) -> (Session, TradeParser) {
         (session(market, asset), parse)
+    }
+
+    fn lists_traditional(&self, ticker: &str) -> Result<bool, ProviderError> {
+        self.traditional_perpetual(ticker)
     }
 
     fn confirms(&self) -> bool {
