@@ -6,9 +6,7 @@ use crate::i18n::tr;
 use crate::model::alert::AlertAsset;
 use crate::model::chart::events::new_york;
 use crate::model::watchlist::text::ImportReport;
-use crate::model::watchlist::{
-    EntryId, Watchlist, WatchlistError, WatchlistInstrument, WatchlistNotice,
-};
+use crate::model::watchlist::{EntryId, WatchlistError, WatchlistInstrument, WatchlistNotice};
 use crate::service::system::file_dialog;
 use crate::service::work_queue::{self, Pending};
 use crate::ui::fundamentals::financials::Place;
@@ -92,13 +90,16 @@ impl WatchlistPane {
         self.sidebar.selected_list_id()
     }
 
-    pub(super) fn restore_selected_list(
-        &mut self,
-        id: Option<EntryId>,
-        lists: &[Watchlist],
-        load_failed: bool,
-    ) {
-        self.sidebar.restore_selected_list(id, lists, load_failed);
+    pub(super) fn restore_selected_list(&mut self, id: Option<EntryId>) {
+        self.sidebar.restore_selected_list(id);
+    }
+
+    #[cfg(test)]
+    pub(super) fn shown_list<'a>(
+        &self,
+        lists: &'a [crate::model::watchlist::Watchlist],
+    ) -> Option<&'a crate::model::watchlist::Watchlist> {
+        self.sidebar.shown_list(lists)
     }
 
     #[cfg(test)]

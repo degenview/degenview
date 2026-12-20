@@ -1464,7 +1464,7 @@ mod tests {
     }
 
     #[test]
-    fn a_watchlist_deleted_after_the_tab_was_saved_restores_favorites() {
+    fn a_tab_whose_picked_watchlist_is_gone_shows_favorites_and_keeps_the_pick() {
         let mut workspace = empty_workspace(42);
         let (selected, favorites) = {
             let mut store = lock(&workspace.watchlist);
@@ -1483,11 +1483,10 @@ mod tests {
 
         let restored = reopen(&workspace, &row);
 
-        assert_eq!(restored.watchlist_pane.selected_list_id(), Some(favorites));
-        assert_eq!(
-            restored.persisted().watchlist_selected_list,
-            Some(favorites)
-        );
+        let store = lock(&restored.watchlist);
+        let shown = restored.watchlist_pane.shown_list(store.lists());
+        assert_eq!(shown.map(|list| list.id), Some(favorites));
+        assert_eq!(restored.persisted().watchlist_selected_list, Some(selected));
     }
 
     #[test]

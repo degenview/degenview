@@ -506,14 +506,9 @@ impl ChartWorkspace {
         workspace
             .watchlist_pane
             .set_shows_detail(watchlist_shows_detail);
-        {
-            let store = lock(&workspace.watchlist);
-            workspace.watchlist_pane.restore_selected_list(
-                watchlist_selected_list,
-                store.lists(),
-                store.load_failed(),
-            );
-        }
+        workspace
+            .watchlist_pane
+            .restore_selected_list(watchlist_selected_list);
         workspace.sync = sync;
         workspace.focused = focused;
         workspace.custom_title = custom_title.filter(|title| !title.trim().is_empty());

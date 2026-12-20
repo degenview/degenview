@@ -325,17 +325,9 @@ impl WatchlistSidebarState {
         self.selected_list
     }
 
-    /// Restores the tab's pick, with the same fallback as when a shown list is deleted.
-    pub fn restore_selected_list(
-        &mut self,
-        id: Option<EntryId>,
-        lists: &[Watchlist],
-        load_failed: bool,
-    ) {
+    /// Restores the tab's saved pick, whether or not its list is here yet.
+    pub fn restore_selected_list(&mut self, id: Option<EntryId>) {
         self.selected_list = id;
-        if !load_failed {
-            let _ = self.resolved(lists);
-        }
     }
 
     /// Selects a row the person picked, so that Enter and Delete act on it.
@@ -379,21 +371,13 @@ impl WatchlistSidebarState {
         self.filter = Filter::default();
     }
 
-    /// The list this window shows: its pick if it still exists, else Favorites, else the first.
+    /// The list this window shows: its pick if it exists, else Favorites, else the first. The
+    /// pick itself stays as chosen, so a list that is unreadable or not yet synced comes back.
     pub fn shown_list<'a>(&self, lists: &'a [Watchlist]) -> Option<&'a Watchlist> {
         self.selected_list
             .and_then(|id| lists.iter().find(|list| list.id == id))
             .or_else(|| lists.iter().find(|list| list.is_favorites))
             .or_else(|| lists.first())
-    }
-
-    /// The list this window shows, keeping its pick: see [`Self::shown_list`].
-    fn resolved<'a>(&mut self, lists: &'a [Watchlist]) -> Option<&'a Watchlist> {
-        let found = self.shown_list(lists);
-        if self.selected_list.is_some() {
-            self.selected_list = found.map(|list| list.id);
-        }
-        found
     }
 
     /// The markets whose quotes the rows drawn last frame need: nothing for a hidden row,
@@ -479,11 +463,7 @@ pub fn show(
     state.detail_demand = None;
     state.filter_blurred = false;
     state.disarm_keys_outside(ui, ui.max_rect());
-    let list = if input.load_failed {
-        state.shown_list(input.lists)
-    } else {
-        state.resolved(input.lists)
-    };
+    let list = state.shown_list(input.lists);
 
     header(ui, state, input, list, &mut actions);
     if state.filter_visible {
