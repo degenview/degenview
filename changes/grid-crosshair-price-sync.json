@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "In a chart grid, the crosshair's horizontal line now appears on the other charts too, at the shared price on each chart's own scale. Renko, Kagi and the other price-based charts share the vertical line too.",
+      "de": "In einem Chart-Raster erscheint die waagerechte Linie des Fadenkreuzes jetzt auch auf den anderen Charts – zum gemeinsamen Preis auf der jeweiligen Skala des Charts. Auch Renko, Kagi und die anderen preisbasierten Charts teilen jetzt die senkrechte Linie.",
+      "es": "En una cuadrícula de gráficos, la línea horizontal de la cruz ahora también aparece en los demás gráficos, al precio compartido en la escala propia de cada gráfico. Renko, Kagi y los demás gráficos basados en el precio también comparten la línea vertical.",
+      "hi": "चार्ट ग्रिड में क्रॉसहेयर की क्षैतिज रेखा अब बाकी चार्टों पर भी दिखती है — हर चार्ट के अपने स्केल पर साझा मूल्य पर। Renko, Kagi और दूसरे मूल्य-आधारित चार्ट अब ऊर्ध्वाधर रेखा भी साझा करते हैं।",
+      "pl": "W siatce wykresów pozioma linia przekreślenia pojawia się teraz także na pozostałych wykresach – na wspólnej cenie w skali każdego wykresu. Renko, Kagi i pozostałe wykresy oparte na cenie współdzielą teraz także pionową linię.",
+      "ru": "В сетке графиков горизонтальная линия перекрестия теперь отображается и на остальных графиках — на общей цене в собственной шкале каждого графика. Графики Renko, Kagi и другие ценовые графики теперь разделяют и вертикальную линию.",
+      "zh": "在图表网格中，十字光标的水平线现在也会显示在其他图表上，并按各图表自身的价格刻度标出同一价格。Renko、Kagi 等基于价格的图表现在也会共享垂直线。",
+      "zh-Hant": "在圖表網格中，十字游標的水平線現在也會顯示在其他圖表上，並按各圖表自身的價格刻度標出同一價格。Renko、Kagi 等基於價格的圖表現在也會共享垂直線。"
+    }
+  }
+]

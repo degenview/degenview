@@ -4,16 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/host/mcp/confirmation.rs
-msgid "Also deletes {count} section."
-msgid_plural "Also deletes {count} sections."
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/ui/settings/ai.rs
-msgid "Doji needs Claude Code to answer straight through a personal Claude Pro or Max plan. Team and Enterprise accounts, cloud providers, gateways and API keys are not used. Sign in with `claude auth login`, remove any such setup, then check again."
-msgstr ""
-
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr ""
@@ -500,6 +490,12 @@ msgid ""
 "A few free keys unlock more markets and features. Every step is optional."
 msgstr ""
 
+#: src/ui/chart/settings/events.rs
+msgid ""
+"A flag at each important release of the economies behind the market's "
+"currencies."
+msgstr ""
+
 #: src/model/labels.rs
 msgid "A formula can hold at most {count} market."
 msgid_plural "A formula can hold at most {count} markets."
@@ -530,12 +526,12 @@ msgstr ""
 msgid "A fresh current price is required for percentage alerts."
 msgstr ""
 
-#: src/ui/settings/data_sources/words.rs
-msgid "A key in a message is only for streams."
+#: src/ui/settings/broker_words.rs
+msgid "A key created on the Fusion tab; shown once"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
-msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
+msgid "A key in a message is only for streams."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -690,6 +686,11 @@ msgid ""
 "place it."
 msgstr ""
 
+#: src/host/custom/mod.rs
+msgid ""
+"A series called {code} already exists. Remove it first, or use another symbol."
+msgstr ""
+
 #: src/ui/workspace/snapshot_menu.rs
 #: src/workspace/chart/snapshot/select.rs
 #: src/workspace/chart/snapshot/studio/mod.rs
@@ -716,6 +717,12 @@ msgstr ""
 
 #: src/model/chart/template/mod.rs
 msgid "A template with that name already exists."
+msgstr ""
+
+#: src/ui/drawing/properties/templates.rs
+msgid ""
+"A template with that name already exists. Replacing it gives it this drawing's"
+" style and text. Drawings that already use it keep theirs."
 msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
@@ -961,9 +968,14 @@ msgstr ""
 msgid "Activity log cleared"
 msgstr ""
 
+#: src/ui/calendar/mod.rs
+msgid "Actual"
+msgstr ""
+
 #: src/pine_studio/debug/panel/lists.rs
 #: src/ui/chart/indicator_host.rs
 #: src/ui/drawing/content/sheet.rs
+#: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -1019,6 +1031,10 @@ msgstr ""
 #: src/ui/webhook/editor.rs
 #: src/ui/webhook/settings.rs
 msgid "Add Webhook"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
 msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
@@ -1171,6 +1187,14 @@ msgstr ""
 
 #: src/ui/chart/settings/indicators.rs
 msgid "Add context to the chart without changing its underlying data."
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Add dxFeed"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Add dxFeed…"
 msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
@@ -1578,6 +1602,10 @@ msgstr ""
 msgid "All bars"
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+msgid "All categories"
+msgstr ""
+
 #: src/ui/mcp/activity.rs
 msgid "All clients"
 msgstr ""
@@ -1837,6 +1865,12 @@ msgstr ""
 #: src/ui/chart/symbol_picker/footer.rs
 msgid "Already in {list}"
 msgstr ""
+
+#: src/host/mcp/confirmation.rs
+msgid "Also deletes {count} section."
+msgid_plural "Also deletes {count} sections."
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/webhook/picker.rs
 msgid "Also post this alert to your own server or bot."
@@ -2292,6 +2326,7 @@ msgid ""
 "uptrend."
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Around the clock"
 msgstr ""
@@ -2387,8 +2422,7 @@ msgstr ""
 
 #: src/ui/doji/transcript.rs
 msgid ""
-"Ask for analysis, drawings and Pine scripts. Deleting anything asks you "
-"first."
+"Ask for analysis, drawings and Pine scripts. Deleting anything asks you first."
 msgstr ""
 
 #: src/ui/doji/composer.rs
@@ -2934,6 +2968,16 @@ msgstr ""
 msgid "Bitcoin price"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid ""
+"Bitpanda Fusion gives its prices only to a signed-in account. A key with the "
+"Read scope is enough."
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
+msgstr ""
+
 #: src/model/watchlist/text.rs
 msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
 msgstr ""
@@ -3416,6 +3460,7 @@ msgstr ""
 #: src/ui/replay/bar.rs
 #: src/ui/replay/date_sheet.rs
 #: src/ui/settings/alpaca_sign_in.rs
+#: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/mod.rs
@@ -3574,6 +3619,10 @@ msgstr ""
 msgid "Cancelling…"
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Candle length"
+msgstr ""
+
 #: src/model/labels.rs
 #: src/model/pattern/bars.rs
 #: src/ui/chart/card/crosshair.rs
@@ -3581,6 +3630,20 @@ msgstr ""
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Candles"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid ""
+"Candles from dxFeed's market data. Each symbol becomes a series called "
+"{example}, on charts, in watchlists, scripts and alerts."
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Candles from dxFeed, the public demo or your own account."
 msgstr ""
 
 #: src/ui/chart/settings/mod.rs
@@ -3625,6 +3688,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Cash from operating activities"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "Categories"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
@@ -4528,6 +4595,10 @@ msgstr ""
 msgid "Close at market"
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+msgid "Close economic calendar"
+msgstr ""
+
 #: src/ui/paper/header.rs
 msgid "Close every open position at market"
 msgstr ""
@@ -4961,6 +5032,12 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid ""
+"Connect a Bitpanda Fusion API key to search and chart the crypto markets "
+"Bitpanda trades."
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid ""
 "Connect a broker to trade for real from your charts. Paper trading is "
 "separate."
 msgstr ""
@@ -5268,6 +5345,10 @@ msgid "Copy style"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid "Copy the API key Robinhood shows you."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid ""
 "Copy the API key and the API secret now. Bitvavo shows the secret only once."
 msgstr ""
@@ -5296,6 +5377,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Copy the answer"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the key Bitpanda shows you, once, and paste it below."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -5744,6 +5829,10 @@ msgstr ""
 msgid "Counterclockwise"
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+msgid "Countries"
+msgstr ""
+
 #: src/pine_studio/sheets.rs
 #: src/ui/alert/pine_editor.rs
 #: src/ui/watchlist/sidebar/mod.rs
@@ -5810,6 +5899,12 @@ msgstr ""
 
 #: src/ui/chart/object_tree/mod.rs
 msgid "Create a group of drawings"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create a key with the Read scope. Add the Trade scope only if you want to "
+"trade from DegenView. Leave Transfer off."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -6014,6 +6109,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Crypto exchanges"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Crypto from Bitpanda Fusion"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
@@ -6314,6 +6413,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Days it happened"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Days of history"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
@@ -7018,12 +7121,20 @@ msgstr ""
 
 #: src/ui/settings/ai.rs
 msgid ""
-"Doji asks first before it deletes charts, drawings, alerts or watchlists, "
-"or saves over a script. Turn this off to always allow them."
+"Doji asks first before it deletes charts, drawings, alerts or watchlists, or "
+"saves over a script. Turn this off to always allow them."
 msgstr ""
 
 #: src/ui/doji/transcript.rs
 msgid "Doji kept repeating the same call and was stopped."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid ""
+"Doji needs Claude Code to answer straight through a personal Claude Pro or Max"
+" plan. Team and Enterprise accounts, cloud providers, gateways and API keys "
+"are not used. Sign in with `claude auth login`, remove any such setup, then "
+"check again."
 msgstr ""
 
 #: src/ui/settings/ai.rs
@@ -7538,6 +7649,16 @@ msgstr ""
 msgid "Economic"
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+msgid "Economic calendar"
+msgstr ""
+
+#: src/ui/calendar/release_popover.rs
+#: src/ui/chart/card/events.rs
+#: src/ui/chart/settings/events.rs
+msgid "Economic events"
+msgstr ""
+
 #: src/pine_studio/ai/prompt.rs
 #: src/ui/alert/center.rs
 #: src/ui/portfolio/asset_detail.rs
@@ -8046,6 +8167,10 @@ msgstr ""
 #: src/ui/chart/settings/events.rs
 #: src/ui/chart/settings/mod.rs
 msgid "Events"
+msgstr ""
+
+#: src/ui/chart/settings/events.rs
+msgid "Events breaks"
 msgstr ""
 
 #: src/ui/settings/mcp/security.rs
@@ -8710,6 +8835,10 @@ msgstr ""
 msgid "Filter, or type a model name"
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+msgid "Filters"
+msgstr ""
+
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
 msgid "Final equity"
@@ -8957,6 +9086,12 @@ msgid ""
 " it does not set uses your own editor setting."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid ""
+"For a server that closes a connection that says nothing, such as {example}. "
+"Empty sends none."
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "For figures released late. Charts and backtests see them only from then."
 msgstr ""
@@ -8967,6 +9102,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "For values that are not money, such as % or BTC."
+msgstr ""
+
+#: src/ui/calendar/mod.rs
+msgid "Forecast"
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -8982,6 +9121,7 @@ msgid "Foreground only"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
+#: src/ui/settings/data_sources/dxfeed.rs
 msgid "Forex"
 msgstr ""
 
@@ -9054,6 +9194,10 @@ msgid "Free practice account"
 msgstr ""
 
 #: src/ui/setup/words.rs
+msgid "Free with a Bitpanda account"
+msgstr ""
+
+#: src/ui/setup/words.rs
 msgid "Free with your Apple Account"
 msgstr ""
 
@@ -9094,6 +9238,10 @@ msgstr ""
 msgid "From the loaded bars only"
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "From your dxFeed welcome letter."
+msgstr ""
+
 #: src/ui/mcp/activity.rs
 msgid "From: {peer}"
 msgstr ""
@@ -9124,6 +9272,7 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/chart/symbol_picker/search.rs
+#: src/ui/settings/data_sources/dxfeed.rs
 msgid "Futures"
 msgstr ""
 
@@ -9564,6 +9713,10 @@ msgstr ""
 msgid "Hide details, {caption}"
 msgstr ""
 
+#: src/ui/chart/card/events.rs
+msgid "Hide events on chart"
+msgstr ""
+
 #: src/ui/workspace/favorites_bar.rs
 msgid "Hide favorites toolbar"
 msgstr ""
@@ -9627,6 +9780,10 @@ msgstr ""
 #: src/ui/portfolio/statistics/range.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "High"
+msgstr ""
+
+#: src/ui/calendar/mod.rs
+msgid "High importance"
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -9838,10 +9995,18 @@ msgstr ""
 msgid "Hours from 1 to 12, with AM or PM."
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Hours of the market"
+msgstr ""
+
 #: src/ui/chart/settings/appearance.rs
 msgid ""
 "How every chart writes dates and times, on the crosshair, the time tags and "
 "the time axis."
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "How far back the first read goes. Empty takes the usual for the length."
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -10320,6 +10485,7 @@ msgstr ""
 msgid "Indicators: this chart takes none"
 msgstr ""
 
+#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Indices"
 msgstr ""
@@ -10664,6 +10830,7 @@ msgstr ""
 msgid "Kept in the system's password storage and sent only to {server}."
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Kept in the system's password storage."
@@ -11573,6 +11740,10 @@ msgstr ""
 msgid "Loading price…"
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+msgid "Loading the economic calendar…"
+msgstr ""
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Loading “{name}”…"
 msgstr ""
@@ -11734,6 +11905,10 @@ msgstr ""
 msgid "Low"
 msgstr ""
 
+#: src/ui/calendar/mod.rs
+msgid "Low importance"
+msgstr ""
+
 #: src/ui/chart/settings/style.rs
 msgid "Low line"
 msgstr ""
@@ -11890,8 +12065,7 @@ msgid "Mark"
 msgstr ""
 
 #: src/ui/chart/settings/events.rs
-msgid ""
-"Mark corporate events along the bottom of the chart. Prices are not changed."
+msgid "Mark events along the bottom of the chart. Prices are not changed."
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -12092,6 +12266,10 @@ msgstr ""
 msgid "Median {value}"
 msgstr ""
 
+#: src/ui/calendar/mod.rs
+msgid "Medium importance"
+msgstr ""
+
 #: src/ui/settings/sync.rs
 msgid "Merge (Recommended)"
 msgstr ""
@@ -12114,6 +12292,10 @@ msgstr ""
 #: src/ui/alert/pine_editor.rs
 #: src/ui/webhook/picker.rs
 msgid "Message"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Message to send now and then"
 msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
@@ -12443,6 +12625,10 @@ msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "My Template"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "My account"
 msgstr ""
 
 #: src/ui/settings/data_sources/push.rs
@@ -13024,6 +13210,10 @@ msgstr ""
 msgid "No entries match these filters."
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+msgid "No events"
+msgstr ""
+
 #: src/ui/tradingview/words.rs
 msgid "No exchange here lists it"
 msgstr ""
@@ -13235,6 +13425,15 @@ msgstr ""
 #: src/model/watchlist/quote.rs
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "No quotes for this market"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid ""
+"No releases for this week. The calendar reaches about 90 days back and ahead."
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "No releases match the filters this week."
 msgstr ""
 
 #: src/pine_studio/drawer/mod.rs
@@ -13531,6 +13730,7 @@ msgid "Not read yet"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
+#: src/ui/settings/brokers.rs
 msgid "Not reported"
 msgstr ""
 
@@ -13987,6 +14187,12 @@ msgid ""
 "computers, but it may tear and use more power while something animates."
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid ""
+"On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key"
+" does not work."
+msgstr ""
+
 #: src/pine_studio/debug/mod.rs
 msgid "On the hit number"
 msgstr ""
@@ -14103,6 +14309,14 @@ msgstr ""
 msgid "Only from these addresses"
 msgstr ""
 
+#: src/ui/chart/settings/events.rs
+msgid "Only future events"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "Only high importance"
+msgstr ""
+
 #: src/model/annotation/link_card.rs
 msgid "Only https links are supported."
 msgstr ""
@@ -14190,6 +14404,10 @@ msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Open Alpaca Connect"
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Open Bitpanda’s API keys page"
 msgstr ""
 
 #: src/ui/alert/script_list.rs
@@ -14433,6 +14651,10 @@ msgid "Order not changed"
 msgstr ""
 
 #: src/model/broker/ticket.rs
+msgid "Order not placed"
+msgstr ""
+
+#: src/model/broker/ticket.rs
 msgid "Order partly filled"
 msgstr ""
 
@@ -14473,6 +14695,10 @@ msgstr ""
 
 #: src/model/broker/ticket.rs
 msgid "Orders sized by an amount to spend cannot be edited."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders the key may place"
 msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
@@ -14609,6 +14835,11 @@ msgid ""
 msgstr ""
 
 #: src/model/paper/note.rs
+msgid ""
+"PAPER order for {symbol} canceled: it was not placed at the contract's size"
+msgstr ""
+
+#: src/model/paper/note.rs
 msgid "PAPER order modified"
 msgstr ""
 
@@ -14616,6 +14847,12 @@ msgstr ""
 msgid ""
 "PAPER position of {quantity} {symbol} removed with no profit or loss: it is "
 "priced in {quote}, which a {currency} account cannot book"
+msgstr ""
+
+#: src/model/paper/note.rs
+msgid ""
+"PAPER position of {quantity} {symbol} removed with no profit or loss: it was "
+"not opened at the contract's size"
 msgstr ""
 
 #: src/model/paper/note.rs
@@ -14795,12 +15032,26 @@ msgstr ""
 msgid "Paste symbols or open a text file."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Paste the API key and your private key into the fields below. The private key "
+"never leaves this computer."
+msgstr ""
+
 #: src/ui/drawing/content/sheet.rs
 msgid "Paste the link of a post on X. It is placed at the time it was posted."
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
 msgid "Paste the link of another post on X."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Paste the public key, and enable the actions to read accounts, holdings, "
+"orders, products and quotes. Enable placing and cancelling orders only if you "
+"want to trade from DegenView, and tell DegenView below which placing action "
+"you enabled: with fee tiers or without."
 msgstr ""
 
 #: src/ui/settings/data_sources/push.rs
@@ -15722,6 +15973,10 @@ msgstr ""
 msgid "Print values as percentages."
 msgstr ""
 
+#: src/ui/calendar/mod.rs
+msgid "Prior"
+msgstr ""
+
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Prior day"
 msgstr ""
@@ -15833,6 +16088,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Public API mode"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Public demo"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
@@ -16045,6 +16304,13 @@ msgid ""
 "cancel spot orders. Withdraw is never needed."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Read lets DegenView read balances, orders and prices. Trade lets it place and "
+"cancel orders. Leave Transfer off: DegenView never moves money. A key lasts a "
+"year at most."
+msgstr ""
+
 #: src/pine_studio/ai/tools.rs
 msgid "Read lines {start}–{end}"
 msgstr ""
@@ -16166,6 +16432,13 @@ msgstr ""
 
 #: src/ui/settings/broker_words.rs
 msgid ""
+"Reading lets DegenView read balances and orders. Placing and cancelling orders"
+" lets it trade. The Crypto Trading API cannot move money or crypto out of the "
+"account."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
 "Reading lets DegenView read balances and orders. Spot & Margin Trading lets it"
 " place and cancel spot orders. Withdrawals and transfers are never needed."
 msgstr ""
@@ -16281,18 +16554,6 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Reconnect after seconds of silence"
-msgstr ""
-
-#: src/ui/settings/data_sources/sheet/request.rs
-msgid "Message to send now and then"
-msgstr ""
-
-#: src/ui/settings/data_sources/sheet/request.rs
-msgid "For a server that closes a connection that says nothing, such as {example}. Empty sends none."
-msgstr ""
-
-#: src/ui/settings/data_sources/sheet/request.rs
-msgid "Seconds between those messages"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -16930,6 +17191,7 @@ msgstr ""
 msgid "Research & development"
 msgstr ""
 
+#: src/ui/calendar/panel.rs
 #: src/ui/chart/settings/canvas.rs
 #: src/ui/chart/settings/style.rs
 #: src/ui/kit/matching.rs
@@ -17413,6 +17675,17 @@ msgstr ""
 
 #: src/ui/drawing/layer/forecast_shapes.rs
 msgid "Risk/Reward Ratio: {ratio}"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Robinhood asks you for a public key and keeps only that. Generate an Ed25519 "
+"key pair with the script in Robinhood's API documentation "
+"(docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Robinhood markets are written BASE-QUOTE, like BTC-USD"
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -17929,6 +18202,10 @@ msgstr ""
 msgid "Search asset, notes, or source"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Search by ticker or coin name"
+msgstr ""
+
 #: src/ui/chart/type_menu.rs
 msgid "Search chart types"
 msgstr ""
@@ -18051,6 +18328,10 @@ msgstr ""
 msgid "Seconds"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Seconds between those messages"
+msgstr ""
+
 #: src/ui/webhook/editor.rs
 msgid "Secret"
 msgstr ""
@@ -18093,6 +18374,10 @@ msgstr ""
 
 #: src/ui/settings/mcp/security.rs
 msgid "Security"
+msgstr ""
+
+#: src/ui/calendar/release_popover.rs
+msgid "See all economic events"
 msgstr ""
 
 #: src/ui/fundamentals/event_popover.rs
@@ -18363,6 +18648,12 @@ msgstr ""
 msgid "Separate window"
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid ""
+"Separated by commas or spaces, as dxFeed writes them. One it does not know "
+"shows nothing."
+msgstr ""
+
 #: src/ui/settings/network/mod.rs
 msgid ""
 "Separated by commas. A name also covers its subdomains; use 192.168.1.* for a "
@@ -18441,6 +18732,10 @@ msgid "Set up Alpaca to open a stock"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up Bitpanda to search its markets"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/notice.rs
 msgid "Set up Oanda to search forex"
 msgstr ""
 
@@ -18474,6 +18769,7 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 #: src/native_bridge.rs
+#: src/ui/chart/card/events.rs
 #: src/ui/chart/card/overlay_card.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/chart/settings/scripts/rows.rs
@@ -18666,8 +18962,16 @@ msgstr ""
 msgid "Show details, {caption}"
 msgstr ""
 
+#: src/ui/chart/card/events.rs
+msgid "Show dividends"
+msgstr ""
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Show earlier themes"
+msgstr ""
+
+#: src/ui/chart/card/events.rs
+msgid "Show earnings"
 msgstr ""
 
 #: src/ui/workspace/empty_state/tiles.rs
@@ -18733,6 +19037,10 @@ msgstr ""
 
 #: src/ui/chart/settings/compare.rs
 msgid "Show settings"
+msgstr ""
+
+#: src/ui/chart/card/events.rs
+msgid "Show splits"
 msgstr ""
 
 #: src/ui/drawing/properties/text.rs
@@ -18870,6 +19178,16 @@ msgstr ""
 msgid "Sign in on Alpaca's website instead of copying API keys."
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "Sign in to Bitpanda and open API keys in your account settings."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to Bitpanda in a web browser and open API Keys in your account "
+"settings (app.bitpanda.com/my-account/apikey)."
+msgstr ""
+
 #: src/ui/doji/transcript.rs
 msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr ""
@@ -18920,6 +19238,12 @@ msgstr ""
 msgid ""
 "Sign in to kraken.com and open the API settings of your account (Settings, "
 "then API)."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to robinhood.com in a web browser, open your crypto account settings "
+"(robinhood.com/account/crypto) and select Add key."
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
@@ -19777,6 +20101,12 @@ msgstr ""
 msgid "Switch tab"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Switch to the Fusion tab. A key made for the Bitpanda Public API does not work"
+" here."
+msgstr ""
+
 #: src/ui/chart/session_menu.rs
 msgid "Switches this chart to Alpaca, which needs a free account."
 msgstr ""
@@ -19821,6 +20151,10 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "Symbol: {symbol}. Search for another"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Symbols"
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -19881,6 +20215,7 @@ msgstr ""
 msgid "Syntax"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Synthetic indices"
 msgstr ""
@@ -20489,6 +20824,10 @@ msgstr ""
 msgid "The bars are numbered 0 to {last}."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "The base64 private key of the pair you generated"
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "The blinking text cursor, including extra carets."
 msgstr ""
@@ -20790,6 +21129,11 @@ msgstr ""
 msgid "The drawing is kept when you switch to a timeframe it is not shown on."
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+#: src/ui/chart/settings/events.rs
+msgid "The economic calendar could not be loaded."
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "The editor's background."
 msgstr ""
@@ -20834,6 +21178,12 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "The header {name} cannot be sent."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"The heartbeat needs a message without the key, and a whole number of seconds "
+"from 1 to 3600."
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -21050,6 +21400,10 @@ msgstr ""
 msgid "The one you chose when you created the key"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "The order action you enabled for this key in Robinhood"
+msgstr ""
+
 #: src/ui/chart/settings/appearance.rs
 msgid "The order and the separators of a date."
 msgstr ""
@@ -21225,6 +21579,12 @@ msgstr ""
 
 #: src/service/watchlist_quotes/engine.rs
 msgid "The provider returned no quote"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid ""
+"The public demo has US stocks and ETFs, about 15 minutes late. It needs no "
+"account."
 msgstr ""
 
 #: src/host/custom/mod.rs
@@ -21567,10 +21927,6 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "The underline under code the compiler warns about."
-msgstr ""
-
-#: src/host/mcp/confirmation.rs
-msgid "You can undo it in the app."
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -22388,11 +22744,16 @@ msgstr ""
 #: src/model/alert/feed.rs
 #: src/model/mcp/activity.rs
 #: src/ui/chart/symbol_picker/options/rows.rs
+#: src/ui/kit/date_picker.rs
 msgid "Today"
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
 msgid "Toggle Comment"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Token"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/options/rows.rs
@@ -22426,6 +22787,10 @@ msgstr ""
 #: src/model/drawings/style.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Top"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "Top 20 economies"
 msgstr ""
 
 #: src/ui/portfolio/overview/top_holdings.rs
@@ -22846,7 +23211,15 @@ msgid "Type any timeframe: 22m, 3h, 2D"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
+msgid "Type at least one symbol, such as SPY."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
 msgid "Type the database and the user."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the days of history as a whole number from 1 to {max}."
 msgstr ""
 
 #: src/host/custom/mod.rs
@@ -22859,11 +23232,11 @@ msgid "Type the name of the header or parameter, or the user name."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
-msgid "Type the seconds of silence as a whole number."
+msgid "Type the seconds between heartbeats as a whole number."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
-msgid "Type the seconds between heartbeats as a whole number."
+msgid "Type the seconds of silence as a whole number."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -22872,6 +23245,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the start as a date, such as 2024-01-31."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the token for your dxFeed account."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -22912,6 +23289,10 @@ msgstr ""
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "US stock symbol or company name (e.g. AAPL)"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "US stocks"
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -23239,6 +23620,10 @@ msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
 msgid "Use an https:// address. Plain http:// is only for this computer."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Use at most {count} symbols in one source."
 msgstr ""
 
 #: src/ui/webhook/picker.rs
@@ -23904,6 +24289,10 @@ msgstr ""
 msgid "Web API"
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "WebSocket address"
+msgstr ""
+
 #: src/ui/webhook/editor.rs
 msgid "Webhook URL"
 msgstr ""
@@ -24195,6 +24584,10 @@ msgid ""
 "system is not asked for the server either."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "With fee tiers, where the account has them"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/database.rs
 msgid "With {placeholder} only what is new is asked for."
 msgstr ""
@@ -24204,6 +24597,10 @@ msgid ""
 "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs "
 "none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed "
 "instead."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Without fee tiers"
 msgstr ""
 
 #: src/ui/portfolio/cmc_import.rs
@@ -24370,6 +24767,10 @@ msgstr ""
 
 #: src/model/editor_theme/theme/mod.rs
 msgid "You can keep at most {max} custom themes."
+msgstr ""
+
+#: src/host/mcp/confirmation.rs
+msgid "You can undo it in the app."
 msgstr ""
 
 #: src/workspace/drawing/mod.rs
@@ -24683,6 +25084,10 @@ msgstr ""
 
 #: src/service/update/archive.rs
 msgid "could not measure it ({error})"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "dxFeed"
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs
@@ -25007,6 +25412,10 @@ msgstr ""
 msgid "response exceeds {limit} bytes"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "rh-api-…, shown by Robinhood after you add a key"
+msgstr ""
+
 #: src/model/tab/title.rs
 msgid "stale"
 msgstr ""
@@ -25161,8 +25570,6 @@ msgid "{allowed} of {total}"
 msgstr ""
 
 #: src/model/broker/ticket.rs
-#: src/ui/broker/panel.rs
-#: src/ui/trade/tables.rs
 msgid "{amount} (spend)"
 msgstr ""
 
@@ -26352,6 +26759,7 @@ msgid "{from} to {to}"
 msgstr ""
 
 #: src/pine_studio/drawer/mod.rs
+#: src/ui/calendar/panel.rs
 #: src/ui/chart/time_tag.rs
 #: src/ui/pine/logs_view/mod.rs
 msgid "{from} – {to}"
@@ -26863,6 +27271,12 @@ msgstr ""
 msgid "{provider} has no {timeframe} history"
 msgstr ""
 
+#: src/service/provider_message.rs
+msgid ""
+"{provider} is limiting requests from this computer: wait {seconds} s before "
+"asking again"
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid "{provider} is limiting requests. Trying again shortly."
 msgstr ""
@@ -27124,6 +27538,16 @@ msgstr ""
 
 #: src/ui/alert/center.rs
 msgid "{symbol} alert: {condition} {target}, {status}"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "{symbol} and another symbol would be the same series."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ -"
+" only, up to 24 of them."
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
@@ -27391,6 +27815,10 @@ msgid "{what}, on"
 msgstr ""
 
 #: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr ""
+
+#: src/model/broker/ticket.rs
 msgid "{what}. {reason}"
 msgstr ""
 
@@ -27640,6 +28068,11 @@ msgctxt "badge on a broker not yet checked with a real key"
 msgid "Experimental"
 msgstr ""
 
+#: src/ui/settings/brokers.rs
+msgctxt "badge on a broker that only takes customers in the United States"
+msgid "US only"
+msgstr ""
+
 #: src/pine_studio/debug/panel/bar_break.rs
 msgctxt "bar index"
 msgid "Index"
@@ -27703,6 +28136,346 @@ msgstr ""
 #: src/pine_studio/editor/completion.rs
 msgctxt "completion kind"
 msgid "your symbol"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Australia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Austria"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Belgium"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Brazil"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Bulgaria"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Canada"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "China"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Croatia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Czech Republic"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Denmark"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Egypt"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Estonia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "European Union"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Finland"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "France"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Georgia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Germany"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Greece"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hong Kong"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hungary"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "India"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Indonesia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ireland"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Israel"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Italy"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Japan"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Kazakhstan"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Latvia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Lithuania"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Malaysia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Mexico"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Netherlands"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "New Zealand"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Norway"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Philippines"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Poland"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Portugal"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Romania"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Russia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Saudi Arabia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Singapore"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovakia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovenia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Africa"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Korea"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Spain"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Sweden"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Switzerland"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Taiwan"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Thailand"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Turkey"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ukraine"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Arab Emirates"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Kingdom"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United States"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Vietnam"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "World"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Business"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Consumer"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "GDP"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Government"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Holidays"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Housing"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Jobs"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Markets"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Money"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Prices"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Trade"
 msgstr ""
 
 #: src/ui/portfolio/transaction_editor.rs
@@ -28355,87 +29128,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-msgid "A series called {code} already exists. Remove it first, or use another symbol."
-msgstr ""
-
-msgid "Add dxFeed"
-msgstr ""
-
-msgid "Add dxFeed…"
-msgstr ""
-
-msgid "Candle length"
-msgstr ""
-
-msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
-msgstr ""
-
-msgid "Candles from dxFeed, the public demo or your own account."
-msgstr ""
-
-msgid "Days of history"
-msgstr ""
-
-msgid "From your dxFeed welcome letter."
-msgstr ""
-
-msgid "Hours of the market"
-msgstr ""
-
-msgid "How far back the first read goes. Empty takes the usual for the length."
-msgstr ""
-
-msgid "My account"
-msgstr ""
-
-msgid "Public demo"
-msgstr ""
-
-msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
-msgstr ""
-
-msgid "Symbols"
-msgstr ""
-
-msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
-msgstr ""
-
-msgid "Token"
-msgstr ""
-
-msgid "Type at least one symbol, such as SPY."
-msgstr ""
-
-msgid "Type the days of history as a whole number from 1 to {max}."
-msgstr ""
-
-msgid "Type the token for your dxFeed account."
-msgstr ""
-
-msgid "US stocks"
-msgstr ""
-
-msgid "Use at most {count} symbols in one source."
-msgstr ""
-
-msgid "WebSocket address"
-msgstr ""
-
-msgid "dxFeed"
-msgstr ""
-
-msgid "{symbol} and another symbol would be the same series."
-msgstr ""
-
-msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
-msgstr ""
-
-#: src/model/paper/note.rs
-msgid "PAPER order for {symbol} canceled: it was not placed at the contract's size"
-msgstr ""
-
-#: src/model/paper/note.rs
-msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it was not opened at the contract's size"
 msgstr ""

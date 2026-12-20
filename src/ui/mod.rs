@@ -1,6 +1,7 @@
 pub mod accessibility;
 pub mod alert;
 pub mod broker;
+pub mod calendar;
 pub mod chart;
 pub mod doji;
 pub mod drawing;

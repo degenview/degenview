@@ -51,6 +51,8 @@ struct Route {
 pub struct FakeHttp {
     routes: Mutex<Vec<Route>>,
     sent: Mutex<Vec<Sent>>,
+    /// How many threads ran what [`Http::inherit`] gave them.
+    inherited: Arc<AtomicUsize>,
 }
 
 impl FakeHttp {
@@ -100,6 +102,10 @@ impl FakeHttp {
     pub fn urls(&self) -> Vec<String> {
         self.sent().into_iter().map(|sent| sent.url).collect()
     }
+
+    pub fn inherited(&self) -> usize {
+        self.inherited.load(Ordering::SeqCst)
+    }
 }
 
 impl FakeHttp {
@@ -145,6 +151,13 @@ impl Http for FakeHttp {
     fn post_json(&self, request: &Request<'_>, body: &str) -> Result<Answer, Error> {
         self.answer(request, Some(body))
     }
+
+    fn inherit(&self) -> Box<dyn Fn() + Send + Sync> {
+        let inherited = Arc::clone(&self.inherited);
+        Box::new(move || {
+            inherited.fetch_add(1, Ordering::SeqCst);
+        })
+    }
 }
 
 /// A clock that stands where it was put.
@@ -173,6 +186,7 @@ pub struct FakeCredentials {
     oanda: Mutex<Option<OandaCredentials>>,
     cmc: Mutex<Option<String>>,
     tiingo: Mutex<Option<String>>,
+    bitpanda: Mutex<Option<String>>,
     alpaca_lookups: AtomicUsize,
     alpaca_changes: AtomicUsize,
     oanda_lookups: AtomicUsize,
@@ -199,6 +213,10 @@ impl FakeCredentials {
 
     pub fn save_oanda(&self, login: OandaCredentials) {
         *lock(&self.oanda) = Some(login);
+    }
+
+    pub fn save_bitpanda(&self, key: &str) {
+        *lock(&self.bitpanda) = Some(key.to_owned());
     }
 
     pub fn save_tiingo(&self, token: &str) {
@@ -245,6 +263,10 @@ impl Credentials for FakeCredentials {
     fn cmc(&self) -> Option<String> {
         self.cmc_lookups.fetch_add(1, Ordering::SeqCst);
         lock(&self.cmc).clone()
+    }
+
+    fn bitpanda(&self) -> Option<String> {
+        lock(&self.bitpanda).clone()
     }
 
     fn tiingo(&self) -> Option<String> {

@@ -1,10 +1,13 @@
-//! Corporate events on this tab's stock charts: handing each card its security's dividends, splits
-//! and results from the shared service, and what the settings sheet says when they cannot be had.
+//! Events on this tab's charts: handing each card its security's dividends, splits and results, or
+//! the releases of its market's economies, from the shared services, and what the settings sheet
+//! says when they cannot be had.
 
 use super::{ChartWorkspace, WorkspaceAction};
+use crate::host::calendar::CalendarHost;
 use crate::host::fundamentals::FundamentalsHost;
 use crate::model::chart::events::EventMarkers;
 use crate::ui::ChartCard;
+use degenview_calendar::concern;
 use degenview_fundamentals::{Error, Part, Priority};
 use degenview_market_core::InstrumentId;
 use eframe::egui;
@@ -26,6 +29,30 @@ impl ChartWorkspace {
             })
             .chain(from_card)
             .collect()
+    }
+
+    pub fn set_calendar(&mut self, host: &CalendarHost) {
+        if self.calendar.is_none() {
+            self.calendar = Some(host.clone());
+        }
+    }
+
+    /// The charts whose marker menu asked for the Events page of their settings.
+    pub(super) fn take_event_settings_requests(&mut self) {
+        let asked = self
+            .charts
+            .iter_mut()
+            .filter_map(|chart| {
+                chart
+                    .chart
+                    .take_events_settings_request()
+                    .then_some(chart.id)
+            })
+            .last();
+        if let Some(chart_id) = asked {
+            self.settings_state.tab = crate::ui::chart::settings::Tab::Events;
+            self.settings_chart = Some(chart_id);
+        }
     }
 
     /// The service every window shares; without one (no folder to cache in) charts mark nothing.
@@ -67,6 +94,25 @@ pub(super) fn feed(
         )
     });
     card.set_corporate_events(actions, company);
+}
+
+/// Gives a card the releases of its market's economies. A chart that marks none asks for none.
+pub(super) fn feed_releases(
+    host: Option<&CalendarHost>,
+    ctx: &egui::Context,
+    card: &mut ChartCard,
+    instrument: &InstrumentId,
+) {
+    let offer = concern::offered(instrument.source, &instrument.symbol);
+    let countries = if card.appearance().canvas.events.resolved(offer).economic {
+        concern::countries(instrument.source, &instrument.symbol)
+    } else {
+        Vec::new()
+    };
+    let releases = host
+        .filter(|_| !countries.is_empty())
+        .map(|host| host.view(ctx).events);
+    card.set_releases(releases, countries);
 }
 
 /// Why `instrument`'s events could not be loaded, for the page that explains it: each reason
