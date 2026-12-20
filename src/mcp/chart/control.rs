@@ -165,7 +165,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_set_symbol",
-        description = "Put another market on a chart, as picking it in the symbol search does. With no workspace_id and chart_id it changes the chart the person has selected in the workspace in front; a chart_id needs its workspace_id. The chart keeps its timeframe, type, place and, where the market takes them, its indicators; its drawings stay with the market they were made on. With linked symbols the other charts and linked tabs follow. The person can undo it. Portfolio cards cannot be changed. The symbol's shape is checked, not whether the market exists: read the chart's `status` in degenview_list_charts. Answers `unchanged` when the chart already shows the market.",
+        description = "Put another market on a chart, as picking it in the symbol search does. With no workspace_id and chart_id it changes the chart the person has selected in the workspace in front; a chart_id needs its workspace_id. The chart keeps its timeframe, type, place and, where the market takes them, its indicators; its drawings stay with the market they were made on. The changed chart becomes the selected one. With linked symbols the other charts and linked tabs follow. The person can undo it. Portfolio cards cannot be changed. The symbol's shape is checked, not whether the market exists: read the chart's `status` in degenview_list_charts. Answers `unchanged` when the chart already shows the market.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
