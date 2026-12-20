@@ -26732,3 +26732,21 @@ msgstr "配置 Bitpanda 以搜索其市场"
 
 msgid "Sign in to Bitpanda and open API keys in your account settings."
 msgstr "登录 Bitpanda，在账户设置中打开 API 密钥。"
+
+msgid "A key created on the Fusion tab; shown once"
+msgstr "在 Fusion 标签页创建的密钥；只显示一次"
+
+msgid "Copy the key Bitpanda shows you, once, and paste it below."
+msgstr "复制 Bitpanda 只显示一次的密钥，并粘贴到下方。"
+
+msgid "Create a key with the Read scope. Add the Trade scope only if you want to trade from DegenView. Leave Transfer off."
+msgstr "创建一个拥有 Read 权限的密钥。只有想在 DegenView 中交易时才添加 Trade 权限。不要开启 Transfer。"
+
+msgid "Read lets DegenView read balances, orders and prices. Trade lets it place and cancel orders. Leave Transfer off: DegenView never moves money. A key lasts a year at most."
+msgstr "Read 让 DegenView 读取余额、订单和价格。Trade 让它下单和撤单。不要开启 Transfer：DegenView 从不转移资金。密钥最长有效一年。"
+
+msgid "Sign in to Bitpanda in a web browser and open API Keys in your account settings (app.bitpanda.com/my-account/apikey)."
+msgstr "在网页浏览器中登录 Bitpanda，在账户设置中打开 API 密钥（app.bitpanda.com/my-account/apikey）。"
+
+msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
+msgstr "切换到 Fusion 标签页。Bitpanda Public API 的密钥在这里无法使用。"

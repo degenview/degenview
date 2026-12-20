@@ -526,6 +526,10 @@ msgstr ""
 msgid "A fresh current price is required for percentage alerts."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "A key created on the Fusion tab; shown once"
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "A key in a message is only for streams."
 msgstr ""
@@ -5376,6 +5380,10 @@ msgid "Copy the answer"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid "Copy the key Bitpanda shows you, once, and paste it below."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid "Copy the key ID and the secret now. Alpaca shows the secret only once."
 msgstr ""
 
@@ -5891,6 +5899,12 @@ msgstr ""
 
 #: src/ui/chart/object_tree/mod.rs
 msgid "Create a group of drawings"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create a key with the Read scope. Add the Trade scope only if you want to "
+"trade from DegenView. Leave Transfer off."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -16274,6 +16288,13 @@ msgid ""
 "cancel spot orders. Withdraw is never needed."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Read lets DegenView read balances, orders and prices. Trade lets it place and "
+"cancel orders. Leave Transfer off: DegenView never moves money. A key lasts a "
+"year at most."
+msgstr ""
+
 #: src/pine_studio/ai/tools.rs
 msgid "Read lines {start}–{end}"
 msgstr ""
@@ -19145,6 +19166,12 @@ msgstr ""
 msgid "Sign in to Bitpanda and open API keys in your account settings."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to Bitpanda in a web browser and open API Keys in your account "
+"settings (app.bitpanda.com/my-account/apikey)."
+msgstr ""
+
 #: src/ui/doji/transcript.rs
 msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr ""
@@ -20056,6 +20083,12 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/footer.rs
 msgid "Switch tab"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Switch to the Fusion tab. A key made for the Bitpanda Public API does not work"
+" here."
 msgstr ""
 
 #: src/ui/chart/session_menu.rs

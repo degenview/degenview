@@ -27023,3 +27023,21 @@ msgstr "Bitpanda einrichten, um seine Märkte zu suchen"
 
 msgid "Sign in to Bitpanda and open API keys in your account settings."
 msgstr "Melde dich bei Bitpanda an und öffne in den Kontoeinstellungen die API-Schlüssel."
+
+msgid "A key created on the Fusion tab; shown once"
+msgstr "Ein im Tab „Fusion“ erstellter Schlüssel; wird nur einmal angezeigt"
+
+msgid "Copy the key Bitpanda shows you, once, and paste it below."
+msgstr "Kopiere den Schlüssel, den Bitpanda dir einmal anzeigt, und füge ihn unten ein."
+
+msgid "Create a key with the Read scope. Add the Trade scope only if you want to trade from DegenView. Leave Transfer off."
+msgstr "Erstelle einen Schlüssel mit der Berechtigung „Read“. Füge „Trade“ nur hinzu, wenn du aus DegenView handeln möchtest. Lass „Transfer“ ausgeschaltet."
+
+msgid "Read lets DegenView read balances, orders and prices. Trade lets it place and cancel orders. Leave Transfer off: DegenView never moves money. A key lasts a year at most."
+msgstr "Mit „Read“ kann DegenView Guthaben, Orders und Kurse lesen. Mit „Trade“ kann es Orders aufgeben und stornieren. Lass „Transfer“ ausgeschaltet: DegenView bewegt niemals Geld. Ein Schlüssel gilt höchstens ein Jahr."
+
+msgid "Sign in to Bitpanda in a web browser and open API Keys in your account settings (app.bitpanda.com/my-account/apikey)."
+msgstr "Melde dich im Browser bei Bitpanda an und öffne in den Kontoeinstellungen die API-Schlüssel (app.bitpanda.com/my-account/apikey)."
+
+msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
+msgstr "Wechsle zum Tab „Fusion“. Ein Schlüssel für die Bitpanda Public API funktioniert hier nicht."
