@@ -496,6 +496,7 @@ pub(super) fn report_hover(
     view: &View,
     projection: &Projection,
     period_at: &dyn Fn(f64) -> Option<BarPeriod>,
+    magnet: MagnetMode,
 ) {
     let Some(position) = response.hover_pos() else {
         return;
@@ -516,8 +517,14 @@ pub(super) fn report_hover(
     let column = slots.middle_under(position.x, (plot.left(), plot.right()));
     pointer.hover_time = period_at(slots.at(column));
     if on_plot {
-        pointer.hover_level = Some(HoverLevel::Price(view.scale.price(position.y)));
-        pointer.hover_anchor = Some(projection.bar_anchor(position, MagnetMode::Off).0);
+        let (anchor, snapped) = projection.bar_anchor(position, magnet);
+        let price = if snapped {
+            anchor.price
+        } else {
+            view.scale.price(position.y)
+        };
+        pointer.hover_level = Some(HoverLevel::Price(price));
+        pointer.hover_anchor = Some(anchor);
     } else if let Some((pane, (id, pine))) = on_pane {
         let shown = &layout.bars[view.start..view.end];
         pointer.hover_level =
@@ -828,7 +835,8 @@ impl ChartCard {
         let taken = replay.selecting
             || self.pointer_is_held(layout.main_visible, replay.selecting)
             || self.zoom_is_live(layout.main_visible, replay.selecting);
-        if self.picking_point(drawing.tool, taken) {
+        let picking = self.picking_point(drawing.tool, taken);
+        if picking {
             self.handle_point_pick(
                 ui,
                 &response,
@@ -841,6 +849,10 @@ impl ChartCard {
             );
         }
         self.paint_markers(&painter, &layout, &view, &projection);
+        let modifiers = ui.input(|input| input.modifiers);
+        let hover_magnet =
+            self.layer
+                .hover_magnet(drawing.tool, drawing.magnet, picking, modifiers);
         body::report_hover(
             &mut pointer,
             &response,
@@ -848,6 +860,7 @@ impl ChartCard {
             &view,
             &projection,
             &|at| self.shared_period((symbol, source), bars, at),
+            hover_magnet,
         );
 
         pointer.clicked = response.clicked() && !self.marker_claims_drag();
