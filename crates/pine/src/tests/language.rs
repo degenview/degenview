@@ -4012,6 +4012,9 @@ fn a_once_block_and_a_once_name_live_together() {
     );
     assert_eq!(value(&session, "out"), RuntimeValue::Int(3));
 
+    // `[` never starts a condition: this reads the history of a `once` nobody declared.
+    assert!(!diagnostic_codes("once [1]\n    x = 1").is_empty());
+
     // A condition that lost its block is still reported as one.
     assert_eq!(diagnostic_codes("once bar_index > 1\nx = 1"), ["PINE2002"]);
 }

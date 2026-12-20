@@ -428,8 +428,8 @@ workers that fetch candles.
   parameters, functions, types and fields. The lexer gives it `TokenKind::Once` only where a
   statement beginning with it reads as a block (`lexer::once_opens_block`), so the parser, the
   highlighter and the symbol table need no case of their own. A block is the word alone, or in front
-  of a condition, with an indented block under it; `once (x)`, `once -x` and `once [x]` without one
-  are a call, a subtraction and a history read. A block wins over a function called `once`
+  of a condition, with an indented block under it; `once (x)` and `once -x` without one are a call
+  and a subtraction. `once [x]` is never a block. A block wins over a function called `once`
   (`once(c)` with a block under it). `once c` with no block is still "Expected an indented block".
   Every other keyword the lexer has is refused as a name by TradingView too, except `na`.
 - Map `for [key, value] in m` uses the map's insertion order and reads each value when its

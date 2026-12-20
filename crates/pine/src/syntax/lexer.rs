@@ -33,10 +33,11 @@ pub fn once_opens_block<'a>(rest: impl IntoIterator<Item = &'a TokenKind>, inden
             | TokenKind::Na
             | TokenKind::Not,
         ) => rest.next() != Some(&TokenKind::Assign),
-        // These also go on from a name. A `=>` makes the line a function or a switch arm.
-        Some(
-            TokenKind::LeftParen | TokenKind::LeftBracket | TokenKind::Plus | TokenKind::Minus,
-        ) => indented && !rest.any(|kind| *kind == TokenKind::Arrow),
+        // These also go on from a name. A `=>` makes the line a function or a switch arm. Not
+        // `[`, which TradingView reads as a history or an array type, never as a condition.
+        Some(TokenKind::LeftParen | TokenKind::Plus | TokenKind::Minus) => {
+            indented && !rest.any(|kind| *kind == TokenKind::Arrow)
+        }
         Some(_) => false,
     }
 }
