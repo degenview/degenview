@@ -7658,10 +7658,6 @@ msgstr "尋找上一個"
 msgid "Find Usages"
 msgstr "尋找用法"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Find a symbol to run this script on."
-msgstr "尋找要執行此腳本的標的。"
-
 #: src/pine_studio/profiler/ui.rs
 msgid "Find what makes a script slow"
 msgstr "找出腳本慢在哪裡"
@@ -11655,10 +11651,6 @@ msgstr "沒有符合「{query}」的市場"
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No market matches “{query}”. Searched: {searched}. Try a topic like Bitcoin or the Fed."
 msgstr "沒有符合「{query}」的市場。已搜尋：{searched}。試試比特幣或聯準會這樣的話題。"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "No markets found"
-msgstr "找不到市場"
 
 #: src/pine_studio/debug/panel/mod.rs src/ui/chart/object_tree/mod.rs
 msgid "No matches"
@@ -15891,10 +15883,6 @@ msgstr "重新搜尋"
 msgid "Search Failed"
 msgstr "搜尋失敗"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search US stocks and ETFs, e.g. AAPL, Tesla"
-msgstr "搜尋美股和 ETF，例如 AAPL、Tesla"
-
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Search a US stock or ETF for its options"
 msgstr "搜尋美股或 ETF 以檢視其選擇權"
@@ -15922,10 +15910,6 @@ msgstr "搜尋資產、備註或來源"
 #: src/ui/chart/type_menu.rs
 msgid "Search chart types"
 msgstr "搜尋圖表類型"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search coins and tokens, e.g. BTC, ETH, PEPE"
-msgstr "搜尋幣種和代幣，例如 BTC、ETH、PEPE"
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Search colors"
@@ -20222,10 +20206,6 @@ msgstr "重試…"
 msgid "Try again"
 msgstr "重試"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Try another symbol or name."
-msgstr "試試其他標的或名稱。"
-
 #: src/pine_studio/drawer/intro.rs
 msgid "Tune a script without editing it"
 msgstr "不改程式碼也能調整腳本"
@@ -24473,10 +24453,6 @@ msgstr[0] "「{name}」：{count} 個分區"
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  導覽      ↵  開啟      esc  關閉"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "↑↓ Navigate    ↩ Select    esc Close"
-msgstr "↑↓ 導覽    ↩ 選擇    esc 關閉"
-
 #: src/pine_studio/ai/review_view.rs
 msgid "↑↓ move · space toggles"
 msgstr "↑↓ 移動 · 空白鍵切換"
@@ -26926,3 +26902,4 @@ msgstr "在網頁瀏覽器中登入 Bitpanda，在帳號設定中開啟 API 金�
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "切換到 Fusion 分頁。Bitpanda Public API 的金鑰在這裡無法使用。"
+

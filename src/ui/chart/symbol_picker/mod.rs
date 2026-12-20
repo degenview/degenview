@@ -22,6 +22,7 @@ mod offer;
 pub mod options;
 pub mod predictions;
 mod results;
+mod script;
 pub mod search;
 mod tabs;
 pub mod watchlists;
@@ -83,6 +84,8 @@ const DETAIL_MIN_WIDTH: f32 = 760.0;
 /// The search field asks for focus this many frames: the first only measures the modal.
 const FOCUS_FRAMES: u8 = 3;
 
+pub(crate) use script::ScriptPick;
+
 /// What the picker asks the workspace to do.
 #[derive(Clone, Debug)]
 pub enum Output {
@@ -121,8 +124,9 @@ pub enum PickMode {
     Add,
     /// Compare markets on the focused chart (the Compare button): a pick draws it over the chart.
     Compare,
-    /// Select a market for an independent script alert.
-    Alert,
+    /// Choose the market a script runs on: the one Pine Studio tries it on, or the one a script
+    /// alert watches (the `script` module).
+    Script,
     /// Add markets to a watchlist (its plus): a pick follows the market, and the picker stays open
     /// for the next. [`SymbolPicker::open_for_watchlist`] names the list.
     Watchlist,
@@ -135,10 +139,6 @@ pub enum PickKind {
     Add,
     Overlay,
     Watchlist,
-}
-
-pub(crate) fn supports_script_alert_market(source: DataSource) -> bool {
-    !source.is_prediction_market() && source != DataSource::CoinMarketCap
 }
 
 /// What a pick picks: a market, or a view of the user's portfolios.
@@ -347,11 +347,6 @@ impl SymbolPicker {
         self.open_for(current, source, PickMode::Chart);
     }
 
-    /// Opens the picker to choose which market an alert evaluates.
-    pub(crate) fn open_for_alert(&mut self, current: &str, source: Option<DataSource>) {
-        self.open_for(current, source, PickMode::Alert);
-    }
-
     /// Opens the picker to add a chart: nothing is searched for at first (recent and popular
     /// markets show), and a pick adds a chart rather than replacing one.
     pub fn open_add(&mut self) {
@@ -528,6 +523,12 @@ impl SymbolPicker {
                     env,
                 );
             });
+        // A picker just opened lies over what opened it. egui keeps a closed layer's place, and a
+        // tap that presses and releases in one frame raises the sheet under the picker along with
+        // it, which leaves them in their old order: raise the picker again on the frames after.
+        if self.focus_frames > 0 {
+            ctx.move_to_top(modal.response.layer_id);
+        }
         // A click on the dimmed window outside the sheet closes it.
         let clicked_outside = modal.backdrop_response.clicked();
 
@@ -948,7 +949,7 @@ impl SymbolPicker {
     /// What a pick in this mode does by default (a click, Return).
     fn default_kind(&self) -> PickKind {
         match self.mode {
-            PickMode::Chart | PickMode::Alert => PickKind::Replace,
+            PickMode::Chart | PickMode::Script => PickKind::Replace,
             PickMode::Add => PickKind::Add,
             PickMode::Compare => PickKind::Overlay,
             PickMode::Watchlist => PickKind::Watchlist,
@@ -959,7 +960,7 @@ impl SymbolPicker {
     fn add_kind(&self) -> PickKind {
         match self.mode {
             PickMode::Watchlist => PickKind::Watchlist,
-            PickMode::Alert => PickKind::Replace,
+            PickMode::Script => PickKind::Replace,
             _ => PickKind::Add,
         }
     }
@@ -973,7 +974,7 @@ impl SymbolPicker {
     /// for.
     fn use_item(&mut self, item: &Item, keys: &Keys, env: &Env) -> Option<Output> {
         let offer = Offer::of(self.mode, Some(item), env);
-        if (self.mode == PickMode::Alert && !offer.enabled) || self.open_row(item) {
+        if (self.mode == PickMode::Script && !offer.enabled) || self.open_row(item) {
             return None;
         }
         let kind = if keys.add {
@@ -1071,8 +1072,8 @@ impl SymbolPicker {
             self.added = None;
             return None;
         }
-        if self.mode == PickMode::Alert
-            && !matches!(&pick, Pick::Market(result) if supports_script_alert_market(result.source))
+        if self.mode == PickMode::Script
+            && !matches!(&pick, Pick::Market(result) if result.source.takes_indicators())
         {
             return None;
         }
