@@ -325,7 +325,7 @@ pub fn positions_table(
         // The "more" button, the gap and Close, which grows with its translation.
         col(
             "",
-            (24.0 + 4.0 + small_button_width(ui, tr!("Close")) + 2.0 * grid::CELL_PAD).max(104.0),
+            grid::last_column_width(24.0 + 4.0 + small_button_width(ui, tr!("Close"))).max(104.0),
             0.0,
             true,
         ),
