@@ -1,4 +1,4 @@
-//! Timeframe, chart type and chart removal over a real loopback socket.
+//! Timeframe, symbol, chart type and chart removal over a real loopback socket.
 
 use super::{Harness, call, error_code, rpc, tool_names};
 use crate::model::mcp::Permission;
@@ -36,7 +36,11 @@ fn each_chart_control_tool_needs_its_own_permission() {
     let url = harness.url();
     assert_eq!(
         tool_names(&url, "v-tok"),
-        ["degenview_set_chart_type", "degenview_set_timeframe"]
+        [
+            "degenview_set_chart_type",
+            "degenview_set_symbol",
+            "degenview_set_timeframe"
+        ]
     );
     assert_eq!(tool_names(&url, "d-tok"), ["degenview_remove_chart"]);
     for (tool, arguments, other) in [
@@ -85,6 +89,46 @@ fn the_timeframe_and_chart_type_reach_the_app_as_the_toolbar_names_them() {
         harness.draw_calls(),
         ["timeframe:3M", "chart_type:heikin_ashi"]
     );
+}
+
+#[test]
+fn a_symbol_goes_to_the_named_chart_or_to_the_selected_one() {
+    let harness = Harness::start(&[("view", "tok", VIEW)]);
+    let url = harness.url();
+    for arguments in [
+        json!({"source": "binance", "symbol": "ethusdt"}),
+        json!({"source": "binance", "symbol": "ETHUSDT", "workspace_id": "1"}),
+        with(json!({"source": "coinbase", "symbol": "btc-usd"})),
+    ] {
+        let result = call(&url, "tok", "degenview_set_symbol", arguments);
+        assert_eq!(result["isError"], json!(false), "{result}");
+    }
+    assert_eq!(
+        harness.draw_calls(),
+        [
+            "symbol:None:None:BINANCE:ETHUSDT",
+            "symbol:Some(1):None:BINANCE:ETHUSDT",
+            "symbol:Some(1):Some(2):COINBASE:BTC-USD",
+        ]
+    );
+}
+
+#[test]
+fn a_chart_id_alone_or_a_misshaped_symbol_never_reaches_the_app() {
+    let harness = Harness::start(&[("view", "tok", VIEW)]);
+    let url = harness.url();
+    for arguments in [
+        json!({"source": "binance", "symbol": "ETHUSDT", "chart_id": "2"}),
+        json!({"source": "binance", "symbol": "BTC-USD"}),
+        json!({"source": "polymarket", "symbol": "0xabc"}),
+        json!({"symbol": "ETHUSDT"}),
+    ] {
+        assert!(
+            rejected(&url, "tok", "degenview_set_symbol", arguments.clone()),
+            "{arguments}"
+        );
+    }
+    assert!(harness.draw_calls().is_empty());
 }
 
 #[test]

@@ -1710,6 +1710,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr "Разрешить «{client}» изменить список наблюдения?"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr "Разрешить «{client}» изменить символ графика?"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr "Разрешить «{client}» изменить тип графика?"
 
@@ -3408,6 +3412,10 @@ msgid ""
 msgstr ""
 "Измените цвета синтаксиса, фона редактора, выделения и другие цвета "
 "оформления редактора."
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
+msgstr "Изменить символ графика"
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
@@ -12125,18 +12133,12 @@ msgid "OpenAI-compatible"
 msgstr "Совместимый с OpenAI"
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this Mac."
-msgstr ""
-"OpenRouter, Ollama, LM Studio и аналоги. Используйте https:// или http:// "
-"для сервера на этом Mac."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio и подобные. Используйте https:// или http:// для этого Mac, IP-адреса в локальной сети или имени .local."
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this computer."
-msgstr "OpenRouter, Ollama, LM Studio и подобные. Используйте https:// или http:// для сервера на этом компьютере."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio и подобные. Используйте https:// или http:// для этого компьютера, IP-адреса в локальной сети или имени .local."
 
 #: src/model/editor_theme/roles.rs
 msgid "Operators"
@@ -19625,12 +19627,12 @@ msgid "Use from other machines"
 msgstr "Использовать с других устройств"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
-msgstr "Используйте https://, а http:// только для сервера на этом Mac."
+msgid "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+msgstr "Используйте https://, а http:// только для этого Mac, IP-адреса в локальной сети или имени .local."
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
-msgstr "Используйте https://, а http:// только для сервера на этом компьютере."
+msgid "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+msgstr "Используйте https://, а http:// только для этого компьютера, IP-адреса в локальной сети или имени .local."
 
 #: src/ui/settings/sync.rs
 msgid "Use iCloud's Data"
@@ -27345,8 +27347,8 @@ msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr "Изменение цены, направления, валюты, частоты или заметки оповещения."
 
 #: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
-msgstr "Изменять таймфрейм и тип графика"
+msgid "Change symbol, timeframe and chart type"
+msgstr "Изменение символа, таймфрейма и типа графика"
 
 #: src/model/mcp/mod.rs
 msgid "Close paper positions at the market, one or all of an account's."
@@ -27581,8 +27583,8 @@ msgid "Start, step, seek and stop a workspace's replay. While it runs every char
 msgstr "Запуск, пошаговое воспроизведение, перемотка и остановка воспроизведения рабочего пространства. Пока оно идёт, все графики рабочего пространства показывают прошлое, и инструменты чтения свечей читают его."
 
 #: src/model/mcp/mod.rs
-msgid "Switch a workspace to another timeframe and a chart to another chart type."
-msgstr "Переключение рабочего пространства на другой таймфрейм, а графика на другой тип."
+msgid "Switch a chart to another market or chart type, and a workspace to another timeframe."
+msgstr "Переключать график на другой рынок или тип графика, а рабочую область — на другой таймфрейм."
 
 #: src/model/mcp/mod.rs
 msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."

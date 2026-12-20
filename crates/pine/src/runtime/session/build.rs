@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use super::{DEFAULT_MINTICK, STRATEGY_SERIES, Session};
 use crate::Limits;
+use crate::builtins::random::Generator;
 use crate::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
 use crate::outputs::drawings;
 use crate::runtime::fast_hash::FastMap;
@@ -150,6 +151,7 @@ impl Session {
                 .entry(input.id.clone())
                 .or_insert_with(|| input.default_value.clone());
         }
+        let random_seed = Generator::clock_seed();
         let mut session = Self {
             program,
             inputs,
@@ -248,6 +250,8 @@ impl Session {
             drawing_limits,
             supplied_mintick,
             lookahead_warned: false,
+            unseeded: Generator::seeded(random_seed),
+            random_seed,
             deadline_at: None,
             clock: Instant::now,
             cancellation: None,

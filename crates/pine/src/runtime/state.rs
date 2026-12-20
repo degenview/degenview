@@ -145,6 +145,8 @@ pub struct RuntimeState {
     /// Complete state for each `ta.*` call site. It belongs to the working state so an
     /// unconfirmed realtime tick is rolled back together with variables and containers.
     pub ta_states: FastMap<usize, ta::State>,
+    /// The seeded generators of `math.random`. Not marked: an unconfirmed bar's draws stay drawn.
+    pub random: crate::builtins::random::Generators,
     /// The `once` structures (by site key) whose block has run; they never run it again. A scan of a
     /// short list: a script has a handful of them, and a set here made `RuntimeState` large enough to
     /// slow four sessions running at once by 11% (`simultaneous_x4`, when each tick copied it).

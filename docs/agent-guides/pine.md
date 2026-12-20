@@ -93,6 +93,12 @@ workers that fetch candles.
 - `request.footprint()` handles are stateless (footprint = bar index; `volume_row` = bar index +
   row); data in `Session::footprints`, outside `RuntimeState`, so rollback leaves it alone. Read
   [Pine volume footprints](../pine-footprint.md) before changing the algorithm: mostly inferred.
+- `math.random` draws what TradingView draws: `java.util.Random` (measured). Seeded generators are
+  kept per call site key and seed in `RuntimeState` (so a request has its own) and are **not** in
+  `StateMark`: a draw on a live tick stays drawn. A request's throw-away evaluation on
+  history (the look ahead) gives its draws back, as the candle is committed later. Without a seed (or with `0`) it draws from
+  `Session::unseeded`, which `restart_state` seeds again so a replay draws the same values. The
+  rules, na seed included, are in `builtins::random`.
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view
@@ -407,8 +413,24 @@ workers that fetch candles.
     `5 % 0` are NaN, `5 % inf` is 5. A divisor that folds to zero from literals (`1 / 0`,
     `close / (1 - 1)`, `x /= 0`) is the compile error CE10224 "Division by zero"
     (`check/constant_division.rs`, probes V7 U1 and P18); `%`, `%=`, a function parameter, an input
-    and a series are fine. TradingView also refuses a zero it follows through variables and calls
-    (`z = 0` or `z := 0` then `close / z`, `math.abs(0)`); that is not checked here.
+    and a series are fine. TradingView also refuses a zero it follows through the script's own
+    level (measured 2026-12-01, #882): `z = 0`, `const int z = 0`, `float z = 0.0` and `var z = 0`
+    then `close / z`, `y = z * 5`, `z = 1` then `z := 0`, `x /= z`, and `math.abs(0)` / `int(0.5)`.
+    The check walks the top-level statements in order and keeps what straight-line code made
+    constant (`Flow`; the calls fold through `compiler::folded` with `Folding::Numbers`, which
+    `constant_value`'s other callers, input settings, do not use). A zero that a branch may change
+    compiles (`z = 0`, `if …` / `z := 1`), so a name assigned inside any block is never followed.
+    A constant condition that rules a division out saves it (measured 2026-12-20):
+    `z != 0 ? close / z : 0.0`, `z != 0 and close / z > 1`, `false ? close / math.abs(0) : close`;
+    a literal `0` is refused even there. So names, `math.abs` and `int` are followed only in code
+    certain to run; blocks, ternary arms, the right side of `and`/`or` and later `switch` conditions
+    otherwise take literals only. TradingView also refuses `close > 0 ? close / z : 0.0`, which this
+    leaves to the run. `false ? close / (1 - 1) : close` is refused here and not there.
+    Probe compile errors through the Pine Editor (`save/new_draft`): `translate_light` misses every
+    followed case.
+    **Not measured, so not refused** (a stricter rule breaks working scripts; probe on TradingView
+    before widening): a tuple's names, `varip`, a `var` that is reassigned, object fields and
+    defaults, and number functions other than `math.abs` and `int` (`math.floor(0.5)`).
   - Still unmeasured, chosen conservatively: `ta.*` inputs, `int()`, `fixnan` see an infinity as na and
     `float()` keeps it; a `for` bound that is not finite runs no iteration; an `input.*` default that
     folds to an infinity is `PINE3010`.
@@ -418,6 +440,14 @@ workers that fetch candles.
   a rolled-back unconfirmed realtime tick keeps the structure active until the block runs on a
   closing tick (as TradingView documents). Condition evaluated every bar (like `if`) so `ta.*` keeps
   history.
+- `once` is not a reserved word (TradingView compiler, measured 2026-12-20): it names variables,
+  parameters, functions, types and fields. The lexer gives it `TokenKind::Once` only where a
+  statement beginning with it reads as a block (`lexer::once_opens_block`), so the parser, the
+  highlighter and the symbol table need no case of their own. A block is the word alone, or in front
+  of a condition, with an indented block under it; `once (x)` and `once -x` without one are a call
+  and a subtraction. `once [x]` is never a block. A block wins over a function called `once`
+  (`once(c)` with a block under it). `once c` with no block is still "Expected an indented block".
+  Every other keyword the lexer has is refused as a name by TradingView too, except `na`.
 - Map `for [key, value] in m` uses the map's insertion order and reads each value when its
   iteration starts. Replacing a value does not change the order; adding or removing a key during
   direct iteration raises `PINE4039`, including changes through aliases. This follows the documented
