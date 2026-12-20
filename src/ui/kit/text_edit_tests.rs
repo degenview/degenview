@@ -86,6 +86,65 @@ fn every_row_has_one_glyph_for_each_of_its_characters() {
     }
 }
 
+fn laid_out(ctx: &egui::Context, job: LayoutJob) -> Arc<Galley> {
+    one_glyph_per_char(ctx.fonts_mut(|fonts| fonts.layout_job(job)))
+}
+
+/// The part of `text` each row stands for: egui counts a row's glyphs as its characters.
+fn row_texts(galley: &Galley, text: &str) -> Vec<String> {
+    let mut chars = text.chars();
+    let rows = galley.rows.iter();
+    rows.map(|row| chars.by_ref().take(row.row.glyphs.len()).collect())
+        .collect()
+}
+
+/// A wrapped row that takes the next row's characters puts typing in the wrong place.
+#[test]
+fn a_wrapped_row_keeps_its_own_words() {
+    let ctx = context();
+    frame(&ctx, Vec::new(), |_| {});
+    for words in ["பொருள் கோடு ", "দাম কোথায় ", "शलम हिन्दी ", "price today "]
+    {
+        let text = words.repeat(4);
+        let job = LayoutJob::simple(text.clone(), Default::default(), Color32::WHITE, 90.0);
+        let galley = laid_out(&ctx, job);
+        assert!(galley.rows.len() > 2, "{words:?} did not wrap");
+        let rows = row_texts(&galley, &text);
+        for row in &rows {
+            assert!(row.ends_with(' '), "{words:?} has the row {row:?}");
+        }
+        assert_eq!(rows.concat(), text, "{words:?}");
+    }
+}
+
+#[test]
+fn a_syllable_stays_within_its_own_glyphs() {
+    let ctx = context();
+    frame(&ctx, Vec::new(), |_| {});
+    let width = |text: &str| {
+        let job = LayoutJob::simple(text.to_owned(), Default::default(), Color32::WHITE, 400.0);
+        laid_out(&ctx, job)
+    };
+    for syllable in ["கோ", "কো"] {
+        let one = width(syllable).rows[0].row.size.x;
+        let two = width(&syllable.repeat(2));
+        let second = two.rows[0].row.glyphs[2].pos.x;
+        assert!((second - one).abs() < 1.0, "{syllable}: {second} for {one}");
+    }
+}
+
+/// A single-line field keeps a newline as a character rather than breaking the row at it.
+#[test]
+fn a_newline_in_a_single_line_is_a_character() {
+    let ctx = context();
+    frame(&ctx, Vec::new(), |_| {});
+    for text in ["ab\ncd", "आज\nमूल्य"] {
+        let job = LayoutJob::simple_singleline(text.to_owned(), Default::default(), Color32::WHITE);
+        let galley = laid_out(&ctx, job);
+        assert_eq!(row_texts(&galley, text), [text]);
+    }
+}
+
 /// The repair must not change what a field looks like, so the plain layout is egui's own.
 #[test]
 fn a_field_is_laid_out_as_egui_lays_it_out() {
@@ -99,30 +158,33 @@ fn a_field_is_laid_out_as_egui_lays_it_out() {
         let mut jobs = Vec::new();
         for ours in [false, true] {
             frame(&ctx, Vec::new(), |ui| {
-                let job = if ours {
-                    let mut field = if multiline {
-                        TextEdit::multiline(&mut text)
+                // The settings cards lay their controls out right to left.
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                    let job = if ours {
+                        let mut field = if multiline {
+                            TextEdit::multiline(&mut text)
+                        } else {
+                            TextEdit::singleline(&mut text)
+                        };
+                        if let Some(color) = color {
+                            field = field.text_color(color);
+                        }
+                        let field = field.password(password).desired_width(100.0);
+                        field.show(ui).galley.job.clone()
                     } else {
-                        TextEdit::singleline(&mut text)
+                        let mut field = if multiline {
+                            egui::TextEdit::multiline(&mut text)
+                        } else {
+                            egui::TextEdit::singleline(&mut text)
+                        };
+                        if let Some(color) = color {
+                            field = field.text_color(color);
+                        }
+                        let field = field.password(password).desired_width(100.0);
+                        field.show(ui).galley.job.clone()
                     };
-                    if let Some(color) = color {
-                        field = field.text_color(color);
-                    }
-                    let field = field.password(password).desired_width(100.0);
-                    field.show(ui).galley.job.clone()
-                } else {
-                    let mut field = if multiline {
-                        egui::TextEdit::multiline(&mut text)
-                    } else {
-                        egui::TextEdit::singleline(&mut text)
-                    };
-                    if let Some(color) = color {
-                        field = field.text_color(color);
-                    }
-                    let field = field.password(password).desired_width(100.0);
-                    field.show(ui).galley.job.clone()
-                };
-                jobs.push(job);
+                    jobs.push(job);
+                });
             });
         }
         assert_eq!(

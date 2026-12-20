@@ -9,6 +9,7 @@
 //! Remove this once egui keeps one glyph per character itself (emilk/egui#8576); a test keeps
 //! `egui::TextEdit` from being used anywhere else meanwhile.
 
+use eframe::egui::epaint::text::{Glyph, PlacedRow};
 use eframe::egui::text::LayoutJob;
 use eframe::egui::{
     self, Align2, AsIdSalt, Atoms, Color32, FontSelection, Galley, Id, IdSalt, IntoAtoms, Margin,
@@ -262,7 +263,7 @@ fn plain_layout(
     } else {
         LayoutJob::simple_singleline(text, font, color)
     };
-    job.halign = align.unwrap_or_else(|| ui.layout().align2()).x();
+    job.halign = align.unwrap_or(Align2::LEFT_TOP).x();
     job.keep_trailing_whitespace = true;
     for section in &mut job.sections {
         section.format.line_height = Some(line_height);
@@ -270,76 +271,155 @@ fn plain_layout(
     ui.fonts_mut(|fonts| fonts.layout_job(job))
 }
 
-/// How far past the next glyph a character's own glyph is looked for: a cluster has at most this
-/// many glyphs more than it has characters.
-const EXTRA_GLYPHS: usize = 2;
-
 /// `galley` with each row holding exactly one glyph for each of its characters. Untouched when it
 /// already does, which is nearly always.
 pub fn one_glyph_per_char(mut galley: Arc<Galley>) -> Arc<Galley> {
     let job = Arc::clone(&galley.job);
-    let text = &job.text;
-    let mut paragraphs = text.split('\n');
-    let mut glyphs = 0;
-    let mut exact = true;
-    for placed in &galley.rows {
-        glyphs += placed.row.glyphs.len();
-        if placed.ends_with_newline {
-            exact &= paragraphs
-                .next()
-                .is_some_and(|p| p.chars().count() == glyphs);
-            glyphs = 0;
-        }
+    let mut paragraphs: Vec<&str> = vec![&job.text];
+    if job.break_on_newline {
+        paragraphs = job.text.split('\n').collect();
     }
-    exact &= paragraphs
-        .next()
-        .is_none_or(|p| p.chars().count() == glyphs);
-    if exact {
-        return galley;
-    }
-
-    let mut paragraphs = text.split('\n');
-    let mut left: Vec<char> = paragraphs.next().unwrap_or_default().chars().collect();
-    let rows = &mut Arc::make_mut(&mut galley).rows;
-    let count = rows.len();
-    for (index, placed) in rows.iter_mut().enumerate() {
-        let ends = placed.ends_with_newline;
-        let row = Arc::make_mut(&mut placed.row);
-        // A wrapped row keeps as many as it was given; a paragraph's last row takes the rest.
-        let take = if ends || index + 1 == count {
-            left.len()
-        } else {
-            row.glyphs.len().min(left.len())
-        };
-        let chars: Vec<char> = left.drain(..take).collect();
-        let old = std::mem::take(&mut row.glyphs);
-        let mut next = 0;
-        for chr in chars {
-            let found = (next..old.len())
-                .take(EXTRA_GLYPHS + 1)
-                .find(|&at| old[at].chr == chr);
-            let mut glyph = match found.or((next < old.len()).then_some(next)) {
-                Some(at) => {
-                    next = at + 1;
-                    old[at]
-                }
-                // No glyph left: a character of no width at the row's end.
-                None => {
-                    let Some(&last) = old.last() else { continue };
-                    let mut end = last;
-                    end.pos.x += end.advance_width;
-                    end.advance_width = 0.0;
-                    end
-                }
-            };
-            glyph.chr = chr;
-            row.glyphs.push(glyph);
+    let mut paragraphs = paragraphs.into_iter();
+    let mut first = 0;
+    while first < galley.rows.len() {
+        let rows = &galley.rows[first..];
+        let end = rows
+            .iter()
+            .position(|row| row.ends_with_newline)
+            .map_or(galley.rows.len(), |last| first + last + 1);
+        let text = paragraphs.next().unwrap_or_default();
+        let glyphs: usize = galley.rows[first..end]
+            .iter()
+            .map(|placed| placed.row.glyphs.len())
+            .sum();
+        if glyphs != text.chars().count() {
+            let chars: Vec<char> = text.chars().collect();
+            repair(&mut Arc::make_mut(&mut galley).rows[first..end], &chars);
         }
-        if ends {
-            left = paragraphs.next().unwrap_or_default().chars().collect();
-        }
+        first = end;
     }
     galley
+}
+
+/// A character's place in a repaired paragraph: the glyph it takes, and whether it only stands at
+/// that glyph's end, having none of its own.
+#[derive(Clone, Copy)]
+struct Source {
+    glyph: usize,
+    after: bool,
+}
+
+/// Gives the rows of one paragraph, `chars`, one glyph for each character.
+fn repair(rows: &mut [PlacedRow], chars: &[char]) {
+    let mut glyphs: Vec<Glyph> = Vec::new();
+    let mut row_of = Vec::new();
+    for (index, placed) in rows.iter().enumerate() {
+        glyphs.extend_from_slice(&placed.row.glyphs);
+        row_of.resize(glyphs.len(), index);
+    }
+    if glyphs.is_empty() {
+        return;
+    }
+    let sources = if chars.iter().copied().any(is_right_to_left) {
+        right_to_left(&glyphs, chars.len())
+    } else {
+        left_to_right(&glyphs, chars)
+    };
+    let mut repaired: Vec<Vec<Glyph>> = rows.iter().map(|_| Vec::new()).collect();
+    for (source, &chr) in sources.iter().zip(chars) {
+        let mut glyph = glyphs[source.glyph];
+        if source.after {
+            glyph.pos.x += glyph.advance_width;
+            glyph.advance_width = 0.0;
+        }
+        glyph.chr = chr;
+        repaired[row_of[source.glyph]].push(glyph);
+    }
+    for (placed, glyphs) in rows.iter_mut().zip(repaired) {
+        Arc::make_mut(&mut placed.row).glyphs = glyphs;
+    }
+}
+
+/// Left-to-right text: every glyph of a shaped cluster carries the cluster's first character, so a
+/// run of glyphs bearing one character stands for the text up to the character the next run bears.
+/// A two-part vowel makes that run longer than its text.
+fn left_to_right(glyphs: &[Glyph], chars: &[char]) -> Vec<Source> {
+    let mut sources: Vec<Source> = Vec::with_capacity(chars.len());
+    let mut at = 0;
+    while at < glyphs.len() && sources.len() < chars.len() {
+        let chr = glyphs[at].chr;
+        let run = glyphs[at..].iter().take_while(|g| g.chr == chr).count();
+        let rest = &chars[sources.len()..];
+        let length = match glyphs.get(at + run) {
+            Some(next) => rest
+                .iter()
+                .skip(1)
+                .position(|&c| c == next.chr)
+                .map_or(1, |found| found + 1),
+            None => rest.len(),
+        };
+        // Syllables that begin alike share a run; each takes its share of the glyphs.
+        let mut starts: Vec<usize> = (0..length).filter(|&i| i == 0 || rest[i] == chr).collect();
+        if run <= length {
+            starts.truncate(1);
+        }
+        for (cluster, &start) in starts.iter().enumerate() {
+            let end = starts.get(cluster + 1).copied().unwrap_or(length);
+            let from = at + run * cluster / starts.len();
+            let to = at + run * (cluster + 1) / starts.len();
+            sources.extend((0..end - start).map(|i| Source {
+                glyph: (from + i).min(to.max(from + 1) - 1),
+                after: from + i >= to,
+            }));
+        }
+        at += run;
+    }
+    sources.resize(
+        chars.len(),
+        Source {
+            glyph: glyphs.len() - 1,
+            after: true,
+        },
+    );
+    sources
+}
+
+/// Right-to-left text: the shaper gives the glyphs last character first, and epaint ends the run
+/// with empty glyphs that stand for nothing. Those go, and each row keeps as many characters as it
+/// draws.
+fn right_to_left(glyphs: &[Glyph], length: usize) -> Vec<Source> {
+    let mut surplus = glyphs.len().saturating_sub(length);
+    let mut kept = Vec::with_capacity(glyphs.len());
+    for (index, glyph) in glyphs.iter().enumerate().rev() {
+        if surplus > 0 && glyph.advance_width == 0.0 && glyph.uv_rect.is_nothing() {
+            surplus -= 1;
+        } else {
+            kept.push(index);
+        }
+    }
+    let mut sources: Vec<Source> = kept
+        .into_iter()
+        .rev()
+        .take(length)
+        .map(|glyph| Source {
+            glyph,
+            after: false,
+        })
+        .collect();
+    sources.resize(
+        length,
+        Source {
+            glyph: glyphs.len() - 1,
+            after: true,
+        },
+    );
+    sources
+}
+
+fn is_right_to_left(chr: char) -> bool {
+    matches!(chr,
+        '\u{590}'..='\u{8ff}' | '\u{fb1d}'..='\u{fdff}' | '\u{fe70}'..='\u{fefc}'
+        | '\u{10800}'..='\u{10fff}' | '\u{1e800}'..='\u{1efff}')
 }
 
 #[cfg(test)]
