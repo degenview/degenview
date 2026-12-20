@@ -396,6 +396,12 @@ impl ChartWorkspace {
                         &instrument,
                         self.focused == Some(chart_id),
                     );
+                    events::feed_releases(
+                        self.calendar.as_ref(),
+                        ui.ctx(),
+                        &mut chart.chart,
+                        &instrument,
+                    );
                     let memberships: Vec<crate::ui::WatchlistMembership> = watchlist_memberships
                         .iter()
                         .map(|(id, name, instruments)| crate::ui::WatchlistMembership {
@@ -426,28 +432,32 @@ impl ChartWorkspace {
                             .map(|(_, drawings)| drawings.clone())
                             .unwrap_or_default();
                         let (pending, place_now, replace_with) = picture_work.for_chart(chart_id);
-                        let mut frame = DrawingFrame::new(
-                            &chart.drawings,
-                            active_tool,
-                            None,
-                            chart.drawings.next_id(),
-                        )
-                        .with_own_ids(chart.drawings.own_next_id())
-                        .with_pending_content(pending)
-                        .with_picture_work(place_now, replace_with)
-                        .with_selection(selected)
-                        .with_view(timeframe, hide_all_drawings)
-                        .with_behavior(magnet, keep_drawing)
-                        .with_style_clipboard(style_clipboard)
-                        .with_keys_blocked(dialog_open)
-                        .with_cursor(cursor)
-                        .with_defaults(&drawing_defaults)
-                        .with_preview(
-                            drawing_preview
-                                .as_ref()
-                                .filter(|(preview_chart, _)| *preview_chart == chart_id)
-                                .map(|(_, draft)| draft),
-                        );
+                        let mut frame =
+                            DrawingFrame::new(
+                                &chart.drawings,
+                                active_tool,
+                                None,
+                                chart.drawings.next_id(),
+                            )
+                            .with_own_ids(chart.drawings.own_next_id())
+                            .with_pending_content(pending)
+                            .with_picture_work(place_now, replace_with)
+                            .with_selection(selected)
+                            .with_view(timeframe, hide_all_drawings)
+                            .with_behavior(magnet, keep_drawing)
+                            .with_style_clipboard(style_clipboard)
+                            .with_keys_blocked(dialog_open)
+                            .with_price_step(chart.candles.last().and_then(|last| {
+                                chart.source.price_step(&chart.symbol, last.close)
+                            }))
+                            .with_cursor(cursor)
+                            .with_defaults(&drawing_defaults)
+                            .with_preview(
+                                drawing_preview
+                                    .as_ref()
+                                    .filter(|(preview_chart, _)| *preview_chart == chart_id)
+                                    .map(|(_, draft)| draft),
+                            );
                         chart.chart.set_zoom_armed(zoom_armed);
                         let cursor = if asking_chart == Some(chart_id) {
                             CursorMode::Cross

@@ -353,7 +353,11 @@ impl PineStudio {
             // Reading the key is where the Keychain may ask; the user just pressed Send.
             None => {
                 match HttpProvider::new(kind, self.ai.prefs.base_url(kind), ai_keys::key(kind)) {
-                    Ok(provider) => AnsweredBy::Api(Box::new(provider)),
+                    Ok(provider) => AnsweredBy::Api(Box::new(match &self.ai.script_id {
+                        // The history kept per script is the conversation.
+                        Some(script) => provider.in_conversation(script),
+                        None => provider,
+                    })),
                     Err(error) => {
                         self.ai.notice = Some(Notice::failure(error.report()));
                         return;

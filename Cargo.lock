@@ -1176,6 +1176,7 @@ dependencies = [
  "degenview-alert-core",
  "degenview-bars",
  "degenview-brokers",
+ "degenview-calendar",
  "degenview-chart-core",
  "degenview-data",
  "degenview-data-core",
@@ -1266,9 +1267,9 @@ dependencies = [
 
 [[package]]
 name = "degenview-brokers"
-version = "0.9.0"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0256fcd8910cbad0df4263a61f40870ab52fdc815cc0acddbee109dc00ac1fe7"
+checksum = "1e773cf719f84389748cb768844db35f3b775408e40ec2bb526339f8ada91529"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.4.3",
@@ -1278,6 +1279,16 @@ dependencies = [
  "serde_json",
  "tungstenite",
  "ureq",
+]
+
+[[package]]
+name = "degenview-calendar"
+version = "0.0.0"
+dependencies = [
+ "degenview-market-core",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

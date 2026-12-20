@@ -30,11 +30,139 @@ fn the_apps_lookup_cache_keeps_what_a_venue_puts_in_it() {
 }
 
 mod transport {
-    use super::super::http::{is_held, limiter, send};
-    use crate::service::net::http::{self, MAX_BODY_BYTES};
-    use crate::service::net::rate_limit;
+    use super::super::http::{HostTurn, is_held, limiter, send, weight};
+    use crate::service::net::http::{self, MAX_BODY_BYTES, Turn};
+    use crate::service::net::rate_limit::{self, HostPause};
     use degenview_market::ports::http::{Error, Pace, Request, Retry};
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
+    use std::time::{Duration, Instant};
+
+    const SECOND: Duration = Duration::from_secs(1);
+
+    #[test]
+    fn binances_two_apis_keep_budgets_of_their_own_charged_by_weight() {
+        let spot = Pace::Binance {
+            futures: false,
+            weight: 2,
+        };
+        let futures = Pace::Binance {
+            futures: true,
+            weight: 5,
+        };
+        assert!(std::ptr::eq(limiter(spot), rate_limit::binance(false)));
+        assert!(std::ptr::eq(limiter(futures), rate_limit::binance(true)));
+        assert!(!std::ptr::eq(limiter(spot), limiter(futures)));
+        assert_eq!(
+            (weight(spot), weight(futures), weight(Pace::Kraken)),
+            (2, 5, 1)
+        );
+        // Only its own workers wait: a minute's sleep on any other would hold up other providers.
+        assert!(is_held(futures, true));
+        assert!(!is_held(futures, false));
+    }
+
+    /// A host's pause on a clock the test moves; what its turns slept, and how many were given.
+    struct Paused {
+        pause: HostPause,
+        start: Instant,
+        at: Cell<Duration>,
+        slept: RefCell<Vec<Duration>>,
+        /// What it was told the host had counted.
+        spent: RefCell<Vec<usize>>,
+    }
+
+    impl Paused {
+        fn new() -> Self {
+            Self {
+                pause: HostPause::new(),
+                start: Instant::now(),
+                at: Cell::new(Duration::ZERO),
+                slept: RefCell::new(Vec::new()),
+                spent: RefCell::new(Vec::new()),
+            }
+        }
+
+        /// What `act` came to on one of the host's turns, with `budget` run as the wait for its
+        /// budget.
+        fn turn<T>(&self, budget: impl Fn(), act: impl FnOnce(&dyn Turn) -> T) -> T {
+            act(&HostTurn {
+                pause: &self.pause,
+                now: || self.start + self.at.get(),
+                sleep: |wait| {
+                    self.slept.borrow_mut().push(wait);
+                    self.at.set(self.at.get() + wait);
+                },
+                budget,
+                spent: |used| self.spent.borrow_mut().push(used),
+            })
+        }
+
+        /// The status an attempt made now fails with without being sent; `None` when it goes.
+        fn denied(&self) -> Option<u16> {
+            status_of(self.turn(|| {}, |turn| turn.take()))
+        }
+
+        fn refuse(&self, status: u16, retry_after: Option<Duration>) {
+            self.turn(|| {}, |turn| turn.refused(status, retry_after));
+        }
+    }
+
+    fn status_of(turn: Result<(), http::Error>) -> Option<u16> {
+        match turn {
+            Ok(()) => None,
+            Err(http::Error::Status(status)) => Some(status),
+            Err(other) => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_refusal_pauses_every_request_to_the_host_for_as_long_as_it_asked() {
+        let host = Paused::new();
+        assert_eq!(host.denied(), None);
+        host.refuse(429, Some(30 * SECOND));
+        host.at.set(10 * SECOND);
+        assert_eq!(host.denied(), Some(429));
+        // Near its end the request waits out the rest and goes.
+        host.at.set(27 * SECOND);
+        assert_eq!(host.denied(), None);
+        assert_eq!(*host.slept.borrow(), [3 * SECOND]);
+    }
+
+    #[test]
+    fn a_request_that_waited_for_the_budget_while_the_host_refused_another_is_not_sent() {
+        let host = Paused::new();
+        let banned_meanwhile = || host.pause.refused(host.start, 418, 120 * SECOND);
+        assert_eq!(
+            status_of(host.turn(banned_meanwhile, |turn| turn.take())),
+            Some(418)
+        );
+    }
+
+    #[test]
+    fn the_weight_binance_says_it_counted_is_passed_on_where_it_says_one() {
+        let host = Paused::new();
+        for (name, value) in [
+            ("x-mbx-used-weight-1m", "1234"),
+            ("x-mbx-used-weight-1m", "many"),
+            ("x-other", "5"),
+        ] {
+            let header = |asked: &str| (asked == name).then(|| value.to_owned());
+            host.turn(|| {}, |turn| turn.answered(&header));
+        }
+        assert_eq!(*host.spent.borrow(), [1_234]);
+    }
+
+    #[test]
+    fn a_refusal_without_a_wait_pauses_the_host_for_a_minute_and_a_ban_for_two() {
+        for (status, lasts) in [(429, 60), (418, 120)] {
+            let host = Paused::new();
+            host.refuse(status, None);
+            host.at.set(Duration::from_secs(lasts - 10));
+            assert_eq!(host.denied(), Some(status));
+            host.at.set(Duration::from_secs(lasts + 1));
+            assert_eq!(host.denied(), None);
+        }
+    }
 
     #[test]
     fn each_host_keeps_its_own_schedule() {
@@ -211,7 +339,7 @@ mod credentials {
     use super::super::credentials::KeychainCredentials;
     use crate::service::keychain::api_keys::{
         AlpacaCredentials, AlpacaCredentialsStore, AlpacaSignIn, AlpacaSignInStore, ApiKeyStore,
-        CMC_KEY, MemoryBackend, OandaCredentialsStore, TIINGO_KEY,
+        BITPANDA_KEY, CMC_KEY, MemoryBackend, OandaCredentialsStore, TIINGO_KEY,
     };
     use degenview_market::ports::credentials::{AlpacaAuth, Credentials};
     use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
@@ -222,6 +350,7 @@ mod credentials {
         oanda: OandaCredentialsStore,
         cmc: ApiKeyStore,
         tiingo: ApiKeyStore,
+        bitpanda: ApiKeyStore,
     }
 
     /// Stores in memory, none shared with the app's.
@@ -232,6 +361,7 @@ mod credentials {
             oanda: OandaCredentialsStore::with_backend(Box::new(MemoryBackend::default())),
             cmc: ApiKeyStore::with_backend(CMC_KEY, Box::new(MemoryBackend::default())),
             tiingo: ApiKeyStore::with_backend(TIINGO_KEY, Box::new(MemoryBackend::default())),
+            bitpanda: ApiKeyStore::with_backend(BITPANDA_KEY, Box::new(MemoryBackend::default())),
         }
     }
 
@@ -242,6 +372,7 @@ mod credentials {
             &stores.oanda,
             &stores.cmc,
             &stores.tiingo,
+            &stores.bitpanda,
             env,
         )
     }

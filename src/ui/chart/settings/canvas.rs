@@ -262,7 +262,7 @@ fn dash_labels() -> Vec<String> {
         .collect()
 }
 
-fn dash_picker(ui: &mut Ui, dash: &mut LineDash) {
+pub(super) fn dash_picker(ui: &mut Ui, dash: &mut LineDash) {
     let selected = LineDash::ALL.iter().position(|d| d == dash).unwrap_or(0);
     if let Some(index) = kit::menu_picker_fitted(ui, 92.0, &dash_labels(), selected, true) {
         *dash = LineDash::ALL[index];
