@@ -22,6 +22,15 @@ impl Exchange {
         }
     }
 
+    /// The source that lists its markets; the inverse of [`Self::of`].
+    pub fn source(self) -> DataSource {
+        match self {
+            Self::Binance => DataSource::Binance,
+            Self::Bybit => DataSource::Bybit,
+            Self::Bitvavo => DataSource::Bitvavo,
+        }
+    }
+
     /// The exchange behind `source`, when its public sockets are followed.
     pub fn of(source: DataSource) -> Option<Self> {
         match source {

@@ -12,7 +12,7 @@ use super::PickMode;
 use super::lookup::Lookup;
 use crate::i18n::{tr, tr_c};
 use crate::service::discovery::coin_index::CoinIndex;
-use crate::service::discovery::names::{self, Listed};
+use crate::service::discovery::names::{self, Listed, Traditional};
 use crate::service::discovery::rank;
 use crate::service::discovery::trend::Fetch;
 use crate::service::work_queue::{self, Pending};
@@ -551,6 +551,8 @@ pub struct Backend {
     pub coin_names: fn() -> Arc<CoinIndex>,
     /// The names the exchanges that publish them list.
     pub listed_names: fn() -> Arc<Listed>,
+    /// The perpetuals that are not coins, so none is named as one.
+    pub traditional: fn() -> Arc<Traditional>,
     /// The candles the preview's chart draws.
     pub candles: Fetch,
     /// The options on a stock.
@@ -565,6 +567,7 @@ impl Backend {
         trending: service::trending,
         coin_names: names::load_coins,
         listed_names: service::listed_asset_names,
+        traditional: service::traditional_perpetuals,
         candles: service::glance_klines,
         chain: service::option_chain,
     };

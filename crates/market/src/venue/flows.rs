@@ -1,7 +1,6 @@
 //! What an exchange's public sockets give beyond a chart's candles: its liquidations and its
 //! trades (its order book is `depth`). Only the exchanges of `degenview_market_core::exchange::Exchange` have them.
 
-use crate::error::ProviderError;
 use crate::venue::socket::Session;
 use degenview_market_core::exchange::{ExchangeMarket, Market};
 use degenview_market_core::liquidation::Liquidation;
@@ -38,13 +37,6 @@ pub trait TakerFlowStream: Send + Sync {
     /// `ExchangeMarket::flow_currency` says; `asset` is the name that market lists it under
     /// (`ExchangeMarket::listed_asset`), upper case letters and digits.
     fn open(&self, market: Market, asset: &str) -> (Session, TradeParser);
-
-    /// Whether the exchange lists `ticker`'s USDT perpetual as a stock, fund, commodity or
-    /// currency, not a coin. May block while the list of perpetuals is downloaded. An exchange
-    /// without perpetuals lists none.
-    fn lists_traditional(&self, _ticker: &str) -> Result<bool, ProviderError> {
-        Ok(false)
-    }
 
     /// Whether the socket answers a subscription. Where it does, the market counts as followed
     /// from the answer ([`Heard::Subscribed`]), not from the connection: a subscription may be

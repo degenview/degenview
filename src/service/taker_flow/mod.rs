@@ -6,15 +6,16 @@
 
 use crate::clock::now_ms;
 use crate::model::portfolio::PortfolioCurrency;
-use crate::service::for_exchange;
 use crate::service::fx::FxRateService;
 use crate::service::notify::Notify;
 pub use crate::service::stream::Lease;
 use crate::service::stream::{Stream, Worker};
+use crate::service::{for_exchange, for_source};
 use degenview_market::venue::flows::{Heard, TradeParser};
 use degenview_market::venue::socket::Session;
 use degenview_market_core::exchange::{Exchange, ExchangeMarket, FlowCurrency, Market};
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::grammar::perpetual::join_market;
 use degenview_market_core::taker_flow::{Flow, FlowAsset, Trade};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -35,10 +36,12 @@ pub fn euro_rate(fx: Arc<FxRateService>) -> EuroRate {
 /// Whether `exchange` lists `ticker`'s perpetual as something other than a coin; `None` when its
 /// list cannot be had now. May block on the network.
 pub fn lists_traditional(exchange: Exchange, ticker: &str) -> Option<bool> {
-    match for_exchange(exchange).taker_flow() {
-        Some(trades) => trades.lists_traditional(ticker).ok(),
-        None => Some(false),
-    }
+    let Some(listings) = for_source(exchange.source()).traditional() else {
+        return Some(false);
+    };
+    let perpetual = join_market(&format!("{ticker}USDT"), Market::Perpetual);
+    let listing = listings.traditional_listing(&perpetual);
+    listing.ok().map(|listing| listing.is_some())
 }
 
 /// What a socket's trades are multiplied by to be dollars.
@@ -110,7 +113,7 @@ impl TakerFlowFeed {
                 let traditional = match venue.market {
                     Market::Spot => Some(false),
                     Market::Perpetual => {
-                        worker.retry(RETRY_AFTER, || trades.lists_traditional(listed).ok())
+                        worker.retry(RETRY_AFTER, || lists_traditional(venue.exchange, listed))
                     }
                 };
                 let Some(traditional) = traditional else {

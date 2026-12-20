@@ -151,6 +151,7 @@ const STUB: Backend = Backend {
     trending: stub_trending,
     coin_names: stub_coin_names,
     listed_names: stub_listed_names,
+    traditional: Arc::default,
     candles: stub_candles,
     chain: stub_chain,
 };
