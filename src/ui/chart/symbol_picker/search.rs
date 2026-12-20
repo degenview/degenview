@@ -240,7 +240,7 @@ impl Scope {
             .into_iter()
             .filter(|tab| match mode {
                 PickMode::Compare => !matches!(tab, Self::Predictions | Self::Dashboards),
-                PickMode::Alert => {
+                PickMode::Script => {
                     !matches!(tab, Self::Predictions | Self::Dashboards | Self::Watchlists)
                 }
                 PickMode::Watchlist => *tab != Self::Watchlists,
@@ -338,17 +338,6 @@ pub fn synthetic_indices() -> Vec<SearchResult> {
                 index.code,
             )
         })
-        .collect()
-}
-
-/// The indices known here that a script can run on, the crypto market caps and Deriv's synthetic
-/// indices: those `query` names by code or name, all of them for an empty one.
-pub fn script_indices(query: &str) -> Vec<SearchResult> {
-    let query = query.trim().to_lowercase();
-    crypto_caps()
-        .into_iter()
-        .chain(synthetic_indices())
-        .filter(|hit| hit.symbol.to_lowercase().contains(&query))
         .collect()
 }
 

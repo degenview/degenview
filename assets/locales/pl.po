@@ -8024,10 +8024,6 @@ msgstr "Znajdź poprzedni"
 msgid "Find Usages"
 msgstr "Znajdź użycia"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Find a symbol to run this script on."
-msgstr "Znajdź symbol do uruchomienia tego skryptu."
-
 #: src/pine_studio/profiler/ui.rs
 msgid "Find what makes a script slow"
 msgstr "Znajdź, co spowalnia skrypt."
@@ -12321,10 +12317,6 @@ msgid ""
 msgstr ""
 "Brak rynków pasujących do „{query}”. Wyszukano: {searched}. Spróbuj tematu, "
 "jak Bitcoin lub Fed."
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "No markets found"
-msgstr "Brak znalezionych rynków"
 
 #: src/pine_studio/debug/panel/mod.rs src/ui/chart/object_tree/mod.rs
 msgid "No matches"
@@ -16767,10 +16759,6 @@ msgstr "Szukaj ponownie"
 msgid "Search Failed"
 msgstr "Szukanie nie powiodło się"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search US stocks and ETFs, e.g. AAPL, Tesla"
-msgstr "Wyszukaj amerykańskie akcje i ETF-y, np. AAPL, Tesla"
-
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Search a US stock or ETF for its options"
 msgstr "Wyszukaj amerykańską akcję lub ETF, aby sprawdzić jej opcje"
@@ -16798,10 +16786,6 @@ msgstr "Wyszukaj aktywa, notatki lub źródło"
 #: src/ui/chart/type_menu.rs
 msgid "Search chart types"
 msgstr "Wyszukaj typy wykresów"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search coins and tokens, e.g. BTC, ETH, PEPE"
-msgstr "Wyszukaj kryptowaluty i tokeny, np. BTC, ETH, PEPE"
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Search colors"
@@ -21515,10 +21499,6 @@ msgstr "Spróbuj ponownie…"
 #: src/workspace/chart/snapshot/mod.rs
 msgid "Try again"
 msgstr "Spróbuj ponownie"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Try another symbol or name."
-msgstr "Spróbuj inny symbol lub nazwę."
 
 #: src/pine_studio/drawer/intro.rs
 msgid "Tune a script without editing it"
@@ -26415,10 +26395,6 @@ msgstr[2] "{name}: {count} sekcji"
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  nawigacja      ↵  otwórz      esc  zamknij"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "↑↓ Navigate    ↩ Select    esc Close"
-msgstr "↑↓ Nawiguj      esc Zamknij"
-
 #: src/pine_studio/ai/review_view.rs
 msgid "↑↓ move · space toggles"
 msgstr "↑↓ Przesuń · spacja przełącza"
@@ -27590,6 +27566,7 @@ msgstr "Dane o amerykańskich akcjach pochodzą z Alpaca. Wystarczy darmowe kont
 #: src/ui/fundamentals/message.rs
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} nie zaakceptował zapisanego logowania."
+
 
 
 #: src/ui/settings/broker_words.rs
@@ -29592,3 +29569,4 @@ msgstr "Zaloguj się do Bitpanda w przeglądarce i otwórz klucze API w ustawien
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Przejdź na kartę Fusion. Klucz Bitpanda Public API tutaj nie działa."
+
