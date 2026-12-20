@@ -15,6 +15,8 @@ pub(crate) mod corpus;
 #[cfg(test)]
 mod exits;
 #[cfg(test)]
+mod fills;
+#[cfg(test)]
 pub(crate) mod language;
 mod loop_values;
 #[cfg(test)]
