@@ -91,7 +91,9 @@ pub fn show(ui: &mut Ui, state: &mut PanelState, input: &Input) -> Option<Action
                 if reveal == Some(day) {
                     ui.scroll_to_rect(heading, Some(Align::TOP));
                 }
-                if heading.top() <= ui.clip_rect().top() + 1.0 || day == state.monday {
+                // The clip reaches a little past the list, and a scroll stops a little short.
+                let slack = heading.height() / 2.0;
+                if heading.top() <= ui.clip_rect().top() + slack || day == state.monday {
                     state.top = Some(day);
                 }
                 match listed.next_if(|(of, _)| *of == day) {
@@ -517,4 +519,55 @@ fn empty(ui: &mut Ui, input: &Input, monday: i64) {
                 .wrap(),
             );
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_day_asked_for_is_the_one_a_change_of_filters_keeps() {
+        /// Monday 2026-12-21, in days from 1970.
+        const MONDAY: i64 = 20_808;
+        let releases: Vec<EconomicEvent> = (0..60)
+            .map(|index| EconomicEvent {
+                at_ms: (MONDAY + index / 30) * 86_400_000 + 43_200_000,
+                country: "us".into(),
+                name: "CPI".into(),
+                actual: None,
+                forecast: None,
+                prior: None,
+                unit: Default::default(),
+                digits: 1,
+                exact_time: true,
+                importance: Default::default(),
+                sector: None,
+            })
+            .collect();
+        let filters = Filters::default();
+        let input = Input {
+            releases: &releases,
+            answered: true,
+            failed: false,
+            countries: &[],
+            filters: &filters,
+            now_ms: MONDAY * 86_400_000,
+            tab: 1,
+        };
+        let mut state = PanelState::at(MONDAY + 1);
+        let ctx = egui::Context::default();
+        crate::ui::theme::install_offscreen(&ctx);
+        for frame in 0..6 {
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Default::default(), vec2(340.0, 600.0))),
+                time: Some(f64::from(frame)),
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(raw, |ui| {
+                show(ui, &mut state, &input);
+            });
+            output.textures_delta.clear();
+        }
+        assert_eq!(state.top, Some(MONDAY + 1));
+    }
 }
