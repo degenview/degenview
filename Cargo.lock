@@ -1241,6 +1241,7 @@ dependencies = [
  "tower",
  "ttf-parser",
  "tungstenite",
+ "unicode-segmentation",
  "ureq",
  "windows-sys 0.61.2",
  "winit",

@@ -203,6 +203,9 @@ futures-util = { version = "0.3.34", default-features = false }
 rustls-native-certs = "0.8"
 
 # Secret storage on Linux (docs/flatpak.md): the Secret Service, or the Secret portal in a Flatpak.
+# The syllables a text field measures, cut as epaint cuts them (`ui::kit::TextEdit`).
+unicode-segmentation = "1.13.3"
+
 [target.'cfg(target_os = "linux")'.dependencies]
 oo7 = "0.7"
 # The XDG file chooser portal, which a Flatpak has no other way to reach a file through. No GTK:

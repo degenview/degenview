@@ -75,7 +75,7 @@ fn every_row_has_one_glyph_for_each_of_its_characters() {
         for width in [40.0, 400.0] {
             let text = format!("{sample}\n\n{sample}");
             let job = LayoutJob::simple(text.clone(), Default::default(), Color32::WHITE, width);
-            let galley = one_glyph_per_char(ctx.fonts_mut(|fonts| fonts.layout_job(job)));
+            let galley = one_glyph_per_char(&ctx, ctx.fonts_mut(|fonts| fonts.layout_job(job)));
             let glyphs: usize = galley.rows.iter().map(|row| row.row.glyphs.len()).sum();
             assert_eq!(
                 glyphs,
@@ -87,7 +87,7 @@ fn every_row_has_one_glyph_for_each_of_its_characters() {
 }
 
 fn laid_out(ctx: &egui::Context, job: LayoutJob) -> Arc<Galley> {
-    one_glyph_per_char(ctx.fonts_mut(|fonts| fonts.layout_job(job)))
+    one_glyph_per_char(ctx, ctx.fonts_mut(|fonts| fonts.layout_job(job)))
 }
 
 /// The part of `text` each row stands for: egui counts a row's glyphs as its characters.
@@ -131,6 +131,71 @@ fn a_syllable_stays_within_its_own_glyphs() {
         let second = two.rows[0].row.glyphs[2].pos.x;
         assert!((second - one).abs() < 1.0, "{syllable}: {second} for {one}");
     }
+}
+
+/// The text after a click at the start of `row` of a field `width` wide, then typing `X`.
+fn typed_at_start_of_row(text: &str, width: f32, row: usize) -> String {
+    let ctx = context();
+    let mut text = text.to_owned();
+    let mut at = None;
+    let draw = |events, text: &mut String, at: &mut Option<Pos2>| {
+        frame(&ctx, events, |ui| {
+            // No margin, so that the rows wrap at `width` itself.
+            let field = TextEdit::multiline(text).id(Id::unique("field"));
+            let field = field.margin(egui::Margin::ZERO);
+            let out = field.desired_width(width).show(ui);
+            let line = &out.galley.rows[row];
+            let y = line.pos.y + line.row.size.y / 2.0;
+            *at = Some(out.galley_pos + Vec2::new(0.5, y));
+        });
+    };
+    draw(Vec::new(), &mut text, &mut at);
+    let pos = at.expect("drawn");
+    let button = |pressed| Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    let events = vec![Event::PointerMoved(pos), button(true), button(false)];
+    draw(events, &mut text, &mut at);
+    draw(vec![Event::Text("X".to_owned())], &mut text, &mut at);
+    text
+}
+
+/// One word's extra glyphs must not move the cursor in another script's words.
+#[test]
+fn typing_lands_where_clicked_beside_another_script() {
+    assert_eq!(
+        typed_at_start_of_row("கோ PRICE שלום", 60.0, 1),
+        "கோ XPRICE שלום"
+    );
+}
+
+/// Syllables that begin alike can make different numbers of glyphs.
+#[test]
+fn typing_lands_between_two_syllables_on_separate_rows() {
+    let ctx = context();
+    frame(&ctx, Vec::new(), |_| {});
+    let job = LayoutJob::simple(
+        "கோ".to_owned(),
+        egui::TextStyle::Body.resolve(&ctx.global_style()),
+        Color32::WHITE,
+        400.0,
+    );
+    // A field just wide enough for the first syllable.
+    let width = laid_out(&ctx, job).rows[0].row.size.x + 1.0;
+    assert_eq!(typed_at_start_of_row("கோகெ", width, 1), "கோXகெ");
+}
+
+/// A variation selector by itself makes no glyph at all, beside words that make too many.
+#[test]
+fn a_character_without_a_glyph_still_has_a_place() {
+    let ctx = context();
+    frame(&ctx, Vec::new(), |_| {});
+    let text = "\u{fe0f} பொகோ";
+    let job = LayoutJob::simple(text.to_owned(), Default::default(), Color32::WHITE, 400.0);
+    assert_eq!(row_texts(&laid_out(&ctx, job), text), [text]);
 }
 
 /// A single-line field keeps a newline as a character rather than breaking the row at it.
