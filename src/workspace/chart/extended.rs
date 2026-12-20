@@ -1,4 +1,4 @@
-//! The pre or post market price of the workspace's stock charts, from the watchlist quote book.
+//! The extended-hours price of the workspace's stock charts, from the watchlist quote book.
 
 use super::super::*;
 use degenview_market_core::market::quote::ExtendedQuote;
@@ -21,7 +21,13 @@ impl ChartWorkspace {
         let shut = !session::is_trading(now_ms);
         for chart in &mut self.charts {
             let mut extended: Option<ExtendedQuote> = None;
-            if shut && chart.is_market() && chart.source.has_extended_hours(&chart.symbol) {
+            // A chart whose candles are of those hours shows the price in them, as TradingView
+            // does.
+            if shut
+                && chart.is_market()
+                && chart.shown_session.is_regular()
+                && chart.source.has_extended_hours(&chart.symbol)
+            {
                 let market = InstrumentId::new(chart.source, chart.symbol.as_str());
                 extended = self
                     .quote_book

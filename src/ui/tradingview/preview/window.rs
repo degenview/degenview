@@ -33,7 +33,7 @@ pub(super) fn show(ui: &mut Ui, layout: &PlannedLayout) {
     let rows = layout
         .columns
         .iter()
-        .map(|column| column.chart_ids.len())
+        .map(|column| column.chart_ids().len())
         .max()
         .unwrap_or(1)
         .max(1);
@@ -50,9 +50,9 @@ pub(super) fn show(ui: &mut Ui, layout: &PlannedLayout) {
     let across = layout.columns.len().max(1) as f32;
     let width = (inner.width() - GAP * (across - 1.0)) / across;
     for (column, ids) in layout.columns.iter().enumerate() {
-        let down = ids.chart_ids.len().max(1) as f32;
+        let down = ids.chart_ids().len().max(1) as f32;
         let tall = (inner.height() - GAP * (down - 1.0)) / down;
-        for (row, id) in ids.chart_ids.iter().enumerate() {
+        for (row, id) in ids.chart_ids().iter().enumerate() {
             let Some(chart) = layout.charts.iter().find(|chart| chart.id == *id) else {
                 continue;
             };

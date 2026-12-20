@@ -3,6 +3,7 @@
 use crate::i18n::{Locale, Preference, tr};
 use crate::model::tab::title::TabTitleStyle;
 use crate::model::timezone::ChartTimezone;
+use crate::model::watchlist::daily_change::DailyChange;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme::{self, AppTheme};
@@ -183,6 +184,42 @@ pub fn timezone(ui: &mut egui::Ui, current: ChartTimezone) -> Option<ChartTimezo
                     kit::menu_picker(ui, TIMEZONE_PICKER_WIDTH, &labels, selected, true)
                 {
                     picked = Some(ChartTimezone::ALL[index]);
+                }
+            },
+        );
+    });
+    picked.filter(|choice| *choice != current)
+}
+
+/// Room kept for the Daily change picker: its longest choice, "Since the previous close".
+const DAILY_CHANGE_RESERVE: f32 = 200.0;
+
+/// The watchlist card: what a crypto or forex market's change is measured from. Returns the choice made
+/// this frame.
+pub fn daily_change(ui: &mut egui::Ui, current: DailyChange) -> Option<DailyChange> {
+    ui.add_space(22.0);
+    let labels: Vec<String> = DailyChange::ALL
+        .iter()
+        .map(|choice| choice.label().to_owned())
+        .collect();
+    let selected = DailyChange::ALL
+        .iter()
+        .position(|choice| *choice == current)
+        .unwrap_or(0);
+    let mut picked = None;
+    super::window::section(ui, tr!("Watchlist"), None, |ui| {
+        // The picker is as wide as its longest choice, so the hint wraps within what it leaves.
+        super::card::card_reserving(
+            ui,
+            Icon::Percent,
+            tr!("Daily change"),
+            Some(tr!(
+                "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
+            )),
+            DAILY_CHANGE_RESERVE,
+            |ui| {
+                if let Some(index) = kit::menu_picker_fitted(ui, 120.0, &labels, selected, true) {
+                    picked = Some(DailyChange::ALL[index]);
                 }
             },
         );

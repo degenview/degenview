@@ -76,15 +76,15 @@ pub struct Preview {
 /// An agent for the requests of one fetch, which all go to the public hosts of the link's
 /// service; it follows the proxy setting as of now.
 fn agent(url: &str) -> ureq::Agent {
-    let config = crate::service::net::config_builder_for(url)
-        .timeout_global(Some(TIMEOUT))
-        .max_redirects(0)
-        .max_redirects_will_error(false)
-        .http_status_as_error(false)
-        .https_only(true)
-        .user_agent("DegenView")
-        .build();
-    ureq::Agent::new_with_config(config)
+    crate::service::net::agent::for_url(url, |config| {
+        config
+            .timeout_global(Some(TIMEOUT))
+            .max_redirects(0)
+            .max_redirects_will_error(false)
+            .http_status_as_error(false)
+            .https_only(true)
+            .user_agent("DegenView")
+    })
 }
 
 /// Fetches the preview of `link`. Blocks; run it on a worker.

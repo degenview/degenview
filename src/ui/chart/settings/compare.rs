@@ -520,12 +520,14 @@ fn paint_line_tile(ui: &Ui, tile: Rect, overlay: &ChartOverlay, dim: f32) {
             ui.painter().line_segment([from, to], stroke);
         }
         LineDash::Dashed => {
+            let clip = ui.painter().clip_rect();
             ui.painter()
-                .extend(canvas::dashed(&[from, to], stroke, 4.0, 3.0));
+                .extend(canvas::dashed(&[from, to], clip, stroke, 4.0, 3.0));
         }
         LineDash::Dotted => {
+            let clip = ui.painter().clip_rect();
             ui.painter()
-                .extend(canvas::dashed(&[from, to], stroke, stroke.width, 3.0));
+                .extend(canvas::dashed(&[from, to], clip, stroke, stroke.width, 3.0));
         }
     }
 }
@@ -534,7 +536,10 @@ fn paint_line_tile(ui: &Ui, tile: Rect, overlay: &ChartOverlay, dim: f32) {
 fn subtitle(ui: &mut Ui, input: &CompareInput, overlay: &ChartOverlay, dim: f32) {
     let feed = input.card.overlay_feed(overlay.id);
     let secondary = theme::with_alpha(theme::text_secondary(), dim);
-    let exchange = overlay.instrument.source.display_name();
+    let exchange = overlay
+        .instrument
+        .source
+        .name_beside(&overlay.instrument.symbol);
     let health = health(feed.map(|feed| &feed.status), input.price_based);
     // A row of small text: not the height of a button. Set before the row, which reads it when it
     // starts.

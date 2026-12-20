@@ -32,6 +32,8 @@ pub enum Action {
     ConfigureOverlay(OverlayId, Rect),
     /// Change a compared market.
     Overlay(OverlayCommand),
+    /// Move a compared market out of the price pane into one of its own.
+    OverlayToPane(OverlayId),
 }
 
 impl BuiltIn {

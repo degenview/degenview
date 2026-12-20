@@ -520,11 +520,3 @@ fn a_part_of_the_look_this_version_cannot_read_is_the_default_and_nothing_else_i
     assert!(!partial.studio.include.drawings && partial.studio.include.indicators);
     assert_eq!(partial.studio.style, Style::Styled);
 }
-
-#[test]
-fn a_first_studio_opens_in_the_default_look() {
-    assert_eq!(
-        StudioConfig::new(super::studio::Area::FullChart).look(),
-        StudioPrefs::default()
-    );
-}

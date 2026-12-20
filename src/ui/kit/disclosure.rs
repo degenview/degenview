@@ -65,17 +65,45 @@ pub fn row(
     if ring && response.has_focus() {
         focus::paint_ring(painter, plate.shrink(2.0), PLATE_RADIUS);
     }
-    icons::paint(
-        painter,
-        Rect::from_center_size(
-            egui::pos2(rect.left() + EDGE + CHEVRON / 2.0, rect.center().y),
-            vec2(CHEVRON, CHEVRON),
-        ),
+    paint_content(
+        ui,
+        rect,
         if open {
             Icon::ChevronDown
         } else {
             Icon::ChevronRight
         },
+        title,
+        detail,
+        notes,
+    );
+    response
+}
+
+/// A header that does not fold: the same geometry as [`row`] (glyph in the chevron's place, title at
+/// [`BODY_INDENT`], notes at the right edge) with `icon` for the glyph, and nothing to click. It
+/// heads a card whose body is always there, so it sits level with a folding sibling.
+pub fn header(ui: &mut Ui, icon: Icon, title: &str, notes: &[String]) {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::hover());
+    paint_content(ui, rect, icon, title, "", notes);
+}
+
+/// The glyph, the title, the detail and the notes of a row or a header.
+fn paint_content(
+    ui: &mut Ui,
+    rect: Rect,
+    glyph: Icon,
+    title: &str,
+    detail: &str,
+    notes: &[String],
+) {
+    icons::paint(
+        ui.painter(),
+        Rect::from_center_size(
+            egui::pos2(rect.left() + EDGE + CHEVRON / 2.0, rect.center().y),
+            vec2(CHEVRON, CHEVRON),
+        ),
+        glyph,
         theme::text_secondary(),
     );
 
@@ -152,5 +180,4 @@ pub fn row(
             at += width + NOTE_GAP;
         }
     }
-    response
 }

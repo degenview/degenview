@@ -12,6 +12,7 @@ use crate::ui::accessibility;
 use crate::ui::kit;
 use crate::ui::theme;
 use eframe::egui::color_picker::Alpha;
+use eframe::egui::emath::GuiRounding;
 use eframe::egui::{
     self, Color32, CursorIcon, Id, Key, Mesh, Painter, Pos2, Rect, Sense, Shape, Stroke,
     StrokeKind, Ui, Vec2, pos2, vec2,
@@ -379,6 +380,9 @@ pub fn paint_swatch_on(
     radius: f32,
     background: Color32,
 ) {
+    // On whole pixels: the fill, the checkerboard and the hairline otherwise round their edges
+    // differently, and a swatch at a half-point position shows a strip outside its outline.
+    let rect = rect.round_to_pixels(painter.ctx().pixels_per_point());
     if color.a() < 255 {
         checkerboard(painter, rect);
         painter.rect_filled(rect, 0.0, color);
@@ -506,10 +510,12 @@ fn slider(
             finished = true;
         }
     }
-    let track = rect.shrink2(vec2(
-        0.0,
-        (rect.height() - SLIDER_HEIGHT.min(rect.height())) / 2.0,
-    ));
+    let track = rect
+        .shrink2(vec2(
+            0.0,
+            (rect.height() - SLIDER_HEIGHT.min(rect.height())) / 2.0,
+        ))
+        .round_to_pixels(ui.ctx().pixels_per_point());
     let painter = ui.painter();
     paint_track(painter, track, stops, checkers);
     round_corners(painter, track, track.height() / 2.0, kit::menu_fill());
@@ -600,7 +606,10 @@ fn hue_stops() -> Vec<Color32> {
 pub fn show(ui: &mut Ui, color: &mut Color32, alpha: Alpha) -> bool {
     let with_alpha = alpha != Alpha::Opaque;
     let id = ui.scope_id().with("degenview-color-picker");
-    let layout = Layout::new(ui.cursor().min, with_alpha);
+    // On whole pixels: the gradients are meshes, which are not anti-aliased as the rounded
+    // outlines over them are, so a half-pixel origin shows their edge past the outline.
+    let origin = ui.cursor().min.round_to_pixels(ui.ctx().pixels_per_point());
+    let layout = Layout::new(origin, with_alpha);
     ui.allocate_space(layout.total);
 
     // The hue, saturation and brightness live apart from the colour while the picker is open: a

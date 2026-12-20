@@ -10,19 +10,16 @@ fn presets_and_legacy_lists_are_in_order_with_their_tokens() {
     assert_eq!(
         tokens,
         [
-            "1s", "15s", "30s", "45s", "1m", "5m", "15m", "30m", "1h", "4h", "8h", "12h", "1d",
-            "1w", "1M", "1Y"
+            "1s", "5s", "10s", "15s", "30s", "45s", "1m", "2m", "3m", "5m", "10m", "15m", "30m",
+            "1h", "2h", "3h", "4h", "6h", "8h", "12h", "1d", "2d", "3d", "1w", "1M", "3M", "1Y"
         ]
     );
     let legacy: Vec<_> = Timeframe::LEGACY.iter().map(|tf| tf.interval()).collect();
     assert_eq!(legacy, ["1h", "1d", "1w", "1M", "3M", "1Y"]);
     assert!(Timeframe::PRESETS.windows(2).all(|pair| pair[0] < pair[1]));
-    // Every length older builds offered is a chip, but the quarter: it is typed (`3M`) or pinned.
+    // Every length older builds offered is a chip.
     for legacy in Timeframe::LEGACY {
-        assert_eq!(
-            Timeframe::PRESETS.contains(&legacy),
-            legacy != Timeframe::MONTH_3
-        );
+        assert!(Timeframe::PRESETS.contains(&legacy));
     }
 }
 
@@ -32,8 +29,8 @@ fn labels_use_lowercase_minutes_and_hours() {
     assert_eq!(
         labels,
         [
-            "1s", "15s", "30s", "45s", "1m", "5m", "15m", "30m", "1h", "4h", "8h", "12h", "1D",
-            "1W", "1M", "1Y"
+            "1s", "5s", "10s", "15s", "30s", "45s", "1m", "2m", "3m", "5m", "10m", "15m", "30m",
+            "1h", "2h", "3h", "4h", "6h", "8h", "12h", "1D", "2D", "3D", "1W", "1M", "3M", "1Y"
         ]
     );
     assert_eq!(tf(22, TimeUnit::Minute).to_string(), "22m");

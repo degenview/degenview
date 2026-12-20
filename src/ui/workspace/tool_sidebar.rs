@@ -5,7 +5,7 @@ use super::cursor_menu::{self, CursorMenuAction};
 use crate::i18n::{tr, tr_n};
 use crate::model::drawings::favorites::Favorite;
 use crate::model::drawings::synced::Reach;
-use crate::model::{ChartSyncSettings, CursorMode, MagnetMode, Tool, ToolGroup};
+use crate::model::{CursorMode, MagnetMode, Tool, ToolGroup};
 use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, shortcut, theme};
 use eframe::egui::{
@@ -60,13 +60,7 @@ pub struct ToolSidebarInput {
     pub has_market: bool,
     /// Alerts fired since the Alerts window was last looked at.
     pub unseen_alerts: usize,
-    /// What the charts share of horizontal navigation.
-    pub sync: ChartSyncSettings,
-    /// The layout holds more than one chart to link; the Link charts tile only shows then.
-    pub can_link: bool,
-    /// Charts that cannot take part in linking, by title.
-    pub unlinkable: Vec<String>,
-    /// The tools and cursors starred in the menus, in the order they were starred.
+    /// The tools and cursors starred in the menus, in the user's order.
     pub favorites: Arc<Vec<Favorite>>,
 }
 
@@ -86,7 +80,6 @@ pub enum ToolSidebarAction {
     ToggleHideAll,
     TogglePaper,
     OpenAlerts,
-    SetSync(ChartSyncSettings),
     /// Star `item`, or take its star away. The menu stays open.
     ToggleFavorite(Favorite),
     /// Put the pointer on this cursor (and put any armed tool or Zoom In down).
@@ -565,10 +558,8 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
             ToolSidebarAction::ToggleHideAll,
         ),
     ];
-    let mut all_options_fit = true;
     for (tile, action) in options {
         if y + BUTTON > limit {
-            all_options_fit = false;
             break;
         }
         let rect = Rect::from_min_size(pos2(x, y), Vec2::splat(BUTTON));
@@ -576,20 +567,6 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
             actions.push(action);
         }
         y += BUTTON + SPACING;
-    }
-
-    // Link charts sits under the options behind its own rule, and only while there is more than
-    // one chart to link. On a short window it is dropped with the options.
-    if input.can_link && all_options_fit && y + 2.0 + SPACING / 2.0 + 2.0 + BUTTON <= limit {
-        y += 2.0;
-        ui.painter().rect_filled(
-            Rect::from_center_size(pos2(strip.center().x, y - SPACING / 2.0), vec2(22.0, 1.0)),
-            0.5,
-            theme::separator(),
-        );
-        y += SPACING / 2.0 + 2.0;
-        let rect = Rect::from_min_size(pos2(x, y), Vec2::splat(BUTTON));
-        link_tile(ui, rect, input, strip.right(), &mut actions);
     }
 
     // The bottom group, laid out upwards from the strip's foot.
@@ -671,52 +648,6 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
     actions
 }
 
-/// The Link charts tile: a chain while charts are linked (a grey wash, like every other selected
-/// surface), a broken one while not. It opens the popover with the two options to the right.
-fn link_tile(
-    ui: &mut Ui,
-    rect: Rect,
-    input: &ToolSidebarInput,
-    strip_right: f32,
-    actions: &mut Vec<ToolSidebarAction>,
-) {
-    let linked = input.sync.timeframe || input.sync.is_linked();
-    let tip = crate::ui::workspace::link_charts::summary(input.sync);
-    let response = tile_button(
-        ui,
-        rect,
-        &Tile {
-            icon: if linked {
-                Icon::ChainLinked
-            } else {
-                Icon::ChainBroken
-            },
-            label: tip,
-            tooltip: tip,
-            active: if linked { Active::Tinted } else { Active::Off },
-            tint: None,
-            enabled: true,
-            badge: 0,
-            key: "link",
-            mark: None,
-        },
-        strip_right,
-    );
-    egui::Popup::from_toggle_button_response(&response)
-        .frame(kit::menu_frame())
-        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-        .align(RectAlign::RIGHT_START)
-        .align_alternatives(&[RectAlign::RIGHT_END])
-        .gap(10.0)
-        .show(|ui| {
-            if let Some(next) =
-                crate::ui::workspace::link_charts::show(ui, input.sync, &input.unlinkable)
-            {
-                actions.push(ToolSidebarAction::SetSync(next));
-            }
-        });
-}
-
 /// Side of the square in a menu tile's bottom-right corner that opens its menu: the arrow.
 const FLYOUT_CORNER: f32 = 16.0;
 
@@ -728,17 +659,21 @@ fn tile_id(key: &str) -> Id {
 /// The key of the cursor tile, the one tile with a menu that is not a `Menu`.
 const CURSOR_KEY: &str = "cursor";
 
+/// The popups the strip's own tiles open: the cursor menu and each grouped tile's menu.
+/// A popup anywhere else (a toolbar menu, another window's) is not the strip's business.
+fn strip_popups() -> impl Iterator<Item = Id> {
+    std::iter::once(CURSOR_KEY)
+        .chain(Menu::ALL.iter().map(|menu| menu.key()))
+        .map(|key| tile_id(key).with("popup"))
+}
+
 /// Closes an open tool menu on Escape and spends the key, so that it does not also put the tool
 /// down, end a draft or deselect a drawing behind the menu: Escape closes the menu first, as it
 /// does on TradingView. egui's popup closes on any Escape without taking it, and the charts read
 /// the key before the strip is drawn: call this first in the frame, as the favorites bar's and
 /// the chart scale menu's callers do.
 pub fn close_menu_on_escape(ctx: &egui::Context) -> bool {
-    let Some(popup) = std::iter::once(CURSOR_KEY)
-        .chain(Menu::ALL.iter().map(|menu| menu.key()))
-        .map(|key| tile_id(key).with("popup"))
-        .find(|popup| egui::Popup::is_id_open(ctx, *popup))
-    else {
+    let Some(popup) = strip_popups().find(|popup| egui::Popup::is_id_open(ctx, *popup)) else {
         return false;
     };
     if ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
@@ -1247,20 +1182,23 @@ fn badge(ui: &Ui, at: Pos2, count: usize) {
 }
 
 /// The label that appears beside the strip once the pointer has rested on a tile.
+///
+/// A menu opened from the strip hides the label of its own tile and of any tile whose label would
+/// land on it; the labels of the other tiles still show. Only the strip's own menus count: egui
+/// keeps one popup open per window, and one open anywhere else (a toolbar menu, a context menu)
+/// must not silence the labels.
 fn tooltip(ui: &Ui, id: Id, response: &egui::Response, tile: Rect, strip_right: f32, label: &str) {
     let since = id.with("hover-since");
     let now = ui.input(|input| input.time);
-    // A menu opened beside the strip takes the place the label would be drawn in.
-    if !response.hovered() || egui::Popup::is_any_open(ui.ctx()) {
-        ui.ctx().data_mut(|data| data.remove::<f64>(since));
+    let ctx = ui.ctx();
+    if !response.hovered() || egui::Popup::is_id_open(ctx, id.with("popup")) {
+        ctx.data_mut(|data| data.remove::<f64>(since));
         return;
     }
-    let started = ui
-        .ctx()
-        .data_mut(|data| *data.get_temp_mut_or_insert_with(since, || now));
+    let started = ctx.data_mut(|data| *data.get_temp_mut_or_insert_with(since, || now));
     let waited = now - started;
     if waited < TOOLTIP_DELAY.as_secs_f64() {
-        ui.ctx().request_repaint_after(Duration::from_secs_f64(
+        ctx.request_repaint_after(Duration::from_secs_f64(
             TOOLTIP_DELAY.as_secs_f64() - waited,
         ));
         return;
@@ -1278,6 +1216,13 @@ fn tooltip(ui: &Ui, id: Id, response: &egui::Response, tile: Rect, strip_right: 
         pos2(strip_right + 8.0, tile.center().y - size.y / 2.0),
         size,
     );
+    let under_a_menu = strip_popups()
+        .filter(|popup| egui::Popup::is_id_open(ctx, *popup))
+        .filter_map(|popup| ctx.memory(|memory| memory.area_rect(popup)))
+        .any(|menu| menu.intersects(rect));
+    if under_a_menu {
+        return;
+    }
     let painter = ui
         .ctx()
         .layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("tooltip")));
@@ -1314,10 +1259,10 @@ mod tests {
     #[test]
     fn the_strip_draws_headlessly_in_every_state() {
         let ctx = egui::Context::default();
-        for (tool, paper, replay, market, unseen) in [
-            (Tool::Cursor, false, false, true, 0),
-            (Tool::FibRetracement, true, true, true, 3),
-            (Tool::Ruler, false, false, false, 120),
+        for (tool, paper, market, unseen) in [
+            (Tool::Cursor, false, true, 0),
+            (Tool::FibRetracement, true, true, 3),
+            (Tool::Ruler, false, false, 120),
         ] {
             let state = ToolSidebarInput {
                 cursor: CursorMode::Cross,
@@ -1340,14 +1285,6 @@ mod tests {
                 paper_open: paper,
                 has_market: market,
                 unseen_alerts: unseen,
-                sync: ChartSyncSettings {
-                    timeframe: false,
-                    relinked: false,
-                    horizontal_position: replay,
-                    horizontal_zoom: false,
-                },
-                can_link: market,
-                unlinkable: vec!["ETHUSDT (Renko)".to_owned()],
                 favorites: Arc::default(),
             };
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -1384,9 +1321,6 @@ mod tests {
             paper_open: false,
             has_market: true,
             unseen_alerts: 0,
-            sync: ChartSyncSettings::default(),
-            can_link: true,
-            unlinkable: Vec::new(),
             favorites: Arc::default(),
         }
     }
@@ -1445,46 +1379,6 @@ mod tests {
         frame(ctx, time, size, vec![egui::Event::PointerMoved(at)], input);
         frame(ctx, time, size, vec![button(true)], input);
         frame(ctx, time, size, vec![button(false)], input).0
-    }
-
-    /// Clicks down the strip's left half in fresh contexts and returns the `y` values at which a
-    /// popup opened (no tile opens one from a plain click except Link charts).
-    fn popups_opened_by_plain_clicks(input: &ToolSidebarInput, height: f32) -> Vec<f32> {
-        let size = vec2(900.0, height);
-        let below_cursor_tile = 10.0 + BUTTON + SPACING;
-        (0..(height as i32 / 4))
-            .map(|row| row as f32 * 4.0)
-            .filter(|y| *y >= below_cursor_tile)
-            .filter(|y| {
-                let ctx = egui::Context::default();
-                let mut time = 0.0;
-                for _ in 0..3 {
-                    frame(&ctx, &mut time, size, Vec::new(), input);
-                }
-                click(&ctx, &mut time, size, pos2(10.0, *y), input);
-                frame(&ctx, &mut time, size, Vec::new(), input).1.is_some()
-            })
-            .collect()
-    }
-
-    #[test]
-    fn link_charts_sits_under_the_options_and_only_shows_with_more_than_one_chart() {
-        let mut input = state();
-        input.can_link = false;
-        assert!(
-            popups_opened_by_plain_clicks(&input, 900.0).is_empty(),
-            "no Link charts tile with a single chart"
-        );
-
-        input.can_link = true;
-        let opened = popups_opened_by_plain_clicks(&input, 900.0);
-        assert!(!opened.is_empty(), "the tile opens its popover");
-        // Under the hide-all eye: the options are the four tiles above it.
-        let tile_top = opened.first().copied().unwrap();
-        assert!(tile_top > 300.0, "below the tool tiles: {tile_top}");
-
-        // A short window drops it with the options instead of drawing over the bottom group.
-        assert!(popups_opened_by_plain_clicks(&input, 330.0).is_empty());
     }
 
     /// The grouped tile's arrow, where its menu opens from.
@@ -1633,6 +1527,119 @@ mod tests {
             menu.center().x,
             menu.top() + 5.0 + 32.0 * n as f32 + 16.0 + separator,
         )
+    }
+
+    /// Whether a frame with the pointer resting on `at` for a while draws a strip label.
+    fn label_after_resting_on(
+        ctx: &egui::Context,
+        at: Pos2,
+        label: &str,
+        before_frame: impl Fn(&egui::Context),
+    ) -> bool {
+        fn has_text(shape: &egui::Shape, label: &str) -> bool {
+            match shape {
+                egui::Shape::Text(text) => text.galley.text() == label,
+                egui::Shape::Vec(shapes) => shapes.iter().any(|shape| has_text(shape, label)),
+                _ => false,
+            }
+        }
+        let (mut time, size, input) = (0.0, vec2(900.0, 900.0), state());
+        let mut shown = false;
+        for step in 0..8 {
+            time += 0.1;
+            before_frame(ctx);
+            let events = if step == 0 {
+                vec![egui::Event::PointerMoved(at)]
+            } else {
+                Vec::new()
+            };
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                time: Some(time),
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(raw, |ui| {
+                ui.scope_builder(
+                    egui::UiBuilder::new()
+                        .max_rect(Rect::from_min_size(Pos2::ZERO, vec2(WIDTH, size.y))),
+                    |ui| {
+                        show(ui, &input);
+                    },
+                );
+            });
+            output.textures_delta.clear();
+            shown = output
+                .shapes
+                .iter()
+                .any(|clipped| has_text(&clipped.shape, label));
+        }
+        shown
+    }
+
+    /// The label of the cursor tile, drawn once the pointer has rested on the tile.
+    const CURSOR_LABEL: &str = "Cursors";
+
+    #[test]
+    fn a_tile_shows_its_label_once_the_pointer_rests_on_it() {
+        let ctx = egui::Context::default();
+        assert!(label_after_resting_on(
+            &ctx,
+            CURSOR_TILE,
+            CURSOR_LABEL,
+            |_| {}
+        ));
+    }
+
+    #[test]
+    fn a_popup_open_elsewhere_does_not_silence_the_labels() {
+        // egui keeps one popup open per window: a menu of the top bar or a context menu, kept open
+        // by the view that shows it, must not hide the strip's labels.
+        let ctx = egui::Context::default();
+        let elsewhere = Id::unique("a popup of some other view");
+        let shown = label_after_resting_on(&ctx, CURSOR_TILE, CURSOR_LABEL, |ctx| {
+            egui::Popup::open_id(ctx, elsewhere)
+        });
+        assert!(egui::Popup::is_any_open(&ctx), "the popup stayed open");
+        assert!(shown);
+    }
+
+    #[test]
+    fn a_menu_of_the_strip_takes_the_place_of_its_own_tiles_label() {
+        let ctx = egui::Context::default();
+        let open = |ctx: &egui::Context| {
+            if !egui::Popup::is_any_open(ctx) {
+                egui::Popup::open_id(ctx, tile_id(CURSOR_KEY).with("popup"));
+            }
+        };
+        assert!(!label_after_resting_on(
+            &ctx,
+            CURSOR_TILE,
+            CURSOR_LABEL,
+            open
+        ));
+    }
+
+    #[test]
+    fn a_menu_of_the_strip_leaves_the_labels_of_tiles_away_from_it() {
+        // The cursor menu hangs from the top; the bell is at the foot of the strip.
+        let ctx = egui::Context::default();
+        let open = |ctx: &egui::Context| {
+            if !egui::Popup::is_any_open(ctx) {
+                egui::Popup::open_id(ctx, tile_id(CURSOR_KEY).with("popup"));
+            }
+        };
+        let bell = pos2(WIDTH / 2.0, 900.0 - 10.0 - BUTTON / 2.0);
+        assert!(label_after_resting_on(
+            &ctx,
+            bell,
+            "View Price Alerts",
+            open
+        ));
+        assert!(egui::Popup::is_id_open(
+            &ctx,
+            tile_id(CURSOR_KEY).with("popup")
+        ));
     }
 
     #[test]
@@ -2520,16 +2527,6 @@ mod tests {
                 Tool::TrendLine
             ))]
         );
-    }
-
-    #[test]
-    fn a_row_prints_the_shortcut_of_the_tool_it_arms() {
-        for tool in Tool::GROUPED {
-            let hint = shortcut::tool(tool).map(|shortcut| shortcut.label());
-            assert_eq!(hint.is_some(), tool.hotkey().is_some(), "{tool:?}");
-        }
-        // The tallest menu fits its rows exactly.
-        assert!(Menu::Lines.height() > Menu::Shapes.height());
     }
 
     /// The strip around Zoom in: resting, hovered, armed, and with Zoom out offered, in both

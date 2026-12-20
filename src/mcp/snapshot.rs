@@ -35,6 +35,21 @@ pub enum SnapshotCommand {
     Poll { job_id: u64 },
 }
 
+impl SnapshotCommand {
+    /// See `McpCommand::shown_chart`. A job's chart is known to the jobs, not to the command
+    /// that asks about it.
+    pub fn shown_chart(&self) -> Option<(u64, u64)> {
+        match self {
+            Self::Begin {
+                workspace_id,
+                chart_id,
+                ..
+            } => Some((*workspace_id, *chart_id)),
+            Self::Poll { .. } => None,
+        }
+    }
+}
+
 impl Confirm for SnapshotCommand {
     fn gate(&self) -> Gate {
         match self {

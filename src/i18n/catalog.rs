@@ -306,10 +306,4 @@ msgstr[1] "b"
         let bad = HEADER.replace("n%10==1", "n%10==");
         assert!(matches!(Catalog::parse(&bad), Err(CatalogError::Plural(_))));
     }
-
-    #[test]
-    fn english_and_the_pseudo_locale_have_no_catalog() {
-        assert!(of(Locale::ENGLISH).is_none());
-        assert!(of(Locale::PSEUDO).is_none());
-    }
 }

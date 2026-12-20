@@ -68,7 +68,8 @@ debugger one. It defines:
   `("type", text)`, `("key", name, *modifiers)`.
 - Coordinates in points inside the app window, which `record.py` sizes to `WINDOW` (1600x900).
 - `SCRIPTS`, `TAB` and `SETTINGS`: what the throwaway store holds when the app starts. Seed everything the
-  story needs; a tutorial that clicks through setup shows setup.
+  story needs; a tutorial that clicks through setup shows setup. `record.py` already seeds `setup.seen` with every Setup
+  Assistant step so the assistant never opens over a take; a step added to the app goes in its `SETUP_STEPS`.
 - `SYNC_REGION`: the first beat's first click must change this region of the window (a menu opening). The
   video is lined up with the action log by finding that change.
 - `VOICE`, `VOICE_INSTRUCTIONS`, `KEYCAPS` (keys shown on screen), `TITLE`, `SUBTITLE`, `END_CARD`.

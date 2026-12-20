@@ -243,6 +243,9 @@ fn value_of(
         WatchlistSortKey::Change => number(|quote| quote.shown().change),
         WatchlistSortKey::ChangePercent => number(|quote| quote.shown().change_percent),
         WatchlistSortKey::Volume => number(|quote| quote.volume),
+        WatchlistSortKey::ExtendedHours => {
+            number(|quote| quote.extended.map(|extended| extended.change().1))
+        }
     }
 }
 
@@ -535,6 +538,46 @@ mod tests {
         );
         // Sorting never touches the stored order.
         assert_eq!(list.entries.len(), 8);
+    }
+
+    #[test]
+    fn extended_hours_sort_keeps_markets_without_one_last() {
+        use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
+        let (list, _) = sample();
+        let quotes = |id: &InstrumentId| {
+            let price = match id.symbol.as_str() {
+                "ETHUSDT" => Some(101.0),
+                "SOLUSDT" => Some(99.0),
+                "XRPUSDT" => Some(102.0),
+                _ => None,
+            };
+            Some(WatchlistQuote {
+                extended: price.map(|price| ExtendedQuote {
+                    session: ExtendedSession::Pre,
+                    price,
+                    timestamp_ms: 0,
+                    regular_close: 100.0,
+                    previous_close: None,
+                    regular_close_ms: 0,
+                }),
+                ..Default::default()
+            })
+        };
+        let by_extended = |ascending| {
+            labels(&rows(
+                &list,
+                &Filter::default(),
+                &Flags::new(),
+                WatchlistSort {
+                    key: WatchlistSortKey::ExtendedHours,
+                    ascending,
+                },
+                &quotes,
+            ))
+        };
+        assert_eq!(by_extended(false)[..2], ["ETH", "BTC"]);
+        assert_eq!(by_extended(false)[3..5], ["XRP", "SOL"]);
+        assert_eq!(by_extended(true)[3..5], ["SOL", "XRP"]);
     }
 
     #[test]

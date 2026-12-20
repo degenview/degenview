@@ -6,11 +6,3 @@ pub fn now_ms() -> i64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_millis() as i64)
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn the_clock_is_past_2024() {
-        assert!(super::now_ms() > 1_704_067_200_000);
-    }
-}

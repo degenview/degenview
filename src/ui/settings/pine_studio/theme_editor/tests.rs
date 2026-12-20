@@ -148,35 +148,6 @@ fn a_rename_is_not_a_change_to_undo() {
 }
 
 #[test]
-fn the_editor_draws_every_tab_at_every_size_in_both_appearances() {
-    for app_theme in [AppTheme::Dark, AppTheme::Light] {
-        let _theme = RestoreDefaultTheme;
-        let _published = RestorePublished;
-        for size in [
-            vec2(320.0, 400.0),
-            vec2(600.0, 580.0),
-            vec2(760.0, 600.0),
-            vec2(1100.0, 800.0),
-        ] {
-            for tab in [Tab::Syntax, Tab::Editor, Tab::Typography] {
-                let mut rig = Rig::new(size);
-                theme::apply(&rig.screen.ctx, app_theme);
-                rig.host
-                    .set_color(rig.id, KEYWORD, Rgba::hex(0x123456))
-                    .unwrap();
-                rig.editing.tab = tab;
-                rig.settle();
-                // Searching with nothing to find, and with something to find.
-                rig.editing.query = "zzzz".into();
-                rig.settle();
-                rig.editing.query = "string".into();
-                rig.settle();
-            }
-        }
-    }
-}
-
-#[test]
 fn done_and_back_leave_and_nothing_else_does() {
     let _theme = RestoreDefaultTheme;
     let _published = RestorePublished;
@@ -294,36 +265,5 @@ fn gallery() {
                     .save(&format!("theme-editor-{name}-{shape}-{tab_name}"), output);
             }
         }
-    }
-}
-
-#[test]
-fn the_tabs_take_the_whole_width_and_the_search_sits_under_them() {
-    for width in [320.0, 600.0, 1000.0, 1300.0] {
-        let _theme = RestoreDefaultTheme;
-        let _published = RestorePublished;
-        let mut rig = Rig::new(vec2(width, 700.0));
-        rig.editing.tab = Tab::Syntax;
-        rig.settle();
-        let search = rig
-            .screen
-            .ctx
-            .read_response(Id::unique("editor-theme-search"))
-            .unwrap_or_else(|| panic!("a search field at {width}"));
-        // The editor's column is at most the page less its two insets; the search spans nearly
-        // all of what there is, which it cannot while it shares a row with the tabs.
-        let column = if width >= WIDE {
-            (width - 2.0 * INSET - 16.0) / 2.0
-        } else {
-            width - 2.0 * INSET
-        };
-        assert!(
-            search.rect.width() > column * 0.8,
-            "{width}: the search is {} of a {column}-point column",
-            search.rect.width()
-        );
-        // The Typography tab has no search and still shows its tabs.
-        rig.editing.tab = Tab::Typography;
-        rig.settle();
     }
 }

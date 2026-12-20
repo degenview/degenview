@@ -1,8 +1,8 @@
 # Bundled fonts
 
-Four fonts are compiled into DegenView (`include_bytes!` in `src/ui/theme/`), all under the
+Five fonts are compiled into DegenView (`include_bytes!` in `src/ui/theme/`), all under the
 **SIL Open Font License 1.1** and none with a Reserved Font Name. The licence texts are
-`OFL-JetBrainsMono.txt`, `OFL-NotoSansSymbols2.txt`, `OFL-Inter.txt` and `OFL-NotoSansSC.txt`. They are copied into the macOS app
+`OFL-JetBrainsMono.txt`, `OFL-NotoSansSymbols2.txt`, `OFL-Inter.txt`, `OFL-NotoSansSC.txt` and `OFL-NotoSansDevanagari.txt`. They are copied into the macOS app
 (`Contents/Resources/Licenses/`), the Flatpak (`/app/share/licenses/es.nico.degenview/`) and the Linux
 and Windows downloads, because the licence requires its text and the copyright notice to accompany
 every copy of the font, a program that embeds it included. DegenView itself is GPL-3.0-only; the fonts keep
@@ -14,6 +14,7 @@ their own licence.
 | `Inter-Regular.ttf` | Inter 4.1 Regular (static) | the text of the whole app, first in the proportional family on every platform | `OFL-Inter.txt` |
 | `NotoSansSymbols2-subset.ttf` | Noto Sans Symbols 2 2.008, subset | the last glyph fallback of every font family | `OFL-NotoSansSymbols2.txt` |
 | `NotoSansSC-language-names.otf` | Noto Sans SC Regular 2.004, subset | the Han characters of the languages' own names in the language picker | `OFL-NotoSansSC.txt` |
+| `NotoSansDevanagari-Regular.ttf` | Noto Sans Devanagari 2.007 Regular (unhinted) | Devanagari text (the Hindi interface, and names typed in it), a fallback of every family | `OFL-NotoSansDevanagari.txt` |
 
 ## JetBrains Mono
 
@@ -103,14 +104,14 @@ Symbols, not Symbols 2.
 declares no Reserved Font Name.
 
 The language picker lists every language by its own name in every interface language, and no other
-bundled font has a Han character, so this holds exactly the four of `简体中文` (3,960 bytes of the
+bundled font has a Han character, so this holds exactly the six of `简体中文` and `繁體中文` (4,752 bytes of the
 original's 8,331,336). A Chinese interface is drawn with the system's font instead (`ui::theme::cjk`).
 A new language whose own name needs characters no font has fails
 `every_language_s_own_name_draws_whatever_the_interface_language`: add its code points below, or its
 script's font beside this one.
 
 ```
-sha256  f00f31be09aa3449f648a488c33b6e4d78fa917dd156568c5bfbc0174efb2b31  NotoSansSC-language-names.otf
+sha256  ff27cd08f4d4aaceb51ee8c44f0ece6d4972673ccdbc64edebe0426fa2f2db84  NotoSansSC-language-names.otf
 ```
 
 To regenerate it (`hb-subset` is HarfBuzz's, here 15.2.0; another version may write other bytes):
@@ -118,6 +119,28 @@ To regenerate it (`hb-subset` is HarfBuzz's, here 15.2.0; another version may wr
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/SubsetOTF/SC/NotoSansSC-Regular.otf
 shasum -a 256 NotoSansSC-Regular.otf   # faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9
-hb-subset NotoSansSC-Regular.otf --unicodes=U+7B80,U+4F53,U+4E2D,U+6587 \
+hb-subset NotoSansSC-Regular.otf --unicodes=U+7B80,U+4F53,U+4E2D,U+6587,U+7E41,U+9AD4 \
   --layout-features= --no-hinting '--name-IDs=*' --output-file=NotoSansSC-language-names.otf
+```
+
+## Noto Sans Devanagari
+
+**Noto Sans Devanagari** 2.007, © 2022 The Noto Project Authors
+(<https://github.com/notofonts/devanagari>), licensed under the SIL Open Font License 1.1
+(`OFL-NotoSansDevanagari.txt`, byte for byte the release's `OFL.txt`). It has no Reserved Font Name.
+
+It draws Hindi: neither Inter nor egui's fonts have a Devanagari character. The whole **unhinted**
+Regular is bundled, **unmodified** (184,228 bytes), on every platform and in every interface language.
+It is not subset: Devanagari needs its substitution and positioning tables to form conjuncts and place
+vowel signs. `ui::theme` moves it onto Inter's baseline.
+
+```
+sha256  9c7d935139ea6a1e6ad9dbac4f6d27ece1e04bca8123c8888d00a0f9df4724cd  NotoSansDevanagari-Regular.ttf
+```
+
+```sh
+curl -fsSLO https://github.com/notofonts/devanagari/releases/download/NotoSansDevanagari-v2.007/NotoSansDevanagari-v2.007.zip
+unzip -p NotoSansDevanagari-v2.007.zip NotoSansDevanagari/unhinted/ttf/NotoSansDevanagari-Regular.ttf > NotoSansDevanagari-Regular.ttf
+shasum -a 256 NotoSansDevanagari-Regular.ttf   # the hash above
+unzip -p NotoSansDevanagari-v2.007.zip OFL.txt | cmp - OFL-NotoSansDevanagari.txt   # no output
 ```

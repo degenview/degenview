@@ -96,10 +96,10 @@ impl ChartTimezone {
         }
     }
 
-    /// Resolves the zone using IANA rules from [`crate::pine::time::timezone`].
-    pub fn zone(self) -> Option<crate::pine::time::timezone::Zone> {
+    /// Resolves the zone using IANA rules from [`degenview_pine::time::timezone`].
+    pub fn zone(self) -> Option<degenview_pine::time::timezone::Zone> {
         self.iana_name()
-            .and_then(crate::pine::time::timezone::resolve)
+            .and_then(degenview_pine::time::timezone::resolve)
     }
 
     /// Seconds east of UTC at `epoch_ms`, or `None` when following the system time zone.

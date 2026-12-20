@@ -204,6 +204,7 @@ impl SymbolSearch for Kalshi {
                     let ask = probability(&market["yes_ask_dollars"]).filter(|p| *p > 0.0);
                     let price = ask.or_else(|| probability(&market["last_price_dollars"]));
                     results.push(SearchResult {
+                        etf: false,
                         symbol: label.to_owned(),
                         full_symbol: format!("{series_ticker}/{market_ticker}"),
                         source: degenview_market_core::DataSource::Kalshi,

@@ -6,6 +6,7 @@
 //! Not to be confused with `chart_type::ChartKind`, which tells a Pine script what chart it runs on.
 
 use crate::i18n::tr;
+use crate::model::PriceFormat;
 use crate::model::portfolio::format::PortfolioValueFormatter;
 use crate::model::portfolio::statistics::{
     PortfolioHistoryRange, PortfolioPeriodChange, PortfolioValueChange,
@@ -179,6 +180,8 @@ pub struct Performer {
     /// The market's price at the start of the range and now, in its quote currency.
     pub start_price: f64,
     pub price: f64,
+    /// How the market writes those prices (`PriceFormat::quoted`).
+    pub format: PriceFormat,
     /// `price / start_price − 1`.
     pub change: f64,
     /// What today's position gained or lost over the range, in the reporting currency. It
@@ -217,6 +220,10 @@ pub fn performance(
                     ticker: holding.asset.display_ticker(),
                     start_price: movement.start,
                     price: movement.latest,
+                    format: PriceFormat::quoted(
+                        holding.asset.source,
+                        holding.asset.market_symbol(),
+                    ),
                     change,
                     // Today's value scaled back to the start of the range divides by the
                     // price ratio, so a latest price of zero has no amount.
@@ -338,6 +345,34 @@ mod tests {
         // SOL is worth 450 now after a −10 % move: it lost 50.
         assert!((result.ranked[2].amount.unwrap() + 50.0).abs() < 1e-9);
         assert_eq!(result.unpriced, 0);
+    }
+
+    #[test]
+    fn a_performer_carries_the_format_its_market_writes_prices_in() {
+        let mut yahoo = holding("EURUSD=X", 1.0, Some(1.1));
+        yahoo.asset.key = "yahoo:EURUSD=X".to_owned();
+        yahoo.asset.source = DataSource::Yahoo;
+        let mut moved = moves(&[("BTC", 8.0, 10.0)]);
+        moved.insert(
+            "yahoo:EURUSD=X".to_owned(),
+            AssetMove {
+                start: 1.0,
+                latest: 1.1,
+            },
+        );
+        let result = performance(&[holding("BTC", 1.0, Some(10.0)), yahoo], &moved);
+        let format = |ticker: &str| {
+            result
+                .ranked
+                .iter()
+                .find(|performer| performer.ticker == ticker)
+                .map(|performer| performer.format)
+        };
+        assert_eq!(format("BTC"), Some(PriceFormat::AUTO));
+        assert_eq!(
+            format("EURUSD=X").map(|format| format.decimals),
+            Some(Some(5))
+        );
     }
 
     #[test]

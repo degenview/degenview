@@ -47,6 +47,7 @@ pub(super) fn parts(fixture: &Fixture, chart_id: u64) -> ChartParts {
         extended: None,
         include_trading: false,
         scale_mode: PriceScaleMode::Regular,
+        scale_inverted: false,
         logo: None,
     }
 }

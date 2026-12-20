@@ -3,8 +3,8 @@
 # `default-members` is every one of them, so a plain `cargo build` or `cargo test` at the root covers
 # the whole workspace and not only the app package.
 [workspace]
-members = [".", "crates/market-core", "crates/market", "crates/chart-core"]
-default-members = [".", "crates/market-core", "crates/market", "crates/chart-core"]
+members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/calendar", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core", "crates/bars", "crates/pine", "crates/doji"]
+default-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/calendar", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core", "crates/bars", "crates/pine", "crates/doji"]
 
 [workspace.package]
 edition = "2024"
@@ -13,13 +13,17 @@ license = "GPL-3.0-only"
 
 # The dependencies the crates share, so one line states each version.
 [workspace.dependencies]
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.229", features = ["derive", "rc"] }
 # float_roundtrip: a saved price must read back bit for bit, or a drawing compared with its stored
 # copy looks changed.
 serde_json = { version = "1.0.151", features = ["float_roundtrip"] }
 # Error enums derive their messages (`#[error("...")]`) instead of hand-written Display and Error
 # impls. Already in the tree through rustls, rmcp and others; derive only, no runtime.
 thiserror = "2.0.21"
+# The IANA time zone database for Pine's zone names (`pine::time::timezone`), compiled in so that
+# every platform reads the same zones. Only offsets are asked of it.
+jiff = { version = "1.0.3", default-features = false, features = ["std", "tzdb-bundle-always"] }
+rusqlite = { version = "0.43", features = ["bundled", "hooks"] }
 # The market code: the pure types of a market and the venues that supply them (docs/architecture.md).
 # Path dependencies inside this workspace only. The version is the crate's own, which never changes
 # (`publish = false`): without one, `cargo deny` counts a path dependency as a wildcard.
@@ -27,23 +31,45 @@ degenview-market-core = { path = "crates/market-core", version = "0.0.0" }
 degenview-market = { path = "crates/market", version = "0.0.0" }
 # The chart axes: which times and prices a chart labels and which labels are bold (docs/chart-canvas.md).
 degenview-chart-core = { path = "crates/chart-core", version = "0.0.0" }
+# The economic calendar without its screens (docs/economic-events.md).
+degenview-calendar = { path = "crates/calendar", version = "0.0.0" }
+# Pure alert selection and delivery policies.
+degenview-alert-core = { path = "crates/alert-core", version = "0.0.0" }
+# Chart kinds, the bars they construct, volume profiles and alert placeholder text; under `model` and `pine`.
+degenview-bars = { path = "crates/bars", version = "0.0.0" }
+# The Pine engine (docs/architecture/pine.md).
+degenview-pine = { path = "crates/pine", version = "0.0.0" }
+# The assistant Doji: conversation, tool loop and the Claude Code stream (docs/doji.md).
+degenview-doji = { path = "crates/doji", version = "0.0.0" }
+# Custom data sources: what a user's own series is and how it is read (docs/custom-data.md).
+degenview-data = { path = "crates/data", version = "0.0.0" }
+degenview-data-core = { path = "crates/data-core", version = "0.0.0" }
+degenview-data-sqlite = { path = "crates/data-sqlite", version = "0.0.0" }
+# The app's two update unpackers. Each ships on one platform and is tested on all of them, so it is
+# declared twice (target and dev dependency) and versioned here. A release build with an unused
+# dependency fails CI.
+# Windows self-update unpacks the release zip in-process (`update::archive::extract_exe`); macOS uses
+# ditto. Inflate only: no compression, no zopfli.
+zip = { version = "9.2.2", default-features = false, features = ["deflate-flate2"] }
+# Linux self-update unpacks the release tarball in-process (`update::archive::extract_tar_gz_binary`).
+# No xattr support: nothing but the one binary is ever written.
+tar = { version = "0.4.46", default-features = false }
 
 [package]
 name = "degenview"
-version = "0.6.0-rc.46"
+version = "0.6.0-rc.57"
 edition.workspace = true
 rust-version.workspace = true
 description = "A native macOS market dashboard, rewritten in Rust"
 license.workspace = true
 
 [features]
-# `corpus` pulls in the slow community-Pine corpus test (src/pine/corpus_tests.rs). Off by
-# default so `cargo test` stays fast; run the full suite with `cargo test --features corpus`.
-default = []
-corpus = []
-# `alloc-count` installs a counting global allocator in the lib test binary so the Pine benchmarks
-# (src/pine/bench_tests.rs, tools/pine-bench.sh) can report allocations and peak memory.
-alloc-count = []
+# `corpus` runs the slow community-Pine corpus test of `degenview-pine` (crates/pine/src/tests/corpus.rs).
+# Off by default so `cargo test` stays fast; run the full suite with `cargo test --features corpus`.
+corpus = ["degenview-pine/corpus"]
+# `alloc-count` installs a counting global allocator in the Pine crate's test binary so the Pine
+# benchmarks (crates/pine/src/tests/bench.rs, tools/pine-bench.sh) can report allocations and peak memory.
+alloc-count = ["degenview-pine/alloc-count"]
 # `icloud` compiles the Swift CloudKit bridge (macOS only; see build.rs) and enables iCloud Sync UI.
 # Off by default so developers without the entitlements or a Swift toolchain are unaffected.
 icloud = []
@@ -64,8 +90,8 @@ dev-mock-broker = ["degenview-brokers/testing"]
 # their first painted frame; issue #622 and #733): AGENTS.md "Supply chain".
 # The library is still called `eframe`, so `use eframe::...` is unchanged.
 # Its default features are listed, all but `system_fonts` (on-demand system font fallback, new in 0.37):
-# the app picks its own fonts (`ui::theme`).
-eframe = { package = "degenview-eframe", version = "=0.37.2", default-features = false, features = [
+# the app picks its own fonts and wraps that lookup itself (`ui::theme`).
+eframe = { package = "degenview-eframe", version = "=0.37.4", default-features = false, features = [
     "accesskit",
     "clipboard",
     "default_fonts",
@@ -83,13 +109,19 @@ egui = { version = "0.37.0", default-features = false, features = [
     "experimental",
     "monochrome_emoji_fonts",
 ] }
+# egui's system-font lookup (CoreText, DirectWrite, fontconfig) for the writing systems no font of
+# ours has. `eframe` can install it itself (`system_fonts`), but the app sets its own providers and
+# wraps this one (`ui::theme::system_fallback`).
+egui_system_font_provider = "0.37.0"
 # Only for winit's default features (Wayland loaded at run time, client-side decorations), which
 # eframe's own defaults turn on and the list above cannot name. Not used from code.
 winit = "0.30.13"
 # Reads the name and post tables of installed fonts to list the monospaced families (the same
 # version egui already builds).
 ttf-parser = { version = "0.25", default-features = false, features = ["std"] }
-egui_extras = { version = "0.37.0", features = ["all_loaders"] }
+# Every loader but `http`: remote images go through `service::image::loader`, so that no request
+# is made past the proxy and DNS settings.
+egui_extras = { version = "0.37.0", features = ["file", "image", "svg", "gif", "webp"] }
 # egui_extras builds `image` without JPEG; CoinGecko serves many coin icons as .jpg. PNG is how
 # chart snapshots are saved and uploaded.
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
@@ -115,18 +147,20 @@ icu_calendar = "2.4.0"
 icu_datetime = "2.4.0"
 icu_time = "2.4.0"
 icu_list = "2.4.0"
-# The IANA time zone database for Pine's zone names (`pine::time::timezone`), compiled in so that
-# every platform reads the same zones. Only offsets are asked of it.
-jiff = { version = "1.0.3", default-features = false, features = ["std", "tzdb-bundle-always"] }
+# The trait ICU4X's pattern formatter writes through (a calendar's narrow weekday names).
+writeable = "0.6"
+jiff.workspace = true
 # Script names that differ only in how an accent is spelt are one file on APFS (`script_name::key`).
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 hmac = "0.12.1"
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite.workspace = true
 tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
 # 3.5.1 percent-encodes proxy credentials; `Spec::build` relies on it (3.4.x mangles `@`, `:`, `/`).
 ureq = { version = "3.5.1", features = ["socks-proxy"] }
-rmcp = { version = "3.5.1", features = ["transport-streamable-http-server"] }
-tokio = { version = "1.53.2", features = ["rt", "net", "sync", "macros", "time"] }
+# `client` and tokio's `io-util` are for the pipe the built-in assistant calls the tools through
+# (`mcp::inapp`): both ends of it are inside this process.
+rmcp = { version = "3.5.1", features = ["transport-streamable-http-server", "client"] }
+tokio = { version = "1.53.2", features = ["rt", "net", "sync", "macros", "time", "io-util"] }
 axum = "0.8.9"
 # The MCP server accepts connections itself, to cap header size, header time and open connections.
 hyper = { version = "1.12.0", features = ["http1", "server"] }
@@ -138,12 +172,6 @@ http = "1.5.0"
 tokio-util = "0.7.20"
 tower = { version = "0.5.3", features = ["limit"] }
 similar = { version = "3.2.0", default-features = false, features = ["std"] }
-# Windows self-update unpacks the release zip in-process (`update::archive::extract_exe`); macOS uses
-# ditto. Inflate only: no compression, no zopfli.
-zip = { version = "9.2.2", default-features = false, features = ["deflate-flate2"] }
-# Linux self-update unpacks the release tarball in-process (`update::archive::extract_tar_gz_binary`).
-# No xattr support: nothing but the one binary is ever written.
-tar = { version = "0.4.46", default-features = false }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "logging", "tls12"] }
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
 # Already in the tree through rustls: checks that a certificate really names the address it is kept for.
@@ -152,18 +180,32 @@ rustls-webpki = { version = "0.103", default-features = false, features = ["ring
 # account in sync, in their own repository (degenview/brokers) and published to crates.io. Pinned to
 # one exact version; no UI, database or async runtime lives in it. DegenView supplies the secret
 # store, the pending-order journal and everything on screen. docs/broker-trading.md.
-degenview-brokers = { version = "=0.4.0", features = ["coinbase"] }
+degenview-brokers = { version = "=0.11.0", features = ["coinbase", "binance", "kraken", "okx", "alpaca", "bitvavo", "robinhood", "bitpanda"] }
 # The market's own crates: its pure types, and the venues that serve them behind ports the app
 # implements (the network, the clock, the credentials, the cache).
+degenview-data = { workspace = true, features = ["parquet"] }
+degenview-data-core.workspace = true
+degenview-data-sqlite.workspace = true
 degenview-market-core.workspace = true
 degenview-market.workspace = true
 degenview-chart-core.workspace = true
+degenview-calendar.workspace = true
+degenview-alert-core.workspace = true
+degenview-bars.workspace = true
+degenview-pine.workspace = true
+degenview-doji.workspace = true
 # Dividends, splits and company filings, in their own repository (degenview/fundamentals) and
 # published to crates.io. Its own HTTP client is off: requests go through `service::net`, which
 # follows the proxy setting.
-degenview-fundamentals = { version = "=0.1.1", default-features = false }
+degenview-fundamentals = { version = "=0.1.2", default-features = false }
+tokio-postgres = { version = "0.7.18", default-features = false }
+futures-util = { version = "0.3.34", default-features = false }
+rustls-native-certs = "0.8"
 
 # Secret storage on Linux (docs/flatpak.md): the Secret Service, or the Secret portal in a Flatpak.
+# The syllables a text field measures, cut as epaint cuts them (`ui::kit::TextEdit`).
+unicode-segmentation = "1.13.3"
+
 [target.'cfg(target_os = "linux")'.dependencies]
 oo7 = "0.7"
 # The XDG file chooser portal, which a Flatpak has no other way to reach a file through. No GTK:
@@ -173,6 +215,7 @@ rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 # corners (`ui::window_chrome::rounded_corners`). Already in the tree through winit; the core
 # protocol only.
 x11rb = { version = "0.14", default-features = false }
+tar.workspace = true
 
 # `Win32_Media_Audio`: `PlaySoundW` for `service::sound`.
 # `Win32_UI_WindowsAndMessaging`: the wheel's lines setting (`service::system::mouse`).
@@ -180,6 +223,9 @@ x11rb = { version = "0.14", default-features = false }
 # TLS key file (`mcp::transport::tls_protect`). Already in the tree (eframe, mio, tokio); generated bindings,
 # no dependencies of its own.
 [target.'cfg(windows)'.dependencies]
+# The system's own open and save panels (`service::system::file_dialog`).
+rfd = { version = "0.18", default-features = false }
+zip.workspace = true
 windows-sys = { version = "0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_System_Registry", "Win32_System_Time", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(windows)'.build-dependencies]
@@ -251,6 +297,11 @@ lto = "thin"
 strip = true
 
 [dev-dependencies]
+# The Pine engine's test helpers (`degenview-pine`'s `test-support` feature), for the tests that run scripts.
+degenview-pine = { workspace = true, features = ["test-support"] }
+# The update unpackers' tests run on every platform (see `[workspace.dependencies]`).
+tar.workspace = true
+zip.workspace = true
 # The fake ports and venues the app's own tests build the market from (`degenview-market`'s
 # `test-support` feature); no release build has them.
 degenview-market = { workspace = true, features = ["test-support"] }
@@ -261,5 +312,6 @@ syn = { version = "3", features = ["full", "visit"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 icu_plurals = "2.4.0"
 # The crate's loopback mock exchange, for tests of the live-trading host.
-degenview-brokers = { version = "=0.4.0", features = ["testing"] }
-degenview-fundamentals = { version = "=0.1.1", default-features = false, features = ["testing"] }
+degenview-brokers = { version = "=0.11.0", features = ["testing"] }
+degenview-fundamentals = { version = "=0.1.2", default-features = false, features = ["testing"] }
+parquet = { version = "60.2.0", default-features = false }

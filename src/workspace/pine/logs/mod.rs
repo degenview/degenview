@@ -8,10 +8,10 @@
 use crate::i18n::tr;
 use crate::model::pine::instance::PineInstance;
 use crate::model::pine::logs_view::{LogsPrefs, SourceTarget};
-use crate::pine::logs::{LogEvent, LogHistory};
 use crate::ui::Scrolled;
 use crate::ui::pine::logs_view::{self as logs_view, Feed, LogsAction, ScriptEntry};
 use crate::workspace::*;
+use degenview_pine::logs::{LogEvent, LogHistory};
 
 const PREFS_KEY: &str = "pineLogs.prefs";
 
@@ -78,7 +78,7 @@ fn source_target(instance: &PineInstance, event: &LogEvent) -> Result<SourceTarg
             script_id: Some(script_id.clone()),
             library: None,
             offset,
-            ran_source: Some(instance.source.clone()),
+            ran_source: Some(instance.source.to_string()),
         }),
         (None, None) => Err(tr!(
             "This script was not added from a saved script, so there is no source to open."

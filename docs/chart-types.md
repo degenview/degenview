@@ -2,7 +2,7 @@
 
 How a chart draws its price data, how the price-based types construct their own bars, and what
 Pine scripts, indicators, alerts, strategies, replay and drawings see on each. This is the
-reference for `model::chart::kind`, `model::chart::synthetic`, `model::chart::look`, `ui::chart::series` and
+reference for `degenview_bars::kind`, `degenview_bars::synthetic`, `model::chart::look`, `ui::chart::series` and
 the chart-type parts of the Pine engine.
 
 ## Real data, chart bars, script visuals
@@ -12,7 +12,7 @@ Provider candles (canonical, never modified)
         │
         ├── standard types ───────────────────────────────▶ drawn as they are
         │                                                    (scripts read the real OHLC)
-        └── price-based types ── model::chart::synthetic ──▶ chart bars ──▶ renderer
+        └── price-based types ── degenview_bars::synthetic ──▶ chart bars ──▶ renderer
                                                             │
                                                             └──▶ indicators, Pine scripts,
                                                                  script alerts, request.security
@@ -141,10 +141,11 @@ and the drawing tools' ghost and bars-pattern candles. `series::snap_candle` (co
 
 ## Construction rules
 
-Builders live in `model/chart/synthetic/` and are pure and deterministic. They read the candles oldest
+Builders live in `crates/bars/src/synthetic/` and are pure and deterministic. They read the candles oldest
 first and return bars with their own indexing; one candle can make several bars or none. Each bar
-records the source candles it came from (`first_source`..`last_source`), the open time of the first
-and close time of the last, whether it is confirmed, and its shape (`Ohlc`, `Kagi`, `Column`).
+records the source candles it came from (`first_source`..`last_source`), the time it is dated by
+(see *Bar times*) and the close time of the last, whether it is confirmed, and its shape (`Ohlc`,
+`Kagi`, `Column`).
 The prefix property holds for every builder and is tested: a prefix of the candles gives a prefix
 of the bars, which is what makes replay safe and realtime updates well-defined.
 
@@ -158,7 +159,8 @@ is claimed for any type.**
 * **Renko.** A brick forms when price travels a full box past the last brick's close (same
   direction) or past its open (reversal, i.e. two boxes from the close). A candle can run several
   bricks. Size: traditional amount, ATR(n) of the whole series as of the newest candle, or a
-  percentage of the newest close. Source: close, or the candle's path. Wicks reach the extremes of
+  percentage of the newest close (every percentage size, never finer than a ten-thousandth of the
+  series' whole range: a spread can stand near zero today and far from it yesterday). Source: close, or the candle's path. Wicks reach the extremes of
   the candles since the previous brick. The first brick is measured from the first price read.
 * **Line Break.** Continue when a close passes the last line's end; reverse when it passes the
   whole run of the last *n* lines (three by default), opening the reversal line at the last line's
@@ -177,8 +179,11 @@ that can still grow (the last Kagi segment, the last P&F column, a Range bar sho
 The renderer fades unconfirmed bars; scripts see the last one as the realtime bar (its close time
 is `UNCONFIRMED_CLOSE_TIME`). Unconfirmed bars are never persisted; they are rebuilt from candles.
 
-Bar times: a script needs strictly increasing times, but several bricks can come from one candle.
-Each bar's time is the open of the first candle that fed it, and a bar whose time would not
+Bar times follow TradingView (checked on AAPL daily bars, 2026-12-19). A Renko brick or Line Break
+line exists only once complete and is dated by the candle that completes it. A bar that is shown
+while it grows (Kagi segment, Point & Figure column) is dated by the candle that starts it; Range
+bars follow the same rule, which was not verified against TradingView. A script needs strictly
+increasing times, but several bricks can come from one candle, so a bar whose time would not
 increase is nudged one millisecond. That stays inside the candle's own interval and is only an
 ordering key; the true source candles are in the bar's source range. A script's
 `timeframe.in_seconds()` is the market candles' length (`ExecutionController::with_bar_seconds`),
@@ -227,11 +232,11 @@ claims identity:
   and never overwrites the saved palette. A filled candle keeps its usual border colour: this is
   inferred from a TradingView chart where a script dims the bodies and the outlines stay, not from
   documentation.
-* Layering: background → scripts behind the chart (`behind_chart = true` or "Send to Back") → main
-  series → scripts in front → drawings → crosshair. A script that does not declare `behind_chart`
-  draws in front, as before; the Pine reference's default is true, but this app kept the existing
-  look. "Visual Order" in the script's context menu (Scripts tab) overrides either way and is saved
-  per applied script. Strategy trade markers always stay in front.
+* Layering: an overlay script's plots and drawings sit behind the candles unless it declares
+  `behind_chart = false` (Pine's default, v5 and v6). "Visual order" in the script's context menu
+  overrides either way and is saved per applied script. Tables and strategy trade markers always
+  stay in front. Hover and selection lift a source: see
+  [Chart canvas](chart-canvas.md#the-price-charts-sources).
 * `force_overlay` on `plot`, `plotshape`, `plotchar`, `plotarrow`, `plotcandle`, `plotbar`,
   `line.new`, `label.new`, `box.new`, `table.new` and `polyline.new` sends that visual to the main
   chart from a script with its own pane; the main chart's scale includes it. A forced drawing leaves
@@ -257,6 +262,8 @@ claims identity:
 * **Pagination / warm-up:** constructions run over everything loaded (Heikin Ashi recursion, ATR
   box size, Kagi/Line Break/P&F state). Older history changes the earliest bars slightly, as on
   TradingView; the chart never starts a construction at the visible left edge.
+* **Position and forecast drawings** judge whether the price reached a level on the market's
+  candles, never the constructed bars ([Forecasting, volume and measurement tools](forecast-tools.md)).
 * **Drawings** keep their time/price anchors and are never rewritten by a type change. On a
   price-based chart they sit where the constructed bars around that time are (anchors outside the
   bars extrapolate at the bars' average spacing); price-only levels are unaffected. Switching back

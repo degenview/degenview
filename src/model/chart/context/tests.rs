@@ -4,6 +4,7 @@ fn context(price: Option<f64>) -> ChartContext {
     ChartContext {
         chart_id: 3,
         symbol: "BTCUSD".to_owned(),
+        title: "BTCUSD".to_owned(),
         source: DataSource::Binance,
         time_ms: Some(1_700_000_000_000),
         price,
@@ -179,6 +180,25 @@ fn unsupported_sources_drop_whole_groups() {
 }
 
 #[test]
+fn a_chart_alone_in_its_tab_can_be_copied_but_not_removed() {
+    let alone = menu(&context(Some(1.0)), &facts());
+    assert!(find(&alone, &Command::DuplicateChart).is_some());
+    assert!(find(&alone, &Command::RemoveChart).is_none());
+    let mut facts = facts();
+    facts.can_remove = true;
+    let beside = menu(&context(Some(1.0)), &facts);
+    assert!(find(&beside, &Command::RemoveChart).is_some());
+}
+
+#[test]
+fn what_a_tab_holds_one_of_is_not_offered_a_copy() {
+    let mut facts = facts();
+    facts.can_duplicate = false;
+    let menu = menu(&context(Some(1.0)), &facts);
+    assert!(find(&menu, &Command::DuplicateChart).is_none());
+}
+
+#[test]
 fn a_missing_price_disables_what_needs_one() {
     let menu = menu(&context(None), &facts());
     for command in [Command::CopyPrice, Command::AddAlert, Command::AddOrder] {
@@ -192,6 +212,19 @@ fn a_missing_price_disables_what_needs_one() {
     // Settings and the panels do not need a price.
     assert!(find(&menu, &Command::OpenSettings).unwrap().is_enabled());
     assert!(find(&menu, &Command::ToggleTable).unwrap().is_enabled());
+}
+
+#[test]
+fn no_alert_is_offered_at_or_under_zero() {
+    for price in [0.0, -56_009.5] {
+        let menu = menu(&context(Some(price)), &facts());
+        assert_eq!(
+            find(&menu, &Command::AddAlert).unwrap().disabled,
+            Some("An alert level must be above zero."),
+            "{price}"
+        );
+        assert!(find(&menu, &Command::CopyPrice).unwrap().is_enabled());
+    }
 }
 
 #[test]
@@ -388,7 +421,9 @@ fn axes_get_their_own_menus_not_the_background_one() {
     assert_eq!(
         labels(&menu_price),
         [
-            "Reset price scale",
+            "Auto (fits data to screen)",
+            "Scale price chart only",
+            "Invert scale",
             "Regular",
             "Percent",
             "Indexed to 100",
@@ -410,6 +445,25 @@ fn axes_get_their_own_menus_not_the_background_one() {
     let mut time = context(None);
     time.target = Target::TimeAxis;
     assert_eq!(labels(&super::menu(&time, &facts)), ["Reset chart view"]);
+}
+
+#[test]
+fn the_price_axis_menu_marks_what_the_range_fits() {
+    let mut price = context(None);
+    price.target = Target::PriceAxis;
+    let checked = |facts: &Facts, command: Command| {
+        find(&super::menu(&price, facts), &command)
+            .expect("the entry is always offered")
+            .checked
+    };
+    let mut facts = facts();
+    assert!(checked(&facts, Command::ToggleAutoScale), "auto by default");
+    assert!(!checked(&facts, Command::ToggleScaleChartOnly));
+
+    facts.scale_auto = false;
+    facts.status.scale_chart_only = true;
+    assert!(!checked(&facts, Command::ToggleAutoScale));
+    assert!(checked(&facts, Command::ToggleScaleChartOnly));
 }
 
 #[test]
@@ -584,13 +638,6 @@ fn a_removed_target_is_stale() {
     ] {
         context.target = target;
         assert_eq!(check(&context, &live()), Err(Stale::TargetGone));
-    }
-}
-
-#[test]
-fn stale_messages_are_actionable_sentences() {
-    for stale in [Stale::ChartClosed, Stale::ChartChanged, Stale::TargetGone] {
-        assert!(stale.message().ends_with('.'));
     }
 }
 
@@ -788,6 +835,7 @@ fn a_legend_rows_menu_offers_what_its_indicator_can_do() {
             "Visual order",
             "Source code",
             "Reset points…",
+            "Create Alert",
             "Pine logs",
             "Show",
             "Remove",

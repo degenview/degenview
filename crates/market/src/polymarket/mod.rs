@@ -23,6 +23,7 @@ use std::sync::Arc;
 
 const GAMMA_BASE: &str = "https://gamma-api.polymarket.com";
 const CLOB_BASE: &str = "https://clob.polymarket.com";
+const DATA_BASE: &str = "https://data-api.polymarket.com";
 
 pub struct Polymarket {
     http: Arc<dyn Http>,

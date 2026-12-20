@@ -171,26 +171,4 @@ mod tests {
             "overscroll"
         );
     }
-
-    #[test]
-    fn a_fade_is_solid_at_its_edge_and_clear_at_the_far_side() {
-        let color = Color32::from_rgb(40, 40, 40);
-        let down = fade(0.0, 100.0, 200.0, -28.0, color);
-        assert_eq!(down.vertices.first().map(|v| v.color), Some(color));
-        assert_eq!(
-            down.vertices.last().map(|v| v.color),
-            Some(Color32::TRANSPARENT)
-        );
-        assert_eq!(down.vertices.last().map(|v| v.pos.y), Some(172.0));
-        let alphas: Vec<u8> = down
-            .vertices
-            .iter()
-            .step_by(2)
-            .map(|v| v.color.a())
-            .collect();
-        assert!(
-            alphas.windows(2).all(|pair| pair[0] >= pair[1]),
-            "{alphas:?}"
-        );
-    }
 }

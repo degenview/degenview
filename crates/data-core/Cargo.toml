@@ -1,0 +1,24 @@
+[package]
+name = "degenview-data-core"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "A user's own data series: how they are named and described, what an observation is, what was known when, and how observations become candles"
+license.workspace = true
+publish = false
+
+# No I/O, no threads, no clock, no words for a person: storage is a trait the host implements, so
+# the crate builds for any target, a browser's included.
+[dependencies]
+degenview-market-core.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+# Time zones. Pure Rust with the database built in, so a browser build has them too.
+jiff.workspace = true
+
+# Only its tests read and write the saved JSON of the types.
+[dev-dependencies]
+serde_json.workspace = true
+
+[lib]
+doctest = false

@@ -325,6 +325,12 @@ pub struct ChartCanvas {
     /// reads and writes the same row back.
     #[serde(skip_serializing_if = "is_default_countdown")]
     pub bar_countdown: bool,
+    /// TradingView's "Scale price chart only": the automatic price range fits the main series
+    /// (and the markets compared with it) and no indicator or script, which are drawn off the
+    /// scale where they fall outside it. Written only when set, so a build that predates it
+    /// reads and writes the same row back.
+    #[serde(skip_serializing_if = "is_off")]
+    pub scale_chart_only: bool,
     /// Which corporate events are marked on a stock's chart. Written only when changed, for the
     /// same reason.
     #[serde(skip_serializing_if = "is_default_events")]
@@ -424,6 +430,10 @@ fn is_default_events(events: &EventMarkers) -> bool {
     *events == EventMarkers::default()
 }
 
+fn is_off(on: &bool) -> bool {
+    !*on
+}
+
 fn is_default_countdown(on: &bool) -> bool {
     *on == ChartCanvas::default().bar_countdown
 }
@@ -443,6 +453,7 @@ impl Default for ChartCanvas {
             margins: ChartMargins::default(),
             ohlc_readout: true,
             bar_countdown: true,
+            scale_chart_only: false,
             events: EventMarkers::default(),
             status_line: StatusLine::default(),
         }
@@ -541,8 +552,11 @@ pub fn price_range(
 
 fn spread(low: f64, high: f64, top: f64, bottom: f64, usable: f64) -> (f64, f64) {
     let middle = (low + high) / 2.0;
-    // A flat series still needs a span, or it would have no scale at all.
-    let floor = (middle.abs() * 1e-4).max(1e-9);
+    // A flat series still needs a span, or it would have no scale at all. The span is a share of
+    // the series' own level: a fixed one would draw a price of 1e-11 as a flat line. Only a series
+    // of zeros has no level to take it from.
+    let level = low.abs().max(high.abs());
+    let floor = if level > 0.0 { level * 1e-4 } else { 1e-9 };
     let span = (high - low).max(floor);
     // Positive: sanitized margins leave a fifth, and marker room takes only a share of that.
     let total = span / usable;
@@ -608,6 +622,17 @@ pub fn visible_window_of(
     widths: Option<&BarWidths>,
 ) -> Window {
     let slots = visible.saturating_add(reserved).max(1);
+    window_for_span(len, slots as f64, right_offset, reserved, widths)
+}
+
+/// A live zoom can span a fraction of a slot. Round only the indices used to slice the series.
+pub fn window_for_span(
+    len: usize,
+    span: f64,
+    right_offset: f64,
+    reserved: usize,
+    widths: Option<&BarWidths>,
+) -> Window {
     let offset = if right_offset.is_finite() {
         right_offset
     } else {
@@ -616,8 +641,8 @@ pub fn visible_window_of(
     // The slot edge the plot's right side lies on, in bars from the first.
     let edge = snapped((len as f64) + reserved as f64 - offset).max(0.0);
     let first = match widths {
-        None => snapped(edge - slots as f64),
-        Some(widths) => snapped(widths.slot_at(widths.units_at(edge) - slots as f64)),
+        None => snapped(edge - span),
+        Some(widths) => snapped(widths.slot_at(widths.units_at(edge) - span)),
     };
     let start = (first.floor().max(0.0) as usize).min(len);
     let end = (edge.ceil() as usize).min(len).max(start);
@@ -625,7 +650,7 @@ pub fn visible_window_of(
         start,
         end,
         lead: (start as f64 - first) as f32,
-        slots,
+        slots: span.ceil() as usize,
         // A sliver of a slot (float noise from the offset) is not a slot.
         ahead: (edge - len as f64 - 1e-3).ceil().max(0.0) as usize,
     }

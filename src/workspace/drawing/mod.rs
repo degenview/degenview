@@ -484,6 +484,9 @@ impl ChartWorkspace {
 }
 
 #[cfg(test)]
+mod move_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::workspace::PersistedWorkspace;
@@ -536,9 +539,14 @@ mod tests {
             b: Some(anchor(9, PriceSpec::Value(108.0))),
             patch: Default::default(),
         };
-        let planned =
-            crate::mcp::chart::data::plan_add(data.drawings, data.candles, first_id, &[line, zone])
-                .unwrap();
+        let planned = crate::mcp::chart::data::plan_add(
+            data.drawings,
+            data.candles,
+            false,
+            first_id,
+            &[line, zone],
+        )
+        .unwrap();
         let commands: Vec<DrawingCommand> =
             planned.iter().cloned().map(DrawingCommand::Add).collect();
         workspace.apply_planned_drawings(chart_id, commands, first_id + 2);

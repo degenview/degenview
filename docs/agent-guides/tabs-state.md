@@ -8,15 +8,20 @@
   except a tab with an armed script alert, which the app keeps current from its own loop
   (`ChartWorkspace::update_market_data`). Fetching never belongs in `ui` alone.
   Stores and portfolio/paper/alert/webhook/Pine hosts are shared `Arc<Mutex>`; presentation state is
-  per tab/window.
+  per tab/window. The watchlist sidebar's selected list ID is saved in `PersistedWorkspace` alongside
+  visibility and detail-card state. It survives list renames and restarts, including with the sidebar
+  hidden. A tab whose list is missing shows Favorites, else the first list, and keeps the saved ID, so
+  the list is shown again if it returns. The selection is local to the tab and does not change a
+  saved layout.
 - Layout dirty state (`ChartWorkspace::is_dirty`) is a comparison with what was saved, not a flag
   or an edit counter: a `LayoutSnapshot` fingerprint (timeframe, chart configs with their indicators and
-  Pine scripts, columns, linking) and each chart's own drawings; not zoom, pane heights and folding,
-  replay or market data. Shared drawings are stored as they are
-  made and count only on a tab with no saved layout, which alone holds its layout-shared ones. It
-  decides "(unsaved)", the "save changes?" question and what Autosave writes.
-  `store::chart::saved_view` owns the library, the workspace the active layout. Named layouts
-  autosave after two seconds and flush before switch/quit; Unnamed never autosaves.
+  Pine scripts, columns, the sizes someone dragged, linking) and each chart's own drawings; not zoom,
+  pane heights and folding, replay or market data. Sizes are empty for an even grid, so drawing a tab
+  never changes the fingerprint; with one layout open in two tabs the later save wins, sizes included.
+  Shared drawings are stored as they are made and count only on a tab with no saved layout, which
+  alone holds its layout-shared ones. It decides "(unsaved)", the "save changes?" question and what
+  Autosave writes. `store::chart::saved_view` owns the library, the workspace the active layout. Named
+  layouts autosave after two seconds and flush before switch/quit; Unnamed never autosaves.
 - A tab saves its layout id (`PersistedWorkspace::active_view`); the name is looked up on restore,
   a deleted layout restores as Unnamed. While a tab holds unsaved edits its row also keeps what
   they started from (`PersistedWorkspace::unsaved`), so a restart keeps them unsaved (a base
@@ -76,6 +81,8 @@
   (which create and remove every other window) never wait on a frame callback the compositor may
   withhold while it is minimized or on another desktop. On Windows a hidden root that presented every
   heartbeat queued behind the mouse-driven frames of the visible windows and made the cursor feel stuck.
+  The same crate creates every other window hidden and shows it after its first painted frame, so
+  none flashes white; the app sends no `Visible` command for it, and one it does send decides alone.
 - macOS: transparent full-size content, traffic-light `leading_inset` (zero fullscreen).
   Windows/Linux: undecorated, `trailing_inset` for controls; the app draws the resize borders on
   both (`handle_resize_edges`, called last in the frame). A press on a border is taken out
@@ -118,6 +125,7 @@
 - macOS menus emit `NativeCommand`s. Windows/Linux: `ui::shortcut` for tab create/close; next/previous
   tab everywhere. No menu bar there, so Settings is Ctrl+, or the strip's settings button (left of
   the window buttons), both `TabRequest::OpenSettings`. macOS: Settings… in its menu, no button.
+- A window left maximized is built maximized (`Placement::apply`), at its saved place, so its first frame is drawn at the size it is shown at and the OS puts it on the display it was left on; `degenview-eframe` holds it hidden until that frame is painted. A window left fullscreen is built as an ordinary window and switched into fullscreen after it has drawn (one made fullscreen from the start opens on the main display; `Opening`). Where the OS ignores a hidden window's maximized state (X11 window managers), the same switch maximizes it after the first draw. A window manager may also maximize a large new window by itself (GNOME does), so a maximized window opening fullscreen is still switched (`Opening::reached`).
 - macOS full screen is View ▸ Enter Full Screen (⌃⌘F): AppKit's `toggleFullScreen:` with no target,
   so every window that can fill the screen gets it. Not an app shortcut; none on Windows/Linux.
 - GitHub/Buy Me a Coffee (`tab_bar::GITHUB_URL`/`COFFEE_URL`): gray icons at the strip's far right,
@@ -131,11 +139,12 @@
   when `native_bridge::screen_layout` equals the one saved; otherwise size and mode are kept,
   clamped to the work area and centered. Without a layout (Windows/Linux) only size and mode return.
   Where the platform hides the position (Wayland) it is saved as `null` and only size and mode
-  return (`publish_view` reports the window without it). A window that opens maximized or
-  fullscreen is created ordinary at its saved place (fullscreen from creation opens on the main
-  display on macOS, whatever the position), then switched into the mode after its first frame
-  (`Opening`), and sent back to the stored frame when the user leaves it: the OS would leave it
-  at screen size. Each window keeps its own last ordinary frame; Quit samples the windows again
+  return (`publish_view` reports the window without it). A window left fullscreen is created
+  ordinary at its saved place (fullscreen from creation opens on the main display on macOS,
+  whatever the position), then switched into the mode after its first frame (`Opening`); so is a
+  maximized one the window manager showed ordinary. The mode is read from `publish_view`, which
+  Wayland reports too. No frame is sent when the user leaves
+  the mode: the OS keeps the one to go back to, and a snap or a drag stays. Each window keeps its own last ordinary frame; Quit samples the windows again
   (`note_views`). Restore keeps the size on unchanged displays and leaves the tab's minimum to
   the window's `min_inner_size`. Verified live on macOS, Fedora (Wayland) and
   Windows 11; GNOME auto-maximizes windows near a small screen's size. Only one window is
@@ -162,8 +171,7 @@
 - A failed session save shows one dismissible notice in the focused window (raw error as
   selectable detail); the 10 s save keeps retrying silently, and only a different error, or one
   after a successful save, shows again.
-- New/first-launch tabs are empty (`ChartWorkspace::empty`); only opening a watchlist market seeds a
-  chart. Cache empty-page database/Keychain reads per visit, not per frame.
+- New/first-launch tabs are empty (`ChartWorkspace::empty`); opening a market on an empty unnamed tab or via Watchlist ▸ Open in New Tab (`ChartWorkspace::new_for_watchlist`) loads it into the most recently opened saved layout (`open_in_last_layout`, clean baseline so Autosave never clobbers the saved symbol), or a bare chart when no layouts exist. The Layout menu’s **New layout** resets to a fresh Unnamed chart on the focused market. Cache empty-page database/Keychain reads per visit, not per frame.
 - Snapshot choices (`snapshot.prefs` in the `setting` table: host, trading overlays, scale, the
   Screenshot Studio's look, approved hosts) are app-wide in `host::snapshot::SnapshotHost`, shared by all windows and Settings. An
   in-flight snapshot belongs to its workspace; closing the tab drops its result (a sent upload

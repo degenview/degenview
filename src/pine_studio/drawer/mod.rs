@@ -15,16 +15,18 @@ pub(in crate::pine_studio) mod tabs_tests;
 mod trades;
 
 use super::library::prefs::DrawerTab;
+use super::preview::Coverage;
 use crate::i18n::{tr, tr_n};
 use crate::model::alert::pine::frequency_name;
-use crate::pine::compiler::program::VisualOutput;
-use crate::pine::runtime::state::AlertEvent;
-use crate::pine::strategy::StrategyReport;
-use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::loading::LoadingIndicator;
+use crate::ui::kit::time_text::date_text;
 use crate::ui::pine::report::{self, PineReportFormat};
 use crate::ui::{kit, theme};
+use degenview_pine::compiler::program::VisualOutput;
+use degenview_pine::runtime::state::AlertEvent;
+use degenview_pine::strategy::StrategyReport;
+use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, FontId, Id, Rect, RichText, Sense, Ui, Vec2, pos2, vec2,
 };
@@ -527,7 +529,7 @@ fn list_row(ui: &mut Ui, row: &ListRow<'_>) -> egui::Response {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::syntax::token::{DiagnosticCategory, SourcePosition, SourceRange};
+    use degenview_pine::syntax::token::{DiagnosticCategory, SourcePosition, SourceRange};
 
     fn diag(code: &str, severity: DiagnosticSeverity, line: usize, offset: usize) -> Diagnostic {
         Diagnostic {
@@ -624,10 +626,26 @@ pub fn report_summary(strategy: Option<&StrategyReport>, alerts: usize) -> Strin
     }
 }
 
+/// "Jan 3, 2024 – Dec 8, 2026 · 5000 bars", the bars a strategy's figures are of.
+fn coverage_text(coverage: Coverage) -> String {
+    let mut parts = vec![
+        tr!(
+            "{from} – {to}",
+            from = date_text(coverage.from_ms),
+            to = date_text(coverage.to_ms)
+        ),
+        tr_n!(coverage.bars, "{count} bar", "{count} bars"),
+    ];
+    if coverage.loading {
+        parts.push(tr!("loading older bars…").to_owned());
+    }
+    parts.join(" \u{b7} ")
+}
+
 /// The Report tab: a toolbar with what the script reported, and under it the strategy's figures,
 /// equity curve, simulation and trades, and the alerts the script raised, as cards. Where the width
 /// allows, the trades stand beside the figures.
-pub fn report(ui: &mut Ui, visual: Option<&VisualOutput>) {
+pub(super) fn report(ui: &mut Ui, visual: Option<&VisualOutput>, coverage: Option<Coverage>) {
     let strategy = visual.and_then(|v| v.strategy.as_ref());
     let alerts: &[AlertEvent] = visual.map_or(&[], |v| v.alerts.as_slice());
     chrome::toolbar(ui, |ui, width| {
@@ -670,18 +688,19 @@ pub fn report(ui: &mut Ui, visual: Option<&VisualOutput>) {
                 alerts_card(ui, alerts);
             }
         };
+        let covered = coverage.map(coverage_text);
         if !report.trades.is_empty() && chrome::wide(ui) {
             chrome::columns(
                 ui,
                 0.5,
                 |ui| {
-                    figures::strategy(ui, report);
+                    figures::strategy(ui, report, covered.as_deref());
                     alerts_below(ui);
                 },
                 |ui| trades::trades_card(ui, report),
             );
         } else {
-            figures::strategy(ui, report);
+            figures::strategy(ui, report, covered.as_deref());
             ui.add_space(chrome::SECTION);
             trades::trades_card(ui, report);
             alerts_below(ui);
@@ -876,17 +895,21 @@ fn alert_row(ui: &mut Ui, alert: &AlertEvent) {
 #[cfg(test)]
 mod report_tests {
     use super::*;
-    use crate::pine::builtins::alert::frequency::AlertFrequency;
+    use degenview_pine::builtins::alert::frequency::AlertFrequency;
 
     fn alert(id: usize, live: bool) -> AlertEvent {
         AlertEvent {
             id,
             site: 0,
+            kind: degenview_alert_core::PineAlertSignalKind::AlertCall,
+            signal_site: 0,
+            context: None,
             bar: id,
             time: 0,
             message: format!("m{id}"),
             frequency: AlertFrequency::OncePerBar,
             is_realtime: live,
+            close_time: 0,
             is_confirmed: true,
         }
     }

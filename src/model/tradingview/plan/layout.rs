@@ -16,9 +16,8 @@ use crate::model::pine::instance::PineInstance;
 use crate::model::tradingview::drawing::RawDrawing;
 use crate::model::tradingview::library::{Layout, LayoutChart, Library, Study};
 use crate::model::tradingview::{TvSymbol, interval};
-use crate::model::{
-    BuiltIn, ChartAppearance, ChartColumn, Drawing, IndicatorConfig, PersistedChart,
-};
+use crate::model::{BuiltIn, ChartAppearance, Drawing, IndicatorConfig, PersistedChart};
+use degenview_chart_core::grid::ChartColumn;
 use degenview_market_core::{DataSource, InstrumentId, Timeframe};
 use std::collections::BTreeMap;
 
@@ -149,11 +148,13 @@ pub(super) fn plan(
         }
         let mut chart = PersistedChart {
             timeframe: None,
+            session: Default::default(),
             id,
             symbol: market.symbol.clone(),
             source: market.source,
             log_scale: false,
             scale_mode: Some(PriceScaleMode::Regular),
+            scale_inverted: false,
             y_zoom: 1.0,
             indicators: IndicatorConfig::default(),
             appearance,

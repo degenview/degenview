@@ -1,6 +1,7 @@
 pub mod catalog;
 
 use crate::i18n::{tr, tr_c};
+use crate::model::chart::kind::Rgba;
 use degenview_market_core::Kline;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -12,6 +13,8 @@ pub const SUPERTREND_PERIOD: usize = 10;
 pub const SUPERTREND_MULTIPLIER: f64 = 3.0;
 pub const EMA_DEFAULT_PERIOD: usize = 20;
 pub const EMA_PERIODS: [usize; 5] = [9, 20, 50, 100, 200];
+/// How opaque (out of 255) the volume is where it follows the bars' colours.
+pub const VOLUME_FOLLOW_ALPHA: u8 = 89;
 
 /// Which built-in indicators a chart draws.
 ///
@@ -39,6 +42,17 @@ pub struct IndicatorConfig {
     pub hide_bollinger: bool,
     #[serde(default)]
     pub hide_trend_flips: bool,
+    /// The colour of a rising bar's volume. `None` follows the chart's bullish colour, so
+    /// recolouring the bars recolours the volume until one is picked here.
+    #[serde(default)]
+    pub volume_up: Option<Rgba>,
+    /// The colour of a falling bar's volume; see `volume_up`.
+    #[serde(default)]
+    pub volume_down: Option<Rgba>,
+    /// Whether a bar's volume is coloured by its close against the previous close, as
+    /// TradingView's "Color based on previous close", instead of against its own open.
+    #[serde(default)]
+    pub volume_by_previous_close: bool,
 }
 
 impl Default for IndicatorConfig {
@@ -55,6 +69,9 @@ impl Default for IndicatorConfig {
             hide_ema: false,
             hide_bollinger: false,
             hide_trend_flips: false,
+            volume_up: None,
+            volume_down: None,
+            volume_by_previous_close: false,
         }
     }
 }
@@ -487,6 +504,28 @@ impl IndicatorCache {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn volume_colours_follow_the_candles_until_set_and_a_saved_config_without_them_opens() {
+        let config = IndicatorConfig::default();
+        assert_eq!((config.volume_up, config.volume_down), (None, None));
+        assert!(!config.volume_by_previous_close);
+        let mut row = serde_json::to_value(config).unwrap();
+        let object = row.as_object_mut().unwrap();
+        for key in ["volume_up", "volume_down", "volume_by_previous_close"] {
+            object.remove(key);
+        }
+        let restored: IndicatorConfig = serde_json::from_value(row).unwrap();
+        assert_eq!(restored, config);
+        let chosen = IndicatorConfig {
+            volume_up: Some([1, 2, 3, 255]),
+            volume_by_previous_close: true,
+            ..IndicatorConfig::default()
+        };
+        let back: IndicatorConfig =
+            serde_json::from_value(serde_json::to_value(chosen).unwrap()).unwrap();
+        assert_eq!(back, chosen);
+    }
+
     #[test]
     fn built_in_ids_are_stable_and_describe_placement() {
         let ids: Vec<_> = BuiltIn::ALL.iter().map(|kind| kind.id()).collect();

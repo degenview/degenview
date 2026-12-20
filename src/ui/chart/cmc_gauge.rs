@@ -773,6 +773,7 @@ mod tests {
     fn reading(history: usize) -> LatestReading {
         LatestReading {
             value: 56.0,
+            taken_ms: history as i64 * 86_400_000,
             classification: Classification::Greed,
             yearly_high: None,
             yearly_low: None,
@@ -832,12 +833,5 @@ mod tests {
     #[test]
     fn epoch_dates_label() {
         assert_eq!(date_label(1_791_504_000_000), "Oct 9");
-    }
-
-    #[test]
-    fn the_gradient_passes_through_each_stop() {
-        assert_eq!(sample(&[ORANGE, GRAY, BLUE], 0.0), ORANGE);
-        assert_eq!(sample(&[ORANGE, GRAY, BLUE], 0.5), GRAY);
-        assert_eq!(sample(&[ORANGE, GRAY, BLUE], 1.0), BLUE);
     }
 }

@@ -119,17 +119,20 @@ mod tests {
         LayoutSnapshot {
             timeframe: Timeframe::HOUR_1,
             configs: vec![crate::model::ChartConfig {
+                session: Default::default(),
                 timeframe: None,
                 id: 1,
                 symbol: "BTCUSDT".into(),
                 source: DataSource::Binance,
                 scale_mode: PriceScaleMode::from_log_flag(logarithmic),
+                scale_inverted: false,
                 appearance: crate::model::ChartAppearance::default(),
                 card: None,
                 overlays: Default::default(),
                 studies: None,
             }],
             columns: vec![vec![1]],
+            sizes: Vec::new(),
             sync: Default::default(),
         }
     }

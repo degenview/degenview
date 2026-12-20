@@ -1,262 +1,352 @@
-//! The Alerts window's Scripts tab: subscriptions to Pine `alert()` calls, each with its status and
-//! Pause / Re-arm / Delete. A port of `PineAlertListView` (the "Fired" history half needs a stored
-//! script-notification log the Rust app does not keep yet).
+//! Pine rows for the shared alert manager.
 
-use super::center::{self, AlertCenterAction};
+use super::center::{self, AlertCenterAction, AlertCenterState};
+use crate::host::pine::subscription::PineAlertDataStatus;
 use crate::i18n::{tr, tr_n};
-use crate::model::alert::pine::{PineAlertState, PineAlertSubscription, RearmBlock, ScriptFailure};
+use crate::model::alert::pine::{
+    PineAlertSelector, PineAlertState, PineAlertSubscription, ScriptFailure,
+};
+use crate::model::chart::session_choice;
+use crate::service::{keychain::api_keys, provider_message};
 use crate::ui::icons::{self, Icon};
-use crate::ui::kit::Tone;
-use crate::ui::{kit, theme};
+use crate::ui::kit::{Tone, time_text::relative_time};
+use crate::ui::{accessibility, kit, theme};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::session::SessionMode;
+use degenview_market_core::market::venue;
 use eframe::egui::{self, Id, Pos2, Rect, Sense, Vec2};
 
-/// One script alert as the list shows it.
-#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ScriptAlertRow {
     pub id: u64,
-    pub script_name: String,
-    /// The ticker part of the symbol key.
-    pub symbol: String,
-    pub source: Option<DataSource>,
-    pub timeframe: String,
-    pub note: String,
-    /// Why the script cannot run: the line it fails on and what the compiler or runtime says there.
-    pub problem: Option<String>,
-    pub webhook_count: usize,
-    pub status: &'static str,
-    pub tone: Tone,
-    pub active: bool,
-    /// Why Re-arm is unavailable; `None` when it would work.
-    pub rearm_block: Option<RearmBlock>,
+    pub name: String,
+    script_name: String,
+    symbol_key: String,
+    symbol: String,
+    source: Option<DataSource>,
+    timeframe: String,
+    session: SessionMode,
+    note: String,
+    condition: Option<String>,
+    problem: Option<String>,
+    webhook_count: usize,
+    status: &'static str,
+    tone: Tone,
+    pub state: PineAlertState,
+    pub revision: Option<u64>,
+    has_saved_script: bool,
     pub created_at_ms: i64,
 }
 
-/// What a script alert's badge says: whether it can fire now, and if not, why. `dataset` is the
-/// `(symbol_key, timeframe)` of the chart the alert was created on, when that chart is open, and
-/// `failure` is why its script cannot run, if running it found that it cannot.
-pub fn status_of(
+fn status_of(
     subscription: &PineAlertSubscription,
-    dataset: Option<(&str, &str)>,
+    data: Option<&PineAlertDataStatus>,
     failure: Option<&ScriptFailure>,
-) -> (&'static str, Tone) {
-    match subscription.state {
+) -> (&'static str, Tone, Option<String>) {
+    if subscription.snapshot.is_none() {
+        return (
+            tr!("Review required"),
+            Tone::Warning,
+            Some(tr!("Review the saved configuration before monitoring this alert.").to_owned()),
+        );
+    }
+
+    let (label, tone) = match subscription.state {
         PineAlertState::Paused => (tr!("Paused"), Tone::Neutral),
-        PineAlertState::ScriptChanged => (tr!("Script changed — re-arm"), Tone::Warning),
+        PineAlertState::Triggered => (tr!("Triggered"), Tone::Warning),
+        PineAlertState::Expired => (tr!("Expired"), Tone::Neutral),
+        PineAlertState::ScriptChanged => (tr!("Review required"), Tone::Warning),
         PineAlertState::ScriptDeleted => (tr!("Script deleted"), Tone::Bad),
-        PineAlertState::Active => match (failure, dataset) {
-            (Some(ScriptFailure::Compile(_)), _) => (tr!("Script doesn't compile"), Tone::Bad),
-            (Some(ScriptFailure::Runtime(_)), _) => {
-                (tr!("Script stopped with an error"), Tone::Bad)
+        PineAlertState::Active => {
+            if let Some(failure) = failure {
+                let label = match failure {
+                    ScriptFailure::Compile(_) => tr!("Script doesn't compile"),
+                    ScriptFailure::Runtime(_) => tr!("Script stopped with an error"),
+                };
+                let error = failure.diagnostic();
+                return (
+                    label,
+                    Tone::Bad,
+                    Some(tr!(
+                        "Line {line}: {message}",
+                        line = error.range.start.line,
+                        message = error.message
+                    )),
+                );
             }
-            (None, None) => (tr!("Chart not open"), Tone::Neutral),
-            (None, Some((key, timeframe))) if subscription.watches(key, timeframe) => {
-                (tr!("Active"), Tone::Good)
-            }
-            (None, Some(_)) => (tr!("Other symbol on chart"), Tone::Warning),
-        },
+            return match data {
+                Some(PineAlertDataStatus::Ready) => (tr!("Active"), Tone::Good, None),
+                Some(PineAlertDataStatus::Stale(error)) => (
+                    tr!("Stale"),
+                    Tone::Warning,
+                    Some(provider_message::message(error)),
+                ),
+                Some(PineAlertDataStatus::Unavailable(error)) => (
+                    tr!("Market data unavailable"),
+                    Tone::Bad,
+                    error.as_ref().map(provider_message::message),
+                ),
+                Some(PineAlertDataStatus::Loading) => {
+                    (tr!("Loading market data…"), Tone::Neutral, None)
+                }
+                None => (tr!("Waiting for data"), Tone::Warning, None),
+            };
+        }
+    };
+    (label, tone, None)
+}
+
+pub(super) fn market_parts(symbol_key: &str) -> (Option<DataSource>, String, SessionMode) {
+    let (plain, session) = session_choice::split(symbol_key);
+    match venue::resolve(plain, api_keys::stock_source()) {
+        Some((source, ticker)) => (Some(source), ticker, session),
+        None => (
+            None,
+            plain
+                .split_once(':')
+                .map_or(plain, |(_, ticker)| ticker)
+                .to_owned(),
+            session,
+        ),
+    }
+}
+
+pub(super) fn market_detail(symbol: &str, timeframe: &str, session: SessionMode) -> String {
+    if session.is_regular() {
+        format!("{symbol} · {timeframe}")
+    } else {
+        format!(
+            "{symbol} · {timeframe} · {}",
+            crate::model::labels::session_name(session)
+        )
     }
 }
 
 impl ScriptAlertRow {
     pub fn from_subscription(
         subscription: &PineAlertSubscription,
-        dataset: Option<(&str, &str)>,
+        data: Option<&PineAlertDataStatus>,
         failure: Option<&ScriptFailure>,
-        rearm_block: Option<RearmBlock>,
     ) -> Self {
-        let (status, tone) = status_of(subscription, dataset, failure);
-        let (prefix, ticker) = subscription
-            .symbol_key
-            .split_once(':')
-            .unwrap_or(("", &subscription.symbol_key));
+        let (status, tone, problem) = status_of(subscription, data, failure);
+        let (source, symbol, session) = market_parts(&subscription.symbol_key);
+        let name = subscription
+            .snapshot
+            .as_ref()
+            .map(|snapshot| &snapshot.name)
+            .filter(|name| !name.is_empty())
+            .unwrap_or(&subscription.script_name);
         Self {
             id: subscription.id,
+            name: name.clone(),
             script_name: subscription.script_name.clone(),
-            symbol: ticker.to_owned(),
-            source: DataSource::from_watchlist_slug(prefix),
+            symbol_key: subscription.symbol_key.clone(),
+            symbol,
+            source,
             timeframe: subscription.timeframe.clone(),
+            session,
             note: subscription.note.clone(),
-            problem: failure
-                .filter(|_| subscription.is_active())
-                .map(ScriptFailure::diagnostic)
-                .map(|error| {
-                    tr!(
-                        "Line {line}: {message}",
-                        line = error.range.start.line,
-                        message = error.message
-                    )
+            condition: subscription
+                .snapshot
+                .as_ref()
+                .map(|snapshot| match snapshot.selector {
+                    PineAlertSelector::AnyAlertCall => tr!("Any alert() function call").to_owned(),
+                    PineAlertSelector::LegacyAll => tr!("All script alerts (legacy)").to_owned(),
+                    PineAlertSelector::Condition(_) => snapshot
+                        .condition_title
+                        .as_deref()
+                        .unwrap_or(tr!("Condition"))
+                        .to_owned(),
                 }),
+            problem,
             webhook_count: subscription.webhook_endpoint_ids.len(),
             status,
             tone,
-            active: subscription.is_active(),
-            rearm_block,
+            state: subscription.state,
+            revision: subscription
+                .snapshot
+                .as_ref()
+                .map(|snapshot| snapshot.revision),
+            has_saved_script: subscription.script_id.is_some(),
             created_at_ms: subscription.created_at_ms,
         }
     }
 
-    /// "BTCUSDT · 1h · 2 webhooks", or the note in place of the market. An alert that cannot run
-    /// says why where its webhooks would be counted.
-    pub fn detail(&self) -> String {
-        let base = if self.note.is_empty() {
-            format!("{} · {}", self.symbol, self.timeframe)
+    pub(super) fn needs_review(&self) -> bool {
+        self.revision.is_none()
+    }
+
+    pub(super) fn matches_search(&self, search: &str) -> bool {
+        let search = search.trim().to_lowercase();
+        [
+            self.name.as_str(),
+            self.script_name.as_str(),
+            self.symbol_key.as_str(),
+            self.note.as_str(),
+            self.condition.as_deref().unwrap_or_default(),
+        ]
+        .iter()
+        .any(|value| value.to_lowercase().contains(&search))
+    }
+
+    fn detail(&self) -> String {
+        let market = market_detail(&self.symbol, &self.timeframe, self.session);
+        let mut detail = if self.name == self.script_name {
+            market
         } else {
-            self.note.clone()
+            format!("{} · {market}", self.script_name)
         };
+        if let Some(condition) = &self.condition {
+            detail = format!("{detail} · {condition}");
+        }
         if let Some(problem) = &self.problem {
-            return format!("{base} · {problem}");
+            return format!("{detail} · {problem}");
+        }
+        if !self.note.is_empty() {
+            detail = format!("{detail} · {}", self.note);
         }
         match self.webhook_count {
-            0 => base,
+            0 => detail,
             n => tr_n!(
                 n,
                 "{base} · {count} webhook",
                 "{base} · {count} webhooks",
-                base = base
+                base = detail
             ),
         }
     }
 }
 
-/// Rows matching the search (script name or symbol), newest first.
-pub fn rows_for<'a>(rows: &'a [ScriptAlertRow], search: &str) -> Vec<&'a ScriptAlertRow> {
-    let needle = search.trim().to_lowercase();
-    let mut found: Vec<&ScriptAlertRow> = rows
-        .iter()
-        .filter(|row| {
-            needle.is_empty()
-                || row.script_name.to_lowercase().contains(&needle)
-                || row.symbol.to_lowercase().contains(&needle)
-        })
-        .collect();
-    found.sort_by_key(|row| std::cmp::Reverse(row.created_at_ms));
-    found
+fn toggle_title(row: &ScriptAlertRow) -> &'static str {
+    if row.needs_review() {
+        return tr!("Review…");
+    }
+    match row.state {
+        PineAlertState::Active => tr!("Pause"),
+        PineAlertState::Triggered => tr!("Re-enable"),
+        _ => tr!("Resume"),
+    }
 }
 
-pub fn view(
+fn menu(
     ui: &mut egui::Ui,
-    search: &str,
-    all: &[ScriptAlertRow],
+    state: &mut AlertCenterState,
+    row: &ScriptAlertRow,
     actions: &mut Vec<AlertCenterAction>,
 ) {
-    let rows = rows_for(all, search);
-    let footer_height = 45.0;
-    let body_height = (ui.available_height() - footer_height).max(60.0);
-    let query = search.trim();
-    if rows.is_empty() {
-        let (rect, _) =
-            ui.allocate_exact_size(Vec2::new(ui.available_width(), body_height), Sense::hover());
-        if all.is_empty() || query.is_empty() {
-            kit::empty_state(
-                ui,
-                rect,
-                Icon::AngleBrackets,
-                tr!("No Script Alerts"),
-                tr!("Apply a script with alert() calls, then create an alert from it."),
-            );
-        } else {
-            kit::empty_state(
-                ui,
-                rect,
-                Icon::Magnifier,
-                &tr!("No Results for “{query}”", query = query),
-                tr!("Check the spelling or try a new search."),
-            );
-        }
-    } else {
-        ui.allocate_ui(Vec2::new(ui.available_width(), body_height), |ui| {
-            center::card_scroll(ui, body_height, |ui| {
-                center::day_header(ui, tr!("Alerts"), rows.len());
-                for row in rows {
-                    card(ui, row, actions);
-                }
-            });
-        });
+    let active = row.state == PineAlertState::Active && !row.needs_review();
+    if kit::menu_item(ui, Icon::Pencil, tr!("Edit…"), !row.needs_review(), false) {
+        actions.push(AlertCenterAction::EditScript(row.id));
+        ui.close();
     }
-    if kit::footer_bar(
+    if kit::menu_item(
         ui,
-        Icon::AngleBrackets,
-        tr!("Script alerts are created from alert() calls in your scripts."),
-        Icon::AngleBrackets,
-        tr!("Open Pine Studio"),
+        if active {
+            Icon::PauseFill
+        } else {
+            Icon::PlayFill
+        },
+        toggle_title(row),
         true,
-        tr!("Write and manage the scripts whose alert() calls appear here"),
+        false,
     ) {
-        actions.push(AlertCenterAction::OpenPineStudio);
+        actions.push(AlertCenterAction::ToggleScript(row.id, row.revision));
+        ui.close();
     }
-}
-
-fn menu(ui: &mut egui::Ui, row: &ScriptAlertRow, actions: &mut Vec<AlertCenterAction>) {
-    if row.active {
-        if kit::menu_item(ui, Icon::PauseFill, tr!("Pause"), true, false) {
-            actions.push(AlertCenterAction::PauseScript(row.id));
-            ui.close();
-        }
-    } else {
-        let enabled = row.rearm_block.is_none();
-        let response =
-            ui.scope(|ui| kit::menu_item(ui, Icon::PlayFill, tr!("Re-arm"), enabled, false));
-        if let Some(block) = row.rearm_block {
-            response.response.on_hover_text(block.explanation());
-        }
-        if response.inner {
-            actions.push(AlertCenterAction::RearmScript(row.id));
-            ui.close();
-        }
+    if kit::menu_item(
+        ui,
+        Icon::CopyDoc,
+        tr!("Duplicate"),
+        !row.needs_review(),
+        false,
+    ) {
+        actions.push(AlertCenterAction::DuplicateScript(row.id));
+        ui.close();
     }
-    if kit::menu_item(ui, Icon::ArrowUpRightSquare, tr!("Webhooks…"), true, false) {
-        actions.push(AlertCenterAction::EditScriptWebhooks(row.id));
+    if kit::menu_item(
+        ui,
+        Icon::ArrowUpRightSquare,
+        tr!("Update Script…"),
+        row.has_saved_script,
+        false,
+    ) {
+        actions.push(AlertCenterAction::UpdateScript(row.id));
+        ui.close();
+    }
+    if kit::menu_item(
+        ui,
+        Icon::ChartLine,
+        tr!("Open Chart"),
+        row.source.is_some(),
+        false,
+    ) {
+        actions.push(AlertCenterAction::OpenScriptChart(row.id));
         ui.close();
     }
     kit::menu_separator(ui);
-    if kit::menu_item(ui, Icon::Trash, tr!("Delete"), true, true) {
-        actions.push(AlertCenterAction::DeleteScript(row.id));
+    if kit::menu_item(ui, Icon::Trash, tr!("Delete…"), true, true) {
+        state.confirm_script_delete(row.id);
         ui.close();
     }
 }
 
-fn card(ui: &mut egui::Ui, row: &ScriptAlertRow, actions: &mut Vec<AlertCenterAction>) {
+pub(super) fn card(
+    ui: &mut egui::Ui,
+    state: &mut AlertCenterState,
+    row: &ScriptAlertRow,
+    last_fired_ms: Option<i64>,
+    now_ms: i64,
+    actions: &mut Vec<AlertCenterAction>,
+) {
     let (rect, response) = center::card(ui, Id::unique(("script-alert-card", row.id)));
     let center_y = rect.center().y;
     let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rect));
-    if !row.active {
+    if row.state != PineAlertState::Active || row.needs_review() {
         inner.multiply_opacity(0.7);
     }
     let ui = &mut inner;
 
-    // A script glyph in a tinted disc, the market's source badged on the corner.
     let icon = center::icon_rect(rect);
-    ui.painter().circle_filled(
-        icon.center(),
-        icon.width() / 2.0,
-        theme::with_alpha(kit::ACCENT, 0.14),
-    );
-    icons::paint(
-        ui.painter(),
-        Rect::from_center_size(icon.center(), Vec2::splat(15.0)),
-        Icon::AngleBrackets,
-        kit::ACCENT,
-    );
-    if let Some(source) = row.source {
-        kit::source_badge(ui, icon, source);
-    }
-
+    paint_icon(ui, icon, row.source);
     let more = Rect::from_min_size(
         Pos2::new(rect.right() - 14.0 - 26.0, center_y - 13.0),
         Vec2::splat(26.0),
     );
+    let labels = [
+        tr!("Edit…"),
+        toggle_title(row),
+        tr!("Duplicate"),
+        tr!("Update Script…"),
+        tr!("Open Chart"),
+        tr!("Delete…"),
+    ];
     center::more_button(
         ui,
         more,
         Id::unique(("script-alert-more", row.id)),
-        &script_menu(),
-        |ui| {
-            menu(ui, row, actions);
-        },
+        &labels,
+        |ui| menu(ui, state, row, actions),
     );
-    let badge = kit::paint_status_badge(ui, more.left() - 8.0, center_y, row.status, row.tone);
-    // The card cuts a long diagnostic short; the badge has all of it.
+    let status_right = more.left() - 8.0;
+    let status_y = if last_fired_ms.is_some() {
+        center_y - 9.0
+    } else {
+        center_y
+    };
+    let badge = kit::paint_status_badge(ui, status_right, status_y, row.status, row.tone);
+    let mut status_left = badge.left();
+    if let Some(at) = last_fired_ms {
+        let caption = kit::galley(
+            ui,
+            &tr!("Fired {time}", time = relative_time(now_ms, at)),
+            kit::size::CAPTION + 0.5,
+            kit::REGULAR,
+            theme::text_secondary(),
+            f32::INFINITY,
+        );
+        let at = Pos2::new(status_right - caption.size().x, badge.bottom() + 2.0);
+        ui.painter().galley(at, caption, theme::text_secondary());
+        status_left = status_left.min(at.x);
+    }
     if let Some(problem) = &row.problem {
         ui.interact(
             badge,
@@ -266,253 +356,59 @@ fn card(ui: &mut egui::Ui, row: &ScriptAlertRow, actions: &mut Vec<AlertCenterAc
         .on_hover_text(problem);
     }
 
+    let detail = row.detail();
+    let identity_left = icon.right() + 15.0;
+    let identity_right = status_left - 12.0;
     center::identity(
         ui,
         rect,
-        icon.right() + 3.0 + 12.0,
-        badge.left() - 12.0,
-        &row.script_name,
-        &row.detail(),
+        identity_left,
+        identity_right,
+        &row.name,
+        &detail,
         |_, _, _| 0.0,
     );
-
-    let rows = script_menu().map(|label| (label, None));
-    kit::fitted_context_menu(ui, &response, &rows, |ui| {
-        menu(ui, row, actions);
-    });
+    ui.interact(
+        Rect::from_min_max(
+            Pos2::new(identity_left, rect.top()),
+            Pos2::new(identity_right, rect.bottom()),
+        ),
+        Id::unique(("script-alert-details", row.id)),
+        Sense::hover(),
+    )
+    .on_hover_text(&detail);
+    if response.double_clicked() {
+        actions.push(AlertCenterAction::EditScript(row.id));
+    }
+    let response = accessibility::label(
+        response,
+        format!("{} · {} · {}", row.name, row.status, detail),
+    );
+    let rows = labels.map(|label| (label, None));
+    kit::fitted_context_menu(ui, &response, &rows, |ui| menu(ui, state, row, actions));
 }
 
-/// Every row the script alert menu can show, for sizing it.
-fn script_menu() -> [&'static str; 4] {
-    [
-        tr!("Pause"),
-        tr!("Re-arm"),
-        tr!("Webhooks\u{2026}"),
-        tr!("Delete"),
-    ]
+pub(super) fn paint_icon(ui: &egui::Ui, icon: Rect, source: Option<DataSource>) {
+    icons::paint(
+        ui.painter(),
+        Rect::from_center_size(icon.center(), Vec2::splat(18.0)),
+        Icon::AngleBrackets,
+        theme::text_secondary(),
+    );
+    if let Some(source) = source {
+        kit::source_badge(ui, icon, source);
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
-
-    fn subscription(state: PineAlertState) -> PineAlertSubscription {
-        PineAlertSubscription {
-            id: 4,
-            workspace_id: Some(1),
-            chart_id: 1,
-            instance_id: None,
-            script_id: None,
-            script_name: "Momentum".into(),
-            source: String::new(),
-            inputs: Default::default(),
-            symbol_key: "binance:BTCUSDT".into(),
-            timeframe: "1h".into(),
-            source_hash: "h".into(),
-            note: String::new(),
-            state,
-            created_at_ms: 5,
-            webhook_endpoint_ids: vec![1, 2],
-        }
-    }
 
     #[test]
-    fn the_badge_says_why_an_alert_cannot_fire() {
-        let active = subscription(PineAlertState::Active);
-        assert_eq!(
-            status_of(&active, None, None),
-            ("Chart not open", Tone::Neutral)
-        );
-        assert_eq!(
-            status_of(&active, Some(("binance:BTCUSDT", "1h")), None),
-            ("Active", Tone::Good)
-        );
-        assert_eq!(
-            status_of(&active, Some(("binance:ETHUSDT", "1h")), None),
-            ("Other symbol on chart", Tone::Warning)
-        );
-        assert_eq!(
-            status_of(&subscription(PineAlertState::Paused), None, None),
-            ("Paused", Tone::Neutral)
-        );
-        assert_eq!(
-            status_of(&subscription(PineAlertState::ScriptChanged), None, None).0,
-            "Script changed — re-arm"
-        );
-        assert_eq!(
-            status_of(&subscription(PineAlertState::ScriptDeleted), None, None),
-            ("Script deleted", Tone::Bad)
-        );
-    }
-
-    #[test]
-    fn a_row_knows_the_venue_of_every_source_a_key_can_name() {
-        for source in DataSource::ALL {
-            let mut alert = subscription(PineAlertState::Active);
-            alert.symbol_key = format!("{}:X", source.watchlist_slug());
-            let row = ScriptAlertRow::from_subscription(&alert, None, None, None);
-            assert_eq!(row.source, Some(source));
-        }
-    }
-
-    fn undeclared() -> Diagnostic {
-        use crate::pine::syntax::token::SourcePosition;
-        Diagnostic::error(
-            "PINE2001",
-            DiagnosticCategory::Semantic,
-            "Undeclared identifier 'nope'",
-            SourceRange::new(
-                SourcePosition::new(4, 6, 40),
-                SourcePosition::new(4, 10, 44),
-            ),
-        )
-    }
-
-    #[test]
-    fn an_armed_alert_whose_script_does_not_compile_says_so_and_why() {
-        let active = subscription(PineAlertState::Active);
-        let error = ScriptFailure::Compile(undeclared());
-        // Whatever its chart shows: it cannot fire anywhere.
-        for dataset in [
-            None,
-            Some(("binance:BTCUSDT", "1h")),
-            Some(("binance:ETHUSDT", "1h")),
-        ] {
-            assert_eq!(
-                status_of(&active, dataset, Some(&error)),
-                ("Script doesn't compile", Tone::Bad)
-            );
-        }
-        let row = ScriptAlertRow::from_subscription(&active, None, Some(&error), None);
-        assert_eq!(
-            row.detail(),
-            "BTCUSDT · 1h · Line 4: Undeclared identifier 'nope'"
-        );
-        // A switched-off alert reads as switched off.
-        let paused = subscription(PineAlertState::Paused);
-        let row = ScriptAlertRow::from_subscription(&paused, None, Some(&error), None);
-        assert_eq!((row.status, row.problem), ("Paused", None));
-    }
-
-    #[test]
-    fn an_armed_alert_whose_script_stopped_says_so_and_why() {
-        let active = subscription(PineAlertState::Active);
-        let mut error = undeclared();
-        error.category = DiagnosticCategory::Runtime;
-        error.message = "Index 5 is out of bounds".into();
-        let failure = ScriptFailure::Runtime(error);
-        for dataset in [
-            None,
-            Some(("binance:BTCUSDT", "1h")),
-            Some(("binance:ETHUSDT", "1h")),
-        ] {
-            assert_eq!(
-                status_of(&active, dataset, Some(&failure)),
-                ("Script stopped with an error", Tone::Bad)
-            );
-        }
-        let row = ScriptAlertRow::from_subscription(&active, None, Some(&failure), None);
-        assert_eq!(
-            row.detail(),
-            "BTCUSDT · 1h · Line 4: Index 5 is out of bounds"
-        );
-        let paused = subscription(PineAlertState::Paused);
-        let row = ScriptAlertRow::from_subscription(&paused, None, Some(&failure), None);
-        assert_eq!((row.status, row.problem), ("Paused", None));
-    }
-
-    #[test]
-    fn a_row_reads_market_webhooks_and_why_it_cannot_be_re_armed() {
-        let paused = subscription(PineAlertState::Paused);
-        let open =
-            ScriptAlertRow::from_subscription(&paused, Some(("binance:BTCUSDT", "1h")), None, None);
-        assert_eq!(open.detail(), "BTCUSDT · 1h · 2 webhooks");
-        assert!(open.rearm_block.is_none() && !open.active);
-        let blocked = ScriptAlertRow::from_subscription(
-            &paused,
-            None,
-            None,
-            Some(RearmBlock::ScriptNotApplied),
-        );
-        assert_eq!(
-            blocked.rearm_block.map(RearmBlock::explanation),
-            Some("Add its script to the chart to re-arm it")
-        );
-        let mut noted = subscription(PineAlertState::Active);
-        noted.note = "Breakout".into();
-        noted.webhook_endpoint_ids = vec![1];
-        assert_eq!(
-            ScriptAlertRow::from_subscription(&noted, None, None, None).detail(),
-            "Breakout · 1 webhook"
-        );
-    }
-
-    #[test]
-    fn search_matches_name_or_symbol_newest_first() {
-        let mut rows = vec![
-            ScriptAlertRow::from_subscription(
-                &subscription(PineAlertState::Active),
-                None,
-                None,
-                None,
-            ),
-            ScriptAlertRow::from_subscription(
-                &subscription(PineAlertState::Active),
-                None,
-                None,
-                None,
-            ),
-        ];
-        rows[1].script_name = "Trend".into();
-        rows[1].created_at_ms = 9;
-        let names = |search: &str| -> Vec<String> {
-            rows_for(&rows, search)
-                .iter()
-                .map(|r| r.script_name.clone())
-                .collect()
-        };
-        assert_eq!(names(""), ["Trend", "Momentum"]);
-        assert_eq!(names("mom"), ["Momentum"]);
-        assert_eq!(names("btc"), ["Trend", "Momentum"]);
-        assert!(names("zzz").is_empty());
-    }
-
-    #[test]
-    fn the_list_draws_headlessly_empty_populated_and_searched() {
-        let row = |state, dataset, failure: Option<&ScriptFailure>, block| {
-            ScriptAlertRow::from_subscription(&subscription(state), dataset, failure, block)
-        };
-        let open = Some(("binance:BTCUSDT", "1h"));
-        let rows = [
-            row(PineAlertState::Active, open, None, None),
-            row(
-                PineAlertState::Paused,
-                None,
-                None,
-                Some(RearmBlock::ChartNotOpen),
-            ),
-            row(
-                PineAlertState::Active,
-                None,
-                Some(&ScriptFailure::Compile(undeclared())),
-                None,
-            ),
-            row(
-                PineAlertState::Active,
-                None,
-                Some(&ScriptFailure::Runtime(undeclared())),
-                None,
-            ),
-        ];
-        let ctx = egui::Context::default();
-        for (search, list) in [("", &rows[..0]), ("", &rows[..]), ("zzz", &rows[..])] {
-            let mut actions = Vec::new();
-            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                view(ui, search, list, &mut actions);
-            });
-            output.textures_delta.clear();
-            assert!(actions.is_empty(), "nothing was clicked");
-        }
+    fn market_key_preserves_the_venue_and_session() {
+        let (source, symbol, session) = market_parts("BINANCE:BTCUSDT@extended");
+        assert_eq!(source, Some(DataSource::Binance));
+        assert_eq!(symbol, "BTCUSDT");
+        assert!(!session.is_regular());
     }
 }

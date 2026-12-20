@@ -145,8 +145,10 @@ pub fn body(
                 if let Some(pick) = kit::menu_picker_fitted(ui, width, &widths, at, true) {
                     send(OverlayCommand::SetWidth(id, WIDTHS[pick]));
                 }
-                let dashes: Vec<String> =
-                    LineDash::ALL.iter().map(|d| d.label().to_owned()).collect();
+                let dashes: Vec<String> = LineDash::ALL
+                    .iter()
+                    .map(|d| crate::model::labels::line_dash(*d).to_owned())
+                    .collect();
                 let at = LineDash::ALL
                     .iter()
                     .position(|d| *d == overlay.dash)
@@ -167,7 +169,7 @@ pub fn body(
                 ui.spacing_mut().item_spacing.y = 4.0;
                 let sources: Vec<String> = PriceSource::ALL
                     .iter()
-                    .map(|s| s.label().to_owned())
+                    .map(|s| crate::model::labels::price_source(*s).to_owned())
                     .collect();
                 let at = PriceSource::ALL
                     .iter()

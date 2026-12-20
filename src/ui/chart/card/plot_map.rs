@@ -80,6 +80,7 @@ impl ChartCard {
             minimum: prices.0,
             maximum: prices.1,
             logarithmic: false,
+            inverted: false,
             plot,
             top_inset: 0.0,
             total: bars,

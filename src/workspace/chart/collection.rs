@@ -11,7 +11,9 @@ use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{ChartType, Drawing, IndicatorConfig};
 use crate::service::provider_message;
 use crate::workspace::ChartWorkspace;
+use degenview_chart_core::grid;
 use degenview_market::venue::search::SearchResult;
+use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Timeframe};
 use eframe::egui;
 use std::sync::Arc;
@@ -51,6 +53,8 @@ pub struct ChartData<'a> {
     pub instrument: InstrumentId,
     pub timeframe: Timeframe,
     pub chart_type: crate::model::ChartType,
+    /// The hours of the day the candles cover.
+    pub session: SessionMode,
     /// The market's own candles, cut at the replay position as the chart shows them.
     pub candles: &'a [Kline],
     /// The replay position, when replay hides the bars after it.
@@ -84,7 +88,7 @@ impl ChartWorkspace {
         let ordered = self
             .columns
             .iter()
-            .flat_map(|column| column.chart_ids.iter())
+            .flat_map(|column| column.chart_ids().iter())
             .filter_map(|id| self.charts.iter().find(|chart| chart.id == *id))
             .filter(|chart| chart.is_market());
         ordered
@@ -134,6 +138,7 @@ impl ChartWorkspace {
             timeframe: chart.timeframe_in(self.shared_timeframe),
             instrument: InstrumentId::new(chart.source, &chart.symbol),
             chart_type: chart.chart.effective_chart_type(chart.source),
+            session: chart.shown_session,
             candles: displayed_candles(&chart.candles, replay_ms),
             replay_ms,
             drawings: &chart.drawings,
@@ -153,13 +158,20 @@ impl ChartWorkspace {
     }
 
     /// Adds a chart for `instrument` through the same path as the Add Chart sheet: an existing
-    /// chart of the same market is reused (and focused) instead of duplicated, otherwise a new
+    /// chart of the same market is reused (and focused) instead of duplicated, an empty unnamed
+    /// tab opens the market into the last-used saved layout (when one exists), otherwise a new
     /// chart is placed in the grid, focused, and starts fetching.
     pub fn add_chart_for(
         &mut self,
         instrument: &InstrumentId,
         ctx: &egui::Context,
     ) -> AddChartOutcome {
+        if self.charts.is_empty()
+            && self.layout.active_view_id().is_none()
+            && let Some(outcome) = self.open_in_last_layout(instrument, ctx)
+        {
+            return outcome;
+        }
         if let Some(existing) = self
             .charts
             .iter()
@@ -205,6 +217,14 @@ impl ChartWorkspace {
         }
     }
 
+    /// Moves the counter past `used`. It only ever goes up: a script alert, or an automation
+    /// client, goes on naming a chart that was removed, and must not find another one there.
+    pub(in crate::workspace) fn reserve_ids(&mut self, used: impl IntoIterator<Item = u64>) {
+        for id in used {
+            self.next_id = self.next_id.max(id.saturating_add(1));
+        }
+    }
+
     pub(in crate::workspace) fn fresh_id(&mut self) -> u64 {
         let id = self.next_id;
         self.next_id += 1;
@@ -221,6 +241,18 @@ impl ChartWorkspace {
             .find(|chart| chart.id == chart_id && chart.is_market())
         {
             chart.scale_mode = mode;
+        }
+    }
+
+    /// Sets whether a chart's price scale grows downward. Like the mode a view, and one that
+    /// combines with every mode, so setting it never touches [`Chart::scale_mode`].
+    pub(crate) fn set_scale_inverted(&mut self, chart_id: u64, inverted: bool) {
+        if let Some(chart) = self
+            .charts
+            .iter_mut()
+            .find(|chart| chart.id == chart_id && chart.is_market())
+        {
+            chart.scale_inverted = inverted;
         }
     }
 
@@ -270,11 +302,42 @@ impl ChartWorkspace {
         self.focused = Some(id);
     }
 
+    /// A second chart like `chart_id`, with its drawings, indicators, scripts and view, under an
+    /// id of its own. Not yet in the grid. Alerts watch the chart they were made on, so a copy has
+    /// none. `None` for what a tab holds one of ([`Chart::can_copy`]).
+    pub(in crate::workspace) fn copy_chart(
+        &mut self,
+        chart_id: u64,
+        ctx: &egui::Context,
+    ) -> Option<u64> {
+        let mut saved = self
+            .charts
+            .iter()
+            .find(|chart| chart.id == chart_id && chart.can_copy())?
+            .persisted();
+        saved.id = self.fresh_id();
+        saved.drawings.regroup();
+        let id = saved.id;
+        self.charts
+            .push(Chart::restored(saved, self.shared_timeframe, ctx));
+        Some(id)
+    }
+
+    /// Adds a copy of a chart to the grid and turns to it.
+    pub(in crate::workspace) fn duplicate_chart(&mut self, chart_id: u64, ctx: &egui::Context) {
+        if let Some(copy) = self.copy_chart(chart_id, ctx) {
+            self.place_in_grid(copy);
+            self.focused = Some(copy);
+            self.follow_shared_drawings();
+        }
+    }
+
     pub(in crate::workspace) fn add_from_search(
         &mut self,
         result: &SearchResult,
         ctx: &egui::Context,
     ) {
+        let was_empty = self.charts.is_empty();
         let instrument = InstrumentId::new(result.source, &result.full_symbol);
         let outcome = self.add_chart_for(&instrument, ctx);
         if result.source.is_opaque(&result.full_symbol)
@@ -303,6 +366,11 @@ impl ChartWorkspace {
         }
         if result.source.is_prediction_market() {
             self.title_prediction(outcome.chart_id, result, ctx);
+        }
+        // Only carry metadata to sibling panes when this pick seeded a linked saved layout on an
+        // empty tab; adding a chart to a populated workspace keeps the existing panes as they are.
+        if was_empty && self.layout.active_view_id().is_some() && self.sync.symbol {
+            self.follow_symbol(outcome.chart_id, ctx);
         }
     }
 
@@ -381,6 +449,35 @@ impl ChartWorkspace {
         Ok(true)
     }
 
+    /// The market chart a command that names none means: the focused one. `None` when that is a
+    /// portfolio card, or the tab has no chart.
+    pub fn focused_market_chart_id(&self) -> Option<u64> {
+        self.focused_market_chart().map(|chart| chart.id)
+    }
+
+    /// Puts `item` on a market chart, as picking it in the symbol search does: one undo step,
+    /// linked charts and tabs follow. `Ok`'s flag is false when nothing changed; `None` for an
+    /// unknown chart or a portfolio card.
+    pub fn set_symbol_for_mcp(
+        &mut self,
+        chart_id: u64,
+        item: &WatchlistInstrument,
+        ctx: &egui::Context,
+    ) -> Option<bool> {
+        if !self
+            .charts
+            .iter()
+            .any(|chart| chart.id == chart_id && chart.is_market())
+        {
+            return None;
+        }
+        let changed = self.replace_chart_market(chart_id, item, None, ctx);
+        if changed {
+            self.announce_market(item);
+        }
+        Some(changed)
+    }
+
     /// Removes a market chart (and with it its drawings) as the chart's Remove button does once
     /// confirmed. `false` for an unknown chart or a portfolio card.
     pub fn remove_market_chart(&mut self, chart_id: u64) -> bool {
@@ -403,12 +500,9 @@ impl ChartWorkspace {
         self.reconcile_selection();
         self.history.forget_chart(chart_id);
         if self.focused == Some(chart_id) {
-            self.focused = None;
+            self.focused = grid::neighbour(&self.columns, chart_id);
         }
-        for column in &mut self.columns {
-            column.chart_ids.retain(|id| *id != chart_id);
-        }
-        self.columns.retain(|column| !column.chart_ids.is_empty());
+        grid::remove(&mut self.columns, chart_id);
         // The replay moves onto another chart's bars.
         if self.replay.steps_through(chart_id) {
             self.replay.rebase_on_new_bars(None);
@@ -449,9 +543,15 @@ impl ChartWorkspace {
         true
     }
 
-    /// The chart shows another market than its candles: loads them, and forgets what refers to
-    /// the old ones (the views a zoom could go back to, the series Tab Linking compares).
+    /// The chart shows another market than its candles: [`Self::reload_market`], and turns to it.
     pub(in crate::workspace) fn market_changed(&mut self, chart_id: u64, ctx: &egui::Context) {
+        self.reload_market(chart_id, ctx);
+        self.focus_chart(chart_id);
+    }
+
+    /// Loads the candles of the market the chart was given, and forgets what refers to the old
+    /// ones (the views a zoom could go back to, the series Tab Linking compares).
+    pub(in crate::workspace) fn reload_market(&mut self, chart_id: u64, ctx: &egui::Context) {
         self.follow_shared_drawings();
         let shared = self.shared_timeframe;
         if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
@@ -466,7 +566,6 @@ impl ChartWorkspace {
         self.tools.forget_chart(chart_id);
         self.link_state.series_changed();
         self.forget_views(Some(chart_id));
-        self.focus_chart(chart_id);
     }
 
     /// Gives the cards on this tab their portfolios. Cheap to call every frame.
@@ -501,7 +600,7 @@ impl ChartWorkspace {
         let title = chart.display_title();
         // A stock's chart is titled by its ticker; its row carries the company as a search hit does.
         let title = match crate::service::discovery::names::stock_company(&chart.symbol)
-            .filter(|_| chart.source.trades_us_session() && chart.chart.title().is_none())
+            .filter(|_| chart.source.lists_stocks() && chart.chart.title().is_none())
         {
             Some(company) => format!(
                 "{title}{}{company}",
@@ -541,10 +640,11 @@ mod tests {
                 .chart
                 .appearance()
         };
+        let default_dark = crate::model::chart::template::BUILT_INS[0].appearance();
         assert_eq!(
-            look_of(&workspace, before.chart_id),
-            app_look,
-            "none chosen"
+            look_of(&workspace, before.chart_id).canvas,
+            default_dark.canvas,
+            "none chosen yet: Default Dark"
         );
 
         let preset = &crate::model::chart::template::BUILT_INS[3];
@@ -559,12 +659,12 @@ mod tests {
         );
         assert_ne!(preset.appearance().canvas, app_look.canvas);
         assert_eq!(
-            look_of(&workspace, before.chart_id),
-            app_look,
+            look_of(&workspace, before.chart_id).canvas,
+            default_dark.canvas,
             "an open chart is left alone"
         );
 
-        // Choosing none again puts the app's look back for the next chart.
+        // Choosing none puts the app's look back for the next chart.
         degenview_market_core::lock::lock(&workspace.store)
             .set_default_chart_template(None)
             .expect("cleared");
@@ -618,6 +718,26 @@ mod tests {
             ChartType::Renko,
             "a line has no types"
         );
+    }
+
+    #[test]
+    fn a_symbol_set_from_outside_is_one_undo_step_on_a_market_chart() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(11);
+        let chart = workspace
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .chart_id;
+        let item = WatchlistInstrument::from_market(DataSource::Binance, "ETHUSDT", "ETHUSDT");
+        assert_eq!(workspace.focused_market_chart_id(), Some(chart));
+        assert_eq!(workspace.set_symbol_for_mcp(chart, &item, &ctx), Some(true));
+        assert_eq!(workspace.chart_summaries()[0].instrument.symbol, "ETHUSDT");
+        assert_eq!(
+            workspace.set_symbol_for_mcp(chart, &item, &ctx),
+            Some(false)
+        );
+        assert_eq!(workspace.set_symbol_for_mcp(chart + 1, &item, &ctx), None);
+        workspace.undo(&ctx);
+        assert_eq!(workspace.chart_summaries()[0].instrument.symbol, "BTCUSDT");
     }
 
     #[test]
@@ -684,8 +804,7 @@ mod tests {
         let summaries = workspace.chart_summaries();
         assert_eq!(summaries.len(), 1);
         assert_eq!(summaries[0].id, btc.chart_id);
-        assert_eq!(workspace.pine_datasets().len(), 1);
-        assert_eq!(workspace.charts_candles().len(), 1);
+        assert_eq!(workspace.legacy_alert_charts().len(), 1);
         let card_chart = workspace
             .charts
             .iter()
@@ -744,6 +863,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(8);
         let result = SearchResult {
+            etf: false,
             symbol: "MCADE/USDC".into(),
             full_symbol: "7pWfX2LongPairAddress".into(),
             source: DataSource::DexScreener,
@@ -769,6 +889,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(8);
         let hit = |symbol: &str, id: &str| SearchResult {
+            etf: false,
             symbol: symbol.into(),
             full_symbol: id.into(),
             source: DataSource::Hyperliquid,

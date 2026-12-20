@@ -1,7 +1,7 @@
 use super::*;
-use crate::pine::compiler::program::InputValue;
 use crate::workspace::test_support::empty_workspace;
 use degenview_market_core::DataSource;
+use degenview_pine::compiler::program::InputValue;
 
 const ASKS: &str = "//@version=6
 indicator(\"Range\", overlay = true)
@@ -370,6 +370,106 @@ plot(close)";
         workspace.script_setups.view(chart).pick.unwrap().pane,
         Some(id)
     );
+}
+
+#[test]
+fn a_scripts_settings_popover_opens_as_dense_as_it_was_left() {
+    let (mut workspace, chart, _ctx) = workspace();
+    let source = "//@version=6\nindicator(\"Len\")\nlen = input.int(14, \"Length\")\nplot(close)";
+    workspace.add_script(chart, NewScript::new(None, "Len", source));
+    let id = scripts(&workspace)[0].id;
+    let anchor = egui::Rect::from_min_size(egui::Pos2::new(100.0, 60.0), egui::vec2(40.0, 20.0));
+    workspace.toggle_script_popover(chart, id, anchor);
+    assert!(!workspace.script_popover.as_ref().unwrap().is_compact());
+    workspace.toggle_script_popover(chart, id, anchor);
+
+    workspace
+        .store
+        .lock()
+        .unwrap()
+        .set_script_inputs_compact(true)
+        .unwrap();
+    workspace.toggle_script_popover(chart, id, anchor);
+    assert!(workspace.script_popover.as_ref().unwrap().is_compact());
+}
+
+#[test]
+fn a_scripts_settings_open_with_auto_apply_as_it_was_left_and_a_docked_panel_follows_the_script() {
+    let (mut workspace, chart, _ctx) = workspace();
+    let source = "//@version=6\nindicator(\"Len\")\nlen = input.int(14, \"Length\")\nplot(close)";
+    workspace.add_script(chart, NewScript::new(None, "Len", source));
+    workspace.add_script(chart, NewScript::new(None, "Len", source));
+    let (first, second) = (scripts(&workspace)[0].id, scripts(&workspace)[1].id);
+    let anchor = egui::Rect::from_min_size(egui::Pos2::new(100.0, 60.0), egui::vec2(40.0, 20.0));
+    workspace.toggle_script_popover(chart, first, anchor);
+    assert!(!workspace.script_popover.as_ref().unwrap().is_auto_apply());
+    assert!(!workspace.script_popover.as_ref().unwrap().is_docked());
+
+    workspace
+        .store
+        .lock()
+        .unwrap()
+        .set_script_inputs_auto_apply(true)
+        .unwrap();
+    workspace.script_popover.as_mut().unwrap().set_docked(true);
+    // Another script's chip: the docked panel moves on to it, still docked.
+    workspace.toggle_script_popover(chart, second, anchor);
+    let popover = workspace.script_popover.as_ref().unwrap();
+    assert!(popover.is_for(chart, second) && popover.is_docked());
+    assert!(popover.is_auto_apply());
+}
+
+#[test]
+fn with_auto_apply_an_edit_reaches_the_script_once_and_the_popover_stays_open() {
+    let (mut workspace, chart, ctx) = workspace();
+    let source = "//@version=6\nindicator(\"Len\")\nlen = input.int(14, \"Length\")\nplot(close)";
+    workspace.add_script(chart, NewScript::new(None, "Len", source));
+    let id = scripts(&workspace)[0].id;
+    let anchor = egui::Rect::from_min_size(egui::Pos2::new(100.0, 60.0), egui::vec2(40.0, 20.0));
+    workspace.toggle_script_popover(chart, id, anchor);
+    let len = |workspace: &ChartWorkspace| scripts(workspace)[0].input_values().get("len").cloned();
+
+    // Off: the edit waits for Apply.
+    let popover = workspace.script_popover.as_mut().unwrap();
+    popover.edit_for_test("len", InputValue::Int(30));
+    frame(&ctx, |ctx| workspace.show_script_popover(ctx));
+    assert_ne!(len(&workspace), Some(InputValue::Int(30)));
+
+    workspace
+        .script_popover
+        .as_mut()
+        .unwrap()
+        .set_auto_apply(true);
+    let steps = workspace.history.steps();
+    frame(&ctx, |ctx| workspace.show_script_popover(ctx));
+    assert_eq!(len(&workspace), Some(InputValue::Int(30)));
+    assert!(workspace.script_popover.is_some(), "it stays open");
+    assert_eq!(workspace.history.steps(), steps + 1);
+    // The next frame has nothing left to send.
+    frame(&ctx, |ctx| workspace.show_script_popover(ctx));
+    assert_eq!(workspace.history.steps(), steps + 1);
+}
+
+#[test]
+fn a_docked_panel_outlasts_what_puts_a_popover_away() {
+    let (mut workspace, chart, _ctx) = workspace();
+    let source = "//@version=6\nindicator(\"Len\")\nlen = input.int(14, \"Length\")\nplot(close)";
+    workspace.add_script(chart, NewScript::new(None, "Len", source));
+    let id = scripts(&workspace)[0].id;
+    let anchor = egui::Rect::from_min_size(egui::Pos2::new(100.0, 60.0), egui::vec2(40.0, 20.0));
+    let other = crate::model::IndicatorKey::BuiltIn(crate::model::BuiltIn::Ema);
+
+    // On its chip, selecting something else (or the sheet closing) puts it away.
+    workspace.toggle_script_popover(chart, id, anchor);
+    workspace.select_indicator(chart, other);
+    assert!(workspace.script_popover.is_none());
+
+    // Docked, it stays until its own close button.
+    workspace.toggle_script_popover(chart, id, anchor);
+    workspace.script_popover.as_mut().unwrap().set_docked(true);
+    workspace.select_indicator(chart, other);
+    workspace.dismiss_script_popover();
+    assert!(workspace.script_popover.as_ref().unwrap().is_docked());
 }
 
 #[test]

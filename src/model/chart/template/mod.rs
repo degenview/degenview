@@ -64,6 +64,7 @@ impl ApplyScope {
             // The price axis' decimals follow the market (a satoshi price needs eight), not the
             // look, so they always stay the chart's own, and so does how a tiny price reads.
             Self::AppearanceAndCanvas => ChartAppearance {
+                style: target.style.typed_by(&template.style),
                 axis_decimals: target.axis_decimals,
                 axis_small_prices: target.axis_small_prices,
                 ..*template
@@ -72,6 +73,8 @@ impl ApplyScope {
                 let (own, theirs) = (&target.style, &template.style);
                 let mut style = *theirs;
                 style.chart_type = own.chart_type;
+                style.for_values = own.for_values;
+                style.other_type = own.other_type;
                 // What the price-based bars are built from stays the target's.
                 style.renko.size = own.renko.size;
                 style.renko.source = own.renko.source;
@@ -206,7 +209,7 @@ fn default_dark() -> ChartAppearance {
         canvas: ChartCanvas {
             background: BackgroundAppearance {
                 mode: BackgroundMode::Solid,
-                solid: Some([20, 26, 28, 255]),
+                solid: Some([12, 16, 18, 255]),
                 ..BackgroundAppearance::default()
             },
             vertical_grid: LineAppearance {
@@ -356,11 +359,14 @@ fn presentation() -> ChartAppearance {
     }
 }
 
+/// The preset new charts start from until the user picks another look (or none): Default Dark.
+pub const DEFAULT_PRESET: TemplateId = 1;
+
 /// The presets, in the order the menu lists them. Their ids are small and fixed, below any id
 /// [`new_user_id`] hands out.
 pub const BUILT_INS: [BuiltIn; 5] = [
     BuiltIn {
-        id: 1,
+        id: DEFAULT_PRESET,
         name: "Default Dark",
         description: "The dark palette, with its colors set so they stay put in a light app.",
         build: default_dark,

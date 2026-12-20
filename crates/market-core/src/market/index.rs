@@ -6,7 +6,7 @@
 //! `^`, among them ones with other hours (`^TNX`, `^VXN`): those need hours of their own and are
 //! not here.
 
-use super::search_text::normalize;
+use super::search_text::{finds_entry, normalize};
 use std::time::Duration;
 
 /// The decimal places an index level is published in.
@@ -133,15 +133,15 @@ impl StockIndex {
             .any(|ticker| normalize(ticker) == needle)
     }
 
-    /// Whether a search for `needle` (as [`normalize`] writes text) finds this index: the start of
-    /// one of its tickers or of its name, or, from three characters, any part of its name.
-    fn is_found_by(&self, needle: &str) -> bool {
-        let name = normalize(self.name);
-        std::iter::once(self.symbol)
-            .chain(self.aliases.iter().copied())
-            .any(|ticker| normalize(ticker).starts_with(needle))
-            || name.starts_with(needle)
-            || (needle.len() >= 3 && name.contains(needle))
+    /// Whether a search for `needle` (as [`normalize`] writes text) finds this index, by the one
+    /// rule of the app's fixed lists ([`finds_entry`]): the start of a ticker, of the name or of a
+    /// later word of it.
+    pub fn is_found_by(&self, needle: &str) -> bool {
+        finds_entry(
+            std::iter::once(self.symbol).chain(self.aliases.iter().copied()),
+            self.name,
+            needle,
+        )
     }
 }
 

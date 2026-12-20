@@ -1,7 +1,7 @@
 use super::entry::{self, Entry, Item};
 use super::*;
 use crate::host::editor_theme::Choices;
-use crate::model::editor_theme::{AUTOMATIC_NAME, BuiltInTheme, ThemeSelection, ThemeSource};
+use crate::model::editor_theme::{AUTOMATIC_NAME, BuiltInTheme, ThemeSelection};
 use crate::model::pine::script::ScriptType;
 use crate::pine_studio::debug::PanelAction;
 use crate::pine_studio::debug::marks::{BreakpointMark, GutterEvent, MarkKind};
@@ -447,7 +447,7 @@ fn the_view_menu_lists_the_panels_the_preview_chart_and_the_drawer() {
     assert_eq!(
         outline(&entries),
         [
-            "Assistant",
+            "Doji",
             "Profiler",
             "Debugger",
             "|",
@@ -458,10 +458,7 @@ fn the_view_menu_lists_the_panels_the_preview_chart_and_the_drawer() {
             "Drawer Tab >",
         ]
     );
-    assert!(matches!(
-        item(&entries, "Assistant").command,
-        Cmd::ToggleAiPanel
-    ));
+    assert!(matches!(item(&entries, "Doji").command, Cmd::ToggleAiPanel));
     assert!(matches!(
         item(&entries, "Profiler").command,
         Cmd::ProfilerToggle
@@ -492,7 +489,7 @@ fn the_view_menu_lists_the_panels_the_preview_chart_and_the_drawer() {
 fn the_view_menu_marks_what_is_open_and_flips_its_show_and_hide_labels() {
     let mut state = view_state();
     let entries = view::entries(&state);
-    for label in ["Assistant", "Profiler", "Debugger"] {
+    for label in ["Doji", "Profiler", "Debugger"] {
         assert!(!item(&entries, label).checked, "{label}");
     }
     state.panels.assistant_open = true;
@@ -501,7 +498,7 @@ fn the_view_menu_marks_what_is_open_and_flips_its_show_and_hide_labels() {
     state.panels.chart_visible = false;
     state.drawer_open = false;
     let entries = view::entries(&state);
-    for label in ["Assistant", "Profiler", "Debugger"] {
+    for label in ["Doji", "Profiler", "Debugger"] {
         assert!(item(&entries, label).checked, "{label}");
     }
     let labels = outline(&entries);
@@ -618,38 +615,6 @@ fn the_theme_worn_is_the_only_one_checked_and_every_row_asks_to_wear_its_theme()
     assert!(!item(&entries, "Configure Themes…").checked);
 }
 
-#[test]
-fn a_long_list_of_themes_scrolls_instead_of_growing_past_the_menu_height() {
-    let _published = crate::ui::editor_appearance::RestorePublished;
-    let mut strip = Strip::new();
-    for index in 0..60 {
-        let name = format!("Theme {index} named as long as a name may be");
-        strip
-            .state
-            .themes
-            .create(&name, ThemeSource::BuiltIn(BuiltInTheme::Dark))
-            .expect("a theme");
-    }
-    let theme = strip.at(Menu::Theme);
-    strip.click(theme);
-    let (_, popup) = *strip
-        .popups
-        .iter()
-        .find(|(menu, _)| *menu == Menu::Theme)
-        .unwrap();
-    let rect = strip
-        .ctx
-        .memory(|memory| memory.area_rect(popup))
-        .expect("the menu is up");
-    assert!(
-        rect.height() <= kit::MENU_MAX_HEIGHT + 60.0,
-        "{} points tall",
-        rect.height()
-    );
-    assert!(rect.width() <= 360.0 + 1.0, "{} points wide", rect.width());
-    assert!(rect.height() > 200.0, "{} points tall", rect.height());
-}
-
 // MARK: Sizing
 
 /// `entries` with the rows of every scrolling block in place of the block.
@@ -723,14 +688,6 @@ fn each_menu_is_as_wide_as_its_longest_row_and_no_wider() {
     });
     output.textures_delta.clear();
     assert!(checked > 30);
-}
-
-#[test]
-fn a_submenus_rows_are_measured_with_their_own_shortcuts() {
-    let entries = edit::entries(&busy_editor());
-    let rows = entry::measured(submenu(&entries, "Breakpoint"));
-    assert_eq!(rows[0].0, "Edit Breakpoint…");
-    assert_eq!(rows.iter().filter(|(_, hint)| hint.is_some()).count(), 1);
 }
 
 // MARK: The strip

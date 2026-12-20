@@ -7,18 +7,19 @@
 //! or a forecast knows only what the replay has shown. A position is a **drawing**: nothing here
 //! can place, change or cancel an order.
 
+use super::Part;
 use super::Projection;
 use super::shape::{
-    Candle, CandleLook, ColorBox, LabelLook, LabelPlace, PivotLabel, Screen, Tag, vertex_handles,
-    with_heads,
+    Candle, CandleLook, ColorBox, LabelLook, LabelPlace, PivotLabel, Screen, Styled, Tag,
+    vertex_handles, with_heads,
 };
 use crate::format::group_thousands;
 use crate::i18n::tr;
-use crate::model::chart::kind::Rgba;
+use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::drawings::style::{DrawingStyle, LineEnd};
 use crate::model::forecast;
 use crate::model::forecast::measure::MeasureKind;
-use crate::model::forecast::position::{ForecastResult, Outcome, Side, Sizing};
+use crate::model::forecast::position::{Evaluation, ForecastResult, Levels, Outcome, Side, Sizing};
 use crate::model::forecast::style::{GhostOptions, PositionOptions};
 use crate::model::pattern::bars::{BarsMode, BarsPattern};
 use crate::model::watchlist::quote::compact_number;
@@ -115,6 +116,7 @@ fn plate(
         push: vec2(0.0, push),
         edge: vec2(0.0, 0.0),
         on_select: false,
+        on_lines: 0..0,
     }
 }
 
@@ -204,7 +206,8 @@ fn offset_text(
 // MARK: Positions
 
 /// The entry, target and stop of a new position of `tool` at `entry`, sized from the view: the
-/// target a tenth of the plot's height away, the stop half that, the right edge a fifth of its
+/// target a tenth of the plot's height away toward the profit, the stop half that the other way,
+/// the right edge a fifth of its
 /// width on (**inferred**: TradingView does not say how it sizes one). `None` for a tool that is
 /// not a position or a point that is not on the screen.
 pub(super) fn sized_position(tool: Tool, entry: Anchor, proj: &Projection) -> Option<[Anchor; 3]> {
@@ -215,13 +218,16 @@ pub(super) fn sized_position(tool: Tool, entry: Anchor, proj: &Projection) -> Op
     };
     let at = proj.point(entry);
     let width = (proj.plot.width() * WIDTH_FRACTION).max(MIN_WIDTH);
+    // The target is toward the profit: higher prices for a long, which is up the screen on an
+    // upright scale and down it on an inverted one.
+    let toward_profit = side.sign() as f32 * if proj.scale.inverted { 1.0 } else { -1.0 };
     let target = pos2(
         at.x + width,
-        at.y - side.sign() as f32 * proj.plot.height() * TARGET_HEIGHT,
+        at.y + toward_profit * proj.plot.height() * TARGET_HEIGHT,
     );
     let stop = pos2(
         at.x + width,
-        at.y + side.sign() as f32 * proj.plot.height() * STOP_HEIGHT,
+        at.y - toward_profit * proj.plot.height() * STOP_HEIGHT,
     );
     let time_ms = proj.bar_time(at.x + width);
     let sized = [
@@ -251,7 +257,17 @@ fn position(
     let (left, right) = (at_entry.x.min(at_target.x), at_entry.x.max(at_target.x));
     let middle = (left + right) / 2.0;
     let mut screen = Screen::empty();
-    screen.handles = vertex_handles(points);
+    // As on TradingView: entry, target and stop down the entry's side, and the width on the other.
+    let at_end = pos2(at_target.x, at_entry.y);
+    screen.handles = vertex_handles(&[
+        at_entry,
+        pos2(at_entry.x, at_target.y),
+        pos2(at_entry.x, at_stop.y),
+        at_end,
+    ]);
+    if let Some(width) = screen.handles.last_mut() {
+        width.part = Part::Width;
+    }
 
     // The zones, and the three levels across them.
     if right - left >= 0.5 {
@@ -270,24 +286,24 @@ fn position(
     }
 
     // What the trade works out to.
-    let stats = forecast::position::stats(
-        side,
-        entry.price,
-        stop.price,
-        target.price,
-        &sizing(options),
-    );
+    let levels = Levels {
+        entry: entry.price,
+        stop: stop.price,
+        target: target.price,
+    };
+    let stats = forecast::position::stats(side, levels, &sizing(options));
     let tick = proj.format.tick_size(entry.price);
     let ticks = |distance: f64| forecast::measure::ticks_between(0.0, distance, tick);
-    let bars = proj.times.bars();
-    let outcome = forecast::position::outcome(
+    let evaluation = forecast::position::evaluate(
         side,
-        stop.price,
-        target.price,
-        bars,
-        bar_at(proj, entry.time_ms),
-        bar_at(proj, target.time_ms),
+        levels,
+        proj.market,
+        // The right edge may have been dragged past the entry's: the zones span either way.
+        entry.time_ms.min(target.time_ms)..=entry.time_ms.max(target.time_ms),
     );
+    if let Some(evaluation) = evaluation {
+        position_progress(&mut screen, side, entry.price, evaluation, style, proj);
+    }
     let when_selected = !options.always_stats;
     let away = |y: f32| if y < at_entry.y { -1.0 } else { 1.0 };
     let mut tag =
@@ -338,32 +354,23 @@ fn position(
         Side::Long => tr!("Long"),
         Side::Short => tr!("Short"),
     };
-    let (standing, fill) = match outcome {
-        Some(Outcome::Target { .. }) => (
-            stats
-                .profit
-                .map(|profit| tr!("Closed P&L: {amount}", amount = signed_money(profit))),
-            options.success,
-        ),
-        Some(Outcome::Stop { .. }) => (
-            stats
-                .loss
-                .map(|loss| tr!("Closed P&L: {amount}", amount = signed_money(loss))),
-            options.failure,
-        ),
-        Some(Outcome::Open { last }) => (
-            stats
-                .quantity
-                .and_then(|quantity| {
-                    forecast::position::profit_at(
-                        side,
-                        entry.price,
-                        last,
-                        quantity,
-                        &sizing(options),
-                    )
-                })
-                .map(|open| tr!("Open P&L: {amount}", amount = signed_money(open))),
+    let amount = evaluation
+        .zip(stats.quantity)
+        .and_then(|(found, quantity)| {
+            forecast::position::profit_at(
+                side,
+                entry.price,
+                found.exit_price,
+                quantity,
+                &sizing(options),
+            )
+        });
+    let closed = || amount.map(|amount| tr!("Closed P&L: {amount}", amount = signed_money(amount)));
+    let (standing, fill) = match evaluation.map(|found| found.outcome) {
+        Some(Outcome::Target) => (closed(), options.success),
+        Some(Outcome::Stop) => (closed(), options.failure),
+        Some(Outcome::Open) => (
+            amount.map(|amount| tr!("Open P&L: {amount}", amount = signed_money(amount))),
             options.label,
         ),
         None => (None, options.label),
@@ -413,6 +420,46 @@ fn position(
         }
     }
     Some(screen)
+}
+
+/// The part of the trade already played out: the zone it moved into shaded once more, and a dashed
+/// line from where it entered to where it stands. Nothing on the entry bar itself, which has no
+/// width to shade.
+fn position_progress(
+    screen: &mut Screen,
+    side: Side,
+    entry: f64,
+    evaluation: Evaluation,
+    style: &DrawingStyle,
+    proj: &Projection,
+) {
+    // The evaluation indexes the market's candles, which the chart places by their times.
+    let at = |bar: usize, price| {
+        proj.point(Anchor {
+            time_ms: proj.market[bar].open_time,
+            price,
+        })
+    };
+    let start = at(evaluation.entry_bar, entry);
+    let end = at(evaluation.exit_bar, evaluation.exit_price);
+    if end.x <= start.x || end.y == start.y {
+        return;
+    }
+    let gained = side.sign() * (evaluation.exit_price - entry) >= 0.0;
+    screen.boxes.push(ColorBox {
+        rect: Rect::from_two_pos(start, end),
+        color: if gained {
+            style.position.profit
+        } else {
+            style.position.stop
+        },
+    });
+    screen.styled.push(Styled {
+        path: vec![start, end],
+        color: style.stroke.color,
+        width: style.stroke.width,
+        dash: LineDash::Dashed,
+    });
 }
 
 /// A profit or a loss with its sign: `+12.30`, `-4`.
@@ -481,9 +528,8 @@ fn forecast(
     let result = forecast::position::forecast_result(
         source.price,
         target.price,
-        proj.times.bars(),
-        bar_at(proj, source.time_ms),
-        bar_at(proj, target.time_ms),
+        proj.market,
+        source.time_ms..=target.time_ms,
     );
     if let Some(result) = result {
         let (text, fill) = match result {
@@ -725,7 +771,6 @@ fn measurement(
     ];
     screen.outlines.push(polygon.clone());
     screen.fill = polygon;
-    screen.hit.push(rect);
 
     // The arrows: one across the price move, one along the time.
     let middle = rect.center();

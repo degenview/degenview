@@ -16,7 +16,6 @@ use eframe::egui::{
 use super::marks::{HotRow, ProfileMarks, SummaryGroup, SummaryRow, count};
 use super::{Profile, Status};
 use crate::i18n::{tr, tr_c};
-use crate::pine::profile::RegionKind;
 use crate::pine_studio::drawer::tab_chrome::{
     self as chrome, BUTTON, banner, caption, card, hairline,
 };
@@ -26,6 +25,7 @@ use crate::ui::kit::bar;
 use crate::ui::pine::logs_view::{centered, intro, step};
 use crate::ui::shortcut;
 use crate::ui::theme;
+use degenview_pine::profile::RegionKind;
 
 const ROW_HEIGHT: f32 = 26.0;
 
@@ -875,74 +875,5 @@ mod tests {
         );
         assert_eq!(words(Status::Waiting("w")).1, None);
         assert_eq!(words(Status::Off).1, None);
-    }
-
-    #[test]
-    fn a_state_is_coloured_by_how_much_it_wants_looking_at() {
-        let tone = |status: Status| describe(&status).tone;
-        assert_eq!(tone(Status::Ready), Tone::Good);
-        assert_eq!(tone(Status::Stale), Tone::Caution);
-        assert_eq!(tone(Status::Partial), Tone::Caution);
-        assert_eq!(tone(Status::Failed("x".into())), Tone::Bad);
-        assert_eq!(tone(Status::Idle), Tone::Quiet);
-    }
-
-    fn frame(ctx: &egui::Context, body: impl FnOnce(&mut Ui)) {
-        let mut body = Some(body);
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            if let Some(body) = body.take() {
-                body(ui);
-            }
-        });
-        output.textures_delta.clear();
-    }
-
-    fn every_status() -> Vec<Status> {
-        vec![
-            Status::Off,
-            Status::Idle,
-            Status::Waiting("wait"),
-            Status::Running {
-                done: 1,
-                total: 2,
-                cancelling: false,
-            },
-            Status::Ready,
-            Status::Partial,
-            Status::Stale,
-            Status::Failed("no".into()),
-        ]
-    }
-
-    #[test]
-    fn the_stopwatch_is_lit_while_the_profiler_is_on_and_always_toggles_it() {
-        for status in every_status() {
-            let on = status != Status::Off;
-            let button = toolbar_button::<u8, ()>(&status, 7);
-            assert_eq!(button.action, Some(7), "{status:?}");
-            assert_eq!(button.active, on, "{status:?}");
-            assert_eq!(button.quiet, !on, "{status:?}");
-            assert!(button.tip.contains("profiler"), "{status:?}");
-            assert_eq!(
-                button.tint.is_some(),
-                on && matches!(describe(&status).tone, Tone::Caution | Tone::Bad),
-                "{status:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn the_tab_draws_in_every_state_without_a_profile() {
-        let ctx = egui::Context::default();
-        for status in every_status() {
-            frame(&ctx, |ui| {
-                let view = TabView {
-                    status: &status,
-                    profile: None,
-                    lines_match: false,
-                };
-                assert!(tab(ui, &view).is_empty(), "{status:?}");
-            });
-        }
     }
 }

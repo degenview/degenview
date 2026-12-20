@@ -32,8 +32,12 @@ pub(super) struct HandleSpot {
 /// Where a shape's text sits.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum TextPlace {
-    /// Aligned within a box, by the text's own alignment.
+    /// Aligned within a box made for the text (a note, a table's cell), by the text's own
+    /// alignment, and wrapped at the box's width.
     Inside(Rect),
+    /// A shape's label, aligned within the shape. The shape is as wide as the zoom makes it, so
+    /// the label wraps at its width only between words, and is wider than the shape when a word is.
+    Label(Rect),
     /// Centred on a point, above or below it.
     At { point: Pos2, above: bool },
     /// Along the visible piece of a line from `from` to `to`: the text's horizontal alignment
@@ -207,6 +211,29 @@ pub(super) struct PivotLabel {
     /// Shown only while the drawing is selected (a position's stats, unless it is set to always
     /// show them).
     pub on_select: bool,
+    /// The [`Styled`] lines (by index) this label is set on: they are not stroked behind its
+    /// laid-out box. Empty for a label that is not on a line of its own; a label that sits
+    /// above, below or beside its line cuts nothing, whatever it lists.
+    pub on_lines: std::ops::Range<usize>,
+}
+
+impl PivotLabel {
+    /// Sets the label on the [`Styled`] line `line`, a level that runs across the plot, when it
+    /// sits vertically on it (`edge.y` 0); above or below the line it leaves it whole. Hanging
+    /// off either end or centred along it, it is on the line all the same.
+    pub fn set_on_row(&mut self, line: usize) {
+        if self.edge.y == 0.0 {
+            self.on_lines = line..line + 1;
+        }
+    }
+
+    /// As [`set_on_row`](Self::set_on_row) for a vertical level: on it when centred across it
+    /// (`edge.x` 0), left or right of it it leaves it whole.
+    pub fn set_on_column(&mut self, line: usize) {
+        if self.edge.x == 0.0 {
+            self.on_lines = line..line + 1;
+        }
+    }
 }
 
 /// A line of text a shape prints at a point (Pearson's R).
@@ -261,9 +288,6 @@ pub(super) struct Screen {
     pub bands: Vec<Band>,
     /// The bands as meshes, made when the shape is built.
     pub band_meshes: Vec<Arc<Mesh>>,
-    /// The bands are a backdrop: seen, but not a place to click the drawing (a Fibonacci tool's
-    /// fills cover half the chart).
-    pub backdrop: bool,
     /// Axis tags (see [`Tag`]).
     pub tags: Vec<Tag>,
     pub end_labels: Vec<EndLabel>,
@@ -345,7 +369,6 @@ impl Screen {
             styled: Vec::new(),
             bands: Vec::new(),
             band_meshes: Vec::new(),
-            backdrop: false,
             tags: Vec::new(),
             end_labels: Vec::new(),
             angle: None,
@@ -443,9 +466,16 @@ impl Screen {
                 .any(|label| label.place == LabelPlace::Within)
     }
 
-    /// Whether `point` is on the shape's body: near a stroke, inside a solid, or inside the
-    /// fill when it has one.
-    pub(super) fn hits_body(&self, point: Pos2, tolerance: f32, filled: bool, open: bool) -> bool {
+    /// Whether `point` is on the shape's body: near a stroke, on a surface that is the drawing
+    /// itself (a text box, a position's zones), or, with `interior`, inside its outline. The
+    /// shading between lines is never a target.
+    pub(super) fn hits_body(
+        &self,
+        point: Pos2,
+        tolerance: f32,
+        interior: bool,
+        open: bool,
+    ) -> bool {
         let in_popup = open
             && self
                 .popup
@@ -462,12 +492,6 @@ impl Screen {
         };
         self.lines.iter().any(|path| near(path, false))
             || self.styled.iter().any(|styled| near(&styled.path, false))
-            || (filled
-                && !self.backdrop
-                && self
-                    .bands
-                    .iter()
-                    .any(|band| geo::polygon_contains(&band.polygon, point)))
             || self.outlines.iter().any(|path| near(path, true))
             || self.frames.iter().any(|path| near(path, true))
             || self
@@ -485,7 +509,7 @@ impl Screen {
                 .solids
                 .iter()
                 .any(|solid| geo::polygon_contains(solid, point) || near(solid, true))
-            || (filled && !self.fill.is_empty() && geo::polygon_contains(&self.fill, point))
+            || (interior && !self.fill.is_empty() && geo::polygon_contains(&self.fill, point))
     }
 
     /// The row or column border within `reach` of `point`, the nearest when two meet.
@@ -774,7 +798,7 @@ fn shape(
             }
             screen.fill = polygon;
             screen.handles = box_handles(rect);
-            screen.text = Some(TextPlace::Inside(rect));
+            screen.text = Some(TextPlace::Label(rect));
         }
         Geometry::RotatedRectangle { .. } => {
             let (a, b, c) = (anchors[0], anchors[1], anchors[2]);
@@ -843,7 +867,7 @@ fn shape(
                     control: true,
                 },
             ];
-            screen.text = Some(TextPlace::Inside(Rect::from_center_size(
+            screen.text = Some(TextPlace::Label(Rect::from_center_size(
                 center,
                 eframe::egui::vec2(radius * 2.0, radius * 2.0),
             )));
@@ -858,7 +882,7 @@ fn shape(
             screen.outlines.push(polygon.clone());
             screen.fill = polygon;
             screen.handles = box_handles(rect);
-            screen.text = Some(TextPlace::Inside(rect));
+            screen.text = Some(TextPlace::Label(rect));
         }
         Geometry::Triangle { .. } => {
             screen.outlines.push(anchors.clone());

@@ -67,6 +67,14 @@ condition about the gap or the previous day leaves out a day that has no previou
   when it overlaps 09:30–16:00 (13:00 on a half day) on a weekday
   (`pine::time::trading_session::MarketSessions`, with `pine::time::timezone` for daylight saving).
   A daily bar is its UTC date, which is the date of its 04:00/05:00 UTC stamp.
+- **A Toronto listing** (Yahoo Finance, `MarketHours::TorontoStock`): the regular session as for a
+  US stock, on Toronto's half days.
+- **A Saudi share** (Yahoo Finance, `MarketHours::SaudiDays`): the UTC date, which holds the
+  exchange's whole session (10:00–15:00 in Riyadh, 07:00–12:00 UTC). Its week is Sunday to Thursday,
+  so the weekday toggles of a Friday or Saturday never match a day.
+- **A European ETF** (Yahoo Finance, `MarketHours::ExchangeDays`): the UTC date, which holds its
+  exchange's whole session (09:00–17:30 Central European time). Its hourly bars are cut on UTC, not
+  on the session, so a day's first bar can hold only the open.
 - **Everything else**: the UTC date.
 - A previous day more than five calendar days earlier is a hole in the data, so nothing is compared
   with it.
@@ -82,7 +90,10 @@ condition about the gap or the previous day leaves out a day that has no previou
 - **A stock's hourly bars are cut on its session** (09:30, `bucket::Grid::UsEquities`), so a
   day's open is the session's open. Bars that began before 09:30 (a source with clock-hour bars)
   would make it a pre-market price; the result then carries `Note::BoundaryOpen`. The daily
-  timeframe has no such blur.
+  timeframe has no such blur. A chart showing extended, 24 or 23 hour candles is counted from
+  its bars inside 09:30–16:00 where they are cut at the open (30 minutes or finer); where a bar
+  holds both sides of the open or close (its 09:00 hour) the answer is refused
+  (`Unavailable::ExtendedBars`, `compute_shown`).
 - **A market that trades round the clock has almost no gaps**, so gap questions on crypto are
   mostly empty; the result says why (`Note::NoGaps`).
 - **"The halves agree"** means the older and newer half's Wilson intervals overlap. Edge-stats

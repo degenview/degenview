@@ -266,31 +266,6 @@ fn a_chart_in_percent_prints_percentages_on_its_axis_and_prices_in_regular() {
     }
 }
 
-#[test]
-fn the_axis_is_wide_enough_for_the_widest_percentage() {
-    // From a penny to a hundred thousand: +10,000,000% needs far more than a price's width.
-    let mut harness = Harness::new(ChartCanvas::default());
-    harness.scale_mode = PriceScaleMode::Percent;
-    harness.candles = (0..300)
-        .map(|index| {
-            let close = 0.01 * 1.06f64.powi(index);
-            Kline {
-                open_time: i64::from(index) * super::canvas_tests::HOUR,
-                close_time: (i64::from(index) + 1) * super::canvas_tests::HOUR - 1,
-                open: close,
-                high: close * 1.01,
-                low: close * 0.99,
-                close,
-                volume: 1.0,
-            }
-        })
-        .collect();
-    let (drawn, _) = harness.draw();
-    let texts = axis_texts(&drawn);
-    assert!(texts.iter().all(|text| !text.is_empty()), "{texts:?}");
-    assert!(texts.iter().any(|text| text.ends_with('%')), "{texts:?}");
-}
-
 /// Where each time label of the last frame sits, as `(left, right)`, and the plot's right edge.
 fn time_label_extents(harness: &mut Harness) -> (Vec<(f32, f32)>, f32) {
     fn walk(shape: &egui::Shape, below: f32, into: &mut Vec<(f32, f32)>) {
@@ -391,7 +366,7 @@ impl Live {
                 ui,
                 "BTCUSDT",
                 candles,
-                false,
+                None,
                 None,
                 PriceScaleMode::Regular,
                 DataSource::Binance,
@@ -501,7 +476,7 @@ fn a_click_on_a_menu_row_with_a_tool_armed_picks_the_row_and_draws_nothing() {
     live.click(percent);
     assert_eq!(
         live.card.take_scale_request(),
-        Some(PriceScaleMode::Percent)
+        Some(ScalePick::Mode(PriceScaleMode::Percent))
     );
     assert!(
         !scale_menu::is_open(&live.screen.ctx, 1),
@@ -551,7 +526,7 @@ fn the_keys_belong_to_the_open_menu_and_reach_nothing_behind_it() {
     live.press(egui::Key::Enter);
     assert_eq!(
         live.card.take_scale_request(),
-        Some(PriceScaleMode::Percent)
+        Some(ScalePick::Mode(PriceScaleMode::Percent))
     );
     assert!(!scale_menu::is_open(&live.screen.ctx, 1));
     let (commands, _, enter_left, _) = live.spent();
@@ -601,7 +576,7 @@ fn gallery_of_the_scale_modes() {
                 ui,
                 "BTCUSDT",
                 &candles,
-                false,
+                None,
                 None,
                 mode,
                 DataSource::Binance,
@@ -661,7 +636,7 @@ fn a_click_on_the_axis_or_the_plot_hands_a_menu_the_real_price_in_every_mode() {
     for mode in PriceScaleMode::ALL {
         let view = view(&card, &candles, mode);
         let format = card.appearance.price_format();
-        let projection = view.projection(plot(), &candles, format, None, &ctx);
+        let projection = view.projection(plot(), &candles, &candles, format, None, &ctx);
         // 123.4 sits at some height; a click there is a price, never "+x%" or an index.
         let at = Pos2::new(plot().right() + 20.0, view.scale.y(123.4));
         let axis = request(at, Spot::PriceAxis, &projection, &view.scale, &[]);

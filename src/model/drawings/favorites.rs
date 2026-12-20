@@ -1,6 +1,7 @@
 //! What a user starred: drawing tools and cursors, and where their floating bar sits.
 //!
-//! The list is app-wide: one ordered set, in the order it was starred. It is kept as stored names
+//! The list is app-wide: one ordered set, in the order it was starred until the user drags a button
+//! of the bar to another place. It is kept as stored names
 //! (a tool's variant name, which `drawing.prefs` and `drawing.defaults` already use; a cursor's as
 //! `cursor:` and its name), so a name a newer build wrote and this one does not know is kept when
 //! the list is written back and is only left out of what is shown. An older build reads a cursor's
@@ -59,7 +60,7 @@ pub struct FavoriteTools {
 }
 
 impl FavoriteTools {
-    /// The starred items this build knows, in the order they were starred, each once.
+    /// The starred items this build knows, in the user's order, each once.
     pub fn items(&self) -> Vec<Favorite> {
         let mut items: Vec<Favorite> = Vec::new();
         for item in self.names.iter().filter_map(|name| Favorite::named(name)) {
@@ -84,6 +85,36 @@ impl FavoriteTools {
             self.names.push(name);
             true
         }
+    }
+
+    /// Moves `item` to stand right before `before`, or last when `None`. Every other name stays
+    /// where it is, those this build does not know included. Nothing happens unless both are
+    /// starred. Returns whether the stored list changed.
+    pub fn move_before(&mut self, item: Favorite, before: Option<Favorite>) -> bool {
+        let Some(name) = item.name() else {
+            return false;
+        };
+        if before == Some(item) || !self.names.contains(&name) {
+            return false;
+        }
+        let mut names = self.names.clone();
+        names.retain(|saved| *saved != name);
+        let at = match before {
+            Some(next) => {
+                let Some(at) = names
+                    .iter()
+                    .position(|saved| next.name().as_ref() == Some(saved))
+                else {
+                    return false;
+                };
+                at
+            }
+            None => names.len(),
+        };
+        names.insert(at, name);
+        let changed = names != self.names;
+        self.names = names;
+        changed
     }
 }
 
@@ -284,6 +315,37 @@ mod tests {
         // A list holding only names nobody knows draws no bar.
         let strangers: FavoriteTools = serde_json::from_str(r#"["FutureTool"]"#).unwrap();
         assert!(strangers.items().is_empty());
+    }
+
+    #[test]
+    fn a_moved_favorite_leaves_every_other_name_where_it_is() {
+        let mut favorites: FavoriteTools =
+            serde_json::from_str(r#"["Brush","FutureTool","Circle","cursor:Dot"]"#).unwrap();
+        let stored = |favorites: &FavoriteTools| serde_json::to_string(favorites).unwrap();
+        let dot = Favorite::Cursor(CursorMode::Dot);
+        let brush = Favorite::Tool(Tool::Brush);
+        let circle = Favorite::Tool(Tool::Circle);
+
+        assert!(favorites.move_before(dot, Some(circle)));
+        assert_eq!(
+            stored(&favorites),
+            r#"["Brush","FutureTool","cursor:Dot","Circle"]"#
+        );
+        assert!(favorites.move_before(brush, None));
+        assert_eq!(
+            stored(&favorites),
+            r#"["FutureTool","cursor:Dot","Circle","Brush"]"#
+        );
+
+        // Nothing to do: already there, onto itself, or one of the two is not starred.
+        let kept = stored(&favorites);
+        let star = Favorite::Tool(Tool::TrendLine);
+        assert!(!favorites.move_before(brush, None));
+        assert!(!favorites.move_before(dot, Some(circle)));
+        assert!(!favorites.move_before(dot, Some(dot)));
+        assert!(!favorites.move_before(star, Some(dot)));
+        assert!(!favorites.move_before(dot, Some(star)));
+        assert_eq!(stored(&favorites), kept);
     }
 
     #[test]

@@ -11,8 +11,10 @@ use super::Store;
 use super::chart::template::default_look::DefaultTemplate;
 use crate::model::alert::pine::PineAlertSubscription;
 use crate::model::drawings::favorites::{BarPrefs, Favorite};
+use crate::model::indicators::catalog::EntryKey;
 use crate::model::webhook::WebhookEndpoint;
 use crate::store::drawing_template::DrawingPrefs;
+use crate::store::pine::PineAlertHistoryEvent;
 use degenview_market_core::Timeframe;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -94,10 +96,13 @@ impl<K: std::hash::Hash + Eq, V: Clone> ChangeCachedMap<K, V> {
 /// Every cached frame read the store keeps.
 #[derive(Default)]
 pub(crate) struct FrameCaches {
+    /// The calendar panel's filters.
+    pub(super) calendar_filters: ChangeCached<degenview_calendar::week::Filters>,
     /// The saved-layout index the workspace toolbar shows (`Store::layout_index`).
     pub(super) layout_index: ChangeCached<super::chart::saved_view::LayoutIndex>,
     /// The Settings and Alerts windows list the script alerts every frame.
     pine_subscriptions: ChangeCached<Vec<PineAlertSubscription>>,
+    pine_alert_history: ChangeCached<Vec<PineAlertHistoryEvent>>,
     /// The Settings window's Webhooks page and a script alert's Webhooks sheet.
     webhook_endpoints: ChangeCached<Vec<WebhookEndpoint>>,
     /// The Alerts window's "not evaluated here" marks.
@@ -106,8 +111,12 @@ pub(crate) struct FrameCaches {
     webhook_summaries: ChangeCachedMap<u64, Option<(usize, usize)>>,
     /// The timeframe picker's pinned list, which every chart toolbar and Pine Studio bar shows.
     pinned_timeframes: ChangeCached<Vec<Timeframe>>,
+    /// The presets the person removed from the timeframe picker.
+    hidden_timeframes: ChangeCached<Vec<Timeframe>>,
     /// The favorite timeframes, which every chart toolbar and Pine Studio bar shows as buttons.
     favorite_timeframes: ChangeCached<Vec<Timeframe>>,
+    /// The starred built-in and bundled indicators, which an open indicator picker shows.
+    indicator_favorites: ChangeCached<Vec<EntryKey>>,
     /// The starred drawing tools and cursors, which every flyout row, the cursor menu and the
     /// favorites bar show.
     drawing_favorites: ChangeCached<Vec<Favorite>>,
@@ -150,6 +159,15 @@ impl Store {
             .get(self.change_stamp(), || self.pine_subscriptions())
     }
 
+    /// The Pine trigger log and delivery outcomes, newest first.
+    pub fn pine_alert_history_cached(&self) -> Arc<Vec<PineAlertHistoryEvent>> {
+        self.frame_caches
+            .pine_alert_history
+            .get(self.change_stamp(), || {
+                self.pine_alert_history().unwrap_or_default()
+            })
+    }
+
     /// `webhook_endpoints`, read again only after a write.
     pub fn webhook_endpoints_cached(&self) -> Arc<Vec<WebhookEndpoint>> {
         self.frame_caches
@@ -171,11 +189,25 @@ impl Store {
             .get(self.change_stamp(), || self.pinned_timeframes())
     }
 
+    /// `hidden_timeframes`, read again only after a write.
+    pub fn hidden_timeframes_cached(&self) -> Arc<Vec<Timeframe>> {
+        self.frame_caches
+            .hidden_timeframes
+            .get(self.change_stamp(), || self.hidden_timeframes())
+    }
+
     /// `favorite_timeframes`, read again only after a write.
     pub fn favorite_timeframes_cached(&self) -> Arc<Vec<Timeframe>> {
         self.frame_caches
             .favorite_timeframes
             .get(self.change_stamp(), || self.favorite_timeframes())
+    }
+
+    /// `indicator_favorites`, read again only after a write.
+    pub fn indicator_favorites_cached(&self) -> Arc<Vec<EntryKey>> {
+        self.frame_caches
+            .indicator_favorites
+            .get(self.change_stamp(), || self.indicator_favorites())
     }
 
     /// `drawing_favorites`, read again only after a write.
@@ -345,15 +377,18 @@ mod tests {
     fn the_default_chart_template_is_reused_until_it_changes() {
         use crate::model::chart::template::BUILT_INS;
         let store = Store::open_in_memory().expect("open");
-        let none = store.default_chart_template_cached();
-        assert_eq!(none.id, None);
-        assert!(Arc::ptr_eq(&none, &store.default_chart_template_cached()));
+        let factory = store.default_chart_template_cached();
+        assert_eq!(factory.id, Some(BUILT_INS[0].id));
+        assert!(Arc::ptr_eq(
+            &factory,
+            &store.default_chart_template_cached()
+        ));
 
         store
-            .set_default_chart_template(Some(BUILT_INS[0].id))
+            .set_default_chart_template(Some(BUILT_INS[1].id))
             .expect("write");
         let chosen = store.default_chart_template_cached();
-        assert_eq!(chosen.id, Some(BUILT_INS[0].id));
-        assert_eq!(chosen.look, Some(BUILT_INS[0].appearance()));
+        assert_eq!(chosen.id, Some(BUILT_INS[1].id));
+        assert_eq!(chosen.look, Some(BUILT_INS[1].appearance()));
     }
 }

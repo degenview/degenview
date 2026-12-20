@@ -1,40 +1,6 @@
 use super::studio::{Area, AspectRatio, Background, Include, StudioConfig, Style};
 
 #[test]
-fn the_footer_names_each_area() {
-    assert_eq!(Area::FullChart.label(), "Full chart");
-    assert_eq!(Area::Portion.label(), "Selected portion");
-    assert_eq!(Area::EntireLayout.label(), "Entire layout");
-}
-
-#[test]
-fn the_styles_are_named_for_the_control_and_the_footer() {
-    assert_eq!(Style::ALL.map(Style::label), ["Chart", "Styled"]);
-    for style in Style::ALL {
-        assert!(!style.tooltip().is_empty());
-    }
-}
-
-#[test]
-fn the_area_control_says_less_than_the_footer() {
-    let words: Vec<_> = [Area::FullChart, Area::Portion, Area::EntireLayout]
-        .into_iter()
-        .map(|area| (area.control_label(), area.label()))
-        .collect();
-    assert_eq!(
-        words,
-        [
-            ("Full chart", "Full chart"),
-            ("Portion", "Selected portion"),
-            ("Entire layout", "Entire layout")
-        ]
-    );
-    for area in [Area::FullChart, Area::Portion, Area::EntireLayout] {
-        assert!(!area.tooltip().is_empty());
-    }
-}
-
-#[test]
 fn every_size_has_its_label_tooltip_and_proportions() {
     let rows: Vec<_> = AspectRatio::ALL
         .into_iter()

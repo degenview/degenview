@@ -4,6 +4,7 @@
 pub mod activity;
 pub mod operation;
 
+use crate::i18n::tr;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr};
@@ -38,6 +39,8 @@ pub enum Permission {
     PineScriptsList,
     PineScriptsRead,
     PineScriptsWrite,
+    /// A new file in the library: apart from drafts, so a grant made to edit them stays that.
+    PineScriptsCreate,
     PineScriptsSave,
     PineDiagnosticsRead,
     PineInputsRead,
@@ -53,10 +56,15 @@ pub enum Permission {
     PaperOrdersCancel,
     PaperPositionsClose,
     PortfolioRead,
+    /// The user's own data (`CUSTOM:` symbols): its sources, symbols and values.
+    DataSourcesRead,
+    DataSourcesSymbolsWrite,
+    DataSourcesIngest,
+    DataSourcesSync,
 }
 
 impl Permission {
-    pub const GROUPS: [&'static str; 8] = [
+    pub const GROUPS: [&'static str; 9] = [
         "Charts",
         "Drawings",
         "Price Alerts",
@@ -65,9 +73,27 @@ impl Permission {
         "Watchlists",
         "Paper Trading",
         "Portfolio",
+        "Data Sources",
     ];
 
-    pub const ALL: [Permission; 35] = [
+    /// What a heading of [`Permission::GROUPS`] reads as in the language in use. The group itself
+    /// stays the English name: it is what `group()` and `group_access()` compare.
+    pub fn group_label(group: &str) -> &'static str {
+        match group {
+            "Charts" => tr!("Charts"),
+            "Drawings" => tr!("Drawings"),
+            "Price Alerts" => tr!("Price Alerts"),
+            "Pine Scripts" => tr!("Pine Scripts"),
+            "Markets" => tr!("Markets"),
+            "Watchlists" => tr!("Watchlists"),
+            "Paper Trading" => tr!("Paper Trading"),
+            "Portfolio" => tr!("Portfolio"),
+            "Data Sources" => tr!("Data Sources"),
+            other => unreachable!("`{other}` is not one of Permission::GROUPS"),
+        }
+    }
+
+    pub const ALL: [Permission; 40] = [
         Permission::ChartsRead,
         Permission::ChartsCreate,
         Permission::ChartsIndicatorsWrite,
@@ -88,6 +114,7 @@ impl Permission {
         Permission::PineScriptsList,
         Permission::PineScriptsRead,
         Permission::PineScriptsWrite,
+        Permission::PineScriptsCreate,
         Permission::PineScriptsSave,
         Permission::PineDiagnosticsRead,
         Permission::PineInputsRead,
@@ -103,6 +130,10 @@ impl Permission {
         Permission::PaperOrdersCancel,
         Permission::PaperPositionsClose,
         Permission::PortfolioRead,
+        Permission::DataSourcesRead,
+        Permission::DataSourcesSymbolsWrite,
+        Permission::DataSourcesIngest,
+        Permission::DataSourcesSync,
     ];
 
     /// The stable wire/storage identifier, e.g. `charts.read`.
@@ -128,6 +159,7 @@ impl Permission {
             Self::PineScriptsList => "pine.scripts.list",
             Self::PineScriptsRead => "pine.scripts.read",
             Self::PineScriptsWrite => "pine.scripts.write",
+            Self::PineScriptsCreate => "pine.scripts.create",
             Self::PineScriptsSave => "pine.scripts.save",
             Self::PineDiagnosticsRead => "pine.diagnostics.read",
             Self::PineInputsRead => "pine.inputs.read",
@@ -143,6 +175,10 @@ impl Permission {
             Self::PaperOrdersCancel => "paper.orders.cancel",
             Self::PaperPositionsClose => "paper.positions.close",
             Self::PortfolioRead => "portfolio.read",
+            Self::DataSourcesRead => "data_sources.read",
+            Self::DataSourcesSymbolsWrite => "data_sources.symbols.write",
+            Self::DataSourcesIngest => "data_sources.ingest",
+            Self::DataSourcesSync => "data_sources.sync",
         }
     }
 
@@ -159,7 +195,7 @@ impl Permission {
             Self::ChartsIndicatorsWrite => "Add and configure indicators",
             Self::ChartsPineInstancesWrite => "Apply and configure scripts on charts",
             Self::ChartsCandlesRead => "Read chart candles",
-            Self::ChartsViewWrite => "Change timeframe and chart type",
+            Self::ChartsViewWrite => "Change symbol, timeframe and chart type",
             Self::ChartsDelete => "Remove charts",
             Self::ChartsReplayWrite => "Control chart replay",
             Self::ChartsSnapshotRead => "Take chart pictures",
@@ -174,13 +210,14 @@ impl Permission {
             Self::PineScriptsList => "List scripts and chart-applied scripts",
             Self::PineScriptsRead => "Read script source",
             Self::PineScriptsWrite => "Edit script drafts",
+            Self::PineScriptsCreate => "Create new scripts",
             Self::PineScriptsSave => "Save scripts over their saved source",
             Self::PineDiagnosticsRead => "Compile scripts and read diagnostics",
             Self::PineInputsRead => "Read script inputs",
             Self::PineStylesRead => "Read script style options",
             Self::PineReportsRead => "Read strategy reports",
             Self::PineAlertsRead => "Read script alerts",
-            Self::MarketsRead => "Search markets and read quotes",
+            Self::MarketsRead => "Search markets, read quotes and company data",
             Self::WatchlistsRead => "Read watchlists",
             Self::WatchlistsWrite => "Create and edit watchlists",
             Self::WatchlistsDelete => "Delete watchlists",
@@ -189,10 +226,151 @@ impl Permission {
             Self::PaperOrdersCancel => "Cancel paper orders",
             Self::PaperPositionsClose => "Close paper positions",
             Self::PortfolioRead => "Read portfolios",
+            Self::DataSourcesRead => "Read your own data",
+            Self::DataSourcesSymbolsWrite => "Add and remove your own symbols",
+            Self::DataSourcesIngest => "Add values to your own symbols",
+            Self::DataSourcesSync => "Make a data source read again",
         }
     }
 
-    /// One line on what the permission lets a client do, for the Settings sheet.
+    /// [`Self::title`] in the language in use, for the Settings sheet. The English title is what a
+    /// client reads in a tool's description and in an error.
+    pub fn local_title(self) -> &'static str {
+        match self {
+            Self::ChartsRead => tr!("Read workspaces and charts"),
+            Self::ChartsCreate => tr!("Add charts to a workspace"),
+            Self::ChartsIndicatorsWrite => tr!("Add and configure indicators"),
+            Self::ChartsPineInstancesWrite => tr!("Apply and configure scripts on charts"),
+            Self::ChartsCandlesRead => tr!("Read chart candles"),
+            Self::ChartsViewWrite => tr!("Change symbol, timeframe and chart type"),
+            Self::ChartsDelete => tr!("Remove charts"),
+            Self::ChartsReplayWrite => tr!("Control chart replay"),
+            Self::ChartsSnapshotRead => tr!("Take chart pictures"),
+            Self::DrawingsRead => tr!("Read chart drawings"),
+            Self::DrawingsWrite => tr!("Draw on charts and edit drawings"),
+            Self::DrawingsDelete => tr!("Delete chart drawings"),
+            Self::AlertsRead => tr!("Read price alerts"),
+            Self::AlertsCreate => tr!("Create price alerts"),
+            Self::AlertsEdit => tr!("Edit price alerts"),
+            Self::AlertsPause => tr!("Pause and resume price alerts"),
+            Self::AlertsDelete => tr!("Delete price alerts"),
+            Self::PineScriptsList => tr!("List scripts and chart-applied scripts"),
+            Self::PineScriptsRead => tr!("Read script source"),
+            Self::PineScriptsWrite => tr!("Edit script drafts"),
+            Self::PineScriptsCreate => tr!("Create new scripts"),
+            Self::PineScriptsSave => tr!("Save scripts over their saved source"),
+            Self::PineDiagnosticsRead => tr!("Compile scripts and read diagnostics"),
+            Self::PineInputsRead => tr!("Read script inputs"),
+            Self::PineStylesRead => tr!("Read script style options"),
+            Self::PineReportsRead => tr!("Read strategy reports"),
+            Self::PineAlertsRead => tr!("Read script alerts"),
+            Self::MarketsRead => tr!("Search markets, read quotes and company data"),
+            Self::WatchlistsRead => tr!("Read watchlists"),
+            Self::WatchlistsWrite => tr!("Create and edit watchlists"),
+            Self::WatchlistsDelete => tr!("Delete watchlists"),
+            Self::PaperRead => tr!("Read paper trading"),
+            Self::PaperOrdersPlace => tr!("Place and change paper orders"),
+            Self::PaperOrdersCancel => tr!("Cancel paper orders"),
+            Self::PaperPositionsClose => tr!("Close paper positions"),
+            Self::PortfolioRead => tr!("Read portfolios"),
+            Self::DataSourcesRead => tr!("Read your own data"),
+            Self::DataSourcesSymbolsWrite => tr!("Add and remove your own symbols"),
+            Self::DataSourcesIngest => tr!("Add values to your own symbols"),
+            Self::DataSourcesSync => tr!("Make a data source read again"),
+        }
+    }
+
+    /// [`Self::detail`] in the language in use, as [`Self::local_title`].
+    pub fn local_detail(self) -> &'static str {
+        match self {
+            Self::ChartsRead => tr!("See workspaces, charts and the indicators on them."),
+            Self::ChartsCreate => tr!("Add charts to a workspace."),
+            Self::ChartsIndicatorsWrite => {
+                tr!("Turn built-in indicators on a chart and set their period.")
+            }
+            Self::ChartsPineInstancesWrite => tr!(
+                "Apply a saved script to a chart, change its inputs or visibility, and remove it."
+            ),
+            Self::ChartsCandlesRead => {
+                tr!("Read the price candles a chart has loaded: open, high, low, close and volume.")
+            }
+            Self::ChartsViewWrite => {
+                tr!(
+                    "Switch a chart to another market or chart type, and a workspace to another timeframe."
+                )
+            }
+            Self::ChartsDelete => {
+                tr!("Remove a chart from a workspace, together with the drawings on it.")
+            }
+            Self::ChartsReplayWrite => tr!(
+                "Start, step, seek and stop a workspace's replay. While it runs every chart in the workspace shows the past, and the candle tools read it."
+            ),
+            Self::ChartsSnapshotRead => tr!(
+                "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
+            ),
+            Self::DrawingsRead => {
+                tr!("List the trend lines, rectangles and other drawings on a chart.")
+            }
+            Self::DrawingsWrite => tr!(
+                "Draw trend lines, rectangles, rays, arrows, levels, Fibonacci retracements and text, and move, restyle or hide the ones that are not locked."
+            ),
+            Self::DrawingsDelete => tr!("Permanently remove drawings that are not locked."),
+            Self::AlertsRead => tr!("List price alerts."),
+            Self::AlertsCreate => tr!("Create price alerts."),
+            Self::AlertsEdit => {
+                tr!("Change an alert's price, direction, currency, frequency or note.")
+            }
+            Self::AlertsPause => tr!("Pause and resume price alerts."),
+            Self::AlertsDelete => tr!("Permanently remove price alerts."),
+            Self::PineScriptsList => tr!("List scripts and the scripts applied to charts."),
+            Self::PineScriptsRead => tr!("Read script source code."),
+            Self::PineScriptsWrite => tr!("Change a script's unsaved draft."),
+            Self::PineScriptsCreate => tr!("Add a new saved script to your library."),
+            Self::PineScriptsSave => tr!("Overwrite a script's saved source with its draft."),
+            Self::PineDiagnosticsRead => tr!("Compile scripts and read errors and warnings."),
+            Self::PineInputsRead => tr!("Read input definitions and applied-script settings."),
+            Self::PineStylesRead => tr!("Read plot and style options of applied scripts."),
+            Self::PineReportsRead => tr!("Read strategy backtest reports."),
+            Self::PineAlertsRead => tr!("List script alert subscriptions."),
+            Self::MarketsRead => tr!(
+                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+            ),
+            Self::WatchlistsRead => tr!("List watchlists and the markets in them."),
+            Self::WatchlistsWrite => {
+                tr!("Create watchlists, rename them, and add or remove markets.")
+            }
+            Self::WatchlistsDelete => {
+                tr!("Permanently remove watchlists (Favorites cannot be removed).")
+            }
+            Self::PaperRead => {
+                tr!("Read paper-trading accounts, positions, orders, fills and closed trades.")
+            }
+            Self::PaperOrdersPlace => tr!(
+                "Place simulated orders (market, limit, stop, stop-limit, with take-profit and stop-loss) and change a working order's price or size. Simulated money only; nothing reaches a broker."
+            ),
+            Self::PaperOrdersCancel => tr!("Cancel working paper orders."),
+            Self::PaperPositionsClose => {
+                tr!("Close paper positions at the market, one or all of an account's.")
+            }
+            Self::PortfolioRead => tr!(
+                "Read portfolios, what they hold and what it is worth, and their transactions. Nothing can be changed."
+            ),
+            Self::DataSourcesRead => tr!(
+                "List your data sources and read their symbols, values and problems. Without it no tool returns a value of your own data, on a chart or anywhere else. Passwords and tokens are never returned."
+            ),
+            Self::DataSourcesSymbolsWrite => tr!(
+                "Register, change and remove symbols of data sources that receive values from programs. It cannot create or change a connection."
+            ),
+            Self::DataSourcesIngest => tr!(
+                "Add, correct and delete values of data sources that receive values from programs."
+            ),
+            Self::DataSourcesSync => {
+                tr!("Ask a data source to read its file, web address or database again.")
+            }
+        }
+    }
+
+    /// One line on what the permission lets a client do, in English: what a client reads.
     pub fn detail(self) -> &'static str {
         match self {
             Self::ChartsRead => "See workspaces, charts and the indicators on them.",
@@ -207,7 +385,7 @@ impl Permission {
                 "Read the price candles a chart has loaded: open, high, low, close and volume."
             }
             Self::ChartsViewWrite => {
-                "Switch a workspace to another timeframe and a chart to another chart type."
+                "Switch a chart to another market or chart type, and a workspace to another timeframe."
             }
             Self::ChartsDelete => {
                 "Remove a chart from a workspace, together with the drawings on it."
@@ -231,6 +409,7 @@ impl Permission {
             Self::PineScriptsList => "List scripts and the scripts applied to charts.",
             Self::PineScriptsRead => "Read script source code.",
             Self::PineScriptsWrite => "Change a script's unsaved draft.",
+            Self::PineScriptsCreate => "Add a new saved script to your library.",
             Self::PineScriptsSave => "Overwrite a script's saved source with its draft.",
             Self::PineDiagnosticsRead => "Compile scripts and read errors and warnings.",
             Self::PineInputsRead => "Read input definitions and applied-script settings.",
@@ -238,7 +417,7 @@ impl Permission {
             Self::PineReportsRead => "Read strategy backtest reports.",
             Self::PineAlertsRead => "List script alert subscriptions.",
             Self::MarketsRead => {
-                "Search the data providers for symbols, and read the last price, 24-hour change and volume of a market."
+                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the Crypto Fear & Greed Index, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
             }
             Self::WatchlistsRead => "List watchlists and the markets in them.",
             Self::WatchlistsWrite => "Create watchlists, rename them, and add or remove markets.",
@@ -257,6 +436,18 @@ impl Permission {
             }
             Self::PortfolioRead => {
                 "Read portfolios, what they hold and what it is worth, and their transactions. Nothing can be changed."
+            }
+            Self::DataSourcesRead => {
+                "List your data sources and read their symbols, values and problems. Without it no tool returns a value of your own data, on a chart or anywhere else. Passwords and tokens are never returned."
+            }
+            Self::DataSourcesSymbolsWrite => {
+                "Register, change and remove symbols of data sources that receive values from programs. It cannot create or change a connection."
+            }
+            Self::DataSourcesIngest => {
+                "Add, correct and delete values of data sources that receive values from programs."
+            }
+            Self::DataSourcesSync => {
+                "Ask a data source to read its file, web address or database again."
             }
         }
     }
@@ -282,6 +473,7 @@ impl Permission {
             Self::PineScriptsList
             | Self::PineScriptsRead
             | Self::PineScriptsWrite
+            | Self::PineScriptsCreate
             | Self::PineScriptsSave
             | Self::PineDiagnosticsRead
             | Self::PineInputsRead
@@ -295,6 +487,10 @@ impl Permission {
             | Self::PaperOrdersCancel
             | Self::PaperPositionsClose => "Paper Trading",
             Self::PortfolioRead => "Portfolio",
+            Self::DataSourcesRead
+            | Self::DataSourcesSymbolsWrite
+            | Self::DataSourcesIngest
+            | Self::DataSourcesSync => "Data Sources",
         }
     }
 
@@ -316,6 +512,7 @@ impl Permission {
             | Self::MarketsRead
             | Self::PaperRead
             | Self::PortfolioRead
+            | Self::DataSourcesRead
             | Self::WatchlistsRead => false,
             Self::ChartsCreate
             | Self::ChartsIndicatorsWrite
@@ -332,9 +529,13 @@ impl Permission {
             | Self::AlertsEdit
             | Self::AlertsPause
             | Self::PineScriptsWrite
+            | Self::PineScriptsCreate
             | Self::PineScriptsSave
             | Self::WatchlistsWrite
             | Self::WatchlistsDelete
+            | Self::DataSourcesSymbolsWrite
+            | Self::DataSourcesIngest
+            | Self::DataSourcesSync
             | Self::AlertsDelete => true,
         }
     }
@@ -480,6 +681,11 @@ pub enum McpAction {
     ClearActivity,
     /// Whether high-impact calls wait for the user's approval in the app.
     SetRequireConfirmation(bool),
+    /// Replaces what the assistant built into the app may do.
+    #[cfg_attr(not(test), allow(dead_code))]
+    SetInAppPermissions(PermissionSet),
+    /// Whether the assistant built into the app acts without asking (`McpSettings::in_app_always_allow`).
+    SetInAppAlwaysAllow(bool),
 }
 
 /// Which network interface the server listens on.
@@ -509,6 +715,20 @@ pub enum BindError {
     /// An IPv6 link-local address needs a scope id, which a bare address cannot carry.
     #[error("IPv6 link-local addresses are not supported")]
     LinkLocalV6,
+}
+
+impl BindError {
+    /// What the person who typed the address reads, in the language in use. The `#[error]` text is
+    /// English for logs and tests.
+    pub fn message(&self) -> String {
+        match self {
+            Self::Unspecified => tr!("Pick one interface address, not 0.0.0.0 or ::"),
+            Self::Multicast => tr!("A multicast address cannot be listened on"),
+            Self::Broadcast => tr!("A broadcast address cannot be listened on"),
+            Self::LinkLocalV6 => tr!("IPv6 link-local addresses are not supported"),
+        }
+        .to_owned()
+    }
 }
 
 impl BindMode {
@@ -788,6 +1008,22 @@ pub struct McpSettings {
     /// Deletes, saved scripts and paper orders wait for the user's approval in the app. On
     /// unless the user turns it off, including for settings saved before this existed.
     pub require_confirmation: bool,
+    /// What the assistant built into the app may do (see [`is_in_app_client`]). Its own list, not
+    /// capped by the global one above: that cap is for credentials handed to other programs.
+    /// Left out of the stored form while it is the default, so settings saved before this existed
+    /// (and their seal) read back unchanged.
+    #[serde(skip_serializing_if = "is_default_in_app")]
+    pub in_app: PermissionSet,
+    /// The assistant built into the app does what it was granted without asking about deletes,
+    /// saved scripts and paper orders. Off (it asks) unless the user turns it on; left out of the
+    /// stored form while off, so settings saved before this existed (and their seal) read back
+    /// unchanged. Sealed like the rest of what widens what the assistant may do.
+    #[serde(skip_serializing_if = "is_false")]
+    pub in_app_always_allow: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 impl Default for McpSettings {
@@ -798,12 +1034,61 @@ impl Default for McpSettings {
             bind: BindMode::Loopback,
             remote_ceiling: default_remote_ceiling(),
             require_confirmation: true,
+            in_app: default_in_app_permissions(),
+            in_app_always_allow: false,
         }
     }
 }
 
 fn is_default_remote_ceiling(ceiling: &PermissionSet) -> bool {
     *ceiling == default_remote_ceiling()
+}
+
+fn is_default_in_app(permissions: &PermissionSet) -> bool {
+    *permissions == default_in_app_permissions()
+}
+
+/// The id every session of the assistant built into the app starts with. Such a caller is never
+/// authenticated by a token: `mcp::inapp` makes it, over a pipe inside the process, and its
+/// permissions come from [`McpSettings::in_app`], not from a stored credential.
+pub const IN_APP_ID_PREFIX: &str = "in-app:doji:";
+
+/// Whether `client_id` names a session of the built-in assistant.
+pub fn is_in_app_client(client_id: &str) -> bool {
+    client_id.starts_with(IN_APP_ID_PREFIX)
+}
+
+/// What the built-in assistant may do until the user changes it: look at everything on the charts
+/// and in the user's scripts, and change the chart, drawings, indicators, scripts, alerts and
+/// watchlists (deleting, taking out of a watchlist and saving over a script ask first). Not the portfolio, the
+/// user's own data, replay or paper trading; live trading is out of reach of MCP altogether.
+pub fn default_in_app_permissions() -> PermissionSet {
+    PermissionSet::of(Permission::ALL.into_iter().filter(|permission| {
+        !matches!(
+            permission,
+            Permission::ChartsReplayWrite
+                | Permission::PaperRead
+                | Permission::PaperOrdersPlace
+                | Permission::PaperOrdersCancel
+                | Permission::PaperPositionsClose
+                | Permission::PortfolioRead
+                | Permission::DataSourcesRead
+                | Permission::DataSourcesSymbolsWrite
+                | Permission::DataSourcesIngest
+                | Permission::DataSourcesSync
+        )
+    }))
+}
+
+/// What a session of the built-in assistant is allowed to do: look only, or look and change.
+/// `Ask` is enforced where permissions are decided, so a model that calls a tool that changes
+/// something is refused whatever it was told.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum InAppMode {
+    #[default]
+    Ask,
+    #[cfg_attr(not(test), allow(dead_code))]
+    Act,
 }
 
 impl McpSettings {
@@ -848,6 +1133,14 @@ pub struct McpClient {
     pub allowed_cidrs: Vec<Cidr>,
 }
 
+/// The places a permission is not allowed (see [`McpClient::missing_in`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Missing {
+    pub client: bool,
+    pub maximum: bool,
+    pub remote_ceiling: bool,
+}
+
 impl McpClient {
     /// The client's access right now: its grants capped by the global permissions, and for a
     /// client with remote access by the remote ceiling too. The ceiling follows the credential,
@@ -862,6 +1155,23 @@ impl McpClient {
             capped.intersect(remote_ceiling)
         } else {
             capped
+        }
+    }
+
+    /// Where `permission` is missing when `effective` does not contain it: the client's own grant,
+    /// the global "Maximum permissions", the remote ceiling (only a client with remote access is
+    /// held to it). More than one place can lack it; each is a separate step for the user, and
+    /// turning on only the client's grant under a cap that forbids it changes nothing.
+    pub fn missing_in(
+        &self,
+        permission: Permission,
+        global: &PermissionSet,
+        remote_ceiling: &PermissionSet,
+    ) -> Missing {
+        Missing {
+            client: !self.permissions.contains(permission),
+            maximum: !global.contains(permission),
+            remote_ceiling: self.remote_allowed && !remote_ceiling.contains(permission),
         }
     }
 
@@ -1138,6 +1448,60 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_permission_is_traced_to_every_place_that_lacks_it() {
+        let create = Permission::ChartsCreate;
+        let read_only = PermissionSet::of([Permission::ChartsRead]);
+        let everything = PermissionSet::everything();
+        let both = [Permission::ChartsRead, create];
+        let missing = |client: &McpClient, global: &PermissionSet, ceiling: &PermissionSet| {
+            client.missing_in(create, global, ceiling)
+        };
+        let only = |client, maximum, remote_ceiling| Missing {
+            client,
+            maximum,
+            remote_ceiling,
+        };
+
+        // The client's own grant is what is missing.
+        let local = remote_client(false, &[Permission::ChartsRead]);
+        assert_eq!(
+            missing(&local, &everything, &everything),
+            only(true, false, false)
+        );
+        // It has the grant but the cap forbids it: turning on the client again changes nothing.
+        let local = remote_client(false, &both);
+        assert_eq!(
+            missing(&local, &read_only, &everything),
+            only(false, true, false)
+        );
+        // Both lack it: two steps.
+        let local = remote_client(false, &[Permission::ChartsRead]);
+        assert_eq!(
+            missing(&local, &read_only, &everything),
+            only(true, true, false)
+        );
+        // The remote ceiling counts only for a client with remote access.
+        let remote = remote_client(true, &both);
+        assert_eq!(
+            missing(&remote, &everything, &read_only),
+            only(false, false, true)
+        );
+        let local = remote_client(false, &both);
+        assert_eq!(missing(&local, &everything, &read_only), Missing::default());
+        // `effective` agrees: it holds the permission exactly when nothing is missing.
+        for (client, global, ceiling) in [
+            (remote_client(true, &both), &everything, &read_only),
+            (remote_client(false, &both), &read_only, &everything),
+            (remote_client(false, &both), &everything, &everything),
+        ] {
+            assert_eq!(
+                client.effective(global, ceiling).contains(create),
+                missing(&client, global, ceiling) == Missing::default()
+            );
+        }
+    }
+
+    #[test]
     fn the_remote_ceiling_caps_a_remote_client_whichever_address_it_calls_from() {
         let grants = [Permission::ChartsRead, Permission::ChartsCreate];
         let global = PermissionSet::everything();
@@ -1302,6 +1666,31 @@ mod tests {
             PermissionSet::everything().iter().count(),
             Permission::ALL.len()
         );
+
+        crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
+            for permission in Permission::ALL {
+                assert_ne!(
+                    permission.local_title(),
+                    permission.title(),
+                    "{permission:?} title is not worded through tr!"
+                );
+                assert_ne!(
+                    permission.local_detail(),
+                    permission.detail(),
+                    "{permission:?} detail is not worded through tr!"
+                );
+            }
+        });
+        for group in Permission::GROUPS {
+            assert!(!Permission::group_label(group).is_empty());
+            assert_ne!(
+                crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
+                    Permission::group_label(group).to_owned()
+                }),
+                group,
+                "{group} is not worded through tr!"
+            );
+        }
 
         let set = PermissionSet::of([
             Permission::ChartsRead,

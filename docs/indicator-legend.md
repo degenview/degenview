@@ -30,7 +30,9 @@ TradingView. Rows replaced the header's indicator chips
 
 ## What a row does
 
-- Click selects (a script then shows its [points](interactive-inputs.md)); double click opens the
+- Click selects (a script then shows its [points](interactive-inputs.md)), as a click on one of the
+  indicator's lines does, and a selected indicator is drawn over the candles
+  ([draw order](chart-canvas.md#the-price-charts-sources)); double click opens the
   settings (scripts, EMA). Tab reaches rows and buttons.
 - Buttons: Hide/Show, Settings (scripts, EMA), Source code (saved scripts only), Remove, More.
   Where the row has no room, source, bin and gear go in that order (the menu offers them all), then

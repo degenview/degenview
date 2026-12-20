@@ -106,7 +106,7 @@ fn quotes_say_what_is_shut_and_what_is_unknown() {
         QuoteRequest::plain(DataSource::Biquote, "NOPE"),
     ];
     let first = biquote.fetch_quotes(Market::Spot, &asked).expect("quotes");
-    let quote = first.outcome.quotes["EURUSD"];
+    let quote = first.outcome.quotes["EURUSD"].clone();
     assert_eq!(quote.price, 1.082775);
     assert!(quote.market_closed);
     assert_eq!(quote.previous_day_price, None);

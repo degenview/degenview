@@ -120,7 +120,7 @@ pub enum Action {
 pub fn show(ctx: &egui::Context, view: &View<'_>) -> Vec<Action> {
     // The welcome is a sheet of its own shape.
     if let View::Welcome(found) = view {
-        return welcome::show(ctx, *found, welcome::Occasion::Opened)
+        return welcome::show(ctx, *found)
             .map(|choice| match choice {
                 welcome::Choice::Import => Action::Begin,
                 welcome::Choice::Dismiss => Action::Close,
@@ -329,6 +329,6 @@ fn scrolling(ui: &mut Ui, height: f32, id: (&str, u64), add: impl FnOnce(&mut Ui
             shown.content_size.y,
             shown.inner_rect.height(),
         );
-        fade_edges(ui.painter(), shown.inner_rect, theme::chrome(), beyond);
+        fade_edges(ui.painter(), shown.inner_rect, theme::floating(), beyond);
     });
 }

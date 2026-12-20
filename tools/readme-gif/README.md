@@ -55,7 +55,7 @@ While it runs (about a minute) the app window is frontmost, so leave the keyboar
 | File | Role |
 | --- | --- |
 | `record.sh` | Runs everything and cleans up |
-| `seed.py` | Seeds the throwaway store: one chart, an MCP client, the Ichimoku and MACD scripts |
+| `seed.py` | Seeds the throwaway store: one chart, an MCP client, the Ichimoku and MACD scripts, and every Setup Assistant step as shown (`SETUP_STEPS`: a step added to the app goes there) |
 | `drive.py` | The story, timed |
 | `mcp_client.py` | A minimal MCP client |
 | `recorder.py` | Captures the window, frame by frame, with timestamps |

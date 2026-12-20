@@ -1,6 +1,9 @@
 pub mod alert;
 pub mod broker;
+pub mod calendar;
+pub mod custom;
 pub mod depth;
+pub mod doji;
 pub mod editor_theme;
 pub mod fundamentals;
 pub mod language;
@@ -12,6 +15,7 @@ pub mod paper;
 pub mod pine;
 pub mod portfolio;
 pub mod settings;
+pub mod setup;
 pub mod snapshot;
 pub mod sync;
 pub mod tab;

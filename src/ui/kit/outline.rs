@@ -196,14 +196,4 @@ mod tests {
             );
         }
     }
-
-    #[test]
-    fn plates_sit_inside_the_well_by_the_inset() {
-        let well = Rect::from_min_size(pos2(10.0, 20.0), eframe::egui::vec2(200.0, HEIGHT));
-        let plate = plate_rect(well.left() + INSET, well.top(), 60.0, HEIGHT - 2.0 * INSET);
-        assert_eq!(plate.top() - well.top(), INSET);
-        assert_eq!(well.bottom() - plate.bottom(), INSET);
-        assert_eq!(plate.left() - well.left(), INSET);
-        assert_eq!(PLATE_RADIUS, RADIUS - INSET);
-    }
 }

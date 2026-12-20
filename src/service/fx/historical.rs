@@ -1,4 +1,5 @@
-//! The rate on a day: the newest stored one within a week before it, fetched by range when none is.
+//! The rate on a day: the newest stored one within a week before it, fetched by range when none is
+//! stored or the newest was stored without a currency asked for.
 
 use super::bitcoin::close_on;
 use super::cache::{HISTORICAL_FILE, save};
@@ -37,10 +38,15 @@ impl FxRateService {
                 is_cached: false,
             });
         }
-        if let Some(found) = self.cached_historical(state, from, to, requested, btc) {
+        if let Some(found) = self.stored_historical(state, from, to, requested, btc) {
             return Ok(found);
         }
-        self.fetch_historical_fiat(state, requested - 7 * DAY_MS, requested)?;
+        if let Err(error) = self.fetch_historical_fiat(state, requested - 7 * DAY_MS, requested) {
+            // Offline, an older day of the week may still answer.
+            return self
+                .cached_historical(state, from, to, requested, btc)
+                .ok_or(error);
+        }
         match self.cached_historical(state, from, to, requested, btc) {
             Some(found) => Ok(Conversion {
                 is_cached: false,
@@ -52,6 +58,29 @@ impl FxRateService {
                 date_ms: Some(date),
             }),
         }
+    }
+
+    /// What needs no fetch: the rate of the newest day stored within a week before `requested`.
+    /// `None` also when that day lacks one of the currencies (stored by a version that asked for
+    /// fewer), so an older day that has it does not stand in without the newer one being asked for.
+    pub(super) fn stored_historical(
+        &self,
+        state: &State,
+        from: PortfolioCurrency,
+        to: PortfolioCurrency,
+        requested: i64,
+        btc_usd: Option<f64>,
+    ) -> Option<Conversion> {
+        let (observation_ms, rates) = (0..=7).find_map(|offset| {
+            let candidate = requested - offset * DAY_MS;
+            let rates = state.historical.rates_by_day.get(&day_key(candidate))?;
+            Some((candidate, rates))
+        })?;
+        cross_rate(from, to, rates, btc_usd).map(|rate| Conversion {
+            rate,
+            observation_ms,
+            is_cached: true,
+        })
     }
 
     /// The newest stored rate within a week before `requested` that covers both currencies.

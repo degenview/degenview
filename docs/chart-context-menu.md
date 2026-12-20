@@ -14,7 +14,7 @@ A right-click is answered by exactly one menu, chosen by what is under the point
 | A paper order or position tag | Cancel order / Close position, Show in Paper panel. |
 | A price alert's arrow or pill | Edit, Pause or Resume, Delete (the pause and play icons mark the toggle). |
 | A script's pane | Settings, Hide or Show, Visual order, Pine logs, Open Pine Studio, Remove from chart. |
-| The price axis | Reset price scale, then the four [price scale modes](price-scale.md) (Regular, Percent, Indexed to 100, Logarithmic; the active one checked), then Countdown to bar close (a check; greyed out where the chart's type or market has no bars that close on a clock, see [chart canvas](chart-canvas.md#countdown-to-bar-close)). |
+| The price axis | Auto (fits data to screen), Scale price chart only and Invert scale (checks; [what the range fits](price-scale.md#what-the-automatic-range-fits)), then the four [price scale modes](price-scale.md) (Regular, Percent, Indexed to 100, Logarithmic; the active one checked), then Countdown to bar close (a check; greyed out where the chart's type or market has no bars that close on a clock, see [chart canvas](chart-canvas.md#countdown-to-bar-close)). |
 | The time axis | Reset chart view (⌥R / Alt+R). |
 | Empty plot | The background menu (below). |
 
@@ -45,6 +45,8 @@ opens the menu; both axes open theirs with the tool still armed. Inferred, not s
 | Sell limit / Buy stop / Buy limit / Sell stop @ *p* | Opens the order ticket on that side and type. | `PaperPanel::open_pending_ticket`, `TicketDraft::pending` |
 | Add order on *SYMBOL* at *p*… | Opens the full ticket with the price and the type the price suggests. | `PaperPanel::open_ticket` |
 | Lock / Unlock vertical cursor line by time | Pins a vertical line to the clicked time. | `ChartCard::time_lock` |
+| Duplicate chart | Adds a copy of the chart with its drawings, indicators, scripts and view. Alerts stay with the original. | `duplicate_chart`, `Chart::persisted` / `Chart::restored` |
+| Remove chart | Asks, then removes the chart. Only with another chart in the tab, whose header then has a ✕ for the same. | `confirm_chart_removal` |
 | Table view | Docks the bars and indicator values as a table under the charts. | `model::chart::table`, `ui::chart::table_view` |
 | Object tree | Docks the symbol, compared symbols, indicators, scripts, drawings and their groups as a list on the right (also the toolbar's layers button and Alt+O). | `model::chart::object_tree`, `ui::chart::object_tree` |
 | Session statistics | Docks a panel on the right that counts how often something happened on the chart's days, with N and a 95% interval. See [Session statistics](session-stats.md). | `model::session_stats`, `ui::chart::session_stats_view` |

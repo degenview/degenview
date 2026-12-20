@@ -14,6 +14,8 @@
 //! A file that is not in the form this platform writes (plain PEM text on Windows, for example) is
 //! refused, never read as it is: there is no older form to migrate from.
 
+use crate::i18n::tr;
+
 /// The identity file's contents as they go to and come from disk.
 pub trait AtRest {
     /// The bytes to write for `text`.
@@ -32,7 +34,7 @@ impl AtRest for Plain {
     }
 
     fn unwrap(&self, bytes: &[u8]) -> Result<String, String> {
-        String::from_utf8(bytes.to_vec()).map_err(|_| "The TLS file is not text".to_owned())
+        String::from_utf8(bytes.to_vec()).map_err(|_| tr!("The TLS file is not text").to_owned())
     }
 }
 
@@ -84,7 +86,7 @@ impl AtRest for Dpapi {
 
         let mut input = Wiped(text.as_bytes().to_vec());
         let data = CRYPT_INTEGER_BLOB {
-            cbData: u32::try_from(input.0.len()).map_err(|_| "The TLS file is too large")?,
+            cbData: u32::try_from(input.0.len()).map_err(|_| tr!("The TLS file is too large"))?,
             pbData: input.0.as_mut_ptr(),
         };
         let entropy = entropy_blob();
@@ -108,8 +110,9 @@ impl AtRest for Dpapi {
         if ok == 0 {
             // SAFETY: no other Win32 call ran since the failure.
             let code = unsafe { GetLastError() };
-            return Err(format!(
-                "Windows could not protect the TLS key (error {code})"
+            return Err(tr!(
+                "Windows could not protect the TLS key (error {code})",
+                code = code
             ));
         }
         let blob = take(out);
@@ -126,11 +129,12 @@ impl AtRest for Dpapi {
             CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptUnprotectData,
         };
 
-        let body = strip_magic(bytes)
-            .ok_or("The TLS file is not protected for this Windows user, so it was not used")?;
+        let body = strip_magic(bytes).ok_or_else(|| {
+            tr!("The TLS file is not protected for this Windows user, so it was not used")
+        })?;
         let mut input = body.to_vec();
         let data = CRYPT_INTEGER_BLOB {
-            cbData: u32::try_from(input.len()).map_err(|_| "The TLS file is too large")?,
+            cbData: u32::try_from(input.len()).map_err(|_| tr!("The TLS file is too large"))?,
             pbData: input.as_mut_ptr(),
         };
         let entropy = entropy_blob();
@@ -153,14 +157,14 @@ impl AtRest for Dpapi {
         if ok == 0 {
             // SAFETY: no other Win32 call ran since the failure.
             let code = unsafe { GetLastError() };
-            return Err(format!(
-                "The TLS file cannot be decrypted by this Windows user (error {code}); \
-                 it was made by another account or machine, or is damaged"
+            return Err(tr!(
+                "The TLS file cannot be decrypted by this Windows user (error {code}); it was made by another account or machine, or is damaged",
+                code = code
             ));
         }
         let mut plain = take(out);
         String::from_utf8(std::mem::take(&mut plain.0))
-            .map_err(|_| "The TLS file is not text".to_owned())
+            .map_err(|_| tr!("The TLS file is not text").to_owned())
     }
 }
 

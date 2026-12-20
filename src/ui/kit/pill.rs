@@ -4,6 +4,7 @@
 use super::{
     MEDIUM, REGULAR, SEMIBOLD, Tone, digits, galley, paint_star, primary, size, star_button,
 };
+use crate::i18n::tr;
 use crate::ui::icons::{self, Icon};
 use crate::ui::theme;
 use eframe::egui::{self, Color32, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
@@ -227,18 +228,30 @@ pub fn tile_chip_text_width(ui: &Ui, label: &str) -> f32 {
 const CHIP_STAR_TARGET: f32 = 20.0;
 const CHIP_STAR_CENTRE: f32 = 12.0;
 const CHIP_STAR: f32 = 12.0;
+const CHIP_MARK: f32 = 10.0;
 /// How far left of centre the label sits, to balance the star.
 const CHIP_STAR_SHIFT: f32 = 5.0;
 
-/// A chip's two targets.
+/// The mark at a chip's left end while its list is being edited.
+#[derive(Clone, Copy, PartialEq)]
+pub enum ChipMark {
+    /// A cross: take the choice out of the list.
+    Remove,
+    /// A plus, on a chip drawn dimmed: it is out of the list and can come back.
+    Add,
+}
+
+/// A chip's targets.
 pub struct StarredChip {
     pub chip: egui::Response,
     pub star: egui::Response,
+    pub mark: Option<egui::Response>,
 }
 
 /// One choice of a grid with a favorite star at its right end: a rounded rectangle of exactly
 /// `extent` with a hairline border. `selected` is the choice made (lit, semibold); `highlighted`
-/// is the keyboard's place, drawn like a hover.
+/// is the keyboard's place, drawn like a hover. The star shows on a favorite, and on any chip
+/// under the pointer or the keyboard.
 pub fn tile_chip_starred(
     ui: &mut Ui,
     extent: Vec2,
@@ -246,6 +259,7 @@ pub fn tile_chip_starred(
     selected: bool,
     highlighted: bool,
     favorite: bool,
+    mark: Option<ChipMark>,
 ) -> StarredChip {
     let (rect, chip) = ui.allocate_exact_size(extent, Sense::click());
     let chip = chip.on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -255,7 +269,28 @@ pub fn tile_chip_starred(
         Vec2::splat(CHIP_STAR_TARGET),
     );
     let star = star_button(ui, target, chip.id.with("star"), label, favorite);
-    let lit = chip.hovered() || star.hovered() || highlighted;
+    let mark = mark.map(|mark| {
+        let target = Rect::from_center_size(
+            pos2(rect.left() + CHIP_STAR_CENTRE, rect.center().y),
+            Vec2::splat(CHIP_STAR_TARGET),
+        );
+        let (text, icon) = match mark {
+            ChipMark::Remove => (tr!("Remove {name}", name = label), Icon::Xmark),
+            ChipMark::Add => (tr!("Add {name}", name = label), Icon::Plus),
+        };
+        let response = ui
+            .interact(target, chip.id.with("mark"), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(&text);
+        (crate::ui::accessibility::label(response, &text), icon, mark)
+    });
+    let removed = mark
+        .as_ref()
+        .is_some_and(|(_, _, mark)| *mark == ChipMark::Add);
+    let marked = mark
+        .as_ref()
+        .is_some_and(|(response, _, _)| response.hovered());
+    let lit = chip.hovered() || star.hovered() || marked || highlighted;
     let fill = if selected {
         theme::selected_tint(lit)
     } else {
@@ -269,19 +304,45 @@ pub fn tile_chip_starred(
         Stroke::new(1.0, theme::card_border(lit)),
         StrokeKind::Inside,
     );
+    let ink = if removed {
+        theme::text_tertiary()
+    } else {
+        theme::text_primary()
+    };
     let text = galley(
         ui,
         label,
         size::BODY,
         if selected { SEMIBOLD } else { REGULAR },
-        theme::text_primary(),
+        ink,
         f32::INFINITY,
     );
+    // Centred, and moved off the star's side while only the star shows.
+    let shift = if mark.is_none() && favorite {
+        CHIP_STAR_SHIFT
+    } else {
+        0.0
+    };
     ui.painter().galley(
-        rect.center() - text.size() / 2.0 - vec2(CHIP_STAR_SHIFT, 0.0),
+        rect.center() - text.size() / 2.0 - vec2(shift, 0.0),
         text,
-        theme::text_primary(),
+        ink,
     );
-    paint_star(ui, &star, favorite, lit, None, CHIP_STAR);
-    StarredChip { chip, star }
+    if favorite || chip.hovered() || star.hovered() || star.has_focus() || highlighted {
+        paint_star(ui, &star, favorite, lit, None, CHIP_STAR);
+    }
+    let mark = mark.map(|(response, icon, _)| {
+        icons::paint(
+            ui.painter(),
+            Rect::from_center_size(response.rect.center(), Vec2::splat(CHIP_MARK)),
+            icon,
+            if response.hovered() || response.has_focus() {
+                theme::text_primary()
+            } else {
+                theme::text_tertiary()
+            },
+        );
+        response
+    });
+    StarredChip { chip, star, mark }
 }

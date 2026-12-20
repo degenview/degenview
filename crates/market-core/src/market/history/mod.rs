@@ -101,6 +101,16 @@ pub fn short_for_scripts(runs_scripts: bool, held: usize) -> bool {
     runs_scripts && held < SCRIPT_DEPTH
 }
 
+/// How many of the newest candles a refresh asks for when `held` are on hand and `newest` is the
+/// usual number: all of them where the whole series may have been rewritten.
+pub fn refresh_count(source: DataSource, symbol: &str, held: usize, newest: u32) -> u32 {
+    if source.restates_history(symbol) {
+        newest.max(u32::try_from(held).unwrap_or(u32::MAX))
+    } else {
+        newest
+    }
+}
+
 /// The open time before which a page is wanted: the oldest candle held.
 pub fn page_end(held: &[Kline]) -> Option<i64> {
     held.first().map(|candle| candle.open_time)
@@ -140,13 +150,21 @@ pub struct Refreshed {
 /// on it. They stay only if the series has the candle the fetch begins with. Without it what lies
 /// between is unknown (the computer slept, or a feed added a candle after an outage), so the series
 /// starts again with the fetch. A fetch of nothing says nothing. A line chart is the window it was
-/// asked for, with points that fall where the request put them: each answer replaces it.
-pub fn refreshed(source: DataSource, held: &[Kline], mut fresh: Vec<Kline>) -> Refreshed {
+/// asked for, with points that fall where the request put them: each answer replaces it. So it
+/// does when the source has `rewritten` what was held, which only one that
+/// [restates history](DataSource::restates_history) can; such a source is asked for as much as is
+/// held ([`refresh_count`]).
+pub fn refreshed(
+    source: DataSource,
+    held: &[Kline],
+    mut fresh: Vec<Kline>,
+    rewritten: bool,
+) -> Refreshed {
     let kept = |candles| Refreshed {
         candles,
         restarted: false,
     };
-    if source.is_line_chart() {
+    if source.is_line_chart() || rewritten {
         return kept(fresh);
     }
     let Some(first) = fresh.first().map(|candle| candle.open_time) else {
@@ -168,12 +186,19 @@ pub fn refreshed(source: DataSource, held: &[Kline], mut fresh: Vec<Kline>) -> R
     let mut candles = Vec::with_capacity(older + fresh.len());
     candles.extend_from_slice(&held[..older]);
     candles.append(&mut fresh);
-    // Cutting the front makes it another history, so a full series makes room for a page of new
-    // candles at once rather than for each.
-    if candles.len() > MAX_CANDLES {
-        candles.drain(..candles.len() - FULL_CANDLES);
-    }
+    bound(&mut candles, FULL_CANDLES);
     kept(candles)
+}
+
+/// Cuts a series that new candles have taken more than a page past `depth` back to it, and says
+/// whether it did. Cutting the front makes it another history, so a full series makes room for a
+/// page of new candles at once rather than for each.
+pub fn bound(candles: &mut Vec<Kline>, depth: usize) -> bool {
+    let over = candles.len() > depth + PAGE;
+    if over {
+        candles.drain(..candles.len() - depth);
+    }
+    over
 }
 
 #[cfg(test)]

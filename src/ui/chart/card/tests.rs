@@ -135,6 +135,85 @@ fn slots_an_overlay_script_reserves_past_the_last_bar_narrow_every_slot_and_exte
 }
 
 #[test]
+fn scale_price_chart_only_fits_the_candles_and_leaves_a_script_off_the_scale() {
+    let mut card = ChartCard::default();
+    card.set_visible_candles(100);
+    card.appearance_mut().canvas.margins.right = 0;
+    let candles: Vec<Kline> = (0..100).map(|i| point(i, 1.0 + i as f64 * 0.01)).collect();
+    let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(550.0, 200.0));
+    let view = |card: &ChartCard| {
+        card.view(
+            card.framing(),
+            &candles,
+            (plot, 0.0),
+            PriceScaleMode::Regular,
+            ChartType::Candles,
+        )
+        .expect("view")
+    };
+    let bare = view(&card);
+    // A script drawn at ten times the price, with a marker that wants room above it.
+    card.script_extent = OverlayExtent {
+        future_bars: 10,
+        values: vec![10.0],
+        markers: vec![crate::ui::pine::geometry::ShownMarker {
+            location: degenview_pine::outputs::MarkerLocation::AboveBar,
+            shape: degenview_pine::outputs::MarkerShape::Square,
+            size: degenview_pine::outputs::Size::Huge,
+            character: false,
+            lines: 0,
+        }],
+        ..OverlayExtent::default()
+    };
+    let stretched = view(&card);
+    assert!(stretched.scale.maximum > 10.0, "off, the script is fitted");
+
+    card.appearance_mut().canvas.scale_chart_only = true;
+    let only = view(&card);
+    // The candles alone decide the range: the same one a chart with no script has, to the price.
+    let alone = {
+        let mut other = ChartCard::default();
+        other.set_visible_candles(100);
+        other.appearance_mut().canvas.margins.right = 0;
+        view(&other).scale
+    };
+    assert_eq!(
+        (only.scale.minimum, only.scale.maximum),
+        (alone.minimum, alone.maximum)
+    );
+    assert!(only.scale.maximum < bare.scale.maximum + 1e-9);
+    // The slots the script keeps free past the last bar are about time, not price.
+    assert_eq!(only.slot_width, 5.0, "550 px over 100 + 10 slots");
+}
+
+#[test]
+fn scale_price_chart_only_still_fits_a_line_drawn_on_the_price_scale() {
+    let mut card = ChartCard::default();
+    card.appearance_mut().canvas.scale_chart_only = true;
+    let candles: Vec<Kline> = (0..50).map(|i| point(i, 1.0 + i as f64 * 0.01)).collect();
+    let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(500.0, 400.0));
+    let view = |card: &ChartCard| {
+        card.view(
+            card.framing(),
+            &candles,
+            (plot, 0.0),
+            PriceScaleMode::Regular,
+            ChartType::Candles,
+        )
+        .expect("view")
+    };
+    let before = view(&card).scale.maximum;
+    // TradingView counts every series on the scale, the main one's companions included: only
+    // studies are left out.
+    card.set_series(SeriesLine::build(
+        &[choice("a", "A")],
+        vec![("a".into(), (0..50).map(|i| point(i, 20.0)).collect())],
+    ));
+    let after = view(&card).scale.maximum;
+    assert!(after > 20.0 && before < 2.0, "{before} then {after}");
+}
+
+#[test]
 fn room_for_markers_is_added_over_the_highest_price_by_its_share_of_the_plot() {
     let mut card = ChartCard::default();
     let candles: Vec<Kline> = (0..50).map(|i| point(i, 1.0 + i as f64 * 0.01)).collect();
@@ -154,9 +233,9 @@ fn room_for_markers_is_added_over_the_highest_price_by_its_share_of_the_plot() {
     let before = bare.scale.y(highest);
     // A huge square over its bar: 75 points to its centre, half its 51, and 3 past it.
     let huge = crate::ui::pine::geometry::ShownMarker {
-        location: crate::pine::outputs::MarkerLocation::AboveBar,
-        shape: crate::pine::outputs::MarkerShape::Square,
-        size: crate::pine::outputs::Size::Huge,
+        location: degenview_pine::outputs::MarkerLocation::AboveBar,
+        shape: degenview_pine::outputs::MarkerShape::Square,
+        size: degenview_pine::outputs::Size::Huge,
         character: false,
         lines: 0,
     };
@@ -173,9 +252,9 @@ fn room_for_markers_is_added_over_the_highest_price_by_its_share_of_the_plot() {
     assert!((low(&roomy) - low(&bare)).abs() < 0.5);
     // A `label.new` bubble asks too, and beside a marker the larger of the two counts.
     let bubble = crate::ui::pine::geometry::ShownLabel {
-        style: crate::pine::outputs::LabelStyle::LabelDown,
-        size: crate::pine::outputs::Size::Huge,
-        yloc: crate::pine::outputs::YLocation::Price,
+        style: degenview_pine::outputs::LabelStyle::LabelDown,
+        size: degenview_pine::outputs::Size::Huge,
+        yloc: degenview_pine::outputs::YLocation::Price,
     };
     card.script_extent.labels = vec![bubble];
     assert_eq!(
@@ -205,11 +284,11 @@ fn room_for_markers_is_added_over_the_highest_price_by_its_share_of_the_plot() {
 
 #[test]
 fn a_script_panes_scale_makes_room_for_its_markers() {
-    use crate::pine::compiler::program::VisualOutput;
-    use crate::pine::outputs::{
+    use crate::ui::pine::geometry::VisibleBars;
+    use degenview_pine::compiler::program::VisualOutput;
+    use degenview_pine::outputs::{
         DISPLAY_PANE, MarkerKind, MarkerLocation, MarkerOutput, MarkerShape, Size,
     };
-    use crate::ui::pine::geometry::VisibleBars;
     let marker = |location| MarkerOutput {
         id: 0,
         kind: MarkerKind::Shape,
@@ -1029,6 +1108,7 @@ fn a_cmc_gauge_stays_clear_of_the_header() {
     use degenview_market_core::market::cmc::{self, Classification, LatestReading};
     let reading = LatestReading {
         value: 56.0,
+        taken_ms: 90 * 86_400_000,
         classification: Classification::Greed,
         yearly_high: Some((68.0, "2026-12-03".to_owned())),
         yearly_low: Some((14.0, "2025-12-19".to_owned())),
@@ -1057,6 +1137,88 @@ fn a_cmc_gauge_stays_clear_of_the_header() {
                     "{symbol} at {size:?}: {word:?} at {at:?} is under the header"
                 );
             }
+        }
+    }
+}
+
+#[test]
+fn the_headers_handle_name_and_buttons_stand_on_one_line() {
+    use crate::ui::render_tests::Screen;
+    let _restore = theme::RestoreDefaultTheme;
+    let bar = candle(64_000.0, 64_348.0);
+    let mut card = ChartCard::default();
+    card.set_closable(true);
+    card.bar_change = BarChange::new(&bar, Some(64_000.0), theme::UP);
+    let candles = [bar];
+    // A wide card's header is one row; a narrow one wraps the change under the name.
+    for (width, rows) in [(500.0, 1), (230.0, 2)] {
+        let mut screen = Screen::new(egui::vec2(width, 60.0));
+        let mut output = None;
+        for _ in 0..4 {
+            let height = card.header_height();
+            output = Some(screen.run(Vec::new(), |ui| {
+                theme::sync(ui.ctx());
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE)
+                    .show(ui, |ui| {
+                        ui.allocate_ui(egui::vec2(width, height), |ui| {
+                            card.header(
+                                ui,
+                                "BTC-USD",
+                                DataSource::Coinbase,
+                                &candles,
+                                false,
+                                false,
+                                &[],
+                                &mut ChartCardAction::default(),
+                                1,
+                            );
+                        });
+                    });
+            }));
+        }
+        assert_eq!(card.header_wraps.get(), rows == 2, "at {width}");
+        let (mut handle, mut name, mut glyphs) = (Vec::new(), None, Vec::new());
+        let (mut name_end, mut change_start) = (0.0_f32, None);
+        for clipped in output.expect("ran").shapes {
+            let rect = clipped.shape.visual_bounding_rect();
+            match &clipped.shape {
+                egui::Shape::Circle(circle) if circle.radius == 1.0 => handle.push(rect.center().y),
+                egui::Shape::Text(text) if text.galley.text() == "BTC-USD" => {
+                    name = Some(text.pos.y + text.galley.size().y / 2.0);
+                    name_end = text.pos.x + text.galley.size().x;
+                }
+                egui::Shape::Text(text) if text.galley.text().starts_with('+') => {
+                    change_start = Some(text.pos);
+                }
+                egui::Shape::Path(_) => glyphs.push(rect),
+                _ => {}
+            }
+        }
+        // The handle's two columns of three dots, centred on the middle pair.
+        let handle = handle.iter().sum::<f32>() / handle.len() as f32;
+        for (what, at) in [("handle", handle), ("name", name.expect("a name"))]
+            .into_iter()
+            .chain(glyphs.iter().map(|rect| ("button", rect.center().y)))
+        {
+            assert!(
+                (at - header_buttons::TITLE_LINE).abs() < 0.6,
+                "the {what} is at {at} at {width}"
+            );
+        }
+        // The star follows the title; only the cross is in the corner.
+        let star = glyphs
+            .iter()
+            .min_by(|a, b| a.left().total_cmp(&b.left()))
+            .expect("a star");
+        assert!(star.left() > name_end, "{star:?} over the name at {width}");
+        assert!(
+            star.right() < width - 40.0,
+            "{star:?} in the corner at {width}"
+        );
+        if rows == 1 {
+            let change = change_start.expect("the change on the title row");
+            assert!(star.right() < change.x, "{star:?} after the change");
         }
     }
 }

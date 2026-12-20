@@ -201,6 +201,12 @@ fn order_request(
 ) -> Result<PaperOrderRequest, CallToolResult> {
     use OrderTypeArg as T;
     let source = params.source.data_source();
+    // A limit order is accepted without a price, and would wait for one that never comes.
+    if !source.has_tradable_price() {
+        return Err(invalid(
+            "This market has no tradable price, so paper trading cannot trade it",
+        ));
+    }
     let item = market_item(source, &params.symbol).map_err(invalid)?;
     let quantity = positive("quantity", params.quantity)?;
     let limit = optional_price("limit_price", params.limit_price)?;

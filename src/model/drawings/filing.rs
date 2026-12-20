@@ -89,6 +89,17 @@ pub fn clean_name(name: &str) -> String {
         .to_owned()
 }
 
+impl Filing {
+    /// Moves the drawing into groups of its own, one new group per old one named in `renamed`:
+    /// a copy of grouped drawings makes new groups, not more members of the copied ones.
+    pub fn regroup(&mut self, renamed: &mut std::collections::HashMap<u64, u64>) {
+        for tag in &mut self.groups {
+            tag.id = *renamed.entry(tag.id).or_insert_with(new_group_id);
+            tag.rev = 0;
+        }
+    }
+}
+
 /// A new group's id. Random, so two computers making a group at once do not make one group.
 pub fn new_group_id() -> u64 {
     let mut bytes = [0; 8];

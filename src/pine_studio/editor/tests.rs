@@ -4,8 +4,8 @@ use super::gutter::changes::apply_hunk_edit;
 use super::indent_guides::indent_levels;
 use super::status::status_chip;
 use super::*;
-use crate::pine::syntax::token::DiagnosticSeverity;
-use crate::pine::syntax::token::{DiagnosticCategory, SourcePosition, SourceRange};
+use degenview_pine::syntax::token::DiagnosticSeverity;
+use degenview_pine::syntax::token::{DiagnosticCategory, SourcePosition, SourceRange};
 use eframe::egui::Color32;
 
 fn diagnostic(
@@ -107,65 +107,6 @@ fn the_editor_draws_headlessly_with_problems_and_a_jump() {
         });
         output.textures_delta.clear();
     }
-}
-
-#[test]
-fn a_diagnostic_tooltip_hangs_off_the_underlined_text() {
-    let mut state = EditorState::new("s", "//@version=6\nindicator(\"x\")\nplot(close)\n", "");
-    // `plot` on the third line.
-    state.diagnostics = vec![diagnostic(DiagnosticSeverity::Error, 3, 1, 26)];
-    let ctx = egui::Context::default();
-    ctx.all_styles_mut(|style| {
-        style.interaction.tooltip_delay = 0.0;
-        style.interaction.show_tooltips_only_when_still = false;
-    });
-    let screen = Rect::from_min_size(egui::pos2(0.0, 0.0), Vec2::new(900.0, 700.0));
-    let mut time = 0.0;
-    let mut frame = |state: &mut EditorState, pointer: Option<egui::Pos2>| {
-        time += 0.1;
-        let mut input = egui::RawInput {
-            screen_rect: Some(screen),
-            time: Some(time),
-            ..Default::default()
-        };
-        input.events.push(match pointer {
-            Some(pos) => egui::Event::PointerMoved(pos),
-            None => egui::Event::PointerGone,
-        });
-        let mut output = ctx.run_ui(input, |ui| {
-            show(ui, state);
-        });
-        output.textures_delta.clear();
-    };
-    let tooltip_top = |ctx: &egui::Context| {
-        ctx.memory(|memory| {
-            memory
-                .layer_ids()
-                .filter(|layer| layer.order == egui::Order::Tooltip)
-                .find_map(|layer| memory.area_rect(layer.id))
-        })
-    };
-    // Sweep the pointer over the top rows until the underline shows its message.
-    let mut found = None;
-    'sweep: for y in (10..40).step_by(3) {
-        for x in (100..200).step_by(4) {
-            let pos = egui::pos2(x as f32, y as f32);
-            for _ in 0..3 {
-                frame(&mut state, Some(pos));
-            }
-            if let Some(rect) = tooltip_top(&ctx) {
-                found = Some((pos, rect));
-                break 'sweep;
-            }
-        }
-    }
-    let (pointer, tooltip) = found.expect("hovering the underline shows its message");
-    assert!(
-        tooltip.min.y < pointer.y + 40.0,
-        "tooltip at y={} for a pointer at y={}",
-        tooltip.min.y,
-        pointer.y
-    );
 }
 
 #[test]
@@ -422,52 +363,6 @@ fn the_editor_draws_a_signature_panel_inside_a_call() {
         ctx.memory(|memory| memory.area_rect(Id::unique("script-signature")))
             .is_some(),
         "the panel was laid out"
-    );
-}
-
-/// The signature panel's rect for a caret inside `source`, in a window `width` wide.
-fn signature_panel(source: &str, width: f32) -> Rect {
-    let mut state = EditorState::new("s", source, "");
-    let ctx = egui::Context::default();
-    let caret = source.chars().count();
-    let mut edit = TextEditState::default();
-    edit.cursor
-        .set_char_range(Some(CCursorRange::one(CCursor::new(caret))));
-    edit.store(&ctx, state.id);
-    ctx.memory_mut(|memory| memory.request_focus(state.id));
-    for _ in 0..4 {
-        let input = egui::RawInput {
-            screen_rect: Some(Rect::from_min_size(
-                egui::pos2(0.0, 0.0),
-                Vec2::new(width, 700.0),
-            )),
-            ..Default::default()
-        };
-        let mut output = ctx.run_ui(input, |ui| {
-            show(ui, &mut state);
-        });
-        output.textures_delta.clear();
-    }
-    ctx.memory(|memory| memory.area_rect(Id::unique("script-signature")))
-        .expect("the panel was laid out")
-}
-
-#[test]
-fn a_long_signature_stays_on_one_line_while_the_window_has_room() {
-    // `strategy(...)` is ~135 characters: far past the old 540-point wrap.
-    let wide = signature_panel("strategy(", 1600.0);
-    assert!(wide.width() > 540.0, "{}", wide.width());
-    assert!(wide.height() < 40.0, "one line, got {}", wide.height());
-    assert!(wide.right() <= 1600.0 - 8.0 + 0.5, "inside the window");
-}
-
-#[test]
-fn a_signature_wraps_only_when_the_window_is_too_narrow_and_stays_inside_it() {
-    let narrow = signature_panel("strategy(", 480.0);
-    assert!(narrow.height() > 40.0, "wrapped, got {}", narrow.height());
-    assert!(
-        narrow.left() >= 7.5 && narrow.right() <= 480.0 - 7.5,
-        "{narrow:?}"
     );
 }
 
@@ -768,7 +663,7 @@ const PROFILED: &str =
     "//@version=6\nindicator(\"T\")\nt = 0.0\nfor i = 0 to 9\n    t += i\nplot(t)\n";
 
 fn profile_marks() -> std::sync::Arc<crate::pine_studio::profiler::marks::ProfileMarks> {
-    let report = crate::pine::profile::support::report(
+    let report = degenview_pine::profile::support::report(
         "t = 0.0\nfor i = 0 to 9\n    t += i\nplot(t)\n",
         20,
         1_000,

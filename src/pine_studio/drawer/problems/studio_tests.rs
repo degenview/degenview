@@ -5,11 +5,11 @@
 use std::time::{Duration, Instant};
 
 use super::combined;
-use crate::pine::syntax::token::DiagnosticSeverity;
 use crate::pine_studio::debug::studio_tests::Rig;
 use crate::pine_studio::editor::status::status_chip_with_runtime;
 use crate::pine_studio::editor::syntax;
 use crate::pine_studio::*;
+use degenview_pine::syntax::token::DiagnosticSeverity;
 
 /// An index past the end of an empty array: the compiler cannot know the size, and the run rejects
 /// the read on the last bar only: the shape of a failure that no compile error announces.
@@ -47,7 +47,7 @@ fn source(rig: &Rig) -> String {
     editor(rig).source.clone()
 }
 
-fn runtime(rig: &Rig) -> Vec<crate::pine::syntax::token::Diagnostic> {
+fn runtime(rig: &Rig) -> Vec<degenview_pine::syntax::token::Diagnostic> {
     rig.manager
         .runtime_problems(&source(rig), &editor(rig).diagnostics)
 }

@@ -10,8 +10,11 @@ use degenview_market_core::market::bucket::Calendar;
 use eframe::egui::{self, Align2, Color32, FontId, Painter, Pos2, Rect, Stroke, StrokeKind, Vec2};
 
 pub const HANDLE_RADIUS: f32 = 4.5;
-/// Pointer distance (px) within which a drawing counts as hovered.
-pub const HIT_TOLERANCE: f32 = 6.0;
+
+/// How far from a line the pointer still picks it, on top of half the line's width, and how far
+/// from a handle's middle it still takes the handle. Both are TradingView's for a mouse.
+pub const HIT_TOLERANCE: f32 = 3.0;
+pub const HANDLE_REACH: f32 = 8.0;
 
 /// Which part of a two-corner ruler the pointer is over.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,7 +77,7 @@ impl RulerReadout {
     pub fn new(start_price: f64, end_price: f64, bars: usize, span_secs: i64) -> Self {
         let price_delta = end_price - start_price;
         let percent = if start_price != 0.0 {
-            price_delta / start_price * 100.0
+            price_delta / start_price.abs() * 100.0
         } else {
             0.0
         };
@@ -436,7 +439,7 @@ pub fn draw_ruler(
 /// target so a new measurement can start inside an old one.
 pub fn hit_ruler(rect: Rect, pointer: Pos2) -> Option<RulerPart> {
     for corner in RulerCorner::ALL {
-        if corner.position(rect).distance(pointer) <= HIT_TOLERANCE + 2.0 {
+        if corner.position(rect).distance(pointer) <= HANDLE_REACH {
             return Some(RulerPart::Corner(corner));
         }
     }
@@ -468,6 +471,7 @@ mod tests {
         let written = PriceFormat {
             decimals: None,
             small: SmallPrices::Decimals,
+            in_units: false,
         };
         assert_eq!(tiny.price_text(written), "+0.00000278");
         let down = RulerReadout::new(67_432.19, 65_000.0, 3, 60);
@@ -475,6 +479,7 @@ mod tests {
         let pinned = PriceFormat {
             decimals: Some(2),
             small: SmallPrices::ZeroCount,
+            in_units: false,
         };
         assert_eq!(down.price_text(pinned), "-2,432.19");
     }

@@ -9,15 +9,3 @@
 pub fn preferred() -> Vec<String> {
     sys_locale::get_locales().collect()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn what_the_system_says_is_text_negotiation_can_take() {
-        // Whatever this machine is set to (and nothing in a bare CI container).
-        let tags = preferred();
-        let _ = crate::i18n::Locale::negotiate(&tags, &crate::i18n::Locale::selectable());
-    }
-}

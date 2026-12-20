@@ -30,14 +30,15 @@ use crate::host::pine::subscription::PineSubscriptionHost;
 use crate::host::portfolio::PortfolioHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
 use crate::host::settings::SettingsHost;
+use crate::host::settings::forms::SharedForms;
+use crate::host::setup::SetupAssistant;
 use crate::host::snapshot::SnapshotHost;
 use crate::host::tab::link::TabLinkHost;
 use crate::host::tab::title::TabTitleHost;
 use crate::host::tab::window::Placement;
-use crate::host::tradingview::offer::ImportOffer;
 use crate::host::update::UpdateHost;
 use crate::model::alert::AlertState;
-use crate::model::alert::pine::ChartKey;
+
 use crate::model::tab::saved_window::{self, SavedWindow};
 use crate::model::watchlist::WatchlistInstrument;
 use crate::native_bridge;
@@ -78,9 +79,10 @@ enum AppAction {
     OpenPine,
     /// Open the Pine Studio on the source of a Pine logs message.
     OpenPineSource(crate::model::pine::logs_view::SourceTarget),
-    /// The TradingView import was asked for from outside a chart tab (the offer at launch).
-    /// The offer to import from TradingView was taken.
-    AcceptImportOffer,
+    /// The Setup Assistant's "Choose What to Import": the import, started past its welcome.
+    ChooseTradingViewImport,
+    /// Open the Setup Assistant (Settings ▸ About), in the window the person last worked in.
+    OpenSetupAssistant,
     /// Open Settings on the Alpaca page.
     OpenAlpacaSettings,
     OpenSecSettings,
@@ -88,6 +90,8 @@ enum AppAction {
     OpenOandaSettings,
     /// Open Settings on the Tiingo page.
     OpenTiingoSettings,
+    /// Open Settings on the Bitpanda page.
+    OpenBitpandaSettings,
     OpenBrokerSettings,
     /// Open Settings on the AI Assistant page.
     OpenAiSettings,
@@ -129,18 +133,10 @@ enum AppAction {
         name: String,
         source: String,
     },
-    /// Create a Pine alert subscription on the focused chart (the Pine Studio's "Create Alert").
-    CreatePineAlert {
-        on: ChartKey,
-        instance_id: u64,
-        script_id: Option<String>,
-        script_name: String,
-        source: String,
-        inputs: std::collections::HashMap<String, crate::model::pine::instance::StoredInput>,
+    SavePineAlert(Box<crate::model::alert::pine::PineAlertSubscription>),
+    OpenPineAlertChart {
         symbol_key: String,
         timeframe: String,
-        note: String,
-        webhook_endpoint_ids: Vec<u64>,
     },
 }
 
@@ -169,6 +165,8 @@ pub struct DegenViewApp {
     financials: financials::FinancialsWindow,
     /// Corporate events for every window's stock charts; absent without a cache folder.
     fundamentals: Option<crate::host::fundamentals::FundamentalsHost>,
+    /// Economic releases for every window's charts.
+    calendar: crate::host::calendar::CalendarHost,
     /// The taker-flow feed every window's panel reads.
     taker_flow: crate::host::taker_flow::TakerFlowHost,
     /// The order-book feeds, one per market a panel is looking at.
@@ -181,10 +179,12 @@ pub struct DegenViewApp {
     /// Price and script alerts: the host, the runtime, FX rates, the Alerts window, the banner.
     alerts: AlertCoordinator,
     pine_host: Arc<Mutex<PineSubscriptionHost>>,
+    _pine_worker: crate::host::alert::pine_worker::PineWorker,
+    check_legacy_alerts: bool,
     /// Looks for a newer release on a schedule; the tab bar and Settings ▸ About draw it.
     updates: UpdateHost,
-    /// The one-time offer to import from TradingView.
-    import_offer: ImportOffer,
+    /// The Setup Assistant: asks about keys and accounts the first time, and when a step is new.
+    setup: SetupAssistant,
     /// Set by Settings' Restart: open the app again when it exits, so a choice that applies at
     /// startup takes effect. Cleared when the quit is called off.
     reopen_on_exit: bool,
@@ -195,12 +195,6 @@ pub struct DegenViewApp {
     notifier: Arc<dyn Notifier>,
     actions: Arc<Mutex<Vec<AppAction>>>,
     session: SessionState,
-    /// The root window is a hidden 1×1 surface; it is asked to hide once, because every viewport
-    /// command asks egui for another frame. Windows, macOS and X11 show it for eframe's first frame
-    /// and this hides it. Wayland cannot hide a window, so the root is built hidden and
-    /// `degenview-eframe` (eframe with a Wayland fix) never presents it there; it never maps, and its
-    /// passes never wait on frame callbacks.
-    root_hidden: bool,
     /// Present / backend prefs from Settings ▸ Graphics; applied to the surface each logic frame.
     graphics_prefs: crate::graphics::prefs::GraphicsPrefs,
 }
@@ -217,6 +211,7 @@ impl DegenViewApp {
             .and_then(|store| store.setting(crate::ui::theme::THEME_KEY))
             .unwrap_or_default();
         crate::ui::theme::install(&creation.egui_ctx, app_theme);
+        crate::ui::kit::window_text::install(&creation.egui_ctx);
         egui_extras::install_image_loaders(&creation.egui_ctx);
         crate::service::annotation::asset_host::install(
             &creation.egui_ctx,
@@ -231,6 +226,7 @@ impl DegenViewApp {
                 .unwrap_or(false),
         );
         crate::service::archive::launch();
+        background::adopt_script_favorites(&store);
         native_bridge::install(&creation.egui_ctx);
         if crate::ui::window::chrome::rounded_corners()
             && let Some(render_state) = creation.wgpu_render_state.as_ref()
@@ -297,8 +293,9 @@ impl DegenViewApp {
             .ok()
             .map(|store| crate::host::settings::graphics::load(&store))
             .unwrap_or_default();
-        let import_offer = ImportOffer::new(store.clone(), &creation.egui_ctx);
+        let forms = SharedForms::default();
         let settings_host = Arc::new(Mutex::new(SettingsHost::new(
+            forms.clone(),
             snapshots.clone(),
             editor_themes.clone(),
             tab_title_host.clone(),
@@ -352,10 +349,20 @@ impl DegenViewApp {
                 }),
             )
         };
+        let setup = SetupAssistant::new(store.clone(), forms, sync.clone(), &creation.egui_ctx);
         let actions = Arc::new(Mutex::new(Vec::new()));
         let notifier = macos_notifications::default_notifier();
-        let alerts =
-            AlertCoordinator::new(alert_host, Arc::clone(&notifier), Arc::clone(&fx_rates));
+        let alerts = AlertCoordinator::new(
+            alert_host,
+            Arc::clone(&notifier),
+            Arc::clone(&fx_rates),
+            !lock(&pine_host).subscriptions().is_empty(),
+        );
+        let pine_worker = crate::host::alert::pine_worker::PineWorker::start(
+            store.clone(),
+            notifier.clone(),
+            Some(pine_host.clone()),
+        );
 
         let (saved_tabs, saved_next_id) = {
             let store = lock(&store);
@@ -452,6 +459,9 @@ impl DegenViewApp {
             .unwrap_or_default();
         let fundamentals =
             crate::host::fundamentals::FundamentalsHost::start(&creation.egui_ctx, &sec_contact);
+        if let Some(fundamentals) = &fundamentals {
+            mcp.attach_fundamentals(fundamentals);
+        }
         Self {
             tabs,
             store,
@@ -468,6 +478,7 @@ impl DegenViewApp {
             snapshots,
             liquidations: crate::host::liquidation::LiquidationHost::default(),
             fundamentals,
+            calendar: Default::default(),
             financials: Default::default(),
             taker_flow: crate::host::taker_flow::TakerFlowHost::new(
                 crate::service::taker_flow::euro_rate(fx_rates),
@@ -477,15 +488,16 @@ impl DegenViewApp {
             mcp,
             alerts,
             pine_host,
+            _pine_worker: pine_worker,
+            check_legacy_alerts: true,
             updates,
-            import_offer,
+            setup,
             reopen_on_exit: false,
             sync,
             script_signature: 0,
             notifier,
             actions,
             session: SessionState::new(kept),
-            root_hidden: false,
             graphics_prefs,
         }
     }
@@ -507,6 +519,7 @@ impl eframe::App for DegenViewApp {
         crate::graphics::apply_surface(frame, self.graphics_prefs);
         self.sync_viewports(ctx);
         self.sync_settings_viewport(ctx);
+        self.sync_doji_viewport(ctx);
         self.sync_alerts_viewport(ctx);
         self.financials.sync_viewport(
             ctx,
@@ -518,12 +531,13 @@ impl eframe::App for DegenViewApp {
                     coordinator: self.quote_coordinator.clone(),
                 }),
         );
-        self.tick_alerts();
+        self.tick_alerts(ctx);
         // Runs once per frame (not in `ui`, which also fires for the root viewport).
-        self.tick_pine(ctx);
+        self.migrate_pine_alerts();
         self.tick_mcp(ctx);
+        crate::ingest::follow(&self.store);
         self.updates.tick(ctx);
-        if self.import_offer.poll() {
+        if self.setup.poll() {
             self.tabs.repaint_windows(ctx);
         }
         self.tick_sync(ctx);
@@ -550,7 +564,6 @@ impl eframe::App for DegenViewApp {
         if self.session.is_due() {
             self.save_session();
         }
-        self.alerts.show_banner(ctx, now_ms());
         ctx.request_repaint_after(Duration::from_millis(250));
     }
 
@@ -559,12 +572,9 @@ impl eframe::App for DegenViewApp {
         self.process_commands(&ctx);
         self.sync_viewports(&ctx);
         self.sync_settings_viewport(&ctx);
+        self.sync_doji_viewport(&ctx);
         self.sync_alerts_viewport(&ctx);
-        self.tick_alerts();
-        self.alerts.show_banner(&ctx, now_ms());
-        if !std::mem::replace(&mut self.root_hidden, true) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
-        }
+        self.tick_alerts(&ctx);
     }
 
     /// The app is going: start the new version if "Restart Now" was chosen for an update and the quit

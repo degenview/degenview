@@ -7,12 +7,17 @@ use super::credentials::Credentials;
 use super::diagnostics::Diagnostics;
 use super::http::Http;
 use super::ledger::RequestLedger;
+use super::legs::Legs;
+use super::series::SeriesLibrary;
+use super::socket::Socket;
 use crate::catalog::registry::Registry;
 use std::sync::Arc;
 
 #[derive(Clone)]
 pub struct MarketContext {
     pub http: Arc<dyn Http>,
+    /// Questions asked over a WebSocket, for a venue with no HTTP address.
+    pub socket: Arc<dyn Socket>,
     pub clock: Arc<dyn Clock>,
     pub credentials: Arc<dyn Credentials>,
     pub cache: Arc<dyn CacheStore>,
@@ -24,4 +29,8 @@ pub struct MarketContext {
     pub diagnostics: Arc<dyn Diagnostics>,
     /// The catalogs built from this context, which forget their lists when the cache is cleared.
     pub catalogs: Arc<Registry>,
+    /// Other venues' candles, for the formulas made of them.
+    pub legs: Arc<dyn Legs>,
+    /// The user's own series.
+    pub series: Arc<dyn SeriesLibrary>,
 }

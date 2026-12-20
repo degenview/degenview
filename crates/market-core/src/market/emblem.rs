@@ -2,6 +2,7 @@
 //! gas market, a stock index. No provider has a logo for one, so it is put together from marks:
 //! the flags of a pair's two currencies, a metal's symbol, an index's number beside its country.
 
+use super::crypto_cap::Art;
 use super::grammar::biquote::{self, CURRENCIES};
 use crate::DataSource;
 
@@ -31,11 +32,19 @@ impl Mark {
             Self::Country(code) => code.to_owned(),
             Self::Metal(_) | Self::Energy | Self::Index(_) => return None,
         };
-        // The set files the union's flag under its name; its `eu` is only a link to that.
-        Some(match country.as_str() {
-            "eu" => "european_union".to_owned(),
-            _ => country,
-        })
+        Some(country_flag(&country))
+    }
+}
+
+/// The name of a country's flag in the circle-flags set, by its two-letter code in lower case.
+pub fn country_flag(code: &str) -> String {
+    // The set files a union's flag under its name; its `eu` and `un` are only links to that,
+    // which the server hands out as text.
+    match code {
+        "eu" => "european_union".to_owned(),
+        // The calendar's "World" (the IEA's releases, say).
+        "ww" => "other/united_nations".to_owned(),
+        _ => code.to_owned(),
     }
 }
 
@@ -110,6 +119,22 @@ const INDICES: [(&str, &str, &str); 39] = [
 /// The emblem of the market `symbol` names on `source`; `None` for a market that has artwork of
 /// its own (a coin, a share) or none that can be put together (a grain, a bond).
 pub fn of(source: DataSource, symbol: &str) -> Option<Emblem> {
+    // A market cap is a mark; a dominance wears its coin's artwork, which is not put together.
+    if let Some(cap) = source.crypto_cap(symbol) {
+        return match cap.art {
+            Art::Mark(text) => Some(Emblem {
+                front: Mark::Index(text),
+                back: None,
+            }),
+            Art::Coin(_) => None,
+        };
+    }
+    if let Some(market) = source.synthetic(symbol) {
+        return Some(Emblem {
+            front: market.mark,
+            back: None,
+        });
+    }
     if source.is_index(symbol) {
         return index(&match source {
             DataSource::Yahoo => symbol.trim().to_ascii_uppercase(),
@@ -147,6 +172,14 @@ fn side(code: &str) -> Option<Mark> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The set has `eu.svg` and `un.svg` as links, served as the text of a path.
+    #[test]
+    fn a_union_takes_the_flag_the_set_files_under_its_name() {
+        assert_eq!(country_flag("eu"), "european_union");
+        assert_eq!(country_flag("ww"), "other/united_nations");
+        assert_eq!(country_flag("ch"), "ch");
+    }
     use crate::market::index::STOCK_INDICES;
     use DataSource::{Alpaca, Binance, Biquote, Oanda, Tiingo, Yahoo};
     use Mark::{Country, Currency, Energy, Index, Metal};
@@ -205,6 +238,15 @@ mod tests {
             of(Tiingo, "jpn225jpy"),
             emblem(Index("225"), Some(Country("jp")))
         );
+    }
+
+    #[test]
+    fn the_market_caps_are_marks_and_the_dominances_wear_their_coins() {
+        use crate::DataSource::CryptoCap;
+        assert_eq!(of(CryptoCap, "TOTAL3"), emblem(Index("T3"), None));
+        assert_eq!(of(CryptoCap, "total"), emblem(Index("T"), None));
+        assert_eq!(of(CryptoCap, "BTC.D"), None);
+        assert_eq!(of(CryptoCap, "ETH.D"), None);
     }
 
     #[test]

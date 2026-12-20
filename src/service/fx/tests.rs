@@ -6,7 +6,7 @@ use super::*;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicI64, Ordering};
 
-use PortfolioCurrency::{Btc, Eur, Gbp, Usd};
+use PortfolioCurrency::{Btc, Cad, Eur, Gbp, Usd};
 
 const T0: i64 = 1_709_649_000_000; // 2024-03-05 14:30 UTC
 const DAY: i64 = 1_709_596_800_000; // 2024-03-05 00:00 UTC
@@ -121,7 +121,7 @@ fn fixture(directory: Option<PathBuf>) -> Fixture {
 }
 
 fn current_body() -> String {
-    r#"[{"quote":"EUR","rate":0.5},{"quote":"GBP","rate":0.8},{"quote":"JPY","rate":150},{"quote":"CHF","rate":0.9}]"#.to_owned()
+    r#"[{"quote":"EUR","rate":0.5},{"quote":"GBP","rate":0.8},{"quote":"JPY","rate":150},{"quote":"CHF","rate":0.9},{"quote":"CAD","rate":1.25}]"#.to_owned()
 }
 
 fn history_body(rows: &[(&str, &str, f64)]) -> String {
@@ -534,6 +534,71 @@ fn caches_survive_a_restart() {
     assert!(historical.is_cached);
     assert!(again.transport.calls().is_empty());
     let _ = std::fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn every_fiat_currency_a_portfolio_reports_in_is_asked_for() {
+    let asked: Vec<&str> = frankfurter::QUOTES.split(',').collect();
+    for currency in crate::model::portfolio::format::PORTFOLIO_CURRENCIES {
+        assert!(
+            rate::is_btc_or_usd(currency) || asked.contains(&currency.code()),
+            "{}",
+            currency.code()
+        );
+    }
+}
+
+#[test]
+fn kept_rates_without_a_currency_are_asked_for_again() {
+    let f = fixture(None);
+    // What a version without the Canadian dollar kept, still young.
+    f.transport
+        .ok("quotes=EUR", r#"[{"quote":"EUR","rate":0.5}]"#);
+    f.service.conversion(Usd, Eur, None).unwrap();
+    f.transport.replies.lock().unwrap().clear();
+    f.transport.ok("quotes=EUR", &current_body());
+    assert_eq!(f.service.conversion(Usd, Cad, None).unwrap().rate, 1.25);
+    assert_eq!(f.transport.calls().len(), 2);
+}
+
+#[test]
+fn a_stored_day_without_a_currency_is_fetched_again_not_replaced_by_an_older_one() {
+    let f = fixture(None);
+    // The 5th stored without the Canadian dollar, the 1st (fetched since) with it.
+    {
+        let mut state = f.service.lock();
+        let days = &mut state.historical.rates_by_day;
+        days.insert(
+            "2024-03-01".to_owned(),
+            HashMap::from([("CAD".to_owned(), 1.2)]),
+        );
+        days.insert(
+            "2024-03-05".to_owned(),
+            HashMap::from([("EUR".to_owned(), 0.93)]),
+        );
+    }
+    f.transport
+        .ok("from=", &history_body(&[("2024-03-05", "CAD", 1.3)]));
+    let on_the_day = f.service.conversion(Usd, Cad, Some(DAY)).unwrap();
+    assert_eq!(on_the_day.rate, 1.3);
+    let batch = f.service.conversions(Usd, Cad, &[DAY]);
+    assert_eq!(batch[&DAY].as_ref().unwrap().rate, 1.3);
+    assert_eq!(f.transport.calls().len(), 1);
+}
+
+#[test]
+fn offline_an_older_day_still_answers_for_a_currency_the_newest_lacks() {
+    let f = fixture(None);
+    {
+        let mut state = f.service.lock();
+        let days = &mut state.historical.rates_by_day;
+        days.insert(
+            "2024-03-01".to_owned(),
+            HashMap::from([("CAD".to_owned(), 1.2)]),
+        );
+        days.insert("2024-03-05".to_owned(), HashMap::new());
+    }
+    assert_eq!(f.service.conversion(Usd, Cad, Some(DAY)).unwrap().rate, 1.2);
 }
 
 #[test]

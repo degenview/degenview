@@ -17,8 +17,8 @@ enum Area {
 impl ChartCard {
     /// Where the crosshair's column lies on this chart's plot: always the middle of a slot. The
     /// owner's is the slot under its pointer, as TradingView's, which jumps from bar to bar.
-    /// Any other chart's is on its own bar that holds the time of the bar under that pointer; a chart
-    /// without a time scale, or one that does not reach the instant on screen, has none.
+    /// Any other chart's is on its own bar that holds the time of the bar under that pointer; one
+    /// that does not reach the instant on screen has none.
     pub(super) fn crosshair_column(
         &self,
         crosshair: &CrosshairInfo,
@@ -32,14 +32,14 @@ impl ChartCard {
             let pointer = plot.left() + plot.width() * crosshair.x_fraction as f32;
             return Some(slots.middle_under(pointer, (plot.left(), plot.right())));
         }
-        if !self.takes_part_in_sync(market.1) {
-            return None;
-        }
-        let slot = self.sync_axis(market, bars).slot_of(crosshair.time?)?;
+        let slot = self.shared_slot(market, bars, crosshair.time?)?;
         let x = slots.centre(slot);
         plot.x_range().contains(x).then_some(x)
     }
 
+    /// The crosshair on this chart: the lines, their tags and the rings on the bar under them.
+    /// `column` is [`Self::crosshair_column`]'s answer; without one only the horizontal line is
+    /// drawn, as the price needs no time. Returns the bar under the column, among `candles`.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_crosshair(
         &self,
@@ -51,7 +51,7 @@ impl ChartCard {
         visible: VisibleBars,
         crosshair: &CrosshairInfo,
         chart_id: u64,
-        x: f32,
+        column: Option<f32>,
         scale: &PriceScale,
         candles: &[Kline],
         slot_width: f32,
@@ -84,26 +84,29 @@ impl ChartCard {
         });
         let vertical_in = |area: Area| !matches!(answering, Some((on, axes)) if on == area && axes.time().is_none());
 
-        // Vertical line — every chart draws it at the shared column, through the price chart and
+        // Vertical line — every chart with a column draws it there, through the price chart and
         // on through each script pane under it.
-        if caps.lines && vertical_in(Area::Plot) && main_visible && !crosshair.frozen {
-            canvas::vertical(painter, x, (plot.top(), plot.bottom()), line);
-        }
-        for (index, pane) in pane_rects.iter().enumerate() {
-            if caps.lines
-                && !crosshair.frozen
-                && vertical_in(Area::Pane(index))
-                && pane.height() > crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT
-            {
-                canvas::vertical(painter, x, (pane.top(), pane.bottom()), line);
+        if let Some(x) = column {
+            if caps.lines && vertical_in(Area::Plot) && main_visible && !crosshair.frozen {
+                canvas::vertical(painter, x, (plot.top(), plot.bottom()), line);
+            }
+            for (index, pane) in pane_rects.iter().enumerate() {
+                if caps.lines
+                    && !crosshair.frozen
+                    && vertical_in(Area::Pane(index))
+                    && pane.height() > crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT
+                {
+                    canvas::vertical(painter, x, (pane.top(), pane.bottom()), line);
+                }
             }
         }
 
-        // Horizontal line + value tag: only the chart the pointer is over, in the part of it the
-        // pointer is on, read on that part's scale.
+        // Horizontal line + value tag: a price is read on every chart's own scale, so charts of
+        // the same market share the level. A value in a script pane belongs to that pane, which
+        // only the chart the pointer is over has.
         let level = crosshair
             .level
-            .filter(|_| crosshair.owner_id == chart_id && !crosshair.frozen)
+            .filter(|_| !crosshair.frozen)
             .and_then(|level| match level {
                 HoverLevel::Price(price) => {
                     let y = scale.y(price);
@@ -112,7 +115,7 @@ impl ChartCard {
                         (Area::Plot, y, label)
                     })
                 }
-                HoverLevel::Pane { id, value } => {
+                HoverLevel::Pane { id, value } if crosshair.owner_id == chart_id => {
                     let index = pane_outputs.iter().position(|(pane, _)| *pane == id)?;
                     let pane = *pane_rects.get(index)?;
                     let scale = readable_pane_scale(
@@ -131,6 +134,7 @@ impl ChartCard {
                             (Area::Pane(index), y, label)
                         })
                 }
+                HoverLevel::Pane { .. } => None,
             })
             .filter(|(area, ..)| {
                 !matches!(answering, Some((on, axes)) if on == *area && axes.price().is_none())
@@ -144,6 +148,8 @@ impl ChartCard {
             }
         }
 
+        // Everything below stands on the column.
+        let x = column?;
         // An index among the bars shown, as `candles` are.
         let raw_index = slots.at(x).floor() as isize - start as isize;
         let bar = usize::try_from(raw_index)
@@ -209,7 +215,7 @@ impl ChartCard {
             plot,
             rect,
             x,
-            time_tag::text(time_ms, self.timeframe, grid),
+            time_tag::text(time_ms, self.timeframe, grid, moment_format::active()),
             Color32::from_gray(79),
             style,
         );
@@ -249,9 +255,15 @@ impl ChartCard {
     /// still change.
     fn bar_items(&self, info: &CrosshairBars, index: usize, candle: &Kline) -> (Pairs, Pairs) {
         let constructed = info.synthetic.and_then(|bars| bars.get(index));
-        readout_items(info, constructed, candle, self.price_format(), &|time| {
-            self.time_text(time, info.grid)
-        })
+        readout_items(
+            info,
+            constructed,
+            candle,
+            self.price_format(),
+            &|from, to| {
+                time_tag::span(from, to, self.timeframe, info.grid, moment_format::active())
+            },
+        )
     }
 
     /// What goes with the bar: its volume, and the market's price beside a constructed bar.
@@ -294,7 +306,7 @@ impl ChartCard {
             for output in pine
                 .candles
                 .iter()
-                .filter(|output| output.display & crate::pine::outputs::DISPLAY_PANE != 0)
+                .filter(|output| output.display & degenview_pine::outputs::DISPLAY_PANE != 0)
             {
                 let Some(bar) = crate::ui::pine::geometry::series_index(
                     output.bars.len(),
@@ -373,7 +385,7 @@ fn readout_items(
     constructed: Option<&SyntheticBar>,
     bar: &Kline,
     price_format: PriceFormat,
-    time_text: &dyn Fn(i64) -> String,
+    span: &dyn Fn(i64, i64) -> String,
 ) -> (Pairs, Pairs) {
     let ohlc = || {
         vec![
@@ -438,24 +450,30 @@ fn readout_items(
             items.push((if rising { "X" } else { "O" }.to_owned(), boxes.to_string()));
         }
     }
-    let mut made_from = Vec::new();
-    if let (Some(first), Some(last)) = (
-        info.source_candles.get(made.first_source),
-        info.source_candles.get(made.last_source),
-    ) {
-        let (first, last) = (time_text(first.open_time), time_text(last.open_time));
-        made_from.push((tr!("From candle").to_owned(), first[5..].to_owned()));
-        if made.last_source != made.first_source {
-            made_from.push((
-                tr_c!("readout label", "to").to_owned(),
-                last[5..].to_owned(),
-            ));
-        }
-    }
+    (items, made_from_items(info.source_candles, made, span))
+}
+
+/// Whether a constructed bar can still change, and the candles that made it, as one range. The
+/// state comes first: a narrow values line drops its last pairs.
+fn made_from_items(
+    source_candles: &[Kline],
+    made: &SyntheticBar,
+    span: &dyn Fn(i64, i64) -> String,
+) -> Pairs {
+    let mut items = Vec::new();
     if !made.confirmed {
-        made_from.push((tr!("Live").to_owned(), String::new()));
+        items.push((tr!("Live").to_owned(), String::new()));
     }
-    (items, made_from)
+    if let (Some(first), Some(last)) = (
+        source_candles.get(made.first_source),
+        source_candles.get(made.last_source),
+    ) {
+        items.push((
+            tr!("From candle").to_owned(),
+            span(first.open_time, last.open_time),
+        ));
+    }
+    items
 }
 
 pub(super) const READOUT_MARGIN: f32 = 8.0;
@@ -471,10 +489,8 @@ pub(super) fn paint_value_tag(
     style: &CanvasStyle,
 ) {
     let half = style.tag_half_height();
-    let tag = Rect::from_min_max(
-        Pos2::new(axis.0 + 3.0, y - half),
-        Pos2::new(axis.1 - 3.0, y + half),
-    );
+    let ends = (y - half, y + half);
+    let tag = price_text::axis_tag(painter, axis, ends, &[label], &style.price_font());
     painter.rect_filled(tag, 3.0, Color32::from_gray(79));
     price_text::paint(
         painter,
@@ -484,4 +500,47 @@ pub(super) fn paint_value_tag(
         style.price_font(),
         Color32::WHITE,
     );
+}
+
+#[cfg(test)]
+mod made_from_tests {
+    use super::*;
+
+    fn candle(open_time: i64) -> Kline {
+        Kline {
+            open_time,
+            close_time: open_time,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 1.0,
+        }
+    }
+
+    #[test]
+    fn the_source_candles_are_one_range_after_the_state() {
+        let candles = [candle(10), candle(20), candle(30)];
+        let made = SyntheticBar {
+            open_time: 10,
+            close_time: 30,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 1.0,
+            shape: BarShape::Ohlc,
+            confirmed: false,
+            first_source: 0,
+            last_source: 2,
+        };
+        let span = |from: i64, to: i64| format!("{from}-{to}");
+        assert_eq!(
+            made_from_items(&candles, &made, &span),
+            [
+                ("Live".to_owned(), String::new()),
+                ("From candle".to_owned(), "10-30".to_owned()),
+            ]
+        );
+    }
 }

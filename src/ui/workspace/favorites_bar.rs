@@ -1,11 +1,12 @@
 //! The floating bar of favorites over the chart area: a grip to move it by, then one button per
-//! starred drawing tool or cursor. A button does what the same tool's tile or menu row, or the
+//! starred drawing tool or cursor. A button dragged along the bar moves its favorite to another
+//! place. A button does what the same tool's tile or menu row, or the
 //! cursor's menu row, does (the caller routes `Select` through the tab's one tool and cursor
 //! choice), and lights while that tool is armed or that cursor is in force. A right-click on the
 //! bar offers to hide it.
 //!
 //! The bar is an area above the charts, so a press on it never reaches them, and below every popup
-//! and dialog; everywhere else the charts see the pointer as before. Dragging it keeps its
+//! and dialog; everywhere else the charts see the pointer as before. Dragging the grip keeps its
 //! position in egui's memory until the pointer is let go, and only then reports `Moved` for the
 //! caller to save.
 
@@ -28,6 +29,9 @@ const MARGIN_X: f32 = 5.0;
 const MARGIN_Y: f32 = 4.0;
 /// The frame's hairline, on every side.
 const STROKE: f32 = 1.0;
+/// How far past its row of buttons a dragged favorite may be let go and still be moved. Farther
+/// out, the drag is dropped.
+const DROP_REACH: f32 = BUTTON / 2.0;
 /// Room the chart area must have, beyond the bar, for the bar to be shown at all.
 const MIN_ROOM: f32 = 8.0;
 
@@ -56,6 +60,11 @@ pub enum FavoritesBarAction {
     /// The bar was moved and let go here.
     /// The bar was let go here: the prefs to save.
     Moved(BarPrefs),
+    /// A button was dragged along the bar: put `item` right before `before`, or last when `None`.
+    Reorder {
+        item: Favorite,
+        before: Option<Favorite>,
+    },
     /// Hide the bar (its stars stay).
     Hide,
 }
@@ -274,11 +283,27 @@ fn bar_body(
     }
     responses.push(grip);
 
+    // egui says which button is being dragged, so nothing about that drag is kept here.
+    let button_id = |item: Favorite| input.id.with(("favorite", item));
+    let reordering = ui
+        .ctx()
+        .dragged_id()
+        .is_some_and(|id| input.items.iter().any(|item| button_id(*item) == id));
+    let mut rects: Vec<Rect> = Vec::with_capacity(count);
+    // The button held in a drag, and whether it is let go in this frame.
+    let mut held: Option<(usize, bool)> = None;
+
     for (index, item) in input.items.iter().copied().enumerate() {
         let left = row.left() + GRIP + SPACING + index as f32 * (BUTTON + SPACING);
         let rect = Rect::from_min_size(pos2(left, row.top()), Vec2::splat(BUTTON));
-        let mut response = ui.interact(rect, input.id.with(("favorite", item)), Sense::click());
-        if !dragging {
+        rects.push(rect);
+        // A press that does not move is still a click.
+        let mut response = ui.interact(rect, button_id(item), Sense::click_and_drag());
+        let dropped = response.drag_stopped_by(PointerButton::Primary);
+        if dropped || response.dragged_by(PointerButton::Primary) {
+            held = Some((index, dropped));
+        }
+        if !dragging && !reordering {
             response = response
                 .on_hover_cursor(CursorIcon::PointingHand)
                 .on_hover_text(tooltip(item));
@@ -293,7 +318,7 @@ fn bar_body(
         if active {
             ui.painter()
                 .rect_filled(rect, 6.0, theme::selected_tint(true));
-        } else if response.hovered() && !dragging {
+        } else if response.hovered() && !dragging && !reordering {
             ui.painter()
                 .rect_filled(rect, 6.0, theme::selected_tint(false));
         }
@@ -315,6 +340,21 @@ fn bar_body(
             actions.push(FavoritesBarAction::Select(item));
         }
         responses.push(response);
+    }
+
+    if let Some((source, dropped)) = held {
+        ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+        let pointer = ui.input(|input| input.pointer.latest_pos());
+        if let Some(slot) = pointer.and_then(|at| drop_slot(&rects, row, source, at)) {
+            if dropped {
+                actions.push(FavoritesBarAction::Reorder {
+                    item: input.items[source],
+                    before: input.items.get(slot).copied(),
+                });
+            } else {
+                paint_insertion_line(ui, &rects, slot);
+            }
+        }
     }
 
     // A right-click lands on a button or the grip, whichever is under the pointer.
@@ -340,6 +380,33 @@ fn bar_body(
             data.remove::<Id>(slot);
         }
     });
+}
+
+/// The gap between the buttons that the one at `source` goes into when it is let go at `pointer`
+/// (`rects.len()` is past the last button). `None` when that leaves it where it is, or when the
+/// pointer is away from the bar.
+fn drop_slot(rects: &[Rect], row: Rect, source: usize, pointer: Pos2) -> Option<usize> {
+    if !row.expand(DROP_REACH).contains(pointer) {
+        return None;
+    }
+    let slot = rects
+        .iter()
+        .position(|rect| rect.center().x > pointer.x)
+        .unwrap_or(rects.len());
+    (slot != source && slot != source + 1).then_some(slot)
+}
+
+/// A line in the gap where the dragged button would go.
+fn paint_insertion_line(ui: &egui::Ui, rects: &[Rect], slot: usize) {
+    let (rect, x) = match (rects.get(slot), rects.last()) {
+        (Some(next), _) => (*next, next.left() - SPACING / 2.0),
+        (None, Some(last)) => (*last, last.right() + SPACING / 2.0),
+        (None, None) => return,
+    };
+    ui.painter().line_segment(
+        [pos2(x, rect.top()), pos2(x, rect.bottom())],
+        Stroke::new(2.0, theme::text_primary()),
+    );
 }
 
 /// Where the bar keeps the id of its open menu's popup, for `close_menu_on_escape`.
@@ -949,6 +1016,107 @@ mod tests {
             "a right-button drag asked for {actions:?}"
         );
         assert!((rig.bar_at() - at).length() < 0.5);
+    }
+
+    /// Presses the button at `index`, waits `held` frames, moves to `to` in `steps` frames and
+    /// lets go. Returns everything the bar asked for.
+    fn drag_button(index: usize, to: Pos2, held: usize, steps: usize) -> Vec<FavoritesBarAction> {
+        let prefs = BarPrefs::default();
+        let from = center(resolve(&prefs, AREA, WINDOW, TOOLS.len()), Some(index));
+        let input = input(prefs, Tool::Cursor);
+        let mut rig = Rig::new();
+        rig.settle(&input);
+        rig.frame(vec![egui::Event::PointerMoved(from)], &input);
+        let mut actions = rig.button(from, PointerButton::Primary, true, &input);
+        for _ in 0..held {
+            actions.extend(rig.frame(Vec::new(), &input));
+        }
+        for step in 1..=steps {
+            let at = from + (to - from) * (step as f32 / steps as f32);
+            actions.extend(rig.frame(vec![egui::Event::PointerMoved(at)], &input));
+        }
+        actions.extend(rig.button(to, PointerButton::Primary, false, &input));
+        actions
+    }
+
+    /// The middle of the button at `index` of the unmoved bar of `TOOLS`.
+    fn button_at(index: usize) -> Pos2 {
+        let at = resolve(&BarPrefs::default(), AREA, WINDOW, TOOLS.len());
+        center(at, Some(index))
+    }
+
+    #[test]
+    fn a_button_dragged_along_the_bar_asks_to_move_its_favorite() {
+        let past_the_end = button_at(2) + vec2(10.0, 0.0);
+        // A drag lasts as many frames as it lasts.
+        for steps in [1, 2, 20] {
+            assert_eq!(
+                drag_button(0, past_the_end, 0, steps),
+                [FavoritesBarAction::Reorder {
+                    item: TOOLS[0],
+                    before: None
+                }],
+                "{steps} steps"
+            );
+        }
+        assert_eq!(
+            drag_button(2, button_at(0) - vec2(4.0, 0.0), 0, 5),
+            [FavoritesBarAction::Reorder {
+                item: TOOLS[2],
+                before: Some(TOOLS[0])
+            }]
+        );
+    }
+
+    #[test]
+    fn a_button_held_still_before_it_is_dragged_still_moves() {
+        // Twelve frames of 0.1 s: longer than a press stays a click.
+        assert_eq!(
+            drag_button(0, button_at(2) + vec2(10.0, 0.0), 12, 5),
+            [FavoritesBarAction::Reorder {
+                item: TOOLS[0],
+                before: None
+            }]
+        );
+    }
+
+    #[test]
+    fn a_button_let_go_off_the_bar_or_on_its_own_place_moves_nothing() {
+        let off = [
+            button_at(2) + vec2(0.0, 300.0),
+            button_at(2) + vec2(200.0, 0.0),
+            button_at(2) - vec2(0.0, BUTTON / 2.0 + DROP_REACH + 2.0),
+        ];
+        for to in off {
+            assert!(drag_button(0, to, 0, 5).is_empty(), "{to:?}");
+        }
+        assert!(drag_button(1, button_at(1) + vec2(9.0, 0.0), 0, 5).is_empty());
+        assert!(drag_button(1, button_at(1) - vec2(9.0, 0.0), 12, 1).is_empty());
+    }
+
+    #[test]
+    fn escape_drops_a_button_drag() {
+        let prefs = BarPrefs::default();
+        let input = input(prefs, Tool::Cursor);
+        let to = button_at(2) + vec2(10.0, 0.0);
+        let mut rig = Rig::new();
+        rig.settle(&input);
+        rig.frame(vec![egui::Event::PointerMoved(button_at(0))], &input);
+        rig.button(button_at(0), PointerButton::Primary, true, &input);
+        rig.frame(vec![egui::Event::PointerMoved(to)], &input);
+        let mut actions = rig.frame(
+            vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            &input,
+        );
+        actions.extend(rig.frame(Vec::new(), &input));
+        actions.extend(rig.button(to, PointerButton::Primary, false, &input));
+        assert!(actions.is_empty(), "{actions:?}");
     }
 
     /// Hand-run: the bar in both themes, with one, two and many tools and the second armed.

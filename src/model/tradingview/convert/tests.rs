@@ -609,7 +609,10 @@ fn a_regression_a_measurement_a_profile_and_a_waves_degree_keep_their_settings()
             "inputs": {"rows": 50, "rowsLayout": "Ticks Per Row", "vaVolume": 60, "volume": "Delta"},
             "graphics": {
                 "hhists": {"histBarsVA": {"percentWidth": 45, "direction": "right_to_left"}},
-                "horizlines": {"pocLines": {"visible": false}},
+                "horizlines": {
+                    "pocLines": {"visible": false, "style": 1},
+                    "vahLines": {"visible": true, "style": 0},
+                },
             },
         }),
         &THREE,
@@ -622,6 +625,10 @@ fn a_regression_a_measurement_a_profile_and_a_waves_degree_keep_their_settings()
     );
     assert_eq!(options.volume, ProfileVolume::Delta);
     assert!(options.right && !options.poc);
+    assert_eq!(
+        (options.poc_dash, options.value_area_dash),
+        (LineDash::Dotted, LineDash::Solid)
+    );
 
     let six = [(0, 1.0), (1, 2.0), (2, 3.0), (3, 2.0), (4, 4.0), (5, 3.0)];
     for (stored, degree) in [

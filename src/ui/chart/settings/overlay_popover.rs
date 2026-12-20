@@ -97,7 +97,10 @@ impl OverlaySettingsPopover {
                         theme::text_primary(),
                     ));
                     ui.label(kit::text(
-                        overlay.instrument.source.display_name(),
+                        overlay
+                            .instrument
+                            .source
+                            .name_beside(&overlay.instrument.symbol),
                         kit::size::CAPTION + 1.0,
                         kit::REGULAR,
                         theme::text_tertiary(),

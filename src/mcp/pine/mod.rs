@@ -20,23 +20,23 @@ mod scripts;
 mod tests;
 
 pub use apply::{ScriptToApply, instance_inputs, script_to_apply};
-pub use edit::{MAX_EDIT_CHARS, is_revision, save_script, update_draft};
+pub use edit::{MAX_EDIT_CHARS, create_script, is_revision, save_script, update_draft};
 pub use inputs::{InputArgs, script_inputs};
 pub use scripts::{compile_script, diagnostic_info, get_script, list_scripts, script_status};
 
 use crate::mcp::bridge::McpError;
 use crate::mcp::confirm::{Confirm, Gate, Operation};
 use crate::mcp::tools::{
-    ADD_PINE_TO_CHART, REMOVE_PINE_INSTANCE, SAVE_PINE_SCRIPT, UPDATE_PINE_INSTANCE,
-    UPDATE_PINE_SCRIPT,
+    ADD_PINE_TO_CHART, CREATE_PINE_SCRIPT, REMOVE_PINE_INSTANCE, SAVE_PINE_SCRIPT,
+    UPDATE_PINE_INSTANCE, UPDATE_PINE_SCRIPT,
 };
 use crate::mcp::types::SourceVersion;
 use crate::model::pine::script::{LocalScript, ScriptDraft};
-use crate::pine::compiler;
-use crate::pine::compiler::program::CompiledProgram;
-use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
 use crate::store::scripts::ScriptStore;
 use crate::store::scripts::registry::LibraryRegistry;
+use degenview_pine::compiler;
+use degenview_pine::compiler::program::CompiledProgram;
+use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
 
 /// What the Pine tools hand the app thread, run in `host::mcp::pine`: what a chart's scripts
 /// computed (private to the chart, so only the app thread can read it), and changes to the
@@ -93,6 +93,56 @@ pub enum PineCommand {
         expected_revision: String,
         source: Option<String>,
     },
+    /// Adds a script to the library. `source: None` starts from the template of `kind`; with a
+    /// source the script is what its own declaration says it is.
+    CreateScript {
+        name: String,
+        kind: crate::model::pine::script::ScriptType,
+        source: Option<String>,
+    },
+}
+
+impl PineCommand {
+    /// See `McpCommand::shown_chart`.
+    pub fn shown_chart(&self) -> Option<(u64, u64)> {
+        match self {
+            Self::ListInstances {
+                workspace_id,
+                chart_id,
+            }
+            | Self::GetInstance {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::GetStyles {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::GetReport {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::AddInstance {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::UpdateInstance {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::RemoveInstance {
+                workspace_id,
+                chart_id,
+                ..
+            } => Some((*workspace_id, *chart_id)),
+            Self::ListAlerts | Self::EditScript { .. } | Self::CreateScript { .. } => None,
+        }
+    }
 }
 
 impl Confirm for PineCommand {
@@ -106,6 +156,8 @@ impl Confirm for PineCommand {
             Self::EditScript {
                 source: Some(_), ..
             } => Gate::AskRemote(UPDATE_PINE_SCRIPT),
+            // A new file beside the others: nothing is overwritten, and it can be deleted.
+            Self::CreateScript { .. } => Gate::AskRemote(CREATE_PINE_SCRIPT),
             // Changes, but easy to see and to undo in the app.
             Self::AddInstance { .. } => Gate::AskRemote(ADD_PINE_TO_CHART),
             Self::UpdateInstance { .. } => Gate::AskRemote(UPDATE_PINE_INSTANCE),
@@ -127,6 +179,7 @@ impl Confirm for PineCommand {
                 source: Some(_),
                 ..
             } => (Operation::WriteScriptDraft, script_id.clone()),
+            Self::CreateScript { name, .. } => (Operation::CreateScript, name.clone()),
             _ => return None,
         })
     }
@@ -172,10 +225,15 @@ fn real_draft(store: &mut ScriptStore, script: &LocalScript) -> Option<ScriptDra
 
 fn find_script(store: &mut ScriptStore, id: &str) -> Result<LocalScript, McpError> {
     // Scanning the library also publishes its libraries to the compiler's catalog.
-    store
-        .script(id)
-        .map_err(store_error)?
-        .ok_or_else(|| McpError::NotFound(format!("No script {id}")))
+    store.script(id).map_err(store_error)?.ok_or_else(|| {
+        // An agent that knows a script by its name often passes the name here. Names are not
+        // unique (a synced conflict copy keeps its name), so they are never accepted as ids:
+        // say what an id is and where it comes from.
+        McpError::NotFound(format!(
+            "No script has the script_id {id}. A script_id comes from degenview_list_pine_scripts \
+                 (it lists each script's script_id beside its name); a name is not an id."
+        ))
+    })
 }
 
 /// The chosen text of a script, never the other one in its place.

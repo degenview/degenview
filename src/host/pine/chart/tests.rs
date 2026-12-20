@@ -1,6 +1,7 @@
 use super::*;
 use crate::host::pine::security_cache::SeriesCache;
 use crate::service::work_queue::wait_until;
+use std::time::Duration;
 
 fn candle(open: f64, close: f64) -> Kline {
     Kline {
@@ -94,13 +95,13 @@ fn wait(runs: &mut ChartRuns, chart: &ChartFrame<'_>, instances: &[PineInstance]
 #[test]
 fn a_run_is_busy_only_once_it_is_slow() {
     let start = Instant::now();
-    assert!(!is_slow(None, start + PINE_BUSY_AFTER * 10));
+    assert!(!is_slow(None, start + SHOWN_AFTER * 10));
     assert!(!is_slow(Some(start), start));
     assert!(!is_slow(
         Some(start),
-        start + PINE_BUSY_AFTER - Duration::from_millis(1)
+        start + SHOWN_AFTER - Duration::from_millis(1)
     ));
-    assert!(is_slow(Some(start), start + PINE_BUSY_AFTER));
+    assert!(is_slow(Some(start), start + SHOWN_AFTER));
 }
 
 #[test]
@@ -544,10 +545,11 @@ fn a_restarted_run_keeps_the_series_until_it_has_run() {
         "OKX:ETH-USDT",
     );
 
-    // Another timeframe: a new run, which this script asks nothing for.
+    // Another timeframe: a new run, which this script asks nothing for. Started without bars
+    // to run over, since its worker releases the series as soon as it has run.
     let chart = frame_in(&bars, &symbol(), Timeframe::HOUR_1);
-    runs.update(&ctx, &chart, &instances);
-    assert_eq!(cache.live(), 1, "not released before the new run has asked");
+    runs.start(&ctx, &chart, &instances[0]);
+    assert_eq!(cache.live(), 1, "not released before the new run has run");
     wait_until("the replaced run's series was never released", || {
         runs.update(&ctx, &chart, &instances);
         cache.live() == 0

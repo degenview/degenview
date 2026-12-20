@@ -3,7 +3,7 @@
 
 use super::super::crosshair::paint_value_tag;
 use super::super::*;
-use crate::pine::inputs::points::PointValue;
+use degenview_pine::inputs::points::PointValue;
 
 /// Half the side of a line's square handle, and the radius of a point's round one.
 pub(super) const HANDLE: f32 = 4.5;

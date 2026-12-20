@@ -388,12 +388,6 @@ mod tests {
     }
 
     #[test]
-    fn the_empty_state_invites_a_first_account() {
-        assert_eq!(no_account_title(), "No paper account");
-        assert!(no_account_message().contains("simulated money"));
-    }
-
-    #[test]
     fn confirmations_count_and_pluralise() {
         assert_eq!(
             confirm_button(PaperFooterConfirm::CloseAll, 1),

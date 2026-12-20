@@ -18,6 +18,10 @@ pub(crate) enum HistoryStart {
     /// A page holds what lies in a window of its own, however many rows were asked, so a short
     /// one says nothing. Only a page of the full size that holds nothing older ends the history.
     EmptyPage,
+    /// Both: a page holds what lies in a window of time, as [`Self::EmptyPage`], and the exchange
+    /// keeps the newest of it only, as [`Self::Rolling`]. A market that shuts answers fewer rows
+    /// than asked wherever the window crosses its hours, and so does one with a hole.
+    RollingWindow,
 }
 
 /// How an exchange's history is paged.
@@ -86,7 +90,7 @@ impl Paging {
                 }
                 // A small request reads a small window: ask the same again at the full size
                 // before taking an empty one for the start.
-                HistoryStart::EmptyPage => {
+                HistoryStart::EmptyPage | HistoryStart::RollingWindow => {
                     if past_start || (oldest.is_none() && wanted >= self.page) {
                         break;
                     }

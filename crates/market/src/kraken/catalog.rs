@@ -115,6 +115,29 @@ mod tests {
         assert_eq!(looked_for("xbt"), Order::ranked("BTC"));
         assert_eq!(looked_for("btc"), looked_for("xbt"));
         assert_eq!(looked_for("xbtusd"), looked_for("btc/usd"));
+        assert_eq!(looked_for("snxxbt"), looked_for("snx/btc"));
+    }
+
+    #[test]
+    fn legacy_letters_inside_a_listed_name_are_not_rewritten() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/AssetPairs",
+            r#"{"error":[],"result":{
+                "AIXBTUSD":{"wsname":"AIXBT/USD","status":"online"},
+                "DAIXBT":{"wsname":"DAI/XBT","status":"online"},
+                "SNXXBT":{"wsname":"SNX/XBT","status":"online"},
+                "XXBTZUSD":{"wsname":"XBT/USD","status":"online"}}}"#,
+        );
+        let kraken = venue(&rig);
+        let found = |query| {
+            let hits = kraken.search_tickers(query).expect("hits").hits;
+            hits.into_iter().map(|hit| hit.symbol).collect::<Vec<_>>()
+        };
+        assert_eq!(found("aixbt"), ["AIXBT/USD"]);
+        assert_eq!(found("aixbt/usd"), ["AIXBT/USD"]);
+        assert_eq!(found("snx/btc"), ["SNX/BTC"]);
+        assert_eq!(found("xbt/usd"), ["BTC/USD"]);
     }
 
     #[test]

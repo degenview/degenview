@@ -1,5 +1,5 @@
-//! The preview chart: the market and timeframe the script is tried on, the candle fetch and
-//! refresh, the debounced apply and the stale-output handling. Ported from
+//! The preview chart: the market and timeframe the script is tried on, the candle fetch, refresh
+//! and older history, the debounced apply and the stale-output handling. Ported from
 //! `ScriptPreviewViewModel`, `ScriptPreviewPane` and `ScriptPreviewMarketPicker`.
 //!
 //! The preview never raises alerts: it only ever calls `ChartCard::set_pine_source`, which runs
@@ -7,38 +7,42 @@
 
 use super::inputs::InputsStore;
 use crate::model::pine::script::ScriptType;
-use crate::pine::compiler::program::{InputSchema, InputValue};
-use crate::pine::inputs::values::InputValues;
 use crate::service::work_queue::Pending;
 use crate::store::SharedStore;
 use crate::ui::ChartCard;
+use crate::ui::chart::symbol_picker::SymbolPicker;
 use degenview_market::error::ProviderError;
+use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe};
+use degenview_pine::compiler::program::{InputSchema, InputValue};
+use degenview_pine::inputs::values::InputValues;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 pub(super) mod chart;
 mod fetch;
+mod history;
 pub(super) mod market_picker;
 mod source;
 mod state;
 
-use market_picker::Picker;
+pub(super) use history::{BacktestRange, Coverage};
 
 const MARKET_KEY: &str = "scriptPreview.market";
-const RECENTS_KEY: &str = "scriptPreview.recents";
 const TIMEFRAME_KEY: &str = "scriptPreview.timeRange";
 const CANDLE_KEY: &str = "scriptPreview.candleCount";
 const YZOOM_KEY: &str = "scriptPreview.yZoom";
-const RECENTS_LIMIT: usize = 5;
+const RANGE_KEY: &str = "scriptPreview.range";
 /// Quiet time after the last keystroke before the chart takes the new source.
 const APPLY_DELAY: Duration = Duration::from_millis(350);
 const REFRESH_INTERVAL: Duration = Duration::from_secs(5);
 
+/// The newest candles asked for by each fetch, and the whole of the shortest range; what a longer
+/// range wants before them is paged in.
 const CANDLE_LIMIT: u32 = 500;
 
-/// A market the preview can chart: crypto and stock sources only.
+/// A market the preview can chart: any a script runs on ([`DataSource::takes_indicators`]).
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct PreviewMarket {
     /// The symbol as the chart takes it (a search result's `full_symbol`).
@@ -52,28 +56,6 @@ impl PreviewMarket {
             ticker: "BTCUSDT".to_owned(),
             source: DataSource::Binance,
         }
-    }
-
-    /// Exchanges, aggregators, DEX pairs and stocks; not prediction markets (no candles a
-    /// script runs on) or the CoinMarketCap indices.
-    pub fn is_supported(source: DataSource) -> bool {
-        matches!(
-            source,
-            DataSource::Binance
-                | DataSource::Coinbase
-                | DataSource::Okx
-                | DataSource::Kraken
-                | DataSource::Bybit
-                | DataSource::Bitget
-                | DataSource::Gate
-                | DataSource::Mexc
-                | DataSource::Bitvavo
-                | DataSource::Hyperliquid
-                | DataSource::CoinGecko
-                | DataSource::DexScreener
-                | DataSource::Alpaca
-                | DataSource::Yahoo
-        )
     }
 
     fn title(&self) -> String {
@@ -136,7 +118,6 @@ fn inputs_fingerprint(inputs: &HashMap<String, InputValue>) -> u64 {
 pub struct PreviewState {
     shared: Option<SharedStore>,
     market: PreviewMarket,
-    recents: Vec<PreviewMarket>,
     timeframe: Timeframe,
     candles: Vec<Kline>,
     /// `candles_fingerprint(&candles)`, made when the candles are replaced and not every frame.
@@ -145,9 +126,20 @@ pub struct PreviewState {
     error: Option<ProviderError>,
     inbox: Option<Pending<Result<Vec<Kline>, ProviderError>>>,
     last_fetch: Option<Instant>,
+    /// How often the user's series had been rewritten when the last fetch was asked, and when the
+    /// candles held were taken.
+    asked_restated: u64,
+    candles_restated: u64,
     /// What the candles on screen were fetched for.
     fetched_for: Option<(PreviewMarket, Timeframe)>,
+    range: BacktestRange,
+    older: OlderHistory,
+    backfill: Option<history::Backfill>,
     card: ChartCard,
+    /// The default chart template the card was last given, to restyle it when the choice or the
+    /// template changes (see `follow_default_look`).
+    followed_look:
+        Option<std::sync::Arc<crate::store::chart::template::default_look::DefaultTemplate>>,
     script_id: Option<String>,
     script_type: Option<ScriptType>,
     /// The editor text last seen, and when it last changed.
@@ -157,7 +149,7 @@ pub struct PreviewState {
     stale: bool,
     compile_failed: bool,
     drawn_this_frame: bool,
-    picker: Option<Picker>,
+    market_picker: SymbolPicker,
     saved_zoom: (usize, f64),
     script_title: Option<String>,
     pub(super) input_schema: InputSchema,
@@ -188,6 +180,7 @@ pub(super) struct Summary {
     pub price: Option<String>,
     pub timeframe: Timeframe,
     pub listing: Listing,
+    pub range: BacktestRange,
 }
 
 impl PreviewState {
@@ -204,6 +197,7 @@ impl PreviewState {
                 .map(|(price, change)| format!("{price}  {}", signed_percent(change))),
             timeframe: self.timeframe,
             listing: InstrumentId::new(self.market.source, self.market.ticker.as_str()).listing(),
+            range: self.range,
         }
     }
 }

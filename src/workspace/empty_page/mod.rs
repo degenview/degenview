@@ -147,6 +147,7 @@ impl ChartWorkspace {
                 EmptyStateAction::OpenSuggestion(source, symbol, display) => {
                     self.add_from_search(
                         &SearchResult {
+                            etf: false,
                             symbol: display,
                             full_symbol: symbol,
                             source,

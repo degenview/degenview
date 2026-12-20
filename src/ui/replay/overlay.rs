@@ -3,9 +3,8 @@
 
 use crate::i18n::tr;
 use crate::model::chart::viewport::zoom::Slots;
-use crate::ui::kit::time_text;
 use crate::ui::{replay::bar, theme};
-use eframe::egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Stroke, Vec2};
+use eframe::egui::{Color32, FontId, Painter, Pos2, Rect, Stroke, Vec2};
 
 /// What a click on a candle while selecting is for: it decides the marker's words and colour.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -48,14 +47,72 @@ pub(in crate::ui) fn candle_at(x: f32, slots: &Slots, start: usize, count: usize
     (index >= start && index < count).then_some(index)
 }
 
-/// Marker at `x`: a line, a "Start here" tag, and the hidden future dimmed.
+/// The words that go with a pick marker. They are painted once the chart's readouts are, so that
+/// they can stand under them.
+pub(in crate::ui) struct PickTag {
+    x: f32,
+    text: String,
+    fill: Color32,
+    ink: Color32,
+}
+
+/// Between a pick's tag and what is above it.
+const TAG_GAP: f32 = 6.0;
+
+impl PickTag {
+    pub(in crate::ui) fn new(x: f32, text: String, fill: Color32) -> Self {
+        Self {
+            x,
+            text,
+            fill,
+            ink: Color32::WHITE,
+        }
+    }
+
+    /// Paints the tag at the top of `free`, the part of the plot that nothing is written on.
+    /// Returns where it stands.
+    pub(in crate::ui) fn paint(self, painter: &Painter, free: Rect) -> Rect {
+        // Readouts that fill the plot leave it at the foot, over them.
+        self.paint_where(painter, free, |height| {
+            (free.top() + TAG_GAP + height / 2.0).min(free.bottom() - height / 2.0)
+        })
+    }
+
+    /// Paints the tag in `plot`, centred on the height `y`.
+    pub(in crate::ui) fn paint_at(self, painter: &Painter, plot: Rect, y: f32) -> Rect {
+        self.paint_where(painter, plot, |_| y)
+    }
+
+    /// Near either side of `bounds` the tag moves in so that the words stay whole.
+    fn paint_where(
+        self,
+        painter: &Painter,
+        bounds: Rect,
+        centre_y: impl FnOnce(f32) -> f32,
+    ) -> Rect {
+        let words = painter.layout_no_wrap(self.text, FontId::monospace(10.5), self.ink);
+        let size = words.size() + Vec2::new(16.0, 6.0);
+        let x = crate::ui::kit::fit::keep_within(
+            self.x,
+            bounds.left() + size.x / 2.0,
+            bounds.right() - size.x / 2.0,
+        );
+        let tag = Rect::from_center_size(Pos2::new(x, centre_y(size.y)), size);
+        painter.rect_filled(tag, 999.0, self.fill);
+        painter.galley(tag.center() - words.size() / 2.0, words, self.ink);
+        tag
+    }
+}
+
+/// Marker at `x`: a line and the hidden future dimmed. Returns its "Start here" tag, which reads
+/// `time`, to be painted over the chart's readouts.
 pub(in crate::ui) fn paint_selection(
     painter: &Painter,
     plot: Rect,
     x: f32,
-    open_time_ms: i64,
+    time: String,
     kind: PickKind,
-) {
+) -> PickTag {
     let (words, accent) = match kind {
         PickKind::Replay => (tr!("Start here"), theme::REPLAY),
         PickKind::StopAtBar => (tr!("Stop here"), theme::editor_debug_line()),
@@ -71,34 +128,15 @@ pub(in crate::ui) fn paint_selection(
         [Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())],
         Stroke::new(1.5, accent),
     );
-    let text = tr!(
-        "{words} · {time}",
-        words = words,
-        time = time_text::compact_text(open_time_ms)
-    );
-    let font = FontId::monospace(10.5);
-    let galley = painter.layout_no_wrap(text.clone(), font.clone(), Color32::WHITE);
-    let size = galley.size() + Vec2::new(16.0, 6.0);
-    let centre_x = crate::ui::kit::fit::keep_within(
+    let mut tag = PickTag::new(
         x,
-        plot.left() + size.x / 2.0,
-        plot.right() - size.x / 2.0,
+        tr!("{words} · {time}", words = words, time = time),
+        accent,
     );
-    let tag = Rect::from_center_size(Pos2::new(centre_x, plot.top() + 12.0), size);
-    painter.rect_filled(tag, 999.0, accent);
-    painter.text(
-        tag.center(),
-        Align2::CENTER_CENTER,
-        text,
-        font,
-        if kind == PickKind::StopAtBar && theme::is_light() {
-            Color32::WHITE
-        } else if kind == PickKind::StopAtBar {
-            Color32::BLACK
-        } else {
-            Color32::WHITE
-        },
-    );
+    if kind == PickKind::StopAtBar && !theme::is_light() {
+        tag.ink = Color32::BLACK;
+    }
+    tag
 }
 
 /// The card itself has the replay border and header badge; show a plot badge only when
@@ -112,6 +150,25 @@ pub(in crate::ui) fn paint_active(painter: &Painter, plot: Rect) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picks_tag_stands_under_what_is_written_on_the_plot() {
+        let ctx = eframe::egui::Context::default();
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            let plot = Rect::from_min_max(Pos2::ZERO, Pos2::new(400.0, 300.0));
+            let at = |x, top| {
+                let free = plot.with_min_y(top);
+                PickTag::new(x, "Start here".to_owned(), Color32::RED).paint(ui.painter(), free)
+            };
+            for readouts in [0.0, 40.0, 200.0] {
+                assert!((at(200.0, readouts).top() - readouts - TAG_GAP).abs() < 0.01);
+            }
+            assert!(plot.contains_rect(at(2.0, 40.0)));
+            assert!(plot.contains_rect(at(399.0, 40.0)));
+            assert!((at(200.0, 295.0).bottom() - plot.bottom()).abs() < 0.01);
+        });
+        output.textures_delta.clear();
+    }
 
     #[test]
     fn candle_under_the_pointer() {

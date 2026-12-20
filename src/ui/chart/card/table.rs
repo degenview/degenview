@@ -11,8 +11,8 @@ use crate::model::chart::kind::ChartType;
 use crate::model::chart::table::{Extra, TableFeed, ValueKind, align_right};
 use crate::model::pine::instance::VisualOrder;
 use crate::model::{IndicatorConfig, IndicatorSeries};
-use crate::pine::compiler::program::VisualOutput;
 use degenview_market_core::{DataSource, Kline};
+use degenview_pine::compiler::program::VisualOutput;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
@@ -112,12 +112,12 @@ impl ChartCard {
         }
         self.table_stamp = stamp;
         self.table_feed = Some(Arc::new(TableFeed {
-            bars_label: chart_type.label().to_owned(),
+            bars_label: crate::model::labels::chart_type(chart_type).to_owned(),
             ohlc: !line,
             volume: self.has_volume(source),
             seconds: self.shows_seconds(),
             timeframe: self.timeframe,
-            grid: source.market_grid(symbol),
+            grid: self.grid(symbol, source),
             bars: bars.to_vec(),
             extras,
         }));

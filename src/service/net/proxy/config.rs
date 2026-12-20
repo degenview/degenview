@@ -43,7 +43,7 @@ pub struct ProxyConfig {
     pub no_proxy: String,
 }
 
-/// Why a manual proxy cannot be used yet. The messages are shown as they are.
+/// Why a manual proxy cannot be used yet. The page words each for the user; these are for logs.
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ProxyError {
     #[error("Enter the proxy's host name or address.")]

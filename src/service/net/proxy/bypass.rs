@@ -56,6 +56,39 @@ fn local_v6(address: Ipv6Addr) -> bool {
         || address.to_ipv4_mapped().is_some_and(local_v4)
 }
 
+/// Whether the no-proxy entries of `proxy` name `host`.
+pub(super) fn listed(proxy: &ureq::Proxy, host: &str) -> bool {
+    format!("https://{}/", super::spec::bracketed(host))
+        .parse::<ureq::http::Uri>()
+        .is_ok_and(|uri| proxy.is_no_proxy(&uri))
+}
+
+/// A list of hosts, matched exactly as the no-proxy list is, for a decision with no proxy behind
+/// it (which names the system's DNS looks up).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Matcher(ureq::Proxy);
+
+impl Matcher {
+    /// `None` when the list names no host. A bare `*` is left out: it says every host skips the
+    /// proxy, not that every name is the system's to look up.
+    pub fn new(list: &[String]) -> Option<Self> {
+        let own: Vec<String> = list.iter().filter(|entry| *entry != "*").cloned().collect();
+        if own.is_empty() {
+            return None;
+        }
+        // Only the matching of this proxy is used, never its address.
+        let mut builder = ureq::Proxy::builder(ureq::ProxyProtocol::Http).host("localhost");
+        for entry in entries(&own) {
+            builder = builder.no_proxy(&entry);
+        }
+        builder.build().ok().map(Self)
+    }
+
+    pub fn matches(&self, host: &str) -> bool {
+        listed(&self.0, host)
+    }
+}
+
 /// Why an entry of the user's list cannot be used.
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum BypassError {

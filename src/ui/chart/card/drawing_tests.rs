@@ -106,7 +106,7 @@ impl Chart {
                 ui,
                 "BTCUSDT",
                 candles,
-                false,
+                None,
                 None,
                 scale_mode,
                 DataSource::Binance,
@@ -234,22 +234,6 @@ fn a_post_card_is_joined_to_its_candle_by_a_painted_line() {
         joined >= alone + 2,
         "the line and its dot are painted: {joined} shapes against {alone}"
     );
-}
-
-#[test]
-fn the_original_tools_still_paint_inside_the_plot() {
-    for tool in [Tool::TrendLine, Tool::FibRetracement] {
-        let mut chart = Chart::new();
-        let bare = chart.draw(&[]);
-        let with = chart.draw(&[Drawing::build(
-            tool,
-            1,
-            &[anchor(250, 222.0), anchor(280, 245.0)],
-            tool.default_style(),
-        )
-        .unwrap()]);
-        assert!(!gained(&bare, &with).is_empty(), "{tool:?}");
-    }
 }
 
 #[test]

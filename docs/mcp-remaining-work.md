@@ -17,7 +17,7 @@ next. Items below are not started unless they say otherwise.
 | 7 | Candles and drawings: read a chart's candles, list drawings, add/move/restyle/delete trend lines and rectangles | `charts.candles.read`, `drawings.read`, `drawings.write`, `drawings.delete` |
 | 8 | Markets and watchlists: search symbols, read quotes, list/read watchlists (with quotes), create, rename, add/remove markets, delete | `markets.read`, `watchlists.read`, `watchlists.write`, `watchlists.delete` |
 | 9 | Indicator values and removal: RSI, EMA, Bollinger and trend-flip series for a chart, and take a built-in indicator off | `charts.candles.read`, `charts.indicators.write` |
-| 10 | Chart control: set a workspace's timeframe, a chart's type, and remove a chart | `charts.view.write`, `charts.delete` |
+| 10 | Chart control: set a workspace's timeframe, a chart's symbol (the named or selected one) or type, and remove a chart | `charts.view.write`, `charts.delete` |
 | 11 | Paper trading, read-only: accounts and metrics, positions, working orders, fills, closed trades | `paper.read` |
 | 12 | Portfolio, read-only: portfolios, holdings valued at live prices (per currency), transactions | `portfolio.read` |
 | 13 | Candles of any market by symbol and timeframe, no chart needed | `markets.read` |
@@ -26,6 +26,7 @@ next. Items below are not started unless they say otherwise.
 | 16 | Paper trading writes: place (dry run, request id), modify, cancel, close positions; never on an account another Mac runs | `paper.orders.place`, `paper.orders.cancel`, `paper.positions.close` |
 | 17 | More drawing tools: rays, extended lines, arrows, Fibonacci retracement, horizontal / vertical lines, crosslines, text | `drawings.write` |
 | 18 | Chart snapshot: a PNG of a chart as the camera draws it, returned as an image | `charts.snapshot.read` |
+| 21 | Crypto Fear & Greed Index (CoinMarketCap): the reading, its classification, the readings a day, a week and a month earlier, and up to 365 days of daily history | `markets.read` |
 | 20 | Approval step: deletes, saving over a script and paper orders wait for the user in the app; `CONFIRMATION_REQUIRED` / `CONFIRMATION_DENIED`, repeat the same call | none (Settings only) |
 | 19 | Activity log: a row per tool call (who, what, how it ended, how long), listed and cleared in Settings, local to this Mac | none (Settings only) |
 
@@ -33,8 +34,8 @@ next. Items below are not started unless they say otherwise.
 
 Ranked by how soon someone would ask. Not started unless listed under "Done so far".
 
-- Chart control still missing: change a chart's symbol (remove and add instead), price scale mode,
-  scroll to a time, focus a chart, layouts. Timeframe, chart type and removal are done.
+- Chart control still missing: price scale mode, scroll to a time, focus a chart, layouts.
+  Timeframe, symbol, chart type and removal are done.
 - Indicators: hide and show one without removing it (`degenview_remove_indicator` and
   `degenview_get_indicator_values` are done); the chart's EMA period is changed through
   `degenview_add_indicator`.
@@ -138,9 +139,8 @@ Reading candles and drawing are done (phase 7, widened by the drawing-tools PR).
 
 ## 5. Script alert subscriptions and a log of what they fired
 
-- DegenView stores no history of fired script alerts (`pine_alert_event` keeps only a dedupe key), so
-  `degenview_list_pine_alerts` returns subscriptions only. Persisting fired events (script, time,
-  message, delivery state) is an app feature first; then expose it read-only.
+- `degenview_list_pine_alerts` includes the most recent 50 trigger summaries. Message bodies
+  and webhook destinations remain private.
 - Creating, pausing or deleting subscriptions over MCP has no tool yet; add them behind the
   confirmation step (item 3).
 
@@ -149,7 +149,7 @@ Reading candles and drawing are done (phase 7, widened by the drawing-tools PR).
 `host::pine::run_script_checked` can run a script headlessly; today reports come only from a chart's
 own run, and a chart that has not drawn the script has none.
 
-- Run on a worker with the existing limits plus: max bars, wall-clock deadline (already 10 s per run),
+- Run on a worker with the existing limits plus: max bars, wall-clock deadline (already 40 s per run),
   at most one or two concurrent runs, cancellation on server stop, bounded result size and trade
   paging (already in the report tool).
 - Must not touch paper trading, webhooks, alerts or saved scripts. Report the context (script hash,
@@ -227,7 +227,7 @@ cancellation on disconnect (see [architecture/mcp.md](architecture/mcp.md)). Lef
   Studio opens.
 - Creating a price alert goes through the sheet's Save path, which may prompt for notification
   permission.
-- Alerts, script alerts and strategies run only while DegenView does.
+- Price and Pine alerts can also run in the macOS login item. Strategies on charts require the app.
 - A debug build is far too slow to use (about 5x the CPU of release); use `--release` for manual checks.
 
 ## 12. Cleanup

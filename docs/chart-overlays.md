@@ -48,6 +48,14 @@ daily bar and a crypto 00:00 UTC day on the same date, and keeps a weekday-only 
 neighbour's weekend. A bar with no candle has no value: the line breaks, nothing is carried forward,
 the crosshair reads "—". Only the bars in view are aligned, so the cost follows the screen.
 
+The exception is a custom series of figures, ticks, trades or quotes
+(`DataSource::holds_last_value`): there a value stands until the next one, so the line is carried
+across bars without one (`align_standing`). Custom candle series break like any market.
+
+Zero and negative values are values where the source says so (a formula, a series of your own);
+elsewhere they are bad prices and left out. A chart-scale line still needs a positive first value to be
+rebased, and a logarithmic axis leaves what is at or below zero off the chart.
+
 **Scales.** Per overlay:
 
 * *Chart's scale* (default, TradingView's "Same % scale"): the overlay is rebased so its first value in
@@ -66,7 +74,14 @@ the crosshair reads "—". Only the bars in view are aligned, so the cost follow
 An overlay with no usable value in view, or a chart with no reference price, is not drawn (card:
 "No data in view").
 
-**Drawing.** Under the main series, over the grid and the Pine visuals behind the chart, clipped to the
+**Own pane.** "Move to its own pane" in a card row's menu replaces the overlay with the bundled
+"Symbol in a Pane" indicator (`builtin:symbol-pane`), with the market filled into its symbol input, as
+one undo step. The pane is an ordinary script pane: its own axis, resizing, collapsing, replay. It
+reads through `request.security` at the chart's timeframe, so a series with coarser candles than the
+chart needs its timeframe chosen in the indicator's settings. The overlay's colour does not follow.
+
+**Drawing.** Under the main series (hovered, over it:
+[draw order](chart-canvas.md#the-price-charts-sources)), over the grid and the indicators behind the chart, clipped to the
 plot, one line per run of bars (lines break at gaps); a single isolated bar is a dot. Order is the list's
 order. Last value: a tag on the axis for a chart-scale line (it reads as the axis does), a pill in the
 plot's right edge for an own-scale line; neighbours are pushed apart. The price range grows to fit
@@ -95,7 +110,7 @@ not fit are counted ("+N more").
 
 The card takes the pointer, so a press on it does not pan the chart, and the plot under it sees no
 hover. While the pointer is on the card the chart keeps a *frozen* crosshair (`CrosshairInfo::frozen`,
-set by `freeze` in `workspace/grid.rs` from `ChartPointer::on_overlay_card`): the values line, the rings and
+set by `freeze` in `workspace/grid/mod.rs` from `ChartPointer::on_overlay_card`): the values line, the rings and
 the card stay on the bar the pointer left, and the lines and the price and time tags go. The card also
 remembers, per chart, the bar and the place it was last drawn at (`Memo` in `overlay_card.rs`, in egui
 temp memory), which keeps it up while a market's settings popover is open with the pointer elsewhere.

@@ -2,7 +2,7 @@
 //! deadlines, heartbeat checks and reconnect pacing. What a venue's socket is (where it connects,
 //! what it subscribes to, how it is probed) is the venue's [`Session`]; this runs it.
 
-use super::proxy;
+use super::{current, proxy};
 use degenview_market::venue::socket::{Frame, Keepalive, Session};
 use degenview_market_core::lock::lock;
 use std::io;
@@ -19,13 +19,23 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 const PING_AFTER: Duration = Duration::from_secs(15);
 const PONG_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// How often a connected feed asks whether the proxy changed under it.
+/// How often a connected feed asks whether its network route changed under it.
 const ROUTE_CHECK: Duration = Duration::from_secs(1);
 
-/// The proxy generation a connection was made under, to hand to [`Health::new`]: the feed then
-/// reconnects when the setting changes instead of keeping the old route.
+/// The generation of the network settings a connection was made under, to hand to
+/// [`Health::new`]: the feed then reconnects when the proxy or the lookup of names changes instead
+/// of keeping the old route.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Route(u64);
+
+impl Route {
+    /// Whether a connection made now would take this route: not after the proxy or the lookup of
+    /// names changed.
+    pub fn is_current(self) -> bool {
+        current::refresh_if_stale();
+        Route(current::generation()) == self
+    }
+}
 
 /// Bound TCP connect and TLS/WebSocket handshakes before entering the read loop. The connection
 /// goes through the proxy in force, unless it skips `host` (see `net::proxy`).
@@ -34,14 +44,21 @@ pub fn connect(
     host: &str,
     port: u16,
 ) -> Result<(WebSocket<MaybeTlsStream<TcpStream>>, Route), String> {
-    // Refreshed and read first: a change while dialling then counts as a change after.
-    proxy::refresh_if_stale();
-    let route = Route(proxy::generation());
-    let stream = proxy::dial(host, port, CONNECT_TIMEOUT).map_err(|error| error.to_string())?;
+    let (stream, route) = dial(host, port)?;
     let (mut socket, _) =
         tungstenite::client_tls(url, stream).map_err(|error| error.to_string())?;
     configure(&mut socket).map_err(|error| error.to_string())?;
     Ok((socket, route))
+}
+
+/// A connection to `host`, and the route it was made by, for a caller that does the handshake
+/// itself.
+pub fn dial(host: &str, port: u16) -> Result<(TcpStream, Route), String> {
+    // Refreshed and read first: a change while dialling then counts as a change after.
+    current::refresh_if_stale();
+    let route = Route(current::generation());
+    let stream = proxy::dial(host, port, CONNECT_TIMEOUT).map_err(|error| error.to_string())?;
+    Ok((stream, route))
 }
 
 pub fn configure(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) -> io::Result<()> {
@@ -49,7 +66,7 @@ pub fn configure(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) -> io::Resul
     tcp(socket)?.set_write_timeout(Some(READ_TIMEOUT))
 }
 
-fn set_read_timeout(
+pub fn set_read_timeout(
     socket: &mut WebSocket<MaybeTlsStream<TcpStream>>,
     timeout: Duration,
 ) -> io::Result<()> {
@@ -73,6 +90,8 @@ pub struct Health {
     last_message: Instant,
     last_data: Instant,
     ping_sent: Option<Instant>,
+    /// When [`Keepalive::Beat`]'s message last went out.
+    beat_sent: Instant,
     max_data_silence: Duration,
     keepalive: Keepalive,
 }
@@ -86,6 +105,7 @@ impl Health {
             last_message: now,
             last_data: now,
             ping_sent: None,
+            beat_sent: now,
             max_data_silence,
             keepalive,
         }
@@ -101,8 +121,14 @@ impl Health {
         if self.route_changed() {
             return Err(tungstenite::Error::Io(io::Error::new(
                 io::ErrorKind::ConnectionAborted,
-                "the proxy setting changed",
+                "the network settings changed",
             )));
+        }
+        if let Keepalive::Beat { ping, every, .. } = self.keepalive
+            && self.beat_sent.elapsed() >= every
+        {
+            socket.send(Message::Text(ping.into()))?;
+            self.beat_sent = Instant::now();
         }
         match socket.read() {
             Ok(Message::Pong(_)) => {
@@ -110,7 +136,7 @@ impl Health {
                 self.ping_sent = None;
                 Ok(None)
             }
-            Ok(Message::Text(text)) if matches!(self.keepalive, Keepalive::Text { pong, .. } if text.as_str().starts_with(pong)) =>
+            Ok(Message::Text(text)) if matches!(self.keepalive, Keepalive::Text { pong, .. } | Keepalive::Beat { pong, .. } if text.as_str().starts_with(pong)) =>
             {
                 self.last_message = Instant::now();
                 self.ping_sent = None;
@@ -143,8 +169,8 @@ impl Health {
             return false;
         }
         self.route_checked = Instant::now();
-        proxy::refresh_if_stale();
-        Route(proxy::generation()) != self.route
+        current::refresh_if_stale();
+        Route(current::generation()) != self.route
     }
 
     #[allow(clippy::result_large_err)]
@@ -165,7 +191,7 @@ impl Health {
         }
         if self.ping_sent.is_none() && now.duration_since(self.last_message) >= PING_AFTER {
             socket.send(match self.keepalive {
-                Keepalive::Frame => Message::Ping(Vec::new().into()),
+                Keepalive::Frame | Keepalive::Beat { .. } => Message::Ping(Vec::new().into()),
                 Keepalive::Text { ping, .. } => Message::Text(ping.into()),
             })?;
             self.ping_sent = Some(now);
@@ -207,12 +233,11 @@ impl Backoff {
 }
 
 /// Connects, subscribes and reads until `shutdown`, reconnecting with backoff whenever the
-/// socket fails. Every text message goes to `on_text`; it answers whether to keep reading
-/// (`false` when nobody is listening any more).
+/// socket fails. Every message that is text ([`Frame::text`]) goes to `on_text`; it answers
+/// whether to keep reading (`false` when nobody is listening any more).
 pub fn run(session: &Session, shutdown: &AtomicBool, mut on_text: impl FnMut(&str) -> bool) {
-    run_frames(session, shutdown, |frame| match frame {
-        Frame::Text(text) => on_text(text),
-        Frame::Binary(_) => true,
+    run_frames(session, shutdown, |frame| {
+        frame.text().is_none_or(&mut on_text)
     });
 }
 
@@ -239,22 +264,17 @@ pub fn run_linked(
 
 /// Like [`run`], for a socket whose subscriptions change while it is open: what `changes` is
 /// handed goes out on the connection there is, and a reconnect asks for the latest set.
+/// `on_link` hears the socket come up and go down, as for [`run_linked`].
 pub fn run_changing(
     session: &Session,
     changes: &Changes,
     shutdown: &AtomicBool,
+    on_link: impl FnMut(bool),
     mut on_text: impl FnMut(&str) -> bool,
 ) {
-    run_session(
-        session,
-        Some(changes),
-        shutdown,
-        |_| {},
-        |frame| match frame {
-            Frame::Text(text) => on_text(text),
-            Frame::Binary(_) => true,
-        },
-    );
+    run_session(session, Some(changes), shutdown, on_link, |frame| {
+        frame.text().is_none_or(&mut on_text)
+    });
 }
 
 /// The subscriptions of an open socket, changed by its owner and sent by its thread.
@@ -276,6 +296,12 @@ impl Changes {
         let mut wanted = lock(&self.0);
         wanted.subscribe = Some(subscribe);
         wanted.unsent.extend(messages);
+    }
+
+    /// Sends `messages` on the open connection without changing what a new one asks for: a
+    /// subscription the venue has not acknowledged, asked for again.
+    pub fn send(&self, messages: Vec<String>) {
+        lock(&self.0).unsent.extend(messages);
     }
 
     /// What a new connection sends. It covers every change so far.
@@ -309,6 +335,11 @@ fn run_session(
     let mut backoff = Backoff::new();
     while !shutdown.load(Ordering::Acquire) {
         if let Ok((mut socket, route)) = connect(&session.url, &session.host, session.port) {
+            // Told to stop while the handshake was under way: signing in now would hold a venue's
+            // one connection against whoever replaces this socket.
+            if shutdown.load(Ordering::Acquire) {
+                return;
+            }
             let subscribed = match changes {
                 Some(changes) => {
                     // A quiet socket must still send a change soon.
@@ -341,7 +372,9 @@ fn run_session(
                     }
                 }
                 on_link(false);
-                if !listening {
+                // Stopped, or given up for a new one: the venue hears of it either way.
+                close(&mut socket);
+                if !listening || shutdown.load(Ordering::Acquire) {
                     return;
                 }
             }
@@ -350,6 +383,30 @@ fn run_session(
             return;
         }
         backoff.wait(shutdown);
+    }
+}
+
+/// How long a connection being left waits for the server to close its side.
+const CLOSE_WAIT: Duration = Duration::from_secs(3);
+
+/// Says goodbye and waits for the server's answer. A venue that allows one connection counts
+/// this one until it has heard of the close, and refuses the next one dialled before that:
+/// a replacement's, or this feed's own reconnect.
+fn close(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) {
+    if set_read_timeout(socket, CHANGE_POLL).is_err() || socket.close(None).is_err() {
+        return;
+    }
+    let deadline = Instant::now() + CLOSE_WAIT;
+    while Instant::now() < deadline {
+        match socket.read() {
+            Ok(_) => {}
+            Err(tungstenite::Error::Io(error))
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
+                ) => {}
+            Err(_) => return,
+        }
     }
 }
 
@@ -442,13 +499,155 @@ mod tests {
             keepalive: Keepalive::Frame,
         };
         let changes = Changes::default();
-        run_changing(&session, &changes, &AtomicBool::new(false), |text| {
-            if text == "up" {
-                changes.change(vec!["latest".to_owned()], vec!["join".to_owned()]);
-            }
-            text != "again"
-        });
+        run_changing(
+            &session,
+            &changes,
+            &AtomicBool::new(false),
+            |_| {},
+            |text| {
+                if text == "up" {
+                    changes.change(vec!["latest".to_owned()], vec!["join".to_owned()]);
+                }
+                text != "again"
+            },
+        );
         assert_eq!(server.join().unwrap(), ["first", "join", "latest"]);
+    }
+
+    #[test]
+    fn a_connection_given_up_on_says_goodbye_before_the_next_one() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        // Silent on the first connection, so the client gives it up and dials again.
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut first = tungstenite::accept(stream).unwrap();
+            let _subscribe = first.read().unwrap();
+            let goodbye = matches!(first.read(), Ok(Message::Close(_)));
+            drop(first);
+            let (stream, _) = listener.accept().unwrap();
+            let mut second = tungstenite::accept(stream).unwrap();
+            let _subscribe = second.read().unwrap();
+            second.send(Message::Text("again".into())).unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+            goodbye
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: vec!["subscribe".to_owned()],
+            max_data_silence: Duration::from_millis(100),
+            keepalive: Keepalive::Frame,
+        };
+        run_changing(
+            &session,
+            &Changes::default(),
+            &AtomicBool::new(false),
+            |_| {},
+            |_| false,
+        );
+        assert!(server.join().unwrap(), "it was dropped without a close");
+    }
+
+    #[test]
+    fn a_server_that_keeps_streaming_does_not_hold_a_closing_socket() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        // Never reads, so never hears the close, and streams until the client has gone.
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut socket = tungstenite::accept(stream).unwrap();
+            let started = Instant::now();
+            while started.elapsed() < CLOSE_WAIT * 6
+                && socket.send(Message::Text("tick".into())).is_ok()
+            {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: Vec::new(),
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Frame,
+        };
+        let started = Instant::now();
+        run(&session, &AtomicBool::new(false), |_| false);
+        assert!(
+            started.elapsed() < CLOSE_WAIT * 3,
+            "{:?}",
+            started.elapsed()
+        );
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn a_socket_told_to_stop_during_its_handshake_never_signs_in() {
+        use std::sync::Arc;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        // The server completes the handshake late, and then waits for a first message.
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            std::thread::sleep(Duration::from_millis(600));
+            let mut socket = tungstenite::accept(stream).unwrap();
+            let _ = socket
+                .get_mut()
+                .set_read_timeout(Some(Duration::from_millis(900)));
+            matches!(socket.read(), Ok(Message::Text(_)))
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: vec!["auth".to_owned()],
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Frame,
+        };
+        let shutdown = Arc::new(AtomicBool::new(false));
+        let worker = {
+            let shutdown = Arc::clone(&shutdown);
+            std::thread::spawn(move || run(&session, &shutdown, |_| true))
+        };
+        std::thread::sleep(Duration::from_millis(150));
+        shutdown.store(true, Ordering::Release);
+        worker.join().unwrap();
+        assert!(!server.join().unwrap(), "it signed in after it was stopped");
+    }
+
+    #[test]
+    fn a_text_feed_reads_text_sent_in_binary_frames() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut socket = tungstenite::accept(stream).unwrap();
+            // Not text: passed over without ending the feed.
+            socket
+                .send(Message::Binary(vec![0xff, 0xfe].into()))
+                .unwrap();
+            socket
+                .send(Message::Binary(b"tick".to_vec().into()))
+                .unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: Vec::new(),
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Frame,
+        };
+        let mut seen = Vec::new();
+        run(&session, &AtomicBool::new(false), |text| {
+            seen.push(text.to_owned());
+            false
+        });
+        server.join().unwrap();
+        assert_eq!(seen, ["tick"]);
     }
 
     #[test]
@@ -506,8 +705,9 @@ mod tests {
         assert_eq!(seen, [vec![1, 2, 3]]);
         server.join().unwrap();
 
-        // `run` hands over text only: the binary message ends nothing and reaches no callback.
-        let (port, server) = serve_binary(&[9]);
+        // `run` hands over text only: a binary message that is not UTF-8 ends nothing and reaches
+        // no callback.
+        let (port, server) = serve_binary(&[0xff]);
         let session = Session {
             url: format!("ws://127.0.0.1:{port}"),
             host: "127.0.0.1".to_owned(),
@@ -582,6 +782,52 @@ mod tests {
         server.join().unwrap();
     }
 
+    #[test]
+    fn a_beat_goes_out_on_a_busy_socket_and_its_answer_is_not_data() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            stream.set_nonblocking(false).unwrap();
+            let mut socket = tungstenite::accept(stream).unwrap();
+            let _subscribe = socket.read().unwrap();
+            socket
+                .get_mut()
+                .set_read_timeout(Some(Duration::from_millis(5)))
+                .unwrap();
+            // Never quiet, until the beat is heard.
+            for _ in 0..400 {
+                socket.send(Message::Text("tick".into())).unwrap();
+                if let Ok(Message::Text(text)) = socket.read() {
+                    assert_eq!(text.as_str(), "beat");
+                    socket.send(Message::Text("beaten".into())).unwrap();
+                    socket.send(Message::Text("last".into())).unwrap();
+                    return true;
+                }
+            }
+            false
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: vec!["subscribe".to_owned()],
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Beat {
+                ping: "beat",
+                pong: "beaten",
+                every: Duration::from_millis(50),
+            },
+        };
+        let mut seen = Vec::new();
+        run(&session, &AtomicBool::new(false), |text| {
+            seen.push(text.to_owned());
+            text != "last"
+        });
+        assert!(server.join().unwrap(), "no beat was sent");
+        assert!(!seen.iter().any(|text| text == "beaten"), "{seen:?}");
+    }
+
     /// A feed that was connected under one proxy setting reconnects when it changes, instead of
     /// keeping the route it was dialled with.
     #[test]
@@ -594,13 +840,13 @@ mod tests {
         let mut health = Health::new(
             Duration::from_secs(60),
             Keepalive::Frame,
-            Route(proxy::generation()),
+            Route(current::generation()),
         );
         let due = |health: &mut Health| health.route_checked -= ROUTE_CHECK * 2;
 
         due(&mut health);
         assert!(!health.route_changed(), "nothing changed");
-        proxy::apply(
+        current::apply_proxy(
             ProxyConfig {
                 mode: ProxyMode::Manual,
                 host: "127.0.0.1".to_owned(),

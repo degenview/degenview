@@ -6,10 +6,12 @@ use crate::i18n::tr;
 use crate::model::BuiltIn;
 use crate::model::pine::bundled::{self, BundledIndicator};
 use crate::model::pine::script::{LocalScript, ScriptType};
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 /// What an indicator measures. The picker's "Families" sidebar and its counts.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Family {
     Trend,
     Momentum,
@@ -49,6 +51,15 @@ pub enum Origin {
     Script,
 }
 
+/// How far a search reads into an entry.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Depth {
+    /// Titles and aliases.
+    Names,
+    /// And the text of a saved script, which is where a person looks for one they edit.
+    Sources,
+}
+
 /// A stable identity for an indicator: tells one row from another, and is what favorites keep.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum EntryKey {
@@ -58,6 +69,17 @@ pub enum EntryKey {
 }
 
 impl EntryKey {
+    /// The entry a chart instance's script id names: `builtin:<id>` is a bundled indicator, any
+    /// other a saved script.
+    pub fn of_script_id(id: &str) -> Self {
+        id.strip_prefix(bundled::SCRIPT_ID_PREFIX)
+            .and_then(bundled::find)
+            .map_or_else(
+                || Self::Script(id.to_owned()),
+                |indicator| Self::Bundled(indicator.id),
+            )
+    }
+
     /// The text stored in the favorites list: `native:rsi`, `bundled:macd`, `script:<id>`.
     pub fn stored(&self) -> String {
         match self {
@@ -187,11 +209,15 @@ impl CatalogEntry {
 
     fn script(script: &Arc<LocalScript>) -> Self {
         let (summary, description) = match script.script_type {
+            ScriptType::Library => (
+                tr!("Your saved Pine library."),
+                tr!("A Pine library from your Scripts folder."),
+            ),
             ScriptType::Strategy => (
                 tr!("Your saved Pine strategy."),
                 tr!("A Pine strategy from your Scripts folder."),
             ),
-            _ => (
+            ScriptType::Indicator => (
                 tr!("Your saved Pine indicator."),
                 tr!("A Pine indicator from your Scripts folder."),
             ),
@@ -212,8 +238,9 @@ impl CatalogEntry {
     }
 
     /// 0 when `needle` (already lower case, non-empty) is the start of the title, 1 when it is
-    /// inside it or an alias, `None` when it matches nothing.
-    fn rank(&self, needle: &str) -> Option<u8> {
+    /// inside it or an alias, 2 when only a script's text has it (with [`Depth::Sources`]), `None`
+    /// when it matches nothing.
+    fn rank(&self, needle: &str, depth: Depth) -> Option<u8> {
         let title = self.title.to_lowercase();
         if title.starts_with(needle) {
             Some(0)
@@ -224,6 +251,13 @@ impl CatalogEntry {
                 .any(|alias| alias.to_lowercase().contains(needle))
         {
             Some(1)
+        } else if depth == Depth::Sources
+            && self
+                .script
+                .as_ref()
+                .is_some_and(|script| script.source.to_lowercase().contains(needle))
+        {
+            Some(2)
         } else {
             None
         }
@@ -240,15 +274,16 @@ pub fn all(scripts: &[Arc<LocalScript>]) -> Vec<CatalogEntry> {
 }
 
 /// The entries matching `query` (case-insensitive, surrounding spaces ignored): titles that start
-/// with it first, then titles or aliases that contain it. An empty query keeps everything.
-pub fn search(entries: &[CatalogEntry], query: &str) -> Vec<CatalogEntry> {
+/// with it first, then titles or aliases that contain it, then (with [`Depth::Sources`]) scripts
+/// whose text has it. An empty query keeps everything.
+pub fn search(entries: &[CatalogEntry], query: &str, depth: Depth) -> Vec<CatalogEntry> {
     let needle = query.trim().to_lowercase();
     if needle.is_empty() {
         return entries.to_vec();
     }
     let mut ranked: Vec<(u8, &CatalogEntry)> = entries
         .iter()
-        .filter_map(|entry| entry.rank(&needle).map(|rank| (rank, entry)))
+        .filter_map(|entry| entry.rank(&needle, depth).map(|rank| (rank, entry)))
         .collect();
     ranked.sort_by_key(|(rank, _)| *rank);
     ranked.into_iter().map(|(_, entry)| entry.clone()).collect()
@@ -294,7 +329,10 @@ mod tests {
     fn search_ranks_prefixes_before_aliases_and_finds_by_alias() {
         let found = all(&[]);
         let titles = |query: &str| -> Vec<String> {
-            search(&found, query).into_iter().map(|e| e.title).collect()
+            search(&found, query, Depth::Names)
+                .into_iter()
+                .map(|e| e.title)
+                .collect()
         };
         // "macd" is a prefix of a title; "supertrend" is only an alias of Trend Flips.
         assert_eq!(titles("macd"), ["MACD"]);
@@ -303,7 +341,26 @@ mod tests {
         let rsi = titles("rsi");
         assert_eq!(rsi[0], "RSI", "{rsi:?}");
         assert!(rsi.contains(&"Stochastic RSI".to_owned()), "{rsi:?}");
-        assert_eq!(search(&found, "   ").len(), found.len());
+        assert_eq!(search(&found, "   ", Depth::Names).len(), found.len());
+    }
+
+    #[test]
+    fn a_scripts_text_is_searched_only_when_asked_and_ranks_last() {
+        let scripts = vec![
+            Arc::new(sample("a", "Zed", ScriptType::Library)),
+            Arc::new(sample("b", "Close Cross", ScriptType::Indicator)),
+        ];
+        let found = all(&scripts);
+        // Both scripts plot `close`; only one has it in its name.
+        let titles = |depth| -> Vec<String> {
+            search(&found, "close", depth)
+                .into_iter()
+                .filter(|entry| entry.origin == Origin::Script)
+                .map(|entry| entry.title)
+                .collect()
+        };
+        assert_eq!(titles(Depth::Names), ["Close Cross"]);
+        assert_eq!(titles(Depth::Sources), ["Close Cross", "Zed"]);
     }
 
     #[test]

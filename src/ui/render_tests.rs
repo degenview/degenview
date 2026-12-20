@@ -42,8 +42,20 @@ impl Screen {
         events: Vec<egui::Event>,
         body: impl FnMut(&mut egui::Ui),
     ) -> egui::FullOutput {
+        self.run_in(egui::ViewportId::ROOT, events, body)
+    }
+
+    /// Runs one frame of the window `viewport`. Every window of the app draws with one context.
+    pub(crate) fn run_in(
+        &mut self,
+        viewport: egui::ViewportId,
+        events: Vec<egui::Event>,
+        body: impl FnMut(&mut egui::Ui),
+    ) -> egui::FullOutput {
         self.time += 0.1;
         let raw = egui::RawInput {
+            viewport_id: viewport,
+            viewports: std::iter::once((viewport, egui::ViewportInfo::default())).collect(),
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)),
             time: Some(self.time),
             events,
@@ -85,12 +97,17 @@ impl Screen {
             .collect()
     }
 
-    /// Where the first text reading `word` was painted.
-    pub(crate) fn position_of(output: &egui::FullOutput, word: &str) -> Option<egui::Pos2> {
+    /// Where the first text reading `word` was painted, and how much room it takes.
+    pub(crate) fn rect_of(output: &egui::FullOutput, word: &str) -> Option<egui::Rect> {
         painted_texts(output)
             .into_iter()
             .find(|text| text.galley.text() == word)
-            .map(|text| text.pos)
+            .map(|text| egui::Rect::from_min_size(text.pos, text.galley.size()))
+    }
+
+    /// Where the first text reading `word` was painted.
+    pub(crate) fn position_of(output: &egui::FullOutput, word: &str) -> Option<egui::Pos2> {
+        Self::rect_of(output, word).map(|rect| rect.min)
     }
 
     /// Writes `output` (a frame this screen ran) as `name`.png in the gallery folder.
@@ -132,6 +149,25 @@ impl Clicker {
         }
     }
 
+    /// The context the screen draws with, for a test that sets focus or an image loader up.
+    pub(crate) fn context(&self) -> egui::Context {
+        self.screen.ctx.clone()
+    }
+
+    /// Every text of the last frame.
+    pub(crate) fn words(&self) -> Vec<String> {
+        self.texts.iter().map(|(text, _)| text.clone()).collect()
+    }
+
+    /// Where every text reading `shown` was painted on the last frame.
+    pub(crate) fn rects_of(&self, shown: &str) -> Vec<egui::Rect> {
+        self.texts
+            .iter()
+            .filter(|(text, _)| text == shown)
+            .map(|(_, rect)| *rect)
+            .collect()
+    }
+
     pub(crate) fn popup_open(&self) -> bool {
         egui::Popup::is_any_open(&self.screen.ctx)
     }
@@ -143,6 +179,12 @@ impl Clicker {
             .map(|text| (text.galley.text().to_owned(), text.visual_bounding_rect()))
             .collect();
         self.nodes.absorb(output);
+    }
+
+    /// Draws a frame and writes it as `name`.png, with a gallery folder set.
+    pub(crate) fn save(&mut self, name: &str, body: &mut impl FnMut(&mut egui::Ui)) {
+        let output = self.screen.run(Vec::new(), body);
+        self.screen.save(name, output);
     }
 
     /// Clicks `at` and lets the screen settle.

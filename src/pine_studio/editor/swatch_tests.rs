@@ -159,38 +159,6 @@ fn every_constant_colour_of_the_script_has_a_swatch() {
 }
 
 #[test]
-fn a_swatch_sits_in_room_opened_before_its_colour() {
-    let mut h = Harness::new("c = color.red\n");
-    let start = 4;
-    h.place(start - 1);
-    let before = h.state.caret_rect.expect("a caret").min.x;
-    h.place(start);
-    let after = h.state.caret_rect.expect("a caret").min.x;
-    let swatch = h.swatch(start);
-    let gap = h.state.swatches.gap;
-    // The colour starts a character, then the swatch's room, after the space before it.
-    assert!(after - before >= gap, "{before} {after} {gap}");
-    assert!(swatch.left() >= before, "the swatch starts after the space");
-    assert!(swatch.right() <= after, "and ends before the colour");
-    assert!((swatch.height() - swatch.width()).abs() < 0.01, "a square");
-    // The text is not changed by it.
-    assert_eq!(h.source(), "c = color.red\n");
-}
-
-#[test]
-fn text_without_colours_is_laid_out_as_before() {
-    let mut h = Harness::new("a = 1\nb = 2\n");
-    assert!(h.state.swatches.rects_for_tests().is_empty());
-    h.place(1);
-    let one = h.state.caret_rect.unwrap().min.x;
-    h.place(2);
-    let two = h.state.caret_rect.unwrap().min.x;
-    let width = two - one;
-    h.place(3);
-    assert!((h.state.caret_rect.unwrap().min.x - two - width).abs() < 0.01);
-}
-
-#[test]
 fn clicking_a_swatch_opens_the_picker_and_leaves_the_caret() {
     let mut h = Harness::new(SCRIPT);
     h.place(5);

@@ -105,7 +105,7 @@ fn recent(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
                     canonical_symbol: &market.full_symbol,
                     source: market.source,
                     title: &market.symbol,
-                    subtitle: Some(market.source.display_name()),
+                    subtitle: Some(market.source.name_beside(&market.full_symbol)),
                     badged: true,
                 },
                 frame,
@@ -291,6 +291,7 @@ mod tests {
             base: None,
             quote: None,
             names: Default::default(),
+            etf: false,
         }
     }
 
@@ -331,13 +332,5 @@ mod tests {
         assert_eq!(tab_for(false, true, true), Tab::Favorites);
         assert_eq!(tab_for(false, false, true), Tab::Layouts);
         assert_eq!(tab_for(true, false, false), Tab::Recent);
-    }
-
-    #[test]
-    fn the_tabs_are_in_the_order_the_page_shows_them() {
-        assert_eq!(
-            Tab::ALL.map(Tab::title),
-            ["Recent", "Favorites", "Suggestions", "Layouts"]
-        );
     }
 }

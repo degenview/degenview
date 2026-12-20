@@ -172,6 +172,7 @@ impl LinkToggles {
             relinked: false,
             horizontal_position: self.time,
             horizontal_zoom: self.date_range,
+            symbol: false,
         }
     }
 }

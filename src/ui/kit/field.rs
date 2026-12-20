@@ -40,7 +40,7 @@ pub fn search_field(
     icons::inline(&mut inner, Icon::Magnifier, 12.0, theme::text_secondary());
     let clear = if query.is_empty() { 0.0 } else { 22.0 };
     let response = inner.add(
-        egui::TextEdit::singleline(query)
+        crate::ui::kit::TextEdit::singleline(query)
             .id(id)
             .frame(egui::Frame::NONE)
             .font(FontId::proportional(size::BODY))
@@ -128,7 +128,7 @@ pub fn plain_field(
         ui.fonts_mut(|fonts| fonts.layout_job(job))
     };
     ui.add(
-        egui::TextEdit::singleline(text_value)
+        crate::ui::kit::TextEdit::singleline(text_value)
             .id(id)
             .frame(egui::Frame::NONE)
             .font(FontId::proportional(font_size))
@@ -199,7 +199,7 @@ pub fn field(
             };
             edit = Some(
                 ui.add(
-                    egui::TextEdit::singleline(value)
+                    crate::ui::kit::TextEdit::singleline(value)
                         .id(id)
                         .frame(egui::Frame::NONE)
                         .font(egui::FontId::proportional(size::BODY))

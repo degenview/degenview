@@ -7,6 +7,7 @@ use super::{PromptKind, WatchlistAction, WatchlistSidebarInput, WatchlistSidebar
 use crate::i18n::{tr, tr_c};
 use crate::model::watchlist::{
     Watchlist, WatchlistColumn, WatchlistFlag, WatchlistSort, WatchlistSortKey,
+    WatchlistSymbolDisplay,
 };
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
@@ -401,6 +402,34 @@ fn options_menu(
             },
         );
 
+        let symbol_display_rows: [(&str, Option<&str>); 2] =
+            WatchlistSymbolDisplay::ALL.map(|display| (display.title(), None));
+        let symbol_display_width = kit::menu_width_for_rows(ui, &symbol_display_rows, 0.0);
+        kit::menu_submenu(
+            ui,
+            row(Icon::TextFormat, tr!("Symbol Display")),
+            symbol_display_width,
+            |ui| {
+                let current = list.display.symbol_display;
+                for display in WatchlistSymbolDisplay::ALL {
+                    let chosen = kit::menu_row(
+                        ui,
+                        kit::MenuRow {
+                            checked: current == display,
+                            ..kit::MenuRow::new(display.title())
+                        },
+                    );
+                    if chosen.clicked() {
+                        actions.push(WatchlistAction::SetSymbolDisplay {
+                            list: list.id,
+                            display,
+                        });
+                        ui.close();
+                    }
+                }
+            },
+        );
+
         kit::menu_submenu(ui, row(Icon::Tag, tr!("Filter by Flag")), submenu, |ui| {
             for flag in WatchlistFlag::ALL {
                 if flag_row(ui, flag, state.filter.flag == Some(flag)).clicked() {
@@ -479,7 +508,7 @@ pub(super) fn filter_field(ui: &mut egui::Ui, state: &mut WatchlistSidebarState)
     );
     let response = ui.put(
         text_rect,
-        egui::TextEdit::singleline(&mut state.filter.text)
+        crate::ui::kit::TextEdit::singleline(&mut state.filter.text)
             .hint_text(tr!("Filter symbols"))
             .frame(egui::Frame::NONE),
     );

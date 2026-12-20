@@ -1,13 +1,14 @@
 //! Where the quote engine gets prices from: the venues, one batched call per source. Tests
 //! substitute a recorder for the live provider, or run the real venues on fake ports.
 
+use crate::model::watchlist::daily_change::{DailyChange, day_reference, reference_candles};
 use crate::service::{wiring, work_queue};
 use degenview_market::error::ProviderError;
 use degenview_market::venue::Venue;
 use degenview_market::venue::quotes::{Background, Outcome, QuoteRequest};
 use degenview_market::venues::Venues;
 use degenview_market_core::exchange::Market;
-use degenview_market_core::{DataSource, Listing};
+use degenview_market_core::{DataSource, InstrumentId, Listing};
 
 /// How a source's prices reach the engine.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -23,13 +24,14 @@ pub enum Supply {
 }
 
 impl Supply {
-    /// How the prices of `venue`'s `market` are had, by what the venue can do.
+    /// How the prices of `venue`'s `market` are had, by what the venue can do. A socket the venue
+    /// cannot open (a missing key) is no supply of its own: the source is polled.
     pub fn of(venue: &dyn Venue, market: Market) -> Self {
         if venue.quotes().is_none() {
             Self::None
         } else if venue
             .quote_stream()
-            .is_some_and(|stream| stream.carries(market))
+            .is_some_and(|stream| stream.carries(market) && stream.available())
         {
             Self::Streamed
         } else if venue.pool_chains().is_some() {
@@ -54,6 +56,26 @@ pub trait QuoteProvider: Send + Sync {
 
     /// The network of a pair of `source` saved without one, from its address.
     fn resolve_chain(&self, source: DataSource, address: &str) -> Option<String>;
+
+    /// Whether `source`'s trades come from the shared trade socket for the selected row alone, not
+    /// every visible market of the source (Alpaca's free plan carries one connection and a small
+    /// symbol allowance).
+    fn named_only(&self, _source: DataSource) -> bool {
+        false
+    }
+
+    /// The previous daily close of `instrument` as of `now_ms` (of its market's day: the UTC day
+    /// for crypto, the 17:00 New York trading day for forex), the price its change since the
+    /// close is measured from. `None` when it has not traded today or has no such day.
+    ///
+    /// A provider with no candles to read gives none, as a test's stand-in does.
+    fn day_reference(
+        &self,
+        _instrument: &InstrumentId,
+        _now_ms: i64,
+    ) -> Result<Option<f64>, ProviderError> {
+        Ok(None)
+    }
 }
 
 /// The prices the venues give.
@@ -120,6 +142,33 @@ impl QuoteProvider for LiveProvider<'_> {
             .venue(source)
             .pool_chains()?
             .resolve_chain(address)
+    }
+
+    fn named_only(&self, source: DataSource) -> bool {
+        self.venues
+            .venue(source)
+            .quote_stream()
+            .is_some_and(|stream| stream.named_only())
+    }
+
+    fn day_reference(
+        &self,
+        instrument: &InstrumentId,
+        now_ms: i64,
+    ) -> Result<Option<f64>, ProviderError> {
+        let Some(grid) = DailyChange::day_grid(instrument.source) else {
+            return Ok(None);
+        };
+        // The candles the market's own day is read from, as a glance: a source that keeps its
+        // downloads (Tiingo's budget) is read, not asked.
+        let (timeframe, count) = reference_candles(grid, now_ms);
+        let candles = crate::service::glance_klines(
+            instrument.source,
+            &instrument.canonical_symbol(),
+            timeframe,
+            count as u32,
+        )?;
+        Ok(day_reference(grid, &candles, now_ms))
     }
 }
 

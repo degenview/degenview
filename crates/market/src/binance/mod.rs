@@ -16,7 +16,7 @@ mod taker_flow;
 use super::catalog::Catalog;
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
-use super::ports::http::{Http, Request};
+use super::ports::http::{Http, Pace, Request};
 use super::venue::Venue;
 use super::venue::candles::Candles;
 use super::venue::depth::DepthSource;
@@ -24,7 +24,7 @@ use super::venue::exchange::ExchangeVenue;
 use super::venue::flows::{LiquidationStream, TakerFlowStream};
 use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
-use super::venue::search::{Found, SymbolSearch};
+use super::venue::search::{Found, SymbolSearch, TraditionalListings};
 use super::venue::streams::CandleStream;
 use crate::error::{ErrorKind, ProviderError, Statuses};
 use catalog::Pair;
@@ -55,7 +55,7 @@ impl Binance {
             ),
             perpetual_catalog: Catalog::new(
                 Listing::BINANCE_PERPETUAL,
-                "catalog_binance_futures",
+                "catalog_binance_perpetual_listings",
                 context,
             ),
         }
@@ -68,17 +68,50 @@ impl Binance {
         }
     }
 
-    /// A request for the klines of `listing`'s market.
-    fn get(&self, listing: Listing, url: &str) -> Result<String, ProviderError> {
-        self.http
-            .fetch(listing, &Request::get(url).statuses(MARKET_STATUSES))
+    /// A request of `listing`'s market that Binance charges `weight` for, on its host's budget.
+    fn get(&self, listing: Listing, url: &str, weight: u16) -> Result<String, ProviderError> {
+        self.http.fetch(
+            listing,
+            &Request::get(url)
+                .statuses(MARKET_STATUSES)
+                .paced(pace(listing, weight)),
+        )
     }
 }
 
 /// What the statuses of a request that names a market mean at Binance (klines, a ticker asked for
 /// by name): a 400 names a market it does not list. A request that names none (the exchange's
-/// market list, the whole ticker) has no table: a 400 there says nothing about any market.
-pub(crate) const MARKET_STATUSES: Statuses = &[(400, ErrorKind::UnknownSymbol)];
+/// market list, the whole ticker) has no table: a 400 there says nothing about any market. A 418 is
+/// Binance's ban of an address that went on asking after a 429: a rate limit too.
+pub(crate) const MARKET_STATUSES: Statuses = &[
+    (400, ErrorKind::UnknownSymbol),
+    (418, ErrorKind::RateLimited),
+];
+
+/// What a request that names no market means by its statuses: only that a 418 is a ban.
+pub(crate) const RATE_STATUSES: Statuses = &[(418, ErrorKind::RateLimited)];
+
+/// The budget and pause of the host that serves `listing`, for a request that weighs `weight`.
+pub(crate) fn pace(listing: Listing, weight: u16) -> Pace {
+    Pace::Binance {
+        futures: listing == Listing::BINANCE_PERPETUAL,
+        weight,
+    }
+}
+
+/// What Binance charges for a klines request of `limit` candles: fapi by the limit, spot the same
+/// for any.
+pub(crate) fn kline_weight(listing: Listing, limit: usize) -> u16 {
+    if listing != Listing::BINANCE_PERPETUAL {
+        return 2;
+    }
+    match limit {
+        0..100 => 1,
+        100..500 => 2,
+        500..=1000 => 5,
+        _ => 10,
+    }
+}
 
 impl SymbolSearch for Binance {
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
@@ -89,12 +122,20 @@ impl SymbolSearch for Binance {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Binance,
     caching: Caching::WhenFolded,
-    pace: None,
+    // The workers' lane; each request says its own host and weight.
+    pace: Some(Pace::Binance {
+        futures: false,
+        weight: 1,
+    }),
 };
 
 impl Venue for Binance {
     fn info(&self) -> &'static VenueInfo {
         &INFO
+    }
+
+    fn traditional(&self) -> Option<&dyn TraditionalListings> {
+        Some(self)
     }
 
     fn candles(&self) -> Candles<'_> {

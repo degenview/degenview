@@ -9,18 +9,23 @@
 //! more (the script or its chart removed, another market or timeframe) is released with its last
 //! holder.
 
-use crate::pine::runtime::support::{ChartSpan, SecurityKey};
+use crate::model::chart::synthetic::ticker;
+use crate::service::custom::changes::{self, Version};
 #[cfg(doc)]
 use degenview_market_core::DataSource;
 use degenview_market_core::Kline;
 use degenview_market_core::lock::lock;
+use degenview_pine::runtime::support::{ChartSpan, SecurityKey};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// How long an answer is given again without asking the source, so scripts that read the same
 /// series do not each fetch it.
 const TTL_MS: i64 = 30_000;
+
+/// Avoid repeat calls from independent runs that use the same temporarily unavailable market.
+const ALERT_RETRY: Duration = Duration::from_secs(5);
 
 /// One series as one chart reads it: where the chart starts decides how far back it reaches, and its
 /// bar length whether the series is of intrabars.
@@ -78,6 +83,18 @@ struct Held {
     /// The open of the first candle that may have changed since it was fetched
     /// ([`first_unsettled`]); None when all are final.
     unsettled_from: Option<i64>,
+    /// The version of the user's series it was fetched from; None for a provider's.
+    version: Option<Version>,
+}
+
+/// The version now of the series `key` reads, if it is one of the user's own.
+fn version_of(key: &SecurityKey) -> Option<Version> {
+    let (plain, _) = ticker::split(&key.symbol);
+    let market = super::resolve_symbol(plain)?;
+    market
+        .source()
+        .restates_history(market.as_str())
+        .then(|| changes::version_of(market.source(), market.as_str()))
 }
 
 /// How many of `candles` open before the chart's end. A chart that ends earlier than the last one
@@ -172,6 +189,9 @@ struct Holding {
     asked: HashMap<SecurityKey, Arc<Entry>>,
     /// What was read before it, by this run or the one it replaces, until [`SeriesHold::settle`].
     inherited: Vec<Arc<Entry>>,
+    /// The run, or one it replaces, asked for a series of the user's own data. It stays set: what
+    /// such a run drew or counted may carry those values.
+    read_own: bool,
 }
 
 impl SeriesHold {
@@ -187,12 +207,35 @@ impl SeriesHold {
     /// The run starts over: what it asked for is kept, but no longer counts as read.
     pub fn retire(&self) {
         let mut holding = lock(&self.0);
-        let Holding { asked, inherited } = &mut *holding;
+        let Holding {
+            asked, inherited, ..
+        } = &mut *holding;
         for (_, entry) in asked.drain() {
             if !inherited.iter().any(|held| Arc::ptr_eq(held, &entry)) {
                 inherited.push(entry);
             }
         }
+    }
+
+    /// Whether a series the run has read was rewritten since: what it computed from the earlier
+    /// bars no longer holds.
+    pub fn restated(&self) -> bool {
+        lock(&self.0).asked.iter().any(|(key, entry)| {
+            let held = lock(entry).version;
+            held.is_some_and(|held| {
+                version_of(key).is_some_and(|now| now.restated != held.restated)
+            })
+        })
+    }
+
+    /// The run asks for a series of the user's own data.
+    pub(super) fn note_own_data(&self) {
+        lock(&self.0).read_own = true;
+    }
+
+    /// Whether what the run computed may carry the user's own data.
+    pub fn read_own_data(&self) -> bool {
+        lock(&self.0).read_own
     }
 
     /// The run has asked for what it reads: lets go of the rest.
@@ -211,6 +254,7 @@ pub(super) struct SeriesCache {
     /// The slots somebody is asking the source for. Only the same ask is waited for: a chart that
     /// reads another reach of the series is never behind it.
     asks: Mutex<HashMap<Slot, Arc<Ask>>>,
+    failures: Mutex<HashMap<Slot, Instant>>,
 }
 
 /// Makes a series that starts elsewhere out of the candles held for it.
@@ -222,6 +266,7 @@ pub(super) struct Reader<'a> {
     hold: &'a SeriesHold,
     reach: Reaching<'a>,
     folded: bool,
+    backs_off: bool,
 }
 
 impl SeriesCache {
@@ -233,6 +278,7 @@ impl SeriesCache {
             hold,
             reach: &|_| Reach::Whole,
             folded: false,
+            backs_off: false,
         }
     }
 
@@ -252,10 +298,11 @@ impl SeriesCache {
             .filter(|(other, _)| *other != slot && other.series() == series)
             .filter_map(|(_, entry)| entry.upgrade())
             .collect();
+        let now = version_of(&slot.key);
         relatives
             .iter()
             .map(|entry| lock(entry).clone())
-            .filter(|held| !held.candles.is_empty())
+            .filter(|held| !held.candles.is_empty() && held.version == now)
             .max_by_key(|held| {
                 let first = held.candles.first().map(|candle| candle.open_time);
                 (held.fetched_at, std::cmp::Reverse(first))
@@ -295,7 +342,7 @@ impl SeriesCache {
         let key = SecurityKey {
             symbol: symbol.to_owned(),
             interval: 60.0,
-            depth: crate::pine::runtime::support::SeriesDepth::Chart,
+            depth: degenview_pine::runtime::support::SeriesDepth::Chart,
         };
         let candle = Kline {
             open_time: 0,
@@ -312,6 +359,10 @@ impl SeriesCache {
 }
 
 impl<'a> Reader<'a> {
+    pub(super) fn backing_off(self, backs_off: bool) -> Self {
+        Self { backs_off, ..self }
+    }
+
     /// The series' candles are folded from finer ones, so the chart's end decides what the one it
     /// falls inside of holds. A venue's own candle is whole wherever the chart ends.
     pub(super) fn folded(self, folded: bool) -> Self {
@@ -328,9 +379,20 @@ impl<'a> Reader<'a> {
         let entry = lock(&self.cache.entries)
             .get(slot)
             .and_then(Weak::upgrade)?;
+        let mut held = lock(&entry).clone();
+        if let (Some(then), Some(now)) = (held.version, version_of(&slot.key)) {
+            // A series rewritten since is as good as not held.
+            if then.restated != now.restated {
+                return None;
+            }
+            // One only added to is asked for from its newest candle on, however fresh.
+            if then.any != now.any {
+                held.fetched_at = i64::MIN / 2;
+            }
+        }
         // Before anything is asked of the source: a series it fails to extend is still read.
         self.hold.keep(&slot.key, &entry);
-        Some(lock(&entry).clone())
+        Some(held)
     }
 
     fn keep(&self, slot: Slot, held: Held) {
@@ -366,12 +428,23 @@ impl<'a> Reader<'a> {
         let ask = self.cache.ask(&slot);
         let mut failed = lock(&ask);
         // The one it waited for was not answered: nor is this, yet.
-        if failed.is_some_and(|at| at >= came) {
+        if failed.is_some_and(|at| at >= came)
+            || self.backs_off
+                && lock(&self.cache.failures)
+                    .get(&slot)
+                    .is_some_and(|at| at.elapsed() < ALERT_RETRY)
+        {
             return None;
         }
         let answer = self.ask_source(&slot, end_ms, settle_ms, now_ms, all, since);
+        let mut failures = lock(&self.cache.failures);
+        failures.retain(|_, at| at.elapsed() < ALERT_RETRY);
         if answer.is_none() {
-            *failed = Some(Instant::now());
+            let now = Instant::now();
+            *failed = Some(now);
+            failures.insert(slot, now);
+        } else {
+            failures.remove(&slot);
         }
         answer
     }
@@ -386,7 +459,10 @@ impl<'a> Reader<'a> {
         all: impl FnOnce() -> Option<Vec<Kline>>,
         since: impl FnOnce(i64) -> Option<Vec<Kline>>,
     ) -> Option<Vec<Kline>> {
+        // Noted before the source is read, so that what arrives meanwhile is read again.
+        let version = version_of(&slot.key);
         let fetched = |candles: Vec<Kline>| Held {
+            version,
             unsettled_from: settle_ms
                 .and_then(|settle| first_unsettled(&candles, settle, now_ms, end_ms)),
             candles,
@@ -445,7 +521,7 @@ fn splice(mut held: Vec<Kline>, newer: Vec<Kline>, from: i64) -> Option<Vec<Klin
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::runtime::support::SeriesDepth;
+    use degenview_pine::runtime::support::SeriesDepth;
     use std::cell::Cell;
 
     /// How long the source here may correct a candle.
@@ -505,6 +581,51 @@ mod tests {
             .held_by(&hold)
             .candles(&key(), chart(180), SETTLE, SEEDED, all, no_tail);
         (cache, hold)
+    }
+
+    #[test]
+    fn the_users_series_is_extended_when_added_to_and_fetched_whole_when_rewritten() {
+        let code = degenview_data_core::SymbolCode::parse("CACHE_REWRITE").unwrap();
+        let key = SecurityKey {
+            symbol: "CUSTOM:CACHE_REWRITE".to_owned(),
+            interval: 60.0,
+            depth: SeriesDepth::Chart,
+        };
+        let (cache, hold) = (SeriesCache::default(), SeriesHold::default());
+        let ask = |all: Vec<Kline>, tail: Vec<Kline>| {
+            cache
+                .held_by(&hold)
+                .candles(
+                    &key,
+                    chart(240),
+                    SETTLE,
+                    SEEDED,
+                    || Some(all),
+                    |_| Some(tail),
+                )
+                .map(|answer| closes(&answer))
+                .unwrap()
+        };
+        let first = candles(&[0, 60], 1.0);
+        assert_eq!(ask(first, Vec::new()), [(0, 1.0), (60, 1.0)]);
+
+        // Added to: still fresh by the clock, yet asked from the newest candle on.
+        crate::service::custom::changes::note_for_test(&code, false);
+        assert!(!hold.restated());
+        assert_eq!(
+            ask(Vec::new(), candles(&[60, 120], 2.0)),
+            [(0, 1.0), (60, 2.0), (120, 2.0)]
+        );
+
+        // Rewritten: the run is told, and nothing held is used.
+        crate::service::custom::changes::note_for_test(&code, true);
+        assert!(hold.restated());
+        hold.retire();
+        assert_eq!(
+            ask(candles(&[0, 60], 9.0), Vec::new()),
+            [(0, 9.0), (60, 9.0)]
+        );
+        assert!(!hold.restated());
     }
 
     #[test]
@@ -1047,5 +1168,56 @@ mod tests {
             no_tail,
         );
         assert_eq!(later, Some(candles(&[0], 1.0)));
+    }
+
+    #[test]
+    fn one_hundred_alert_runs_and_a_chart_share_requested_candles() {
+        let cache = SeriesCache::default();
+        let chart_hold = SeriesHold::default();
+        let alert_holds: Vec<_> = (0..100).map(|_| SeriesHold::default()).collect();
+        let calls = Cell::new(0);
+        for (index, hold) in std::iter::once(&chart_hold).chain(&alert_holds).enumerate() {
+            let answer = cache.held_by(hold).backing_off(index > 0).candles(
+                &key(),
+                chart(180),
+                SETTLE,
+                SEEDED,
+                || {
+                    calls.set(calls.get() + 1);
+                    Some(candles(&[0, 60, 120], 1.0))
+                },
+                no_tail,
+            );
+            assert_eq!(answer.unwrap().len(), 3);
+        }
+        assert_eq!(calls.get(), 1);
+        drop(chart_hold);
+        assert_eq!(cache.live(), 1);
+        drop(alert_holds);
+        assert_eq!(cache.live(), 0);
+    }
+
+    #[test]
+    fn sequential_alert_runs_share_the_requested_series_failure_backoff() {
+        let cache = SeriesCache::default();
+        let calls = Cell::new(0);
+        for _ in 0..100 {
+            let answer = cache
+                .held_by(&SeriesHold::default())
+                .backing_off(true)
+                .candles(
+                    &key(),
+                    chart(180),
+                    SETTLE,
+                    SEEDED,
+                    || {
+                        calls.set(calls.get() + 1);
+                        None
+                    },
+                    no_tail,
+                );
+            assert!(answer.is_none());
+        }
+        assert_eq!(calls.get(), 1);
     }
 }

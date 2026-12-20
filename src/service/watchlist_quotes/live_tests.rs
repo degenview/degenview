@@ -56,3 +56,30 @@ fn live_biquote_quotes_read_live_only_for_the_markets_it_says_are_open() {
     }
     assert_eq!(checked, ids.len(), "every market was answered");
 }
+
+/// A price alert reads the book's trade time: a busy market's row has a recent one from its
+/// trades, and a market that did not trade shows its last price without one.
+#[test]
+#[ignore = "needs the network"]
+fn live_bitstamp_rows_have_a_trade_time_only_where_something_traded() {
+    let [busy, quiet] =
+        ["BTCUSD", "BTCEURCV"].map(|id| InstrumentId::new(DataSource::Bitstamp, id));
+    let book = WatchlistQuoteBook::default();
+    let coordinator = WatchlistQuoteCoordinator::new(book.clone(), Arc::new(|| {}));
+    coordinator.set_demand(1 << 57, vec![busy.clone(), quiet.clone()], true);
+
+    // Several polls, with the socket's trades between them.
+    std::thread::sleep(Duration::from_secs(35));
+
+    let row = book.get(&busy).expect("a busy row");
+    println!("{row:?}");
+    let age = crate::clock::now_ms() - row.timestamp_ms.expect("it traded");
+    assert!(age < 45_000, "{age} ms");
+    assert!(row.change.is_some() && row.volume.is_some(), "{row:?}");
+
+    let row = book.get(&quiet).expect("a quiet row");
+    println!("{row:?}");
+    assert!(row.last.is_some());
+    assert_eq!(row.freshness, Freshness::Live);
+    assert_eq!(row.timestamp_ms, None, "no trade, no time");
+}

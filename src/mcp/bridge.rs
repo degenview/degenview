@@ -9,6 +9,7 @@
 use crate::mcp::alert::AlertCommand;
 use crate::mcp::chart::ChartCommand;
 use crate::mcp::confirm::{Confirm, Gate, Operation};
+use crate::mcp::data::DataCommand;
 use crate::mcp::market::WatchlistCommand;
 use crate::mcp::paper::PaperCommand;
 use crate::mcp::pine::PineCommand;
@@ -52,9 +53,30 @@ pub enum McpCommand {
     Watchlist(WatchlistCommand),
     Replay(ReplayRequest),
     Snapshot(SnapshotCommand),
+    /// Changes to the user's own data; reading it needs no trip to the app thread.
+    Data(DataCommand),
 }
 
 impl McpCommand {
+    /// The chart whose values the answer can carry, as (workspace, chart). Such a chart showing
+    /// the user's own data needs `data_sources.read` on top of the tool's permission
+    /// (`host::mcp::own_data`), so every command answers for itself: no wildcard arms, here or in
+    /// the domains.
+    pub fn shown_chart(&self) -> Option<(u64, u64)> {
+        match self {
+            Self::Chart(command) => command.shown_chart(),
+            Self::Pine(command) => command.shown_chart(),
+            Self::Snapshot(command) => command.shown_chart(),
+            // Names, settings and the user's own prices; none reads a chart's values.
+            Self::Alert(_)
+            | Self::Paper(_)
+            | Self::Portfolio(_)
+            | Self::Watchlist(_)
+            | Self::Replay(_)
+            | Self::Data(_) => None,
+        }
+    }
+
     /// The domain's own command, as the confirmation step reads it.
     fn domain(&self) -> &dyn Confirm {
         match self {
@@ -66,6 +88,7 @@ impl McpCommand {
             Self::Watchlist(command) => command,
             Self::Replay(command) => command,
             Self::Snapshot(command) => command,
+            Self::Data(command) => command,
         }
     }
 }
@@ -73,6 +96,10 @@ impl McpCommand {
 impl Confirm for McpCommand {
     fn gate(&self) -> Gate {
         self.domain().gate()
+    }
+
+    fn removes(&self) -> bool {
+        self.domain().removes()
     }
 
     fn plain_summary(&self) -> Option<(Operation, String)> {
@@ -100,6 +127,7 @@ from_domain!(
     Watchlist(WatchlistCommand),
     Replay(ReplayRequest),
     Snapshot(SnapshotCommand),
+    Data(DataCommand),
 );
 
 #[derive(Debug, Clone, PartialEq)]
@@ -142,6 +170,9 @@ pub enum McpReply {
     Watchlists(crate::mcp::market::WatchlistsResult),
     Watchlist(Box<crate::mcp::market::WatchlistPage>),
     WatchlistChanged(Box<crate::mcp::market::WatchlistChangeResult>),
+    DataSymbolRegistered(Box<crate::mcp::data::RegisteredResult>),
+    DataAdded(Box<crate::mcp::data::AddedResult>),
+    DataSourceRead(crate::mcp::data::ReadResult),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -271,7 +302,7 @@ impl Request {
         let refusal = if Instant::now() > deadline || reply.is_closed() {
             // Past its deadline, or the caller dropped its end (see `CancelOnDrop`).
             Some(McpError::Timeout)
-        } else if generation != shared.generation() {
+        } else if generation != shared.generation_of(&client_id) {
             Some(McpError::AppUnavailable(
                 "The MCP server was stopped".into(),
             ))
@@ -331,7 +362,7 @@ impl BridgeClient {
             permission,
             command: command.into(),
             deadline: Instant::now() + timeout,
-            generation: self.shared.generation(),
+            generation: self.shared.generation_of(&client.id),
             state: state.clone(),
             reply,
         };

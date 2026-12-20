@@ -8,6 +8,30 @@
 use eframe::egui::{Align2, Color32, FontId, Galley, Painter, Pos2, Rect, Vec2};
 use std::sync::Arc;
 
+/// The least room left and right of the text of a tag on the price axis.
+const TAG_PADDING: f32 = 4.0;
+
+/// Where a tag on the price axis stands: across the axis, which runs from `axis.0` to `axis.1`,
+/// between the heights `ends`. The axis is sized by its labels and the prices that stay on it, so a
+/// longer line (a countdown of hours, the crosshair's price past a decade) takes the tag left over
+/// the plot instead. `lines` are measured by their shapes, so the edge holds still as digits change.
+pub fn axis_tag(
+    painter: &Painter,
+    axis: (f32, f32),
+    ends: (f32, f32),
+    lines: &[&str],
+    font: &FontId,
+) -> Rect {
+    let widest = lines.iter().fold(0.0f32, |widest, line| {
+        let shape = widest_digits(painter, line, font);
+        let text = PriceText::new(painter, &shape, font.clone(), Color32::PLACEHOLDER);
+        widest.max(text.size().x)
+    });
+    let right = axis.1 - 3.0;
+    let left = (axis.0 + 3.0).min(right - widest - 2.0 * TAG_PADDING);
+    Rect::from_min_max(Pos2::new(left, ends.0), Pos2::new(right, ends.1))
+}
+
 /// The count's digits are this fraction of the label's font size.
 const SUBSCRIPT_SCALE: f32 = 0.8;
 /// How far the count hangs below the line, as a fraction of the font size.
@@ -256,5 +280,23 @@ mod tests {
             let galley = painter.layout_no_wrap("67,432".to_owned(), font, Color32::WHITE);
             assert_eq!(label.size(), galley.size());
         });
+    }
+
+    #[test]
+    fn an_axis_tag_grows_left_only_for_a_line_the_axis_cannot_hold() {
+        let ctx = eframe::egui::Context::default();
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            let font = FontId::proportional(10.0);
+            let tag =
+                |lines: &[&str]| axis_tag(ui.painter(), (100.0, 152.0), (0.0, 18.0), lines, &font);
+            let across = Rect::from_min_max(Pos2::new(103.0, 0.0), Pos2::new(149.0, 18.0));
+            assert_eq!(tag(&["268.04"]), across);
+            let long = tag(&["268.04", "0.000098000"]);
+            assert!(long.left() < across.left(), "{long:?}");
+            assert_eq!(long.right(), across.right());
+            // By shape, not digits: the edge does not move as a countdown counts.
+            assert_eq!(tag(&["11:11:11.11111"]), tag(&["08:08:08.08888"]));
+        });
+        output.textures_delta.clear();
     }
 }

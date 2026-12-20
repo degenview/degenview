@@ -3,12 +3,14 @@
 //! decisions every other connection in the app is routed by (mode, bypass list, the system's
 //! proxy), asked again for every request, so live trading follows a change at once.
 
+use super::dial;
 use super::spec::Spec;
 use super::tunnel::TunnelError;
-use super::{dial, route_for_url};
+use crate::service::net::current::route_for_url;
+use crate::service::net::dns;
 use degenview_brokers::{Network, Proxy, ProxyCredentials, ProxyProtocol, Route};
 use std::io;
-use std::net::TcpStream;
+use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
 use ureq::ProxyProtocol as Protocol;
 
@@ -23,6 +25,20 @@ impl Network for BrokerNetwork {
 
     fn dial(&self, host: &str, port: u16, timeout: Duration) -> io::Result<TcpStream> {
         dial(host, port, timeout).map_err(into_io_error)
+    }
+
+    /// The names of the crate's HTTP requests are looked up as every other connection's are: by
+    /// the DNS server when DNS over HTTPS is on, and never by the system after it failed. `None`
+    /// leaves the question to the system. The crate asks for the broker's own host over a direct
+    /// route and for the proxy's host over a proxied one, so a name the proxy is to look up is
+    /// never asked here.
+    fn resolve(
+        &self,
+        host: &str,
+        port: u16,
+        timeout: Duration,
+    ) -> Option<io::Result<Vec<SocketAddr>>> {
+        dns::over_https_addresses(host, port, timeout)
     }
 }
 
@@ -65,6 +81,8 @@ fn into_io_error(error: TunnelError) -> io::Error {
 
 #[cfg(test)]
 mod tests {
+    use super::super::super::current::apply_doh;
+    use super::super::super::dns::DohConfig;
     use super::super::tests::manual;
     use super::super::{AppliedProxy, ProxyConfig, ProxyMode};
     use super::*;
@@ -149,6 +167,87 @@ mod tests {
             "http://[::1]:9",
         ] {
             assert_eq!(BrokerNetwork.route(local), Route::Direct, "{local}");
+        }
+    }
+
+    /// Puts DNS over HTTPS on, with a server nothing answers at, for one test.
+    struct DohOn;
+
+    impl DohOn {
+        fn new() -> Self {
+            apply_doh(DohConfig {
+                enabled: true,
+                endpoint: "https://127.0.0.1:1/dns-query".to_owned(),
+                ..DohConfig::default()
+            });
+            Self
+        }
+    }
+
+    impl DohOn {
+        /// Turns DNS over HTTPS off again when dropped, for a test that set it up itself.
+        fn reset() -> Self {
+            Self
+        }
+    }
+
+    impl Drop for DohOn {
+        fn drop(&mut self) {
+            apply_doh(DohConfig::default());
+        }
+    }
+
+    #[test]
+    fn a_brokers_names_are_looked_up_by_the_dns_server_and_never_by_the_system_after_it_fails() {
+        let _applied = AppliedProxy::new(ProxyConfig {
+            mode: ProxyMode::Off,
+            ..ProxyConfig::default()
+        });
+        let wait = Duration::from_secs(5);
+        // Off: the system answers, as it always did.
+        assert!(
+            BrokerNetwork
+                .resolve("api.broker.example", 443, wait)
+                .is_none()
+        );
+        let _doh = DohOn::new();
+        // On, with a server that cannot be reached: an error, not a question to the system.
+        let answer = BrokerNetwork
+            .resolve("api.broker.example", 443, wait)
+            .expect("the DNS server is asked");
+        assert!(answer.is_err(), "{answer:?}");
+        // What the server could never know is left to the system.
+        for local in ["localhost", "127.0.0.1", "[::1]"] {
+            assert!(
+                BrokerNetwork.resolve(local, 4000, wait).is_none(),
+                "{local}"
+            );
+        }
+    }
+
+    /// Run with `cargo test -p degenview --lib service::net::proxy::broker -- --ignored`.
+    #[test]
+    #[ignore = "talks to the public DNS servers"]
+    fn a_real_dns_server_answers_for_a_brokers_host() {
+        let _applied = AppliedProxy::new(ProxyConfig {
+            mode: ProxyMode::Off,
+            ..ProxyConfig::default()
+        });
+        apply_doh(DohConfig {
+            enabled: true,
+            ..DohConfig::default()
+        });
+        let _off = DohOn::reset();
+        for host in ["www.okx.com", "api.kraken.com"] {
+            let found = BrokerNetwork
+                .resolve(host, 443, Duration::from_secs(10))
+                .expect("the DNS server is asked")
+                .unwrap_or_else(|error| panic!("{host}: {error}"));
+            assert!(
+                !found.is_empty() && found.iter().all(|a| a.port() == 443),
+                "{host}"
+            );
+            println!("{host}: {found:?}");
         }
     }
 

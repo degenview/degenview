@@ -144,7 +144,11 @@ pub fn every(inputs: &Inputs) -> Vec<Row> {
         .overlays
         .iter()
         .map(|overlay| Row {
-            detail: overlay.instrument.source.display_name().to_owned(),
+            detail: overlay
+                .instrument
+                .source
+                .name_beside(&overlay.instrument.symbol)
+                .to_owned(),
             shown: Some(overlay.visible),
             ..Row::plain(Key::Overlay(overlay.id), overlay.name())
         })

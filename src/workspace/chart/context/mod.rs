@@ -11,7 +11,7 @@
 
 use crate::i18n::{tr, tr_n};
 use crate::model::Anchor;
-use crate::model::alert::AlertCondition;
+use crate::model::alert::{AlertCondition, Way};
 use crate::model::chart;
 use crate::model::chart::clipboard::{DrawingClip, Origin};
 use crate::model::chart::context::IndicatorFacts;
@@ -19,7 +19,7 @@ use crate::model::chart::context::{
     ChartContext, Command, Facts, Live, OrderFacts, PaneFacts, PaperAccess, TemplateRow,
 };
 use crate::model::chart::object_tree::Key as TreeKey;
-use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::chart::price_scale::{PriceScaleMode, ScalePick};
 use crate::model::chart::template::ApplyScope;
 use crate::model::drawings::filing::{MAX_GROUP_DEPTH, new_group_id};
 use crate::model::drawings::groups;
@@ -131,6 +131,7 @@ impl ChartWorkspace {
         let context = ChartContext {
             chart_id,
             symbol: chart.symbol.clone(),
+            title: chart.display_title(),
             source: chart.source,
             time_ms: request.time_ms,
             price: request.price,
@@ -232,7 +233,7 @@ impl ChartWorkspace {
     /// Whether the chart can trade on paper at all. Having no account yet does not count against
     /// it: choosing an order entry creates the default account, as opening the paper panel does.
     fn paper_access(chart: &Chart) -> PaperAccess {
-        if !chart.is_market() || !Self::supports_paper_trading(chart.source) {
+        if !chart.is_market() || !chart.source.has_tradable_price() {
             PaperAccess::Unsupported
         } else {
             PaperAccess::Available
@@ -296,6 +297,11 @@ impl ChartWorkspace {
             tree_open: self.context.tree_chart == Some(chart.id),
             stats_open: self.context.stats_chart == Some(chart.id),
             scale_mode: chart.scale_mode,
+            scale_inverted: chart.scale_inverted,
+            scale_auto: chart.chart.prices_fit_screen(),
+            session: chart.chart.session(),
+            sessions: chart.sessions_offered(self.shared_timeframe),
+            own_sessions: chart.source.sessions(&chart.symbol),
             bar_countdown: appearance.canvas.bar_countdown,
             status: appearance.canvas,
             bar_countdown_eligible: chart::countdown::eligible(
@@ -303,6 +309,8 @@ impl ChartWorkspace {
                 chart.source,
                 &chart.symbol,
             ),
+            can_remove: self.charts.len() > 1,
+            can_duplicate: chart.can_copy(),
             ..Facts::default()
         };
         match &context.target {
@@ -393,6 +401,7 @@ impl ChartWorkspace {
     ) -> Vec<WorkspaceAction> {
         let mut actions = self.apply_alert_moves();
         self.apply_scale_requests();
+        actions.extend(self.apply_session_requests(ctx));
         if let Some(mut open) = self.context.menu.take() {
             match self.context_facts(ctx, &open.context, &open.templates) {
                 // The chart closed while the menu was up: it goes with it.
@@ -522,6 +531,8 @@ impl ChartWorkspace {
                 }
             }
             Command::Paste => self.paste(ctx, &context),
+            Command::DuplicateChart => self.duplicate_chart(chart_id, ctx),
+            Command::RemoveChart => self.removing_chart = Some(chart_id),
             Command::AddAlert => self.start_alert(&context, host),
             Command::QuickOrder(order) => {
                 if let Some(price) = context.price() {
@@ -587,8 +598,19 @@ impl ChartWorkspace {
                 self.settings_state.tab = chart_settings::Tab::Appearance;
                 self.settings_chart = Some(chart_id);
             }
-            Command::ResetPriceScale => self.charts[index].chart.reset_price_scale(),
+            Command::ToggleAutoScale => self.charts[index].chart.toggle_price_autoscale(),
+            Command::ToggleScaleChartOnly => {
+                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
+                canvas.scale_chart_only = !canvas.scale_chart_only;
+            }
             Command::SetScaleMode(mode) => self.set_scale_mode(chart_id, mode),
+            Command::ToggleInvertedScale => {
+                let inverted = self.charts[index].scale_inverted;
+                self.set_scale_inverted(chart_id, !inverted);
+            }
+            Command::SetSession(session) => {
+                actions.extend(self.set_session(chart_id, session, ctx));
+            }
             Command::ToggleBarCountdown => {
                 let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
                 canvas.bar_countdown = !canvas.bar_countdown;
@@ -649,6 +671,7 @@ impl ChartWorkspace {
             }
             Command::OpenPineStudio => actions.push(WorkspaceAction::OpenPineScripts),
             Command::PineLogs(instance) => self.open_pine_logs(chart_id, Some(instance)),
+            Command::AddPineAlert(instance) => self.open_pine_alert(chart_id, instance),
             Command::EditAlert(id) => {
                 if let Some(alert) = self.context.alerts.iter().find(|alert| alert.id == id) {
                     self.alerts.edit(alert);
@@ -1044,9 +1067,16 @@ impl ChartWorkspace {
                 let last = displayed_candles(&chart.candles, cut)
                     .last()
                     .map(|candle| candle.close);
-                chart
-                    .chart
-                    .set_alert_market(last, Self::paper_instrument(chart).tick_size);
+                // A series of the user's own has the step it says it has.
+                let tick = chart
+                    .source
+                    .min_tick(&chart.symbol)
+                    .unwrap_or_else(|| Self::paper_instrument(chart).tick_size);
+                chart.chart.set_alert_market(
+                    last,
+                    tick,
+                    chart.source.takes_alert_levels_below_zero(),
+                );
             }
             chart.chart.set_alert_lines(lines);
         }
@@ -1055,13 +1085,20 @@ impl ChartWorkspace {
     /// Applies the modes picked from the charts' corner menus since the last frame. The chart
     /// picked from is the focused one from then on, as after any click on it.
     fn apply_scale_requests(&mut self) {
-        let picks: Vec<(u64, PriceScaleMode)> = self
+        let picks: Vec<(u64, ScalePick)> = self
             .charts
             .iter_mut()
             .filter_map(|chart| Some((chart.id, chart.chart.take_scale_request()?)))
             .collect();
-        for (chart_id, mode) in picks {
-            self.set_scale_mode(chart_id, mode);
+        for (chart_id, pick) in picks {
+            match pick {
+                ScalePick::Mode(mode) => self.set_scale_mode(chart_id, mode),
+                ScalePick::ToggleInverted => {
+                    if let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) {
+                        self.set_scale_inverted(chart_id, !chart.scale_inverted);
+                    }
+                }
+            }
             self.focused = Some(chart_id);
         }
     }
@@ -1115,23 +1152,25 @@ impl ChartWorkspace {
             );
             return None;
         };
-        let above = crate::model::alert::line::above_after_drag(
-            alert.condition.crosses_above(),
-            moved.price,
-            last,
-        );
+        let way = alert
+            .condition
+            .way()
+            .map(|way| crate::model::alert::line::way_after_drag(way, moved.price, last))?;
         // The rate leaves float noise (`90.00000000000001`) the alert would show.
         let target: f64 = format!("{:.9e}", moved.price * rate)
             .parse()
             .unwrap_or(moved.price * rate);
-        let condition = match alert.condition {
-            AlertCondition::CrossesAbove { .. } | AlertCondition::CrossesBelow { .. } => {
-                if above {
-                    AlertCondition::CrossesAbove { target }
-                } else {
-                    AlertCondition::CrossesBelow { target }
-                }
-            }
+        let condition = match (&alert.condition, way) {
+            // An alert that watches both ways keeps doing so wherever it is dropped.
+            (AlertCondition::Crosses { .. }, _) => AlertCondition::Crosses { target },
+            (
+                AlertCondition::CrossesAbove { .. } | AlertCondition::CrossesBelow { .. },
+                Way::Up,
+            ) => AlertCondition::CrossesAbove { target },
+            (
+                AlertCondition::CrossesAbove { .. } | AlertCondition::CrossesBelow { .. },
+                Way::Down,
+            ) => AlertCondition::CrossesBelow { target },
             // A percentage alert has no level of its own to move.
             _ => return None,
         };
@@ -1155,7 +1194,7 @@ impl ChartWorkspace {
         };
         let chart = &self.charts[index];
         let timeframe = chart.timeframe_in(self.shared_timeframe);
-        let title = format!("{} {}", chart.symbol, timeframe.label());
+        let title = format!("{} {}", chart.display_title(), timeframe.label());
         let price = chart.chart.price_format();
         let feed = chart.chart.table_feed();
         let action = table_view::show(ui, &mut self.context.table, &title, feed.as_deref(), price);
@@ -1174,7 +1213,11 @@ impl ChartWorkspace {
             return;
         };
         let timeframe = self.charts[index].timeframe_in(self.shared_timeframe);
-        let title = format!("{} {}", self.charts[index].symbol, timeframe.label());
+        let title = format!(
+            "{} {}",
+            self.charts[index].display_title(),
+            timeframe.label()
+        );
         let hours = session_stats::MarketHours::for_market(
             self.charts[index].source,
             &self.charts[index].symbol,
@@ -1189,6 +1232,7 @@ impl ChartWorkspace {
                 bars: data.candles,
                 bar_ms,
                 hours,
+                session: data.session,
                 replay: data.replay_ms.is_some(),
             });
             session_stats_view::show(ui, &mut state, &title, input)
@@ -1207,10 +1251,12 @@ impl ChartWorkspace {
             return;
         };
         let chart = &self.charts[index];
-        let title = format!("{} · {}", chart.symbol, chart.source.display_name());
+        let venue = chart.source.name_beside(&chart.symbol);
+        let name = chart.display_title();
+        let title = format!("{name} · {venue}");
         let inputs = chart::object_tree::Inputs {
-            title: &chart.symbol,
-            source: chart.source.display_name(),
+            title: &name,
+            source: venue,
             indicators: &chart.indicators,
             scripts: chart.chart.pine_instances(),
             overlays: &chart.overlays,

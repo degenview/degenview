@@ -83,9 +83,10 @@ impl DrawingLayer {
         true
     }
 
-    /// Shift on empty plot with the cursor in hand starts a measurement. Over a drawing or a
-    /// handle Shift keeps what it does there.
-    fn starts_measure(
+    /// Shift with the cursor in hand starts a measurement on empty plot, and over a drawing
+    /// too while nothing is selected, as on TradingView. With a selection, Shift on a drawing
+    /// is that drawing's: it selects and drags it, held to an angle or an axis.
+    pub(super) fn shift_measures(
         &mut self,
         point: Pos2,
         modifiers: egui::Modifiers,
@@ -94,7 +95,7 @@ impl DrawingLayer {
     ) -> bool {
         modifiers.shift
             && frame.tool == Tool::Cursor
-            && self.hit_test(frame, point, proj, true).is_none()
+            && (frame.selected.is_empty() || self.hit_test(frame, point, proj, true).is_none())
     }
 
     /// A point of a measurement lands where the Ruler's would. Shift is the gesture itself, so
@@ -158,7 +159,7 @@ impl DrawingLayer {
             Some(Phase::Held) => self.measure = None,
             None => {}
         }
-        if !self.starts_measure(press, modifiers, frame, proj) {
+        if !self.shift_measures(press, modifiers, frame, proj) {
             return false;
         }
         let phase = Phase::Pressed { began: Some(press) };
@@ -227,19 +228,20 @@ impl DrawingLayer {
             }
             Some(Phase::Held) => {
                 self.measure = None;
-                if self.starts_measure(point, modifiers, frame, proj) {
+                if self.shift_measures(point, modifiers, frame, proj) {
                     self.begin_measure(point, Phase::Following, modifiers, frame, proj);
                     return true;
                 }
-                // Shift on a drawing still adds it to the selection.
+                // Shift on a drawing, with a selection, still selects it.
                 !(modifiers.shift && frame.tool == Tool::Cursor)
             }
             None => {
-                if self.starts_measure(point, modifiers, frame, proj) {
+                let starts = self.shift_measures(point, modifiers, frame, proj);
+                if starts {
                     self.begin_measure(point, Phase::Following, modifiers, frame, proj);
                 }
-                // The click is still the cursor's: Shift on empty chart keeps the selection.
-                false
+                // A click that starts one means nothing else: it selects nothing.
+                starts
             }
         }
     }

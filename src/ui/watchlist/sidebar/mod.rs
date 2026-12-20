@@ -12,7 +12,7 @@ use crate::model::watchlist::quote::WatchlistQuote;
 use crate::model::watchlist::text::ImportReport;
 use crate::model::watchlist::{
     EntryId, Watchlist, WatchlistColumn, WatchlistDisplaySettings, WatchlistError, WatchlistFlag,
-    WatchlistInstrument, WatchlistNotice, WatchlistSort,
+    WatchlistInstrument, WatchlistNotice, WatchlistSort, WatchlistSymbolDisplay,
 };
 use crate::service::work_queue::Pending;
 use crate::ui::fundamentals::financials::Place;
@@ -131,6 +131,10 @@ pub enum WatchlistAction {
     SetShowsChart {
         list: EntryId,
         shows: bool,
+    },
+    SetSymbolDisplay {
+        list: EntryId,
+        display: WatchlistSymbolDisplay,
     },
     SetFlag {
         instrument: InstrumentId,
@@ -275,8 +279,7 @@ impl Default for WatchlistSidebarState {
             import_text: None,
             import_picker: None,
             import_error: None,
-            // The detail card under the rows is on until the user hides it.
-            shows_detail: true,
+            shows_detail: Self::default_shows_detail(),
             summary: SummaryState::default(),
             detail_demand: None,
             drag: None,
@@ -290,22 +293,41 @@ impl Default for WatchlistSidebarState {
 }
 
 impl WatchlistSidebarState {
+    /// The detail card stays visible until the user hides it.
+    pub(crate) const fn default_shows_detail() -> bool {
+        true
+    }
+
     /// The import sheet's file being chosen and read, as the host started it for
     /// [`WatchlistAction::ChooseImportFile`]; its text fills the sheet when it arrives.
     pub fn read_import_file(&mut self, job: Pending<Result<Option<String>, String>>) {
         self.import_picker = Some(job);
     }
 
-    pub fn minimum_width(&mut self, lists: &[Watchlist]) -> f32 {
-        match self.resolved(lists) {
+    pub fn minimum_width(&self, lists: &[Watchlist]) -> f32 {
+        match self.shown_list(lists) {
             Some(list) => style::minimum_panel_width(&list.display),
             None => style::minimum_panel_width(&WatchlistDisplaySettings::default()),
         }
     }
 
-    #[cfg(test)]
+    /// Whether the detail card under the watchlist rows is shown.
+    pub fn shows_detail(&self) -> bool {
+        self.shows_detail
+    }
+
+    /// Sets whether the detail card under the watchlist rows is shown.
+    pub fn set_shows_detail(&mut self, shows: bool) {
+        self.shows_detail = shows;
+    }
+
     pub fn selected_list_id(&self) -> Option<EntryId> {
         self.selected_list
+    }
+
+    /// Restores the tab's saved pick, whether or not its list is here yet.
+    pub fn restore_selected_list(&mut self, id: Option<EntryId>) {
+        self.selected_list = id;
     }
 
     /// Selects a row the person picked, so that Enter and Delete act on it.
@@ -349,15 +371,13 @@ impl WatchlistSidebarState {
         self.filter = Filter::default();
     }
 
-    /// The list this window shows: its pick if it still exists, else Favorites, else the first.
-    fn resolved<'a>(&mut self, lists: &'a [Watchlist]) -> Option<&'a Watchlist> {
-        let found = self
-            .selected_list
+    /// The list this window shows: its pick if it exists, else Favorites, else the first. The
+    /// pick itself stays as chosen, so a list that is unreadable or not yet synced comes back.
+    pub fn shown_list<'a>(&self, lists: &'a [Watchlist]) -> Option<&'a Watchlist> {
+        self.selected_list
             .and_then(|id| lists.iter().find(|list| list.id == id))
             .or_else(|| lists.iter().find(|list| list.is_favorites))
-            .or_else(|| lists.first());
-        self.selected_list = found.map(|list| list.id);
-        found
+            .or_else(|| lists.first())
     }
 
     /// The markets whose quotes the rows drawn last frame need: nothing for a hidden row,
@@ -378,6 +398,15 @@ impl WatchlistSidebarState {
         } else {
             &[]
         }
+    }
+
+    /// The market the person's highlighted row names, once drawn: what a socket that follows the
+    /// focused row streams, and nothing for an unselected or filtered-out row.
+    pub fn selected_instrument(&self, list: &Watchlist) -> Option<InstrumentId> {
+        let id = self.selected_entry?;
+        list.instruments()
+            .find(|item| item.id == id)
+            .map(|item| item.instrument.clone())
     }
 
     /// Keeps the highlight on a row that is drawn: a filter, a collapsed section or
@@ -434,7 +463,7 @@ pub fn show(
     state.detail_demand = None;
     state.filter_blurred = false;
     state.disarm_keys_outside(ui, ui.max_rect());
-    let list = state.resolved(input.lists);
+    let list = state.shown_list(input.lists);
 
     header(ui, state, input, list, &mut actions);
     if state.filter_visible {

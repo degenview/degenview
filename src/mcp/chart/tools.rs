@@ -95,7 +95,7 @@ pub struct AddChartParams {
     pub source: McpSource,
     /// The provider's own symbol: `BTCUSDT` (binance), `BTC-USD` (coinbase), `bitcoin`
     /// (coingecko), `chain/address` (dexscreener), `AAPL` (alpaca).
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
 }
 
@@ -154,6 +154,21 @@ pub struct DeleteDrawingsParams {
     /// `drawing_id`s from `degenview_list_drawings`, up to 50.
     #[schemars(length(min = 1, max = 50))]
     pub drawing_ids: Vec<String>,
+}
+
+/// Refuses a provider that answers nothing until it is connected.
+pub(super) async fn require_login(source: DataSource) -> Result<(), CallToolResult> {
+    if source == DataSource::Alpaca && !alpaca_configured().await {
+        return Err(failure(&McpError::Unsupported(
+            "Alpaca needs a login: connect it in DegenView Settings > Alpaca".into(),
+        )));
+    }
+    if source == DataSource::Oanda && !oanda_configured().await {
+        return Err(failure(&McpError::Unsupported(
+            "Oanda needs API credentials: add them in DegenView Settings > Oanda".into(),
+        )));
+    }
+    Ok(())
 }
 
 #[tool_router(router = chart_router, vis = "pub(in crate::mcp)")]
@@ -310,16 +325,7 @@ impl DegenViewMcp {
         let workspace_id = parse_workspace_id(&params.workspace_id)?;
         let source = params.source.data_source();
         let instrument = validate_market(source, &params.symbol).map_err(invalid)?;
-        if source == DataSource::Alpaca && !alpaca_configured().await {
-            return Err(failure(&McpError::Unsupported(
-                "Alpaca needs API credentials: add them in DegenView Settings > API Keys".into(),
-            )));
-        }
-        if source == DataSource::Oanda && !oanda_configured().await {
-            return Err(failure(&McpError::Unsupported(
-                "Oanda needs API credentials: add them in DegenView Settings > Oanda".into(),
-            )));
-        }
+        require_login(source).await?;
         match self
             .bridge
             .call(

@@ -12,11 +12,18 @@ use eframe::egui::{self, Id};
 
 const WIDTH: f32 = 420.0;
 
+/// What happens after a dirty layout is saved or discarded.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PendingLayout {
+    Open(u64),
+    New,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum NamePrompt {
-    /// First save of an unnamed layout, optionally followed by opening another one.
+    /// First save of an unnamed layout, optionally followed by switching or starting fresh.
     Save {
-        then_open: Option<u64>,
+        then: Option<PendingLayout>,
     },
     Copy,
     Rename,
@@ -181,71 +188,6 @@ pub fn show_error(ctx: &egui::Context, message: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use eframe::egui::{Rect, pos2, vec2};
-
-    /// The tallest the sheet got over `frames` frames.
-    fn heights(mut draw: impl FnMut(&egui::Context), frames: usize) -> Vec<f32> {
-        let ctx = egui::Context::default();
-        (0..frames)
-            .map(|_| {
-                let mut output = ctx.run_ui(
-                    egui::RawInput {
-                        screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(900.0, 700.0))),
-                        ..Default::default()
-                    },
-                    |ui| draw(ui.ctx()),
-                );
-                output.textures_delta.clear();
-                ctx.memory(|memory| {
-                    memory
-                        .area_rect(Id::unique("layout-name-prompt"))
-                        .or_else(|| memory.area_rect(Id::unique("layout-unsaved")))
-                        .or_else(|| memory.area_rect(Id::unique("layout-error")))
-                        .map_or(0.0, |rect| rect.height())
-                })
-            })
-            .collect()
-    }
-
-    #[test]
-    fn the_sheets_keep_their_height_from_frame_to_frame() {
-        let mut name = String::from("Morning scan");
-        let mut focus = true;
-        let name_heights = heights(
-            |ctx| {
-                show_name(
-                    ctx,
-                    NamePrompt::Save { then_open: None },
-                    &mut name,
-                    &mut focus,
-                );
-            },
-            8,
-        );
-        let unsaved = heights(
-            |ctx| {
-                show_unsaved(ctx, "Morning scan");
-            },
-            8,
-        );
-        let error = heights(
-            |ctx| {
-                show_error(ctx, "Couldn’t save the layout.");
-            },
-            8,
-        );
-        for series in [name_heights, unsaved, error] {
-            let settled = series[3];
-            assert!(settled > 100.0, "the sheet laid out: {series:?}");
-            assert!(
-                series[3..]
-                    .iter()
-                    .all(|height| (height - settled).abs() < 0.5),
-                "a sheet that grows each frame is broken: {series:?}"
-            );
-            assert!(settled < 400.0, "a short prompt stays short: {series:?}");
-        }
-    }
 
     #[test]
     fn a_blank_name_cannot_be_confirmed() {

@@ -19,8 +19,10 @@ mod lookup;
 mod names;
 mod notice;
 mod offer;
+pub mod options;
 pub mod predictions;
 mod results;
+mod script;
 pub mod search;
 mod tabs;
 pub mod watchlists;
@@ -37,30 +39,39 @@ use crate::ui::kit;
 use crate::ui::theme;
 use dashboards::{Tile, TilePick};
 use degenview_market::venue::search::SearchResult;
+use degenview_market_core::market::option::Right;
 use degenview_market_core::{DataSource, InstrumentId};
 use detail::PreviewChart;
 use detail::action::Actions;
-use eframe::egui::{self, Color32, Id, Key, Modifiers, Rect, Stroke, Ui, Vec2, pos2, vec2};
+use eframe::egui::text::{CCursor, CCursorRange};
+use eframe::egui::{
+    self, Color32, Context, Id, Key, Modifiers, Rect, Stroke, Ui, Vec2, pos2, vec2,
+};
 use footer::Footer;
+#[cfg(test)]
+use footer::market_label;
 use lookup::Lookup;
 use names::Names;
 use notice::{Notice, SettingsPage};
 use offer::{Offer, Overlay};
+use options::{Options, StrikeRow};
 use predictions::EventHead;
 use results::Rows;
 use search::{Backend, Listing, Scope, SymbolSearch};
 use tabs::{Filter, FilterMenu};
 use watchlists::WatchlistGroup;
-#[cfg(test)]
-use {
-    footer::market_label,
-    notice::{NOTICE_HEIGHT, notice_button_rect},
-    tabs::{FILTER_COMPACT, FILTER_GAP, TabFit, fit_tabs, tab_room},
-};
 
 const SIZE: Vec2 = vec2(1000.0, 660.0);
+/// The sheet's width on a chain: its two sides and their figures need the room.
+const OPTIONS_WIDTH: f32 = 1320.0;
+/// How fast the sheet's width eases to its goal: the share of the way left, per second, is
+/// `e^-SHEET_EASE`.
+const SHEET_EASE: f32 = 16.0;
 /// The narrowest the picker gets: still wide enough for every tab plus the pull-down's icon.
 const MIN_WIDTH: f32 = 560.0;
+/// The smallest window the picker's sheet fits whole: its narrowest width and least height, with
+/// the 24 a side it keeps from the window's edges. A window that hosts the picker is no smaller.
+pub const MIN_HOST_SIZE: [f32; 2] = [MIN_WIDTH + 48.0, 400.0 + 48.0];
 const PADDING: f32 = 20.0;
 const TABS: f32 = 52.0;
 const FOOTER: f32 = 52.0;
@@ -72,6 +83,8 @@ const DETAIL_MAX: f32 = 344.0;
 const DETAIL_MIN_WIDTH: f32 = 760.0;
 /// The search field asks for focus this many frames: the first only measures the modal.
 const FOCUS_FRAMES: u8 = 3;
+
+pub(crate) use script::ScriptPick;
 
 /// What the picker asks the workspace to do.
 #[derive(Clone, Debug)]
@@ -97,6 +110,8 @@ pub enum Output {
     OpenOandaSettings,
     /// Open Settings on the Tiingo page; the picker stays open.
     OpenTiingoSettings,
+    /// Open Settings on the Bitpanda page; the picker stays open.
+    OpenBitpandaSettings,
 }
 
 /// What the picker was opened for.
@@ -109,6 +124,9 @@ pub enum PickMode {
     Add,
     /// Compare markets on the focused chart (the Compare button): a pick draws it over the chart.
     Compare,
+    /// Choose the market a script runs on: the one Pine Studio tries it on, or the one a script
+    /// alert watches (the `script` module).
+    Script,
     /// Add markets to a watchlist (its plus): a pick follows the market, and the picker stays open
     /// for the next. [`SymbolPicker::open_for_watchlist`] names the list.
     Watchlist,
@@ -151,13 +169,18 @@ enum Item {
     Choice(SearchResult),
     /// An index or a portfolio view on the Dashboards tab.
     Tile(Tile),
+    /// A stock or fund on the Options tab: using it opens its option chain.
+    Underlying(SearchResult),
+    /// One strike of the open option chain, with its call and its put.
+    Strike(Box<StrikeRow>),
 }
 
 impl Item {
     /// The market the row stands for, when it has one to price and show.
     fn market(&self) -> Option<&SearchResult> {
         match self {
-            Self::Market(result) | Self::Choice(result) => Some(result),
+            Self::Market(result) | Self::Choice(result) | Self::Underlying(result) => Some(result),
+            Self::Strike(strike) => strike.active().map(|contract| &contract.result),
             Self::Event(head) => Some(&head.lead),
             Self::Tile(tile) => match &tile.pick {
                 TilePick::Gauge(result) => Some(result),
@@ -212,7 +235,13 @@ pub struct SymbolPicker {
     /// The choices ticked to chart together, as the pick that charts them.
     ticked: Option<SearchResult>,
     trending: predictions::Trending,
+    /// The option chain the Options tab has open.
+    options: Options,
+    /// The sheet's width on the last frame, which it eases from; unset until the first.
+    sheet_width: Option<f32>,
     portfolios: Vec<Portfolio>,
+    /// The user's own series, `None` until the workspace has handed them over.
+    own_series: Option<Vec<SearchResult>>,
     /// What the last pick added to a watchlist, for the footer to acknowledge.
     added: Option<String>,
     recents: Vec<RecentMarket>,
@@ -222,11 +251,17 @@ pub struct SymbolPicker {
     highlighted: Option<Item>,
     /// The highlight moved by key: scroll its row into view.
     reveal: bool,
+    /// The highlight was put on a row: scroll that row to the middle.
+    center: bool,
     focus_frames: u8,
-    select_all: bool,
+    /// What to select in the box once it has the keyboard: all of its text when the picker opens,
+    /// and what was selected when a click took the keyboard, as egui forgets it then.
+    selection: Option<CCursorRange>,
     /// The user's watchlists, fed by the workspace while the Watchlists tab shows.
     watchlists: Vec<WatchlistGroup>,
     pick_needs_credentials: Option<SettingsPage>,
+    /// The user closed the card advertising a provider.
+    offer_dismissed: bool,
     /// The Settings page a notice's button asked to open.
     settings_request: Option<SettingsPage>,
 }
@@ -283,16 +318,21 @@ impl SymbolPicker {
             events: predictions::Events::default(),
             ticked: None,
             trending: predictions::Trending::new(backend.trending),
+            options: Options::new(backend.chain),
+            sheet_width: None,
             portfolios: Vec::new(),
+            own_series: None,
             added: None,
             recents: Vec::new(),
             highlight: 0,
             highlighted: None,
             reveal: false,
+            center: false,
             focus_frames: 0,
-            select_all: false,
+            selection: None,
             watchlists: Vec::new(),
             pick_needs_credentials: None,
+            offer_dismissed: false,
             settings_request: None,
         }
     }
@@ -302,27 +342,27 @@ impl SymbolPicker {
     }
 
     /// Opens a fresh picker searching for `current`, the market the focused chart shows, with the
-    /// text selected so typing replaces it.
-    pub fn open(&mut self, current: &str) {
-        self.open_for(current, PickMode::Chart);
+    /// text selected so typing replaces it. `source` is that chart's, `None` with no chart.
+    pub fn open(&mut self, current: &str, source: Option<DataSource>) {
+        self.open_for(current, source, PickMode::Chart);
     }
 
     /// Opens the picker to add a chart: nothing is searched for at first (recent and popular
     /// markets show), and a pick adds a chart rather than replacing one.
     pub fn open_add(&mut self) {
-        self.open_for("", PickMode::Add);
+        self.open_for("", None, PickMode::Add);
     }
 
     /// Opens the picker to compare markets on the focused chart: nothing is searched for at first
     /// (recent and popular markets show), and a pick keeps the picker open.
     pub fn open_compare(&mut self) {
-        self.open_for("", PickMode::Compare);
+        self.open_for("", None, PickMode::Compare);
     }
 
     /// Opens the picker to add markets to the watchlist called `name`. A pick keeps the picker
     /// open so several can be added in a row.
     pub fn open_for_watchlist(&mut self, name: &str) {
-        self.open_for("", PickMode::Watchlist);
+        self.open_for("", None, PickMode::Watchlist);
         self.list_name = name.to_owned();
     }
 
@@ -331,20 +371,28 @@ impl SymbolPicker {
         self.mode
     }
 
-    fn open_for(&mut self, current: &str, mode: PickMode) {
+    fn open_for(&mut self, current: &str, current_source: Option<DataSource>, mode: PickMode) {
         *self = Self::fresh(self.store.clone(), self.backend, self.caches.reopened());
-        self.recents = self
-            .store
-            .lock()
-            .ok()
-            .map(|store| recents::load_recents(&store))
-            .unwrap_or_default();
-        self.query = current.to_owned();
+        if let Ok(store) = self.store.lock() {
+            self.recents = recents::load_recents(&store);
+            self.offer_dismissed = notice::offer_dismissed(&store);
+        }
+        // A chart of an option opens its chain, at its own strike.
+        let opened = current_source.is_some_and(|source| self.options.open_at(source, current));
+        if opened {
+            self.scope = Scope::Options;
+        } else {
+            self.query = current.to_owned();
+        }
         self.search.ask_now();
-        self.select_all = !current.is_empty();
+        self.selection = Some(CCursorRange::two(
+            CCursor::new(0),
+            CCursor::new(self.query.chars().count()),
+        ));
         self.focus_frames = FOCUS_FRAMES;
         self.mode = mode;
         self.open = true;
+        self.own_series = None;
     }
 
     /// The workspace should hand over the user's watchlists (see [`Self::set_watchlists`]).
@@ -367,6 +415,23 @@ impl SymbolPicker {
         if self.portfolios != portfolios {
             self.portfolios = portfolios;
         }
+    }
+
+    /// The workspace should hand over the user's own series (see [`Self::set_own_series`]).
+    pub fn wants_own_series(&self) -> bool {
+        self.open && self.own_series.is_none()
+    }
+
+    /// Every series of the user's own, asked for once each time the picker opens.
+    pub fn set_own_series(&mut self, series: Vec<SearchResult>) {
+        self.search.set_has_own(!series.is_empty());
+        self.own_series = Some(series);
+    }
+
+    /// Whether the user's own series are among what the tab on screen lists.
+    fn offers_own_series(&self) -> bool {
+        self.scope.includes(DataSource::Custom)
+            && self.own_series.as_ref().is_some_and(|own| !own.is_empty())
     }
 
     /// What the search box holds.
@@ -396,12 +461,12 @@ impl SymbolPicker {
             return None;
         }
         let search_id = Id::unique("symbol_picker_search");
-        self.claim_keys(ctx, search_id);
         self.caches.names.poll(ctx, self.backend);
-        let keys = Keys::read(ctx);
+        let keys = Keys::read(ctx, self.chain_keys());
 
         let listing = self.listing(ctx);
         let rows = self.rows(&listing);
+        self.aim(&rows);
         let mut output = None;
         if keys.scope {
             self.set_scope(self.scope.next(self.mode));
@@ -418,8 +483,9 @@ impl SymbolPicker {
         }
 
         let screen = ctx.content_rect().size();
+        let wanted = self.width().min(screen.x - 48.0).max(MIN_WIDTH);
         let size = vec2(
-            SIZE.x.min(screen.x - 48.0).max(MIN_WIDTH),
+            self.sheet_width(ctx, wanted),
             SIZE.y.min(screen.y - 48.0).max(400.0),
         );
         let related = self
@@ -429,11 +495,11 @@ impl SymbolPicker {
             .cloned()
             .and_then(|result| self.search.related(ctx, &result));
         let mut picked: Option<(Pick, PickKind)> = None;
-        let modal = egui::Modal::new(Id::unique("symbol_picker"))
+        let modal = egui::Modal::new(kit::sheet::window_id(ctx, Id::unique("symbol_picker")))
             .backdrop_color(Color32::from_black_alpha(110))
             .frame(
                 egui::Frame::new()
-                    .fill(theme::chrome())
+                    .fill(theme::floating())
                     .corner_radius(12.0)
                     .stroke(Stroke::new(1.0, theme::ink(22)))
                     .shadow(egui::Shadow {
@@ -457,22 +523,31 @@ impl SymbolPicker {
                     env,
                 );
             });
+        // A picker just opened lies over what opened it. egui keeps a closed layer's place, and a
+        // tap that presses and releases in one frame raises the sheet under the picker along with
+        // it, which leaves them in their old order: raise the picker again on the frames after.
+        if self.focus_frames > 0 {
+            ctx.move_to_top(modal.response.layer_id);
+        }
         // A click on the dimmed window outside the sheet closes it.
         let clicked_outside = modal.backdrop_response.clicked();
 
         if let Some((pick, kind)) = picked {
             output = output.or_else(|| self.commit(pick, kind, env));
         }
-        if self.select_all && ctx.memory(|memory| memory.has_focus(search_id)) {
-            select_all(ctx, search_id, &self.query);
-            self.select_all = false;
-        }
         if let Some(page) = std::mem::take(&mut self.settings_request) {
             output = Some(match page {
                 SettingsPage::Alpaca => Output::OpenAlpacaSettings,
                 SettingsPage::Oanda => Output::OpenOandaSettings,
                 SettingsPage::Tiingo => Output::OpenTiingoSettings,
+                SettingsPage::Bitpanda => Output::OpenBitpandaSettings,
             });
+        }
+        if keys.back {
+            self.leave_chain();
+        }
+        if let Some(right) = keys.side {
+            self.set_right(right);
         }
         if keys.close || clicked_outside {
             self.close();
@@ -499,21 +574,6 @@ impl SymbolPicker {
         output
     }
 
-    /// Keeps Tab and the arrows with the picker while the box has focus, instead of moving focus.
-    fn claim_keys(&self, ctx: &egui::Context, id: Id) {
-        ctx.memory_mut(|memory| {
-            memory.set_focus_lock_filter(
-                id,
-                egui::EventFilter {
-                    tab: true,
-                    horizontal_arrows: false,
-                    vertical_arrows: true,
-                    escape: false,
-                },
-            );
-        });
-    }
-
     /// What the providers answered for the box, and (on the Predictions tab) the events that
     /// answer is grouped into. An empty box on that tab lists the trending ones instead.
     fn listing(&mut self, ctx: &egui::Context) -> Listing {
@@ -537,6 +597,10 @@ impl SymbolPicker {
             self.events.set(hits.iter());
             self.keep_ticks_listed();
             return nothing(trending && self.trending.is_loading());
+        }
+        if self.in_chain() {
+            self.options.refresh(ctx);
+            return nothing(self.options.answer().is_none());
         }
         if !self.scope.searches() {
             return nothing(false);
@@ -621,8 +685,10 @@ impl SymbolPicker {
                 });
                 return Rows::of_items(items, head.as_deref());
             }
+            Scope::Options => return self.option_rows(listing),
             Scope::All
             | Scope::Stocks
+            | Scope::Etfs
             | Scope::Indices
             | Scope::Crypto
             | Scope::Forex
@@ -637,12 +703,43 @@ impl SymbolPicker {
             });
             return Rows::of(listing.results.clone(), head.as_deref());
         }
+        // Narrowed to the user's own series, all of them are listed: they are known here.
+        if lookup.venue == Some(DataSource::Custom) {
+            let own = self.own_series.iter().flatten().cloned();
+            return Rows::of(own.filter(in_scope).collect(), Some(tr!("Your data")));
+        }
         // The indices are few and all known: their tab lists them, not only the recent ones.
         if self.scope == Scope::Indices {
-            return Rows::of(
+            let mut rows = Rows::of(
                 search::us_indices().into_iter().filter(in_scope).collect(),
                 Some(tr!("US indices")),
             );
+            let caps: Vec<SearchResult> =
+                search::crypto_caps().into_iter().filter(in_scope).collect();
+            if !caps.is_empty() {
+                rows.heads
+                    .push((rows.items.len(), tr!("Crypto market cap").to_owned()));
+                rows.items.extend(caps.into_iter().map(Item::Market));
+            }
+            let vietnam: Vec<SearchResult> = search::vietnam_indices()
+                .into_iter()
+                .filter(in_scope)
+                .collect();
+            if !vietnam.is_empty() {
+                rows.heads
+                    .push((rows.items.len(), tr!("Vietnam indices").to_owned()));
+                rows.items.extend(vietnam.into_iter().map(Item::Market));
+            }
+            let synthetic: Vec<SearchResult> = search::synthetic_indices()
+                .into_iter()
+                .filter(in_scope)
+                .collect();
+            if !synthetic.is_empty() {
+                rows.heads
+                    .push((rows.items.len(), tr!("Synthetic indices").to_owned()));
+                rows.items.extend(synthetic.into_iter().map(Item::Market));
+            }
+            return rows;
         }
         let recent: Vec<SearchResult> = self
             .recents
@@ -675,6 +772,121 @@ impl SymbolPicker {
         }
     }
 
+    /// The Options tab's rows: the open chain's contracts, the stocks the box found, or while it
+    /// is empty the contracts picked lately and the well-known stocks.
+    fn option_rows(&self, listing: &Listing) -> Rows {
+        if self.in_chain() {
+            let strikes = self.options.strikes(&self.query);
+            let items = strikes.into_iter().map(Box::new).map(Item::Strike);
+            return Rows::of_items(items.collect(), None);
+        }
+        let lookup = self.lookup();
+        if !lookup.is_empty() {
+            let found = listing.results.iter().cloned().map(Item::Underlying);
+            return Rows::of_items(found.collect(), None);
+        }
+        let mut rows = Rows::default();
+        let recent: Vec<Item> = self
+            .recents
+            .iter()
+            .map(RecentMarket::result)
+            .filter(|result| result.source.option(&result.full_symbol).is_some())
+            .map(Item::Market)
+            .collect();
+        if !recent.is_empty() {
+            rows.heads.push((0, tr!("Recent").to_owned()));
+            rows.items = recent;
+        }
+        rows.heads
+            .push((rows.items.len(), tr!("Popular").to_owned()));
+        let source = lookup
+            .venue
+            .filter(|venue| venue.lists_options())
+            .unwrap_or(options::DEFAULT_SOURCE);
+        let popular = options::popular_underlyings(source).into_iter();
+        rows.items.extend(popular.map(Item::Underlying));
+        rows
+    }
+
+    /// The sheet's width this frame: it eases to `wanted` when a chain opens or closes, and starts
+    /// there when the picker opens.
+    fn sheet_width(&mut self, ctx: &Context, wanted: f32) -> f32 {
+        let now = self.sheet_width.unwrap_or(wanted);
+        let step = 1.0 - (-ctx.input(|input| input.stable_dt).min(0.1) * SHEET_EASE).exp();
+        let next = if (wanted - now).abs() < 0.5 {
+            wanted
+        } else {
+            ctx.request_repaint();
+            now + (wanted - now) * step
+        };
+        self.sheet_width = Some(next);
+        next
+    }
+
+    /// How wide the sheet likes to be.
+    fn width(&self) -> f32 {
+        if self.in_chain() {
+            OPTIONS_WIDTH
+        } else {
+            SIZE.x
+        }
+    }
+
+    /// Whether an option chain is on screen.
+    fn in_chain(&self) -> bool {
+        self.scope == Scope::Options && self.options.underlying().is_some()
+    }
+
+    /// Puts the highlight on the strike a newly listed chain should start at.
+    fn aim(&mut self, rows: &Rows) {
+        if !self.in_chain() || !self.query.trim().is_empty() {
+            return;
+        }
+        let strikes: Vec<f64> = rows
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Strike(strike) => Some(strike.strike),
+                _ => None,
+            })
+            .collect();
+        if let Some(at) = self.options.take_aim(&strikes) {
+            self.highlight = at;
+            self.center = true;
+        }
+    }
+
+    fn open_chain(&mut self, source: DataSource, underlying: &str) {
+        self.options.open(source, underlying);
+        self.query.clear();
+        self.highlight = 0;
+    }
+
+    /// Back from a chain to the stocks.
+    fn leave_chain(&mut self) {
+        self.options.close();
+        self.query.clear();
+        self.highlight = 0;
+        // The stocks are the same list as the strikes were, still scrolled to where those were.
+        self.center = true;
+        self.search.ask_now();
+    }
+
+    /// Moves the chain's cursor to the calls or the puts of the strike it is on.
+    fn set_right(&mut self, right: Right) {
+        self.options.set_right(right);
+    }
+
+    /// Which keys the open chain takes over: with an empty box, Backspace goes back and ← → move
+    /// between the calls and the puts, none of which the box has a use for.
+    fn chain_keys(&self) -> ChainKeys {
+        match (self.in_chain(), self.query.is_empty()) {
+            (false, _) => ChainKeys::None,
+            (true, false) => ChainKeys::Escape,
+            (true, true) => ChainKeys::All,
+        }
+    }
+
     /// The portfolio the cards cover: the chosen one while it still exists, else all of them.
     fn card_scope_in_use(&self) -> Option<u64> {
         self.card_scope
@@ -697,6 +909,11 @@ impl SymbolPicker {
         if self.scope == scope {
             return;
         }
+        // A chain, and the strikes its box narrows it by, stay on their tab.
+        if self.in_chain() {
+            self.options.close();
+            self.query.clear();
+        }
         self.scope = scope;
         // A venue of another scope no longer applies, nor do ticks made in another list.
         if self.venue.is_some_and(|venue| !scope.includes(venue)) {
@@ -718,6 +935,10 @@ impl SymbolPicker {
     fn set_filter(&mut self, filter: Filter) {
         match filter {
             Filter::Venue(venue) => self.set_venue(venue),
+            Filter::Expiry(expiry) => {
+                self.options.set_expiry(expiry);
+                self.highlight = 0;
+            }
             Filter::Portfolio(scope) => {
                 self.card_scope = scope;
                 self.highlight = 0;
@@ -728,7 +949,7 @@ impl SymbolPicker {
     /// What a pick in this mode does by default (a click, Return).
     fn default_kind(&self) -> PickKind {
         match self.mode {
-            PickMode::Chart => PickKind::Replace,
+            PickMode::Chart | PickMode::Script => PickKind::Replace,
             PickMode::Add => PickKind::Add,
             PickMode::Compare => PickKind::Overlay,
             PickMode::Watchlist => PickKind::Watchlist,
@@ -739,6 +960,7 @@ impl SymbolPicker {
     fn add_kind(&self) -> PickKind {
         match self.mode {
             PickMode::Watchlist => PickKind::Watchlist,
+            PickMode::Script => PickKind::Replace,
             _ => PickKind::Add,
         }
     }
@@ -751,11 +973,10 @@ impl SymbolPicker {
     /// What Return, ⇧Return or ⌥Return does on `item`: fold an event, or use what the row stands
     /// for.
     fn use_item(&mut self, item: &Item, keys: &Keys, env: &Env) -> Option<Output> {
-        if let Item::Event(head) = item {
-            self.events.fold(&head.title);
+        let offer = Offer::of(self.mode, Some(item), env);
+        if (self.mode == PickMode::Script && !offer.enabled) || self.open_row(item) {
             return None;
         }
-        let offer = Offer::of(self.mode, Some(item), env);
         let kind = if keys.add {
             self.add_kind()
         } else if keys.overlay && offer.overlay != Overlay::Unavailable {
@@ -776,13 +997,33 @@ impl SymbolPicker {
         self.commit(pick, kind, env)
     }
 
-    /// What using `item` picks; an event is only folded open.
+    /// Opens a row that leads further instead of being picked: an event folds open, a stock of
+    /// the Options tab opens its chain. Return, a click on the row and the preview's button all
+    /// ask here. False for a row that is a pick.
+    fn open_row(&mut self, item: &Item) -> bool {
+        match item {
+            Item::Event(head) => {
+                self.events.fold(&head.title);
+            }
+            Item::Underlying(result) => {
+                self.open_chain(result.source, &result.full_symbol);
+            }
+            Item::Market(_) | Item::Choice(_) | Item::Strike(_) | Item::Tile(_) => return false,
+        }
+        true
+    }
+
+    /// What using `item` picks; an event is only folded open and a stock of the Options tab
+    /// only opens its chain.
     fn pick_of(&self, item: &Item) -> Option<Pick> {
         match item {
-            Item::Event(_) => None,
+            Item::Event(_) | Item::Underlying(_) => None,
             Item::Market(result) | Item::Choice(result) => {
                 Some(Pick::Market(self.selection(result)))
             }
+            Item::Strike(strike) => strike
+                .active()
+                .map(|contract| Pick::Market(contract.result.clone())),
             Item::Tile(tile) => Some(Self::tile_pick(tile)),
         }
     }
@@ -820,7 +1061,7 @@ impl SymbolPicker {
                 .events
                 .group(&head.title)
                 .and_then(|group| predictions::toggle_group(ticked, group)),
-            Item::Market(_) | Item::Tile(_) => return,
+            Item::Market(_) | Item::Tile(_) | Item::Underlying(_) | Item::Strike(_) => return,
         };
     }
 
@@ -829,6 +1070,11 @@ impl SymbolPicker {
     fn commit(&mut self, pick: Pick, kind: PickKind, env: &Env) -> Option<Output> {
         if kind == PickKind::Watchlist && offer::holds_market(self.mode, &pick.instrument(), env) {
             self.added = None;
+            return None;
+        }
+        if self.mode == PickMode::Script
+            && !matches!(&pick, Pick::Market(result) if result.source.takes_indicators())
+        {
             return None;
         }
         self.pick_needs_credentials = None;
@@ -890,8 +1136,19 @@ impl SymbolPicker {
             vec2(full.width() - 2.0 * PADDING, kit::search_box::LARGE_HEIGHT),
         );
         let mut field = ui.new_child(egui::UiBuilder::new().max_rect(search_area));
-        let focus = self.focus_frames > 0;
+        // egui takes the keyboard from the box on any click outside it. The box is the picker's only
+        // field, so it takes it back, but not from under an open menu.
+        let unclaimed = kit::focus::keys_reach(ui) && !egui::Popup::is_any_open(ui.ctx());
+        let focus = self.focus_frames > 0 || unclaimed;
         self.focus_frames = self.focus_frames.saturating_sub(1);
+        let selected = ui
+            .memory(|memory| memory.has_focus(search_id))
+            .then(|| {
+                egui::TextEdit::load_state(ui.ctx(), search_id)?
+                    .cursor
+                    .char_range()
+            })
+            .flatten();
         let placeholder = self.placeholder();
         let event = kit::search_box::large_search_box(
             &mut field,
@@ -902,9 +1159,20 @@ impl SymbolPicker {
             search_id,
             focus,
         );
+        if !ui.memory(|memory| memory.has_focus(search_id)) {
+            self.selection = selected.or(self.selection);
+        } else if let Some(range) = self.selection.take()
+            && focus
+        {
+            select(ui.ctx(), search_id, range);
+        }
         if event.changed || event.cleared {
             if event.cleared {
                 self.query.clear();
+            }
+            // The box narrows a chain's strikes by number: a letter is another stock's name.
+            if self.in_chain() && self.query.chars().any(char::is_alphabetic) {
+                self.options.close();
             }
             self.search.edited();
             self.highlight = 0;
@@ -983,7 +1251,9 @@ impl SymbolPicker {
                 if let Some(other) = out.related {
                     picked = Some((Pick::Market(other), self.default_kind()));
                 }
-                if let Some(kind) = out.action {
+                if let Some(kind) = out.action
+                    && !self.open_row(&item)
+                {
                     picked = self.pick_of(&item).map(|pick| (pick, kind));
                 }
             }
@@ -1010,6 +1280,7 @@ impl SymbolPicker {
                 &self.list_name,
             ),
             ticked: (count >= 1).then(|| self.ticked_label(count)),
+            goes_back: self.in_chain(),
             added: self.added.as_deref(),
         }
     }
@@ -1024,12 +1295,29 @@ impl SymbolPicker {
 
     /// The card under the list, if a provider needs a login or could not be searched.
     fn notice(&self, listing: &Listing, lookup: &Lookup) -> Option<Notice> {
-        notice::notice_for(listing, lookup, self.scope, self.pick_needs_credentials)
+        notice::notice_for(
+            listing,
+            lookup,
+            self.scope,
+            self.pick_needs_credentials,
+            self.offer_dismissed,
+        )
+    }
+
+    /// Puts the advertising card away, in this picker and every one opened later.
+    fn dismiss_offer(&mut self, ctx: &egui::Context) {
+        self.offer_dismissed = true;
+        if let Ok(store) = self.store.lock() {
+            notice::dismiss_offer(&store);
+        }
+        ctx.request_repaint();
     }
 
     /// What the search box asks for: a watchlist's picker names the list it adds to.
     fn placeholder(&self) -> String {
-        if self.mode == PickMode::Watchlist && self.scope.searches() {
+        if let Some(underlying) = self.options.underlying().filter(|_| self.in_chain()) {
+            tr!("Filter strikes of {symbol}", symbol = underlying)
+        } else if self.mode == PickMode::Watchlist && self.scope.searches() {
             tr!("Search to add to {list}…", list = self.list_name)
         } else {
             self.scope.placeholder().to_owned()
@@ -1039,12 +1327,21 @@ impl SymbolPicker {
     /// What the pull-down at the right of the tabs offers in this tab: the exchanges, or on the
     /// Dashboards tab the portfolios. `None` when there is nothing to choose between.
     fn filter_menu(&self) -> Option<FilterMenu> {
-        if self.scope == Scope::Dashboards {
+        if self.in_chain() {
+            // The chain's source was chosen with its stock, so what is left to choose is the date.
+            FilterMenu::expiries(
+                self.options.expiries(),
+                self.options.expiry(),
+                crate::clock::now_ms(),
+            )
+        } else if self.scope == Scope::Dashboards {
             FilterMenu::portfolios(&self.portfolios, self.card_scope_in_use())
         } else {
             // A venue typed as a prefix wins over the pull-down, so the pull-down says what is
             // searched.
-            FilterMenu::venues(&self.scope.venues(), self.lookup().venue)
+            let mut venues = self.scope.venues();
+            venues.extend(self.offers_own_series().then_some(DataSource::Custom));
+            FilterMenu::venues(&venues, self.lookup().venue)
         }
     }
 }
@@ -1057,14 +1354,10 @@ fn pick_name(result: &SearchResult) -> String {
     }
 }
 
-/// Selects all of `text` in the text field `id`, replacing a cursor left over from an earlier sheet.
-fn select_all(ctx: &egui::Context, id: Id, text: &str) {
-    use egui::text::{CCursor, CCursorRange};
+/// Selects `range` in the text field `id`.
+fn select(ctx: &egui::Context, id: Id, range: CCursorRange) {
     let mut edit = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
-    edit.cursor.set_char_range(Some(CCursorRange::two(
-        CCursor::new(0),
-        CCursor::new(text.chars().count()),
-    )));
+    edit.cursor.set_char_range(Some(range));
     edit.store(ctx, id);
 }
 
@@ -1081,13 +1374,38 @@ struct Keys {
     overlay: bool,
     scope: bool,
     close: bool,
+    /// Escape or Backspace in an option chain: back to the stocks.
+    back: bool,
+    /// ← or → in an option chain: the calls or the puts.
+    side: Option<Right>,
+}
+
+/// What an open option chain takes of the keyboard.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ChainKeys {
+    None,
+    /// Escape alone: the box holds text to edit.
+    Escape,
+    All,
 }
 
 impl Keys {
-    fn read(ctx: &egui::Context) -> Self {
+    fn read(ctx: &egui::Context, chain: ChainKeys) -> Self {
         ctx.input_mut(|input| {
             let add = input.consume_key(Modifiers::SHIFT, Key::Enter);
             let overlay = input.consume_key(Modifiers::ALT, Key::Enter);
+            let escape = input.consume_key(Modifiers::NONE, Key::Escape);
+            let mut back = chain != ChainKeys::None && escape;
+            let mut side = None;
+            if chain == ChainKeys::All {
+                back |= input.consume_key(Modifiers::NONE, Key::Backspace);
+                if input.consume_key(Modifiers::NONE, Key::ArrowLeft) {
+                    side = Some(Right::Call);
+                }
+                if input.consume_key(Modifiers::NONE, Key::ArrowRight) {
+                    side = Some(Right::Put);
+                }
+            }
             Self {
                 up: input.consume_key(Modifiers::NONE, Key::ArrowUp),
                 down: input.consume_key(Modifiers::NONE, Key::ArrowDown),
@@ -1095,7 +1413,9 @@ impl Keys {
                 add,
                 overlay,
                 scope: input.consume_key(Modifiers::NONE, Key::Tab),
-                close: input.consume_key(Modifiers::NONE, Key::Escape),
+                close: escape && !back,
+                back,
+                side,
             }
         })
     }

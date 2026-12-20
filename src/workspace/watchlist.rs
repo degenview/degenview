@@ -86,6 +86,27 @@ impl WatchlistPane {
         self.visible = visible;
     }
 
+    pub(super) fn selected_list_id(&self) -> Option<EntryId> {
+        self.sidebar.selected_list_id()
+    }
+
+    pub(super) fn restore_selected_list(&mut self, id: Option<EntryId>) {
+        self.sidebar.restore_selected_list(id);
+    }
+
+    #[cfg(test)]
+    pub(super) fn shown_list<'a>(
+        &self,
+        lists: &'a [crate::model::watchlist::Watchlist],
+    ) -> Option<&'a crate::model::watchlist::Watchlist> {
+        self.sidebar.shown_list(lists)
+    }
+
+    #[cfg(test)]
+    pub(super) fn select_list(&mut self, id: EntryId) {
+        self.sidebar.select_list(id);
+    }
+
     pub(super) fn toggle(&mut self) {
         self.visible = !self.visible;
     }
@@ -124,6 +145,16 @@ impl WatchlistPane {
     pub(super) fn take_new_tab_request(&mut self) -> Option<WatchlistInstrument> {
         self.open_in_new_tab.take()
     }
+
+    /// Whether the detail card under the watchlist rows is shown.
+    pub(super) fn shows_detail(&self) -> bool {
+        self.sidebar.shows_detail()
+    }
+
+    /// Sets whether the detail card under the watchlist rows is shown.
+    pub(super) fn set_shows_detail(&mut self, shows: bool) {
+        self.sidebar.set_shows_detail(shows);
+    }
 }
 
 impl ChartWorkspace {
@@ -160,7 +191,7 @@ impl ChartWorkspace {
                 self.watchlist_pane.file_result = None;
             }
         }
-        let actions = {
+        let (actions, selected) = {
             let watchlist = Arc::clone(&self.watchlist);
             let store = lock(&watchlist);
             let lists = store.lists();
@@ -197,7 +228,14 @@ impl ChartWorkspace {
                     .or(store_notice.as_ref()),
                 import_report: self.watchlist_pane.import_report.as_ref(),
             };
-            sidebar::show(ui, &mut self.watchlist_pane.sidebar, &input)
+            let actions = sidebar::show(ui, &mut self.watchlist_pane.sidebar, &input);
+            // The row the sidebar just drew lit: the only stock a focused socket follows.
+            let selected = self
+                .watchlist_pane
+                .sidebar
+                .shown_list(lists)
+                .and_then(|list| self.watchlist_pane.sidebar.selected_instrument(list));
+            (actions, selected)
         };
         // Only the rows on screen ask for prices, not every list in the library.
         self.quote_coordinator.set_sidebar_demand(
@@ -205,6 +243,7 @@ impl ChartWorkspace {
             self.watchlist_pane.sidebar.quote_demand().to_vec(),
             true,
         );
+        self.quote_coordinator.set_sidebar_focus(self.id, selected);
         let repaint = ctx.clone();
         let arrived: Arc<dyn Fn() + Send + Sync> = Arc::new(move || repaint.request_repaint());
         crate::service::month_trends().request(
@@ -223,6 +262,7 @@ impl ChartWorkspace {
     pub(super) fn suspend_watchlist_demand(&self) {
         self.quote_coordinator
             .set_sidebar_demand(self.id, Vec::new(), false);
+        self.quote_coordinator.set_sidebar_focus(self.id, None);
     }
 
     fn apply_watchlist_actions(&mut self, actions: Vec<WatchlistAction>, ctx: &egui::Context) {
@@ -355,11 +395,16 @@ impl ChartWorkspace {
                         let result = store.set_shows_chart(list, shows).map(|_| ());
                         report_watchlist(&mut self.watchlist_pane.notice, result);
                     }
+                    WatchlistAction::SetSymbolDisplay { list, display } => {
+                        let result = store.set_symbol_display(list, display).map(|_| ());
+                        report_watchlist(&mut self.watchlist_pane.notice, result);
+                    }
                     WatchlistAction::SetFlag { instrument, flag } => {
                         store.set_flag(&instrument, flag);
                     }
                     WatchlistAction::Import { list, text } => {
-                        match store.import_into(list, &text) {
+                        let stocks = crate::service::keychain::api_keys::stock_source();
+                        match store.import_into(list, &text, stocks) {
                             Ok(report) => {
                                 self.watchlist_pane.import_report = Some(report);
                                 self.watchlist_pane.notice = None;
@@ -416,9 +461,14 @@ impl ChartWorkspace {
             return;
         }
         let instrument = &item.instrument;
-        if let Some(existing) = self.charts.iter().position(|chart| {
-            InstrumentId::new(chart.source, &chart.symbol).is_same_market(instrument)
-        }) {
+        // With symbols linked the charts here move to the row's market, whether or not one of
+        // them shows it already.
+        let linked = self.linked_target(instrument.source);
+        if linked.is_none()
+            && let Some(existing) = self.charts.iter().position(|chart| {
+                InstrumentId::new(chart.source, &chart.symbol).is_same_market(instrument)
+            })
+        {
             let chart_id = self.charts[existing].id;
             self.charts[existing].apply_watchlist_metadata(item);
             self.focus_chart(chart_id);
@@ -426,8 +476,10 @@ impl ChartWorkspace {
             self.announce_market(item);
             return;
         }
-        if let Some(focused) = self.resolved_focused_id() {
-            self.replace_chart_market(focused, item, ctx);
+        // Only a market chart is given the market: a focused portfolio card keeps its own.
+        let focused = self.focused_market_chart().map(|chart| chart.id);
+        if let Some(target) = linked.or(focused) {
+            self.replace_chart_market(target, item, None, ctx);
             self.announce_market(item);
         } else {
             self.add_chart_from_instrument(item, ctx);
@@ -443,6 +495,7 @@ impl ChartWorkspace {
             self.add_card(card);
             return;
         }
+        let was_empty = self.charts.is_empty();
         let outcome = self.add_chart_for(&item.instrument, ctx);
         if let Some(chart) = self
             .charts
@@ -450,6 +503,9 @@ impl ChartWorkspace {
             .find(|chart| chart.id == outcome.chart_id)
         {
             chart.apply_watchlist_metadata(item);
+        }
+        if was_empty && self.layout.active_view_id().is_some() && self.sync.symbol {
+            self.follow_symbol(outcome.chart_id, ctx);
         }
     }
 }

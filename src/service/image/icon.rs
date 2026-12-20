@@ -14,7 +14,8 @@
 //! background; a *failed* lookup is never stored. The image bytes behind a URL are cached
 //! separately (`image::loader`).
 //!
-//! Equities (every stock source: Alpaca, Yahoo) are kept out of every coin-oriented step: an absent logo must become a
+//! Equities (every stock source: Alpaca, Yahoo), and the perpetuals an exchange lists as
+//! something other than a coin, are kept out of every coin-oriented step: an absent logo must become a
 //! monogram, never a plausible but wrong crypto match. Polymarket artwork is looked up by
 //! token; the other prediction markets have none. Callers draw a monogram until `get_url` has an answer.
 
@@ -23,8 +24,10 @@ use crate::service::discovery::coin_index;
 use degenview_market::venue::coins::CoinDirectory;
 use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::crypto_cap::Art;
 use degenview_market_core::market::emblem::Mark;
 use degenview_market_core::market::grammar::biquote::Class;
+use degenview_market_core::market::yahoo_listing;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -76,7 +79,13 @@ fn cache() -> &'static Mutex<HashMap<String, Entry>> {
 }
 
 fn key(source: DataSource, ticker: &str) -> String {
-    format!("{}:{}", source.watchlist_slug(), ticker.to_lowercase())
+    let key = format!("{}:{}", source.watchlist_slug(), ticker.to_lowercase());
+    // Answers stored without asking the listing gave a stock a coin's picture.
+    if source.may_be_traditional(ticker) {
+        key + "#listed"
+    } else {
+        key
+    }
 }
 
 /// Reads the persisted answer into a fresh entry, once.
@@ -104,6 +113,14 @@ fn seed(entry: &mut Entry, key: &str, store: &LookupCache) {
 /// The picture of the flag a mark of an emblem is drawn with, where it has one.
 pub fn flag_url(mark: Mark) -> Option<String> {
     Some(format!("{FLAGS}/{}.svg", mark.flag()?))
+}
+
+/// The flag of the country with the two-letter `code`, in lower case.
+pub fn country_flag_url(code: &str) -> String {
+    format!(
+        "{FLAGS}/{}.svg",
+        degenview_market_core::market::emblem::country_flag(code)
+    )
 }
 
 /// The cached icon URL for a market, or `None` if unresolved (callers draw a monogram).
@@ -211,9 +228,13 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
         | DataSource::Kraken
         | DataSource::Bybit
         | DataSource::Bitget
+        | DataSource::KuCoin
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
+        | DataSource::Bitstamp
+        | DataSource::Bitpanda
+        | DataSource::Robinhood
         | DataSource::Hyperliquid
         | DataSource::Biquote => source.base_asset(symbol).to_lowercase(),
         _ => symbol.to_lowercase(),
@@ -240,15 +261,38 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
             Err(()) => (None, true),
         };
     }
-    // The other prediction markets have no coin behind them, and a CoinMarketCap card is an index.
-    if source.is_prediction_market() || source == DataSource::CoinMarketCap {
+    // The other prediction markets have no coin behind them, a CoinMarketCap card is an index, and
+    // a formula is no one asset.
+    if source.is_prediction_market()
+        || matches!(source, DataSource::CoinMarketCap | DataSource::Formula)
+    {
+        return (None, false);
+    }
+    // A market cap has no artwork; a dominance is a share of one coin, whose artwork it wears.
+    if source == DataSource::CryptoCap {
+        return match source.crypto_cap(ticker).map(|cap| cap.art) {
+            Some(Art::Coin(coin)) => resolve(
+                DataSource::Binance,
+                &format!("{coin}USDT"),
+                &coin.to_lowercase(),
+            ),
+            _ => (None, false),
+        };
+    }
+    // A Vietnamese or a Russian share has no artwork service: a coin sharing its ticker would lend
+    // it the coin's picture, and a US logo service would fetch the wrong company. A synthetic
+    // index has nothing behind it: its emblem is put together.
+    if matches!(
+        source,
+        DataSource::Vci | DataSource::Moex | DataSource::Deriv
+    ) {
         return (None, false);
     }
     if has_no_artwork(source, ticker) {
         return (None, false);
     }
     if source.trades_us_session() {
-        return stock_icon(ticker);
+        return stock_icon(&company_ticker(source, ticker));
     }
     match source.biquote_class(ticker) {
         Some(Class::Stock) => return stock_icon(ticker),
@@ -259,6 +303,21 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
     // A share or a commodity under a coin's ticker would take that coin's artwork.
     if source.is_builder_market(ticker) {
         return (None, false);
+    }
+    // Nor does a perpetual its exchange lists as a stock, commodity or currency: only the listing
+    // tells it from a coin's, and while that cannot be had neither picture is safe.
+    if source.may_be_traditional(ticker)
+        && let Some(listings) = crate::service::for_source(source).traditional()
+    {
+        match listings.traditional_listing(ticker) {
+            Ok(Some(asset)) => {
+                return asset
+                    .us_ticker
+                    .map_or((None, false), |ticker| stock_icon(&ticker));
+            }
+            Ok(None) => {}
+            Err(_) => return (None, true),
+        }
     }
     let mut symbol = base.to_owned();
     let mut failed = false;
@@ -387,6 +446,13 @@ fn static_icon(symbol: &str) -> Option<String> {
     verified(format!("{STATIC_CDN}/{}.png", symbol.to_lowercase()))
 }
 
+/// The ticker whose company artwork a stock market is drawn with: an option's is its underlying's.
+fn company_ticker(source: DataSource, ticker: &str) -> String {
+    source
+        .multiple_of(ticker)
+        .unwrap_or_else(|| ticker.to_owned())
+}
+
 /// Company artwork for equities of any stock source, keyed by uppercase exchange ticker: the first
 /// of two public sets that has one. The answer says whether a set could not be asked (or answered
 /// with an error) and none had it, so that miss is retried soon rather than remembered for a day.
@@ -418,15 +484,17 @@ fn first_found(
     (None, failed)
 }
 
-/// A US stock ticker, as listed: letters and digits, with a share class after a `.` or `-`
-/// (`BRK.B`, `BRK-B`). Stricter than `is_plausible_symbol`, which would refuse the class.
+/// A stock ticker, as listed: letters and digits, with a share class after a `.` or `-` (`BRK.B`,
+/// `BRK-B`). A listing outside the US (`yahoo_listing`) also has its exchange's suffix, after the
+/// class or unit if it has one (`AP-UN.TO`). Stricter than `is_plausible_symbol`, which would
+/// refuse the class.
 fn is_stock_ticker(ticker: &str) -> bool {
-    let (head, class) = match ticker.split_once(['.', '-']) {
-        Some((head, class)) => (head, Some(class)),
-        None => (ticker, None),
-    };
-    let word = |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric());
-    word(head) && class.is_none_or(word) && ticker.len() <= MAX_SYMBOL_LENGTH
+    let parts = || ticker.split(['.', '-']);
+    let words =
+        parts().all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric()));
+    words
+        && (parts().count() <= 2 || yahoo_listing::find(ticker).is_some())
+        && ticker.len() <= MAX_SYMBOL_LENGTH
 }
 
 /// Whether `url` serves an image: the URL if so, nothing for an answer that says there is none
@@ -492,6 +560,29 @@ fn parse_dex_pair(body: &str) -> Option<DexPairIcon> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_answer_stored_before_perpetuals_asked_their_listing_is_not_read_again() {
+        let old = |source: DataSource, ticker: &str| {
+            format!("{}:{}", source.watchlist_slug(), ticker.to_lowercase())
+        };
+        let perpetual = "CATUSDT.P";
+        assert_ne!(
+            key(DataSource::Binance, perpetual),
+            old(DataSource::Binance, perpetual)
+        );
+        assert_eq!(
+            key(DataSource::Binance, "CATUSDT"),
+            old(DataSource::Binance, "CATUSDT")
+        );
+    }
+
+    #[test]
+    fn an_option_is_drawn_with_the_artwork_of_what_it_is_on() {
+        let of = |ticker| company_ticker(DataSource::Yahoo, ticker);
+        assert_eq!(of("AAPL261218C00200000"), "AAPL");
+        assert_eq!(of("BRK-B"), "BRK-B");
+    }
 
     use crate::service::cache::disk::DiskCache;
     use std::sync::Arc;
@@ -723,6 +814,26 @@ mod tests {
             "../x",
             "AAAAAAAAAAAAA",
         ] {
+            assert!(!is_stock_ticker(ticker), "{ticker}");
+        }
+    }
+
+    #[test]
+    fn a_listing_abroad_keeps_its_class_or_unit_and_its_suffix() {
+        for ticker in [
+            "RY.TO",
+            "BBD-B.TO",
+            "AP-UN.TO",
+            "ENB-PF-A.TO",
+            "DLR-U.TO",
+            "DEF.V",
+            "DCAM.PA",
+            "3USL.MI",
+        ] {
+            assert!(is_stock_ticker(ticker), "{ticker}");
+        }
+        // Only a supported suffix makes room for a second separator.
+        for ticker in ["AP-UN.XX", "AP-UN-A", ".TO", "-UN.TO", "AP-.TO", "A/B-C.TO"] {
             assert!(!is_stock_ticker(ticker), "{ticker}");
         }
     }

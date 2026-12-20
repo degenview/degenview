@@ -1,7 +1,7 @@
 //! Bybit's `publicTrade.<SYMBOL>` topic on the public spot and linear sockets. One subscribe
 //! request names the one market, and its reply says whether the topic was taken.
 
-use super::wire::category;
+use super::wire::Category;
 use super::{Bybit, KEEPALIVE};
 use crate::venue::flows::{Heard, TakerFlowStream, TradeParser};
 use crate::venue::socket::Session;
@@ -14,12 +14,16 @@ const HOST: &str = "stream.bybit.com";
 
 /// The `{ASSET}USDT` market of `market`; `asset` is upper case letters and digits.
 fn session(market: Market, asset: &str) -> Session {
+    let pair = format!("{asset}USDT");
     Session {
-        url: format!("wss://{HOST}/v5/public/{}", category(market)),
+        url: format!(
+            "wss://{HOST}/v5/public/{}",
+            Category::of(market, &pair).name()
+        ),
         host: HOST.to_owned(),
         port: 443,
         subscribe: vec![
-            json!({"op": "subscribe", "args": [format!("publicTrade.{asset}USDT")]}).to_string(),
+            json!({"op": "subscribe", "args": [format!("publicTrade.{pair}")]}).to_string(),
         ],
         // A thin market can be quiet for a long while: the pong says the socket is alive.
         max_data_silence: Duration::from_secs(600),

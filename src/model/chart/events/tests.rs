@@ -163,6 +163,7 @@ fn the_setting_picks_which_kinds_are_marked() {
         dividends: false,
         splits: true,
         earnings: false,
+        ..EventMarkers::default()
     };
     let kinds: Vec<EventKind> = events(Some(&actions), &[], only_splits)
         .iter()
@@ -285,4 +286,99 @@ fn a_release_past_lagging_candles_waits_for_its_own_slot() {
         bar_of_event(&event, &bars, hours, true),
         Some(bars.len() + 4)
     );
+}
+
+#[test]
+fn a_chart_with_the_extended_hours_marks_the_hours_it_draws() {
+    let hours = Calendar {
+        grid: Grid::Us24h,
+        timeframe: Timeframe::HOUR_1,
+    };
+    // Thu 8 16:00 and 19:00, the night that counts for Fri 9 (20:00 on Thu), Fri 07:00.
+    let bars = vec![
+        candle((2024, 8, 8), 16 * HOUR_MS),
+        candle((2024, 8, 8), 19 * HOUR_MS),
+        candle((2024, 8, 8), 20 * HOUR_MS),
+        candle((2024, 8, 9), 7 * HOUR_MS),
+    ];
+    // A date starts with its night, not with the first bar of its date in UTC.
+    assert_eq!(bar_of(day("2024-08-09"), &bars, hours, true), Some(2));
+    let released = |bar: &Kline| {
+        let public_ms = bar.open_time + HOUR_MS / 12;
+        EventRef {
+            kind: EventKind::Earnings,
+            day: new_york(public_ms).0,
+            public_ms: Some(public_ms),
+            index: 0,
+        }
+    };
+    for (at, bar) in bars.iter().enumerate() {
+        assert_eq!(
+            bar_of_event(&released(bar), &bars, hours, true),
+            Some(at),
+            "a release inside bar {at}"
+        );
+    }
+    // Without the night, a release after 20:00 waits for the next pre market.
+    let extended = Calendar {
+        grid: Grid::UsExtended,
+        ..hours
+    };
+    let drawn = vec![bars[0].clone(), bars[1].clone(), bars[3].clone()];
+    assert_eq!(
+        bar_of_event(&released(&bars[2]), &drawn, extended, true),
+        Some(2)
+    );
+}
+
+#[test]
+fn a_chart_marks_the_releases_of_its_economies_and_only_those_to_come_when_asked() {
+    let release = |at_ms, country: &str| EconomicEvent {
+        at_ms,
+        country: country.to_owned(),
+        name: "CPI".to_owned(),
+        actual: None,
+        forecast: None,
+        prior: None,
+        unit: Default::default(),
+        digits: 1,
+        exact_time: true,
+        importance: degenview_calendar::Importance::High,
+        sector: None,
+    };
+    let now = 10 * DAY_MS;
+    let held = [
+        release(now - 1, "us"),
+        release(now + 1, "us"),
+        release(now + 1, "jp"),
+        release(now + 2, "eu"),
+    ];
+    let marked = |shown| {
+        releases(&held, &["eu", "us"], shown, now)
+            .iter()
+            .map(|event| event.index)
+            .collect::<Vec<_>>()
+    };
+    let all = EventMarkers {
+        economic_only_future: false,
+        ..EventMarkers::default()
+    };
+    assert_eq!(marked(EventMarkers::default()), [1, 3]);
+    assert_eq!(marked(all), [0, 1, 3]);
+    let off = EventMarkers {
+        economic: false,
+        ..all
+    };
+    assert!(marked(off).is_empty());
+    assert!(releases(&held, &[], all, now).is_empty());
+}
+
+#[test]
+fn a_run_of_releases_stays_in_one_row() {
+    let placed = (0..12)
+        .map(|at| (at as f32 * 9.0, event(EventKind::Economic, at, at as usize)))
+        .collect();
+    let markers = arrange(placed, 17.0);
+    assert!(markers.len() > 1);
+    assert!(markers.iter().all(|marker| marker.row == 0));
 }

@@ -62,6 +62,17 @@ impl MarketDrawings {
         }
     }
 
+    /// Gives every group a new id, for drawings copied onto another chart: group ids name one
+    /// group wherever they are, so a copy that kept them would join the group it came from.
+    pub fn regroup(&mut self) {
+        let mut renamed = std::collections::HashMap::new();
+        for drawing in self.sets.values_mut().flatten() {
+            if let Some(filing) = drawing.filing_mut() {
+                filing.regroup(&mut renamed);
+            }
+        }
+    }
+
     /// The highest id any drawing was stored with, a newer build's included.
     pub fn highest_id(&self) -> Option<u64> {
         self.all().map(Drawing::stored_id).max()

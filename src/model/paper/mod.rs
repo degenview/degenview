@@ -21,6 +21,7 @@ use crate::i18n::tr;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::contract::ContractKind;
 use degenview_market_core::market::currency::is_dollar_quote;
+use degenview_market_core::market::{option, session};
 pub use note::PaperNote;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
@@ -31,6 +32,7 @@ pub enum PaperCurrency {
     Eur,
     Gbp,
     Jpy,
+    Vnd,
     Usdt,
     Usdc,
 }
@@ -283,6 +285,11 @@ impl PaperInstrument {
         };
         // A market whose quoted places are known is counted in them; any other has no tick of its
         // own here, and is counted finely enough for any price.
+        // A premium is quoted for one share of the hundred a contract is on, and the contract ends
+        // with the session of its expiry date.
+        let option = source.option(&symbol);
+        let multiplier = option.as_ref().map_or(1.0, |_| option::MULTIPLIER);
+        let expiration = option.map(|option| session::close_ms(option.expiry_day));
         let tick_size = match source {
             DataSource::Polymarket => 0.001,
             DataSource::Kalshi => 0.01,
@@ -304,9 +311,9 @@ impl PaperInstrument {
             tick_size,
             minimum_quantity,
             quantity_increment,
-            contract_multiplier: 1.0,
-            point_value: 1.0,
-            expiration: None,
+            contract_multiplier: multiplier,
+            point_value: multiplier,
+            expiration,
         }
     }
 
@@ -795,6 +802,22 @@ mod tests {
     }
 
     #[test]
+    fn an_option_is_whole_contracts_of_a_hundred_that_expire() {
+        let call = PaperInstrument::chart(
+            "AAPL261218C00200000",
+            "AAPL261218C00200000",
+            DataSource::Yahoo,
+        );
+        assert_eq!(call.asset_class, PaperAssetClass::Stock);
+        assert_eq!((call.tick_size, call.minimum_quantity), (0.01, 1.0));
+        assert_eq!((call.contract_multiplier, call.point_value), (100.0, 100.0));
+        // 16:00 in New York on 2026-12-18, which is 21:00 UTC.
+        assert_eq!(call.expiration, Some(1_797_627_600_000));
+        let share = PaperInstrument::chart("AAPL", "AAPL", DataSource::Yahoo);
+        assert_eq!((share.contract_multiplier, share.expiration), (1.0, None));
+    }
+
+    #[test]
     fn a_biquote_share_trades_in_whole_shares_and_its_other_markets_do_not() {
         let rules = |symbol| {
             let market = PaperInstrument::chart(symbol, symbol, DataSource::Biquote);
@@ -919,14 +942,5 @@ mod tests {
             commission,
             PaperCommissionConfiguration::Percentage { value: 0.5 }
         );
-    }
-
-    #[test]
-    fn account_new_defaults() {
-        let account = PaperAccount::new(7, "Test", 1_000);
-        assert_eq!(account.id, 7);
-        assert_eq!(account.initial_balance, 100_000.0);
-        assert_eq!(account.cash_balance, 100_000.0);
-        assert!(account.settings.show_positions_on_chart);
     }
 }

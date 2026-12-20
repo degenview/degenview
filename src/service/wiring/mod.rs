@@ -15,6 +15,8 @@ mod clock;
 mod credentials;
 mod diagnostics;
 mod http;
+mod legs;
+mod socket;
 
 use degenview_market::catalog::registry::Registry;
 use degenview_market::ports::context::MarketContext;
@@ -26,6 +28,7 @@ fn context() -> MarketContext {
     let archive_file = archive::shared();
     MarketContext {
         http: Arc::new(http::NetHttp),
+        socket: Arc::new(socket::NetSocket::default()),
         clock: Arc::new(clock::SystemClock),
         credentials: Arc::new(credentials::KeychainCredentials::app()),
         cache: Arc::new(cache::SharedLookups),
@@ -33,6 +36,8 @@ fn context() -> MarketContext {
         ledger: archive_file,
         diagnostics: Arc::new(diagnostics::LogFile::default()),
         catalogs: Arc::default(),
+        legs: Arc::new(legs::AppLegs),
+        series: crate::service::custom::library(),
     }
 }
 

@@ -3,7 +3,6 @@
 use crate::model::Tool;
 use crate::ui::ViewMove;
 use crate::ui::workspace::tool_sidebar::{self, ToolSidebarAction};
-use crate::workspace::chart::Chart;
 use crate::workspace::{ChartWorkspace, WorkspaceAction};
 use degenview_market_core::DataSource;
 use eframe::egui;
@@ -13,7 +12,6 @@ impl ChartWorkspace {
         &mut self,
         ui: &mut egui::Ui,
     ) -> Vec<WorkspaceAction> {
-        let ctx = &ui.ctx().clone();
         // The strip shows the remembered options, so they are read before it is drawn.
         let _ = self.drawing_templates();
         let (has_drawings, all_locked) = self.drawing_lock_state();
@@ -45,14 +43,6 @@ impl ChartWorkspace {
                 .iter()
                 .any(|chart| chart.is_market() && chart.source != DataSource::CoinMarketCap),
             unseen_alerts: self.alerts.unseen(),
-            sync: self.sync,
-            can_link: self.market_charts() > 1,
-            unlinkable: self
-                .charts
-                .iter()
-                .filter(|chart| chart.is_market() && !chart.chart.takes_part_in_sync(chart.source))
-                .map(Chart::display_title)
-                .collect(),
             favorites,
         };
         let mut actions = Vec::new();
@@ -80,7 +70,6 @@ impl ChartWorkspace {
                     self.trade.toggle_panel();
                 }
                 ToolSidebarAction::OpenAlerts => actions.push(WorkspaceAction::OpenAlerts),
-                ToolSidebarAction::SetSync(sync) => self.set_sync(sync, ctx),
                 ToolSidebarAction::ToggleFavorite(item) => self.toggle_favorite(item),
             }
         }

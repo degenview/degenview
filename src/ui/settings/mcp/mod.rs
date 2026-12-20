@@ -31,7 +31,7 @@ mod permissions_sheet;
 mod security;
 mod server;
 
-pub(in crate::ui) use controls::capsule;
+pub(in crate::ui) use controls::{capsule, capsule_width};
 
 /// Height of every button and text field on the page, so a field and the button beside it line up.
 const CONTROL_HEIGHT: f32 = 28.0;
@@ -151,7 +151,7 @@ fn named(areas: &[&str]) -> String {
     let mut shown: Vec<String> = areas
         .iter()
         .take(NAMED_AREAS)
-        .map(|area| (*area).to_owned())
+        .map(|area| Permission::group_label(area).to_owned())
         .collect();
     let more = areas.len().saturating_sub(NAMED_AREAS);
     if more > 0 {

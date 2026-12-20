@@ -25,6 +25,10 @@ pub struct BundledIndicator {
     pub source: &'static str,
 }
 
+/// The indicator that draws one symbol in a pane of its own, and the name of its symbol input.
+pub const SYMBOL_PANE: &str = "symbol-pane";
+pub const SYMBOL_PANE_INPUT: &str = "sym";
+
 /// The prefix of a bundled indicator's script id on a chart.
 pub const SCRIPT_ID_PREFIX: &str = "builtin:";
 
@@ -58,7 +62,7 @@ macro_rules! indicator {
 }
 
 /// Every bundled indicator: overlays first, then the ones with a pane of their own.
-pub static ALL: [BundledIndicator; 21] = [
+pub static ALL: [BundledIndicator; 22] = [
     indicator!(
         "ichimoku-cloud",
         tr_noop!("Ichimoku Cloud"),
@@ -295,16 +299,33 @@ pub static ALL: [BundledIndicator; 21] = [
         ),
         ["ao", "bill williams"]
     ),
+    indicator!(
+        "symbol-pane",
+        tr_noop!("Symbol in a Pane"),
+        Structure,
+        false,
+        tr_noop!("Another market or your own series, below the chart with its own scale."),
+        tr_noop!(
+            "Draws one symbol in a pane of its own: a market from any source or one of your own data series. A value appears on the bar it was known on and stands until the next one."
+        ),
+        [
+            "compare",
+            "spread",
+            "custom data",
+            "another symbol",
+            "own pane"
+        ]
+    ),
 ];
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::compiler;
-    use crate::pine::compiler::program::SymbolInfo;
-    use crate::pine::syntax::token::{DiagnosticSeverity, Limits};
     use crate::store::scripts::registry::LibraryRegistry;
     use degenview_market_core::Kline;
+    use degenview_pine::compiler;
+    use degenview_pine::compiler::program::SymbolInfo;
+    use degenview_pine::syntax::token::{DiagnosticSeverity, Limits};
     use std::collections::HashSet;
 
     fn bars(count: usize) -> Vec<Kline> {
@@ -427,6 +448,28 @@ mod tests {
     }
 
     #[test]
+    fn the_bundled_obv_starts_on_the_second_bar_and_its_signal_on_the_twenty_second() {
+        // `ta.obv` is na on the first bar, as on TradingView, so the 21-bar average of it needs bars 1
+        // to 21 and is first real on bar 21.
+        let obv = find("obv").expect("the bundled OBV");
+        let (output, failure) = crate::host::pine::run_script_checked(
+            obv.source,
+            &bars(400),
+            &symbol(),
+            &std::collections::HashMap::new(),
+        );
+        assert!(failure.is_none(), "{failure:?}");
+        let plotted: Vec<_> = output.plots.iter().map(|plot| &plot.values).collect();
+        let first_value = |values: &[Option<f64>]| values.iter().position(Option::is_some);
+        assert_eq!(plotted.len(), 2, "the line and its signal");
+        assert_eq!(plotted[0][0], None);
+        assert_eq!(first_value(plotted[0]), Some(1));
+        assert_eq!(first_value(plotted[1]), Some(21));
+        assert!(plotted[0][1..].iter().all(Option::is_some));
+        assert!(plotted[1][21..].iter().all(Option::is_some));
+    }
+
+    #[test]
     fn bounded_oscillators_stay_inside_their_range() {
         // (indicator id, plot title, lowest, highest)
         let ranges: [(&str, &str, f64, f64); 13] = [
@@ -521,7 +564,7 @@ mod tests {
     /// `fill()` between two plots or two hlines: each call in a bundled script reaches the output.
     #[test]
     fn every_fill_a_bundled_script_asks_for_is_produced() {
-        use crate::pine::outputs::FillAnchors;
+        use degenview_pine::outputs::FillAnchors;
 
         let mut problems = Vec::new();
         for indicator in &ALL {

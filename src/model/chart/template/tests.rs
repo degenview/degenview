@@ -539,3 +539,20 @@ fn a_new_chart_takes_the_chart_type_only_where_its_market_draws_it() {
         ApplyScope::AppearanceAndCanvas
     );
 }
+
+#[test]
+fn a_look_made_on_prices_leaves_a_value_series_its_chart_type() {
+    let mut values = ChartAppearance::default();
+    values.style.follow_market(true);
+    let look = styled();
+    for scope in ApplyScope::ALL {
+        let merged = scope.merge(&values, &look);
+        assert_eq!(merged.style.chart_type, ChartType::Line, "{scope:?}");
+        assert!(merged.style.for_values, "{scope:?}");
+        assert_eq!(merged.bullish, look.bullish);
+    }
+    // And the other way round.
+    let merged = ApplyScope::AppearanceAndCanvas.merge(&look, &values);
+    assert_eq!(merged.style.chart_type, ChartType::Renko);
+    assert!(!merged.style.for_values);
+}

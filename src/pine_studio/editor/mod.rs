@@ -26,12 +26,12 @@ use edit_ops::Edit;
 use find::{FindEvent, FindState};
 
 use crate::model::editor_theme::SurfaceColor;
-use crate::pine::syntax::token::Diagnostic;
 use crate::ui::editor_appearance::{self, Appearance, EditorFont};
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::shortcut;
 use crate::ui::theme;
+use degenview_pine::syntax::token::Diagnostic;
 use eframe::egui::{
     self, Align2, Event, FontId, Id, Key, Margin, Modifiers, Rect, RichText, Sense, Shape, Stroke,
     Ui, Vec2,

@@ -6,10 +6,8 @@ use crate::model::chart::canvas::StatusItem;
 use crate::ui::chart::card::ChartCard;
 use crate::ui::icons::Icon;
 use crate::ui::settings::card;
-use eframe::egui::{Frame, Margin, Ui};
-
-/// How far a switch nested under another sits in from it.
-const NEST_INDENT: i8 = 24;
+use eframe::egui::Ui;
+use std::cell::Cell;
 
 pub fn page(ui: &mut Ui, chart: &mut ChartCard) {
     ui.spacing_mut().item_spacing.y = 8.0;
@@ -43,21 +41,44 @@ pub fn page(ui: &mut Ui, chart: &mut ChartCard) {
             tr!("Each indicator's readings, in the colours it draws with."),
         ),
     ];
-    for (item, title, hint) in rows {
+    // A switch that needs another is a row inside that one's card.
+    for &(item, title, hint) in rows.iter().filter(|row| row.0.parent().is_none()) {
+        let children: Vec<_> = rows
+            .iter()
+            .filter(|row| row.0.parent() == Some(item))
+            .map(|&(child, title, hint)| {
+                let applies = appearance.canvas.applies(child);
+                (child, title, hint, applies, appearance.canvas.shows(child))
+            })
+            .collect();
         let mut on = appearance.canvas.shows(item);
-        let indent = Margin {
-            left: item.parent().map_or(0, |_| NEST_INDENT),
-            ..Margin::ZERO
-        };
-        let applies = appearance.canvas.applies(item);
-        Frame::NONE.inner_margin(indent).show(ui, |ui| {
-            ui.add_enabled_ui(applies, |ui| {
-                card::card(ui, Icon::Eye, title, Some(hint), |ui| {
-                    card::switch(ui, &mut on);
+        // Written by the card's control or by a row under it.
+        let toggled = Cell::new(None);
+        let below = (!children.is_empty()).then_some(|ui: &mut Ui| {
+            for (child, title, hint, applies, mut on) in children {
+                ui.add_enabled_ui(applies, |ui| {
+                    card::sub_row(ui, title, Some(hint), |ui| {
+                        if card::switch(ui, &mut on) {
+                            toggled.set(Some(child));
+                        }
+                    });
                 });
-            });
+            }
         });
-        if on != appearance.canvas.shows(item) {
+        card::card_below(
+            ui,
+            Icon::Eye,
+            title,
+            Some(hint),
+            card::CONTROL_RESERVE,
+            |ui| {
+                if card::switch(ui, &mut on) {
+                    toggled.set(Some(item));
+                }
+            },
+            below,
+        );
+        if let Some(item) = toggled.get() {
             appearance.canvas.toggle(item);
             chart.set_appearance(appearance);
         }

@@ -3,8 +3,8 @@ use super::super::*;
 use super::{PendingScript, PickView, SetupEvent, SetupView};
 use crate::model::chart::canvas::ChartCanvas;
 use crate::model::chart::kind::LineDash;
-use crate::pine::inputs::points::PointAxes;
 use crate::service::work_queue::wait_until;
+use degenview_pine::inputs::points::PointAxes;
 
 fn asking(pane: Option<u64>) -> SetupView {
     SetupView {
@@ -131,18 +131,6 @@ fn the_pointer_is_a_hand_wherever_the_chart_is_asking() {
         harness.draw();
         assert_eq!(harness.cursor, egui::CursorIcon::PointingHand, "{at:?}");
     }
-}
-
-#[test]
-fn the_prompt_stands_at_the_bottom_of_the_chart_under_the_panes() {
-    let (mut harness, plot) = waiting_on_a_pane(PointAxes::Time("t".into()));
-    let (drawn, _) = harness.draw();
-    let (at, ..) = drawn
-        .texts
-        .iter()
-        .find(|(_, text, _)| text == "Pick")
-        .expect("the prompt");
-    assert!(at.y > harness.size.y - 60.0, "{at:?} in {plot:?}");
 }
 
 /// Where the line saying to click the price chart is drawn.
@@ -322,7 +310,7 @@ fn marked() -> (Harness, Pos2, f32) {
         id,
         &std::collections::HashMap::from([(
             "from".to_owned(),
-            crate::pine::compiler::program::InputValue::Int(at),
+            degenview_pine::compiler::program::InputValue::Int(at),
         )]),
     );
     harness.card.set_marked_script(Some(id));
@@ -642,7 +630,7 @@ fn a_time_on_a_pane_with_no_price_scale_is_still_there_to_drag() {
         id,
         &std::collections::HashMap::from([(
             "from".to_owned(),
-            crate::pine::compiler::program::InputValue::Int(at),
+            degenview_pine::compiler::program::InputValue::Int(at),
         )]),
     );
     harness.card.set_marked_script(Some(id));
@@ -688,7 +676,7 @@ fn a_held_point_whose_input_changes_under_it_is_let_go() {
             id,
             &std::collections::HashMap::from([(
                 "from".to_owned(),
-                crate::pine::compiler::program::InputValue::Int(elsewhere),
+                degenview_pine::compiler::program::InputValue::Int(elsewhere),
             )]),
         );
         harness.frame();

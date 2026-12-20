@@ -91,14 +91,14 @@ The existing architecture includes a custom Rust Pine compiler and runtime, a Pi
 
 Relevant areas may include:
 
-    src/pine/
-    src/pine/compiler/mod.rs
-    src/pine/syntax/lexer.rs
-    src/pine/syntax/parser.rs
-    src/pine/check/type_checker.rs
-    src/pine/compiler/program.rs
-    src/pine/outputs/mod.rs
-    src/pine/strategy/broker.rs
+    crates/pine/src/
+    crates/pine/src/compiler/mod.rs
+    crates/pine/src/syntax/lexer.rs
+    crates/pine/src/syntax/parser.rs
+    crates/pine/src/check/type_checker.rs
+    crates/pine/src/compiler/program.rs
+    crates/pine/src/outputs/mod.rs
+    crates/pine/src/strategy/broker.rs
 
     src/pine_host.rs
     src/pine_subscription_host.rs

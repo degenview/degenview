@@ -11,7 +11,7 @@ const TABLE: [&str; 24] = [
     "3D", "5D", "1W", "2W", "1M", "2M", "3M", "6M", "1Y",
 ];
 
-const CANDLE_SOURCES: [DataSource; 11] = [
+const CANDLE_SOURCES: [DataSource; 12] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -23,6 +23,7 @@ const CANDLE_SOURCES: [DataSource; 11] = [
     DataSource::DexScreener,
     DataSource::Oanda,
     DataSource::Tiingo,
+    DataSource::Deriv,
 ];
 
 #[test]
@@ -369,4 +370,157 @@ fn only_binance_okx_gate_and_oanda_serve_seconds_and_gate_only_those_of_ten() {
         assert!(!source.serves(tf("30s")), "{source:?}");
     }
     assert!(DataSource::Polymarket.serves(tf("1m")));
+}
+
+#[test]
+fn a_session_a_stocks_provider_lacks_is_alpacas() {
+    use crate::market::session::SessionMode;
+    let own = DataSource::Yahoo.session_market("AAPL", SessionMode::Extended);
+    assert_eq!(own, Some((DataSource::Yahoo, "AAPL".to_owned())));
+    let night = DataSource::Yahoo.session_market("BRK-B", SessionMode::Hours24);
+    assert_eq!(night, Some((DataSource::Alpaca, "BRK.B".to_owned())));
+    assert_eq!(DataSource::Yahoo.session_choices("AAPL").len(), 4);
+    assert!(DataSource::Binance.session_choices("BTCUSDT").is_empty());
+    // A preferred share has no known name at Alpaca, so no night.
+    assert_eq!(DataSource::Yahoo.session_choices("BAC-PL").len(), 2);
+}
+
+#[test]
+fn a_night_a_stocks_provider_lacks_still_shows_its_extended_hours() {
+    use crate::market::session::SessionMode;
+    let yahoo = DataSource::Yahoo;
+    for night in [SessionMode::Hours24, SessionMode::Hours23] {
+        let shown = yahoo.session_shown("AAPL", tf("1h"), night);
+        assert_eq!(shown, SessionMode::Extended, "{night:?}");
+        assert_eq!(
+            yahoo.session_shown("AAPL", tf("1d"), night),
+            SessionMode::Regular
+        );
+        // A market with no hours to choose between keeps the ones it has.
+        assert_eq!(
+            DataSource::Binance.session_held("BTCUSDT", night),
+            SessionMode::Regular
+        );
+    }
+    assert_eq!(
+        yahoo.session_held("AAPL", SessionMode::Regular),
+        SessionMode::Regular
+    );
+}
+
+#[test]
+fn a_future_or_pair_on_an_all_day_grid_folds_its_hours_from_yahoos_hour() {
+    use crate::VenueSymbol;
+    for text in [
+        "NQ=F", "ES=F", "GC=F", "CL=F", "ZN=F", "EURUSD=X", "GBPJPY=X",
+    ] {
+        let symbol = VenueSymbol::new(DataSource::Yahoo, text);
+        for length in ["1h", "2h", "3h", "4h", "6h", "12h"] {
+            let plan = symbol.plan(tf(length)).unwrap();
+            assert_eq!(plan.base(), tf("1h"), "{text} {length}");
+        }
+        // A length no hour nests in still folds from the half hours, and the minutes from
+        // themselves.
+        assert_eq!(symbol.plan(tf("90m")).unwrap().base(), tf("30m"), "{text}");
+        assert_eq!(symbol.plan(tf("30m")).unwrap().base(), tf("30m"), "{text}");
+        assert_eq!(symbol.plan(tf("1D")).unwrap().base(), tf("1D"), "{text}");
+    }
+}
+
+/// The hour is Yahoo's for a share on the regular session (its hours run from 09:30, as the
+/// session grid cuts them, measured 2026-12-14) and for a future or pair (the whole hour). The
+/// grains' shut at quarter hours: their hours and 4h stay folded from half hours.
+#[test]
+fn a_share_on_the_regular_session_folds_its_hours_from_yahoos_hour() {
+    use crate::VenueSymbol;
+    for text in ["AAPL", "SPY", "BRK-B", "GLDM"] {
+        let symbol = VenueSymbol::new(DataSource::Yahoo, text);
+        for length in ["1h", "2h", "3h", "4h"] {
+            let plan = symbol.plan(tf(length)).unwrap();
+            assert_eq!(plan.base(), tf("1h"), "{text} {length}");
+            assert_eq!(plan.grid(), Grid::UsEquities, "{text}");
+        }
+        // What no hour nests in, and the minutes, come from the half hours and themselves.
+        assert_eq!(symbol.plan(tf("90m")).unwrap().base(), tf("30m"), "{text}");
+        assert_eq!(symbol.plan(tf("30m")).unwrap().base(), tf("30m"), "{text}");
+        assert_eq!(symbol.plan(tf("1D")).unwrap().base(), tf("1D"), "{text}");
+    }
+}
+
+/// Every market whose hours Yahoo cuts otherwise, or was not measured, keeps folding them from
+/// half hours: the extended hours (its hour is the clock's before the open and after the close, and
+/// the 09:30 one between), the grains, an index, a Toronto or European listing and a contract.
+#[test]
+fn every_other_hour_still_folds_from_half_hours() {
+    use crate::VenueSymbol;
+    use crate::market::session::SessionMode;
+    for text in [
+        "ZC=F", "ZS=F", "ZW=F", "^GSPC", "^VIX", "RY.TO", "VWCE.DE", "IWDA.AS",
+    ] {
+        let symbol = VenueSymbol::new(DataSource::Yahoo, text);
+        for length in ["1h", "4h"] {
+            let base = symbol.plan(tf(length)).unwrap().base();
+            assert!(base < tf("1h"), "{text} {length}: {base}");
+        }
+    }
+    // A share's extended hours (04:00 to 20:00) put a whole hour on the grid, but Yahoo's own
+    // hour there is not that grid's: Yahoo has none of the night, so the sessions it lacks show
+    // the regular grid and the extended one folds.
+    for mode in [
+        SessionMode::Regular,
+        SessionMode::Extended,
+        SessionMode::Hours24,
+        SessionMode::Hours23,
+    ] {
+        let symbol = VenueSymbol::new(DataSource::Yahoo, "AAPL").in_session(mode);
+        let plan = symbol.plan(tf("4h")).unwrap();
+        let wanted = if symbol.grid() == Grid::UsEquities {
+            tf("1h")
+        } else {
+            tf("30m")
+        };
+        assert_eq!(plan.base(), wanted, "{mode:?} {:?}", symbol.grid());
+    }
+    assert_eq!(
+        VenueSymbol::new(DataSource::Yahoo, "AAPL")
+            .in_session(SessionMode::Extended)
+            .plan(tf("1h"))
+            .unwrap()
+            .base(),
+        tf("30m")
+    );
+    // Alpaca's hour is cut on the clock, which is not where the regular session's hours are
+    // (09:30): they fold from its half hours. Its extended grids open on the hour, so it nests there.
+    let regular = VenueSymbol::new(DataSource::Alpaca, "AAPL");
+    for length in ["1h", "4h"] {
+        assert_eq!(
+            regular.plan(tf(length)).unwrap().base(),
+            tf("30m"),
+            "{length}"
+        );
+    }
+    let extended = regular.in_session(SessionMode::Extended);
+    assert_eq!(extended.plan(tf("4h")).unwrap().base(), tf("1h"));
+    // An option contract has no hour either.
+    let option = VenueSymbol::new(DataSource::Yahoo, "AAPL261218C00200000");
+    assert_eq!(option.plan(tf("4h")).unwrap().base(), tf("1m"));
+}
+
+#[test]
+fn a_deriv_basket_shuts_at_weekends_and_every_other_synthetic_index_never_does() {
+    let deriv = DataSource::Deriv;
+    for market in crate::market::deriv::SYNTHETIC_INDICES {
+        let basket = market.code.starts_with("WLD");
+        assert_eq!(market.shuts_weekends, basket, "{}", market.code);
+        assert_eq!(
+            deriv.counts_down_bars_of(market.code),
+            !basket,
+            "{}",
+            market.code
+        );
+        assert_eq!(deriv.bar_clock(market.code).is_none(), basket);
+    }
+    let formula = DataSource::Formula;
+    assert!(formula.counts_down_bars_of("DERIV:R_75*DERIV:R_10"));
+    assert!(!formula.counts_down_bars_of("DERIV:R_75*DERIV:WLDAUD"));
 }

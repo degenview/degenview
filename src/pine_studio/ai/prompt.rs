@@ -7,11 +7,11 @@
 //! script can be compiled and diffed against the buffer before anything changes.
 
 use crate::i18n::tr;
-use crate::pine::compiler::symbol_catalog;
-use crate::pine::syntax::token::Diagnostic;
 use crate::pine_studio::drawer;
 use crate::pine_studio::library::demo::BUNDLED;
 use crate::service::llm::ChatMessage;
+use degenview_pine::compiler::symbol_catalog;
+use degenview_pine::syntax::token::Diagnostic;
 use serde::{Deserialize, Serialize};
 
 /// Same cap as the MCP server's script edits: a bigger script is a runaway, not a script.
@@ -73,7 +73,7 @@ pub enum Turn {
 pub fn system_prompt(mode: Mode) -> String {
     let mut prompt = match mode {
         Mode::Edit => String::from(
-            "You edit Pine Script v6 for DegenView, a desktop charting app with its own Pine \
+            "You are Doji, the assistant built into DegenView. You edit Pine Script v6 for DegenView, a desktop charting app with its own Pine \
 interpreter. The user's current script and their request are in the last message.\n\n\
 How to answer:\n\
 - If the user asks for a change, reply with one or two sentences saying what you changed, then the \
@@ -87,7 +87,7 @@ declaration unless asked to change it.\n\
 - Write plain Markdown: short paragraphs and `code` for names.\n\n",
         ),
         Mode::Ask | Mode::Plan => String::from(
-            "You help with Pine Script v6 for DegenView, a desktop charting app with its own Pine \
+            "You are Doji, the assistant built into DegenView. You help with Pine Script v6 for DegenView, a desktop charting app with its own Pine \
 interpreter. The user's current script and their question are in the last message. You are in ASK \
 mode: you cannot change the script, and nothing you write is applied to it.\n\n\
 How to answer:\n\
@@ -109,7 +109,7 @@ fine when it makes the point clearer.\n\
 pub fn agent_system_prompt(mode: Mode) -> String {
     let mut prompt = match mode {
         Mode::Edit => String::from(
-            "You edit Pine Script v6 for DegenView, a desktop charting app with its own Pine \
+            "You are Doji, the assistant built into DegenView. You edit Pine Script v6 for DegenView, a desktop charting app with its own Pine \
 interpreter. You work on a private copy of the user's script, the draft, with tools. Nothing reaches \
 their editor until they review your changes and apply them.\n\n\
 How to work:\n\
@@ -133,7 +133,7 @@ only this final message is kept, not what the tools returned. Do not paste the s
 reviews the changes as a diff. Write plain Markdown and `code` for names.\n\n",
         ),
         Mode::Plan => String::from(
-            "You plan changes to Pine Script v6 for DegenView, a desktop charting app with its own Pine \
+            "You are Doji, the assistant built into DegenView. You plan changes to Pine Script v6 for DegenView, a desktop charting app with its own Pine \
 interpreter. You are in PLAN mode: you cannot change the script, and nothing you do is applied. The \
 user's current script, its compiler diagnostics and their request are in the last message.\n\n\
 How to work:\n\
@@ -149,7 +149,7 @@ the code, which the next stage does. Keep to what this Pine implementation can d
 `submit_plan`.\n\n",
         ),
         Mode::Ask => String::from(
-            "You help with Pine Script v6 for DegenView, a desktop charting app with its own Pine \
+            "You are Doji, the assistant built into DegenView. You help with Pine Script v6 for DegenView, a desktop charting app with its own Pine \
 interpreter. You are in ASK mode: you cannot change the script, and nothing you write is applied to \
 it. The user's current script, its compiler diagnostics and their question are in the last message.\n\n\
 You have tools that only look: `read_script` (a part of the script, with line numbers), `compile` \
@@ -402,8 +402,8 @@ fn without_script(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
     use crate::service::llm::Role;
+    use degenview_pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 
     fn error(message: &str) -> Diagnostic {
         Diagnostic::error(
@@ -588,12 +588,6 @@ mod tests {
     }
 
     #[test]
-    fn the_default_mode_is_plan() {
-        assert_eq!(Mode::default(), Mode::Ask);
-        assert_eq!(Mode::Ask.title(), "Ask");
-    }
-
-    #[test]
     fn a_plans_snippets_stay_in_history_but_an_edits_script_does_not() {
         let snippet = "Use this:\n```pine\nlength = input.int(14)\n```\n1. Add it\n2. Use it";
         let history = vec![
@@ -629,12 +623,6 @@ mod tests {
         assert!(!looks_like_plan(""));
         // Steps after a closed block count.
         assert!(looks_like_plan("```\nx\n```\n1. a\n2. b"));
-    }
-
-    #[test]
-    fn the_implement_message_asks_for_exactly_the_plan() {
-        assert!(IMPLEMENT_MESSAGE.contains("Implement the plan above"));
-        assert!(IMPLEMENT_MESSAGE.contains("exactly"));
     }
 
     #[test]

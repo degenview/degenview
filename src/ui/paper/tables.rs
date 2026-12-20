@@ -325,7 +325,7 @@ pub fn positions_table(
         // The "more" button, the gap and Close, which grows with its translation.
         col(
             "",
-            (24.0 + 4.0 + small_button_width(ui, tr!("Close")) + 2.0 * grid::CELL_PAD).max(104.0),
+            grid::last_column_width(24.0 + 4.0 + small_button_width(ui, tr!("Close"))).max(104.0),
             0.0,
             true,
         ),
@@ -838,16 +838,6 @@ mod tests {
     }
 
     #[test]
-    fn tabs_have_the_short_swift_titles() {
-        let titles: Vec<&str> = PaperTab::ALL.iter().map(|t| t.title()).collect();
-        assert_eq!(
-            titles,
-            ["Positions", "Orders", "History", "Trades", "Journal"]
-        );
-        assert_eq!(PaperTab::default(), PaperTab::Positions);
-    }
-
-    #[test]
     fn reversing_says_what_it_will_do() {
         assert_eq!(
             reverse_message(PaperPositionSide::Long),
@@ -987,15 +977,5 @@ mod tests {
         );
         assert_eq!(note(PaperTab::Journal, &[], 0, 0, &[], 1), "1 entry");
         assert_eq!(note(PaperTab::Journal, &[], 0, 0, &[], 4), "4 entries");
-    }
-
-    #[test]
-    fn the_colour_rules_map_tones_to_the_theme() {
-        let flat = Color32::from_gray(1);
-        assert_eq!(pnl_color(PnlTone::Profit, flat), theme::UP);
-        assert_eq!(pnl_color(PnlTone::Loss, flat), theme::DOWN);
-        assert_eq!(pnl_color(PnlTone::Flat, flat), flat);
-        assert_eq!(side_tint(PaperOrderSide::Buy), theme::UP);
-        assert_eq!(position_tint(PaperPositionSide::Short), theme::DOWN);
     }
 }

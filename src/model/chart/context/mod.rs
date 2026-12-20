@@ -13,11 +13,13 @@ use crate::model::alert::{AlertId, AlertState};
 use crate::model::broker::chart::Unavailable as LiveUnavailable;
 use crate::model::chart::canvas::{ChartCanvas, StatusItem};
 use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::labels;
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::instance::VisualOrder;
 use crate::model::{BuiltIn, EMA_PERIODS, IndicatorKey};
 use degenview_brokers::model::ticket::TicketKind;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::session::SessionMode;
 
 /// What the right-click landed on. Drawings keep their own menu (`drawing_layer`), which opens
 /// first when a drawing is under the pointer.
@@ -53,7 +55,10 @@ pub enum Target {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChartContext {
     pub chart_id: u64,
+    /// The market the chart shows, as its provider spells it.
     pub symbol: String,
+    /// The name the chart shows for that market: what a row says.
+    pub title: String,
     pub source: DataSource,
     /// The time under the click, when it was over the time scale or the plot.
     pub time_ms: Option<i64>,
@@ -184,6 +189,15 @@ pub struct Facts {
     pub stats_open: bool,
     /// The chart's price-scale mode, which the price-axis menu marks.
     pub scale_mode: PriceScaleMode,
+    pub scale_inverted: bool,
+    /// Whether the price axis fits the data to the screen (no pinned or stretched range).
+    pub scale_auto: bool,
+    /// The hours the chart shows.
+    pub session: SessionMode,
+    /// The hours its market offers at its timeframe, empty where there is no choice.
+    pub sessions: &'static [SessionMode],
+    /// Of those, the ones the chart's own provider has; picking another moves it to Alpaca.
+    pub own_sessions: &'static [SessionMode],
     /// Whether the chart's last-price tag carries the countdown to the bar's close.
     pub bar_countdown: bool,
     /// Whether the chart has bars that close on a clock (see `countdown::eligible`); the menu
@@ -196,6 +210,10 @@ pub struct Facts {
     pub status: ChartCanvas,
     pub alert: Option<AlertState>,
     pub order: Option<OrderFacts>,
+    /// The tab has other charts, so this one may be removed.
+    pub can_remove: bool,
+    /// A tab may hold a second one of this chart (not of a card or a CoinMarketCap gauge).
+    pub can_duplicate: bool,
 }
 
 impl Default for Facts {
@@ -218,6 +236,11 @@ impl Default for Facts {
             tree_open: false,
             stats_open: false,
             scale_mode: PriceScaleMode::Regular,
+            scale_inverted: false,
+            scale_auto: true,
+            session: SessionMode::Regular,
+            sessions: &[],
+            own_sessions: &[],
             bar_countdown: true,
             bar_countdown_eligible: true,
             templates: Vec::new(),
@@ -226,6 +249,8 @@ impl Default for Facts {
             status: ChartCanvas::default(),
             alert: None,
             order: None,
+            can_remove: false,
+            can_duplicate: true,
         }
     }
 }
@@ -236,6 +261,7 @@ impl Default for Facts {
 pub enum Hint {
     Paste,
     ResetView,
+    InvertScale,
 }
 
 /// What choosing an entry asks the workspace to do.
@@ -243,6 +269,8 @@ pub enum Hint {
 pub enum Command {
     CopyPrice,
     Paste,
+    DuplicateChart,
+    RemoveChart,
     AddAlert,
     QuickOrder(QuickOrder),
     AddOrder,
@@ -259,8 +287,14 @@ pub enum Command {
     RemoveDrawings,
     RemoveIndicators,
     OpenSettings,
-    ResetPriceScale,
+    /// Turn the price scale's autoscale off, pinning the range shown, or back on.
+    ToggleAutoScale,
+    /// Fit the automatic price range to the main series alone, or to every indicator too.
+    ToggleScaleChartOnly,
     SetScaleMode(PriceScaleMode),
+    /// Turn the price scale over (prices grow downward), or back.
+    ToggleInvertedScale,
+    SetSession(SessionMode),
     ToggleBarCountdown,
     /// Show the stock's financials window.
     OpenFinancials,
@@ -282,6 +316,8 @@ pub enum Command {
     EmaPeriod(usize),
     /// Open the Pine logs pane on this script.
     PineLogs(u64),
+    /// Create an independent alert from this applied script.
+    AddPineAlert(u64),
     EditAlert(AlertId),
     ToggleAlert(AlertId),
     DeleteAlert(AlertId),
@@ -297,6 +333,7 @@ pub enum Glyph {
     Layers,
     Pause,
     Play,
+    Hours,
 }
 
 /// One row of a menu.
@@ -575,7 +612,7 @@ pub fn menu(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
     match &context.target {
         Target::Background => background(context, facts),
         Target::PriceAxis => price_axis(facts),
-        Target::TimeAxis => time_axis(),
+        Target::TimeAxis => time_axis(facts),
         Target::Pane { instance } => pane(*instance, facts),
         Target::Indicator { key } => indicator(*key, facts),
         Target::StatusLine => status_line(facts),
@@ -673,6 +710,10 @@ fn indicator(key: IndicatorKey, facts: &Facts) -> Vec<Entry> {
                 tr!("Reset points…"),
             ));
         }
+        script.push(Item::new(
+            Command::AddPineAlert(instance),
+            tr!("Create Alert"),
+        ));
         script.push(Item::new(Command::PineLogs(instance), tr!("Pine logs")));
     }
     let shown = Item::new(
@@ -756,7 +797,7 @@ fn live_label(
 /// from here.
 fn live_items(context: &ChartContext, facts: &Facts, live: &LiveFacts) -> Vec<Item> {
     use degenview_brokers::{Side, validate::snap_to_increment};
-    let symbol = &context.symbol;
+    let symbol = &context.title;
     let shown = |price: f64| facts.price_format.format(price);
     let clicked = context.price();
     let snapped = clicked
@@ -802,7 +843,7 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
     let price = context.price();
     let format = facts.price_format;
     let shown = |price: f64| format.format(price);
-    let symbol = &context.symbol;
+    let symbol = &context.title;
 
     let copy = Item::new(
         Command::CopyPrice,
@@ -831,6 +872,10 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
         trading.push(
             Item::new(Command::AddAlert, label)
                 .disabled_unless(price.is_some(), no_price())
+                .disabled_unless(
+                    price.is_none_or(|p| p > 0.0),
+                    labels::alert_level_above_zero(),
+                )
                 .disabled_unless(!facts.replay, in_replay()),
         );
     }
@@ -918,13 +963,21 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
     let financials = facts
         .financials
         .then(|| Item::new(Command::OpenFinancials, tr!("Financials…")));
-    let mut utilities = vec![
+    let mut utilities = Vec::new();
+    if facts.can_duplicate {
+        utilities.push(Item::new(Command::DuplicateChart, tr!("Duplicate chart")));
+    }
+    if facts.can_remove {
+        utilities.push(Item::new(Command::RemoveChart, tr!("Remove chart")));
+    }
+    utilities.extend([
         Item::new(Command::ToggleTable, tr!("Table view")).checked(facts.table_open),
         Item::new(Command::ToggleObjectTree, tr!("Object tree")).checked(facts.tree_open),
         Item::new(Command::ToggleSessionStats, tr!("Session statistics")).checked(facts.stats_open),
         template_submenu(facts),
-    ];
+    ]);
     utilities.extend(financials);
+    utilities.extend(session_submenu(facts));
 
     let cleanup = vec![
         Item::new(
@@ -996,11 +1049,17 @@ fn template_submenu(facts: &Facts) -> Item {
 }
 
 fn price_axis(facts: &Facts) -> Vec<Entry> {
+    // TradingView's order: what the range fits, then the modes.
     grouped(vec![
-        vec![Item::new(
-            Command::ResetPriceScale,
-            tr!("Reset price scale"),
-        )],
+        vec![
+            Item::new(Command::ToggleAutoScale, tr!("Auto (fits data to screen)"))
+                .checked(facts.scale_auto),
+            Item::new(Command::ToggleScaleChartOnly, tr!("Scale price chart only"))
+                .checked(facts.status.scale_chart_only),
+            Item::new(Command::ToggleInvertedScale, tr!("Invert scale"))
+                .hint(Hint::InvertScale)
+                .checked(facts.scale_inverted),
+        ],
         PriceScaleMode::ALL
             .into_iter()
             .map(|mode| {
@@ -1020,8 +1079,34 @@ fn reset_chart_view() -> Item {
     Item::new(Command::ResetChartView, tr!("Reset chart view")).hint(Hint::ResetView)
 }
 
-fn time_axis() -> Vec<Entry> {
-    grouped(vec![vec![reset_chart_view()]])
+fn time_axis(facts: &Facts) -> Vec<Entry> {
+    grouped(vec![
+        vec![reset_chart_view()],
+        session_submenu(facts).into_iter().collect(),
+    ])
+}
+
+/// The hours of the day to show, on an intraday chart of a market with a choice.
+fn session_submenu(facts: &Facts) -> Option<Item> {
+    if facts.sessions.is_empty() {
+        return None;
+    }
+    let rows = facts
+        .sessions
+        .iter()
+        .map(|&session| {
+            let label = labels::session_name(session);
+            let label = if facts.own_sessions.contains(&session) {
+                label.to_owned()
+            } else {
+                tr!("{session} (Alpaca)", session = label)
+            };
+            Entry::Item(
+                Item::new(Command::SetSession(session), label).checked(facts.session == session),
+            )
+        })
+        .collect();
+    Some(Item::submenu(tr!("Trading session"), rows).glyph(Glyph::Hours))
 }
 
 fn pane(instance: u64, facts: &Facts) -> Vec<Entry> {
@@ -1058,6 +1143,7 @@ fn pane(instance: u64, facts: &Facts) -> Vec<Entry> {
             ],
         )
         .glyph(Glyph::Layers),
+        Item::new(Command::AddPineAlert(instance), tr!("Create Alert")),
         Item::new(Command::PineLogs(instance), tr!("Pine logs")),
         Item::new(Command::OpenPineStudio, tr!("Open Pine Studio")),
     ];

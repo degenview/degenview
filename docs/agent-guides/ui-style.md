@@ -13,8 +13,9 @@ Limit restyling to the requested screens.
   No gradients, lit top edge or drop shadows; shadows only for things floating above the app (menus,
   popovers, dialogs).
 - **The chart grid is the exception.** Its cards are square and fill the grid edge to edge, told
-  apart by one hairline seam; no gaps, radius or margin (`ui::workspace::grid_card`). Only focus and
-  replay outline a card.
+  apart by one hairline seam; no gaps, radius or margin (`ui::workspace::grid::card`). Only focus and
+  replay outline a card. An edge between two cards shows a gray line only under the pointer
+  (`ui::workspace::grid::splitter`).
 - **Icons stand alone.** Bare, in `theme::text_secondary()` (`text_primary()` when the row is
   selected): no tile, disc, circle, rounded square or colour behind. Cards use `kit::paint_card_badge`
   (18px, no tile); sidebars 16px icons. Exception: a brand logo (broker, data source) keeps its own
@@ -24,9 +25,22 @@ Limit restyling to the requested screens.
 - **Colour means state or data.** Selected row `theme::selected_tint`, status `kit::status_badge`,
   a series or price its own colour. Chrome, icons, controls neutral. Never blue; see
   Buttons and Links below.
-- **The showing tab is part of the bar under it.** The strip is `theme::tab_strip()`, the showing tab
-  `theme::chrome()` like the bar below, with curved feet. A hairline runs under the strip and round the
-  showing tab, never between it and the bar (`paint_outline`; the panel has no separator of its own).
+- **One app surface.** The page, the toolbars, side panels, sheets and the showing tab share one colour,
+  `theme::background()` (`theme::chrome()` is its name for bars and sheets; Doji's window is the same
+  surface when docked). Panels and bars are told apart by a hairline, never by a lighter or darker fill.
+- **What floats is lifted.** Sheets, dialogs, pickers over a dimmed chart and the floating Doji window
+  are `theme::floating()`, lighter than the surface in dark, so they stand out from the scrim and the
+  chart behind them (the same surface would vanish into it). A scroll fade inside one fades to
+  `floating()`, not `chrome()`. Menus and popovers (`kit::menu_fill()`) are the same colour in dark; light keeps its near-white.
+- **The showing tab is part of the bar under it.** The strip is `theme::tab_strip()`, darker than the
+  surface in dark and light, the showing tab `theme::chrome()` like the bar below, with curved feet. A
+  hairline runs under the strip and round the showing tab, never between it and the bar
+  (`paint_outline`; the panel has no separator of its own).
+- **Idle tabs recede.** A tab that is neither showing nor under the pointer writes its title, layout name
+  and price in `theme::tab_idle_text()`, lays the strip's colour half over its logo and shows its up and
+  down colours at 90%; the showing tab and a hovered one are at full strength, and the change takes
+  0.12 s. `tab_idle_text` is at least 4.5:1 against `tab_strip` in both themes (a test checks it), so
+  dimming never costs legibility; keep it that way when you change either colour.
 - **Native window controls.** Secondary windows (Settings, Alerts) keep the platform title bar and
   close / minimise / zoom. Only tab windows draw their own strip (`ui::window::chrome`). Never draw an
   in-window title bar, gear-and-title header or close button in a window that has one.
@@ -38,7 +52,9 @@ Limit restyling to the requested screens.
   an empty pane and 48 pt above progress-toast text.
 
 - **Lists that scroll say so.** A scrolling list in a sheet keeps its bar in view (`kit::scroll::keep_bars_visible` around the `ScrollArea`) and fades the edge that has more past it (`kit::scroll::Beyond::of` from the area's offset, content and viewport, then `fade_edges`), so a cut list never looks finished. The update sheet is the reference.
+- **Sheets with steps.** A sheet that walks through pages keeps one fixed size so it does not jump, scrolls its body under faded edges and shows where the person is with a strip of one capsule per step (green when done, gray when passed, a sliding plate for the current one). The Setup Assistant is the reference ([Setup assistant](../setup-assistant.md#page-anatomy)).
 - **Folding rows.** A group that opens and closes is a `kit::disclosure::row` (bare chevron, title, date or detail, notes at the right; gray; hover plate and focus ring inset from the card's corners), with its body under it inside a `CollapsingState`. Return and Space toggle it; give the state a stable id and key it by what it is about, not by its label. The update sheet is the reference.
+- **A switch with options.** A setting that is a switch and has choices of its own is a `kit::folding_toggle_card`: bare icon, title, a line of detail (what is chosen, once it is on), the switch and a chevron, with the options under a hairline while it is on and open. A click on the header opens it, turning it on first if it is off. A button that sits on a line with a segmented control is `kit::sheet_button_beside_segments`, the control's height. The price alert editor's "Sound alert" is the reference.
 - **Localization.** Use `tr!` for text and stable `egui::Id`s independent of labels. Allow
   wrapping or icon fallback and check `DEGENVIEW_LOCALE=en-XA`. See [Localization](../localization.md).
 
@@ -61,6 +77,8 @@ Limit restyling to the requested screens.
 - **Buttons inside a row.** Their ids come from `kit::child_button_id(row_id, button)`, never `row_id.with(index_or_enum)`: that is the id egui gives the row's tooltip, and a debug build panics when it opens.
 - **Links are gray.** Underlined `theme::text_secondary()` for hyperlinks and link-like text, never blue. Add no decorative accent use; do not change selection/focus colours unless asked.
 - **Dialogs.** `kit::confirm`, `kit::alert` or `kit::notice` through `ui::kit::dialog::show`; never custom modal frames or stacked full-width buttons. Layout: tinted title badge, message, close button, bottom-right Cancel/action. `Dialog::destructive` for destructive actions (red, Cancel focused), `cautious` when Enter must not approve, `body` for extra content, `leading` for a third left-side button. Tint only the badge, never blue. Large forms go in `ui::kit::sheet`. Verify in `gallery_of_the_dialogs`.
+- **Ids in a sheet are per window.** All windows draw with one egui context, which keys widget state (scroll positions among it) by id alone, so the same sheet open in two windows must not share ids. `kit::sheet::modal` and `kit::dialog::show` handle it; a bare `egui::Modal` takes `kit::sheet::window_id(ctx, id)`. A text field's cursor and undo history need nothing at the field, whatever its id: `kit::window_text` (installed once on the context) keeps each window's own.
+- **Text fields are `kit::TextEdit`**, never `egui::TextEdit` or `ui.text_edit_singleline`: it repairs egui's glyph list, without which deleting a word panics on Arabic, Hindi, Tamil and other text ([Localization](../localization.md)). A test enforces it.
 
 ## Pages have no bar and no Save button
 
@@ -92,15 +110,17 @@ content they act on.
 | Pills (`pill`) | `status_badge`, `paint_status_badge`, `paint_chip`, `paint_count`, `value_chip`, `tile_chip_starred` |
 | Market logos (`ticker_icon`) | `ticker_icon`, `chart_icon`, `cached_logo` (the icon cache's logo in a circle, asking for it when missing), `round_image`, `monogram_with`, `source_badge` |
 | Outlined look (`outline`) | the one look of segmented controls, tab bars and pickers: `paint_track`, `paint_plate`, `paint_divider`, `HEIGHT`, `RADIUS` |
-| Tabs (`tab_bar`) | `tab_bar`, `tab_bar_slim`, `tab_bar_regular` |
+| Tabs (`tab_bar`) | `tab_bar`, `tab_bar_slim`, `tab_bar_regular`, `tab_bar_fitting` (shrinks to the width on offer), `tab_bar_tight` (five short choices in one row: shrinks into its well instead of overflowing) |
 | Menus (`menu/`) | see Menus above, plus `menu_picker` (outlined pull-down) |
 | Buttons (`button`) | `push_button`, `sheet_button`, `footer_button`, `large_button`, `large_prominent_button`, `neutral_button` (32 pt: a near-white / near-black plate for a window's main action, or a quiet fill; `busy`), `tinted_button`, `cta_button`, `destructive_sheet_button`, `destructive_button` (red text), `open_button` (opens a URL), `hover_button` |
 | Fields (`field`) | `field` (labelled, with a reveal eye for secrets), `search_field`, `plain_field`, `input_frame`, `field_frame`, `FIELD_HEIGHT`; saving as typed: `Autosave` (`autosave`) |
 | Form controls (`form`) | `switch`, `paint_switch`, `segmented`, `segments` (per-choice tooltip and disabled, focus ring), `stepper`, `color_well`; by path `ruler` (a dial of sliding ticks) |
 | Cards (`card`) | `card_frame`, `CARD_RADIUS`, `paint_card_badge`, `paint_well`, `divider` (hairline across), `panel_divider` (a docked panel's separator line) |
+| Steps (`steps`) | `steps` (a card of numbered steps, each a neutral disc joined to the next by a hairline, with an optional detail line, ending in a button that opens a page), `Step`, `Opens`: how to get a key or an account |
+| Promises (`promise`) | `promises` (icon and a few words each, in a row or one under the other where the words need it) |
 | Pages (`page`) | `empty_state`, `footer_bar`, `notice_card` |
 | Dialogs (`confirm`) | `confirm`, `alert`, `notice` over `kit::dialog` |
-| Modal focus (`focus`) | `start_on` (the opening focus of a dialog or sheet, repeated through egui's sizing pass), `paint_ring`; a sheet's focusable buttons: `sheet_button_focusable` |
+| Modal focus (`focus`) | `start_on` (the opening focus of a dialog or sheet, repeated through egui's sizing pass), `paint_ring`; a sheet's focusable buttons: `sheet_button_focusable`, and `note_modal` with `default_enter` (Return presses a sheet's main button only while nothing has the focus, nobody was typing and no popup is open) |
 | Times (`time_text`, by path) | `date_text`, `clock_time`, `clock_time_seconds` (a table's hh:mm:ss cell), `relative_time` |
 
 ## Sidebar and page layout

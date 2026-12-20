@@ -5,11 +5,15 @@
 //! effect on the very next request. Nothing here knows about HTTP or egui.
 
 use crate::clock::now_ms;
+use crate::host::fundamentals::FundamentalsHost;
 use crate::i18n::tr;
 use crate::mcp::audit::AuditQueue;
+use crate::mcp::data::{AppData, DataWorld};
 use crate::mcp::transport::cancel::CallRegistry;
 use crate::mcp::transport::limits::{RateLimiter, RateLimits};
-use crate::model::mcp::{McpClient, Peer, Permission, PermissionSet};
+use crate::model::mcp::{
+    InAppMode, McpClient, Missing, Peer, Permission, PermissionSet, is_in_app_client,
+};
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::scripts::ScriptStore;
 use degenview_market::error::ProviderError;
@@ -17,6 +21,7 @@ use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
 use degenview_market_core::InstrumentId;
 use degenview_market_core::lock::{lock, read, write};
+use std::collections::HashMap;
 #[cfg(test)]
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -43,6 +48,13 @@ pub type CandleFetch = Arc<
         + Sync,
 >;
 
+/// Reads the Fear & Greed Index: `(with_history)`. Replaceable so tests never reach the network.
+pub type FearGreedFetch = Arc<
+    dyn Fn(bool) -> Result<degenview_market_core::market::cmc::LatestReading, ProviderError>
+        + Send
+        + Sync,
+>;
+
 /// Script reads and compiles running at once.
 const PINE_JOBS: usize = 2;
 /// Provider searches running at once. Each is a blocking network call.
@@ -51,6 +63,8 @@ const SEARCH_JOBS: usize = 4;
 const CANDLE_JOBS: usize = 3;
 /// Quote requests running at once. Each holds a demand on the quote coordinator while it waits.
 const QUOTE_JOBS: usize = 4;
+/// Fundamentals requests waiting at once; the service itself has two workers.
+const FUNDAMENTALS_JOBS: usize = 4;
 /// Where the demand ids of MCP quote requests start: clear of every window, alert and card owner.
 const QUOTE_OWNER_BASE: u64 = 1 << 59;
 
@@ -121,6 +135,11 @@ struct Config {
     global: PermissionSet,
     /// The most a client with remote access may do (`McpSettings::remote_ceiling`).
     remote_ceiling: PermissionSet,
+    /// What the assistant built into the app may do (`McpSettings::in_app`). Nothing until the
+    /// saved settings have been read and checked.
+    in_app: PermissionSet,
+    /// The sessions of that assistant that are open, and the mode each was opened in.
+    in_app_sessions: HashMap<String, InAppMode>,
 }
 
 /// A request's demand on the quote feed; released when dropped, even if the request is cancelled.
@@ -147,6 +166,9 @@ pub struct McpShared {
     generation: AtomicU64,
     usage_dirty: AtomicBool,
     require_confirmation: AtomicBool,
+    /// The assistant built into the app acts without asking (`McpSettings::in_app_always_allow`).
+    /// Starts off, so settings that have not loaded yet ask rather than act.
+    in_app_always_allow: AtomicBool,
     limiter: Mutex<RateLimiter>,
     calls: Arc<CallRegistry>,
     audit: AuditQueue,
@@ -154,11 +176,16 @@ pub struct McpShared {
     script_locator: RwLock<ScriptLocator>,
     search_jobs: Arc<tokio::sync::Semaphore>,
     quote_jobs: Arc<tokio::sync::Semaphore>,
+    fundamentals_jobs: Arc<tokio::sync::Semaphore>,
     candle_jobs: Arc<tokio::sync::Semaphore>,
     candle_fetch: RwLock<CandleFetch>,
+    fear_greed_fetch: RwLock<FearGreedFetch>,
     market_search: RwLock<MarketSearch>,
+    data: RwLock<Arc<dyn DataWorld>>,
     quotes: RwLock<Option<QuoteAccess>>,
+    fundamentals: RwLock<Option<FundamentalsHost>>,
     next_quote_owner: AtomicU64,
+    next_in_app_session: AtomicU64,
 }
 
 impl McpShared {
@@ -172,6 +199,7 @@ impl McpShared {
             generation: AtomicU64::new(1),
             usage_dirty: AtomicBool::new(false),
             require_confirmation: AtomicBool::new(true),
+            in_app_always_allow: AtomicBool::new(false),
             limiter: Mutex::new(RateLimiter::new(RateLimits::default())),
             calls: Arc::new(CallRegistry::default()),
             audit: AuditQueue::default(),
@@ -179,13 +207,18 @@ impl McpShared {
             script_locator: RwLock::new(Box::new(ScriptStore::default_location)),
             search_jobs: Arc::new(tokio::sync::Semaphore::new(SEARCH_JOBS)),
             quote_jobs: Arc::new(tokio::sync::Semaphore::new(QUOTE_JOBS)),
+            fundamentals_jobs: Arc::new(tokio::sync::Semaphore::new(FUNDAMENTALS_JOBS)),
             candle_jobs: Arc::new(tokio::sync::Semaphore::new(CANDLE_JOBS)),
             candle_fetch: RwLock::new(Arc::new(crate::service::fetch_klines)),
+            fear_greed_fetch: RwLock::new(Arc::new(crate::service::cmc_fear_greed)),
             market_search: RwLock::new(Arc::new(|source, query| {
                 crate::service::search(source, query)
             })),
+            data: RwLock::new(Arc::new(AppData)),
             quotes: RwLock::new(None),
+            fundamentals: RwLock::new(None),
             next_quote_owner: AtomicU64::new(QUOTE_OWNER_BASE),
+            next_in_app_session: AtomicU64::new(1),
         })
     }
 
@@ -199,6 +232,42 @@ impl McpShared {
 
     pub fn set_remote_ceiling(&self, ceiling: PermissionSet) {
         self.write().remote_ceiling = ceiling;
+    }
+
+    /// Replaces what the assistant built into the app may do. Every open session sees it on its
+    /// next call, like any other permission.
+    pub fn set_in_app(&self, permissions: PermissionSet) {
+        self.write().in_app = permissions;
+    }
+
+    /// Opens a session of the built-in assistant. Its identity is made here, never read from a
+    /// request: an id that was not issued by this call is not a session and has no permissions.
+    pub fn open_in_app_session(&self, mode: InAppMode) -> ClientIdentity {
+        let number = self.next_in_app_session.fetch_add(1, Ordering::AcqRel);
+        let id = format!("{}{number}", crate::model::mcp::IN_APP_ID_PREFIX);
+        self.write().in_app_sessions.insert(id.clone(), mode);
+        ClientIdentity {
+            id,
+            name: tr!("Doji").to_owned(),
+            peer: Peer::from_ip(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)),
+            remote: false,
+        }
+    }
+
+    /// Changes what an open session may do. A session that is closed stays closed.
+    pub fn set_in_app_mode(&self, client_id: &str, mode: InAppMode) {
+        if let Some(open) = self.write().in_app_sessions.get_mut(client_id) {
+            *open = mode;
+        }
+    }
+
+    pub fn close_in_app_session(&self, client_id: &str) {
+        self.write().in_app_sessions.remove(client_id);
+    }
+
+    /// The ids of the sessions that are open.
+    pub fn in_app_sessions(&self) -> Vec<String> {
+        self.read().in_app_sessions.keys().cloned().collect()
     }
 
     pub fn replace(&self, clients: Vec<McpClient>, global: PermissionSet) {
@@ -216,6 +285,15 @@ impl McpShared {
 
     pub fn set_require_confirmation(&self, required: bool) {
         self.require_confirmation.store(required, Ordering::Release);
+    }
+
+    /// Whether the assistant built into the app is let do what it was granted without asking.
+    pub fn in_app_always_allow(&self) -> bool {
+        self.in_app_always_allow.load(Ordering::Acquire)
+    }
+
+    pub fn set_in_app_always_allow(&self, always: bool) {
+        self.in_app_always_allow.store(always, Ordering::Release);
     }
 
     /// Rows for the activity log, waiting for the app thread to write them.
@@ -249,6 +327,21 @@ impl McpShared {
 
     pub fn clients(&self) -> Vec<McpClient> {
         self.read().clients.clone()
+    }
+
+    /// The name a question is asked in: a credential's, or the built-in assistant's own for one of
+    /// its sessions (which is no credential, so no row holds a name for it). Empty when unknown.
+    pub fn client_name(&self, client_id: &str) -> String {
+        let config = self.read();
+        if config.in_app_sessions.contains_key(client_id) {
+            return tr!("Doji").to_owned();
+        }
+        config
+            .clients
+            .iter()
+            .find(|client| client.id == client_id)
+            .map(|client| client.name.clone())
+            .unwrap_or_default()
     }
 
     pub fn global(&self) -> PermissionSet {
@@ -328,6 +421,9 @@ impl McpShared {
     /// revoked (unknown) client has nothing.
     pub fn effective(&self, client_id: &str) -> PermissionSet {
         let config = self.read();
+        if is_in_app_client(client_id) {
+            return config.in_app_effective(client_id);
+        }
         config
             .clients
             .iter()
@@ -336,9 +432,33 @@ impl McpShared {
             .unwrap_or_default()
     }
 
+    /// Where `permission` is not allowed for `client_id` right now (all false for a revoked client:
+    /// there is nothing to turn on).
+    pub fn missing_in(&self, client_id: &str, permission: Permission) -> Missing {
+        let config = self.read();
+        if is_in_app_client(client_id) {
+            // Only the assistant's own list (and its mode) is ever missing it: the cap and the
+            // ceiling are for credentials handed to other programs.
+            return Missing {
+                client: config.in_app_sessions.contains_key(client_id)
+                    && !config.in_app_effective(client_id).contains(permission),
+                ..Missing::default()
+            };
+        }
+        config
+            .clients
+            .iter()
+            .find(|client| client.id == client_id)
+            .map(|client| client.missing_in(permission, &config.global, &config.remote_ceiling))
+            .unwrap_or_default()
+    }
+
     /// Whether `client_id` may be used from other machines. A revoked (unknown) client counts as
     /// remote: a question about it is never skipped on the strength of a client that is gone.
     pub fn is_remote_client(&self, client_id: &str) -> bool {
+        if is_in_app_client(client_id) {
+            return false;
+        }
         self.read()
             .clients
             .iter()
@@ -351,6 +471,9 @@ impl McpShared {
     /// remote access switched off, or its address taken out of the allowed ranges, in between
     /// stops it.
     pub fn accepts_origin(&self, client_id: &str, origin: &Origin) -> bool {
+        if is_in_app_client(client_id) {
+            return !origin.remote && self.read().in_app_sessions.contains_key(client_id);
+        }
         self.read()
             .clients
             .iter()
@@ -389,6 +512,11 @@ impl McpShared {
         self.quote_jobs.clone().try_acquire_owned().ok()
     }
 
+    /// A permit for one fundamentals request, or `None` when too many are already waiting.
+    pub fn try_fundamentals_job(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
+        self.fundamentals_jobs.clone().try_acquire_owned().ok()
+    }
+
     /// A permit for one candle fetch, or `None` when too many are already running.
     pub fn try_candle_job(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
         self.candle_jobs.clone().try_acquire_owned().ok()
@@ -404,6 +532,16 @@ impl McpShared {
         *write(&self.candle_fetch) = fetch;
     }
 
+    pub fn fear_greed_fetch(&self) -> FearGreedFetch {
+        read(&self.fear_greed_fetch).clone()
+    }
+
+    /// Points Fear & Greed reads somewhere else (tests serve canned readings).
+    #[cfg(test)]
+    pub fn set_fear_greed_fetch(&self, fetch: FearGreedFetch) {
+        *write(&self.fear_greed_fetch) = fetch;
+    }
+
     pub fn market_search(&self) -> MarketSearch {
         read(&self.market_search).clone()
     }
@@ -414,6 +552,17 @@ impl McpShared {
         *write(&self.market_search) = search;
     }
 
+    /// The user's own data as the data tools see it.
+    pub fn data(&self) -> Arc<dyn DataWorld> {
+        read(&self.data).clone()
+    }
+
+    /// Points the data tools somewhere else (tests keep their series in memory).
+    #[cfg(test)]
+    pub fn set_data(&self, data: Arc<dyn DataWorld>) {
+        *write(&self.data) = data;
+    }
+
     /// Hands the server the app's quote feed. Until then (and in tests that never do) quotes
     /// are unavailable.
     pub fn attach_quotes(&self, access: QuoteAccess) {
@@ -422,6 +571,16 @@ impl McpShared {
 
     pub fn quotes(&self) -> Option<QuoteAccess> {
         read(&self.quotes).clone()
+    }
+
+    /// Hands the server the app's company data. Until then (and when the app has no cache folder,
+    /// or in tests that never do) fundamentals are unavailable.
+    pub fn attach_fundamentals(&self, host: FundamentalsHost) {
+        *write(&self.fundamentals) = Some(host);
+    }
+
+    pub fn fundamentals(&self) -> Option<FundamentalsHost> {
+        read(&self.fundamentals).clone()
     }
 
     /// Asks for `instruments` to be quoted until the returned lease is dropped. A lease has its
@@ -457,6 +616,32 @@ impl McpShared {
 
     pub fn bump_generation(&self) -> u64 {
         self.generation.fetch_add(1, Ordering::AcqRel) + 1
+    }
+
+    /// The generation a request from `client_id` is held to. Stopping or restarting the server
+    /// for other programs ends what they had queued; the assistant built into the app does not
+    /// use that server, so its requests are not ended with it.
+    pub fn generation_of(&self, client_id: &str) -> u64 {
+        if is_in_app_client(client_id) {
+            IN_APP_GENERATION
+        } else {
+            self.generation()
+        }
+    }
+}
+
+/// The one generation of the built-in assistant's requests. It never moves.
+const IN_APP_GENERATION: u64 = 0;
+
+impl Config {
+    /// What an open session of the built-in assistant may do: its own list, and in `Ask` only
+    /// what looks without changing. A session that is not open has nothing.
+    fn in_app_effective(&self, client_id: &str) -> PermissionSet {
+        match self.in_app_sessions.get(client_id) {
+            Some(InAppMode::Act) => self.in_app.clone(),
+            Some(InAppMode::Ask) => self.in_app.intersect(&PermissionSet::read_only()),
+            None => PermissionSet::none(),
+        }
     }
 }
 

@@ -48,6 +48,14 @@ impl ChartWorkspace {
         {
             chart.chart.reset_view_for_user();
         }
+        // Alt+Shift+→ scrolls the focused chart to its most recent bar.
+        if reach
+            && ui.input_mut(|input| shortcut::SCROLL_TO_LATEST.consume(input))
+            && let Some(chart_id) = self.resolved_focused_id()
+            && let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id)
+        {
+            chart.chart.scroll_to_latest_for_user();
+        }
         // Alt (Option) and a letter arm a line tool, like the strip's tile does.
         if reach {
             for tool in Tool::GROUPED {
@@ -71,6 +79,14 @@ impl ChartWorkspace {
                     self.set_scale_mode(chart_id, chart.scale_mode.toggled(target));
                 }
             }
+        }
+        // Alt+I flips the focused chart's price scale, and flips it back.
+        if reach
+            && ui.input_mut(|input| shortcut::SCALE_INVERT.consume(input))
+            && let Some(chart_id) = self.resolved_focused_id()
+            && let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id)
+        {
+            self.set_scale_inverted(chart_id, !chart.scale_inverted);
         }
         // The snapshot shortcuts act on the focused chart, the one whose frame is lit.
         if reach && let Some(chart_id) = self.resolved_focused_id() {

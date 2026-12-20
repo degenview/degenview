@@ -282,7 +282,7 @@ pub fn market_row(ui: &mut Ui, rect: Rect, id: Id, market: Market, frame: &mut F
     let mut right = chevron.left() - 20.0;
     if rect.width() >= CHANGE_MIN_ROW
         && let Some(Trend::Ready(closes)) = trend
-        && let Some(change) = sparkline::change_text(closes, !market.source.is_prediction_market())
+        && let Some(change) = sparkline::change_text(closes, market.source)
     {
         right = paint_change(ui, rect, right, &change, sparkline::rising(closes)) - 18.0;
     }
@@ -300,19 +300,16 @@ pub fn market_row(ui: &mut Ui, rect: Rect, id: Id, market: Market, frame: &mut F
     response
 }
 
-/// The week's move, right-aligned to `right`: the share over the amount, in the colour of the
-/// direction. Returns where it starts.
+/// The week's move, right-aligned to `right`: the share over the amount, or the amount alone
+/// where the move has no share, in the colour of the direction. Returns where it starts.
 fn paint_change(ui: &Ui, row: Rect, right: f32, change: &ChangeText, up: bool) -> f32 {
     let color = if up { theme::UP } else { theme::DOWN };
-    let percent = kit::galley(
-        ui,
-        &change.percent,
-        size::BODY,
-        MEDIUM,
-        color,
-        f32::INFINITY,
-    );
-    let amount = change.amount.as_deref().map(|text| {
+    let (lead, under) = match &change.percent {
+        Some(percent) => (percent.as_str(), change.amount.as_deref()),
+        None => (change.amount.as_deref().unwrap_or_default(), None),
+    };
+    let lead_galley = kit::galley(ui, lead, size::BODY, MEDIUM, color, f32::INFINITY);
+    let amount = under.map(|text| {
         kit::galley(
             ui,
             text,
@@ -324,19 +321,19 @@ fn paint_change(ui: &Ui, row: Rect, right: f32, change: &ChangeText, up: bool) -
     });
     let width = amount
         .as_ref()
-        .map_or(percent.size().x, |amount| {
-            amount.size().x.max(percent.size().x)
+        .map_or(lead_galley.size().x, |amount| {
+            amount.size().x.max(lead_galley.size().x)
         })
         .max(CHANGE_MIN_WIDTH);
-    let total = percent.size().y + amount.as_ref().map_or(0.0, |text| 2.0 + text.size().y);
+    let total = lead_galley.size().y + amount.as_ref().map_or(0.0, |text| 2.0 + text.size().y);
     let top = row.center().y - total / 2.0;
-    let percent_height = percent.size().y;
-    let percent_x = right - percent.size().x;
-    ui.painter().galley(pos2(percent_x, top), percent, color);
+    let lead_height = lead_galley.size().y;
+    let lead_x = right - lead_galley.size().x;
+    ui.painter().galley(pos2(lead_x, top), lead_galley, color);
     if let Some(amount) = amount {
         let x = right - amount.size().x;
         ui.painter().galley(
-            pos2(x, top + percent_height + 2.0),
+            pos2(x, top + lead_height + 2.0),
             amount,
             color.gamma_multiply(0.75),
         );

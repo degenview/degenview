@@ -28,7 +28,7 @@ mod select;
 mod studio;
 
 #[cfg(test)]
-mod select_tests;
+pub(in crate::workspace) mod select_tests;
 
 /// The PNG of a picture made for an agent, or why it could not be made.
 pub type PngReceiver = Receiver<Result<Vec<u8>, String>>;
@@ -128,6 +128,17 @@ impl ChartWorkspace {
     pub fn set_snapshots(&mut self, host: &SnapshotHost) {
         if self.snapshots.is_none() {
             self.snapshots = Some(host.clone());
+        }
+    }
+
+    /// Gives the workspace the assistant its toolbar button shows and hides. Cheap to call every
+    /// frame.
+    pub fn set_doji(
+        &mut self,
+        host: &std::sync::Arc<std::sync::Mutex<crate::host::doji::DojiHost>>,
+    ) {
+        if self.doji.is_none() {
+            self.doji = Some(host.clone());
         }
     }
 
@@ -255,6 +266,7 @@ impl ChartWorkspace {
                 .filter(|extended| replay_ms.is_none() && extended.holds_at(now_ms)),
             include_trading,
             scale_mode: chart.scale_mode,
+            scale_inverted: chart.scale_inverted,
             logo: None,
         }
     }

@@ -5,6 +5,7 @@
 
 use crate::model::chart::price_format::PriceFormat;
 use crate::ui::theme;
+use degenview_market_core::DataSource;
 use degenview_market_core::market::trend::Trend;
 use eframe::egui::epaint::{ColorMode, PathStroke};
 use eframe::egui::{Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, pos2};
@@ -43,38 +44,46 @@ pub fn points(closes: &[f32], rect: Rect) -> Vec<Pos2> {
         .collect()
 }
 
-/// A week's move as the page writes it: the share, and the amount when a price difference means
-/// something (a prediction market quotes probabilities, so only the share does).
+/// A week's move as the page writes it: the share, where the move has one
+/// ([`DataSource::move_has_share`]), and the amount when a price difference means something (a
+/// prediction market quotes probabilities, so only the share does).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ChangeText {
-    pub percent: String,
+    pub percent: Option<String>,
     pub amount: Option<String>,
 }
 
-/// How far the week ended from where it began, written out; `None` without a usable first close.
-pub fn change_text(closes: &[f32], with_amount: bool) -> Option<ChangeText> {
+/// How far the week ended from where it began, written out; `None` without two closes or
+/// anything to say of them.
+pub fn change_text(closes: &[f32], source: DataSource) -> Option<ChangeText> {
     let (first, last) = (f64::from(*closes.first()?), f64::from(*closes.last()?));
-    let amount = last - first;
-    let percent = amount / first * 100.0;
-    if closes.len() < 2 || !percent.is_finite() || first == 0.0 {
+    if closes.len() < 2 {
         return None;
     }
-    let flat = percent.abs() < 0.005;
+    let amount = last - first;
+    let percent = source
+        .move_has_share(first, last)
+        .then(|| amount / first * 100.0)
+        .filter(|percent| percent.is_finite());
+    let flat = percent.map_or(amount == 0.0, |percent| percent.abs() < 0.005);
     let sign = if amount < 0.0 { "-" } else { "+" };
-    Some(ChangeText {
-        percent: if flat {
-            "0.00%".to_owned()
-        } else {
-            format!("{sign}{:.2}%", percent.abs())
-        },
-        amount: with_amount.then(|| {
+    let text = ChangeText {
+        percent: percent.map(|percent| {
+            if flat {
+                "0.00%".to_owned()
+            } else {
+                format!("{sign}{:.2}%", percent.abs())
+            }
+        }),
+        amount: (!source.is_prediction_market()).then(|| {
             if flat {
                 PriceFormat::AUTO.format(0.0)
             } else {
                 format!("{sign}{}", PriceFormat::AUTO.format(amount.abs()))
             }
         }),
-    })
+    };
+    (text.percent.is_some() || text.amount.is_some()).then_some(text)
 }
 
 /// Whether the series ended where it began or higher.
@@ -217,25 +226,36 @@ mod tests {
 
     #[test]
     fn the_change_reads_as_a_signed_amount_and_share() {
-        let up = change_text(&[100.0, 90.0, 112.5], true).expect("a change");
-        assert_eq!(up.percent, "+12.50%");
+        let up = change_text(&[100.0, 90.0, 112.5], DataSource::Binance).expect("a change");
+        assert_eq!(up.percent.as_deref(), Some("+12.50%"));
         assert_eq!(up.amount.as_deref(), Some("+12.50"));
-        let down = change_text(&[2000.0, 1900.0], true).expect("a change");
-        assert_eq!(down.percent, "-5.00%");
+        let down = change_text(&[2000.0, 1900.0], DataSource::Binance).expect("a change");
+        assert_eq!(down.percent.as_deref(), Some("-5.00%"));
         assert_eq!(down.amount.as_deref(), Some("-100.00"));
-        let flat = change_text(&[5.0, 5.0], true).expect("a change");
-        assert_eq!(flat.percent, "0.00%");
+        let flat = change_text(&[5.0, 5.0], DataSource::Binance).expect("a change");
+        assert_eq!(flat.percent.as_deref(), Some("0.00%"));
         assert_eq!(
-            change_text(&[0.4, 0.5], false).expect("a change").amount,
+            change_text(&[0.4, 0.5], DataSource::Polymarket)
+                .expect("a change")
+                .amount,
             None
         );
     }
 
     #[test]
     fn no_change_without_a_week_or_a_first_close() {
-        assert_eq!(change_text(&[], true), None);
-        assert_eq!(change_text(&[3.0], true), None);
-        assert_eq!(change_text(&[0.0, 1.0], true), None);
+        assert_eq!(change_text(&[], DataSource::Binance), None);
+        assert_eq!(change_text(&[3.0], DataSource::Binance), None);
+        assert_eq!(change_text(&[0.0, 0.5], DataSource::Polymarket), None);
+    }
+
+    #[test]
+    fn a_week_that_crossed_zero_is_an_amount_alone() {
+        for closes in [[6.0, -34.0], [-34.0, 6.0], [0.0, 1.0], [-10.0, -7.0]] {
+            let change = change_text(&closes, DataSource::Formula).expect("a change");
+            assert_eq!(change.percent, None, "{closes:?}");
+            assert!(change.amount.is_some(), "{closes:?}");
+        }
     }
 
     #[test]

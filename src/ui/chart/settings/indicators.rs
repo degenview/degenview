@@ -1,9 +1,11 @@
 //! The Indicators page: the built-in indicators and their settings.
 
 use super::ChartSettingsContext;
+use super::style::{color_sub_row, switch_row};
 use crate::i18n::tr;
 use crate::model::{
     BOLLINGER_MULTIPLIER, BOLLINGER_PERIOD, EMA_PERIODS, SUPERTREND_MULTIPLIER, SUPERTREND_PERIOD,
+    VOLUME_FOLLOW_ALPHA,
 };
 use crate::ui::icons::Icon;
 use crate::ui::kit;
@@ -21,6 +23,7 @@ pub(super) fn indicators_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
     ui.spacing_mut().item_spacing.y = 8.0;
     let source = c.source;
     let has_volume = c.card.has_volume(source);
+    let appearance = c.card.appearance();
     let config = &mut *c.indicators;
     // Line sources report one price per timestamp and no turnover at all.
     if !source.is_line_chart() {
@@ -34,11 +37,50 @@ pub(super) fn indicators_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
                 market = source.display_name()
             )
         };
-        card::card(ui, Icon::BarChart, tr!("Volume Bars"), Some(&hint), |ui| {
-            // Left visible rather than hidden: a greyed-out switch with a reason reads better
-            // than a setting that silently does nothing.
-            card::switch_enabled(ui, &mut config.show_volume, has_volume);
+        let [br, bg, bb] = appearance.bullish;
+        let [er, eg, eb] = appearance.bearish;
+        // The colours follow the candles' until one is picked. They have a line of their own
+        // under the text, and only while the bars are on.
+        let colours = (has_volume && config.show_volume).then_some(|ui: &mut Ui| {
+            color_sub_row(
+                ui,
+                tr!("Rising volume"),
+                &mut config.volume_up,
+                [br, bg, bb, VOLUME_FOLLOW_ALPHA],
+            );
+            color_sub_row(
+                ui,
+                tr!("Falling volume"),
+                &mut config.volume_down,
+                [er, eg, eb, VOLUME_FOLLOW_ALPHA],
+            );
         });
+        // Left visible rather than hidden: a greyed-out switch with a reason reads better than a
+        // setting that silently does nothing.
+        let mut show_volume = config.show_volume;
+        card::card_below(
+            ui,
+            Icon::BarChart,
+            tr!("Volume Bars"),
+            Some(&hint),
+            card::CONTROL_RESERVE,
+            |ui| {
+                card::switch_enabled(ui, &mut show_volume, has_volume);
+            },
+            colours,
+        );
+        config.show_volume = show_volume;
+        if has_volume {
+            switch_row(
+                ui,
+                Icon::BarChart,
+                tr!("Color based on previous close"),
+                tr!(
+                    "Colors a bar's volume by its close against the previous close, not against its own open."
+                ),
+                &mut config.volume_by_previous_close,
+            );
+        }
     }
     card::card(
         ui,

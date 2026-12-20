@@ -48,13 +48,13 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   Move the image, texture, loader and snapshot-rasterizer exceptions tracked in `layout_tests.rs`
   toward `ui/`. Views in `ui/` and `pine_studio/` use hosts, public `service::` and
   `service::discovery` APIs, `model/` data and the market types allowed by `layout_tests.rs`.
-  Of the two market crates, `model/`, `pine/` and `store/` use only `degenview-market-core`.
+  Of the two market crates, `model/` and `store/` use only `degenview-market-core`; the Pine engine (`crates/pine`) is a crate of its own that imports no app module.
 - **Locks.** Take a `Mutex`/`RwLock` through `degenview_market_core::lock::{lock, read, write}`, which recover from a
   poisoning panic; no `.expect("… poisoned")` and no hand-rolled `unwrap_or_else(PoisonError::into_inner)`.
   Code that treats a poisoned store as unavailable (`if let Ok(store) = store.lock()`) does so on
   purpose and says so in its tests.
-- **Layering is tested.** `layout_tests.rs` fails when a module imports a layer above it (`model/` and
-  `pine/` import no I/O, coordinator or view; `service/`, `store/`, `sync/` no `host/`, `ui/`, `app/` or
+- **Layering is tested.** `layout_tests.rs` fails when a module imports a layer above it (`model/` imports no
+  I/O, coordinator or view, and the crates under `crates/` name only the crates listed for them, `degenview-pine` among them; `service/`, `store/`, `sync/` no `host/`, `ui/`, `app/` or
   `workspace/`) or when anything outside the view layers draws (`egui::Ui`, a window or a panel). Its
   debt lists only shrink: fix the import instead of adding to them.
 - **Frame performance.** Frame code skips JSON parsing, blocking system calls and SQLite beyond

@@ -3,8 +3,9 @@
 //! worker. The queue lives here, not in the Settings host: the host is only driven while the
 //! window is open, and a change saved just before closing it must still take effect.
 
-use super::{ProxyConfig, apply};
+use super::ProxyConfig;
 use crate::service::keychain::proxy_password::ProxyPasswordStore;
+use crate::service::net::current::apply_proxy;
 use crate::service::webhook::delivery::SecretStoreError;
 use crate::service::work_queue;
 use degenview_market_core::lock::lock;
@@ -143,18 +144,19 @@ impl Applier {
             .needs_password()
             .then(|| self.passwords.read())
             .flatten();
-        apply(config, password);
+        apply_proxy(config, password);
         report
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::ProxyMode;
     use super::super::tests::{AppliedProxy, manual};
-    use super::super::{ProxyMode, snapshot, status};
     use super::*;
     use crate::service::keychain::api_keys::{KeyBackend, MemoryBackend};
     use crate::service::keychain::gated_backend::gated;
+    use crate::service::net::current::{proxy_status as status, snapshot};
     use crate::service::work_queue::JOB_DEADLINE;
     use std::sync::mpsc;
     use std::time::{Duration, Instant};

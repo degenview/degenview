@@ -78,6 +78,7 @@ mod tests {
 
     fn choice(event: &str, label: &str, price: f64) -> SearchResult {
         SearchResult {
+            etf: false,
             price: Some(price),
             event: Some(EventInfo {
                 title: event.into(),

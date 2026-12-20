@@ -1,11 +1,14 @@
 //! The Appearance page: the price axis (scale, decimals, small prices) with its example prices,
-//! and the line colours with their preview.
+//! the time axis with its example date and time, and the line colours with their preview.
 
 use super::{ChartSettingsAction, ChartSettingsContext, templates};
 use crate::i18n::{tr, tr_n};
+use crate::model::chart::moment_format;
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::price_scale::PriceScaleMode;
-use crate::model::{ChartAppearance, PriceFormat, SmallPrices};
+use crate::model::{
+    ChartAppearance, DateFormat, MomentFormat, PriceFormat, SmallPrices, TimeFormat,
+};
 use crate::store::SharedStore;
 use crate::ui::chart::card::ChartCard;
 use crate::ui::chart::settings::templates::TemplateState;
@@ -38,7 +41,10 @@ pub(super) fn appearance_page(
     }
 
     ui.add_space(16.0);
-    price_axis(ui, c.card, c.scale_mode).map(ChartSettingsAction::SetScaleMode)
+    let scale = price_axis(ui, c.card, c.scale_mode, c.scale_inverted);
+    ui.add_space(16.0);
+    let moment = time_axis(ui, moment_format::active());
+    scale.or(moment.map(ChartSettingsAction::SetMomentFormat))
 }
 
 /// What the price scale reads, for the line under the Scale picker.
@@ -79,7 +85,8 @@ pub(super) fn price_axis(
     ui: &mut Ui,
     card: &mut ChartCard,
     mode: PriceScaleMode,
-) -> Option<PriceScaleMode> {
+    inverted: bool,
+) -> Option<ChartSettingsAction> {
     let appearance = card.appearance();
     let (decimals, small) = (appearance.axis_decimals, appearance.axis_small_prices);
     card::section_title(
@@ -107,7 +114,21 @@ pub(super) fn price_axis(
                 .position(|candidate| *candidate == mode)
                 .unwrap_or_default();
             if let Some(index) = kit::menu_picker_fitted(ui, 150.0, &labels, selected, true) {
-                picked = Some(PriceScaleMode::ALL[index]);
+                picked = Some(ChartSettingsAction::SetScaleMode(
+                    PriceScaleMode::ALL[index],
+                ));
+            }
+        },
+    );
+    card::card(
+        ui,
+        Icon::PriceScale,
+        tr!("Invert scale"),
+        Some(tr!("Prices grow downward instead of upward.")),
+        |ui| {
+            let mut on = inverted;
+            if card::switch(ui, &mut on) {
+                picked = Some(ChartSettingsAction::SetScaleInverted(on));
             }
         },
     );
@@ -181,6 +202,17 @@ pub(super) fn small_prices_hint(style: SmallPrices) -> String {
 /// A card showing the sample prices as the chart will write them now: one tile each, the price
 /// in the font of the chart's price axis under what it stands for.
 fn price_preview(ui: &mut Ui, format: PriceFormat) {
+    let tiles = PRICE_SAMPLES.map(|(caption, sample)| (caption(), format.format(sample)));
+    preview_card(
+        ui,
+        tr!("The same prices, written the way this chart will show them."),
+        &tiles,
+    );
+}
+
+/// An "Example" card: a header with `hint`, then one tile for each `(caption, sample)`, the sample
+/// under what it stands for.
+fn preview_card(ui: &mut Ui, hint: &str, tiles: &[(&str, String)]) {
     const TILE_HEIGHT: f32 = 58.0;
     const TILE_GAP: f32 = 10.0;
     let width = ui.available_width();
@@ -199,21 +231,15 @@ fn price_preview(ui: &mut Ui, format: PriceFormat) {
                     kit::SEMIBOLD,
                     theme::text_primary(),
                 ));
-                ui.label(kit::text(
-                    tr!("The same prices, written the way this chart will show them."),
-                    10.5,
-                    kit::REGULAR,
-                    theme::text_secondary(),
-                ));
+                ui.label(kit::text(hint, 10.5, kit::REGULAR, theme::text_secondary()));
             });
         });
         ui.add_space(12.0);
-        let count = PRICE_SAMPLES.len() as f32;
+        let count = tiles.len() as f32;
         let tile_width = (ui.available_width() - TILE_GAP * (count - 1.0)) / count;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = TILE_GAP;
-            for (caption, sample) in PRICE_SAMPLES {
-                let caption = caption();
+            for (caption, sample) in tiles {
                 let (tile, _) =
                     ui.allocate_exact_size(vec2(tile_width, TILE_HEIGHT), Sense::hover());
                 kit::paint_well(ui, tile, 10.0);
@@ -230,13 +256,105 @@ fn price_preview(ui: &mut Ui, format: PriceFormat) {
                 ui.painter().text(
                     tile.left_bottom() + vec2(14.0, -11.0),
                     Align2::LEFT_BOTTOM,
-                    format.format(sample),
+                    sample,
                     FontId::proportional(15.0),
                     theme::text_primary(),
                 );
             }
         });
     });
+}
+
+/// How every chart writes a date and a time, with a preview. The setting is the app's, not this
+/// chart's (as in TradingView), so a change is handed back for the workspace to apply and save.
+pub(super) fn time_axis(ui: &mut Ui, current: MomentFormat) -> Option<MomentFormat> {
+    let mut chosen = current;
+    card::section_title(
+        ui,
+        tr!("Time axis"),
+        Some(tr!(
+            "How every chart writes dates and times, on the crosshair, the time tags and the time axis."
+        )),
+    );
+    // The section title tightens the spacing for its own subtitle; the cards keep the page's.
+    ui.spacing_mut().item_spacing.y = 8.0;
+    card::card(
+        ui,
+        Icon::Calendar,
+        tr!("Day of week on labels"),
+        Some(tr!("Writes the day of the week before the date.")),
+        |ui| {
+            card::switch(ui, &mut chosen.weekday);
+        },
+    );
+    card::card_reserving(
+        ui,
+        Icon::Calendar,
+        tr!("Date format"),
+        Some(tr!("The order and the separators of a date.")),
+        200.0,
+        |ui| {
+            let labels: Vec<String> = DateFormat::ALL
+                .iter()
+                .map(|&date| {
+                    MomentFormat {
+                        date: Some(date),
+                        ..current
+                    }
+                    .date_example()
+                })
+                .collect();
+            let selected = DateFormat::ALL
+                .iter()
+                .position(|candidate| *candidate == current.date_format())
+                .unwrap_or_default();
+            if let Some(index) = kit::menu_picker_fitted(ui, 200.0, &labels, selected, true) {
+                chosen.date = Some(DateFormat::ALL[index]);
+            }
+        },
+    );
+    card::card_reserving(
+        ui,
+        Icon::Clock,
+        tr!("Time format"),
+        Some(time_format_hint(current.time)),
+        200.0,
+        |ui| {
+            let labels: Vec<String> = TimeFormat::ALL
+                .iter()
+                .map(|choice| format!("{}  {}", choice.example(), choice.label()))
+                .collect();
+            let selected = TimeFormat::ALL
+                .iter()
+                .position(|candidate| *candidate == current.time)
+                .unwrap_or_default();
+            if let Some(index) = kit::menu_picker_fitted(ui, 200.0, &labels, selected, true) {
+                chosen.time = TimeFormat::ALL[index];
+            }
+        },
+    );
+    time_preview(ui, chosen);
+    (chosen != current).then_some(chosen)
+}
+
+pub(super) fn time_format_hint(format: TimeFormat) -> &'static str {
+    match format {
+        TimeFormat::Hour24 => tr!("Hours from 00 to 23."),
+        TimeFormat::Hour12 => tr!("Hours from 1 to 12, with AM or PM."),
+    }
+}
+
+/// A card showing the sample date and time as the charts will write them now: one tile each.
+fn time_preview(ui: &mut Ui, format: MomentFormat) {
+    let tiles = [
+        (tr!("Date"), format.date_example()),
+        (tr!("Time"), format.time_example()),
+    ];
+    preview_card(
+        ui,
+        tr!("The same date and time, written the way the charts will show them."),
+        &tiles,
+    );
 }
 
 /// The colours of a market drawn as a line (prediction markets, CoinMarketCap): where it rises

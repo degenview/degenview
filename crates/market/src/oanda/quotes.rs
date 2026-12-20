@@ -150,6 +150,8 @@ fn parse(
                         .and_then(degenview_market_core::calendar::parse_iso8601),
                     extended: None,
                     market_closed: false,
+                    trade_time_unknown: false,
+                    own: Vec::new(),
                 },
             );
         }
@@ -391,6 +393,8 @@ mod tests {
             timestamp_ms: None,
             extended: None,
             market_closed: false,
+            trade_time_unknown: false,
+            own: Vec::new(),
         }
     }
 
