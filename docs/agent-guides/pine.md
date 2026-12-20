@@ -650,6 +650,10 @@ workers that fetch candles.
   pending market orders have filled (price orders not counted, one the account cannot afford not
   counted). The order trades that plus its own quantity whatever the position is by its fill. An
   entry placed again under the same id finds the first still pending and reverses nothing.
+- `pyramiding` holds a market entry at its fill, a limit or stop entry at its placement only, both
+  against the trades as they will be after the pending market orders (`Broker::projected`, which
+  the reversal quantity comes from too; pending price orders do not count). A refused price entry
+  still removes the pending order of its id.
 - The broker sees prices on ticks (`on_tick`): a bar's go to the nearest, a half up
   (`(price / mintick).round()`); a buy limit and sell stop go down, a sell limit and buy stop up;
   slippage is added after. Scripts still read the bars as they are.
