@@ -8,6 +8,7 @@ use degenview_market_core::DataSource;
 use degenview_market_core::market::asset_name::{
     AssetNames, company_name, currency_name, sanitize,
 };
+use degenview_market_core::market::traditional::TraditionalAsset;
 use degenview_market_core::market::well_known;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -46,12 +47,17 @@ pub fn stock_company(source: DataSource, ticker: &str) -> Option<String> {
 /// Asset names by upper-case ticker, as the exchanges that publish them list their markets.
 pub type Listed = HashMap<String, String>;
 
+/// By exchange, the perpetuals its list says are not coins, by symbol. An exchange whose list has
+/// not been had is missing, not empty.
+pub type Traditional = HashMap<DataSource, HashMap<String, TraditionalAsset>>;
+
 /// The names gathered from elsewhere than the market's own provider. Empty until loaded, which
 /// only leaves some names unknown.
 #[derive(Clone, Default)]
 pub struct Directory {
     pub coins: Arc<CoinIndex>,
     pub listed: Arc<Listed>,
+    pub traditional: Arc<Traditional>,
 }
 
 impl Directory {
@@ -74,6 +80,28 @@ impl Directory {
                     quote: own.quote,
                 }
             }
+            // A stock or commodity under a coin's ticker: only its listing names it, and
+            // until that is had nothing says the perpetual is a coin's.
+            source
+                if source.may_be_traditional(&result.full_symbol)
+                    && self.traditional_listing(source, &result.full_symbol) != Listing::Coin =>
+            {
+                let asset = match self.traditional_listing(source, &result.full_symbol) {
+                    Listing::Traditional(asset) => Some(asset),
+                    _ => None,
+                };
+                AssetNames {
+                    base: own.base.or_else(|| {
+                        let asset = asset?;
+                        let ticker = asset.us_ticker.as_deref();
+                        asset
+                            .name
+                            .clone()
+                            .or_else(|| stock_company(DataSource::Yahoo, ticker?))
+                    }),
+                    quote: own.quote.or_else(|| self.quote_name(quote.as_deref()?)),
+                }
+            }
             DataSource::Binance
             | DataSource::Coinbase
             | DataSource::Okx
@@ -92,12 +120,7 @@ impl Directory {
                     let multiple = result.source.multiple_of(&result.full_symbol);
                     self.coin(multiple.as_deref().unwrap_or(&base))
                 }),
-                quote: own.quote.or_else(|| {
-                    let quote = quote?;
-                    currency_name(&quote)
-                        .map(str::to_owned)
-                        .or_else(|| self.coin(&quote))
-                }),
+                quote: own.quote.or_else(|| self.quote_name(quote.as_deref()?)),
             },
             DataSource::CoinGecko => AssetNames {
                 base: own
@@ -159,6 +182,22 @@ impl Directory {
         }
     }
 
+    fn traditional_listing(&self, source: DataSource, symbol: &str) -> Listing<'_> {
+        match self.traditional.get(&source) {
+            None => Listing::Unknown,
+            Some(listed) => listed
+                .get(symbol)
+                .map_or(Listing::Coin, Listing::Traditional),
+        }
+    }
+
+    /// The name of what a pair is priced in.
+    fn quote_name(&self, quote: &str) -> Option<String> {
+        currency_name(quote)
+            .map(str::to_owned)
+            .or_else(|| self.coin(quote))
+    }
+
     /// The name of the coin or currency trading as `ticker` on an exchange. The coin directories
     /// come first: `MNT` there is a coin, not the tugrik.
     fn coin(&self, ticker: &str) -> Option<String> {
@@ -168,6 +207,14 @@ impl Directory {
             .or_else(|| self.listed.get(&ticker.to_uppercase()).cloned())
             .or_else(|| currency_name(ticker).map(str::to_owned))
     }
+}
+
+/// What a perpetual's exchange list says of it.
+#[derive(PartialEq)]
+enum Listing<'a> {
+    Coin,
+    Traditional(&'a TraditionalAsset),
+    Unknown,
 }
 
 /// The top coins by market cap. Blocks, and may wait for a rate-limit slot.
@@ -215,6 +262,7 @@ mod tests {
                 ("terra-luna-2", "luna", "Terra"),
             ])),
             listed: Arc::new(Listed::from([("PEPE".to_owned(), "Pepe".to_owned())])),
+            traditional: Arc::default(),
         }
     }
 
@@ -229,6 +277,25 @@ mod tests {
 
     fn some(text: &str) -> Option<String> {
         Some(text.to_owned())
+    }
+
+    #[test]
+    fn a_stock_perpetual_is_named_by_its_listing_and_never_by_a_coin() {
+        let perpetual = |symbol| pair(DataSource::Binance, symbol, "BTC", "USDT");
+        let listed = TraditionalAsset {
+            us_ticker: None,
+            name: some("Gold"),
+        };
+        let mut directory = directory();
+        // Until the exchange's list is had, a perpetual may be anything.
+        assert_eq!(directory.names(&perpetual("BTCUSDT.P")).base, None);
+        directory.traditional = Arc::new(Traditional::from([(
+            DataSource::Binance,
+            HashMap::from([("XAUUSDT.P".to_owned(), listed)]),
+        )]));
+        let base = |symbol| directory.names(&perpetual(symbol)).base;
+        assert_eq!(base("BTCUSDT.P"), some("Bitcoin"));
+        assert_eq!(base("XAUUSDT.P"), some("Gold"));
     }
 
     #[test]

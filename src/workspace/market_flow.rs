@@ -10,6 +10,7 @@ use crate::host::taker_flow::TakerFlowHost;
 use crate::ui::market_flow::{
     self, Action, Body, BookBody, BookFeed, FlowBody, MarketFlowState, Mode,
 };
+use degenview_market_core::DataSource;
 use degenview_market_core::depth::{DepthMarket, market_of};
 use degenview_market_core::taker_flow::asset_of;
 use eframe::egui;
@@ -57,10 +58,11 @@ impl ChartWorkspace {
         }
     }
 
-    /// The asset the focused chart's market is of, when it is a crypto one.
-    fn focused_flow_asset(&self) -> Option<String> {
+    /// The focused chart's market and the asset it is of, when it is a crypto one.
+    fn focused_flow(&self) -> Option<(DataSource, String, String)> {
         let chart = self.focused_market_chart()?;
-        asset_of(chart.source, &chart.symbol)
+        let asset = asset_of(chart.source, &chart.symbol)?;
+        Some((chart.source, chart.symbol.clone(), asset))
     }
 
     /// The focused chart's market, when its exchange sends an order book.
@@ -75,8 +77,8 @@ impl ChartWorkspace {
             return;
         }
         let mode = self.market_flow.view.mode;
-        let asset = (mode == Mode::TakerFlow)
-            .then(|| self.focused_flow_asset())
+        let focused = (mode == Mode::TakerFlow)
+            .then(|| self.focused_flow())
             .flatten();
         let market = (mode == Mode::Book)
             .then(|| self.focused_depth_market())
@@ -96,11 +98,11 @@ impl ChartWorkspace {
                 dock(ui, id, &mut pane.view, &Body::Liquidations(&snapshot))
             }
             Mode::TakerFlow => {
-                let flow = asset
-                    .as_deref()
-                    .map(|asset| hosts.taker_flow.watch(ctx, asset));
+                let flow = focused
+                    .as_ref()
+                    .and_then(|(source, symbol, _)| hosts.taker_flow.watch(ctx, *source, symbol));
                 let body = Body::TakerFlow(FlowBody {
-                    asset: asset.as_deref(),
+                    asset: focused.as_ref().map(|(_, _, asset)| asset.as_str()),
                     snapshot: flow.as_deref(),
                 });
                 dock(ui, id, &mut pane.view, &body)

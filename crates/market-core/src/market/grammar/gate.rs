@@ -36,4 +36,9 @@ impl SymbolGrammar for Grammar {
     fn pair_symbol(&self, base: &str, quote: &str) -> Option<String> {
         Some(format!("{base}_{quote}"))
     }
+
+    /// Gate lists Nano as `NANO`; the coin lists know it as `XNO`.
+    fn multiple_of(&self, id: &str) -> Option<String> {
+        (self.base_asset(id) == "NANO").then(|| "XNO".to_owned())
+    }
 }

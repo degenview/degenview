@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "Perpetuals of stocks and commodities no longer borrow the logo or name of a coin with the same ticker: Caterpillar's CAT no longer shows Simon's Cat.",
+      "de": "Perpetuals auf Aktien und Rohstoffe übernehmen nicht mehr das Logo oder den Namen eines Coins mit demselben Kürzel: CAT von Caterpillar zeigt nicht mehr Simon's Cat.",
+      "es": "Los perpetuos de acciones y materias primas ya no toman el logotipo ni el nombre de una moneda con el mismo ticker: CAT de Caterpillar ya no muestra Simon's Cat.",
+      "pl": "Kontrakty perpetual na akcje i surowce nie przejmują już logo ani nazwy monety o tym samym tickerze: CAT spółki Caterpillar nie pokazuje już Simon's Cat.",
+      "ru": "Бессрочные контракты на акции и сырьё больше не берут логотип и название монеты с тем же тикером: CAT компании Caterpillar больше не показывает Simon's Cat.",
+      "zh": "股票和大宗商品的永续合约不再套用同代码币种的图标或名称：卡特彼勒的 CAT 不再显示 Simon's Cat。",
+      "zh-Hant": "股票和大宗商品的永續合約不再套用同代號幣種的圖示或名稱：Caterpillar 的 CAT 不再顯示 Simon's Cat。",
+      "hi": "स्टॉक और कमोडिटी के परपेचुअल अब उसी टिकर वाले कॉइन का लोगो या नाम नहीं लेते: Caterpillar के CAT पर अब Simon's Cat नहीं दिखता।"
+    }
+  }
+]
