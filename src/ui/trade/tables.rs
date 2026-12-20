@@ -110,7 +110,7 @@ pub fn status_column_width(ui: &egui::Ui, min: f32, rows: &[OrderRow]) -> f32 {
 fn actions_column_width(ui: &egui::Ui, rows: &[OrderRow]) -> f32 {
     let icons = 76.0;
     if rows.iter().any(|row| row.unconfirmed) {
-        (kit::push_button_width(ui, None, tr!("Check")) + 2.0 * grid::CELL_PAD).max(icons)
+        grid::last_column_width(kit::push_button_width(ui, None, tr!("Check"))).max(icons)
     } else {
         icons
     }
