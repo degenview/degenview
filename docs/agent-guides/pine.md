@@ -93,6 +93,11 @@ workers that fetch candles.
 - `request.footprint()` handles are stateless (footprint = bar index; `volume_row` = bar index +
   row); data in `Session::footprints`, outside `RuntimeState`, so rollback leaves it alone. Read
   [Pine volume footprints](../pine-footprint.md) before changing the algorithm: mostly inferred.
+- `math.random` draws what TradingView draws: `java.util.Random` (measured). Seeded generators are
+  kept per call site key and seed in `RuntimeState` (so a request has its own) and are **not** in
+  `StateMark`: a draw on a live tick stays drawn. Without a seed (or with `0`) it draws from
+  `Session::unseeded`, which `restart_state` seeds again so a replay draws the same values. The
+  rules, na seed included, are in `builtins::random`.
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view

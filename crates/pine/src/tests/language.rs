@@ -7570,10 +7570,93 @@ fn math_random_draws_floats_in_its_range() {
     }
 }
 
+/// The values were read off a TradingView chart, bar 0 on.
 #[test]
-fn math_random_with_a_seed_repeats_on_every_run() {
-    let body = "r = math.random(0, 10, 42)\nplot(r, \"r\")";
-    assert_eq!(plot_values(body, 30, "r"), plot_values(body, 30, "r"));
+fn math_random_with_a_seed_draws_what_tradingview_draws() {
+    let body = "f() => math.random(0, 1, 7)\n\
+                direct = math.random(0, 1, 7)\nfirst = f()\nsecond = f()\n\
+                looped = 0.0\nfor i = 0 to 1\n    looped := f()\n\
+                turns = math.random(0, 1, bar_index % 2 == 0 ? 7 : 8)\n\
+                int nothing = na\nunset = math.random(0, 1, nothing)\n\
+                reversed = math.random(5, 2, 7)\n\
+                plot(direct, \"direct\")\nplot(first, \"first\")\nplot(second, \"second\")\n\
+                plot(looped, \"looped\")\nplot(turns, \"turns\")\nplot(unset, \"unset\")\n\
+                plot(reversed, \"reversed\")";
+    let seven = [0.7306990421, 0.7491696031, 0.3483097030];
+    for (title, expected) in [
+        ("direct", seven),
+        // A function's call site is a site of its own in each place the function is called from.
+        ("first", seven),
+        ("second", seven),
+        ("looped", [0.7491696031, 0.8972771427, 0.3519147776]),
+        // Each seed goes on with its own sequence.
+        ("turns", [0.7306990421, 0.7302511332, 0.7491696031]),
+        // An na seed is seed 0.
+        ("unset", [0.7309677874, 0.2405364157, 0.6374174254]),
+        ("reversed", [2.8079028738, 2.7524911906, 3.9550708909]),
+    ] {
+        let values = plot_values(body, 3, title);
+        assert!(
+            values
+                .iter()
+                .zip(expected)
+                .all(|(value, expected)| value.is_some_and(|value| (value - expected).abs() < 1e-9)),
+            "{title}: {values:?}"
+        );
+    }
+}
+
+/// TradingView does not take a draw back with an unconfirmed bar, and replaying a history must not
+/// draw other values.
+#[test]
+fn math_random_draws_anew_on_every_live_tick_and_alike_on_a_replay() {
+    let source = "//@version=6\nindicator(\"T\")\nplot(math.random(0, 1, 7))\n\
+                  plot(math.random())\nplot(math.random(0, 1, 0))";
+    let mut chart = crate::runtime::execution::ExecutionController::new(
+        source,
+        HashMap::new(),
+        SymbolInfo::default(),
+        None,
+        Limits::default(),
+        &NoLibraries,
+        None,
+        None,
+    )
+    .expect("compiles");
+    let mut candles = bars(3);
+    let now = candles[2].open_time + 1;
+    let mut drawn = |candles: &[Kline], now: i64| -> Vec<Vec<f64>> {
+        let update = chart.update(candles, None, now);
+        assert!(update.error.is_none(), "{:?}", update.error);
+        update
+            .output
+            .plots
+            .iter()
+            .map(|plot| plot.values.iter().map(|v| v.expect("a value")).collect())
+            .collect()
+    };
+    let loaded = drawn(&candles, now);
+    let live: Vec<f64> = (1..4)
+        .map(|tick| {
+            candles[2].close += 1.0;
+            let values = drawn(&candles, now + tick);
+            assert_ne!(values[1][2], loaded[1][2], "an unseeded tick");
+            values[0][2]
+        })
+        .collect();
+    // The fourth, fifth and sixth draws of seed 7: one for each tick after the history's three.
+    let mut seven = crate::builtins::random::Generator::seeded(7);
+    let expected: Vec<f64> = (0..6).map(|_| seven.draw(0.0, 1.0)).skip(3).collect();
+    assert_eq!(live, expected);
+    // A seed of 0 is no seed: its column is not seed 0's sequence.
+    assert_ne!(loaded[2], loaded[1]);
+    assert!((loaded[2][0] - 0.7309677874).abs() > 1e-9);
+
+    // Another past restates the history, which the chart runs again from the start.
+    candles[0].close += 1.0;
+    let replayed = drawn(&candles, now + 4);
+    assert_eq!(replayed[0], loaded[0]);
+    assert_eq!(replayed[1][..2], loaded[1][..2]);
 }
 
 #[test]

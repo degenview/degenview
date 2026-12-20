@@ -81,8 +81,8 @@ impl Session {
         Ok(math::call(name, &values, self.mintick))
     }
 
-    /// `math.random(min, max, seed)`, by position or by name: `min` and `max` default to 0 and 1, a
-    /// missing or na `seed` draws from the state's shared generator.
+    /// `math.random(min, max, seed)`, by position or by name: `min` and `max` default to 0 and 1.
+    /// Which generator a seed (or none) draws on is in `builtins::random`.
     fn random_call(
         &mut self,
         arguments: &[Argument],
@@ -105,19 +105,31 @@ impl Session {
                 values[slot] = Some(value);
             }
         }
+        let [min, max, seed] = values;
         let bound = |value: Option<RuntimeValue>, default: f64| {
-            value.map_or(Some(default), |value| value.raw_number())
+            value
+                .map_or(Some(default), |value| value.raw_number())
+                .filter(|bound| bound.is_finite())
         };
-        let (Some(min), Some(max)) = (bound(values[0].take(), 0.0), bound(values[1].take(), 1.0))
-        else {
+        let (Some(min), Some(max)) = (bound(min, 0.0), bound(max, 1.0)) else {
             return Ok(RuntimeValue::Na);
         };
-        let seed = values[2]
-            .take()
-            .and_then(|seed| seed.raw_number())
-            .filter(|seed| seed.is_finite())
-            .map(|seed| seed as i64);
-        Ok(self.working.random.draw(min, max, seed, site))
+        // An na seed is seed 0's sequence, a seed of 0 is none.
+        let seed = seed.map(|seed| match seed {
+            RuntimeValue::Int(seed) => (seed != 0).then_some(seed),
+            other => match other.raw_number().filter(|seed| seed.is_finite()) {
+                Some(seed) => (seed as i64 != 0).then_some(seed as i64),
+                None => Some(0),
+            },
+        });
+        let value = match seed.flatten() {
+            Some(seed) => {
+                let key = self.site_key(site, context);
+                self.working.random.draw(key, seed, min, max)
+            }
+            None => self.unseeded.draw(min, max),
+        };
+        Ok(RuntimeValue::Float(value))
     }
 
     pub(crate) fn strings_call(
