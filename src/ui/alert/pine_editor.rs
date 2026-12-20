@@ -15,7 +15,7 @@ use crate::model::webhook::WebhookEndpoint;
 use crate::service::work_queue::{self, Pending};
 use crate::store::SharedStore;
 use crate::store::scripts::{ScriptStore, hash_source, registry::LibraryRegistry};
-use crate::ui::chart::symbol_picker::{self, SymbolPicker, supports_script_alert_market};
+use crate::ui::chart::symbol_picker::{self, ScriptPick, SymbolPicker};
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};
 use crate::ui::{theme, webhook::picker};
@@ -417,7 +417,7 @@ impl PineAlertEditorState {
             && self.current_script_error.is_none()
             && self.selector_is_valid()
             && self.market().is_some_and(|(market, session)| {
-                supports_script_alert_market(market.source)
+                market.source.takes_indicators()
                     && Timeframe::parse(&self.draft.timeframe)
                         .is_ok_and(|timeframe| serves_timeframe(&market, session, timeframe))
             })
@@ -998,7 +998,7 @@ fn market_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
                 let current = market
                     .as_ref()
                     .map_or("", |(instrument, _)| instrument.symbol.as_str());
-                state.market_picker.open_for_alert(
+                state.market_picker.open_for_script(
                     current,
                     market.as_ref().map(|(instrument, _)| instrument.source),
                 );
@@ -1052,14 +1052,14 @@ fn market_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
     });
     if market
         .as_ref()
-        .is_some_and(|(instrument, _)| !supports_script_alert_market(instrument.source))
+        .is_some_and(|(instrument, _)| !instrument.source.takes_indicators())
     {
         label(ui, tr!("Script alerts are unavailable for this market."));
     }
     match (Timeframe::parse(&state.draft.timeframe), market) {
         (Err(_), _) => label(ui, tr!("Enter a timeframe such as 15m, 1h or 1D.")),
         (Ok(timeframe), Some((market, session)))
-            if supports_script_alert_market(market.source)
+            if market.source.takes_indicators()
                 && !serves_timeframe(&market, session, timeframe) =>
         {
             label(
@@ -1138,26 +1138,9 @@ fn show_market_picker(
     ctx: &egui::Context,
     state: &mut PineAlertEditorState,
 ) -> Option<PineAlertEditorOutcome> {
-    if state.market_picker.wants_own_series() {
-        state
-            .market_picker
-            .set_own_series(symbol_picker::search::own_series());
-    }
-    match state.market_picker.show(
-        ctx,
-        &symbol_picker::Env {
-            on_tab: &[],
-            quote: None,
-            replacing: None,
-            overlaid: &[],
-            can_overlay: false,
-            cards_on_tab: &[],
-            in_list: &[],
-        },
-    ) {
-        Some(symbol_picker::Output::Replace(result) | symbol_picker::Output::Add(result)) => {
+    match state.market_picker.show_for_script(ctx)? {
+        ScriptPick::Market(instrument) => {
             let (previous, previous_session) = state.market().unzip();
-            let instrument = InstrumentId::new(result.source, result.full_symbol);
             let session = if previous
                 .as_ref()
                 .is_some_and(|previous| previous.is_same_market(&instrument))
@@ -1170,19 +1153,7 @@ fn show_market_picker(
             ctx.request_repaint();
             None
         }
-        Some(symbol_picker::Output::OpenAlpacaSettings) => Some(
-            PineAlertEditorOutcome::OpenMarketSettings(DataSource::Alpaca),
-        ),
-        Some(symbol_picker::Output::OpenOandaSettings) => Some(
-            PineAlertEditorOutcome::OpenMarketSettings(DataSource::Oanda),
-        ),
-        Some(symbol_picker::Output::OpenTiingoSettings) => Some(
-            PineAlertEditorOutcome::OpenMarketSettings(DataSource::Tiingo),
-        ),
-        Some(symbol_picker::Output::OpenBitpandaSettings) => Some(
-            PineAlertEditorOutcome::OpenMarketSettings(DataSource::Bitpanda),
-        ),
-        _ => None,
+        ScriptPick::Settings(source) => Some(PineAlertEditorOutcome::OpenMarketSettings(source)),
     }
 }
 

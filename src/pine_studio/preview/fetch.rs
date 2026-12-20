@@ -1,10 +1,7 @@
 //! The candles: when to fetch and refresh them, taking a fetch's answer, and switching the
 //! market or timeframe.
 
-use super::{
-    CANDLE_LIMIT, MARKET_KEY, PreviewMarket, PreviewState, RECENTS_KEY, RECENTS_LIMIT,
-    TIMEFRAME_KEY,
-};
+use super::{CANDLE_LIMIT, MARKET_KEY, PreviewMarket, PreviewState, TIMEFRAME_KEY};
 use crate::service::work_queue;
 use crate::service::{self};
 use degenview_market::error::{ErrorKind, ProviderError};
@@ -107,13 +104,9 @@ impl PreviewState {
     pub(super) fn select_market(&mut self, market: PreviewMarket) {
         if market != self.market {
             self.forget_candles();
-            self.market = market.clone();
+            self.market = market;
         }
-        self.recents.retain(|m| m != &market);
-        self.recents.insert(0, market);
-        self.recents.truncate(RECENTS_LIMIT);
         self.save(MARKET_KEY, &self.market);
-        self.save(RECENTS_KEY, &self.recents);
     }
 
     pub(in crate::pine_studio) fn select_timeframe(&mut self, timeframe: Timeframe) {

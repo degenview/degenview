@@ -7220,10 +7220,6 @@ msgstr "पिछला खोजें"
 msgid "Find Usages"
 msgstr "उपयोग खोजें"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Find a symbol to run this script on."
-msgstr "यह स्क्रिप्ट चलाने के लिए कोई सिंबल खोजें।"
-
 #: src/pine_studio/profiler/ui.rs
 msgid "Find what makes a script slow"
 msgstr "जानें कि स्क्रिप्ट धीमी क्यों है"
@@ -11103,10 +11099,6 @@ msgstr "“{query}” से कोई मार्केट मेल नही
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No market matches “{query}”. Searched: {searched}. Try a topic like Bitcoin or the Fed."
 msgstr "“{query}” से कोई मार्केट मेल नहीं खाता। यहाँ खोजा गया: {searched}। Bitcoin या Fed जैसा कोई विषय आज़माएँ।"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "No markets found"
-msgstr "कोई मार्केट नहीं मिला"
 
 #: src/pine_studio/debug/panel/mod.rs src/pine_studio/library/picker.rs
 #: src/ui/chart/object_tree/mod.rs
@@ -15227,10 +15219,6 @@ msgstr "फिर खोजें"
 msgid "Search Failed"
 msgstr "खोज विफल"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search US stocks and ETFs, e.g. AAPL, Tesla"
-msgstr "अमेरिकी स्टॉक और ETF खोजें, जैसे AAPL, Tesla"
-
 #: src/ui/workspace/empty_state/mod.rs
 msgid "Search a market, or pick up where you left off."
 msgstr "कोई मार्केट खोजें, या वहीं से शुरू करें जहाँ छोड़ा था।"
@@ -15254,10 +15242,6 @@ msgstr "एसेट, नोट या स्रोत खोजें"
 #: src/ui/chart/type_menu.rs
 msgid "Search chart types"
 msgstr "चार्ट प्रकार खोजें"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search coins and tokens, e.g. BTC, ETH, PEPE"
-msgstr "कॉइन और टोकन खोजें, जैसे BTC, ETH, PEPE"
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Search colors"
@@ -19405,10 +19389,6 @@ msgstr "फिर कोशिश करें…"
 #: src/workspace/chart/snapshot/mod.rs
 msgid "Try again"
 msgstr "फिर कोशिश करें"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Try another symbol or name."
-msgstr "कोई दूसरा सिंबल या नाम आज़माएँ।"
 
 #: src/pine_studio/drawer/intro.rs
 msgid "Tune a script without editing it"
@@ -23690,10 +23670,6 @@ msgstr[1] "“{name}”: {count} सेक्शन"
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  नेविगेट करें      ↵  खोलें      esc  बंद करें"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "↑↓ Navigate    ↩ Select    esc Close"
-msgstr "↑↓ नेविगेट करें    ↩ चुनें    esc बंद करें"
-
 #: src/pine_studio/ai/review_view.rs
 msgid "↑↓ move · space toggles"
 msgstr "↑↓ आगे-पीछे · Space टॉगल"
@@ -25091,6 +25067,7 @@ msgstr "अमेरिकी स्टॉक डेटा Alpaca से आत�
 #: src/ui/fundamentals/message.rs
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} ने सहेजा गया लॉगिन स्वीकार नहीं किया।"
+
 
 
 #: src/ui/settings/broker_words.rs
@@ -27095,3 +27072,4 @@ msgstr "वेब ब्राउज़र में Bitpanda में सा�
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Fusion टैब पर जाएँ। Bitpanda Public API की कुंजी यहाँ काम नहीं करती।"
+
