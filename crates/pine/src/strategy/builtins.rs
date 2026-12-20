@@ -193,6 +193,13 @@ pub const OPEN_TRADE_PROPERTIES: [&str; 13] = [
     "max_drawdown_percent",
 ];
 
+/// A trade's comment as a script reads it: an order that gave none, or an empty one, has its ID
+/// there, as on TradingView.
+fn comment_or_id(comment: &str, id: &str) -> RuntimeValue {
+    let text = if comment.is_empty() { id } else { comment };
+    RuntimeValue::String(text.to_owned())
+}
+
 /// `strategy.closedtrades.exit_price(n)`, `strategy.opentrades.profit(n)`, …: one property of the
 /// `trade_number`th trade (0 is the oldest). `na` for a trade that does not exist. None when `name`
 /// is not a property this engine tracks (per-trade run-up and drawdown are not).
@@ -231,8 +238,8 @@ pub fn trade_property(
             "size" => float(signed(trade.is_long, trade.quantity)),
             "profit" => float(trade.profit),
             "profit_percent" => percent(trade.profit, trade.entry_price, trade.quantity),
-            "entry_comment" => RuntimeValue::String(trade.entry_comment.clone()),
-            "exit_comment" => RuntimeValue::String(trade.exit_comment.clone()),
+            "entry_comment" => comment_or_id(&trade.entry_comment, &trade.entry_id),
+            "exit_comment" => comment_or_id(&trade.exit_comment, &trade.exit_id),
             "max_runup" => float(trade.max_runup),
             "max_runup_percent" => percent(trade.max_runup, trade.entry_price, trade.quantity),
             "max_drawdown" => float(trade.max_drawdown),
@@ -259,7 +266,7 @@ pub fn trade_property(
         "size" => float(signed(trade.is_long, trade.quantity)),
         "profit" => float(profit),
         "profit_percent" => percent(profit, trade.entry_price, trade.quantity),
-        "entry_comment" => RuntimeValue::String(trade.entry_comment.clone()),
+        "entry_comment" => comment_or_id(&trade.entry_comment, &trade.entry_id),
         "max_runup" | "max_runup_percent" | "max_drawdown" | "max_drawdown_percent" => {
             let (runup, drawdown) = trade.excursions(broker.point_value);
             let amount = if property.contains("runup") {

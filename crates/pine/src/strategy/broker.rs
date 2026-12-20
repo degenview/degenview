@@ -92,6 +92,28 @@ struct CloseFill<'a> {
     exit_comment: &'a str,
 }
 
+/// Takes `quantity` out of `lots` as a close does: from the entries `closing` names, and what they
+/// do not have from the oldest.
+fn spend_lots(lots: &mut [Lot], closing: Closing, quantity: f64) {
+    let mut take = |closing: Closing, mut quantity: f64| {
+        for lot in lots.iter_mut() {
+            let named = match closing {
+                Closing::Oldest => true,
+                Closing::Entry(id) => lot.entry_id == id,
+                Closing::Lot(number) => lot.number == number,
+            };
+            if named {
+                let taken = lot.quantity.min(quantity);
+                lot.quantity -= taken;
+                quantity -= taken;
+            }
+        }
+        quantity
+    };
+    let left = take(closing, quantity);
+    take(Closing::Oldest, left);
+}
+
 /// Which way [`on_tick`] takes a price that lies between two ticks.
 #[derive(Clone, Copy)]
 enum Tick {
@@ -798,20 +820,43 @@ impl Broker {
         self.orders.push(order);
     }
 
-    /// Places a `strategy.close_all` for the position as it stands. Flat, or with one already
-    /// waiting to fill, the call is ignored.
+    /// Places a `strategy.close_all` for the position as it stands. The call is ignored when flat,
+    /// with one already waiting to fill, and where [`Self::uses_up_an_entry`].
     fn place_close_all(&mut self, mut order: Order) {
         let position = self.position_size();
         let waiting = self
             .orders
             .iter()
             .any(|other| other.kind == OrderKind::CloseAll);
-        if position.abs() <= EPSILON || waiting {
+        if position.abs() <= EPSILON || waiting || self.uses_up_an_entry(position > 0.0) {
             return;
         }
         order.quantity = Some(position.abs());
         order.covered_side = Some(position > 0.0);
         self.orders.push(order);
+    }
+
+    /// Whether the market orders waiting to fill close all that some entry order bought, none of
+    /// them adding to the position. TradingView places no `close_all` then.
+    fn uses_up_an_entry(&self, is_long: bool) -> bool {
+        let waiting = self.market_orders();
+        let adds = |order: &&Order| order.kind.is_entry_like() && order.is_long == is_long;
+        if waiting.iter().any(adds) {
+            return false;
+        }
+        let mut lots = self.lots.clone();
+        for order in waiting {
+            let closing = match order.kind {
+                OrderKind::Close if order.covered_side == Some(is_long) => {
+                    Closing::Entry(&order.id)
+                }
+                // None adds, so each takes from the position.
+                OrderKind::Order => Closing::Oldest,
+                _ => continue,
+            };
+            spend_lots(&mut lots, closing, order.quantity.unwrap_or(0.0));
+        }
+        lots.iter().any(|lot| lot.quantity <= EPSILON)
     }
 
     /// Places or changes an exit. A call with nothing open or waiting for it to close is ignored,
@@ -1011,13 +1056,25 @@ impl Broker {
             return;
         }
         self.orders.retain(|order| !order.is_market());
-        for order in market {
+        let mut market = market.into_iter();
+        while let Some(order) = market.next() {
             match order.kind {
                 OrderKind::Entry | OrderKind::Order => {
                     self.execute_entry(order, price, true, context);
                 }
                 OrderKind::Close => self.execute_close(order, price, context),
-                OrderKind::CloseAll => self.execute_close_all(order, price, context),
+                OrderKind::CloseAll => {
+                    // Entries for the same side that fill after it, which only sells do.
+                    let adding = market
+                        .as_slice()
+                        .iter()
+                        .filter(|later| {
+                            later.kind.is_entry_like() && order.covered_side == Some(later.is_long)
+                        })
+                        .filter_map(|later| later.quantity)
+                        .sum();
+                    self.execute_close_all(order, price, adding, context);
+                }
                 OrderKind::Exit => {}
             }
             // After each fill: an entry closed here and opened again by a later order of the batch
@@ -1486,7 +1543,10 @@ impl Broker {
         }
     }
 
-    fn execute_close_all(&mut self, order: Order, price: f64, context: &BarContext) {
+    /// Trades the size the position had as the order was placed. What a close filled first has
+    /// taken of it, it takes from the entries for that side still to fill, `adding`: it opens the
+    /// other side by as much, and they close that.
+    fn execute_close_all(&mut self, order: Order, price: f64, adding: f64, context: &BarContext) {
         let position = self.position_size();
         let Some(is_long) = order.covered_side else {
             return;
@@ -1494,17 +1554,28 @@ impl Broker {
         if position.abs() <= EPSILON || (position > 0.0) != is_long {
             return;
         }
+        let asked = order.quantity.unwrap_or_else(|| position.abs());
+        let closing = asked.min(position.abs());
+        let opening = (asked - closing).min(adding);
+        let price = self.slipped(price, !is_long, context.mintick);
         let closed = self.close(
             Closing::Oldest,
-            order.quantity,
+            Some(closing),
             CloseFill {
-                price: self.slipped(price, !is_long, context.mintick),
-                opening: 0.0,
+                price,
+                opening,
                 exit_id: &order.id,
                 exit_comment: &order.comment,
             },
             context,
         );
+        if opening > EPSILON {
+            let other_side = Order {
+                is_long: !is_long,
+                ..order
+            };
+            self.open(&other_side, opening, closing + opening, price, context);
+        }
         if closed {
             self.note_fill();
         }
@@ -1598,28 +1669,9 @@ impl Broker {
         spent > 0.0
     }
 
-    /// Takes `quantity` off the entries `closing` names, the oldest first.
-    /// Takes up to `quantity` from the entries `closing` names, returning what none of them had.
-    fn spend_from(&mut self, closing: Closing, mut quantity: f64) -> f64 {
-        for lot in &mut self.lots {
-            let named = match closing {
-                Closing::Oldest => true,
-                Closing::Entry(id) => lot.entry_id == id,
-                Closing::Lot(number) => lot.number == number,
-            };
-            if named {
-                let taken = lot.quantity.min(quantity);
-                lot.quantity -= taken;
-                quantity -= taken;
-            }
-        }
-        quantity
-    }
-
+    /// Spends `quantity` of what the entries `closing` names have left to be closed for.
     fn spend(&mut self, closing: Closing, quantity: f64) {
-        let left = self.spend_from(closing, quantity);
-        // What a close takes past its entry's own comes out of the oldest entries.
-        self.spend_from(Closing::Oldest, left);
+        spend_lots(&mut self.lots, closing, quantity);
         self.lots.retain(|lot| lot.quantity > EPSILON);
         // Rounding must not leave an entry with nothing open behind it.
         if self.open_trades.is_empty() {
@@ -1758,7 +1810,11 @@ impl Broker {
         } else {
             order.comment_profit.as_ref()
         };
-        let comment = specific.unwrap_or(&order.comment).clone();
+        // An empty one is none.
+        let comment = specific
+            .filter(|comment| !comment.is_empty())
+            .unwrap_or(&order.comment)
+            .clone();
         let closed = self.close(
             Closing::Lot(number),
             Some(quantity),
