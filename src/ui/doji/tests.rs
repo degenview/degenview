@@ -66,7 +66,7 @@ fn fixture() -> Fixture {
             let tools: Arc<dyn AssistantTools> = Arc::new(NoTools);
             Ok(tools)
         }),
-        Box::new(|| Ok(Box::new(Says("Hi there.")))),
+        Box::new(|_| Ok(Box::new(Says("Hi there.")))),
         Box::new(move || check.lock().unwrap().clone()),
         Arc::new(|| {}),
     );
@@ -199,7 +199,7 @@ fn nothing_is_asked_until_the_user_has_read_what_is_sent() {
     fresh.host = DojiHost::new(
         Arc::new(Mutex::new(Store::open_in_memory().unwrap())),
         Box::new(|_| Err("not needed".into())),
-        Box::new(|| Ok(Box::new(Says("x")))),
+        Box::new(|_| Ok(Box::new(Says("x")))),
         Box::new(|| None),
         Arc::new(|| {}),
     );
@@ -307,6 +307,11 @@ fn a_long_chat_stays_at_its_end_when_a_question_is_pinned_under_it() {
 fn a_message_is_sent_with_the_button_and_answered_in_the_chat() {
     let mut f = fixture();
     *f.host.draft() = "hello doji".into();
+    // With as many files as a message takes, the button is still there to be clicked.
+    for index in 0..degenview_doji::chat::MAX_FILES {
+        let name = format!("my_trades_of_the_year_{index}.csv");
+        f.host.attach_path(&temp_file(&name, b"a\n"));
+    }
     let mut screen = Screen::new(SCREEN);
     settle(&mut screen, &mut f);
     let mut clicker = Clicker::new(SCREEN);
@@ -342,6 +347,64 @@ fn a_message_is_sent_with_the_button_and_answered_in_the_chat() {
     );
     assert!(f.host.draft().is_empty());
     assert_eq!(f.store.lock().unwrap().doji_history().chats().len(), 1);
+}
+
+#[test]
+fn a_full_message_in_the_least_window_leaves_the_setup_button_to_click() {
+    let mut f = fixture();
+    f.host.set_placement(crate::model::doji::WindowPrefs {
+        open: true,
+        x: 0.0,
+        y: 0.0,
+        width: placement::MIN.x,
+        height: placement::MIN.y,
+        ..crate::model::doji::WindowPrefs::default()
+    });
+    *f.problem.lock().unwrap() = Some(Problem::Key(crate::service::llm::ProviderKind::OpenAi));
+    for index in 0..degenview_doji::chat::MAX_FILES {
+        let name = format!("my_trades_of_the_year_{index}.csv");
+        f.host.attach_path(&temp_file(&name, b"a\n"));
+    }
+    let mut asked = false;
+    let mut clicker = Clicker::new(SCREEN);
+    let mut body = |ui: &mut egui::Ui| {
+        asked |= show(ui.ctx(), &mut f.host, &mut f.state, area(), &[]).open_settings;
+    };
+    for _ in 0..4 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    clicker.click_text("Open Settings", &mut body);
+    assert!(asked);
+}
+
+#[test]
+fn a_click_on_a_waiting_question_does_not_reach_the_chat_behind_it() {
+    let mut f = fixture();
+    f.host.set_placement(crate::model::doji::WindowPrefs {
+        open: true,
+        x: 0.0,
+        y: 0.0,
+        width: placement::MIN.x,
+        height: placement::MIN.y,
+        ..crate::model::doji::WindowPrefs::default()
+    });
+    f.host.attach_path(&temp_file("levels.csv", b"a\n"));
+    let waiting = [pending(1, true)];
+    let mut clicker = Clicker::new(SCREEN);
+    {
+        let mut body = |ui: &mut egui::Ui| {
+            show(ui.ctx(), &mut f.host, &mut f.state, area(), &waiting);
+        };
+        for _ in 0..4 {
+            clicker.frame(Vec::new(), &mut body);
+        }
+        // The question's title, where a suggestion of the empty chat would lie under it.
+        clicker.click_text(
+            "Allow \u{201c}Doji\u{201d} to delete a price alert?",
+            &mut body,
+        );
+    }
+    assert!(f.host.draft().is_empty(), "{:?}", f.host.draft());
 }
 
 #[test]
@@ -567,7 +630,7 @@ fn claude_fixture() -> Fixture {
                 let tools: Arc<dyn AssistantTools> = Arc::new(NoTools);
                 Ok(tools)
             }),
-            Box::new(|| Ok(Box::new(Says("Hi there.")))),
+            Box::new(|_| Ok(Box::new(Says("Hi there.")))),
             Box::new(|| None),
             Arc::new(|| {}),
         ),
@@ -723,12 +786,12 @@ fn chosen_files_show_as_pills_that_can_be_taken_back_and_a_refusal_says_why() {
     let mut f = fixture();
     let mut screen = Screen::new(SCREEN);
     settle(&mut screen, &mut f);
-    let bare = composer::height(&f.host);
+    let bare = composer::height(&f.host, &f.state);
     f.host.attach_path(&temp_file("levels.csv", b"a,b\n1,2\n"));
     f.host
         .attach_path(&temp_file("picture.png", &[0x89, b'P', 0, 1]));
     assert!(
-        composer::height(&f.host) > bare,
+        composer::height(&f.host, &f.state) > bare,
         "the box grows for the row"
     );
     let output = settle(&mut screen, &mut f);
@@ -742,7 +805,7 @@ fn chosen_files_show_as_pills_that_can_be_taken_back_and_a_refusal_says_why() {
     );
     f.host.remove_attachment(0);
     assert!(f.host.attachments().is_empty());
-    assert_eq!(composer::height(&f.host), bare);
+    assert_eq!(composer::height(&f.host, &f.state), bare);
 }
 
 #[test]
@@ -944,11 +1007,8 @@ impl AssistantTools for Json {
     fn set_mode(&self, _mode: Mode) {}
 }
 
-/// Bubbles and the tool section, shut and opened:
-/// `DEGENVIEW_GALLERY_DIR=<dir> cargo test -p degenview --lib doji_tools_gallery -- --ignored`.
-#[test]
-#[ignore = "writes pictures"]
-fn doji_tools_gallery() {
+/// A chat with a section of tool calls in it.
+fn tools_fixture() -> Fixture {
     let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
     let mut host = DojiHost::new(
         store.clone(),
@@ -956,7 +1016,7 @@ fn doji_tools_gallery() {
             let tools: Arc<dyn AssistantTools> = Arc::new(Json);
             Ok(tools)
         }),
-        Box::new(|| {
+        Box::new(|_| {
             Ok(Box::new(CallsThenSays {
                 turns: Mutex::new(0),
             }))
@@ -974,12 +1034,62 @@ fn doji_tools_gallery() {
         assert!(Instant::now() < until);
         std::thread::sleep(Duration::from_millis(2));
     }
-    let mut f = Fixture {
+    Fixture {
         host,
         state: State::default(),
         store,
         problem: Arc::default(),
+    }
+}
+
+#[test]
+fn a_place_picked_in_the_menu_moves_the_chat_between_frames() {
+    use crate::model::doji::Dock;
+    let mut f = tools_fixture();
+    let mut clicker = Clicker::new(SCREEN);
+    // The card and the sidebar in one frame, as a window of the app draws them. Both drawing the
+    // chat would trip egui's debug assert on a widget id that changes layers.
+    let mut app_window = |ui: &mut egui::Ui| {
+        take_up_dock(&mut f.host, &mut f.state);
+        let _ = show(ui.ctx(), &mut f.host, &mut f.state, area(), &[]);
+        let _ = show_sidebar(ui, &mut f.host, &mut f.state, &[]);
     };
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut app_window);
+    }
+    clicker.click_text("Used 2 tools", &mut app_window);
+    for place in ["Sidebar", "Floating window", "Sidebar", "Separate window"] {
+        clicker.click("Where Doji sits", &mut app_window);
+        clicker.click_text(place, &mut app_window);
+        // The chat is the same one in the new place: what was opened in it stays open.
+        if place != "Separate window" {
+            let words = clicker.words();
+            assert!(
+                words.iter().any(|word| word == "List charts"),
+                "{place}: {words:?}"
+            );
+        }
+    }
+    drop(app_window);
+    assert_eq!(f.host.dock(), Dock::Window);
+    let mut own_window = |ui: &mut egui::Ui| {
+        let _ = show_window(ui, &mut f.host, &mut f.state, &[]);
+    };
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut own_window);
+    }
+    clicker.click("Where Doji sits", &mut own_window);
+    clicker.click_text("Sidebar", &mut own_window);
+    drop(own_window);
+    assert_eq!(f.host.dock(), Dock::Sidebar);
+}
+
+/// Bubbles and the tool section, shut and opened:
+/// `DEGENVIEW_GALLERY_DIR=<dir> cargo test -p degenview --lib doji_tools_gallery -- --ignored`.
+#[test]
+#[ignore = "writes pictures"]
+fn doji_tools_gallery() {
+    let mut f = tools_fixture();
     let mut screen = Screen::new(SCREEN);
     let output = settle(&mut screen, &mut f);
     screen.save("doji-tools-shut", output);

@@ -188,6 +188,18 @@ const BYBIT: [Timeframe; 13] = [
     Timeframe::MONTH_1,
 ];
 
+/// Bitpanda Fusion's candle intervals: 1, 5, 10, 15 and 30 minutes, 1 and 4 hours and `1d`.
+const BITPANDA: [Timeframe; 8] = [
+    minutes(1),
+    minutes(5),
+    minutes(10),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(4),
+    Timeframe::DAY_1,
+];
+
 /// Robinhood's candle intervals: 1, 5 and 30 minutes, an hour and `day`. Its 10 minutes, `week`
 /// and `month` are left out: they reach no further back than what they fold from.
 const ROBINHOOD: [Timeframe; 5] = [
@@ -445,6 +457,7 @@ impl DataSource {
             Self::Mexc => &MEXC,
             Self::Bitvavo => &BITVAVO,
             Self::Bitstamp => &BITSTAMP,
+            Self::Bitpanda => &BITPANDA,
             Self::Robinhood => &ROBINHOOD,
             Self::Deriv => &DERIV,
             Self::Hyperliquid => &HYPERLIQUID,
@@ -719,6 +732,7 @@ impl DataSource {
             | Self::Mexc
             | Self::Bitvavo
             | Self::Bitstamp
+            | Self::Bitpanda
             | Self::Robinhood
             | Self::Hyperliquid
             | Self::CoinGecko
@@ -957,6 +971,7 @@ impl DataSource {
             | Self::Mexc
             | Self::Bitvavo
             | Self::Bitstamp
+            | Self::Bitpanda
             | Self::Robinhood
             | Self::Hyperliquid
             | Self::Alpaca

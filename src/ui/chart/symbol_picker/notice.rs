@@ -110,6 +110,7 @@ pub(super) enum SettingsPage {
     Alpaca,
     Oanda,
     Tiingo,
+    Bitpanda,
 }
 
 impl SettingsPage {
@@ -118,6 +119,7 @@ impl SettingsPage {
             DataSource::Alpaca => Some(Self::Alpaca),
             DataSource::Oanda => Some(Self::Oanda),
             DataSource::Tiingo => Some(Self::Tiingo),
+            DataSource::Bitpanda => Some(Self::Bitpanda),
             _ => None,
         }
     }
@@ -128,6 +130,7 @@ impl SettingsPage {
             Self::Alpaca => api_keys::alpaca_credentials().is_some(),
             Self::Oanda => api_keys::oanda_credentials().is_some(),
             Self::Tiingo => api_keys::tiingo_api_key().is_some(),
+            Self::Bitpanda => api_keys::bitpanda_api_key().is_some(),
         }
     }
 
@@ -138,7 +141,7 @@ impl SettingsPage {
     pub(super) fn search_failure_title(self) -> Option<&'static str> {
         match self {
             Self::Alpaca => Some(tr!("Stocks could not be searched")),
-            Self::Oanda | Self::Tiingo => None,
+            Self::Oanda | Self::Tiingo | Self::Bitpanda => None,
         }
     }
 
@@ -163,6 +166,10 @@ impl SettingsPage {
                 tr!(
                     "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
                 ),
+            ),
+            Self::Bitpanda => (
+                tr!("Set up Bitpanda to search its markets"),
+                tr!("Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."),
             ),
         };
         Notice::missing_key(title, detail.to_owned(), self)

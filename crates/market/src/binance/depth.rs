@@ -6,7 +6,7 @@
 
 use super::Binance;
 use super::taker_flow::trade_socket;
-use crate::ports::http::{Error, Request};
+use crate::ports::http::{Error, Pace, Request};
 use crate::url::encode_component;
 use crate::venue::depth::{DepthError, DepthSource, DepthVenue, Sessions, parse_levels};
 use crate::venue::socket::{Keepalive, Session};
@@ -47,6 +47,7 @@ impl DepthVenue for Spot<'_> {
             self.0,
             &format!("{REST}/exchangeInfo?symbol={symbol}"),
             symbol,
+            SPOT_WEIGHT_INFO,
         )?;
         parse_tick_size(&body)
     }
@@ -57,7 +58,7 @@ impl DepthVenue for Spot<'_> {
 
     fn snapshot(&self, symbol: &str) -> Result<Snapshot, DepthError> {
         let url = format!("{REST}/depth?symbol={symbol}&limit={SNAPSHOT_LEVELS}");
-        get(self.0, &url, symbol).and_then(|body| parse_snapshot(&body))
+        get(self.0, &url, symbol, SPOT_WEIGHT_BOOK).and_then(|body| parse_snapshot(&body))
     }
 
     fn parse(&self, text: &str) -> Vec<Event> {
@@ -65,11 +66,24 @@ impl DepthVenue for Spot<'_> {
     }
 }
 
-/// Binance answers an unknown symbol with HTTP 400.
-fn get(binance: &Binance, url: &str, symbol: &str) -> Result<String, DepthError> {
+/// What Binance charges for spot's `exchangeInfo` of one market, for spot's book of 1,001 to 5,000
+/// levels, and for the futures API's of 1,000.
+const SPOT_WEIGHT_INFO: Weight = (false, 20);
+const SPOT_WEIGHT_BOOK: Weight = (false, 250);
+const FUTURES_WEIGHT_BOOK: Weight = (true, 20);
+/// Whether the request is the futures API's, and what it weighs.
+type Weight = (bool, u16);
+
+/// Binance answers an unknown symbol with HTTP 400. Kept to the budget and the pause of its host.
+fn get(
+    binance: &Binance,
+    url: &str,
+    symbol: &str,
+    (futures, weight): Weight,
+) -> Result<String, DepthError> {
     binance
         .http
-        .get(&Request::get(url))
+        .get(&Request::get(url).paced(Pace::Binance { futures, weight }))
         .map_err(|error| match error {
             Error::Status(400) => DepthError::UnknownSymbol(symbol.to_owned()),
             other => DepthError::Http(other),
@@ -179,7 +193,7 @@ impl DepthVenue for Futures<'_> {
             "{FUTURES_REST}/depth?symbol={}&limit={FUTURES_SNAPSHOT_LEVELS}",
             encode_component(symbol)
         );
-        get(self.0, &url, symbol).and_then(|body| parse_snapshot(&body))
+        get(self.0, &url, symbol, FUTURES_WEIGHT_BOOK).and_then(|body| parse_snapshot(&body))
     }
 
     fn parse(&self, text: &str) -> Vec<Event> {

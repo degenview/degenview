@@ -352,6 +352,14 @@ pub struct ChartCard {
     /// The stock's company and filings, and the results releases worked out from them once.
     company: Option<Arc<degenview_fundamentals::CompanyFilings>>,
     results: Vec<degenview_fundamentals::ResultsRelease>,
+    /// The economic releases of every economy, and the ones this market's chart marks. Set each
+    /// frame.
+    releases: Option<std::sync::Arc<Vec<degenview_calendar::EconomicEvent>>>,
+    release_countries: Vec<&'static str>,
+    /// A marker's menu asked for the Events page of the settings.
+    events_settings_requested: bool,
+    /// The day a marker's popover asked to see the calendar at, until the workspace reads it.
+    calendar_requested: Option<i64>,
     /// The event marker a click pinned open. View state, not saved.
     event_pin: Option<crate::model::chart::events::MarkerKey>,
     /// Where the event markers were at the last frame: a press there is a marker's, not the
@@ -565,6 +573,10 @@ impl Default for ChartCard {
             company: None,
             results: Vec::new(),
             event_pin: None,
+            releases: None,
+            release_countries: Vec::new(),
+            events_settings_requested: false,
+            calendar_requested: None,
             event_hits: Vec::new(),
             marker_press: None,
             financials_requested: None,

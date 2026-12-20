@@ -188,6 +188,7 @@ impl PineStudio {
                     DataSource::Alpaca => Some(PineStudioAction::OpenAlpacaSettings),
                     DataSource::Oanda => Some(PineStudioAction::OpenOandaSettings),
                     DataSource::Tiingo => Some(PineStudioAction::OpenTiingoSettings),
+                    DataSource::Bitpanda => Some(PineStudioAction::OpenBitpandaSettings),
                     _ => None,
                 };
                 self.actions.extend(action);

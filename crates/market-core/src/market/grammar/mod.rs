@@ -11,6 +11,7 @@
 
 mod alpaca;
 pub mod biquote;
+mod bitpanda;
 mod bitstamp;
 mod bitvavo;
 mod cmc;
@@ -172,6 +173,7 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
         DataSource::Kalshi => &kalshi::Grammar,
         DataSource::Kraken => &kraken::Grammar,
         DataSource::KuCoin => &kucoin::Grammar,
+        DataSource::Bitpanda => &bitpanda::Grammar,
         DataSource::Robinhood => &robinhood::Grammar,
         DataSource::Mexc => &mexc::Grammar,
         DataSource::Moex => &moex::Grammar,

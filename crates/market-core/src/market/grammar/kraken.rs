@@ -91,9 +91,14 @@ impl SymbolGrammar for Grammar {
     }
 
     /// A market of an asset Kraken lists under a name of its own wears the name and artwork of the
-    /// coin the coin lists know by another ticker: `LUNA/USD` is Luna Classic's, `LUNC`.
+    /// coin the coin lists know by another ticker: `LUNA/USD` is Luna Classic's, `LUNC`, and
+    /// `LUNA2/USD` the new Terra's, `LUNA`.
     fn multiple_of(&self, id: &str) -> Option<String> {
         let base = self.base_asset(id);
+        // Only read this way round: asking for `LUNA` here stays Luna Classic.
+        if base == "LUNA2" {
+            return Some("LUNA".to_owned());
+        }
         OWN_NAMES
             .iter()
             .find(|(_, listed)| *listed == base)

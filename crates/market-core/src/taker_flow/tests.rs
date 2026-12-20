@@ -206,6 +206,47 @@ fn a_crypto_markets_asset_is_its_base_and_nothing_else_has_one() {
 }
 
 #[test]
+fn an_asset_kraken_lists_under_a_name_of_its_own_has_the_flow_of_its_coin() {
+    use crate::DataSource;
+    // Kraken's `NANO` is Nano, `XNOUSDT` on Binance; its `LUNA` is Luna Classic, whose `LUNAUSDT`
+    // elsewhere is the new Terra.
+    assert_eq!(
+        asset_of(DataSource::Kraken, "NANO/USD").as_deref(),
+        Some("XNO")
+    );
+    assert_eq!(
+        asset_of(DataSource::Kraken, "LUNA/EUR").as_deref(),
+        Some("LUNC")
+    );
+    for (source, symbol, coin) in [
+        (DataSource::Binance, "LUNAUSDT", "LUNA"),
+        (DataSource::Binance, "LUNA2USDT.P", "LUNA"),
+        (DataSource::Binance, "1000LUNCUSDT.P", "LUNC"),
+        (DataSource::Bybit, "SHIB1000USDT.P", "SHIB"),
+        (DataSource::Bitvavo, "LUNA-EUR", "LUNC"),
+        (DataSource::Bitvavo, "LUNA2-EUR", "LUNA"),
+        (DataSource::Kraken, "LUNA2/USD", "LUNA"),
+    ] {
+        assert_eq!(asset_of(source, symbol).as_deref(), Some(coin), "{symbol}");
+    }
+}
+
+#[test]
+fn each_venue_is_asked_for_a_coin_by_the_name_it_lists_it_under() {
+    use crate::exchange::ExchangeMarket;
+    // Binance spot and perpetual, Bybit spot and perpetual, Bitvavo.
+    for (coin, listed) in [
+        ("BTC", ["BTC", "BTC", "BTC", "BTC", "BTC"]),
+        ("LUNC", ["LUNC", "1000LUNC", "LUNC", "1000LUNC", "LUNA"]),
+        ("LUNA", ["LUNA", "LUNA2", "LUNA", "LUNA2", "LUNA2"]),
+        ("SHIB", ["SHIB", "1000SHIB", "SHIB", "SHIB1000", "SHIB"]),
+    ] {
+        let asked = ExchangeMarket::TAKER_FLOW.map(|venue| venue.listed_asset(coin));
+        assert_eq!(asked, listed, "{coin}");
+    }
+}
+
+#[test]
 fn a_one_letter_asset_has_flow_however_its_exchange_spells_the_pair() {
     use crate::DataSource;
     for (source, symbol) in [

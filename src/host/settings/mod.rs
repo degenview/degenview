@@ -183,6 +183,12 @@ impl SettingsHost {
         self.open = true;
     }
 
+    /// Opens Settings on the Bitpanda page (the symbol picker's "Set up Bitpanda" notice).
+    pub fn open_bitpanda(&mut self) {
+        self.state.section = crate::ui::settings::window::SettingsSection::Bitpanda;
+        self.open = true;
+    }
+
     /// Opens Settings on the Tiingo page (the symbol picker's "Set up Tiingo" notice).
     pub fn open_tiingo(&mut self) {
         self.state.section = crate::ui::settings::window::SettingsSection::Tiingo;

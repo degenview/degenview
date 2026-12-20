@@ -1,6 +1,6 @@
 //! Page furniture: the empty state, the footer bar and the tinted notice card.
 
-use super::{BOLD, REGULAR, SEMIBOLD, galley, push_button, size, text, window};
+use super::{BOLD, REGULAR, SEMIBOLD, galley, push_button, push_button_width, size, text, window};
 use crate::ui::icons::{self, Icon};
 use crate::ui::theme;
 use eframe::egui::{
@@ -135,7 +135,13 @@ pub fn notice_card(
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 10.0;
                 icons::inline(ui, icon, 14.0, tint);
+                // The button is laid out after the text, so its room is kept here: a long detail
+                // would otherwise take the whole row and run under it.
+                let button = action.map_or(0.0, |action| {
+                    push_button_width(ui, None, action) + ui.spacing().item_spacing.x
+                });
                 ui.vertical(|ui| {
+                    ui.set_max_width((ui.available_width() - button).max(0.0));
                     ui.spacing_mut().item_spacing.y = 3.0;
                     ui.label(text(
                         title,

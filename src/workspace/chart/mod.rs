@@ -312,6 +312,7 @@ impl Chart {
             | DataSource::Mexc
             | DataSource::Bitvavo
             | DataSource::Bitstamp
+            | DataSource::Bitpanda
             | DataSource::Robinhood
             | DataSource::CoinGecko
             | DataSource::Alpaca

@@ -688,16 +688,17 @@ impl ChartCard {
         if main_visible && let Some(raised) = overlays.raised(&stack, &clipped, plot) {
             stack.raise(raised);
         }
-        stack.paint(&clipped);
-        // A strategy's trades stay in front, wherever its plots are.
-        for (pine_layer, _, _) in &pine_layers {
-            pine_layer.draw_trades_in_front(&clipped);
-        }
         let event_markers = if main_visible {
             self.event_markers(data, view, plot)
         } else {
             Vec::new()
         };
+        self.paint_release_breaks(&clipped, &event_markers, plot);
+        stack.paint(&clipped);
+        // A strategy's trades stay in front, wherever its plots are.
+        for (pine_layer, _, _) in &pine_layers {
+            pine_layer.draw_trades_in_front(&clipped);
+        }
         // Over the bars and the scripts, under the drawings: TradingView's logo sits there too.
         // Above the event markers on the plot's foot, as the navigation group is.
         let mut mark = if layout.mark_pane().is_none() {
@@ -737,7 +738,7 @@ impl ChartCard {
         // A plot with no room can be inside out, which the drawings' geometry is not made for.
         if main_visible {
             layer.paint(&clipped, &projection, drawing);
-            Self::paint_event_markers(&clipped, &event_markers, style.fill.foot());
+            self.paint_event_markers(&clipped, &event_markers, style.fill.foot());
         }
         overlays.after_drawings(layer, &projection, drawing, layout);
         let tables: Vec<Rect> = pine_layers
