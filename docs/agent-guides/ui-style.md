@@ -31,7 +31,7 @@ Limit restyling to the requested screens.
 - **What floats is lifted.** Sheets, dialogs, pickers over a dimmed chart and the floating Doji window
   are `theme::floating()`, lighter than the surface in dark, so they stand out from the scrim and the
   chart behind them (the same surface would vanish into it). A scroll fade inside one fades to
-  `floating()`, not `chrome()`. Menus keep `kit::menu_fill()`.
+  `floating()`, not `chrome()`. Menus and popovers (`kit::menu_fill()`) are the same colour in dark; light keeps its near-white.
 - **The showing tab is part of the bar under it.** The strip is `theme::tab_strip()`, darker than the
   surface in dark and light, the showing tab `theme::chrome()` like the bar below, with curved feet. A
   hairline runs under the strip and round the showing tab, never between it and the bar
