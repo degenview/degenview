@@ -1176,6 +1176,7 @@ dependencies = [
  "degenview-alert-core",
  "degenview-bars",
  "degenview-brokers",
+ "degenview-calendar",
  "degenview-chart-core",
  "degenview-data",
  "degenview-data-core",
@@ -1278,6 +1279,16 @@ dependencies = [
  "serde_json",
  "tungstenite",
  "ureq",
+]
+
+[[package]]
+name = "degenview-calendar"
+version = "0.0.0"
+dependencies = [
+ "degenview-market-core",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

@@ -1,21 +1,27 @@
-//! Corporate event markers along the bottom of the price plot: where each lies this frame, and its
-//! drawing. They are painted with the frame, so a picture of the chart has them too, and never
+//! Event markers along the bottom of the price plot (a share's corporate events, or the releases
+//! of a market's economies): where each lies this frame, and its drawing. They are painted with the frame, so a picture of the chart has them too, and never
 //! reach the price scale.
 
 use super::ChartCard;
 use super::frame::FrameData;
 use super::view::View;
 use crate::clock::now_ms;
+use crate::i18n::tr;
 use crate::model::Tool;
-use crate::model::chart::events::{self, EventKind, Marker, MarkerKey};
+use crate::model::chart::events::{self, EventKind, EventMarkers, Marker, MarkerKey};
+use crate::service::image::icon;
+use crate::ui::calendar::release_popover;
 use crate::ui::fundamentals::event_popover;
 use crate::ui::fundamentals::financials::Place;
+use crate::ui::icons::Icon;
 use crate::ui::kit::popover;
 use crate::ui::{accessibility, kit, theme};
+use degenview_calendar::EconomicEvent;
+use degenview_calendar::concern::{self, Offer};
 use degenview_fundamentals::{CompanyFilings, CorporateActions, Day, Filing, ResultsRelease};
-use degenview_market_core::market::bucket::Calendar;
-use degenview_market_core::market::session;
-use eframe::egui::{self, Id, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2, pos2};
+use degenview_market_core::market::bucket::{Calendar, Grid};
+use degenview_market_core::market::emblem::{Emblem, Mark};
+use eframe::egui::{self, Id, Rect, Sense, Shape, Stroke, StrokeKind, Vec2, pos2};
 use std::borrow::Cow;
 use std::sync::Arc;
 
@@ -37,12 +43,28 @@ pub(super) struct PointerOutcome {
     pub hits: Vec<Rect>,
     /// The place in the Financials window a popover's button asked for.
     pub financials: Option<Place>,
+    /// A marker's menu asked for the Events page of the settings.
+    pub settings: bool,
+    /// What a marker's menu left marked.
+    pub shown: Option<EventMarkers>,
 }
 
 /// One marker as drawn this frame.
 pub(super) struct Placed {
     pub marker: Marker,
     pub rect: Rect,
+    pub face: Face,
+}
+
+/// What a marker shows inside its ring.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Face {
+    /// A company event's letter.
+    Letter,
+    /// The one release it stands for, by its economy's flag.
+    Flag(&'static str),
+    /// How many releases it stands for.
+    Count(usize),
 }
 
 impl ChartCard {
@@ -64,6 +86,32 @@ impl ChartCard {
                 .map_or_else(Vec::new, CompanyFilings::results);
             self.company = company;
         }
+    }
+
+    /// Hands the card every economy's releases, and the economies its market follows: none for
+    /// a chart that marks no releases. The workspace sets them each frame.
+    pub fn set_releases(
+        &mut self,
+        releases: Option<Arc<Vec<EconomicEvent>>>,
+        countries: Vec<&'static str>,
+    ) {
+        self.releases = releases;
+        self.release_countries = countries;
+    }
+
+    /// Whether a marker's menu asked for the Events page since this was last read.
+    pub fn take_events_settings_request(&mut self) -> bool {
+        std::mem::take(&mut self.events_settings_requested)
+    }
+
+    /// The releases held, for the popover of a marker.
+    pub(super) fn known_releases(&self) -> &[EconomicEvent] {
+        self.releases.as_deref().map_or(&[], Vec::as_slice)
+    }
+
+    /// The moment the chart stands at: now, or where a replay has come to.
+    pub(super) fn now(&self, data: &FrameData) -> i64 {
+        self.replay_clock(data).unwrap_or_else(now_ms)
     }
 
     /// The place a popover asked the Financials window for since this was last read.
@@ -152,23 +200,49 @@ impl ChartCard {
 
     /// The markers of the events in view, at the foot of `plot`.
     pub(super) fn event_markers(&self, data: &FrameData, view: &View, plot: Rect) -> Vec<Placed> {
-        let Some(calendar) = self.event_calendar(data) else {
+        let Some(timeframe) = self.timeframe else {
             return Vec::new();
         };
+        let company = self.event_calendar(data);
+        // A release is an instant, marked on any market. One with no clock of its own for bars
+        // still to come shuts at weekends, as the forex week does.
+        let release = company.unwrap_or(Calendar {
+            grid: Grid::Forex,
+            timeframe,
+        });
         // A type that closes its bars by price movement has bars of its own and no slot for a
         // date. Every other type, Heikin Ashi included, has one bar per candle.
         let by_price = data
             .constructed
             .filter(|built| !built.series.chart_type.is_time_based());
-        // A replay has not reached what lies past its newest bar.
-        let future = self.series_cutoff.is_none() && by_price.is_none();
+        // Slots past the newest bar, which bars made by price movement do not have.
+        let ahead = by_price.is_none();
+        let releases = events::releases(
+            self.known_releases(),
+            &self.release_countries,
+            self.appearance
+                .canvas
+                .events
+                .resolved(concern::offered(data.source, data.symbol)),
+            self.now(data),
+        );
         let positioned = events::events(
             self.actions.as_deref(),
             &self.releases(data),
             self.appearance.canvas.events,
         )
         .into_iter()
+        .chain(releases)
         .filter_map(|event| {
+            // A replay has not reached what lies past its newest bar, but a release was on the
+            // calendar before it came: TradingView marks it too.
+            let future =
+                ahead && (event.kind == EventKind::Economic || self.series_cutoff.is_none());
+            let calendar = if event.kind == EventKind::Economic {
+                release
+            } else {
+                company?
+            };
             let source = events::bar_of_event(&event, data.candles, calendar, future)?;
             let bar = match by_price {
                 Some(built) => events::constructed_bar_of(source, &built.series.bars)?,
@@ -186,19 +260,38 @@ impl ChartCard {
                 let y = plot.bottom() - GAP - SIZE / 2.0 - marker.row as f32 * (SIZE + GAP);
                 Placed {
                     rect: Rect::from_center_size(pos2(marker.x, y), Vec2::splat(SIZE)),
+                    face: self.face(&marker),
                     marker,
                 }
             })
             .collect()
     }
 
+    fn face(&self, marker: &Marker) -> Face {
+        if marker.kind != EventKind::Economic {
+            return Face::Letter;
+        }
+        let [only] = marker.events.as_slice() else {
+            return Face::Count(marker.events.len());
+        };
+        let release = self.known_releases().get(only.index);
+        release
+            .and_then(|release| {
+                self.release_countries
+                    .iter()
+                    .find(|country| **country == release.country)
+            })
+            .map_or(Face::Count(1), |country| Face::Flag(country))
+    }
+
     /// The moment a replay has reached: when the newest bar it shows stopped trading, so that a
     /// release after that is not yet known. `None` when live.
     fn replay_clock(&self, data: &FrameData) -> Option<i64> {
         let candle = self.series_cutoff.and_then(|_| data.candles.last())?;
-        Some(match self.event_calendar(data) {
-            Some(calendar) => events::traded_until(candle, calendar),
-            None => session::traded_until(candle.close_time),
+        let grid = self.grid(data.symbol, data.source);
+        Some(match self.timeframe {
+            Some(timeframe) => Calendar { grid, timeframe }.traded_until(candle),
+            None => candle.close_time,
         })
     }
 
@@ -214,20 +307,46 @@ impl ChartCard {
     /// The New York date the chart stands at, a replay's own: events after it are still to come.
     /// Not the newest candle's date, which is days behind on a weekly or longer chart.
     pub(super) fn today(&self, data: &FrameData) -> Day {
-        events::new_york(self.replay_clock(data).unwrap_or_else(now_ms)).0
+        events::new_york(self.now(data)).0
     }
 
     pub(super) fn paint_event_markers(
+        &self,
         painter: &egui::Painter,
         markers: &[Placed],
         background: egui::Color32,
     ) {
         for placed in markers {
-            paint_marker(
+            let open = self.event_pin.is_some() && placed.marker.key() == self.event_pin;
+            paint_marker(painter, placed, background, open);
+        }
+    }
+
+    /// The line down the plot at each marked release, under the bars.
+    pub(super) fn paint_release_breaks(
+        &self,
+        painter: &egui::Painter,
+        markers: &[Placed],
+        plot: Rect,
+    ) {
+        let line = self.appearance.canvas.events.economic_breaks.sanitized();
+        if !line.visible {
+            return;
+        }
+        let color = line
+            .color
+            .map_or_else(theme::event_break, crate::ui::chart::series::color);
+        let stroke = Stroke::new(f32::from(line.width), color);
+        for placed in markers
+            .iter()
+            .filter(|placed| placed.marker.kind == EventKind::Economic)
+        {
+            let x = placed.rect.center().x;
+            crate::ui::chart::series::stroke_line(
                 painter,
-                placed.marker.kind,
-                placed.rect.center(),
-                background,
+                &[pos2(x, plot.top()), pos2(x, plot.bottom())],
+                stroke,
+                line.dash,
             );
         }
     }
@@ -247,6 +366,7 @@ pub(super) fn colour(kind: EventKind) -> egui::Color32 {
         EventKind::Earnings => theme::event_earnings(),
         EventKind::Dividend => theme::event_dividend(),
         EventKind::Split => theme::event_split(),
+        EventKind::Economic => theme::event_release(),
     }
 }
 
@@ -256,16 +376,20 @@ pub(super) fn letter(kind: EventKind) -> &'static str {
         EventKind::Earnings => "E",
         EventKind::Dividend => "D",
         EventKind::Split => "S",
+        // A release wears a flag or a count, never a letter.
+        EventKind::Economic => "",
     }
 }
 
-fn paint_marker(painter: &egui::Painter, kind: EventKind, centre: Pos2, background: egui::Color32) {
+fn paint_marker(painter: &egui::Painter, placed: &Placed, background: egui::Color32, open: bool) {
+    let kind = placed.marker.kind;
+    let centre = placed.rect.center();
     let colour = colour(kind);
     let radius = SIZE / 2.0 - 0.75;
     let stroke = Stroke::new(1.5, colour);
     let tint = theme::with_alpha(colour, 0.22);
     // Opaque under the tint, so candles do not show through the letter. Results are square, as
-    // TradingView draws a release with no surprise; actions are round.
+    // TradingView draws a release with no surprise; the others are round.
     if kind == EventKind::Earnings {
         let square = Rect::from_center_size(centre, Vec2::splat(radius * 2.0));
         painter.rect_filled(square, 3.0, background);
@@ -274,15 +398,47 @@ fn paint_marker(painter: &egui::Painter, kind: EventKind, centre: Pos2, backgrou
         painter.circle_filled(centre, radius, background);
         painter.circle(centre, radius, tint, stroke);
     }
-    let text = kit::galley_on(
-        painter,
-        letter(kind),
-        LETTER_SIZE,
-        kit::SEMIBOLD,
-        colour,
-        f32::INFINITY,
-    );
-    painter.galley(centre - text.size() / 2.0, text, colour);
+    let written = |text: &str, ink: egui::Color32| {
+        let text = kit::galley_on(
+            painter,
+            text,
+            LETTER_SIZE,
+            kit::SEMIBOLD,
+            ink,
+            f32::INFINITY,
+        );
+        painter.galley(centre - text.size() / 2.0, text, ink);
+    };
+    match placed.face {
+        Face::Letter => written(letter(kind), colour),
+        // The pinned marker is filled, as TradingView fills the one whose popover is open.
+        Face::Count(count) => {
+            if open {
+                painter.circle_filled(centre, radius, colour);
+            }
+            let ink = if open { egui::Color32::WHITE } else { colour };
+            written(&count.to_string(), ink);
+        }
+        Face::Flag(country) => {
+            let flag = |mark: Mark, size: Vec2| {
+                let image = egui::Image::new(icon::flag_url(mark)?)
+                    .fit_to_exact_size(size)
+                    .show_loading_spinner(false);
+                match image.load_for_size(painter.ctx(), size) {
+                    Ok(egui::load::TexturePoll::Ready { texture }) => Some(texture.id),
+                    _ => None,
+                }
+            };
+            let ring = if open { 2.5 } else { 1.5 };
+            let emblem = Emblem {
+                front: Mark::Country(country),
+                back: None,
+            };
+            let inside = Rect::from_center_size(centre, Vec2::splat((radius - ring) * 2.0));
+            kit::emblem::paint(painter, inside, emblem, background, 1.0, &flag);
+            painter.circle_stroke(centre, radius - ring / 2.0 + 0.5, Stroke::new(ring, colour));
+        }
+    }
 }
 
 /// The live chart's side of the markers: pointing at one shows its popover and a line down its
@@ -295,8 +451,11 @@ pub(super) fn pointer(
     plot: Rect,
     markers: &[Placed],
     known: &event_popover::Known,
+    releases: &release_popover::Known,
     today: Day,
     pinned: Option<MarkerKey>,
+    shown: EventMarkers,
+    offer: Option<Offer>,
     enabled: bool,
 ) -> PointerOutcome {
     let mut outcome = PointerOutcome::default();
@@ -310,7 +469,7 @@ pub(super) fn pointer(
         };
         let response = ui.interact(
             placed.rect,
-            Id::unique(("chart-event", chart_id, key.0, key.1.epoch_days())),
+            Id::unique(("chart-event", chart_id, key.0, key.1.epoch_days(), key.2)),
             Sense::click(),
         );
         let response = accessibility::label(response, name(placed.marker.kind));
@@ -324,6 +483,14 @@ pub(super) fn pointer(
         } else if pinned == Some(key) {
             outcome.pinned = Some(key);
         }
+        marker_menu(
+            ui,
+            &response,
+            placed.marker.kind,
+            shown,
+            offer,
+            &mut outcome,
+        );
     }
     let open = outcome.pinned.and_then(|key| {
         markers
@@ -331,25 +498,42 @@ pub(super) fn pointer(
             .find(|placed| placed.marker.key() == Some(key))
     });
     // A pinned popover stays while the pointer passes over other markers.
-    let Some(shown) = open.or(hovered) else {
+    let Some(marker) = open.or(hovered) else {
         return outcome;
     };
     ui.painter_at(plot).extend(Shape::dashed_line(
         &[
-            pos2(shown.rect.center().x, plot.top()),
-            pos2(shown.rect.center().x, shown.rect.top()),
+            pos2(marker.rect.center().x, plot.top()),
+            pos2(marker.rect.center().x, marker.rect.top()),
         ],
-        Stroke::new(1.0, colour(shown.marker.kind)),
+        Stroke::new(1.0, colour(marker.marker.kind)),
         DASH,
         DASH,
     ));
     let id = Id::unique(("chart-event-popover", chart_id));
     // Clear of the marker, which the popover's point would otherwise cover.
-    let anchor = shown.rect.expand(2.0);
+    let anchor = marker.rect.expand(2.0);
+    // A release's popover is opened by a click only, as TradingView's is.
+    if marker.marker.kind == EventKind::Economic {
+        if open.is_some()
+            && popover::show(
+                ui.ctx(),
+                id,
+                anchor,
+                release_popover::WIDTH,
+                release_popover::PADDING,
+                true,
+                |ui| release_popover::body(ui, *releases, &marker.marker.events),
+            )
+        {
+            outcome.pinned = None;
+        }
+        return outcome;
+    }
     let pinned = open.is_some();
     let mut more = None;
     let body = |ui: &mut egui::Ui| {
-        more = event_popover::body(ui, known, &shown.marker.events, today, pinned);
+        more = event_popover::body(ui, known, &marker.marker.events, today, pinned);
     };
     if open.is_none() {
         popover::preview(
@@ -379,10 +563,84 @@ pub(super) fn pointer(
     outcome
 }
 
+/// The right-click menu of a marker: TradingView's. A release's opens the settings or hides the
+/// releases; a company event's ticks what is marked.
+fn marker_menu(
+    ui: &egui::Ui,
+    response: &egui::Response,
+    kind: EventKind,
+    shown: EventMarkers,
+    offer: Option<Offer>,
+    outcome: &mut PointerOutcome,
+) {
+    if kind == EventKind::Economic {
+        let settings = tr!("Settings…");
+        let hide = tr!("Hide events on chart");
+        kit::fitted_context_menu(ui, response, &[(settings, None), (hide, None)], |ui| {
+            if kit::menu_item(ui, Icon::Gear, settings, true, false) {
+                outcome.settings = true;
+                outcome.pinned = None;
+                ui.close();
+            }
+            if kit::menu_item(ui, Icon::EyeSlash, hide, true, false) {
+                let mut hidden = shown;
+                if let Some(offer) = offer {
+                    *hidden.economic_switch(offer) = false;
+                }
+                outcome.shown = Some(hidden);
+                outcome.pinned = None;
+                ui.close();
+            }
+        });
+        return;
+    }
+    let rows = [
+        (
+            tr!("Show dividends"),
+            shown.dividends,
+            EventMarkers {
+                dividends: !shown.dividends,
+                ..shown
+            },
+        ),
+        (
+            tr!("Show splits"),
+            shown.splits,
+            EventMarkers {
+                splits: !shown.splits,
+                ..shown
+            },
+        ),
+        (
+            tr!("Show earnings"),
+            shown.earnings,
+            EventMarkers {
+                earnings: !shown.earnings,
+                ..shown
+            },
+        ),
+    ];
+    let measured: Vec<(&str, Option<&str>)> =
+        rows.iter().map(|(label, ..)| (*label, None)).collect();
+    kit::fitted_context_menu(ui, response, &measured, |ui| {
+        for (label, checked, toggled) in rows {
+            let row = kit::MenuRow {
+                checked,
+                ..kit::MenuRow::new(label)
+            };
+            if kit::menu_row(ui, row).clicked() {
+                outcome.shown = Some(toggled);
+                ui.close();
+            }
+        }
+    });
+}
+
 fn name(kind: EventKind) -> &'static str {
     match kind {
-        EventKind::Earnings => crate::i18n::tr!("Earnings"),
-        EventKind::Dividend => crate::i18n::tr!("Dividend"),
-        EventKind::Split => crate::i18n::tr!("Split"),
+        EventKind::Earnings => tr!("Earnings"),
+        EventKind::Dividend => tr!("Dividend"),
+        EventKind::Split => tr!("Split"),
+        EventKind::Economic => tr!("Economic events"),
     }
 }

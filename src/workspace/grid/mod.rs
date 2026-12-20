@@ -396,6 +396,12 @@ impl ChartWorkspace {
                         &instrument,
                         self.focused == Some(chart_id),
                     );
+                    events::feed_releases(
+                        self.calendar.as_ref(),
+                        ui.ctx(),
+                        &mut chart.chart,
+                        &instrument,
+                    );
                     let memberships: Vec<crate::ui::WatchlistMembership> = watchlist_memberships
                         .iter()
                         .map(|(id, name, instruments)| crate::ui::WatchlistMembership {

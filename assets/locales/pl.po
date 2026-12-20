@@ -11131,13 +11131,6 @@ msgstr "Ramy"
 msgid "Mark"
 msgstr "Znak"
 
-#: src/ui/chart/settings/events.rs
-msgid ""
-"Mark corporate events along the bottom of the chart. Prices are not changed."
-msgstr ""
-"Zaznacz wydarzenia korporacyjne wzdłuż dolnej krawędzi wykresu. Ceny nie są "
-"zmieniane."
-
 #: src/ui/drawing/properties/style.rs
 msgid "Marker"
 msgstr "Znacznik"
@@ -17951,6 +17944,62 @@ msgstr "Podział"
 #: src/ui/chart/settings/events.rs
 msgid "Splits"
 msgstr "Splity"
+
+#: src/ui/chart/settings/events.rs
+msgid "A flag at each important release of the economies behind the market's currencies."
+msgstr "Flaga przy każdej ważnej publikacji gospodarek stojących za walutami rynku."
+
+#: src/ui/calendar/release_popover.rs
+msgid "Actual"
+msgstr "Odczyt"
+
+#: src/ui/chart/settings/events.rs
+msgid "Economic events"
+msgstr "Zdarzenia gospodarcze"
+
+#: src/ui/chart/settings/events.rs
+msgid "Events breaks"
+msgstr "Linie zdarzeń"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Forecast"
+msgstr "Prognoza"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide events on chart"
+msgstr "Ukryj zdarzenia na wykresie"
+
+#: src/ui/calendar/release_popover.rs
+msgid "High importance"
+msgstr "Wysoka waga"
+
+#: src/ui/chart/settings/events.rs
+msgid "Mark events along the bottom of the chart. Prices are not changed."
+msgstr "Oznaczaj zdarzenia wzdłuż dolnej krawędzi wykresu. Ceny nie są zmieniane."
+
+#: src/ui/chart/settings/events.rs
+msgid "Only future events"
+msgstr "Tylko przyszłe zdarzenia"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Prior"
+msgstr "Poprzednio"
+
+#: src/ui/chart/card/events.rs
+msgid "Show dividends"
+msgstr "Pokaż dywidendy"
+
+#: src/ui/chart/card/events.rs
+msgid "Show earnings"
+msgstr "Pokaż wyniki finansowe"
+
+#: src/ui/chart/card/events.rs
+msgid "Show splits"
+msgstr "Pokaż splity"
+
+#: src/ui/chart/settings/events.rs
+msgid "The economic calendar could not be loaded."
+msgstr "Nie udało się wczytać kalendarza gospodarczego."
 
 #: src/ui/fundamentals/labels.rs
 msgid "Splits not loaded"

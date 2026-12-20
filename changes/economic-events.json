@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "Charts can mark important economic releases, such as inflation figures and rate decisions, with their actual, forecast and prior values. Turn them off or show past ones too in the chart settings under Events. Stock and stock index charts can switch them on there too.",
+      "de": "Charts können wichtige Wirtschaftsveröffentlichungen wie Inflationszahlen und Zinsentscheide mit Ist-, Prognose- und Vorwert markieren. In den Chart-Einstellungen unter Ereignisse lassen sie sich ausschalten oder auch vergangene anzeigen. Charts von Aktien und Aktienindizes können sie dort ebenfalls einschalten.",
+      "es": "Los gráficos pueden marcar publicaciones económicas importantes, como datos de inflación y decisiones de tipos, con sus valores actual, previsto y anterior. Se pueden desactivar o mostrar también las pasadas en los ajustes del gráfico, en Eventos. Los gráficos de acciones e índices bursátiles también pueden activarlas ahí.",
+      "hi": "चार्ट पर महंगाई के आँकड़े और ब्याज दर के फ़ैसले जैसी अहम आर्थिक घोषणाएँ उनके वास्तविक, अनुमानित और पिछले मान के साथ दिख सकती हैं। चार्ट सेटिंग के इवेंट पेज पर इन्हें बंद करें या बीती घोषणाएँ भी दिखाएँ। स्टॉक और स्टॉक इंडेक्स के चार्ट पर भी इन्हें वहीं से चालू किया जा सकता है।",
+      "pl": "Wykresy mogą oznaczać ważne publikacje gospodarcze, takie jak dane o inflacji i decyzje o stopach, z odczytem, prognozą i poprzednią wartością. W ustawieniach wykresu w sekcji Zdarzenia można je wyłączyć lub pokazać także minione. Na wykresach akcji i indeksów giełdowych można je tam również włączyć.",
+      "ru": "На графиках можно отмечать важные экономические публикации, например данные по инфляции и решения по ставкам, с фактическим, прогнозным и предыдущим значениями. В настройках графика в разделе «События» их можно отключить или показать и прошедшие. На графиках акций и фондовых индексов их тоже можно включить там же.",
+      "zh": "图表可以标记重要的经济数据发布，例如通胀数据和利率决议，并显示公布值、预测值和前值。可在图表设置的“事件”中关闭，或同时显示过去的事件。股票和股指图表也可以在那里开启。",
+      "zh-Hant": "圖表可以標示重要的經濟數據發布，例如通膨數據和利率決議，並顯示公布值、預測值和前值。可在圖表設定的「事件」中關閉，或一併顯示過去的事件。股票和股指圖表也可以在那裡開啟。"
+    }
+  }
+]
