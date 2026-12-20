@@ -27,6 +27,7 @@ use crate::ui::kit::sheet;
 use crate::ui::kit::{self, TabItem};
 use crate::ui::theme;
 use appearance::appearance_page;
+use degenview_calendar::concern;
 use degenview_market_core::DataSource;
 use eframe::egui::{self, Align, Id, Layout, Margin, Rect, Sense, Ui, Vec2, vec2};
 use indicators::indicators_page;
@@ -54,7 +55,7 @@ pub enum Tab {
     Canvas,
     /// The markets compared on the chart.
     Overlays,
-    /// The corporate events marked on a stock's chart.
+    /// The events marked on a chart: a stock's corporate events, or economic releases.
     Events,
     /// What the status line and the indicator legend write.
     StatusLine,
@@ -72,8 +73,8 @@ impl Tab {
     ];
 
     /// The pages a chart of `symbol` from `source` offers: CoinMarketCap's indices take no
-    /// indicators or compared markets, a line chart takes no scripts, and only a stock has
-    /// corporate events.
+    /// indicators or compared markets, a line chart takes no scripts, and events are a US
+    /// stock's own or, on a market of currencies, its economies' releases.
     fn for_market(source: DataSource, symbol: &str) -> &'static [Self] {
         if source == DataSource::CoinMarketCap {
             &[Self::Appearance, Self::Canvas]
@@ -85,7 +86,7 @@ impl Tab {
                 Self::Appearance,
                 Self::Canvas,
             ]
-        } else if source.is_us_stock(symbol) {
+        } else if source.is_us_stock(symbol) || concern::offered(source, symbol).is_some() {
             &Self::ALL
         } else {
             &[
@@ -156,6 +157,8 @@ pub struct ChartSettingsContext<'a> {
     pub store: &'a SharedStore,
     /// Why some of the stock's corporate events could not be loaded.
     pub events_errors: &'a [degenview_fundamentals::Error],
+    /// Whether the economic calendar's last fetch failed.
+    pub calendar_failed: bool,
 }
 
 /// What the sheet asks the workspace to do.

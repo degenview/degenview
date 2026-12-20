@@ -14,6 +14,7 @@ pub fn section(step: StepKey) -> Option<SettingsSection> {
         StepKey::Alpaca => Some(SettingsSection::Alpaca),
         StepKey::Oanda => Some(SettingsSection::Oanda),
         StepKey::Tiingo => Some(SettingsSection::Tiingo),
+        StepKey::Bitpanda => Some(SettingsSection::Bitpanda),
         StepKey::CoinMarketCap => Some(SettingsSection::CoinMarketCap),
         StepKey::SecEdgar => Some(SettingsSection::SecEdgar),
         StepKey::Sync => Some(SettingsSection::Sync),
@@ -27,6 +28,7 @@ pub fn key_page(step: StepKey) -> Option<KeyPage> {
         StepKey::Alpaca => Some(KeyPage::Alpaca),
         StepKey::Oanda => Some(KeyPage::Oanda),
         StepKey::Tiingo => Some(KeyPage::Tiingo),
+        StepKey::Bitpanda => Some(KeyPage::Bitpanda),
         StepKey::CoinMarketCap => Some(KeyPage::CoinMarketCap),
         _ => None,
     }
@@ -39,6 +41,7 @@ pub fn mark(step: StepKey) -> Option<Icon> {
         StepKey::Alpaca
         | StepKey::Oanda
         | StepKey::Tiingo
+        | StepKey::Bitpanda
         | StepKey::CoinMarketCap
         | StepKey::SecEdgar => Some(icon(step)),
         StepKey::Sync | StepKey::TradingView => None,
@@ -62,6 +65,7 @@ pub fn subtitle(step: StepKey) -> &'static str {
         StepKey::Alpaca => tr!("US stocks and ETFs"),
         StepKey::Oanda => tr!("Forex, metals and index CFDs"),
         StepKey::Tiingo => tr!("Forex history kept on this computer"),
+        StepKey::Bitpanda => tr!("Crypto from Bitpanda Fusion"),
         StepKey::CoinMarketCap => tr!("Market sentiment charts"),
         StepKey::SecEdgar => tr!("Earnings dates and filings"),
         StepKey::Sync => tr!("The same setup on every Mac"),
@@ -75,6 +79,7 @@ pub fn chips(step: StepKey) -> Vec<&'static str> {
         StepKey::Alpaca => vec![tr!("Free account")],
         StepKey::Oanda => vec![tr!("Free practice account")],
         StepKey::Tiingo => vec![tr!("Free plan")],
+        StepKey::Bitpanda => vec![tr!("Free with a Bitpanda account")],
         StepKey::CoinMarketCap => vec![tr!("Free Basic plan"), tr!("Optional")],
         StepKey::SecEdgar => vec![tr!("Free, no account")],
         StepKey::Sync => vec![tr!("Free with your Apple Account")],
@@ -93,6 +98,9 @@ pub fn why(step: StepKey) -> &'static str {
         }
         StepKey::Tiingo => tr!(
             "Tiingo's free plan covers forex pairs, metals and index CFDs. DegenView keeps the history it downloads on this computer, so it stays within the plan's limits."
+        ),
+        StepKey::Bitpanda => tr!(
+            "Bitpanda Fusion gives its prices only to a signed-in account. A key with the Read scope is enough."
         ),
         StepKey::CoinMarketCap => tr!(
             "Sentiment charts such as Fear and Greed and Altcoin Season come from CoinMarketCap. They work without a key; a free one raises the request limits."
@@ -125,6 +133,10 @@ pub fn benefits(step: StepKey) -> Vec<&'static str> {
         StepKey::Tiingo => vec![
             tr!("Forex pairs, metals and index CFDs, live and with history"),
             tr!("History kept on this computer, within the free plan's limits"),
+        ],
+        StepKey::Bitpanda => vec![
+            tr!("Candles and watchlist prices for the markets Bitpanda Fusion trades"),
+            tr!("Search by ticker or coin name"),
         ],
         StepKey::CoinMarketCap => vec![
             tr!("Fear and Greed and Altcoin Season charts"),

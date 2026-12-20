@@ -84,26 +84,33 @@ pub fn can_connect(descriptor: &Descriptor, values: &BTreeMap<String, String>) -
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PermissionRow {
     pub label: &'static str,
-    pub granted: bool,
+    /// `None` where the venue does not say.
+    pub granted: Option<bool>,
     /// Granted, and DegenView would rather it were not.
     pub warn: bool,
+}
+
+/// Whether the key may trade, as far as the venue says. A key it says nothing about is not called
+/// allowed: one without the right to trade looks the same until it places an order.
+fn stated_trade(permissions: &Permissions) -> Option<bool> {
+    (!(permissions.can_trade && permissions.trade_unstated)).then_some(permissions.can_trade)
 }
 
 pub fn permission_rows(permissions: &Permissions) -> Vec<PermissionRow> {
     vec![
         PermissionRow {
             label: tr!("View balances and orders"),
-            granted: permissions.can_view,
+            granted: Some(permissions.can_view),
             warn: false,
         },
         PermissionRow {
             label: tr!("Place and cancel orders"),
-            granted: permissions.can_trade,
+            granted: stated_trade(permissions),
             warn: false,
         },
         PermissionRow {
             label: tr!("Move funds"),
-            granted: permissions.can_transfer,
+            granted: Some(permissions.can_transfer),
             warn: permissions.can_transfer,
         },
     ]
@@ -184,14 +191,14 @@ pub fn card_summary(descriptor: &Descriptor, connection: &Connection) -> String 
                     if let Some(account) = session.accounts.first() {
                         parts.push(account.label.to_string());
                     }
-                    parts.push(
-                        if session.permissions.can_trade {
+                    if let Some(trades) = stated_trade(&session.permissions) {
+                        let access = if trades {
                             tr!("Can place orders")
                         } else {
                             tr!("View only")
-                        }
-                        .to_owned(),
-                    );
+                        };
+                        parts.push(access.to_owned());
+                    }
                 }
                 if parts.is_empty() {
                     tr!("Ready").to_owned()
@@ -408,8 +415,8 @@ fn header(
         kit::paint_status_badge(ui, right, rect.center().y, &label, tone).left()
     };
     // A test environment wears a chip, so it is not taken for the real account; so does a broker
-    // that has not yet been checked with a real key.
-    let chip_text = if !descriptor.real_money {
+    // that has not yet been checked with a real key, and one for United States customers only.
+    let standing = if !descriptor.real_money {
         Some(tr_c!("test environment badge", "Test"))
     } else if descriptor.experimental {
         Some(tr_c!(
@@ -419,17 +426,27 @@ fn header(
     } else {
         None
     };
-    let chip = chip_text.map(|text| {
-        kit::galley(
-            ui,
-            text,
-            kit::size::CAPTION,
-            kit::SEMIBOLD,
-            theme::text_secondary(),
-            f32::INFINITY,
+    let region = descriptor.us_only.then(|| {
+        tr_c!(
+            "badge on a broker that only takes customers in the United States",
+            "US only"
         )
     });
-    let chip_room = chip.as_ref().map_or(0.0, |chip| chip.size().x + 14.0 + 8.0);
+    let chips: Vec<_> = [standing, region]
+        .into_iter()
+        .flatten()
+        .map(|text| {
+            kit::galley(
+                ui,
+                text,
+                kit::size::CAPTION,
+                kit::SEMIBOLD,
+                theme::text_secondary(),
+                f32::INFINITY,
+            )
+        })
+        .collect();
+    let chip_room: f32 = chips.iter().map(|chip| chip.size().x + 14.0 + 8.0).sum();
     let room = state_left - 12.0 - left;
     let name = fitted(
         ui,
@@ -452,11 +469,13 @@ fn header(
     let name_width = name.size().x;
     ui.painter()
         .galley(egui::pos2(left, top), name, theme::text_primary());
-    if let Some(chip) = chip {
+    let mut chip_left = left + name_width + 8.0;
+    for chip in chips {
         let pill = egui::Rect::from_min_size(
-            egui::pos2(left + name_width + 8.0, top + name_height / 2.0 - 8.0),
+            egui::pos2(chip_left, top + name_height / 2.0 - 8.0),
             vec2(chip.size().x + 14.0, 16.0),
         );
+        chip_left = pill.right() + 8.0;
         ui.painter().rect_filled(pill, 8.0, theme::ink(10));
         ui.painter().galley(
             egui::pos2(pill.left() + 7.0, pill.center().y - chip.size().y / 2.0),
@@ -543,9 +562,12 @@ fn connected_body(
                 }
                 first = false;
                 let (icon, color, word) = match (row.granted, row.warn) {
-                    (true, true) => (Some(Icon::TriangleFill), kit::ORANGE, tr!("Allowed")),
-                    (true, false) => (Some(Icon::CheckCircleFill), kit::GREEN, tr!("Allowed")),
-                    (false, _) => (None, theme::text_tertiary(), tr!("Not allowed")),
+                    (Some(true), true) => (Some(Icon::TriangleFill), kit::ORANGE, tr!("Allowed")),
+                    (Some(true), false) => {
+                        (Some(Icon::CheckCircleFill), kit::GREEN, tr!("Allowed"))
+                    }
+                    (Some(false), _) => (None, theme::text_tertiary(), tr!("Not allowed")),
+                    (None, _) => (None, theme::text_tertiary(), tr!("Not reported")),
                 };
                 value_row(ui, row.label, word, color, icon);
             }
@@ -1172,6 +1194,7 @@ mod tests {
             account_model: degenview_brokers::AccountModel::Flat,
             real_money: true,
             experimental: false,
+            us_only: false,
             min_request_gap_ms: 100,
         }
     }
@@ -1208,10 +1231,11 @@ mod tests {
         let moves = Permissions {
             can_view: true,
             can_trade: true,
+            trade_unstated: false,
             can_transfer: true,
         };
         let rows = permission_rows(&moves);
-        assert!(rows[2].granted && rows[2].warn);
+        assert!(rows[2].granted == Some(true) && rows[2].warn);
         assert!(
             permission_advice(&moves)
                 .unwrap()
@@ -1221,9 +1245,10 @@ mod tests {
         let view_only = Permissions {
             can_view: true,
             can_trade: false,
+            trade_unstated: false,
             can_transfer: false,
         };
-        assert!(!permission_rows(&view_only)[1].granted);
+        assert_eq!(permission_rows(&view_only)[1].granted, Some(false));
         assert!(
             permission_advice(&view_only)
                 .unwrap()
@@ -1233,10 +1258,22 @@ mod tests {
         let trading = Permissions {
             can_view: true,
             can_trade: true,
+            trade_unstated: false,
             can_transfer: false,
         };
         assert_eq!(permission_advice(&trading), None);
         assert!(permission_rows(&trading).iter().all(|row| !row.warn));
+        assert_eq!(permission_rows(&trading)[1].granted, Some(true));
+
+        let unstated = Permissions {
+            trade_unstated: true,
+            ..trading
+        };
+        assert_eq!(
+            permission_rows(&unstated)[1].granted,
+            None,
+            "a venue that says nothing of a key is not taken to allow it"
+        );
     }
 
     #[test]

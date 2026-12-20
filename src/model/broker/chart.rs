@@ -265,6 +265,7 @@ mod tests {
                 permissions: Permissions {
                     can_view: true,
                     can_trade,
+                    trade_unstated: false,
                     can_transfer: false,
                 },
                 accounts: vec![account.clone()],
