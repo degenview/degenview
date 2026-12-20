@@ -50,6 +50,7 @@ mod steps;
 mod tab_bar;
 pub mod table;
 mod text;
+mod text_edit;
 mod ticker_icon;
 pub mod time_text;
 pub mod timeframe_picker;
@@ -104,6 +105,7 @@ pub use text::{
     BOLD, MEDIUM, REGULAR, SEMIBOLD, centered_paragraph, digits, galley, galley_fitted, galley_on,
     galley_rows, galley_words, paragraph, size, text,
 };
+pub use text_edit::TextEdit;
 pub use ticker_icon::{
     cached_logo, chart_icon, chart_icon_with_label, fits_a_circle, monogram_on, monogram_with,
     round_image, source_badge, ticker_icon,

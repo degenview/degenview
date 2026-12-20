@@ -65,6 +65,7 @@ Limit restyling to the requested screens.
 - **Links are gray.** Underlined `theme::text_secondary()` for hyperlinks and link-like text, never blue. Add no decorative accent use; do not change selection/focus colours unless asked.
 - **Dialogs.** `kit::confirm`, `kit::alert` or `kit::notice` through `ui::kit::dialog::show`; never custom modal frames or stacked full-width buttons. Layout: tinted title badge, message, close button, bottom-right Cancel/action. `Dialog::destructive` for destructive actions (red, Cancel focused), `cautious` when Enter must not approve, `body` for extra content, `leading` for a third left-side button. Tint only the badge, never blue. Large forms go in `ui::kit::sheet`. Verify in `gallery_of_the_dialogs`.
 - **Ids in a sheet are per window.** All windows draw with one egui context, which keys widget state (scroll positions among it) by id alone, so the same sheet open in two windows must not share ids. `kit::sheet::modal` and `kit::dialog::show` handle it; a bare `egui::Modal` takes `kit::sheet::window_id(ctx, id)`. A text field's cursor and undo history need nothing at the field, whatever its id: `kit::window_text` (installed once on the context) keeps each window's own.
+- **Text fields are `kit::TextEdit`**, never `egui::TextEdit` or `ui.text_edit_singleline`: it repairs egui's glyph list, without which deleting a word panics on Arabic, Hindi, Tamil and other text ([Localization](../localization.md)). A test enforces it.
 
 ## Pages have no bar and no Save button
 

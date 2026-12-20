@@ -147,7 +147,7 @@ pub fn show_link(ctx: &egui::Context, view: LinkSheet) -> LinkSheetAction {
             let focused = ui.memory(|memory| memory.has_focus(field));
             kit::field_frame(focused).show(ui, |ui| {
                 let response = ui.add(
-                    egui::TextEdit::singleline(view.text)
+                    crate::ui::kit::TextEdit::singleline(view.text)
                         .id(field)
                         .frame(egui::Frame::NONE)
                         .hint_text(hint)

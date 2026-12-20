@@ -581,7 +581,7 @@ pub fn control(
         (_, InputValue::String(value)) if input.control == InputControl::TextArea => {
             let mut text = value.clone();
             let response = ui.add(
-                egui::TextEdit::multiline(&mut text)
+                crate::ui::kit::TextEdit::multiline(&mut text)
                     .hint_text(title)
                     .desired_rows(3)
                     .desired_width(220.0)
@@ -600,7 +600,7 @@ pub fn control(
                 InputControl::Session => "0930-1600",
                 _ => title,
             };
-            let mut edit = egui::TextEdit::singleline(&mut text)
+            let mut edit = crate::ui::kit::TextEdit::singleline(&mut text)
                 .hint_text(hint)
                 .desired_width(140.0)
                 .margin(Margin::symmetric(6, 4));
@@ -975,7 +975,7 @@ fn number_well(ui: &mut Ui, edit_id: Id, text: &mut String, invalid: bool) -> eg
     let inner = rect.shrink2(vec2(NUMBER_WELL_INSET, 0.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
     let response = child.add(
-        egui::TextEdit::singleline(text)
+        crate::ui::kit::TextEdit::singleline(text)
             .id(edit_id)
             .frame(egui::Frame::NONE)
             .font(FontId::proportional(crate::ui::kit::size::BODY))
@@ -1174,7 +1174,7 @@ fn time_field(ui: &mut Ui, input: &InputDefinition, ms: i64) -> Option<InputValu
         .data_mut(|d| d.get_temp::<String>(id))
         .unwrap_or_else(|| format_time(ms));
     let response = ui.add(
-        egui::TextEdit::singleline(&mut text)
+        crate::ui::kit::TextEdit::singleline(&mut text)
             .id(id.with("edit"))
             .desired_width(130.0)
             .hint_text("YYYY-MM-DD HH:MM")

@@ -61,7 +61,7 @@ runtime rules. Spanish (`assets/locales/es.po`, PR #741) is the worked example.
 | `src/i18n/tests.rs` | The language's plural formula in `the_plural_formulas_translators_write_agree_with_cldr` (checked against CLDR). |
 | `assets/locales/messages.pot` | Only when you changed source text or added a context: `UPDATE_POT=1 cargo test --lib i18n::tests::the_template_lists`. |
 | Source with a shared msgid | `tr_c!` split, or the code that built language (see above). |
-| `src/ui/theme/mod.rs` (`base_fonts`) | Only for a script egui's fonts lack (Thai, Arabic, Hebrew, Indic, and CJK as an interface language). Latin, Cyrillic and Greek need nothing. CJK text in any other interface is `ui::theme::han_fallback`'s: nothing to add per language. |
+| `src/ui/theme/mod.rs` (`base_fonts`) | Only to choose the face of an interface language whose script Inter lacks, as CJK has. Latin, Cyrillic and Greek need nothing. Text of other scripts draws with the system's font (`ui::theme::han_fallback`, `ui::theme::system_fallback`). |
 | `assets/fonts/` | A `native_name` in such a script must draw in every interface language: add its characters to the bundled subset (`assets/fonts/README.md`). A test fails until it does. |
 | `tools/bundle.sh` | `CFBundleLocalizations` in both `Info.plist` files. |
 | `packaging/windows/degenview.iss` | `[Languages]` entry and translated `[CustomMessages]` / shortcut names. |

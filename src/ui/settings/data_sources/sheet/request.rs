@@ -334,7 +334,7 @@ pub(super) fn multiline(
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.add(
-                egui::TextEdit::multiline(text)
+                crate::ui::kit::TextEdit::multiline(text)
                     .id_salt(id)
                     .frame(egui::Frame::NONE)
                     .font(egui::FontId::monospace(size::SUBHEADLINE))

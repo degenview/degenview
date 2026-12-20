@@ -522,7 +522,7 @@ fn input_with(
         FontId::proportional(size::BODY)
     };
     ui.add(
-        egui::TextEdit::singleline(value)
+        crate::ui::kit::TextEdit::singleline(value)
             .id(id)
             .frame(egui::Frame::NONE)
             .font(font.clone())
