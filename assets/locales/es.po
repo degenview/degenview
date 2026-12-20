@@ -11364,14 +11364,12 @@ msgid "OpenAI-compatible"
 msgstr "Compatible con OpenAI"
 
 #: src/ui/settings/ai.rs
-msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this Mac."
-msgstr "OpenRouter, Ollama, LM Studio y similares. Usa https://, o http:// para un servidor en este Mac."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio y similares. Usa https://, o http:// para este Mac, una dirección IP de la red local o un nombre .local."
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this computer."
-msgstr "OpenRouter, Ollama, LM Studio y similares. Usa https://, o http:// para un servidor en este ordenador."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio y similares. Usa https://, o http:// para este ordenador, una dirección IP de la red local o un nombre .local."
 
 #: src/model/editor_theme/roles.rs
 msgid "Operators"
@@ -18387,12 +18385,12 @@ msgid "Use from other machines"
 msgstr "Usar desde otros equipos"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
-msgstr "Usa https://, o http:// solo para un servidor en este Mac."
+msgid "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+msgstr "Usa https://, o http:// solo para este Mac, una dirección IP de la red local o un nombre .local."
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
-msgstr "Usa https://, o http:// solo para un servidor en este ordenador."
+msgid "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+msgstr "Usa https://, o http:// solo para este ordenador, una dirección IP de la red local o un nombre .local."
 
 #: src/ui/settings/sync.rs
 msgid "Use iCloud's Data"

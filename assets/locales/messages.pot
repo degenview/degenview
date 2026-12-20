@@ -14569,14 +14569,14 @@ msgstr ""
 
 #: src/platform.rs
 msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this Mac."
+"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this "
+"Mac, a local network IP address or a .local name."
 msgstr ""
 
 #: src/platform.rs
 msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this computer."
+"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this "
+"computer, a local network IP address or a .local name."
 msgstr ""
 
 #: src/ui/settings/about.rs
@@ -23606,11 +23606,15 @@ msgid "Use from other machines"
 msgstr ""
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
+msgid ""
+"Use https://, or http:// only for this Mac, a local network IP address or a "
+".local name."
 msgstr ""
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
+msgid ""
+"Use https://, or http:// only for this computer, a local network IP address or"
+" a .local name."
 msgstr ""
 
 #: src/ui/settings/sync.rs

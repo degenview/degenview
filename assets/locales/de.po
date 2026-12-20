@@ -11364,14 +11364,12 @@ msgid "OpenAI-compatible"
 msgstr "OpenAI-kompatibel"
 
 #: src/ui/settings/ai.rs
-msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this Mac."
-msgstr "OpenRouter, Ollama, LM Studio und ähnliche. Nutze https:// oder http:// für einen Server auf diesem Mac."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio und ähnliche. Nutze https:// oder http:// für diesen Mac, eine IP-Adresse im lokalen Netzwerk oder einen .local-Namen."
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this computer."
-msgstr "OpenRouter, Ollama, LM Studio und ähnliche. Nutze https:// oder http:// für einen Server auf diesem Computer."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio und ähnliche. Nutze https:// oder http:// für diesen Computer, eine IP-Adresse im lokalen Netzwerk oder einen .local-Namen."
 
 #: src/model/editor_theme/roles.rs
 msgid "Operators"
@@ -18383,12 +18381,12 @@ msgid "Use from other machines"
 msgstr "Von anderen Rechnern nutzen"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
-msgstr "Nutze https://. http:// ist nur für einen Server auf diesem Mac erlaubt."
+msgid "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+msgstr "Nutze https://. http:// ist nur für diesen Mac, eine IP-Adresse im lokalen Netzwerk oder einen .local-Namen erlaubt."
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
-msgstr "Nutze https://. http:// ist nur für einen Server auf diesem Computer erlaubt."
+msgid "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+msgstr "Nutze https://. http:// ist nur für diesen Computer, eine IP-Adresse im lokalen Netzwerk oder einen .local-Namen erlaubt."
 
 #: src/ui/settings/sync.rs
 msgid "Use iCloud's Data"

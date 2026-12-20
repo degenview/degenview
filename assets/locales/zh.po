@@ -11322,14 +11322,12 @@ msgid "OpenAI-compatible"
 msgstr "兼容 OpenAI"
 
 #: src/ui/settings/ai.rs
-msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this Mac."
-msgstr "适用于 OpenRouter、Ollama、LM Studio 等。使用 https://，本机上的服务器可用 http://。"
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
+msgstr "适用于 OpenRouter、Ollama、LM Studio 等。使用 https://；本机、局域网 IP 地址或 .local 名称可用 http://。"
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this computer."
-msgstr "适用于 OpenRouter、Ollama、LM Studio 等。使用 https://，本机上的服务器可用 http://。"
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
+msgstr "适用于 OpenRouter、Ollama、LM Studio 等。使用 https://；本机、局域网 IP 地址或 .local 名称可用 http://。"
 
 #: src/model/editor_theme/roles.rs
 msgid "Operators"
@@ -18334,12 +18332,12 @@ msgid "Use from other machines"
 msgstr "允许从其他设备使用"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
-msgstr "请使用 https://；仅本机上的服务器可用 http://。"
+msgid "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+msgstr "请使用 https://；仅本机、局域网 IP 地址或 .local 名称可用 http://。"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
-msgstr "请使用 https://；仅本机上的服务器可用 http://。"
+msgid "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+msgstr "请使用 https://；仅本机、局域网 IP 地址或 .local 名称可用 http://。"
 
 #: src/ui/settings/sync.rs
 msgid "Use iCloud's Data"

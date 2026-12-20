@@ -13511,20 +13511,12 @@ msgid "OpenAI-compatible"
 msgstr "Kompatybilny z OpenAI"
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this Mac."
-msgstr ""
-"OpenRouter, Ollama, LM Studio i podobne. Użyj https:// lub http:// dla "
-"serwera na tym Macu."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio i podobne. Użyj https:// lub http:// dla tego Maca, adresu IP w sieci lokalnej albo nazwy .local."
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this computer."
-msgstr ""
-"OpenRouter, Ollama, LM Studio i podobne. Użyj https:// lub http:// dla "
-"serwera na tym komputerze."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio i podobne. Użyj https:// lub http:// dla tego komputera, adresu IP w sieci lokalnej albo nazwy .local."
 
 #: src/ui/settings/about.rs
 msgid "Open…"
@@ -21973,12 +21965,12 @@ msgid "Use from other machines"
 msgstr "Użyj z innych maszyn"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
-msgstr "Użyj https://, lub http:// tylko dla serwera na tym Macu."
+msgid "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+msgstr "Użyj https:// lub http:// tylko dla tego Maca, adresu IP w sieci lokalnej albo nazwy .local."
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
-msgstr "Użyj https://, lub http:// tylko dla serwera na tym komputerze."
+msgid "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+msgstr "Użyj https:// lub http:// tylko dla tego komputera, adresu IP w sieci lokalnej albo nazwy .local."
 
 #: src/ui/settings/sync.rs
 msgid "Use iCloud's Data"
