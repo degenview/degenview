@@ -95,7 +95,8 @@ workers that fetch candles.
   [Pine volume footprints](../pine-footprint.md) before changing the algorithm: mostly inferred.
 - `math.random` draws what TradingView draws: `java.util.Random` (measured). Seeded generators are
   kept per call site key and seed in `RuntimeState` (so a request has its own) and are **not** in
-  `StateMark`: a draw on a live tick stays drawn. Without a seed (or with `0`) it draws from
+  `StateMark`: a draw on a live tick stays drawn. A request's throw-away evaluation on
+  history (the look ahead) gives its draws back, as the candle is committed later. Without a seed (or with `0`) it draws from
   `Session::unseeded`, which `restart_state` seeds again so a replay draws the same values. The
   rules, na seed included, are in `builtins::random`.
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:

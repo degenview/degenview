@@ -7671,3 +7671,64 @@ fn math_random_in_a_skipped_branch_draws_only_when_it_runs() {
     assert_eq!(drawn, every[..drawn.len()].to_vec());
     assert!(lazy.iter().skip(1).step_by(2).all(Option::is_none));
 }
+
+/// Read off TradingView: a request has generators of its own, and draws once per candle of its
+/// series, looking ahead or not.
+#[test]
+fn math_random_in_a_request_draws_once_per_requested_candle() {
+    struct Weeks(Vec<Kline>);
+    impl crate::runtime::support::SecurityDataProvider for Weeks {
+        fn candles(&self, _: &crate::runtime::support::SecurityKey) -> Option<Vec<Kline>> {
+            Some(self.0.clone())
+        }
+    }
+    const DAY_MS: i64 = 86_400_000;
+    // A Monday.
+    let monday = 1_704_067_200_000_i64;
+    let candles = |count: i64, days: i64| -> Vec<Kline> {
+        (0..count)
+            .map(|index| Kline {
+                open_time: monday + index * days * DAY_MS,
+                close_time: monday + (index + 1) * days * DAY_MS - 1,
+                open: 1.0,
+                high: 1.0,
+                low: 1.0,
+                close: 1.0,
+                volume: 1.0,
+            })
+            .collect()
+    };
+    let source = "//@version=6\nindicator(\"T\")\nf() => math.random(0, 1, 7)\n\
+        plot(math.random(0, 1, 7))\n\
+        plot(request.security(syminfo.tickerid, timeframe.period, f()))\n\
+        plot(request.security(syminfo.tickerid, \"W\", f(), lookahead = barmerge.lookahead_on))\n\
+        plot(request.security(syminfo.tickerid, \"W\", f()))";
+    let mut chart = crate::runtime::execution::ExecutionController::new(
+        source,
+        HashMap::new(),
+        SymbolInfo::default(),
+        None,
+        Limits::default(),
+        &NoLibraries,
+        Some(Box::new(Weeks(candles(3, 7)))),
+        None,
+    )
+    .expect("compiles")
+    .with_timeframe(degenview_market_core::Timeframe::DAY_1);
+    let update = chart.update(&candles(21, 1), None, monday + 30 * DAY_MS);
+    assert!(update.error.is_none(), "{:?}", update.error);
+    let plot = |index: usize| -> Vec<Option<f64>> { update.output.plots[index].values.clone() };
+    assert_eq!(plot(1), plot(0), "the chart's own timeframe");
+    let drawn = |values: &[Option<f64>], bar: usize, expected: f64| {
+        assert!(
+            values[bar].is_some_and(|value| (value - expected).abs() < 1e-9),
+            "bar {bar}: {values:?}"
+        );
+    };
+    let weeks = [0.7306990421, 0.7491696031, 0.3483097030];
+    for (week, expected) in weeks.into_iter().enumerate() {
+        // Looking ahead, the week's value is there on all its days; otherwise from its last.
+        drawn(&plot(2), week * 7, expected);
+        drawn(&plot(3), week * 7 + 6, expected);
+    }
+}

@@ -1622,6 +1622,11 @@ impl Session {
         if !commit {
             site_state.checkpoint();
         }
+        // On history a throw-away evaluation is the look ahead at a candle that is committed later:
+        // one execution to TradingView, so the commit makes the same `math.random` draws. A live
+        // tick's stay drawn.
+        let drawn =
+            (!commit && !chart_bar.realtime).then(|| (self.unseeded, site_state.random.clone()));
         // The chart's variables stay readable from the expression, without a copy of the table. A
         // replayed candle reads their values as of its bar instead, which are a copy.
         let replayed = self.replay_globals.is_some();
@@ -1703,6 +1708,10 @@ impl Session {
         let mut request_frame = self.leave_series(chart);
         if !commit {
             request_frame.working.rewind();
+        }
+        if let Some((unseeded, random)) = drawn {
+            self.unseeded = unseeded;
+            request_frame.working.random = random;
         }
         *site.state = request_frame.working;
         if commit {
