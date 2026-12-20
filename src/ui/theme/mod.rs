@@ -51,11 +51,15 @@ pub const THEME_KEY: &str = "appTheme";
 /// replay…) stay the same in both.
 #[derive(Clone, Copy, Debug)]
 struct Palette {
+    /// The app's one surface: the page, the toolbars, the side panels, sheets and the showing
+    /// tab. It is the colour of Doji's window.
     background: Color32,
-    chrome: Color32,
-    /// Behind the window's tabs, set apart from `chrome` so the showing tab reads as one with
+    /// Behind the window's tabs, set apart from `background` so the showing tab reads as one with
     /// the bar under it.
     tab_strip: Color32,
+    /// What an idle tab's title and price are written in: dimmer than [`text_secondary`] so the
+    /// showing tab is plainly the one in front, still at least 4.5:1 against `tab_strip`.
+    tab_idle_text: Color32,
     surface: Color32,
     surface_selected: Color32,
     border: Color32,
@@ -70,9 +74,9 @@ struct Palette {
 }
 
 const DARK: Palette = Palette {
-    background: Color32::from_rgb(18, 22, 25),
-    chrome: Color32::from_rgb(24, 29, 32),
-    tab_strip: Color32::from_rgb(21, 25, 28),
+    background: Color32::from_rgb(14, 18, 20),
+    tab_strip: Color32::from_rgb(7, 9, 11),
+    tab_idle_text: Color32::from_rgb(125, 129, 134),
     surface: Color32::from_rgb(20, 26, 28),
     surface_selected: Color32::from_rgb(34, 41, 44),
     border: Color32::from_rgb(44, 53, 57),
@@ -89,8 +93,8 @@ const DARK: Palette = Palette {
 /// secondary/tertiary opacities over white.
 const LIGHT: Palette = Palette {
     background: Color32::from_rgb(246, 246, 247),
-    chrome: Color32::from_rgb(236, 236, 238),
     tab_strip: Color32::from_rgb(219, 220, 224),
+    tab_idle_text: Color32::from_rgb(88, 88, 94),
     surface: Color32::from_rgb(255, 255, 255),
     surface_selected: Color32::from_rgb(226, 228, 232),
     border: Color32::from_rgb(208, 209, 213),
@@ -199,11 +203,18 @@ pub fn pick_value(dark: f32, light: f32) -> f32 {
 pub fn background() -> Color32 {
     palette().background
 }
+/// The window's chrome, the bars and panels around a chart: the same colour as [`background`],
+/// so the page, its toolbars and the showing tab are one surface and only a hairline tells them
+/// apart. Named apart so a bar says what it is.
 pub fn chrome() -> Color32 {
-    palette().chrome
+    background()
 }
 pub fn tab_strip() -> Color32 {
     palette().tab_strip
+}
+/// An idle tab's title and price.
+pub fn tab_idle_text() -> Color32 {
+    palette().tab_idle_text
 }
 pub fn surface() -> Color32 {
     palette().surface
@@ -471,7 +482,7 @@ fn visuals(theme: egui::Theme, palette: &Palette) -> egui::Visuals {
     };
     visuals.override_text_color = Some(palette.text_primary);
     visuals.panel_fill = palette.background;
-    visuals.window_fill = palette.chrome;
+    visuals.window_fill = palette.background;
     visuals.window_stroke = egui::Stroke::new(1.0, palette.border);
     visuals.extreme_bg_color = palette.editor_background;
     visuals.faint_bg_color = palette.surface;

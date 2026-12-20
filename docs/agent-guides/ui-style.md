@@ -25,9 +25,18 @@ Limit restyling to the requested screens.
 - **Colour means state or data.** Selected row `theme::selected_tint`, status `kit::status_badge`,
   a series or price its own colour. Chrome, icons, controls neutral. Never blue; see
   Buttons and Links below.
-- **The showing tab is part of the bar under it.** The strip is `theme::tab_strip()`, the showing tab
-  `theme::chrome()` like the bar below, with curved feet. A hairline runs under the strip and round the
-  showing tab, never between it and the bar (`paint_outline`; the panel has no separator of its own).
+- **One app surface.** The page, the toolbars, side panels, sheets and the showing tab share one colour,
+  `theme::background()` (`theme::chrome()` is its name for bars and sheets; Doji's window is the same
+  surface). Panels and bars are told apart by a hairline, never by a lighter or darker fill.
+- **The showing tab is part of the bar under it.** The strip is `theme::tab_strip()`, darker than the
+  surface in dark and light, the showing tab `theme::chrome()` like the bar below, with curved feet. A
+  hairline runs under the strip and round the showing tab, never between it and the bar
+  (`paint_outline`; the panel has no separator of its own).
+- **Idle tabs recede.** A tab that is neither showing nor under the pointer writes its title, layout name
+  and price in `theme::tab_idle_text()`, lays the strip's colour half over its logo and shows its up and
+  down colours at 90%; the showing tab and a hovered one are at full strength, and the change takes
+  0.12 s. `tab_idle_text` is at least 4.5:1 against `tab_strip` in both themes (a test checks it), so
+  dimming never costs legibility; keep it that way when you change either colour.
 - **Native window controls.** Secondary windows (Settings, Alerts) keep the platform title bar and
   close / minimise / zoom. Only tab windows draw their own strip (`ui::window::chrome`). Never draw an
   in-window title bar, gear-and-title header or close button in a window that has one.
