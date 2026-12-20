@@ -1,6 +1,7 @@
 use super::*;
 use DataSource::{
-    Alpaca, Binance, Biquote, Coinbase, CryptoCap, Custom, Deriv, Formula, Oanda, Polymarket, Yahoo,
+    Alpaca, Binance, Biquote, Coinbase, CryptoCap, Custom, Deriv, Formula, Oanda, Polymarket,
+    Tiingo, Yahoo,
 };
 
 #[test]
@@ -56,10 +57,16 @@ fn a_market_of_no_economy_is_offered_none() {
 }
 
 #[test]
-fn index_cfds_the_dollar_index_and_market_caps_follow_their_currency() {
+fn cfds_the_dollar_index_and_market_caps_follow_their_currency() {
     for (source, symbol, expected) in [
         (Oanda, "SPX500_USD", "us"),
         (Oanda, "DE30_EUR", "eu"),
+        // A dealer's metals, oil and bonds are marked too, whatever type they read as.
+        (Oanda, "XAU_USD", "us"),
+        (Oanda, "WTICO_USD", "us"),
+        (Oanda, "USB10Y_USD", "us"),
+        (Oanda, "DE10YB_EUR", "eu"),
+        (Tiingo, "xauusd", "us"),
         (Biquote, "US500", "us"),
         (Biquote, "DE30", "eu"),
         (Biquote, "UK100", "gb"),
