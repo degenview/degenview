@@ -3,7 +3,7 @@
 //! (in `char` indices, what egui's cursor counts) and returns one contiguous [`Edit`], or `None`
 //! to let the text field handle the input normally.
 
-use degenview_pine::syntax::lexer::Lexer;
+use degenview_pine::syntax::lexer::{Lexer, once_opens_block};
 use degenview_pine::syntax::token::TokenKind;
 use std::ops::Range;
 
@@ -470,6 +470,13 @@ pub fn opens_block(kinds: &[TokenKind]) -> bool {
             | TokenKind::Once
             | TokenKind::Switch
     ) {
+        return true;
+    }
+    // A line lexed on its own has no block under it yet: would one make `once` the keyword?
+    if let TokenKind::Identifier(word) = first
+        && word == "once"
+        && once_opens_block(&kinds[1..], true)
+    {
         return true;
     }
     if kinds.last() == Some(&TokenKind::Arrow) {
@@ -1003,6 +1010,10 @@ mod tests {
         assert_eq!(at_end("y = if a"), "y = if a\n    ");
         assert_eq!(at_end("a = 1 +"), "a = 1 +\n    ");
         assert_eq!(at_end("for i = 0 to 3"), "for i = 0 to 3\n    ");
+        // `once` opens a block, and is also a name a script may have.
+        assert_eq!(at_end("once"), "once\n    ");
+        assert_eq!(at_end("once (close > open)"), "once (close > open)\n    ");
+        assert_eq!(at_end("once = 1"), "once = 1\n");
         // Inside an open call the new line aligns one level in from the opener's line.
         assert_eq!(at_end("plot(close,"), "plot(close,\n    ");
         // `(|)` opens onto its own lines.
