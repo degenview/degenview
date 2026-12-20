@@ -22,6 +22,15 @@ impl Exchange {
         }
     }
 
+    /// The source that lists its markets; the inverse of [`Self::of`].
+    pub fn source(self) -> DataSource {
+        match self {
+            Self::Binance => DataSource::Binance,
+            Self::Bybit => DataSource::Bybit,
+            Self::Bitvavo => DataSource::Bitvavo,
+        }
+    }
+
     /// The exchange behind `source`, when its public sockets are followed.
     pub fn of(source: DataSource) -> Option<Self> {
         match source {
@@ -53,20 +62,21 @@ pub enum FlowCurrency {
 /// Where an exchange lists a coin under another name than the ticker the coin lists know it by,
 /// as (exchange, market, coin, listed name), checked against the listings on 2026-12-20. Bitvavo's
 /// `LUNA` is Luna Classic and its `LUNA2` the new Terra, which is `LUNA2` on the futures too; a
-/// cheap coin's market may count it in thousands or more. Binance's `1000CAT` keeps that name:
-/// its bare `CAT` is Caterpillar's stock.
+/// cheap coin's market may count it in thousands or more.
 #[rustfmt::skip]
-const OWN_LISTINGS: [(Exchange, Market, &str, &str); 34] = {
+const OWN_LISTINGS: [(Exchange, Market, &str, &str); 37] = {
     use Exchange::{Binance, Bitvavo, Bybit};
     use Market::{Perpetual, Spot};
     [
         (Bitvavo, Spot, "LUNC", "LUNA"),
         (Bitvavo, Spot, "LUNA", "LUNA2"),
         (Binance, Spot, "BABYDOGE", "1MBABYDOGE"),
+        (Binance, Spot, "CAT", "1000CAT"),
         (Binance, Spot, "CHEEMS", "1000CHEEMS"),
         (Binance, Spot, "SATS", "1000SATS"),
         (Binance, Perpetual, "BABYDOGE", "1MBABYDOGE"),
         (Binance, Perpetual, "BONK", "1000BONK"),
+        (Binance, Perpetual, "CAT", "1000CAT"),
         (Binance, Perpetual, "CHEEMS", "1000CHEEMS"),
         (Binance, Perpetual, "FLOKI", "1000FLOKI"),
         (Binance, Perpetual, "LUNA", "LUNA2"),
@@ -80,6 +90,7 @@ const OWN_LISTINGS: [(Exchange, Market, &str, &str); 34] = {
         (Bybit, Perpetual, "BABYDOGE", "1000000BABYDOGE"),
         (Bybit, Perpetual, "BONK", "1000BONK"),
         (Bybit, Perpetual, "BTT", "1000BTT"),
+        (Bybit, Perpetual, "CAT", "1000CAT"),
         (Bybit, Perpetual, "FLOKI", "1000FLOKI"),
         (Bybit, Perpetual, "LUNA", "LUNA2"),
         (Bybit, Perpetual, "LUNC", "1000LUNC"),
