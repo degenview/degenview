@@ -28631,32 +28631,17 @@ msgstr "Нет событий"
 msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
 msgstr "Добавьте API-ключ Bitpanda Fusion, чтобы искать рынки Bitpanda и строить по ним графики."
 
-msgid "Bitpanda Fusion gives its prices only to a signed-in account. A key with the Read scope is enough."
-msgstr "Bitpanda Fusion отдаёт цены только авторизованному аккаунту. Достаточно ключа с правом Read."
-
 msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Рынки Bitpanda записываются как БАЗА-КОТИРОВКА, например BTC-EUR"
 
-msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
-msgstr "Свечи и цены для списка наблюдения по рынкам, которыми торгует Bitpanda Fusion"
-
 msgid "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
 msgstr "Подключите API-ключ Bitpanda Fusion, чтобы искать криптовалютные рынки Bitpanda и строить по ним графики."
-
-msgid "Crypto from Bitpanda Fusion"
-msgstr "Криптовалюты с Bitpanda Fusion"
-
-msgid "Free with a Bitpanda account"
-msgstr "Бесплатно с аккаунтом Bitpanda"
 
 msgid "On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key does not work."
 msgstr "На вкладке Fusion создайте ключ с правом Read. Ключ Bitpanda Public API не подходит."
 
 msgid "Open Bitpanda’s API keys page"
 msgstr "Открыть страницу API-ключей Bitpanda"
-
-msgid "Search by ticker or coin name"
-msgstr "Поиск по тикеру или названию монеты"
 
 msgid "Set up Bitpanda to search its markets"
 msgstr "Настройте Bitpanda, чтобы искать на её рынках"

@@ -2972,12 +2972,6 @@ msgstr ""
 msgid "Bitcoin price"
 msgstr ""
 
-#: src/ui/setup/words.rs
-msgid ""
-"Bitpanda Fusion gives its prices only to a signed-in account. A key with the "
-"Read scope is enough."
-msgstr ""
-
 #: src/model/watchlist/text.rs
 msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
 msgstr ""
@@ -3634,10 +3628,6 @@ msgstr ""
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Candles"
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
 msgstr ""
 
 #: src/ui/settings/data_sources/dxfeed.rs
@@ -6115,10 +6105,6 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Crypto exchanges"
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid "Crypto from Bitpanda Fusion"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
@@ -9193,10 +9179,6 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid "Free practice account"
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid "Free with a Bitpanda account"
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -18181,10 +18163,6 @@ msgstr ""
 
 #: src/ui/portfolio/transactions.rs
 msgid "Search asset, notes, or source"
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid "Search by ticker or coin name"
 msgstr ""
 
 #: src/ui/chart/type_menu.rs
