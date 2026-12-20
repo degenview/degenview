@@ -15,6 +15,7 @@ mod inert_tests;
 mod measure_tests;
 mod middle_click_tests;
 mod note_tests;
+mod nudge_tests;
 mod pointer_tests;
 mod table_tests;
 
@@ -657,6 +658,7 @@ struct Rig {
     style_copied: Option<(Tool, DrawingStyle)>,
     background_click: Option<Pos2>,
     keys_blocked: bool,
+    price_step: Option<f64>,
     /// The next frame puts the held tool down, as the chart does for a right-click on it.
     release_next: bool,
     /// The cursor the pointer rests on.
@@ -725,6 +727,7 @@ impl Rig {
             style_copied: None,
             background_click: None,
             keys_blocked: false,
+            price_step: None,
             release_next: false,
             cursor: CursorMode::Cross,
             reveal_all: false,
@@ -779,6 +782,7 @@ impl Rig {
             .with_pending_content(self.pending.clone())
             .with_picture_work(std::mem::take(&mut self.place_now), self.replace.take())
             .with_keys_blocked(self.keys_blocked)
+            .with_price_step(self.price_step)
             .with_cursor(self.cursor);
         let (layer, data, scale, cover) = (&mut self.layer, &self.data, &self.scale, self.cover);
         let release = std::mem::take(&mut self.release_next);

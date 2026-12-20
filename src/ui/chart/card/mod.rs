@@ -750,6 +750,12 @@ impl ChartCard {
     /// The time the forming bar has left, or `None` where there is nothing to promise (see
     /// [`Countdown::resolve`]). What the last-price tag shows, and what a snapshot freezes.
     /// Whether prices grow downward on this chart's price scale (TradingView's "Invert scale").
+    /// Ends a move of drawings under way, before an undo or redo
+    /// ([`DrawingLayer::end_move_for_history`]).
+    pub fn end_drawing_move(&mut self) -> Option<crate::model::DrawingCommand> {
+        self.layer.end_move_for_history()
+    }
+
     pub fn set_scale_inverted(&mut self, inverted: bool) {
         self.scale_inverted = inverted;
     }

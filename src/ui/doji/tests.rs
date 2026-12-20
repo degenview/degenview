@@ -949,11 +949,8 @@ impl AssistantTools for Json {
     fn set_mode(&self, _mode: Mode) {}
 }
 
-/// Bubbles and the tool section, shut and opened:
-/// `DEGENVIEW_GALLERY_DIR=<dir> cargo test -p degenview --lib doji_tools_gallery -- --ignored`.
-#[test]
-#[ignore = "writes pictures"]
-fn doji_tools_gallery() {
+/// A chat with a section of tool calls in it.
+fn tools_fixture() -> Fixture {
     let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
     let mut host = DojiHost::new(
         store.clone(),
@@ -979,12 +976,62 @@ fn doji_tools_gallery() {
         assert!(Instant::now() < until);
         std::thread::sleep(Duration::from_millis(2));
     }
-    let mut f = Fixture {
+    Fixture {
         host,
         state: State::default(),
         store,
         problem: Arc::default(),
+    }
+}
+
+#[test]
+fn a_place_picked_in_the_menu_moves_the_chat_between_frames() {
+    use crate::model::doji::Dock;
+    let mut f = tools_fixture();
+    let mut clicker = Clicker::new(SCREEN);
+    // The card and the sidebar in one frame, as a window of the app draws them. Both drawing the
+    // chat would trip egui's debug assert on a widget id that changes layers.
+    let mut app_window = |ui: &mut egui::Ui| {
+        take_up_dock(&mut f.host, &mut f.state);
+        let _ = show(ui.ctx(), &mut f.host, &mut f.state, area(), &[]);
+        let _ = show_sidebar(ui, &mut f.host, &mut f.state, &[]);
     };
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut app_window);
+    }
+    clicker.click_text("Used 2 tools", &mut app_window);
+    for place in ["Sidebar", "Floating window", "Sidebar", "Separate window"] {
+        clicker.click("Where Doji sits", &mut app_window);
+        clicker.click_text(place, &mut app_window);
+        // The chat is the same one in the new place: what was opened in it stays open.
+        if place != "Separate window" {
+            let words = clicker.words();
+            assert!(
+                words.iter().any(|word| word == "List charts"),
+                "{place}: {words:?}"
+            );
+        }
+    }
+    drop(app_window);
+    assert_eq!(f.host.dock(), Dock::Window);
+    let mut own_window = |ui: &mut egui::Ui| {
+        let _ = show_window(ui, &mut f.host, &mut f.state, &[]);
+    };
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut own_window);
+    }
+    clicker.click("Where Doji sits", &mut own_window);
+    clicker.click_text("Sidebar", &mut own_window);
+    drop(own_window);
+    assert_eq!(f.host.dock(), Dock::Sidebar);
+}
+
+/// Bubbles and the tool section, shut and opened:
+/// `DEGENVIEW_GALLERY_DIR=<dir> cargo test -p degenview --lib doji_tools_gallery -- --ignored`.
+#[test]
+#[ignore = "writes pictures"]
+fn doji_tools_gallery() {
+    let mut f = tools_fixture();
     let mut screen = Screen::new(SCREEN);
     let output = settle(&mut screen, &mut f);
     screen.save("doji-tools-shut", output);

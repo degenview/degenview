@@ -91,6 +91,13 @@ impl DojiWindow {
         })
     }
 
+    /// Takes up a place picked in Doji's menu, before an app window draws the card or the sidebar.
+    pub(super) fn take_up_dock(&self) {
+        if let (Ok(mut host), Ok(mut state)) = (self.host.lock(), self.state.lock()) {
+            crate::ui::doji::take_up_dock(&mut host, &mut state);
+        }
+    }
+
     /// Draws the window if it is open, and passes the user's answer to a question on to the host.
     /// The floating card shows over a chart tab only.
     pub(super) fn show(&self, ctx: &egui::Context, chart_tab: bool) -> DojiShown {

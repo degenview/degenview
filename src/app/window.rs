@@ -123,6 +123,7 @@ fn show_window(
     if focused {
         env.tabs.windows().note_focused(window_id);
     }
+    env.doji.take_up_dock();
     // The floating card belongs to the window of the app that was in front last, and stays in it
     // while another program has the focus: it is not drawn by every window, but not by a window
     // only while that window is focused either.
