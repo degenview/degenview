@@ -9,7 +9,10 @@ prediction market, a CoinMarketCap index or a view of the user's portfolios. It 
   (`ChartWorkspace::open_add_picker`); the toolbar has no Add Chart button, ⇧Return and the row's plus
   add from Chart mode;
 - the toolbar's Compare button: **Compare** mode (below);
-- a watchlist's plus: **Watchlist** mode (below).
+- a watchlist's plus: **Watchlist** mode (below);
+- Pine Studio's market button and a script alert's market field: **Script** mode
+  (`symbol_picker::script`), a pick is the market a script runs on. Both take whatever a chart takes
+  a script on (`DataSource::takes_indicators`), formulas included. Neither keeps a list of its own.
 
 The workspace side (`src/workspace/chart/symbol_picker.rs`) opens it, keeps the highlighted market
 priced, feeds it the watchlists and portfolios while their tabs show, and applies a pick. The

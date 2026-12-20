@@ -3,7 +3,7 @@
 //! they cannot disagree.
 
 use super::dashboards::{Tile, TilePick};
-use super::{Env, Item, PickKind, PickMode, search, supports_script_alert_market};
+use super::{Env, Item, PickKind, PickMode, search};
 use crate::model::portfolio::card::PortfolioCard;
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::InstrumentId;
@@ -55,7 +55,7 @@ impl Offer {
             overlay: Overlay::Unavailable,
         };
         if let Some(Item::Event(head)) = item
-            && mode != PickMode::Alert
+            && mode != PickMode::Script
         {
             return plain(Primary::Fold { open: head.open });
         }
@@ -64,10 +64,10 @@ impl Offer {
         }
         let overlay = item.map_or(Overlay::Unavailable, |item| overlay_of(mode, item, env));
         match mode {
-            PickMode::Alert => Self {
+            PickMode::Script => Self {
                 enabled: item
                     .and_then(Item::market)
-                    .is_some_and(|market| supports_script_alert_market(market.source)),
+                    .is_some_and(|market| market.source.takes_indicators()),
                 ..plain(Primary::Select)
             },
             PickMode::Watchlist => Self {
@@ -214,13 +214,13 @@ mod tests {
     #[test]
     fn an_alert_selects_a_market_without_offering_chart_actions() {
         let env = env(Some("ETHUSDT"), &[]);
-        let offer = Offer::of(PickMode::Alert, Some(&item()), &env);
+        let offer = Offer::of(PickMode::Script, Some(&item()), &env);
         assert_eq!(offer.primary, Primary::Select);
         assert!(offer.enabled);
         assert!(offer.others().next().is_none());
 
         let prediction = Item::Market(SearchResult::new(DataSource::Polymarket, "1", "Yes"));
-        assert!(!Offer::of(PickMode::Alert, Some(&prediction), &env).enabled);
+        assert!(!Offer::of(PickMode::Script, Some(&prediction), &env).enabled);
     }
 
     #[test]

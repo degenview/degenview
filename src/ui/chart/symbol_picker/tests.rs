@@ -2503,3 +2503,77 @@ fn a_picker_open_in_another_window_does_not_hold_this_ones_scroll() {
         "the list stopped short of {last}"
     );
 }
+
+/// What Pine Studio and the alert editor open: a spread of two markets is taken as typed.
+#[test]
+fn a_script_takes_a_spread_typed_in_the_box() {
+    let mut rig = Rig::new(800.0, "btc");
+    rig.picker.open_for_script("BTCUSDT", None);
+    rig.settle();
+    rig.type_text("BINANCE:BTCUSDT-COINBASE:BTC-USD");
+
+    let mut picked = None;
+    for events in [vec![press(Key::Enter, Modifiers::NONE)], Vec::new()] {
+        let picker = &mut rig.picker;
+        rig.screen.run(events, |ui| {
+            picked = picker.show_for_script(ui.ctx()).or(picked.take());
+        });
+    }
+    assert_eq!(
+        picked,
+        Some(ScriptPick::Market(InstrumentId::new(
+            DataSource::Formula,
+            "BINANCE:BTCUSDT-COINBASE:BTC-USD"
+        )))
+    );
+    assert!(!rig.picker.is_open());
+}
+
+/// Pine Studio's picker and the alert sheet's share a layer, and egui keeps a closed layer's
+/// place. A tap presses and releases in one frame, raising the sheet along with the picker it
+/// opens, which must still end up over the sheet.
+#[test]
+fn a_picker_opened_from_a_sheet_lies_over_it_though_the_layer_is_older() {
+    let mut rig = Rig::new(800.0, "btc");
+    rig.picker.close();
+    rig.frame(Vec::new());
+
+    let centre = egui::pos2(400.0, 380.0);
+    let tap = [true, false].map(|pressed| egui::Event::PointerButton {
+        pos: centre,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    });
+    let frame = |rig: &mut Rig, events: Vec<egui::Event>| {
+        let picker = &mut rig.picker;
+        rig.screen.run(events, |ui| {
+            let ctx = ui.ctx().clone();
+            kit::sheet::show(&ctx, egui::Id::unique("host-sheet"), 400.0, |ui| {
+                let size = vec2(400.0, 300.0);
+                if ui
+                    .allocate_exact_size(size, egui::Sense::click())
+                    .1
+                    .clicked()
+                {
+                    picker.open_for_script("btc", None);
+                }
+            });
+            picker.show_for_script(&ctx);
+        });
+    };
+    frame(&mut rig, Vec::new());
+    frame(&mut rig, vec![egui::Event::PointerMoved(centre)]);
+    frame(&mut rig, tap.to_vec());
+    for _ in 0..4 {
+        frame(&mut rig, Vec::new());
+    }
+
+    assert!(rig.picker.is_open(), "the tap opened it");
+    let ctx = &rig.screen.ctx;
+    let picker = egui::LayerId::new(
+        egui::Order::Foreground,
+        kit::sheet::window_id(ctx, egui::Id::unique("symbol_picker")),
+    );
+    assert_eq!(ctx.layer_id_at(centre), Some(picker));
+}
