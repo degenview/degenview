@@ -12,6 +12,8 @@ use eframe::egui::{self, Align, FontId, Id, Key, Layout, Margin, Modifiers, Rect
 pub(super) const HEIGHT: f32 = 112.0;
 /// What a row of attached files adds, and what a line about a refused file adds.
 const FILES_ROW: f32 = 30.0;
+/// What the chat keeps of a low window: attached files scroll before they take it.
+const CHAT_KEEPS: f32 = 140.0;
 const ERROR_ROW: f32 = 22.0;
 /// A pill's height, the size of its cross, and what it takes besides its name: margins, hairline,
 /// icon, gaps and cross.
@@ -32,6 +34,11 @@ pub(super) fn height(host: &DojiHost, state: &State) -> f32 {
         } else {
             0.0
         }
+}
+
+/// The most the attached files may take under a header, in a window with `below` of room.
+pub(super) fn files_room(below: f32) -> f32 {
+    (below - HEIGHT - ERROR_ROW - CHAT_KEEPS).max(FILES_ROW)
 }
 
 /// Why a file was not attached, in words.
@@ -182,7 +189,14 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State, output: 
             };
             if !host.attachments().is_empty() {
                 let top = ui.cursor().top();
-                attachments(ui, host);
+                ui.scope(|ui| {
+                    kit::scroll::keep_bars_visible(ui);
+                    egui::ScrollArea::vertical()
+                        .id_salt("doji-files")
+                        .max_height(state.files_room)
+                        .min_scrolled_height(state.files_room)
+                        .show(ui, |ui| attachments(ui, host));
+                });
                 ui.add_space(2.0);
                 let taken = ui.cursor().top() - top;
                 if (taken - state.files_height).abs() > 0.5 {

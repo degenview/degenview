@@ -350,6 +350,34 @@ fn a_message_is_sent_with_the_button_and_answered_in_the_chat() {
 }
 
 #[test]
+fn a_full_message_in_the_least_window_leaves_the_setup_button_to_click() {
+    let mut f = fixture();
+    f.host.set_placement(crate::model::doji::WindowPrefs {
+        open: true,
+        x: 0.0,
+        y: 0.0,
+        width: placement::MIN.x,
+        height: placement::MIN.y,
+        ..crate::model::doji::WindowPrefs::default()
+    });
+    *f.problem.lock().unwrap() = Some(Problem::Key(crate::service::llm::ProviderKind::OpenAi));
+    for index in 0..degenview_doji::chat::MAX_FILES {
+        let name = format!("my_trades_of_the_year_{index}.csv");
+        f.host.attach_path(&temp_file(&name, b"a\n"));
+    }
+    let mut asked = false;
+    let mut clicker = Clicker::new(SCREEN);
+    let mut body = |ui: &mut egui::Ui| {
+        asked |= show(ui.ctx(), &mut f.host, &mut f.state, area(), &[]).open_settings;
+    };
+    for _ in 0..4 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    clicker.click_text("Open Settings", &mut body);
+    assert!(asked);
+}
+
+#[test]
 fn the_header_drags_the_window_and_the_place_is_saved_on_release() {
     let mut f = fixture();
     let mut screen = Screen::new(SCREEN);
