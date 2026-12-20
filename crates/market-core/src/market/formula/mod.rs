@@ -76,13 +76,31 @@ impl Op {
 
     fn apply(self, left: f64, right: f64) -> f64 {
         match self {
-            Self::Add => left + right,
-            Self::Sub => left - right,
+            Self::Add => without_noise(left + right, left, right),
+            Self::Sub => without_noise(left - right, left, right),
             Self::Mul => left * right,
             Self::Div => left / right,
             Self::Pow => left.powf(right),
         }
     }
+}
+
+/// `sum` of `left` and `right` without what binary floating point adds to it (`80000.1 - 35720.4`
+/// is `44279.700000000004`): rounded at the 15th significant digit of the larger operand, the last
+/// an `f64` holds. A small difference of two large prices carries their noise, so its own digits
+/// cannot tell it apart.
+fn without_noise(sum: f64, left: f64, right: f64) -> f64 {
+    let largest = left.abs().max(right.abs());
+    if !largest.is_normal() {
+        return sum;
+    }
+    let places = 14 - largest.log10().floor() as i32;
+    // `10^places` is exact up to 22, so the division gives the `f64` nearest the decimal.
+    if !(0..=22).contains(&places) {
+        return sum;
+    }
+    let scale = 10f64.powi(places);
+    (sum * scale).round() / scale
 }
 
 #[derive(Clone, Debug, PartialEq)]

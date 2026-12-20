@@ -44,9 +44,18 @@ impl Binance {
     }
 
     fn download_pairs(&self, endpoints: &Endpoints) -> Result<Vec<Pair>, ProviderError> {
+        // Spot's whole list weighs 20, the futures API's 1.
+        let weight = if endpoints.listing == Listing::BINANCE_PERPETUAL {
+            1
+        } else {
+            20
+        };
         let body = self.http.fetch(
             endpoints.listing,
-            &Request::get(endpoints.exchange_info_url).max_body_bytes(EXCHANGE_INFO_MAX_BYTES),
+            &Request::get(endpoints.exchange_info_url)
+                .max_body_bytes(EXCHANGE_INFO_MAX_BYTES)
+                .statuses(super::RATE_STATUSES)
+                .paced(super::pace(endpoints.listing, weight)),
         )?;
         parse_pairs(endpoints.listing, &body, endpoints.lists)
     }

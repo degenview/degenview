@@ -7,7 +7,7 @@
 //! is the script's file name, or failing that the title in its `library("…")` declaration.
 
 use crate::model::pine::script::{LocalScript, ScriptType};
-use crate::pine::compiler::LibraryResolver;
+use degenview_pine::compiler::LibraryResolver;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{OnceLock, RwLock};

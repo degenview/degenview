@@ -4,6 +4,7 @@
 //! chart running in the background, `batch` runs a list of scripts once each, and `subscription`
 //! runs the alert subscriptions.
 
+pub(crate) mod alert_market;
 pub mod batch;
 pub mod chart;
 #[cfg(test)]
@@ -15,25 +16,27 @@ pub mod subscription;
 use crate::clock::now_ms;
 use crate::model::chart::session_choice;
 use crate::model::chart::synthetic::ticker;
-use crate::pine::compiler;
-use crate::pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
-use crate::pine::runtime::session::{RunError, Session};
-use crate::pine::runtime::support::{
-    ChartSpan, MAX_SERIES_CANDLES, SecurityDataProvider, SecurityKey, SeriesDepth,
-};
-use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
-use crate::pine::time::bucket::timeframe_of;
 use crate::service::keychain::api_keys;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::retry::while_transient;
+use degenview_market_core::lock::lock;
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
 use degenview_market_core::market::venue;
 use degenview_market_core::{Kline, Timeframe, VenueSymbol};
+use degenview_pine::compiler;
+use degenview_pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
+use degenview_pine::runtime::session::{RunError, Session};
+use degenview_pine::runtime::support::{
+    ChartSpan, MAX_SERIES_CANDLES, SecurityDataProvider, SecurityKey, SeriesDepth,
+};
+use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
+use degenview_pine::time::bucket::timeframe_of;
 pub use security_cache::SeriesHold;
 use security_cache::{Reach, SeriesCache, is_finer};
+use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::LazyLock;
+use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 /// Fetches `request.security` series through the REST kline service, so a script can read a symbol
@@ -43,6 +46,33 @@ use std::time::Duration;
 #[derive(Default)]
 pub struct KlineSecurityDataProvider {
     hold: SeriesHold,
+    backs_off: bool,
+    /// The series whose last ask got nothing because their provider refused for asking too often,
+    /// each with the refusal.
+    unserved: Mutex<HashMap<SecurityKey, ProviderError>>,
+}
+
+thread_local! {
+    /// The refusal for asking too often that left the series being served on this thread without
+    /// candles.
+    static REFUSED: RefCell<Option<ProviderError>> = const { RefCell::new(None) };
+}
+
+/// `answer`, a refusal for asking too often in it kept for the script's error.
+fn noting_refusal(answer: Result<Vec<Kline>, ProviderError>) -> Result<Vec<Kline>, ProviderError> {
+    if let Err(error) = &answer
+        && error.is_rate_limited()
+    {
+        REFUSED.set(Some(error.clone()));
+    }
+    answer
+}
+
+/// A request of a series' candles, asked again after a failure that may pass.
+fn asking(
+    operation: impl FnMut() -> Result<Vec<Kline>, ProviderError>,
+) -> Result<Vec<Kline>, ProviderError> {
+    noting_refusal(while_transient(&INTRABAR_RETRY_DELAYS, operation))
 }
 
 /// How long an intrabar fetch waits before asking again after a failure that may pass (a busy
@@ -53,31 +83,70 @@ static SECURITY_CACHE: LazyLock<SeriesCache> = LazyLock::new(SeriesCache::defaul
 
 impl KlineSecurityDataProvider {
     pub fn holding(hold: SeriesHold) -> Self {
-        Self { hold }
+        Self {
+            hold,
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn for_alert(hold: SeriesHold) -> Self {
+        Self {
+            hold,
+            backs_off: true,
+            ..Self::default()
+        }
+    }
+
+    /// [`Self::fetched`], noting why `key` got nothing when its provider refused for asking too
+    /// often.
+    fn serve(&self, key: &SecurityKey, chart: Option<ChartSpan>) -> Option<Vec<Kline>> {
+        REFUSED.set(None);
+        let served = self.fetched(key, chart);
+        // Another row that asked for the same series at once may have met the refusal: the host
+        // is still paused.
+        let refused = REFUSED
+            .take()
+            .or_else(|| served.is_none().then(|| refusal_now(key)).flatten());
+        self.note_unserved(key, refused.filter(|_| served.is_none()));
+        served
+    }
+
+    /// Keeps why `key`'s last ask got nothing. `None`, it was served or failed for another reason,
+    /// forgets what an earlier ask met.
+    fn note_unserved(&self, key: &SecurityKey, refused: Option<ProviderError>) {
+        let mut unserved = lock(&self.unserved);
+        match refused {
+            Some(refusal) => unserved.insert(key.clone(), refusal),
+            None => unserved.remove(key),
+        };
     }
 
     /// The series `key` asks for, as far as the chart reaches: held from the last ask and extended,
     /// or fetched. A ticker construction is applied to the whole of it.
-    fn serve(&self, key: &SecurityKey, chart: Option<ChartSpan>) -> Option<Vec<Kline>> {
+    fn fetched(&self, key: &SecurityKey, chart: Option<ChartSpan>) -> Option<Vec<Kline>> {
         let (plain, _) = ticker::split(&key.symbol);
-        if resolve_symbol(plain)
-            .is_some_and(|market| market.source().reads_own_data(market.as_str()))
-        {
+        let timeframe = timeframe_of(key.interval)?;
+        let market = resolve_symbol(plain)?.for_timeframe(timeframe);
+        if market.source().reads_own_data(market.as_str()) {
             self.hold.note_own_data();
         }
-        let settle_ms = settle_ms_of(&key.symbol);
-        let reach = |held: &[Kline]| Self::reach(key, chart, held, fetch_older);
+        // Ticker modifiers transform the answer after retrieval. Alternate spellings and
+        // constructions should share the venue candles they start with.
+        let raw = raw_security_key(key, &market);
+        let settle_ms = settle_ms_of(&raw.symbol);
+        let reach = |held: &[Kline]| Self::reach(&raw, chart, held, fetch_older);
         let candles = SECURITY_CACHE
             .held_by(&self.hold)
+            .backing_off(self.backs_off)
             .reaching(&reach)
-            .folded(folds(key))
+            .folded(folds(&raw))
             .candles(
-                key,
+                &raw,
                 chart,
                 settle_ms,
                 now_ms(),
-                || Self::fetch(key, chart, None),
-                |from| Self::fetch(key, chart, Some(from)),
+                || Self::fetch(&raw, chart, None),
+                |from| Self::fetch(&raw, chart, Some(from)),
             )?;
         Some(construct(&key.symbol, candles, now_ms()))
     }
@@ -141,7 +210,7 @@ impl KlineSecurityDataProvider {
                 (0, max.min(MAX_SERIES_CANDLES))
             }
         };
-        let candles = while_transient(&INTRABAR_RETRY_DELAYS, || {
+        let candles = asking(|| {
             crate::service::fetch_candles(
                 &degenview_market::venue::candles::CandleRequest::between(
                     &venue_symbol,
@@ -297,6 +366,15 @@ impl KlineSecurityDataProvider {
     }
 }
 
+fn raw_security_key(key: &SecurityKey, market: &VenueSymbol) -> SecurityKey {
+    let symbol = format!("{}:{}", market.source().watchlist_slug(), market.as_str());
+    SecurityKey {
+        symbol: session_choice::encode(&symbol, market.session()),
+        interval: key.interval,
+        depth: key.depth,
+    }
+}
+
 /// An upper bound on the candles of `timeframe` from the one opening at `start_ms` to `end_ms`.
 fn candles_between(timeframe: Timeframe, start_ms: i64, end_ms: i64) -> usize {
     let count = (end_ms - start_ms).max(0) / timeframe.shortest_ms().max(1) + 2;
@@ -341,7 +419,7 @@ fn newest_before(
 ) -> Option<Vec<Kline>> {
     ranged_or_newest(
         || {
-            while_transient(&INTRABAR_RETRY_DELAYS, || {
+            asking(|| {
                 crate::service::fetch_candles(
                     &degenview_market::venue::candles::CandleRequest::between(
                         venue_symbol,
@@ -354,10 +432,12 @@ fn newest_before(
             })
         },
         || {
-            crate::service::fetch_candles(&degenview_market::venue::candles::CandleRequest::latest(
-                venue_symbol,
-                timeframe,
-                count,
+            noting_refusal(crate::service::fetch_candles(
+                &degenview_market::venue::candles::CandleRequest::latest(
+                    venue_symbol,
+                    timeframe,
+                    count,
+                ),
             ))
         },
     )
@@ -422,6 +502,21 @@ impl SecurityDataProvider for KlineSecurityDataProvider {
     fn candles_over(&self, key: &SecurityKey, chart: ChartSpan) -> Option<Vec<Kline>> {
         self.serve(key, Some(chart))
     }
+
+    fn unserved_reason(&self, key: &SecurityKey) -> Option<String> {
+        // Worded when it is told: how long is left to wait is of that moment.
+        lock(&self.unserved)
+            .get(key)
+            .map(crate::service::provider_message::message)
+    }
+}
+
+/// The refusal for asking too often that the host of `key`'s market is pausing this address for.
+fn refusal_now(key: &SecurityKey) -> Option<ProviderError> {
+    let (plain, _) = ticker::split(&key.symbol);
+    let listing = resolve_symbol(plain)?.listing();
+    crate::service::rate_wait::pause_left(listing)?;
+    Some(ProviderError::new(listing, ErrorKind::RateLimited))
 }
 
 /// Whether `key`'s candles are folded from finer ones of its venue.
@@ -446,7 +541,7 @@ struct Older {
 }
 
 fn fetch_older(older: &Older) -> Result<Vec<Kline>, ProviderError> {
-    while_transient(&INTRABAR_RETRY_DELAYS, || {
+    asking(|| {
         crate::service::fetch_candles(&degenview_market::venue::candles::CandleRequest::between(
             &older.symbol,
             older.timeframe,
@@ -601,6 +696,44 @@ fn run_holding(
 #[cfg(test)]
 mod tests {
     use degenview_market_core::DataSource;
+
+    #[test]
+    fn a_refusal_for_asking_too_often_is_kept_for_the_scripts_error_and_nothing_else_is() {
+        use degenview_market::error::{ErrorKind, ProviderError};
+        let limited = ProviderError::new(DataSource::Bybit, ErrorKind::RateLimited);
+        super::REFUSED.set(None);
+        assert_eq!(
+            super::noting_refusal(Err(limited.clone())),
+            Err(limited.clone())
+        );
+        assert_eq!(super::REFUSED.take(), Some(limited));
+        let unknown = ProviderError::new(DataSource::Bybit, ErrorKind::UnknownSymbol);
+        assert_eq!(super::noting_refusal(Err(unknown.clone())), Err(unknown));
+        assert_eq!(super::REFUSED.take(), None);
+    }
+
+    #[test]
+    fn a_refusal_is_told_for_its_own_series_until_that_one_is_asked_again() {
+        use super::{KlineSecurityDataProvider, SecurityDataProvider, SecurityKey, SeriesDepth};
+        use degenview_market::error::{ErrorKind, ProviderError};
+        let key = |interval| SecurityKey {
+            symbol: "NOSUCHVENUE:THING".to_owned(),
+            interval,
+            depth: SeriesDepth::Chart,
+        };
+        let provider = KlineSecurityDataProvider::default();
+        for interval in [60.0, 3_600.0] {
+            let limited = ProviderError::new(DataSource::Bybit, ErrorKind::RateLimited);
+            provider.note_unserved(&key(interval), Some(limited));
+        }
+        // Asked again, the hour's series fails for another reason: the symbol names no market.
+        assert_eq!(provider.candles(&key(3_600.0)), None);
+        assert_eq!(provider.unserved_reason(&key(3_600.0)), None);
+        assert_eq!(
+            provider.unserved_reason(&key(60.0)).as_deref(),
+            Some("Rate limited by the provider")
+        );
+    }
 
     #[test]
     fn a_script_can_ask_for_a_yahoo_stock_by_its_slug() {
@@ -1310,6 +1443,7 @@ mod tests {
 #[cfg(test)]
 mod grid_tests {
     use super::*;
+    use degenview_market_core::DataSource;
 
     #[test]
     fn the_providers_replays_are_its_holds() {
@@ -1331,7 +1465,8 @@ mod grid_tests {
             (stock.ticker.as_str(), stock.kind.as_str(), stock.grid),
             ("AAPL", "stock", Grid::UsEquities)
         );
-        assert_eq!(stock, subscription::symbol_info(&stock.ticker_id));
+        let chart = SymbolInfo::of_market(DataSource::Alpaca, "AAPL", Default::default());
+        assert_eq!(stock, chart);
         // A bare ticker is Binance's, as its candles are.
         let coin = provider.symbol_info("BTCUSDT");
         assert_eq!(coin, provider.symbol_info("BINANCE:BTCUSDT"));

@@ -38,8 +38,7 @@ pub fn selected_as(
     response
 }
 
-/// The accessibility tree a test reads, built from every frame's update (egui sends a node again
-/// only when it changed).
+/// The accessibility tree a test reads: that of the latest frame that sent one.
 #[cfg(test)]
 #[derive(Default)]
 pub(crate) struct AccessNodes {
@@ -59,7 +58,8 @@ impl AccessNodes {
     pub(crate) fn absorb(&mut self, mut output: eframe::egui::FullOutput) {
         output.textures_delta.clear();
         if let Some(update) = output.platform_output.accesskit_update {
-            self.nodes.extend(update.nodes);
+            // An update is egui's whole tree: what is not in it is gone from the screen.
+            self.nodes = update.nodes.into_iter().collect();
         }
     }
 

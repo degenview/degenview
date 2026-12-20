@@ -20,7 +20,7 @@ static STOCK_COMPANIES: std::sync::LazyLock<std::sync::Mutex<HashMap<String, Str
 /// Keeps the company of every stock among `hits`.
 pub fn remember_stock_companies(hits: &[SearchResult]) {
     let mut held = degenview_market_core::lock::lock(&STOCK_COMPANIES);
-    for hit in hits.iter().filter(|hit| hit.source.trades_us_session()) {
+    for hit in hits.iter().filter(|hit| hit.source.lists_stocks()) {
         if let Some(company) = hit.company() {
             held.insert(hit.ticker().to_uppercase(), company.to_owned());
         }
@@ -81,6 +81,8 @@ impl Directory {
             | DataSource::Mexc
             | DataSource::Bitvavo
             | DataSource::Bitstamp
+            | DataSource::Bitpanda
+            | DataSource::Robinhood
             | DataSource::Hyperliquid => AssetNames {
                 base: own.base.or_else(|| {
                     let multiple = result.source.multiple_of(&result.full_symbol);
@@ -102,22 +104,24 @@ impl Directory {
             },
             // A pool's tokens name themselves; a ticker would name a different token.
             DataSource::DexScreener => own,
-            DataSource::Alpaca | DataSource::Yahoo => AssetNames {
-                base: result
-                    .company()
-                    .map(company_name)
-                    .or_else(|| well_known::company(result.ticker()).map(str::to_owned))
-                    .or_else(|| {
-                        let index = result.source.index(&result.full_symbol)?;
-                        Some(index.name.to_owned())
-                    })
-                    .or_else(|| {
-                        let contract = result.source.contract(&result.full_symbol)?;
-                        Some(contract.name.to_owned())
-                    })
-                    .or_else(|| Some(result.source.option(&result.full_symbol)?.name())),
-                quote: None,
-            },
+            DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci | DataSource::Moex => {
+                AssetNames {
+                    base: result
+                        .company()
+                        .map(company_name)
+                        .or_else(|| well_known::company(result.ticker()).map(str::to_owned))
+                        .or_else(|| {
+                            let index = result.source.index(&result.full_symbol)?;
+                            Some(index.name.to_owned())
+                        })
+                        .or_else(|| {
+                            let contract = result.source.contract(&result.full_symbol)?;
+                            Some(contract.name.to_owned())
+                        })
+                        .or_else(|| Some(result.source.option(&result.full_symbol)?.name())),
+                    quote: None,
+                }
+            }
             // The forex sources' own names describe the whole instrument ("Germany 30", "Gold").
             DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote if own.base.is_some() => {
                 own
@@ -127,6 +131,14 @@ impl Directory {
                 quote: quote
                     .and_then(|quote| currency_name(&quote))
                     .map(str::to_owned),
+            },
+            DataSource::Deriv => AssetNames {
+                base: result
+                    .source
+                    .synthetic(&result.full_symbol)
+                    .map(|index| index.name.to_owned())
+                    .or_else(|| result.company().and_then(sanitize)),
+                quote: None,
             },
             // The list's own name describes the whole index: there is no pair to name.
             DataSource::CryptoCap => AssetNames {
@@ -195,6 +207,8 @@ mod tests {
             coins: Arc::new(CoinIndex::of(&[
                 ("bitcoin", "btc", "Bitcoin"),
                 ("mantle", "mnt", "Mantle"),
+                ("terra-luna", "lunc", "Terra Luna Classic"),
+                ("terra-luna-2", "luna", "Terra"),
             ])),
             listed: Arc::new(Listed::from([("PEPE".to_owned(), "Pepe".to_owned())])),
         }
@@ -241,6 +255,18 @@ mod tests {
         assert_eq!(
             names(SearchResult::new(Binance, "BTCUSDT", "BTCUSDT")),
             (some("Bitcoin"), some("Tether"))
+        );
+    }
+
+    #[test]
+    fn krakens_luna_is_luna_classic_and_not_the_new_terra() {
+        assert_eq!(
+            names(pair(DataSource::Kraken, "LUNA/USD", "LUNA", "USD")).0,
+            some("Terra Luna Classic")
+        );
+        assert_eq!(
+            names(pair(DataSource::Binance, "LUNAUSDT", "LUNA", "USDT")).0,
+            some("Terra")
         );
     }
 

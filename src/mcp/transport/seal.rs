@@ -14,7 +14,7 @@ use crate::mcp::transport::auth::verifiers_match;
 use crate::model::encoding::hex;
 use crate::model::mcp::{
     BindMode, Cidr, McpClient, McpSettings, PermissionSet, default_global_permissions,
-    default_remote_ceiling,
+    default_in_app_permissions, default_remote_ceiling,
 };
 use crate::service::keychain::mcp_seal::KEY_BYTES;
 use hmac::{Hmac, Mac};
@@ -50,12 +50,27 @@ struct Sealed<'a> {
     #[serde(skip_serializing_if = "is_default_ceiling")]
     remote_ceiling: &'a PermissionSet,
     require_confirmation: bool,
+    /// What the assistant built into the app may do. Absent while it is the default, so a seal
+    /// made before the assistant existed still verifies.
+    #[serde(skip_serializing_if = "is_default_in_app")]
+    in_app: &'a PermissionSet,
+    /// Absent while off, for the same reason.
+    #[serde(skip_serializing_if = "is_false")]
+    in_app_always_allow: bool,
     global: &'a PermissionSet,
     clients: Vec<SealedClient<'a>>,
 }
 
 fn is_default_ceiling(ceiling: &&PermissionSet) -> bool {
     **ceiling == default_remote_ceiling()
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+fn is_default_in_app(permissions: &&PermissionSet) -> bool {
+    **permissions == default_in_app_permissions()
 }
 
 /// Lowercase hex HMAC-SHA-256 of the trust state, in the order it is stored.
@@ -71,6 +86,8 @@ pub fn seal(
         bind: settings.bind,
         remote_ceiling: &settings.remote_ceiling,
         require_confirmation: settings.require_confirmation,
+        in_app: &settings.in_app,
+        in_app_always_allow: settings.in_app_always_allow,
         global,
         clients: clients
             .iter()
@@ -173,6 +190,8 @@ mod tests {
                 bind,
                 remote_ceiling: &default_remote_ceiling(),
                 require_confirmation: true,
+                in_app: &default_in_app_permissions(),
+                in_app_always_allow: false,
                 global: &default_global_permissions(),
                 clients: Vec::new(),
             })
@@ -180,6 +199,7 @@ mod tests {
         };
         assert!(!sealed(BindMode::Loopback).contains("bind"));
         assert!(!sealed(BindMode::Loopback).contains("ceiling"));
+        assert!(!sealed(BindMode::Loopback).contains("in_app"));
         // Nor does a client that has no remote access.
         let plain = serde_json::to_string(&SealedClient {
             id: "a",
@@ -254,6 +274,22 @@ mod tests {
         assert!(changed(
             &McpSettings {
                 remote_ceiling: PermissionSet::everything(),
+                ..settings.clone()
+            },
+            &global,
+            &clients
+        ));
+        assert!(changed(
+            &McpSettings {
+                in_app: PermissionSet::everything(),
+                ..settings.clone()
+            },
+            &global,
+            &clients
+        ));
+        assert!(changed(
+            &McpSettings {
+                in_app_always_allow: true,
                 ..settings.clone()
             },
             &global,

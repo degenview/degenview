@@ -10,14 +10,14 @@ use super::marks::GutterEvent;
 use super::{Notice, PanelAction, StartMode};
 use crate::i18n::tr;
 use crate::model::pine::script::{CompileStatus, ScriptType};
-use crate::pine::compiler;
-use crate::pine::debug::{DebugCommand, SourceMap};
-use crate::pine::syntax::token::Limits;
 use crate::pine_studio::PineStudio;
 use crate::pine_studio::commands::Cmd;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::shortcut;
 use crate::ui::theme;
+use degenview_pine::compiler;
+use degenview_pine::debug::{DebugCommand, SourceMap};
+use degenview_pine::syntax::token::Limits;
 
 impl PineStudio {
     /// Once a frame, before anything is drawn: breakpoints follow the text, and the session's

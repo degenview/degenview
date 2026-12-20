@@ -22,6 +22,7 @@ pub mod snapshot;
 pub mod watchlist;
 
 use crate::clock::now_ms;
+use crate::i18n::{tr, tr_n};
 use crate::mcp::bridge::{self, BridgeClient, BridgeInbox, McpError, Request};
 use crate::mcp::state::{McpShared, McpStatus};
 use crate::mcp::transport::auth::{generate_token, verifier_hex};
@@ -201,6 +202,9 @@ impl McpHost {
                             .set_require_confirmation(settings.require_confirmation);
                         self.shared
                             .set_remote_ceiling(settings.remote_ceiling.clone());
+                        self.shared.set_in_app(settings.in_app.clone());
+                        self.shared
+                            .set_in_app_always_allow(settings.in_app_always_allow);
                         self.settings = settings;
                         self.shared.replace(clients, global);
                         self.load_error = None;
@@ -209,7 +213,10 @@ impl McpHost {
                 }
             }
             Err(error) => self.fail_closed(
-                format!("Saved MCP settings could not be read, so the server stays off ({error})"),
+                tr!(
+                    "Saved MCP settings could not be read, so the server stays off ({error})",
+                    error = error
+                ),
                 false,
             ),
         }
@@ -218,6 +225,10 @@ impl McpHost {
     /// Fail closed: no credentials are loaded, so nothing can authenticate.
     fn fail_closed(&mut self, message: String, can_reset: bool) {
         self.shared.replace(Vec::new(), PermissionSet::none());
+        // The assistant built into the app is held to the same seal: settings that were not
+        // written by this app grant it nothing either.
+        self.shared.set_in_app(PermissionSet::none());
+        self.shared.set_in_app_always_allow(false);
         self.settings.enabled = false;
         self.load_error = Some(message);
         self.can_reset = can_reset;
@@ -284,8 +295,9 @@ impl McpHost {
                 .map(|store| store.save_mcp_state(settings, global, clients, Some(&sealed)))
                 .unwrap_or_else(|_| Err(rusqlite::Error::InvalidQuery));
             if let Err(error) = saved {
-                return Err(format!(
-                    "The MCP credentials could not be sealed, so the server stays off ({error})"
+                return Err(tr!(
+                    "The MCP credentials could not be sealed, so the server stays off ({error})",
+                    error = error
                 ));
             }
         }
@@ -346,13 +358,19 @@ impl McpHost {
         self.reload();
         if self.load_error.is_none() && self.notice.is_none() {
             self.notice = Some(
-                "MCP access was reset: every credential is revoked and the server is off".into(),
+                tr!("MCP access was reset: every credential is revoked and the server is off")
+                    .into(),
             );
         }
     }
 
     pub fn shared(&self) -> Arc<McpShared> {
         self.shared.clone()
+    }
+
+    /// The way the app's own assistant reaches the tools (`mcp::inapp`).
+    pub fn bridge(&self) -> BridgeClient {
+        self.bridge.clone()
     }
 
     pub fn status(&self) -> McpStatus {
@@ -481,7 +499,7 @@ impl McpHost {
             .unwrap_or_else(|_| Err(rusqlite::Error::InvalidQuery));
         match cleared {
             Ok(()) => self.refresh_activity(),
-            Err(_) => self.notice = Some("Could not clear the activity log".into()),
+            Err(_) => self.notice = Some(tr!("Could not clear the activity log").into()),
         }
     }
 
@@ -492,7 +510,7 @@ impl McpHost {
             return;
         }
         if self.load_error.is_some() {
-            self.notice = Some("MCP settings are unreadable; nothing can be changed".into());
+            self.notice = Some(tr!("MCP settings are unreadable; nothing can be changed").into());
             return;
         }
         match action {
@@ -565,6 +583,20 @@ impl McpHost {
                 };
                 self.save_settings(settings);
             }
+            McpAction::SetInAppAlwaysAllow(always) => {
+                let settings = McpSettings {
+                    in_app_always_allow: always,
+                    ..self.settings.clone()
+                };
+                self.save_settings(settings);
+            }
+            McpAction::SetInAppPermissions(permissions) => {
+                let settings = McpSettings {
+                    in_app: permissions,
+                    ..self.settings.clone()
+                };
+                self.save_settings(settings);
+            }
         }
     }
 
@@ -576,11 +608,14 @@ impl McpHost {
                     .set_require_confirmation(settings.require_confirmation);
                 self.shared
                     .set_remote_ceiling(settings.remote_ceiling.clone());
+                self.shared.set_in_app(settings.in_app.clone());
+                self.shared
+                    .set_in_app_always_allow(settings.in_app_always_allow);
                 self.settings = settings;
                 true
             }
             Err(_) => {
-                self.notice = Some("Could not save the MCP settings".into());
+                self.notice = Some(tr!("Could not save the MCP settings").into());
                 false
             }
         }
@@ -637,7 +672,7 @@ impl McpHost {
 
     fn set_port(&mut self, port: u16) {
         if !is_valid_port(port) {
-            self.notice = Some("Choose a port between 1024 and 65535".into());
+            self.notice = Some(tr!("Choose a port between 1024 and 65535").into());
             return;
         }
         if port == self.settings.port {
@@ -700,7 +735,7 @@ impl McpHost {
         let dir = self
             .tls_dir
             .as_deref()
-            .ok_or("There is no folder to keep the TLS certificate in")?;
+            .ok_or_else(|| tr!("There is no folder to keep the TLS certificate in"))?;
         tls::load_or_create(dir, address).map(Some)
     }
 
@@ -724,7 +759,7 @@ impl McpHost {
                 true
             }
             Err(_) => {
-                self.notice = Some("Could not save the MCP clients".into());
+                self.notice = Some(tr!("Could not save the MCP clients").into());
                 false
             }
         }
@@ -732,11 +767,15 @@ impl McpHost {
 
     fn create_client(&mut self, name: &str) {
         let Some(name) = clean_client_name(name) else {
-            self.notice = Some("Give the client a short name".into());
+            self.notice = Some(tr!("Give the client a short name").into());
             return;
         };
         if self.shared.clients().len() >= MAX_CLIENTS {
-            self.notice = Some(format!("At most {MAX_CLIENTS} clients are supported"));
+            self.notice = Some(tr_n!(
+                MAX_CLIENTS,
+                "At most {count} client is supported",
+                "At most {count} clients are supported"
+            ));
             return;
         }
         let token = match generate_token() {
@@ -788,7 +827,7 @@ impl McpHost {
         let saved = self.persist(&self.settings, &global, &self.shared.clients());
         match saved {
             Ok(()) => self.shared.replace(self.shared.clients(), global),
-            Err(_) => self.notice = Some("Could not save the MCP permissions".into()),
+            Err(_) => self.notice = Some(tr!("Could not save the MCP permissions").into()),
         }
     }
 }

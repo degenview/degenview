@@ -102,6 +102,7 @@ fn key_name(key: Key) -> &'static str {
     match key {
         Key::ArrowUp => "↑",
         Key::ArrowDown => "↓",
+        Key::ArrowRight => "→",
         Key::Slash => "/",
         Key::Space => "Space",
         Key::Escape => "Esc",
@@ -248,6 +249,12 @@ pub const NEW_TAB: Shortcut = Shortcut::new(
 pub const OPEN_SETTINGS: Shortcut = Shortcut::new(
     &[Chord::new(Key::Comma).primary()],
     &[Chord::new(Key::Comma).primary()],
+);
+
+/// Show or hide Doji, the assistant. macOS gets ⌘J from View ▸ Doji; this is for every other platform.
+pub const TOGGLE_DOJI: Shortcut = Shortcut::new(
+    &[Chord::new(Key::J).primary()],
+    &[Chord::new(Key::J).primary()],
 );
 
 /// Create a script in the Pine Studio. macOS gets ⌘N from File ▸ New Script; this is for every
@@ -524,6 +531,12 @@ pub fn snapshot(action: crate::model::chart::snapshot::SnapshotAction) -> Option
 pub const RESET_VIEW: Shortcut =
     Shortcut::new(&[Chord::new(Key::R).alt()], &[Chord::new(Key::R).alt()]);
 
+/// Scrolls the focused chart to its most recent bar, keeping the zoom. TradingView's Alt+Shift+→.
+pub const SCROLL_TO_LATEST: Shortcut = Shortcut::new(
+    &[Chord::new(Key::ArrowRight).alt().shift()],
+    &[Chord::new(Key::ArrowRight).alt().shift()],
+);
+
 /// Switches the focused chart's price scale to Percent, or back to Regular when it already is.
 /// TradingView's Alt+P.
 pub const SCALE_PERCENT: Shortcut =
@@ -570,9 +583,10 @@ pub const REDO: Shortcut = Shortcut::new(
 mod tests {
     use super::*;
 
-    const ALL: [(&str, Shortcut); 57] = [
+    const ALL: [(&str, Shortcut); 59] = [
         ("object tree", OBJECT_TREE),
         ("reset view", RESET_VIEW),
+        ("scroll to latest", SCROLL_TO_LATEST),
         ("debug continue", DEBUG_CONTINUE),
         ("debug pause", DEBUG_PAUSE),
         ("debug step over", DEBUG_STEP_OVER),
@@ -586,6 +600,7 @@ mod tests {
         ("save", SAVE),
         ("new tab", NEW_TAB),
         ("settings", OPEN_SETTINGS),
+        ("doji", TOGGLE_DOJI),
         ("new script", NEW_SCRIPT),
         ("close tab", CLOSE_TAB),
         ("next tab", NEXT_TAB),
@@ -679,6 +694,8 @@ mod tests {
         assert_eq!(FIND_PREVIOUS.label_for(false), "Shift+F3");
         assert_eq!(DUPLICATE_LINE_DOWN.label_for(true), "⌥⇧↓");
         assert_eq!(DUPLICATE_LINE_DOWN.label_for(false), "Shift+Alt+↓");
+        assert_eq!(SCROLL_TO_LATEST.label_for(true), "⌥⇧→");
+        assert_eq!(SCROLL_TO_LATEST.label_for(false), "Shift+Alt+→");
         assert_eq!(COMPLETE.label_for(true), "⌃Space");
         assert_eq!(COMPLETE.label_for(false), "Ctrl+Space");
         assert_eq!(NEXT_TAB.label_for(true), "⌃Tab");

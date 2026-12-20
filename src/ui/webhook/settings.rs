@@ -106,6 +106,10 @@ impl WebhookTestState {
                 WebhookDeliveryError::MissingEndpoint => tr!("Webhook not found").to_owned(),
                 WebhookDeliveryError::DisabledEndpoint => tr!("Webhook is off").to_owned(),
                 WebhookDeliveryError::Timeout => seconds(*duration_secs),
+                // A test is sent at once and outlives no process: nothing to add to "Failed".
+                WebhookDeliveryError::QueueFull | WebhookDeliveryError::Interrupted => {
+                    return None;
+                }
             }),
         }
     }
@@ -305,7 +309,7 @@ pub fn body(
         |ui| {
             card(ui, |ui| {
                 ui.add(
-                    egui::TextEdit::multiline(&mut state.test_payload)
+                    crate::ui::kit::TextEdit::multiline(&mut state.test_payload)
                         .frame(egui::Frame::NONE)
                         .font(egui::FontId::monospace(kit::size::BODY - 0.5))
                         .text_color(theme::text_primary())

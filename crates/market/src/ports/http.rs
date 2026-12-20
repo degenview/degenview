@@ -49,11 +49,24 @@ pub enum Pace {
     /// CoinMarketCap's website data (the crypto market-cap indices): no published limit, so a
     /// second a request.
     CryptoCap,
+    /// Deriv: 220 questions a minute for the address.
+    Deriv,
+    /// Deriv's smaller allowance for candles that reach more than 60 days back: 10 a minute.
+    DerivHistory,
     /// Alpaca's budget of requests a minute: they go at once while there is room. `waits` is
     /// whether this one may be held back until there is (where its thread can be held; the
     /// adapter's say); one that does not is only counted.
     Alpaca {
         waits: bool,
+    },
+    /// Binance's budget of request weight a minute, one per host: `futures` is fapi (USDⓈ-M
+    /// perpetuals), else the spot API. `weight` is what Binance charges for this request. Where its
+    /// thread may be held, a request waits while the budget is spent; elsewhere it is counted and
+    /// goes. None is sent while the host has refused this address (HTTP 418 or 429) and asked to
+    /// wait.
+    Binance {
+        futures: bool,
+        weight: u16,
     },
 }
 
@@ -61,7 +74,7 @@ impl Pace {
     /// Whether the host takes one request at a time with a gap between, so that it is asked less
     /// often and from one worker. A budget a minute is neither.
     pub fn spaces_requests(self) -> bool {
-        !matches!(self, Self::Alpaca { .. })
+        !matches!(self, Self::Alpaca { .. } | Self::Binance { .. })
     }
 }
 
@@ -178,6 +191,13 @@ pub trait Http: Send + Sync {
     /// As [`Http::get_raw`]: only no answer is an `Err`, and `request.retry` and
     /// `request.statuses` do not apply. `request.headers` are sent beside the content type.
     fn post_json(&self, request: &Request<'_>, body: &str) -> Result<Answer, Error>;
+
+    /// Called on the thread that asks; what it returns is run on each thread a venue then asks
+    /// from in its place (the pages of a history, side by side), to give it what the asking thread
+    /// was allowed: waiting for a host's budget.
+    fn inherit(&self) -> Box<dyn Fn() + Send + Sync> {
+        Box::new(|| {})
+    }
 }
 
 impl dyn Http + '_ {

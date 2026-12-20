@@ -16,6 +16,7 @@
 //! itself: the address it is kept for must be one the certificate names. TLS 1.3 only; the provider is
 //! `ring`, chosen explicitly so no process-wide default has to be installed.
 
+use crate::i18n::{tr, tr_n};
 use rcgen::{
     CertificateParams, DistinguishedName, DnType, ExtendedKeyUsagePurpose, IsCa, KeyPair,
     KeyUsagePurpose, date_time_ymd,
@@ -68,9 +69,10 @@ impl std::fmt::Debug for TlsIdentity {
 impl TlsIdentity {
     /// A new self-signed certificate valid for `address`, which is its only name.
     pub fn generate(address: IpAddr) -> Result<Self, String> {
-        let key = KeyPair::generate().map_err(|error| format!("Could not make a key: {error}"))?;
+        let key = KeyPair::generate()
+            .map_err(|error| tr!("Could not make a key: {error}", error = error))?;
         let mut params = CertificateParams::new(vec![address.to_string()])
-            .map_err(|error| format!("Could not make a certificate: {error}"))?;
+            .map_err(|error| tr!("Could not make a certificate: {error}", error = error))?;
         let mut name = DistinguishedName::new();
         name.push(DnType::CommonName, "DegenView MCP");
         params.distinguished_name = name;
@@ -84,7 +86,7 @@ impl TlsIdentity {
         params.not_after = date_time_ymd(2075, 1, 1);
         let cert = params
             .self_signed(&key)
-            .map_err(|error| format!("Could not sign the certificate: {error}"))?;
+            .map_err(|error| tr!("Could not sign the certificate: {error}", error = error))?;
         let identity = Self {
             address,
             cert_pem: cert.pem(),
@@ -124,14 +126,19 @@ impl TlsIdentity {
     pub fn server_config(&self) -> Result<Arc<ServerConfig>, String> {
         let cert = CertificateDer::from(self.cert_der.clone());
         let key = PrivateKeyDer::from_pem_slice(self.key_pem.as_bytes())
-            .map_err(|error| format!("The TLS key is unreadable: {error}"))?;
+            .map_err(|error| tr!("The TLS key is unreadable: {error}", error = error))?;
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let mut config = ServerConfig::builder_with_provider(provider)
             .with_protocol_versions(&[&rustls::version::TLS13])
-            .map_err(|error| format!("Could not configure TLS: {error}"))?
+            .map_err(|error| tr!("Could not configure TLS: {error}", error = error))?
             .with_no_client_auth()
             .with_single_cert(vec![cert], key)
-            .map_err(|error| format!("The TLS certificate does not fit its key: {error}"))?;
+            .map_err(|error| {
+                tr!(
+                    "The TLS certificate does not fit its key: {error}",
+                    error = error
+                )
+            })?;
         config.alpn_protocols = vec![b"http/1.1".to_vec()];
         Ok(Arc::new(config))
     }
@@ -148,13 +155,15 @@ impl TlsIdentity {
         let address: IpAddr = first
             .strip_prefix(ADDRESS_PREFIX)
             .and_then(|rest| rest.trim().parse().ok())
-            .ok_or("The TLS file has no address line")?;
+            .ok_or_else(|| tr!("The TLS file has no address line"))?;
         let cert = CertificateDer::from_pem_slice(text.as_bytes())
-            .map_err(|error| format!("The TLS certificate is unreadable: {error}"))?;
+            .map_err(|error| tr!("The TLS certificate is unreadable: {error}", error = error))?;
         let identity = Self {
             address,
-            cert_pem: pem_block(text, "CERTIFICATE").ok_or("The TLS file has no certificate")?,
-            key_pem: pem_block(text, "PRIVATE KEY").ok_or("The TLS file has no key")?,
+            cert_pem: pem_block(text, "CERTIFICATE")
+                .ok_or_else(|| tr!("The TLS file has no certificate"))?,
+            key_pem: pem_block(text, "PRIVATE KEY")
+                .ok_or_else(|| tr!("The TLS file has no key"))?,
             cert_der: cert.to_vec(),
         };
         // Reject a certificate and key that were pulled apart before they are ever served, and a
@@ -170,9 +179,14 @@ impl TlsIdentity {
 fn names_address(cert_der: &[u8], address: IpAddr) -> Result<(), String> {
     let der = CertificateDer::from(cert_der);
     let cert = webpki::EndEntityCert::try_from(&der)
-        .map_err(|error| format!("The TLS certificate is not usable: {error}"))?;
+        .map_err(|error| tr!("The TLS certificate is not usable: {error}", error = error))?;
     cert.verify_is_valid_for_subject_name(&ServerName::IpAddress(address.into()))
-        .map_err(|_| format!("The TLS certificate does not name {address}"))
+        .map_err(|_| {
+            tr!(
+                "The TLS certificate does not name {address}",
+                address = address
+            )
+        })
 }
 
 /// The PEM block labelled `label`, including its BEGIN and END lines and a final newline.
@@ -219,8 +233,13 @@ fn load_or_create_with(
     wait: std::time::Duration,
     at_rest: &dyn AtRest,
 ) -> Result<TlsIdentity, String> {
-    std::fs::create_dir_all(dir)
-        .map_err(|error| format!("Could not create {}: {error}", dir.display()))?;
+    std::fs::create_dir_all(dir).map_err(|error| {
+        tr!(
+            "Could not create {path}: {error}",
+            path = dir.display(),
+            error = error
+        )
+    })?;
     let _held = lock_dir(dir, wait)?;
     load_or_create_locked(dir, address, at_rest)
 }
@@ -236,9 +255,13 @@ fn lock_dir(dir: &Path, wait: std::time::Duration) -> Result<std::fs::File, Stri
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    let file = options
-        .open(&path)
-        .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
+    let file = options.open(&path).map_err(|error| {
+        tr!(
+            "Could not open {path}: {error}",
+            path = path.display(),
+            error = error
+        )
+    })?;
     let started = std::time::Instant::now();
     loop {
         match file.try_lock() {
@@ -247,14 +270,19 @@ fn lock_dir(dir: &Path, wait: std::time::Duration) -> Result<std::fs::File, Stri
                 std::thread::sleep(std::time::Duration::from_millis(20));
             }
             Err(std::fs::TryLockError::WouldBlock) => {
-                return Err(format!(
-                    "Another DegenView has held {} for {} seconds; try again in a moment",
-                    path.display(),
-                    wait.as_secs().max(1)
+                return Err(tr_n!(
+                    wait.as_secs().max(1),
+                    "Another DegenView has held {path} for {count} second; try again in a moment",
+                    "Another DegenView has held {path} for {count} seconds; try again in a moment",
+                    path = path.display()
                 ));
             }
             Err(std::fs::TryLockError::Error(error)) => {
-                return Err(format!("Could not lock {}: {error}", path.display()));
+                return Err(tr!(
+                    "Could not lock {path}: {error}",
+                    path = path.display(),
+                    error = error
+                ));
             }
         }
     }
@@ -271,15 +299,21 @@ fn load_or_create_locked(
         Ok(bytes) => {
             let text = at_rest
                 .unwrap(&bytes)
-                .map_err(|error| format!("{error} ({})", path.display()))?;
+                .map_err(|error| tr!("{error} ({path})", error = error, path = path.display()))?;
             let saved = TlsIdentity::from_file_text(&text)
-                .map_err(|error| format!("{error} ({})", path.display()))?;
+                .map_err(|error| tr!("{error} ({path})", error = error, path = path.display()))?;
             if saved.address == address {
                 return Ok(saved);
             }
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(format!("Could not read {}: {error}", path.display())),
+        Err(error) => {
+            return Err(tr!(
+                "Could not read {path}: {error}",
+                path = path.display(),
+                error = error
+            ));
+        }
     }
     let fresh = TlsIdentity::generate(address)?;
     save(&path, &fresh, at_rest)?;
@@ -298,20 +332,27 @@ fn ensure_private(path: &Path) -> Result<(), String> {
         let meta = match std::fs::symlink_metadata(path) {
             Ok(meta) => meta,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-            Err(error) => return Err(format!("Could not read {}: {error}", path.display())),
+            Err(error) => {
+                return Err(tr!(
+                    "Could not read {path}: {error}",
+                    path = path.display(),
+                    error = error
+                ));
+            }
         };
         if !meta.file_type().is_file() {
-            return Err(format!(
-                "{} is not a regular file, so it was not used",
-                path.display()
+            return Err(tr!(
+                "{path} is not a regular file, so it was not used",
+                path = path.display()
             ));
         }
         if meta.permissions().mode() & 0o077 != 0 {
             std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).map_err(
                 |error| {
-                    format!(
-                        "{} can be read by others and could not be made private: {error}",
-                        path.display()
+                    tr!(
+                        "{path} can be read by others and could not be made private: {error}",
+                        path = path.display(),
+                        error = error
                     )
                 },
             )?;
@@ -330,14 +371,27 @@ fn save(path: &Path, identity: &TlsIdentity, at_rest: &dyn AtRest) -> Result<(),
     use std::io::Write;
     // Wrapped before any file is touched, so a protector that fails leaves nothing behind.
     let bytes = at_rest.wrap(&identity.to_file_text())?;
-    let dir = path.parent().ok_or("The TLS file has no directory")?;
-    std::fs::create_dir_all(dir)
-        .map_err(|error| format!("Could not create {}: {error}", dir.display()))?;
+    let dir = path
+        .parent()
+        .ok_or_else(|| tr!("The TLS file has no directory"))?;
+    std::fs::create_dir_all(dir).map_err(|error| {
+        tr!(
+            "Could not create {path}: {error}",
+            path = dir.display(),
+            error = error
+        )
+    })?;
     let temp = path.with_extension("pem.tmp");
     match std::fs::remove_file(&temp) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(format!("Could not clear {}: {error}", temp.display())),
+        Err(error) => {
+            return Err(tr!(
+                "Could not clear {path}: {error}",
+                path = temp.display(),
+                error = error
+            ));
+        }
     }
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
@@ -360,7 +414,11 @@ fn save(path: &Path, identity: &TlsIdentity, at_rest: &dyn AtRest) -> Result<(),
     };
     write().map_err(|error| {
         let _ = std::fs::remove_file(&temp);
-        format!("Could not save {}: {error}", path.display())
+        tr!(
+            "Could not save {path}: {error}",
+            path = path.display(),
+            error = error
+        )
     })
 }
 
@@ -379,6 +437,28 @@ mod tests {
         ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn a_bad_tls_file_is_reported_in_the_language_in_use() {
+        use crate::i18n::{Locale, with_locale};
+        let english = TlsIdentity::from_file_text("garbage").unwrap_err();
+        assert_eq!(english, "The TLS file has no address line");
+        let pseudo = with_locale(Locale::PSEUDO, || {
+            TlsIdentity::from_file_text("garbage").unwrap_err()
+        });
+        assert_ne!(pseudo, english, "worded outside tr!");
+        // A certificate for another address is refused with a message that names both.
+        let identity = TlsIdentity::generate(address()).unwrap();
+        let other: IpAddr = "10.0.0.9".parse().unwrap();
+        let text = identity.to_file_text();
+        let moved = text.replacen(&address().to_string(), &other.to_string(), 1);
+        let english = TlsIdentity::from_file_text(&moved).unwrap_err();
+        let pseudo = with_locale(Locale::PSEUDO, || {
+            TlsIdentity::from_file_text(&moved).unwrap_err()
+        });
+        assert_ne!(pseudo, english, "worded outside tr!");
+        assert!(english.contains("10.0.0.9"), "{english}");
     }
 
     #[test]

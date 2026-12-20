@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "The text of an arrow mark keeps the color you gave it when you open the drawing's settings or apply a template.",
+      "de": "Der Text einer Pfeilmarke behält die Farbe, die du ihm gegeben hast, wenn du die Einstellungen der Zeichnung öffnest oder eine Vorlage anwendest.",
+      "es": "El texto de una marca de flecha conserva el color que le diste al abrir los ajustes del dibujo o aplicar una plantilla.",
+      "hi": "ड्रॉइंग की सेटिंग खोलने या टेम्पलेट लागू करने पर तीर निशान के टेक्स्ट का वही रंग बना रहता है जो आपने चुना था।",
+      "pl": "Tekst strzałki w górę lub w dół zachowuje nadany mu kolor po otwarciu ustawień rysunku lub zastosowaniu szablonu.",
+      "ru": "Текст метки-стрелки сохраняет выбранный вами цвет, когда вы открываете настройки рисунка или применяете шаблон.",
+      "zh": "打开绘图设置或应用模板时，箭头标记的文字会保留你设置的颜色。",
+      "zh-Hant": "開啟繪圖設定或套用範本時，箭頭標記的文字會保留你設定的顏色。"
+    }
+  }
+]

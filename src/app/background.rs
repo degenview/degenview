@@ -75,9 +75,6 @@ impl DegenViewApp {
         }
     }
 
-    /// Runs active Pine alert subscriptions over every open chart's candles and dispatches any that
-    /// fire (webhooks + macOS notification via `dispatch_pine`). Each subscription keeps a
-    /// persistent execution controller, so alerts follow the real tick/close lifecycle.
     /// Applies what iCloud Sync fetched and reloads the stores this app holds in memory.
     pub(super) fn tick_sync(&mut self, ctx: &egui::Context) {
         // Script files change outside the database: tell sync when the library or the text being

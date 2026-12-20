@@ -220,7 +220,7 @@ Compare against TradingView in both themes, at 1× and 2× scale.
 | Check | Where |
 |---|---|
 | Default levels, colours, fills and labels of each tool | all fifteen |
-| Label placement left, centre, right and above, on, under the line | retracement, channel |
+| Label placement left, centre, right and above, on, under the line (Left and Right sit **outside** the line's start or end, `segment_label`: measured on TradingView 2026-12-15 on retracement and channel, 8 px clear, never moved back into the plot, so an end off the plot leaves its label off it; a retracement side that runs on to the plot's edge keeps its label at the edge, a channel's labels stay at the anchors' ends however far the lines run. A label set on its line has the line cut behind its laid-out box: `PivotLabel::on_lines` names the `Styled` lines, set by `set_on_row` / `set_on_column` only when the label sits on the line (centred, or at an edge the line runs on to), for levels, channel levels, time lines and the curve of circles, arcs and the wedge; outside an end, above, below or beside it leaves the line whole; the labels of fans, Gann rays and readouts sit beside or past their lines and cut nothing) | retracement, channel |
 | Log chart with and without the log switch | retracement, extension |
 | Circles round under Shift; ring smoothness at huge zoom | circles, speed arcs |
 | The 1×1 through its anchor after a vertical zoom and a price-scale change | Gann fan, box, square |

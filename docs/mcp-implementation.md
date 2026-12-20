@@ -83,13 +83,13 @@ src/host/pine/mod.rs
 src/host/pine/subscription.rs
 src/model/pine/instance.rs
 src/model/alert/pine.rs
-src/pine/compiler/mod.rs
-src/pine/syntax/lexer.rs
-src/pine/syntax/parser.rs
-src/pine/check/type_checker.rs
-src/pine/compiler/program.rs
-src/pine/outputs/mod.rs
-src/pine/strategy/broker.rs
+crates/pine/src/compiler/mod.rs
+crates/pine/src/syntax/lexer.rs
+crates/pine/src/syntax/parser.rs
+crates/pine/src/check/type_checker.rs
+crates/pine/src/compiler/program.rs
+crates/pine/src/outputs/mod.rs
+crates/pine/src/strategy/broker.rs
 src/pine_studio/
 src/ui/pine/report.rs
 src/ui/pine/settings_popover.rs
@@ -459,6 +459,7 @@ alerts.delete
 pine.scripts.list
 pine.scripts.read
 pine.scripts.write
+pine.scripts.create
 pine.diagnostics.read
 pine.inputs.read
 pine.styles.read
@@ -1029,7 +1030,9 @@ Return useful information:
 }
 ```
 
-Use actual alert-domain enums and values.
+Use actual alert-domain enums and values. `condition` is `crosses_above`, `crosses_below`,
+`crosses` (either direction), `rises_by`, `falls_by` or `unsupported`. Create and edit take
+`crosses_above`, `crosses_below` or `crosses`; a percentage alert keeps its condition.
 
 Preserve precise numeric representations where required.
 
@@ -2400,6 +2403,25 @@ disk behind the running app is overwritten instead of being sealed in.
 **Not verified:** the Keychain read/write on a real signed macOS build, the Linux Secret Service
 and Flatpak keyring, Windows Credential Manager outside CI, and the Settings banner in a real window. Tests use an in-memory keychain and
 check the logic and layout headlessly.
+
+### The assistant built into the app
+
+The app's own assistant (Doji) reaches the tools without a socket or a token: `mcp::inapp::Session`
+serves `InAppServer` (the same `DegenViewMcp`) over a `tokio::io::duplex` pipe on its own thread and
+calls it with an rmcp client. The server end puts the session's `ClientIdentity`
+(`in-app:doji:<n>`) on each request; HTTP requests can never carry it. Everything after that is the
+ordinary path: permission mapping, `run_tool`, the bridge to the app thread, the gate, the activity log.
+
+Differences from an external client, all in `McpShared`/`confirm`:
+
+- Its permissions are one sealed set, `McpSettings::in_app` (not an `mcp_client` row: no token, not in
+  the client list, not touched by Revoke or Reset). The global "Maximum permissions" cap does not apply.
+  `Ask` mode intersects the set with the read-only permissions on the server side.
+- Every `Gate::Ask` command asks the user, whatever "Ask before high-impact requests" says;
+  `Session::call` waits for the answer and repeats the identical call (at most three questions).
+- A fixed generation: stopping or moving the user's MCP server does not touch its calls or questions.
+
+**Not verified:** the Keychain write of `in_app` on a real signed build (same path as other trust changes).
 
 ### Finding a script by name
 

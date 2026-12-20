@@ -12,6 +12,17 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 "
 "|| n%100>=20) ? 1 : 2);\n"
 
+#: src/host/mcp/confirmation.rs
+msgid "Also deletes {count} section."
+msgid_plural "Also deletes {count} sections."
+msgstr[0] "Usuwa też {count} sekcję."
+msgstr[1] "Usuwa też {count} sekcje."
+msgstr[2] "Usuwa też {count} sekcji."
+
+#: src/ui/settings/ai.rs
+msgid "Doji needs Claude Code to answer straight through a personal Claude Pro or Max plan. Team and Enterprise accounts, cloud providers, gateways and API keys are not used. Sign in with `claude auth login`, remove any such setup, then check again."
+msgstr "Doji wymaga, aby Claude Code odpowiadał bezpośrednio w ramach osobistego planu Claude Pro lub Max. Konta Team i Enterprise, dostawcy chmurowi, bramy i klucze API nie są używane. Zaloguj się poleceniem `claude auth login`, usuń taką konfigurację i sprawdź ponownie."
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "\"fontFamily\" nie jest prawidłową nazwą czcionki."
@@ -428,6 +439,20 @@ msgstr ""
 "środkowoeuropejskim."
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
+"York time."
+msgstr "Dzień to data UTC: giełda kolumbijska handluje od 09:30 do 16:00 czasu nowojorskiego."
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
+"Riyadh."
+msgstr ""
+"Dzień to data UTC: giełda saudyjska handluje od 10:00 do 15:00 czasu "
+"w Rijadzie."
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "Dzień to data UTC: ten rynek działa 24 godziny na dobę."
 
@@ -515,6 +540,10 @@ msgstr ""
 #: src/ui/settings/data_sources/words.rs
 msgid "A key in a message is only for streams."
 msgstr "Klucz w komunikacie może być użyty tylko dla strumieni."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
+msgstr "Heartbeat wymaga wiadomości bez klucza i liczby całkowitej sekund od 1 do 3600."
 
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
@@ -1000,20 +1029,16 @@ msgid "Add a database…"
 msgstr "Dodaj bazę danych…"
 
 #: src/ui/settings/data_sources/mod.rs
-msgid ""
-"Add a file, a web API, a stream, a database or data your own programs send, "
-"and chart it like any market."
-msgstr ""
-"Dodaj plik, API sieci Web, strumień, bazę danych lub dane wysyłane przez "
-"własne programy i wyświetlaj je jak dowolny rynek."
-
-#: src/ui/settings/data_sources/mod.rs
 msgid "Add a file…"
 msgstr "Dodaj plik…"
 
 #: src/ui/webhook/editor.rs
 msgid "Add a header"
 msgstr "Dodaj nagłówek"
+
+#: src/model/mcp/mod.rs
+msgid "Add a new saved script to your library."
+msgstr "Dodawanie nowego zapisanego skryptu do biblioteki."
 
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs
 #: src/ui/portfolio/transaction_editor.rs
@@ -1131,10 +1156,6 @@ msgstr "Dodaj obraz"
 msgid "Add in Settings"
 msgstr "Dodaj w Ustawieniach"
 
-#: src/model/alert/pine.rs
-msgid "Add its script to the chart to re-arm it"
-msgstr "Dodaj jego skrypt do wykresu, aby go ponownie uzbroić"
-
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/tests.rs
 msgid "Add level"
 msgstr "Dodaj poziom"
@@ -1193,10 +1214,6 @@ msgstr "Dodaj tajną wartość, którą {token} reprezentuje."
 #: src/service/provider_message.rs
 msgid "Add this provider's API key in Settings to see its quotes"
 msgstr "Dodaj klucz API tego dostawcy w Ustawieniach, aby zobaczyć jego ceny."
-
-#: src/pine_studio/commands.rs
-msgid "Add this script to the focused chart before creating an alert."
-msgstr "Dodaj ten skrypt do skupionego wykresu przed tworzeniem powiadomienia."
 
 #: src/pine_studio/library/script_actions.rs
 msgid "Add to Chart"
@@ -1411,10 +1428,6 @@ msgstr "Airdrop"
 msgid "Alert"
 msgstr "Alerty"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Alert Webhooks"
-msgstr "Webhooki powiadomień"
-
 #: src/ui/alert/editor.rs
 msgid "Alert me when the price"
 msgstr "Powiadom mnie, gdy cena"
@@ -1443,10 +1456,6 @@ msgstr "Alarmy nie są dostępne dla tego wykresu."
 #: src/ui/alert/center.rs
 msgid "Alerts are only checked while DegenView is open."
 msgstr "Powiadomienia są sprawdzane tylko wtedy, gdy DegenView jest otwarte."
-
-#: src/ui/alert/pine_editor.rs
-msgid "Alerts in this script"
-msgstr "Powiadomienia w tym skrypcie"
 
 #: src/ui/alert/center.rs
 msgid "Alerts keep being checked when DegenView is closed."
@@ -1686,6 +1695,10 @@ msgid "Allow “{client}” to remove an indicator from a chart?"
 msgstr "Pozwolić „{client}” na usunięcie wskaźnika z wykresu?"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to remove from a watchlist?"
+msgstr "Pozwolić „{client}” na usuwanie z listy obserwowanych?"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to resume a price alert?"
 msgstr "Pozwolić „{client}” wznowić alert cenowy?"
 
@@ -1696,6 +1709,10 @@ msgstr "Pozwolić „{client}” nadpisać skrypt nad jego zapisaną wersją?"
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to write a script draft?"
 msgstr "Pozwolić „{client}” zapisać szkic skryptu?"
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to create a script?"
+msgstr "Pozwolić „{client}” na utworzenie skryptu?"
 
 #: src/ui/settings/brokers.rs
 msgid "Allowed"
@@ -1713,10 +1730,6 @@ msgstr "Alpaca nie wykazuje żadnej dywidendy dla tego papieru wartościowego."
 #: src/ui/settings/api_keys.rs
 msgid "Alpaca only shows the secret once."
 msgstr "Alpaca pokazuje sekret tylko raz."
-
-#: src/model/alert/pine.rs
-msgid "Already armed"
-msgstr "Już uzbrojony"
 
 #: src/model/watchlist/mod.rs
 msgid "Already in Watchlist"
@@ -1966,10 +1979,6 @@ msgstr[2] ""
 "Zastosowano automatycznie · {count} zmian (+{added} −{removed}). Cofnięcie "
 "przywraca stary skrypt."
 
-#: src/ui/alert/pine_editor.rs
-msgid "Applied on {chart} · {timeframe}"
-msgstr "Zastosowano na {chart} · {timeframe}"
-
 #: src/model/chart/template/mod.rs
 msgid "Applied the appearance to {count} chart."
 msgid_plural "Applied the appearance to {count} charts."
@@ -2048,11 +2057,6 @@ msgstr "Zastosuj"
 #: src/model/mcp/operation.rs
 msgid "Apply a script to a chart"
 msgstr "Zastosuj skrypt do wykresu"
-
-#: src/ui/alert/script_list.rs
-msgid "Apply a script with alert() calls, then create an alert from it."
-msgstr ""
-"Zastosuj skrypt z wywołaniami alert(), a następnie utwórz z niego alert."
 
 #: src/pine_studio/drawer/intro.rs
 msgid "Apply a strategy to the preview chart."
@@ -2223,8 +2227,8 @@ msgid "Ask again"
 msgstr "Zadaj pytanie ponownie"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Ask an AI assistant to change this script"
-msgstr "Poproś asystenta AI o zmianę tego skryptu"
+msgid "Ask Doji to change this script"
+msgstr "Poproś Doji o zmianę tego skryptu"
 
 #: src/ui/settings/brokers.rs
 msgid "Ask before cancelling a single order"
@@ -2288,10 +2292,6 @@ msgstr "Aktywa przechowywane w tym koncie pojawią się tutaj."
 msgid "Assets you hold appear here."
 msgstr "Aktywa, które posiadasz, pojawią się tutaj."
 
-#: src/pine_studio/ai/panel.rs src/pine_studio/menu_bar/view.rs
-msgid "Assistant"
-msgstr "Asystent"
-
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "At a loss"
 msgstr "W deficycie"
@@ -2343,13 +2343,8 @@ msgid "Auto-matched"
 msgstr "Automatycznie dopasowany"
 
 #: src/pine_studio/ai/panel.rs
-msgid ""
-"Auto: a change that compiles is applied when the assistant finishes, as one "
-"undo step. Click to review each change yourself."
-msgstr ""
-"Automatycznie: zmiana, która się skompiluje, jest stosowana po zakończeniu "
-"pracy asystenta jako jeden krok cofnięcia. Kliknij, aby przejrzeć każdą "
-"zmianę samodzielnie."
+msgid "Auto: a change that compiles is applied when Doji finishes, as one undo step. Click to review each change yourself."
+msgstr "Automatycznie: zmiana, która się skompiluje, jest stosowana po zakończeniu pracy Doji jako jeden krok cofnięcia. Kliknij, aby przejrzeć każdą zmianę samodzielnie."
 
 #: src/ui/settings/graphics.rs
 msgid "Automatic"
@@ -3162,10 +3157,6 @@ msgstr ""
 msgid "Can place orders"
 msgstr "Można składać zlecenia"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Can't arm"
-msgstr "Nie można uzbroić"
-
 #: src/model/portfolio/editor.rs src/ui/paper/account_sheet.rs
 msgid "Can't be negative."
 msgstr "Nie może być ujemne"
@@ -3173,6 +3164,10 @@ msgstr "Nie może być ujemne"
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Can't trade this market here"
 msgstr "Nie można handlować tym rynkiem tutaj"
+
+#: src/model/portfolio/mod.rs
+msgid "Vietnamese Dong"
+msgstr "Dong wietnamski"
 
 #: src/model/portfolio/mod.rs
 msgid "Canadian Dollar"
@@ -3629,10 +3624,6 @@ msgstr "Wyświetl wszystkie opcje razem na wykresie"
 #: src/ui/workspace/toolbar.rs
 msgid "Chart grid"
 msgstr "Siatka wykresu"
-
-#: src/ui/alert/script_list.rs
-msgid "Chart not open"
-msgstr "Wykres nie jest otwarty"
 
 #: src/model/drawings/tool.rs
 msgid "Chart patterns"
@@ -4342,6 +4333,10 @@ msgstr "Zwiń panel"
 msgid "Collapse section"
 msgstr "Zwiń sekcję"
 
+#: src/model/session_stats/mod.rs
+msgid "Colombian exchange days"
+msgstr "Dni sesyjne giełdy kolumbijskiej"
+
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
 msgstr "Kolor"
@@ -4676,13 +4671,6 @@ msgstr "Łączenie..."
 #: src/ui/settings/api_keys.rs
 msgid "Connection successful."
 msgstr "Połączenie zakończone powodzeniem."
-
-#: src/ui/settings/ai.rs
-msgid "Connection successful. {count} model available."
-msgid_plural "Connection successful. {count} models available."
-msgstr[0] "Połączenie zakończone powodzeniem. Dostępna {count} model."
-msgstr[1] "Połączenie zakończone powodzeniem. Dostępne {count} modele."
-msgstr[2] "Połączenie zakończone powodzeniem. Dostępnych {count} modeli."
 
 #: src/ui/settings/network/mod.rs
 msgid "Connects directly, whatever the system or the environment says."
@@ -5455,6 +5443,10 @@ msgid "Crossed below"
 msgstr "Przecięte poniżej"
 
 #: src/ui/alert/center.rs
+msgid "Crosses a level"
+msgstr "Przecina poziom"
+
+#: src/ui/alert/center.rs
 msgid "Crosses above"
 msgstr "Przekracza od dołu"
 
@@ -5465,6 +5457,10 @@ msgstr "Przekracza od góry"
 #: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Crosshair"
 msgstr "Przekreślenie"
+
+#: src/model/alert/draft/mod.rs
+msgid "Crossing"
+msgstr "Przecięcie"
 
 #: src/model/drawings/tool.rs
 msgid "Crossline"
@@ -6183,6 +6179,10 @@ msgstr "Wpłaty"
 msgid "Depreciation & amortization"
 msgstr "Amortyzacja"
 
+#: src/model/watchlist/text.rs
+msgid "Deriv indices are written by their code, like R_75 or BOOM1000"
+msgstr "Indeksy Deriv zapisuje się ich kodem, na przykład R_75 lub BOOM1000"
+
 #: src/ui/fundamentals/financials/grid.rs
 msgid "Derived from year-to-date figures"
 msgstr "Wyliczone na podstawie danych narastających od początku roku"
@@ -6194,14 +6194,6 @@ msgstr "Malejąco"
 #: src/pine_studio/ai/panel.rs
 msgid "Describe a change"
 msgstr "Opisz zmianę"
-
-#: src/ui/settings/window.rs
-msgid ""
-"Describe a change and an AI model edits your Pine script, using your own API "
-"key."
-msgstr ""
-"Opisz zmianę, a model AI edytuje Twój skrypt Pine Script, używając Twojego "
-"własnego klucza API."
 
 #: src/pine_studio/ai/panel.rs
 msgid "Describe a change to {script}."
@@ -6845,20 +6837,12 @@ msgstr ""
 "więc jego udział jest przybliżoną oceną."
 
 #: src/platform.rs
-msgid ""
-"Each script's conversation with the assistant is kept on this Mac so it is "
-"there after a restart. It is never synced."
-msgstr ""
-"Każda rozmowa skryptu z asystentem jest przechowywana na tym Macu, więc "
-"pozostaje tam po restarcie. Nigdy nie jest synchronizowana."
+msgid "Each script's conversation with Doji is kept on this Mac so it is there after a restart. It is never synced."
+msgstr "Każda rozmowa skryptu z Doji jest przechowywana na tym Macu, więc pozostaje tam po restarcie. Nigdy nie jest synchronizowana."
 
 #: src/platform.rs
-msgid ""
-"Each script's conversation with the assistant is kept on this computer so it "
-"is there after a restart. It is never synced."
-msgstr ""
-"Każda rozmowa skryptu z asystentem jest przechowywana na tym komputerze, "
-"więc pozostaje tam po restarcie. Nigdy nie jest synchronizowana."
+msgid "Each script's conversation with Doji is kept on this computer so it is there after a restart. It is never synced."
+msgstr "Każda rozmowa skryptu z Doji jest przechowywana na tym komputerze, więc pozostaje tam po restarcie. Nigdy nie jest synchronizowana."
 
 #: src/pine_studio/drawer/trades.rs
 msgid "Each trade is listed here once the strategy closes it."
@@ -7259,10 +7243,6 @@ msgstr "Wprowadź adres tego komputera, aby nasłuchiwać na nim."
 msgid "Enter the address uploads are sent to."
 msgstr "Wprowadź adres, na który wysyłane są zrzuty."
 
-#: src/ui/settings/ai.rs
-msgid "Enter the model name your server expects."
-msgstr "Wprowadź nazwę modelu, której oczekuje Twój serwer."
-
 #: src/ui/settings/network/mod.rs
 msgid "Enter the proxy's host name or address."
 msgstr "Wprowadź nazwę hosta lub adres proxiego."
@@ -7513,6 +7493,10 @@ msgstr "Giełda"
 #: src/model/session_stats/mod.rs
 msgid "Exchange days"
 msgstr "Dni sesyjne"
+
+#: src/model/session_stats/mod.rs
+msgid "Saudi exchange days"
+msgstr "Dni sesyjne giełdy saudyjskiej"
 
 #: src/service/portfolio/quotes.rs
 msgid "Exchange rate from {from} to {to} is unavailable."
@@ -8103,26 +8087,11 @@ msgid "Fires on each crossing, re-arming in between."
 msgstr ""
 "Wystrzeliwuje się przy każdym przecięciu, rozbrajając się pomiędzy nimi."
 
-#: src/ui/alert/pine_editor.rs
-msgid "Fires on live bars of {chart} · {timeframe}"
-msgstr "Wystrzeliwuje się na żywych świecach {chart} · {timeframe}"
-
 #: src/ui/alert/editor.rs
 msgid "Fires once, then waits until you turn it back on."
 msgstr ""
 "Wystrzeliwuje się raz, a następnie czeka na ponowne włączenie przez "
 "użytkownika."
-
-#: src/ui/alert/pine_editor.rs
-msgid ""
-"Fires only while this chart shows this symbol and timeframe and its live "
-"feed is running. Taking the indicator off the chart stops the alert until "
-"you add its script again and re-arm it."
-msgstr ""
-"Wyzwalany tylko wtedy, gdy ten wykres wyświetla ten symbol i interwał oraz "
-"jego żywy strumień danych jest włączony. Usuwając wskaźnik z wykresu, alert "
-"zostaje zatrzymany, dopóki nie dodasz ponownie jego skryptu i nie aktywujesz "
-"go."
 
 #: src/ui/settings/data_sources/detail.rs
 msgid "First"
@@ -8896,8 +8865,8 @@ msgid "Hide settings"
 msgstr "Ukryj ustawienia"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Hide the assistant"
-msgstr "Ukryj asystenta"
+msgid "Hide Doji"
+msgstr "Ukryj Doji"
 
 #: src/pine_studio/debug/panel/toolbar.rs
 msgid "Hide the debugger"
@@ -9603,10 +9572,6 @@ msgstr "Wskaźnik"
 msgid "Indicator inputs"
 msgstr "Ustawienia wskaźnika"
 
-#: src/model/alert/pine.rs
-msgid "Indicator removed"
-msgstr "Wskaźnik usunięty"
-
 #: src/model/chart/context/mod.rs src/ui/chart/settings/status_line.rs
 msgid "Indicator titles"
 msgstr "Tytuły wskaźników"
@@ -9737,6 +9702,18 @@ msgstr "Zapasy"
 msgid "Invert scale"
 msgstr "Odwróć skalę"
 
+msgid "Auto (fits data to screen)"
+msgstr "Auto (dopasuj dane do ekranu)"
+
+msgid "Scale price chart only"
+msgstr "Skaluj tylko wykres ceny"
+
+msgid "The price range fits the candles and compared markets; indicators far from the price are drawn off the scale."
+msgstr "Zakres cen dopasowuje się do świec i porównywanych rynków; wskaźniki daleko od ceny są rysowane poza skalą."
+
+msgid "The price range fits the candles, compared markets and every indicator on the price scale."
+msgstr "Zakres cen dopasowuje się do świec, porównywanych rynków i wszystkich wskaźników na skali cen."
+
 #: src/pine_studio/drawer/intro.rs
 msgid "It appears here as a control, grouped as you set."
 msgstr ""
@@ -9816,14 +9793,6 @@ msgstr "Jej przezroczystość określa, jak intensywne jest wypełnienie."
 #: src/ui/chart/card/overlay_card.rs src/ui/chart/settings/overlay.rs
 msgid "Its own scale"
 msgstr "Własna skala"
-
-#: src/model/alert/pine.rs
-msgid ""
-"Its script is on the chart more than once. Remove the extra copies to re-arm "
-"it."
-msgstr ""
-"Jego skrypt jest na wykresie więcej niż raz. Usuń dodatkowe kopie, aby "
-"ponownie go uzbroić."
 
 #: src/ui/settings/data_sources/mod.rs
 msgid ""
@@ -10091,6 +10060,10 @@ msgstr "Słowa kluczowe"
 #: src/model/watchlist/text.rs
 msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
 msgstr "Rynki KuCoin są zapisywane jako BASE-QUOTE, np. BTC-USDT"
+
+#: src/model/watchlist/text.rs
+msgid "Robinhood markets are written BASE-QUOTE, like BTC-USD"
+msgstr "Rynki Robinhood są zapisywane jako BASE-QUOTE, np. BTC-USD"
 
 #: src/ui/trade/venue_pill.rs
 msgid "LIVE"
@@ -10487,7 +10460,7 @@ msgstr "Linia - Najniższa"
 
 #: src/model/pattern/bars.rs
 msgid "Line - Open"
-msgstr "Linia - Otwórz"
+msgstr "Linia - Otwarcie"
 
 #: src/model/chart/kind.rs src/ui/pine/report.rs
 msgid "Line Break"
@@ -10740,10 +10713,6 @@ msgstr ""
 msgid "Live trading"
 msgstr "Handel na żywo"
 
-#: src/ui/settings/network/dns.rs
-msgid "Live trading requests still use your system's DNS."
-msgstr "Zapytania o handel na żywo nadal korzystają z DNS Twojego systemu."
-
 #: src/ui/broker/chart_trading.rs
 msgid "Live {side} at {broker}"
 msgstr "Handel na żywo na {side} u {broker}"
@@ -10981,10 +10950,6 @@ msgstr ""
 msgid "Looking for installed fonts…"
 msgstr "Szukanie zainstalowanych czcionek..."
 
-#: src/ui/alert/pine_editor.rs
-msgid "Looking for its alert calls."
-msgstr "Szukanie wywołań alertów"
-
 #: src/ui/broker/panel.rs
 msgid "Looking the order up at the broker…"
 msgstr "Pobieranie informacji o zleceniu u brokera…"
@@ -11165,13 +11130,6 @@ msgstr "Ramy"
 #: src/ui/paper/tables.rs
 msgid "Mark"
 msgstr "Znak"
-
-#: src/ui/chart/settings/events.rs
-msgid ""
-"Mark corporate events along the bottom of the chart. Prices are not changed."
-msgstr ""
-"Zaznacz wydarzenia korporacyjne wzdłuż dolnej krawędzi wykresu. Ceny nie są "
-"zmieniane."
 
 #: src/ui/drawing/properties/style.rs
 msgid "Marker"
@@ -11391,10 +11349,6 @@ msgstr ""
 msgid "Message"
 msgstr "Wiadomość"
 
-#: src/model/alert/pine.rs
-msgid "Message set by the script"
-msgstr "Wiadomość ustawiona przez skrypt"
-
 #: src/ui/pine/logs_view/mod.rs
 msgid ""
 "Messages the script writes in realtime are not kept while logging is off."
@@ -11483,10 +11437,6 @@ msgstr "Tryb"
 #: src/pine_studio/ai/panel.rs src/ui/settings/ai.rs
 msgid "Model"
 msgstr "Model"
-
-#: src/ui/settings/ai.rs
-msgid "Model names change often. Suggested: {suggestion}."
-msgstr "Nazwy modeli często się zmieniają. Sugerowane: {suggestion}."
 
 #: src/model/paper/format.rs
 msgid "Modified"
@@ -12155,10 +12105,6 @@ msgstr "Brak dostępu"
 msgid "No account"
 msgstr "Brak konta"
 
-#: src/model/alert/pine.rs
-msgid "No alerts in this script"
-msgstr "Brak powiadomień w tym skrypcie"
-
 #: src/ui/broker/panel.rs
 msgid "No balances"
 msgstr "Brak sald"
@@ -12242,10 +12188,6 @@ msgstr ""
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
 msgstr "Brak serii danych"
-
-#: src/ui/settings/data_sources/mod.rs
-msgid "No data sources yet"
-msgstr "Brak źródeł danych"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "No day in these bars can answer this question."
@@ -12460,10 +12402,6 @@ msgstr "Brak podglądu. Wybierz Podgląd na pasku narzędzi karty, aby go pobra�
 #: src/ui/fundamentals/labels.rs src/ui/portfolio/statistics/win_rate.rs
 msgid "No price"
 msgstr "Brak ceny"
-
-#: src/ui/alert/center.rs
-msgid "No price alerts yet"
-msgstr "Brak powiadomień o cenie"
 
 #: src/model/chart/context/mod.rs
 msgid "No price at this point"
@@ -12818,6 +12756,10 @@ msgstr "Nie z tymi godzinami"
 msgid "Not yet reported"
 msgstr "Jeszcze nie zgłoszono"
 
+#: src/ui/settings/ai.rs
+msgid "Not your subscription"
+msgstr "To nie Twoja subskrypcja"
+
 #: src/model/drawings/tool.rs
 msgid "Note"
 msgstr "Notatka"
@@ -12955,10 +12897,6 @@ msgstr "Nic jeszcze tego rozmiaru"
 msgid "Nothing to Import Yet"
 msgstr "Nic do zaimportowania jeszcze"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Nothing to arm yet."
-msgstr "Nic jeszcze do uzbrojenia."
-
 #: src/pine_studio/preview/chart.rs
 msgid "Nothing to chart"
 msgstr "Nic do wyświetlenia na wykresie"
@@ -13034,6 +12972,10 @@ msgstr "Powiadomienia są wyłączone"
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price climbs by a percentage from now."
 msgstr "Powiadom mnie, gdy cena wzrośnie o określony procent od teraz."
+
+#: src/model/alert/draft/mod.rs
+msgid "Notify me when the price crosses a level in either direction."
+msgstr "Powiadom mnie, gdy cena przetnie poziom w dowolnym kierunku."
 
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price crosses above a level."
@@ -13433,11 +13375,11 @@ msgstr "Otwórz układ"
 
 #: src/pine_studio/drawer/figures.rs src/ui/pine/report.rs
 msgid "Open P&L"
-msgstr "Otwórz P&L"
+msgstr "Otwarty P&L"
 
 #: src/ui/drawing/layer/forecast_shapes.rs
 msgid "Open P&L: {amount}"
-msgstr "Otwórz P&L: {amount}"
+msgstr "Otwarty P&L: {amount}"
 
 #: src/model/chart/context/mod.rs src/ui/alert/script_list.rs
 #: src/ui/chart/indicator_host.rs src/ui/chart/settings/scripts/mod.rs
@@ -13466,13 +13408,6 @@ msgstr "Otwórz stronę API Tiingo"
 msgid "Open a Script"
 msgstr "Otwórz skrypt"
 
-#: src/pine_studio/commands.rs
-msgid ""
-"Open a chart first: a script alert watches one chart's market and timeframe."
-msgstr ""
-"Otwórz wykres jako pierwszy: alert skryptu monitoruje rynek i interwał "
-"jednego wykresu."
-
 #: src/ui/chart/indicator_host.rs
 msgid "Open a chart to add indicators to it."
 msgstr "Otwórz wykres, aby dodać do niego wskaźniki."
@@ -13491,7 +13426,7 @@ msgstr "Otwórz skrypt"
 
 #: src/ui/chart/settings/style.rs
 msgid "Open and close ticks"
-msgstr "Otwórz i zamknij tyki"
+msgstr "Tyki otwarcia i zamknięcia"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Open in Focused Chart"
@@ -13509,17 +13444,13 @@ msgstr "Otwórz w nowej karcie"
 msgid "Open interest"
 msgstr "Otwarte pozycje"
 
-#: src/model/alert/pine.rs
-msgid "Open its chart on the same market to re-arm it"
-msgstr "Otwórz wykres tego samego rynku, aby ponownie aktywować powiadomienie"
-
 #: src/ui/drawing/layer/menu.rs src/ui/drawing/properties/content.rs
 msgid "Open link"
 msgstr "Otwórz link"
 
 #: src/trading/broker/backend.rs src/ui/trade/order_sheet/open_orders.rs
 msgid "Open orders"
-msgstr "Otwórz zlecenia"
+msgstr "Otwarte zlecenia"
 
 #: src/ui/settings/api_keys.rs
 msgid "Open the API Keys section of the dashboard and generate a key."
@@ -13663,6 +13594,14 @@ msgid "Order partly filled"
 msgstr "Zlecenie częściowo wykonane"
 
 #: src/model/broker/ticket.rs
+msgid "Order not placed"
+msgstr "Zlecenie niezłożone"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr "{what}. Broker nie ma po nim śladu, więc nic nie zostało złożone."
+
+#: src/model/broker/ticket.rs
 msgid "Order placed"
 msgstr "Zlecenie złożone"
 
@@ -13747,14 +13686,6 @@ msgstr "Inne liczby"
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Other provider"
 msgstr "Inny dostawca"
-
-#: src/ui/alert/script_list.rs
-msgid "Other session on chart"
-msgstr "Inna sesja na wykresie"
-
-#: src/ui/alert/script_list.rs
-msgid "Other symbol on chart"
-msgstr "Inny symbol na wykresie"
 
 #: src/model/editor_theme/roles.rs
 msgid "Other uses of the name under the caret."
@@ -15115,6 +15046,10 @@ msgid "Rate limited"
 msgstr "Ograniczenie częstotliwości"
 
 #: src/service/provider_message.rs
+msgid "{provider} is limiting requests from this computer: wait {seconds} s before asking again"
+msgstr "{provider} ogranicza zapytania z tego komputera: odczekaj {seconds} s, zanim zapytasz ponownie"
+
+#: src/service/provider_message.rs
 msgid "Rate limited by the provider"
 msgstr "Limit szybkości przekroczony przez dostawcę"
 
@@ -15129,10 +15064,6 @@ msgstr "Wskaźniki"
 #: src/model/drawings/tool.rs
 msgid "Ray"
 msgstr "Promień"
-
-#: src/ui/alert/script_list.rs
-msgid "Re-arm"
-msgstr "Ponowne uzbrojenie"
 
 #: src/ui/alert/center.rs
 msgid "Re-arming"
@@ -15221,10 +15152,6 @@ msgstr "Odczytywanie obrazu…"
 msgid "Reading the script"
 msgstr "Odczytywanie skryptu"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Reading the script…"
-msgstr "Odczytywanie skryptu…"
-
 #: src/ui/settings/brokers.rs
 msgid "Reading your account…"
 msgstr "Odczytywanie konta…"
@@ -15308,6 +15235,18 @@ msgstr "Ponowne połączenie"
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Reconnect after seconds of silence"
 msgstr "Ponowne połączenie po sekundach ciszy"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Message to send now and then"
+msgstr "Wiadomość wysyłana co jakiś czas"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that closes a connection that says nothing, such as {example}. Empty sends none."
+msgstr "Dla serwera, który zamyka połączenie, gdy klient nic nie wysyła, na przykład {example}. Puste nie wysyła nic."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Seconds between those messages"
+msgstr "Sekundy między tymi wiadomościami"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Reconnecting"
@@ -15548,6 +15487,10 @@ msgstr "Usuń z ostatnich"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Remove from Watchlist"
+msgstr "Usuń z listy obserwowanych"
+
+#: src/model/mcp/operation.rs
+msgid "Remove from a watchlist"
 msgstr "Usuń z listy obserwowanych"
 
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_host.rs
@@ -15960,10 +15903,6 @@ msgstr "Resetuj kolory"
 #: src/model/chart/context/mod.rs
 msgid "Reset points…"
 msgstr "Resetuj punkty…"
-
-#: src/model/chart/context/mod.rs
-msgid "Reset price scale"
-msgstr "Resetuj skalę cen"
 
 #: src/ui/drawing/layer/menu.rs
 msgid "Reset shape"
@@ -16732,13 +16671,8 @@ msgid "Saving the key…"
 msgstr "Zapisywanie klucza..."
 
 #: src/pine_studio/ai/panel.rs
-msgid ""
-"Say what you want from {script}. The assistant looks at it and measures it, "
-"then gives you a plan to approve. Nothing is edited in Plan mode."
-msgstr ""
-"Powiedz, czego chcesz od {script}. Asystent przygląda się mu, mierzy go i "
-"przedstawia plan do zatwierdzenia. W trybie Plan nie dokonuje się żadnych "
-"edycji."
+msgid "Say what you want from {script}. Doji looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode."
+msgstr "Powiedz, czego chcesz od {script}. Doji przygląda się mu, mierzy go i przedstawia plan do zatwierdzenia. W trybie Plan nie dokonuje się żadnych edycji."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Say where it is as a JSON Pointer, such as /meta/next."
@@ -16778,14 +16712,6 @@ msgstr "Widły Schiffa"
 msgid "Script"
 msgstr "Skrypt"
 
-#: src/ui/alert/script_list.rs
-msgid "Script alerts are created from alert() calls in your scripts."
-msgstr "Alerty skryptu są tworzone z wywołań alert() w Twoich skryptach."
-
-#: src/ui/alert/script_list.rs
-msgid "Script changed — re-arm"
-msgstr "Skrypt został zmieniony - ponownie uzbrojony"
-
 #: src/model/alert/pine.rs src/ui/alert/script_list.rs
 msgid "Script deleted"
 msgstr "Skrypt został usunięty"
@@ -16797,10 +16723,6 @@ msgstr "Skrypt nie kompiluje się"
 #: src/pine_studio/sheets.rs
 msgid "Script name"
 msgstr "Nazwa skryptu"
-
-#: src/model/alert/pine.rs
-msgid "Script not loaded"
-msgstr "Skrypt nie został załadowany"
 
 #: src/ui/alert/script_list.rs
 msgid "Script stopped with an error"
@@ -16824,6 +16746,10 @@ msgstr "Przewiń do najnowszej wiadomości"
 #: src/ui/chart/buttons.rs
 msgid "Scroll to the left"
 msgstr "Przewiń w lewo"
+
+#: src/ui/chart/buttons.rs
+msgid "Scroll to the most recent bar"
+msgstr "Przewiń do najnowszego słupka"
 
 #: src/ui/chart/buttons.rs
 msgid "Scroll to the right"
@@ -17355,10 +17281,6 @@ msgstr "Skonfiguruj później"
 #: src/model/alert/draft/mod.rs
 msgid "Set a level to create the alert."
 msgstr "Ustaw poziom, aby utworzyć powiadomienie."
-
-#: src/model/alert/pine.rs
-msgid "Set by script"
-msgstr "Ustawione przez skrypt"
 
 #: src/workspace/pine/setup/mod.rs
 msgid "Set the “{name}” price for “{script}”"
@@ -18035,6 +17957,62 @@ msgstr "Podział"
 msgid "Splits"
 msgstr "Splity"
 
+#: src/ui/chart/settings/events.rs
+msgid "A flag at each important release of the economies behind the market's currencies."
+msgstr "Flaga przy każdej ważnej publikacji gospodarek stojących za walutami rynku."
+
+#: src/ui/calendar/release_popover.rs
+msgid "Actual"
+msgstr "Odczyt"
+
+#: src/ui/chart/settings/events.rs
+msgid "Economic events"
+msgstr "Zdarzenia gospodarcze"
+
+#: src/ui/chart/settings/events.rs
+msgid "Events breaks"
+msgstr "Linie zdarzeń"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Forecast"
+msgstr "Prognoza"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide events on chart"
+msgstr "Ukryj zdarzenia na wykresie"
+
+#: src/ui/calendar/release_popover.rs
+msgid "High importance"
+msgstr "Wysoka waga"
+
+#: src/ui/chart/settings/events.rs
+msgid "Mark events along the bottom of the chart. Prices are not changed."
+msgstr "Oznaczaj zdarzenia wzdłuż dolnej krawędzi wykresu. Ceny nie są zmieniane."
+
+#: src/ui/chart/settings/events.rs
+msgid "Only future events"
+msgstr "Tylko przyszłe zdarzenia"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Prior"
+msgstr "Poprzednio"
+
+#: src/ui/chart/card/events.rs
+msgid "Show dividends"
+msgstr "Pokaż dywidendy"
+
+#: src/ui/chart/card/events.rs
+msgid "Show earnings"
+msgstr "Pokaż wyniki finansowe"
+
+#: src/ui/chart/card/events.rs
+msgid "Show splits"
+msgstr "Pokaż splity"
+
+#: src/ui/chart/settings/events.rs
+msgid "The economic calendar could not be loaded."
+msgstr "Nie udało się wczytać kalendarza gospodarczego."
+
 #: src/ui/fundamentals/labels.rs
 msgid "Splits not loaded"
 msgstr "Dane o podziałach akcji nie zostały załadowane"
@@ -18548,10 +18526,6 @@ msgstr "Frank szwajcarski"
 msgid "Switch a script on to run it on this chart."
 msgstr "..."
 
-#: src/model/alert/pine.rs
-msgid "Switch its chart to the {session} session to re-arm it"
-msgstr "Przełącz jego wykres na sesję „{session}”, aby go ponownie uzbroić"
-
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr "Przełącz konto demonstracyjne"
@@ -18656,6 +18630,10 @@ msgstr "Ładowanie..."
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Syntax"
 msgstr "Składnia"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Synthetic indices"
+msgstr "Indeksy syntetyczne"
 
 #: src/ui/settings/network/mod.rs src/ui/theme/mod.rs
 msgid "System"
@@ -18786,8 +18764,8 @@ msgstr ""
 "odrzucone"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Tell the assistant what to change in the plan"
-msgstr "Powiedz asystentowi, co zmienić w planie"
+msgid "Tell Doji what to change in the plan"
+msgstr "Powiedz Doji, co zmienić w planie"
 
 #: src/ui/drawing/properties/templates.rs src/ui/drawing/properties/tests.rs
 msgid "Template"
@@ -19151,14 +19129,6 @@ msgstr ""
 msgid "The account orders go to"
 msgstr "Zamówienia konta są kierowane do"
 
-#: src/ui/alert/pine_editor.rs
-msgid ""
-"The alert's message is posted as is. Frequency and re-arming work exactly as "
-"they do for notifications."
-msgstr ""
-"Wiadomość alertu jest wysyłana bez zmian. Częstotliwość i ponowne uzbrojenie "
-"działają dokładnie tak samo jak w przypadku powiadomień."
-
 #: src/host/custom/mod.rs
 msgid "The answer holds no CSV, JSON or JSON Lines rows: {error}"
 msgstr ""
@@ -19184,8 +19154,8 @@ msgid "The arrow's angle as drawn on screen."
 msgstr "Kąt strzałki, jak narysowano na ekranie."
 
 #: src/pine_studio/ai/mod.rs
-msgid "The assistant stopped unexpectedly."
-msgstr "Asystent zatrzymał się niespodziewanie."
+msgid "Doji stopped unexpectedly."
+msgstr "Doji zatrzymał się niespodziewanie."
 
 #: src/model/pine/bundled/mod.rs
 msgid ""
@@ -19652,11 +19622,6 @@ msgid ""
 msgstr ""
 "Import został niespodziewanie przerwany. Część mogła już zostać dodana."
 
-#: src/model/alert/pine.rs
-msgid "The indicator's script hasn't loaded yet. Try again in a moment."
-msgstr ""
-"Skrypt wskaźnika jeszcze się nie załadował. Spróbuj ponownie za chwilę."
-
 #: src/ui/settings/data_sources/words.rs
 msgid "The interval must be a whole number of minutes."
 msgstr "Interwał musi być liczbą całkowitą minut."
@@ -20066,6 +20031,10 @@ msgstr ""
 msgid "The request stopped before it answered"
 msgstr "Zapytanie zostało zakończone przed otrzymaniem odpowiedzi"
 
+#: src/service/llm/report.rs
+msgid "The request was declined"
+msgstr "Żądanie zostało odrzucone"
+
 #: src/ui/chart/settings/canvas.rs
 msgid "The room around the price range."
 msgstr "Przestrzeń wokół zakresu cen."
@@ -20120,12 +20089,8 @@ msgid "The script already does this. Nothing to change."
 msgstr "Skrypt już to robi. Nic do zmiany."
 
 #: src/pine_studio/ai/host.rs
-msgid ""
-"The script changed while the assistant was writing. Ask again to base the "
-"change on the current text."
-msgstr ""
-"Skrypt zmienił się podczas pisania asystenta. Zapytaj ponownie, aby opierać "
-"zmianę na bieżącym tekście."
+msgid "The script changed while Doji was writing. Ask again to base the change on the current text."
+msgstr "Skrypt zmienił się podczas pisania Doji. Zapytaj ponownie, aby opierać zmianę na bieżącym tekście."
 
 #: src/pine_studio/profiler/mod.rs
 msgid "The script could not be profiled."
@@ -20366,8 +20331,8 @@ msgid "The underline under code the compiler warns about."
 msgstr "Podkreślenie pod kodem, przed którym kompilator ostrzega."
 
 #: src/host/mcp/confirmation.rs
-msgid "The user can undo it in the app."
-msgstr "Lista obserwowanych"
+msgid "You can undo it in the app."
+msgstr "Możesz to cofnąć w aplikacji."
 
 #: src/ui/chart/settings/style.rs
 msgid ""
@@ -20740,14 +20705,6 @@ msgid "This image is too large to draw. Try a different size or background."
 msgstr ""
 "Ten obraz jest zbyt duży, aby go narysować. Spróbuj innego rozmiaru lub tła."
 
-#: src/model/alert/pine.rs
-msgid "This indicator already has an active alert on this chart."
-msgstr "Ten wskaźnik już ma aktywne powiadomienie na tym wykresie."
-
-#: src/model/alert/pine.rs
-msgid "This indicator is no longer applied to the chart."
-msgstr "Ten wskaźnik nie jest już stosowany do tego wykresu."
-
 #: src/model/broker/chart.rs
 msgid "This is not a market the broker can trade."
 msgstr "To nie jest rynek, na którym broker może handlować."
@@ -20932,17 +20889,9 @@ msgstr "Ten skrypt nie ma żadnych wejść ani opcji stylizacji."
 msgid "This script has no inputs yet."
 msgstr "Ten skrypt nie ma jeszcze żadnych wejść."
 
-#: src/pine_studio/commands.rs
-msgid ""
-"This script is applied more than once. Remove the duplicate instance or arm "
-"it from the chart instance you want to watch."
-msgstr ""
-"Ten skrypt jest zastosowany więcej niż raz. Usuń duplikat lub wyłącz go z "
-"wykresu, który chcesz obserwować."
-
 #: src/pine_studio/ai/host.rs
-msgid "This script is too long to send to the assistant."
-msgstr "Ten skrypt jest zbyt długi, aby wysłać go do asystenta."
+msgid "This script is too long to send to Doji."
+msgstr "Ten skrypt jest zbyt długi, aby wysłać go do Doji."
 
 #: src/pine_studio/open_script.rs
 msgid ""
@@ -21005,10 +20954,8 @@ msgstr ""
 "DegenView nie może rozpoznawać nazw."
 
 #: src/pine_studio/ai/mod.rs
-msgid ""
-"This server does not accept tools, so the assistant answered without them."
-msgstr ""
-"Ten serwer nie akceptuje narzędzi, więc asystent odpowiedział bez nich."
+msgid "This server does not accept tools, so Doji answered without them."
+msgstr "Ten serwer nie akceptuje narzędzi, więc Doji odpowiedział bez nich."
 
 #: src/ui/settings/network/dns.rs
 msgid ""
@@ -21708,6 +21655,10 @@ msgid "Type the seconds of silence as a whole number."
 msgstr "Wpisz liczbę całkowitą sekund ciszy."
 
 #: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds between heartbeats as a whole number."
+msgstr "Wpisz liczbę całkowitą sekund między heartbeatami."
+
+#: src/ui/settings/data_sources/words.rs
 msgid "Type the server's name, such as db.example.com."
 msgstr "Wpisz nazwę serwera, np. db.example.com."
 
@@ -21843,10 +21794,6 @@ msgstr "Nierealizowany P&L"
 #: src/ui/alert/center.rs
 msgid "Unsupported"
 msgstr "Nieobsługiwany"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Untitled script"
-msgstr "Nieprzypisany skrypt Pine"
 
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Up"
@@ -22432,8 +22379,8 @@ msgid "Volume: {volume}"
 msgstr "Objętość: {volume}"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Wait for the assistant to finish."
-msgstr "Czekaj, aż asystent skończy."
+msgid "Wait for Doji to finish."
+msgstr "Czekaj, aż Doji skończy."
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Waiting for bars"
@@ -22679,10 +22626,6 @@ msgstr "Webhooki"
 msgid "Webhooks {delivered}/{total} delivered"
 msgstr "Webhooks {delivered}/{total} dostarczone"
 
-#: src/ui/alert/script_list.rs
-msgid "Webhooks…"
-msgstr "Webhooks…"
-
 #: src/model/drawings/style.rs src/model/labels.rs
 msgid "Weekly candles"
 msgstr "Świece tygodniowe"
@@ -22819,14 +22762,8 @@ msgid "When it happens"
 msgstr "Gdy to się dzieje"
 
 #: src/ui/settings/ai.rs
-msgid ""
-"When you ask the assistant for a change, the open script and your message "
-"are sent to {provider} with your key. DegenView has no server in between, "
-"and you pay {provider} for the usage."
-msgstr ""
-"Gdy prosisz asystenta o zmianę, otwarty skrypt i twoja wiadomość są wysyłane "
-"do {provider} z twoim kluczem. DegenView nie ma serwera pośredniczącego, a "
-"za użycie płacisz {provider}."
+msgid "When you ask Doji for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage."
+msgstr "Gdy prosisz Doji o zmianę, otwarty skrypt i twoja wiadomość są wysyłane do {provider} z twoim kluczem. DegenView nie ma serwera pośredniczącego, a za użycie płacisz {provider}."
 
 #: src/ui/settings/snapshots.rs
 msgid ""
@@ -23017,10 +22954,9 @@ msgstr "Owinięcie tekstu"
 msgid "Write a script draft"
 msgstr "Napisz szkic skryptu"
 
-#: src/ui/alert/script_list.rs
-msgid "Write and manage the scripts whose alert() calls appear here"
-msgstr ""
-"Napisz i zarządzaj skryptami, których wywołania alert() pojawiają się tutaj"
+#: src/model/mcp/operation.rs
+msgid "Create a script"
+msgstr "Utwórz skrypt"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."
@@ -23390,6 +23326,18 @@ msgstr "niedźwiedzi"
 #: src/model/watchlist/text.rs
 msgid "biquote markets are written like EURUSD, US500 or AAPL"
 msgstr "Rynki biquote są zapisywane jako EURUSD, US500 lub AAPL"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Vietnam indices"
+msgstr "Indeksy Wietnamu"
+
+#: src/model/watchlist/text.rs
+msgid "VCI markets are written like FPT or VNINDEX"
+msgstr "Rynki VCI pisze się jak FPT lub VNINDEX"
+
+#: src/model/watchlist/text.rs
+msgid "MOEX markets are written like SBER or GAZP"
+msgstr "Rynki MOEX pisze się jak SBER lub GAZP"
 
 #: src/ui/chart/settings/appearance.rs
 msgid "bullish"
@@ -23809,8 +23757,8 @@ msgid "the read stopped unexpectedly"
 msgstr "odczyt został niespodziewanie przerwany"
 
 #: src/pine_studio/ai/mod.rs
-msgid "the script changed while the assistant worked."
-msgstr "skrypt został zmieniony podczas pracy asystenta"
+msgid "the script changed while Doji worked."
+msgstr "skrypt został zmieniony podczas pracy Doji"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "the time is not in the chosen format"
@@ -23925,7 +23873,7 @@ msgstr "{allowed} z {total}"
 
 #: src/model/broker/ticket.rs src/ui/broker/panel.rs src/ui/trade/tables.rs
 msgid "{amount} (spend)"
-msgstr "{amount} (wydane)"
+msgstr "{amount} (do wydania)"
 
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"
@@ -24730,21 +24678,11 @@ msgstr[2] ""
 "{count} z nich są zsynchronizowane i pochodzą z innych wykresów również."
 
 #: src/host/mcp/confirmation.rs
-msgid ""
-"{count} of them is synced and goes from other charts too. The user can undo "
-"it in the app."
-msgid_plural ""
-"{count} of them are synced and go from other charts too. The user can undo "
-"it in the app."
-msgstr[0] ""
-"{count} z nich jest zsynchronizowany i pochodzi z innych wykresów również. "
-"Użytkownik może to cofnąć w aplikacji."
-msgstr[1] ""
-"{count} z nich są zsynchronizowane i pochodzą z innych wykresów również. "
-"Użytkownik może to cofnąć w aplikacji."
-msgstr[2] ""
-"{count} z nich są zsynchronizowane i pochodzą z innych wykresów również. "
-"Użytkownik może to cofnąć w aplikacji."
+msgid "{count} of them is synced and goes from other charts too. You can undo it in the app."
+msgid_plural "{count} of them are synced and go from other charts too. You can undo it in the app."
+msgstr[0] "{count} z nich jest zsynchronizowany i zniknie też z innych wykresów. Możesz to cofnąć w aplikacji."
+msgstr[1] "{count} z nich są zsynchronizowane i znikną też z innych wykresów. Możesz to cofnąć w aplikacji."
+msgstr[2] "{count} z nich jest zsynchronizowanych i zniknie też z innych wykresów. Możesz to cofnąć w aplikacji."
 
 #: src/ui/tradingview/choose/cards.rs
 msgid "{count} of {total} selected"
@@ -26063,6 +26001,10 @@ msgstr "{symbol} powiadomienie {price}"
 msgid "{symbol} alert: {condition} {target}, {status}"
 msgstr "{symbol} alert: {condition} {target}, {status}"
 
+#: src/host/mcp/confirmation.rs
+msgid "{symbol} crosses {price}"
+msgstr "{symbol} przecina {price}"
+
 #: src/host/mcp/confirmation.rs src/mcp/alert/mod.rs
 msgid "{symbol} crosses above {price}"
 msgstr "{symbol} przekracza powyżej {price}"
@@ -26126,6 +26068,10 @@ msgstr "Motyw „{theme}“"
 #: src/ui/portfolio/asset_detail.rs
 msgid "{ticker} Transactions"
 msgstr "{ticker} Transakcje"
+
+#: src/model/alert/draft/mod.rs
+msgid "{ticker} crosses {price}"
+msgstr "{ticker} przecina {price}"
 
 #: src/model/alert/draft/mod.rs
 msgid "{ticker} crosses above {price}"
@@ -26450,6 +26396,20 @@ msgid_plural "“{name}” with {count} markets"
 msgstr[0] "{name} z {count} rynkiem"
 msgstr[1] "{name} z {count} rynkami"
 msgstr[2] "{name} z {count} rynkami"
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} market"
+msgid_plural "“{name}”: {count} markets"
+msgstr[0] "{name}: {count} rynek"
+msgstr[1] "{name}: {count} rynki"
+msgstr[2] "{name}: {count} rynków"
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} section"
+msgid_plural "“{name}”: {count} sections"
+msgstr[0] "{name}: {count} sekcja"
+msgstr[1] "{name}: {count} sekcje"
+msgstr[2] "{name}: {count} sekcji"
 
 #: src/pine_studio/editor/navigation.rs
 msgid "↑↓  navigate      ↵  open      esc  close"
@@ -27548,6 +27508,41 @@ msgstr[0] "za {count} dzień"
 msgstr[1] "za {count} dni"
 msgstr[2] "za {count} dni"
 
+#: src/ui/alert/editor.rs
+msgid "Sound alert"
+msgstr "Alert dźwiękowy"
+
+#: src/ui/alert/editor.rs
+msgid "Play a sound when this alert triggers."
+msgstr "Odtwarzaj dźwięk przy uruchomieniu tego alertu."
+
+#: src/model/alert/mod.rs
+msgid "Chime"
+msgstr "Dzwonek"
+
+#: src/model/alert/mod.rs
+msgid "Bell"
+msgstr "Dzwon"
+
+#: src/model/alert/mod.rs
+msgid "Tick"
+msgstr "Tyk"
+
+#: src/model/alert/mod.rs
+msgid "{count} time"
+msgid_plural "{count} times"
+msgstr[0] "{count} raz"
+msgstr[1] "{count} razy"
+msgstr[2] "{count} razy"
+
+#: src/ui/alert/editor.rs
+msgid "{sound} · {repeat}"
+msgstr "{sound} · {repeat}"
+
+#: src/ui/alert/editor.rs
+msgid "Repeat"
+msgstr "Powtórzenia"
+
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Stock data, dividends and splits use this sign-in."
 msgstr "Dane giełdowe, dywidendy i splity korzystają z tego logowania."
@@ -27595,3 +27590,2005 @@ msgstr "Dane o amerykańskich akcjach pochodzą z Alpaca. Wystarczy darmowe kont
 #: src/ui/fundamentals/message.rs
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} nie zaakceptował zapisanego logowania."
+
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
+msgstr "Zaloguj się na kraken.com i otwórz ustawienia API swojego konta (Settings, potem API)."
+
+#: src/ui/settings/broker_words.rs
+msgid "Create an API key. Tick Query Funds, Query open orders & trades and Query closed orders & trades: DegenView reads balances, orders and fills with them."
+msgstr "Utwórz klucz API. Zaznacz Query Funds, Query open orders & trades i Query closed orders & trades: dzięki nim DegenView odczytuje salda, zlecenia i realizacje."
+
+#: src/ui/settings/broker_words.rs
+msgid "To place orders from DegenView also tick Create & modify orders and Cancel & close orders, and under WebSocket interface choose On. Without WebSocket interface DegenView cannot follow an order live, so it does not trade with the key."
+msgstr "Aby składać zlecenia z DegenView, zaznacz też Create & modify orders i Cancel & close orders, a w WebSocket interface wybierz On. Bez WebSocket interface DegenView nie może śledzić zlecenia na żywo, więc nie handluje tym kluczem."
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not tick Deposit funds, Withdraw funds or Earn funds, or any permission to add or change withdrawal addresses. DegenView never moves funds and does not need them."
+msgstr "Nie zaznaczaj Deposit funds, Withdraw funds ani Earn funds, ani żadnego uprawnienia do dodawania lub zmiany adresów wypłat. DegenView nigdy nie przenosi środków i ich nie potrzebuje."
+
+#: src/ui/settings/broker_words.rs
+msgid "Under IP address restriction, enter this computer's public IP address. Kraken then refuses the key anywhere else. Give the key an expiry date if you can."
+msgstr "W IP address restriction wpisz publiczny adres IP tego komputera. Kraken odrzuci wtedy ten klucz z każdego innego miejsca. Jeśli możesz, ustaw kluczowi datę wygaśnięcia."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the private key (shown once) into the fields below."
+msgstr "Skopiuj klucz API i klucz prywatny (pokazywany tylko raz) do pól poniżej."
+
+#: src/ui/settings/broker_words.rs
+msgid "Query Funds, Query open orders & trades and Query closed orders & trades let DegenView read balances, orders and fills. Create & modify orders and Cancel & close orders let it place, change and cancel spot orders, and WebSocket interface lets it follow them live. Deposit, Withdraw and Earn are never needed."
+msgstr "Query Funds, Query open orders & trades i Query closed orders & trades pozwalają DegenView odczytywać salda, zlecenia i realizacje. Create & modify orders i Cancel & close orders pozwalają składać, zmieniać i anulować zlecenia spot, a WebSocket interface pozwala śledzić je na żywo. Deposit, Withdraw i Earn nie są nigdy potrzebne."
+
+#: src/ui/settings/broker_words.rs
+msgid "56 characters, ending in a letter or digit"
+msgstr "56 znaków, kończących się literą lub cyfrą"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is created: 88 characters ending in =="
+msgstr "Pokazywany tylko raz, przy tworzeniu klucza: 88 znaków kończących się na =="
+
+#: src/trading/broker/backend.rs
+msgid "Experimental: real orders on your {broker} account. Not yet checked with a real key."
+msgstr "Eksperymentalne: prawdziwe zlecenia na Twoim koncie {broker}. Jeszcze niesprawdzone z prawdziwym kluczem."
+
+#: src/ui/settings/brokers.rs
+msgctxt "badge on a broker not yet checked with a real key"
+msgid "Experimental"
+msgstr "Eksperymentalne"
+
+#: src/ui/alert/center.rs
+msgid "Alert action failed"
+msgstr "Akcja alertu nie powiodła się"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Alert name"
+msgstr "Nazwa alertu"
+
+#: src/ui/alert/pine_editor.rs
+#: src/ui/alert/script_list.rs
+msgid "All script alerts (legacy)"
+msgstr "Wszystkie alerty skryptu (tryb dawny)"
+
+#: src/ui/alert/pine_editor.rs
+msgid "An active alert already uses these settings."
+msgstr "Aktywny alert używa już tych ustawień."
+
+#: src/ui/alert/pine_editor.rs
+#: src/ui/alert/script_list.rs
+msgid "Any alert() function call"
+msgstr "Dowolne wywołanie funkcji alert()"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Available placeholders: {placeholders}"
+msgstr "Dostępne symbole zastępcze: {placeholders}"
+
+#: src/ui/alert/center.rs
+msgid "Background monitoring available"
+msgstr "Monitorowanie w tle dostępne"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a condition…"
+msgstr "Wybierz warunek…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a market…"
+msgstr "Wybierz rynek…"
+
+#: src/app/alert/window.rs
+msgid "Choose a new expiration before resuming the alert."
+msgstr "Wybierz nowy termin ważności, zanim wznowisz alert."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a script to see its alert conditions."
+msgstr "Wybierz skrypt, aby zobaczyć jego warunki alertu."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a script…"
+msgstr "Wybierz skrypt…"
+
+#: src/app/alert/mod.rs
+msgid "Could not save alert. {error}"
+msgstr "Nie udało się zapisać alertu. {error}"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification delivered"
+msgstr "Powiadomienie na pulpicie dostarczone"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification not sent"
+msgstr "Powiadomienie na pulpicie nie zostało wysłane"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification pending"
+msgstr "Powiadomienie na pulpicie oczekuje"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Desktop notifications"
+msgstr "Powiadomienia na pulpicie"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Edit Script Alert"
+msgstr "Edytuj alert skryptu"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Enter a timeframe such as 15m, 1h or 1D."
+msgstr "Wpisz interwał, na przykład 15m, 1h lub 1D."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Expiration"
+msgstr "Ważność"
+
+#: src/ui/alert/pine_editor.rs
+msgid "In {count} day"
+msgid_plural "In {count} days"
+msgstr[0] "Za {count} dzień"
+msgstr[1] "Za {count} dni"
+msgstr[2] "Za {count} dni"
+
+#: src/ui/alert/script_list.rs
+msgid "Market data unavailable"
+msgstr "Dane rynkowe niedostępne"
+
+#: src/ui/alert/center.rs
+msgid "No alerts yet"
+msgstr "Brak alertów"
+
+#: src/ui/alert/pine_editor.rs
+msgid "No expiration"
+msgstr "Bez terminu ważności"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Only once"
+msgstr "Tylko raz"
+
+#: src/ui/alert/script_list.rs
+msgid "Open Chart"
+msgstr "Otwórz wykres"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Open Pine Studio to create a script first."
+msgstr "Najpierw otwórz Pine Studio, aby utworzyć skrypt."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Play sound"
+msgstr "Odtwórz dźwięk"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Preview: {message}"
+msgstr "Podgląd: {message}"
+
+#: src/ui/alert/script_list.rs
+msgid "Review required"
+msgstr "Wymagane sprawdzenie"
+
+#: src/ui/alert/script_list.rs
+msgid "Review the saved configuration before monitoring this alert."
+msgstr "Sprawdź zapisaną konfigurację, zanim zaczniesz monitorować ten alert."
+
+#: src/ui/alert/script_list.rs
+msgid "Review…"
+msgstr "Sprawdź…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Script alerts are unavailable for this market."
+msgstr "Alerty skryptów są niedostępne dla tego rynku."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Script inputs"
+msgstr "Dane wejściowe skryptu"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Standard bars"
+msgstr "Standardowe świece"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Strategy order fills are unavailable as alert conditions."
+msgstr "Realizacje zleceń strategii nie są dostępne jako warunki alertu."
+
+#: src/ui/alert/pine_editor.rs
+msgid "The saved script is unavailable."
+msgstr "Zapisany skrypt jest niedostępny."
+
+#: src/ui/alert/pine_editor.rs
+msgid "The script could not be compiled."
+msgstr "Nie udało się skompilować skryptu."
+
+#: src/ui/alert/pine_editor.rs
+msgid "The script sets the message and frequency."
+msgstr "Skrypt ustawia wiadomość i częstotliwość."
+
+#: src/app/alert/window.rs
+msgid "This alert changed or was removed. Reopen it and try again."
+msgstr "Ten alert został zmieniony lub usunięty. Otwórz go ponownie i spróbuj jeszcze raz."
+
+#: src/ui/alert/pine_editor.rs
+msgid "This alert keeps running if you close or change the chart."
+msgstr "Ten alert działa dalej, jeśli zamkniesz lub zmienisz wykres."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Untitled condition"
+msgstr "Warunek bez nazwy"
+
+#: src/ui/alert/script_list.rs
+msgid "Update Script…"
+msgstr "Zaktualizuj skrypt…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "{name} · line {line}:{column}"
+msgstr "{name} · wiersz {line}:{column}"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to OKX on the site your account was registered with (okx.com, app.okx.com for the US and Australia, or my.okx.com for the EEA) and open Profile > API (Trading > API). Choose the same region below: OKX runs a separate service for each, and a key works only on its own."
+msgstr "Zaloguj się w OKX na stronie, na której zarejestrowano Twoje konto (okx.com, app.okx.com dla USA i Australii albo my.okx.com dla EOG), i otwórz Profile > API (Trading > API). Wybierz poniżej ten sam region: OKX prowadzi osobną usługę dla każdego z nich, a klucz działa tylko w swojej."
+
+msgid "Account region"
+msgstr "Region konta"
+
+msgid "Where the account was registered"
+msgstr "Gdzie zarejestrowano konto"
+
+msgid "Global (okx.com)"
+msgstr "Globalny (okx.com)"
+
+msgid "United States and Australia (app.okx.com)"
+msgstr "USA i Australia (app.okx.com)"
+
+msgid "European Economic Area (my.okx.com)"
+msgstr "Europejski Obszar Gospodarczy (my.okx.com)"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create an API key for trading (not a demo key). Choose a passphrase and keep it: OKX asks for it with every request and cannot show it again."
+msgstr "Utwórz klucz API do handlu (nie klucz demo). Wybierz hasło dostępu (passphrase) i zachowaj je: OKX wymaga go przy każdym żądaniu i nie pokaże go ponownie."
+
+#: src/ui/settings/broker_words.rs
+msgid "Tick Read. Tick Trade only if you want to place orders from DegenView."
+msgstr "Zaznacz Read. Zaznacz Trade tylko wtedy, gdy chcesz składać zlecenia z DegenView."
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not tick Withdraw. DegenView never moves funds and does not need it."
+msgstr "Nie zaznaczaj Withdraw. DegenView nigdy nie przenosi środków i tego nie potrzebuje."
+
+#: src/ui/settings/broker_words.rs
+msgid "Under IP access, link the key to this computer's public IP address. OKX then refuses the key anywhere else; OKX may also delete a key that has no IP address after a period of not being used."
+msgstr "W IP access powiąż klucz z publicznym adresem IP tego komputera. OKX odrzuci wtedy klucz z każdego innego miejsca; OKX może też usunąć klucz bez adresu IP po dłuższym okresie nieużywania."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key, the secret key (shown once) and the passphrase into the fields below."
+msgstr "Skopiuj klucz API, klucz tajny (pokazywany raz) i hasło dostępu do pól poniżej."
+
+#: src/ui/settings/broker_words.rs
+msgid "Read lets DegenView read balances and orders. Trade lets it place, change and cancel spot orders. Withdraw is never needed."
+msgstr "Read pozwala DegenView odczytywać salda i zlecenia. Trade pozwala składać, zmieniać i anulować zlecenia spot. Withdraw nigdy nie jest potrzebne."
+
+#: src/ui/settings/broker_words.rs
+msgid "Passphrase"
+msgstr "Hasło dostępu"
+
+#: src/ui/settings/broker_words.rs
+msgid "A UUID, 36 characters with dashes"
+msgstr "UUID, 36 znaków z myślnikami"
+
+#: src/ui/settings/broker_words.rs
+msgid "The one you chose when you created the key"
+msgstr "To, które wybrano przy tworzeniu klucza"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "A demo account works."
+msgstr "Wystarczy konto demo."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add MetaTrader 5…"
+msgstr "Dodaj MetaTrader 5…"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Connect MetaTrader 5"
+msgstr "Połącz MetaTrader 5"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download and open the DegenView MT5 Bridge"
+msgstr "Pobierz i otwórz DegenView MT5 Bridge"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download the bridge"
+msgstr "Pobierz bridge"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Log in to your account in MetaTrader 5"
+msgstr "Zaloguj się na swoje konto w MetaTrader 5"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "In the bridge, set the DegenView address to http://127.0.0.1:{port}."
+msgstr "W bridge ustaw adres DegenView na http://127.0.0.1:{port}."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "One file, nothing to install. It runs on Windows, on the computer that runs MetaTrader 5 and DegenView."
+msgstr "Jeden plik, nic do instalowania. Działa w systemie Windows, na komputerze, na którym działają MetaTrader 5 i DegenView."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Paste this token into the bridge and press Start"
+msgstr "Wklej ten token do bridge i naciśnij Start"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Receiving"
+msgstr "Odbiera dane"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "The bridge asks for your broker's clock. If you are unsure, leave it on Detect automatically and start it while the market is open."
+msgstr "Bridge pyta o zegar twojego brokera. Jeśli nie masz pewności, zostaw Detect automatically i uruchom go, gdy rynek jest otwarty."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Waiting for the bridge to connect…"
+msgstr "Czekam, aż bridge się połączy…"
+
+#: src/host/custom/mod.rs
+msgid "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
+msgstr "MetaTrader 5 jest już skonfigurowany. Aby połączyć go ponownie, użyj na jego karcie Więcej ▸ Nowy token…."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Web API"
+msgstr "API web"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Stream"
+msgstr "Strumień"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Push source"
+msgstr "Źródło push"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "MetaTrader 5"
+msgstr "MetaTrader 5"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "CSV, JSON, JSON Lines or Parquet, read where it is."
+msgstr "Plik CSV, JSON, JSON Lines lub Parquet, czytany tam, gdzie leży."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "An address that answers with JSON, JSON Lines or CSV, asked again and again."
+msgstr "Adres, który odpowiada w JSON, JSON Lines lub CSV i jest odpytywany raz po raz."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A WebSocket that sends JSON messages as things happen."
+msgstr "WebSocket, który wysyła wiadomości JSON, gdy tylko coś się dzieje."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A SQLite file or a PostgreSQL server, read with a query."
+msgstr "Plik SQLite lub serwer PostgreSQL, czytany zapytaniem."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Data your own programs send to DegenView."
+msgstr "Dane wysyłane do DegenView przez własne programy."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
+msgstr "Ceny na żywo z konta MetaTrader 5, przez małą aplikację pomostową."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Pick where the data comes from."
+msgstr "Wybierz, skąd pochodzą dane."
+
+#: src/model/mcp/mod.rs
+msgid "A broadcast address cannot be listened on"
+msgstr "Nie można nasłuchiwać na adresie rozgłoszeniowym"
+
+#: src/model/mcp/mod.rs
+msgid "A multicast address cannot be listened on"
+msgstr "Nie można nasłuchiwać na adresie multicast"
+
+#: src/mcp/transport/tls.rs
+msgid "Another DegenView has held {path} for {count} second; try again in a moment"
+msgid_plural "Another DegenView has held {path} for {count} seconds; try again in a moment"
+msgstr[0] "Inna kopia DegenView blokuje {path} od {count} sekundy; spróbuj ponownie za chwilę"
+msgstr[1] "Inna kopia DegenView blokuje {path} od {count} sekund; spróbuj ponownie za chwilę"
+msgstr[2] "Inna kopia DegenView blokuje {path} od {count} sekund; spróbuj ponownie za chwilę"
+
+#: src/host/mcp/mod.rs
+msgid "At most {count} client is supported"
+msgid_plural "At most {count} clients are supported"
+msgstr[0] "Obsługiwany jest najwyżej {count} klient"
+msgstr[1] "Obsługiwani są najwyżej {count} klienci"
+msgstr[2] "Obsługiwanych jest najwyżej {count} klientów"
+
+#: src/host/mcp/mod.rs
+msgid "Choose a port between 1024 and 65535"
+msgstr "Wybierz port z zakresu od 1024 do 65535"
+
+#: src/host/mcp/mod.rs
+msgid "Could not clear the activity log"
+msgstr "Nie udało się wyczyścić dziennika aktywności"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not clear {path}: {error}"
+msgstr "Nie udało się wyczyścić {path}: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not configure TLS: {error}"
+msgstr "Nie udało się skonfigurować TLS: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not configure the listener: {error}"
+msgstr "Nie udało się skonfigurować nasłuchu: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not create {path}: {error}"
+msgstr "Nie udało się utworzyć {path}: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not listen on port {port}: {error}"
+msgstr "Nie udało się nasłuchiwać na porcie {port}: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not lock {path}: {error}"
+msgstr "Nie udało się zablokować {path}: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a certificate: {error}"
+msgstr "Nie udało się wygenerować certyfikatu: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a key: {error}"
+msgstr "Nie udało się wygenerować klucza: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not open {path}: {error}"
+msgstr "Nie udało się otworzyć {path}: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not read the listening address: {error}"
+msgstr "Nie udało się odczytać adresu nasłuchu: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP clients"
+msgstr "Nie udało się zapisać klientów MCP"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP permissions"
+msgstr "Nie udało się zapisać uprawnień MCP"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP settings"
+msgstr "Nie udało się zapisać ustawień MCP"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not save {path}: {error}"
+msgstr "Nie udało się zapisać {path}: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not sign the certificate: {error}"
+msgstr "Nie udało się podpisać certyfikatu: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not start the runtime: {error}"
+msgstr "Nie udało się uruchomić środowiska uruchomieniowego: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not start the server thread: {error}"
+msgstr "Nie udało się uruchomić wątku serwera: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "Give the client a short name"
+msgstr "Nadaj klientowi krótką nazwę"
+
+#: src/model/mcp/mod.rs
+msgid "IPv6 link-local addresses are not supported"
+msgstr "Adresy IPv6 link-local nie są obsługiwane"
+
+#: src/mcp/mod.rs
+msgid "Listening on a network interface needs a TLS certificate; refusing to serve bearer tokens over plain HTTP"
+msgstr "Nasłuchiwanie na interfejsie sieciowym wymaga certyfikatu TLS; odmowa udostępniania tokenów nosiciela przez zwykły HTTP"
+
+#: src/host/mcp/mod.rs
+msgid "MCP access was reset: every credential is revoked and the server is off"
+msgstr "Dostęp MCP został zresetowany: wszystkie dane uwierzytelniające zostały unieważnione, a serwer jest wyłączony"
+
+#: src/host/mcp/mod.rs
+msgid "MCP settings are unreadable; nothing can be changed"
+msgstr "Ustawień MCP nie można odczytać; nic nie można zmienić"
+
+#: src/model/mcp/mod.rs
+msgid "Pick one interface address, not 0.0.0.0 or ::"
+msgstr "Wybierz jeden adres interfejsu, nie 0.0.0.0 ani ::"
+
+#: src/mcp/mod.rs
+msgid "Port {port} is already in use"
+msgstr "Port {port} jest już używany"
+
+#: src/host/mcp/mod.rs
+msgid "Saved MCP settings could not be read, so the server stays off ({error})"
+msgstr "Nie udało się odczytać zapisanych ustawień MCP, więc serwer pozostaje wyłączony ({error})"
+
+#: src/mcp/mod.rs
+msgid "Server stopped"
+msgstr "Serwer zatrzymany"
+
+#: src/host/mcp/mod.rs
+msgid "The MCP credentials could not be sealed, so the server stays off ({error})"
+msgstr "Nie udało się zabezpieczyć danych uwierzytelniających MCP, więc serwer pozostaje wyłączony ({error})"
+
+#: src/mcp/mod.rs
+msgid "The MCP server did not start"
+msgstr "Serwer MCP nie uruchomił się"
+
+#: src/mcp/mod.rs
+msgid "The MCP server stopped unexpectedly"
+msgstr "Serwer MCP nieoczekiwanie się zatrzymał"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not fit its key: {error}"
+msgstr "Certyfikat TLS nie pasuje do swojego klucza: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not name {address}"
+msgstr "Certyfikat TLS nie obejmuje adresu {address}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is not usable: {error}"
+msgstr "Certyfikat TLS nie nadaje się do użycia: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is unreadable: {error}"
+msgstr "Nie można odczytać certyfikatu TLS: {error}"
+
+#: src/mcp/mod.rs
+msgid "The TLS certificate was made for {made_for}, not {ip}"
+msgstr "Certyfikat TLS został wystawiony dla {made_for}, a nie dla {ip}"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file cannot be decrypted by this Windows user (error {code}); it was made by another account or machine, or is damaged"
+msgstr "Ten użytkownik Windows nie może odszyfrować pliku TLS (błąd {code}); został utworzony przez inne konto lub komputer albo jest uszkodzony"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no address line"
+msgstr "Plik TLS nie ma wiersza z adresem"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no certificate"
+msgstr "Plik TLS nie zawiera certyfikatu"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no directory"
+msgstr "Plik TLS nie ma katalogu"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no key"
+msgstr "Plik TLS nie zawiera klucza"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not protected for this Windows user, so it was not used"
+msgstr "Plik TLS nie jest chroniony dla tego użytkownika Windows, więc nie został użyty"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not text"
+msgstr "Plik TLS nie jest tekstowy"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is too large"
+msgstr "Plik TLS jest zbyt duży"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS key is unreadable: {error}"
+msgstr "Nie można odczytać klucza TLS: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "There is no folder to keep the TLS certificate in"
+msgstr "Brak folderu do przechowywania certyfikatu TLS"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "Windows could not protect the TLS key (error {code})"
+msgstr "Windows nie mógł zabezpieczyć klucza TLS (błąd {code})"
+
+#: src/mcp/transport/auth.rs
+msgid "no secure random source: {error}"
+msgstr "brak bezpiecznego źródła losowości: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "{error} ({path})"
+msgstr "{error} ({path})"
+
+#: src/mcp/mod.rs
+msgid "{ip} is this machine's own address: use loopback"
+msgstr "{ip} to adres tego komputera: użyj loopback"
+
+#: src/mcp/transport/tls.rs
+msgid "{path} can be read by others and could not be made private: {error}"
+msgstr "{path} może być odczytany przez innych i nie udało się go uczynić prywatnym: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "{path} is not a regular file, so it was not used"
+msgstr "{path} nie jest zwykłym plikiem, więc nie został użyty"
+
+#: src/model/mcp/mod.rs
+msgid "Price Alerts"
+msgstr "Alarmy cenowe"
+
+#: src/model/mcp/mod.rs
+msgid "Pine Scripts"
+msgstr "Skrypty Pine"
+
+#: src/model/mcp/mod.rs
+msgid "Markets"
+msgstr "Rynki"
+
+#: src/model/mcp/mod.rs
+msgid "Add and configure indicators"
+msgstr "Dodawanie i konfiguracja wskaźników"
+
+#: src/model/mcp/mod.rs
+msgid "Add and remove your own symbols"
+msgstr "Dodawanie i usuwanie własnych symboli"
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace"
+msgstr "Dodawanie wykresów do obszaru roboczego"
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace."
+msgstr "Dodaje wykresy do obszaru roboczego."
+
+#: src/model/mcp/mod.rs
+msgid "Add values to your own symbols"
+msgstr "Dodawanie wartości do własnych symboli"
+
+#: src/model/mcp/mod.rs
+msgid "Add, correct and delete values of data sources that receive values from programs."
+msgstr "Dodaje, poprawia i usuwa wartości źródeł danych, które otrzymują wartości z programów."
+
+#: src/model/mcp/mod.rs
+msgid "Apply a saved script to a chart, change its inputs or visibility, and remove it."
+msgstr "Stosuje zapisany skrypt na wykresie, zmienia jego dane wejściowe lub widoczność i usuwa go."
+
+#: src/model/mcp/mod.rs
+msgid "Apply and configure scripts on charts"
+msgstr "Stosowanie i konfiguracja skryptów na wykresach"
+
+#: src/model/mcp/mod.rs
+msgid "Ask a data source to read its file, web address or database again."
+msgstr "Prosi źródło danych o ponowne odczytanie pliku, adresu internetowego lub bazy danych."
+
+#: src/model/mcp/mod.rs
+msgid "Cancel working paper orders."
+msgstr "Anuluje aktywne zlecenia symulowane."
+
+#: src/model/mcp/mod.rs
+msgid "Change a script's unsaved draft."
+msgstr "Zmienia niezapisany szkic skryptu."
+
+#: src/model/mcp/mod.rs
+msgid "Change an alert's price, direction, currency, frequency or note."
+msgstr "Zmienia cenę, kierunek, walutę, częstotliwość lub notatkę alarmu."
+
+#: src/model/mcp/mod.rs
+msgid "Change timeframe and chart type"
+msgstr "Zmiana interwału i typu wykresu"
+
+#: src/model/mcp/mod.rs
+msgid "Close paper positions at the market, one or all of an account's."
+msgstr "Zamyka pozycje symulowane po cenie rynkowej: jedną lub wszystkie z konta."
+
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read diagnostics"
+msgstr "Kompilowanie skryptów i odczyt diagnostyki"
+
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read errors and warnings."
+msgstr "Kompiluje skrypty i odczytuje błędy oraz ostrzeżenia."
+
+#: src/model/mcp/mod.rs
+msgid "Control chart replay"
+msgstr "Sterowanie odtwarzaniem wykresu"
+
+#: src/model/mcp/mod.rs
+msgid "Create and edit watchlists"
+msgstr "Tworzenie i edycja list obserwowanych"
+
+#: src/model/mcp/mod.rs
+msgid "Create new scripts"
+msgstr "Tworzenie nowych skryptów"
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts"
+msgstr "Tworzenie alarmów cenowych"
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts."
+msgstr "Tworzy alarmy cenowe."
+
+#: src/model/mcp/mod.rs
+msgid "Create watchlists, rename them, and add or remove markets."
+msgstr "Tworzy listy obserwowanych, zmienia ich nazwy oraz dodaje lub usuwa rynki."
+
+#: src/model/mcp/mod.rs
+msgid "Delete chart drawings"
+msgstr "Usuwanie rysunków z wykresów"
+
+#: src/model/mcp/mod.rs
+msgid "Delete price alerts"
+msgstr "Usuwanie alarmów cenowych"
+
+#: src/model/mcp/mod.rs
+msgid "Delete watchlists"
+msgstr "Usuwanie list obserwowanych"
+
+#: src/model/mcp/mod.rs
+msgid "Draw on charts and edit drawings"
+msgstr "Rysowanie na wykresach i edycja rysunków"
+
+#: src/model/mcp/mod.rs
+msgid "Draw trend lines, rectangles, rays, arrows, levels, Fibonacci retracements and text, and move, restyle or hide the ones that are not locked."
+msgstr "Rysuje linie trendu, prostokąty, półproste, strzałki, poziomy, zniesienia Fibonacciego i tekst oraz przesuwa, zmienia styl lub ukrywa te, które nie są zablokowane."
+
+#: src/model/mcp/mod.rs
+msgid "Edit price alerts"
+msgstr "Edycja alarmów cenowych"
+
+#: src/model/mcp/mod.rs
+msgid "Edit script drafts"
+msgstr "Edycja szkiców skryptów"
+
+#: src/model/mcp/mod.rs
+msgid "List price alerts."
+msgstr "Wyświetla alarmy cenowe."
+
+#: src/model/mcp/mod.rs
+msgid "List script alert subscriptions."
+msgstr "Wyświetla subskrypcje alarmów skryptów."
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and chart-applied scripts"
+msgstr "Lista skryptów i skryptów na wykresach"
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and the scripts applied to charts."
+msgstr "Wyświetla skrypty i skrypty zastosowane na wykresach."
+
+#: src/model/mcp/mod.rs
+msgid "List the trend lines, rectangles and other drawings on a chart."
+msgstr "Wyświetla linie trendu, prostokąty i inne rysunki na wykresie."
+
+#: src/model/mcp/mod.rs
+msgid "List watchlists and the markets in them."
+msgstr "Wyświetla listy obserwowanych i rynki na nich."
+
+#: src/model/mcp/mod.rs
+msgid "List your data sources and read their symbols, values and problems. Without it no tool returns a value of your own data, on a chart or anywhere else. Passwords and tokens are never returned."
+msgstr "Wyświetla Twoje źródła danych i odczytuje ich symbole, wartości oraz problemy. Bez tego uprawnienia żadne narzędzie nie zwraca wartości Twoich własnych danych, ani na wykresie, ani nigdzie indziej. Hasła i tokeny nigdy nie są zwracane."
+
+#: src/model/mcp/mod.rs
+msgid "Make a data source read again"
+msgstr "Ponowny odczyt źródła danych"
+
+#: src/model/mcp/mod.rs
+msgid "Overwrite a script's saved source with its draft."
+msgstr "Nadpisuje zapisany kod skryptu jego szkicem."
+
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts"
+msgstr "Wstrzymywanie i wznawianie alarmów cenowych"
+
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts."
+msgstr "Wstrzymuje i wznawia alarmy cenowe."
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove drawings that are not locked."
+msgstr "Trwale usuwa rysunki, które nie są zablokowane."
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove price alerts."
+msgstr "Trwale usuwa alarmy cenowe."
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove watchlists (Favorites cannot be removed)."
+msgstr "Trwale usuwa listy obserwowanych (Ulubionych nie można usunąć)."
+
+#: src/model/mcp/mod.rs
+msgid "Place and change paper orders"
+msgstr "Składanie i zmiana zleceń symulowanych"
+
+#: src/model/mcp/mod.rs
+msgid "Place simulated orders (market, limit, stop, stop-limit, with take-profit and stop-loss) and change a working order's price or size. Simulated money only; nothing reaches a broker."
+msgstr "Składa zlecenia symulowane (rynkowe, limit, stop, stop-limit, z take-profit i stop-loss) i zmienia cenę lub wielkość aktywnego zlecenia. Tylko symulowane pieniądze; nic nie trafia do brokera."
+
+#: src/model/mcp/mod.rs
+msgid "Read chart candles"
+msgstr "Odczyt świec wykresu"
+
+#: src/model/mcp/mod.rs
+msgid "Read chart drawings"
+msgstr "Odczyt rysunków z wykresu"
+
+#: src/model/mcp/mod.rs
+msgid "Read input definitions and applied-script settings."
+msgstr "Odczytuje definicje danych wejściowych i ustawienia zastosowanych skryptów."
+
+#: src/model/mcp/mod.rs
+msgid "Read paper trading"
+msgstr "Odczyt handlu symulowanego"
+
+#: src/model/mcp/mod.rs
+msgid "Read paper-trading accounts, positions, orders, fills and closed trades."
+msgstr "Odczytuje konta handlu symulowanego, pozycje, zlecenia, realizacje i zamknięte transakcje."
+
+#: src/model/mcp/mod.rs
+msgid "Read plot and style options of applied scripts."
+msgstr "Odczytuje opcje wykresów i stylu zastosowanych skryptów."
+
+#: src/model/mcp/mod.rs
+msgid "Read portfolios"
+msgstr "Odczyt portfeli"
+
+#: src/model/mcp/mod.rs
+msgid "Read portfolios, what they hold and what it is worth, and their transactions. Nothing can be changed."
+msgstr "Odczytuje portfele, ich zawartość i wartość oraz transakcje. Niczego nie można zmienić."
+
+#: src/model/mcp/mod.rs
+msgid "Read price alerts"
+msgstr "Odczyt alarmów cenowych"
+
+#: src/model/mcp/mod.rs
+msgid "Read script alerts"
+msgstr "Odczyt alarmów skryptów"
+
+#: src/model/mcp/mod.rs
+msgid "Read script inputs"
+msgstr "Odczyt danych wejściowych skryptów"
+
+#: src/model/mcp/mod.rs
+msgid "Read script source"
+msgstr "Odczyt kodu skryptów"
+
+#: src/model/mcp/mod.rs
+msgid "Read script source code."
+msgstr "Odczytuje kod źródłowy skryptów."
+
+#: src/model/mcp/mod.rs
+msgid "Read script style options"
+msgstr "Odczyt opcji stylu skryptów"
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy backtest reports."
+msgstr "Odczytuje raporty z backtestów strategii."
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy reports"
+msgstr "Odczyt raportów strategii"
+
+#: src/model/mcp/mod.rs
+msgid "Read the price candles a chart has loaded: open, high, low, close and volume."
+msgstr "Odczytuje świece cenowe załadowane na wykresie: otwarcie, maksimum, minimum, zamknięcie i wolumen."
+
+#: src/model/mcp/mod.rs
+msgid "Read watchlists"
+msgstr "Odczyt list obserwowanych"
+
+#: src/model/mcp/mod.rs
+msgid "Read workspaces and charts"
+msgstr "Odczyt obszarów roboczych i wykresów"
+
+#: src/model/mcp/mod.rs
+msgid "Read your own data"
+msgstr "Odczyt własnych danych"
+
+#: src/model/mcp/mod.rs
+msgid "Register, change and remove symbols of data sources that receive values from programs. It cannot create or change a connection."
+msgstr "Rejestruje, zmienia i usuwa symbole źródeł danych, które otrzymują wartości z programów. Nie może tworzyć ani zmieniać połączenia."
+
+#: src/model/mcp/mod.rs
+msgid "Remove a chart from a workspace, together with the drawings on it."
+msgstr "Usuwa wykres z obszaru roboczego razem z rysunkami na nim."
+
+#: src/model/mcp/mod.rs
+msgid "Remove charts"
+msgstr "Usuwanie wykresów"
+
+#: src/model/mcp/mod.rs
+msgid "Save scripts over their saved source"
+msgstr "Nadpisywanie zapisanych skryptów"
+
+#: src/model/mcp/mod.rs
+msgid "See workspaces, charts and the indicators on them."
+msgstr "Wyświetla obszary robocze, wykresy i wskaźniki na nich."
+
+#: src/model/mcp/mod.rs
+msgid "Start, step, seek and stop a workspace's replay. While it runs every chart in the workspace shows the past, and the candle tools read it."
+msgstr "Uruchamia, przesuwa krokowo, przewija i zatrzymuje odtwarzanie obszaru roboczego. Gdy trwa, każdy wykres w obszarze roboczym pokazuje przeszłość, a narzędzia do świec ją odczytują."
+
+#: src/model/mcp/mod.rs
+msgid "Switch a workspace to another timeframe and a chart to another chart type."
+msgstr "Przełącza obszar roboczy na inny interwał, a wykres na inny typ wykresu."
+
+#: src/model/mcp/mod.rs
+msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
+msgstr "Robi zrzut ekranu (PNG) wykresu w takiej postaci, w jakiej jest narysowany: świece, wskaźniki, skrypty i rysunki, a zlecenia i pozycje tylko wtedy, gdy Ustawienia uwzględniają je w zrzutach. Nic nie jest zapisywane ani udostępniane."
+
+#: src/model/mcp/mod.rs
+msgid "Take chart pictures"
+msgstr "Zrzuty ekranu wykresów"
+
+#: src/model/mcp/mod.rs
+msgid "Turn built-in indicators on a chart and set their period."
+msgstr "Włącza wbudowane wskaźniki na wykresie i ustawia ich okres."
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to app.alpaca.markets and switch to your live account (Alpaca's trading API for a funded brokerage account; US stocks and ETFs only)."
+msgstr "Zaloguj się na app.alpaca.markets i przełącz na konto rzeczywiste (API handlowe Alpaca dla zasilonego konta maklerskiego; tylko amerykańskie akcje i ETF-y)."
+
+#: src/ui/settings/broker_words.rs
+msgid "On the home page, open API Keys and generate a new key."
+msgstr "Na stronie głównej otwórz API Keys i wygeneruj nowy klucz."
+
+#: src/ui/settings/broker_words.rs
+msgid "Alpaca keys cannot be limited to reading: anyone who holds this key and its secret can place and cancel orders in the account. Keep them private, and if they ever leak, regenerate the key at once."
+msgstr "Kluczy Alpaca nie da się ograniczyć do odczytu: kto ma ten klucz i jego sekret, może składać i anulować zlecenia na koncie. Zachowaj je w tajemnicy, a jeśli kiedykolwiek wyciekną, natychmiast wygeneruj klucz ponownie."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the key ID and the secret now. Alpaca shows the secret only once."
+msgstr "Skopiuj teraz identyfikator klucza i sekret. Alpaca pokazuje sekret tylko raz."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste both into the fields below."
+msgstr "Wklej oba do pól poniżej."
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to app.alpaca.markets (a free account is enough) and switch to your paper account."
+msgstr "Zaloguj się na app.alpaca.markets (wystarczy darmowe konto) i przełącz na konto paper."
+
+#: src/ui/settings/broker_words.rs
+msgid "On the home page, open API Keys and generate a new key. A paper key works only for the paper account; a live key is refused here."
+msgstr "Na stronie głównej otwórz API Keys i wygeneruj nowy klucz. Klucz paper działa tylko dla konta paper; klucz rzeczywisty jest tu odrzucany."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste both into the fields below. Orders placed here use simulated money: nothing real is bought or sold."
+msgstr "Wklej oba do pól poniżej. Zlecenia składane tutaj używają symulowanych pieniędzy: nic prawdziwego nie jest kupowane ani sprzedawane."
+
+#: src/ui/settings/broker_words.rs
+msgid "Alpaca's keys all read and trade; none can be restricted, and none can move funds. DegenView only places orders you review and confirm."
+msgstr "Wszystkie klucze Alpaca odczytują i handlują; żadnego nie da się ograniczyć i żaden nie może przenosić środków. DegenView składa tylko zlecenia, które sprawdzisz i potwierdzisz."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paper keys read and trade the paper account only. No real money is involved."
+msgstr "Klucze paper odczytują i handlują tylko na koncie paper. Nie biorą w tym udziału prawdziwe pieniądze."
+
+#: src/ui/settings/broker_words.rs
+msgid "API key ID"
+msgstr "Identyfikator klucza API"
+
+#: src/ui/settings/broker_words.rs
+msgid "Starts with AK for a live account, PK for a paper account"
+msgstr "Zaczyna się od AK dla konta rzeczywistego, od PK dla konta paper"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is generated"
+msgstr "Pokazywany tylko raz, przy generowaniu klucza"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "Replace “{name}”?"
+msgstr "Zamienić „{name}”?"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
+msgstr "Szablon o takiej nazwie już istnieje. Po zamianie przyjmie styl tego rysunku. Rysunki, które już go używają, zachowają swój styl."
+
+#: src/ui/drawing/properties/templates.rs
+msgid "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
+msgstr "Szablon o takiej nazwie już istnieje. Po zamianie przyjmie styl i tekst tego rysunku. Rysunki, które już go używają, zachowają swój styl i tekst."
+
+#: src/ui/drawing/properties/templates.rs
+msgid "Replaced “{name}”"
+msgstr "Zamieniono „{name}”"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitvavo.com and open Settings, then API (account.bitvavo.com/user/api)."
+msgstr "Zaloguj się na bitvavo.com i otwórz Ustawienia, a potem API (account.bitvavo.com/user/api)."
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key. Tick View and Trade digital assets. Do not tick Withdraw digital assets: DegenView never moves funds, and a key that cannot withdraw cannot be used to empty the account."
+msgstr "Utwórz nowy klucz API. Zaznacz View i Trade digital assets. Nie zaznaczaj Withdraw digital assets: DegenView nigdy nie przenosi środków, a klucz, który nie może wypłacać, nie posłuży do opróżnienia konta."
+
+#: src/ui/settings/broker_words.rs
+msgid "If you restrict the key to certain IP addresses, add the address of this computer, or Bitvavo refuses every request."
+msgstr "Jeśli ograniczysz klucz do wybranych adresów IP, dodaj adres tego komputera, inaczej Bitvavo odrzuci każde żądanie."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the API secret now. Bitvavo shows the secret only once."
+msgstr "Skopiuj teraz klucz API i sekret API. Bitvavo pokazuje sekret tylko raz."
+
+#: src/ui/settings/broker_words.rs
+msgid "View and Trade digital assets are needed (Bitvavo shows orders and trades only to a key that can trade). Never tick Withdraw digital assets: DegenView does not use it."
+msgstr "Potrzebne są View i Trade digital assets (Bitvavo pokazuje zlecenia i transakcje tylko kluczowi, który może handlować). Nigdy nie zaznaczaj Withdraw digital assets: DegenView z tego nie korzysta."
+
+#: src/ui/settings/broker_words.rs
+msgid "API secret"
+msgstr "Sekret API"
+
+#: src/ui/settings/broker_words.rs
+msgid "64 characters, from Bitvavo's API settings"
+msgstr "64 znaki, z ustawień API Bitvavo"
+
+msgid "A series called {code} already exists. Remove it first, or use another symbol."
+msgstr "Seria o nazwie {code} już istnieje. Najpierw ją usuń albo użyj innego symbolu."
+
+msgid "Add dxFeed"
+msgstr "Dodaj dxFeed"
+
+msgid "Add dxFeed…"
+msgstr "Dodaj dxFeed…"
+
+msgid "Candle length"
+msgstr "Długość świecy"
+
+msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
+msgstr "Świece z danych rynkowych dxFeed. Każdy symbol staje się serią o nazwie takiej jak {example}, na wykresach, w listach obserwowanych, skryptach i alertach."
+
+msgid "Candles from dxFeed, the public demo or your own account."
+msgstr "Świece z dxFeed, z publicznego demo lub z własnego konta."
+
+msgid "Days of history"
+msgstr "Dni historii"
+
+msgid "From your dxFeed welcome letter."
+msgstr "Znajdziesz go w powitalnej wiadomości od dxFeed."
+
+msgid "Hours of the market"
+msgstr "Godziny rynku"
+
+msgid "How far back the first read goes. Empty takes the usual for the length."
+msgstr "Jak daleko wstecz sięga pierwszy odczyt. Puste pole przyjmuje zwykłą wartość dla tej długości."
+
+msgid "My account"
+msgstr "Moje konto"
+
+msgid "Public demo"
+msgstr "Publiczne demo"
+
+msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
+msgstr "Oddzielone przecinkami lub spacjami, tak jak zapisuje je dxFeed. Nieznany symbol nic nie pokaże."
+
+msgid "Symbols"
+msgstr "Symbole"
+
+msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
+msgstr "Publiczne demo ma amerykańskie akcje i fundusze ETF z opóźnieniem około 15 minut. Nie wymaga konta."
+
+msgid "Token"
+msgstr "Token"
+
+msgid "Type at least one symbol, such as SPY."
+msgstr "Wpisz co najmniej jeden symbol, na przykład SPY."
+
+msgid "Type the days of history as a whole number from 1 to {max}."
+msgstr "Wpisz liczbę dni historii jako liczbę całkowitą od 1 do {max}."
+
+msgid "Type the token for your dxFeed account."
+msgstr "Wpisz token do swojego konta dxFeed."
+
+msgid "US stocks"
+msgstr "Akcje amerykańskie"
+
+msgid "Use at most {count} symbols in one source."
+msgstr "Użyj w jednym źródle najwyżej {count} symboli."
+
+msgid "WebSocket address"
+msgstr "Adres WebSocket"
+
+msgid "dxFeed"
+msgstr "dxFeed"
+
+msgid "{symbol} and another symbol would be the same series."
+msgstr "{symbol} i inny symbol byłyby tą samą serią."
+
+msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
+msgstr "{symbol} nie może być tu symbolem dxFeed: tylko litery, cyfry oraz / . : ^ - , do 24 znaków."
+
+#: src/mcp/state.rs
+msgid "Doji"
+msgstr "Doji"
+
+#: src/ui/doji/
+msgid "Act"
+msgstr "Działaj"
+
+#: src/ui/doji/
+msgid "Act: Doji may also draw, edit scripts and change your charts. Deleting anything asks you first."
+msgstr "Działaj: Doji może też rysować, edytować skrypty i zmieniać twoje wykresy. Przed usunięciem czegokolwiek pyta cię o zgodę."
+
+#: src/ui/doji/
+msgid "Add your {provider} API key in Settings ▸ AI."
+msgstr "Dodaj swój klucz API {provider} w Ustawieniach ▸ AI."
+
+#: src/ui/doji/
+msgid "Alert me when this market closes above its 50-bar average"
+msgstr "Powiadom mnie, gdy ten rynek zamknie się powyżej swojej 50-okresowej średniej"
+
+#: src/ui/doji/
+msgid "Ask Doji ({shortcut})"
+msgstr "Zapytaj Doji ({shortcut})"
+
+#: src/ui/doji/
+msgid "Ask about any chart you have open. Nothing is changed in Ask mode."
+msgstr "Pytaj o dowolny otwarty wykres. W trybie Pytaj nic nie jest zmieniane."
+
+#: src/ui/doji/
+msgid "Ask about your charts"
+msgstr "Zapytaj o swoje wykresy"
+
+#: src/ui/doji/
+msgid "Ask for analysis, drawings and Pine scripts. Deleting anything asks you first."
+msgstr "Poproś o analizę, rysunki i skrypty Pine. Przed usunięciem czegokolwiek Doji pyta cię o zgodę."
+
+#: src/ui/doji/
+msgid "Ask for something to be done"
+msgstr "Poproś o wykonanie czegoś"
+
+#: src/ui/doji/
+msgid "Ask: Doji looks at your markets and answers. Nothing is changed."
+msgstr "Pytaj: Doji przegląda twoje rynki i odpowiada. Nic nie jest zmieniane."
+
+#: src/ui/doji/
+msgid "Back to the chat"
+msgstr "Wróć do czatu"
+
+#: src/ui/doji/
+msgid "Before you ask"
+msgstr "Zanim zapytasz"
+
+#: src/ui/doji/
+msgid "Chats"
+msgstr "Czaty"
+
+#: src/ui/doji/
+msgid "Choose a model in Settings ▸ AI."
+msgstr "Wybierz model w Ustawieniach ▸ AI."
+
+#: src/ui/doji/
+msgid "Close Doji"
+msgstr "Zamknij Doji"
+
+#: src/ui/doji/
+msgid "Compare the trend on all my open charts"
+msgstr "Porównaj trend na wszystkich moich otwartych wykresach"
+
+#: src/ui/doji/
+msgid "Delete all chats"
+msgstr "Usuń wszystkie czaty"
+
+#: src/ui/doji/
+msgid "Delete this chat"
+msgstr "Usuń ten czat"
+
+#: src/ui/doji/
+msgid "Doji kept repeating the same call and was stopped."
+msgstr "Doji powtarzał to samo wywołanie w kółko i został zatrzymany."
+
+#: src/ui/doji/
+msgid "Doji took 40 steps and paused. Send a message to let it go on."
+msgstr "Doji wykonał 40 kroków i się zatrzymał. Wyślij wiadomość, aby kontynuował."
+
+#: src/ui/doji/
+msgid "Draw support and resistance on the focused chart"
+msgstr "Narysuj wsparcie i opór na aktywnym wykresie"
+
+#: src/ui/doji/
+msgid "Earlier chats"
+msgstr "Wcześniejsze czaty"
+
+#: src/ui/doji/
+msgid "Enter your server's address in Settings ▸ AI."
+msgstr "Wpisz adres swojego serwera w Ustawieniach ▸ AI."
+
+#: src/ui/doji/
+msgid "Explain the Pine script on this chart"
+msgstr "Wyjaśnij skrypt Pine na tym wykresie"
+
+#: src/ui/doji/
+msgid "Got it"
+msgstr "Rozumiem"
+
+#: src/ui/doji/
+msgid "Hide Doji ({shortcut})"
+msgstr "Ukryj Doji ({shortcut})"
+
+#: src/ui/doji/
+msgid "New chat"
+msgstr "Nowy czat"
+
+#: src/ui/doji/
+msgid "No saved chats yet."
+msgstr "Brak zapisanych czatów."
+
+#: src/ui/doji/
+msgid "The answer was cut off at the model's limit."
+msgstr "Odpowiedź została ucięta na limicie modelu."
+
+#: src/ui/doji/
+msgid "What is on my charts right now?"
+msgstr "Co jest teraz na moich wykresach?"
+
+#: src/ui/doji/
+msgid "Write a Pine indicator that marks RSI divergences and add it to this chart"
+msgstr "Napisz wskaźnik Pine oznaczający dywergencje RSI i dodaj go do tego wykresu"
+
+#: src/ui/doji/
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to the AI provider you chose in Settings ▸ AI. {stored}"
+msgstr "Twoje wiadomości oraz to, co Doji czyta, aby na nie odpowiedzieć (ceny, rysunki, skrypty i obrazy wykresów), są wysyłane do dostawcy AI wybranego w Ustawieniach ▸ AI. {stored}"
+
+#: src/ui/doji/transcript.rs
+msgid "{count} picture"
+msgid_plural "{count} pictures"
+msgstr[0] "{count} obraz"
+msgstr[1] "{count} obrazy"
+msgstr[2] "{count} obrazów"
+
+#: src/ui/doji/
+msgid "Claude Code"
+msgstr "Claude Code"
+
+#: src/ui/doji/
+msgid "Sonnet"
+msgstr "Sonnet"
+
+#: src/ui/doji/
+msgid "Opus"
+msgstr "Opus"
+
+#: src/ui/doji/
+msgid "Haiku"
+msgstr "Haiku"
+
+#: src/ui/doji/
+msgid "Default model"
+msgstr "Model domyślny"
+
+#: src/ui/doji/
+msgid "Where Doji's answers come from"
+msgstr "Skąd pochodzą odpowiedzi Doji"
+
+#: src/ui/doji/
+msgid "Looking for Claude Code…"
+msgstr "Szukam Claude Code…"
+
+#: src/ui/doji/
+msgid "Claude Code cannot be used from this build."
+msgstr "Z tej wersji nie można używać Claude Code."
+
+#: src/ui/doji/
+msgid "Claude Code was not found on this computer."
+msgstr "Nie znaleziono Claude Code na tym komputerze."
+
+#: src/ui/doji/
+msgid "Sign in to Claude Code: run `claude auth login`."
+msgstr "Zaloguj się w Claude Code: uruchom `claude auth login`."
+
+#: src/ui/doji/
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
+msgstr "Twoje wiadomości i to, co Doji czyta, by na nie odpowiedzieć (ceny, rysunki, skrypty i obrazy wykresów), są wysyłane do Anthropic przez Claude Code na tym komputerze, z twoim własnym logowaniem do Claude, którego Doji nigdy nie widzi ani nie przechowuje. Anthropic decyduje, do czego można używać subskrypcji: w razie wątpliwości użyj klucza API."
+
+#: src/ui/doji/transcript.rs
+msgid "Asked"
+msgstr "Zapytanie"
+
+#: src/ui/doji/transcript.rs
+msgid "Answered"
+msgstr "Odpowiedź"
+
+#: src/ui/doji/transcript.rs
+msgid "Used {count} tool"
+msgid_plural "Used {count} tools"
+msgstr[0] "Użyto {count} narzędzia"
+msgstr[1] "Użyto {count} narzędzi"
+msgstr[2] "Użyto {count} narzędzi"
+
+#: src/ui/doji/body.rs
+msgid "Open Doji"
+msgstr "Otwórz Doji"
+
+#: src/ui/doji/body.rs
+msgid "Shrink to a ball"
+msgstr "Zmniejsz do kulki"
+
+#: src/ui/doji/body.rs
+msgid "Where Doji sits"
+msgstr "Gdzie jest Doji"
+
+#: src/ui/doji/body.rs
+msgid "Floating window"
+msgstr "Okno pływające"
+
+#: src/ui/doji/body.rs
+msgid "Sidebar"
+msgstr "Panel boczny"
+
+#: src/ui/doji/body.rs
+msgid "Separate window"
+msgstr "Osobne okno"
+
+#: src/ui/settings/ai.rs
+msgid "Permissions"
+msgstr "Uprawnienia"
+
+#: src/ui/settings/ai.rs
+msgid "Ask before changing things"
+msgstr "Pytaj przed zmianami"
+
+#: src/ui/settings/ai.rs
+msgid "Doji asks first before it deletes charts, drawings, alerts or watchlists, or saves over a script. Turn this off to always allow them."
+msgstr "Doji pyta o zgodę, zanim usunie wykresy, rysunki, alerty lub listy obserwowanych albo nadpisze skrypt. Wyłącz to, aby zawsze na to zezwalać."
+
+#: src/ui/settings/ai.rs
+msgid "Doji now acts without asking"
+msgstr "Doji działa teraz bez pytania"
+
+#: src/ui/settings/ai.rs
+msgid "A script, a web page or a news item it reads could steer it. Keep this off unless you trust what it reads."
+msgstr "Skrypt, strona internetowa lub wiadomość, które czyta, mogą nim pokierować. Zostaw to wyłączone, chyba że ufasz temu, co czyta."
+
+#: src/ui/settings/ai.rs
+msgid "Hi, I'm Doji"
+msgstr "Cześć, jestem Doji"
+
+#: src/ui/settings/ai.rs
+msgid "Latest message"
+msgstr "Najnowsza wiadomość"
+
+#: src/ui/doji/transcript.rs
+msgid "{size} KB"
+msgstr "{size} KB"
+
+#: src/ui/doji/composer.rs
+msgid "{name} is not a text file, so Doji cannot read it."
+msgstr "{name} nie jest plikiem tekstowym, więc Doji nie może go odczytać."
+
+#: src/ui/doji/composer.rs
+msgid "{name} is {size} KB. Doji reads files up to {limit} KB."
+msgstr "{name} ma {size} KB. Doji czyta pliki do {limit} KB."
+
+#: src/ui/doji/composer.rs
+msgid "{name} is empty."
+msgstr "{name} jest pusty."
+
+#: src/ui/doji/composer.rs
+msgid "A message takes up to {count} files."
+msgstr "Wiadomość może zawierać do {count} plików."
+
+#: src/ui/doji/composer.rs
+msgid "Those files are too large together. The limit is {limit} KB."
+msgstr "Te pliki razem są za duże. Limit to {limit} KB."
+
+#: src/ui/doji/composer.rs
+msgid "Remove file"
+msgstr "Usuń plik"
+
+#: src/ui/doji/composer.rs
+msgid "Attach a file"
+msgstr "Dołącz plik"
+
+#: src/ui/doji/composer.rs
+msgid "Attach a text file. Its contents are sent to the model."
+msgstr "Dołącz plik tekstowy. Jego zawartość trafia do modelu."
+
+#: src/ui/doji/engine.rs
+msgid "Answers from"
+msgstr "Odpowiedzi z"
+
+#: src/ui/doji/transcript.rs
+msgid "Draw the trades from my CSV file on this chart"
+msgstr "Narysuj na tym wykresie transakcje z mojego pliku CSV"
+
+#: src/ui/settings/window.rs
+msgid "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
+msgstr "Wybierz AI dla Doji, z subskrypcją Claude lub własnym kluczem, oraz to, co może robić samodzielnie."
+
+#: src/ui/settings/ai.rs
+msgid "Claude subscription"
+msgstr "Subskrypcja Claude"
+
+#: src/ui/settings/ai.rs
+msgid "Use my Claude subscription"
+msgstr "Używaj mojej subskrypcji Claude"
+
+#: src/ui/settings/ai.rs
+msgid "Not signed in"
+msgstr "Niezalogowany"
+
+#: src/ui/settings/ai.rs
+msgid "Not installed"
+msgstr "Niezainstalowany"
+
+#: src/ui/settings/ai.rs
+msgid "Needs an update"
+msgstr "Wymaga aktualizacji"
+
+#: src/ui/settings/ai.rs
+msgid "Not available"
+msgstr "Niedostępny"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code {version} is installed and signed in ({path})."
+msgstr "Claude Code {version} jest zainstalowany i zalogowany ({path})."
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code is installed but not signed in. Run `claude auth login` in Terminal, then check again."
+msgstr "Claude Code jest zainstalowany, ale niezalogowany. Uruchom `claude auth login` w Terminalu i sprawdź ponownie."
+
+#: src/ui/doji/transcript.rs
+msgid "Claude Code is not set to use your Claude subscription."
+msgstr "Claude Code nie jest ustawiony na korzystanie z Twojej subskrypcji Claude."
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."
+msgstr "Nie znaleziono Claude Code. Zainstaluj go, uruchom `claude auth login` i sprawdź ponownie."
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code {version} is too old. Run `claude update`, then check again."
+msgstr "Claude Code {version} jest zbyt stary. Uruchom `claude update` i sprawdź ponownie."
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code cannot be run here."
+msgstr "Nie można tu uruchomić Claude Code."
+
+#: src/ui/settings/ai.rs
+msgid "The check stopped unexpectedly."
+msgstr "Sprawdzanie zostało nieoczekiwanie przerwane."
+
+#: src/ui/settings/ai.rs
+msgid "Check Claude Code"
+msgstr "Sprawdź Claude Code"
+
+#: src/ui/settings/ai.rs
+msgid "Get Claude Code"
+msgstr "Pobierz Claude Code"
+
+#: src/ui/settings/ai.rs
+msgid "Answer through Claude Code on this computer, signed in to your Claude Pro or Max plan. No API key needed."
+msgstr "Odpowiedzi przez Claude Code na tym komputerze, zalogowany na twój plan Claude Pro lub Max. Klucz API nie jest potrzebny."
+
+#: src/ui/settings/ai.rs
+msgid "Your messages, your scripts and what Doji reads go to Anthropic through Claude Code, under your own subscription."
+msgstr "Twoje wiadomości, skrypty i to, co czyta Doji, trafiają do Anthropic przez Claude Code w ramach twojej subskrypcji."
+
+#: src/ui/settings/ai.rs
+msgid "Not needed while Doji uses your Claude subscription."
+msgstr "Niepotrzebne, gdy Doji korzysta z twojej subskrypcji Claude."
+
+#: src/pine_studio/ai/panel.rs
+msgid "The script is sent to Anthropic through Claude Code."
+msgstr "Skrypt jest wysyłany do Anthropic przez Claude Code."
+
+#: src/ui/doji/transcript.rs
+msgid "Update Claude Code to use it here."
+msgstr "Zaktualizuj Claude Code, aby używać go tutaj."
+
+#: src/ui/settings/ai.rs
+msgid "Choose a model"
+msgstr "Wybierz model"
+
+#: src/ui/settings/ai.rs
+msgid "Refresh"
+msgstr "Odśwież"
+
+#: src/ui/settings/ai.rs
+msgid "Enter the server's base URL above to see its models."
+msgstr "Wpisz powyżej bazowy adres URL serwera, aby zobaczyć jego modele."
+
+#: src/ui/settings/ai.rs
+msgid "Enter your API key above to see the models you can use."
+msgstr "Wpisz powyżej klucz API, aby zobaczyć dostępne modele."
+
+#: src/ui/settings/ai.rs
+msgid "{count} model available."
+msgid_plural "{count} models available."
+msgstr[0] "{count} model dostępny."
+msgstr[1] "{count} modele dostępne."
+msgstr[2] "{count} modeli dostępnych."
+
+#: src/ui/doji/engine.rs
+msgid "Change model in Settings…"
+msgstr "Zmień model w Ustawieniach…"
+
+#: src/ui/settings/broker_words.rs
+msgid "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
+msgstr "Robinhood prosi o klucz publiczny i przechowuje tylko jego. Wygeneruj parę kluczy Ed25519 skryptem z dokumentacji API Robinhood (docs.robinhood.com/crypto/trading, „Creating a key pair”)."
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to robinhood.com in a web browser, open your crypto account settings (robinhood.com/account/crypto) and select Add key."
+msgstr "Zaloguj się na robinhood.com w przeglądarce, otwórz ustawienia konta kryptowalut (robinhood.com/account/crypto) i wybierz Add key."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the public key, and enable the actions to read accounts, holdings, orders, products and quotes. Enable placing and cancelling orders only if you want to trade from DegenView, and tell DegenView below which placing action you enabled: with fee tiers or without."
+msgstr "Wklej klucz publiczny i włącz działania odczytu kont, pozycji, zleceń, produktów i kwotowań. Składanie i anulowanie zleceń włącz tylko, jeśli chcesz handlować z DegenView, i wskaż poniżej, które działanie składania włączono: z progami opłat czy bez."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key Robinhood shows you."
+msgstr "Skopiuj klucz API, który pokaże Robinhood."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the API key and your private key into the fields below. The private key never leaves this computer."
+msgstr "Wklej klucz API i swój klucz prywatny w pola poniżej. Klucz prywatny nigdy nie opuszcza tego komputera."
+
+#: src/ui/settings/broker_words.rs
+msgid "Reading lets DegenView read balances and orders. Placing and cancelling orders lets it trade. The Crypto Trading API cannot move money or crypto out of the account."
+msgstr "Odczyt pozwala DegenView czytać salda i zlecenia. Składanie i anulowanie zleceń pozwala handlować. Crypto Trading API nie może wyprowadzić z konta pieniędzy ani kryptowalut."
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders the key may place"
+msgstr "Zlecenia, które może składać klucz"
+
+#: src/ui/settings/broker_words.rs
+msgid "rh-api-…, shown by Robinhood after you add a key"
+msgstr "rh-api-…, Robinhood pokazuje go po dodaniu klucza"
+
+#: src/ui/settings/broker_words.rs
+msgid "The base64 private key of the pair you generated"
+msgstr "Klucz prywatny (base64) z wygenerowanej pary"
+
+#: src/ui/settings/broker_words.rs
+msgid "The order action you enabled for this key in Robinhood"
+msgstr "Działanie zleceń włączone dla tego klucza w Robinhood"
+
+#: src/ui/settings/broker_words.rs
+msgid "With fee tiers, where the account has them"
+msgstr "Z progami opłat, jeśli konto je ma"
+
+#: src/ui/settings/broker_words.rs
+msgid "Without fee tiers"
+msgstr "Bez progów opłat"
+
+#: src/ui/settings/brokers.rs
+msgctxt "badge on a broker that only takes customers in the United States"
+msgid "US only"
+msgstr "Tylko USA"
+
+#: src/ui/calendar/panel.rs
+msgid "Economic calendar"
+msgstr "Kalendarz ekonomiczny"
+
+#: src/ui/calendar/panel.rs
+msgid "Close economic calendar"
+msgstr "Zamknij kalendarz ekonomiczny"
+
+#: src/ui/calendar/panel.rs
+msgid "Filters"
+msgstr "Filtry"
+
+#: src/ui/calendar/panel.rs
+msgid "Only high importance"
+msgstr "Tylko o dużym znaczeniu"
+
+#: src/ui/calendar/panel.rs
+msgid "Categories"
+msgstr "Kategorie"
+
+#: src/ui/calendar/panel.rs
+msgid "All categories"
+msgstr "Wszystkie kategorie"
+
+#: src/ui/calendar/panel.rs
+msgid "Countries"
+msgstr "Kraje"
+
+#: src/ui/calendar/panel.rs
+msgid "Top 20 economies"
+msgstr "20 największych gospodarek"
+
+#: src/ui/calendar/panel.rs
+msgid "Loading the economic calendar…"
+msgstr "Wczytywanie kalendarza ekonomicznego…"
+
+#: src/ui/calendar/panel.rs
+msgid "No releases for this week. The calendar reaches about 90 days back and ahead."
+msgstr "Brak publikacji w tym tygodniu. Kalendarz sięga około 90 dni wstecz i w przód."
+
+#: src/ui/calendar/panel.rs
+msgid "No releases match the filters this week."
+msgstr "W tym tygodniu żadna publikacja nie pasuje do filtrów."
+
+#: src/ui/calendar/mod.rs
+msgid "Low importance"
+msgstr "Małe znaczenie"
+
+#: src/ui/calendar/mod.rs
+msgid "Medium importance"
+msgstr "Średnie znaczenie"
+
+#: src/ui/calendar/release_popover.rs
+msgid "See all economic events"
+msgstr "Zobacz wszystkie wydarzenia ekonomiczne"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "GDP"
+msgstr "PKB"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Jobs"
+msgstr "Rynek pracy"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Prices"
+msgstr "Ceny"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Money"
+msgstr "Pieniądz"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Trade"
+msgstr "Handel"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Government"
+msgstr "Sektor publiczny"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Business"
+msgstr "Biznes"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Consumer"
+msgstr "Konsumenci"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Housing"
+msgstr "Nieruchomości"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Markets"
+msgstr "Rynki"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Holidays"
+msgstr "Święta"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Arab Emirates"
+msgstr "Zjednoczone Emiraty Arabskie"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Austria"
+msgstr "Austria"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Australia"
+msgstr "Australia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Belgium"
+msgstr "Belgia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Bulgaria"
+msgstr "Bułgaria"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Brazil"
+msgstr "Brazylia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Canada"
+msgstr "Kanada"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Switzerland"
+msgstr "Szwajcaria"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "China"
+msgstr "Chiny"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Czech Republic"
+msgstr "Czechy"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Germany"
+msgstr "Niemcy"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Denmark"
+msgstr "Dania"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Estonia"
+msgstr "Estonia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Egypt"
+msgstr "Egipt"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Spain"
+msgstr "Hiszpania"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "European Union"
+msgstr "Unia Europejska"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Finland"
+msgstr "Finlandia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "France"
+msgstr "Francja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Kingdom"
+msgstr "Wielka Brytania"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Georgia"
+msgstr "Gruzja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Greece"
+msgstr "Grecja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hong Kong"
+msgstr "Hongkong"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Croatia"
+msgstr "Chorwacja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hungary"
+msgstr "Węgry"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Indonesia"
+msgstr "Indonezja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ireland"
+msgstr "Irlandia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Israel"
+msgstr "Izrael"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "India"
+msgstr "Indie"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Italy"
+msgstr "Włochy"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Japan"
+msgstr "Japonia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Korea"
+msgstr "Korea Południowa"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Kazakhstan"
+msgstr "Kazachstan"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Lithuania"
+msgstr "Litwa"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Latvia"
+msgstr "Łotwa"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Mexico"
+msgstr "Meksyk"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Malaysia"
+msgstr "Malezja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Netherlands"
+msgstr "Holandia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Norway"
+msgstr "Norwegia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "New Zealand"
+msgstr "Nowa Zelandia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Philippines"
+msgstr "Filipiny"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Poland"
+msgstr "Polska"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Portugal"
+msgstr "Portugalia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Romania"
+msgstr "Rumunia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Russia"
+msgstr "Rosja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Saudi Arabia"
+msgstr "Arabia Saudyjska"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Sweden"
+msgstr "Szwecja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Singapore"
+msgstr "Singapur"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovenia"
+msgstr "Słowenia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovakia"
+msgstr "Słowacja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Thailand"
+msgstr "Tajlandia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Turkey"
+msgstr "Turcja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Taiwan"
+msgstr "Tajwan"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ukraine"
+msgstr "Ukraina"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United States"
+msgstr "Stany Zjednoczone"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Vietnam"
+msgstr "Wietnam"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "World"
+msgstr "Świat"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Africa"
+msgstr "Republika Południowej Afryki"
+
+msgid "No events"
+msgstr "Brak zdarzeń"
+
+msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
+msgstr "Dodaj klucz API Bitpanda Fusion, aby wyszukiwać rynki Bitpanda i wyświetlać ich wykresy."
+
+msgid "Bitpanda Fusion gives its prices only to a signed-in account. A key with the Read scope is enough."
+msgstr "Bitpanda Fusion podaje ceny tylko zalogowanym kontom. Wystarczy klucz z uprawnieniem Read."
+
+msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
+msgstr "Rynki Bitpanda zapisuje się jako BAZA-KWOTOWANA, np. BTC-EUR"
+
+msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
+msgstr "Świece i ceny na listę obserwowanych dla rynków, na których handluje Bitpanda Fusion"
+
+msgid "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
+msgstr "Połącz klucz API Bitpanda Fusion, aby wyszukiwać rynki kryptowalut Bitpanda i wyświetlać ich wykresy."
+
+msgid "Crypto from Bitpanda Fusion"
+msgstr "Kryptowaluty z Bitpanda Fusion"
+
+msgid "Free with a Bitpanda account"
+msgstr "Bezpłatnie z kontem Bitpanda"
+
+msgid "On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key does not work."
+msgstr "Na karcie Fusion utwórz klucz z uprawnieniem Read. Klucz Bitpanda Public API nie działa."
+
+msgid "Open Bitpanda’s API keys page"
+msgstr "Otwórz stronę kluczy API Bitpanda"
+
+msgid "Search by ticker or coin name"
+msgstr "Wyszukiwanie po symbolu lub nazwie monety"
+
+msgid "Set up Bitpanda to search its markets"
+msgstr "Skonfiguruj Bitpanda, aby wyszukiwać jej rynki"
+
+msgid "Sign in to Bitpanda and open API keys in your account settings."
+msgstr "Zaloguj się do Bitpanda i otwórz klucze API w ustawieniach konta."
+
+msgid "A key created on the Fusion tab; shown once"
+msgstr "Klucz utworzony na karcie Fusion; pokazywany tylko raz"
+
+msgid "Copy the key Bitpanda shows you, once, and paste it below."
+msgstr "Skopiuj klucz, który Bitpanda pokazuje tylko raz, i wklej go poniżej."
+
+msgid "Create a key with the Read scope. Add the Trade scope only if you want to trade from DegenView. Leave Transfer off."
+msgstr "Utwórz klucz z uprawnieniem Read. Dodaj uprawnienie Trade tylko, jeśli chcesz handlować z DegenView. Zostaw Transfer wyłączone."
+
+msgid "Read lets DegenView read balances, orders and prices. Trade lets it place and cancel orders. Leave Transfer off: DegenView never moves money. A key lasts a year at most."
+msgstr "Read pozwala DegenView odczytywać salda, zlecenia i ceny. Trade pozwala składać i anulować zlecenia. Zostaw Transfer wyłączone: DegenView nigdy nie przenosi pieniędzy. Klucz działa najwyżej rok."
+
+msgid "Sign in to Bitpanda in a web browser and open API Keys in your account settings (app.bitpanda.com/my-account/apikey)."
+msgstr "Zaloguj się do Bitpanda w przeglądarce i otwórz klucze API w ustawieniach konta (app.bitpanda.com/my-account/apikey)."
+
+msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
+msgstr "Przejdź na kartę Fusion. Klucz Bitpanda Public API tutaj nie działa."

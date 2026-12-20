@@ -436,7 +436,12 @@ fn look_chip(
         kit::menu_separator(ui);
         kit::menu_heading(ui, tr!("Line style"));
         for dash in LineDash::ALL {
-            if kit::menu_item_marked(ui, Icon::Check, dash.label(), level.dash == dash) {
+            if kit::menu_item_marked(
+                ui,
+                Icon::Check,
+                crate::model::labels::line_dash(dash),
+                level.dash == dash,
+            ) {
                 level.dash = dash;
             }
         }
@@ -488,7 +493,10 @@ mod tests {
         assert!(screen.popup_open(), "the thickness field closed the menu");
         let typed = vec![key(Key::A, Modifiers::COMMAND), Event::Text("3".into())];
         screen.frame(typed, &mut chip(&mut level));
-        screen.click_text(LineDash::Dotted.label(), &mut chip(&mut level));
+        screen.click_text(
+            crate::model::labels::line_dash(LineDash::Dotted),
+            &mut chip(&mut level),
+        );
         assert!(screen.popup_open(), "choosing a line style closed the menu");
 
         screen.click_at(pos2(590.0, 590.0), &mut chip(&mut level));

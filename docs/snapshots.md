@@ -294,8 +294,8 @@ Capture (frozen once)  +  StudioConfig  ─►  compose::paint ─► Scene ─�
   the shadow are painted from, with a one-pixel feathered inner edge, so there is no seam. The shadow
   is a mesh with its own falloff (not `epaint::Shadow`) for exactly that reason: the corners need to
   know how dark it is. Softness and offset are shares of the margin, so it scales with the image.
-- **Styled** (`compose/styled.rs`): the canvas is restyled (`Restyle`: no grid, no watermark, axis text
-  at 1.35×). The title block fills the strip with the canvas' top colour and sets the market's logo
+- **Styled** (`compose/styled.rs`): the canvas is restyled (`Restyle`: no grid, no watermark, no DegenView
+  mark in the pane's corner, axis text at 1.35×). The title block fills the strip with the canvas' top colour and sets the market's logo
   (a monogram until the icon cache has one), its name in bold and `EXCHANGE · timeframe`. Its
   colours follow the canvas, not the app's theme: near black on a light canvas, near white on a dark
   one, the axis text colour for the subline. The mark (the app icon in a circle and "DegenView",

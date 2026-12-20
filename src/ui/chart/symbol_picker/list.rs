@@ -414,7 +414,7 @@ pub fn context_menu(
     state: RowState,
     out: &mut RowOutput,
 ) {
-    if state.offer.primary == Primary::OpenChain {
+    if matches!(state.offer.primary, Primary::OpenChain | Primary::Select) {
         return;
     }
     let replace = replacing

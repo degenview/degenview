@@ -43,7 +43,10 @@ pub fn show(
         .flat_map(ChartType::in_group)
         .filter(|kind| kind.supported_by(source, card.has_volume(source)))
         .collect();
-    let labels: Vec<String> = types.iter().map(|kind| kind.label().to_owned()).collect();
+    let labels: Vec<String> = types
+        .iter()
+        .map(|kind| crate::model::labels::chart_type(*kind).to_owned())
+        .collect();
     let selected = types.iter().position(|kind| *kind == current).unwrap_or(0);
     let hint = match current.group() {
         ChartGroup::Standard => tr!("Draws the market's own open, high, low and close."),
@@ -246,7 +249,10 @@ pub fn show(
 
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        let label = tr!("Reset {chart_type} settings", chart_type = current.label());
+        let label = tr!(
+            "Reset {chart_type} settings",
+            chart_type = crate::model::labels::chart_type(current)
+        );
         if kit::push_button(ui, None, &label, true).clicked() {
             card.chart_style_mut().reset_selected();
         }
@@ -350,7 +356,7 @@ pub(in crate::ui) fn picker_row<T: Copy + PartialEq>(
 fn price_source_row(ui: &mut Ui, value: &mut PriceSource) {
     let options: Vec<(PriceSource, &str)> = PriceSource::ALL
         .into_iter()
-        .map(|source| (source, source.label()))
+        .map(|source| (source, crate::model::labels::price_source(source)))
         .collect();
     picker_row(
         ui,
@@ -367,7 +373,7 @@ fn price_source_row(ui: &mut Ui, value: &mut PriceSource) {
 fn source_row(ui: &mut Ui, title: &str, hint: &str, value: &mut ConstructionSource) {
     let options: Vec<(ConstructionSource, &str)> = ConstructionSource::ALL
         .into_iter()
-        .map(|source| (source, source.label()))
+        .map(|source| (source, crate::model::labels::construction_source(source)))
         .collect();
     picker_row(ui, Icon::Sliders, title, Some(hint), &options, value);
 }
@@ -499,7 +505,7 @@ fn float_row(
 fn size_rows(ui: &mut Ui, id: Id, rule: &mut SizeRule, title: &str, hint: &str) {
     let options: Vec<(SizeMethod, &str)> = SizeMethod::ALL
         .into_iter()
-        .map(|method| (method, method.label()))
+        .map(|method| (method, crate::model::labels::size_method(method)))
         .collect();
     picker_row(
         ui,
@@ -703,7 +709,7 @@ fn line_rows(ui: &mut Ui, id: Id, settings: &mut LineSettings, markers: bool) {
     width_row(ui, id, &mut settings.width);
     let options: Vec<(LineDash, &str)> = LineDash::ALL
         .into_iter()
-        .map(|dash| (dash, dash.label()))
+        .map(|dash| (dash, crate::model::labels::line_dash(dash)))
         .collect();
     picker_row(
         ui,

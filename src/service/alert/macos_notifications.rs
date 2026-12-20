@@ -15,6 +15,9 @@ pub fn is_disabled() -> bool {
 }
 
 pub trait Notifier: Send + Sync {
+    fn available(&self) -> bool {
+        true
+    }
     fn deliver(&self, content: &NotificationContent) -> Result<(), String>;
 
     fn permission(&self) -> AlertNotificationPermission {
@@ -29,6 +32,9 @@ pub trait Notifier: Send + Sync {
 pub struct NullNotifier;
 
 impl Notifier for NullNotifier {
+    fn available(&self) -> bool {
+        false
+    }
     fn deliver(&self, _: &NotificationContent) -> Result<(), String> {
         Ok(())
     }

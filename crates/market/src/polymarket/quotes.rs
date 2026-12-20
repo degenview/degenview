@@ -26,9 +26,9 @@ mod tests {
         let rig = Rig::new();
         let now = Rig::NOON / 1_000;
         rig.http.on(
-            "/prices-history?",
+            "/v2/prices-history?",
             &format!(
-                r#"{{"history":[{{"t":{},"p":0.50}},{{"t":{},"p":0.55}}]}}"#,
+                r#"{{"data":[{{"timestamp":{},"price":0.50,"resolution_seconds":600}},{{"timestamp":{},"price":0.55,"resolution_seconds":600}}]}}"#,
                 now - 1_200,
                 now - 600
             ),

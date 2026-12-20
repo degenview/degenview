@@ -4,8 +4,10 @@ mod cjk;
 mod coverage;
 #[cfg(test)]
 mod fonts_tests;
+mod han_fallback;
 #[cfg(test)]
 mod scroll_tests;
+mod system_fallback;
 mod text_fields;
 #[cfg(test)]
 pub(crate) use coverage::covers;
@@ -381,6 +383,22 @@ pub fn event_split() -> Color32 {
     )
 }
 
+/// The ring of an economic release marked as important, in TradingView's red.
+pub fn event_release() -> Color32 {
+    pick(
+        Color32::from_rgb(242, 54, 69),
+        Color32::from_rgb(214, 40, 57),
+    )
+}
+
+/// The line down the plot at a release, unless a colour is picked.
+pub fn event_break() -> Color32 {
+    pick(
+        Color32::from_rgb(90, 93, 102),
+        Color32::from_rgb(120, 123, 134),
+    )
+}
+
 pub const UP: Color32 = Color32::from_rgb(23, 201, 114);
 pub const DOWN: Color32 = Color32::from_rgb(245, 72, 76);
 pub const ACCENT: Color32 = Color32::from_rgb(191, 82, 203);
@@ -740,6 +758,16 @@ use crate::ui::editor_appearance::EDITOR_FAMILY;
 /// otherwise: so a context that never hears from the host (a snapshot, a test) draws the default.
 fn install_fonts(ctx: &egui::Context) {
     ctx.set_fonts(font_definitions(&EditorFontSource::Bundled));
+    install_font_fallbacks(ctx);
+}
+
+/// The system's fonts for the characters no installed font has, found when one is first drawn:
+/// Han, kana and Hangul in the regional form the system writes (`han_fallback`), then every other
+/// writing system, such as Arabic, Hebrew or Thai (`system_fallback`). Replaces the context's
+/// providers, so installing again changes nothing; fonts the editor's choice changes keep it, which
+/// only `set_fonts` does.
+fn install_font_fallbacks(ctx: &egui::Context) {
+    ctx.set_font_providers(vec![han_fallback::provider(), system_fallback::provider()]);
 }
 
 /// Sets the font the editor's code is drawn in. egui compares the new fonts to the old byte for byte, so

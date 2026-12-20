@@ -76,7 +76,7 @@ fn a_proposal_carries_the_diagnostics_count_of_its_script() {
     let diagnostic = |severity| Diagnostic {
         code: "X".into(),
         severity,
-        category: crate::pine::syntax::token::DiagnosticCategory::Semantic,
+        category: degenview_pine::syntax::token::DiagnosticCategory::Semantic,
         message: "m".into(),
         range: Default::default(),
     };
@@ -826,7 +826,7 @@ fn auto_holds_what_is_not_clean_and_says_why() {
     );
     assert_eq!(
         auto_apply_check(&proposal_for_check(0, 0, None), "typed since"),
-        Err("the script changed while the assistant worked.".to_owned())
+        Err("the script changed while Doji worked.".to_owned())
     );
 }
 

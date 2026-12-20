@@ -59,12 +59,21 @@ fn compiler_offsets_skip_the_carriage_return_of_a_crlf() {
 }
 
 #[test]
+fn compiler_offsets_skip_a_leading_byte_order_mark() {
+    // The compiler sees "ab"; the editor holds "\u{feff}ab".
+    let marked = "\u{feff}ab";
+    assert_eq!(compiled_utf16_to_char_index(marked, 0), 1);
+    assert_eq!(compiled_utf16_to_char_index(marked, 1), 2);
+    assert_eq!(compiled_utf16_to_char_index(marked, 2), 3);
+}
+
+#[test]
 fn a_diagnostic_in_a_crlf_script_is_found_where_it_is() {
     let source = "//@version=6\r\nindicator(\"T\")\r\n// a comment\r\n\r\n\r\nlog.hi(\"hiii\")\r\n";
-    let program = crate::pine::compiler::compile(
+    let program = degenview_pine::compiler::compile(
         source,
-        crate::pine::syntax::token::Limits::default(),
-        &crate::pine::compiler::NoLibraries,
+        degenview_pine::syntax::token::Limits::default(),
+        &degenview_pine::compiler::NoLibraries,
     );
     let diagnostic = program
         .diagnostics

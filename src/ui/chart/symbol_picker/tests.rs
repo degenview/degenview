@@ -648,6 +648,10 @@ fn tab_walks_the_market_tabs_and_each_narrows_the_list() {
     assert_eq!(rig.picker.scope, Scope::Watchlists);
     rig.key(Key::Tab, Modifiers::NONE);
     assert_eq!(rig.picker.scope, Scope::All);
+
+    // Tab moves no focus: the box still has the keyboard, so typing searches.
+    rig.type_text("eth");
+    assert_eq!(rig.picker.query(), "eth");
 }
 
 /// A picker on the Options tab with AAPL's chain open.
@@ -963,7 +967,7 @@ fn a_missing_oanda_login_prompts_only_where_oanda_is_the_venue() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
+            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Oanda, biquote, and Deriv."),
         "{shown:?}"
     );
     assert!(
@@ -1231,6 +1235,40 @@ fn with_no_chart_to_replace_the_menu_only_adds() {
     rig.replacing = None;
     let output = pick_from_the_row_menu(&mut rig, 18.0);
     assert!(matches!(&output, Some(Output::Add(result)) if result.symbol == "BTCUSDC"));
+}
+
+#[test]
+fn typing_still_searches_after_a_click_on_a_tab_or_a_menu() {
+    let mut rig = Rig::new(1100.0, "BTCUSDT");
+    let search = Id::unique("symbol_picker_search");
+    let has_keyboard = |rig: &Rig| rig.screen.ctx.memory(|memory| memory.has_focus(search));
+    let click = |rig: &mut Rig, pos: egui::Pos2| {
+        rig.frame(vec![egui::Event::PointerMoved(pos)]);
+        // A person's press and release come in frames of their own.
+        for event in click_at(pos) {
+            rig.frame(vec![event]);
+        }
+        rig.settle();
+    };
+
+    let crypto = rig.at_text("Crypto");
+    click(&mut rig, crypto);
+    assert_eq!(rig.picker.scope, Scope::Crypto);
+    // The text it opened with is still selected, so typing replaces it.
+    rig.type_text("btc");
+    assert_eq!(rig.picker.query(), "btc");
+
+    // The box does not take the keyboard back while a menu is open, and does once it closes.
+    let row = rig.at_text("BTCUSDC");
+    rig.frame(vec![egui::Event::PointerMoved(row)]);
+    rig.frame(right_click_at(row));
+    rig.settle();
+    assert!(egui::Popup::is_any_open(&rig.screen.ctx));
+    assert!(!has_keyboard(&rig));
+    let beside = rig.at_text("Crypto");
+    click(&mut rig, beside);
+    assert!(!egui::Popup::is_any_open(&rig.screen.ctx));
+    assert!(has_keyboard(&rig));
 }
 
 #[test]
@@ -1514,19 +1552,36 @@ fn dashboards_rig(with_portfolios: bool) -> Rig {
 }
 
 #[test]
-fn the_empty_indices_tab_lists_the_us_indices_then_the_crypto_market_caps() {
+fn the_empty_indices_tab_lists_every_index_that_is_known_under_its_own_caption() {
     let mut rig = Rig::new(1100.0, "");
     rig.picker.set_scope(Scope::Indices);
     rig.settle();
-    assert_eq!(rig.heads(), ["US indices", "Crypto market cap"]);
+    assert_eq!(
+        rig.heads(),
+        [
+            "US indices",
+            "Crypto market cap",
+            "Vietnam indices",
+            "Synthetic indices"
+        ]
+    );
     let names = rig.names();
-    assert_eq!(names.len(), 11 + 6, "{names:?}");
+    assert_eq!(names.len(), 11 + 6 + 6 + 52, "{names:?}");
     assert_eq!(names[11], "TOTAL — Crypto Total Market Cap");
     assert!(names.contains(&"BTC.D — Bitcoin Dominance".to_owned()));
+    assert!(names.contains(&"VNINDEX — VN-Index".to_owned()));
     // The caps are one provider's: narrowed to it, they stand alone under their own caption.
     rig.picker.set_venue(Some(DataSource::CryptoCap));
     assert_eq!(rig.heads(), ["Crypto market cap"]);
     assert_eq!(rig.names().len(), 6);
+    // Vietcap's boards stand alone the same way, narrowed to it.
+    rig.picker.set_venue(Some(DataSource::Vci));
+    assert_eq!(rig.heads(), ["Vietnam indices"]);
+    assert_eq!(rig.names().len(), 6);
+    // And Deriv's.
+    rig.picker.set_venue(Some(DataSource::Deriv));
+    assert_eq!(rig.heads(), ["Synthetic indices"]);
+    assert_eq!(rig.names().len(), 52);
     // The stock tab does not list them. The crypto tab lists what is typed, below.
     rig.picker.set_venue(None);
     rig.picker.set_scope(Scope::Stocks);
@@ -1887,7 +1942,7 @@ fn a_venue_nothing_serves_is_named_and_the_symbol_searched_everywhere() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "POLONIEX isn't supported. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
+            == "POLONIEX isn't supported. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Oanda, biquote, and Deriv."),
         "{shown:?}"
     );
     assert!(
@@ -1904,7 +1959,7 @@ fn a_plain_miss_lists_the_venues_that_were_searched() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
+            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Oanda, biquote, and Deriv."),
         "{shown:?}"
     );
     rig.picker.set_venue(Some(DataSource::Coinbase));
@@ -2314,7 +2369,12 @@ fn the_venue_menu_names_its_categories_only_when_there_are_several() {
     };
     assert_eq!(
         headings(&rig.picker),
-        ["Crypto exchanges", "DEX & aggregators", "Stocks & forex"]
+        [
+            "Crypto exchanges",
+            "DEX & aggregators",
+            "Stocks & forex",
+            "Synthetic indices"
+        ]
     );
     rig.picker.set_scope(Scope::Predictions);
     assert!(headings(&rig.picker).is_empty());

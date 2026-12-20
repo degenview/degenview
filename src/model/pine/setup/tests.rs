@@ -1,8 +1,8 @@
 use super::*;
-use crate::pine::compiler::program::InputValue;
-use crate::pine::compiler::{self, NoLibraries};
-use crate::pine::inputs::points::PointAxes;
-use crate::pine::syntax::token::Limits;
+use degenview_pine::compiler::program::InputValue;
+use degenview_pine::compiler::{self, NoLibraries};
+use degenview_pine::inputs::points::PointAxes;
+use degenview_pine::syntax::token::Limits;
 
 fn schema(body: &str) -> InputSchema {
     let source = format!("//@version=6\nindicator(\"T\")\n{body}\nplot(1)");

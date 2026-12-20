@@ -116,11 +116,16 @@ fn a_dialog_offers_only_the_pages_its_tool_supports() {
 }
 
 #[test]
-fn every_page_of_every_tool_draws() {
+fn every_page_of_every_tool_draws_and_leaves_the_style_as_it_was() {
     let ctx = egui::Context::default();
     let mut store = templates();
     for tool in Tool::GROUPED {
         let mut dialog = DrawingProperties::new(1, &drawing(tool)).expect("dialog");
+        let mut style = dialog.style();
+        style.stroke.color = [255, 0, 0, 255];
+        style.text.color = [0, 255, 0, 255];
+        dialog.set_style(style);
+        let style = dialog.style();
         for tab in dialog.tabs() {
             dialog.tab = tab;
             for _ in 0..2 {
@@ -129,6 +134,7 @@ fn every_page_of_every_tool_draws() {
                     Outcome::Open
                 );
             }
+            assert_eq!(dialog.style(), style, "{tool:?} {tab:?}");
         }
     }
 }
@@ -333,12 +339,12 @@ fn a_saved_style_applies_to_the_draft_and_can_become_the_default() {
     dialog.set_style(thick);
     // Save as a template, as the prompt does.
     let id = store
-        .save("Thick zone", Tool::Rectangle, &dialog.style())
+        .save("Thick zone", Tool::Rectangle, &dialog.style(), None)
         .unwrap();
     // Back to the built-in look, then apply the template to the draft.
     dialog.set_style(Tool::Rectangle.default_style());
     assert!(dialog.style().stroke.width != 9.0);
-    dialog.set_style(store.book().get(id).expect("saved").style);
+    dialog.apply_template(store.book().get(id).expect("saved"));
     assert_eq!(dialog.style().stroke.width, 9.0);
     // Making it the default changes what a new rectangle starts with, nothing already drawn.
     store.set_default(Tool::Rectangle, &dialog.style()).unwrap();
@@ -352,6 +358,161 @@ fn a_saved_style_applies_to_the_draft_and_can_become_the_default() {
         drawing(Tool::Rectangle).style().unwrap().stroke.width,
         Tool::Rectangle.default_style().stroke.width
     );
+}
+
+#[test]
+fn a_template_replaces_the_drawings_text_unless_it_saved_none() {
+    let mut store = templates();
+    let mut saved = |name: &str, width: f32, text: Option<&str>| {
+        let mut style = Tool::Rectangle.default_style();
+        style.stroke.width = width;
+        let id = store
+            .save(name, Tool::Rectangle, &style, text.map(str::to_owned))
+            .unwrap();
+        store.book().get(id).unwrap().clone()
+    };
+    let support = saved("Support", 3.0, Some("Support"));
+    let plain = saved("Plain", 7.0, Some(""));
+    let before_text_was_saved = saved("Old", 5.0, None);
+
+    for (template, expected) in [
+        (&support, "Support"),
+        (&plain, ""),
+        (&before_text_was_saved, "My note"),
+    ] {
+        let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+        dialog.draft.set_text("My note");
+        dialog.apply_template(template);
+        assert_eq!(dialog.draft.text(), expected, "{}", template.name);
+        assert_eq!(dialog.style().stroke.width, template.style.stroke.width);
+    }
+}
+
+/// A dialog for a rectangle drawn 9 thick that says "Resistance", whose "Save as template" prompt
+/// holds `name`, and a store that already has the template "Zone" with the built-in look and the
+/// text "Support".
+fn prompting(name: &str) -> (DrawingProperties, DrawingTemplateStore, u64) {
+    let mut store = templates();
+    let id = store
+        .save(
+            "Zone",
+            Tool::Rectangle,
+            &Tool::Rectangle.default_style(),
+            Some("Support".to_owned()),
+        )
+        .unwrap();
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    let mut thick = dialog.style();
+    thick.stroke.width = 9.0;
+    dialog.set_style(thick);
+    dialog.draft.set_text("Resistance");
+    dialog.prompt = Some(Prompt {
+        rename: None,
+        name: name.to_owned(),
+        error: None,
+        focus: false,
+        replace: None,
+    });
+    (dialog, store, id)
+}
+
+#[test]
+fn saving_under_a_name_in_use_asks_before_replacing_it() {
+    let ctx = egui::Context::default();
+    let (mut dialog, mut store, id) = prompting(" zone ");
+    let before = store.book().get(id).unwrap().style;
+    dialog.submit_prompt(&mut store);
+    assert!(dialog.asking_to_replace());
+    assert_eq!(store.book().saved().len(), 1);
+    assert_eq!(
+        store.book().get(id).unwrap().style,
+        before,
+        "nothing is replaced unasked"
+    );
+    // Escape answers the question and leaves the dialog and the typed name as they were.
+    frame(&ctx, &mut dialog, &mut store, Vec::new());
+    let outcome = frame(&ctx, &mut dialog, &mut store, vec![key(Key::Escape)]);
+    assert_eq!(outcome, Outcome::Open);
+    assert!(!dialog.asking_to_replace());
+    assert_eq!(
+        dialog.prompt.as_ref().map(|p| p.name.as_str()),
+        Some(" zone ")
+    );
+    assert_eq!(store.book().get(id).unwrap().style, before);
+}
+
+#[test]
+fn replacing_a_template_keeps_its_name_and_takes_the_drawings_style_and_text() {
+    let ctx = egui::Context::default();
+    let (mut dialog, mut store, id) = prompting("ZONE");
+    dialog.submit_prompt(&mut store);
+    frame(&ctx, &mut dialog, &mut store, Vec::new());
+    // Return answers the question; it does not also apply the dialog.
+    let outcome = frame(&ctx, &mut dialog, &mut store, vec![key(Key::Enter)]);
+    assert_eq!(outcome, Outcome::Open);
+    assert!(dialog.prompt.is_none());
+    assert_eq!(store.book().saved().len(), 1);
+    let template = store.book().get(id).unwrap();
+    assert_eq!(template.name, "Zone");
+    assert_eq!(template.style.stroke.width, 9.0);
+    assert_eq!(template.text.as_deref(), Some("Resistance"));
+}
+
+#[test]
+fn a_new_name_saves_without_asking_and_a_rename_onto_a_used_name_is_refused() {
+    let (mut dialog, mut store, id) = prompting("Other");
+    dialog.submit_prompt(&mut store);
+    assert!(!dialog.asking_to_replace());
+    assert_eq!(store.book().saved().len(), 2);
+    assert_eq!(
+        store
+            .book()
+            .named(Tool::Rectangle, "Other")
+            .unwrap()
+            .text
+            .as_deref(),
+        Some("Resistance")
+    );
+    // Renaming onto a name in use would silently drop that template: it stays an error.
+    dialog.prompt = Some(Prompt {
+        rename: Some(id),
+        name: "other".to_owned(),
+        error: None,
+        focus: false,
+        replace: None,
+    });
+    dialog.submit_prompt(&mut store);
+    assert!(!dialog.asking_to_replace());
+    assert!(dialog.prompt.as_ref().is_some_and(|p| p.error.is_some()));
+    assert_eq!(store.book().get(id).unwrap().name, "Zone");
+}
+
+/// The name prompt, then the question about replacing a template, as pictures. Run by hand with
+/// `DEGENVIEW_GALLERY_DIR` set.
+#[test]
+#[ignore = "writes images for a person to look at"]
+fn gallery_of_the_replace_question() {
+    use crate::ui::render_tests::{Screen, gallery_dir};
+    if gallery_dir().is_none() {
+        return;
+    }
+    let (mut dialog, mut store, _) = prompting("zone");
+    let mut screen = Screen::new(vec2(640.0, 760.0));
+    for (name, asking) in [
+        ("dialog-template-prompt", false),
+        ("dialog-template-replace", true),
+    ] {
+        if asking {
+            dialog.submit_prompt(&mut store);
+        }
+        let mut last = None;
+        for _ in 0..4 {
+            last = Some(screen.run(Vec::new(), |ui| {
+                dialog.show(ui.ctx(), &mut store);
+            }));
+        }
+        screen.save(name, last.expect("a frame"));
+    }
 }
 
 /// The new tools' pages as pictures. Run by hand with `DEGENVIEW_GALLERY_DIR` set.

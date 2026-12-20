@@ -26,10 +26,6 @@ use crate::model::{
     Anchor, BollingerSeries, ChartAppearance, IndicatorCache, IndicatorConfig, IndicatorSeries,
     PriceFormat,
 };
-use crate::pine::compiler::program::ChartTheme;
-use crate::pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
-use crate::pine::outputs::style_overrides::StyleRow;
-use crate::pine::syntax::token::Diagnostic;
 use crate::service::provider_message;
 use crate::ui::alert::lines;
 use crate::ui::chart::buttons::{self, PaneAction};
@@ -52,6 +48,10 @@ use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, PmSeries, Timeframe};
+use degenview_pine::compiler::program::ChartTheme;
+use degenview_pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
+use degenview_pine::outputs::style_overrides::StyleRow;
+use degenview_pine::syntax::token::Diagnostic;
 use eframe::egui::{
     self, Align2, Color32, FontId, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind, Vec2,
 };
@@ -129,7 +129,8 @@ pub struct WatchlistMembership {
 }
 
 /// The shared crosshair a tab draws across all its charts: the owner follows the pointer, every
-/// other chart puts its column at the same instant, whatever its zoom or bars.
+/// other chart puts its column at the same instant and its horizontal line at the shared price,
+/// each on its own scales.
 #[derive(Clone, Copy, Debug)]
 pub struct CrosshairInfo {
     /// The pointer is on the overlay card, not the plot: the bar stays where it was and only the
@@ -139,10 +140,12 @@ pub struct CrosshairInfo {
     /// Where the pointer is on the owner's plot, as a share of its width; the column stands in
     /// the middle of the slot under it. Only the owner reads it: another chart's plot has other bars under that share.
     pub x_fraction: f64,
-    /// The period of the bar under the pointer, when the owner's slots are time. A price-based
-    /// chart's are not, and then no other chart has a column to draw.
+    /// The period of the bar under the pointer (see `ChartCard::shared_period`), by which every
+    /// other chart places its column.
     pub time: Option<BarPeriod>,
-    /// What the pointer is level with on the owner: the horizontal line and its tag.
+    /// What the pointer is level with: a price, which every chart draws on its own scale, or a
+    /// value in the pane of the script instance `id`, which only the chart the pointer is over
+    /// draws.
     pub level: Option<HoverLevel>,
 }
 
@@ -349,6 +352,14 @@ pub struct ChartCard {
     /// The stock's company and filings, and the results releases worked out from them once.
     company: Option<Arc<degenview_fundamentals::CompanyFilings>>,
     results: Vec<degenview_fundamentals::ResultsRelease>,
+    /// The economic releases of every economy, and the ones this market's chart marks. Set each
+    /// frame.
+    releases: Option<std::sync::Arc<Vec<degenview_calendar::EconomicEvent>>>,
+    release_countries: Vec<&'static str>,
+    /// A marker's menu asked for the Events page of the settings.
+    events_settings_requested: bool,
+    /// The day a marker's popover asked to see the calendar at, until the workspace reads it.
+    calendar_requested: Option<i64>,
     /// The event marker a click pinned open. View state, not saved.
     event_pin: Option<crate::model::chart::events::MarkerKey>,
     /// Where the event markers were at the last frame: a press there is a marker's, not the
@@ -451,6 +462,7 @@ pub struct ChartCard {
     /// The bars the wheel or a pinch asked to show, before rounding to whole bars, so slow smooth
     /// scrolling adds up. Meaningful only while it rounds to what the viewport shows.
     zoom_exact: f64,
+    wheel_zoom: Option<navigation::WheelZoom>,
     /// The workspace's Select portion mode is on: the pointer is the selection's, not the
     /// chart's. View state, never saved.
     snapshot_select: bool,
@@ -499,8 +511,11 @@ pub struct ChartCard {
     legend_toggle: Option<Rect>,
     /// The menu a row asked for: an indicator's, or the status line's.
     indicator_menu: Option<(Option<IndicatorKey>, Pos2)>,
-    /// This frame's middle click that no drawing was under: it removes the indicator under it.
-    indicator_click: Option<Pos2>,
+    /// This frame's click that no drawing was under: it selects or removes the indicator there.
+    indicator_click: Option<(Pos2, Click)>,
+    /// Whether the pointer lifts a source to the front this frame, and the one lifted last.
+    raising: Raising,
+    raised: Option<Source>,
     configuring: Option<u64>,
     /// The highest instance id this card has given out.
     last_instance_id: u64,
@@ -558,6 +573,10 @@ impl Default for ChartCard {
             company: None,
             results: Vec::new(),
             event_pin: None,
+            releases: None,
+            release_countries: Vec::new(),
+            events_settings_requested: false,
+            calendar_requested: None,
             event_hits: Vec::new(),
             marker_press: None,
             financials_requested: None,
@@ -599,6 +618,7 @@ impl Default for ChartCard {
             scroll_from: None,
             zoom: zoom_rect::ZoomTool::default(),
             zoom_exact: 0.0,
+            wheel_zoom: None,
             snapshot_select: false,
             cursor: crate::model::CursorMode::default(),
             dot_shown: false,
@@ -625,6 +645,8 @@ impl Default for ChartCard {
             legend_toggle: None,
             indicator_menu: None,
             indicator_click: None,
+            raising: Raising::default(),
+            raised: None,
             configuring: None,
             last_instance_id: 0,
             selected_indicator: None,
@@ -740,6 +762,12 @@ impl ChartCard {
     /// The time the forming bar has left, or `None` where there is nothing to promise (see
     /// [`Countdown::resolve`]). What the last-price tag shows, and what a snapshot freezes.
     /// Whether prices grow downward on this chart's price scale (TradingView's "Invert scale").
+    /// Ends a move of drawings under way, before an undo or redo
+    /// ([`DrawingLayer::end_move_for_history`]).
+    pub fn end_drawing_move(&mut self) -> Option<crate::model::DrawingCommand> {
+        self.layer.end_move_for_history()
+    }
+
     pub fn set_scale_inverted(&mut self, inverted: bool) {
         self.scale_inverted = inverted;
     }
@@ -763,7 +791,7 @@ impl ChartCard {
     /// market's own symbol.
     fn header_name(&self, symbol: &str, source: DataSource) -> String {
         match (&self.title, &self.listing) {
-            (None, Some(listing)) if source.trades_us_session() => listing.company.clone(),
+            (None, Some(listing)) if source.lists_stocks() => listing.company.clone(),
             _ => self.display_title(symbol, source),
         }
     }
@@ -921,7 +949,7 @@ impl ChartCard {
     pub(crate) fn pine_symbol_info(
         symbol: &str,
         source: DataSource,
-    ) -> crate::pine::compiler::program::SymbolInfo {
+    ) -> degenview_pine::compiler::program::SymbolInfo {
         body::symbol_info(symbol, source, ChartType::Candles, SessionMode::Regular)
     }
 
@@ -1146,6 +1174,10 @@ mod scripts;
 mod session_shade;
 mod snapshot;
 mod snapshot_select;
+mod source_order;
+#[cfg(test)]
+mod source_order_tests;
+use source_order::{Click, Raising, Source, Stack};
 mod sync;
 mod table;
 mod values_line;
