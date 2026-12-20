@@ -440,6 +440,14 @@ workers that fetch candles.
   a rolled-back unconfirmed realtime tick keeps the structure active until the block runs on a
   closing tick (as TradingView documents). Condition evaluated every bar (like `if`) so `ta.*` keeps
   history.
+- `once` is not a reserved word (TradingView compiler, measured 2026-12-20): it names variables,
+  parameters, functions, types and fields. The lexer gives it `TokenKind::Once` only where a
+  statement beginning with it reads as a block (`lexer::once_opens_block`), so the parser, the
+  highlighter and the symbol table need no case of their own. A block is the word alone, or in front
+  of a condition, with an indented block under it; `once (x)` and `once -x` without one are a call
+  and a subtraction. `once [x]` is never a block. A block wins over a function called `once`
+  (`once(c)` with a block under it). `once c` with no block is still "Expected an indented block".
+  Every other keyword the lexer has is refused as a name by TradingView too, except `na`.
 - Map `for [key, value] in m` uses the map's insertion order and reads each value when its
   iteration starts. Replacing a value does not change the order; adding or removing a key during
   direct iteration raises `PINE4039`, including changes through aliases. This follows the documented

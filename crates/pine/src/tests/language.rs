@@ -4033,6 +4033,55 @@ fn once_cannot_be_assigned_to_a_variable() {
     assert!(!diagnostic_codes("x = once\n    1").is_empty());
 }
 
+/// TradingView lets `once` name a variable, parameter or function (measured 2026-12-20).
+#[test]
+fn once_names_a_variable_a_parameter_and_a_function() {
+    for body in [
+        "once = 1\nout = once",
+        "var once = 1\nout = once",
+        "var int once = 0\nout = once + 1",
+        "int once = 0\nonce := 1\nout = once",
+        "once = 0\nonce += 1\nout = once",
+        "f(once) => once\nout = f(1)",
+        "once() => 1\nout = once()",
+    ] {
+        let session = run(body, 3);
+        assert_eq!(value(&session, "out"), RuntimeValue::Int(1), "{body:?}");
+    }
+}
+
+/// Where TradingView still reads a block in a script that has a `once` of its own: the word stands
+/// alone, or in front of a condition, with a block under it.
+#[test]
+fn a_once_block_and_a_once_name_live_together() {
+    for body in [
+        "once = bar_index >= 1\nonce once\n    hits += 1",
+        "once = 2\nonce\n    hits += once - 1",
+        "once(x) => x\nonce (bar_index >= 1)\n    hits += 1",
+        "once(x) => x\nonce(bar_index >= 1)\n    hits += 1",
+        "once -1 < 0\n    hits += 1",
+        "type once\n    int step = 1\nonce t = once.new()\nonce bar_index >= 1\n    hits += t.step",
+        "other = 0, once bar_index >= 1\n    hits += 1",
+    ] {
+        let session = run(&format!("var int hits = 0\n{body}"), 4);
+        assert_eq!(value(&session, "hits"), RuntimeValue::Int(1), "{body:?}");
+    }
+
+    // Without a block under it, `once(…)` is a call and `once` on a block's last line its value.
+    let session = run(
+        "var seen = array.new<int>()\nonce(x) =>\n    seen.push(x)\nonce(1)\n\
+         f(once) =>\n    once\nout = f(seen.size())",
+        3,
+    );
+    assert_eq!(value(&session, "out"), RuntimeValue::Int(3));
+
+    // `[` never starts a condition: this reads the history of a `once` nobody declared.
+    assert!(!diagnostic_codes("once [1]\n    x = 1").is_empty());
+
+    // A condition that lost its block is still reported as one.
+    assert_eq!(diagnostic_codes("once bar_index > 1\nx = 1"), ["PINE2002"]);
+}
+
 #[test]
 fn linefill_and_polyline_annotations_are_typed_handles() {
     let session = run(
