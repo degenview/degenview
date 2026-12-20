@@ -167,6 +167,19 @@ pub fn listed_asset_names() -> std::sync::Arc<discovery::names::Listed> {
     )
 }
 
+/// The perpetuals each exchange lists as something other than a coin, from its day-long list of
+/// perpetuals; an exchange whose list cannot be had is left out. Blocks.
+pub fn traditional_perpetuals() -> std::sync::Arc<discovery::names::Traditional> {
+    std::sync::Arc::new(
+        venues()
+            .filter_map(|venue| {
+                let listed = venue.traditional()?.traditional_listings().ok()?;
+                Some((venue.info().id, listed))
+            })
+            .collect(),
+    )
+}
+
 /// The month every watchlist sidebar draws. One for the app, so tabs and windows showing the same
 /// markets share their reads.
 pub fn month_trends() -> &'static discovery::trend::TrendLoader {

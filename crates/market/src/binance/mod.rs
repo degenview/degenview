@@ -24,7 +24,7 @@ use super::venue::exchange::ExchangeVenue;
 use super::venue::flows::{LiquidationStream, TakerFlowStream};
 use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
-use super::venue::search::{Found, SymbolSearch};
+use super::venue::search::{Found, SymbolSearch, TraditionalListings};
 use super::venue::streams::CandleStream;
 use crate::error::{ErrorKind, ProviderError, Statuses};
 use catalog::Pair;
@@ -55,7 +55,7 @@ impl Binance {
             ),
             perpetual_catalog: Catalog::new(
                 Listing::BINANCE_PERPETUAL,
-                "catalog_binance_perpetuals",
+                "catalog_binance_perpetual_listings",
                 context,
             ),
         }
@@ -95,6 +95,10 @@ static INFO: VenueInfo = VenueInfo {
 impl Venue for Binance {
     fn info(&self) -> &'static VenueInfo {
         &INFO
+    }
+
+    fn traditional(&self) -> Option<&dyn TraditionalListings> {
+        Some(self)
     }
 
     fn candles(&self) -> Candles<'_> {

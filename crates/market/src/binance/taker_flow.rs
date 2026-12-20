@@ -3,7 +3,6 @@
 //! flow needs.
 
 use super::Binance;
-use crate::error::ProviderError;
 use crate::venue::flows::{Heard, TakerFlowStream, TradeParser};
 use crate::venue::socket::{Keepalive, Session};
 use degenview_market_core::exchange::{ExchangeMarket, Market};
@@ -70,10 +69,6 @@ impl TakerFlowStream for Binance {
     }
 
     /// The stream is in the URL: nothing is sent, and nothing answers.
-    fn lists_traditional(&self, ticker: &str) -> Result<bool, ProviderError> {
-        self.traditional_perpetual(ticker)
-    }
-
     fn confirms(&self) -> bool {
         false
     }

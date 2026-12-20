@@ -5,13 +5,15 @@ use super::endpoints::{Endpoints, endpoints};
 use crate::catalog::search;
 use crate::error::ProviderError;
 use crate::ports::http::Request;
-use crate::venue::search::{Found, SearchResult};
+use crate::venue::search::{Found, SearchResult, TraditionalListings};
 use degenview_market_core::exchange::Market;
-use degenview_market_core::market::grammar::perpetual::join_market;
+use degenview_market_core::market::grammar::perpetual::{join_market, split_market};
 use degenview_market_core::market::search_text::normalize;
+use degenview_market_core::market::traditional::TraditionalAsset;
 use degenview_market_core::{DataSource, InstrumentId, Listing};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashMap;
 
 impl Binance {
     /// The hits of both markets ([`search::both_markets`]). `BTC-USDT` and `btc/usdt` find
@@ -43,26 +45,44 @@ impl Binance {
         Ok(step_of(&pairs, pair))
     }
 
-    /// Whether the perpetual of `ticker` is one of a traditional asset; see
-    /// [`crate::venue::flows::TakerFlowStream::lists_traditional`].
-    pub(super) fn traditional_perpetual(&self, ticker: &str) -> Result<bool, ProviderError> {
-        let pair = format!("{ticker}USDT");
-        let endpoints = endpoints(Market::Perpetual);
-        let pairs = self.catalog(Market::Perpetual).get_listing(
-            |listed| listed.symbol == pair,
-            || self.download_pairs(endpoints),
-        )?;
-        Ok(pairs
-            .iter()
-            .any(|listed| listed.symbol == pair && listed.traditional))
-    }
-
     fn download_pairs(&self, endpoints: &Endpoints) -> Result<Vec<Pair>, ProviderError> {
         let body = self.http.fetch(
             endpoints.listing,
             &Request::get(endpoints.exchange_info_url).max_body_bytes(EXCHANGE_INFO_MAX_BYTES),
         )?;
         parse_pairs(endpoints.listing, &body, endpoints.lists)
+    }
+}
+
+impl TraditionalListings for Binance {
+    fn traditional_listings(&self) -> Result<HashMap<String, TraditionalAsset>, ProviderError> {
+        let endpoints = endpoints(Market::Perpetual);
+        let pairs = self
+            .catalog(Market::Perpetual)
+            .get(|| self.download_pairs(endpoints))?;
+        Ok(pairs
+            .iter()
+            .filter_map(|pair| {
+                let symbol = join_market(&pair.symbol, Market::Perpetual);
+                Some((symbol, pair.traditional.clone()?))
+            })
+            .collect())
+    }
+
+    fn traditional_listing(&self, symbol: &str) -> Result<Option<TraditionalAsset>, ProviderError> {
+        let (pair, market) = split_market(symbol);
+        if market != Market::Perpetual {
+            return Ok(None);
+        }
+        let endpoints = endpoints(market);
+        let pairs = self.catalog(market).get_listing(
+            |listed| listed.symbol == pair,
+            || self.download_pairs(endpoints),
+        )?;
+        Ok(pairs
+            .iter()
+            .find(|listed| listed.symbol == pair)
+            .and_then(|listed| listed.traditional.clone()))
     }
 }
 
@@ -90,9 +110,20 @@ pub(crate) struct Pair {
     /// The smallest step the price moves in, as written.
     #[serde(default)]
     tick: Option<String>,
-    /// A perpetual of a stock, fund, commodity or currency, not of a coin.
+    /// Set for a perpetual of a stock, fund, commodity or currency, not of a coin.
     #[serde(default)]
-    traditional: bool,
+    traditional: Option<TraditionalAsset>,
+}
+
+/// What a `TRADIFI_PERPETUAL` of `base` is. `underlyingType` `EQUITY` is a US listing, whose
+/// ticker is the base; `HK_EQUITY`, `KR_EQUITY`, `COMMODITY` and the rest are not. The list names
+/// none of them.
+fn traditional_asset(entry: &Value, base: &str) -> TraditionalAsset {
+    let kind = entry.get("underlyingType").and_then(Value::as_str);
+    TraditionalAsset {
+        us_ticker: (kind == Some("EQUITY")).then(|| base.to_owned()),
+        name: None,
+    }
 }
 
 /// What this one download may read: six times the spot list of today, so listings can grow
@@ -155,13 +186,15 @@ fn parse_pairs(
         .iter()
         .filter(|symbol| lists(symbol))
         .filter_map(|symbol| {
+            let base = symbol.get("baseAsset")?.as_str()?;
             Some(Pair {
                 symbol: symbol.get("symbol")?.as_str()?.to_owned(),
-                base: symbol.get("baseAsset")?.as_str()?.to_owned(),
+                base: base.to_owned(),
                 quote: symbol.get("quoteAsset")?.as_str()?.to_owned(),
                 tick: price_step(symbol),
-                traditional: symbol.get("contractType").and_then(Value::as_str)
-                    == Some("TRADIFI_PERPETUAL"),
+                traditional: (symbol.get("contractType").and_then(Value::as_str)
+                    == Some("TRADIFI_PERPETUAL"))
+                .then(|| traditional_asset(symbol, base)),
             })
         })
         .collect())
@@ -184,14 +217,14 @@ mod tests {
                 base: "BTC".into(),
                 quote: "USDT".into(),
                 tick: None,
-                traditional: false,
+                traditional: None,
             },
             Pair {
                 symbol: "ETHBTC".into(),
                 base: "ETH".into(),
                 quote: "BTC".into(),
                 tick: None,
-                traditional: false,
+                traditional: None,
             },
         ];
         for query in ["btcusdt", "BTC-USDT", "btc/usdt", "BTC USDT"] {
@@ -331,7 +364,7 @@ mod tests {
             base: "BTC".into(),
             quote: "USDT".into(),
             tick: None,
-            traditional: false,
+            traditional: None,
         }];
         for query in ["btc", "btcusdt", "BTCUSDT.P", "btc/usdt"] {
             let found = matching_pairs(&pairs, &normalize(query), Market::Perpetual);
@@ -410,11 +443,30 @@ mod tests {
         rig.http.on(
             "exchangeInfo",
             r#"{"symbols":[
-                {"symbol":"CATUSDT","status":"TRADING","contractType":"TRADIFI_PERPETUAL","baseAsset":"CAT","quoteAsset":"USDT"},
+                {"symbol":"CATUSDT","status":"TRADING","contractType":"TRADIFI_PERPETUAL","underlyingType":"EQUITY","baseAsset":"CAT","quoteAsset":"USDT"},
+                {"symbol":"BYDUSDT","status":"TRADING","contractType":"TRADIFI_PERPETUAL","underlyingType":"HK_EQUITY","baseAsset":"BYD","quoteAsset":"USDT"},
+                {"symbol":"XAUUSDT","status":"TRADING","contractType":"TRADIFI_PERPETUAL","underlyingType":"COMMODITY","baseAsset":"XAU","quoteAsset":"USDT"},
                 {"symbol":"BTCUSDT","status":"TRADING","contractType":"PERPETUAL","baseAsset":"BTC","quoteAsset":"USDT"}]}"#,
         );
         let venue = venue(&rig);
-        assert_eq!(venue.traditional_perpetual("CAT"), Ok(true));
-        assert_eq!(venue.traditional_perpetual("BTC"), Ok(false));
+        let asset = |us_ticker: Option<&str>, name: Option<&str>| TraditionalAsset {
+            us_ticker: us_ticker.map(str::to_owned),
+            name: name.map(str::to_owned),
+        };
+        let listed = venue.traditional_listings().expect("listings");
+        assert_eq!(
+            listed,
+            HashMap::from([
+                ("CATUSDT.P".to_owned(), asset(Some("CAT"), None)),
+                ("BYDUSDT.P".to_owned(), asset(None, None)),
+                ("XAUUSDT.P".to_owned(), asset(None, None)),
+            ])
+        );
+        assert_eq!(
+            venue.traditional_listing("CATUSDT.P"),
+            Ok(listed.get("CATUSDT.P").cloned())
+        );
+        assert_eq!(venue.traditional_listing("BTCUSDT.P"), Ok(None));
+        assert_eq!(venue.traditional_listing("CATUSDT"), Ok(None));
     }
 }

@@ -1044,6 +1044,15 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   class (`BRK.B`, `BRK-B`) is a ticker here (`is_stock_ticker`).
 - `service::image::icon` keys by `"<source>:<ticker>"`, never chart id: static CDN (unthrottled HEAD), then
   rate-limited CoinGecko search, then a letter monogram.
+- A perpetual on Binance, Bybit or Bitget may be of a stock, fund, commodity or currency under a
+  coin's ticker (`CAT`, `ON`, `META`); only the venue's list says which. Its catalog keeps a
+  `TraditionalAsset` (US ticker, name) per such market (`TraditionalListings`), read by the artwork
+  (`icon::resolve`: the company's logo for a US ticker, else the monogram, never a coin's), the
+  picker's names (`names::Directory`; unnamed until the list is had) and the taker flow. Such a
+  market is looked up under its own id (`DataSource::may_be_traditional`), never its coin's.
+  Binance says `underlyingType` `EQUITY` for US listings, Bybit `marketRegion`/`underlyingTicker`.
+  Bitget only flags `isRwa`, gold tokens included, so `bitget/catalog.rs` hand-lists what is no US
+  share. A new venue with such perpetuals implements `TraditionalListings`.
 - A currency pair, a metal, oil or gas and a stock index have no logo anywhere. Their emblem
   (`degenview_market_core::market::emblem::of`) is worked out from the id alone: two flags, a metal's
   symbol, an index's number beside its country. `ui::kit::emblem` draws it, and `kit::cached_logo`,

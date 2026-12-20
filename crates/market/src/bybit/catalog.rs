@@ -5,12 +5,14 @@ use super::wire::{Category, listing, result_of};
 use super::{BASE_URL, Bybit};
 use crate::catalog::search::{self, ListedMarket};
 use crate::error::ProviderError;
-use crate::venue::search::{Found, SymbolSearch};
+use crate::venue::search::{Found, SymbolSearch, TraditionalListings};
 use degenview_market_core::exchange::Market;
-use degenview_market_core::market::grammar::perpetual::join_market;
+use degenview_market_core::market::grammar::perpetual::{join_market, split_market};
+use degenview_market_core::market::traditional::TraditionalAsset;
 use degenview_market_core::{DataSource, InstrumentId};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashMap;
 
 impl SymbolSearch for Bybit {
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
@@ -28,9 +30,9 @@ pub(super) struct Pair {
     id: String,
     base: String,
     quote: String,
-    /// A perpetual of a stock, fund, commodity or currency, not of a coin.
+    /// Set for a perpetual of a stock, fund, commodity or currency, not of a coin.
     #[serde(default)]
-    traditional: bool,
+    traditional: Option<TraditionalAsset>,
 }
 
 impl ListedMarket for Pair {
@@ -50,19 +52,6 @@ impl ListedMarket for Pair {
 const CATALOG_PAGES: usize = 10;
 
 impl Bybit {
-    /// Whether the perpetual of `ticker` is one of a traditional asset; see
-    /// [`crate::venue::flows::TakerFlowStream::lists_traditional`].
-    pub(super) fn traditional_perpetual(&self, ticker: &str) -> Result<bool, ProviderError> {
-        let id = join_market(&format!("{ticker}USDT"), Market::Perpetual);
-        let pairs = self.catalog(Market::Perpetual).get_listing(
-            |listed| listed.id == id,
-            || self.download_pairs(Market::Perpetual),
-        )?;
-        Ok(pairs
-            .iter()
-            .any(|listed| listed.id == id && listed.traditional))
-    }
-
     fn download_pairs(&self, market: Market) -> Result<Vec<Pair>, ProviderError> {
         let mut pairs = Vec::new();
         for &category in Category::all(market) {
@@ -79,6 +68,32 @@ impl Bybit {
             }
         }
         Ok(pairs)
+    }
+}
+
+impl TraditionalListings for Bybit {
+    fn traditional_listings(&self) -> Result<HashMap<String, TraditionalAsset>, ProviderError> {
+        let pairs = self
+            .catalog(Market::Perpetual)
+            .get(|| self.download_pairs(Market::Perpetual))?;
+        Ok(pairs
+            .iter()
+            .filter_map(|pair| Some((pair.id.clone(), pair.traditional.clone()?)))
+            .collect())
+    }
+
+    fn traditional_listing(&self, symbol: &str) -> Result<Option<TraditionalAsset>, ProviderError> {
+        if split_market(symbol).1 != Market::Perpetual {
+            return Ok(None);
+        }
+        let pairs = self.catalog(Market::Perpetual).get_listing(
+            |listed| listed.id == symbol,
+            || self.download_pairs(Market::Perpetual),
+        )?;
+        Ok(pairs
+            .iter()
+            .find(|listed| listed.id == symbol)
+            .and_then(|listed| listed.traditional.clone()))
     }
 }
 
@@ -102,6 +117,23 @@ fn is_nameable_perpetual(category: Category, row: &Value) -> bool {
             })
 }
 
+/// What a row whose `symbolType` is not a coin's is. A share or fund of the US market
+/// (`marketRegion`) carries its ticker there, which need not be its base (`CATSTOCK` is `CAT`).
+fn traditional_asset<'a>(field: &impl Fn(&str) -> Option<&'a str>) -> Option<TraditionalAsset> {
+    let listed_fund_or_share = match field("symbolType")? {
+        "stock" | "ETF" => true,
+        "commodity" | "forex" => false,
+        _ => return None,
+    };
+    Some(TraditionalAsset {
+        us_ticker: (listed_fund_or_share && field("marketRegion") == Some("US"))
+            .then(|| field("underlyingTicker"))
+            .flatten()
+            .map(str::to_owned),
+        name: field("fullName").map(str::to_owned),
+    })
+}
+
 /// The trading markets of a page of the list of a category of `market` and the cursor of the next
 /// one, if there is one.
 fn parse_pairs(
@@ -123,10 +155,7 @@ fn parse_pairs(
                 id: join_market(field("symbol")?, market),
                 base: field("baseCoin")?.to_owned(),
                 quote: field("quoteCoin")?.to_owned(),
-                traditional: matches!(
-                    field("symbolType"),
-                    Some("stock" | "ETF" | "commodity" | "forex")
-                ),
+                traditional: traditional_asset(&field),
             })
         })
         .collect();
@@ -183,13 +212,13 @@ mod tests {
                 id: "BTCUSDT".into(),
                 base: "BTC".into(),
                 quote: "USDT".into(),
-                traditional: false,
+                traditional: None,
             },
             Pair {
                 id: "ETHBTC".into(),
                 base: "ETH".into(),
                 quote: "BTC".into(),
-                traditional: false,
+                traditional: None,
             },
         ];
         let pairs = Arc::new(pairs);
@@ -339,7 +368,8 @@ mod tests {
         rig.http.on(
             "instruments-info?category=linear&limit=1000",
             r#"{"retCode":0,"result":{"nextPageCursor":"","list":[
-                {"symbol":"ONUSDT","baseCoin":"ON","quoteCoin":"USDT","status":"Trading","contractType":"LinearPerpetual","symbolType":"stock"},
+                {"symbol":"CATSTOCKUSDT","baseCoin":"CATSTOCK","quoteCoin":"USDT","status":"Trading","contractType":"LinearPerpetual","symbolType":"stock","fullName":"Caterpillar","marketRegion":"US","underlyingTicker":"CAT"},
+                {"symbol":"BYDUSDT","baseCoin":"BYD","quoteCoin":"USDT","status":"Trading","contractType":"LinearPerpetual","symbolType":"stock","fullName":"BYD Company Limited","marketRegion":"HK","underlyingTicker":"01211"},
                 {"symbol":"BTCUSDT","baseCoin":"BTC","quoteCoin":"USDT","status":"Trading","contractType":"LinearPerpetual","symbolType":""}]}}"#,
         );
         rig.http.on(
@@ -347,7 +377,11 @@ mod tests {
             r#"{"retCode":0,"result":{"nextPageCursor":"","list":[]}}"#,
         );
         let venue = venue(&rig);
-        assert_eq!(venue.traditional_perpetual("ON"), Ok(true));
-        assert_eq!(venue.traditional_perpetual("BTC"), Ok(false));
+        let listed = |symbol| venue.traditional_listing(symbol).expect("listing");
+        let caterpillar = listed("CATSTOCKUSDT.P").expect("a stock");
+        assert_eq!(caterpillar.us_ticker.as_deref(), Some("CAT"));
+        assert_eq!(caterpillar.name.as_deref(), Some("Caterpillar"));
+        assert_eq!(listed("BYDUSDT.P").expect("a stock").us_ticker, None);
+        assert_eq!(listed("BTCUSDT.P"), None);
     }
 }

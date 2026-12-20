@@ -125,7 +125,9 @@ fn shares_a_coins_artwork(source: DataSource, symbol: &str) -> bool {
         | DataSource::Bitstamp
         | DataSource::Robinhood
         | DataSource::Hyperliquid
-        | DataSource::CoinGecko => !source.is_builder_market(symbol),
+        | DataSource::CoinGecko => {
+            !source.is_builder_market(symbol) && !source.may_be_traditional(symbol)
+        }
         _ => source.biquote_class(symbol) == Some(Class::Crypto),
     }
 }
@@ -138,6 +140,14 @@ fn base_symbol(result: &SearchResult) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_perpetual_that_may_be_a_stock_keeps_its_own_artwork() {
+        for source in [DataSource::Binance, DataSource::Bybit, DataSource::Bitget] {
+            assert!(shares_a_coins_artwork(source, "CATUSDT"), "{source:?}");
+            assert!(!shares_a_coins_artwork(source, "CATUSDT.P"), "{source:?}");
+        }
+    }
 
     #[test]
     fn biquote_markets_are_looked_up_and_its_coins_share_their_coins_artwork() {
