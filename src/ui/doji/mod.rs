@@ -54,6 +54,8 @@ pub struct State {
     scroll_to_end: bool,
     /// The place picked in the dock menu, taken up by `take_up_dock`.
     next_dock: Option<Dock>,
+    /// The mode switch does not fit beside the buttons and has a row above them.
+    switch_apart: bool,
 }
 
 /// What the window asks of the app.
@@ -267,7 +269,7 @@ fn chat(
     );
 
     take_drops(ui, full, host);
-    let box_height = composer::height(host);
+    let box_height = composer::height(host, state);
     let content = Rect::from_min_max(
         header.left_bottom(),
         egui::pos2(
