@@ -4,6 +4,54 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.57 (2026-12-20)
+
+### New
+
+- Live trading on Bitpanda Fusion (experimental): market, limit and stop-limit orders, with your own Fusion API key.
+- Charts can mark important economic releases, such as inflation figures and rate decisions, with their actual, forecast and prior values. Turn them off or show past ones too in the chart settings under Events. Stock and stock index charts can switch them on there too. A release's popup opens a calendar listing the week's releases, filtered by importance, category and country.
+- Robinhood can be connected for live trading of its crypto markets in Settings ▸ Brokers. Robinhood offers this to US customers only. It is marked experimental: it has not been tried with a real key yet.
+- Bitpanda Fusion crypto markets: search, charts and watchlists. It needs a Bitpanda Fusion API key with the Read scope (Settings ▸ Bitpanda).
+- Settings ▸ AI Assistant and Doji can now connect to OpenCode's Go gateway, with the model list loaded from your API key.
+- Pine Studio tests scripts on any market a chart takes, such as a spread of two markets or a forex pair.
+- Robinhood crypto markets: search, charts and watchlists, with no API key. Robinhood states no volume, and charts reach back about a month in 1-minute bars, a year in hourly ones and to 2018 in daily ones.
+- Arrow keys move selected drawings: Left and Right by one candle, Up and Down by one price tick. Holding a key is one undo step.
+- The AI assistant can use an OpenAI-compatible server on your local network over plain http://, at its IP address or .local name.
+- AI tools connected over MCP can change the symbol of the selected chart, or of any chart they name.
+- Searching for gold, XAU or XAUUSD now finds Hyperliquid's gold perpetuals, xyz:GOLD and PAXG.
+
+### Fixed
+
+- Fixed a crash when deleting a word in a text field that holds Hindi, Arabic, Persian or Hebrew text.
+- Text in Arabic, Hebrew, Thai, Tamil, Bengali and many other writing systems now displays instead of empty boxes. In Arabic and Hebrew each word reads correctly, but the order of several words is still reversed.
+- Drawing templates now also save the drawing's text, such as “Resistance” on a rectangle. Applying a template sets the text together with the style.
+- The text of an arrow mark keeps the color you gave it when you open the drawing's settings or apply a template.
+- DegenView keeps its Binance requests within Binance's limits, so a long history or many charts no longer get this computer refused. If Binance limits requests anyway, DegenView waits as long as Binance asks and says how long, instead of a vague error.
+- In a chart grid, the crosshair's horizontal line now appears on the other charts too, at the shared price on each chart's own scale. Renko, Kagi and the other price-based charts share the vertical line too.
+- Renko and Line Break bars now carry the date of the candle that completed them, as on TradingView. Drawings made on these charts may appear one bar earlier.
+- Each tab remembers its selected watchlist when you restart DegenView, even if the sidebar is hidden.
+- Daily charts of Yahoo indices now scroll back past 1970 instead of stopping there, for example the S&P 500 from 1927.
+- Kraken's Luna Classic market, which Kraken lists as LUNA, now shows that coin's name and logo instead of Terra's, and searching Kraken for LUNC finds it.
+- Pine scripts calling math.random now get a random number between its bounds instead of na, the same series every run when a seed is given.
+- Pine scripts that use once as the name of a variable, parameter or function now compile, as they do on TradingView.
+- Charts of markets without volume data no longer show a volume of 0 in the indicator legend.
+- Undo pressed while dragging a drawing is no longer overwritten when you let go.
+
+### Fixed in release candidates
+
+- Attaching several files to a message in Doji no longer pushes the Send button out of the panel.
+- Taker flow no longer mixes a stock with a coin of the same ticker, such as Caterpillar and Simon's Cat (CAT), or one coin with another of the same name (EDGE).
+- Perpetuals of stocks and commodities no longer borrow the logo or name of a coin with the same ticker: Caterpillar's CAT no longer shows Simon's Cat.
+- In the symbol search you can keep typing after pressing Tab or clicking a tab or a button, without clicking the search box again.
+- Long messages from Doji, such as why a provider refused a request, now wrap instead of being cut off at the panel's edge.
+- Taker flow adds up the right coin where exchanges name it differently: Nano, Luna Classic and the new Terra (Luna) no longer miss markets or take in each other's trades.
+- Taker flow includes the markets of cheap coins such as PEPE, SHIB and Luna Classic that an exchange counts in thousands (1000PEPE).
+- An unconfirmed order that turns out never to have reached the broker now says so instead of just disappearing.
+- The order ticket now offers a stop-limit order only the time-in-force options the broker takes for it. It could offer ones the broker refuses, or leave out one it accepts.
+- In a narrow Doji window or sidebar, the Ask and Act switch is no longer cut off in languages with longer words.
+- A market buy placed as an amount to spend now shows that amount in the trading sheet's open orders, not a dash.
+- Messages in the trading sheet no longer run under their button, and the button that checks an unconfirmed order is no longer cut off.
+
 ## 0.6.0-rc.56 (2026-12-18)
 
 ### New
