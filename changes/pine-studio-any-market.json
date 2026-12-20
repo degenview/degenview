@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "Pine Studio tests scripts on any market a chart takes, such as a spread of two markets or a forex pair.",
+      "de": "Pine Studio testet Skripte auf jedem Markt, den ein Chart annimmt, etwa einem Spread aus zwei Märkten oder einem Währungspaar.",
+      "es": "Pine Studio prueba scripts en cualquier mercado que admita un gráfico, como un spread de dos mercados o un par de divisas.",
+      "hi": "Pine Studio स्क्रिप्ट को हर उस मार्केट पर परख सकता है जिसे चार्ट लेता है, जैसे दो मार्केट का स्प्रेड या कोई फ़ॉरेक्स जोड़ी।",
+      "pl": "Pine Studio testuje skrypty na każdym rynku, który przyjmuje wykres, na przykład na spreadzie dwóch rynków lub parze walutowej.",
+      "ru": "Pine Studio тестирует скрипты на любом рынке, доступном на графике, например на спреде двух рынков или валютной паре.",
+      "zh": "Pine Studio 可以在图表支持的任何市场上测试脚本，例如两个市场的价差或外汇货币对。",
+      "zh-Hant": "Pine Studio 可以在圖表支援的任何市場上測試指令碼，例如兩個市場的價差或外匯貨幣對。"
+    }
+  }
+]

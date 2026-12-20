@@ -6900,10 +6900,6 @@ msgstr "Rückwärts suchen"
 msgid "Find Usages"
 msgstr "Verwendungen suchen"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Find a symbol to run this script on."
-msgstr "Suche ein Symbol, auf dem dieses Skript laufen soll."
-
 #: src/pine_studio/profiler/ui.rs
 msgid "Find what makes a script slow"
 msgstr "Finde heraus, was ein Skript langsam macht"
@@ -10389,10 +10385,6 @@ msgstr "Kein Markt passt zu „{query}“"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "No market matches “{query}”. Searched: {searched}. Try a topic like Bitcoin or the Fed."
 msgstr "Kein Markt passt zu „{query}“. Durchsucht: {searched}. Versuch ein Thema wie Bitcoin oder die Fed."
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "No markets found"
-msgstr "Keine Märkte gefunden"
 
 #: src/pine_studio/debug/panel/mod.rs src/pine_studio/library/picker.rs
 #: src/ui/chart/object_tree/mod.rs
@@ -14191,10 +14183,6 @@ msgstr "Suchen"
 msgid "Search Failed"
 msgstr "Suche fehlgeschlagen"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search US stocks and ETFs, e.g. AAPL, Tesla"
-msgstr "US-Aktien und ETFs suchen, z. B. AAPL, Tesla"
-
 #: src/ui/workspace/empty_state/mod.rs
 msgid "Search a market, or pick up where you left off."
 msgstr "Suche einen Markt oder mach dort weiter, wo du aufgehört hast."
@@ -14218,10 +14206,6 @@ msgstr "Asset, Notizen oder Quelle suchen"
 #: src/ui/chart/type_menu.rs
 msgid "Search chart types"
 msgstr "Chart-Typen suchen"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search coins and tokens, e.g. BTC, ETH, PEPE"
-msgstr "Coins und Token suchen, z. B. BTC, ETH, PEPE"
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Search colors"
@@ -17940,10 +17924,6 @@ msgstr "Erneut versuchen …"
 #: src/workspace/chart/snapshot/mod.rs
 msgid "Try again"
 msgstr "Erneut versuchen"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Try another symbol or name."
-msgstr "Versuche ein anderes Symbol oder einen anderen Namen."
 
 #: src/pine_studio/drawer/intro.rs
 msgid "Tune a script without editing it"
@@ -21847,10 +21827,6 @@ msgstr[1] "„{name}“: {count} Abschnitte"
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  navigieren      ↵  öffnen      esc  schließen"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "↑↓ Navigate    ↩ Select    esc Close"
-msgstr "↑↓ Navigieren    ↩ Auswählen    esc Schließen"
-
 #: src/pine_studio/ai/review_view.rs
 msgid "↑↓ move · space toggles"
 msgstr "↑↓ bewegen · Leertaste schaltet um"
@@ -25059,6 +25035,7 @@ msgid "{provider} did not accept the saved login."
 msgstr "{provider} hat die gespeicherte Anmeldung nicht akzeptiert."
 
 
+
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "Melde dich auf kraken.com an und öffne die API-Einstellungen deines Kontos (Einstellungen, dann API)."
@@ -27061,3 +27038,4 @@ msgstr "Melde dich im Browser bei Bitpanda an und öffne in den Kontoeinstellung
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Wechsle zum Tab „Fusion“. Ein Schlüssel für die Bitpanda Public API funktioniert hier nicht."
+
