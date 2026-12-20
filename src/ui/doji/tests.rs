@@ -66,7 +66,7 @@ fn fixture() -> Fixture {
             let tools: Arc<dyn AssistantTools> = Arc::new(NoTools);
             Ok(tools)
         }),
-        Box::new(|| Ok(Box::new(Says("Hi there.")))),
+        Box::new(|_| Ok(Box::new(Says("Hi there.")))),
         Box::new(move || check.lock().unwrap().clone()),
         Arc::new(|| {}),
     );
@@ -199,7 +199,7 @@ fn nothing_is_asked_until_the_user_has_read_what_is_sent() {
     fresh.host = DojiHost::new(
         Arc::new(Mutex::new(Store::open_in_memory().unwrap())),
         Box::new(|_| Err("not needed".into())),
-        Box::new(|| Ok(Box::new(Says("x")))),
+        Box::new(|_| Ok(Box::new(Says("x")))),
         Box::new(|| None),
         Arc::new(|| {}),
     );
@@ -567,7 +567,7 @@ fn claude_fixture() -> Fixture {
                 let tools: Arc<dyn AssistantTools> = Arc::new(NoTools);
                 Ok(tools)
             }),
-            Box::new(|| Ok(Box::new(Says("Hi there.")))),
+            Box::new(|_| Ok(Box::new(Says("Hi there.")))),
             Box::new(|| None),
             Arc::new(|| {}),
         ),
@@ -953,7 +953,7 @@ fn tools_fixture() -> Fixture {
             let tools: Arc<dyn AssistantTools> = Arc::new(Json);
             Ok(tools)
         }),
-        Box::new(|| {
+        Box::new(|_| {
             Ok(Box::new(CallsThenSays {
                 turns: Mutex::new(0),
             }))
