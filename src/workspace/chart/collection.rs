@@ -449,6 +449,35 @@ impl ChartWorkspace {
         Ok(true)
     }
 
+    /// The market chart a command that names none means: the focused one. `None` when that is a
+    /// portfolio card, or the tab has no chart.
+    pub fn focused_market_chart_id(&self) -> Option<u64> {
+        self.focused_market_chart().map(|chart| chart.id)
+    }
+
+    /// Puts `item` on a market chart, as picking it in the symbol search does: one undo step,
+    /// linked charts and tabs follow. `Ok`'s flag is false when nothing changed; `None` for an
+    /// unknown chart or a portfolio card.
+    pub fn set_symbol_for_mcp(
+        &mut self,
+        chart_id: u64,
+        item: &WatchlistInstrument,
+        ctx: &egui::Context,
+    ) -> Option<bool> {
+        if !self
+            .charts
+            .iter()
+            .any(|chart| chart.id == chart_id && chart.is_market())
+        {
+            return None;
+        }
+        let changed = self.replace_chart_market(chart_id, item, None, ctx);
+        if changed {
+            self.announce_market(item);
+        }
+        Some(changed)
+    }
+
     /// Removes a market chart (and with it its drawings) as the chart's Remove button does once
     /// confirmed. `false` for an unknown chart or a portfolio card.
     pub fn remove_market_chart(&mut self, chart_id: u64) -> bool {
@@ -688,6 +717,26 @@ mod tests {
             ChartType::Renko,
             "a line has no types"
         );
+    }
+
+    #[test]
+    fn a_symbol_set_from_outside_is_one_undo_step_on_a_market_chart() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(11);
+        let chart = workspace
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .chart_id;
+        let item = WatchlistInstrument::from_market(DataSource::Binance, "ETHUSDT", "ETHUSDT");
+        assert_eq!(workspace.focused_market_chart_id(), Some(chart));
+        assert_eq!(workspace.set_symbol_for_mcp(chart, &item, &ctx), Some(true));
+        assert_eq!(workspace.chart_summaries()[0].instrument.symbol, "ETHUSDT");
+        assert_eq!(
+            workspace.set_symbol_for_mcp(chart, &item, &ctx),
+            Some(false)
+        );
+        assert_eq!(workspace.set_symbol_for_mcp(chart + 1, &item, &ctx), None);
+        workspace.undo(&ctx);
+        assert_eq!(workspace.chart_summaries()[0].instrument.symbol, "BTCUSDT");
     }
 
     #[test]

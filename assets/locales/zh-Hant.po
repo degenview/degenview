@@ -1519,6 +1519,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr "允許「{client}」修改自選清單嗎？"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr "要允許「{client}」變更圖表商品嗎？"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr "允許「{client}」更改圖表類型嗎？"
 
@@ -3296,6 +3300,10 @@ msgstr "較前收盤價的漲跌"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Change syntax colors, editor backgrounds, selection colors and the other colors the editor paints."
 msgstr "變更語法顏色、編輯器背景、選取範圍顏色，以及編輯器繪製的其他顏色。"
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
+msgstr "變更圖表商品"
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
@@ -25564,8 +25572,8 @@ msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr "變更提醒的價格、方向、幣別、頻率或備註。"
 
 #: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
-msgstr "變更週期和圖表類型"
+msgid "Change symbol, timeframe and chart type"
+msgstr "變更商品、時間週期和圖表類型"
 
 #: src/model/mcp/mod.rs
 msgid "Close paper positions at the market, one or all of an account's."
@@ -25800,8 +25808,8 @@ msgid "Start, step, seek and stop a workspace's replay. While it runs every char
 msgstr "開始、單步、跳轉和停止工作區的回放。回放進行時，工作區中的每張圖表都會顯示過去的行情，K 線工具讀取的也是這段行情。"
 
 #: src/model/mcp/mod.rs
-msgid "Switch a workspace to another timeframe and a chart to another chart type."
-msgstr "將工作區切換到其他週期，並將圖表切換到其他圖表類型。"
+msgid "Switch a chart to another market or chart type, and a workspace to another timeframe."
+msgstr "將圖表切換到其他市場或圖表類型，將工作區切換到其他時間週期。"
 
 #: src/model/mcp/mod.rs
 msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
@@ -26902,4 +26910,3 @@ msgstr "在網頁瀏覽器中登入 Bitpanda，在帳號設定中開啟 API 金�
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "切換到 Fusion 分頁。Bitpanda Public API 的金鑰在這裡無法使用。"
-

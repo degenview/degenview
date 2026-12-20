@@ -1624,6 +1624,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr "Pozwolić „{client}” na zmianę listy obserwowanych?"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr "Zezwolić „{client}” na zmianę symbolu wykresu?"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr "Pozwolić „{client}” na zmianę typu wykresu?"
 
@@ -3493,6 +3497,10 @@ msgid ""
 msgstr ""
 "Zmień kolory składni, tła edytora, kolory wyboru i inne kolory, które maluje "
 "edytor"
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
+msgstr "Zmień symbol wykresu"
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
@@ -28237,8 +28245,8 @@ msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr "Zmienia cenę, kierunek, walutę, częstotliwość lub notatkę alarmu."
 
 #: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
-msgstr "Zmiana interwału i typu wykresu"
+msgid "Change symbol, timeframe and chart type"
+msgstr "Zmiana symbolu, interwału i typu wykresu"
 
 #: src/model/mcp/mod.rs
 msgid "Close paper positions at the market, one or all of an account's."
@@ -28473,8 +28481,8 @@ msgid "Start, step, seek and stop a workspace's replay. While it runs every char
 msgstr "Uruchamia, przesuwa krokowo, przewija i zatrzymuje odtwarzanie obszaru roboczego. Gdy trwa, każdy wykres w obszarze roboczym pokazuje przeszłość, a narzędzia do świec ją odczytują."
 
 #: src/model/mcp/mod.rs
-msgid "Switch a workspace to another timeframe and a chart to another chart type."
-msgstr "Przełącza obszar roboczy na inny interwał, a wykres na inny typ wykresu."
+msgid "Switch a chart to another market or chart type, and a workspace to another timeframe."
+msgstr "Przełączanie wykresu na inny rynek lub typ wykresu, a obszaru roboczego na inny interwał."
 
 #: src/model/mcp/mod.rs
 msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
@@ -29569,4 +29577,3 @@ msgstr "Zaloguj się do Bitpanda w przeglądarce i otwórz klucze API w ustawien
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Przejdź na kartę Fusion. Klucz Bitpanda Public API tutaj nie działa."
-
