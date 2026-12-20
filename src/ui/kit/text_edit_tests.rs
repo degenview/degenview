@@ -163,11 +163,23 @@ fn typed_at_start_of_row(text: &str, width: f32, row: usize) -> String {
     text
 }
 
+/// How wide `text` is as a field draws it. Widths differ with the system's fonts, so a test that
+/// needs a row to break somewhere asks.
+fn drawn_width(text: &str) -> f32 {
+    let ctx = context();
+    frame(&ctx, Vec::new(), |_| {});
+    let font = egui::TextStyle::Body.resolve(&ctx.global_style());
+    let job = LayoutJob::simple(text.to_owned(), font, Color32::WHITE, f32::INFINITY);
+    laid_out(&ctx, job).rows[0].row.size.x
+}
+
 /// One word's extra glyphs must not move the cursor in another script's words.
 #[test]
 fn typing_lands_where_clicked_beside_another_script() {
+    // Just too narrow for the second word, which starts the second row.
+    let width = drawn_width("கோ PRICE") - 1.0;
     assert_eq!(
-        typed_at_start_of_row("கோ PRICE שלום", 60.0, 1),
+        typed_at_start_of_row("கோ PRICE שלום", width, 1),
         "கோ XPRICE שלום"
     );
 }
@@ -175,16 +187,8 @@ fn typing_lands_where_clicked_beside_another_script() {
 /// Syllables that begin alike can make different numbers of glyphs.
 #[test]
 fn typing_lands_between_two_syllables_on_separate_rows() {
-    let ctx = context();
-    frame(&ctx, Vec::new(), |_| {});
-    let job = LayoutJob::simple(
-        "கோ".to_owned(),
-        egui::TextStyle::Body.resolve(&ctx.global_style()),
-        Color32::WHITE,
-        400.0,
-    );
-    // A field just wide enough for the first syllable.
-    let width = laid_out(&ctx, job).rows[0].row.size.x + 1.0;
+    // Just wide enough for the first syllable.
+    let width = drawn_width("கோ") + 1.0;
     assert_eq!(typed_at_start_of_row("கோகெ", width, 1), "கோXகெ");
 }
 
