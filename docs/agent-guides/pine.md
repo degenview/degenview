@@ -647,7 +647,9 @@ workers that fetch candles.
   a market order with no other side to close then is never placed (`Broker::payable`), so a fill
   ahead of it gives it neither margin nor something to close.
   `margin_call` runs at the open, after every fill there (price orders the gap passed included), and
-  at high, low and close. Fixtures: `tests/margin.rs`.
+  at high, low and close. Each fill at one price that leaves a shortfall sizes the call
+  (`Broker::note_shortfall`); a later fill there that covers it does not cancel it, and it closes
+  from whatever is then open, a reversed position included. Fixtures: `tests/margin.rs`.
 - An entry's reversal is fixed as it is placed (`Order::reversal`): the opposite position once the
   pending market orders have filled (price orders not counted, one the account cannot afford not
   counted). The order trades that plus its own quantity whatever the position is by its fill. An
