@@ -383,6 +383,22 @@ pub fn event_split() -> Color32 {
     )
 }
 
+/// The ring of an economic release marked as important, in TradingView's red.
+pub fn event_release() -> Color32 {
+    pick(
+        Color32::from_rgb(242, 54, 69),
+        Color32::from_rgb(214, 40, 57),
+    )
+}
+
+/// The line down the plot at a release, unless a colour is picked.
+pub fn event_break() -> Color32 {
+    pick(
+        Color32::from_rgb(90, 93, 102),
+        Color32::from_rgb(120, 123, 134),
+    )
+}
+
 pub const UP: Color32 = Color32::from_rgb(23, 201, 114);
 pub const DOWN: Color32 = Color32::from_rgb(245, 72, 76);
 pub const ACCENT: Color32 = Color32::from_rgb(191, 82, 203);

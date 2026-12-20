@@ -50,6 +50,7 @@ fn draw_in(
                     scale_inverted: false,
                     store: &store,
                     events_errors: &[],
+                    calendar_failed: false,
                 },
             );
         });
@@ -63,16 +64,25 @@ fn coinmarketcap_charts_offer_only_the_pages_that_apply_to_them() {
         Tab::for_market(DataSource::CoinMarketCap, "AAPL"),
         [Tab::Appearance, Tab::Canvas]
     );
-    assert!(!Tab::for_market(DataSource::Binance, "AAPL").contains(&Tab::Events));
     // A prediction market draws a line: there is nothing for a script to run over.
     assert!(!Tab::for_market(DataSource::Polymarket, "AAPL").contains(&Tab::Scripts));
     assert!(!Tab::for_market(DataSource::Kalshi, "AAPL").contains(&Tab::Scripts));
 }
 
 #[test]
-fn only_a_stock_chart_offers_the_events_page() {
+fn the_events_page_is_offered_to_us_stocks_and_to_markets_of_currencies() {
     assert_eq!(Tab::for_market(DataSource::Alpaca, "AAPL"), &Tab::ALL);
-    assert!(!Tab::for_market(DataSource::Yahoo, "^GSPC").contains(&Tab::Events));
+    for (source, symbol, offered) in [
+        (DataSource::Binance, "BTCUSDT", true),
+        (DataSource::Oanda, "SPX500_USD", true),
+        (DataSource::CryptoCap, "TOTAL", true),
+        (DataSource::Yahoo, "^GSPC", true),
+        (DataSource::Deriv, "R_75", false),
+        (DataSource::Polymarket, "1", false),
+    ] {
+        let tabs = Tab::for_market(source, symbol);
+        assert_eq!(tabs.contains(&Tab::Events), offered, "{source:?} {symbol}");
+    }
 }
 
 #[test]
@@ -143,6 +153,7 @@ fn the_compare_page_lists_every_market_however_many_and_says_what_is_wrong_with_
                     scale_inverted: false,
                     store: &store,
                     events_errors: &[],
+                    calendar_failed: false,
                 },
             );
         });
@@ -315,6 +326,7 @@ fn appearance_text(source: DataSource) -> String {
                     scale_inverted: false,
                     store: &store,
                     events_errors: &[],
+                    calendar_failed: false,
                 },
             );
         });
@@ -477,6 +489,7 @@ fn gallery_of_the_scripts_page() {
                         scale_inverted: false,
                         store: &store,
                         events_errors: &[],
+                        calendar_failed: false,
                     },
                 );
             }));
@@ -594,6 +607,7 @@ fn gallery_of_the_compare_page() {
                         scale_inverted: false,
                         store: &store,
                         events_errors: &[],
+                        calendar_failed: false,
                     },
                 );
             }));
@@ -650,6 +664,7 @@ fn every_page_draws_in_the_pseudo_locale() {
                                 scale_inverted: false,
                                 store: &store,
                                 events_errors: &[],
+                                calendar_failed: false,
                             },
                         );
                     }));
@@ -706,6 +721,7 @@ fn escape_in_a_number_field_leaves_the_field_before_the_sheet() {
                     scale_inverted: false,
                     store: &store,
                     events_errors: &[],
+                    calendar_failed: false,
                 },
             ));
         });

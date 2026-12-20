@@ -3,8 +3,8 @@
 # `default-members` is every one of them, so a plain `cargo build` or `cargo test` at the root covers
 # the whole workspace and not only the app package.
 [workspace]
-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core", "crates/bars", "crates/pine", "crates/doji"]
-default-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core", "crates/bars", "crates/pine", "crates/doji"]
+members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/calendar", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core", "crates/bars", "crates/pine", "crates/doji"]
+default-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/calendar", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core", "crates/bars", "crates/pine", "crates/doji"]
 
 [workspace.package]
 edition = "2024"
@@ -31,6 +31,8 @@ degenview-market-core = { path = "crates/market-core", version = "0.0.0" }
 degenview-market = { path = "crates/market", version = "0.0.0" }
 # The chart axes: which times and prices a chart labels and which labels are bold (docs/chart-canvas.md).
 degenview-chart-core = { path = "crates/chart-core", version = "0.0.0" }
+# The economic calendar without its screens (docs/economic-events.md).
+degenview-calendar = { path = "crates/calendar", version = "0.0.0" }
 # Pure alert selection and delivery policies.
 degenview-alert-core = { path = "crates/alert-core", version = "0.0.0" }
 # Chart kinds, the bars they construct, volume profiles and alert placeholder text; under `model` and `pine`.
@@ -187,6 +189,7 @@ degenview-data-sqlite.workspace = true
 degenview-market-core.workspace = true
 degenview-market.workspace = true
 degenview-chart-core.workspace = true
+degenview-calendar.workspace = true
 degenview-alert-core.workspace = true
 degenview-bars.workspace = true
 degenview-pine.workspace = true

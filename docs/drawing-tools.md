@@ -307,6 +307,23 @@ is selected or moves: a press places a point.
 - **Ctrl/⌘-click** adds or takes away; **Ctrl/⌘-drag** of a body moves a copy of the selection.
   Shift does not build a selection ([measuring](#measuring-with-shift)).
 - A locked drawing is selected but does not move: the drag pans.
+- A drag or an arrow move is stored with `ReplaceUnchanged`: only if its drawings are still what
+  it started from, so an undo, another Mac or an MCP client is not written over. The preview
+  drops as soon as the change is seen.
+- Undo or Redo during a move settles it first: a held arrow's move is stored, so it is the step
+  taken back; a drag is dropped. Neither leaves an edit to be stored afterwards, which would
+  empty Redo.
+- **Arrow keys** move the selection: Left and Right by one candle, Up and Down by one tick of the
+  price (`nudge.rs`), as TradingView (measured on its charting library demo, 2026-12-19). The tick
+  is a future's or pair's own (`Contract::tick`), else the one a custom series declares, else its quoted places, else a share's cent (0.0001 below 1),
+  else the one its candles are written in (`DataSource::price_step`). Candles alone would not do
+  for shares: Yahoo's AAPL reads 0.01 on daily bars and 0.0001 on 1-minute ones.
+  On a logarithmic scale the first point moves by the tick and the others by
+  the same ratio. Locked drawings and ones not on screen stay. A table pinned to the screen moves
+  10 px (not measured). **Different here:** a held key is one gesture, as a drag is, stored once as
+  one undo step, and Escape puts the drawings back (TradingView stores every key repeat as a step
+  of its own, which would fill our 200-step history); only plain arrows move drawings
+  (TradingView also answers with Shift, Alt, Ctrl or ⌘, which are replay and scroll keys here).
 - Pointer: the hand on a body or a locked drawing, the arrow on a point handle, resize arrows on
   box edges and corners, the grabbing hand while moving. Hovered and selected drawings show their
   handles.
