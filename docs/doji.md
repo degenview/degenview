@@ -42,7 +42,9 @@ shortcuts while it has focus.
 ### Three places (`Dock`)
 
 `WindowPrefs.dock` is where Doji sits; the header's layout menu (`body::dock_menu`) changes it, and
-every part of the window is the same chat (`ui/doji/mod.rs::chat`: header, transcript, composer):
+every part of the window is the same chat (`ui/doji/mod.rs::chat`: header, transcript, composer).
+The menu's choice is taken up before the next frame draws (`take_up_dock`), never in the middle of
+one, so the chat is drawn in one place per frame and its widgets keep the same ids in all three:
 
 - **Floating** (default): the card above. The header's minus shrinks it to a **ball**
   (`WindowPrefs.minimized`, `ui/doji/ball.rs`): 48 pt disc with Doji's mark, dragged anywhere

@@ -44,7 +44,7 @@ pub(super) fn header(ui: &mut Ui, host: &mut DojiHost, state: &mut State) -> boo
         {
             host.set_minimized(true);
         }
-        dock_menu(ui, host);
+        dock_menu(ui, host, state);
         let running = host.is_running();
         ui.add_enabled_ui(!running, |ui| {
             if header_button(ui, Icon::Plus, tr!("New chat")) {
@@ -133,7 +133,7 @@ pub(super) fn header(ui: &mut Ui, host: &mut DojiHost, state: &mut State) -> boo
 }
 
 /// Where the assistant sits: a menu of the three places, the current one ticked.
-fn dock_menu(ui: &mut Ui, host: &mut DojiHost) {
+fn dock_menu(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
     let dock = host.dock();
     let current = match dock {
         Dock::Floating => Icon::MacWindow,
@@ -160,10 +160,8 @@ fn dock_menu(ui: &mut Ui, host: &mut DojiHost) {
     kit::fitted_menu(ui, &button, egui::RectAlign::BOTTOM_END, &labels, |ui| {
         for (icon, label, choice) in choices {
             if kit::menu_item_marked(ui, icon, label, choice == dock) {
-                host.set_dock(choice);
-                if choice == Dock::Floating {
-                    host.set_minimized(false);
-                }
+                state.next_dock = Some(choice);
+                ui.ctx().request_repaint();
                 ui.close();
             }
         }
@@ -186,6 +184,7 @@ pub(super) fn history(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
     egui::ScrollArea::vertical()
         .id_salt("doji-history")
         .auto_shrink([false, false])
+        .min_scrolled_height(0.0)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.add_space(8.0);

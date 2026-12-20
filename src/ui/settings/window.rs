@@ -30,7 +30,7 @@ pub const SIDEBAR_WIDTH: f32 = 224.0;
 /// The Settings window: the sidebar and a 616-point page.
 pub const WINDOW_SIZE: Vec2 = Vec2::new(840.0, 600.0);
 /// The smallest the window can be made: tall enough for every sidebar row.
-pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 564.0);
+pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 590.0);
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum SettingsSection {
@@ -41,6 +41,7 @@ pub enum SettingsSection {
     Alpaca,
     Oanda,
     Tiingo,
+    Bitpanda,
     Brokers,
     CoinMarketCap,
     SecEdgar,
@@ -57,13 +58,14 @@ pub enum SettingsSection {
 }
 
 impl SettingsSection {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::Appearance,
         Self::PineStudio,
         Self::Graphics,
         Self::Alpaca,
         Self::Oanda,
         Self::Tiingo,
+        Self::Bitpanda,
         Self::Brokers,
         Self::CoinMarketCap,
         Self::SecEdgar,
@@ -94,6 +96,7 @@ impl SettingsSection {
             Self::Alpaca => "Alpaca",
             Self::Oanda => "Oanda",
             Self::Tiingo => "Tiingo",
+            Self::Bitpanda => "Bitpanda",
             Self::Brokers => tr!("Brokers"),
             Self::CoinMarketCap => "CoinMarketCap",
             Self::SecEdgar => "SEC EDGAR",
@@ -119,6 +122,7 @@ impl SettingsSection {
             Self::Alpaca => Color32::from_rgb(255, 159, 10),
             Self::Oanda => Color32::from_rgb(0, 166, 81),
             Self::Tiingo => Color32::from_rgb(88, 86, 214),
+            Self::Bitpanda => Color32::from_rgb(39, 174, 96),
             Self::Brokers => Color32::from_rgb(255, 112, 67),
             Self::CoinMarketCap => Color32::from_rgb(10, 132, 255),
             Self::SecEdgar => Color32::from_rgb(125, 150, 185),
@@ -144,6 +148,7 @@ impl SettingsSection {
             Self::Alpaca => "alpaca",
             Self::Oanda => "oanda",
             Self::Tiingo => "tiingo",
+            Self::Bitpanda => "bitpanda",
             Self::Brokers => "brokers",
             Self::CoinMarketCap => "coinmarketcap",
             Self::SecEdgar => "secedgar",
@@ -395,6 +400,7 @@ impl SettingsSection {
             Self::Alpaca => Icon::AlpacaMark,
             Self::Oanda => Icon::OandaMark,
             Self::Tiingo => Icon::TiingoMark,
+            Self::Bitpanda => Icon::BitpandaMark,
             Self::Brokers => Icon::ArrowLeftRight,
             Self::CoinMarketCap => Icon::CoinMarketCapMark,
             Self::SecEdgar => Icon::SecEdgarMark,
@@ -571,6 +577,16 @@ pub fn show(
                 },
             );
             actions.extend(tiingo_actions.into_iter().map(SettingsAction::Tiingo));
+        }
+        SettingsSection::Bitpanda => {
+            page_shell(
+                &mut page,
+                section,
+                tr!(
+                    "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
+                ),
+                |ui| api_keys::bitpanda_body(ui, &mut forms.api_keys),
+            );
         }
         SettingsSection::Brokers => {
             page_shell(

@@ -17,6 +17,8 @@ const MARGIN_Y: f32 = 8.0;
 const RADIUS: f32 = 8.0;
 /// Space between a cell's edge and its content.
 pub const CELL_PAD: f32 = 10.0;
+/// What the last column keeps from the table's right edge, on top of [`CELL_PAD`].
+const EDGE_PAD: f32 = 2.0;
 /// The footer bar under the table (`kit::footer_bar`'s height), which the table leaves room for.
 pub const FOOTER_HEIGHT: f32 = 45.0;
 
@@ -165,6 +167,12 @@ fn header_width(ui: &Ui, title: &str) -> f32 {
     galley.size().x + 2.0 * CELL_PAD
 }
 
+/// The width the last column needs to hold `content` points: a column sized to its button or
+/// icons alone would clip them by its wider right padding.
+pub fn last_column_width(content: f32) -> f32 {
+    content + 2.0 * CELL_PAD + EDGE_PAD
+}
+
 /// The width a column needs to show `tag` (see [`tag`]) with its padding.
 pub fn tag_width(ui: &Ui, text: &str) -> f32 {
     kit::galley(ui, text, 10.5, BOLD, theme::text_primary(), f32::INFINITY)
@@ -291,7 +299,7 @@ fn row(
             CELL_PAD
         };
         let right_pad = if column + 1 == cols.len() {
-            CELL_PAD + 2.0
+            CELL_PAD + EDGE_PAD
         } else {
             CELL_PAD
         };
