@@ -127,6 +127,7 @@ impl ChartWorkspace {
             Some(Output::OpenBitpandaSettings) => {
                 actions.push(WorkspaceAction::OpenBitpandaSettings)
             }
+            Some(Output::OpenCTraderSettings) => actions.push(WorkspaceAction::OpenCTraderSettings),
             None => {}
         }
         if !self.symbol_picker.is_open() {

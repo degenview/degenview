@@ -190,9 +190,11 @@ mod tests {
                 url: format!("ws://127.0.0.1:{}", self.0),
                 host: "127.0.0.1".to_owned(),
                 port: self.0,
+                headers: Vec::new(),
                 subscribe: vec![products.iter().map(VenueSymbol::as_str).collect()],
                 max_data_silence: std::time::Duration::from_secs(60),
                 keepalive: Keepalive::Frame,
+                restart_on: None,
             };
             (session, |_| Vec::new())
         }

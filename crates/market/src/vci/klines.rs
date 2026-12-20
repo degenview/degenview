@@ -12,7 +12,7 @@ use crate::paging::{HistoryStart, Paging};
 use crate::ports::clock::Clock;
 use crate::ports::http::Http;
 use crate::venue::candles::{CandleRequest, CandleSource};
-use degenview_market_core::{DataSource, Kline, Timeframe};
+use degenview_market_core::{Kline, Timeframe};
 use std::time::Duration;
 
 /// The most bars one chart request returns.
@@ -33,7 +33,6 @@ struct Klines<'a> {
 }
 
 impl KlineEndpoint for Klines<'_> {
-    const SOURCE: DataSource = DataSource::Vci;
     const PAGING: Paging = PAGING;
 
     fn page(

@@ -92,6 +92,8 @@ enum AppAction {
     OpenTiingoSettings,
     /// Open Settings on the Bitpanda page.
     OpenBitpandaSettings,
+    /// Open Settings on the cTrader page.
+    OpenCTraderSettings,
     OpenBrokerSettings,
     /// Open Settings on the AI Assistant page.
     OpenAiSettings,

@@ -31,6 +31,7 @@ fn session(symbols: &[VenueSymbol], interval: &str) -> Session {
         url: format!("wss://{HOST}"),
         host: HOST.to_owned(),
         port: 443,
+        headers: Vec::new(),
         subscribe: symbols
             .iter()
             .enumerate()
@@ -49,6 +50,7 @@ fn session(symbols: &[VenueSymbol], interval: &str) -> Session {
         // A thin market is quiet for minutes: the answers to the pings say the socket is alive.
         max_data_silence: Duration::from_secs(600),
         keepalive: Keepalive::Frame,
+        restart_on: None,
     }
 }
 

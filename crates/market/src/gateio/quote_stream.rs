@@ -18,6 +18,7 @@ fn session(products: &[VenueSymbol]) -> Session {
         url: format!("wss://{HOST}/ws/v4/"),
         host: HOST.to_owned(),
         port: 443,
+        headers: Vec::new(),
         subscribe: products
             .iter()
             .map(|product| {
@@ -29,6 +30,7 @@ fn session(products: &[VenueSymbol]) -> Session {
         // alive, and REST refreshes a product the socket stays quiet about.
         max_data_silence: Duration::from_secs(600),
         keepalive: Keepalive::Frame,
+        restart_on: None,
     }
 }
 

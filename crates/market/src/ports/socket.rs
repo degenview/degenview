@@ -11,7 +11,14 @@ pub struct Question<'a> {
     pub url: &'a str,
     pub host: &'a str,
     pub port: u16,
+    /// Headers of the upgrade request.
+    pub headers: &'a [(String, String)],
+    /// Sent on a new connection ahead of the first question, and answered before it.
+    pub greeting: Option<&'a str>,
     pub message: &'a str,
+    /// Whether a message answers what was asked; `None` takes the first one. A server that also
+    /// sends messages of its own says which are which.
+    pub answers: Option<fn(&str) -> bool>,
     /// The host's schedule the question waits its turn on, before it is sent.
     pub pace: Option<Pace>,
 }

@@ -5,7 +5,9 @@
 //! offsets as plain data.
 
 use super::{bucket_start_ms, next_bucket_start_ms};
+use crate::market::session::nth_sunday;
 use crate::{TimeUnit, Timeframe};
+use std::sync::LazyLock;
 
 const DAY_MS: i64 = 86_400_000;
 
@@ -131,6 +133,27 @@ pub static MOSCOW_ZONE: ZoneRules = ZoneRules {
     ],
     week_starts_sunday: false,
 };
+
+/// Where a forex broker cuts its days: the zone whose midnight is 17:00 New York, two hours ahead
+/// of UTC and three through the US summer. Its weeks therefore open on Sunday at 17:00 New York,
+/// and unlike [`Grid::Forex`](super::Grid) it holds the weekend, which a broker's crypto trades.
+pub static NEW_YORK_CLOSE_ZONE: LazyLock<ZoneRules> = LazyLock::new(|| {
+    const HOUR: i64 = 3_600_000;
+    let changes: Vec<(i64, i64)> = (1970..2100)
+        .flat_map(|year| {
+            // 02:00 in New York: 07:00 UTC in spring, 06:00 UTC in autumn.
+            let spring = nth_sunday(year, 3, 2) * DAY_MS + 7 * HOUR;
+            let autumn = nth_sunday(year, 11, 1) * DAY_MS + 6 * HOUR;
+            [(spring, 3 * HOUR), (autumn, 2 * HOUR)]
+        })
+        .collect();
+    ZoneRules {
+        name: "America/New_York",
+        first_offset_ms: 2 * HOUR,
+        changes: Box::leak(changes.into_boxed_slice()),
+        week_starts_sunday: false,
+    }
+});
 
 #[cfg(test)]
 mod tests {

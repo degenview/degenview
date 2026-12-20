@@ -3,17 +3,15 @@
 //! its paging, its name of a market and how one page is asked for. What every one of them shares
 //! is here: the fold plan, the cap before the fold, the pages and the shape of the answer.
 
-use super::candles::plan;
+use super::candles::market_plan;
 use super::paging::{HistoryStart, Paging};
 use super::venue::candles::{CandleRequest, Span};
 use crate::error::ProviderError;
 use degenview_market_core::market::bucket::FoldPlan;
-use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
+use degenview_market_core::{Kline, Timeframe, VenueSymbol};
 
 /// One exchange's REST kline endpoint.
 pub(crate) trait KlineEndpoint {
-    /// The source whose natives and grid plan the requests.
-    const SOURCE: DataSource;
     /// How the endpoint's history is paged.
     const PAGING: Paging;
 
@@ -74,7 +72,7 @@ fn latest<E: KlineEndpoint>(
     timeframe: Timeframe,
     limit: usize,
 ) -> Result<Vec<Kline>, ProviderError> {
-    let plan = plan(E::SOURCE, timeframe)?;
+    let plan = market_plan(symbol, timeframe)?;
     let id = symbol.as_str();
     let requested = E::PAGING.requested(plan, limit);
     let windowed = matches!(
@@ -102,7 +100,7 @@ fn range<E: KlineEndpoint>(
     end_ms: i64,
     max: usize,
 ) -> Result<Vec<Kline>, ProviderError> {
-    let plan = plan(E::SOURCE, timeframe)?;
+    let plan = market_plan(symbol, timeframe)?;
     page_back(endpoint, symbol.as_str(), plan, start_ms, end_ms, max)
 }
 
@@ -186,6 +184,7 @@ fn whole_from<E: KlineEndpoint>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market_core::DataSource;
     use std::cell::RefCell;
     use std::time::Duration;
 
@@ -218,7 +217,6 @@ mod tests {
     }
 
     impl KlineEndpoint for Venue {
-        const SOURCE: DataSource = DataSource::Okx;
         const PAGING: Paging = Paging {
             page: 100,
             max_candles: 1_000,

@@ -186,6 +186,11 @@ impl SettingsHost {
     /// Opens Settings on the Bitpanda page (the symbol picker's "Set up Bitpanda" notice).
     pub fn open_bitpanda(&mut self) {
         self.state.section = crate::ui::settings::window::SettingsSection::Bitpanda;
+    }
+
+    /// Opens Settings on the cTrader page (the symbol picker's "Set up cTrader" notice).
+    pub fn open_ctrader(&mut self) {
+        self.state.section = crate::ui::settings::window::SettingsSection::CTrader;
         self.open = true;
     }
 

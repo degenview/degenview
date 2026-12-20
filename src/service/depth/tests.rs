@@ -50,9 +50,11 @@ impl DepthVenue for Scripted {
                 url: String::new(),
                 host: String::new(),
                 port: 0,
+                headers: Vec::new(),
                 subscribe: Vec::new(),
                 max_data_silence: Duration::from_secs(1),
                 keepalive: Keepalive::Frame,
+                restart_on: None,
             },
             trades: None,
         }

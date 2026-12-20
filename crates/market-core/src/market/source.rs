@@ -46,6 +46,8 @@ pub enum DataSource {
     Yahoo,
     Oanda,
     Tiingo,
+    #[serde(rename = "ctrader")]
+    CTrader,
     Biquote,
     /// Deriv's synthetic indices ([`crate::market::deriv`]): prices Deriv generates itself, trading
     /// around the clock.
@@ -89,6 +91,7 @@ impl DataSource {
             Self::Yahoo => "Yahoo Finance",
             Self::Oanda => "Oanda",
             Self::Tiingo => "Tiingo",
+            Self::CTrader => "cTrader",
             Self::Biquote => "biquote",
             Self::Deriv => "Deriv",
             Self::Vci => "Vietcap",
@@ -125,6 +128,7 @@ impl DataSource {
             Self::Yahoo => "YAHOO",
             Self::Oanda => "OANDA",
             Self::Tiingo => "TIINGO",
+            Self::CTrader => "CTRADER",
             Self::Biquote => "BIQUOTE",
             Self::Deriv => "DERIV",
             Self::Vci => "VCI",
@@ -139,7 +143,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 30] = [
+    pub const ALL: [DataSource; 31] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -160,6 +164,7 @@ impl DataSource {
         DataSource::Yahoo,
         DataSource::Oanda,
         DataSource::Tiingo,
+        DataSource::CTrader,
         DataSource::Biquote,
         DataSource::Deriv,
         DataSource::Vci,
@@ -207,7 +212,8 @@ impl DataSource {
             | Self::Bitpanda
             | Self::Robinhood
             | Self::Hyperliquid
-            | Self::Deriv => Some(30 * SECOND),
+            | Self::Deriv
+            | Self::CTrader => Some(30 * SECOND),
             Self::Alpaca
             | Self::Yahoo
             | Self::Vci
@@ -268,7 +274,7 @@ impl DataSource {
     /// Whether this source's markets are currency pairs and the metals and index CFDs quoted beside
     /// them, which trade from Sunday evening to Friday evening.
     pub fn is_forex(self) -> bool {
-        matches!(self, Self::Oanda | Self::Tiingo)
+        matches!(self, Self::Oanda | Self::Tiingo | Self::CTrader)
     }
 
     /// Whether the market `symbol` names is a sum so large it is written in units (`1.74T`,
@@ -314,13 +320,14 @@ impl DataSource {
         if !self.is_forex() && self.biquote_class(symbol) != Some(biquote::Class::Forex) {
             return None;
         }
-        let base = self.base_asset(symbol);
-        let quote = self.quote_asset(symbol)?;
         if self.is_index_cfd(symbol) {
             return Some(1);
         }
+        let base = self.base_asset(symbol);
+        let quote = self.quote_asset(symbol)?;
         Some(match base.as_str() {
-            "XAU" | "XPT" | "XPD" | "USOIL" | "UKOIL" | "WTICO" | "BCO" => 3,
+            "XAU" | "XPT" | "XPD" | "USOIL" | "UKOIL" | "WTICO" | "BCO" | "XTI" | "XBR" | "USO"
+            | "UKO" => 3,
             "XAG" | "XCU" | "COPPER" => 5,
             currency if CURRENCIES.contains(&currency) => match (currency, quote.as_str()) {
                 (_, "JPY" | "HUF") => 3,
@@ -434,8 +441,11 @@ impl DataSource {
     /// of [`LETTERED_INDEX_CFDS`]; OANDA's bonds, named for their years (`USB10Y`, `DE10YB`,
     /// `UK10YB`), are not among them.
     fn is_index_cfd(self, symbol: &str) -> bool {
-        if !self.is_forex() || self.quote_asset(symbol).is_none() {
+        if !self.is_forex() {
             return false;
+        }
+        if self.quote_asset(symbol).is_none() {
+            return self == Self::CTrader && grammar::ctrader::is_index(symbol);
         }
         let base = self.base_asset(symbol);
         LETTERED_INDEX_CFDS.contains(&base.as_str())
@@ -491,6 +501,7 @@ impl DataSource {
                 | Self::Vci
                 | Self::Moex
                 | Self::Oanda
+                | Self::CTrader
                 | Self::Biquote
                 | Self::Formula
                 // Where a series has traded amounts: [`Self::provides_volume`] asks the series.
@@ -546,6 +557,7 @@ impl DataSource {
             || self.is_vci_index(symbol)
             || self.crypto_cap(symbol).is_some()
             || class == Some(biquote::Class::Index)
+            || (self == Self::CTrader && self.is_index(symbol))
         {
             "index"
         } else if let Some(contract) = self.contract(symbol) {
@@ -555,7 +567,9 @@ impl DataSource {
             }
         } else if self.option(symbol).is_some() {
             "option"
-        } else if class == Some(biquote::Class::Forex) {
+        } else if class == Some(biquote::Class::Forex)
+            || (self == Self::CTrader && !grammar::ctrader::is_crypto(symbol))
+        {
             "forex"
         } else if class == Some(biquote::Class::Stock) || self.lists_stocks() {
             "stock"
@@ -648,6 +662,7 @@ impl DataSource {
             | Self::Moex
             | Self::Oanda
             | Self::Tiingo
+            | Self::CTrader
             | Self::Biquote
             | Self::Deriv
             | Self::Polymarket

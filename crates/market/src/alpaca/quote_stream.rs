@@ -69,12 +69,14 @@ fn session(products: &[VenueSymbol], auth: Option<&AlpacaAuth>) -> Session {
         url: STREAM_URL.to_owned(),
         host: STREAM_HOST.to_owned(),
         port: 443,
+        headers: Vec::new(),
         subscribe: vec![
             auth_message(auth),
             json!({"action": "subscribe", "trades": shares(products)}).to_string(),
         ],
         max_data_silence: MAX_SILENCE,
         keepalive: Keepalive::Frame,
+        restart_on: None,
     }
 }
 

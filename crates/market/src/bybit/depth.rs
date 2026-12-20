@@ -44,10 +44,12 @@ impl DepthVenue for Book {
                 ),
                 host: HOST.to_owned(),
                 port: 443,
+                headers: Vec::new(),
                 subscribe: vec![json!({"op": "subscribe", "args": topics}).to_string()],
                 // A thin market can be quiet for a long while: the pong says the socket is alive.
                 max_data_silence: Duration::from_secs(600),
                 keepalive: KEEPALIVE,
+                restart_on: None,
             },
         }
     }

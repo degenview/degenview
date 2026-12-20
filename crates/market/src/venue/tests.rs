@@ -11,9 +11,9 @@ use crate::ports::fakes::Rig;
 use crate::ports::http::Pace;
 use crate::venues::Venues;
 use DataSource::{
-    Alpaca, Binance, Biquote, Bitget, Bitpanda, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap,
-    Coinbase, CryptoCap, Custom, Deriv, DexScreener, Formula, Gate, Hyperliquid, Kalshi, Kraken,
-    KuCoin, Mexc, Moex, Oanda, Okx, Polymarket, Robinhood, Tiingo, Vci, Yahoo,
+    Alpaca, Binance, Biquote, Bitget, Bitpanda, Bitstamp, Bitvavo, Bybit, CTrader, CoinGecko,
+    CoinMarketCap, Coinbase, CryptoCap, Custom, Deriv, DexScreener, Formula, Gate, Hyperliquid,
+    Kalshi, Kraken, KuCoin, Mexc, Moex, Oanda, Okx, Polymarket, Robinhood, Tiingo, Vci, Yahoo,
 };
 use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
 use degenview_market_core::{DataSource, Listing, Timeframe};
@@ -65,6 +65,7 @@ fn a_time_range_of_candles_is_asked_of_twenty_three_venues() {
             Yahoo,
             Oanda,
             Tiingo,
+            CTrader,
             Biquote,
             Deriv,
             Vci,
@@ -112,6 +113,7 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_fourteen_venues_and_eightee
             Bitstamp,
             Hyperliquid,
             Tiingo,
+            CTrader,
             Biquote,
             Deriv
         ]
@@ -140,6 +142,7 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_fourteen_venues_and_eightee
             Listing::spot(Hyperliquid),
             Listing::new(Hyperliquid, Market::Perpetual),
             Listing::spot(Tiingo),
+            Listing::spot(CTrader),
             Listing::spot(Biquote),
             Listing::spot(Deriv),
         ]
@@ -163,6 +166,7 @@ fn watchlist_prices_come_from_a_ticker_socket_on_fourteen_venues() {
             Hyperliquid,
             Alpaca,
             Tiingo,
+            CTrader,
             Biquote,
             Deriv
         ]
@@ -209,6 +213,7 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (Yahoo, Some(50)),
         (Oanda, Some(100)),
         (Tiingo, Some(100)),
+        (CTrader, Some(20)),
         (Biquote, Some(50)),
         (Deriv, Some(50)),
         (Vci, Some(500)),
@@ -310,6 +315,7 @@ fn the_sources_whose_candles_are_held_are_the_ones_that_were_hand_listed() {
     for source in [
         Kraken,
         Oanda,
+        CTrader,
         Biquote,
         CryptoCap,
         Polymarket,

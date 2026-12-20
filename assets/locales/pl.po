@@ -29570,3 +29570,86 @@ msgstr "Zaloguj się do Bitpanda w przeglądarce i otwórz klucze API w ustawien
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Przejdź na kartę Fusion. Klucz Bitpanda Public API tutaj nie działa."
 
+msgid "A small app of its own that runs beside DegenView. It holds your cTrader keys; DegenView never sees them."
+msgstr "Osobna, mała aplikacja działająca obok DegenView. Przechowuje Twoje klucze cTrader; DegenView nigdy ich nie widzi."
+
+msgid "Any cTrader broker"
+msgstr "Dowolny broker cTrader"
+
+msgid "Bridge token"
+msgstr "Token mostu"
+
+msgid "Connect the cTrader bridge to chart your cTrader broker's markets in DegenView."
+msgstr "Podłącz most cTrader, aby w DegenView oglądać wykresy rynków swojego brokera cTrader."
+
+msgid "Connect the cTrader bridge to search your broker's forex, metals, crypto and index CFDs."
+msgstr "Podłącz most cTrader, aby wyszukiwać u swojego brokera waluty, metale, kryptowaluty i kontrakty CFD na indeksy."
+
+msgid "Connecting cTrader"
+msgstr "Łączenie z cTrader"
+
+msgid "Copy the bridge’s token and paste it here."
+msgstr "Skopiuj token mostu i wklej go tutaj."
+
+msgid "Free demo account"
+msgstr "Darmowe konto demonstracyjne"
+
+msgid "Get the cTrader bridge and start it."
+msgstr "Pobierz most cTrader i uruchom go."
+
+msgid "Live forex, metals, crypto and index CFDs from your own cTrader broker"
+msgstr "Waluty, metale, kryptowaluty i kontrakty CFD na indeksy na żywo od Twojego brokera cTrader"
+
+msgid "Open the cTrader bridge page"
+msgstr "Otwórz stronę mostu cTrader"
+
+msgid "Optional: only if you changed it in the bridge"
+msgstr "Opcjonalnie: tylko jeśli zmieniono go w moście"
+
+msgid "Remove Token"
+msgstr "Usuń token"
+
+msgid "Set up cTrader to search forex"
+msgstr "Skonfiguruj cTrader do wyszukiwania walut"
+
+msgid "Set up the cTrader bridge in Settings before using cTrader charts."
+msgstr "Przed użyciem wykresów cTrader skonfiguruj most cTrader w Ustawieniach."
+
+msgid "Set up the cTrader bridge in Settings to see cTrader quotes"
+msgstr "Skonfiguruj most cTrader w Ustawieniach, aby widzieć notowania cTrader"
+
+msgid "Sign in to cTrader in the bridge."
+msgstr "Zaloguj się do cTrader w moście."
+
+msgid "Sign in to {provider} in the bridge app"
+msgstr "Zaloguj się do {provider} w aplikacji mostu"
+
+msgid "The bridge cannot reach {provider}"
+msgstr "Most nie może połączyć się z {provider}"
+
+msgid "The cTrader bridge refused the token. Check it in Settings"
+msgstr "Most cTrader odrzucił token. Sprawdź go w Ustawieniach"
+
+msgid "The {provider} bridge does not answer. Is it running?"
+msgstr "Most {provider} nie odpowiada. Czy jest uruchomiony?"
+
+msgid "Token removed. cTrader charts need it to load."
+msgstr "Token usunięty. Wykresy cTrader potrzebują go, aby się załadować."
+
+msgid "Token saved"
+msgstr "Token zapisany"
+
+msgid "Works with any cTrader broker. The bridge explains how to create your own cTrader application."
+msgstr "Działa z każdym brokerem cTrader. Most wyjaśnia, jak utworzyć własną aplikację cTrader."
+
+msgid "Works with free demo and live cTrader accounts"
+msgstr "Działa z darmowymi kontami demo i z kontami rzeczywistymi cTrader"
+
+msgid "cTrader bridge"
+msgstr "Most cTrader"
+
+msgid "cTrader charts come from the cTrader bridge, a small app you run beside DegenView with your own cTrader keys. A free demo account is enough."
+msgstr "Wykresy cTrader pochodzą z mostu cTrader, małej aplikacji, którą uruchamiasz obok DegenView z własnymi kluczami cTrader. Wystarczy darmowe konto demonstracyjne."
+
+msgid "cTrader instruments are written like EURUSD, XAUUSD or US500"
+msgstr "Instrumenty cTrader zapisuje się jak EURUSD, XAUUSD lub US500"

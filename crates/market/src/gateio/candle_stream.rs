@@ -31,11 +31,13 @@ fn session(symbols: &[VenueSymbol], base: Timeframe) -> Option<Session> {
         url: format!("wss://{HOST}/ws/v4/"),
         host: HOST.to_owned(),
         port: 443,
+        headers: Vec::new(),
         subscribe,
         // A thin market's candle is quiet for minutes: the answers to the pings say the socket is
         // alive.
         max_data_silence: Duration::from_secs(600),
         keepalive: Keepalive::Frame,
+        restart_on: None,
     })
 }
 

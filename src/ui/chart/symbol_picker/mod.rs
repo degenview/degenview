@@ -112,6 +112,8 @@ pub enum Output {
     OpenTiingoSettings,
     /// Open Settings on the Bitpanda page; the picker stays open.
     OpenBitpandaSettings,
+    /// Open Settings on the cTrader page; the picker stays open.
+    OpenCTraderSettings,
 }
 
 /// What the picker was opened for.
@@ -539,6 +541,7 @@ impl SymbolPicker {
             output = Some(match page {
                 SettingsPage::Alpaca => Output::OpenAlpacaSettings,
                 SettingsPage::Oanda => Output::OpenOandaSettings,
+                SettingsPage::CTrader => Output::OpenCTraderSettings,
                 SettingsPage::Tiingo => Output::OpenTiingoSettings,
                 SettingsPage::Bitpanda => Output::OpenBitpandaSettings,
             });

@@ -33,6 +33,7 @@ fn session(symbols: &[VenueSymbol]) -> Session {
         url: SOCKET_URL.to_owned(),
         host: HOST.to_owned(),
         port: 443,
+        headers: Vec::new(),
         subscribe: symbols
             .iter()
             .map(|symbol| {
@@ -43,6 +44,7 @@ fn session(symbols: &[VenueSymbol]) -> Session {
         // A thin market trades hours apart: the answers to the pings say the socket is alive.
         max_data_silence: Duration::from_secs(600),
         keepalive: Keepalive::Frame,
+        restart_on: None,
     }
 }
 

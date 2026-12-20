@@ -47,6 +47,7 @@ fn sessions(symbols: &[VenueSymbol], base: Timeframe) -> Option<Vec<Session>> {
                 url: format!("wss://{HOST}/ws"),
                 host: HOST.to_owned(),
                 port: 443,
+                headers: Vec::new(),
                 subscribe: chunk
                     .iter()
                     .map(|topic| json!({"method": "SUBSCRIPTION", "params": [topic]}).to_string())
@@ -57,6 +58,7 @@ fn sessions(symbols: &[VenueSymbol], base: Timeframe) -> Option<Vec<Session>> {
                     ping: r#"{"method":"PING"}"#,
                     pong: r#"{"id":0,"code":0,"msg":"PONG""#,
                 },
+                restart_on: None,
             })
             .collect(),
     )

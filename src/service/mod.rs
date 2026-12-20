@@ -44,6 +44,7 @@ use degenview_market::venue::options::OptionChain;
 use degenview_market::venue::search::{SearchResult, StockListing};
 use degenview_market_core::exchange::Exchange;
 use degenview_market_core::market::cmc::LatestReading;
+use degenview_market_core::market::ctrader::CTraderCredentials;
 use degenview_market_core::market::oanda::OandaCredentials;
 use degenview_market_core::{DataSource, Kline, Listing, PmSeries, Timeframe, VenueSymbol};
 
@@ -130,6 +131,11 @@ pub fn alpaca_test_sign_in(access_token: &str) -> Result<(), ProviderError> {
 /// Settings ▸ Oanda ▸ Test Connection, with the login typed on the page.
 pub fn oanda_test_connection(login: &OandaCredentials) -> Result<(), ProviderError> {
     wiring::venues().oanda.test_connection(login)
+}
+
+/// Settings ▸ cTrader ▸ Test Connection, with the login typed on the page.
+pub fn ctrader_test_connection(login: &CTraderCredentials) -> Result<(), ProviderError> {
+    wiring::venues().ctrader.test_connection(login)
 }
 
 /// Settings ▸ CoinMarketCap ▸ Test Connection, with the key saved (or in the environment).

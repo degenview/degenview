@@ -64,7 +64,6 @@ fn granularity(market: Market, timeframe: Timeframe) -> Option<String> {
 
 /// Bitget's candle endpoints.
 impl KlineEndpoint for Bitget {
-    const SOURCE: DataSource = DataSource::Bitget;
     const PAGING: Paging = PAGING;
 
     fn page(

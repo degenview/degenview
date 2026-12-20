@@ -37,7 +37,6 @@ const RECENT_MS: i64 = 60 * 86_400_000;
 const FEWEST: usize = 2;
 
 impl KlineEndpoint for Deriv {
-    const SOURCE: DataSource = DataSource::Deriv;
     const PAGING: Paging = PAGING;
 
     fn page(

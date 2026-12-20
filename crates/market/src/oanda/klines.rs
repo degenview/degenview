@@ -60,7 +60,6 @@ pub(super) struct Klines<'a> {
 }
 
 impl KlineEndpoint for Klines<'_> {
-    const SOURCE: DataSource = DataSource::Oanda;
     const PAGING: Paging = PAGING;
 
     fn page(

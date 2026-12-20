@@ -7,8 +7,8 @@
 use crate::i18n::tr;
 use crate::model::labels;
 use crate::service::keychain::api_keys::{
-    AlpacaCredentials, AlpacaCredentialsStore, AlpacaSignInStore, ApiKeyStore, CredentialPair,
-    CredentialsStore, OandaCredentialsStore,
+    AlpacaCredentials, AlpacaCredentialsStore, AlpacaSignInStore, ApiKeyStore,
+    CTraderCredentialsStore, CredentialPair, CredentialsStore, OandaCredentialsStore,
 };
 use crate::service::provider_message;
 use crate::service::work_queue;
@@ -22,17 +22,21 @@ use crate::ui::settings::window::{card, section, status_message};
 use crate::ui::{kit, theme};
 use degenview_market::error::ProviderError;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::ctrader::{BRIDGE_PORT, CTraderCredentials};
 use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
 use eframe::egui;
 use eframe::egui::collapsing_header::CollapsingState;
 
 pub type AlpacaForm = CredentialForm<AlpacaCredentials>;
 pub type OandaForm = CredentialForm<OandaCredentials>;
+pub type CTraderForm = CredentialForm<CTraderCredentials>;
 
 #[derive(Default)]
 pub struct CredentialForm<C> {
     credentials: C,
     loaded: bool,
+    /// The store's count of changes when the fields were last in step with it.
+    revision: u64,
     is_saved: bool,
     /// What saving or removing last said.
     status: Option<StatusMessage>,
@@ -69,6 +73,7 @@ pub struct ApiKeysState {
     pub alpaca: AlpacaForm,
     pub alpaca_sign_in: SignInForm,
     pub oanda: OandaForm,
+    pub ctrader: CTraderForm,
     pub cmc: KeyForm,
     pub tiingo: KeyForm,
     pub bitpanda: KeyForm,
@@ -80,6 +85,7 @@ impl Default for ApiKeysState {
             alpaca: AlpacaForm::default(),
             alpaca_sign_in: SignInForm::default(),
             oanda: OandaForm::default(),
+            ctrader: CTraderForm::default(),
             cmc: KeyForm::new(KeyOwner::CoinMarketCap),
             tiingo: KeyForm::new(KeyOwner::Tiingo),
             bitpanda: KeyForm::new(KeyOwner::Bitpanda),
@@ -132,12 +138,32 @@ impl CredentialFormCopy for OandaCredentials {
     }
 }
 
+impl CredentialFormCopy for CTraderCredentials {
+    const SOURCE: DataSource = DataSource::CTrader;
+
+    fn saved_label() -> &'static str {
+        tr!("Token saved")
+    }
+
+    fn removed_message() -> &'static str {
+        tr!("Token removed. cTrader charts need it to load.")
+    }
+
+    fn remove_error(error: String) -> String {
+        tr!("Could not remove the credentials: {error}", error = error)
+    }
+}
+
 impl<C: CredentialFormCopy> CredentialForm<C> {
+    /// Fills the fields from the store, and again when something else saved it: fields left
+    /// holding the old values would write them back.
     fn load(&mut self, store: &CredentialsStore<C>) {
-        if self.loaded {
+        let changed = store.stamp().revision != self.revision;
+        if self.loaded && (!changed || self.autosave.is_pending()) {
             return;
         }
         self.loaded = true;
+        self.revision = store.stamp().revision;
         self.is_saved = store.is_configured();
         if self.is_saved {
             self.credentials = store.credentials();
@@ -159,6 +185,7 @@ impl<C: CredentialFormCopy> CredentialForm<C> {
     fn save(&mut self, store: &CredentialsStore<C>) {
         self.status = Some(match store.save(&self.credentials) {
             Ok(()) => {
+                self.revision = store.stamp().revision;
                 self.is_saved = self.can_save();
                 C::stored_changed();
                 StatusMessage::saved_securely()
@@ -208,6 +235,7 @@ impl<C: CredentialFormCopy> CredentialForm<C> {
         self.autosave.cancel();
         self.status = Some(match store.save(&C::default()) {
             Ok(()) => {
+                self.revision = store.stamp().revision;
                 self.credentials = C::default();
                 self.is_saved = false;
                 C::stored_changed();
@@ -347,6 +375,7 @@ fn connection_status(outcome: Option<Result<(), ProviderError>>) -> StatusMessag
 pub(in crate::ui) enum KeyPage {
     Alpaca,
     Oanda,
+    CTrader,
     CoinMarketCap,
     Tiingo,
     Bitpanda,
@@ -367,6 +396,10 @@ pub(in crate::ui) fn badge(keys: &mut ApiKeysState, page: KeyPage) -> (&'static 
         KeyPage::Oanda => {
             keys.oanda.load(OandaCredentialsStore::shared());
             keys.oanda.badge()
+        }
+        KeyPage::CTrader => {
+            keys.ctrader.load(CTraderCredentialsStore::shared());
+            keys.ctrader.badge()
         }
         KeyPage::CoinMarketCap => {
             keys.cmc.load(ApiKeyStore::cmc());
@@ -394,6 +427,9 @@ pub(in crate::ui) fn credentials(ui: &mut egui::Ui, keys: &mut ApiKeysState, pag
             AlpacaSignInStore::shared(),
         ),
         KeyPage::Oanda => oanda_credentials(ui, &mut keys.oanda, OandaCredentialsStore::shared()),
+        KeyPage::CTrader => {
+            ctrader_credentials(ui, &mut keys.ctrader, CTraderCredentialsStore::shared())
+        }
         KeyPage::CoinMarketCap => key_credentials(
             ui,
             &mut keys.cmc,
@@ -470,6 +506,24 @@ fn how_to_steps(ui: &mut egui::Ui, page: KeyPage) {
                 }),
             );
         }),
+        KeyPage::CTrader => section(ui, tr!("Connecting cTrader"), None, |ui| {
+            kit::steps(
+                ui,
+                &[
+                    Step::new(tr!("Get the cTrader bridge and start it.")).detail(tr!(
+                        "A small app of its own that runs beside DegenView. It holds your cTrader keys; DegenView never sees them."
+                    )),
+                    Step::new(tr!("Sign in to cTrader in the bridge.")).detail(tr!(
+                        "Works with any cTrader broker. The bridge explains how to create your own cTrader application."
+                    )),
+                    Step::new(tr!("Copy the bridge\u{2019}s token and paste it here.")),
+                ],
+                Some(Opens {
+                    label: tr!("Open the cTrader bridge page"),
+                    url: CTRADER_BRIDGE_URL,
+                }),
+            );
+        }),
         KeyPage::Tiingo => section(ui, tr!("Getting your key"), None, |ui| {
             kit::steps(
                 ui,
@@ -541,6 +595,10 @@ pub fn alpaca_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
 
 pub fn oanda_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
     page_body(ui, keys, KeyPage::Oanda);
+}
+
+pub fn ctrader_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
+    page_body(ui, keys, KeyPage::CTrader);
 }
 
 pub fn coinmarketcap_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
@@ -783,6 +841,64 @@ fn oanda_credentials(ui: &mut egui::Ui, form: &mut OandaForm, store: &OandaCrede
     form.save_if_due(ui.ctx(), store);
 }
 
+/// The bridge card of the cTrader page.
+fn ctrader_credentials(ui: &mut egui::Ui, form: &mut CTraderForm, store: &CTraderCredentialsStore) {
+    form.load(store);
+    form.poll_test();
+    if form.is_testing() {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(150));
+    }
+    section(ui, tr!("cTrader bridge"), None, |ui| {
+        card(ui, |ui| {
+            ui.vertical(|ui| {
+                let token = field(
+                    ui,
+                    "ctrader-bridge-token",
+                    tr!("Bridge token"),
+                    Some(crate::platform::credential_stored_hint()),
+                    "",
+                    &mut form.credentials.token,
+                    true,
+                );
+                form.autosave.watch(&token, true);
+                ui.add_space(12.0);
+                let port = field(
+                    ui,
+                    "ctrader-bridge-port",
+                    tr!("Port"),
+                    Some(tr!("Optional: only if you changed it in the bridge")),
+                    &BRIDGE_PORT.to_string(),
+                    &mut form.credentials.port,
+                    false,
+                );
+                form.autosave.watch(&port, false);
+            });
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                if form.is_testing() {
+                    ui.add(LoadingIndicator::new().size(14.0));
+                } else if kit::sheet_button(ui, tr!("Test Connection"), false, form.can_save())
+                    .clicked()
+                {
+                    form.start_test(Some(ui.ctx()), |login| {
+                        crate::service::ctrader_test_connection(&login)
+                    });
+                }
+                if form.is_saved && destructive_button(ui, tr!("Remove Token")).clicked() {
+                    form.remove(store);
+                }
+            });
+        });
+        for status in form.statuses() {
+            ui.add_space(8.0);
+            status_message(ui, &status.text(), status.is_error);
+        }
+    });
+    form.save_if_due(ui.ctx(), store);
+}
+
+const CTRADER_BRIDGE_URL: &str = "https://github.com/degenview/ctrader-bridge";
 const CMC_KEY_URL: &str = "https://pro.coinmarketcap.com/signup/";
 const TIINGO_KEY_URL: &str = "https://www.tiingo.com/account/api/token";
 const BITPANDA_KEY_URL: &str = "https://app.bitpanda.com/my-account/apikey?tab=Fusion";
@@ -944,6 +1060,28 @@ mod tests {
     }
 
     #[test]
+    fn fields_follow_what_something_else_saved() {
+        let store = CTraderCredentialsStore::with_backend(Box::new(MemoryBackend::default()));
+        let login = CTraderCredentials {
+            token: "first".into(),
+            port: String::new(),
+        };
+        store.save(&login).unwrap();
+        let mut form = CTraderForm::default();
+        form.load(&store);
+
+        store
+            .save(&CTraderCredentials {
+                token: "second".into(),
+                ..login
+            })
+            .unwrap();
+        form.load(&store);
+
+        assert_eq!(form.credentials.token, "second");
+    }
+
+    #[test]
     fn oanda_saves_only_with_both_fields_and_loads_them_back_once() {
         let store = oanda_store();
         let mut form = OandaForm::default();
@@ -1092,6 +1230,7 @@ mod tests {
         form.credentials.access_token.push('x');
         assert_eq!(form.statuses().count(), 0);
     }
+
     /// The key pages as Settings draws them (form first, then the steps), in both themes; with
     /// `DEGENVIEW_GALLERY_DIR` set they are written out to look at.
     #[test]
@@ -1106,6 +1245,7 @@ mod tests {
             for (key, section, page) in [
                 ("alpaca", SettingsSection::Alpaca, KeyPage::Alpaca),
                 ("oanda", SettingsSection::Oanda, KeyPage::Oanda),
+                ("ctrader", SettingsSection::CTrader, KeyPage::CTrader),
                 ("tiingo", SettingsSection::Tiingo, KeyPage::Tiingo),
                 ("bitpanda", SettingsSection::Bitpanda, KeyPage::Bitpanda),
                 (
@@ -1120,6 +1260,8 @@ mod tests {
                 let alpaca_sign_in =
                     AlpacaSignInStore::with_backend(Box::new(MemoryBackend::default()));
                 let oanda = oanda_store();
+                let ctrader =
+                    CTraderCredentialsStore::with_backend(Box::new(MemoryBackend::default()));
                 let cmc = cmc_store();
                 let tiingo =
                     ApiKeyStore::with_backend(TIINGO_KEY, Box::new(MemoryBackend::default()));
@@ -1137,6 +1279,9 @@ mod tests {
                                     alpaca_options(ui, &mut keys, &alpaca, &alpaca_sign_in)
                                 }
                                 KeyPage::Oanda => oanda_credentials(ui, &mut keys.oanda, &oanda),
+                                KeyPage::CTrader => {
+                                    ctrader_credentials(ui, &mut keys.ctrader, &ctrader)
+                                }
                                 KeyPage::CoinMarketCap => key_credentials(
                                     ui,
                                     &mut keys.cmc,

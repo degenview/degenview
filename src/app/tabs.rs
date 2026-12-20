@@ -134,6 +134,7 @@ pub(super) fn show_tab(
                     WorkspaceAction::OpenOandaSettings => AppAction::OpenOandaSettings,
                     WorkspaceAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
                     WorkspaceAction::OpenBitpandaSettings => AppAction::OpenBitpandaSettings,
+                    WorkspaceAction::OpenCTraderSettings => AppAction::OpenCTraderSettings,
                     WorkspaceAction::OpenBrokerSettings => AppAction::OpenBrokerSettings,
                     WorkspaceAction::OpenSnapshotSettings => AppAction::OpenSnapshotSettings,
                     WorkspaceAction::SetAlertState { id, state } => {

@@ -143,15 +143,19 @@ impl Directory {
                 }
             }
             // The forex sources' own names describe the whole instrument ("Germany 30", "Gold").
-            DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote if own.base.is_some() => {
+            DataSource::Oanda | DataSource::Tiingo | DataSource::CTrader | DataSource::Biquote
+                if own.base.is_some() =>
+            {
                 own
             }
-            DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote => AssetNames {
-                base: currency_name(&base).map(str::to_owned),
-                quote: quote
-                    .and_then(|quote| currency_name(&quote))
-                    .map(str::to_owned),
-            },
+            DataSource::Oanda | DataSource::Tiingo | DataSource::CTrader | DataSource::Biquote => {
+                AssetNames {
+                    base: currency_name(&base).map(str::to_owned),
+                    quote: quote
+                        .and_then(|quote| currency_name(&quote))
+                        .map(str::to_owned),
+                }
+            }
             DataSource::Deriv => AssetNames {
                 base: result
                     .source

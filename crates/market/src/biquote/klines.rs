@@ -134,7 +134,6 @@ struct Klines<'a> {
 }
 
 impl KlineEndpoint for Klines<'_> {
-    const SOURCE: DataSource = DataSource::Biquote;
     const PAGING: Paging = PAGING;
 
     fn page(

@@ -2,7 +2,7 @@
 
 The marks in `assets/source_logos/` identify the provider a market's data comes from, in the symbol
 picker, on chart cards and in watchlists. Each belongs to its owner and stands for that owner only:
-Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CoinGecko, CoinMarketCap, DEXScreener, Alpaca, Yahoo Finance, Tiingo, biquote, Vietcap, the Moscow Exchange, Deriv, Polymarket and Kalshi. They are
+Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CoinGecko, CoinMarketCap, DEXScreener, Alpaca, Yahoo Finance, Tiingo, cTrader, biquote, Vietcap, the Moscow Exchange, Deriv, Polymarket and Kalshi. They are
 not licensed under the application's GPL-3.0-only terms.
 
 The crypto market caps (`CRYPTOCAP`) are CoinMarketCap's website data and wear its mark (`coinmarketcap.svg`) in the venue column; their rows have artwork of their own (a mark for a cap, a coin's logo for a dominance).

@@ -26,6 +26,7 @@ fn session_for(symbols: &[String]) -> Session {
         url: format!("wss://{HOST}/v5/public/linear"),
         host: HOST.to_owned(),
         port: 443,
+        headers: Vec::new(),
         subscribe: symbols
             .iter()
             .map(|symbol| {
@@ -35,6 +36,7 @@ fn session_for(symbols: &[String]) -> Session {
         // A calm hour can pass without one: the pong says the socket is alive.
         max_data_silence: Duration::from_secs(600),
         keepalive: KEEPALIVE,
+        restart_on: None,
     }
 }
 

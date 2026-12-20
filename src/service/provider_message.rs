@@ -37,6 +37,17 @@ pub fn message(error: &ProviderError) -> String {
 fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration>) -> String {
     let provider = provider(error);
     match &error.kind {
+        ErrorKind::BridgeUnreachable => {
+            tr!(
+                "The {provider} bridge does not answer. Is it running?",
+                provider = provider
+            )
+        }
+        ErrorKind::BridgeSignedOut => tr!(
+            "Sign in to {provider} in the bridge app",
+            provider = provider
+        ),
+        ErrorKind::BridgeOffline => tr!("The bridge cannot reach {provider}", provider = provider),
         ErrorKind::RateLimited => match pause_left(error.venue) {
             Some(left) => tr!(
                 "{provider} is limiting requests from this computer: wait {seconds} s before asking again",
@@ -54,6 +65,9 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
             DataSource::Oanda => {
                 tr!("Oanda refused your access token. Check it in Settings").to_owned()
             }
+            DataSource::CTrader => {
+                tr!("The cTrader bridge refused the token. Check it in Settings").to_owned()
+            }
             _ => tr!(
                 "{provider} refused your API key. Check it in Settings",
                 provider = provider
@@ -70,6 +84,9 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
             DataSource::Alpaca => tr!("Connect Alpaca in Settings to use stock charts.").to_owned(),
             DataSource::Oanda => {
                 tr!("Set up your Oanda account in Settings before using Oanda charts.").to_owned()
+            }
+            DataSource::CTrader => {
+                tr!("Set up the cTrader bridge in Settings before using cTrader charts.").to_owned()
             }
             DataSource::Tiingo => {
                 tr!("Set up your Tiingo API key in Settings before using Tiingo charts.").to_owned()
@@ -143,6 +160,9 @@ pub fn quote_message(error: &ProviderError) -> String {
         }
         (ErrorKind::MissingKey, DataSource::Oanda) => {
             tr!("Add your Oanda credentials in Settings to see Oanda quotes").to_owned()
+        }
+        (ErrorKind::MissingKey, DataSource::CTrader) => {
+            tr!("Set up the cTrader bridge in Settings to see cTrader quotes").to_owned()
         }
         (ErrorKind::MissingKey, DataSource::Tiingo) => {
             tr!("Add your Tiingo API key in Settings to see Tiingo quotes").to_owned()

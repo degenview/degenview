@@ -339,15 +339,18 @@ mod credentials {
     use super::super::credentials::KeychainCredentials;
     use crate::service::keychain::api_keys::{
         AlpacaCredentials, AlpacaCredentialsStore, AlpacaSignIn, AlpacaSignInStore, ApiKeyStore,
-        BITPANDA_KEY, CMC_KEY, MemoryBackend, OandaCredentialsStore, TIINGO_KEY,
+        BITPANDA_KEY, CMC_KEY, CTraderCredentialsStore, MemoryBackend, OandaCredentialsStore,
+        TIINGO_KEY,
     };
     use degenview_market::ports::credentials::{AlpacaAuth, Credentials};
+    use degenview_market_core::market::ctrader::CTraderCredentials;
     use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
 
     struct Stores {
         alpaca: AlpacaCredentialsStore,
         alpaca_sign_in: AlpacaSignInStore,
         oanda: OandaCredentialsStore,
+        ctrader: CTraderCredentialsStore,
         cmc: ApiKeyStore,
         tiingo: ApiKeyStore,
         bitpanda: ApiKeyStore,
@@ -359,6 +362,7 @@ mod credentials {
             alpaca: AlpacaCredentialsStore::with_backend(Box::new(MemoryBackend::default())),
             alpaca_sign_in: AlpacaSignInStore::with_backend(Box::new(MemoryBackend::default())),
             oanda: OandaCredentialsStore::with_backend(Box::new(MemoryBackend::default())),
+            ctrader: CTraderCredentialsStore::with_backend(Box::new(MemoryBackend::default())),
             cmc: ApiKeyStore::with_backend(CMC_KEY, Box::new(MemoryBackend::default())),
             tiingo: ApiKeyStore::with_backend(TIINGO_KEY, Box::new(MemoryBackend::default())),
             bitpanda: ApiKeyStore::with_backend(BITPANDA_KEY, Box::new(MemoryBackend::default())),
@@ -370,6 +374,7 @@ mod credentials {
             &stores.alpaca,
             &stores.alpaca_sign_in,
             &stores.oanda,
+            &stores.ctrader,
             &stores.cmc,
             &stores.tiingo,
             &stores.bitpanda,
@@ -401,8 +406,16 @@ mod credentials {
             .unwrap();
         stores.cmc.save("cmc-key").unwrap();
         stores.tiingo.save("tiingo-token").unwrap();
+        stores
+            .ctrader
+            .save(&CTraderCredentials {
+                token: "ct-token".into(),
+                port: String::new(),
+            })
+            .unwrap();
         let credentials = over(&stores, no_env);
         assert_eq!(credentials.tiingo().as_deref(), Some("tiingo-token"));
+        assert_eq!(credentials.ctrader().unwrap().token, "ct-token");
         assert_eq!(
             credentials.alpaca(),
             Some(AlpacaAuth::keys("alpaca-id", "alpaca-secret"))
@@ -458,6 +471,7 @@ mod credentials {
         let credentials = over(&stores, no_env);
         assert_eq!(credentials.alpaca(), None);
         assert_eq!(credentials.oanda(), None);
+        assert_eq!(credentials.ctrader(), None);
         assert_eq!(credentials.cmc().as_deref(), Some("cmc-key"));
     }
 

@@ -125,7 +125,6 @@ impl Klines<'_> {
 }
 
 impl KlineEndpoint for Klines<'_> {
-    const SOURCE: DataSource = DataSource::Moex;
     const PAGING: Paging = PAGING;
 
     fn page(

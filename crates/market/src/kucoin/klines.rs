@@ -58,7 +58,6 @@ impl CandleSource for KuCoin {
 }
 
 impl KlineEndpoint for KuCoin {
-    const SOURCE: DataSource = DataSource::KuCoin;
     const PAGING: Paging = PAGING;
 
     fn page(

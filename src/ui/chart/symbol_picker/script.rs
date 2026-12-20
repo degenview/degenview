@@ -41,6 +41,7 @@ impl SymbolPicker {
             ))),
             Output::OpenAlpacaSettings => Some(ScriptPick::Settings(DataSource::Alpaca)),
             Output::OpenOandaSettings => Some(ScriptPick::Settings(DataSource::Oanda)),
+            Output::OpenCTraderSettings => Some(ScriptPick::Settings(DataSource::CTrader)),
             Output::OpenTiingoSettings => Some(ScriptPick::Settings(DataSource::Tiingo)),
             Output::OpenBitpandaSettings => Some(ScriptPick::Settings(DataSource::Bitpanda)),
             // A script's market is only ever replaced.

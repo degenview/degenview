@@ -2,6 +2,7 @@
 //! environment, as `service::keychain::api_keys` decides. A venue asks once per answer and passes
 //! what it was given down, so the pages of one history are all signed by one login.
 
+use degenview_market_core::market::ctrader::CTraderCredentials;
 use degenview_market_core::market::oanda::OandaCredentials;
 
 /// How a request to Alpaca proves whose account it is: the key id and secret the user pasted in
@@ -76,6 +77,21 @@ pub trait Credentials: Send + Sync {
 
     /// Oanda's account, access token and the environment they belong to.
     fn oanda(&self) -> Option<OandaCredentials>;
+
+    /// Where the cTrader bridge listens and the token it asks for.
+    fn ctrader(&self) -> Option<CTraderCredentials>;
+
+    /// A number that changes when the saved bridge login is saved, replaced or removed, as
+    /// [`Self::alpaca_login_stamp`] does.
+    fn ctrader_login_stamp(&self) -> u64 {
+        0
+    }
+
+    /// Whether a bridge login is saved, as far as the app knows without reading it, as
+    /// [`Self::alpaca_configured`] does.
+    fn ctrader_configured(&self) -> bool {
+        self.ctrader().is_some()
+    }
 
     /// CoinMarketCap's API key. Its public endpoints answer without one, at lower limits.
     fn cmc(&self) -> Option<String>;

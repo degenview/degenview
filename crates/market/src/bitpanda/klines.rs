@@ -53,7 +53,6 @@ struct Klines<'a> {
 }
 
 impl KlineEndpoint for Klines<'_> {
-    const SOURCE: DataSource = DataSource::Bitpanda;
     const PAGING: Paging = PAGING;
 
     fn page(

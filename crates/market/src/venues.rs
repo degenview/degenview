@@ -12,6 +12,7 @@ use super::cmc::CoinMarketCap;
 use super::coinbase::Coinbase;
 use super::coingecko::CoinGecko;
 use super::crypto_cap::CryptoCap;
+use super::ctrader::CTrader;
 use super::custom::Custom;
 use super::deriv::Deriv;
 use super::dexscreener::DexScreener;
@@ -52,6 +53,7 @@ pub struct Venues {
     pub crypto_cap: CryptoCap,
     pub custom: Custom,
     pub deriv: Deriv,
+    pub ctrader: CTrader,
     pub dexscreener: DexScreener,
     pub formula: Formula,
     pub gate: Gate,
@@ -89,6 +91,7 @@ impl Venues {
             crypto_cap: CryptoCap::new(context),
             custom: Custom::new(context),
             deriv: Deriv::new(context),
+            ctrader: CTrader::new(context),
             dexscreener: DexScreener::new(context),
             formula: Formula::new(context),
             gate: Gate::new(context),
@@ -139,6 +142,7 @@ impl Venues {
             DataSource::Coinbase => &self.coinbase,
             DataSource::Custom => &self.custom,
             DataSource::Deriv => &self.deriv,
+            DataSource::CTrader => &self.ctrader,
             DataSource::DexScreener => &self.dexscreener,
             DataSource::Formula => &self.formula,
             DataSource::Gate => &self.gate,

@@ -173,7 +173,6 @@ impl Robinhood {
 }
 
 impl KlineEndpoint for Robinhood {
-    const SOURCE: DataSource = DataSource::Robinhood;
     const PAGING: Paging = PAGING;
 
     /// Candles are kept for a known stretch of time, so rows that begin well inside it began with

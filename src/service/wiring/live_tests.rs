@@ -3141,3 +3141,143 @@ fn live_yahoo_serves_colombian_listings() {
     assert!(quote.price > 0.0);
     assert!(quotes.outcome.rejected.is_empty());
 }
+
+/// Through the user's running cTrader bridge: run with `DEGENVIEW_CTRADER_BRIDGE_TOKEN` set to its
+/// token (and `DEGENVIEW_CTRADER_BRIDGE_PORT` if it listens elsewhere).
+#[test]
+#[ignore = "needs a running cTrader bridge"]
+fn live_ctrader_bridge_serves_search_paged_history_and_quotes() {
+    use degenview_market::venue::Venue;
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+
+    let ctrader = &venues().ctrader;
+    // Test Connection, with what is saved and with a token and a port that are wrong.
+    let token = std::env::var("DEGENVIEW_CTRADER_BRIDGE_TOKEN").expect("the bridge's token");
+    let port = std::env::var("DEGENVIEW_CTRADER_BRIDGE_PORT").unwrap_or_default();
+    let login =
+        |token: &str, port: &str| degenview_market_core::market::ctrader::CTraderCredentials {
+            token: token.to_owned(),
+            port: port.to_owned(),
+        };
+    ctrader
+        .test_connection(&login(&token, &port))
+        .expect("the bridge takes its token");
+    for (login, kind) in [
+        (login("dvbridge_wrong", &port), ErrorKind::Unauthorized),
+        (login(&token, "1"), ErrorKind::BridgeUnreachable),
+    ] {
+        let error = ctrader.test_connection(&login).expect_err("refused");
+        assert_eq!(error.kind, kind);
+    }
+    let hits = search(ctrader, "eurusd").expect("search");
+    assert!(hits.iter().any(|hit| hit.symbol == "EURUSD"), "{hits:?}");
+    assert!(search(ctrader, "").expect("an empty search").len() > 1);
+
+    let bitcoin = symbol(DataSource::CTrader, "BTCUSD");
+    for native in DataSource::CTrader.natives() {
+        let candles = ctrader
+            .fetch_candles(&CandleRequest::latest(&bitcoin, *native, 300))
+            .unwrap_or_else(|error| panic!("{native}: {error:?}"));
+        println!("{native:>4}: {} candles", candles.len());
+        assert!(candles.len() >= 100, "{native}: {}", candles.len());
+        assert!(
+            candles
+                .windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time),
+            "{native}"
+        );
+    }
+
+    // Several pages, and then what lies before them.
+    let recent = ctrader
+        .fetch_candles(&CandleRequest::latest(&bitcoin, Timeframe::MINUTE_1, 3_500))
+        .expect("four pages");
+    assert_eq!(recent.len(), 3_500);
+    let first = recent[0].open_time;
+    let older = ctrader
+        .fetch_candles(&CandleRequest::between(
+            &bitcoin,
+            Timeframe::MINUTE_1,
+            0,
+            first,
+            1_500,
+        ))
+        .expect("older");
+    println!("older: {} candles before {first}", older.len());
+    assert_eq!(older.len(), 1_500);
+    assert!(older.iter().all(|candle| candle.open_time < first));
+
+    let unknown = ctrader.fetch_candles(&CandleRequest::latest(
+        &symbol(DataSource::CTrader, "NOSUCHSYMBOL"),
+        Timeframe::MINUTE_1,
+        10,
+    ));
+    assert_eq!(unknown.expect_err("unknown").kind, ErrorKind::UnknownSymbol);
+
+    let asked: Vec<_> = ["BTCUSD", "ETHUSD", "EURUSD", "XAUUSD", "NOSUCHSYMBOL"]
+        .map(|name| QuoteRequest::plain(DataSource::CTrader, name))
+        .into();
+    let batch = ctrader.fetch_quotes(Market::Spot, &asked).expect("quotes");
+    for (name, quote) in &batch.outcome.quotes {
+        println!("{name} {quote:?}");
+    }
+    assert!(batch.outcome.quotes.len() >= 3);
+    assert!(ctrader.candle_stream().is_some());
+}
+
+/// Several symbols on several timeframes and their prices, all pushed at once.
+#[test]
+#[ignore = "needs a running cTrader bridge"]
+fn live_ctrader_bridge_pushes_several_charts_and_prices_at_once() {
+    use crate::service::live::LiveFeed;
+    use crate::service::notify::Notify;
+    use crate::service::watchlist_quotes::quote_stream::QuoteSocket;
+    use degenview_market::venue::Venue;
+    use degenview_market_core::Listing;
+    use std::collections::HashMap;
+    use std::time::{Duration, Instant};
+
+    let ctrader = &venues().ctrader;
+    let symbols: Vec<_> = ["BTCUSD", "ETHUSD"]
+        .map(|name| symbol(DataSource::CTrader, name))
+        .into();
+    let candles: Vec<_> = [Timeframe::MINUTE_1, Timeframe::MINUTE_5, Timeframe::DAY_1]
+        .into_iter()
+        .map(|base| {
+            let feed = LiveFeed::connect(
+                ctrader.candle_stream().expect("a candle stream"),
+                Listing::spot(DataSource::CTrader),
+                symbols.clone(),
+                base,
+                Notify::new(|| {}),
+            )
+            .expect("a feed");
+            (base, feed)
+        })
+        .collect();
+    let (sender, prices) = std::sync::mpsc::channel();
+    let _socket = QuoteSocket::connect(
+        ctrader.quote_stream().expect("a ticker"),
+        symbols.clone(),
+        sender,
+    );
+
+    let mut pushed: HashMap<String, usize> = HashMap::new();
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(500));
+        for (base, feed) in &candles {
+            for (name, _) in feed.inbox.drain() {
+                *pushed.entry(format!("{base} {name}")).or_default() += 1;
+            }
+        }
+        for tick in prices.try_iter() {
+            *pushed
+                .entry(format!("price {}", tick.product_id))
+                .or_default() += 1;
+        }
+    }
+    println!("{pushed:#?}");
+    assert_eq!(pushed.len(), 8, "{pushed:#?}");
+}

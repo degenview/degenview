@@ -35,6 +35,13 @@ pub type Statuses = &'static [(u16, ErrorKind)];
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ErrorKind {
+    /// The program on this computer that serves the venue (the cTrader bridge) does not answer:
+    /// it is not running, or not where it is looked for.
+    BridgeUnreachable,
+    /// The bridge answers, and the user has to sign in to the provider in it.
+    BridgeSignedOut,
+    /// The bridge answers, and cannot reach the provider.
+    BridgeOffline,
     /// The provider said too many requests: HTTP 429 or a code of its own envelope.
     RateLimited,
     /// The provider refuses this client with a 403: its country is not served, or it asked too
@@ -179,7 +186,9 @@ impl ProviderError {
     /// failure or the provider's own refusal is not.
     pub fn is_transient(&self) -> bool {
         match &self.kind {
-            ErrorKind::RateLimited => true,
+            ErrorKind::RateLimited | ErrorKind::BridgeUnreachable | ErrorKind::BridgeOffline => {
+                true
+            }
             ErrorKind::Transport(error) => error.is_transient(),
             _ => false,
         }

@@ -29,6 +29,7 @@ pub fn paint(ui: &Ui, rect: Rect, section: SettingsSection) {
         SettingsSection::PineStudio => art.pine_studio(),
         SettingsSection::Alpaca => art.alpaca(),
         SettingsSection::Oanda => art.oanda(),
+        SettingsSection::CTrader => art.ctrader(),
         SettingsSection::Tiingo => art.tiingo(),
         SettingsSection::Bitpanda => art.bitpanda(),
         SettingsSection::Brokers => art.brokers(),
@@ -412,6 +413,12 @@ impl Art<'_> {
         );
         let dot = centre + vec2(0.0, -15.0);
         self.painter.circle_filled(dot, 3.2, self.tint);
+    }
+
+    /// Spotware's cTrader swirl mark centred on the card.
+    fn ctrader(&self) {
+        let card = self.scene();
+        self.glyph(Icon::CTraderMark, card.center(), 46.0, self.tint);
     }
 
     /// A chat: what was asked, on the right, and Doji's answer on the left under its mark, with
