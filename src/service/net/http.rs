@@ -240,6 +240,9 @@ pub trait Turn {
     /// Waits for the attempt's turn, or fails in its place when the host must not be asked now.
     fn take(&self) -> Result<(), Error>;
 
+    /// The host answered the attempt, well or not; `header` reads a header of the answer.
+    fn answered(&self, header: &dyn Fn(&str) -> Option<String>);
+
     /// The host refused the attempt for asking too often (HTTP 418 or 429), asking to wait
     /// `retry_after` when it said how long.
     fn refused(&self, status: u16, retry_after: Option<Duration>);
@@ -252,6 +255,8 @@ impl Turn for AnyTurn {
     fn take(&self) -> Result<(), Error> {
         Ok(())
     }
+
+    fn answered(&self, _header: &dyn Fn(&str) -> Option<String>) {}
 
     fn refused(&self, _status: u16, _retry_after: Option<Duration>) {}
 }
@@ -322,12 +327,13 @@ fn fetch<T>(
         let (result, retry_after) = match agent.get_url(url, headers) {
             Ok(mut response) => {
                 let status = response.status().as_u16();
+                let header = |name: &str| {
+                    let value = response.headers().get(name)?.to_str().ok()?;
+                    Some(value.to_owned())
+                };
+                turn.answered(&header);
                 if status >= 400 {
-                    let retry_after = response
-                        .headers()
-                        .get("retry-after")
-                        .and_then(|value| value.to_str().ok())
-                        .map(str::to_owned);
+                    let retry_after = header("retry-after");
                     if matches!(status, 418 | 429) {
                         turn.refused(status, retry_after_of(retry_after.as_deref()));
                     }
@@ -590,6 +596,8 @@ mod tests {
     struct Told {
         most: usize,
         taken: AtomicUsize,
+        /// The `X-Used` header of each answer.
+        used: Mutex<Vec<Option<String>>>,
         refusals: Mutex<Vec<(u16, Option<Duration>)>>,
     }
 
@@ -598,6 +606,7 @@ mod tests {
             Self {
                 most,
                 taken: AtomicUsize::new(0),
+                used: Mutex::new(Vec::new()),
                 refusals: Mutex::new(Vec::new()),
             }
         }
@@ -610,6 +619,10 @@ mod tests {
             } else {
                 Err(Error::Status(429))
             }
+        }
+
+        fn answered(&self, header: &dyn Fn(&str) -> Option<String>) {
+            self.used.lock().unwrap().push(header("x-used"));
         }
 
         fn refused(&self, status: u16, retry_after: Option<Duration>) {
@@ -673,9 +686,11 @@ mod tests {
 
         // A broken server is asked again on a turn too, and is no refusal.
         let turn = Told::letting(2);
-        let (result, _, _) = asked(&[(503, ""), (200, "")], &turn);
+        let (result, _, _) = asked(&[(503, "X-Used: 7\r\n"), (200, "X-Used: 9\r\n")], &turn);
         assert_eq!(result.unwrap(), "ok");
         assert_eq!(turn.taken.load(Ordering::SeqCst), 2);
+        let used = turn.used.lock().unwrap().clone();
+        assert_eq!(used, [Some("7".to_owned()), Some("9".to_owned())]);
         assert!(turn.refusals.lock().unwrap().is_empty());
     }
 

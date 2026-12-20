@@ -7,11 +7,16 @@ use std::time::{Duration, Instant};
 /// gap between calls. Callers reserve their slot before sleeping, so concurrent callers don't all
 /// read the same free slot and fire together.
 pub struct RateLimiter {
-    /// When the calls of the last `span` were or will be made, oldest first.
+    /// When the calls of the last `span`, and for [`LATE`] before it, were or will be made, oldest
+    /// first.
     slots: Mutex<VecDeque<Instant>>,
     most: usize,
     span: Duration,
 }
+
+/// How long a call is remembered past its span: a host's word of what it has counted can be about
+/// one that was made a little more than a span before the word arrives.
+const LATE: Duration = Duration::from_secs(10);
 
 impl RateLimiter {
     fn new(gap: Duration) -> Self {
@@ -49,6 +54,22 @@ impl RateLimiter {
         }
     }
 
+    /// Takes the host's word that this address has spent `used` of its budget in the span under
+    /// way. What is not accounted for here was spent by another program on the address, or is a
+    /// call that weighed more than it was charged: it takes its share of the room too. A host that
+    /// counts by the clock's minute starts again from nothing, so a lower number says nothing.
+    pub fn spent(&self, now: Instant, used: usize) {
+        let mut slots = lock(&self.slots);
+        self.forget(&mut slots, now);
+        // Those still waiting for their slot are not among what the host has counted.
+        let made = slots.partition_point(|slot| *slot <= now);
+        // Twice the budget is past any host's own limit: more would only fill the list.
+        let unseen = used.min(self.most * 2).saturating_sub(made);
+        for _ in 0..unseen {
+            insert(&mut slots, now);
+        }
+    }
+
     /// The slot of a call asked for at `now`, taken.
     #[cfg(test)]
     fn reserve(&self, now: Instant) -> Instant {
@@ -71,9 +92,12 @@ impl RateLimiter {
         slot
     }
 
-    /// Drops the calls a span or more before `now`.
+    /// Drops the calls that neither take room at `now` nor can be in what a host says it counted.
     fn forget(&self, slots: &mut VecDeque<Instant>, now: Instant) {
-        while slots.front().is_some_and(|slot| *slot + self.span <= now) {
+        while slots
+            .front()
+            .is_some_and(|slot| *slot + self.span + LATE <= now)
+        {
             slots.pop_front();
         }
     }
@@ -182,8 +206,8 @@ pub fn alpaca() -> &'static RateLimiter {
 }
 
 /// Binance's spot API lets an address spend 6,000 of request weight a minute (a klines request of
-/// any length weighs 2); this leaves a fifth to the requests that are counted and not held, and to
-/// another process.
+/// any length weighs 2); this leaves a fifth to the requests that are counted and not held. What other
+/// programs on the address spend is in what Binance says of each answer ([`RateLimiter::spent`]).
 pub fn binance(futures: bool) -> &'static RateLimiter {
     if futures {
         // USDⓈ-M futures: 2,400 a minute (a klines request of 1,000 candles weighs 5).
@@ -269,6 +293,44 @@ mod tests {
         pause.refused(now + 20 * SECOND, 429, SECOND);
         assert_eq!(pause.left(now + 20 * SECOND), Some((110 * SECOND, 418)));
         assert_eq!(pause.left(now + 130 * SECOND), None);
+    }
+
+    #[test]
+    fn what_a_host_counted_beyond_the_calls_made_here_takes_room_too() {
+        let limiter = RateLimiter::budget(10, 60 * SECOND);
+        let now = Instant::now();
+        let later = now + SECOND;
+        assert_eq!(limiter.reserve_weight(now, 4), now);
+        // All of it known here, or less (a new minute of the host's): nothing to add.
+        limiter.spent(later, 4);
+        limiter.spent(later, 1);
+        assert_eq!(limiter.reserve_weight(later, 4), later);
+        // Two more than the eight made here: the budget is spent until the first four are a span
+        // old.
+        limiter.spent(later, 10);
+        assert_eq!(limiter.reserve_weight(later, 4), now + 60 * SECOND);
+        // That call is still waiting, so the host's ten are the ten known already, and the next
+        // one waits for those of a second later.
+        limiter.spent(later, 10);
+        assert_eq!(limiter.reserve_weight(later, 6), later + 60 * SECOND);
+    }
+
+    #[test]
+    fn a_call_a_host_tells_of_late_is_not_taken_for_another_programs() {
+        let limiter = RateLimiter::budget(10, 60 * SECOND);
+        let now = Instant::now();
+        assert_eq!(limiter.reserve_weight(now, 10), now);
+        let late = now + 62 * SECOND;
+        limiter.spent(late, 10);
+        assert_eq!(limiter.reserve_weight(late, 10), late, "its room is free");
+    }
+
+    #[test]
+    fn a_hosts_count_past_belief_does_not_shut_it_for_longer_than_a_span() {
+        let limiter = RateLimiter::budget(10, 60 * SECOND);
+        let now = Instant::now();
+        limiter.spent(now, usize::MAX);
+        assert_eq!(limiter.reserve_weight(now, 10), now + 60 * SECOND);
     }
 
     #[test]

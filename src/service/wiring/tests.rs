@@ -67,6 +67,8 @@ mod transport {
         start: Instant,
         at: Cell<Duration>,
         slept: RefCell<Vec<Duration>>,
+        /// What it was told the host had counted.
+        spent: RefCell<Vec<usize>>,
     }
 
     impl Paused {
@@ -76,6 +78,7 @@ mod transport {
                 start: Instant::now(),
                 at: Cell::new(Duration::ZERO),
                 slept: RefCell::new(Vec::new()),
+                spent: RefCell::new(Vec::new()),
             }
         }
 
@@ -90,6 +93,7 @@ mod transport {
                     self.at.set(self.at.get() + wait);
                 },
                 budget,
+                spent: |used| self.spent.borrow_mut().push(used),
             })
         }
 
@@ -132,6 +136,20 @@ mod transport {
             status_of(host.turn(banned_meanwhile, |turn| turn.take())),
             Some(418)
         );
+    }
+
+    #[test]
+    fn the_weight_binance_says_it_counted_is_passed_on_where_it_says_one() {
+        let host = Paused::new();
+        for (name, value) in [
+            ("x-mbx-used-weight-1m", "1234"),
+            ("x-mbx-used-weight-1m", "many"),
+            ("x-other", "5"),
+        ] {
+            let header = |asked: &str| (asked == name).then(|| value.to_owned());
+            host.turn(|| {}, |turn| turn.answered(&header));
+        }
+        assert_eq!(*host.spent.borrow(), [1_234]);
     }
 
     #[test]

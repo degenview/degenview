@@ -16,6 +16,7 @@ impl Http for NetHttp {
                 now: Instant::now,
                 sleep: std::thread::sleep,
                 budget: move || wait(pace),
+                spent: move |used| limiter(pace).spent(Instant::now(), used),
             },
             _ => &AnyTurn,
         };
@@ -105,15 +106,21 @@ fn default_pause(status: u16) -> Duration {
 }
 
 /// The turns of a host that charges a `budget` and, once it has refused this address for asking too
-/// often (HTTP 418 or 429), is not asked by anyone for as long as it said (`pause`).
-pub(super) struct HostTurn<'a, N, S, B> {
+/// often (HTTP 418 or 429), is not asked by anyone for as long as it said (`pause`). `spent` is
+/// given what the host says the address has spent of the budget, with each answer.
+pub(super) struct HostTurn<'a, N, S, B, U> {
     pub(super) pause: &'a HostPause,
     pub(super) now: N,
     pub(super) sleep: S,
     pub(super) budget: B,
+    pub(super) spent: U,
 }
 
-impl<N: Fn() -> Instant, S: Fn(Duration), B: Fn()> HostTurn<'_, N, S, B> {
+/// The request weight Binance has counted for this address in its minute under way, whoever spent
+/// it.
+const USED_WEIGHT: &str = "x-mbx-used-weight-1m";
+
+impl<N: Fn() -> Instant, S: Fn(Duration), B: Fn(), U: Fn(usize)> HostTurn<'_, N, S, B, U> {
     /// Waits out the end of a pause, or fails as the refusal that began it did.
     fn heed_pause(&self) -> Result<(), http::Error> {
         match self.pause.left((self.now)()) {
@@ -127,12 +134,18 @@ impl<N: Fn() -> Instant, S: Fn(Duration), B: Fn()> HostTurn<'_, N, S, B> {
     }
 }
 
-impl<N: Fn() -> Instant, S: Fn(Duration), B: Fn()> Turn for HostTurn<'_, N, S, B> {
+impl<N: Fn() -> Instant, S: Fn(Duration), B: Fn(), U: Fn(usize)> Turn for HostTurn<'_, N, S, B, U> {
     /// The pause is looked at before and after the wait for the budget, which can be long.
     fn take(&self) -> Result<(), http::Error> {
         self.heed_pause()?;
         (self.budget)();
         self.heed_pause()
+    }
+
+    fn answered(&self, header: &dyn Fn(&str) -> Option<String>) {
+        if let Some(used) = header(USED_WEIGHT).and_then(|used| used.trim().parse().ok()) {
+            (self.spent)(used);
+        }
     }
 
     fn refused(&self, status: u16, retry_after: Option<Duration>) {
