@@ -18,7 +18,7 @@ use crate::service::notify::Notify;
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 
 /// What one reader of a feed has asked for and received.
@@ -82,10 +82,17 @@ pub(super) struct Wiring {
     subscribers: Subscribers,
     keys: HashSet<String>,
     pub(super) link: Arc<LiveLink>,
+    /// Socket threads bring a set up without the hub's lock: whether it is up, and what that or
+    /// its end does to the older sets, is read and changed in one hold of this.
+    progress: Mutex<Progress>,
+}
+
+#[derive(Default)]
+struct Progress {
     /// Sessions that have not been up yet.
-    pending: AtomicUsize,
-    /// Older sets that keep serving until this one is up.
-    retiring: Mutex<Vec<Arc<Wiring>>>,
+    pending: usize,
+    /// Older sets to end when this one is up.
+    retiring: Vec<Arc<Wiring>>,
 }
 
 impl Wiring {
@@ -95,40 +102,67 @@ impl Wiring {
             subscribers,
             keys,
             link: LiveLink::new(),
-            pending: AtomicUsize::new(0),
-            retiring: Mutex::default(),
+            progress: Mutex::default(),
         })
     }
 
     /// The venue opened `sessions` for this set; the older ones end when all have been up.
     pub(super) fn expect(&self, sessions: usize) {
-        self.pending.store(sessions, Ordering::Release);
+        lock(&self.progress).pending = sessions;
         if sessions == 0 {
             self.retire();
         }
     }
 
-    /// A session of this set is up (once each).
+    /// A session of this set is up (once each). A set that was stopped serves nothing, so a
+    /// session that connects late does not end the older sets.
     pub(super) fn session_up(&self) {
-        if self.pending.fetch_sub(1, Ordering::AcqRel) == 1 {
-            self.retire();
+        {
+            let mut progress = lock(&self.progress);
+            if self.link.is_stopped() || progress.pending == 0 {
+                return;
+            }
+            progress.pending -= 1;
+            if progress.pending > 0 {
+                return;
+            }
         }
+        self.retire();
     }
 
     fn retire(&self) {
-        for old in std::mem::take(&mut *lock(&self.retiring)) {
+        let retiring = std::mem::take(&mut lock(&self.progress).retiring);
+        for old in retiring {
             old.stop();
         }
     }
 
-    fn is_up(&self) -> bool {
-        self.pending.load(Ordering::Acquire) == 0
-    }
-
     /// Ends the set and every older one it was waiting to replace.
     fn stop(&self) {
-        self.link.stopped.store(true, Ordering::Release);
+        {
+            // Under the lock, so no session comes up between the flag and what it guards.
+            let _progress = lock(&self.progress);
+            self.link.stopped.store(true, Ordering::Release);
+        }
         self.retire();
+    }
+
+    /// `old`, the set this one replaces, is in `retiring` and ends when this one is up. If it has
+    /// never been up it serves nothing: it ends now, and the older sets it was waiting to replace
+    /// wait for this one instead.
+    fn end_if_never_up(&self, old: &Arc<Self>) {
+        let mut progress = lock(&self.progress);
+        // Up already: `old` has been ended with the rest.
+        if progress.pending == 0 {
+            return;
+        }
+        let mut older = lock(&old.progress);
+        if older.pending == 0 {
+            return;
+        }
+        old.link.stopped.store(true, Ordering::Release);
+        progress.retiring.retain(|other| !Arc::ptr_eq(other, old));
+        progress.retiring.append(&mut older.retiring);
     }
 
     /// Where one session of the set reports. `markets` are the ones it carries, when the venue
@@ -238,24 +272,15 @@ impl Group {
         }
         let symbols: Vec<VenueSymbol> = union.into_values().collect();
         let wiring = Wiring::new(source, self.subscribers.clone(), keys);
-        // A set that is up keeps serving until the new one is; one that never was has served
-        // nothing, so only what it was waiting to replace carries on.
-        let replaced = self.current.clone();
-        if let Some(old) = &replaced {
-            let mut retiring = lock(&wiring.retiring);
-            if old.is_up() {
-                retiring.push(old.clone());
-            } else {
-                retiring.extend(lock(&old.retiring).iter().cloned());
-            }
+        // Listed before the sockets open, which may be up before `open` returns.
+        if let Some(old) = &self.current {
+            lock(&wiring.progress).retiring.push(old.clone());
         }
         if !(self.open)(&symbols, &wiring) {
             return false;
         }
-        if let Some(old) = replaced
-            && !old.is_up()
-        {
-            old.link.stopped.store(true, Ordering::Release);
+        if let Some(old) = &self.current {
+            wiring.end_if_never_up(old);
         }
         self.current = Some(wiring);
         true

@@ -372,7 +372,9 @@ fn run_session(
                     }
                 }
                 on_link(false);
-                if !listening {
+                // Stopped, or given up for a new one: the venue hears of it either way.
+                close(&mut socket);
+                if !listening || shutdown.load(Ordering::Acquire) {
                     return;
                 }
             }
@@ -381,6 +383,30 @@ fn run_session(
             return;
         }
         backoff.wait(shutdown);
+    }
+}
+
+/// How long a connection being left waits for the server to close its side.
+const CLOSE_WAIT: Duration = Duration::from_secs(3);
+
+/// Says goodbye and waits for the server's answer. A venue that allows one connection counts
+/// this one until it has heard of the close, and refuses the next one dialled before that:
+/// a replacement's, or this feed's own reconnect.
+fn close(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) {
+    if set_read_timeout(socket, CHANGE_POLL).is_err() || socket.close(None).is_err() {
+        return;
+    }
+    let deadline = Instant::now() + CLOSE_WAIT;
+    while Instant::now() < deadline {
+        match socket.read() {
+            Ok(_) => {}
+            Err(tungstenite::Error::Io(error))
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
+                ) => {}
+            Err(_) => return,
+        }
     }
 }
 
@@ -486,6 +512,75 @@ mod tests {
             },
         );
         assert_eq!(server.join().unwrap(), ["first", "join", "latest"]);
+    }
+
+    #[test]
+    fn a_connection_given_up_on_says_goodbye_before_the_next_one() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        // Silent on the first connection, so the client gives it up and dials again.
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut first = tungstenite::accept(stream).unwrap();
+            let _subscribe = first.read().unwrap();
+            let goodbye = matches!(first.read(), Ok(Message::Close(_)));
+            drop(first);
+            let (stream, _) = listener.accept().unwrap();
+            let mut second = tungstenite::accept(stream).unwrap();
+            let _subscribe = second.read().unwrap();
+            second.send(Message::Text("again".into())).unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+            goodbye
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: vec!["subscribe".to_owned()],
+            max_data_silence: Duration::from_millis(100),
+            keepalive: Keepalive::Frame,
+        };
+        run_changing(
+            &session,
+            &Changes::default(),
+            &AtomicBool::new(false),
+            |_| {},
+            |_| false,
+        );
+        assert!(server.join().unwrap(), "it was dropped without a close");
+    }
+
+    #[test]
+    fn a_server_that_keeps_streaming_does_not_hold_a_closing_socket() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        // Never reads, so never hears the close, and streams until the client has gone.
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut socket = tungstenite::accept(stream).unwrap();
+            let started = Instant::now();
+            while started.elapsed() < CLOSE_WAIT * 6
+                && socket.send(Message::Text("tick".into())).is_ok()
+            {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: Vec::new(),
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Frame,
+        };
+        let started = Instant::now();
+        run(&session, &AtomicBool::new(false), |_| false);
+        assert!(
+            started.elapsed() < CLOSE_WAIT * 3,
+            "{:?}",
+            started.elapsed()
+        );
+        server.join().unwrap();
     }
 
     #[test]
