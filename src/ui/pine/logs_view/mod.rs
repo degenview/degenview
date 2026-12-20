@@ -414,7 +414,7 @@ fn search_field(ui: &mut Ui, state: &mut LogsState, width: f32) {
         pos2(well.left() + 26.0, well.top()),
         pos2(right - 2.0, well.bottom()),
     );
-    let edit = egui::TextEdit::singleline(&mut state.filter.query)
+    let edit = crate::ui::kit::TextEdit::singleline(&mut state.filter.query)
         .id(id)
         .frame(egui::Frame::NONE)
         .hint_text(tr!("Search"))

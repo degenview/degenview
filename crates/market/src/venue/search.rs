@@ -3,7 +3,9 @@
 use crate::error::ProviderError;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::asset_name::AssetNames;
+use degenview_market_core::market::traditional::TraditionalAsset;
 use degenview_market_core::{DataSource, InstrumentId, PmSeries};
+use std::collections::HashMap;
 
 /// A search hit on one provider: a display label, the provider's own id, and the
 /// source it came from.
@@ -29,6 +31,16 @@ pub struct SearchResult {
     /// (Alpaca's list has no such field, so its hits are matched against the US listing
     /// directories). Every other market is not one.
     pub etf: bool,
+}
+
+/// Which perpetuals an exchange lists are not coins (`DataSource::may_be_traditional`).
+pub trait TraditionalListings: Send + Sync {
+    /// Those perpetuals, by the app's symbol (`CATUSDT.P`). Blocks; may download the list.
+    fn traditional_listings(&self) -> Result<HashMap<String, TraditionalAsset>, ProviderError>;
+
+    /// What `symbol` is where its perpetual is not a coin's; `None` for a coin's and for one the
+    /// exchange does not list. Blocks; may download the list.
+    fn traditional_listing(&self, symbol: &str) -> Result<Option<TraditionalAsset>, ProviderError>;
 }
 
 /// What a provider lists a US stock as: the company, and the exchange it trades on when the

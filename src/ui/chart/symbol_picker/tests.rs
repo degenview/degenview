@@ -151,6 +151,7 @@ const STUB: Backend = Backend {
     trending: stub_trending,
     coin_names: stub_coin_names,
     listed_names: stub_listed_names,
+    traditional: Arc::default,
     candles: stub_candles,
     chain: stub_chain,
 };
@@ -648,6 +649,10 @@ fn tab_walks_the_market_tabs_and_each_narrows_the_list() {
     assert_eq!(rig.picker.scope, Scope::Watchlists);
     rig.key(Key::Tab, Modifiers::NONE);
     assert_eq!(rig.picker.scope, Scope::All);
+
+    // Tab moves no focus: the box still has the keyboard, so typing searches.
+    rig.type_text("eth");
+    assert_eq!(rig.picker.query(), "eth");
 }
 
 /// A picker on the Options tab with AAPL's chain open.
@@ -1231,6 +1236,40 @@ fn with_no_chart_to_replace_the_menu_only_adds() {
     rig.replacing = None;
     let output = pick_from_the_row_menu(&mut rig, 18.0);
     assert!(matches!(&output, Some(Output::Add(result)) if result.symbol == "BTCUSDC"));
+}
+
+#[test]
+fn typing_still_searches_after_a_click_on_a_tab_or_a_menu() {
+    let mut rig = Rig::new(1100.0, "BTCUSDT");
+    let search = Id::unique("symbol_picker_search");
+    let has_keyboard = |rig: &Rig| rig.screen.ctx.memory(|memory| memory.has_focus(search));
+    let click = |rig: &mut Rig, pos: egui::Pos2| {
+        rig.frame(vec![egui::Event::PointerMoved(pos)]);
+        // A person's press and release come in frames of their own.
+        for event in click_at(pos) {
+            rig.frame(vec![event]);
+        }
+        rig.settle();
+    };
+
+    let crypto = rig.at_text("Crypto");
+    click(&mut rig, crypto);
+    assert_eq!(rig.picker.scope, Scope::Crypto);
+    // The text it opened with is still selected, so typing replaces it.
+    rig.type_text("btc");
+    assert_eq!(rig.picker.query(), "btc");
+
+    // The box does not take the keyboard back while a menu is open, and does once it closes.
+    let row = rig.at_text("BTCUSDC");
+    rig.frame(vec![egui::Event::PointerMoved(row)]);
+    rig.frame(right_click_at(row));
+    rig.settle();
+    assert!(egui::Popup::is_any_open(&rig.screen.ctx));
+    assert!(!has_keyboard(&rig));
+    let beside = rig.at_text("Crypto");
+    click(&mut rig, beside);
+    assert!(!egui::Popup::is_any_open(&rig.screen.ctx));
+    assert!(has_keyboard(&rig));
 }
 
 #[test]
