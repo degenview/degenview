@@ -15,6 +15,7 @@ mod inert_tests;
 mod measure_tests;
 mod middle_click_tests;
 mod note_tests;
+mod nudge_tests;
 mod pointer_tests;
 mod table_tests;
 
@@ -657,6 +658,7 @@ struct Rig {
     style_copied: Option<(Tool, DrawingStyle)>,
     background_click: Option<Pos2>,
     keys_blocked: bool,
+    price_step: Option<f64>,
     /// The next frame puts the held tool down, as the chart does for a right-click on it.
     release_next: bool,
     /// The cursor the pointer rests on.
@@ -725,6 +727,7 @@ impl Rig {
             style_copied: None,
             background_click: None,
             keys_blocked: false,
+            price_step: None,
             release_next: false,
             cursor: CursorMode::Cross,
             reveal_all: false,
@@ -779,6 +782,7 @@ impl Rig {
             .with_pending_content(self.pending.clone())
             .with_picture_work(std::mem::take(&mut self.place_now), self.replace.take())
             .with_keys_blocked(self.keys_blocked)
+            .with_price_step(self.price_step)
             .with_cursor(self.cursor);
         let (layer, data, scale, cover) = (&mut self.layer, &self.data, &self.scale, self.cover);
         let release = std::mem::take(&mut self.release_next);
@@ -1878,6 +1882,68 @@ fn the_magnet_snaps_placed_anchors_but_not_brush_samples() {
             .iter()
             .all(|price| ![90.0, 100.0, 105.0, 110.0].contains(price))
     );
+}
+
+/// A drag drawn from `from` to `to` with the magnet in `magnet` and `modifiers` held, as the
+/// anchors it placed and the ones the pointer positions give with the magnet off.
+fn dragged_anchors(
+    magnet: MagnetMode,
+    modifiers: Modifiers,
+    from: f64,
+    to: f64,
+) -> (Vec<Anchor>, [Anchor; 2]) {
+    let mut rig = Rig::with_tool(Tool::Arrow);
+    rig.magnet = magnet;
+    rig.modifiers = modifiers;
+    let (from, to) = (pos2(255.0, rig.scale.y(from)), pos2(555.0, rig.scale.y(to)));
+    rig.drag(from, to);
+    let proj = rig.proj();
+    let free = |point| proj.bar_anchor(point, MagnetMode::Off).0;
+    (rig.last().anchors(), [free(from), free(to)])
+}
+
+#[test]
+fn the_invert_key_applies_to_the_first_point_of_a_drag() {
+    // Held at the press, the invert key turns a strong magnet off for the first point as it does
+    // for the second: both stay where the pointer was.
+    let (placed, free) = dragged_anchors(MagnetMode::Strong, Modifiers::COMMAND, 108.0, 92.0);
+    assert_eq!(placed, free);
+    assert!(
+        free[0].price != 110.0 && free[1].price != 90.0,
+        "the pointer is off the candles"
+    );
+
+    // Without it both snap: 108 to the high of 110, 92 to the low of 90.
+    let (placed, _) = dragged_anchors(MagnetMode::Strong, Modifiers::NONE, 108.0, 92.0);
+    assert_eq!(
+        placed
+            .iter()
+            .map(|a| (a.time_ms, a.price))
+            .collect::<Vec<_>>(),
+        [(120_000, 110.0), (300_000, 90.0)]
+    );
+}
+
+#[test]
+fn the_invert_key_turns_the_magnet_on_for_the_first_point_of_a_drag() {
+    // With the magnet off, the invert key makes it weak: a press beside a high snaps to it.
+    let (placed, _) = dragged_anchors(MagnetMode::Off, Modifiers::COMMAND, 109.9, 90.1);
+    assert_eq!(
+        placed
+            .iter()
+            .map(|a| (a.time_ms, a.price))
+            .collect::<Vec<_>>(),
+        [(120_000, 110.0), (300_000, 90.0)]
+    );
+    let (placed, free) = dragged_anchors(MagnetMode::Off, Modifiers::NONE, 109.9, 90.1);
+    assert_eq!(placed, free);
+}
+
+#[test]
+fn shift_at_the_press_keeps_the_first_point_of_a_drag_off_the_magnet() {
+    let (placed, free) = dragged_anchors(MagnetMode::Strong, Modifiers::SHIFT, 108.0, 92.0);
+    assert_eq!(placed[0], free[0]);
+    assert!(free[0].price != 110.0, "the pointer is off the candles");
 }
 
 #[test]

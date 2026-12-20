@@ -638,10 +638,22 @@ pub(crate) fn stroke_line(painter: &Painter, points: &[Pos2], stroke: Stroke, da
             painter.add(Shape::line(points.to_vec(), stroke));
         }
         LineDash::Dashed => {
-            painter.extend(canvas::dashed(points, stroke, 7.0, 4.0));
+            painter.extend(canvas::dashed(
+                points,
+                painter.clip_rect(),
+                stroke,
+                7.0,
+                4.0,
+            ));
         }
         LineDash::Dotted => {
-            painter.extend(canvas::dashed(points, stroke, stroke.width, 3.0));
+            painter.extend(canvas::dashed(
+                points,
+                painter.clip_rect(),
+                stroke,
+                stroke.width,
+                3.0,
+            ));
         }
     }
 }

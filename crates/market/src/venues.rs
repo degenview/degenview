@@ -4,6 +4,7 @@ use super::alpaca::Alpaca;
 use super::binance::Binance;
 use super::biquote::Biquote;
 use super::bitget::Bitget;
+use super::bitpanda::Bitpanda;
 use super::bitstamp::Bitstamp;
 use super::bitvavo::Bitvavo;
 use super::bybit::Bybit;
@@ -12,6 +13,7 @@ use super::coinbase::Coinbase;
 use super::coingecko::CoinGecko;
 use super::crypto_cap::CryptoCap;
 use super::custom::Custom;
+use super::deriv::Deriv;
 use super::dexscreener::DexScreener;
 use super::formula::Formula;
 use super::gateio::Gate;
@@ -20,11 +22,14 @@ use super::kalshi::Kalshi;
 use super::kraken::Kraken;
 use super::kucoin::KuCoin;
 use super::mexc::Mexc;
+use super::moex::Moex;
 use super::oanda::Oanda;
 use super::okx::Okx;
 use super::polymarket::Polymarket;
 use super::ports::context::MarketContext;
+use super::robinhood::Robinhood;
 use super::tiingo::Tiingo;
+use super::vci::Vci;
 use super::venue::Venue;
 use super::venue::exchange::ExchangeVenue;
 use super::yahoo::Yahoo;
@@ -37,6 +42,8 @@ pub struct Venues {
     pub biquote: Biquote,
     pub bitget: Bitget,
     pub bitstamp: Bitstamp,
+    pub bitpanda: Bitpanda,
+    pub robinhood: Robinhood,
     pub bitvavo: Bitvavo,
     pub bybit: Bybit,
     pub cmc: CoinMarketCap,
@@ -44,6 +51,7 @@ pub struct Venues {
     pub coingecko: CoinGecko,
     pub crypto_cap: CryptoCap,
     pub custom: Custom,
+    pub deriv: Deriv,
     pub dexscreener: DexScreener,
     pub formula: Formula,
     pub gate: Gate,
@@ -52,8 +60,10 @@ pub struct Venues {
     pub kraken: Kraken,
     pub kucoin: KuCoin,
     pub mexc: Mexc,
+    pub moex: Moex,
     pub oanda: Oanda,
     pub tiingo: Tiingo,
+    pub vci: Vci,
     pub okx: Okx,
     pub polymarket: Polymarket,
     pub yahoo: Yahoo,
@@ -69,6 +79,8 @@ impl Venues {
             biquote: Biquote::new(context),
             bitget: Bitget::new(context),
             bitstamp: Bitstamp::new(context),
+            bitpanda: Bitpanda::new(context),
+            robinhood: Robinhood::new(context),
             bitvavo: Bitvavo::new(context),
             bybit: Bybit::new(context),
             cmc: CoinMarketCap::new(context),
@@ -76,6 +88,7 @@ impl Venues {
             coingecko: CoinGecko::new(context),
             crypto_cap: CryptoCap::new(context),
             custom: Custom::new(context),
+            deriv: Deriv::new(context),
             dexscreener: DexScreener::new(context),
             formula: Formula::new(context),
             gate: Gate::new(context),
@@ -84,8 +97,10 @@ impl Venues {
             kraken: Kraken::new(context),
             kucoin: KuCoin::new(context),
             mexc: Mexc::new(context),
+            moex: Moex::new(context),
             oanda: Oanda::new(context),
             tiingo: Tiingo::new(context),
+            vci: Vci::new(context),
             okx: Okx::new(context),
             polymarket: Polymarket::new(context),
             yahoo: Yahoo::new(context),
@@ -114,6 +129,8 @@ impl Venues {
             DataSource::Biquote => &self.biquote,
             DataSource::Bitget => &self.bitget,
             DataSource::Bitstamp => &self.bitstamp,
+            DataSource::Bitpanda => &self.bitpanda,
+            DataSource::Robinhood => &self.robinhood,
             DataSource::Bitvavo => &self.bitvavo,
             DataSource::Bybit => &self.bybit,
             DataSource::CoinGecko => &self.coingecko,
@@ -121,6 +138,7 @@ impl Venues {
             DataSource::CryptoCap => &self.crypto_cap,
             DataSource::Coinbase => &self.coinbase,
             DataSource::Custom => &self.custom,
+            DataSource::Deriv => &self.deriv,
             DataSource::DexScreener => &self.dexscreener,
             DataSource::Formula => &self.formula,
             DataSource::Gate => &self.gate,
@@ -129,8 +147,10 @@ impl Venues {
             DataSource::Kraken => &self.kraken,
             DataSource::KuCoin => &self.kucoin,
             DataSource::Mexc => &self.mexc,
+            DataSource::Moex => &self.moex,
             DataSource::Oanda => &self.oanda,
             DataSource::Tiingo => &self.tiingo,
+            DataSource::Vci => &self.vci,
             DataSource::Okx => &self.okx,
             DataSource::Polymarket => &self.polymarket,
             DataSource::Yahoo => &self.yahoo,

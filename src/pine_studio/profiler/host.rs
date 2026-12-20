@@ -10,12 +10,12 @@ use super::ProfileKey;
 use super::ui::Action;
 use crate::i18n::tr;
 use crate::model::pine::script::{CompileStatus, ScriptType};
-use crate::pine::profile::ProfileConfig;
 use crate::pine_studio::PineStudio;
 use crate::pine_studio::commands::Cmd;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::shortcut;
 use crate::ui::theme;
+use degenview_pine::profile::ProfileConfig;
 
 impl From<Action> for Cmd {
     fn from(action: Action) -> Self {

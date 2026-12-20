@@ -113,7 +113,7 @@ of words (statuses, kinds, versions) are snake_case enums in `mcp::types`.
 
 Permissions separate reads and mutations: charts read/create/indicator-write/Pine-instance-write/candles-read/snapshot-read/view-write/delete/replay-write; drawings read/write/delete; alerts
 read/create/edit/pause/delete; Pine script list/read/write/save plus diagnostics, inputs, styles,
-reports, and alert reads; markets read (symbol search and quotes); watchlists read/write/delete; paper-trading read, place/change, cancel and close; portfolio read.
+reports, and alert reads; markets read (symbol search, quotes, market candles and the Fear & Greed Index); watchlists read/write/delete; paper-trading read, place/change, cancel and close; portfolio read.
 Delete and saved-source writes require their own grants.
 
 ## Tool behavior
@@ -122,7 +122,7 @@ Delete and saved-source writes require their own grants.
 | --- | --- |
 | Charts | `list_workspaces`, `list_charts`, `add_chart`, `list_indicators`, `add_indicator`, `remove_indicator`, `set_timeframe`, `set_chart_type`, `remove_chart`, `get_replay`, `control_replay`, `get_chart_snapshot` |
 | Price alerts | `list_price_alerts`, `create_price_alert`, `update_price_alert`, `pause_price_alert`, `resume_price_alert`, `delete_price_alert` |
-| Pine scripts | `list_pine_scripts`, `get_pine_script`, `update_pine_script`, `save_pine_script`, `compile_pine_script`, `get_pine_inputs` |
+| Pine scripts | `list_pine_scripts`, `get_pine_script`, `create_pine_script`, `update_pine_script`, `save_pine_script`, `compile_pine_script`, `get_pine_inputs` |
 | Candles and drawings | `get_candles`, `get_indicator_values`, `get_session_stats`, `list_drawings`, `add_drawings`, `update_drawing`, `delete_drawings` |
 | Markets | `search_symbols`, `get_quotes`, `get_market_candles`, `get_fundamentals` |
 | Watchlists | `list_watchlists`, `get_watchlist`, `create_watchlist`, `update_watchlist`, `delete_watchlist` |
@@ -285,6 +285,19 @@ Delete and saved-source writes require their own grants.
   `unavailable` with a reason (`alpaca_keys_missing`, `sec_contact_missing`, `no_sec_company`, `sec_company_mismatch`, ...) and advice written
   in `build`, never the provider's own error text. A figure not reported is null. Earnings figures
   are the report's own first statement (`model::fundamentals::as_released`, shared with the window).
+- `get_fear_greed` reads CoinMarketCap's Crypto Fear & Greed Index, the figure the CoinMarketCap
+  gauge draws: `service::cmc_fear_greed` (via `McpShared::fear_greed_fetch`, so tests never reach the
+  network) calls `CoinMarketCap::fear_greed(true)` on the provider's own `work_queue` lane, sharing
+  the venue's hour-long response cache with a chart. It needs `markets.read`, no key (the public API
+  answers at lower limits; a saved key is used) and no symbol: the index belongs to no market, so it
+  is not a `McpSource` and `degenview_get_market_candles` does not serve it. The result is the
+  reading, its classification (`FearGreedClass`; a word CoinMarketCap adds is `other` plus
+  `classification_label`), the readings of the day, week and month before the reading's date, and the
+  `days` daily rows before it (0 to 365, default 30; the provider's history is read whole, so a failed
+  history fails the call instead of coming back empty). Built by `mcp::market::fear_greed_result`.
+  Every "days ago" counts from `LatestReading::taken_ms`, never from the newest history point: the
+  history trails the reading by a day (checked against coinmarketcap.com on 2026-12-15, where Last
+  Month was 13, the history point of 15 November, not the 14th's 14).
 - Watchlist reads and writes run on the app thread against the shared `WatchlistStore`, the same
   path the sidebar uses (so iCloud Sync queues the write in the same transaction).
   `update_watchlist` is `WatchlistStore::edit_list(id, ListChanges)`: rename, new sections, renamed

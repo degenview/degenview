@@ -2,6 +2,7 @@ use crate::market::bucket::Grid;
 use crate::market::contract::{self, Contract, ContractKind};
 use crate::market::crypto_cap::{self, CryptoCap, Unit};
 use crate::market::custom;
+use crate::market::deriv::{self, SyntheticIndex};
 use crate::market::grammar;
 use crate::market::grammar::biquote;
 use crate::market::index::{self, StockIndex};
@@ -36,6 +37,8 @@ pub enum DataSource {
     Mexc,
     Bitvavo,
     Bitstamp,
+    Bitpanda,
+    Robinhood,
     Hyperliquid,
     CoinGecko,
     DexScreener,
@@ -44,6 +47,13 @@ pub enum DataSource {
     Oanda,
     Tiingo,
     Biquote,
+    /// Deriv's synthetic indices ([`crate::market::deriv`]): prices Deriv generates itself, trading
+    /// around the clock.
+    Deriv,
+    /// Vietcap (VCI): HOSE, HNX and UPCOM listings and the Vietnamese indices, in dong.
+    Vci,
+    /// The Moscow Exchange (MOEX): shares and funds of its main board, in roubles.
+    Moex,
     /// TradingView's `CRYPTOCAP`: the whole crypto market's cap and its dominances.
     CryptoCap,
     Polymarket,
@@ -70,6 +80,8 @@ impl DataSource {
             Self::Mexc => "MEXC",
             Self::Bitvavo => "Bitvavo",
             Self::Bitstamp => "Bitstamp",
+            Self::Bitpanda => "Bitpanda",
+            Self::Robinhood => "Robinhood",
             Self::Hyperliquid => "Hyperliquid",
             Self::CoinGecko => "CoinGecko",
             Self::DexScreener => "DEXScreener",
@@ -78,6 +90,9 @@ impl DataSource {
             Self::Oanda => "Oanda",
             Self::Tiingo => "Tiingo",
             Self::Biquote => "biquote",
+            Self::Deriv => "Deriv",
+            Self::Vci => "Vietcap",
+            Self::Moex => "Moscow Exchange",
             Self::CryptoCap => "CRYPTOCAP",
             Self::Polymarket => "Polymarket",
             Self::Kalshi => "Kalshi",
@@ -101,6 +116,8 @@ impl DataSource {
             Self::Mexc => "MEXC",
             Self::Bitvavo => "BITVAVO",
             Self::Bitstamp => "BITSTAMP",
+            Self::Bitpanda => "BITPANDA",
+            Self::Robinhood => "ROBINHOOD",
             Self::Hyperliquid => "HYPERLIQUID",
             Self::CoinGecko => "COINGECKO",
             Self::DexScreener => "DEXSCREENER",
@@ -109,6 +126,9 @@ impl DataSource {
             Self::Oanda => "OANDA",
             Self::Tiingo => "TIINGO",
             Self::Biquote => "BIQUOTE",
+            Self::Deriv => "DERIV",
+            Self::Vci => "VCI",
+            Self::Moex => "MOEX",
             Self::CryptoCap => "CRYPTOCAP",
             Self::Polymarket => "POLYMARKET",
             Self::Kalshi => "KALSHI",
@@ -119,7 +139,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 25] = [
+    pub const ALL: [DataSource; 30] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -131,6 +151,8 @@ impl DataSource {
         DataSource::Mexc,
         DataSource::Bitvavo,
         DataSource::Bitstamp,
+        DataSource::Bitpanda,
+        DataSource::Robinhood,
         DataSource::Hyperliquid,
         DataSource::CoinGecko,
         DataSource::DexScreener,
@@ -139,6 +161,9 @@ impl DataSource {
         DataSource::Oanda,
         DataSource::Tiingo,
         DataSource::Biquote,
+        DataSource::Deriv,
+        DataSource::Vci,
+        DataSource::Moex,
         DataSource::CryptoCap,
         DataSource::Polymarket,
         DataSource::Kalshi,
@@ -179,9 +204,14 @@ impl DataSource {
             | Self::Mexc
             | Self::Bitvavo
             | Self::Bitstamp
-            | Self::Hyperliquid => Some(30 * SECOND),
+            | Self::Bitpanda
+            | Self::Robinhood
+            | Self::Hyperliquid
+            | Self::Deriv => Some(30 * SECOND),
             Self::Alpaca
             | Self::Yahoo
+            | Self::Vci
+            | Self::Moex
             | Self::Oanda
             | Self::Tiingo
             | Self::Biquote
@@ -260,6 +290,12 @@ impl DataSource {
         if self == Self::Custom {
             return custom::find(symbol).and_then(|market| market.decimals);
         }
+        if self.is_vci_index(symbol) {
+            return Some(2);
+        }
+        if let Some(market) = self.synthetic(symbol) {
+            return Some(market.decimals);
+        }
         if self.index(symbol).is_some() {
             return Some(index::DECIMALS);
         }
@@ -305,6 +341,12 @@ impl DataSource {
     /// The stock market index `symbol` names on this source: Yahoo's `^GSPC`.
     pub fn index(self, symbol: &str) -> Option<&'static StockIndex> {
         (self == Self::Yahoo).then(|| index::find(symbol)).flatten()
+    }
+
+    /// The synthetic index `symbol` names on this source, where this build knows it: Deriv's
+    /// `R_75`.
+    pub fn synthetic(self, symbol: &str) -> Option<&'static SyntheticIndex> {
+        (self == Self::Deriv).then(|| deriv::find(symbol)).flatten()
     }
 
     /// The crypto market-cap index `symbol` names on this source: TradingView's `TOTAL2`.
@@ -363,10 +405,25 @@ impl DataSource {
             .is_some_and(|class| class != biquote::Class::Crypto)
     }
 
-    /// Whether `symbol` is an index: one of Yahoo's stock indices, one biquote quotes, the CFD
-    /// Oanda or Tiingo quotes on one, or a crypto market-cap index.
+    /// Whether `symbol` is a synthetic index that has hours: Deriv's baskets of currencies and
+    /// gold shut at weekends, the rest never do.
+    pub fn is_shutting_synthetic(self, symbol: &str) -> bool {
+        self.synthetic(symbol)
+            .is_some_and(|market| market.shuts_weekends)
+    }
+
+    /// Whether `symbol` is one of Vietcap's index boards.
+    pub fn is_vci_index(self, symbol: &str) -> bool {
+        self == Self::Vci && grammar::vci::is_index(symbol)
+    }
+
+    /// Whether `symbol` is an index: one of Yahoo's stock indices, a Vietcap index, one biquote
+    /// quotes, the CFD Oanda or Tiingo quotes on one, a synthetic index, or a crypto market-cap
+    /// index.
     pub fn is_index(self, symbol: &str) -> bool {
         self.index(symbol).is_some()
+            || self == Self::Deriv
+            || self.is_vci_index(symbol)
             || self.crypto_cap(symbol).is_some()
             || self.biquote_class(symbol) == Some(biquote::Class::Index)
             || self.is_index_cfd(symbol)
@@ -411,7 +468,7 @@ impl DataSource {
 
     /// Whether this source reports a volume per candle at all: turnover, or for Oanda and most of
     /// biquote the count of price changes. CoinGecko's OHLC endpoint has no volume column, Tiingo's forex bars are
-    /// quotes with no traded amount, and the line charts report none at all.
+    /// quotes with no traded amount, Robinhood states none, and the line charts report none at all.
     pub fn reports_volume(self) -> bool {
         matches!(
             self,
@@ -426,10 +483,13 @@ impl DataSource {
                 | Self::Mexc
                 | Self::Bitvavo
                 | Self::Bitstamp
+                | Self::Bitpanda
                 | Self::Hyperliquid
                 | Self::DexScreener
                 | Self::Alpaca
                 | Self::Yahoo
+                | Self::Vci
+                | Self::Moex
                 | Self::Oanda
                 | Self::Biquote
                 | Self::Formula
@@ -444,12 +504,20 @@ impl DataSource {
         matches!(self, Self::Alpaca | Self::Yahoo)
     }
 
+    /// Whether this source lists shares (Alpaca, Yahoo, Vietcap and the Moscow Exchange): what has a company behind
+    /// it, wherever it trades. Unlike [`Self::trades_us_session`], which also carries the US
+    /// session's meaning (options, extended hours, the US listings book), this carries only
+    /// the kind of market.
+    pub fn lists_stocks(self) -> bool {
+        matches!(self, Self::Alpaca | Self::Yahoo | Self::Vci | Self::Moex)
+    }
+
     /// Whether `symbol` is a share or fund listing: what has a company behind it, a logo,
     /// corporate events and a pre and post market, and what a portfolio can hold. An index, a
     /// future, a currency pair or an option of the same source is none.
     pub fn is_stock(self, symbol: &str) -> bool {
-        self.trades_us_session()
-            && self.index(symbol).is_none()
+        self.lists_stocks()
+            && !self.is_index(symbol)
             && self.contract(symbol).is_none()
             && self.option(symbol).is_none()
     }
@@ -464,7 +532,7 @@ impl DataSource {
     /// Whether an order for `symbol` is of whole units: the markets of a stock source, and the
     /// shares biquote lists among its other markets.
     pub fn trades_whole_units(self, symbol: &str) -> bool {
-        self.trades_us_session() || self.biquote_class(symbol) == Some(biquote::Class::Stock)
+        self.lists_stocks() || self.biquote_class(symbol) == Some(biquote::Class::Stock)
     }
 
     /// What a script's `syminfo.type` reads for `symbol`.
@@ -474,6 +542,8 @@ impl DataSource {
         }
         let class = self.biquote_class(symbol);
         if self.index(symbol).is_some()
+            || self == Self::Deriv
+            || self.is_vci_index(symbol)
             || self.crypto_cap(symbol).is_some()
             || class == Some(biquote::Class::Index)
         {
@@ -487,7 +557,7 @@ impl DataSource {
             "option"
         } else if class == Some(biquote::Class::Forex) {
             "forex"
-        } else if class == Some(biquote::Class::Stock) || self.trades_us_session() {
+        } else if class == Some(biquote::Class::Stock) || self.lists_stocks() {
             "stock"
         } else if self == Self::Formula {
             "spread"
@@ -521,6 +591,23 @@ impl DataSource {
             .and_then(|market| market.min_tick)
     }
 
+    /// The step between two prices of `symbol` around `price`, where it is known without
+    /// reading the chart: a future's or pair's tick, else the one the market declares, else the
+    /// places it is quoted in, else a share's cent (a hundredth of one below 1).
+    pub fn price_step(self, symbol: &str, price: f64) -> Option<f64> {
+        self.contract(symbol)
+            .map(|contract| contract.tick)
+            .or_else(|| self.min_tick(symbol))
+            .or_else(|| {
+                self.quoted_decimals(symbol)
+                    .map(|places| 1.0 / 10f64.powi(i32::from(places)))
+            })
+            .or_else(|| {
+                let share = if price < 1.0 { 0.0001 } else { 0.01 };
+                self.trades_whole_units(symbol).then_some(share)
+            })
+    }
+
     /// Whether this source's data is drawn as a line rather than candles.
     pub fn is_line_chart(self) -> bool {
         self.is_prediction_market() || matches!(self, Self::CoinMarketCap)
@@ -550,14 +637,19 @@ impl DataSource {
             | Self::Mexc
             | Self::Bitvavo
             | Self::Bitstamp
+            | Self::Bitpanda
+            | Self::Robinhood
             | Self::Hyperliquid
             | Self::CoinGecko
             | Self::DexScreener
             | Self::Alpaca
             | Self::Yahoo
+            | Self::Vci
+            | Self::Moex
             | Self::Oanda
             | Self::Tiingo
             | Self::Biquote
+            | Self::Deriv
             | Self::Polymarket
             | Self::Kalshi => true,
             Self::CryptoCap | Self::CoinMarketCap | Self::Formula | Self::Custom => false,
@@ -605,8 +697,9 @@ impl DataSource {
         grammar::of(self).is_opaque(symbol.trim())
     }
 
-    /// The coin `symbol` trades in multiples of; its name and artwork are looked up in place of
-    /// the market's own asset.
+    /// The asset whose name and artwork are looked up in place of the market's own: the coin
+    /// `symbol` trades in multiples of, the share an option is on, or the ticker the coin lists
+    /// know a coin by that the venue lists under another.
     pub fn multiple_of(self, symbol: &str) -> Option<String> {
         grammar::of(self).multiple_of(symbol.trim())
     }
@@ -632,6 +725,12 @@ impl DataSource {
         {
             return currency.to_owned();
         }
+        if self == Self::Vci {
+            return "VND".to_owned();
+        }
+        if self == Self::Moex {
+            return "RUB".to_owned();
+        }
         self.quote_asset(symbol).unwrap_or_else(|| "USD".to_owned())
     }
 
@@ -646,6 +745,8 @@ impl DataSource {
             .crypto_cap(symbol)
             .is_some_and(|cap| cap.unit == Unit::Percent);
         (self.index(symbol).is_none()
+            && self != Self::Deriv
+            && !self.is_vci_index(symbol)
             && self != Self::Formula
             && self.biquote_class(symbol) != Some(biquote::Class::Index)
             && !percent)
@@ -851,7 +952,6 @@ mod tests {
 
     #[test]
     fn a_future_or_a_currency_pair_of_yahoo_is_no_stock_and_keeps_the_forex_day() {
-        use crate::market::bucket::Grid;
         let yahoo = DataSource::Yahoo;
         for (symbol, kind, currency, volume, places) in [
             ("GC=F", "futures", "USD", true, 2),
@@ -886,6 +986,74 @@ mod tests {
         assert_eq!(yahoo.market_grid("RY.TO"), Grid::Toronto);
         assert_eq!(yahoo.price_currency("RY.TO"), "CAD");
         assert!(yahoo.sessions("RY.TO").is_empty());
+        // A Saudi share is a stock in riyals on the Riyadh clock, with no US company data and no
+        // pre or post market.
+        assert!(yahoo.is_stock("2222.SR") && !yahoo.is_us_stock("2222.SR"));
+        assert_eq!(
+            yahoo.market_grid("2222.SR"),
+            Grid::Zoned(&crate::market::bucket::RIYADH_ZONE)
+        );
+        assert_eq!(yahoo.price_currency("2222.SR"), "SAR");
+        assert!(!yahoo.has_extended_hours("2222.SR") && yahoo.sessions("2222.SR").is_empty());
+        // A Colombian share is a stock in pesos on the Bogotá clock, with no US company data and
+        // no pre or post market.
+        assert!(yahoo.is_stock("ECOPETROL.CL") && !yahoo.is_us_stock("ECOPETROL.CL"));
+        assert_eq!(
+            yahoo.market_grid("ECOPETROL.CL"),
+            Grid::Zoned(&crate::market::bucket::BOGOTA_ZONE)
+        );
+        assert_eq!(yahoo.price_currency("ECOPETROL.CL"), "COP");
+        assert_eq!(
+            yahoo.written_currency("ECOPETROL.CL").as_deref(),
+            Some("COP")
+        );
+        assert!(
+            !yahoo.has_extended_hours("ECOPETROL.CL") && yahoo.sessions("ECOPETROL.CL").is_empty()
+        );
+        // Which exchange's hours a market keeps: its own where no session grid says them.
+        use crate::market::schedule;
+        for (source, symbol, hours) in [
+            (
+                DataSource::Yahoo,
+                "DCAM.PA",
+                Some(&schedule::CENTRAL_EUROPE),
+            ),
+            (DataSource::Yahoo, "2222.SR", Some(&schedule::TADAWUL)),
+            (DataSource::Yahoo, "RY.TO", None),
+            (DataSource::Yahoo, "AAPL", None),
+            (DataSource::Alpaca, "2222.SR", None),
+            (DataSource::Vci, "FPT", Some(&schedule::VIETNAM)),
+            (DataSource::Moex, "SBER", Some(&schedule::MOEX)),
+            (DataSource::Binance, "BTCUSDT", None),
+        ] {
+            assert_eq!(source.schedule(symbol), hours, "{symbol}");
+        }
+        // Its open week is its own exchange's, else its grid's; a currency market quoted on the
+        // UTC grid rests at the weekend all the same.
+        for (source, symbol, grid, hours, days) in [
+            (DataSource::Yahoo, "AAPL", Grid::UsEquities, 5.0 * 6.5, 5),
+            (DataSource::Alpaca, "AAPL", Grid::UsExtended, 5.0 * 16.0, 5),
+            (DataSource::Alpaca, "AAPL", Grid::Us24h, 5.0 * 24.0, 5),
+            (DataSource::Alpaca, "AAPL", Grid::Us23h, 5.0 * 23.0, 5),
+            (DataSource::Yahoo, "^VIX", Grid::CboeFull, 5.0 * 13.0, 5),
+            (DataSource::Yahoo, "RY.TO", Grid::Toronto, 5.0 * 6.5, 5),
+            (
+                DataSource::Yahoo,
+                "2222.SR",
+                DataSource::Yahoo.market_grid("2222.SR"),
+                25.0,
+                5,
+            ),
+            (DataSource::Oanda, "EUR_USD", Grid::Utc, 120.0, 5),
+            (DataSource::Binance, "BTCUSDT", Grid::Utc, 168.0, 7),
+        ] {
+            let week = source.open_week(symbol, grid);
+            assert_eq!(
+                (week.ms, week.days),
+                ((hours * 3_600_000.0) as i64, days),
+                "{symbol} {grid:?}"
+            );
+        }
         // The suffix is Yahoo's way of writing it, nothing to another provider.
         assert_eq!(DataSource::Alpaca.market_grid("RY.TO"), Grid::UsEquities);
         assert!(!yahoo.has_extended_hours("DCAM.PA"));
@@ -987,17 +1155,78 @@ mod tests {
     }
 
     #[test]
+    fn a_vietcap_index_is_points_not_dong_and_no_stock() {
+        let vci = DataSource::Vci;
+        assert_eq!(vci.written_currency("VNINDEX"), None);
+        assert_eq!(vci.written_currency("FPT").as_deref(), Some("VND"));
+        assert_eq!(vci.quoted_decimals("HNXIndex"), Some(2));
+        assert_eq!(vci.syminfo_kind("vnindex"), "index");
+        assert_eq!(vci.syminfo_kind("FPT"), "stock");
+        assert!(vci.is_index("VN30"));
+        assert!(!vci.is_index("FPT"));
+        assert!(vci.is_stock("FPT"));
+        assert!(!vci.is_stock("VNINDEX"));
+        assert!(vci.lists_stocks());
+        assert!(!vci.trades_us_session());
+    }
+
+    #[test]
+    fn the_moscow_exchange_lists_shares_in_roubles() {
+        let moex = DataSource::Moex;
+        assert_eq!(moex.price_currency("SBER"), "RUB");
+        assert_eq!(moex.written_currency("SBER").as_deref(), Some("RUB"));
+        assert_eq!(moex.syminfo_kind("sber"), "stock");
+        assert!(moex.is_stock("SBER"));
+        assert!(moex.lists_stocks());
+        assert!(!moex.trades_us_session());
+    }
+
+    #[test]
     fn the_stock_sources_are_alpaca_and_yahoo() {
         let stocks: Vec<_> = DataSource::ALL
             .into_iter()
             .filter(|source| source.trades_us_session())
             .collect();
         assert_eq!(stocks, [DataSource::Alpaca, DataSource::Yahoo]);
+        // Vietcap lists shares on its own session, which is not the US one.
+        let listed: Vec<_> = DataSource::ALL
+            .into_iter()
+            .filter(|source| source.lists_stocks())
+            .collect();
+        assert_eq!(
+            listed,
+            [
+                DataSource::Alpaca,
+                DataSource::Yahoo,
+                DataSource::Vci,
+                DataSource::Moex
+            ]
+        );
         // Their markets share the US session, which is what makes a source a stock's.
         assert!(
             stocks
                 .iter()
                 .all(|source| source.has_extended_hours("AAPL"))
         );
+    }
+
+    #[test]
+    fn a_future_has_its_exchanges_tick_not_the_last_place_it_is_quoted_in() {
+        for (symbol, tick) in [("ES=F", 0.25), ("GC=F", 0.1), ("ZN=F", 1.0 / 64.0)] {
+            assert_eq!(
+                DataSource::Yahoo.price_step(symbol, 100.0),
+                Some(tick),
+                "{symbol}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_price_step_of_a_share_does_not_depend_on_its_candles() {
+        let step = DataSource::price_step;
+        assert_eq!(step(DataSource::Yahoo, "AAPL", 337.76), Some(0.01));
+        assert_eq!(step(DataSource::Yahoo, "AAPL", 0.42), Some(0.0001));
+        assert_eq!(step(DataSource::Oanda, "EUR_USD", 1.1), Some(0.00001));
+        assert_eq!(step(DataSource::Binance, "BTCUSDT", 46_000.0), None);
     }
 }

@@ -1,6 +1,7 @@
 use super::*;
 use crate::host::pine::security_cache::SeriesCache;
 use crate::service::work_queue::wait_until;
+use std::time::Duration;
 
 fn candle(open: f64, close: f64) -> Kline {
     Kline {
@@ -94,13 +95,13 @@ fn wait(runs: &mut ChartRuns, chart: &ChartFrame<'_>, instances: &[PineInstance]
 #[test]
 fn a_run_is_busy_only_once_it_is_slow() {
     let start = Instant::now();
-    assert!(!is_slow(None, start + PINE_BUSY_AFTER * 10));
+    assert!(!is_slow(None, start + SHOWN_AFTER * 10));
     assert!(!is_slow(Some(start), start));
     assert!(!is_slow(
         Some(start),
-        start + PINE_BUSY_AFTER - Duration::from_millis(1)
+        start + SHOWN_AFTER - Duration::from_millis(1)
     ));
-    assert!(is_slow(Some(start), start + PINE_BUSY_AFTER));
+    assert!(is_slow(Some(start), start + SHOWN_AFTER));
 }
 
 #[test]

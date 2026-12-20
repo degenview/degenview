@@ -85,7 +85,7 @@ pub(super) fn color_card(
 pub(super) fn dash_card(ui: &mut Ui, title: &str, dash: &mut LineDash) {
     let options: Vec<(LineDash, &str)> = LineDash::ALL
         .iter()
-        .map(|option| (*option, option.label()))
+        .map(|option| (*option, crate::model::labels::line_dash(*option)))
         .collect();
     picker_row(ui, Icon::Minus, title, None, &options, dash);
 }

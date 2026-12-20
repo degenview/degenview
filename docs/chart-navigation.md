@@ -4,7 +4,9 @@
 
 `model::chart::viewport::ChartViewport` is the only description of what part of a chart is on screen. It
 lives in `ChartCard::viewport`; every gesture edits it and every painter reads what it resolves to.
-Nothing else keeps an offset, a bar count or a price range.
+Nothing else keeps an offset, a bar count or a price range, with one exception: a wheel zoom in
+motion (below) keeps the geometry it started from for 180 ms. It is never saved, shared or read by
+anything but the frame's `View`.
 
 | State | Meaning |
 | --- | --- |
@@ -57,6 +59,7 @@ measurement](drawing-tools.md) leaves the axes and panes to be dragged.
 | Reset button | Both of the above. |
 | Alt+R (⌥R), the plot or time-axis menu's Reset chart view | The same, on the focused chart (the menu: the clicked one). Linked charts follow all three. A text field keeps the key. |
 | Scroll / zoom buttons | As before; the scroll buttons stop at the newest bar, only a drag goes on into empty space. |
+| Scroll to the most recent bar button, Alt+Shift+→ (⌥⇧→) | `right_offset = 0` (`HorizontalViewport::follow_latest`): the newest bar goes back to where the right margin puts it, the zoom and the price range stay. The shortcut acts on the focused chart, linked charts follow, a text field keeps the key. See [the button](#scroll-to-the-most-recent-bar-button). |
 | Wheel | Zoom the bars about the right edge, as the time-axis drag and the zoom buttons do (`HorizontalViewport::zoom_at` with the anchor at 1, which is `set_visible`). |
 | Ctrl/⌘ + wheel, trackpad pinch | Zoom the bars about the pointer: the bar under it stays under it (`zoom_at`; `f` is the pointer's fraction of the plot's width, `right_offset += (1 − f)(S − S′)` for `S` slots before and `S′` after, the offset moved before it is clamped). Ctrl/⌘ + wheel steps as the plain wheel does; a pinch is egui's zoom factor (spreading shows fewer bars). A pointer off the plot zooms about the right edge. |
 | Wheel, Ctrl/⌘ + wheel or pinch over the price axis | Stretches the price range (`VerticalViewport::stretch`, applied to the current range for each event; wheeling up makes the candles taller like dragging up). Autoscale stays on; a manual range scales about its centre. The time is left alone. |
@@ -73,6 +76,30 @@ A drag ends with the button: if egui reports the button up (released outside the
 focus) the gesture is dropped, so there is no stuck drag.
 
 Linking the charts of a workspace is built on this viewport: see [linked charts](chart-sync.md).
+
+## Scroll to the most recent bar button
+
+`buttons::latest` draws a 24 pt plate at the right end of the navigation group's row (bottom-right
+of the plot, `INSET` in, above the event markers, sliding left of a script table in that corner),
+with the double-chevron `Icon::ChevronsRight`. The tooltip is "Scroll to the most recent bar" and the
+key, as the Reset button's is. A click is `NavAction::ScrollToLatest`, applied by
+`ChartCard::scroll_to_latest` on the one viewport.
+
+It is part of the navigation buttons, so the canvas Buttons ▸ Navigation setting governs it, and it
+shows only while the newest bar is out of view (`!HorizontalViewport::shows_newest`: its centre
+outside the plot, scrolled back past the right margin or dragged into the empty space until it
+left on the other side). "Visible on mouse over" means the pointer is in the plate's corner
+(`LATEST_ZONE`: 160 × 105 pt at the plot's bottom-right), not anywhere on the chart.
+
+**Observed on tradingview.com** (BTCUSDT 1h, web, 2026-12-15): the `»` plate sits in the row of
+the navigation group at the right end of the plot; with the setting on mouse over it came up with
+the pointer about 110 px left of it or 60 px above it and not at 150 and 75; Always visible shows
+it without the pointer and Always invisible never; it is absent while the newest bar is on screen,
+even a few bars back (11 and 18 bars back had none) and appears once the newest bar has left;
+a click and Alt+Shift+→ both return to the view the chart opened with (the margin on the right,
+zoom unchanged). **Not copied:** TradingView eases the scroll over about a second; here it is one
+jump, as every other scroll button here. **Not checked:** whether the price range is touched
+(here it is not), and the dragged-into-the-empty-space side.
 
 ## Wheel speed
 
@@ -94,6 +121,34 @@ lines settings 0 to "one screen": no correction for the scale), and Firefox on F
 132 pixels a notch, a full step). Not compared: trackpads on Windows and Linux, X11, Chromium on
 Linux, the pinch, and the sideways swipe (TradingView scrolls 80 points per 100 pixels; here it is
 100). Bars are whole here, so a single slow macOS notch may only show with the next one.
+
+## Wheel transition
+
+Each wheel event still contributes its full step to the viewport immediately. The drawn chart
+eases toward that destination over 180 ms (`model::chart::viewport::ease`, state in
+`ChartCard::wheel_zoom`). A new step starts from the current on-screen geometry, even on a
+reversal. The curve is a local choice, unverified against TradingView.
+
+The transition is one frame input, `Framing::eased`, read by the one function that builds a
+view (`ChartCard::view_with`); nothing patches a `View` afterwards. The prices a view fits to
+still come from the viewport's own window (the destination); the eased window only decides which
+bars are drawn, the slot width and the reference of Percent and Indexed scales (the first bar
+shown). Spacing and the automatic price bounds share one cubic ease-out. Logarithmic bounds move
+in log space; a transition between a log axis and the linear fallback (a bar at or below zero
+entering or leaving the window) has no common space and is not eased. The visible window can span
+fractional slots, including uneven slots. Candles, overlays, drawings, hit tests and the time
+axis of every script pane use that same projection. The axis column's width eases from its old
+width inside the layout (`Eased::axis_width`), so a label gaining a digit moves no bar in one
+frame.
+
+Linked navigation, saved layouts and Pine range queries see the destination directly. A linked
+chart that follows a leader's wheel zoom eases too, from the view it last drew
+(`SyncEvent::eased`); it does not for an axis drag or a pan, which follow the leader exactly. Bars
+that arrive while the view holds on to its bars move both ends of the transition. Pressing the
+chart holds the painted view until release, also for a wheel step made during the press. A drag
+takes over at the nearest whole bar count before it reads any geometry, so the pan is measured at
+the scale the chart then has. Shortening replay history cancels the transition. A pinch, price-axis
+stretch and any other change to the viewport end it and remain direct.
 
 ## Zoom In
 
@@ -186,9 +241,9 @@ previous range stays. A manual range does not follow the data.
 Percentage and indexed scales exist as [price scale modes](price-scale.md). They are linear in the
 price, so they change nothing here (the range, pan and zoom are the same), and a mode switch keeps a
 manual range that is valid for the new map. `logarithmic` in these calls is the frame's effective flag:
-false while the view holds a price a logarithm cannot take. Not present in the app, so not
-implemented: inverted scales. "Scale price chart only" does not exist either; autoscale semantics for
-indicators are unchanged.
+false while the view holds a price a logarithm cannot take. What the automatic range fits ("Scale
+price chart only") and the Auto row are in
+[what the automatic range fits](price-scale.md#what-the-automatic-range-fits).
 
 ## Persistence
 
@@ -235,6 +290,8 @@ page was cut by the request, so a bar is never split across two pages.
 | Coinbase | Yes, every timeframe (daily or hourly pages of 290, folded). Not verified live. 1m to 4h (for Pine's requests, not the chart) were fetched live once: no gaps, bars on UTC boundaries. |
 | MEXC | Yes, in windows: its `/klines` ignores an `endTime` alone, so an older page is a `startTime` + `endTime` window of up to 500 candles, up to 20,000 base candles a request. One-minute candles reach back about a month, 5- to 30-minute ones at least 320 days, hours and up years. Its oldest days, weeks and months (before about 2018-12) are cut at UTC+8 midnight and are left out, so daily history starts where it is on the grid. Bucket opens match Binance's (`live_sources_cut_the_same_buckets`). |
 | Bitvavo | Yes, every timeframe (pages of 1,440 with an `end`, the moment by which a candle has closed, spaced 100 ms, at most 20,000 base candles a request). Back to the market's first candle (2019). |
+| Bitpanda | Yes, every timeframe (pages of 1440 bars ending at `to`, at most 57,600 base candles a request); no stated limit on age. |
+| Robinhood | Yes, every timeframe (`span=all` windows of at most 500 candles with `start` and `end`, spaced 100 ms, at most 20,000 base candles a request). It keeps about a month of 1m, a year of 5m, 30m and 1h (patchy scraps older than that are not reached), and days back to November 2018. |
 | Bitstamp | Yes, every timeframe (pages of 1,000 with an `end`, the latest second a candle may open at, at most 20,000 base candles a request). Back to the market's first candle (BTC/USD: 2011). |
 | Hyperliquid | Yes, back to the newest ~5,000 candles of the interval, which is all it keeps. |
 | Gate.io | Yes, to a limit: it refuses a request that reaches 10,000 points back in the interval asked for, so a chart holds the newest 8,900 candles of an interval (a week of 1m, a month of 5m, a year of 1h, 24 years of 1D), then an older page is empty. Pages of 1,000 with a `to` cursor, folded. Bucket opens match Binance's (`live_sources_cut_the_same_buckets`). |

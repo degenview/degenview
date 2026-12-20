@@ -11,7 +11,7 @@
 
 use crate::i18n::{tr, tr_n};
 use crate::model::Anchor;
-use crate::model::alert::AlertCondition;
+use crate::model::alert::{AlertCondition, Way};
 use crate::model::chart;
 use crate::model::chart::clipboard::{DrawingClip, Origin};
 use crate::model::chart::context::IndicatorFacts;
@@ -298,6 +298,7 @@ impl ChartWorkspace {
             stats_open: self.context.stats_chart == Some(chart.id),
             scale_mode: chart.scale_mode,
             scale_inverted: chart.scale_inverted,
+            scale_auto: chart.chart.prices_fit_screen(),
             session: chart.chart.session(),
             sessions: chart.sessions_offered(self.shared_timeframe),
             own_sessions: chart.source.sessions(&chart.symbol),
@@ -597,7 +598,11 @@ impl ChartWorkspace {
                 self.settings_state.tab = chart_settings::Tab::Appearance;
                 self.settings_chart = Some(chart_id);
             }
-            Command::ResetPriceScale => self.charts[index].chart.reset_price_scale(),
+            Command::ToggleAutoScale => self.charts[index].chart.toggle_price_autoscale(),
+            Command::ToggleScaleChartOnly => {
+                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
+                canvas.scale_chart_only = !canvas.scale_chart_only;
+            }
             Command::SetScaleMode(mode) => self.set_scale_mode(chart_id, mode),
             Command::ToggleInvertedScale => {
                 let inverted = self.charts[index].scale_inverted;
@@ -666,6 +671,7 @@ impl ChartWorkspace {
             }
             Command::OpenPineStudio => actions.push(WorkspaceAction::OpenPineScripts),
             Command::PineLogs(instance) => self.open_pine_logs(chart_id, Some(instance)),
+            Command::AddPineAlert(instance) => self.open_pine_alert(chart_id, instance),
             Command::EditAlert(id) => {
                 if let Some(alert) = self.context.alerts.iter().find(|alert| alert.id == id) {
                     self.alerts.edit(alert);
@@ -1146,23 +1152,25 @@ impl ChartWorkspace {
             );
             return None;
         };
-        let above = crate::model::alert::line::above_after_drag(
-            alert.condition.crosses_above(),
-            moved.price,
-            last,
-        );
+        let way = alert
+            .condition
+            .way()
+            .map(|way| crate::model::alert::line::way_after_drag(way, moved.price, last))?;
         // The rate leaves float noise (`90.00000000000001`) the alert would show.
         let target: f64 = format!("{:.9e}", moved.price * rate)
             .parse()
             .unwrap_or(moved.price * rate);
-        let condition = match alert.condition {
-            AlertCondition::CrossesAbove { .. } | AlertCondition::CrossesBelow { .. } => {
-                if above {
-                    AlertCondition::CrossesAbove { target }
-                } else {
-                    AlertCondition::CrossesBelow { target }
-                }
-            }
+        let condition = match (&alert.condition, way) {
+            // An alert that watches both ways keeps doing so wherever it is dropped.
+            (AlertCondition::Crosses { .. }, _) => AlertCondition::Crosses { target },
+            (
+                AlertCondition::CrossesAbove { .. } | AlertCondition::CrossesBelow { .. },
+                Way::Up,
+            ) => AlertCondition::CrossesAbove { target },
+            (
+                AlertCondition::CrossesAbove { .. } | AlertCondition::CrossesBelow { .. },
+                Way::Down,
+            ) => AlertCondition::CrossesBelow { target },
             // A percentage alert has no level of its own to move.
             _ => return None,
         };

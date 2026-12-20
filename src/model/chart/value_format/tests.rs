@@ -1,7 +1,7 @@
 use super::*;
-use crate::pine::compiler;
-use crate::pine::syntax::token::Limits;
 use crate::store::scripts::registry::LibraryRegistry;
+use degenview_pine::compiler;
+use degenview_pine::syntax::token::Limits;
 
 #[test]
 fn a_declared_format_wins_over_the_inherited_one() {

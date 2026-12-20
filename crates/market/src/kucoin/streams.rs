@@ -115,6 +115,12 @@ impl CandleStream for KuCoin {
                 .chunks(MARKETS_PER_CONNECTION)
                 .map(|symbols| session(symbols, token))
                 .collect(),
+            markets: Some(
+                symbols
+                    .chunks(MARKETS_PER_CONNECTION)
+                    .map(<[_]>::to_vec)
+                    .collect(),
+            ),
             parse: Arc::new(move |frame| {
                 frame
                     .text()

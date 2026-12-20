@@ -22,9 +22,7 @@ use crate::model::annotation::table::MAX_CELL_CHARS;
 use crate::model::drawings::style::{HorizontalAlign, TextStyle};
 use crate::model::{Caps, Drawing, DrawingCommand, Geometry};
 use crate::ui::{chart::series, kit, theme};
-use eframe::egui::{
-    self, Align, Align2, Event, FontId, Id, Key, Margin, Order, Pos2, Stroke, TextEdit, Ui,
-};
+use eframe::egui::{self, Align, Align2, Event, FontId, Id, Key, Margin, Order, Pos2, Stroke, Ui};
 
 /// How close (px) a click must be to the text's box to be on it. Almost none: the text sits a few
 /// pixels from its line, and a click on the line itself is the line's (a double-click there opens
@@ -86,7 +84,7 @@ impl TextEditing {
 /// The middle of where a drawing's text goes, whether or not any is there yet.
 fn place_center(place: TextPlace) -> Pos2 {
     match place {
-        TextPlace::Inside(rect) => rect.center(),
+        TextPlace::Inside(rect) | TextPlace::Label(rect) => rect.center(),
         TextPlace::At { point, above } => {
             egui::pos2(point.x, point.y + if above { -14.0 } else { 14.0 })
         }
@@ -98,7 +96,9 @@ fn place_center(place: TextPlace) -> Pos2 {
 /// How wide the editor of a drawing is: its text box's width when it has one, else the default.
 fn editor_width(place: TextPlace) -> f32 {
     match place {
-        TextPlace::Inside(rect) => rect.width().clamp(EDITOR_WIDTH, EDITOR_MAX_WIDTH),
+        TextPlace::Inside(rect) | TextPlace::Label(rect) => {
+            rect.width().clamp(EDITOR_WIDTH, EDITOR_MAX_WIDTH)
+        }
         _ => EDITOR_WIDTH,
     }
 }
@@ -567,7 +567,7 @@ impl DrawingLayer {
                     })
                     .show(ui, |ui| {
                         let response = ui.add(
-                            TextEdit::multiline(&mut editing.buffer)
+                            crate::ui::kit::TextEdit::multiline(&mut editing.buffer)
                                 .id(field)
                                 .font(FontId::proportional(style.size))
                                 .text_color(series::color(style.color).to_opaque())

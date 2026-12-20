@@ -24,6 +24,11 @@ impl Document for PriceAlert {
 }
 
 impl Store {
+    /// Script delivery needs the global preferences without loading the entire price history.
+    pub(crate) fn pine_notification_settings(&self) -> rusqlite::Result<AlertNotificationSettings> {
+        Ok(self.setting_strict(KEY_SETTINGS)?.unwrap_or_default())
+    }
+
     /// `None` until a runtime has saved once. An unreadable row or setting must stop the runtime
     /// from replacing the snapshot with incomplete data.
     pub fn load_alert_snapshot(&self) -> rusqlite::Result<Option<AlertPersistenceSnapshot>> {
@@ -175,13 +180,22 @@ mod tests {
             quote_fingerprint: "fp".into(),
             origin: AlertEventOrigin::Live,
             delivery: Default::default(),
-            candle: None,
+            sound: None,
         }];
         snapshot.settings.macos_notifications_enabled = false;
         snapshot.processed_command_ids = vec![1, 2];
         store
             .save_alert_snapshot_and_acknowledge(&snapshot, &[])
             .expect("save");
+        // Builds up to 0.6.0-rc.55 wrote a `candle` with each event, always null.
+        let older = store
+            .connection
+            .execute(
+                "UPDATE alert_event SET payload = json_set(payload, '$.candle', NULL)",
+                [],
+            )
+            .expect("an event as an older build wrote it");
+        assert_eq!(older, 1);
 
         let loaded = store.load_alert_snapshot().expect("load").expect("loaded");
         assert_eq!(loaded.revision, 3);

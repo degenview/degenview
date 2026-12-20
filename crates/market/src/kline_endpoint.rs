@@ -28,6 +28,13 @@ pub(crate) trait KlineEndpoint {
         before: Option<i64>,
     ) -> Result<Vec<Kline>, ProviderError>;
 
+    /// For a rolling window: whether a candle of `base` opening at `first_ms` is the market's
+    /// first rather than the window's edge. An endpoint that cannot tell says no.
+    fn begins_market(&self, base: Timeframe, first_ms: i64) -> bool {
+        let _ = (base, first_ms);
+        false
+    }
+
     /// How many candles of `base` a request for those opening before `before_ms` may hold and
     /// stay within what the exchange reaches back to (it refuses a request that goes further
     /// back): none once the request would pass it. An answer that fills what is left is read as
@@ -70,13 +77,17 @@ fn latest<E: KlineEndpoint>(
     let plan = plan(E::SOURCE, timeframe)?;
     let id = symbol.as_str();
     let requested = E::PAGING.requested(plan, limit);
-    if requested > E::PAGING.page || E::PAGING.history_start == HistoryStart::EmptyPage {
+    let windowed = matches!(
+        E::PAGING.history_start,
+        HistoryStart::EmptyPage | HistoryStart::RollingWindow
+    );
+    if requested > E::PAGING.page || windowed {
         // More base candles than one request holds, or than it may happen to hold: page back from
         // now.
         return page_back(endpoint, id, plan, 0, now_ms + 1, limit);
     }
     let rows = endpoint.page(id, plan.base(), requested, None)?;
-    Ok(match whole_from::<E>(&rows, 0) {
+    Ok(match whole_from(endpoint, plan.base(), &rows, 0) {
         Some(since) => plan.shape_since(rows, requested, since, limit),
         None => plan.shape(rows, requested, limit),
     })
@@ -114,26 +125,62 @@ fn page_back<E: KlineEndpoint>(
     if requested == 0 {
         return Ok(Vec::new());
     }
+    let mut listed = true;
     let candles = E::PAGING.back(start_ms, end_ms, requested, |after, wanted| {
+        if !listed {
+            return Ok(Vec::new());
+        }
         // A gap in the candles moves `after` back past what was counted: never ask for more
         // than the exchange reaches, the end of its history is an empty answer.
         let wanted = wanted.min(endpoint.reach(base, after));
         if wanted == 0 {
             return Ok(Vec::new());
         }
-        endpoint.page(id, base, wanted, Some(after))
+        let page = endpoint.page(id, base, wanted, Some(after))?;
+        listed = !starts_history::<E>(&page, base, after, wanted);
+        Ok(page)
     })?;
-    let since = whole_from::<E>(&candles, start_ms).unwrap_or(start_ms);
+    let since = whole_from(endpoint, base, &candles, start_ms).unwrap_or(start_ms);
     Ok(plan.shape_since(candles, requested, since, max))
 }
 
-/// For an exchange that keeps a rolling window, where what it answered is whole from: nothing says
-/// there were no candles before the first, so a fold that begins before it is a fragment.
-fn whole_from<E: KlineEndpoint>(candles: &[Kline], start_ms: i64) -> Option<i64> {
-    (E::PAGING.history_start == HistoryStart::Rolling)
-        .then(|| candles.first())
-        .flatten()
-        .map(|first| first.open_time.max(start_ms))
+/// Longer than any market stays shut.
+const LONGEST_SHUT_MS: i64 = 7 * 86_400_000;
+
+/// Whether a short page of a rolling window shows where the history begins: its first candle
+/// opens later in the stretch asked for than any market stays shut. Asking further back would
+/// spend an allowance to hear nothing.
+fn starts_history<E: KlineEndpoint>(
+    page: &[Kline],
+    base: Timeframe,
+    after: i64,
+    wanted: usize,
+) -> bool {
+    E::PAGING.history_start == HistoryStart::RollingWindow
+        && page.len() < wanted
+        && page.first().is_some_and(|first| {
+            let stretch = base.nominal_ms().saturating_mul(wanted as i64);
+            first.open_time - after.saturating_sub(stretch) > LONGEST_SHUT_MS
+        })
+}
+
+/// For an exchange that keeps a rolling window, where what it answered is whole from: unless the
+/// endpoint knows the market began inside the window, nothing says there were no candles before the
+/// first, so a fold that begins before it is a fragment.
+fn whole_from<E: KlineEndpoint>(
+    endpoint: &E,
+    base: Timeframe,
+    candles: &[Kline],
+    start_ms: i64,
+) -> Option<i64> {
+    matches!(
+        E::PAGING.history_start,
+        HistoryStart::Rolling | HistoryStart::RollingWindow
+    )
+    .then(|| candles.first())
+    .flatten()
+    .filter(|first| !endpoint.begins_market(base, first.open_time))
+    .map(|first| first.open_time.max(start_ms))
 }
 
 #[cfg(test)]

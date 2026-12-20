@@ -18,8 +18,8 @@ use crate::ui::kit::loading::LoadingIndicator;
 use std::collections::{BTreeMap, HashMap};
 
 use degenview_brokers::{
-    Broker, BrokerError, BrokerSnapshot, Credentials, Descriptor, FieldKind, Permissions, Session,
-    Status,
+    Broker, BrokerError, BrokerSnapshot, CredentialField, Credentials, Descriptor, FieldChoice,
+    FieldKind, Permissions, Session, Status,
 };
 use eframe::egui::{self, vec2};
 
@@ -84,26 +84,33 @@ pub fn can_connect(descriptor: &Descriptor, values: &BTreeMap<String, String>) -
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PermissionRow {
     pub label: &'static str,
-    pub granted: bool,
+    /// `None` where the venue does not say.
+    pub granted: Option<bool>,
     /// Granted, and DegenView would rather it were not.
     pub warn: bool,
+}
+
+/// Whether the key may trade, as far as the venue says. A key it says nothing about is not called
+/// allowed: one without the right to trade looks the same until it places an order.
+fn stated_trade(permissions: &Permissions) -> Option<bool> {
+    (!(permissions.can_trade && permissions.trade_unstated)).then_some(permissions.can_trade)
 }
 
 pub fn permission_rows(permissions: &Permissions) -> Vec<PermissionRow> {
     vec![
         PermissionRow {
             label: tr!("View balances and orders"),
-            granted: permissions.can_view,
+            granted: Some(permissions.can_view),
             warn: false,
         },
         PermissionRow {
             label: tr!("Place and cancel orders"),
-            granted: permissions.can_trade,
+            granted: stated_trade(permissions),
             warn: false,
         },
         PermissionRow {
             label: tr!("Move funds"),
-            granted: permissions.can_transfer,
+            granted: Some(permissions.can_transfer),
             warn: permissions.can_transfer,
         },
     ]
@@ -184,14 +191,14 @@ pub fn card_summary(descriptor: &Descriptor, connection: &Connection) -> String 
                     if let Some(account) = session.accounts.first() {
                         parts.push(account.label.to_string());
                     }
-                    parts.push(
-                        if session.permissions.can_trade {
+                    if let Some(trades) = stated_trade(&session.permissions) {
+                        let access = if trades {
                             tr!("Can place orders")
                         } else {
                             tr!("View only")
-                        }
-                        .to_owned(),
-                    );
+                        };
+                        parts.push(access.to_owned());
+                    }
                 }
                 if parts.is_empty() {
                     tr!("Ready").to_owned()
@@ -407,18 +414,39 @@ fn header(
     } else {
         kit::paint_status_badge(ui, right, rect.center().y, &label, tone).left()
     };
-    // A test environment wears a chip, so it is not taken for the real account.
-    let chip = (!descriptor.real_money).then(|| {
-        kit::galley(
-            ui,
-            tr_c!("test environment badge", "Test"),
-            kit::size::CAPTION,
-            kit::SEMIBOLD,
-            theme::text_secondary(),
-            f32::INFINITY,
+    // A test environment wears a chip, so it is not taken for the real account; so does a broker
+    // that has not yet been checked with a real key, and one for United States customers only.
+    let standing = if !descriptor.real_money {
+        Some(tr_c!("test environment badge", "Test"))
+    } else if descriptor.experimental {
+        Some(tr_c!(
+            "badge on a broker not yet checked with a real key",
+            "Experimental"
+        ))
+    } else {
+        None
+    };
+    let region = descriptor.us_only.then(|| {
+        tr_c!(
+            "badge on a broker that only takes customers in the United States",
+            "US only"
         )
     });
-    let chip_room = chip.as_ref().map_or(0.0, |chip| chip.size().x + 14.0 + 8.0);
+    let chips: Vec<_> = [standing, region]
+        .into_iter()
+        .flatten()
+        .map(|text| {
+            kit::galley(
+                ui,
+                text,
+                kit::size::CAPTION,
+                kit::SEMIBOLD,
+                theme::text_secondary(),
+                f32::INFINITY,
+            )
+        })
+        .collect();
+    let chip_room: f32 = chips.iter().map(|chip| chip.size().x + 14.0 + 8.0).sum();
     let room = state_left - 12.0 - left;
     let name = fitted(
         ui,
@@ -441,11 +469,13 @@ fn header(
     let name_width = name.size().x;
     ui.painter()
         .galley(egui::pos2(left, top), name, theme::text_primary());
-    if let Some(chip) = chip {
+    let mut chip_left = left + name_width + 8.0;
+    for chip in chips {
         let pill = egui::Rect::from_min_size(
-            egui::pos2(left + name_width + 8.0, top + name_height / 2.0 - 8.0),
+            egui::pos2(chip_left, top + name_height / 2.0 - 8.0),
             vec2(chip.size().x + 14.0, 16.0),
         );
+        chip_left = pill.right() + 8.0;
         ui.painter().rect_filled(pill, 8.0, theme::ink(10));
         ui.painter().galley(
             egui::pos2(pill.left() + 7.0, pill.center().y - chip.size().y / 2.0),
@@ -532,9 +562,12 @@ fn connected_body(
                 }
                 first = false;
                 let (icon, color, word) = match (row.granted, row.warn) {
-                    (true, true) => (Some(Icon::TriangleFill), kit::ORANGE, tr!("Allowed")),
-                    (true, false) => (Some(Icon::CheckCircleFill), kit::GREEN, tr!("Allowed")),
-                    (false, _) => (None, theme::text_tertiary(), tr!("Not allowed")),
+                    (Some(true), true) => (Some(Icon::TriangleFill), kit::ORANGE, tr!("Allowed")),
+                    (Some(true), false) => {
+                        (Some(Icon::CheckCircleFill), kit::GREEN, tr!("Allowed"))
+                    }
+                    (Some(false), _) => (None, theme::text_tertiary(), tr!("Not allowed")),
+                    (None, _) => (None, theme::text_tertiary(), tr!("Not reported")),
                 };
                 value_row(ui, row.label, word, color, icon);
             }
@@ -641,6 +674,9 @@ fn setup_body(
         let value = form.values.entry(credential.key.to_owned()).or_default();
         // Scoped: a field squeezes the spacing it is drawn in.
         ui.scope(|ui| match credential.kind {
+            FieldKind::Choice(choices) => {
+                choice_field(ui, descriptor, credential, choices, value);
+            }
             FieldKind::Pem => secret_block(
                 ui,
                 secret_block_id(descriptor.id, credential.key),
@@ -690,6 +726,44 @@ fn setup_body(
             });
         }
     });
+}
+
+/// A pull-down of the credential's fixed choices under its title, such as the region an account
+/// was registered in. Nothing picked is the first choice, which is also what the crate reads from
+/// an empty value, so the form shows what will be used. The pick is kept in `value`.
+fn choice_field(
+    ui: &mut egui::Ui,
+    descriptor: &Descriptor,
+    credential: &CredentialField,
+    choices: &'static [FieldChoice],
+    value: &mut String,
+) {
+    ui.spacing_mut().item_spacing.y = 0.0;
+    ui.label(kit::text(
+        broker_words::field_label(descriptor, credential),
+        kit::size::SUBHEADLINE + 1.0,
+        kit::MEDIUM,
+        theme::text_primary(),
+    ));
+    ui.add_space(6.0);
+    let labels: Vec<String> = choices
+        .iter()
+        .map(|choice| broker_words::choice_label(descriptor, credential, choice).to_owned())
+        .collect();
+    let selected = choices
+        .iter()
+        .position(|choice| choice.value == value.trim())
+        .unwrap_or(0);
+    if let Some(index) = crate::ui::paper::form::dropdown_field(ui, &labels, selected, true) {
+        *value = choices[index].value.to_owned();
+    }
+    ui.add_space(6.0);
+    ui.label(kit::text(
+        broker_words::field_hint(descriptor, credential),
+        kit::size::CAPTION + 0.5,
+        kit::REGULAR,
+        theme::text_secondary(),
+    ));
 }
 
 // ---- Rows ----------------------------------------------------------------------------------------
@@ -978,7 +1052,7 @@ fn secret_block(ui: &mut egui::Ui, edit_id: egui::Id, title: &str, hint: &str, t
             // first typed character would drop the rest of what is being typed.
             if text.is_empty() || revealed || ui.memory(|memory| memory.has_focus(edit_id)) {
                 ui.add(
-                    egui::TextEdit::multiline(text)
+                    crate::ui::kit::TextEdit::multiline(text)
                         .id(edit_id)
                         .frame(egui::Frame::NONE)
                         .font(egui::FontId::monospace(kit::size::CAPTION + 0.5))
@@ -1119,6 +1193,8 @@ mod tests {
             market_source: "acme",
             account_model: degenview_brokers::AccountModel::Flat,
             real_money: true,
+            experimental: false,
+            us_only: false,
             min_request_gap_ms: 100,
         }
     }
@@ -1155,10 +1231,11 @@ mod tests {
         let moves = Permissions {
             can_view: true,
             can_trade: true,
+            trade_unstated: false,
             can_transfer: true,
         };
         let rows = permission_rows(&moves);
-        assert!(rows[2].granted && rows[2].warn);
+        assert!(rows[2].granted == Some(true) && rows[2].warn);
         assert!(
             permission_advice(&moves)
                 .unwrap()
@@ -1168,9 +1245,10 @@ mod tests {
         let view_only = Permissions {
             can_view: true,
             can_trade: false,
+            trade_unstated: false,
             can_transfer: false,
         };
-        assert!(!permission_rows(&view_only)[1].granted);
+        assert_eq!(permission_rows(&view_only)[1].granted, Some(false));
         assert!(
             permission_advice(&view_only)
                 .unwrap()
@@ -1180,10 +1258,22 @@ mod tests {
         let trading = Permissions {
             can_view: true,
             can_trade: true,
+            trade_unstated: false,
             can_transfer: false,
         };
         assert_eq!(permission_advice(&trading), None);
         assert!(permission_rows(&trading).iter().all(|row| !row.warn));
+        assert_eq!(permission_rows(&trading)[1].granted, Some(true));
+
+        let unstated = Permissions {
+            trade_unstated: true,
+            ..trading
+        };
+        assert_eq!(
+            permission_rows(&unstated)[1].granted,
+            None,
+            "a venue that says nothing of a key is not taken to allow it"
+        );
     }
 
     #[test]
@@ -1229,5 +1319,110 @@ mod tests {
             card_summary(&live, &Connection::NotConfigured),
             "Test environment, no real money"
         );
+    }
+}
+
+#[cfg(test)]
+mod region_field_tests {
+    use super::*;
+    use crate::i18n::{Locale, with_locale};
+    use crate::ui::render_tests::{Clicker, Screen, gallery_dir};
+    use crate::ui::settings::window::{SIDEBAR_WIDTH, WINDOW_SIZE};
+    use degenview_brokers::okx;
+
+    /// The room a settings page gives a field: the window less the sidebar and the page's margins.
+    fn page_size() -> egui::Vec2 {
+        vec2(WINDOW_SIZE.x - SIDEBAR_WIDTH, 160.0)
+    }
+
+    fn region_field() -> (
+        &'static Descriptor,
+        &'static CredentialField,
+        &'static [FieldChoice],
+    ) {
+        let descriptor = &okx::DESCRIPTOR;
+        let field = descriptor
+            .credential_fields
+            .iter()
+            .find(|field| field.key == okx::FIELD_REGION)
+            .expect("OKX asks for the region of the account");
+        let FieldKind::Choice(choices) = field.kind else {
+            panic!("the region is a choice");
+        };
+        (descriptor, field, choices)
+    }
+
+    fn draw(ui: &mut egui::Ui, value: &mut String) {
+        let (descriptor, field, choices) = region_field();
+        ui.set_max_width(page_size().x - 48.0);
+        ui.add_space(12.0);
+        ui.horizontal(|ui| {
+            ui.add_space(24.0);
+            ui.vertical(|ui| choice_field(ui, descriptor, field, choices, value));
+        });
+    }
+
+    /// Every region, in English and in the pseudo-locale (40% longer): the field shows the chosen
+    /// one whole. With `DEGENVIEW_GALLERY_DIR` set the pictures are written out to look at.
+    #[test]
+    fn the_region_field_shows_every_choice_whole_in_both_languages() {
+        let (_, _, choices) = region_field();
+        for (name, locale) in [("en", Locale::ENGLISH), ("pseudo", Locale::PSEUDO)] {
+            with_locale(locale, || {
+                for choice in choices {
+                    let mut screen = Screen::new(page_size());
+                    let mut value = choice.value.to_owned();
+                    let mut last = None;
+                    for _ in 0..3 {
+                        last = Some(screen.run(Vec::new(), |ui| draw(ui, &mut value)));
+                    }
+                    let last = last.expect("drawn");
+                    assert!(
+                        Screen::truncated_text(&last).is_empty(),
+                        "{name} {}: {:?}",
+                        choice.value,
+                        Screen::truncated_text(&last)
+                    );
+                    assert_eq!(value, choice.value, "drawing picks nothing");
+                    if gallery_dir().is_some() {
+                        screen.save(&format!("okx-region-{name}-{}", choice.value), last);
+                    }
+                }
+            });
+        }
+    }
+
+    /// Nothing picked shows the first choice (what the crate reads from an empty value); opening
+    /// the menu lists every region, and picking one stores its value, not its words.
+    #[test]
+    fn the_menu_lists_every_region_and_a_pick_stores_its_value() {
+        let (descriptor, field, choices) = region_field();
+        let label = |choice: &FieldChoice| broker_words::choice_label(descriptor, field, choice);
+        let mut value = String::new();
+        let mut clicker = Clicker::new(page_size());
+        let mut body = |ui: &mut egui::Ui| draw(ui, &mut value);
+        for _ in 0..3 {
+            clicker.frame(Vec::new(), &mut body);
+        }
+        assert!(
+            clicker.words().iter().any(|w| w == label(&choices[0])),
+            "the default is shown: {:?}",
+            clicker.words()
+        );
+        clicker.click_text(label(&choices[0]), &mut body);
+        assert!(clicker.popup_open(), "the menu opens");
+        for choice in choices {
+            assert!(
+                clicker.words().iter().any(|w| w == label(choice)),
+                "{} is listed: {:?}",
+                choice.value,
+                clicker.words()
+            );
+        }
+        let last = &choices[choices.len() - 1];
+        clicker.click_text(label(last), &mut body);
+        drop(body);
+        assert_eq!(value, last.value);
+        assert!(!clicker.popup_open(), "picking closes the menu");
     }
 }

@@ -182,7 +182,7 @@ impl Key {
 /// markets carry its name. Only the stock sources' own markets are named by their ticker alone;
 /// an index, future or currency pair is named by any of its tickers (`is_index_ticker`).
 fn is_named_stock(result: &SearchResult, needle: &str) -> bool {
-    (result.source.trades_us_session() && normalize(result.ticker()) == needle
+    ((result.source.lists_stocks() && normalize(result.ticker()) == needle)
         || is_index_ticker(result, needle))
         && !COINS.iter().any(|coin| normalize(coin.ticker) == needle)
 }
@@ -201,13 +201,15 @@ fn is_home_quote(source: DataSource, quote: &str) -> bool {
         DataSource::Mexc => "USDT",
         DataSource::Bitvavo => "EUR",
         DataSource::Bitstamp => "USD",
+        DataSource::Bitpanda => "EUR",
+        DataSource::Robinhood => "USD",
         DataSource::Hyperliquid => "USDC",
         _ => return false,
     };
     home.eq_ignore_ascii_case(quote)
 }
 
-/// An exchange's main quote first (EUR on Bitvavo, USDT on Binance, OKX, Bybit, Bitget, KuCoin, Gate.io and MEXC, USD on Coinbase, Kraken and Bitstamp), then the other dollar
+/// An exchange's main quote first (EUR on Bitvavo and Bitpanda, USDT on Binance, OKX, Bybit, Bitget, KuCoin, Gate.io and MEXC, USD on Coinbase, Kraken, Bitstamp and Robinhood), then the other dollar
 /// quotes in their own order; a hit with no quote (a coin, a share) after the exchange pairs;
 /// other quotes last. A perpetual that names no quote (Hyperliquid's `HYPE`) is its asset's
 /// main market there, not a coin.
@@ -373,6 +375,22 @@ mod tests {
         // Typing the coin finds its dollar markets first, then the dominance.
         let results = merge_ranked(vec![vec![binance("BTC", "USDT")], vec![dominance]], "btc");
         assert_eq!(results[0].full_symbol, "BTCUSDT");
+    }
+
+    #[test]
+    fn a_vietcap_share_typed_by_its_ticker_leads_the_pools_that_carry_the_name() {
+        let share = SearchResult::new(DataSource::Vci, "FPT — Công ty Cổ phần FPT", "FPT");
+        // A DEX pool first in provider order, as the pools are asked before Vietcap's listing
+        // answers: the share named by the query still leads it.
+        let results = merge_ranked(
+            vec![
+                vec![SearchResult::new(DexScreener, "FPT/WETH", "0xpool").pair("FPT", "WETH")],
+                vec![share],
+            ],
+            "fpt",
+        );
+        assert_eq!(results[0].source, DataSource::Vci);
+        assert_eq!(results[0].full_symbol, "FPT");
     }
 
     /// A pool of a token on DEXScreener: `TOTAL/USDC`, its address the id.

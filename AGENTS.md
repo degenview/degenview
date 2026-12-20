@@ -27,6 +27,7 @@ Always read [Core guidance](docs/agent-guides/core.md), then every guide whose s
 | Fibonacci or Gann drawings, level lists, fans, circles, arcs, spirals or Gann angles | [Fibonacci and Gann tools](docs/fibonacci-gann-tools.md) |
 | Formula symbols (`BTCUSDT/ETHUSDT`, `(BTC/ETH)-TOTAL2`, spreads), `DataSource::Formula`, or reading symbols written as text | [Formula symbols](docs/formula-symbols.md) |
 | Session statistics: gap fills, prior-day breaks, weekday effects, `degenview_get_session_stats` | [Session statistics](docs/session-stats.md) |
+| Economic events on charts: their markers, popup, settings, the calendar panel, the biquote calendar, `crates/calendar` | [Economic events](docs/economic-events.md) |
 | Company fundamentals and corporate events: dividends, splits, event markers, `degenview-fundamentals` | [Fundamentals](docs/fundamentals.md) |
 | The market flow panel (Liquidations, Taker flow, Order book / DOM), the exchanges' liquidation, trade or order-book sockets, or adding an exchange to them | [Liquidations, taker flow and order book](docs/market-flow.md) |
 | Pine language/runtime, Pine Studio, editor behavior, or example scripts | [Pine and scripts](docs/agent-guides/pine.md) |
@@ -42,6 +43,7 @@ Always read [Core guidance](docs/agent-guides/core.md), then every guide whose s
 | The Pine profiler: the recorder, regions, profile sessions, the profile column and tab | [Pine profiler](docs/pine-profiler.md) |
 | The top toolbar: its buttons, labels collapsing to icons, undo/redo, replay or chart-type controls | [Workspace toolbar](docs/workspace-toolbar.md) |
 | The AI assistant, LLM providers, or the AI API keys | [AI assistant](docs/ai-assistant.md) |
+| Doji, the floating assistant: its window, chats, modes, tools or backends | [Doji](docs/doji.md) |
 | Price/Pine alerts or webhooks | [Alerts and webhooks](docs/agent-guides/alerts-webhooks.md) |
 | Tab Linking: colour-tagged tabs that share symbol, interval, time or date range across windows | [Tab Linking](docs/tab-linking.md) |
 | Proxies, VPN "system proxy", `HTTP(S)_PROXY`, DNS over HTTPS, host-name lookups, building an HTTP agent, WebSocket connections, or Settings ▸ Network | [Network proxy and DNS](docs/network-proxy.md) |
@@ -152,7 +154,7 @@ When touching `.github/`, `tools/`, `packaging/`, `build.rs`, `Cargo.toml`/`Carg
 updater (`src/service/update/`): pin every `uses:` to a commit,
 keep job permissions minimal, never run third-party code on a macOS release job after the signing
 certificate is imported, use `--locked`, add no git or non-crates.io dependency (the workspace crates under `crates/`, `degenview-market-core`,
-`degenview-market`, `degenview-chart-core`, `degenview-data-core`, `degenview-data` and `degenview-data-sqlite`, are path dependencies with `publish = false`; the dependencies they share
+`degenview-market`, `degenview-chart-core`, `degenview-calendar`, `degenview-data-core`, `degenview-data` and `degenview-data-sqlite`, are path dependencies with `publish = false`; the dependencies they share
 with the app go through `[workspace.dependencies]`, and `degenview-market-core` takes no network,
 async, drawing or i18n crate: `layout_tests.rs` lists what each may name), keep
 `cargo deny check` clean. No `[patch]` and no vendored copy: `eframe` is our own crate
@@ -187,8 +189,8 @@ version is a fresh tag.
 ## Running tests
 
 - `cargo test` runs the default suite for every workspace package. CI passes `--workspace`
-  explicitly. Use `-p degenview`, `-p degenview-market` or `-p degenview-market-core` to test one.
-- `cargo test --features corpus` includes the slow Pine corpus (`src/pine/tests/corpus.rs`, about
+  explicitly. Use `-p degenview`, `-p degenview-pine`, `-p degenview-market` or `-p degenview-market-core` to test one.
+- `cargo test --features corpus` includes the slow Pine corpus (`crates/pine/src/tests/corpus.rs`, about
   295 scripts).
 - Live market tests use the app's network. Run `cargo test -p degenview --lib
   service::wiring::live_tests -- --ignored`. See [Market data](docs/agent-guides/market-data.md).

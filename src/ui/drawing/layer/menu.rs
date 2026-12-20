@@ -1243,14 +1243,7 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
             Alpha::OnlyBlend,
         )
     {
-        next.stroke.color = picked.to_srgba_unmultiplied();
-        if !caps.has(Caps::WIDTH) && !caps.has(Caps::BOX) {
-            next.text.color = next.stroke.color;
-        }
-        // A wave's labels are in its line's colour until they are given one of their own.
-        if caps.has(Caps::WAVE) && style.text.color == style.stroke.color {
-            next.text.color = next.stroke.color;
-        }
+        next.recolor(picked.to_srgba_unmultiplied(), caps);
     }
     if caps.has(Caps::FILL)
         && let Some(picked) = kit::color_well(
@@ -1288,7 +1281,7 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
             Alpha::OnlyBlend,
         )
     {
-        next.text.color = picked.to_srgba_unmultiplied();
+        next.recolor_text(picked.to_srgba_unmultiplied());
     }
     if caps.has(Caps::BOX) && has_text {
         let labels: Vec<String> = FONT_SIZES.iter().map(|size| format!("{size:.0}")).collect();
@@ -1332,7 +1325,7 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
     if caps.has(Caps::DASH) {
         let labels: Vec<String> = LineDash::ALL
             .iter()
-            .map(|dash| dash.label().to_owned())
+            .map(|dash| crate::model::labels::line_dash(*dash).to_owned())
             .collect();
         let selected = LineDash::ALL
             .iter()
@@ -1379,7 +1372,7 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
         use crate::model::chart::kind::PriceSource;
         let labels: Vec<String> = PriceSource::ALL
             .iter()
-            .map(|source| source.label().to_owned())
+            .map(|source| crate::model::labels::price_source(*source).to_owned())
             .collect();
         let selected = PriceSource::ALL
             .iter()

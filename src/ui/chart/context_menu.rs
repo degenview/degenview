@@ -177,7 +177,7 @@ fn icon_for(item: &Item) -> Option<Icon> {
         Command::CopyPrice => Icon::CopyDoc,
         Command::Paste => Icon::Clipboard,
         Command::DuplicateChart => Icon::CopyDoc,
-        Command::AddAlert => Icon::Bell,
+        Command::AddAlert | Command::AddPineAlert(_) => Icon::Bell,
         Command::QuickOrder(order) => match order.side {
             PaperOrderSide::Sell => Icon::ArrowDown,
             PaperOrderSide::Buy => Icon::ArrowUp,
@@ -191,7 +191,7 @@ fn icon_for(item: &Item) -> Option<Icon> {
         Command::ApplyTemplate(_) => Icon::Palette,
         Command::SaveTemplate => Icon::Plus,
         Command::ManageTemplates => Icon::Sliders,
-        Command::ResetTemplate | Command::ResetPriceScale | Command::ResetChartView => Icon::Undo,
+        Command::ResetTemplate | Command::ResetChartView => Icon::Undo,
         Command::RemoveDrawings
         | Command::RemoveIndicators
         | Command::PaneRemove(_)

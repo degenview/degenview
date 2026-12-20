@@ -139,7 +139,7 @@ impl Tabs {
                         ui,
                         "BTCUSDT",
                         &tab.candles,
-                        false,
+                        None,
                         None,
                         PriceScaleMode::Regular,
                         DataSource::Binance,

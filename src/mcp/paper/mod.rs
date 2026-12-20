@@ -81,6 +81,7 @@ fn currency(currency: PaperCurrency) -> &'static str {
         PaperCurrency::Eur => "eur",
         PaperCurrency::Gbp => "gbp",
         PaperCurrency::Jpy => "jpy",
+        PaperCurrency::Vnd => "vnd",
         PaperCurrency::Usdt => "usdt",
         PaperCurrency::Usdc => "usdc",
     }
@@ -146,7 +147,7 @@ pub struct PaperAccountInfo {
     /// Pass it to the other paper tools.
     pub account_id: String,
     pub name: String,
-    /// `usd`, `eur`, `gbp`, `jpy`, `usdt` or `usdc`. Every amount below is in it.
+    /// `usd`, `eur`, `gbp`, `jpy`, `vnd`, `usdt` or `usdc`. Every amount below is in it.
     pub currency: String,
     pub initial_balance: f64,
     /// Cash, before open positions.

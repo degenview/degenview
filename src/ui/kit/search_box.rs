@@ -47,11 +47,14 @@ pub fn search_box(
             placeholder,
             id,
             focus,
+            keeps_tab: false,
         },
     )
 }
 
 /// [`search_box`] at [`LARGE_HEIGHT`], heading a large sheet.
+/// It keeps Tab while it has the keyboard, for the sheet to act on instead of egui moving the
+/// focus.
 pub fn large_search_box(
     ui: &mut Ui,
     icon: Icon,
@@ -71,6 +74,7 @@ pub fn large_search_box(
             placeholder,
             id,
             focus,
+            keeps_tab: true,
         },
     )
 }
@@ -95,6 +99,7 @@ pub fn compact_search_box(
             placeholder,
             id,
             focus,
+            keeps_tab: false,
         },
     )
 }
@@ -150,6 +155,8 @@ struct Content<'a> {
     placeholder: &'a str,
     id: Id,
     focus: bool,
+    /// Tab is not egui's to move the focus with.
+    keeps_tab: bool,
 }
 
 fn show(ui: &mut Ui, box_size: Size, content: Content) -> SearchBoxEvent {
@@ -160,6 +167,7 @@ fn show(ui: &mut Ui, box_size: Size, content: Content) -> SearchBoxEvent {
         placeholder,
         id,
         focus,
+        keeps_tab,
     } = content;
     let focused = ui.memory(|memory| memory.has_focus(id));
     let mut event = SearchBoxEvent::default();
@@ -198,8 +206,9 @@ fn show(ui: &mut Ui, box_size: Size, content: Content) -> SearchBoxEvent {
         },
     );
     let trailing = if query.is_empty() { 0.0 } else { 24.0 } + if searching { 24.0 } else { 0.0 };
-    let edit = egui::TextEdit::singleline(query)
+    let edit = crate::ui::kit::TextEdit::singleline(query)
         .id(id)
+        .lock_focus(keeps_tab)
         .frame(egui::Frame::NONE)
         .font(FontId::proportional(box_size.text()))
         .text_color(theme::text_primary())

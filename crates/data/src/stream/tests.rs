@@ -109,3 +109,50 @@ fn a_proposal_is_made_from_the_shape_most_rows_have() {
     assert_eq!(common_shape(b"{\"hello\":1}\n[1,2]\n"), b"[1,2]\n");
     assert_eq!(common_shape(b""), b"");
 }
+
+#[test]
+fn a_heartbeat_is_a_message_without_the_secret_every_so_many_seconds() {
+    let with = |message: &str, every_secs: u64| {
+        let mut held = settings("wss://api.test/ws");
+        held.heartbeat = Some(Heartbeat {
+            message: message.to_owned(),
+            every_secs,
+        });
+        held.validate()
+    };
+    assert_eq!(with(r#"{"type":"KEEPALIVE"}"#, 30), Ok(()));
+    assert_eq!(with("ping", 1), Ok(()));
+    assert_eq!(with("ping", 3600), Ok(()));
+    for refused in [
+        with("", 30),
+        with("  ", 30),
+        with("ping", 0),
+        with("ping", 3601),
+    ] {
+        assert_eq!(refused, Err(RestError::Heartbeat));
+    }
+    // The key is never sent in it: not as the placeholder, and not written out.
+    assert_eq!(
+        with(r#"{"token":"{secret}"}"#, 30),
+        Err(RestError::Heartbeat)
+    );
+    assert_eq!(
+        with(r#"{"api_key":"abc123"}"#, 30),
+        Err(RestError::SecretInMessage("api_key".to_owned()))
+    );
+}
+
+#[test]
+fn a_setup_without_a_heartbeat_reads_as_before() {
+    let held: StreamSettings = serde_json::from_str(r#"{"url":"wss://api.test/ws"}"#).unwrap();
+    assert_eq!(held.heartbeat, None);
+    let held = StreamSettings {
+        heartbeat: Some(Heartbeat {
+            message: "ping".to_owned(),
+            every_secs: 20,
+        }),
+        ..settings("wss://api.test/ws")
+    };
+    let text = serde_json::to_string(&held).unwrap();
+    assert_eq!(serde_json::from_str::<StreamSettings>(&text).unwrap(), held);
+}

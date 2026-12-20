@@ -6,14 +6,14 @@
 
 use crate::model::chart::canvas::Window;
 use crate::model::chart::viewport::MIN_VISIBLE;
-use crate::pine::compiler::program::VisualOutput;
-pub use crate::pine::outputs::series_index;
-use crate::pine::outputs::{
+use degenview_market_core::Kline;
+use degenview_pine::compiler::program::VisualOutput;
+pub use degenview_pine::outputs::series_index;
+use degenview_pine::outputs::{
     DISPLAY_PANE, FillAnchors, FontFamily, Horizontal, LabelStyle, LineExtend, LineOutput,
     LineStyle, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size, TableCell,
     TableOutput, TablePosition, TextAlign, Vertical, YLocation, index_is_known,
 };
-use degenview_market_core::Kline;
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Vec2};
 use std::cmp::Ordering;
 
@@ -1590,13 +1590,13 @@ fn series_values_in_pane(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::outputs::ArrowOutput;
-    use crate::pine::outputs::rebase::BarMap;
-    use crate::pine::outputs::{
+    use degenview_market_core::Kline;
+    use degenview_pine::outputs::ArrowOutput;
+    use degenview_pine::outputs::rebase::BarMap;
+    use degenview_pine::outputs::{
         BoxOutput, CandleBar, CandleOutput, FillAnchors, FillOutput, HorizontalLine, LabelOutput,
         MISSING_INDEX, MarkerKind, MarkerOutput, PlotOutput, PolylineOutput, PolylinePoint,
     };
-    use degenview_market_core::Kline;
 
     fn plot(values: Vec<Option<f64>>, style: PlotStyle) -> PlotOutput {
         PlotOutput {

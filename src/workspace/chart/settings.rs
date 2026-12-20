@@ -27,6 +27,10 @@ impl ChartWorkspace {
             ctx,
             &InstrumentId::new(chart.source, &chart.symbol),
         );
+        let calendar_failed = self
+            .calendar
+            .as_ref()
+            .is_some_and(|calendar| calendar.known().error.is_some());
         let before = chart.indicators;
         let outcome = settings::show(
             ctx,
@@ -41,6 +45,7 @@ impl ChartWorkspace {
                 scale_inverted: chart.scale_inverted,
                 store: &self.store,
                 events_errors: &events_errors,
+                calendar_failed,
             },
         );
         // The sheet switches built-in indicators on in place.
@@ -144,7 +149,9 @@ impl ChartWorkspace {
                 chart.chart.apply_template(appearance, *step);
             }
         }
-        plan.message(appearance.style.chart_type.label())
+        plan.message(crate::model::labels::chart_type(
+            appearance.style.chart_type,
+        ))
     }
 }
 

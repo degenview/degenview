@@ -4,6 +4,7 @@
 //! the token itself is shown once when the credential is created. Tokens are accepted from the
 //! `Authorization` header only — never a URL — and are never logged.
 
+use crate::i18n::tr;
 use crate::mcp::state::McpShared;
 use crate::mcp::transport::PeerAddr;
 use crate::mcp::transport::limits::retry_after_secs;
@@ -21,7 +22,8 @@ const TOKEN_BYTES: usize = 32;
 
 pub fn generate_token() -> Result<String, String> {
     let mut bytes = [0u8; TOKEN_BYTES];
-    getrandom::fill(&mut bytes).map_err(|error| format!("no secure random source: {error}"))?;
+    getrandom::fill(&mut bytes)
+        .map_err(|error| tr!("no secure random source: {error}", error = error))?;
     Ok(format!("{TOKEN_PREFIX}{}", hex(&bytes)))
 }
 

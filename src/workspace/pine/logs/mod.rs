@@ -8,10 +8,10 @@
 use crate::i18n::tr;
 use crate::model::pine::instance::PineInstance;
 use crate::model::pine::logs_view::{LogsPrefs, SourceTarget};
-use crate::pine::logs::{LogEvent, LogHistory};
 use crate::ui::Scrolled;
 use crate::ui::pine::logs_view::{self as logs_view, Feed, LogsAction, ScriptEntry};
 use crate::workspace::*;
+use degenview_pine::logs::{LogEvent, LogHistory};
 
 const PREFS_KEY: &str = "pineLogs.prefs";
 

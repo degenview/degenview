@@ -182,11 +182,11 @@ pub fn ai_plain_http_refused() -> &'static str {
 pub fn ai_history_hint() -> &'static str {
     if cfg!(target_os = "macos") {
         tr!(
-            "Each script's conversation with the assistant is kept on this Mac so it is there after a restart. It is never synced."
+            "Each script's conversation with Doji is kept on this Mac so it is there after a restart. It is never synced."
         )
     } else {
         tr!(
-            "Each script's conversation with the assistant is kept on this computer so it is there after a restart. It is never synced."
+            "Each script's conversation with Doji is kept on this computer so it is there after a restart. It is never synced."
         )
     }
 }

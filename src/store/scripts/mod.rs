@@ -16,8 +16,8 @@ use crate::model::pine::script::{
     ScriptVersion,
 };
 use crate::model::pine::script_name::{self, EmptyName, FILE_EXTENSION};
-use crate::pine::compiler;
-use crate::pine::syntax::token::Limits;
+use degenview_pine::compiler;
+use degenview_pine::syntax::token::Limits;
 use registry::LibraryRegistry;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::{HashMap, HashSet};
@@ -25,7 +25,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-pub const COMPILER_VERSION: &str = "pine-local-11";
+pub const COMPILER_VERSION: &str = "pine-local-12";
 #[cfg(target_os = "macos")]
 pub const ID_ATTRIBUTE: &str = "es.nico.degenview.script-id";
 const MAX_REVISIONS: usize = 100;

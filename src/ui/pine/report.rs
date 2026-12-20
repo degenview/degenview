@@ -4,8 +4,8 @@
 //! `PineReportFormat`.
 
 use crate::i18n::tr;
-use crate::pine::strategy::StrategyReport;
 use crate::ui::theme;
+use degenview_pine::strategy::StrategyReport;
 use eframe::egui::{self, Align2, Color32, FontId, RichText, Stroke};
 
 /// Number formatting for the strategy report, ported from the Swift `PineReportFormat`.
@@ -325,7 +325,7 @@ fn trade_list(ui: &mut egui::Ui, report: &StrategyReport, neutral: Color32) {
 }
 
 /// What hovering a trade says: its entry and exit ids, its size, and the comments of its orders.
-pub(crate) fn trade_summary(trade: &crate::pine::strategy::Trade) -> String {
+pub(crate) fn trade_summary(trade: &degenview_pine::strategy::Trade) -> String {
     let mut text = tr!(
         "{entry} \u{2192} {exit} \u{b7} qty {quantity}",
         entry = trade.entry_id,
@@ -431,6 +431,18 @@ pub(crate) fn sampled_index(len: usize, limit: usize, index: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_strategy_run_on_a_constructed_chart_says_its_fills_are_constructed_prices() {
+        use crate::model::ChartKind;
+        assert!(
+            synthetic_fill_notice(ChartKind::Renko).is_some_and(
+                |notice| notice.contains("Renko") && notice.contains("constructed prices")
+            )
+        );
+        // On the market's own candles there is nothing to caveat.
+        assert!(synthetic_fill_notice(ChartKind::Standard).is_none());
+    }
 
     #[test]
     fn money_and_signed_money_group_and_keep_two_decimals() {

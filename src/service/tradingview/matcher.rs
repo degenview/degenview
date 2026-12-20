@@ -301,6 +301,23 @@ mod tests {
     }
 
     #[test]
+    fn a_tadawul_ticker_is_yahoos_with_the_saudi_suffix() {
+        let saudi = |source, _: &str| {
+            Ok(match source {
+                DataSource::Yahoo => vec![hit(source, "2222.SR")],
+                _ => vec![],
+            })
+        };
+        let Match::Exact(market) = resolve(&TvSymbol::read("TADAWUL:2222").unwrap(), &saudi) else {
+            panic!("not matched");
+        };
+        assert_eq!(
+            (market.source, market.symbol.as_str()),
+            (DataSource::Yahoo, "2222.SR")
+        );
+    }
+
+    #[test]
     fn the_symbols_own_exchange_wins() {
         let Match::Exact(market) = resolve_text("BINANCE:BTCUSDT") else {
             panic!();

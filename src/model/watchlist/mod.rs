@@ -522,7 +522,7 @@ impl WatchlistInstrument {
             (symbol.to_owned(), String::new(), Some(symbol.to_owned()))
         } else {
             match source {
-                DataSource::Alpaca | DataSource::Yahoo => {
+                source if source.lists_stocks() => {
                     let name = match symbol.split_once(" — ") {
                         Some((_, company)) => company.to_owned(),
                         None => symbol.to_owned(),
@@ -538,6 +538,12 @@ impl WatchlistInstrument {
                     Some(cap) => (cap.name.to_owned(), cap.symbol.to_owned(), None),
                     None => (symbol.to_owned(), symbol.to_uppercase(), None),
                 },
+                DataSource::Deriv => {
+                    let name = source
+                        .synthetic(full_symbol)
+                        .map_or_else(|| full_symbol.to_owned(), |index| index.name.to_owned());
+                    (name, full_symbol.to_owned(), None)
+                }
                 DataSource::CoinGecko => {
                     let name = full_symbol
                         .split('-')
@@ -580,7 +586,7 @@ impl WatchlistInstrument {
     /// A stock whose name is only its ticker: it was saved before anything said the company.
     pub fn is_named_by_ticker(&self) -> bool {
         self.card.is_none()
-            && self.instrument.source.trades_us_session()
+            && self.instrument.source.lists_stocks()
             && self
                 .name
                 .trim()
@@ -1649,6 +1655,21 @@ mod tests {
             ("Apple Inc.", "AAPL")
         );
         assert_eq!(stock.instrument.symbol, "aapl");
+
+        // A Vietcap share is named as a stock is: its company, not the whole search label in
+        // capitals.
+        let vietnamese =
+            WatchlistInstrument::from_market(DataSource::Vci, "FPT — Công ty Cổ phần FPT", "FPT");
+        assert_eq!(
+            (vietnamese.name.as_str(), vietnamese.label.as_str()),
+            ("Công ty Cổ phần FPT", "FPT")
+        );
+        let board =
+            WatchlistInstrument::from_market(DataSource::Vci, "VNINDEX — VN-Index", "VNINDEX");
+        assert_eq!(
+            (board.name.as_str(), board.label.as_str()),
+            ("VN-Index", "VNINDEX")
+        );
 
         // The listing's security kind is not part of the name, and a bare ticker of a
         // well-known company is named for it.

@@ -32,7 +32,7 @@ pub(super) fn entries(state: &ViewState) -> Vec<Entry> {
     );
     grouped(vec![
         vec![
-            toggle(tr!("Assistant"), panels.assistant_open, Cmd::ToggleAiPanel).into(),
+            toggle(tr!("Doji"), panels.assistant_open, Cmd::ToggleAiPanel).into(),
             toggle(
                 tr!("Profiler"),
                 panels.profiler != Status::Off,

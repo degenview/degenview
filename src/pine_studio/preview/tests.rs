@@ -1,10 +1,10 @@
 use super::*;
 use crate::model::ChartType;
-use crate::pine::syntax::token::DiagnosticSeverity;
-use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourcePosition, SourceRange};
 use crate::pine_studio::workspace::PreviewInput;
 use crate::store::Store;
 use crate::ui::render_tests::Screen;
+use degenview_pine::syntax::token::DiagnosticSeverity;
+use degenview_pine::syntax::token::{Diagnostic, DiagnosticCategory, SourcePosition, SourceRange};
 use eframe::egui;
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex};

@@ -7,6 +7,7 @@ use super::commands::Cmd;
 use super::library::prefs::{ChartPosition, LayoutPrefs};
 use super::{ai, debug, profiler};
 use crate::i18n::tr;
+use crate::model::pine::script::ScriptId;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::kit::bar::{self, Button, Item};
@@ -27,17 +28,21 @@ enum RailAction {
     ToggleDebugger,
     SetPosition(ChartPosition),
     ToggleChart,
+    CreateAlert,
 }
 
-impl From<RailAction> for Cmd {
-    fn from(action: RailAction) -> Self {
-        match action {
-            RailAction::ToggleAssistant => Cmd::ToggleAiPanel,
-            RailAction::ToggleProfiler => Cmd::ProfilerToggle,
-            RailAction::ToggleDebugger => Cmd::ToggleDebugPanel,
-            RailAction::SetPosition(position) => Cmd::SetChartPosition(position),
-            RailAction::ToggleChart => Cmd::ToggleChart,
-        }
+impl RailAction {
+    /// The command for a click. `None` for Create Alert with no script open, which the button
+    /// does not offer.
+    fn command(self, state: &RailState) -> Option<Cmd> {
+        Some(match self {
+            Self::ToggleAssistant => Cmd::ToggleAiPanel,
+            Self::ToggleProfiler => Cmd::ProfilerToggle,
+            Self::ToggleDebugger => Cmd::ToggleDebugPanel,
+            Self::SetPosition(position) => Cmd::SetChartPosition(position),
+            Self::ToggleChart => Cmd::ToggleChart,
+            Self::CreateAlert => Cmd::CreateAlert(state.alert_script.clone()?),
+        })
     }
 }
 
@@ -56,16 +61,23 @@ pub(super) struct RailState {
     pub(super) debugger_open: bool,
     pub(super) assistant_open: bool,
     pub(super) profiler: profiler::Status,
+    /// The open script, when it is one an alert can watch (not a library).
+    pub(super) alert_script: Option<ScriptId>,
 }
 
 impl RailState {
-    pub(super) fn new(prefs: &LayoutPrefs, profiler: profiler::Status) -> Self {
+    pub(super) fn new(
+        prefs: &LayoutPrefs,
+        profiler: profiler::Status,
+        alert_script: Option<ScriptId>,
+    ) -> Self {
         Self {
             chart_visible: prefs.chart_visible,
             chart_position: prefs.chart_position,
             debugger_open: prefs.debug_open,
             assistant_open: prefs.ai_open,
             profiler,
+            alert_script,
         }
     }
 }
@@ -80,6 +92,7 @@ impl RailState {
             debugger_open: false,
             assistant_open: false,
             profiler: profiler::Status::Off,
+            alert_script: None,
         }
     }
 }
@@ -130,6 +143,13 @@ fn items(state: &RailState) -> Vec<RailItem> {
                 .active(state.chart_visible)
                 .on_click(RailAction::ToggleChart),
         ),
+        Item::Separator,
+        Item::Button(
+            RailButton::new("create-alert", tr!("Create Alert"))
+                .icon(Icon::BellPlus)
+                .enabled(state.alert_script.is_some())
+                .on_click(RailAction::CreateAlert),
+        ),
     ]
 }
 
@@ -157,7 +177,11 @@ pub(super) fn show(
             )
         })
         .inner;
-    cmds.borrow_mut().extend(actions.into_iter().map(Cmd::from));
+    cmds.borrow_mut().extend(
+        actions
+            .into_iter()
+            .filter_map(|action| action.command(state)),
+    );
     editor(ui);
 }
 
@@ -206,6 +230,7 @@ mod tests {
         ctx: egui::Context,
         time: f64,
         body: Option<Rect>,
+        script: Option<ScriptId>,
     }
 
     impl Harness {
@@ -214,6 +239,7 @@ mod tests {
                 ctx: egui::Context::default(),
                 time: 0.0,
                 body: None,
+                script: None,
             }
         }
 
@@ -227,8 +253,12 @@ mod tests {
             };
             let cmds = RefCell::new(Vec::new());
             let body = &mut self.body;
+            let state = RailState {
+                alert_script: self.script.clone(),
+                ..RailState::idle()
+            };
             let mut frame = self.ctx.run_ui(raw, |ui| {
-                show(ui, &RailState::idle(), &cmds, |ui| {
+                show(ui, &state, &cmds, |ui| {
                     *body = Some(ui.available_rect_before_wrap())
                 });
             });
@@ -272,6 +302,23 @@ mod tests {
                 "button {n}"
             );
         }
+    }
+
+    #[test]
+    fn create_alert_sits_below_a_separator_and_asks_for_the_open_script() {
+        let mut harness = Harness::new();
+        harness.script = Some("a".to_owned());
+        let cmds = harness.click(centre_of(5));
+        assert!(
+            matches!(cmds.as_slice(), [Cmd::CreateAlert(id)] if id == "a"),
+            "{} commands",
+            cmds.len()
+        );
+    }
+
+    #[test]
+    fn create_alert_does_nothing_with_no_script_to_watch() {
+        assert!(Harness::new().click(centre_of(5)).is_empty());
     }
 
     #[test]

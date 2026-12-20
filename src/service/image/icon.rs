@@ -108,6 +108,14 @@ pub fn flag_url(mark: Mark) -> Option<String> {
     Some(format!("{FLAGS}/{}.svg", mark.flag()?))
 }
 
+/// The flag of the country with the two-letter `code`, in lower case.
+pub fn country_flag_url(code: &str) -> String {
+    format!(
+        "{FLAGS}/{}.svg",
+        degenview_market_core::market::emblem::country_flag(code)
+    )
+}
+
 /// The cached icon URL for a market, or `None` if unresolved (callers draw a monogram).
 pub fn get_url(source: DataSource, ticker: &str) -> Option<String> {
     // Also what an earlier version stored for such a market: another market's artwork.
@@ -218,6 +226,8 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Bitpanda
+        | DataSource::Robinhood
         | DataSource::Hyperliquid
         | DataSource::Biquote => source.base_asset(symbol).to_lowercase(),
         _ => symbol.to_lowercase(),
@@ -261,6 +271,15 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
             ),
             _ => (None, false),
         };
+    }
+    // A Vietnamese or a Russian share has no artwork service: a coin sharing its ticker would lend
+    // it the coin's picture, and a US logo service would fetch the wrong company. A synthetic
+    // index has nothing behind it: its emblem is put together.
+    if matches!(
+        source,
+        DataSource::Vci | DataSource::Moex | DataSource::Deriv
+    ) {
+        return (None, false);
     }
     if has_no_artwork(source, ticker) {
         return (None, false);

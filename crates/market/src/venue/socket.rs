@@ -48,4 +48,12 @@ pub enum Keepalive {
         ping: &'static str,
         pong: &'static str,
     },
+    /// [`Self::Text`]'s message sent every `every`, however busy the socket, for a server that
+    /// closes a connection its client has said nothing on (Deriv, after two minutes). A quiet
+    /// socket is probed with a ping frame, as [`Self::Frame`].
+    Beat {
+        ping: &'static str,
+        pong: &'static str,
+        every: Duration,
+    },
 }

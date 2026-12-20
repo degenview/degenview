@@ -4,7 +4,7 @@
 //! horizontal line at its level, in the chart's own price units. Pure: it reads the alerts and
 //! the FX rates the app holds and says nothing about drawing.
 
-use crate::model::alert::{AlertCondition, AlertId, AlertState, FxRates, PriceAlert};
+use crate::model::alert::{AlertCondition, AlertId, AlertState, FxRates, PriceAlert, Way};
 use crate::model::chart::context::{AlertSide, alert_side};
 use crate::model::paper::ticket::rounded_to_increment;
 use degenview_market_core::InstrumentId;
@@ -16,8 +16,8 @@ pub struct AlertLine {
     /// The level in the chart's prices: the market's quote.
     pub price: f64,
     pub paused: bool,
-    /// Whether the alert fires when the price rises to the level.
-    pub above: bool,
+    /// The way through the level the alert fires; both ways shows a two-way arrow.
+    pub way: Way,
     /// Whether the level follows from a percentage (rises or falls by) rather than being a
     /// price that is crossed: the pill shows a slanted arrow for it.
     pub percent: bool,
@@ -26,13 +26,17 @@ pub struct AlertLine {
     pub editable: bool,
 }
 
-/// Whether an alert dragged to `price` fires on a rise: the side the price lies on from `last`
-/// (as for "Add alert at this price"), or the side it had when the market is unknown or level.
-pub fn above_after_drag(was_above: bool, price: f64, last: Option<f64>) -> bool {
+/// The way an alert dragged to `price` fires: an alert that watches both ways keeps doing so, any
+/// other watches the side the price lies on from `last` (as for "Add alert at this price"), or the
+/// way it had when the market is unknown or level.
+pub fn way_after_drag(was: Way, price: f64, last: Option<f64>) -> Way {
+    if was == Way::Both {
+        return Way::Both;
+    }
     match alert_side(price, last) {
-        Some(AlertSide::Above) => true,
-        Some(AlertSide::Below) => false,
-        None => was_above,
+        Some(AlertSide::Above) => Way::Up,
+        Some(AlertSide::Below) => Way::Down,
+        None => was,
     }
 }
 
@@ -59,14 +63,16 @@ pub fn lines_for(alerts: &[PriceAlert], market: &InstrumentId, rates: &FxRates) 
                 id: alert.id,
                 price: level / rate,
                 paused: alert.state == AlertState::Paused,
-                above: alert.condition.crosses_above(),
+                way: alert.condition.way()?,
                 percent: matches!(
                     alert.condition,
                     AlertCondition::RisesBy { .. } | AlertCondition::FallsBy { .. }
                 ),
                 editable: matches!(
                     alert.condition,
-                    AlertCondition::CrossesAbove { .. } | AlertCondition::CrossesBelow { .. }
+                    AlertCondition::CrossesAbove { .. }
+                        | AlertCondition::CrossesBelow { .. }
+                        | AlertCondition::Crosses { .. }
                 ),
             })
         })
@@ -103,8 +109,11 @@ mod tests {
             alert(3, "BTCUSDT", AlertCondition::CrossesAbove { target: 110.0 }),
         ];
         let lines = lines_for(&alerts, &market("BTCUSDT"), &HashMap::new());
-        let flags: Vec<(bool, bool)> = lines.iter().map(|l| (l.percent, l.above)).collect();
-        assert_eq!(flags, [(true, true), (true, false), (false, true)]);
+        let flags: Vec<(bool, Way)> = lines.iter().map(|l| (l.percent, l.way)).collect();
+        assert_eq!(
+            flags,
+            [(true, Way::Up), (true, Way::Down), (false, Way::Up)]
+        );
     }
 
     #[test]
@@ -127,7 +136,7 @@ mod tests {
                     id: 1,
                     price: 110.0,
                     paused: false,
-                    above: true,
+                    way: Way::Up,
                     percent: false,
                     editable: true
                 },
@@ -135,7 +144,7 @@ mod tests {
                     id: 2,
                     price: 90.0,
                     paused: true,
-                    above: false,
+                    way: Way::Down,
                     percent: false,
                     editable: true
                 },
@@ -182,6 +191,18 @@ mod tests {
     }
 
     #[test]
+    fn a_crossing_alert_is_drawn_and_dragged_as_one() {
+        let alerts = [
+            alert(1, "BTCUSDT", AlertCondition::Crosses { target: 105.0 }),
+            alert(2, "BTCUSDT", AlertCondition::CrossesBelow { target: 90.0 }),
+        ];
+        let lines = lines_for(&alerts, &market("BTCUSDT"), &HashMap::new());
+        assert_eq!(lines[0].way, Way::Both);
+        assert!(lines[0].editable);
+        assert_eq!(lines[1].way, Way::Down);
+    }
+
+    #[test]
     fn only_a_plain_crossing_can_be_dragged() {
         let alerts = [
             alert(1, "BTCUSDT", AlertCondition::CrossesBelow { target: 90.0 }),
@@ -197,12 +218,15 @@ mod tests {
 
     #[test]
     fn a_dragged_alert_watches_the_side_its_level_is_on() {
-        assert!(above_after_drag(false, 110.0, Some(100.0)));
-        assert!(!above_after_drag(true, 90.0, Some(100.0)));
-        // Level with the market, or no market: it keeps the side it had.
-        assert!(above_after_drag(true, 100.0, Some(100.0)));
-        assert!(!above_after_drag(false, 110.0, None));
-        assert!(!above_after_drag(false, 110.0, Some(f64::NAN)));
+        assert_eq!(way_after_drag(Way::Down, 110.0, Some(100.0)), Way::Up);
+        assert_eq!(way_after_drag(Way::Up, 90.0, Some(100.0)), Way::Down);
+        // Level with the market, or no market: it keeps the way it had.
+        assert_eq!(way_after_drag(Way::Up, 100.0, Some(100.0)), Way::Up);
+        assert_eq!(way_after_drag(Way::Down, 110.0, None), Way::Down);
+        assert_eq!(way_after_drag(Way::Down, 110.0, Some(f64::NAN)), Way::Down);
+        // An alert that watches both ways does so wherever it is dropped.
+        assert_eq!(way_after_drag(Way::Both, 110.0, Some(100.0)), Way::Both);
+        assert_eq!(way_after_drag(Way::Both, 90.0, Some(100.0)), Way::Both);
     }
 
     #[test]
