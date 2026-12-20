@@ -1,6 +1,6 @@
 [
   {
-    "kind": "fixed",
+    "kind": "fixed-rc",
     "rank": 3,
     "text": {
       "en": "Taker flow adds up the right coin where exchanges name it differently: Nano, Luna Classic and the new Terra (Luna) no longer miss markets or take in each other's trades.",
@@ -14,7 +14,7 @@
     }
   },
   {
-    "kind": "fixed",
+    "kind": "fixed-rc",
     "rank": 3,
     "text": {
       "en": "Taker flow includes the markets of cheap coins such as PEPE, SHIB and Luna Classic that an exchange counts in thousands (1000PEPE).",
@@ -25,6 +25,20 @@
       "zh": "主动成交流现在包含交易所按千枚计价（如 1000PEPE）的低价币种市场，例如 PEPE、SHIB 和 Luna Classic。",
       "zh-Hant": "主動成交流現在包含交易所按千枚計價（如 1000PEPE）的低價幣種市場，例如 PEPE、SHIB 和 Luna Classic。",
       "hi": "टेकर फ़्लो में अब PEPE, SHIB और Luna Classic जैसे सस्ते कॉइनों के वे बाज़ार भी शामिल हैं जिन्हें एक्सचेंज हज़ारों में गिनता है (1000PEPE)।"
+    }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "Taker flow no longer mixes a stock with a coin of the same ticker, such as Caterpillar and Simon's Cat (CAT), or one coin with another of the same name (EDGE).",
+      "de": "Der Taker-Flow vermischt nicht mehr eine Aktie mit einem Coin mit demselben Kürzel, etwa Caterpillar und Simon's Cat (CAT), und nicht zwei gleichnamige Coins (EDGE).",
+      "es": "El flujo de taker ya no mezcla una acción con una moneda del mismo símbolo, como Caterpillar y Simon's Cat (CAT), ni dos monedas con el mismo nombre (EDGE).",
+      "pl": "Przepływ wykonawców nie miesza już akcji z monetą o tym samym symbolu, jak Caterpillar i Simon's Cat (CAT), ani dwóch monet o tej samej nazwie (EDGE).",
+      "ru": "Поток тейкеров больше не смешивает акцию с монетой с тем же тикером, например Caterpillar и Simon's Cat (CAT), и две монеты с одним названием (EDGE).",
+      "zh": "主动成交流不再把代码相同的股票和币种混在一起（例如 CAT：Caterpillar 与 Simon's Cat），也不再混淆两个同名币种（EDGE）。",
+      "zh-Hant": "主動成交流不再把代碼相同的股票和幣種混在一起（例如 CAT：Caterpillar 與 Simon's Cat），也不再混淆兩個同名幣種（EDGE）。",
+      "hi": "टेकर फ़्लो अब एक ही टिकर वाले शेयर और कॉइन को नहीं मिलाता, जैसे Caterpillar और Simon's Cat (CAT), और न ही एक ही नाम वाले दो कॉइनों को (EDGE)।"
     }
   }
 ]

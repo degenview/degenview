@@ -237,7 +237,7 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State, output: 
                     // Open while a request runs, too: the next message can be typed, and the
                     // box keeps the keyboard from one message to the next.
                     let response = ui.add(
-                        egui::TextEdit::multiline(host.draft())
+                        crate::ui::kit::TextEdit::multiline(host.draft())
                             .id(id)
                             .frame(egui::Frame::NONE)
                             .font(FontId::proportional(kit::size::BODY))
