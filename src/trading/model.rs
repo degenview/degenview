@@ -117,6 +117,8 @@ impl TimeInForce {
 pub struct TicketCaps {
     pub order_classes: Vec<OrderClass>,
     pub time_in_force: Vec<TimeInForce>,
+    /// How long a stop-limit order may last: venues state it apart from a limit order's.
+    pub stop_limit_time_in_force: Vec<TimeInForce>,
     /// An order that must rest and never take liquidity.
     pub post_only: bool,
     /// An order that may only shrink a position.
@@ -134,6 +136,14 @@ pub struct TicketCaps {
 impl TicketCaps {
     pub fn allows(&self, class: OrderClass) -> bool {
         self.order_classes.contains(&class)
+    }
+
+    /// How long an order of `class` may be asked to last.
+    pub fn time_in_force_for(&self, class: OrderClass) -> &[TimeInForce] {
+        match class {
+            OrderClass::StopLimit => &self.stop_limit_time_in_force,
+            _ => &self.time_in_force,
+        }
     }
 }
 

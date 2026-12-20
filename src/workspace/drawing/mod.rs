@@ -484,6 +484,9 @@ impl ChartWorkspace {
 }
 
 #[cfg(test)]
+mod move_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::workspace::PersistedWorkspace;

@@ -74,9 +74,11 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         | DataSource::Bitget
         | DataSource::Mexc
         | DataSource::Bitstamp) => source.base_asset(symbol),
-        DataSource::Coinbase | DataSource::Okx | DataSource::KuCoin | DataSource::Bitvavo => {
-            symbol.split('-').next().unwrap_or(symbol).to_uppercase()
-        }
+        DataSource::Coinbase
+        | DataSource::Okx
+        | DataSource::KuCoin
+        | DataSource::Bitvavo
+        | DataSource::Robinhood => symbol.split('-').next().unwrap_or(symbol).to_uppercase(),
         DataSource::Kraken => symbol.split('/').next().unwrap_or(symbol).to_uppercase(),
         DataSource::Gate | DataSource::Oanda => {
             symbol.split('_').next().unwrap_or(symbol).to_uppercase()
