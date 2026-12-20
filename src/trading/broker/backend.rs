@@ -350,6 +350,21 @@ fn unavailable(reason: broker::chart::Unavailable) -> Unavailable {
     }
 }
 
+/// The broker's times in force as the sheet names them. Good-til-date needs a date the sheet does
+/// not ask for, so it is not offered.
+fn times_in_force(kinds: &[TifKind]) -> Vec<TimeInForce> {
+    kinds
+        .iter()
+        .filter_map(|tif| match tif {
+            TifKind::Day => Some(TimeInForce::Day),
+            TifKind::GoodTilCancelled => Some(TimeInForce::GoodTilCancelled),
+            TifKind::ImmediateOrCancel => Some(TimeInForce::ImmediateOrCancel),
+            TifKind::FillOrKill => Some(TimeInForce::FillOrKill),
+            TifKind::GoodTilDate => None,
+        })
+        .collect()
+}
+
 fn caps_of(caps: &Capabilities) -> TicketCaps {
     TicketCaps {
         order_classes: caps
@@ -362,17 +377,8 @@ fn caps_of(caps: &Capabilities) -> TicketCaps {
                 OrderType::Other => None,
             })
             .collect(),
-        time_in_force: caps
-            .tif
-            .iter()
-            .filter_map(|tif| match tif {
-                TifKind::Day => Some(TimeInForce::Day),
-                TifKind::GoodTilCancelled => Some(TimeInForce::GoodTilCancelled),
-                TifKind::ImmediateOrCancel => Some(TimeInForce::ImmediateOrCancel),
-                TifKind::FillOrKill => Some(TimeInForce::FillOrKill),
-                TifKind::GoodTilDate => None,
-            })
-            .collect(),
+        time_in_force: times_in_force(&caps.tif),
+        stop_limit_time_in_force: times_in_force(&caps.stop_limit_tif),
         post_only: caps.post_only,
         reduce_only: false,
         brackets: caps.brackets,
@@ -1213,6 +1219,7 @@ mod tests {
                 TifKind::GoodTilCancelled,
                 TifKind::ImmediateOrCancel,
             ],
+            stop_limit_tif: vec![TifKind::GoodTilCancelled, TifKind::GoodTilDate],
             ..Capabilities::blocked("")
         };
         assert_eq!(
@@ -1222,6 +1229,11 @@ mod tests {
                 TimeInForce::GoodTilCancelled,
                 TimeInForce::ImmediateOrCancel
             ]
+        );
+        // A stop-limit's list is its own, not the limit order's.
+        assert_eq!(
+            caps_of(&caps).stop_limit_time_in_force,
+            vec![TimeInForce::GoodTilCancelled]
         );
     }
 }
