@@ -155,9 +155,12 @@ caching still works.
   page says it is not saved for later.
 - **`ai.prefs`** (provider, models, compatible server URL, and the Manual/Auto switch) is a local `setting`; it is in the
   never-sync test in `sync::record::policy` because it names the user's own account and server.
-- **Base URLs** must be `https://`, or `http://` to `localhost`, `127.0.0.1` or `::1`
-  (`validate_base_url`). A user name in the URL is rejected so `http://localhost@evil.example`
-  cannot pass.
+- **Base URLs** must be `https://`, or `http://` to a host on this computer or its local network
+  (`validate_base_url`): the hosts `service::net::proxy::is_local` names, so loopback, private and
+  link-local addresses, `localhost` and `.local` names. Those never go through a proxy, so a key sent
+  unencrypted stays on the local network. A name without a dot (`gpu-box`) or any other name is
+  refused over plain HTTP, since with a proxy it could be sent there. A user name in the URL is
+  rejected so `http://localhost@evil.example` cannot pass.
 - **No redirects** are followed, so a redirect cannot carry the key to another host.
 - Blocking `ureq` on a worker thread, no async runtime (core guide). `cancel` is an `AtomicBool`
   checked between SSE lines; a connection that stalls mid-line ends at the read timeout, so the UI

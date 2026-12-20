@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "The AI assistant can use an OpenAI-compatible server on your local network over plain http://, at its IP address or .local name.",
+      "de": "Der KI-Assistent kann einen OpenAI-kompatiblen Server im lokalen Netzwerk über unverschlüsseltes http:// nutzen, unter seiner IP-Adresse oder seinem .local-Namen.",
+      "es": "El asistente de IA puede usar un servidor compatible con OpenAI de tu red local mediante http:// sin cifrar, con su dirección IP o su nombre .local.",
+      "hi": "AI सहायक आपके लोकल नेटवर्क पर चल रहे OpenAI-संगत सर्वर को सादे http:// से इस्तेमाल कर सकता है, उसके IP पते या .local नाम पर।",
+      "pl": "Asystent AI może korzystać z serwera zgodnego z OpenAI w sieci lokalnej przez zwykłe http://, pod jego adresem IP lub nazwą .local.",
+      "ru": "ИИ-ассистент может работать с OpenAI-совместимым сервером в локальной сети по обычному http:// — по его IP-адресу или имени .local.",
+      "zh": "AI 助手可以通过普通的 http:// 使用局域网中兼容 OpenAI 的服务器，填写其 IP 地址或 .local 名称即可。",
+      "zh-Hant": "AI 助手可以透過一般的 http:// 使用區域網路中相容 OpenAI 的伺服器，填寫其 IP 位址或 .local 名稱即可。"
+    }
+  }
+]
