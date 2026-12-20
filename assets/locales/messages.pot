@@ -14654,6 +14654,14 @@ msgid "Order partly filled"
 msgstr ""
 
 #: src/model/broker/ticket.rs
+msgid "Order not placed"
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr ""
+
+#: src/model/broker/ticket.rs
 msgid "Order placed"
 msgstr ""
 

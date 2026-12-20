@@ -139,6 +139,7 @@ pub fn notice_text(notice: &Notice, broker: &str, spec: Option<&ProductSpec>) ->
         NoticeKind::Cancelled => (tr!("Order cancelled"), false),
         NoticeKind::Rejected => (tr!("Order rejected"), true),
         NoticeKind::Expired => (tr!("Order expired"), false),
+        NoticeKind::NotPlaced => (tr!("Order not placed"), true),
     };
     let body = match (&order.reason, notice.kind) {
         (Some(reason), NoticeKind::Rejected | NoticeKind::Cancelled) => {
@@ -151,6 +152,10 @@ pub fn notice_text(notice: &Notice, broker: &str, spec: Option<&ProductSpec>) ->
                 filled = display(order.filled_size)
             )
         }
+        (_, NoticeKind::NotPlaced) => tr!(
+            "{what}. The broker has no record of it, so nothing was placed.",
+            what = what
+        ),
         _ => what,
     };
     NoticeText {
@@ -380,6 +385,21 @@ mod tests {
             None,
         );
         assert!(partial.body.contains("0.0004 filled"));
+        let lost = notice_text(
+            &Notice {
+                kind: NoticeKind::NotPlaced,
+                order: order(OrderStatus::Failed, None),
+            },
+            "Acme",
+            Some(&spec),
+        );
+        assert!(lost.error, "an order that is not there is bad news");
+        assert_eq!(lost.title, "Order not placed");
+        assert!(
+            lost.body.ends_with("so nothing was placed."),
+            "{}",
+            lost.body
+        );
         // The same event gives the same identifier (a replay replaces), a later partial a new one.
         let again = notice_text(
             &Notice {

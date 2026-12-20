@@ -12196,6 +12196,14 @@ msgid "Order partly filled"
 msgstr "Ордер частично исполнен"
 
 #: src/model/broker/ticket.rs
+msgid "Order not placed"
+msgstr "Ордер не размещён"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr "{what}. У брокера его нет, поэтому ничего не размещено."
+
+#: src/model/broker/ticket.rs
 msgid "Order placed"
 msgstr "Ордер размещён"
 

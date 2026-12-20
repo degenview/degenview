@@ -11381,6 +11381,14 @@ msgid "Order partly filled"
 msgstr "订单部分成交"
 
 #: src/model/broker/ticket.rs
+msgid "Order not placed"
+msgstr "订单未提交"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr "{what}。券商没有该订单的记录，因此没有提交任何订单。"
+
+#: src/model/broker/ticket.rs
 msgid "Order placed"
 msgstr "订单已提交"
 

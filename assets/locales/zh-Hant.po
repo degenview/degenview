@@ -12831,6 +12831,14 @@ msgid "Order partly filled"
 msgstr "委託單部分成交"
 
 #: src/model/broker/ticket.rs
+msgid "Order not placed"
+msgstr "委託單未送出"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr "{what}。券商沒有該委託單的紀錄，因此沒有送出任何委託單。"
+
+#: src/model/broker/ticket.rs
 msgid "Order placed"
 msgstr "委託單已送出"
 

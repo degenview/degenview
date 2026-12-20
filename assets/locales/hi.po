@@ -12205,6 +12205,14 @@ msgid "Order partly filled"
 msgstr "ऑर्डर आंशिक रूप से फ़िल हुआ"
 
 #: src/model/broker/ticket.rs
+msgid "Order not placed"
+msgstr "ऑर्डर नहीं लगा"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr "{what}. ब्रोकर के पास इसका कोई रिकॉर्ड नहीं है, इसलिए कुछ भी नहीं लगाया गया।"
+
+#: src/model/broker/ticket.rs
 msgid "Order placed"
 msgstr "ऑर्डर लग गया"
 

@@ -13594,6 +13594,14 @@ msgid "Order partly filled"
 msgstr "Zlecenie częściowo wykonane"
 
 #: src/model/broker/ticket.rs
+msgid "Order not placed"
+msgstr "Zlecenie niezłożone"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr "{what}. Broker nie ma po nim śladu, więc nic nie zostało złożone."
+
+#: src/model/broker/ticket.rs
 msgid "Order placed"
 msgstr "Zlecenie złożone"
 
