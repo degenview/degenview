@@ -101,8 +101,18 @@ pub fn status_column_width(ui: &egui::Ui, min: f32, rows: &[OrderRow]) -> f32 {
     grid::badges_width(ui, min, rows.iter().map(|row| row.status.label))
 }
 
+/// The last column: the pencil and the cross, or the Check button where a row has one.
+fn actions_column_width(ui: &egui::Ui, rows: &[OrderRow]) -> f32 {
+    let icons = 76.0;
+    if rows.iter().any(|row| row.unconfirmed) {
+        (kit::push_button_width(ui, None, tr!("Check")) + 2.0 * grid::CELL_PAD).max(icons)
+    } else {
+        icons
+    }
+}
+
 /// The columns of a table with a trigger column.
-fn with_trigger(side: f32, status: f32) -> [Col; 10] {
+fn with_trigger(side: f32, status: f32, actions: f32) -> [Col; 10] {
     [
         col("", 30.0, 0.0, false),
         col(tr!("Market"), 130.0, 1.2, false),
@@ -113,12 +123,12 @@ fn with_trigger(side: f32, status: f32) -> [Col; 10] {
         col(tr!("Filled / Size"), 130.0, 1.0, true),
         col(tr!("Status"), status, 0.0, false),
         col(tr!("Time"), 80.0, 0.0, true),
-        col("", 76.0, 0.0, true),
+        col("", actions, 0.0, true),
     ]
 }
 
 /// The columns of a table with no trigger column.
-fn without_trigger(side: f32, status: f32) -> [Col; 9] {
+fn without_trigger(side: f32, status: f32, actions: f32) -> [Col; 9] {
     [
         col("", 30.0, 0.0, false),
         col(tr!("Market"), 130.0, 1.2, false),
@@ -128,7 +138,7 @@ fn without_trigger(side: f32, status: f32) -> [Col; 9] {
         col(tr!("Filled / Size"), 130.0, 1.0, true),
         col(tr!("Status"), status, 0.0, false),
         col(tr!("Time"), 80.0, 0.0, true),
-        col("", 76.0, 0.0, true),
+        col("", actions, 0.0, true),
     ]
 }
 
@@ -159,8 +169,9 @@ pub fn orders(
     let trigger = rows.iter().any(|row| row.trigger.is_some());
     let side = side_column_width(ui);
     let status = status_column_width(ui, 120.0, rows);
-    let with_trigger = with_trigger(side, status);
-    let without_trigger = without_trigger(side, status);
+    let last = actions_column_width(ui, rows);
+    let with_trigger = with_trigger(side, status, last);
+    let without_trigger = without_trigger(side, status, last);
     let cols: &[Col] = if trigger {
         &with_trigger
     } else {
@@ -241,7 +252,7 @@ pub fn orders(
             }
             8 => grid::figure(ui, &clock_time_seconds(row.created_ms), weak),
             9 if row.unconfirmed => {
-                let clicked = kit::sheet_button(ui, tr!("Check"), false, true)
+                let clicked = kit::push_button(ui, None, tr!("Check"), true)
                     .on_hover_text(tr!(
                         "Look the order up at the venue; sends it again only if it is not there"
                     ))
