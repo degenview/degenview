@@ -11,7 +11,7 @@ out down a narrow rail instead (below). Button ids are scoped by the
 panel's `ui.id()`. Do not draw a tab's top controls with anything else.
 
 **Pine Studio bar.** Left: market button (name,
-then the last price and change as quiet text; opens the market picker, `preview::market_picker`) |
+then the last price and change as quiet text; opens the app's [symbol picker](symbol-picker.md)) |
 timeframe dropdown and favorite timeframes (the same
 [picker](#timeframe-picker) and buttons as the chart toolbar's; the warning line looks at the
 preview chart's source) | script button (a document glyph, the open script's name or
