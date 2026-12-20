@@ -364,3 +364,260 @@ if j == 6 and n == 3
          3:w1-cw@6 3:w4-cu@7"
     );
 }
+
+/// A close takes what is open as it is called: flat it is ignored, a later entry's contracts are
+/// not its to take, and two calls on one bar are two orders.
+#[test]
+fn a_close_takes_what_is_open_when_it_is_called() {
+    let cases = r#"if n == 0 and j == 0
+    strategy.entry("a", strategy.long, qty=4)
+if n == 0 and j == 2
+    strategy.entry("a", strategy.long, qty=4)
+    strategy.close("a")
+if n == 1 and j == 0
+    strategy.entry("a", strategy.long, qty=4)
+if n == 1 and j == 2
+    strategy.entry("a", strategy.long, qty=4)
+    strategy.close("a", qty_percent=50)
+if n == 2 and j == 0
+    strategy.entry("a", strategy.long, qty=4)
+if n == 2 and j == 2
+    strategy.entry("a", strategy.long, qty=4)
+    strategy.close_all()
+if n == 3 and j == 0
+    strategy.entry("a", strategy.long, qty=4)
+if n == 3 and j == 2
+    strategy.order("o", strategy.short, qty=2)
+    strategy.close_all()
+if n == 4 and j == 0
+    strategy.entry("a", strategy.long, qty=4)
+if n == 4 and j == 2
+    strategy.close("a", qty=3)
+    strategy.close_all()
+if n == 5 and j == 0
+    strategy.entry("a", strategy.long, qty=4)
+if n == 5 and j == 2
+    strategy.close("a", qty_percent=50)
+    strategy.close("a", qty_percent=50)
+if n == 6 and j == 0
+    strategy.entry("a", strategy.long, qty=8)
+if n == 6 and j == 2
+    strategy.close("a", qty_percent=50)
+    strategy.close("a", qty_percent=50)
+    strategy.close("a", qty_percent=50)
+if n == 7 and j == 0
+    strategy.entry("a", strategy.long, qty=4)
+if n == 7 and j == 2
+    strategy.close_all()
+    strategy.close_all()
+if n == 8 and j == 0
+    strategy.entry("a", strategy.short, qty=4)
+if n == 8 and j == 2
+    strategy.close("a")
+    strategy.entry("b", strategy.long, qty=4)
+if n == 9 and j == 0
+    strategy.entry("a", strategy.short, qty=4)
+if n == 9 and j == 2
+    strategy.close_all()
+    strategy.entry("b", strategy.long, qty=4)
+if n == 10 and j == 0
+    strategy.entry("a", strategy.long, qty=4)
+    strategy.exit("x", limit=H)
+if n == 10 and j == 2
+    strategy.entry("b", strategy.long, qty=4)
+    strategy.close("a")"#;
+    assert_eq!(
+        run(cases, 11),
+        "#0=4 #1=6 #2=4 #3=0 #4=0 #5=0 #6=0 #7=0 #8=4 #9=4 #10=4 || 0:a4-Close entry(s) order a@3 1:a2-Close entry(s) order a@3 3:a2-o@3 4:a3-Close entry(s) order a@3 5:a2-Close entry(s) order a@3 5:a2-Close entry(s) order a@3 6:a4-Close entry(s) order a@3 6:a4-Close entry(s) order a@3 8:a-4-Close entry(s) order a@3 10:a4-Close entry(s) order a@3"
+    );
+}
+
+/// An exit is ignored with nothing to cover, waits while it has covered nothing, and ends with the
+/// last trade it covered.
+#[test]
+fn an_exit_ends_with_the_trades_it_covered() {
+    let cases = r#"if n == 0 and j == 0
+    strategy.entry("K", strategy.long, qty=4)
+if n == 0 and j == 1
+    strategy.entry("L", strategy.long, qty=4)
+if n == 0 and j == 2
+    strategy.exit("x", "L", limit=H)
+if n == 0 and j == 3
+    strategy.close("L")
+if n == 0 and j == 4
+    strategy.entry("L", strategy.long, qty=4)
+if n == 0 and j == 6
+    strategy.exit("y", "L", limit=L)
+if n == 1 and j == 0
+    strategy.entry("L", strategy.long, qty=4)
+if n == 1 and j == 1
+    strategy.exit("x", "L", limit=H)
+if n == 1 and j == 2
+    strategy.close("L")
+    strategy.entry("L", strategy.long, qty=3)
+if n == 1 and j == 4
+    strategy.exit("y", "L", limit=L)
+if n == 2 and j == 0
+    strategy.entry("L", strategy.long, qty=4)
+if n == 2 and j == 1
+    strategy.exit("x", limit=H)
+if n == 2 and j == 2
+    strategy.close_all()
+if n == 2 and j == 3
+    strategy.entry("M", strategy.long, qty=3)
+if n == 2 and j == 5
+    strategy.exit("y", limit=L)
+if n == 3 and j == 0
+    strategy.entry("L", strategy.long, qty=4)
+if n == 3 and j == 1
+    strategy.exit("x", "L", limit=H)
+if n == 3 and j == 2
+    strategy.entry("L", strategy.long, qty=4, stop=H)
+    strategy.close("L")
+if n == 3 and j == 4
+    strategy.entry("L", strategy.long, qty=3)
+if n == 3 and j == 6
+    strategy.exit("y", "L", limit=L)
+if n == 4 and j == 0
+    strategy.entry("L", strategy.long, qty=4)
+if n == 4 and j == 1
+    strategy.exit("x", "L", limit=H)
+if n == 4 and j == 3
+    strategy.entry("L", strategy.long, qty=2)
+if n == 4 and j == 5
+    strategy.exit("y", "L", limit=L)
+if n == 5 and j == 0
+    strategy.entry("L", strategy.long, qty=4, stop=H)
+    strategy.exit("x", "L", limit=H)
+if n == 5 and j == 2
+    strategy.cancel("L")
+if n == 5 and j == 3
+    strategy.entry("M", strategy.long, qty=4)
+if n == 5 and j == 4
+    strategy.exit("y", limit=L)
+if n == 6 and j == 0
+    strategy.entry("L", strategy.long, qty=4, stop=H)
+    strategy.exit("x", "L", limit=H)
+if n == 6 and j == 2
+    strategy.cancel("L")
+if n == 6 and j == 3
+    strategy.entry("L", strategy.long, qty=4)
+if n == 6 and j == 4
+    strategy.exit("y", "L", limit=L)
+if n == 7 and j == 0
+    strategy.entry("L", strategy.long, qty=4, stop=H)
+if n == 7 and j == 1
+    strategy.exit("x", "L", limit=L)
+if n == 7 and j == 2
+    strategy.cancel("L")
+if n == 7 and j == 3
+    strategy.entry("M", strategy.long, qty=4)
+if n == 7 and j == 4
+    strategy.exit("x", "L", limit=H)
+if n == 7 and j == 5
+    strategy.entry("L", strategy.long, qty=2)
+if n == 8 and j == 0
+    strategy.entry("K", strategy.long, qty=4)
+    strategy.entry("L", strategy.long, qty=4, stop=H)
+    strategy.exit("x", limit=H)
+if n == 8 and j == 2
+    strategy.cancel("L")
+if n == 8 and j == 3
+    strategy.close_all()
+if n == 8 and j == 4
+    strategy.entry("L", strategy.long, qty=4)
+if n == 8 and j == 6
+    strategy.exit("y", limit=L)
+if n == 9 and j == 0
+    strategy.entry("S", strategy.short, qty=4)
+if n == 9 and j == 1
+    strategy.exit("x", limit=L)
+if n == 9 and j == 2
+    strategy.entry("L", strategy.long, qty=4)
+if n == 9 and j == 4
+    strategy.entry("S", strategy.short, qty=4)"#;
+    assert_eq!(
+        run(cases, 10),
+        "#0=4 #1=3 #2=0 #3=0 #4=6 #5=0 #6=4 #7=4 #8=0 #9=-4 || 0:K4-Close entry(s) order L@4 0:L4-y@7 1:L4-Close entry(s) order L@3 2:M3-y@6 3:L4-Close entry(s) order L@3 3:L3-y@7 5:M4-y@5 7:M2-x@6 8:L4-y@7 9:S-4-L@3 9:L4-S@5"
+    );
+}
+
+/// The call for one entry takes its share of an exit for every entry, and the other way round.
+#[test]
+fn a_later_exit_call_takes_over_the_entries_it_shares() {
+    let cases = r#"if n == 0 and j == 0
+    strategy.entry("a", strategy.long, qty=4)
+    strategy.entry("b", strategy.long, qty=4)
+if n == 0 and j == 2
+    strategy.exit("x", "a", limit=L)
+    strategy.exit("x", "b", limit=L)
+if n == 1 and j == 0
+    strategy.entry("a", strategy.long, qty=4)
+    strategy.entry("b", strategy.long, qty=4)
+if n == 1 and j == 2
+    strategy.exit("x", "a", limit=H)
+if n == 1 and j == 3
+    strategy.exit("x", "b", limit=H)
+if n == 1 and j == 4
+    strategy.exit("y", "a", limit=L)
+if n == 2 and j == 0
+    strategy.entry("a", strategy.long, qty=4)
+    strategy.entry("b", strategy.long, qty=4)
+if n == 2 and j == 2
+    strategy.exit("x", "a", limit=H)
+if n == 2 and j == 3
+    strategy.exit("x", "b", limit=H)
+if n == 2 and j == 4
+    strategy.exit("y", "b", limit=L)
+if n == 3 and j == 0
+    strategy.entry("a", strategy.long, qty=4)
+    strategy.entry("b", strategy.long, qty=4)
+if n == 3 and j == 2
+    strategy.exit("x", limit=H)
+if n == 3 and j == 3
+    strategy.exit("x", "b", limit=H)
+if n == 3 and j == 4
+    strategy.exit("y", "a", limit=L)
+if n == 4 and j == 0
+    strategy.entry("a", strategy.long, qty=4)
+    strategy.entry("b", strategy.long, qty=4)
+if n == 4 and j == 2
+    strategy.exit("x", "a", limit=H)
+if n == 4 and j == 3
+    strategy.exit("x", limit=H)
+if n == 4 and j == 4
+    strategy.exit("y", "a", limit=L)
+if n == 5 and j == 0
+    strategy.entry("a", strategy.long, qty=4)
+    strategy.entry("b", strategy.long, qty=4)
+if n == 5 and j == 2
+    strategy.exit("x", "a", limit=H)
+if n == 5 and j == 3
+    strategy.exit("x", "b", limit=H)
+if n == 5 and j == 4
+    strategy.cancel("x")
+if n == 5 and j == 5
+    strategy.exit("y", limit=L)
+if n == 6 and j == 0
+    strategy.entry("a", strategy.long, qty=4)
+    strategy.entry("b", strategy.long, qty=4)
+if n == 6 and j == 2
+    strategy.exit("x", "a", qty=1, limit=L)
+if n == 6 and j == 4
+    strategy.exit("x", "b", qty=1, limit=L)
+if n == 6 and j == 6
+    strategy.exit("x", "a", qty=1, limit=L)
+if n == 7 and j == 0
+    strategy.entry("L", strategy.long, qty=4)
+if n == 7 and j == 2
+    strategy.exit("x", "L", limit=H)
+if n == 7 and j == 3
+    strategy.exit("x", "L", limit=L)
+    strategy.close("L")
+if n == 7 and j == 5
+    strategy.entry("L", strategy.long, qty=3)"#;
+    assert_eq!(
+        run(cases, 8),
+        "#0=0 #1=8 #2=8 #3=8 #4=8 #5=0 #6=6 #7=3 || 0:a4-x@3 0:b4-x@3 5:a4-y@6 5:b4-y@6 6:a1-x@3 6:a1-x@5 7:L4-Close entry(s) order L@4"
+    );
+}

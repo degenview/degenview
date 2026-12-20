@@ -639,11 +639,21 @@ workers that fetch candles.
   trough; percentages against those.
 - Sizes and margin (`strategy/broker.rs`, measured on TradingView): quantities are cut to
   `SymbolInfo::min_contract` (`DataSource::min_contract`, None for coins); an entry's size is fixed in
-  `Broker::place`; an entry unaffordable at its signal close or fill is dropped; `margin_call` runs at
-  open, high, low and close. Fixtures: `tests/margin.rs`.
+  `Broker::place`, a price order's at where it can fill (`Broker::expected_price`). An entry is
+  checked against the account it was placed in (`Placement`), not against fills in between: two
+  orders can each be affordable and be margin called together. One affordable as placed and not at
+  its fill does nothing at all; one unaffordable from the start still closes the other side.
+  `margin_call` runs at the open, after every fill there (price orders the gap passed included), and
+  at high, low and close. Fixtures: `tests/margin.rs`.
 - `strategy.exit` fills each entry once (`OpenTrade::exits_filled`) and reserves its quantity on
   every entry it covers in placement order (`Broker::exit_quantity`); changing an order keeps its
-  turn, cancelling frees it. `qty_percent` is of the opened size.
+  turn, cancelling frees it. `qty_percent` is of the opened size. It is ignored with no open or
+  pending entry to cover, waits while it has covered nothing, and ends once the trades it covered are
+  closed (`Order::covered_side`, `Broker::cull_exits`). Exits are one per (id, `from_entry`): a call
+  for one entry takes that entry from an exit for every entry, and the reverse replaces all
+  (`Order::overridden`).
+- `strategy.close` and `close_all` take what is open as they are called: flat they are ignored, and
+  two `close` calls on one bar are two orders.
 - Contracts and quantity are kept apart: `open_trades` is what is held, `Broker::lots` what each
   entry can still be closed for under its id. `strategy.close`/`exit` take the oldest trades
   (FIFO) and spend the named entry; with `close_entries_rule="ANY"` they take that entry's own.
