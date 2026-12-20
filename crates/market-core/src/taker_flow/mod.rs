@@ -3,7 +3,7 @@
 //! Pure: the trade sockets that fill it are in `service::taker_flow`.
 
 use crate::DataSource;
-use crate::exchange::ExchangeMarket;
+use crate::exchange::{Exchange, ExchangeMarket};
 use std::collections::VecDeque;
 
 #[cfg(test)]
@@ -45,11 +45,15 @@ pub fn asset_of(source: DataSource, symbol: &str) -> Option<String> {
     ) {
         return None;
     }
-    // An asset Kraken lists under a name of its own is the coin the other venues know by another
-    // ticker: its `NANO` is `XNO`, its `LUNA` is `LUNC`.
-    let base = source
-        .multiple_of(symbol)
-        .unwrap_or_else(|| source.base_asset(symbol));
+    // The coin, however `source` lists it: Kraken's `NANO` is `XNO`, its `LUNA` is `LUNC`, a
+    // `1000PEPE` contract is `PEPE`. `ExchangeMarket::listed_asset` names it for each venue.
+    let base = source.multiple_of(symbol).unwrap_or_else(|| {
+        let base = source.base_asset(symbol);
+        match Exchange::of(source) {
+            Some(exchange) => exchange.coin_of(&base).to_owned(),
+            None => base,
+        }
+    });
     // Kraken's names for Bitcoin and Dogecoin.
     let asset = match base.as_str() {
         "XBT" => "BTC".to_owned(),

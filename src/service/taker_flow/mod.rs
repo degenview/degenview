@@ -100,7 +100,7 @@ impl TakerFlowFeed {
                 else {
                     return;
                 };
-                let (session, parse) = trades.open(venue.market, &asset);
+                let (session, parse) = trades.open(venue.market, venue.listed_asset(&asset));
                 let socket = Socket {
                     venue,
                     parse,
