@@ -4,12 +4,14 @@ use super::wire::{LIST_STATUSES, data_of, endpoint, listing};
 use super::{BASE_URL, Bitget};
 use crate::catalog::search::{self, ListedMarket};
 use crate::error::ProviderError;
-use crate::venue::search::{Found, SymbolSearch};
+use crate::venue::search::{Found, SymbolSearch, TraditionalListings};
 use degenview_market_core::exchange::Market;
-use degenview_market_core::market::grammar::perpetual::join_market;
+use degenview_market_core::market::grammar::perpetual::{join_market, split_market};
+use degenview_market_core::market::traditional::TraditionalAsset;
 use degenview_market_core::{DataSource, InstrumentId};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashMap;
 
 impl SymbolSearch for Bitget {
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
@@ -27,6 +29,30 @@ pub(super) struct Pair {
     id: String,
     base: String,
     quote: String,
+    /// Set for a perpetual of a stock, fund, commodity or currency, not of a coin.
+    #[serde(default)]
+    traditional: Option<TraditionalAsset>,
+}
+
+/// Gold held as a token: flagged a real-world asset (`isRwa`) like a share, but a coin.
+const GOLD_TOKENS: [&str; 2] = ["PAXG", "XAUT"];
+
+/// The real-world assets whose base is no US share's ticker, though a US company may carry it:
+/// commodities and currencies (`CL` is crude oil, not Colgate), and shares listed elsewhere. The
+/// list itself does not tell them apart; an `HKD` suffix marks a Hong Kong quote.
+const NOT_US_SHARES: [&str; 14] = [
+    "BYD", "BZ", "CL", "COPPER", "EURUSD", "GBPUSD", "NATGAS", "TCS", "USDBRL", "USDJPY", "XAG",
+    "XAU", "XPD", "XPT",
+];
+
+/// What the real-world asset `base` is. A share whose ticker a coin has is listed as `…STOCK`.
+fn traditional_asset(base: &str) -> TraditionalAsset {
+    let ticker = base.strip_suffix("STOCK").unwrap_or(base);
+    let us_share = !NOT_US_SHARES.contains(&ticker) && !ticker.ends_with("HKD");
+    TraditionalAsset {
+        us_ticker: us_share.then(|| ticker.to_owned()),
+        name: None,
+    }
 }
 
 impl ListedMarket for Pair {
@@ -50,6 +76,32 @@ impl Bitget {
             Market::Perpetual => format!("{BASE_URL}/{path}/market/contracts?{product}"),
         };
         parse_pairs(market, &self.get(market, &url, LIST_STATUSES)?)
+    }
+}
+
+impl TraditionalListings for Bitget {
+    fn traditional_listings(&self) -> Result<HashMap<String, TraditionalAsset>, ProviderError> {
+        let pairs = self
+            .catalog(Market::Perpetual)
+            .get(|| self.download_pairs(Market::Perpetual))?;
+        Ok(pairs
+            .iter()
+            .filter_map(|pair| Some((pair.id.clone(), pair.traditional.clone()?)))
+            .collect())
+    }
+
+    fn traditional_listing(&self, symbol: &str) -> Result<Option<TraditionalAsset>, ProviderError> {
+        if split_market(symbol).1 != Market::Perpetual {
+            return Ok(None);
+        }
+        let pairs = self.catalog(Market::Perpetual).get_listing(
+            |listed| listed.id == symbol,
+            || self.download_pairs(Market::Perpetual),
+        )?;
+        Ok(pairs
+            .iter()
+            .find(|listed| listed.id == symbol)
+            .and_then(|listed| listed.traditional.clone()))
     }
 }
 
@@ -94,8 +146,12 @@ fn parse_pairs(market: Market, body: &str) -> Result<Vec<Pair>, ProviderError> {
             if is_reality_token(base) || !is_nameable(&id, quote) {
                 return None;
             }
+            let base = base.to_uppercase();
+            let real_world = market == Market::Perpetual && field("isRwa") == Some("YES");
             Some(Pair {
-                base: base.to_uppercase(),
+                traditional: (real_world && !GOLD_TOKENS.contains(&base.as_str()))
+                    .then(|| traditional_asset(&base)),
+                base,
                 quote: quote.to_uppercase(),
                 id,
             })
@@ -148,5 +204,38 @@ mod tests {
                 .iter()
                 .all(|hit| hit.source == DataSource::Bitget)
         );
+    }
+
+    #[test]
+    fn a_real_world_perpetual_is_told_from_a_coins() {
+        let rig = Rig::new();
+        let row = |base: &str, rwa: &str| {
+            format!(
+                r#"{{"symbol":"{base}USDT","baseCoin":"{base}","quoteCoin":"USDT","symbolType":"perpetual","symbolStatus":"normal","isRwa":"{rwa}"}}"#
+            )
+        };
+        let rows = [
+            ("CSTOCK", "YES"),
+            ("CL", "YES"),
+            ("XIAOMIHKD", "YES"),
+            ("PAXG", "YES"),
+            ("BTC", "NO"),
+        ]
+        .map(|(base, rwa)| row(base, rwa))
+        .join(",");
+        rig.http.on(
+            "/mix/market/contracts?productType=USDT-FUTURES",
+            &format!(r#"{{"code":"00000","data":[{rows}]}}"#),
+        );
+        let venue = Bitget::new(&rig.context());
+        let us_ticker = |symbol| {
+            let listing = venue.traditional_listing(symbol).expect("listing");
+            listing.map(|asset| asset.us_ticker)
+        };
+        assert_eq!(us_ticker("CSTOCKUSDT.P"), Some(Some("C".to_owned())));
+        assert_eq!(us_ticker("CLUSDT.P"), Some(None));
+        assert_eq!(us_ticker("XIAOMIHKDUSDT.P"), Some(None));
+        assert_eq!(us_ticker("PAXGUSDT.P"), None);
+        assert_eq!(us_ticker("BTCUSDT.P"), None);
     }
 }

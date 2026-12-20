@@ -77,6 +77,22 @@ perpetuals, and some cheap coins are counted in thousands (`1000PEPE`, `SHIB1000
 from `OWN_LISTINGS` in `crates/market-core/src/exchange`; price × size stays right for a
 multiplied contract. Add a row when an exchange lists a coin under another name.
 
+Nor does one ticker always name one thing, so a feed is of a ticker **and a kind**
+(`taker_flow::FlowAsset`), and a venue whose market of that name is another kind is noted as not
+listing the asset (its row reads dashes):
+
+- **Traditional**: stocks, funds, commodities and currencies, listed as perpetuals only (`CAT` is
+  Caterpillar on Binance, Simon's Cat elsewhere). The exchanges' own lists say which
+  (`TakerFlowStream::lists_traditional`: Binance `TRADIFI_PERPETUAL`, Bybit `symbolType`), so a new
+  listing needs no change here. A perpetual's socket opens once its list has answered, and so
+  does the whole feed of a chart of a Binance or Bybit perpetual.
+- **Namesake**: two coins with one ticker, listed by hand in `NAMESAKES` (`EDGE` is Definitive on
+  Bitvavo, Coinbase, Gate and Kraken, edgeX on Binance and Bybit).
+- **Coin**: everything else.
+
+Only venues the panel follows were compared coin by coin. A chart-only exchange may still list
+another coin under a ticker the venues use.
+
 | Venue | Socket | Taker side |
 | --- | --- | --- |
 | Binance spot | `wss://stream.binance.com/ws/<symbol>@aggTrade` | `m` (buyer is the maker) true: the taker sold |

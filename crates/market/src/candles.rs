@@ -29,13 +29,14 @@ pub(crate) fn plan(
 
 /// What every provider's candles pass through: ascending by open time, one candle per open time
 /// (the later one wins), no non-finite prices, and a range that holds its own open and close.
-/// Zero and negative prices stay: a prediction market's price reaches 0.
+/// Zero and negative prices stay: a prediction market's price reaches 0. Every open time stays:
+/// one before 1970 is real (an index's daily history begins in 1927), and so is 0, where January
+/// 1970's month, quarter and year open. A row with no time is its parser's to drop.
 pub fn normalize(mut candles: Vec<Kline>) -> Vec<Kline> {
     candles.retain(|candle| {
-        candle.open_time > 0
-            && [candle.open, candle.high, candle.low, candle.close]
-                .iter()
-                .all(|price| price.is_finite())
+        [candle.open, candle.high, candle.low, candle.close]
+            .iter()
+            .all(|price| price.is_finite())
     });
     // A stable sort keeps the later duplicate last, and `dedup_by` keeps the earlier of a pair, so
     // walk back to keep the later one.
@@ -142,6 +143,20 @@ mod tests {
         // The range holds the open and close.
         let repaired = &out[2];
         assert!(repaired.high >= repaired.open && repaired.high >= repaired.close);
+    }
+
+    #[test]
+    fn normalizing_keeps_times_before_1970_and_the_epoch() {
+        // Monthly opens: January 1970's is time 0.
+        let opens = [
+            day(1927, 12, 1),
+            day(1969, 12, 1),
+            day(1970, 1, 1),
+            day(1970, 2, 1),
+        ];
+        let months = opens.iter().flat_map(|&at| daily(at, 1)).collect();
+        let kept: Vec<i64> = normalize(months).iter().map(|c| c.open_time).collect();
+        assert_eq!(kept, opens);
     }
 
     /// Lengths a user may pick, short to long, odd ones among them.
