@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use super::Log;
 use super::outputs::{Marked, mark_all, restore_all};
+use crate::builtins::random::Random;
 use crate::builtins::ta;
 use crate::outputs::{
     ArrowOutput, BoxOutput, CandleOutput, ColorOutput, FillOutput, HorizontalLine, LabelOutput,
@@ -27,6 +28,7 @@ pub struct StateMark {
     variables: FastMap<String, RuntimeValue>,
     local_history_bar: FastMap<String, i64>,
     expression_values: FastMap<String, RuntimeValue>,
+    random: Random,
     once_finished: Vec<usize>,
     detached_copies: Vec<usize>,
     plots: Marked<PlotOutput>,
@@ -68,6 +70,7 @@ impl RuntimeState {
             local_history_bar,
             expression_values,
             ta_states,
+            random,
             once_finished,
             plots,
             hlines,
@@ -111,6 +114,7 @@ impl RuntimeState {
             variables: variables.clone(),
             local_history_bar: local_history_bar.clone(),
             expression_values: expression_values.clone(),
+            random: random.clone(),
             once_finished: once_finished.clone(),
             plots: mark_all(plots),
             hlines: hlines.clone(),
@@ -161,6 +165,7 @@ impl RuntimeState {
             variables,
             local_history_bar,
             expression_values,
+            random,
             once_finished,
             plots,
             hlines,
@@ -195,6 +200,7 @@ impl RuntimeState {
         self.variables = variables;
         self.local_history_bar = local_history_bar;
         self.expression_values = expression_values;
+        self.random = random;
         self.once_finished = once_finished;
         restore_all(&mut self.plots, plots);
         self.hlines = hlines;

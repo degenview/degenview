@@ -41,7 +41,7 @@ impl Session {
             Route::Receiver => self.receiver_call(name, arguments, site, range, context),
             Route::Scalar => self.scalar_call(name, arguments, site, range, context),
             Route::Collection => self.collection_call(name, arguments, range, context),
-            Route::Math => self.math_call(name, arguments, context).map(Some),
+            Route::Math => self.math_call(name, arguments, site, context).map(Some),
             Route::Strings => self.strings_call(name, arguments, range, context).map(Some),
             Route::TaTable => self.ta_table_call(name, arguments, site, context).map(Some),
             Route::TaExtra => self.extra_ta_call(name, arguments, site, range, context),
@@ -71,10 +71,53 @@ impl Session {
         &mut self,
         name: &str,
         arguments: &[Argument],
+        site: usize,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
+        if name == "math.random" {
+            return self.random_call(arguments, site, context);
+        }
         let values = self.eval_all(arguments, context)?;
         Ok(math::call(name, &values, self.mintick))
+    }
+
+    /// `math.random(min, max, seed)`, by position or by name: `min` and `max` default to 0 and 1, a
+    /// missing or na `seed` draws from the state's shared generator.
+    fn random_call(
+        &mut self,
+        arguments: &[Argument],
+        site: usize,
+        context: &mut RuntimeContext,
+    ) -> Result<RuntimeValue, Diagnostic> {
+        const NAMES: [&str; 3] = ["min", "max", "seed"];
+        let mut values = [None, None, None];
+        let mut position = 0;
+        for argument in arguments {
+            let slot = match argument.name.as_deref() {
+                Some(name) => NAMES.iter().position(|known| *known == name),
+                None => {
+                    position += 1;
+                    Some(position - 1)
+                }
+            };
+            let value = self.eval(&argument.value, context)?;
+            if let Some(slot) = slot.filter(|slot| *slot < NAMES.len()) {
+                values[slot] = Some(value);
+            }
+        }
+        let bound = |value: Option<RuntimeValue>, default: f64| {
+            value.map_or(Some(default), |value| value.raw_number())
+        };
+        let (Some(min), Some(max)) = (bound(values[0].take(), 0.0), bound(values[1].take(), 1.0))
+        else {
+            return Ok(RuntimeValue::Na);
+        };
+        let seed = values[2]
+            .take()
+            .and_then(|seed| seed.raw_number())
+            .filter(|seed| seed.is_finite())
+            .map(|seed| seed as i64);
+        Ok(self.working.random.draw(min, max, seed, site))
     }
 
     pub(crate) fn strings_call(

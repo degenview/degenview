@@ -7545,3 +7545,46 @@ fn colors_comments_and_invisible_characters() {
     assert_eq!(codes, ["PINE1001"]);
     assert!(hidden.diagnostics[0].message.contains("U+200B"));
 }
+
+#[test]
+fn math_random_draws_floats_in_its_range() {
+    let body = "a = math.random()\nb = math.random(5, 7)\nc = math.random(min = -2, max = -1, seed = 3)\n\
+                d = math.random(seed = 3)\nplot(a, \"a\")\nplot(b, \"b\")\nplot(c, \"c\")\nplot(d, \"d\")";
+    for (title, min, max) in [
+        ("a", 0.0, 1.0),
+        ("b", 5.0, 7.0),
+        ("c", -2.0, -1.0),
+        ("d", 0.0, 1.0),
+    ] {
+        let values = plot_values(body, 50, title);
+        assert!(
+            values
+                .iter()
+                .all(|value| value.is_some_and(|value| min <= value && value < max)),
+            "{title}: {values:?}"
+        );
+        assert!(
+            values.windows(2).any(|pair| pair[0] != pair[1]),
+            "{title} varies"
+        );
+    }
+}
+
+#[test]
+fn math_random_with_a_seed_repeats_on_every_run() {
+    let body = "r = math.random(0, 10, 42)\nplot(r, \"r\")";
+    assert_eq!(plot_values(body, 30, "r"), plot_values(body, 30, "r"));
+}
+
+#[test]
+fn math_random_in_a_skipped_branch_draws_only_when_it_runs() {
+    // Every draw moves the generator, so a call its branch skips must not be run ahead of it: the
+    // every-second-bar draws are the first draws of the same seed made on every bar.
+    let body = "lazy = bar_index % 2 == 0 ? math.random(0, 1, 9) : na\n\
+                every = math.random(0, 1, 9)\nplot(lazy, \"lazy\")\nplot(every, \"every\")";
+    let lazy = plot_values(body, 40, "lazy");
+    let every = plot_values(body, 40, "every");
+    let drawn: Vec<Option<f64>> = lazy.iter().step_by(2).copied().collect();
+    assert_eq!(drawn, every[..drawn.len()].to_vec());
+    assert!(lazy.iter().skip(1).step_by(2).all(Option::is_none));
+}
