@@ -307,6 +307,11 @@ fn a_long_chat_stays_at_its_end_when_a_question_is_pinned_under_it() {
 fn a_message_is_sent_with_the_button_and_answered_in_the_chat() {
     let mut f = fixture();
     *f.host.draft() = "hello doji".into();
+    // With as many files as a message takes, the button is still there to be clicked.
+    for index in 0..degenview_doji::chat::MAX_FILES {
+        let name = format!("my_trades_of_the_year_{index}.csv");
+        f.host.attach_path(&temp_file(&name, b"a\n"));
+    }
     let mut screen = Screen::new(SCREEN);
     settle(&mut screen, &mut f);
     let mut clicker = Clicker::new(SCREEN);
@@ -342,6 +347,64 @@ fn a_message_is_sent_with_the_button_and_answered_in_the_chat() {
     );
     assert!(f.host.draft().is_empty());
     assert_eq!(f.store.lock().unwrap().doji_history().chats().len(), 1);
+}
+
+#[test]
+fn a_full_message_in_the_least_window_leaves_the_setup_button_to_click() {
+    let mut f = fixture();
+    f.host.set_placement(crate::model::doji::WindowPrefs {
+        open: true,
+        x: 0.0,
+        y: 0.0,
+        width: placement::MIN.x,
+        height: placement::MIN.y,
+        ..crate::model::doji::WindowPrefs::default()
+    });
+    *f.problem.lock().unwrap() = Some(Problem::Key(crate::service::llm::ProviderKind::OpenAi));
+    for index in 0..degenview_doji::chat::MAX_FILES {
+        let name = format!("my_trades_of_the_year_{index}.csv");
+        f.host.attach_path(&temp_file(&name, b"a\n"));
+    }
+    let mut asked = false;
+    let mut clicker = Clicker::new(SCREEN);
+    let mut body = |ui: &mut egui::Ui| {
+        asked |= show(ui.ctx(), &mut f.host, &mut f.state, area(), &[]).open_settings;
+    };
+    for _ in 0..4 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    clicker.click_text("Open Settings", &mut body);
+    assert!(asked);
+}
+
+#[test]
+fn a_click_on_a_waiting_question_does_not_reach_the_chat_behind_it() {
+    let mut f = fixture();
+    f.host.set_placement(crate::model::doji::WindowPrefs {
+        open: true,
+        x: 0.0,
+        y: 0.0,
+        width: placement::MIN.x,
+        height: placement::MIN.y,
+        ..crate::model::doji::WindowPrefs::default()
+    });
+    f.host.attach_path(&temp_file("levels.csv", b"a\n"));
+    let waiting = [pending(1, true)];
+    let mut clicker = Clicker::new(SCREEN);
+    {
+        let mut body = |ui: &mut egui::Ui| {
+            show(ui.ctx(), &mut f.host, &mut f.state, area(), &waiting);
+        };
+        for _ in 0..4 {
+            clicker.frame(Vec::new(), &mut body);
+        }
+        // The question's title, where a suggestion of the empty chat would lie under it.
+        clicker.click_text(
+            "Allow \u{201c}Doji\u{201d} to delete a price alert?",
+            &mut body,
+        );
+    }
+    assert!(f.host.draft().is_empty(), "{:?}", f.host.draft());
 }
 
 #[test]
@@ -723,12 +786,12 @@ fn chosen_files_show_as_pills_that_can_be_taken_back_and_a_refusal_says_why() {
     let mut f = fixture();
     let mut screen = Screen::new(SCREEN);
     settle(&mut screen, &mut f);
-    let bare = composer::height(&f.host);
+    let bare = composer::height(&f.host, &f.state);
     f.host.attach_path(&temp_file("levels.csv", b"a,b\n1,2\n"));
     f.host
         .attach_path(&temp_file("picture.png", &[0x89, b'P', 0, 1]));
     assert!(
-        composer::height(&f.host) > bare,
+        composer::height(&f.host, &f.state) > bare,
         "the box grows for the row"
     );
     let output = settle(&mut screen, &mut f);
@@ -742,7 +805,7 @@ fn chosen_files_show_as_pills_that_can_be_taken_back_and_a_refusal_says_why() {
     );
     f.host.remove_attachment(0);
     assert!(f.host.attachments().is_empty());
-    assert_eq!(composer::height(&f.host), bare);
+    assert_eq!(composer::height(&f.host, &f.state), bare);
 }
 
 #[test]
