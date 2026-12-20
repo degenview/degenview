@@ -481,6 +481,8 @@ market, not the look.
   the app's own defaults. A Mac that has the choice but not yet the template (iCloud) starts
   charts from the app's look until it arrives. Default Dark keeps its colours in a light app, so
   new charts there are dark until the user stars another look.
+  The Pine Studio preview chart follows the same choice (`PreviewState::follow_default_look`, colours
+  and canvas only: it keeps its own chart type) and restyles when the choice or the template changes.
 - **Names** are trimmed, 1–48 characters, no control characters, unique ignoring case (presets
   included); descriptions are up to 200 characters.
 - **Storage**: the `chart_template` document table (`id/position/payload`). The sheet reads it
