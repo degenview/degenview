@@ -32,7 +32,7 @@ use exchange::ExchangeVenue;
 use info::VenueInfo;
 use options::OptionChains;
 use quotes::{PoolChains, QuoteSource};
-use search::{NamedAssets, SymbolSearch, Trending};
+use search::{NamedAssets, SymbolSearch, TraditionalListings, Trending};
 use streams::{CandleStream, QuoteStream};
 
 pub trait Venue: Send + Sync {
@@ -60,6 +60,11 @@ pub trait Venue: Send + Sync {
 
     /// The names it publishes for the assets it lists.
     fn asset_names(&self) -> Option<&dyn NamedAssets> {
+        None
+    }
+
+    /// Which of its perpetuals are of stocks, funds, commodities or currencies, when it lists any.
+    fn traditional(&self) -> Option<&dyn TraditionalListings> {
         None
     }
 

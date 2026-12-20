@@ -41,7 +41,11 @@ struct Classified {
 /// drawn. egui 0.37 drops the focus before the field reads it and collapses the selection in the
 /// same pass; a menu row (Cut, Copy) or the menu strip, which hands the keyboard back, then found
 /// nothing selected.
-fn show_then_surrender(ui: &mut Ui, id: egui::Id, field: egui::TextEdit<'_>) -> TextEditOutput {
+fn show_then_surrender(
+    ui: &mut Ui,
+    id: egui::Id,
+    field: crate::ui::kit::TextEdit<'_>,
+) -> TextEditOutput {
     let ctx = ui.ctx().clone();
     let surrender_on = ctx.options(|options| options.input_options.surrender_focus_on);
     ctx.options_mut(|options| options.input_options.surrender_focus_on = SurrenderFocusOn::Never);
@@ -165,7 +169,7 @@ pub(super) fn text_view(
             // Decorations that sit behind the text are painted into a slot reserved first.
             let behind = ui.painter().add(Shape::Noop);
             let visible_width = viewport.width().max(ui.available_width());
-            let field = egui::TextEdit::multiline(&mut state.source)
+            let field = crate::ui::kit::TextEdit::multiline(&mut state.source)
                 .id(id)
                 .font(font.clone())
                 .frame(egui::Frame::NONE)
