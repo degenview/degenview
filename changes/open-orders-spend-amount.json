@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "A market buy placed as an amount to spend now shows that amount in the trading sheet's open orders, not a dash.",
+      "de": "Ein Market-Kauf mit einem auszugebenden Betrag zeigt diesen Betrag nun in den offenen Orders des Handelsbereichs statt eines Strichs.",
+      "es": "Una compra a mercado hecha como importe a gastar muestra ahora ese importe en las órdenes abiertas del panel de operaciones, en vez de un guion.",
+      "hi": "खर्च की रकम के रूप में लगाई गई मार्केट खरीद अब ट्रेडिंग शीट के खुले ऑर्डर में डैश की जगह वह रकम दिखाती है।",
+      "pl": "Zakup po cenie rynkowej złożony jako kwota do wydania pokazuje teraz tę kwotę w otwartych zleceniach arkusza handlowego zamiast kreski.",
+      "ru": "Рыночная покупка на заданную сумму теперь показывает эту сумму в открытых ордерах торговой панели, а не прочерк.",
+      "zh": "按支出金额下的市价买单，现在在交易面板的未成交订单中显示该金额，而不是短横线。",
+      "zh-Hant": "依支出金額下的市價買單，現在在交易面板的未成交訂單中顯示該金額，而不是短橫線。"
+    }
+  }
+]

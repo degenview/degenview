@@ -51,6 +51,8 @@ struct Route {
 pub struct FakeHttp {
     routes: Mutex<Vec<Route>>,
     sent: Mutex<Vec<Sent>>,
+    /// How many threads ran what [`Http::inherit`] gave them.
+    inherited: Arc<AtomicUsize>,
 }
 
 impl FakeHttp {
@@ -100,6 +102,10 @@ impl FakeHttp {
     pub fn urls(&self) -> Vec<String> {
         self.sent().into_iter().map(|sent| sent.url).collect()
     }
+
+    pub fn inherited(&self) -> usize {
+        self.inherited.load(Ordering::SeqCst)
+    }
 }
 
 impl FakeHttp {
@@ -144,6 +150,13 @@ impl Http for FakeHttp {
 
     fn post_json(&self, request: &Request<'_>, body: &str) -> Result<Answer, Error> {
         self.answer(request, Some(body))
+    }
+
+    fn inherit(&self) -> Box<dyn Fn() + Send + Sync> {
+        let inherited = Arc::clone(&self.inherited);
+        Box::new(move || {
+            inherited.fetch_add(1, Ordering::SeqCst);
+        })
     }
 }
 

@@ -27224,6 +27224,12 @@ msgstr ""
 msgid "{provider} has no {timeframe} history"
 msgstr ""
 
+#: src/service/provider_message.rs
+msgid ""
+"{provider} is limiting requests from this computer: wait {seconds} s before "
+"asking again"
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid "{provider} is limiting requests. Trying again shortly."
 msgstr ""

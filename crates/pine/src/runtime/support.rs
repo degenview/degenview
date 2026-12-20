@@ -106,6 +106,13 @@ pub trait SecurityDataProvider: Send {
         false
     }
 
+    /// Why the last ask for `key` got nothing, when it was not that the symbol has no data: its
+    /// provider refused for asking too often, in words a person reads. Nothing unless said.
+    fn unserved_reason(&self, key: &SecurityKey) -> Option<String> {
+        let _ = key;
+        None
+    }
+
     /// Where `symbol`'s market cuts its buckets, so a higher timeframe of it closes where its
     /// candles do (a stock's day at the close, not at midnight). The UTC grid unless said.
     fn grid(&self, symbol: &str) -> Grid {
