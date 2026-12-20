@@ -222,15 +222,6 @@ fn side_word(side: Side) -> &'static str {
     }
 }
 
-/// The size column: the base amount, or "25 (spend)" for a market buy sized by an amount to spend.
-fn size_text(row: &OrderRow) -> String {
-    match (row.size, row.spend) {
-        (Some(size), _) => rules::display(size),
-        (None, Some(spend)) => tr!("{amount} (spend)", amount = rules::display(spend)),
-        (None, None) => "—".to_owned(),
-    }
-}
-
 // ---- The panel -----------------------------------------------------------------------------------
 
 /// The edit sheet and the cancel question, drawn when the panel itself is not (an edit started from
@@ -751,7 +742,11 @@ fn history_tab(
                 ),
                 5 => grid::figure(
                     ui,
-                    &format!("{} / {}", rules::display(order.filled), size_text(order)),
+                    &format!(
+                        "{} / {}",
+                        rules::display(order.filled),
+                        tables::size_text(order, rules::display)
+                    ),
                     primary,
                 ),
                 6 => {
@@ -921,7 +916,7 @@ fn dialogs_with(
                 tr!(
                     "{side} {size} {market}",
                     side = side_word(row.side),
-                    size = size_text(row),
+                    size = tables::size_text(row, rules::display),
                     market = row.market
                 )
             })

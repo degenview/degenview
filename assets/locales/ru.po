@@ -12196,6 +12196,14 @@ msgid "Order partly filled"
 msgstr "Ордер частично исполнен"
 
 #: src/model/broker/ticket.rs
+msgid "Order not placed"
+msgstr "Ордер не размещён"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr "{what}. У брокера его нет, поэтому ничего не размещено."
+
+#: src/model/broker/ticket.rs
 msgid "Order placed"
 msgstr "Ордер размещён"
 
@@ -22866,6 +22874,10 @@ msgid "{provider} refused the request"
 msgstr "Запрос к {provider} отклонён"
 
 #: src/service/provider_message.rs
+msgid "{provider} is limiting requests from this computer: wait {seconds} s before asking again"
+msgstr "{provider} ограничил запросы с этого компьютера: подождите {seconds} с, прежде чем запрашивать снова"
+
+#: src/service/provider_message.rs
 msgid "{provider} refused the request (HTTP 403): it is not available in every country, and it refuses a client that asks too often"
 msgstr "{provider}: запрос отклонён (HTTP 403), сервис доступен не во всех странах и блокирует клиентов, которые обращаются слишком часто"
 
@@ -24729,12 +24741,64 @@ msgid "Events"
 msgstr "События"
 
 #: src/ui/chart/settings/events.rs
-msgid "Mark corporate events along the bottom of the chart. Prices are not changed."
-msgstr "Отмечать корпоративные события внизу графика. Цены не меняются."
-
-#: src/ui/chart/settings/events.rs
 msgid "Splits"
 msgstr "Сплиты"
+
+#: src/ui/chart/settings/events.rs
+msgid "A flag at each important release of the economies behind the market's currencies."
+msgstr "Флаг у каждой важной публикации экономик, чьи валюты участвуют в рынке."
+
+#: src/ui/calendar/release_popover.rs
+msgid "Actual"
+msgstr "Факт"
+
+#: src/ui/chart/settings/events.rs
+msgid "Economic events"
+msgstr "Экономические события"
+
+#: src/ui/chart/settings/events.rs
+msgid "Events breaks"
+msgstr "Линии событий"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Forecast"
+msgstr "Прогноз"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide events on chart"
+msgstr "Скрыть события на графике"
+
+#: src/ui/calendar/release_popover.rs
+msgid "High importance"
+msgstr "Высокая важность"
+
+#: src/ui/chart/settings/events.rs
+msgid "Mark events along the bottom of the chart. Prices are not changed."
+msgstr "Отмечать события вдоль нижнего края графика. Цены не изменяются."
+
+#: src/ui/chart/settings/events.rs
+msgid "Only future events"
+msgstr "Только будущие события"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Prior"
+msgstr "Ранее"
+
+#: src/ui/chart/card/events.rs
+msgid "Show dividends"
+msgstr "Показывать дивиденды"
+
+#: src/ui/chart/card/events.rs
+msgid "Show earnings"
+msgstr "Показывать отчётности"
+
+#: src/ui/chart/card/events.rs
+msgid "Show splits"
+msgstr "Показывать сплиты"
+
+#: src/ui/chart/settings/events.rs
+msgid "The economic calendar could not be loaded."
+msgstr "Не удалось загрузить экономический календарь."
 
 #: src/ui/fundamentals/message.rs
 msgid "Your {provider} plan does not include this data."
@@ -28191,3 +28255,456 @@ msgstr "Без уровней комиссий"
 msgctxt "badge on a broker that only takes customers in the United States"
 msgid "US only"
 msgstr "Только США"
+
+#: src/ui/calendar/panel.rs
+msgid "Economic calendar"
+msgstr "Экономический календарь"
+
+#: src/ui/calendar/panel.rs
+msgid "Close economic calendar"
+msgstr "Закрыть экономический календарь"
+
+#: src/ui/calendar/panel.rs
+msgid "Filters"
+msgstr "Фильтры"
+
+#: src/ui/calendar/panel.rs
+msgid "Only high importance"
+msgstr "Только высокая важность"
+
+#: src/ui/calendar/panel.rs
+msgid "Categories"
+msgstr "Категории"
+
+#: src/ui/calendar/panel.rs
+msgid "All categories"
+msgstr "Все категории"
+
+#: src/ui/calendar/panel.rs
+msgid "Countries"
+msgstr "Страны"
+
+#: src/ui/calendar/panel.rs
+msgid "Top 20 economies"
+msgstr "20 крупнейших экономик"
+
+#: src/ui/calendar/panel.rs
+msgid "Loading the economic calendar…"
+msgstr "Загрузка экономического календаря…"
+
+#: src/ui/calendar/panel.rs
+msgid "No releases for this week. The calendar reaches about 90 days back and ahead."
+msgstr "На этой неделе публикаций нет. Календарь охватывает около 90 дней назад и вперёд."
+
+#: src/ui/calendar/panel.rs
+msgid "No releases match the filters this week."
+msgstr "На этой неделе нет публикаций, подходящих под фильтры."
+
+#: src/ui/calendar/mod.rs
+msgid "Low importance"
+msgstr "Низкая важность"
+
+#: src/ui/calendar/mod.rs
+msgid "Medium importance"
+msgstr "Средняя важность"
+
+#: src/ui/calendar/release_popover.rs
+msgid "See all economic events"
+msgstr "Все экономические события"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "GDP"
+msgstr "ВВП"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Jobs"
+msgstr "Рынок труда"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Prices"
+msgstr "Цены"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Money"
+msgstr "Деньги"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Trade"
+msgstr "Торговля"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Government"
+msgstr "Государство"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Business"
+msgstr "Бизнес"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Consumer"
+msgstr "Потребители"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Housing"
+msgstr "Жильё"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Markets"
+msgstr "Рынки"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Holidays"
+msgstr "Праздники"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Arab Emirates"
+msgstr "ОАЭ"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Austria"
+msgstr "Австрия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Australia"
+msgstr "Австралия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Belgium"
+msgstr "Бельгия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Bulgaria"
+msgstr "Болгария"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Brazil"
+msgstr "Бразилия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Canada"
+msgstr "Канада"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Switzerland"
+msgstr "Швейцария"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "China"
+msgstr "Китай"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Czech Republic"
+msgstr "Чехия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Germany"
+msgstr "Германия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Denmark"
+msgstr "Дания"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Estonia"
+msgstr "Эстония"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Egypt"
+msgstr "Египет"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Spain"
+msgstr "Испания"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "European Union"
+msgstr "Европейский союз"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Finland"
+msgstr "Финляндия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "France"
+msgstr "Франция"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Kingdom"
+msgstr "Великобритания"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Georgia"
+msgstr "Грузия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Greece"
+msgstr "Греция"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hong Kong"
+msgstr "Гонконг"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Croatia"
+msgstr "Хорватия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hungary"
+msgstr "Венгрия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Indonesia"
+msgstr "Индонезия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ireland"
+msgstr "Ирландия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Israel"
+msgstr "Израиль"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "India"
+msgstr "Индия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Italy"
+msgstr "Италия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Japan"
+msgstr "Япония"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Korea"
+msgstr "Южная Корея"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Kazakhstan"
+msgstr "Казахстан"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Lithuania"
+msgstr "Литва"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Latvia"
+msgstr "Латвия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Mexico"
+msgstr "Мексика"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Malaysia"
+msgstr "Малайзия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Netherlands"
+msgstr "Нидерланды"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Norway"
+msgstr "Норвегия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "New Zealand"
+msgstr "Новая Зеландия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Philippines"
+msgstr "Филиппины"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Poland"
+msgstr "Польша"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Portugal"
+msgstr "Португалия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Romania"
+msgstr "Румыния"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Russia"
+msgstr "Россия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Saudi Arabia"
+msgstr "Саудовская Аравия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Sweden"
+msgstr "Швеция"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Singapore"
+msgstr "Сингапур"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovenia"
+msgstr "Словения"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovakia"
+msgstr "Словакия"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Thailand"
+msgstr "Таиланд"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Turkey"
+msgstr "Турция"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Taiwan"
+msgstr "Тайвань"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ukraine"
+msgstr "Украина"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United States"
+msgstr "США"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Vietnam"
+msgstr "Вьетнам"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "World"
+msgstr "Весь мир"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Africa"
+msgstr "ЮАР"
+
+msgid "No events"
+msgstr "Нет событий"
+
+msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
+msgstr "Добавьте API-ключ Bitpanda Fusion, чтобы искать рынки Bitpanda и строить по ним графики."
+
+msgid "Bitpanda Fusion gives its prices only to a signed-in account. A key with the Read scope is enough."
+msgstr "Bitpanda Fusion отдаёт цены только авторизованному аккаунту. Достаточно ключа с правом Read."
+
+msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
+msgstr "Рынки Bitpanda записываются как БАЗА-КОТИРОВКА, например BTC-EUR"
+
+msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
+msgstr "Свечи и цены для списка наблюдения по рынкам, которыми торгует Bitpanda Fusion"
+
+msgid "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
+msgstr "Подключите API-ключ Bitpanda Fusion, чтобы искать криптовалютные рынки Bitpanda и строить по ним графики."
+
+msgid "Crypto from Bitpanda Fusion"
+msgstr "Криптовалюты с Bitpanda Fusion"
+
+msgid "Free with a Bitpanda account"
+msgstr "Бесплатно с аккаунтом Bitpanda"
+
+msgid "On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key does not work."
+msgstr "На вкладке Fusion создайте ключ с правом Read. Ключ Bitpanda Public API не подходит."
+
+msgid "Open Bitpanda’s API keys page"
+msgstr "Открыть страницу API-ключей Bitpanda"
+
+msgid "Search by ticker or coin name"
+msgstr "Поиск по тикеру или названию монеты"
+
+msgid "Set up Bitpanda to search its markets"
+msgstr "Настройте Bitpanda, чтобы искать на её рынках"
+
+msgid "Sign in to Bitpanda and open API keys in your account settings."
+msgstr "Войдите в Bitpanda и откройте API-ключи в настройках аккаунта."
+
+msgid "A key created on the Fusion tab; shown once"
+msgstr "Ключ, созданный на вкладке Fusion; показывается один раз"
+
+msgid "Copy the key Bitpanda shows you, once, and paste it below."
+msgstr "Скопируйте ключ, который Bitpanda показывает только один раз, и вставьте его ниже."
+
+msgid "Create a key with the Read scope. Add the Trade scope only if you want to trade from DegenView. Leave Transfer off."
+msgstr "Создайте ключ с правом Read. Добавляйте Trade, только если хотите торговать из DegenView. Transfer не включайте."
+
+msgid "Read lets DegenView read balances, orders and prices. Trade lets it place and cancel orders. Leave Transfer off: DegenView never moves money. A key lasts a year at most."
+msgstr "Read позволяет DegenView читать балансы, ордера и цены. Trade позволяет выставлять и отменять ордера. Transfer не включайте: DegenView никогда не переводит деньги. Ключ действует не дольше года."
+
+msgid "Sign in to Bitpanda in a web browser and open API Keys in your account settings (app.bitpanda.com/my-account/apikey)."
+msgstr "Войдите в Bitpanda в браузере и откройте API-ключи в настройках аккаунта (app.bitpanda.com/my-account/apikey)."
+
+msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
+msgstr "Перейдите на вкладку Fusion. Ключ Bitpanda Public API здесь не подходит."

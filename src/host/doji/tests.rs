@@ -92,6 +92,8 @@ struct Fixture {
     problem: Arc<Mutex<Option<Problem>>>,
     turns: Arc<Mutex<VecDeque<Turn>>>,
     no_tools: Arc<AtomicBool>,
+    /// The chat each model was opened for.
+    asked: Arc<Mutex<Vec<String>>>,
 }
 
 fn store() -> SharedStore {
@@ -108,6 +110,8 @@ fn fixture_on(store: SharedStore) -> Fixture {
     let queue = turns.clone();
     let check = problem.clone();
     let gate = problem.clone();
+    let asked: Arc<Mutex<Vec<String>>> = Arc::default();
+    let chats = asked.clone();
     let host = DojiHost::new(
         store.clone(),
         Box::new(move |_mode| {
@@ -120,7 +124,8 @@ fn fixture_on(store: SharedStore) -> Fixture {
             });
             Ok(tools)
         }),
-        Box::new(move || {
+        Box::new(move |chat| {
+            chats.lock().unwrap().push(chat.to_owned());
             if let Some(problem) = gate.lock().unwrap().clone() {
                 return Err(problem);
             }
@@ -139,6 +144,7 @@ fn fixture_on(store: SharedStore) -> Fixture {
         problem,
         turns,
         no_tools,
+        asked,
     }
 }
 
@@ -213,6 +219,23 @@ fn tools_are_called_and_shown_as_steps() {
     assert!(
         matches!(&step.state, StepState::Done { ok: true, output, .. } if output == "degenview_list_charts done")
     );
+}
+
+#[test]
+fn each_model_is_told_which_chat_it_answers() {
+    let mut f = fixture();
+    for words in ["one", "two"] {
+        f.script(vec![Turn::Say("ok")]);
+        f.host.send(words);
+        finish(&mut f.host);
+    }
+    f.host.new_chat();
+    f.script(vec![Turn::Say("ok")]);
+    f.host.send("three");
+    finish(&mut f.host);
+    let asked = f.asked.lock().unwrap();
+    assert_eq!(asked[0], asked[1]);
+    assert_ne!(asked[1], asked[2]);
 }
 
 #[test]
@@ -475,6 +498,7 @@ fn claude_fixture() -> Claude {
         problem,
         turns,
         no_tools,
+        asked,
     } = f;
     let host = host.with_claude(ClaudeLink {
         status: Box::new(move || read.lock().unwrap().clone()),
@@ -498,6 +522,7 @@ fn claude_fixture() -> Claude {
             problem,
             turns,
             no_tools,
+            asked,
         },
         status,
         seen,

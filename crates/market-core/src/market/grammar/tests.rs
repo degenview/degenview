@@ -213,6 +213,11 @@ fn a_market_kraken_lists_under_its_own_name_wears_the_coin_the_coin_lists_know()
     assert_eq!(kraken.multiple_of("nano/eur").as_deref(), Some("XNO"));
     assert_eq!(kraken.multiple_of("NANO").as_deref(), Some("XNO"));
     assert_eq!(kraken.multiple_of("LUNA/USD").as_deref(), Some("LUNC"));
+    assert_eq!(kraken.multiple_of("LUNA2/USD").as_deref(), Some("LUNA"));
+    let bitvavo = DataSource::Bitvavo;
+    assert_eq!(bitvavo.multiple_of("LUNA-EUR").as_deref(), Some("LUNC"));
+    assert_eq!(bitvavo.multiple_of("LUNA2-EUR").as_deref(), Some("LUNA"));
+    assert_eq!(bitvavo.multiple_of("BTC-EUR"), None);
     // The market keeps its own name.
     assert_eq!(kraken.base_asset("NANO/USD"), "NANO");
     assert_eq!(kraken.base_asset("LUNA/USD"), "LUNA");

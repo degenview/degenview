@@ -246,11 +246,7 @@ fn statuses_of(choice: HistoryChoice) -> Vec<OrderStatus> {
 
 /// A finished order as the History tab shows it: its price is what it filled at, if it did.
 fn history_row(order: &LiveOrder, source: Option<degenview_market_core::DataSource>) -> OrderRow {
-    let (size, spend) = match order.size {
-        Some(OrderSize::Base(size)) => (Some(size), None),
-        Some(OrderSize::Quote(amount)) => (None, Some(amount)),
-        None => (None, None),
-    };
+    let (size, spend) = rules::base_and_spend(order.size);
     let (label, status_tone) = rules::status_label(order.status);
     OrderRow {
         id: order.id.as_str().to_owned(),
@@ -409,11 +405,7 @@ fn order_row(view: &OrderView, snapshot: &BrokerSnapshot) -> OrderRow {
         _ => rules::status_label(order.status),
     };
     let caps = snapshot.capabilities_of(&order.product);
-    let (size, spend) = match order.size {
-        Some(OrderSize::Base(size)) => (Some(size), None),
-        Some(OrderSize::Quote(amount)) => (None, Some(amount)),
-        None => (None, None),
-    };
+    let (size, spend) = rules::base_and_spend(order.size);
     OrderRow {
         id: order.id.as_str().to_owned(),
         market: order.product.as_str().to_owned(),

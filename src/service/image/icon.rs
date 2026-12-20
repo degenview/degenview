@@ -108,6 +108,14 @@ pub fn flag_url(mark: Mark) -> Option<String> {
     Some(format!("{FLAGS}/{}.svg", mark.flag()?))
 }
 
+/// The flag of the country with the two-letter `code`, in lower case.
+pub fn country_flag_url(code: &str) -> String {
+    format!(
+        "{FLAGS}/{}.svg",
+        degenview_market_core::market::emblem::country_flag(code)
+    )
+}
+
 /// The cached icon URL for a market, or `None` if unresolved (callers draw a monogram).
 pub fn get_url(source: DataSource, ticker: &str) -> Option<String> {
     // Also what an earlier version stored for such a market: another market's artwork.
@@ -218,6 +226,7 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Bitpanda
         | DataSource::Robinhood
         | DataSource::Hyperliquid
         | DataSource::Biquote => source.base_asset(symbol).to_lowercase(),

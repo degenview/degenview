@@ -110,26 +110,37 @@ pub(super) fn pinned(
     if !needed {
         return;
     }
+    // The cards stay inside the chat: in a low window they scroll rather than cover it.
+    let room = ui.available_height();
     egui::Panel::bottom(Id::unique("doji-pinned"))
         .frame(egui::Frame::NONE)
         .show_separator_line(false)
         .resizable(false)
         .show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 8.0;
-            if let Some(problem) = host.problem()
-                && setup_card(ui, &problem_text(&problem), problem.is_in_settings())
-            {
-                output.open_settings = true;
-            }
-            if !host.disclosed() && disclosure_card(ui, host.source()) {
-                host.set_disclosed();
-            }
-            for question in pending.iter().filter(|view| view.in_app) {
-                if let Some(answer) = approval_card(ui, question) {
-                    output.answer = Some(answer);
-                }
-            }
-            ui.add_space(4.0);
+            kit::scroll::keep_bars_visible(ui);
+            egui::ScrollArea::vertical()
+                .id_salt("doji-pinned-scroll")
+                .max_height(room)
+                .min_scrolled_height(room)
+                // The buttons are at the foot of a card.
+                .stick_to_bottom(true)
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 8.0;
+                    if let Some(problem) = host.problem()
+                        && setup_card(ui, &problem_text(&problem), problem.is_in_settings())
+                    {
+                        output.open_settings = true;
+                    }
+                    if !host.disclosed() && disclosure_card(ui, host.source()) {
+                        host.set_disclosed();
+                    }
+                    for question in pending.iter().filter(|view| view.in_app) {
+                        if let Some(answer) = approval_card(ui, question) {
+                            output.answer = Some(answer);
+                        }
+                    }
+                    ui.add_space(4.0);
+                });
         });
 }
 
@@ -149,6 +160,8 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
                 let scrolled = egui::ScrollArea::vertical()
                     .id_salt("doji-transcript")
                     .auto_shrink([false, false])
+                    // Only the room the pinned cards leave, however little, or it lies over them.
+                    .min_scrolled_height(0.0)
                     .stick_to_bottom(stick)
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
@@ -632,6 +645,8 @@ fn notice_line(ui: &mut Ui, notice: &Notice) {
                         kit::REGULAR,
                         theme::text_primary(),
                     ))
+                    // Beside the icon, where a label does not wrap unless told to.
+                    .wrap()
                     .selectable(true),
                 );
             });

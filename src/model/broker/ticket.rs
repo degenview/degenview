@@ -139,6 +139,7 @@ pub fn notice_text(notice: &Notice, broker: &str, spec: Option<&ProductSpec>) ->
         NoticeKind::Cancelled => (tr!("Order cancelled"), false),
         NoticeKind::Rejected => (tr!("Order rejected"), true),
         NoticeKind::Expired => (tr!("Order expired"), false),
+        NoticeKind::NotPlaced => (tr!("Order not placed"), true),
     };
     let body = match (&order.reason, notice.kind) {
         (Some(reason), NoticeKind::Rejected | NoticeKind::Cancelled) => {
@@ -151,6 +152,10 @@ pub fn notice_text(notice: &Notice, broker: &str, spec: Option<&ProductSpec>) ->
                 filled = display(order.filled_size)
             )
         }
+        (_, NoticeKind::NotPlaced) => tr!(
+            "{what}. The broker has no record of it, so nothing was placed.",
+            what = what
+        ),
         _ => what,
     };
     NoticeText {
@@ -212,13 +217,34 @@ pub fn edit_blocker(
     })
 }
 
-/// An order's size as the lists show it: the base amount, or the amount to spend.
-pub fn size_text(order: &LiveOrder) -> String {
-    match order.size {
-        Some(OrderSize::Base(size)) => display(size),
-        Some(OrderSize::Quote(amount)) => tr!("{amount} (spend)", amount = display(amount)),
-        None => "—".to_owned(),
+/// An order size as its two readings, at most one of them set: the amount of the base asset, or the
+/// amount of the quote asset to spend.
+pub fn base_and_spend(size: Option<OrderSize>) -> (Option<Decimal>, Option<Decimal>) {
+    match size {
+        Some(OrderSize::Base(size)) => (Some(size), None),
+        Some(OrderSize::Quote(amount)) => (None, Some(amount)),
+        None => (None, None),
     }
+}
+
+/// A size as the lists show it, its figure written by `write`: in the base asset, or "25 (spend)"
+/// for a market buy sized by an amount to spend.
+pub fn amount_text(
+    base: Option<Decimal>,
+    spend: Option<Decimal>,
+    write: fn(Decimal) -> String,
+) -> String {
+    match (base, spend) {
+        (Some(size), _) => write(size),
+        (None, Some(amount)) => tr!("{amount} (spend)", amount = write(amount)),
+        (None, None) => "—".to_owned(),
+    }
+}
+
+/// [`amount_text`] of an order.
+pub fn size_text(order: &LiveOrder) -> String {
+    let (base, spend) = base_and_spend(order.size);
+    amount_text(base, spend, display)
 }
 
 /// The type column.
@@ -380,6 +406,21 @@ mod tests {
             None,
         );
         assert!(partial.body.contains("0.0004 filled"));
+        let lost = notice_text(
+            &Notice {
+                kind: NoticeKind::NotPlaced,
+                order: order(OrderStatus::Failed, None),
+            },
+            "Acme",
+            Some(&spec),
+        );
+        assert!(lost.error, "an order that is not there is bad news");
+        assert_eq!(lost.title, "Order not placed");
+        assert!(
+            lost.body.ends_with("so nothing was placed."),
+            "{}",
+            lost.body
+        );
         // The same event gives the same identifier (a replay replaces), a later partial a new one.
         let again = notice_text(
             &Notice {

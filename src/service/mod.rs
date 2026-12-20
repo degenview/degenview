@@ -3,6 +3,7 @@ pub mod alpaca_sign_in;
 pub mod annotation;
 pub mod archive;
 pub mod cache;
+pub mod calendar;
 pub(crate) mod chart_series;
 pub mod custom;
 pub mod depth;
@@ -20,6 +21,7 @@ pub mod net;
 pub mod notify;
 pub mod portfolio;
 pub mod provider_message;
+pub mod rate_wait;
 pub mod snapshot;
 pub mod sound;
 pub mod stream;
@@ -136,6 +138,10 @@ pub fn cmc_test_connection() -> Result<(), ProviderError> {
 }
 
 /// Settings ▸ Tiingo ▸ Test Connection, with the saved token.
+pub fn bitpanda_test_connection() -> Result<(), ProviderError> {
+    wiring::venues().bitpanda.test_connection()
+}
+
 pub fn tiingo_test_connection() -> Result<(), ProviderError> {
     wiring::venues().tiingo.test_connection()
 }
