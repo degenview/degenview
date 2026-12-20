@@ -8,6 +8,7 @@ use crate::i18n::{tr, tr_c, tr_n};
 use crate::trading::backend::TradingBackend;
 use crate::trading::model::OrderRow;
 use crate::ui::icons::{self, Icon};
+use crate::ui::trade::tables;
 use crate::ui::{kit, theme};
 
 /// The working orders, compact: the full lists are in the orders panel.
@@ -113,9 +114,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, backend: &dyn Trad
                 || tr!("market").to_owned(),
                 crate::model::broker::ticket::display,
             );
-            let size = row
-                .size
-                .map_or_else(|| "—".to_owned(), crate::model::broker::ticket::display);
+            let size = tables::size_text(row, crate::model::broker::ticket::display);
             ui.add(
                 egui::Label::new(kit::text(
                     format!("{size} @ {price}"),

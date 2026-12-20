@@ -80,14 +80,19 @@ pub fn price_text(row: &OrderRow) -> String {
     }
 }
 
+/// The size asked for, its figure written by `write`: in the base asset, or "25 (spend)" for a market
+/// buy sized by an amount to spend.
+pub fn size_text(row: &OrderRow, write: fn(Decimal) -> String) -> String {
+    match (row.size, row.spend) {
+        (Some(size), _) => write(size),
+        (None, Some(spend)) => tr!("{amount} (spend)", amount = write(spend)),
+        (None, None) => "—".to_owned(),
+    }
+}
+
 /// "0.0004 / 0.001", or "0 / 25 (spend)" for a market buy sized by an amount to spend.
 pub fn filled_text(row: &OrderRow) -> String {
-    let size = match (row.size, row.spend) {
-        (Some(size), _) => figure(size),
-        (None, Some(spend)) => tr!("{amount} (spend)", amount = figure(spend)),
-        (None, None) => "—".to_owned(),
-    };
-    format!("{} / {size}", figure(row.filled))
+    format!("{} / {}", figure(row.filled), size_text(row, figure))
 }
 
 /// The Side column of a table of orders or fills: 64 points, or what the BUY and SELL tags need in the

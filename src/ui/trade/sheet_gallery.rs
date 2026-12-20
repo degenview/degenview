@@ -464,6 +464,44 @@ fn a_live_order_is_confirmed_before_it_is_sent_and_then_appears_everywhere() {
 }
 
 #[test]
+fn a_working_order_sized_by_an_amount_is_listed_with_that_amount() {
+    let _restore = theme::RestoreDefaultTheme;
+    let rig = rig();
+    rig.connect_broker();
+    let venue = Some(TradingVenue::Broker(COINBASE));
+    let mut screen = Screen::new(Vec2::new(340.0, 900.0));
+    let mut state = SheetState::default();
+    state.start(Side::Buy, Some(OrderClass::Market), None);
+    state.draft.spend_in_quote = true;
+    state.draft.size_text = "100".to_owned();
+    rig.until_sendable(&mut screen, &mut state, venue);
+    let button = state.button.expect("the button was drawn");
+    rig.press(&mut screen, &mut state, venue, button.center());
+    rig.frames(&mut screen, &mut state, venue, 2);
+    assert!(state.is_reviewing(), "a market order is asked about first");
+    for events in [
+        key(egui::Key::Tab),
+        key(egui::Key::Tab),
+        key(egui::Key::Enter),
+    ] {
+        rig.frame(&mut screen, &mut state, venue, events);
+    }
+    wait("the order in the snapshot", || {
+        rig.frames(&mut screen, &mut state, venue, 1);
+        rig.brokers
+            .snapshot(COINBASE)
+            .is_some_and(|s| s.working_orders().count() == 1)
+    });
+    let output = rig.frames(&mut screen, &mut state, venue, 3);
+    let texts = super::pseudo_text::painted(&output);
+    screen.save("sheet-live-spend-order", output);
+    assert!(
+        texts.iter().any(|text| text == "100 (spend) @ market"),
+        "{texts:?}"
+    );
+}
+
+#[test]
 fn an_order_cannot_be_reviewed_or_sent_without_the_venues_preview() {
     let _restore = theme::RestoreDefaultTheme;
     let rig = rig();
