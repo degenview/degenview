@@ -30,7 +30,9 @@ pub fn offered(source: DataSource, symbol: &str) -> Option<Offer> {
         return None;
     }
     let kind = source.syminfo_kind(symbol);
-    if matches!(kind, "crypto" | "forex" | "futures")
+    // All a currency dealer quotes: pairs, coins, metals, commodities, bonds and index CFDs.
+    if source.is_forex()
+        || matches!(kind, "crypto" | "forex" | "futures")
         || source.crypto_cap(symbol).is_some()
         || source.biquote_class(symbol) == Some(biquote::Class::Index)
     {

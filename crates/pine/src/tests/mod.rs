@@ -13,6 +13,8 @@ pub(crate) mod configured_timeframe;
 #[cfg(feature = "corpus")]
 pub(crate) mod corpus;
 #[cfg(test)]
+mod forex_session;
+#[cfg(test)]
 pub(crate) mod language;
 #[cfg(test)]
 mod loop_values;
