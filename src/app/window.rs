@@ -451,9 +451,10 @@ impl DegenViewApp {
                     Some((content.title(), matches!(&*content, TabContent::Pine(_))))
                 })
                 .unwrap_or_default();
-            // The Pine Studio shrinks to what its panes' minimums allow.
+            // The Pine Studio shrinks to what its panes' minimums allow, and no further than
+            // its market picker fits.
             let min = if is_scripts {
-                [620.0, 420.0]
+                [620.0, crate::ui::chart::symbol_picker::MIN_HOST_SIZE[1]]
             } else {
                 [960.0, 620.0]
             };
