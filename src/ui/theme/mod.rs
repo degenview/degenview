@@ -54,6 +54,9 @@ struct Palette {
     /// The app's one surface: the page, the toolbars, the side panels, sheets and the showing
     /// tab. It is the colour of Doji's window.
     background: Color32,
+    /// What floats over the page: sheets, dialogs and the pickers that open over a dimmed chart.
+    /// Lighter than `background` in dark so a sheet is told from the scrim behind it.
+    floating: Color32,
     /// Behind the window's tabs, set apart from `background` so the showing tab reads as one with
     /// the bar under it.
     tab_strip: Color32,
@@ -75,6 +78,7 @@ struct Palette {
 
 const DARK: Palette = Palette {
     background: Color32::from_rgb(10, 13, 15),
+    floating: Color32::from_rgb(24, 29, 32),
     tab_strip: Color32::from_rgb(4, 6, 7),
     tab_idle_text: Color32::from_rgb(125, 129, 134),
     surface: Color32::from_rgb(20, 26, 28),
@@ -93,6 +97,7 @@ const DARK: Palette = Palette {
 /// secondary/tertiary opacities over white.
 const LIGHT: Palette = Palette {
     background: Color32::from_rgb(246, 246, 247),
+    floating: Color32::from_rgb(236, 236, 238),
     tab_strip: Color32::from_rgb(219, 220, 224),
     tab_idle_text: Color32::from_rgb(88, 88, 94),
     surface: Color32::from_rgb(255, 255, 255),
@@ -208,6 +213,10 @@ pub fn background() -> Color32 {
 /// apart. Named apart so a bar says what it is.
 pub fn chrome() -> Color32 {
     background()
+}
+/// The fill of a sheet, a dialog or a picker over a dimmed window.
+pub fn floating() -> Color32 {
+    palette().floating
 }
 pub fn tab_strip() -> Color32 {
     palette().tab_strip
@@ -482,7 +491,7 @@ fn visuals(theme: egui::Theme, palette: &Palette) -> egui::Visuals {
     };
     visuals.override_text_color = Some(palette.text_primary);
     visuals.panel_fill = palette.background;
-    visuals.window_fill = palette.background;
+    visuals.window_fill = palette.floating;
     visuals.window_stroke = egui::Stroke::new(1.0, palette.border);
     visuals.extreme_bg_color = palette.editor_background;
     visuals.faint_bg_color = palette.surface;

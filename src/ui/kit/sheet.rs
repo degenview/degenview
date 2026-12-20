@@ -70,7 +70,7 @@ fn modal<R>(
         .backdrop_color(Color32::from_black_alpha(110))
         .frame(
             egui::Frame::new()
-                .fill(theme::chrome())
+                .fill(theme::floating())
                 .corner_radius(12.0)
                 .stroke(Stroke::new(1.0, theme::ink(22)))
                 .inner_margin(egui::Margin::ZERO)
