@@ -204,13 +204,15 @@ impl DrawingProperties {
         }
     }
 
-    /// Gives the draft everything the template saved, as TradingView does: its style, and its text
-    /// in place of the draft's. The chart shows the result at once, and Cancel takes it back.
+    /// Gives the draft everything the template saved, as TradingView does: its style, its text
+    /// in place of the draft's, and the timeframes it is shown on. The chart shows the result at
+    /// once, and Cancel takes it back.
     pub(super) fn apply_template(&mut self, template: &DrawingTemplate) {
         self.set_style(template.style);
         if let Some(text) = &template.text {
             self.draft.set_text(text);
         }
+        self.draft.set_visibility(template.visibility);
     }
 
     /// The text a template saved from the draft holds: the draft's, or `None` for a tool without
@@ -302,6 +304,7 @@ impl DrawingProperties {
         let tool = self.tool;
         let style = self.style();
         let text = self.text_to_save();
+        let visibility = self.draft.visibility();
         let Some(prompt) = &mut self.prompt else {
             return;
         };
@@ -316,7 +319,7 @@ impl DrawingProperties {
                     return;
                 }
                 templates
-                    .save(&name, tool, &style, text)
+                    .save(&name, tool, &style, text, visibility)
                     .map(|_| tr!("Saved “{name}”", name = name.trim()))
             }
         };
@@ -337,7 +340,7 @@ impl DrawingProperties {
     }
 
     /// "Replace “name”?": a template of this tool already has the name typed. Replace gives it
-    /// this drawing's style and text, keeping its name; Cancel goes back to the name.
+    /// this drawing's style, text and timeframes, keeping its name; Cancel goes back to the name.
     fn replace_dialog(&mut self, ctx: &egui::Context, templates: &mut DrawingTemplateStore) {
         let Some(id) = self.prompt.as_ref().and_then(|prompt| prompt.replace) else {
             return;
@@ -356,11 +359,11 @@ impl DrawingProperties {
         let title = tr!("Replace “{name}”?", name = name);
         let detail = if self.tool.caps().has(Caps::TEXT) {
             tr!(
-                "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
+                "A template with that name already exists. Replacing it gives it this drawing's style, text and timeframes. Drawings that already use it keep theirs."
             )
         } else {
             tr!(
-                "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
+                "A template with that name already exists. Replacing it gives it this drawing's style and timeframes. Drawings that already use it keep theirs."
             )
         };
         let spec = dialog::Dialog::new(
@@ -377,8 +380,9 @@ impl DrawingProperties {
         };
         let style = self.style();
         let text = self.text_to_save();
+        let visibility = self.draft.visibility();
         if outcome == dialog::Outcome::Accepted {
-            match templates.save_over(id, &style, text) {
+            match templates.save_over(id, &style, text, visibility) {
                 Ok(()) => {
                     self.prompt = None;
                     self.say(tr!("Replaced “{name}”", name = name), false);

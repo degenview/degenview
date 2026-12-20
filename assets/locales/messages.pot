@@ -722,13 +722,13 @@ msgstr ""
 #: src/ui/drawing/properties/templates.rs
 msgid ""
 "A template with that name already exists. Replacing it gives it this drawing's"
-" style and text. Drawings that already use it keep theirs."
+" style and timeframes. Drawings that already use it keep theirs."
 msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
 msgid ""
 "A template with that name already exists. Replacing it gives it this drawing's"
-" style. Drawings that already use it keep theirs."
+" style, text and timeframes. Drawings that already use it keep theirs."
 msgstr ""
 
 #: src/model/editor_theme/theme/mod.rs
@@ -13453,6 +13453,7 @@ msgstr ""
 msgid "No saved scripts yet. Open Pine Studio to write one."
 msgstr ""
 
+#: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/templates.rs
 msgid "No saved templates yet"
 msgstr ""
@@ -13730,6 +13731,7 @@ msgid "Not read yet"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
+#: src/ui/settings/brokers.rs
 msgid "Not reported"
 msgstr ""
 
@@ -14650,15 +14652,11 @@ msgid "Order not changed"
 msgstr ""
 
 #: src/model/broker/ticket.rs
-msgid "Order partly filled"
-msgstr ""
-
-#: src/model/broker/ticket.rs
 msgid "Order not placed"
 msgstr ""
 
 #: src/model/broker/ticket.rs
-msgid "{what}. The broker has no record of it, so nothing was placed."
+msgid "Order partly filled"
 msgstr ""
 
 #: src/model/broker/ticket.rs
@@ -20360,6 +20358,7 @@ msgid "Template name"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
+#: src/ui/drawing/layer/menu.rs
 msgid "Templates"
 msgstr ""
 
@@ -25562,8 +25561,6 @@ msgid "{allowed} of {total}"
 msgstr ""
 
 #: src/model/broker/ticket.rs
-#: src/ui/broker/panel.rs
-#: src/ui/trade/tables.rs
 msgid "{amount} (spend)"
 msgstr ""
 
@@ -27806,6 +27803,10 @@ msgstr ""
 
 #: src/ui/chart/settings/scripts/rows.rs
 msgid "{what}, on"
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
 msgstr ""
 
 #: src/model/broker/ticket.rs

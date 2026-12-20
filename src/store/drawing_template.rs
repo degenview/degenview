@@ -14,11 +14,12 @@ use crate::clock::now_ms;
 use crate::model::chart::template::{TemplateError, TemplateId, new_user_id};
 use crate::model::drawings::synced::Reach;
 use crate::model::drawings::template::{DrawingTemplate, TemplateBook, style_for};
-use crate::model::{CursorMode, DrawingStyle, Tool};
+use crate::model::{CursorMode, DrawingStyle, Tool, Visibility};
 use crate::store::{Document, SharedStore, Store};
 use degenview_market_core::lock::lock;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const TABLE: &str = "drawing_template";
@@ -237,6 +238,8 @@ impl Store {
 pub struct DrawingTemplateStore {
     store: SharedStore,
     book: TemplateBook,
+    /// `book`'s templates, shared with the charts' frames so a frame copies nothing.
+    shared_templates: Arc<[DrawingTemplate]>,
     defaults: HashMap<Tool, DrawingStyle>,
     /// Why the saved templates could not be read; nothing is written while it is set.
     load_error: Option<String>,
@@ -250,6 +253,7 @@ impl DrawingTemplateStore {
         let mut this = Self {
             store,
             book: TemplateBook::default(),
+            shared_templates: Arc::from([]),
             defaults: HashMap::new(),
             load_error: None,
             defaults_error: None,
@@ -264,7 +268,7 @@ impl DrawingTemplateStore {
         let store = lock(&shared);
         match store.drawing_templates_strict() {
             Ok(templates) => {
-                self.book = TemplateBook::new(templates);
+                self.set_book(TemplateBook::new(templates));
                 self.load_error = None;
             }
             Err(error) => self.load_error = Some(error.to_string()),
@@ -289,6 +293,16 @@ impl DrawingTemplateStore {
         if now.saturating_duration_since(self.read_at) >= REFRESH_AFTER {
             self.reload();
         }
+    }
+
+    fn set_book(&mut self, book: TemplateBook) {
+        self.shared_templates = book.saved().into();
+        self.book = book;
+    }
+
+    /// The saved templates, for sharing: cloning the handle copies none of them.
+    pub fn templates(&self) -> Arc<[DrawingTemplate]> {
+        Arc::clone(&self.shared_templates)
     }
 
     pub fn book(&self) -> &TemplateBook {
@@ -331,7 +345,7 @@ impl DrawingTemplateStore {
                 .replace_drawing_templates(book.saved())
                 .map_err(|error| format!("Could not save the template: {error}"))?;
         }
-        self.book = book;
+        self.set_book(book);
         result
     }
 
@@ -341,20 +355,22 @@ impl DrawingTemplateStore {
         tool: Tool,
         style: &DrawingStyle,
         text: Option<String>,
+        visibility: Visibility,
     ) -> Result<TemplateId, String> {
         let style = *style;
-        self.mutate(|book| book.save(new_user_id(), name, tool, style, text, now_ms()))
+        self.mutate(|book| book.save(new_user_id(), name, tool, style, text, visibility, now_ms()))
     }
 
-    /// Saves over the template `id`: it keeps its name and takes `style` and `text`.
+    /// Saves over the template `id`: it keeps its name and takes `style`, `text` and `visibility`.
     pub fn save_over(
         &mut self,
         id: TemplateId,
         style: &DrawingStyle,
         text: Option<String>,
+        visibility: Visibility,
     ) -> Result<(), String> {
         let style = *style;
-        self.mutate(|book| book.save_over(id, style, text, now_ms()))
+        self.mutate(|book| book.save_over(id, style, text, visibility, now_ms()))
     }
 
     pub fn rename(&mut self, id: TemplateId, name: &str) -> Result<(), String> {
@@ -515,7 +531,7 @@ mod tests {
             custom.use_one_color = true;
             custom.text.size = 20.0;
             templates
-                .save("Mine", tool, &custom, None)
+                .save("Mine", tool, &custom, None, Visibility::ALL)
                 .unwrap_or_else(|error| panic!("{tool:?}: {error}"));
             templates.set_default(tool, &custom).unwrap();
         }
@@ -541,10 +557,10 @@ mod tests {
         let store = shared();
         let mut templates = DrawingTemplateStore::new(store.clone());
         let id = templates
-            .save("Zone", Tool::Rectangle, &style(5.0), None)
+            .save("Zone", Tool::Rectangle, &style(5.0), None, Visibility::ALL)
             .expect("saved");
         let other = templates
-            .save("Ring", Tool::Ellipse, &style(3.0), None)
+            .save("Ring", Tool::Ellipse, &style(3.0), None, Visibility::ALL)
             .expect("saved");
         templates.rename(other, "Halo").expect("renamed");
 
@@ -562,10 +578,16 @@ mod tests {
         let shared = shared();
         let mut first = DrawingTemplateStore::new(shared.clone());
         let id = first
-            .save("Zone", Tool::Rectangle, &style(2.0), Some("Support".into()))
+            .save(
+                "Zone",
+                Tool::Rectangle,
+                &style(2.0),
+                Some("Support".into()),
+                Visibility::ALL,
+            )
             .unwrap();
         first
-            .save_over(id, &style(7.0), Some("Resistance".into()))
+            .save_over(id, &style(7.0), Some("Resistance".into()), Visibility::ALL)
             .unwrap();
         let second = DrawingTemplateStore::new(shared);
         let template = second.book().get(id).expect("saved");
@@ -577,7 +599,11 @@ mod tests {
             ),
             ("Zone", 7.0, Some("Resistance"))
         );
-        assert!(first.save_over(id + 1, &style(1.0), None).is_err());
+        assert!(
+            first
+                .save_over(id + 1, &style(1.0), None, Visibility::ALL)
+                .is_err()
+        );
     }
 
     #[test]
@@ -586,10 +612,10 @@ mod tests {
         let mut first = DrawingTemplateStore::new(store.clone());
         let mut second = DrawingTemplateStore::new(store.clone());
         first
-            .save("From one", Tool::Arc, &style(1.0), None)
+            .save("From one", Tool::Arc, &style(1.0), None, Visibility::ALL)
             .unwrap();
         second
-            .save("From two", Tool::Arc, &style(2.0), None)
+            .save("From two", Tool::Arc, &style(2.0), None, Visibility::ALL)
             .unwrap();
         let reread = DrawingTemplateStore::new(store);
         let names: Vec<&str> = reread
@@ -601,7 +627,7 @@ mod tests {
         assert_eq!(names, vec!["From one", "From two"]);
         // A clash is reported and changes nothing.
         let error = second
-            .save("from ONE", Tool::Arc, &style(3.0), None)
+            .save("from ONE", Tool::Arc, &style(3.0), None, Visibility::ALL)
             .unwrap_err();
         assert!(error.contains("already exists"), "{error}");
         assert_eq!(second.book().saved().len(), 2);
@@ -622,7 +648,7 @@ mod tests {
         let mut templates = DrawingTemplateStore::new(store.clone());
         assert!(templates.load_error().is_some());
         let error = templates
-            .save("New", Tool::Arc, &style(1.0), None)
+            .save("New", Tool::Arc, &style(1.0), None, Visibility::ALL)
             .unwrap_err();
         assert!(error.contains("could not be read"), "{error}");
         assert!(store.lock().unwrap().drawing_templates_strict().is_err());
