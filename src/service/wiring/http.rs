@@ -1,7 +1,8 @@
-use crate::service::net::http::{self, MAX_BODY_BYTES};
-use crate::service::net::rate_limit::{self, RateLimiter};
+use crate::service::net::http::{self, AnyTurn, MAX_BODY_BYTES, Turn};
+use crate::service::net::rate_limit::{self, HostPause, RateLimiter};
 use crate::service::work_queue;
 use degenview_market::ports::http::{Answer, Error, Http, Pace, Request, Retry};
+use std::time::{Duration, Instant};
 
 /// `service::net::http`: its agent, proxy setting, timeout, body limit and retry, and the hosts'
 /// schedules in `service::net::rate_limit`.
@@ -9,7 +10,28 @@ pub struct NetHttp;
 
 impl Http for NetHttp {
     fn get(&self, request: &Request<'_>) -> Result<String, Error> {
-        send(request, wait, http::get_text_with_limit)
+        let turn: &dyn Turn = match request.pace {
+            Some(pace @ Pace::Binance { futures, .. }) => &HostTurn {
+                pause: rate_limit::binance_pause(futures),
+                now: Instant::now,
+                sleep: std::thread::sleep,
+                budget: move || wait(pace),
+                spent: move |used| limiter(pace).spent(Instant::now(), used),
+            },
+            _ => &AnyTurn,
+        };
+        send(
+            request,
+            |pace| {
+                // Binance's is waited for by each attempt, not once for them all.
+                if !matches!(pace, Pace::Binance { .. }) {
+                    wait(pace);
+                }
+            },
+            |url, headers, retry, limit| {
+                http::get_text_with_limit(url, headers, retry, limit, turn)
+            },
+        )
     }
 
     fn get_raw(&self, request: &Request<'_>) -> Result<Answer, Error> {
@@ -38,6 +60,10 @@ impl Http for NetHttp {
         .map(answer)
         .map_err(Error::from)
     }
+
+    fn inherit(&self) -> Box<dyn Fn() + Send + Sync> {
+        Box::new(work_queue::pass_on_budget_leave())
+    }
 }
 
 fn answer(raw: http::Raw) -> Answer {
@@ -51,9 +77,80 @@ fn answer(raw: http::Raw) -> Answer {
 /// Waits for the turn of a request on `pace`, or counts it and lets it go where it is not held.
 pub(super) fn wait(pace: Pace) {
     if is_held(pace, work_queue::may_wait_for_budget()) {
-        limiter(pace).wait_for_slot();
+        limiter(pace).wait_for_slots(weight(pace));
     } else {
-        limiter(pace).count();
+        limiter(pace).count(weight(pace));
+    }
+}
+
+/// What a request on `pace` takes from its host's budget.
+pub(super) fn weight(pace: Pace) -> usize {
+    match pace {
+        Pace::Binance { weight, .. } => usize::from(weight),
+        _ => 1,
+    }
+}
+
+/// The longest a request waits here for a host's pause to end; one that is paused longer is not
+/// sent, and fails as the host's refusal did, so no worker is held for minutes.
+const MOST_PAUSE_WAIT: Duration = Duration::from_secs(5);
+
+/// How long a host that refused this address and said nothing of how long is left alone: Binance
+/// sends a `Retry-After` with both, so these are for when it does not.
+fn default_pause(status: u16) -> Duration {
+    if status == 418 {
+        Duration::from_secs(120)
+    } else {
+        Duration::from_secs(60)
+    }
+}
+
+/// The turns of a host that charges a `budget` and, once it has refused this address for asking too
+/// often (HTTP 418 or 429), is not asked by anyone for as long as it said (`pause`). `spent` is
+/// given what the host says the address has spent of the budget, with each answer.
+pub(super) struct HostTurn<'a, N, S, B, U> {
+    pub(super) pause: &'a HostPause,
+    pub(super) now: N,
+    pub(super) sleep: S,
+    pub(super) budget: B,
+    pub(super) spent: U,
+}
+
+/// The request weight Binance has counted for this address in its minute under way, whoever spent
+/// it.
+const USED_WEIGHT: &str = "x-mbx-used-weight-1m";
+
+impl<N: Fn() -> Instant, S: Fn(Duration), B: Fn(), U: Fn(usize)> HostTurn<'_, N, S, B, U> {
+    /// Waits out the end of a pause, or fails as the refusal that began it did.
+    fn heed_pause(&self) -> Result<(), http::Error> {
+        match self.pause.left((self.now)()) {
+            Some((left, status)) if left > MOST_PAUSE_WAIT => Err(http::Error::Status(status)),
+            Some((left, _)) => {
+                (self.sleep)(left);
+                Ok(())
+            }
+            None => Ok(()),
+        }
+    }
+}
+
+impl<N: Fn() -> Instant, S: Fn(Duration), B: Fn(), U: Fn(usize)> Turn for HostTurn<'_, N, S, B, U> {
+    /// The pause is looked at before and after the wait for the budget, which can be long.
+    fn take(&self) -> Result<(), http::Error> {
+        self.heed_pause()?;
+        (self.budget)();
+        self.heed_pause()
+    }
+
+    fn answered(&self, header: &dyn Fn(&str) -> Option<String>) {
+        if let Some(used) = header(USED_WEIGHT).and_then(|used| used.trim().parse().ok()) {
+            (self.spent)(used);
+        }
+    }
+
+    fn refused(&self, status: u16, retry_after: Option<Duration>) {
+        let wait = retry_after.unwrap_or_else(|| default_pause(status));
+        self.pause.refused((self.now)(), status, wait);
     }
 }
 
@@ -62,6 +159,7 @@ pub(super) fn wait(pace: Pace) {
 pub(super) fn is_held(pace: Pace, may_wait: bool) -> bool {
     match pace {
         Pace::Alpaca { waits } => waits && may_wait,
+        Pace::Binance { .. } => may_wait,
         _ => true,
     }
 }
@@ -77,6 +175,7 @@ pub(super) fn limiter(pace: Pace) -> &'static RateLimiter {
         Pace::Deriv => rate_limit::deriv(),
         Pace::DerivHistory => rate_limit::deriv_history(),
         Pace::Alpaca { .. } => rate_limit::alpaca(),
+        Pace::Binance { futures, .. } => rate_limit::binance(futures),
     }
 }
 

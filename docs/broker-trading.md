@@ -108,7 +108,8 @@ this order (not from the best prices the app last saw). A **market order, an edi
 single cancel, is a setting (Settings ▸ Brokers; the defaults ask for orders and do not ask for a
 single cancel). The dialog starts with no button focused, so a stray Enter sends nothing. The order
 is then handed to the runtime, which records it in the pending journal before it sends it, sends it
-once, and shows it as *Sending* / *Unconfirmed* until the broker lists it.
+once, and shows it as *Sending* / *Unconfirmed* until the broker lists it. A lost order the broker still does not
+list after two minutes is removed and announced as not placed (`NoticeKind::NotPlaced`), once.
 
 ## Editing and cancelling
 
@@ -265,6 +266,25 @@ request descriptions for the checklist.
   `docs/alpaca.md` lists what is verified (only keyless refusals) and what is inferred. Its words
   are translated in `ui/settings/broker_words.rs`. Sign-in with Alpaca (OAuth) is for market data
   only and does not trade.
+* **Bitpanda Fusion** (the crate's `bitpanda` feature; the `bitpanda` source's markets such as
+  `BTC-EUR`) is experimental: same chip, same wording. One Fusion API key (Read, and Trade to
+  trade; never Transfer), separate from the market-data key of Settings ▸ Bitpanda. Fusion keeps no
+  client order id, so a lost order is looked for by its terms (`Connection::find_pending`); two
+  identical orders sent within two minutes, one from elsewhere, cannot be told apart. Market, limit
+  and stop-limit orders, good til cancelled; no edit; the preview is an estimate from the order
+  book and the account's fee tier; no account stream (orders are polled every 5 seconds); no
+  sandbox. Nothing that needs a key has run against Bitpanda; the crate's `docs/bitpanda.md` lists
+  what is inferred. Its words are translated in `ui/settings/broker_words.rs`.
+* **Robinhood** (the crate's `robinhood` feature; US dollar crypto markets such as `BTC-USD`, the
+  `robinhood` source's charts) is experimental: same chip, same wording. A key is the API key
+  Robinhood shows and the private half of an Ed25519 pair the user generates, plus which order action
+  was enabled (with fee tiers or without). There is no stream (the runtime's refreshes do the
+  following), no edit, and the preview is an estimate from Robinhood's `estimated_price`, not an
+  exchange preview. Without fee tiers the ticket offers good til cancelled only: it has one list of times in
+  force, and Robinhood's limit order there takes none. Nothing that needs a key has run against Robinhood; the crate's
+  `docs/robinhood.md` lists what is verified and what is inferred. Its words are translated in
+  `ui/settings/broker_words.rs`. Its card also wears a **US only** chip (`Descriptor::us_only`):
+  Robinhood offers the API to US customers; its charts work anywhere the public endpoints answer.
 * Two Coinbase portfolios have not been tried together against the real service. The account id is
   the key's `portfolio_uuid`; a key without one is the account `default`, which two such keys would
   share. The two-account behaviour is tested against two fake exchanges sharing one journal.

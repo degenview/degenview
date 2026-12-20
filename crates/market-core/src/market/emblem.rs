@@ -32,11 +32,19 @@ impl Mark {
             Self::Country(code) => code.to_owned(),
             Self::Metal(_) | Self::Energy | Self::Index(_) => return None,
         };
-        // The set files the union's flag under its name; its `eu` is only a link to that.
-        Some(match country.as_str() {
-            "eu" => "european_union".to_owned(),
-            _ => country,
-        })
+        Some(country_flag(&country))
+    }
+}
+
+/// The name of a country's flag in the circle-flags set, by its two-letter code in lower case.
+pub fn country_flag(code: &str) -> String {
+    // The set files a union's flag under its name; its `eu` and `un` are only links to that,
+    // which the server hands out as text.
+    match code {
+        "eu" => "european_union".to_owned(),
+        // The calendar's "World" (the IEA's releases, say).
+        "ww" => "other/united_nations".to_owned(),
+        _ => code.to_owned(),
     }
 }
 
@@ -164,6 +172,14 @@ fn side(code: &str) -> Option<Mark> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The set has `eu.svg` and `un.svg` as links, served as the text of a path.
+    #[test]
+    fn a_union_takes_the_flag_the_set_files_under_its_name() {
+        assert_eq!(country_flag("eu"), "european_union");
+        assert_eq!(country_flag("ww"), "other/united_nations");
+        assert_eq!(country_flag("ch"), "ch");
+    }
     use crate::market::index::STOCK_INDICES;
     use DataSource::{Alpaca, Binance, Biquote, Oanda, Tiingo, Yahoo};
     use Mark::{Country, Currency, Energy, Index, Metal};
