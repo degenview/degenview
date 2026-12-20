@@ -8,6 +8,7 @@ use degenview_brokers::{Decimal, Side};
 use eframe::egui;
 
 use crate::i18n::{tr, tr_c};
+use crate::model::broker::ticket;
 use crate::trading::model::{OrderRow, RowStatus, Tone};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::Tone as BadgeTone;
@@ -80,14 +81,9 @@ pub fn price_text(row: &OrderRow) -> String {
     }
 }
 
-/// The size asked for, its figure written by `write`: in the base asset, or "25 (spend)" for a market
-/// buy sized by an amount to spend.
+/// The size asked for, its figure written by `write`: [`ticket::amount_text`] of a row.
 pub fn size_text(row: &OrderRow, write: fn(Decimal) -> String) -> String {
-    match (row.size, row.spend) {
-        (Some(size), _) => write(size),
-        (None, Some(spend)) => tr!("{amount} (spend)", amount = write(spend)),
-        (None, None) => "—".to_owned(),
-    }
+    ticket::amount_text(row.size, row.spend, write)
 }
 
 /// "0.0004 / 0.001", or "0 / 25 (spend)" for a market buy sized by an amount to spend.

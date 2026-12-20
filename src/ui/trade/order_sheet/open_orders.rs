@@ -110,20 +110,8 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, backend: &dyn Trad
                 kit::SEMIBOLD,
                 color,
             ));
-            let price = row.price.map_or_else(
-                || tr!("market").to_owned(),
-                crate::model::broker::ticket::display,
-            );
-            let size = tables::size_text(row, crate::model::broker::ticket::display);
-            ui.add(
-                egui::Label::new(kit::text(
-                    format!("{size} @ {price}"),
-                    kit::size::CAPTION + 1.0,
-                    kit::REGULAR,
-                    theme::text_primary(),
-                ))
-                .truncate(),
-            );
+            // The cross and the badge take their room first, so a long size and price is cut
+            // short instead of running under them.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_enabled_ui(row.can_cancel, |ui| {
                     if icons::button(
@@ -139,6 +127,22 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, backend: &dyn Trad
                     }
                 });
                 kit::status_badge(ui, row.status.label, tone(row.status.tone));
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    let price = row.price.map_or_else(
+                        || tr!("market").to_owned(),
+                        crate::model::broker::ticket::display,
+                    );
+                    let size = tables::size_text(row, crate::model::broker::ticket::display);
+                    ui.add(
+                        egui::Label::new(kit::text(
+                            format!("{size} @ {price}"),
+                            kit::size::CAPTION + 1.0,
+                            kit::REGULAR,
+                            theme::text_primary(),
+                        ))
+                        .truncate(),
+                    );
+                });
             });
         });
         ui.add_space(6.0);
