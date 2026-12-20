@@ -11423,6 +11423,14 @@ msgid "Order partly filled"
 msgstr "Orden ejecutada parcialmente"
 
 #: src/model/broker/ticket.rs
+msgid "Order not placed"
+msgstr "Orden no colocada"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr "{what}. El bróker no tiene constancia de ella, así que no se ha colocado nada."
+
+#: src/model/broker/ticket.rs
 msgid "Order placed"
 msgstr "Orden colocada"
 
@@ -21312,6 +21320,10 @@ msgid "{provider} refused the request"
 msgstr "{provider} ha rechazado la solicitud"
 
 #: src/service/provider_message.rs
+msgid "{provider} is limiting requests from this computer: wait {seconds} s before asking again"
+msgstr "{provider} está limitando las solicitudes de este equipo: espera {seconds} s antes de volver a intentarlo"
+
+#: src/service/provider_message.rs
 msgid "{provider} refused the request (HTTP 403): it is not available in every country, and it refuses a client that asks too often"
 msgstr "{provider} ha rechazado la solicitud (HTTP 403): no está disponible en todos los países y rechaza a los clientes que hacen demasiadas solicitudes"
 
@@ -23036,12 +23048,64 @@ msgid "Events"
 msgstr "Eventos"
 
 #: src/ui/chart/settings/events.rs
-msgid "Mark corporate events along the bottom of the chart. Prices are not changed."
-msgstr "Marca los eventos corporativos en la parte inferior del gráfico. Los precios no cambian."
-
-#: src/ui/chart/settings/events.rs
 msgid "Splits"
 msgstr "Desdoblamientos"
+
+#: src/ui/chart/settings/events.rs
+msgid "A flag at each important release of the economies behind the market's currencies."
+msgstr "Una bandera en cada publicación importante de las economías de las monedas del mercado."
+
+#: src/ui/calendar/release_popover.rs
+msgid "Actual"
+msgstr "Actual"
+
+#: src/ui/chart/settings/events.rs
+msgid "Economic events"
+msgstr "Eventos económicos"
+
+#: src/ui/chart/settings/events.rs
+msgid "Events breaks"
+msgstr "Líneas de eventos"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Forecast"
+msgstr "Previsión"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide events on chart"
+msgstr "Ocultar eventos en el gráfico"
+
+#: src/ui/calendar/release_popover.rs
+msgid "High importance"
+msgstr "Importancia alta"
+
+#: src/ui/chart/settings/events.rs
+msgid "Mark events along the bottom of the chart. Prices are not changed."
+msgstr "Marcar eventos en la parte inferior del gráfico. Los precios no cambian."
+
+#: src/ui/chart/settings/events.rs
+msgid "Only future events"
+msgstr "Solo eventos futuros"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Prior"
+msgstr "Anterior"
+
+#: src/ui/chart/card/events.rs
+msgid "Show dividends"
+msgstr "Mostrar dividendos"
+
+#: src/ui/chart/card/events.rs
+msgid "Show earnings"
+msgstr "Mostrar resultados"
+
+#: src/ui/chart/card/events.rs
+msgid "Show splits"
+msgstr "Mostrar splits"
+
+#: src/ui/chart/settings/events.rs
+msgid "The economic calendar could not be loaded."
+msgstr "No se pudo cargar el calendario económico."
 
 #: src/ui/fundamentals/message.rs
 msgid "Your {provider} plan does not include this data."
@@ -26474,3 +26538,456 @@ msgstr "Sin niveles de comisión"
 msgctxt "badge on a broker that only takes customers in the United States"
 msgid "US only"
 msgstr "Solo EE. UU."
+
+#: src/ui/calendar/panel.rs
+msgid "Economic calendar"
+msgstr "Calendario económico"
+
+#: src/ui/calendar/panel.rs
+msgid "Close economic calendar"
+msgstr "Cerrar el calendario económico"
+
+#: src/ui/calendar/panel.rs
+msgid "Filters"
+msgstr "Filtros"
+
+#: src/ui/calendar/panel.rs
+msgid "Only high importance"
+msgstr "Solo importancia alta"
+
+#: src/ui/calendar/panel.rs
+msgid "Categories"
+msgstr "Categorías"
+
+#: src/ui/calendar/panel.rs
+msgid "All categories"
+msgstr "Todas las categorías"
+
+#: src/ui/calendar/panel.rs
+msgid "Countries"
+msgstr "Países"
+
+#: src/ui/calendar/panel.rs
+msgid "Top 20 economies"
+msgstr "20 principales economías"
+
+#: src/ui/calendar/panel.rs
+msgid "Loading the economic calendar…"
+msgstr "Cargando el calendario económico…"
+
+#: src/ui/calendar/panel.rs
+msgid "No releases for this week. The calendar reaches about 90 days back and ahead."
+msgstr "No hay publicaciones esta semana. El calendario abarca unos 90 días hacia atrás y hacia delante."
+
+#: src/ui/calendar/panel.rs
+msgid "No releases match the filters this week."
+msgstr "Ninguna publicación de esta semana coincide con los filtros."
+
+#: src/ui/calendar/mod.rs
+msgid "Low importance"
+msgstr "Importancia baja"
+
+#: src/ui/calendar/mod.rs
+msgid "Medium importance"
+msgstr "Importancia media"
+
+#: src/ui/calendar/release_popover.rs
+msgid "See all economic events"
+msgstr "Ver todos los eventos económicos"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "GDP"
+msgstr "PIB"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Jobs"
+msgstr "Empleo"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Prices"
+msgstr "Precios"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Money"
+msgstr "Dinero"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Trade"
+msgstr "Comercio"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Government"
+msgstr "Gobierno"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Business"
+msgstr "Empresas"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Consumer"
+msgstr "Consumo"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Housing"
+msgstr "Vivienda"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Markets"
+msgstr "Mercados"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Holidays"
+msgstr "Festivos"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Arab Emirates"
+msgstr "Emiratos Árabes Unidos"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Austria"
+msgstr "Austria"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Australia"
+msgstr "Australia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Belgium"
+msgstr "Bélgica"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Bulgaria"
+msgstr "Bulgaria"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Brazil"
+msgstr "Brasil"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Canada"
+msgstr "Canadá"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Switzerland"
+msgstr "Suiza"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "China"
+msgstr "China"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Czech Republic"
+msgstr "República Checa"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Germany"
+msgstr "Alemania"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Denmark"
+msgstr "Dinamarca"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Estonia"
+msgstr "Estonia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Egypt"
+msgstr "Egipto"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Spain"
+msgstr "España"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "European Union"
+msgstr "Unión Europea"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Finland"
+msgstr "Finlandia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "France"
+msgstr "Francia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Kingdom"
+msgstr "Reino Unido"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Georgia"
+msgstr "Georgia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Greece"
+msgstr "Grecia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hong Kong"
+msgstr "Hong Kong"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Croatia"
+msgstr "Croacia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hungary"
+msgstr "Hungría"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Indonesia"
+msgstr "Indonesia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ireland"
+msgstr "Irlanda"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Israel"
+msgstr "Israel"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "India"
+msgstr "India"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Italy"
+msgstr "Italia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Japan"
+msgstr "Japón"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Korea"
+msgstr "Corea del Sur"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Kazakhstan"
+msgstr "Kazajistán"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Lithuania"
+msgstr "Lituania"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Latvia"
+msgstr "Letonia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Mexico"
+msgstr "México"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Malaysia"
+msgstr "Malasia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Netherlands"
+msgstr "Países Bajos"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Norway"
+msgstr "Noruega"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "New Zealand"
+msgstr "Nueva Zelanda"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Philippines"
+msgstr "Filipinas"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Poland"
+msgstr "Polonia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Portugal"
+msgstr "Portugal"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Romania"
+msgstr "Rumanía"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Russia"
+msgstr "Rusia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Saudi Arabia"
+msgstr "Arabia Saudí"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Sweden"
+msgstr "Suecia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Singapore"
+msgstr "Singapur"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovenia"
+msgstr "Eslovenia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovakia"
+msgstr "Eslovaquia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Thailand"
+msgstr "Tailandia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Turkey"
+msgstr "Turquía"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Taiwan"
+msgstr "Taiwán"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ukraine"
+msgstr "Ucrania"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United States"
+msgstr "Estados Unidos"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Vietnam"
+msgstr "Vietnam"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "World"
+msgstr "Mundo"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Africa"
+msgstr "Sudáfrica"
+
+msgid "No events"
+msgstr "Sin eventos"
+
+msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
+msgstr "Añade una clave de API de Bitpanda Fusion para buscar y ver en gráfico los mercados de Bitpanda."
+
+msgid "Bitpanda Fusion gives its prices only to a signed-in account. A key with the Read scope is enough."
+msgstr "Bitpanda Fusion solo da sus precios a una cuenta identificada. Basta una clave con el permiso «Read»."
+
+msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
+msgstr "Los mercados de Bitpanda se escriben BASE-COTIZADA, como BTC-EUR"
+
+msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
+msgstr "Velas y precios para listas de seguimiento de los mercados que opera Bitpanda Fusion"
+
+msgid "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
+msgstr "Conecta una clave de API de Bitpanda Fusion para buscar y ver en gráfico los mercados de criptomonedas que opera Bitpanda."
+
+msgid "Crypto from Bitpanda Fusion"
+msgstr "Criptomonedas de Bitpanda Fusion"
+
+msgid "Free with a Bitpanda account"
+msgstr "Gratis con una cuenta de Bitpanda"
+
+msgid "On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key does not work."
+msgstr "En la pestaña Fusion, crea una clave con el permiso «Read». Una clave de Bitpanda Public API no sirve."
+
+msgid "Open Bitpanda’s API keys page"
+msgstr "Abrir la página de claves de API de Bitpanda"
+
+msgid "Search by ticker or coin name"
+msgstr "Búsqueda por símbolo o nombre de la moneda"
+
+msgid "Set up Bitpanda to search its markets"
+msgstr "Configura Bitpanda para buscar en sus mercados"
+
+msgid "Sign in to Bitpanda and open API keys in your account settings."
+msgstr "Inicia sesión en Bitpanda y abre las claves de API en los ajustes de tu cuenta."
+
+msgid "A key created on the Fusion tab; shown once"
+msgstr "Una clave creada en la pestaña Fusion; se muestra una sola vez"
+
+msgid "Copy the key Bitpanda shows you, once, and paste it below."
+msgstr "Copia la clave que Bitpanda te muestra, una sola vez, y pégala abajo."
+
+msgid "Create a key with the Read scope. Add the Trade scope only if you want to trade from DegenView. Leave Transfer off."
+msgstr "Crea una clave con el permiso «Read». Añade «Trade» solo si quieres operar desde DegenView. Deja «Transfer» desactivado."
+
+msgid "Read lets DegenView read balances, orders and prices. Trade lets it place and cancel orders. Leave Transfer off: DegenView never moves money. A key lasts a year at most."
+msgstr "«Read» permite a DegenView leer saldos, órdenes y precios. «Trade» le permite enviar y cancelar órdenes. Deja «Transfer» desactivado: DegenView nunca mueve dinero. Una clave dura como máximo un año."
+
+msgid "Sign in to Bitpanda in a web browser and open API Keys in your account settings (app.bitpanda.com/my-account/apikey)."
+msgstr "Inicia sesión en Bitpanda en un navegador y abre las claves de API en los ajustes de tu cuenta (app.bitpanda.com/my-account/apikey)."
+
+msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
+msgstr "Cambia a la pestaña Fusion. Una clave de Bitpanda Public API no sirve aquí."

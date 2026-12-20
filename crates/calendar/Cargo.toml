@@ -1,0 +1,19 @@
+[package]
+name = "degenview-calendar"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "The economic calendar without its screens: releases, who they concern, the provider's answers, when to ask again and which bar a release sits on"
+license.workspace = true
+publish = false
+
+# No sockets, threads, clock, drawing or words for a person: the caller gets the pages and says the
+# time, so the crate builds for any target, a browser's included.
+[dependencies]
+degenview-market-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lib]
+doctest = false

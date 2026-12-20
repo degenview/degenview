@@ -9988,10 +9988,6 @@ msgstr "मार्जिन"
 msgid "Mark"
 msgstr "मार्क"
 
-#: src/ui/chart/settings/events.rs
-msgid "Mark corporate events along the bottom of the chart. Prices are not changed."
-msgstr "चार्ट के निचले किनारे पर कॉर्पोरेट इवेंट चिह्नित करें। कीमतें नहीं बदलतीं।"
-
 #: src/ui/drawing/properties/style.rs
 msgid "Marker"
 msgstr "मार्कर"
@@ -12209,6 +12205,14 @@ msgid "Order partly filled"
 msgstr "ऑर्डर आंशिक रूप से फ़िल हुआ"
 
 #: src/model/broker/ticket.rs
+msgid "Order not placed"
+msgstr "ऑर्डर नहीं लगा"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr "{what}. ब्रोकर के पास इसका कोई रिकॉर्ड नहीं है, इसलिए कुछ भी नहीं लगाया गया।"
+
+#: src/model/broker/ticket.rs
 msgid "Order placed"
 msgstr "ऑर्डर लग गया"
 
@@ -13605,6 +13609,10 @@ msgstr "रेट लिमिट पूरी हो गई"
 #: src/ui/settings/data_sources/words.rs
 msgid "Rate limited"
 msgstr "दर सीमित"
+
+#: src/service/provider_message.rs
+msgid "{provider} is limiting requests from this computer: wait {seconds} s before asking again"
+msgstr "{provider} इस कंप्यूटर से अनुरोध सीमित कर रहा है: फिर से पूछने से पहले {seconds} सेकंड प्रतीक्षा करें"
 
 #: src/service/provider_message.rs
 msgid "Rate limited by the provider"
@@ -16413,6 +16421,62 @@ msgstr "स्प्लिट"
 #: src/ui/chart/settings/events.rs
 msgid "Splits"
 msgstr "स्प्लिट"
+
+#: src/ui/chart/settings/events.rs
+msgid "A flag at each important release of the economies behind the market's currencies."
+msgstr "बाज़ार की मुद्राओं वाली अर्थव्यवस्थाओं के हर अहम आँकड़े पर एक झंडा।"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Actual"
+msgstr "वास्तविक"
+
+#: src/ui/chart/settings/events.rs
+msgid "Economic events"
+msgstr "आर्थिक इवेंट"
+
+#: src/ui/chart/settings/events.rs
+msgid "Events breaks"
+msgstr "इवेंट रेखाएँ"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Forecast"
+msgstr "पूर्वानुमान"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide events on chart"
+msgstr "चार्ट पर इवेंट छिपाएँ"
+
+#: src/ui/calendar/release_popover.rs
+msgid "High importance"
+msgstr "अधिक महत्व"
+
+#: src/ui/chart/settings/events.rs
+msgid "Mark events along the bottom of the chart. Prices are not changed."
+msgstr "चार्ट के निचले हिस्से पर इवेंट चिह्नित करें। भाव नहीं बदलते।"
+
+#: src/ui/chart/settings/events.rs
+msgid "Only future events"
+msgstr "केवल आने वाले इवेंट"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Prior"
+msgstr "पिछला"
+
+#: src/ui/chart/card/events.rs
+msgid "Show dividends"
+msgstr "लाभांश दिखाएँ"
+
+#: src/ui/chart/card/events.rs
+msgid "Show earnings"
+msgstr "अर्निंग दिखाएँ"
+
+#: src/ui/chart/card/events.rs
+msgid "Show splits"
+msgstr "स्प्लिट दिखाएँ"
+
+#: src/ui/chart/settings/events.rs
+msgid "The economic calendar could not be loaded."
+msgstr "आर्थिक कैलेंडर लोड नहीं हो सका।"
 
 #: src/ui/fundamentals/labels.rs
 msgid "Splits not loaded"
@@ -26570,3 +26634,456 @@ msgstr "बिना फ़ीस टियर के"
 msgctxt "badge on a broker that only takes customers in the United States"
 msgid "US only"
 msgstr "केवल अमेरिका"
+
+#: src/ui/calendar/panel.rs
+msgid "Economic calendar"
+msgstr "आर्थिक कैलेंडर"
+
+#: src/ui/calendar/panel.rs
+msgid "Close economic calendar"
+msgstr "आर्थिक कैलेंडर बंद करें"
+
+#: src/ui/calendar/panel.rs
+msgid "Filters"
+msgstr "फ़िल्टर"
+
+#: src/ui/calendar/panel.rs
+msgid "Only high importance"
+msgstr "केवल उच्च महत्व"
+
+#: src/ui/calendar/panel.rs
+msgid "Categories"
+msgstr "श्रेणियाँ"
+
+#: src/ui/calendar/panel.rs
+msgid "All categories"
+msgstr "सभी श्रेणियाँ"
+
+#: src/ui/calendar/panel.rs
+msgid "Countries"
+msgstr "देश"
+
+#: src/ui/calendar/panel.rs
+msgid "Top 20 economies"
+msgstr "शीर्ष 20 अर्थव्यवस्थाएँ"
+
+#: src/ui/calendar/panel.rs
+msgid "Loading the economic calendar…"
+msgstr "आर्थिक कैलेंडर लोड हो रहा है…"
+
+#: src/ui/calendar/panel.rs
+msgid "No releases for this week. The calendar reaches about 90 days back and ahead."
+msgstr "इस सप्ताह कोई आँकड़े जारी नहीं हैं। कैलेंडर लगभग 90 दिन पीछे और आगे तक जाता है।"
+
+#: src/ui/calendar/panel.rs
+msgid "No releases match the filters this week."
+msgstr "इस सप्ताह कोई भी आँकड़ा फ़िल्टर से मेल नहीं खाता।"
+
+#: src/ui/calendar/mod.rs
+msgid "Low importance"
+msgstr "कम महत्व"
+
+#: src/ui/calendar/mod.rs
+msgid "Medium importance"
+msgstr "मध्यम महत्व"
+
+#: src/ui/calendar/release_popover.rs
+msgid "See all economic events"
+msgstr "सभी आर्थिक घटनाएँ देखें"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "GDP"
+msgstr "जीडीपी"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Jobs"
+msgstr "रोज़गार"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Prices"
+msgstr "कीमतें"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Money"
+msgstr "मुद्रा"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Trade"
+msgstr "व्यापार"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Government"
+msgstr "सरकार"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Business"
+msgstr "कारोबार"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Consumer"
+msgstr "उपभोक्ता"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Housing"
+msgstr "आवास"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Markets"
+msgstr "बाज़ार"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Holidays"
+msgstr "छुट्टियाँ"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Arab Emirates"
+msgstr "संयुक्त अरब अमीरात"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Austria"
+msgstr "ऑस्ट्रिया"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Australia"
+msgstr "ऑस्ट्रेलिया"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Belgium"
+msgstr "बेल्जियम"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Bulgaria"
+msgstr "बुल्गारिया"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Brazil"
+msgstr "ब्राज़ील"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Canada"
+msgstr "कनाडा"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Switzerland"
+msgstr "स्विट्ज़रलैंड"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "China"
+msgstr "चीन"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Czech Republic"
+msgstr "चेक गणराज्य"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Germany"
+msgstr "जर्मनी"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Denmark"
+msgstr "डेनमार्क"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Estonia"
+msgstr "एस्टोनिया"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Egypt"
+msgstr "मिस्र"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Spain"
+msgstr "स्पेन"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "European Union"
+msgstr "यूरोपीय संघ"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Finland"
+msgstr "फ़िनलैंड"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "France"
+msgstr "फ़्रांस"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Kingdom"
+msgstr "यूनाइटेड किंगडम"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Georgia"
+msgstr "जॉर्जिया"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Greece"
+msgstr "यूनान"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hong Kong"
+msgstr "हांगकांग"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Croatia"
+msgstr "क्रोएशिया"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hungary"
+msgstr "हंगरी"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Indonesia"
+msgstr "इंडोनेशिया"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ireland"
+msgstr "आयरलैंड"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Israel"
+msgstr "इज़राइल"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "India"
+msgstr "भारत"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Italy"
+msgstr "इटली"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Japan"
+msgstr "जापान"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Korea"
+msgstr "दक्षिण कोरिया"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Kazakhstan"
+msgstr "कज़ाख़िस्तान"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Lithuania"
+msgstr "लिथुआनिया"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Latvia"
+msgstr "लातविया"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Mexico"
+msgstr "मेक्सिको"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Malaysia"
+msgstr "मलेशिया"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Netherlands"
+msgstr "नीदरलैंड"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Norway"
+msgstr "नॉर्वे"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "New Zealand"
+msgstr "न्यूज़ीलैंड"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Philippines"
+msgstr "फ़िलीपींस"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Poland"
+msgstr "पोलैंड"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Portugal"
+msgstr "पुर्तगाल"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Romania"
+msgstr "रोमानिया"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Russia"
+msgstr "रूस"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Saudi Arabia"
+msgstr "सऊदी अरब"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Sweden"
+msgstr "स्वीडन"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Singapore"
+msgstr "सिंगापुर"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovenia"
+msgstr "स्लोवेनिया"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovakia"
+msgstr "स्लोवाकिया"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Thailand"
+msgstr "थाईलैंड"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Turkey"
+msgstr "तुर्किये"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Taiwan"
+msgstr "ताइवान"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ukraine"
+msgstr "यूक्रेन"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United States"
+msgstr "संयुक्त राज्य अमेरिका"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Vietnam"
+msgstr "वियतनाम"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "World"
+msgstr "विश्व"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Africa"
+msgstr "दक्षिण अफ़्रीका"
+
+msgid "No events"
+msgstr "कोई इवेंट नहीं"
+
+msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
+msgstr "Bitpanda के मार्केट खोजने और चार्ट करने के लिए Bitpanda Fusion की API कुंजी जोड़ें।"
+
+msgid "Bitpanda Fusion gives its prices only to a signed-in account. A key with the Read scope is enough."
+msgstr "Bitpanda Fusion अपने भाव सिर्फ़ साइन-इन किए हुए खाते को देता है। Read स्कोप वाली कुंजी काफ़ी है।"
+
+msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
+msgstr "Bitpanda के मार्केट BASE-QUOTE के रूप में लिखे जाते हैं, जैसे BTC-EUR"
+
+msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
+msgstr "Bitpanda Fusion पर ट्रेड होने वाले मार्केट की कैंडल और वॉचलिस्ट भाव"
+
+msgid "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
+msgstr "Bitpanda पर ट्रेड होने वाले क्रिप्टो मार्केट खोजने और चार्ट करने के लिए Bitpanda Fusion की API कुंजी जोड़ें।"
+
+msgid "Crypto from Bitpanda Fusion"
+msgstr "Bitpanda Fusion से क्रिप्टो"
+
+msgid "Free with a Bitpanda account"
+msgstr "Bitpanda खाते के साथ मुफ़्त"
+
+msgid "On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key does not work."
+msgstr "Fusion टैब पर Read स्कोप वाली कुंजी बनाएँ। Bitpanda Public API की कुंजी काम नहीं करती।"
+
+msgid "Open Bitpanda’s API keys page"
+msgstr "Bitpanda का API कुंजी पेज खोलें"
+
+msgid "Search by ticker or coin name"
+msgstr "टिकर या कॉइन के नाम से खोज"
+
+msgid "Set up Bitpanda to search its markets"
+msgstr "Bitpanda के मार्केट खोजने के लिए इसे सेट अप करें"
+
+msgid "Sign in to Bitpanda and open API keys in your account settings."
+msgstr "Bitpanda में साइन इन करें और अपने खाते की सेटिंग में API कुंजियाँ खोलें।"
+
+msgid "A key created on the Fusion tab; shown once"
+msgstr "Fusion टैब पर बनाई गई कुंजी; सिर्फ़ एक बार दिखाई जाती है"
+
+msgid "Copy the key Bitpanda shows you, once, and paste it below."
+msgstr "Bitpanda जो कुंजी सिर्फ़ एक बार दिखाता है उसे कॉपी करें और नीचे पेस्ट करें।"
+
+msgid "Create a key with the Read scope. Add the Trade scope only if you want to trade from DegenView. Leave Transfer off."
+msgstr "Read स्कोप वाली कुंजी बनाएँ। Trade स्कोप तभी जोड़ें जब आप DegenView से ट्रेड करना चाहें। Transfer बंद रखें।"
+
+msgid "Read lets DegenView read balances, orders and prices. Trade lets it place and cancel orders. Leave Transfer off: DegenView never moves money. A key lasts a year at most."
+msgstr "Read से DegenView बैलेंस, ऑर्डर और भाव पढ़ सकता है। Trade से वह ऑर्डर लगा और रद्द कर सकता है। Transfer बंद रखें: DegenView कभी पैसे नहीं भेजता। कुंजी ज़्यादा से ज़्यादा एक साल चलती है।"
+
+msgid "Sign in to Bitpanda in a web browser and open API Keys in your account settings (app.bitpanda.com/my-account/apikey)."
+msgstr "वेब ब्राउज़र में Bitpanda में साइन इन करें और अपने खाते की सेटिंग में API कुंजियाँ खोलें (app.bitpanda.com/my-account/apikey)।"
+
+msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
+msgstr "Fusion टैब पर जाएँ। Bitpanda Public API की कुंजी यहाँ काम नहीं करती।"

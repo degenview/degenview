@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "Live trading on Bitpanda Fusion (experimental): market, limit and stop-limit orders, with your own Fusion API key.",
+      "de": "Live-Handel über Bitpanda Fusion (experimentell): Market-, Limit- und Stop-Limit-Orders mit deinem eigenen API-Schlüssel für Fusion.",
+      "es": "Operaciones reales en Bitpanda Fusion (experimental): órdenes de mercado, limitadas y stop limitadas, con tu propia clave de API de Fusion.",
+      "hi": "Bitpanda Fusion पर लाइव ट्रेडिंग (प्रायोगिक): आपकी अपनी Fusion API कुंजी से मार्केट, लिमिट और स्टॉप-लिमिट ऑर्डर।",
+      "pl": "Handel na żywo na Bitpanda Fusion (eksperymentalnie): zlecenia rynkowe, z limitem i stop-limit, z własnym kluczem API Fusion.",
+      "ru": "Реальная торговля на Bitpanda Fusion (экспериментально): рыночные, лимитные и стоп-лимитные ордера с вашим API-ключом Fusion.",
+      "zh": "支持在 Bitpanda Fusion 上实盘交易（实验性）：使用你自己的 Fusion API 密钥下市价单、限价单和止损限价单。",
+      "zh-Hant": "支援在 Bitpanda Fusion 上實盤交易（實驗性）：使用你自己的 Fusion API 金鑰下市價單、限價單和停損限價單。"
+    }
+  }
+]

@@ -492,6 +492,7 @@ mod tests {
             (DataSource::Mexc, None),
             (DataSource::Bitvavo, None),
             (DataSource::Bitstamp, None),
+            (DataSource::Bitpanda, Some(0)),
             (DataSource::Robinhood, Some(0)),
             (DataSource::Hyperliquid, Some(0)),
             (DataSource::CoinGecko, Some(120)),

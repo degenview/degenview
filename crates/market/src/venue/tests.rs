@@ -11,9 +11,9 @@ use crate::ports::fakes::Rig;
 use crate::ports::http::Pace;
 use crate::venues::Venues;
 use DataSource::{
-    Alpaca, Binance, Biquote, Bitget, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap, Coinbase,
-    CryptoCap, Custom, Deriv, DexScreener, Formula, Gate, Hyperliquid, Kalshi, Kraken, KuCoin,
-    Mexc, Moex, Oanda, Okx, Polymarket, Robinhood, Tiingo, Vci, Yahoo,
+    Alpaca, Binance, Biquote, Bitget, Bitpanda, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap,
+    Coinbase, CryptoCap, Custom, Deriv, DexScreener, Formula, Gate, Hyperliquid, Kalshi, Kraken,
+    KuCoin, Mexc, Moex, Oanda, Okx, Polymarket, Robinhood, Tiingo, Vci, Yahoo,
 };
 use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
 use degenview_market_core::{DataSource, Listing, Timeframe};
@@ -42,7 +42,7 @@ fn every_source_has_the_venue_that_names_it() {
 }
 
 #[test]
-fn a_time_range_of_candles_is_asked_of_twenty_two_venues() {
+fn a_time_range_of_candles_is_asked_of_twenty_three_venues() {
     assert_eq!(
         having(|venue| venue.candles().serves_ranges()),
         [
@@ -57,6 +57,7 @@ fn a_time_range_of_candles_is_asked_of_twenty_two_venues() {
             Mexc,
             Bitvavo,
             Bitstamp,
+            Bitpanda,
             Robinhood,
             Hyperliquid,
             DexScreener,
@@ -199,6 +200,7 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (Mexc, Some(2_500)),
         (Bitvavo, Some(2_500)),
         (Bitstamp, Some(2_500)),
+        (Bitpanda, Some(100)),
         (Robinhood, Some(50)),
         (Hyperliquid, Some(2_000)),
         (CoinGecko, Some(250)),
@@ -250,7 +252,9 @@ fn only_coingecko_ranks_coins_by_market_cap() {
 fn the_venues_that_name_the_assets_they_list() {
     assert_eq!(
         having(|venue| venue.asset_names().is_some()),
-        [KuCoin, Gate, Mexc, Bitvavo, Robinhood, Biquote, Vci, Moex]
+        [
+            KuCoin, Gate, Mexc, Bitvavo, Bitpanda, Robinhood, Biquote, Vci, Moex
+        ]
     );
 }
 
@@ -263,6 +267,13 @@ fn a_request_to_a_host_with_a_schedule_waits_in_a_lane_of_its_own() {
     assert_eq!(
         paced,
         [
+            (
+                Binance,
+                Pace::Binance {
+                    futures: false,
+                    weight: 1
+                }
+            ),
             (Kraken, Pace::Kraken),
             (CoinGecko, Pace::CoinGecko),
             (DexScreener, Pace::GeckoTerminal),
@@ -280,7 +291,16 @@ fn the_sources_whose_candles_are_held_are_the_ones_that_were_hand_listed() {
     let always = |seconds| Caching::Always(Duration::from_secs(seconds));
     assert_eq!(held(CoinGecko), always(120));
     assert_eq!(held(DexScreener), always(30));
-    for source in [Coinbase, Okx, Robinhood, Hyperliquid, Alpaca, Yahoo, Deriv] {
+    for source in [
+        Coinbase,
+        Okx,
+        Bitpanda,
+        Robinhood,
+        Hyperliquid,
+        Alpaca,
+        Yahoo,
+        Deriv,
+    ] {
         assert_eq!(held(source), always(0), "{source:?}");
     }
     assert_eq!(held(Tiingo), always(1), "drawn from the archive");

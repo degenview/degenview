@@ -300,6 +300,13 @@ mod tests {
             prefs.model(ProviderKind::Groq),
             ProviderKind::Groq.default_model()
         );
+        // OpenCode keeps its chosen model in the shared hosted-provider map too.
+        prefs.set_model(ProviderKind::OpenCode, "glm-5.3");
+        assert_eq!(prefs.model(ProviderKind::OpenCode), "glm-5.3");
+        assert_eq!(
+            prefs.other_models.get("opencode").map(String::as_str),
+            Some("glm-5.3")
+        );
         let again: AiPrefs = serde_json::from_str(&serde_json::to_string(&prefs).unwrap()).unwrap();
         assert_eq!(again, prefs);
         // A setting saved before these providers existed still decodes.
