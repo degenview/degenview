@@ -2,12 +2,12 @@
 //! as TradingView lists them.
 
 use crate::i18n::tr;
-use crate::model::calendar::EconomicEvent;
 use crate::model::chart::events::EventRef;
 use crate::model::chart::moment_format;
 use crate::service::image::icon;
 use crate::ui::chart::time_tag;
 use crate::ui::{kit, theme};
+use degenview_calendar::EconomicEvent;
 use degenview_market_core::Timeframe;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::emblem::Mark;

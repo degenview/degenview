@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::calendar::Unit;
+use crate::Unit;
 
 const NOW: i64 = 1_797_681_600_000;
 
@@ -37,10 +37,10 @@ fn a_release_that_is_due_is_asked_about_until_its_figure_is_in() {
 
 #[test]
 fn a_failed_fetch_keeps_what_was_held() {
-    let mut state = State::default();
-    state.take(Ok(vec![release(NOW, None, None)]), NOW);
-    state.take(Err(Error::Unreadable), NOW);
-    assert_eq!(state.known.events.len(), 1);
-    assert_eq!(state.known.error, Some(Error::Unreadable));
-    assert_eq!(state.due_ms, NOW + RETRY_MS);
+    let mut held: Held<Vec<EconomicEvent>> = Held::default();
+    held.take_releases(Ok(vec![release(NOW, None, None)]), NOW);
+    held.take_releases(Err(Error::Unreadable), NOW);
+    assert_eq!(held.known.len(), 1);
+    assert_eq!(held.error, Some(Error::Unreadable));
+    assert_eq!(held.due_ms, NOW + RETRY_MS);
 }

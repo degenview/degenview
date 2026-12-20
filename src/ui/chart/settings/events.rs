@@ -6,13 +6,13 @@ use super::ChartSettingsContext;
 use super::canvas::dash_picker;
 use super::style::color_control;
 use crate::i18n::tr;
-use crate::model::calendar::{self, Offer};
 use crate::model::chart::events::EventMarkers;
 use crate::ui::fundamentals::message;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::settings::card;
 use crate::ui::theme;
+use degenview_calendar::concern::{self, Offer};
 use eframe::egui::Ui;
 
 pub(super) fn events_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
@@ -26,7 +26,7 @@ pub(super) fn events_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
     ui.spacing_mut().item_spacing.y = 8.0;
     // A US stock has its company's events; any market of an economy has its releases.
     let company = c.source.is_us_stock(c.symbol);
-    let offer = calendar::offered(c.source, c.symbol);
+    let offer = concern::offered(c.source, c.symbol);
     let events = &mut c.card.appearance_mut().canvas.events;
     if company {
         company_cards(ui, events);

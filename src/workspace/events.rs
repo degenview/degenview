@@ -5,9 +5,9 @@
 use super::{ChartWorkspace, WorkspaceAction};
 use crate::host::calendar::CalendarHost;
 use crate::host::fundamentals::FundamentalsHost;
-use crate::model::calendar;
 use crate::model::chart::events::EventMarkers;
 use crate::ui::ChartCard;
+use degenview_calendar::concern;
 use degenview_fundamentals::{Error, Part, Priority};
 use degenview_market_core::InstrumentId;
 use eframe::egui;
@@ -103,9 +103,9 @@ pub(super) fn feed_releases(
     card: &mut ChartCard,
     instrument: &InstrumentId,
 ) {
-    let offer = calendar::offered(instrument.source, &instrument.symbol);
+    let offer = concern::offered(instrument.source, &instrument.symbol);
     let countries = if card.appearance().canvas.events.resolved(offer).economic {
-        calendar::countries(instrument.source, &instrument.symbol)
+        concern::countries(instrument.source, &instrument.symbol)
     } else {
         Vec::new()
     };
