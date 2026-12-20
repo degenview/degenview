@@ -1,6 +1,7 @@
 //! One independent candle consumer per installation. The app has first refusal so scripts can
 //! borrow charts' live series. The login item yields before releasing its lease. Neither Pine
 //! computation nor blocking request.security calls hold the store, UI or price engine lock.
+use super::activity::AlertActivity;
 use super::pine_delivery::PineDelivery;
 use super::runtime::AlertRuntimeLease;
 use crate::clock::now_ms;
@@ -40,6 +41,8 @@ impl PineWorker {
                 let delivery = PineDelivery::default();
                 let mut runner = PineSubscriptionHost::load(&lock(&store));
                 let mut lease = None;
+                // Held only while this process owns the scripts and has one to run.
+                let mut activity = AlertActivity::default();
                 let mut delay = Duration::ZERO;
                 // The store's cached list is replaced only after a write, so pointer identity says
                 // whether anything changed. An unreadable row is retried after the next write only.
@@ -49,6 +52,7 @@ impl PineWorker {
                     if view.is_none() && away::app_is_open(&directory) {
                         if lease.is_some() {
                             runner.suspend();
+                            activity.sync(0);
                             lease = None;
                         }
                         continue;
@@ -77,7 +81,9 @@ impl PineWorker {
                             notifier.as_ref(),
                         )
                     }));
-                    if pass.is_err() {
+                    if pass.is_ok() {
+                        activity.sync(runner.running_scripts());
+                    } else {
                         eprintln!("Pine alerts: evaluation stopped unexpectedly; restarting");
                         runner.suspend();
                         seen = None;

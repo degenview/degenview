@@ -183,7 +183,7 @@ fn delivery_edits_keep_execution_state_and_pause_discards_it() {
     host.reload(&store);
     tick(&mut data);
     assert!(update(&mut host, &data, NOW + 2).is_empty());
-    assert!(host.running.is_empty());
+    assert_eq!(host.running_scripts(), 0);
     assert_eq!(host.data_status(1), None);
 
     store.replace_pine_subscriptions(&[edited]).unwrap();
@@ -204,8 +204,9 @@ fn expiration_stops_dispatch_and_owner_handoff_warms_up_again() {
     let fired = update(&mut host, &data, NOW + 1);
     assert_eq!(fired.iter().map(|(row, _)| row.id).collect::<Vec<_>>(), [2]);
     assert_eq!(host.data_status(1), None);
+    assert_eq!(host.running_scripts(), 1);
     host.suspend();
-    assert!(host.running.is_empty());
+    assert_eq!(host.running_scripts(), 0);
     assert_eq!(host.data_status(2), None);
     tick(&mut data);
     assert!(update(&mut host, &data, NOW + 2).is_empty());
