@@ -10,7 +10,7 @@
       "pl": "Zakup po cenie rynkowej złożony jako kwota do wydania pokazuje teraz tę kwotę w otwartych zleceniach arkusza handlowego zamiast kreski.",
       "ru": "Рыночная покупка на заданную сумму теперь показывает эту сумму в открытых ордерах торговой панели, а не прочерк.",
       "zh": "按支出金额下的市价买单，现在在交易面板的未成交订单中显示该金额，而不是短横线。",
-      "zh-Hant": "依支出金額下的市價買單，現在在交易面板的未成交訂單中顯示該金額，而不是短橫線。"
+      "zh-Hant": "依支出金額下的市價買單，現在在交易面板的未成交委託單中顯示該金額，而不是短橫線。"
     }
   }
 ]

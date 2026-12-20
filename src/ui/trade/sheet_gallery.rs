@@ -179,6 +179,26 @@ impl Rig {
         });
     }
 
+    /// Waits for the venue's preview, presses the sheet's button and sees the review open.
+    fn review(&self, screen: &mut Screen, state: &mut SheetState, venue: Option<TradingVenue>) {
+        self.until_sendable(screen, state, venue);
+        let button = state.button.expect("the button was drawn");
+        self.press(screen, state, venue, button.center());
+        self.frames(screen, state, venue, 2);
+        assert!(state.is_reviewing(), "pressing the button opens the review");
+    }
+
+    /// Approves the open review by keyboard: Tab to "Back", Tab to "Place order", Enter.
+    fn approve(&self, screen: &mut Screen, state: &mut SheetState, venue: Option<TradingVenue>) {
+        for events in [
+            key(egui::Key::Tab),
+            key(egui::Key::Tab),
+            key(egui::Key::Enter),
+        ] {
+            self.frame(screen, state, venue, events);
+        }
+    }
+
     fn press(
         &self,
         screen: &mut Screen,
@@ -416,11 +436,7 @@ fn a_live_order_is_confirmed_before_it_is_sent_and_then_appears_everywhere() {
     let mut screen = Screen::new(Vec2::new(900.0, 900.0));
     let mut state = SheetState::default();
     limit_order(&mut state, "0.001", "90000.00");
-    rig.until_sendable(&mut screen, &mut state, venue);
-    let button = state.button.expect("the button was drawn");
-    rig.press(&mut screen, &mut state, venue, button.center());
-    rig.frames(&mut screen, &mut state, venue, 2);
-    assert!(state.is_reviewing(), "pressing the button opens the review");
+    rig.review(&mut screen, &mut state, venue);
     assert_eq!(
         rig.exchange.order_posts(),
         0,
@@ -440,14 +456,7 @@ fn a_live_order_is_confirmed_before_it_is_sent_and_then_appears_everywhere() {
     assert!(state.is_reviewing());
     assert_eq!(rig.exchange.order_posts(), 0);
 
-    // Tab to "Back", Tab to "Place order", Enter.
-    for events in [
-        key(egui::Key::Tab),
-        key(egui::Key::Tab),
-        key(egui::Key::Enter),
-    ] {
-        rig.frame(&mut screen, &mut state, venue, events);
-    }
+    rig.approve(&mut screen, &mut state, venue);
     wait("the order to be sent", || {
         rig.frames(&mut screen, &mut state, venue, 1);
         rig.exchange.order_posts() > 0
@@ -474,18 +483,8 @@ fn a_working_order_sized_by_an_amount_is_listed_with_that_amount() {
     state.start(Side::Buy, Some(OrderClass::Market), None);
     state.draft.spend_in_quote = true;
     state.draft.size_text = "100".to_owned();
-    rig.until_sendable(&mut screen, &mut state, venue);
-    let button = state.button.expect("the button was drawn");
-    rig.press(&mut screen, &mut state, venue, button.center());
-    rig.frames(&mut screen, &mut state, venue, 2);
-    assert!(state.is_reviewing(), "a market order is asked about first");
-    for events in [
-        key(egui::Key::Tab),
-        key(egui::Key::Tab),
-        key(egui::Key::Enter),
-    ] {
-        rig.frame(&mut screen, &mut state, venue, events);
-    }
+    rig.review(&mut screen, &mut state, venue);
+    rig.approve(&mut screen, &mut state, venue);
     wait("the order in the snapshot", || {
         rig.frames(&mut screen, &mut state, venue, 1);
         rig.brokers

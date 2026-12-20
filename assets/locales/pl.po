@@ -10460,7 +10460,7 @@ msgstr "Linia - Najniższa"
 
 #: src/model/pattern/bars.rs
 msgid "Line - Open"
-msgstr "Linia - Otwórz"
+msgstr "Linia - Otwarcie"
 
 #: src/model/chart/kind.rs src/ui/pine/report.rs
 msgid "Line Break"
@@ -13375,11 +13375,11 @@ msgstr "Otwórz układ"
 
 #: src/pine_studio/drawer/figures.rs src/ui/pine/report.rs
 msgid "Open P&L"
-msgstr "Otwórz P&L"
+msgstr "Otwarty P&L"
 
 #: src/ui/drawing/layer/forecast_shapes.rs
 msgid "Open P&L: {amount}"
-msgstr "Otwórz P&L: {amount}"
+msgstr "Otwarty P&L: {amount}"
 
 #: src/model/chart/context/mod.rs src/ui/alert/script_list.rs
 #: src/ui/chart/indicator_host.rs src/ui/chart/settings/scripts/mod.rs
@@ -13426,7 +13426,7 @@ msgstr "Otwórz skrypt"
 
 #: src/ui/chart/settings/style.rs
 msgid "Open and close ticks"
-msgstr "Otwórz i zamknij tyki"
+msgstr "Tyki otwarcia i zamknięcia"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Open in Focused Chart"
@@ -13450,7 +13450,7 @@ msgstr "Otwórz link"
 
 #: src/trading/broker/backend.rs src/ui/trade/order_sheet/open_orders.rs
 msgid "Open orders"
-msgstr "Otwórz zlecenia"
+msgstr "Otwarte zlecenia"
 
 #: src/ui/settings/api_keys.rs
 msgid "Open the API Keys section of the dashboard and generate a key."
@@ -23861,7 +23861,7 @@ msgstr "{allowed} z {total}"
 
 #: src/model/broker/ticket.rs src/ui/broker/panel.rs src/ui/trade/tables.rs
 msgid "{amount} (spend)"
-msgstr "{amount} (wydane)"
+msgstr "{amount} (do wydania)"
 
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"
