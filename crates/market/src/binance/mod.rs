@@ -55,7 +55,7 @@ impl Binance {
             ),
             perpetual_catalog: Catalog::new(
                 Listing::BINANCE_PERPETUAL,
-                "catalog_binance_futures",
+                "catalog_binance_perpetuals",
                 context,
             ),
         }

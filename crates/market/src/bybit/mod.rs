@@ -55,7 +55,7 @@ impl Bybit {
             spot_catalog: Catalog::new(Listing::spot(DataSource::Bybit), "catalog_bybit", context),
             perpetual_catalog: Catalog::new(
                 Listing::BYBIT_PERPETUAL,
-                "catalog_bybit_linear",
+                "catalog_bybit_perpetuals",
                 context,
             ),
         }

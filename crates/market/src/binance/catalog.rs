@@ -43,6 +43,20 @@ impl Binance {
         Ok(step_of(&pairs, pair))
     }
 
+    /// Whether the perpetual of `ticker` is one of a traditional asset; see
+    /// [`crate::venue::flows::TakerFlowStream::lists_traditional`].
+    pub(super) fn traditional_perpetual(&self, ticker: &str) -> Result<bool, ProviderError> {
+        let pair = format!("{ticker}USDT");
+        let endpoints = endpoints(Market::Perpetual);
+        let pairs = self.catalog(Market::Perpetual).get_listing(
+            |listed| listed.symbol == pair,
+            || self.download_pairs(endpoints),
+        )?;
+        Ok(pairs
+            .iter()
+            .any(|listed| listed.symbol == pair && listed.traditional))
+    }
+
     fn download_pairs(&self, endpoints: &Endpoints) -> Result<Vec<Pair>, ProviderError> {
         let body = self.http.fetch(
             endpoints.listing,
@@ -76,6 +90,9 @@ pub(crate) struct Pair {
     /// The smallest step the price moves in, as written.
     #[serde(default)]
     tick: Option<String>,
+    /// A perpetual of a stock, fund, commodity or currency, not of a coin.
+    #[serde(default)]
+    traditional: bool,
 }
 
 /// What this one download may read: six times the spot list of today, so listings can grow
@@ -143,6 +160,8 @@ fn parse_pairs(
                 base: symbol.get("baseAsset")?.as_str()?.to_owned(),
                 quote: symbol.get("quoteAsset")?.as_str()?.to_owned(),
                 tick: price_step(symbol),
+                traditional: symbol.get("contractType").and_then(Value::as_str)
+                    == Some("TRADIFI_PERPETUAL"),
             })
         })
         .collect())
@@ -165,12 +184,14 @@ mod tests {
                 base: "BTC".into(),
                 quote: "USDT".into(),
                 tick: None,
+                traditional: false,
             },
             Pair {
                 symbol: "ETHBTC".into(),
                 base: "ETH".into(),
                 quote: "BTC".into(),
                 tick: None,
+                traditional: false,
             },
         ];
         for query in ["btcusdt", "BTC-USDT", "btc/usdt", "BTC USDT"] {
@@ -310,6 +331,7 @@ mod tests {
             base: "BTC".into(),
             quote: "USDT".into(),
             tick: None,
+            traditional: false,
         }];
         for query in ["btc", "btcusdt", "BTCUSDT.P", "btc/usdt"] {
             let found = matching_pairs(&pairs, &normalize(query), Market::Perpetual);
@@ -380,5 +402,19 @@ mod tests {
         assert_eq!(found.order, Order::ranked("BTCUSDT"));
         assert_eq!(found.cut, Cut::OfEachMarket(HITS));
         assert!(!found.hits.is_empty());
+    }
+
+    #[test]
+    fn a_perpetual_of_a_traditional_asset_is_told_from_a_coins() {
+        let rig = Rig::new();
+        rig.http.on(
+            "exchangeInfo",
+            r#"{"symbols":[
+                {"symbol":"CATUSDT","status":"TRADING","contractType":"TRADIFI_PERPETUAL","baseAsset":"CAT","quoteAsset":"USDT"},
+                {"symbol":"BTCUSDT","status":"TRADING","contractType":"PERPETUAL","baseAsset":"BTC","quoteAsset":"USDT"}]}"#,
+        );
+        let venue = venue(&rig);
+        assert_eq!(venue.traditional_perpetual("CAT"), Ok(true));
+        assert_eq!(venue.traditional_perpetual("BTC"), Ok(false));
     }
 }
