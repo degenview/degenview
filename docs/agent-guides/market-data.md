@@ -25,10 +25,19 @@
      `statuses` settings, then `http.fetch(venue, &request)`. A single pace constant feeds
      `INFO.pace` (worker lane) and each paced request (limiter). Requests without it are unpaced.
      A pace either spaces every request (`Pace::spaces_requests`: one worker, charts and failed
-     fetches asked less often) or is a budget a minute (`Pace::Alpaca`: requests go at once while
-     there is room, a lane of several workers, the usual refresh cadence). Only that lane's workers
-     wait for a budget (`work_queue::may_wait_for_budget`). Pine alerts and chart scripts run on
-     background workers. Their `request.security` calls use the shared Pine series cache.
+     fetches asked less often) or is a budget a minute (`Pace::Alpaca`, `Pace::Binance`: requests go
+     at once while there is room, a lane of several workers, the usual refresh cadence). Only that
+     lane's workers wait for a budget (`work_queue::may_wait_for_budget`); elsewhere (a watchlist
+     round, a script) a request is counted and goes. A venue that asks from threads of its own runs
+     `Http::inherit` on each, so they may wait if the asker may.
+     Binance's budgets are of request weight, one for spot and one for futures, each with its own
+     lane: every request says what Binance charges for it. Each answer says what Binance has counted
+     for the address (`x-mbx-used-weight-1m`), and what is missing here, another program's
+     requests or a weight that has changed, is added to the tally (`RateLimiter::spent`). After an
+     HTTP 418 or 429 nothing is sent to that host for as long as its `Retry-After` asks
+     (`rate_limit::HostPause`), and the transport's own retry takes a turn like any attempt
+     (`net::http::Turn`). Pine alerts and chart scripts run on background workers. Their
+     `request.security` calls use the shared Pine series cache.
    - For sockets, supply `venue::socket::Session` (URL, subscriptions and `Keepalive`) and parse
      `Frame`s. App feeds open sockets via `service::net::ws::run` (proxy and reconnect). Each venue
      capability attempts once. A prerequisite lookup that fails (e.g. Bybit's liquidation
