@@ -257,7 +257,7 @@ fn field(
                 };
                 let trailing = suffix_width + 7.0 + market_width;
                 let response = ui.add(
-                    egui::TextEdit::singleline(text)
+                    crate::ui::kit::TextEdit::singleline(text)
                         .id(field_id)
                         .frame(egui::Frame::NONE)
                         .font(egui::FontId::proportional(kit::size::BODY))
@@ -549,7 +549,7 @@ fn form(ui: &mut egui::Ui, state: &mut TransactionEditorState) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.add(
-                egui::TextEdit::multiline(&mut state.draft.notes)
+                crate::ui::kit::TextEdit::multiline(&mut state.draft.notes)
                     .id(notes_id)
                     .frame(egui::Frame::NONE)
                     .hint_text(tr!("Add a note (optional)"))

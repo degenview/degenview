@@ -7,6 +7,7 @@ mod fonts_tests;
 mod han_fallback;
 #[cfg(test)]
 mod scroll_tests;
+mod system_fallback;
 mod text_fields;
 #[cfg(test)]
 pub(crate) use coverage::covers;
@@ -757,15 +758,16 @@ use crate::ui::editor_appearance::EDITOR_FAMILY;
 /// otherwise: so a context that never hears from the host (a snapshot, a test) draws the default.
 fn install_fonts(ctx: &egui::Context) {
     ctx.set_fonts(font_definitions(&EditorFontSource::Bundled));
-    install_han_fallback(ctx);
+    install_font_fallbacks(ctx);
 }
 
-/// Han, kana and Hangul in any interface language: the system's font for them is found when a
-/// character that needs one is first drawn (`han_fallback`). Replaces the context's providers, so
-/// installing again changes nothing; fonts the editor's choice changes keep it, which only
-/// `set_fonts` does.
-fn install_han_fallback(ctx: &egui::Context) {
-    ctx.set_font_providers(vec![han_fallback::provider()]);
+/// The system's fonts for the characters no installed font has, found when one is first drawn:
+/// Han, kana and Hangul in the regional form the system writes (`han_fallback`), then every other
+/// writing system, such as Arabic, Hebrew or Thai (`system_fallback`). Replaces the context's
+/// providers, so installing again changes nothing; fonts the editor's choice changes keep it, which
+/// only `set_fonts` does.
+fn install_font_fallbacks(ctx: &egui::Context) {
+    ctx.set_font_providers(vec![han_fallback::provider(), system_fallback::provider()]);
 }
 
 /// Sets the font the editor's code is drawn in. egui compares the new fonts to the old byte for byte, so

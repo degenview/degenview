@@ -365,7 +365,7 @@ fn search(ui: &mut Ui, state: &mut TreeState) {
         pos2(well.left() + 30.0, well.top()),
         pos2(well.right() - clear_width, well.bottom()),
     );
-    let edit = egui::TextEdit::singleline(&mut state.filter)
+    let edit = crate::ui::kit::TextEdit::singleline(&mut state.filter)
         .id(id)
         .frame(egui::Frame::NONE)
         .hint_text(tr!("Filter objects"))
@@ -1196,7 +1196,7 @@ fn name_field(
     let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(field.shrink2(vec2(4.0, 0.0))));
     let response = inside.add_sized(
         field.shrink2(vec2(4.0, 0.0)).size(),
-        egui::TextEdit::singleline(&mut renaming.text)
+        crate::ui::kit::TextEdit::singleline(&mut renaming.text)
             .id(id)
             .frame(egui::Frame::NONE)
             .char_limit(crate::model::drawings::filing::MAX_NAME_CHARS)
