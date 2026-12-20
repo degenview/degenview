@@ -621,3 +621,85 @@ if n == 7 and j == 5
         "#0=0 #1=8 #2=8 #3=8 #4=8 #5=0 #6=6 #7=3 || 0:a4-x@3 0:b4-x@3 5:a4-y@6 5:b4-y@6 6:a1-x@3 6:a1-x@5 7:L4-Close entry(s) order L@4"
     );
 }
+
+#[test]
+fn an_exit_narrowed_or_widened_keeps_its_turn() {
+    // `x` holds all four contracts in every block, so `y`, marketable, never gets one.
+    let cases = r#"if j == 0 and n >= 0 and n <= 4
+    strategy.entry("A", strategy.long, qty=4)
+if n == 0 and j == 2
+    strategy.exit("x", limit=H)
+    strategy.exit("y", "A", limit=L)
+if n == 0 and j == 4
+    strategy.exit("x", "A", limit=H)
+if n == 1 and j == 2
+    strategy.exit("x", limit=H)
+if n == 1 and j == 3
+    strategy.exit("y", "A", limit=L)
+if n == 1 and j == 5
+    strategy.exit("x", "A", limit=H)
+if n == 2 and j == 2
+    strategy.exit("x", limit=H)
+    strategy.exit("y", "A", limit=L)
+if n == 3 and j == 2
+    strategy.exit("y", "A", limit=H)
+if n == 3 and j == 3
+    strategy.exit("x", limit=L)
+if n == 3 and j == 5
+    strategy.exit("x", "A", limit=L)
+if n == 4 and j == 2
+    strategy.exit("x", "A", limit=H)
+    strategy.exit("y", "A", limit=L)
+if n == 4 and j == 4
+    strategy.exit("x", limit=H)"#;
+    assert_eq!(run(cases, 5), "#0=4 #1=4 #2=4 #3=4 #4=4 ||");
+}
+
+/// Each `strategy.close` is an order of the size it was placed with, even where a fill before it
+/// has taken what its entry had; a second `close_all` waiting beside one is ignored.
+#[test]
+fn repeated_closes_sell_what_each_was_placed_with() {
+    let cases = r#"if j == 0 and (n == 0 or n == 1 or n == 2 or n == 4 or n == 6)
+    strategy.entry("A", strategy.long, qty=4)
+    strategy.entry("B", strategy.long, qty=4)
+if j == 0 and (n == 3 or n == 5)
+    strategy.entry("A", strategy.long, qty=4)
+    strategy.entry("B", strategy.long, qty=4)
+    strategy.entry("D", strategy.long, qty=4)
+if j == 0 and n == 7
+    strategy.entry("S", strategy.short, qty=4)
+if n == 0 and j == 2
+    strategy.close("A")
+    strategy.close("A")
+if n == 1 and j == 2
+    strategy.order("s", strategy.short, qty=4)
+    strategy.close("A")
+if n == 2 and j == 2
+    strategy.order("s", strategy.short, qty=4)
+if n == 2 and j == 4
+    strategy.close("A")
+if n == 3 and j == 2
+    strategy.close("A")
+    strategy.close("A")
+    strategy.close("A")
+if n == 4 and j == 2
+    strategy.close("A", qty=2)
+    strategy.close("A", qty=2)
+    strategy.close("A", qty=2)
+if n == 5 and j == 2
+    strategy.close("A")
+    strategy.close("A")
+if n == 5 and j == 4
+    strategy.close("B")
+if n == 6 and j == 2
+    strategy.order("s", strategy.short, qty=6)
+    strategy.close("A")
+if n == 7 and j == 2
+    strategy.close_all()
+    strategy.order("o", strategy.long, qty=4)
+    strategy.close_all()"#;
+    assert_eq!(
+        run(cases, 8),
+        "#0=0 #1=0 #2=4 #3=0 #4=2 #5=4 #6=0 #7=4 || 0:A4-Close entry(s) order A@3 0:B4-Close entry(s) order A@3 1:A4-s@3 1:B4-Close entry(s) order A@3 2:A4-s@3 3:A4-Close entry(s) order A@3 3:B4-Close entry(s) order A@3 3:D4-Close entry(s) order A@3 4:A2-Close entry(s) order A@3 4:A2-Close entry(s) order A@3 4:B2-Close entry(s) order A@3 5:A4-Close entry(s) order A@3 5:B4-Close entry(s) order A@3 6:A4-s@3 6:B2-s@3 6:B2-Close entry(s) order A@3"
+    );
+}
