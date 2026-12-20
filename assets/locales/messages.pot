@@ -718,13 +718,13 @@ msgstr ""
 #: src/ui/drawing/properties/templates.rs
 msgid ""
 "A template with that name already exists. Replacing it gives it this drawing's"
-" style. Drawings that already use it keep theirs."
+" style and text. Drawings that already use it keep theirs."
 msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
 msgid ""
 "A template with that name already exists. Replacing it gives it this drawing's"
-" style and text. Drawings that already use it keep theirs."
+" style. Drawings that already use it keep theirs."
 msgstr ""
 
 #: src/model/editor_theme/theme/mod.rs
@@ -964,7 +964,7 @@ msgstr ""
 msgid "Activity log cleared"
 msgstr ""
 
-#: src/ui/calendar/release_popover.rs
+#: src/ui/calendar/mod.rs
 msgid "Actual"
 msgstr ""
 
@@ -1592,6 +1592,10 @@ msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "All bars"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "All categories"
 msgstr ""
 
 #: src/ui/mcp/activity.rs
@@ -3664,6 +3668,10 @@ msgstr ""
 msgid "Cash from operating activities"
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+msgid "Categories"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/detail/mod.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Category"
@@ -4563,6 +4571,10 @@ msgstr ""
 
 #: src/ui/paper/tables.rs
 msgid "Close at market"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "Close economic calendar"
 msgstr ""
 
 #: src/ui/paper/header.rs
@@ -5783,6 +5795,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Counterclockwise"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "Countries"
 msgstr ""
 
 #: src/pine_studio/sheets.rs
@@ -7591,6 +7607,10 @@ msgstr ""
 msgid "Economic"
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+msgid "Economic calendar"
+msgstr ""
+
 #: src/ui/calendar/release_popover.rs
 #: src/ui/chart/card/events.rs
 #: src/ui/chart/settings/events.rs
@@ -8773,6 +8793,10 @@ msgstr ""
 msgid "Filter, or type a model name"
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+msgid "Filters"
+msgstr ""
+
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
 msgid "Final equity"
@@ -9038,7 +9062,7 @@ msgstr ""
 msgid "For values that are not money, such as % or BTC."
 msgstr ""
 
-#: src/ui/calendar/release_popover.rs
+#: src/ui/calendar/mod.rs
 msgid "Forecast"
 msgstr ""
 
@@ -9712,7 +9736,7 @@ msgstr ""
 msgid "High"
 msgstr ""
 
-#: src/ui/calendar/release_popover.rs
+#: src/ui/calendar/mod.rs
 msgid "High importance"
 msgstr ""
 
@@ -11670,6 +11694,10 @@ msgstr ""
 msgid "Loading price…"
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+msgid "Loading the economic calendar…"
+msgstr ""
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Loading “{name}”…"
 msgstr ""
@@ -11829,6 +11857,10 @@ msgstr ""
 #: src/ui/portfolio/statistics/range.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Low"
+msgstr ""
+
+#: src/ui/calendar/mod.rs
+msgid "Low importance"
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -12186,6 +12218,10 @@ msgstr ""
 
 #: src/pine_studio/drawer/simulation.rs
 msgid "Median {value}"
+msgstr ""
+
+#: src/ui/calendar/mod.rs
+msgid "Medium importance"
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -13128,6 +13164,10 @@ msgstr ""
 msgid "No entries match these filters."
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+msgid "No events"
+msgstr ""
+
 #: src/ui/tradingview/words.rs
 msgid "No exchange here lists it"
 msgstr ""
@@ -13339,6 +13379,15 @@ msgstr ""
 #: src/model/watchlist/quote.rs
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "No quotes for this market"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid ""
+"No releases for this week. The calendar reaches about 90 days back and ahead."
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "No releases match the filters this week."
 msgstr ""
 
 #: src/pine_studio/drawer/mod.rs
@@ -14209,6 +14258,10 @@ msgstr ""
 
 #: src/ui/chart/settings/events.rs
 msgid "Only future events"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "Only high importance"
 msgstr ""
 
 #: src/model/annotation/link_card.rs
@@ -15848,7 +15901,7 @@ msgstr ""
 msgid "Print values as percentages."
 msgstr ""
 
-#: src/ui/calendar/release_popover.rs
+#: src/ui/calendar/mod.rs
 msgid "Prior"
 msgstr ""
 
@@ -17059,6 +17112,7 @@ msgstr ""
 msgid "Research & development"
 msgstr ""
 
+#: src/ui/calendar/panel.rs
 #: src/ui/chart/settings/canvas.rs
 #: src/ui/chart/settings/style.rs
 #: src/ui/kit/matching.rs
@@ -18237,6 +18291,10 @@ msgstr ""
 
 #: src/ui/settings/mcp/security.rs
 msgid "Security"
+msgstr ""
+
+#: src/ui/calendar/release_popover.rs
+msgid "See all economic events"
 msgstr ""
 
 #: src/ui/fundamentals/event_popover.rs
@@ -20968,6 +21026,7 @@ msgstr ""
 msgid "The drawing is kept when you switch to a timeframe it is not shown on."
 msgstr ""
 
+#: src/ui/calendar/panel.rs
 #: src/ui/chart/settings/events.rs
 msgid "The economic calendar could not be loaded."
 msgstr ""
@@ -22582,6 +22641,7 @@ msgstr ""
 #: src/model/alert/feed.rs
 #: src/model/mcp/activity.rs
 #: src/ui/chart/symbol_picker/options/rows.rs
+#: src/ui/kit/date_picker.rs
 msgid "Today"
 msgstr ""
 
@@ -22624,6 +22684,10 @@ msgstr ""
 #: src/model/drawings/style.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Top"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "Top 20 economies"
 msgstr ""
 
 #: src/ui/portfolio/overview/top_holdings.rs
@@ -26594,6 +26658,7 @@ msgid "{from} to {to}"
 msgstr ""
 
 #: src/pine_studio/drawer/mod.rs
+#: src/ui/calendar/panel.rs
 #: src/ui/chart/time_tag.rs
 #: src/ui/pine/logs_view/mod.rs
 msgid "{from} – {to}"
@@ -27960,6 +28025,346 @@ msgstr ""
 #: src/pine_studio/editor/completion.rs
 msgctxt "completion kind"
 msgid "your symbol"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Australia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Austria"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Belgium"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Brazil"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Bulgaria"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Canada"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "China"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Croatia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Czech Republic"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Denmark"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Egypt"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Estonia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "European Union"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Finland"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "France"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Georgia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Germany"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Greece"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hong Kong"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hungary"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "India"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Indonesia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ireland"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Israel"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Italy"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Japan"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Kazakhstan"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Latvia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Lithuania"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Malaysia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Mexico"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Netherlands"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "New Zealand"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Norway"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Philippines"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Poland"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Portugal"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Romania"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Russia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Saudi Arabia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Singapore"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovakia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovenia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Africa"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Korea"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Spain"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Sweden"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Switzerland"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Taiwan"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Thailand"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Turkey"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ukraine"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Arab Emirates"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Kingdom"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United States"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Vietnam"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "World"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Business"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Consumer"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "GDP"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Government"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Holidays"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Housing"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Jobs"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Markets"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Money"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Prices"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Trade"
 msgstr ""
 
 #: src/ui/portfolio/transaction_editor.rs

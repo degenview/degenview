@@ -85,6 +85,8 @@ fn release_at(at_ms: i64, exact_time: bool) -> EconomicEvent {
         unit: Default::default(),
         digits: 1,
         exact_time,
+        importance: crate::Importance::High,
+        sector: None,
     }
 }
 

@@ -15,6 +15,8 @@ pub const AWAITING_MS: i64 = 60_000;
 pub const AWAITED_FOR_MS: i64 = 30 * 60_000;
 /// After a fetch that failed.
 pub const RETRY_MS: i64 = 60_000;
+/// The list of economies all but never changes.
+pub const COUNTRIES_FRESH_MS: i64 = 24 * 3_600_000;
 
 /// What is held of one thing asked of the provider.
 pub struct Held<T> {

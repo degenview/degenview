@@ -343,6 +343,8 @@ fn a_chart_marks_the_releases_of_its_economies_and_only_those_to_come_when_asked
         unit: Default::default(),
         digits: 1,
         exact_time: true,
+        importance: degenview_calendar::Importance::High,
+        sector: None,
     };
     let now = 10 * DAY_MS;
     let held = [

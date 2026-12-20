@@ -52,6 +52,7 @@ use undo::UndoHistory;
 use watchlist::WatchlistPane;
 
 mod alerts;
+mod calendar;
 mod chart;
 mod drawing;
 mod empty_page;
@@ -298,6 +299,8 @@ pub struct ChartWorkspace {
     fundamentals: Option<FundamentalsHost>,
     /// Where charts read economic releases; set by the window that draws this tab.
     calendar: Option<CalendarHost>,
+    /// The economic calendar panel, while it is open.
+    calendar_panel: Option<crate::ui::calendar::panel::PanelState>,
     /// The order sheet and the orders panel, and the venue they trade on.
     trade: TradeSide,
     /// The chart menu's state: the open menu, its messages, and the panels it toggles.
@@ -441,6 +444,7 @@ impl ChartWorkspace {
             market_flow: market_flow::MarketFlowPane::default(),
             fundamentals: None,
             calendar: None,
+            calendar_panel: None,
             trade: TradeSide::default(),
             context: ContextState::default(),
             snapshot: SnapshotState::default(),
@@ -720,6 +724,7 @@ impl ChartWorkspace {
         actions.extend(rail_actions);
 
         self.show_watchlist_panel(ui, &ctx);
+        self.show_calendar_panel(ui);
         self.show_market_flow_panel(ui, &ctx);
 
         actions.extend(self.show_trade_panels(ui, paper));
@@ -825,6 +830,7 @@ impl ChartWorkspace {
         actions.extend(self.take_logs_actions());
         actions.extend(self.take_financials_requests());
         self.take_event_settings_requests();
+        self.take_calendar_requests();
         if self.watchlist_pane.take_sec_settings_request() {
             actions.push(WorkspaceAction::OpenSecSettings);
         }

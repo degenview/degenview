@@ -72,6 +72,60 @@ fn an_answer_that_is_no_list_is_an_error() {
     assert_eq!(answer, Err(Error::Unreadable));
 }
 
+#[test]
+fn a_week_is_asked_for_whatever_the_rating_with_its_categories() {
+    let asked = RefCell::new(Vec::new());
+    let answer = r#"[{"id":"h","time":"2026-12-25T00:00:00Z","countryCode":"US","name":"Christmas",
+        "importance":"none","sector":"holidays","timeMode":"date"},
+        {"id":"p","time":"2026-12-23T13:30:00Z","countryCode":"US","name":"Core PCE",
+        "importance":"medium","sector":"prices"}]"#;
+    // Monday 2026-12-21.
+    let events = days(20_807, 20_815, Rated::Any, &|url| {
+        asked.borrow_mut().push(url.to_owned());
+        Ok(answer.to_owned())
+    })
+    .expect("events");
+    assert_eq!(
+        asked.into_inner(),
+        [format!("{URL}?limit={PAGE}&from=2026-12-20&to=2026-12-28")]
+    );
+    let read: Vec<_> = events
+        .iter()
+        .map(|event| (event.importance, event.sector, event.exact_time))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            (Importance::Medium, Some(Sector::Prices), true),
+            (Importance::None, Some(Sector::Holidays), false),
+        ]
+    );
+}
+
+#[test]
+fn economies_are_listed_by_name_with_their_codes_lowered() {
+    let read =
+        countries_of(r#"[{"code":"US","name":"United States"},{"code":"AU","name":"Australia"}]"#)
+            .expect("countries");
+    let codes: Vec<&str> = read.iter().map(|country| country.code.as_str()).collect();
+    assert_eq!(codes, ["au", "us"]);
+}
+
+#[test]
+fn a_week_is_asked_for_with_the_whole_day_either_side_of_it() {
+    let asked = std::cell::RefCell::new(Vec::new());
+    // Monday 2026-12-21: Sunday evening west of UTC is already the next Monday there.
+    fetch_week(20_808, &|url| {
+        asked.borrow_mut().push(url.to_owned());
+        Ok("[]".to_owned())
+    })
+    .expect("week");
+    assert_eq!(
+        asked.into_inner(),
+        [format!("{URL}?limit={PAGE}&from=2026-12-20&to=2026-12-29")]
+    );
+}
+
 /// One row with `fields` besides its id, time, economy and name.
 fn read_row(fields: &str) -> EconomicEvent {
     let answer = format!(

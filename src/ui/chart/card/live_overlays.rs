@@ -270,7 +270,6 @@ impl Overlays for LiveOverlays<'_> {
                 &self.card.known_events(data.symbol, &releases),
                 &release_popover::Known {
                     releases: self.card.known_releases(),
-                    countries: &self.card.release_countries,
                     now_ms: self.card.now(data),
                     grid: self.card.grid(data.symbol, data.source),
                 },

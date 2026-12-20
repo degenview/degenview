@@ -14,6 +14,8 @@ fn release(at_ms: i64, forecast: Option<f64>, actual: Option<f64>) -> EconomicEv
         unit: Unit::default(),
         digits: 1,
         exact_time: true,
+        importance: Default::default(),
+        sector: None,
     }
 }
 
@@ -38,8 +40,10 @@ fn a_release_that_is_due_is_asked_about_until_its_figure_is_in() {
 #[test]
 fn a_failed_fetch_keeps_what_was_held() {
     let mut held: Held<Vec<EconomicEvent>> = Held::default();
+    assert!(!held.answered);
     held.take_releases(Ok(vec![release(NOW, None, None)]), NOW);
     held.take_releases(Err(Error::Unreadable), NOW);
+    assert!(held.answered);
     assert_eq!(held.known.len(), 1);
     assert_eq!(held.error, Some(Error::Unreadable));
     assert_eq!(held.due_ms, NOW + RETRY_MS);

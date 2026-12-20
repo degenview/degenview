@@ -44,6 +44,28 @@ is from the replay's moment, and releases past the newest bar are marked, as Tra
 (company events are not: nobody knew their date ahead). Unlike TradingView, a release that has not
 come out at the replay's moment shows no actual figure.
 
+## Calendar panel
+
+**See all economic events**, at the foot of a release's popover, opens a docked panel on the right
+of the tab (`ui::calendar::panel`, `workspace::calendar`), as TradingView's Calendar panel does:
+
+- one week from Monday, the week and day of the release clicked; the week button opens a month to
+  pick another, with **Today**;
+- every day of the week has its heading, today's with a bar at its side; a day with nothing listed
+  says **No events**. A change of filters keeps the day at the top;
+- releases grouped by day in the chart's time zone (`degenview_calendar::week`), each with its time,
+  flag, importance, name, actual, forecast and prior. A release with no time of day keeps its own
+  date;
+- every rating, holidays included, unlike the chart's markers;
+- filters (kept in the `calendar.filters` setting, this Mac only): only high importance,
+  categories (the provider's `sector`) and countries. The default is the G20, TradingView's
+  "Top 20 economies"; a country picked adds to it, and with nothing picked every country shows;
+- country names are the app's own, translated (`ui::calendar::countries`): the provider names many
+  only by code;
+- in a replay, no actual figure for what had not come out yet.
+
+The panel is not tied to a chart and is not kept across sessions.
+
 ## Where the code is
 
 `crates/calendar` (`degenview-calendar`) holds everything that draws nothing, and names no network,
@@ -56,14 +78,18 @@ thread or clock: the caller gets the pages and says the time.
 | `biquote` | The provider's answers, asked for through a `get` the caller gives |
 | `refresh` | When to ask again |
 | `placement` | Which releases a chart marks and which bar each sits on |
+| `week` | The calendar panel's filters and the days it lists |
 
 The app keeps the requests (`service::calendar`), the background work and repaints
-(`host::calendar`), the markers (`model::chart::events`) and the screens.
+(`host::calendar`), the markers (`model::chart::events`), the saved filters (`store::calendar`) and
+the screens.
 
 ## Data
 
 `https://biquote.io/api/calendar` (no key) is read through `service::net`, so the proxy setting
-applies. Measured 2026-12-19:
+applies. Charts ask for the important releases of the whole window; the panel asks for every
+release of one week (with the day either side: the provider's `to` takes its first midnight only),
+and for `/api/calendar/countries` once. Measured 2026-12-19:
 
 - The provider keeps about 90 days back and 90 ahead. Older bars have no markers.
 - An answer holds at most 500 events and has no next page: the window is asked for 30 days at a
@@ -73,11 +99,13 @@ applies. Measured 2026-12-19:
   `tentative` (a central bank decision, an auction) carries the expected time and is read as one
   (174 `date` and 328 `tentative` rows in six months, 2026-12-20).
 
-`host::calendar::CalendarHost` holds one list for every window, in memory. Only a chart that marks
-releases asks for it. It is fetched every 15 minutes, every minute while a release that is out
+`host::calendar::CalendarHost` holds the answers for every window, in memory: one list for charts,
+one per week the panel has shown. Only a chart that marks releases, or an open panel, asks. Each is
+fetched every 15 minutes, every minute while a release that is out
 still lacks its figure, and right after the next one is due; a failure keeps the last list.
 
 ## Differences from TradingView
 
 - Which releases count as important is the provider's rating, not TradingView's.
-- There is no "See all economic events" button: DegenView has no calendar view.
+- The calendar panel lists economic releases only: no Earnings, Dividends or IPOs tabs.
+- It has no time zone filter (it follows the chart's) and no toolbar button of its own.

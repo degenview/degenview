@@ -14,3 +14,15 @@ fn the_calendar_answers_with_releases() {
             .any(|event| event.at_ms > crate::clock::now_ms())
     );
 }
+
+#[test]
+#[ignore = "asks biquote.io over the network"]
+fn a_week_and_the_economies_are_answered() {
+    let today = crate::clock::now_ms().div_euclid(86_400_000);
+    let monday = degenview_calendar::week::monday_of(today);
+    let week = fetch_week(monday).expect("a week");
+    assert!(week.len() > 50, "{} releases", week.len());
+    assert!(week.iter().any(|event| event.sector.is_some()));
+    let countries = fetch_countries().expect("economies");
+    assert!(countries.iter().any(|country| country.code == "us"));
+}

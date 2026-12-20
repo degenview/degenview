@@ -1,5 +1,6 @@
 //! biquote's keyless `/api/calendar`: releases of every economy, over the rolling window the
-//! provider keeps (about 90 days back and 90 ahead, measured 2026-12-19).
+//! provider keeps (about 90 days back and 90 ahead, measured 2026-12-19). Charts ask for the
+//! important ones of the whole window, the calendar panel for all of one week.
 //!
 //! One answer holds at most [`PAGE`] events and names no next page, so the window is asked for in
 //! stretches of [`STRETCH_DAYS`], and a stretch whose answer is full is halved and asked again.
@@ -7,9 +8,11 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EconomicEvent, Error, Unit};
+use crate::{Country, EconomicEvent, Error, Importance, Sector, Unit};
 use degenview_market_core::calendar::{civil_from_days, days_from_civil};
 use serde::Deserialize;
+use serde::de::IntoDeserializer;
+use serde::de::value::{Error as NameError, StrDeserializer};
 use std::collections::HashSet;
 
 const URL: &str = "https://biquote.io/api/calendar";
@@ -39,6 +42,14 @@ struct Row {
     previous: Option<f64>,
     revised_previous: Option<f64>,
     time_mode: Option<String>,
+    sector: Option<String>,
+}
+
+/// What a request asks for: the important releases only, or every one.
+#[derive(Clone, Copy)]
+enum Rated {
+    High,
+    Any,
 }
 
 /// Fetches the page at a URL.
@@ -47,13 +58,40 @@ pub type Get<'a> = dyn Fn(&str) -> Result<String, Error> + 'a;
 /// Every important release of the provider's window around `now_ms`, oldest first.
 pub fn fetch(now_ms: i64, get: &Get) -> Result<Vec<EconomicEvent>, Error> {
     let today = now_ms.div_euclid(DAY_MS);
-    let end = today + WINDOW_DAYS;
-    let mut from = today - WINDOW_DAYS;
+    days(today - WINDOW_DAYS, today + WINDOW_DAYS, Rated::High, get)
+}
+
+/// Every release of the week from `monday` (a day counted from 1970), whatever its rating, oldest
+/// first. A day either side comes too: a time zone moves releases across midnight.
+pub fn fetch_week(monday: i64, get: &Get) -> Result<Vec<EconomicEvent>, Error> {
+    // The provider's `to` takes its first midnight only: the Monday after the week is wholly
+    // asked for with the day after it.
+    days(monday - 1, monday + 8, Rated::Any, get)
+}
+
+/// The economies the calendar carries, by name.
+pub fn fetch_countries(get: &Get) -> Result<Vec<Country>, Error> {
+    countries_of(&get(&format!("{URL}/countries"))?)
+}
+
+fn countries_of(answer: &str) -> Result<Vec<Country>, Error> {
+    let mut countries: Vec<Country> =
+        serde_json::from_str(answer).map_err(|_| Error::Unreadable)?;
+    for country in &mut countries {
+        country.code.make_ascii_lowercase();
+    }
+    countries.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(countries)
+}
+
+/// The releases from day `first` to day `end`, asked for a stretch at a time.
+fn days(first: i64, end: i64, rated: Rated, get: &Get) -> Result<Vec<EconomicEvent>, Error> {
+    let mut from = first;
     let mut seen = HashSet::new();
     let mut events = Vec::new();
     while from < end {
         let to = (from + STRETCH_DAYS).min(end);
-        stretch(from, to, get, &mut seen, &mut events)?;
+        stretch(from, to, rated, get, &mut seen, &mut events)?;
         from = to;
     }
     events.sort_by_key(|event| event.at_ms);
@@ -64,12 +102,17 @@ pub fn fetch(now_ms: i64, get: &Get) -> Result<Vec<EconomicEvent>, Error> {
 fn stretch(
     from: i64,
     to: i64,
+    rated: Rated,
     get: &Get,
     seen: &mut HashSet<String>,
     events: &mut Vec<EconomicEvent>,
 ) -> Result<(), Error> {
+    let only = match rated {
+        Rated::High => "importance=high&",
+        Rated::Any => "",
+    };
     let url = format!(
-        "{URL}?importance=high&limit={PAGE}&from={}&to={}",
+        "{URL}?{only}limit={PAGE}&from={}&to={}",
         date(from),
         date(to)
     );
@@ -78,8 +121,8 @@ fn stretch(
     // A full page may have left releases out; two days is as short as a stretch gets.
     if rows.len() >= PAGE && to - from > 2 {
         let half = from + (to - from) / 2;
-        stretch(from, half, get, seen, events)?;
-        return stretch(half, to, get, seen, events);
+        stretch(from, half, rated, get, seen, events)?;
+        return stretch(half, to, rated, get, seen, events);
     }
     for row in rows {
         let Ok(row) = serde_json::from_value::<Row>(row) else {
@@ -89,15 +132,26 @@ fn stretch(
         if !seen.insert(row.id.clone()) {
             continue;
         }
-        events.extend(event(row));
+        events.extend(
+            event(row).filter(|event| {
+                matches!(rated, Rated::Any) || event.importance == Importance::High
+            }),
+        );
     }
     Ok(())
 }
 
 fn event(row: Row) -> Option<EconomicEvent> {
-    if row.importance.as_deref() != Some("high") {
-        return None;
-    }
+    let importance = match row.importance.as_deref() {
+        Some("high") => Importance::High,
+        Some("medium") => Importance::Medium,
+        Some("low") => Importance::Low,
+        _ => Importance::None,
+    };
+    let sector = row.sector.as_deref().and_then(|name| {
+        let name: StrDeserializer<NameError> = name.into_deserializer();
+        Sector::deserialize(name).ok()
+    });
     let scale = match row.multiplier.as_deref() {
         Some("thousands") => Some('K'),
         Some("millions") => Some('M'),
@@ -119,6 +173,8 @@ fn event(row: Row) -> Option<EconomicEvent> {
         digits: row.digits.unwrap_or(2),
         // A `tentative` time is the one expected, and a real one; a `date` is stamped at midnight.
         exact_time: row.time_mode.as_deref() != Some("date"),
+        importance,
+        sector,
     })
 }
 
