@@ -174,12 +174,12 @@ fn list(rig: &Rig) {
     rig.http
         .on(
             "/info",
-            r#"{"universe":[{"name":"BTC"},{"name":"kPEPE"},{"name":"MATIC","isDelisted":true}]}"#,
+            r#"{"universe":[{"name":"BTC"},{"name":"kPEPE"},{"name":"PAXG"},{"name":"MATIC","isDelisted":true}]}"#,
         )
         .on("/info", r#"[null,{"name":"xyz"}]"#)
         .on(
             "/info",
-            r#"{"universe":[{"name":"xyz:SP500"},{"name":"xyz:XYZ100"}]}"#,
+            r#"{"universe":[{"name":"xyz:SP500"},{"name":"xyz:XYZ100"},{"name":"xyz:GOLD"}]}"#,
         )
         .on(
             "/info",
@@ -205,6 +205,11 @@ fn the_list_is_every_dex_and_the_spot_pairs_downloaded_once() {
     assert_eq!(ids(&found(&venue, "S&P 500")), ["xyz:SP500"]);
     assert_eq!(ids(&found(&venue, "nasdaq")), ["xyz:XYZ100"]);
     assert_eq!(ids(&found(&venue, "xyz sp500")), ["xyz:SP500"]);
+    for gold in ["gold", "XAU", "XAUUSD"] {
+        let mut hits = found(&venue, gold);
+        hits.sort_by(|a, b| a.full_symbol.cmp(&b.full_symbol));
+        assert_eq!(ids(&hits), ["PAXG", "xyz:GOLD"], "{gold}");
+    }
     assert!(found(&venue, "matic").is_empty());
     assert_eq!(
         queries(&rig),

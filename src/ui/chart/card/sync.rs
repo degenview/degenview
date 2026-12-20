@@ -5,16 +5,21 @@
 //! frame reads it.
 
 use super::ChartCard;
-use crate::model::chart::sync::{ChartSyncSettings, HorizontalChange, SyncHub, TimeAxis};
+use crate::model::ChartType;
+use crate::model::chart::sync::{
+    BarPeriod, ChartSyncSettings, HorizontalChange, SyncHub, TimeAxis,
+};
+use degenview_market_core::market::bucket::Calendar;
 use degenview_market_core::{DataSource, Kline};
 
 impl ChartCard {
     /// Whether this chart takes part in linked navigation.
     ///
     /// A price-based type (Renko, Kagi, Line Break, Point & Figure, Range) draws bars whose
-    /// width is a price move, not elapsed time: its slots have no time to share, and inventing
-    /// one would make the charts disagree about the date. Such a chart neither leads nor follows;
-    /// every time-based type, and the line charts of prediction markets, do.
+    /// width is a price move, not elapsed time: its slots have no even time to pan or zoom by,
+    /// and inventing one would make the charts disagree about the date. Such a chart neither
+    /// leads nor follows; every time-based type, and the line charts of prediction markets, do.
+    /// The crosshair's time it shares all the same ([`Self::shared_period`]).
     pub fn takes_part_in_sync(&self, source: DataSource) -> bool {
         source.is_line_chart() || !self.effective_chart_type(source).is_synthetic()
     }
@@ -35,6 +40,81 @@ impl ChartCard {
             .of_length(self.timeframe.filter(|_| !line))
             .of_points(self.timeframe.filter(|_| line))
             .counted_by(self.bar_calendar(drawn, market))
+    }
+
+    /// What a pointer at slot `at` of `bars` shares with the other charts' crosshairs.
+    ///
+    /// A price-based bar is dated by the candle it opens on. Past the newest one TradingView
+    /// counts on in the market's candles; before the oldest there is no time to name.
+    pub(super) fn shared_period(
+        &self,
+        market: (&str, DataSource),
+        bars: &[Kline],
+        at: f64,
+    ) -> Option<BarPeriod> {
+        if self.takes_part_in_sync(market.1) || (0.0..bars.len() as f64).contains(&at) {
+            return self.sync_axis(market, bars).bar_period(at);
+        }
+        if at < 0.0 {
+            return None;
+        }
+        let (newest, calendar) = self.newest_bar_date(market, bars)?;
+        TimeAxis::new(&[newest])
+            .counted_by(Some(calendar))
+            .bar_period(at.floor() - (bars.len() - 1) as f64)
+    }
+
+    /// The slot of `bars` for another chart's `shared` period.
+    ///
+    /// A price-based chart marks the first of its bars dated at or after that time, in its own
+    /// candles' terms, and past the newest date counts the market's candles into the empty slots,
+    /// as TradingView's does.
+    pub(super) fn shared_slot(
+        &self,
+        market: (&str, DataSource),
+        bars: &[Kline],
+        shared: BarPeriod,
+    ) -> Option<f64> {
+        let axis = self.sync_axis(market, bars);
+        if self.takes_part_in_sync(market.1) {
+            return axis.slot_of(shared);
+        }
+        let Some((newest, calendar)) = self.newest_bar_date(market, bars) else {
+            return axis.of_length(None).slot_of(shared);
+        };
+        let from = calendar
+            .grid
+            .bucket_start_ms(calendar.timeframe, shared.opens);
+        if from < bars.first()?.open_time {
+            return axis.of_length(None).slot_of(shared);
+        }
+        if from <= newest.open_time {
+            return Some(bars.partition_point(|bar| bar.open_time < from) as f64);
+        }
+        let past = TimeAxis::new(&[newest])
+            .counted_by(Some(calendar))
+            .slot_of(shared)?;
+        Some((bars.len() - 1) as f64 + past)
+    }
+
+    /// The market's candle that dates the newest price-based bar, and the calendar the candles
+    /// after it are counted by. `None` for a market without a bar clock.
+    fn newest_bar_date(
+        &self,
+        market: (&str, DataSource),
+        bars: &[Kline],
+    ) -> Option<(Kline, Calendar)> {
+        let newest = bars.last()?;
+        let calendar = self.bar_calendar(ChartType::Candles, market)?;
+        let open = calendar
+            .grid
+            .bucket_start_ms(calendar.timeframe, newest.open_time);
+        let candle = Kline {
+            open_time: open,
+            close_time: open,
+            ..newest.clone()
+        };
+        Some((candle, calendar))
     }
 
     /// Brings the viewport to where the chart that last navigated left the others, before this

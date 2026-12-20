@@ -34,7 +34,8 @@ pub type TradeParser = fn(ExchangeMarket, &str) -> Heard;
 /// An exchange whose trades are added up into one asset's taker flow.
 pub trait TakerFlowStream: Send + Sync {
     /// The trades of `asset`'s market on `market`, against USDT or the euro as
-    /// `ExchangeMarket::flow_currency` says; `asset` is upper case letters and digits.
+    /// `ExchangeMarket::flow_currency` says; `asset` is the name that market lists it under
+    /// (`ExchangeMarket::listed_asset`), upper case letters and digits.
     fn open(&self, market: Market, asset: &str) -> (Session, TradeParser);
 
     /// Whether the socket answers a subscription. Where it does, the market counts as followed

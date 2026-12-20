@@ -5,6 +5,7 @@ use super::events::{self, Placed as PlacedEvent};
 use super::frame::{FrameData, FrameLayout, Overlays, PaneSlot, Written};
 use super::overlays::OverlayFrame;
 use super::*;
+use crate::ui::calendar::release_popover;
 use crate::ui::chart::legend as legend_ui;
 use crate::ui::chart::scale_menu;
 use crate::ui::chart::session_menu;
@@ -267,8 +268,15 @@ impl Overlays for LiveOverlays<'_> {
                 plot,
                 markers,
                 &self.card.known_events(data.symbol, &releases),
+                &release_popover::Known {
+                    releases: self.card.known_releases(),
+                    now_ms: self.card.now(data),
+                    grid: self.card.grid(data.symbol, data.source),
+                },
                 self.card.today(data),
                 self.card.event_pin,
+                self.card.appearance.canvas.events,
+                degenview_calendar::concern::offered(data.source, data.symbol),
                 self.markers_enabled,
             );
         }

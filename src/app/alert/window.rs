@@ -575,6 +575,7 @@ fn open_script_settings(ctx: &egui::Context, env: &AlertsWindowEnv, source: Opti
         Some(DataSource::Alpaca) => host.open_alpaca(),
         Some(DataSource::Oanda) => host.open_oanda(),
         Some(DataSource::Tiingo) => host.open_tiingo(),
+        Some(DataSource::Bitpanda) => host.open_bitpanda(),
         Some(_) => host.set_open(true),
     }
 }
