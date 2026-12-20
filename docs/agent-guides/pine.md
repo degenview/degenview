@@ -643,17 +643,23 @@ workers that fetch candles.
   checked against the account it was placed in (`Placement`), not against fills in between: two
   orders can each be affordable and be margin called together. Only the order's own quantity is
   checked (`Broker::affordable`): the part that reverses trades regardless. One affordable as placed and not at
-  its fill does nothing at all; one unaffordable from the start still closes the other side.
+  its fill does nothing at all. One unaffordable as placed closes the other side and opens nothing;
+  a market order with no other side to close then is never placed (`Broker::payable`), so a fill
+  ahead of it gives it neither margin nor something to close.
   `margin_call` runs at the open, after every fill there (price orders the gap passed included), and
   at high, low and close. Fixtures: `tests/margin.rs`.
 - An entry's reversal is fixed as it is placed (`Order::reversal`): the opposite position once the
   pending market orders have filled (price orders not counted, one the account cannot afford not
   counted). The order trades that plus its own quantity whatever the position is by its fill. An
   entry placed again under the same id finds the first still pending and reverses nothing.
-- `pyramiding` holds a market entry at its fill, a limit or stop entry at its placement only, both
-  against the trades as they will be after the pending market orders (`Broker::projected`, which
-  the reversal quantity comes from too; pending price orders do not count). A refused price entry
-  still removes the pending order of its id.
+- At one price, market orders fill before price orders, every buy before any sell, each group in
+  call order (`Broker::market_orders`; a close buys when it closes a short). Price orders reached at
+  one price, exits included, fill stops before limits, then buys before sells (`consider`).
+- `pyramiding` and `max_position_size` are applied to an entry as it is placed and never at its fill
+  (`Broker::admit`), against the trades as they will be after the pending market orders
+  (`Broker::projected`, which the reversal quantity comes from too; pending price orders do not
+  count). A market entry placed again does not count itself; a price order replacing a market entry
+  does. A refused entry still removes the pending order of its id.
 - The broker sees prices on ticks (`on_tick`): a bar's go to the nearest, a half up
   (`(price / mintick).round()`); a buy limit and sell stop go down, a sell limit and buy stop up;
   slippage is added after. Scripts still read the bars as they are.

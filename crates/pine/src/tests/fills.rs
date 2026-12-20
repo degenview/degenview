@@ -1,5 +1,6 @@
-//! Where orders fill, what a reversal trades, how a fee per order is shared and when
-//! `pyramiding` is checked, as TradingView did each with the same scripts on `NASDAQ:AAPL` daily bars (20 December 2026).
+//! Where and in which order orders fill, what a reversal trades, how a fee per order is shared
+//! and when `pyramiding` and `max_position_size` are checked, as TradingView did each with the
+//! same scripts on `NASDAQ:AAPL` daily bars (20 December 2026).
 
 use crate::Limits;
 use crate::compiler::{self, NoLibraries, program::SymbolInfo};
@@ -252,4 +253,180 @@ fn a_refused_entry_still_takes_the_order_it_was_to_replace() {
         ],
     ));
     assert_eq!(position, -4.0);
+}
+
+/// The trades closed by the run, as `(entry, exit)` ids.
+fn pairs(session: &Session) -> Vec<(String, String)> {
+    session
+        .working
+        .broker
+        .closed_trades
+        .iter()
+        .map(|trade| (trade.entry_id.clone(), trade.exit_id.clone()))
+        .collect()
+}
+
+#[test]
+fn market_buys_of_a_bar_fill_before_its_sells() {
+    let session = run(
+        "",
+        "if bar_index == 0\n    \
+         strategy.order(\"a\", strategy.short, qty=2)\n    \
+         strategy.order(\"b\", strategy.long, qty=3)\n    \
+         strategy.order(\"c\", strategy.short, qty=4)\n    \
+         strategy.order(\"d\", strategy.long, qty=5)",
+        &[[300.0; 4], [300.0; 4], [300.0; 4]],
+    );
+    let expected = [("b", "a"), ("b", "c"), ("d", "c")];
+    assert_eq!(
+        pairs(&session),
+        expected.map(|(entry, exit)| (entry.to_owned(), exit.to_owned()))
+    );
+}
+
+#[test]
+fn price_orders_at_one_price_fill_stops_first_and_then_buys() {
+    // Which of a sell `a` and a buy `b` filled first, both reached on the bar.
+    let first = |sell: &str, buy: &str, bar: [f64; 4]| {
+        let session = run(
+            "",
+            &format!(
+                "if bar_index == 0\n    \
+                 strategy.order(\"a\", strategy.short, qty=2, {sell})\n    \
+                 strategy.order(\"b\", strategy.long, qty=3, {buy})"
+            ),
+            &[[300.0; 4], bar],
+        );
+        pairs(&session)[0].0.clone()
+    };
+    // On the way to a level, and with the open already past both.
+    assert_eq!(
+        first("stop=290", "limit=290", [300.0, 301.0, 280.0, 300.0]),
+        "a"
+    );
+    assert_eq!(
+        first("limit=310", "stop=310", [300.0, 320.0, 299.0, 300.0]),
+        "b"
+    );
+    assert_eq!(first("stop=350", "limit=350", [300.0; 4]), "a");
+    assert_eq!(first("limit=250", "limit=350", [300.0; 4]), "b");
+    assert_eq!(first("stop=350", "stop=250", [300.0; 4]), "b");
+}
+
+#[test]
+fn a_stop_exit_fills_before_a_limit_exit_at_the_open() {
+    // Both are past at the open, so the stop takes the oldest contract.
+    let session = run(
+        "",
+        "if bar_index == 0\n    \
+         strategy.order(\"A\", strategy.long, qty=1)\n    \
+         strategy.order(\"B\", strategy.long, qty=2)\n\
+         if bar_index == 2\n    \
+         strategy.exit(\"limit\", \"B\", limit=250)\n    \
+         strategy.exit(\"stop\", \"A\", stop=350)",
+        &[[300.0; 4], [300.0; 4], [300.0; 4], [300.0; 4]],
+    );
+    let expected = [("A", "stop"), ("B", "limit")];
+    assert_eq!(
+        pairs(&session),
+        expected.map(|(entry, exit)| (entry.to_owned(), exit.to_owned()))
+    );
+}
+
+#[test]
+fn a_market_entry_is_held_to_pyramiding_when_it_is_placed() {
+    // The close called after the entry frees no room for it, though it fills first.
+    let short = |second: &str| {
+        position(&run_with(
+            "pyramiding=1",
+            &format!(
+                "if bar_index == 0\n    strategy.entry(\"H\", strategy.short, qty=4)\n\
+                 if bar_index == 1\n    {second}"
+            ),
+            &[[300.0; 4], [300.0; 4], [300.0; 4]],
+        ))
+    };
+    assert_eq!(
+        short("strategy.entry(\"A\", strategy.short, qty=3)\n    strategy.close(\"H\")"),
+        0.0
+    );
+    assert_eq!(
+        short("strategy.close(\"H\")\n    strategy.entry(\"A\", strategy.short, qty=3)"),
+        -3.0
+    );
+}
+
+#[test]
+fn a_reissued_market_entry_does_not_count_itself_against_pyramiding() {
+    // A price order is counted against it, is refused and takes it with it.
+    for (second, held) in [
+        ("strategy.entry(\"A\", strategy.short, qty=3)", -3.0),
+        (
+            "strategy.entry(\"A\", strategy.short, qty=3, limit=250)",
+            0.0,
+        ),
+    ] {
+        let session = run_with(
+            "pyramiding=1",
+            &format!(
+                "if bar_index == 0\n    strategy.entry(\"A\", strategy.short, qty=2)\n    {second}"
+            ),
+            &[[300.0; 4], [300.0; 4], [300.0; 4]],
+        );
+        assert_eq!(position(&session), held, "{second}");
+    }
+}
+
+#[test]
+fn max_position_size_is_fitted_when_the_order_is_placed() {
+    let capped = |body: &str| {
+        position(&run_with(
+            "pyramiding=5",
+            &format!("strategy.risk.max_position_size(5)\n{body}"),
+            &[[300.0; 4], [300.0; 4], [300.0; 4], [300.0; 4]],
+        ))
+    };
+    // Two price entries placed flat do not count each other.
+    assert_eq!(
+        capped(
+            "if bar_index == 0\n    \
+             strategy.entry(\"a\", strategy.short, qty=3, limit=250)\n    \
+             strategy.entry(\"b\", strategy.short, qty=4, limit=250)"
+        ),
+        -7.0
+    );
+    // A pending market order counts.
+    assert_eq!(
+        capped(
+            "if bar_index == 0\n    \
+             strategy.entry(\"a\", strategy.long, qty=4)\n    \
+             strategy.entry(\"b\", strategy.long, qty=5)"
+        ),
+        5.0
+    );
+    // Room freed after the order was placed does not reach it.
+    assert_eq!(
+        capped(
+            "if bar_index == 0\n    strategy.entry(\"H\", strategy.long, qty=5)\n\
+             if bar_index == 1\n    \
+             strategy.entry(\"a\", strategy.long, qty=3)\n    \
+             strategy.close(\"H\")"
+        ),
+        0.0
+    );
+}
+
+#[test]
+fn an_order_the_account_cannot_pay_for_is_not_revived_by_a_buy_filling_first() {
+    // `s` adds to a short past what the margin allows. The buy placed after it fills first and
+    // closes the short, which gives `s` neither margin nor a position to close.
+    let session = run(
+        "",
+        "if bar_index == 0\n    strategy.entry(\"H\", strategy.short, qty=3000)\n\
+         if bar_index == 1\n    \
+         strategy.order(\"s\", strategy.short, qty=1000)\n    \
+         strategy.entry(\"L\", strategy.long, qty=100)",
+        &[[300.0; 4], [300.0; 4], [300.0; 4], [300.0; 4]],
+    );
+    assert_eq!(position(&session), 100.0);
 }
