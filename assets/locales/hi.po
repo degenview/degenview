@@ -1411,6 +1411,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr "“{client}” को वॉचलिस्ट बदलने की अनुमति दें?"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr "क्या “{client}” को चार्ट का सिंबल बदलने दें?"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr "“{client}” को चार्ट प्रकार बदलने की अनुमति दें?"
 
@@ -3125,6 +3129,10 @@ msgstr "पिछले क्लोज़ से बदलाव"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Change syntax colors, editor backgrounds, selection colors and the other colors the editor paints."
 msgstr "सिंटैक्स के रंग, एडिटर का बैकग्राउंड, सिलेक्शन के रंग और एडिटर के बाकी रंग बदलें।"
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
+msgstr "चार्ट का सिंबल बदलें"
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
@@ -25735,8 +25743,8 @@ msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr "अलर्ट की कीमत, दिशा, मुद्रा, आवृत्ति या नोट बदलें।"
 
 #: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
-msgstr "टाइमफ़्रेम और चार्ट प्रकार बदलें"
+msgid "Change symbol, timeframe and chart type"
+msgstr "सिंबल, टाइमफ़्रेम और चार्ट का प्रकार बदलें"
 
 #: src/model/mcp/mod.rs
 msgid "Close paper positions at the market, one or all of an account's."
@@ -25971,8 +25979,8 @@ msgid "Start, step, seek and stop a workspace's replay. While it runs every char
 msgstr "वर्कस्पेस का रीप्ले शुरू करें, एक-एक कदम बढ़ाएँ, किसी बिंदु पर ले जाएँ और रोकें। चलते समय वर्कस्पेस का हर चार्ट अतीत दिखाता है, और कैंडल टूल वही पढ़ते हैं।"
 
 #: src/model/mcp/mod.rs
-msgid "Switch a workspace to another timeframe and a chart to another chart type."
-msgstr "वर्कस्पेस को दूसरे टाइमफ़्रेम पर और चार्ट को दूसरे चार्ट प्रकार पर ले जाएँ।"
+msgid "Switch a chart to another market or chart type, and a workspace to another timeframe."
+msgstr "चार्ट को दूसरे मार्केट या चार्ट प्रकार पर, और वर्कस्पेस को दूसरे टाइमफ़्रेम पर ले जाएँ।"
 
 #: src/model/mcp/mod.rs
 msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
@@ -27064,4 +27072,3 @@ msgstr "वेब ब्राउज़र में Bitpanda में सा�
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Fusion टैब पर जाएँ। Bitpanda Public API की कुंजी यहाँ काम नहीं करती।"
-

@@ -1599,6 +1599,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr "¿Permitir que “{client}” cambie una lista de seguimiento?"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr "¿Permitir que «{client}» cambie el símbolo del gráfico?"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr "¿Permitir que “{client}” cambie el tipo de gráfico?"
 
@@ -3199,6 +3203,10 @@ msgstr "Cambio desde el cierre anterior"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Change syntax colors, editor backgrounds, selection colors and the other colors the editor paints."
 msgstr "Cambia los colores de la sintaxis, los fondos del editor, los colores de selección y el resto de colores que usa el editor."
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
+msgstr "Cambiar el símbolo del gráfico"
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
@@ -25639,8 +25647,8 @@ msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr "Cambia el precio, la dirección, la moneda, la frecuencia o la nota de una alerta."
 
 #: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
-msgstr "Cambiar marco temporal y tipo de gráfico"
+msgid "Change symbol, timeframe and chart type"
+msgstr "Cambiar símbolo, temporalidad y tipo de gráfico"
 
 #: src/model/mcp/mod.rs
 msgid "Close paper positions at the market, one or all of an account's."
@@ -25875,8 +25883,8 @@ msgid "Start, step, seek and stop a workspace's replay. While it runs every char
 msgstr "Inicia, avanza paso a paso, desplaza y detiene la repetición de un espacio de trabajo. Mientras se ejecuta, todos los gráficos del espacio de trabajo muestran el pasado y las herramientas de velas lo leen."
 
 #: src/model/mcp/mod.rs
-msgid "Switch a workspace to another timeframe and a chart to another chart type."
-msgstr "Cambia un espacio de trabajo a otro marco temporal y un gráfico a otro tipo de gráfico."
+msgid "Switch a chart to another market or chart type, and a workspace to another timeframe."
+msgstr "Cambiar un gráfico a otro mercado o tipo de gráfico, y un espacio de trabajo a otra temporalidad."
 
 #: src/model/mcp/mod.rs
 msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
@@ -26968,4 +26976,3 @@ msgstr "Inicia sesión en Bitpanda en un navegador y abre las claves de API en l
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Cambia a la pestaña Fusion. Una clave de Bitpanda Public API no sirve aquí."
-

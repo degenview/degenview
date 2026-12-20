@@ -1599,6 +1599,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr "Darf „{client}“ eine Watchlist ändern?"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr "Darf „{client}“ das Chart-Symbol ändern?"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr "Darf „{client}“ den Chart-Typ ändern?"
 
@@ -3199,6 +3203,10 @@ msgstr "Änderung seit dem vorherigen Schlusskurs"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Change syntax colors, editor backgrounds, selection colors and the other colors the editor paints."
 msgstr "Ändere Syntaxfarben, Editor-Hintergründe, Auswahlfarben und die übrigen Farben des Editors."
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
+msgstr "Chart-Symbol ändern"
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
@@ -25701,8 +25709,8 @@ msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr "Preis, Richtung, Währung, Häufigkeit oder Notiz eines Alarms ändern."
 
 #: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
-msgstr "Zeiteinheit und Chart-Typ ändern"
+msgid "Change symbol, timeframe and chart type"
+msgstr "Symbol, Zeiteinheit und Chart-Typ ändern"
 
 #: src/model/mcp/mod.rs
 msgid "Close paper positions at the market, one or all of an account's."
@@ -25937,8 +25945,8 @@ msgid "Start, step, seek and stop a workspace's replay. While it runs every char
 msgstr "Das Replay eines Arbeitsbereichs starten, schrittweise vorspulen, an eine Stelle springen und stoppen. Solange es läuft, zeigt jeder Chart im Arbeitsbereich die Vergangenheit, und die Kerzen-Tools lesen sie."
 
 #: src/model/mcp/mod.rs
-msgid "Switch a workspace to another timeframe and a chart to another chart type."
-msgstr "Einen Arbeitsbereich auf eine andere Zeiteinheit und einen Chart auf einen anderen Chart-Typ umstellen."
+msgid "Switch a chart to another market or chart type, and a workspace to another timeframe."
+msgstr "Einen Chart auf einen anderen Markt oder Chart-Typ und einen Arbeitsbereich auf eine andere Zeiteinheit umstellen."
 
 #: src/model/mcp/mod.rs
 msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
@@ -27030,4 +27038,3 @@ msgstr "Melde dich im Browser bei Bitpanda an und öffne in den Kontoeinstellung
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Wechsle zum Tab „Fusion“. Ein Schlüssel für die Bitpanda Public API funktioniert hier nicht."
-

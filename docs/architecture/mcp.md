@@ -120,7 +120,7 @@ Delete and saved-source writes require their own grants.
 
 | Area | Tools (`degenview_…`) |
 | --- | --- |
-| Charts | `list_workspaces`, `list_charts`, `add_chart`, `list_indicators`, `add_indicator`, `remove_indicator`, `set_timeframe`, `set_chart_type`, `remove_chart`, `get_replay`, `control_replay`, `get_chart_snapshot` |
+| Charts | `list_workspaces`, `list_charts`, `add_chart`, `list_indicators`, `add_indicator`, `remove_indicator`, `set_timeframe`, `set_symbol`, `set_chart_type`, `remove_chart`, `get_replay`, `control_replay`, `get_chart_snapshot` |
 | Price alerts | `list_price_alerts`, `create_price_alert`, `update_price_alert`, `pause_price_alert`, `resume_price_alert`, `delete_price_alert` |
 | Pine scripts | `list_pine_scripts`, `get_pine_script`, `create_pine_script`, `update_pine_script`, `save_pine_script`, `compile_pine_script`, `get_pine_inputs` |
 | Candles and drawings | `get_candles`, `get_indicator_values`, `get_session_stats`, `list_drawings`, `add_drawings`, `update_drawing`, `delete_drawings` |
@@ -210,7 +210,11 @@ Delete and saved-source writes require their own grants.
   `ChartType::unsupported_reason` (a line-drawn market, volume candles without volume → `UNSUPPORTED`)
   and names types by `ChartType::slug`. `remove_chart` is the Remove button's `remove_chart`, so the
   chart's drawings go with it; it has its own permission (`charts.delete`) and is refused for a
-  portfolio card. The first two need `charts.view.write`. All three answer `unchanged` where they can,
+  portfolio card. `set_symbol` is the symbol search's replace (`ChartWorkspace::replace_chart_market`,
+  then the Tab Linking announcement): one undo step, linked charts follow. It alone may name no
+  workspace (the one in front) or chart (the focused one); a `chart_id` without its `workspace_id` is
+  refused, since chart ids repeat between workspaces. All but `remove_chart` need
+  `charts.view.write`. All four answer `unchanged` where they can,
   so a retry is harmless (not `remove_chart`: the second call is `NOT_FOUND`).
 - `get_chart_snapshot` (`mcp::snapshot`, `charts.snapshot.read`) returns the chart as the app's
   camera would draw it, as an MCP image block (PNG, base64) plus a text block with its size. It is the
