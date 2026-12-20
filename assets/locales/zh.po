@@ -12641,6 +12641,10 @@ msgid "Rate limited"
 msgstr "请求受限"
 
 #: src/service/provider_message.rs
+msgid "{provider} is limiting requests from this computer: wait {seconds} s before asking again"
+msgstr "{provider} 正在限制来自此计算机的请求：请等待 {seconds} 秒后再试"
+
+#: src/service/provider_message.rs
 msgid "Rate limited by the provider"
 msgstr "数据源限制了请求频率"
 

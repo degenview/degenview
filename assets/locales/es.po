@@ -21320,6 +21320,10 @@ msgid "{provider} refused the request"
 msgstr "{provider} ha rechazado la solicitud"
 
 #: src/service/provider_message.rs
+msgid "{provider} is limiting requests from this computer: wait {seconds} s before asking again"
+msgstr "{provider} está limitando las solicitudes de este equipo: espera {seconds} s antes de volver a intentarlo"
+
+#: src/service/provider_message.rs
 msgid "{provider} refused the request (HTTP 403): it is not available in every country, and it refuses a client that asks too often"
 msgstr "{provider} ha rechazado la solicitud (HTTP 403): no está disponible en todos los países y rechaza a los clientes que hacen demasiadas solicitudes"
 

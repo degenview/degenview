@@ -22874,6 +22874,10 @@ msgid "{provider} refused the request"
 msgstr "Запрос к {provider} отклонён"
 
 #: src/service/provider_message.rs
+msgid "{provider} is limiting requests from this computer: wait {seconds} s before asking again"
+msgstr "{provider} ограничил запросы с этого компьютера: подождите {seconds} с, прежде чем запрашивать снова"
+
+#: src/service/provider_message.rs
 msgid "{provider} refused the request (HTTP 403): it is not available in every country, and it refuses a client that asks too often"
 msgstr "{provider}: запрос отклонён (HTTP 403), сервис доступен не во всех странах и блокирует клиентов, которые обращаются слишком часто"
 

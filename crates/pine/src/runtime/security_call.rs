@@ -729,7 +729,7 @@ impl Session {
                     if ignore_symbol {
                         return Ok(None);
                     }
-                    return Err(self.unserved_symbol(&symbol_name, range));
+                    return Err(self.unserved_series(&key, range));
                 }
             }
         } else {
@@ -941,6 +941,24 @@ impl Session {
             },
             range,
         )
+    }
+
+    /// The error of a series its provider gave nothing for: why, where the provider says, else
+    /// that the symbol has no data.
+    fn unserved_series(&self, key: &SecurityKey, range: SourceRange) -> Diagnostic {
+        let reason = self
+            .security_data
+            .as_ref()
+            .and_then(|data| data.unserved_reason(key));
+        match reason {
+            Some(why) => Diagnostic::error(
+                "PINE4022",
+                DiagnosticCategory::Runtime,
+                format!("No data was loaded for symbol '{}': {why}", key.symbol),
+                range,
+            ),
+            None => self.unserved_symbol(&key.symbol, range),
+        }
     }
 
     fn security_interval(
@@ -2027,12 +2045,65 @@ mod tests {
     #[derive(Default)]
     struct TestProvider {
         candles: HashMap<SecurityKey, Vec<Kline>>,
+        /// Why every symbol it has nothing for got nothing.
+        refused: Option<String>,
     }
 
     impl SecurityDataProvider for TestProvider {
         fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
             self.candles.get(key).cloned()
         }
+
+        fn unserved_reason(&self, _key: &SecurityKey) -> Option<String> {
+            self.refused.clone()
+        }
+    }
+
+    /// The error of a script that reads ETHUSDT from `provider`, which has nothing for it.
+    fn unserved_error(provider: TestProvider) -> String {
+        let program = compiler::compile(
+            "//@version=6\nindicator(\"T\")\nx = request.security(\"ETHUSDT\", \"1\", close)\nplot(x)",
+            Limits::default(),
+            &NoLibraries,
+        );
+        let mut session = Session::new(
+            program,
+            HashMap::new(),
+            Limits::default(),
+            None,
+            SymbolInfo::default(),
+            Some(Box::new(provider)),
+            None,
+        );
+        let result = session.execute(
+            BarEvent {
+                candle: bar(0, 1.0),
+                phase: BarPhase::Historical,
+            },
+            true,
+            None,
+        );
+        format!("{:?}", result.expect_err("nothing to read"))
+    }
+
+    #[test]
+    fn a_symbol_its_provider_refused_says_why_and_not_how_to_name_it() {
+        let refused = unserved_error(TestProvider {
+            refused: Some("Binance is limiting requests from this computer".to_owned()),
+            ..TestProvider::default()
+        });
+        assert!(
+            refused.contains(
+                "No data was loaded for symbol 'ETHUSDT': Binance is limiting requests from this computer"
+            ),
+            "{refused}"
+        );
+        assert!(!refused.contains("give the full pair"), "{refused}");
+        let unknown = unserved_error(TestProvider::default());
+        assert!(
+            unknown.contains("No data is available for symbol 'ETHUSDT'"),
+            "{unknown}"
+        );
     }
 
     fn run(

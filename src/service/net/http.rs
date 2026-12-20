@@ -111,7 +111,7 @@ impl Error {
 }
 
 pub fn get_text(url: &str, headers: &[(&str, &str)], retry: Retry) -> Result<String, Error> {
-    get_text_with_limit(url, headers, retry, MAX_BODY_BYTES)
+    get_text_with_limit(url, headers, retry, MAX_BODY_BYTES, &AnyTurn)
 }
 
 pub fn head_status(url: &str) -> Result<u16, Error> {
@@ -121,12 +121,14 @@ pub fn head_status(url: &str) -> Result<u16, Error> {
         .map_err(|error| Error::Network(error.to_string()))
 }
 
-/// For known large endpoints, such as Kalshi's unpaginated series catalog.
+/// For known large endpoints, such as Kalshi's unpaginated series catalog, and for a host whose
+/// schedule every attempt keeps to (`turn`).
 pub fn get_text_with_limit(
     url: &str,
     headers: &[(&str, &str)],
     retry: Retry,
     max_body_bytes: u64,
+    turn: &dyn Turn,
 ) -> Result<String, Error> {
     get_with(
         agent_for(url),
@@ -134,6 +136,7 @@ pub fn get_text_with_limit(
         headers,
         retry,
         max_body_bytes,
+        turn,
         std::thread::sleep,
     )
 }
@@ -228,13 +231,50 @@ fn raw_answer(
     })
 }
 
-fn retry_delay(retry_after: Option<&str>, attempt: usize, random: u32) -> Duration {
-    if let Some(seconds) = retry_after.and_then(|value| value.trim().parse::<u64>().ok()) {
-        return Duration::from_secs(seconds.min(5));
+/// The longest a request waits here to be asked again. A host that asks for longer is not asked
+/// again at all: sooner than it said would only be refused (and Binance bans an address that does).
+const MOST_RETRY_WAIT: Duration = Duration::from_secs(5);
+
+/// What a host's schedule has to say of each attempt of a GET, the one after a failure too.
+pub trait Turn {
+    /// Waits for the attempt's turn, or fails in its place when the host must not be asked now.
+    fn take(&self) -> Result<(), Error>;
+
+    /// The host answered the attempt, well or not; `header` reads a header of the answer.
+    fn answered(&self, header: &dyn Fn(&str) -> Option<String>);
+
+    /// The host refused the attempt for asking too often (HTTP 418 or 429), asking to wait
+    /// `retry_after` when it said how long.
+    fn refused(&self, status: u16, retry_after: Option<Duration>);
+}
+
+/// For a host whose attempts are nobody's to say.
+pub struct AnyTurn;
+
+impl Turn for AnyTurn {
+    fn take(&self) -> Result<(), Error> {
+        Ok(())
+    }
+
+    fn answered(&self, _header: &dyn Fn(&str) -> Option<String>) {}
+
+    fn refused(&self, _status: u16, _retry_after: Option<Duration>) {}
+}
+
+fn retry_after_of(value: Option<&str>) -> Option<Duration> {
+    value
+        .and_then(|value| value.trim().parse::<u64>().ok())
+        .map(Duration::from_secs)
+}
+
+/// How long to wait before asking again, or `None` when the host asked for more than this waits.
+fn retry_delay(retry_after: Option<&str>, attempt: usize, random: u32) -> Option<Duration> {
+    if let Some(wait) = retry_after_of(retry_after) {
+        return (wait <= MOST_RETRY_WAIT).then_some(wait);
     }
     let base_ms = 250_u64.saturating_mul(1_u64 << attempt.min(4));
     let jitter = 75 + u64::from(random % 51); // 75–125% of the base delay.
-    Duration::from_millis(base_ms * jitter / 100)
+    Some(Duration::from_millis(base_ms * jitter / 100))
 }
 
 fn jitter_seed() -> u32 {
@@ -249,9 +289,10 @@ fn get_with(
     headers: &[(&str, &str)],
     retry: Retry,
     max_body_bytes: u64,
+    turn: &dyn Turn,
     sleep: impl Fn(Duration),
 ) -> Result<String, Error> {
-    fetch(agent, url, headers, retry, sleep, |body| {
+    fetch(agent, url, headers, retry, turn, sleep, |body| {
         body.with_config().limit(max_body_bytes).read_to_string()
     })
 }
@@ -263,32 +304,39 @@ pub fn get_bytes(url: &str, max_body_bytes: u64) -> Result<Vec<u8>, Error> {
         url,
         &[],
         Retry::Transient,
+        &AnyTurn,
         std::thread::sleep,
         |body| body.with_config().limit(max_body_bytes).read_to_vec(),
     )
 }
 
 /// The request loop shared by every GET: retry classification and `Retry-After` live here, the
-/// caller only says how to read a successful body.
+/// caller only says how to read a successful body and whose `turn` each attempt waits for.
 fn fetch<T>(
     agent: &impl Get,
     url: &str,
     headers: &[(&str, &str)],
     retry: Retry,
+    turn: &dyn Turn,
     sleep: impl Fn(Duration),
     read: impl Fn(&mut ureq::Body) -> Result<T, ureq::Error>,
 ) -> Result<T, Error> {
     let attempts = if retry == Retry::Transient { 2 } else { 1 };
     for attempt in 0..attempts {
+        turn.take()?;
         let (result, retry_after) = match agent.get_url(url, headers) {
             Ok(mut response) => {
                 let status = response.status().as_u16();
+                let header = |name: &str| {
+                    let value = response.headers().get(name)?.to_str().ok()?;
+                    Some(value.to_owned())
+                };
+                turn.answered(&header);
                 if status >= 400 {
-                    let retry_after = response
-                        .headers()
-                        .get("retry-after")
-                        .and_then(|value| value.to_str().ok())
-                        .map(str::to_owned);
+                    let retry_after = header("retry-after");
+                    if matches!(status, 418 | 429) {
+                        turn.refused(status, retry_after_of(retry_after.as_deref()));
+                    }
                     (Err(Error::Status(status)), retry_after)
                 } else {
                     let body = read(response.body_mut()).map_err(|error| match error {
@@ -305,7 +353,10 @@ fn fetch<T>(
         if attempt + 1 == attempts || !should_retry {
             return result;
         }
-        sleep(retry_delay(retry_after.as_deref(), attempt, jitter_seed()));
+        match retry_delay(retry_after.as_deref(), attempt, jitter_seed()) {
+            Some(delay) => sleep(delay),
+            None => return result,
+        }
     }
     unreachable!("at least one attempt")
 }
@@ -344,7 +395,16 @@ mod tests {
         let agent =
             ureq::Agent::new_with_config(ureq::Agent::config_builder().max_redirects(0).build());
         assert_eq!(
-            get_with(&agent, &url, &[], Retry::Transient, MAX_BODY_BYTES, |_| {}).unwrap(),
+            get_with(
+                &agent,
+                &url,
+                &[],
+                Retry::Transient,
+                MAX_BODY_BYTES,
+                &AnyTurn,
+                |_| {}
+            )
+            .unwrap(),
             "ok"
         );
         thread.join().unwrap();
@@ -408,7 +468,15 @@ mod tests {
         let (url, count, thread) = serve(&[(429, "")]);
         let agent = ureq::Agent::new_with_defaults();
         assert!(matches!(
-            get_with(&agent, &url, &[], Retry::Never, MAX_BODY_BYTES, |_| {}),
+            get_with(
+                &agent,
+                &url,
+                &[],
+                Retry::Never,
+                MAX_BODY_BYTES,
+                &AnyTurn,
+                |_| {}
+            ),
             Err(Error::Status(429))
         ));
         thread.join().unwrap();
@@ -431,6 +499,7 @@ mod tests {
                 &[],
                 Retry::Transient,
                 MAX_BODY_BYTES,
+                &AnyTurn,
                 |delay| { delays.lock().unwrap().push(delay) }
             )
             .unwrap(),
@@ -446,7 +515,7 @@ mod tests {
         let (url, _, thread) = serve(&[(200, "")]);
         let agent = ureq::Agent::new_with_defaults();
         assert!(matches!(
-            get_with(&agent, &url, &[], Retry::Never, 1, |_| {}),
+            get_with(&agent, &url, &[], Retry::Never, 1, &AnyTurn, |_| {}),
             Err(Error::BodyTooLarge(1))
         ));
         thread.join().unwrap();
@@ -464,6 +533,7 @@ mod tests {
                 &url,
                 &[],
                 Retry::Never,
+                &AnyTurn,
                 |_| {},
                 read(MAX_BODY_BYTES)
             )
@@ -473,7 +543,7 @@ mod tests {
         thread.join().unwrap();
         let (url, _, thread) = serve(&[(200, "")]);
         assert!(matches!(
-            fetch(&agent, &url, &[], Retry::Never, |_| {}, read(1)),
+            fetch(&agent, &url, &[], Retry::Never, &AnyTurn, |_| {}, read(1)),
             Err(Error::BodyTooLarge(1))
         ));
         thread.join().unwrap();
@@ -496,7 +566,15 @@ mod tests {
                 .build(),
         );
         assert!(matches!(
-            get_with(&agent, &url, &[], Retry::Never, MAX_BODY_BYTES, |_| {}),
+            get_with(
+                &agent,
+                &url,
+                &[],
+                Retry::Never,
+                MAX_BODY_BYTES,
+                &AnyTurn,
+                |_| {}
+            ),
             Err(Error::Network(_))
         ));
         server.join().unwrap();
@@ -504,8 +582,124 @@ mod tests {
 
     #[test]
     fn jitter_and_retry_after_are_bounded() {
-        assert_eq!(retry_delay(Some("999"), 0, 0), Duration::from_secs(5));
-        assert_eq!(retry_delay(None, 0, 0), Duration::from_millis(187));
-        assert_eq!(retry_delay(None, 0, 50), Duration::from_millis(312));
+        assert_eq!(retry_delay(Some("5"), 0, 0), Some(Duration::from_secs(5)));
+        assert_eq!(
+            retry_delay(Some("999"), 0, 0),
+            None,
+            "too long to wait here"
+        );
+        assert_eq!(retry_delay(None, 0, 0), Some(Duration::from_millis(187)));
+        assert_eq!(retry_delay(None, 0, 50), Some(Duration::from_millis(312)));
+    }
+
+    /// A host's schedule that writes down what it was told, and lets `most` attempts go.
+    struct Told {
+        most: usize,
+        taken: AtomicUsize,
+        /// The `X-Used` header of each answer.
+        used: Mutex<Vec<Option<String>>>,
+        refusals: Mutex<Vec<(u16, Option<Duration>)>>,
+    }
+
+    impl Told {
+        fn letting(most: usize) -> Self {
+            Self {
+                most,
+                taken: AtomicUsize::new(0),
+                used: Mutex::new(Vec::new()),
+                refusals: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    impl Turn for Told {
+        fn take(&self) -> Result<(), Error> {
+            if self.taken.fetch_add(1, Ordering::SeqCst) < self.most {
+                Ok(())
+            } else {
+                Err(Error::Status(429))
+            }
+        }
+
+        fn answered(&self, header: &dyn Fn(&str) -> Option<String>) {
+            self.used.lock().unwrap().push(header("x-used"));
+        }
+
+        fn refused(&self, status: u16, retry_after: Option<Duration>) {
+            self.refusals.lock().unwrap().push((status, retry_after));
+        }
+    }
+
+    /// What asking a host that gives `replies` came to: the answer, how often the host was asked,
+    /// and how long the request waited between.
+    fn asked(
+        replies: &'static [(u16, &'static str)],
+        turn: &Told,
+    ) -> (Result<String, Error>, usize, Vec<Duration>) {
+        let (url, count, thread) = serve(replies);
+        let agent = ureq::Agent::new_with_config(
+            ureq::Agent::config_builder()
+                .http_status_as_error(false)
+                .build(),
+        );
+        let delays = Mutex::new(Vec::new());
+        let result = get_with(
+            &agent,
+            &url,
+            &[],
+            Retry::Transient,
+            MAX_BODY_BYTES,
+            turn,
+            |delay| delays.lock().unwrap().push(delay),
+        );
+        thread.join().unwrap();
+        let delays = delays.into_inner().unwrap();
+        (result, count.load(Ordering::SeqCst), delays)
+    }
+
+    #[test]
+    fn a_host_that_asks_for_a_long_wait_is_not_asked_again_and_its_wait_is_told() {
+        const LIMITED: &[(u16, &str)] = &[(429, "Retry-After: 60\r\n")];
+        const BANNED: &[(u16, &str)] = &[(418, "Retry-After: 120\r\n")];
+        for (replies, refusal) in [
+            (LIMITED, (429, Some(Duration::from_secs(60)))),
+            (BANNED, (418, Some(Duration::from_secs(120)))),
+        ] {
+            let turn = Told::letting(2);
+            let (result, count, delays) = asked(replies, &turn);
+            assert!(matches!(result, Err(Error::Status(status)) if status == refusal.0));
+            assert_eq!(count, 1, "not asked again");
+            assert!(delays.is_empty());
+            assert_eq!(*turn.refusals.lock().unwrap(), [refusal]);
+        }
+    }
+
+    #[test]
+    fn a_refusal_is_told_before_the_next_attempt_which_takes_a_turn_of_its_own() {
+        let short = Duration::from_secs(3);
+        let turn = Told::letting(2);
+        let (result, count, delays) = asked(&[(429, "Retry-After: 3\r\n"), (200, "")], &turn);
+        assert_eq!(result.unwrap(), "ok");
+        assert_eq!((count, delays), (2, vec![short]));
+        assert_eq!(turn.taken.load(Ordering::SeqCst), 2);
+        assert_eq!(*turn.refusals.lock().unwrap(), [(429, Some(short))]);
+
+        // A broken server is asked again on a turn too, and is no refusal.
+        let turn = Told::letting(2);
+        let (result, _, _) = asked(&[(503, "X-Used: 7\r\n"), (200, "X-Used: 9\r\n")], &turn);
+        assert_eq!(result.unwrap(), "ok");
+        assert_eq!(turn.taken.load(Ordering::SeqCst), 2);
+        let used = turn.used.lock().unwrap().clone();
+        assert_eq!(used, [Some("7".to_owned()), Some("9".to_owned())]);
+        assert!(turn.refusals.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn an_attempt_whose_turn_is_denied_is_not_sent() {
+        let turn = Told::letting(1);
+        let (result, count, _) = asked(&[(429, "")], &turn);
+        assert!(matches!(result, Err(Error::Status(429))));
+        assert_eq!(count, 1);
+        assert_eq!(*turn.refusals.lock().unwrap(), [(429, None)]);
     }
 }
