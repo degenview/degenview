@@ -12196,6 +12196,14 @@ msgid "Order partly filled"
 msgstr "Ордер частично исполнен"
 
 #: src/model/broker/ticket.rs
+msgid "Order not placed"
+msgstr "Ордер не размещён"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr "{what}. У брокера его нет, поэтому ничего не размещено."
+
+#: src/model/broker/ticket.rs
 msgid "Order placed"
 msgstr "Ордер размещён"
 
@@ -28674,3 +28682,21 @@ msgstr "Настройте Bitpanda, чтобы искать на её рынк�
 
 msgid "Sign in to Bitpanda and open API keys in your account settings."
 msgstr "Войдите в Bitpanda и откройте API-ключи в настройках аккаунта."
+
+msgid "A key created on the Fusion tab; shown once"
+msgstr "Ключ, созданный на вкладке Fusion; показывается один раз"
+
+msgid "Copy the key Bitpanda shows you, once, and paste it below."
+msgstr "Скопируйте ключ, который Bitpanda показывает только один раз, и вставьте его ниже."
+
+msgid "Create a key with the Read scope. Add the Trade scope only if you want to trade from DegenView. Leave Transfer off."
+msgstr "Создайте ключ с правом Read. Добавляйте Trade, только если хотите торговать из DegenView. Transfer не включайте."
+
+msgid "Read lets DegenView read balances, orders and prices. Trade lets it place and cancel orders. Leave Transfer off: DegenView never moves money. A key lasts a year at most."
+msgstr "Read позволяет DegenView читать балансы, ордера и цены. Trade позволяет выставлять и отменять ордера. Transfer не включайте: DegenView никогда не переводит деньги. Ключ действует не дольше года."
+
+msgid "Sign in to Bitpanda in a web browser and open API Keys in your account settings (app.bitpanda.com/my-account/apikey)."
+msgstr "Войдите в Bitpanda в браузере и откройте API-ключи в настройках аккаунта (app.bitpanda.com/my-account/apikey)."
+
+msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
+msgstr "Перейдите на вкладку Fusion. Ключ Bitpanda Public API здесь не подходит."

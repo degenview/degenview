@@ -9,7 +9,7 @@
 
 use crate::i18n::tr;
 use degenview_brokers::{CredentialField, Descriptor, FieldChoice};
-use degenview_brokers::{alpaca, binance, bitvavo, coinbase, kraken, okx, robinhood};
+use degenview_brokers::{alpaca, binance, bitpanda, bitvavo, coinbase, kraken, okx, robinhood};
 
 /// How to create a credential, one entry per step.
 pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
@@ -88,6 +88,19 @@ pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
             ),
             tr!("Copy the API key and the API secret now. Bitvavo shows the secret only once."),
             tr!("Paste both into the fields below."),
+        ]
+    } else if descriptor.id == bitpanda::ID {
+        vec![
+            tr!(
+                "Sign in to Bitpanda in a web browser and open API Keys in your account settings (app.bitpanda.com/my-account/apikey)."
+            ),
+            tr!(
+                "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
+            ),
+            tr!(
+                "Create a key with the Read scope. Add the Trade scope only if you want to trade from DegenView. Leave Transfer off."
+            ),
+            tr!("Copy the key Bitpanda shows you, once, and paste it below."),
         ]
     } else if descriptor.id == robinhood::ID {
         vec![
@@ -168,6 +181,10 @@ pub fn permission_note(descriptor: &Descriptor) -> &'static str {
         tr!(
             "View and Trade digital assets are needed (Bitvavo shows orders and trades only to a key that can trade). Never tick Withdraw digital assets: DegenView does not use it."
         )
+    } else if descriptor.id == bitpanda::ID {
+        tr!(
+            "Read lets DegenView read balances, orders and prices. Trade lets it place and cancel orders. Leave Transfer off: DegenView never moves money. A key lasts a year at most."
+        )
     } else if descriptor.id == robinhood::ID {
         tr!(
             "Reading lets DegenView read balances and orders. Placing and cancelling orders lets it trade. The Crypto Trading API cannot move money or crypto out of the account."
@@ -224,6 +241,9 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
             _ => {}
         }
     }
+    if descriptor.id == bitpanda::ID && field.key == bitpanda::FIELD_API_KEY {
+        return tr!("API key");
+    }
     if descriptor.id == robinhood::ID {
         match field.key {
             robinhood::FIELD_API_KEY => return tr!("API key"),
@@ -279,6 +299,9 @@ pub fn field_hint(descriptor: &Descriptor, field: &CredentialField) -> &'static 
             bitvavo::FIELD_API_SECRET => return tr!("Shown once, when the key is created"),
             _ => {}
         }
+    }
+    if descriptor.id == bitpanda::ID && field.key == bitpanda::FIELD_API_KEY {
+        return tr!("A key created on the Fusion tab; shown once");
     }
     if descriptor.id == robinhood::ID {
         match field.key {
@@ -337,9 +360,10 @@ mod tests {
     use crate::i18n::{Locale, with_locale};
     use degenview_brokers::FieldKind;
 
-    fn known() -> [&'static Descriptor; 9] {
+    fn known() -> [&'static Descriptor; 10] {
         [
             &coinbase::DESCRIPTOR,
+            &bitpanda::DESCRIPTOR,
             &coinbase::SANDBOX_DESCRIPTOR,
             &binance::DESCRIPTOR,
             &kraken::DESCRIPTOR,

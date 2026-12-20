@@ -13594,6 +13594,14 @@ msgid "Order partly filled"
 msgstr "Zlecenie częściowo wykonane"
 
 #: src/model/broker/ticket.rs
+msgid "Order not placed"
+msgstr "Zlecenie niezłożone"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr "{what}. Broker nie ma po nim śladu, więc nic nie zostało złożone."
+
+#: src/model/broker/ticket.rs
 msgid "Order placed"
 msgstr "Zlecenie złożone"
 
@@ -29566,3 +29574,21 @@ msgstr "Skonfiguruj Bitpanda, aby wyszukiwać jej rynki"
 
 msgid "Sign in to Bitpanda and open API keys in your account settings."
 msgstr "Zaloguj się do Bitpanda i otwórz klucze API w ustawieniach konta."
+
+msgid "A key created on the Fusion tab; shown once"
+msgstr "Klucz utworzony na karcie Fusion; pokazywany tylko raz"
+
+msgid "Copy the key Bitpanda shows you, once, and paste it below."
+msgstr "Skopiuj klucz, który Bitpanda pokazuje tylko raz, i wklej go poniżej."
+
+msgid "Create a key with the Read scope. Add the Trade scope only if you want to trade from DegenView. Leave Transfer off."
+msgstr "Utwórz klucz z uprawnieniem Read. Dodaj uprawnienie Trade tylko, jeśli chcesz handlować z DegenView. Zostaw Transfer wyłączone."
+
+msgid "Read lets DegenView read balances, orders and prices. Trade lets it place and cancel orders. Leave Transfer off: DegenView never moves money. A key lasts a year at most."
+msgstr "Read pozwala DegenView odczytywać salda, zlecenia i ceny. Trade pozwala składać i anulować zlecenia. Zostaw Transfer wyłączone: DegenView nigdy nie przenosi pieniędzy. Klucz działa najwyżej rok."
+
+msgid "Sign in to Bitpanda in a web browser and open API Keys in your account settings (app.bitpanda.com/my-account/apikey)."
+msgstr "Zaloguj się do Bitpanda w przeglądarce i otwórz klucze API w ustawieniach konta (app.bitpanda.com/my-account/apikey)."
+
+msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
+msgstr "Przejdź na kartę Fusion. Klucz Bitpanda Public API tutaj nie działa."
