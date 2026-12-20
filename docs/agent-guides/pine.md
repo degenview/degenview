@@ -648,10 +648,12 @@ workers that fetch candles.
   `Broker::process` rolls the trading day, which is the grid's (`Grid::trading_day`, what
   `time_tradingday` reads): a currency pair's and a future's rolls over at 17:00 New York, a kept
   zone's at its midnight, the UTC grids' at UTC midnight. Never derive a day from the market's time
-  zone. `check_risk` runs after each bar's equity is recorded. A hit limit cancels pending orders, closes trades at the bar's
-  close, then `place` ignores orders: `max_drawdown` (from peak equity, cash or %) and
-  `max_cons_loss_days` for good; `max_intraday_loss` (from the day's best equity) and
-  `max_intraday_filled_orders` (per filled order, reversal counts once) until next day.
+  zone: a market whose session crosses UTC midnight needs a grid of its own (`Grid::Zoned`), which
+  moves its charts' days and the risk rules' together. `check_risk` runs after each bar's equity is
+  recorded. A hit limit cancels pending orders, closes trades at the bar's close, then `place`
+  ignores orders: `max_drawdown` (from peak equity, cash or %) and `max_cons_loss_days` for good;
+  `max_intraday_loss` (from the day's best equity) and `max_intraday_filled_orders` (per filled
+  order, reversal counts once) until next day.
   `allow_entry_in` and `max_position_size` act on `strategy.entry` only. Checked at bar closes, so a
   limit can be passed intrabar unseen. OCA (`oca_name` with `oca_type` cancel or reduce) applies to
   entries and orders; an exit's own `oca_name` is still ignored.
