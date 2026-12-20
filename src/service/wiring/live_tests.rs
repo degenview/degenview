@@ -1278,6 +1278,93 @@ fn live_alpaca_follows_its_page_tokens() {
     }
 }
 
+/// The unpublished endpoints behind Robinhood's apps: its market list, every native length with
+/// the forming candle, an unknown market and the watchlist's prices with their day-old ones.
+#[test]
+#[ignore = "needs the network"]
+fn live_robinhood_serves_candles_pairs_and_prices() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market::venue::search::NamedAssets;
+    use degenview_market_core::exchange::Market;
+    let robinhood = &venues().robinhood;
+    let source = DataSource::Robinhood;
+    let hits = search(robinhood, "btcusd").expect("search");
+    assert_eq!(hits[0].symbol, "BTC-USD");
+    let names = robinhood.fetch_asset_names();
+    assert!(names.contains(&("BTC".to_owned(), "Bitcoin".to_owned())));
+    let btc = symbol(source, "BTC-USD");
+    for native in source.natives() {
+        let candles = robinhood
+            .fetch_candles(&CandleRequest::latest(&btc, *native, 1_000))
+            .expect("candles");
+        assert_eq!(candles.len(), 1_000, "{native}");
+        let newest = candles.last().unwrap();
+        // The forming candle is there.
+        assert!(
+            newest.close_time >= crate::clock::now_ms() - 60_000,
+            "{native}: {newest:?}"
+        );
+        assert!(
+            candles
+                .windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time),
+            "{native}"
+        );
+        let tail = robinhood
+            .fetch_candles(&CandleRequest::latest(&btc, *native, TAIL_LIMIT as usize))
+            .expect("a tail");
+        assert_eq!(tail.len(), TAIL_LIMIT as usize, "{native}");
+        println!("{native:>4} {newest:?}");
+    }
+    // History paged back window by window, far past what the app's own spans hold.
+    const DAY_MS: i64 = 86_400_000;
+    for (native, days_ago) in [
+        ("1m", 20),
+        ("5m", 300),
+        ("30m", 250),
+        ("1h", 250),
+        ("1D", 2_000),
+    ] {
+        let native = Timeframe::parse(native).unwrap();
+        let end = crate::clock::now_ms() - days_ago * DAY_MS;
+        let older = robinhood
+            .fetch_candles(&CandleRequest::between(&btc, native, 0, end, 1_200))
+            .expect("older candles");
+        assert!(older.len() > 500, "{native}: {} candles", older.len());
+        assert!(older.last().unwrap().open_time < end, "{native}");
+        assert!(
+            older
+                .windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time),
+            "{native}"
+        );
+        println!("{native:>4} {} older from {:?}", older.len(), older[0]);
+    }
+    let unknown = robinhood
+        .fetch_candles(&CandleRequest::latest(
+            &symbol(source, "NOPE-USD"),
+            Timeframe::HOUR_1,
+            10,
+        ))
+        .unwrap_err();
+    assert_eq!(unknown.kind, ErrorKind::UnknownSymbol);
+    let quotes = robinhood
+        .fetch_quotes(
+            Market::Spot,
+            &["BTC-USD", "NOPE-USD", "ETH-USD"].map(|market| QuoteRequest::plain(source, market)),
+        )
+        .expect("quotes")
+        .outcome
+        .quotes;
+    assert_eq!(quotes.len(), 2);
+    for market in ["BTC-USD", "ETH-USD"] {
+        let quote = &quotes[market];
+        assert!(quote.price > 0.0, "{market}");
+        assert!(quote.previous_day_price.is_some(), "{market}");
+        println!("{market} {quote:?}");
+    }
+}
+
 /// Search, every native length with its pages, history back to the listing, an unknown market and
 /// the watchlist's prices.
 #[test]

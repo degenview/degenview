@@ -102,6 +102,7 @@ pub fn source_id(source: DataSource) -> &'static str {
         DataSource::Mexc => "mexc",
         DataSource::Bitvavo => "bitvavo",
         DataSource::Bitstamp => "bitstamp",
+        DataSource::Robinhood => "robinhood",
         DataSource::Hyperliquid => "hyperliquid",
         DataSource::CoinGecko => "coingecko",
         DataSource::DexScreener => "dexscreener",

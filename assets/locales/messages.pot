@@ -724,6 +724,12 @@ msgid ""
 " style. Drawings that already use it keep theirs."
 msgstr ""
 
+#: src/ui/drawing/properties/templates.rs
+msgid ""
+"A template with that name already exists. Replacing it gives it this drawing's"
+" style and text. Drawings that already use it keep theirs."
+msgstr ""
+
 #: src/model/editor_theme/theme/mod.rs
 msgid "A theme with that name already exists."
 msgstr ""
@@ -10742,6 +10748,10 @@ msgstr ""
 
 #: src/model/watchlist/text.rs
 msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Robinhood markets are written BASE-QUOTE, like BTC-USD"
 msgstr ""
 
 #: src/ui/trade/venue_pill.rs
@@ -28438,4 +28448,57 @@ msgstr ""
 
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it was not opened at the contract's size"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to robinhood.com in a web browser, open your crypto account settings (robinhood.com/account/crypto) and select Add key."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the public key, and enable the actions to read accounts, holdings, orders, products and quotes. Enable placing and cancelling orders only if you want to trade from DegenView, and tell DegenView below which placing action you enabled: with fee tiers or without."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key Robinhood shows you."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the API key and your private key into the fields below. The private key never leaves this computer."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Reading lets DegenView read balances and orders. Placing and cancelling orders lets it trade. The Crypto Trading API cannot move money or crypto out of the account."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders the key may place"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "rh-api-…, shown by Robinhood after you add a key"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "The base64 private key of the pair you generated"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "The order action you enabled for this key in Robinhood"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "With fee tiers, where the account has them"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Without fee tiers"
+msgstr ""
+
+#: src/ui/settings/brokers.rs
+msgctxt "badge on a broker that only takes customers in the United States"
+msgid "US only"
 msgstr ""

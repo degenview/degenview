@@ -187,6 +187,19 @@ fn the_volume_is_written_once() {
 }
 
 #[test]
+fn a_market_that_states_no_volume_reads_none_in_the_volume_row() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.indicators.show_volume = true;
+    let last = harness.candles.last().expect("candles").volume;
+    let value = crate::model::watchlist::quote::compact_number(last);
+    at(&mut harness, &value);
+
+    harness.card.set_market_volume(false);
+    at(&mut harness, "Vol");
+    assert_eq!(find(&mut harness, &value), None, "the row stays, unread");
+}
+
+#[test]
 fn the_settings_are_asked_for_at_the_gear_that_was_pressed() {
     let mut harness = Harness::new(ChartCanvas::default());
     let id = harness.card.add_pine_instance(None, "Saved name", PANE);
