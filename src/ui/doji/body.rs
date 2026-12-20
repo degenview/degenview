@@ -184,6 +184,7 @@ pub(super) fn history(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
     egui::ScrollArea::vertical()
         .id_salt("doji-history")
         .auto_shrink([false, false])
+        .min_scrolled_height(0.0)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.add_space(8.0);
