@@ -81,6 +81,7 @@ impl Directory {
             | DataSource::Mexc
             | DataSource::Bitvavo
             | DataSource::Bitstamp
+            | DataSource::Bitpanda
             | DataSource::Robinhood
             | DataSource::Hyperliquid => AssetNames {
                 base: own.base.or_else(|| {

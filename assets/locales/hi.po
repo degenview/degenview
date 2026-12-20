@@ -27021,3 +27021,39 @@ msgstr "दक्षिण अफ़्रीका"
 
 msgid "No events"
 msgstr "कोई इवेंट नहीं"
+
+msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
+msgstr "Bitpanda के मार्केट खोजने और चार्ट करने के लिए Bitpanda Fusion की API कुंजी जोड़ें।"
+
+msgid "Bitpanda Fusion gives its prices only to a signed-in account. A key with the Read scope is enough."
+msgstr "Bitpanda Fusion अपने भाव सिर्फ़ साइन-इन किए हुए खाते को देता है। Read स्कोप वाली कुंजी काफ़ी है।"
+
+msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
+msgstr "Bitpanda के मार्केट BASE-QUOTE के रूप में लिखे जाते हैं, जैसे BTC-EUR"
+
+msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
+msgstr "Bitpanda Fusion पर ट्रेड होने वाले मार्केट की कैंडल और वॉचलिस्ट भाव"
+
+msgid "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
+msgstr "Bitpanda पर ट्रेड होने वाले क्रिप्टो मार्केट खोजने और चार्ट करने के लिए Bitpanda Fusion की API कुंजी जोड़ें।"
+
+msgid "Crypto from Bitpanda Fusion"
+msgstr "Bitpanda Fusion से क्रिप्टो"
+
+msgid "Free with a Bitpanda account"
+msgstr "Bitpanda खाते के साथ मुफ़्त"
+
+msgid "On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key does not work."
+msgstr "Fusion टैब पर Read स्कोप वाली कुंजी बनाएँ। Bitpanda Public API की कुंजी काम नहीं करती।"
+
+msgid "Open Bitpanda’s API keys page"
+msgstr "Bitpanda का API कुंजी पेज खोलें"
+
+msgid "Search by ticker or coin name"
+msgstr "टिकर या कॉइन के नाम से खोज"
+
+msgid "Set up Bitpanda to search its markets"
+msgstr "Bitpanda के मार्केट खोजने के लिए इसे सेट अप करें"
+
+msgid "Sign in to Bitpanda and open API keys in your account settings."
+msgstr "Bitpanda में साइन इन करें और अपने खाते की सेटिंग में API कुंजियाँ खोलें।"

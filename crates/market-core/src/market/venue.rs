@@ -219,6 +219,7 @@ mod tests {
             ("MEXC", DataSource::Mexc),
             ("MOEX", DataSource::Moex),
             ("BITSTAMP", DataSource::Bitstamp),
+            ("BITPANDA", DataSource::Bitpanda),
             ("ROBINHOOD", DataSource::Robinhood),
             ("DERIV", DataSource::Deriv),
             ("HYPERLIQUID", DataSource::Hyperliquid),

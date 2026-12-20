@@ -26696,3 +26696,39 @@ msgstr "南非"
 
 msgid "No events"
 msgstr "无事件"
+
+msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
+msgstr "添加 Bitpanda Fusion 的 API 密钥，即可搜索 Bitpanda 的市场并查看图表。"
+
+msgid "Bitpanda Fusion gives its prices only to a signed-in account. A key with the Read scope is enough."
+msgstr "Bitpanda Fusion 只向已登录的账户提供价格。拥有 Read 权限的密钥即可。"
+
+msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
+msgstr "Bitpanda 市场写作“基础货币-计价货币”，例如 BTC-EUR"
+
+msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
+msgstr "Bitpanda Fusion 所交易市场的 K 线和自选列表价格"
+
+msgid "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
+msgstr "连接 Bitpanda Fusion 的 API 密钥，即可搜索 Bitpanda 交易的加密货币市场并查看图表。"
+
+msgid "Crypto from Bitpanda Fusion"
+msgstr "来自 Bitpanda Fusion 的加密货币"
+
+msgid "Free with a Bitpanda account"
+msgstr "拥有 Bitpanda 账户即可免费"
+
+msgid "On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key does not work."
+msgstr "在 Fusion 标签页创建一个拥有 Read 权限的密钥。Bitpanda Public API 的密钥无法使用。"
+
+msgid "Open Bitpanda’s API keys page"
+msgstr "打开 Bitpanda 的 API 密钥页面"
+
+msgid "Search by ticker or coin name"
+msgstr "按代码或币种名称搜索"
+
+msgid "Set up Bitpanda to search its markets"
+msgstr "配置 Bitpanda 以搜索其市场"
+
+msgid "Sign in to Bitpanda and open API keys in your account settings."
+msgstr "登录 Bitpanda，在账户设置中打开 API 密钥。"

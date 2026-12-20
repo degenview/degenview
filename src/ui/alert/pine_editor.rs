@@ -1179,6 +1179,9 @@ fn show_market_picker(
         Some(symbol_picker::Output::OpenTiingoSettings) => Some(
             PineAlertEditorOutcome::OpenMarketSettings(DataSource::Tiingo),
         ),
+        Some(symbol_picker::Output::OpenBitpandaSettings) => Some(
+            PineAlertEditorOutcome::OpenMarketSettings(DataSource::Bitpanda),
+        ),
         _ => None,
     }
 }

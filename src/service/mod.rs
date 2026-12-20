@@ -137,6 +137,10 @@ pub fn cmc_test_connection() -> Result<(), ProviderError> {
 }
 
 /// Settings ▸ Tiingo ▸ Test Connection, with the saved token.
+pub fn bitpanda_test_connection() -> Result<(), ProviderError> {
+    wiring::venues().bitpanda.test_connection()
+}
+
 pub fn tiingo_test_connection() -> Result<(), ProviderError> {
     wiring::venues().tiingo.test_connection()
 }

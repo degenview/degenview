@@ -1029,6 +1029,10 @@ msgstr ""
 msgid "Add Webhook"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
+msgstr ""
+
 #: src/ui/pine/logs_view/mod.rs
 msgid ""
 "Add a Pine script that calls the log functions and its messages appear here."
@@ -2960,6 +2964,16 @@ msgstr ""
 msgid "Bitcoin price"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid ""
+"Bitpanda Fusion gives its prices only to a signed-in account. A key with the "
+"Read scope is enough."
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
+msgstr ""
+
 #: src/model/watchlist/text.rs
 msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
 msgstr ""
@@ -3612,6 +3626,10 @@ msgstr ""
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Candles"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
 msgstr ""
 
 #: src/ui/settings/data_sources/dxfeed.rs
@@ -5010,6 +5028,12 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid ""
+"Connect a Bitpanda Fusion API key to search and chart the crypto markets "
+"Bitpanda trades."
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid ""
 "Connect a broker to trade for real from your charts. Paper trading is "
 "separate."
 msgstr ""
@@ -6071,6 +6095,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Crypto exchanges"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Crypto from Bitpanda Fusion"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
@@ -9149,6 +9177,10 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid "Free practice account"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Free with a Bitpanda account"
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -14140,6 +14172,12 @@ msgid ""
 "computers, but it may tear and use more power while something animates."
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid ""
+"On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key"
+" does not work."
+msgstr ""
+
 #: src/pine_studio/debug/mod.rs
 msgid "On the hit number"
 msgstr ""
@@ -14351,6 +14389,10 @@ msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Open Alpaca Connect"
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Open Bitpanda’s API keys page"
 msgstr ""
 
 #: src/ui/alert/script_list.rs
@@ -18123,6 +18165,10 @@ msgstr ""
 msgid "Search asset, notes, or source"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Search by ticker or coin name"
+msgstr ""
+
 #: src/ui/chart/type_menu.rs
 msgid "Search chart types"
 msgstr ""
@@ -18649,6 +18695,10 @@ msgid "Set up Alpaca to open a stock"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up Bitpanda to search its markets"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/notice.rs
 msgid "Set up Oanda to search forex"
 msgstr ""
 
@@ -19089,6 +19139,10 @@ msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Sign in on Alpaca's website instead of copying API keys."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Sign in to Bitpanda and open API keys in your account settings."
 msgstr ""
 
 #: src/ui/doji/transcript.rs

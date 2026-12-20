@@ -11,6 +11,7 @@ mod alpaca;
 mod binance;
 mod biquote;
 mod bitget;
+mod bitpanda;
 mod bitstamp;
 mod bitvavo;
 mod bybit;
