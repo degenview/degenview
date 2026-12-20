@@ -37,6 +37,7 @@ pub enum DataSource {
     Mexc,
     Bitvavo,
     Bitstamp,
+    Bitpanda,
     Robinhood,
     Hyperliquid,
     CoinGecko,
@@ -79,6 +80,7 @@ impl DataSource {
             Self::Mexc => "MEXC",
             Self::Bitvavo => "Bitvavo",
             Self::Bitstamp => "Bitstamp",
+            Self::Bitpanda => "Bitpanda",
             Self::Robinhood => "Robinhood",
             Self::Hyperliquid => "Hyperliquid",
             Self::CoinGecko => "CoinGecko",
@@ -114,6 +116,7 @@ impl DataSource {
             Self::Mexc => "MEXC",
             Self::Bitvavo => "BITVAVO",
             Self::Bitstamp => "BITSTAMP",
+            Self::Bitpanda => "BITPANDA",
             Self::Robinhood => "ROBINHOOD",
             Self::Hyperliquid => "HYPERLIQUID",
             Self::CoinGecko => "COINGECKO",
@@ -136,7 +139,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 29] = [
+    pub const ALL: [DataSource; 30] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -148,6 +151,7 @@ impl DataSource {
         DataSource::Mexc,
         DataSource::Bitvavo,
         DataSource::Bitstamp,
+        DataSource::Bitpanda,
         DataSource::Robinhood,
         DataSource::Hyperliquid,
         DataSource::CoinGecko,
@@ -200,6 +204,7 @@ impl DataSource {
             | Self::Mexc
             | Self::Bitvavo
             | Self::Bitstamp
+            | Self::Bitpanda
             | Self::Robinhood
             | Self::Hyperliquid
             | Self::Deriv => Some(30 * SECOND),
@@ -478,6 +483,7 @@ impl DataSource {
                 | Self::Mexc
                 | Self::Bitvavo
                 | Self::Bitstamp
+                | Self::Bitpanda
                 | Self::Hyperliquid
                 | Self::DexScreener
                 | Self::Alpaca
@@ -631,6 +637,7 @@ impl DataSource {
             | Self::Mexc
             | Self::Bitvavo
             | Self::Bitstamp
+            | Self::Bitpanda
             | Self::Robinhood
             | Self::Hyperliquid
             | Self::CoinGecko

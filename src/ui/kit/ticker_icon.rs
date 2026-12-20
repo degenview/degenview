@@ -40,6 +40,7 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataS
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Bitpanda
         | DataSource::Robinhood
         | DataSource::Hyperliquid
         | DataSource::CoinGecko => {

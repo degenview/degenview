@@ -384,6 +384,7 @@ mod tests {
                 "MEXC",
                 "Bitvavo",
                 "Bitstamp",
+                "Bitpanda",
                 "Robinhood",
                 "Hyperliquid",
                 "CRYPTOCAP",

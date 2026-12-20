@@ -2136,6 +2136,45 @@ fn live_sources_cut_the_same_buckets() {
 }
 
 #[test]
+#[ignore = "needs the network and a Fusion key in DEGENVIEW_BITPANDA_API_KEY"]
+fn live_bitpanda_lists_charts_and_prices_its_markets() {
+    use crate::service::keychain::api_keys::BITPANDA_API_KEY_ENV;
+    if std::env::var(BITPANDA_API_KEY_ENV).is_err() {
+        return;
+    }
+    let bitpanda = &venues().bitpanda;
+    bitpanda.test_connection().expect("the key works");
+    let hits = search(bitpanda, "btc-eur").expect("search");
+    assert_eq!(hits[0].symbol, "BTC-EUR");
+    let pair = symbol(DataSource::Bitpanda, "BTC-EUR");
+    // More days than one request holds, so the page before is read too.
+    for (length, count) in [
+        ("1m", 100),
+        ("10m", 100),
+        ("4h", 100),
+        ("1D", 2_000),
+        ("1W", 50),
+    ] {
+        let candles = bitpanda
+            .fetch_candles(&CandleRequest::latest(
+                &pair,
+                Timeframe::parse(length).unwrap(),
+                count,
+            ))
+            .expect(length);
+        assert!(candles.len() > count / 2, "{length}: {}", candles.len());
+        assert!(
+            candles.iter().all(|c| c.high >= c.low && c.close > 0.0),
+            "{length}"
+        );
+        assert!(
+            candles.windows(2).all(|w| w[0].open_time < w[1].open_time),
+            "{length}"
+        );
+    }
+}
+
+#[test]
 #[ignore = "needs the network and a Tiingo token in DEGENVIEW_TIINGO_API_KEY"]
 fn live_tiingo_draws_forex_from_the_archive_on_the_forex_day() {
     use crate::service::keychain::api_keys::TIINGO_API_KEY_ENV;

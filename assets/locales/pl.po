@@ -29530,3 +29530,39 @@ msgstr "Republika Południowej Afryki"
 
 msgid "No events"
 msgstr "Brak zdarzeń"
+
+msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
+msgstr "Dodaj klucz API Bitpanda Fusion, aby wyszukiwać rynki Bitpanda i wyświetlać ich wykresy."
+
+msgid "Bitpanda Fusion gives its prices only to a signed-in account. A key with the Read scope is enough."
+msgstr "Bitpanda Fusion podaje ceny tylko zalogowanym kontom. Wystarczy klucz z uprawnieniem Read."
+
+msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
+msgstr "Rynki Bitpanda zapisuje się jako BAZA-KWOTOWANA, np. BTC-EUR"
+
+msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
+msgstr "Świece i ceny na listę obserwowanych dla rynków, na których handluje Bitpanda Fusion"
+
+msgid "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
+msgstr "Połącz klucz API Bitpanda Fusion, aby wyszukiwać rynki kryptowalut Bitpanda i wyświetlać ich wykresy."
+
+msgid "Crypto from Bitpanda Fusion"
+msgstr "Kryptowaluty z Bitpanda Fusion"
+
+msgid "Free with a Bitpanda account"
+msgstr "Bezpłatnie z kontem Bitpanda"
+
+msgid "On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key does not work."
+msgstr "Na karcie Fusion utwórz klucz z uprawnieniem Read. Klucz Bitpanda Public API nie działa."
+
+msgid "Open Bitpanda’s API keys page"
+msgstr "Otwórz stronę kluczy API Bitpanda"
+
+msgid "Search by ticker or coin name"
+msgstr "Wyszukiwanie po symbolu lub nazwie monety"
+
+msgid "Set up Bitpanda to search its markets"
+msgstr "Skonfiguruj Bitpanda, aby wyszukiwać jej rynki"
+
+msgid "Sign in to Bitpanda and open API keys in your account settings."
+msgstr "Zaloguj się do Bitpanda i otwórz klucze API w ustawieniach konta."

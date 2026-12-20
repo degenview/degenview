@@ -339,7 +339,7 @@ mod credentials {
     use super::super::credentials::KeychainCredentials;
     use crate::service::keychain::api_keys::{
         AlpacaCredentials, AlpacaCredentialsStore, AlpacaSignIn, AlpacaSignInStore, ApiKeyStore,
-        CMC_KEY, MemoryBackend, OandaCredentialsStore, TIINGO_KEY,
+        BITPANDA_KEY, CMC_KEY, MemoryBackend, OandaCredentialsStore, TIINGO_KEY,
     };
     use degenview_market::ports::credentials::{AlpacaAuth, Credentials};
     use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
@@ -350,6 +350,7 @@ mod credentials {
         oanda: OandaCredentialsStore,
         cmc: ApiKeyStore,
         tiingo: ApiKeyStore,
+        bitpanda: ApiKeyStore,
     }
 
     /// Stores in memory, none shared with the app's.
@@ -360,6 +361,7 @@ mod credentials {
             oanda: OandaCredentialsStore::with_backend(Box::new(MemoryBackend::default())),
             cmc: ApiKeyStore::with_backend(CMC_KEY, Box::new(MemoryBackend::default())),
             tiingo: ApiKeyStore::with_backend(TIINGO_KEY, Box::new(MemoryBackend::default())),
+            bitpanda: ApiKeyStore::with_backend(BITPANDA_KEY, Box::new(MemoryBackend::default())),
         }
     }
 
@@ -370,6 +372,7 @@ mod credentials {
             &stores.oanda,
             &stores.cmc,
             &stores.tiingo,
+            &stores.bitpanda,
             env,
         )
     }
