@@ -117,7 +117,8 @@ fn event(row: Row) -> Option<EconomicEvent> {
             scale,
         },
         digits: row.digits.unwrap_or(2),
-        exact_time: row.time_mode.as_deref().is_none_or(|mode| mode == "exact"),
+        // A `tentative` time is the one expected, and a real one; a `date` is stamped at midnight.
+        exact_time: row.time_mode.as_deref() != Some("date"),
     })
 }
 

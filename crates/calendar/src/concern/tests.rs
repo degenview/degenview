@@ -1,5 +1,7 @@
 use super::*;
-use DataSource::{Alpaca, Binance, Biquote, Coinbase, CryptoCap, Deriv, Oanda, Polymarket, Yahoo};
+use DataSource::{
+    Alpaca, Binance, Biquote, Coinbase, CryptoCap, Custom, Deriv, Formula, Oanda, Polymarket, Yahoo,
+};
 
 #[test]
 fn a_market_follows_the_economies_of_its_currencies() {
@@ -15,6 +17,7 @@ fn a_market_follows_the_economies_of_its_currencies() {
         (Yahoo, "USDJPY=X", &["us", "jp"]),
         (Yahoo, "EURGBP=X", &["eu", "gb"]),
         (Alpaca, "NOK", &["us"]),
+        (Yahoo, "GBPUSD=X", &["gb", "us"]),
     ] {
         assert_eq!(countries(source, symbol), expected, "{source:?} {symbol}");
     }
@@ -39,7 +42,12 @@ fn shares_and_cash_indices_are_marked_only_on_request() {
 
 #[test]
 fn a_market_of_no_economy_is_offered_none() {
-    for (source, symbol) in [(Deriv, "R_75"), (Polymarket, "123")] {
+    for (source, symbol) in [
+        (Deriv, "R_75"),
+        (Polymarket, "123"),
+        (Custom, "mine"),
+        (Formula, "BTCUSDT/ETHUSDT"),
+    ] {
         assert_eq!(offered(source, symbol), None, "{source:?} {symbol}");
         assert!(countries(source, symbol).is_empty(), "{source:?} {symbol}");
     }
@@ -67,4 +75,10 @@ fn index_cfds_the_dollar_index_and_market_caps_follow_their_currency() {
         );
         assert_eq!(countries(source, symbol), [expected], "{source:?} {symbol}");
     }
+}
+
+#[test]
+fn london_prices_in_pence_are_britains() {
+    assert_eq!(country_of("GBp"), Some("gb"));
+    assert_eq!(country_of("GBP"), Some("gb"));
 }

@@ -71,3 +71,77 @@ fn an_answer_that_is_no_list_is_an_error() {
     let answer = fetch(NOW, &|_| Ok("<html>".to_owned()));
     assert_eq!(answer, Err(Error::Unreadable));
 }
+
+/// One row with `fields` besides its id, time, economy and name.
+fn read_row(fields: &str) -> EconomicEvent {
+    let answer = format!(
+        r#"[{{"id":"a","time":"2026-12-18T02:53:00Z","countryCode":"JP","name":"Rate",
+        "importance":"high"{fields}}}]"#
+    );
+    let asked = RefCell::new(false);
+    fetch(NOW, &|_| {
+        Ok(if asked.replace(true) {
+            "[]".to_owned()
+        } else {
+            answer.clone()
+        })
+    })
+    .expect("events")
+    .remove(0)
+}
+
+#[test]
+fn only_a_release_of_a_date_alone_has_no_time_of_day() {
+    for (fields, exact) in [
+        (r#","timeMode":"exact""#, true),
+        (r#","timeMode":"tentative""#, true),
+        (r#","timeMode":"date""#, false),
+        ("", true),
+    ] {
+        assert_eq!(read_row(fields).exact_time, exact, "{fields}");
+    }
+}
+
+#[test]
+fn a_figure_takes_its_unit_and_magnitude_from_the_row() {
+    for (multiplier, scale) in [
+        ("thousands", Some('K')),
+        ("millions", Some('M')),
+        ("billions", Some('B')),
+        ("trillions", Some('T')),
+        ("none", None),
+    ] {
+        let event = read_row(&format!(r#","multiplier":"{multiplier}""#));
+        assert_eq!(event.unit.scale, scale, "{multiplier}");
+    }
+    let event = read_row(r#","unit":"percent","previous":0.2"#);
+    assert!(event.unit.percent);
+    // Two decimals where the row does not say, and the first prior where none was revised.
+    assert_eq!(event.digits, 2);
+    assert_eq!(event.prior, Some(0.2));
+}
+
+#[test]
+fn a_stretch_that_cannot_be_had_fails_the_whole_fetch() {
+    let asked = RefCell::new(0);
+    let answer = fetch(NOW, &|_| {
+        *asked.borrow_mut() += 1;
+        if *asked.borrow() < 3 {
+            Ok("[]".to_owned())
+        } else {
+            Err(Error::Fetch("offline".into()))
+        }
+    });
+    assert_eq!(answer, Err(Error::Fetch("offline".into())));
+    assert_eq!(*asked.borrow(), 3);
+}
+
+#[test]
+fn halving_stops_at_two_days_and_keeps_what_the_page_holds() {
+    let full = format!(
+        "[{}]",
+        vec![row("x", "2026-12-16T13:30:00Z"); PAGE].join(",")
+    );
+    let events = fetch(NOW, &|_| Ok(full.clone())).expect("an end to it");
+    assert_eq!(events.len(), 1);
+}

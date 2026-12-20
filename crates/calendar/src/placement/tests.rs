@@ -178,3 +178,74 @@ fn only_the_releases_of_the_economies_asked_about_are_marked() {
     assert_eq!(indices(&["eu", "us"], false), [0, 1, 3]);
     assert!(indices(&[], false).is_empty());
 }
+
+/// Bars of one `timeframe` round the clock, opening at each of `opens`, ending where a feed says:
+/// a nominal length after the open.
+fn stamped(opens: &[(i64, i64)], timeframe: Timeframe) -> (Vec<Kline>, Calendar) {
+    let bars = opens
+        .iter()
+        .map(|&(month, date)| {
+            let open_time = days_from_civil(2026, month, date) * DAY_MS;
+            Kline {
+                open_time,
+                close_time: open_time + timeframe.nominal_ms() - 1,
+                open: 1.0,
+                high: 1.0,
+                low: 1.0,
+                close: 1.0,
+                volume: 0.0,
+            }
+        })
+        .collect();
+    let calendar = Calendar {
+        grid: Grid::Utc,
+        timeframe,
+    };
+    (bars, calendar)
+}
+
+#[test]
+fn a_month_holds_every_day_of_it_and_none_of_the_next() {
+    let noon = |month, date| days_from_civil(2026, month, date) * DAY_MS + 12 * HOUR_MS;
+    let months = Timeframe::new(1, TimeUnit::Month).expect("a month");
+    let (bars, calendar) = stamped(&[(9, 1), (10, 1)], months);
+    let marked = |instant| bar_of_instant(instant, &bars, calendar, true);
+    assert_eq!(marked(noon(9, 30)), Some(0));
+    // Past thirty days from the open, still October; then the slot of November.
+    assert_eq!(marked(noon(10, 31)), Some(1));
+    assert_eq!(marked(noon(11, 1)), Some(2));
+
+    // February is shorter than the nominal month: March is not on it.
+    let opens = days_from_civil(2026, 2, 1) * DAY_MS;
+    let february = [Kline {
+        open_time: opens,
+        close_time: opens + months.nominal_ms() - 1,
+        ..bars[0]
+    }];
+    assert_eq!(
+        bar_of_instant(noon(3, 1), &february, calendar, true),
+        Some(1)
+    );
+}
+
+#[test]
+fn a_week_holds_its_weekend() {
+    let week = Timeframe::new(1, TimeUnit::Week).expect("a week");
+    let (bars, calendar) = stamped(&[(12, 7), (12, 14)], week);
+    let at = |date| days_from_civil(2026, 12, date) * DAY_MS + 12 * HOUR_MS;
+    assert_eq!(bar_of_instant(at(13), &bars, calendar, true), Some(0));
+    assert_eq!(bar_of_instant(at(20), &bars, calendar, true), Some(1));
+    assert_eq!(bar_of_instant(at(21), &bars, calendar, true), Some(2));
+}
+
+#[test]
+fn a_sample_holds_until_the_next_one_is_due() {
+    let (mut bars, hours) = coin_hours();
+    for bar in &mut bars {
+        bar.close_time = bar.open_time;
+    }
+    let start = bars[0].open_time;
+    let at = |ms| bar_of_instant(ms, &bars, hours, true);
+    assert_eq!(at(start + HOUR_MS / 2), Some(0));
+    assert_eq!(at(start + HOUR_MS), Some(1));
+}

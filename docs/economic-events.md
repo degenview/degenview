@@ -69,7 +69,9 @@ applies. Measured 2026-12-19:
 - An answer holds at most 500 events and has no next page: the window is asked for 30 days at a
   time, and a full answer is halved and asked again. `from` equal to `to` is refused.
 - `eventId` names a series, `id` one row; neither is relied on beyond deduplicating one fetch.
-- A `timeMode` other than `exact` means the clock is a placeholder; only the date is shown.
+- A `timeMode` of `date` means the clock is a placeholder (always 00:00); only the date is shown.
+  `tentative` (a central bank decision, an auction) carries the expected time and is read as one
+  (174 `date` and 328 `tentative` rows in six months, 2026-12-20).
 
 `host::calendar::CalendarHost` holds one list for every window, in memory. Only a chart that marks
 releases asks for it. It is fetched every 15 minutes, every minute while a release that is out
