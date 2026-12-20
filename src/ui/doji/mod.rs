@@ -52,6 +52,8 @@ pub struct State {
     focus_box: bool,
     /// The chat scrolls to its end on the next frame.
     scroll_to_end: bool,
+    /// The place picked in the dock menu, taken up by `take_up_dock`.
+    next_dock: Option<Dock>,
 }
 
 /// What the window asks of the app.
@@ -61,6 +63,19 @@ pub struct Output {
     pub answer: Option<Answer>,
     /// Open Settings on the AI page.
     pub open_settings: bool,
+}
+
+/// Moves Doji to the place picked in its dock menu. Called before a frame draws any of it: the
+/// frame the menu was clicked in has drawn the chat where it was, and a move in the middle of it
+/// would draw the chat a second time in the new place.
+pub fn take_up_dock(host: &mut DojiHost, state: &mut State) {
+    let Some(dock) = state.next_dock.take() else {
+        return;
+    };
+    host.set_dock(dock);
+    if dock == Dock::Floating {
+        host.set_minimized(false);
+    }
 }
 
 /// Notes that the chat was just opened or shown again, so the box takes the keyboard and the chat
@@ -179,6 +194,7 @@ pub fn show_window(
     pending: &[PendingView],
 ) -> Output {
     let mut output = Output::default();
+    take_up_dock(host, state);
     host.poll();
     if host.is_running() {
         ui.ctx().request_repaint();
