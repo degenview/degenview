@@ -372,7 +372,8 @@ fn run_session(
                     }
                 }
                 on_link(false);
-                if !listening {
+                if !listening || shutdown.load(Ordering::Acquire) {
+                    close(&mut socket);
                     return;
                 }
             }
@@ -381,6 +382,29 @@ fn run_session(
             return;
         }
         backoff.wait(shutdown);
+    }
+}
+
+/// How long a socket told to stop waits for the server to close its side.
+const CLOSE_WAIT: Duration = Duration::from_secs(3);
+
+/// Says goodbye and waits for the server's answer. A venue that allows one connection counts
+/// this one until it has heard of the close, and refuses a replacement dialled before that.
+fn close(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) {
+    if set_read_timeout(socket, CHANGE_POLL).is_err() || socket.close(None).is_err() {
+        return;
+    }
+    let deadline = Instant::now() + CLOSE_WAIT;
+    while Instant::now() < deadline {
+        match socket.read() {
+            Ok(_) => {}
+            Err(tungstenite::Error::Io(error))
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
+                ) => {}
+            Err(_) => return,
+        }
     }
 }
 
