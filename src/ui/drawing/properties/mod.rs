@@ -130,6 +130,8 @@ pub struct DrawingProperties {
     /// The look the user has not chosen here: the one the dialog opened with, or the one it
     /// showed when they forgot the tool's default. OK remembers a look only when it differs.
     look_baseline: Option<DrawingStyle>,
+    /// The timeframes when the look was last taken as the tool's default or opened.
+    visibility_baseline: crate::model::Visibility,
     tab: Tab,
     coordinates: Vec<CoordinateText>,
     /// No frame has been drawn yet, so a calendar an earlier dialog left open is still to close.
@@ -204,6 +206,7 @@ impl DrawingProperties {
             draft: drawing.clone(),
             tool,
             look_baseline: drawing.style().copied(),
+            visibility_baseline: drawing.visibility(),
             tab: Tab::Style,
             coordinates: Vec::new(),
             fresh: true,
@@ -233,6 +236,7 @@ impl DrawingProperties {
     /// tool's next drawing.
     pub fn has_new_look(&self) -> bool {
         self.draft.style().copied() != self.look_baseline
+            || self.draft.visibility() != self.visibility_baseline
     }
 
     /// Whether the user asked for another picture since this was last called.

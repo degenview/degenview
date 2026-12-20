@@ -349,7 +349,9 @@ fn a_saved_style_applies_to_the_draft_and_can_become_the_default() {
     dialog.apply_template(store.book().get(id).expect("saved"));
     assert_eq!(dialog.style().stroke.width, 9.0);
     // Making it the default changes what a new rectangle starts with, nothing already drawn.
-    store.set_default(Tool::Rectangle, &dialog.style()).unwrap();
+    store
+        .set_default(Tool::Rectangle, &dialog.style(), Visibility::ALL)
+        .unwrap();
     assert_eq!(
         crate::model::drawings::template::style_for(Tool::Rectangle, store.defaults())
             .stroke
@@ -799,7 +801,9 @@ fn forgetting_the_default_is_not_undone_by_ok() {
     let mut style = dialog.style();
     style.stroke.width = 4.0;
     dialog.set_style(style);
-    store.set_default(Tool::Rectangle, &style).expect("set");
+    store
+        .set_default(Tool::Rectangle, &style, Visibility::ALL)
+        .expect("set");
 
     dialog.forget_default(&mut store).expect("forget");
     assert!(store.defaults().is_empty());

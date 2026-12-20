@@ -537,7 +537,10 @@ the drawing on the chart's current timeframe makes it vanish as soon as it is ap
 is kept, as with the Visibility page). Templates sync as whole rows, last write wins: a Mac running
 a build from before visibility was kept drops the field when it renames or restyles a template, so
 that template shows everywhere again until it is saved over from a newer build. Visibility is not
-part of a tool's default style. A tool's default style is kept in the `drawing.defaults` setting.
+part of a tool's default style: a tool's default style is kept in the `drawing.defaults` setting, and
+the timeframes of its next drawing beside it in `drawing.default_visibility` (absent means every
+timeframe). Both follow the last look a drawing was given, so a drawing made after applying a
+template is shown on the same timeframes (text is not carried over).
 The floating toolbar's Templates button and the right-click menu's Templates submenu (a side menu)
 list the saved templates of the selected drawing's tool and apply one in a click
 (`Action::Template`, like Paste style: one undo step, locked drawings skipped); saving and renaming

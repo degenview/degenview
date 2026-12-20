@@ -173,7 +173,7 @@ impl DrawingProperties {
         }
         kit::menu_separator(ui);
         if kit::menu_item(ui, Icon::Check, &text.make_default, true, false) {
-            match templates.set_default(tool, &self.style()) {
+            match templates.set_default(tool, &self.style(), self.draft.visibility()) {
                 Ok(()) => self.say(
                     tr!(
                         "New {tool} drawings start with this style",
@@ -230,6 +230,7 @@ impl DrawingProperties {
     ) -> Result<(), String> {
         templates.reset_default(self.tool)?;
         self.look_baseline = self.draft.style().copied();
+        self.visibility_baseline = self.draft.visibility();
         Ok(())
     }
 

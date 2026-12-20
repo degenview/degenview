@@ -180,6 +180,7 @@ impl ChartWorkspace {
         // The chart a script's point is being picked on answers with a crosshair.
         let asking_chart = self.script_setups.asking_chart();
         let drawing_defaults = self.drawing_templates().defaults().clone();
+        let drawing_visibility = self.drawing_templates().default_visibility().clone();
         let drawing_templates = self.drawing_templates().templates();
         let drawing_preview: Option<(u64, Drawing)> = self.tools.previewed_draft();
         let mut drawing_escape = false;
@@ -453,6 +454,7 @@ impl ChartWorkspace {
                             }))
                             .with_cursor(cursor)
                             .with_defaults(&drawing_defaults)
+                            .with_default_visibility(&drawing_visibility)
                             .with_templates(drawing_templates.clone())
                             .with_preview(
                                 drawing_preview

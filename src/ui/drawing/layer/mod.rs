@@ -103,6 +103,8 @@ pub struct DrawingFrame<'a> {
     pub keep_drawing: bool,
     /// Per-tool styles that replace the built-in defaults.
     pub defaults: Option<&'a HashMap<Tool, DrawingStyle>>,
+    /// Per-tool timeframes a new drawing is shown on; a tool without one shows everywhere.
+    pub default_visibility: Option<&'a HashMap<Tool, crate::model::Visibility>>,
     /// The style the user copied, for the menu's Paste style.
     pub style_clipboard: Option<(Tool, DrawingStyle)>,
     /// The saved drawing templates, for the toolbar's and the menu's Templates.
@@ -210,6 +212,7 @@ impl<'a> DrawingFrame<'a> {
             hide_all: false,
             keep_drawing: true,
             defaults: None,
+            default_visibility: None,
             style_clipboard: None,
             templates: Arc::from([]),
             keys_blocked: false,
@@ -274,6 +277,14 @@ impl<'a> DrawingFrame<'a> {
     pub fn with_behavior(mut self, magnet: MagnetMode, keep_drawing: bool) -> Self {
         self.magnet = magnet;
         self.keep_drawing = keep_drawing;
+        self
+    }
+
+    pub fn with_default_visibility(
+        mut self,
+        visibility: &'a HashMap<Tool, crate::model::Visibility>,
+    ) -> Self {
+        self.default_visibility = Some(visibility);
         self
     }
 
@@ -379,6 +390,14 @@ impl<'a> DrawingFrame<'a> {
             .and_then(|defaults| defaults.get(&tool))
             .copied()
             .unwrap_or_else(|| tool.default_style())
+    }
+
+    /// The timeframes a new drawing of `tool` is shown on.
+    fn visibility_for(&self, tool: Tool) -> crate::model::Visibility {
+        self.default_visibility
+            .and_then(|shown| shown.get(&tool))
+            .copied()
+            .unwrap_or_default()
     }
 
     /// Whether the drawing is shown and can be picked.
@@ -1902,6 +1921,7 @@ impl DrawingLayer {
             return;
         };
         drawing.smooth_stroke();
+        drawing.set_visibility(frame.visibility_for(tool));
         if closed && let Some(Geometry::Polyline { closed, .. }) = drawing.geometry_mut() {
             *closed = true;
         }

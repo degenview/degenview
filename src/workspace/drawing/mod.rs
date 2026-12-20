@@ -175,8 +175,8 @@ impl ChartWorkspace {
         templates
     }
 
-    /// Makes the look the user just gave drawings the look new drawings of the same tool start
-    /// with, as TradingView does: pick 4 px on a trend line and the next trend line is 4 px, with
+    /// Makes the look the user just gave drawings, timeframes included, the look new drawings of
+    /// the same tool start with, as TradingView does: pick 4 px on a trend line and the next trend line is 4 px, with
     /// the colour, dash and the rest of what was set. It is per tool (a ray keeps its own look),
     /// reaches only drawings made afterwards and survives a restart. Measured on TradingView
     /// for the toolbar's thickness menu and the Settings dialog alike.
@@ -188,7 +188,9 @@ impl ChartWorkspace {
             let (Some(tool), Some(style)) = (drawing.tool(), drawing.style()) else {
                 continue;
             };
-            let _ = self.drawing_templates().remember(tool, style);
+            let _ = self
+                .drawing_templates()
+                .remember(tool, style, drawing.visibility());
         }
     }
 
