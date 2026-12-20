@@ -311,6 +311,17 @@ fn a_reversal_the_gap_priced_out_does_not_close_either() {
     assert!(closed(&session).is_empty());
 }
 
+/// The same reversal cut to 100 by `max_position_size` is judged at 100, which the gap leaves
+/// affordable.
+#[test]
+fn a_capped_reversal_is_not_priced_out_by_what_it_asked_for() {
+    let body = "strategy.risk.max_position_size(100)\n\
+                if bar_index == 0\n    strategy.entry(\"S\", strategy.short, qty=10)\n\
+                if bar_index == 1\n    strategy.entry(\"L\", strategy.long, qty=10000)";
+    let session = run("", body, &then([102.0; 4]));
+    assert_eq!(number(&session, "size"), 100.0);
+}
+
 /// The long's gain over the same gap would pay for it; TradingView does not count it.
 #[test]
 fn a_reversal_is_checked_against_the_account_it_was_placed_in() {
