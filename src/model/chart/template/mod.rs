@@ -359,11 +359,14 @@ fn presentation() -> ChartAppearance {
     }
 }
 
+/// The preset new charts start from until the user picks another look (or none): Default Dark.
+pub const DEFAULT_PRESET: TemplateId = 1;
+
 /// The presets, in the order the menu lists them. Their ids are small and fixed, below any id
 /// [`new_user_id`] hands out.
 pub const BUILT_INS: [BuiltIn; 5] = [
     BuiltIn {
-        id: 1,
+        id: DEFAULT_PRESET,
         name: "Default Dark",
         description: "The dark palette, with its colors set so they stay put in a light app.",
         build: default_dark,

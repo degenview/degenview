@@ -74,8 +74,8 @@ struct Palette {
 }
 
 const DARK: Palette = Palette {
-    background: Color32::from_rgb(14, 18, 20),
-    tab_strip: Color32::from_rgb(7, 9, 11),
+    background: Color32::from_rgb(10, 13, 15),
+    tab_strip: Color32::from_rgb(4, 6, 7),
     tab_idle_text: Color32::from_rgb(125, 129, 134),
     surface: Color32::from_rgb(20, 26, 28),
     surface_selected: Color32::from_rgb(34, 41, 44),
