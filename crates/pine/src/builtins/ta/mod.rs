@@ -698,8 +698,9 @@ pub fn evaluate_barssince(condition: &RuntimeValue, state: &mut State) -> Runtim
     result
 }
 
-/// `ta.vwap(source, anchor, stdev_mult)`: volume-weighted average price, restarting each UTC day
-/// (a US stock's session date, on `grid`) unless the script passes its own `anchor`. With a multiplier it is `[vwap, upper, lower]` using
+/// `ta.vwap(source, anchor, stdev_mult)`: volume-weighted average price, restarting each trading
+/// day of `grid` (the UTC day, a US stock's session date, a currency pair's or a CME future's day
+/// from 17:00 New York, a zoned market's local date) unless the script passes its own `anchor`. With a multiplier it is `[vwap, upper, lower]` using
 /// the volume-weighted standard deviation. The state holds `[Σ price·volume, Σ volume,
 /// Σ price²·volume, day]`.
 ///
@@ -714,13 +715,9 @@ pub fn evaluate_vwap(
     multiplier: Option<f64>,
     state: &mut State,
 ) -> RuntimeValue {
-    // A stock's longer hours run into the next UTC day, so its date is the session's.
-    let dated = if grid.is_us_session() {
-        grid.dated_ms(bar.open_time)
-    } else {
-        bar.open_time
-    };
-    let day = dated.div_euclid(86_400_000) as f64;
+    // TradingView's default anchor is the session's day, which is not the UTC date on a stock's
+    // longer hours, a currency pair, a future or a market in another zone.
+    let day = grid.dated_ms(bar.open_time).div_euclid(86_400_000) as f64;
     let missing = || match multiplier {
         Some(_) => RuntimeValue::Tuple(vec![RuntimeValue::Na; 3]),
         None => RuntimeValue::Na,
@@ -2220,6 +2217,38 @@ mod tests {
         assert!(state.rewind());
         assert!(state.present[3].is_empty());
         assert_eq!(sma(float(5.0), &mut state), float(3.0), "1 and 5, not 3");
+    }
+
+    #[test]
+    fn vwap_restarts_with_a_currency_pairs_trading_day_not_the_utc_date() {
+        let mut state = State::default();
+        let mut vwap = |time: i64, close: f64| {
+            let bar = Kline {
+                open_time: time,
+                close_time: time,
+                open: close,
+                high: close,
+                low: close,
+                close,
+                volume: 1.0,
+            };
+            evaluate_vwap(close, &bar, Grid::Forex, None, None, &mut state)
+        };
+        // Wednesday 16 December 2026, winter: 17:00 New York is 22:00 UTC.
+        let hour = 3_600_000;
+        let ten_pm = 1_797_458_400_000;
+        assert_eq!(vwap(ten_pm - hour, 10.0), float(10.0));
+        assert_eq!(
+            vwap(ten_pm, 20.0),
+            float(20.0),
+            "Thursday's day opens at 17:00"
+        );
+        assert_eq!(vwap(ten_pm + hour, 30.0), float(25.0));
+        assert_eq!(
+            vwap(ten_pm + 2 * hour, 40.0),
+            float(30.0),
+            "UTC midnight is no restart"
+        );
     }
 
     #[test]
