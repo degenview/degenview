@@ -194,7 +194,7 @@ fn detail_pill(
 
 fn freshness_color(freshness: Freshness) -> Color32 {
     match freshness {
-        Freshness::Live => theme::UP,
+        Freshness::Live => theme::up(),
         Freshness::Stale => theme::ORANGE,
         Freshness::MarketClosed => theme::text_secondary(),
         Freshness::Unavailable | Freshness::Unsupported => theme::text_tertiary(),
@@ -234,9 +234,9 @@ fn updated(ui: &egui::Ui, at: Pos2, width: f32, timestamp_ms: i64) {
 fn extended_block(ui: &egui::Ui, at: Pos2, width: f32, extended: &ExtendedQuote) {
     let (change, percent) = extended.change();
     let move_color = if change > 0.0 {
-        theme::UP
+        theme::up()
     } else if change < 0.0 {
-        theme::DOWN
+        theme::down()
     } else {
         theme::text_secondary()
     };
@@ -406,8 +406,8 @@ pub(super) fn detail_panel(
     // What it is worth: the price large, its unit, and how it moved.
     let direction = quote::direction(shown);
     let move_color = match direction {
-        Direction::Up => theme::UP,
-        Direction::Down => theme::DOWN,
+        Direction::Up => theme::up(),
+        Direction::Down => theme::down(),
         Direction::Flat => theme::text_secondary(),
     };
     let format = PriceFormat::quoted(source, &item.instrument.symbol);

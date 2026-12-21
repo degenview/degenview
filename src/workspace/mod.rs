@@ -1421,8 +1421,8 @@ mod tests {
                         ..IndicatorConfig::default()
                     },
                     appearance: crate::model::ChartAppearance {
-                        bullish: [12, 34, 56],
-                        bearish: [210, 87, 65],
+                        bullish: Some([12, 34, 56]),
+                        bearish: Some([210, 87, 65]),
                         axis_decimals: Some(3),
                         axis_small_prices: crate::model::SmallPrices::Decimals,
                         style: crate::model::ChartStyle {

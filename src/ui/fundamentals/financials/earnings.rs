@@ -45,7 +45,7 @@ pub(super) fn show(ui: &mut Ui, company: &CompanyFilings, facts: Option<&Company
                 text: figures::metric(MetricId::EpsDiluted, quarter.value()),
             })
             .collect();
-        column_chart::show(ui, &columns, CHART_HEIGHT, theme::UP);
+        column_chart::show(ui, &columns, CHART_HEIGHT, theme::up());
         ui.add_space(10.0);
     }
 

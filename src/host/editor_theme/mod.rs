@@ -684,7 +684,7 @@ impl EditorThemeHost {
         let ctx = self.lock().ctx.clone();
         let name = stem.clone();
         let job = work_queue::SNAPSHOTS.start(ctx.as_ref().map(Into::into), move || {
-            files::save(&name, &text)
+            files::save(&name, files::EDITOR_KIND, &text)
         });
         Ok((stem, job))
     }

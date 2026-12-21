@@ -72,6 +72,8 @@ impl ChartCard {
                 0.0
             };
         let title_block_width = (header_width - reserved).max(96.0);
+        // What the title is painted on.
+        let ink = theme::text_on(CanvasStyle::resolve(&self.appearance.canvas).fill.head());
         let title_content_width = title_block_width - 18.0;
         let show_replay_badge = replaying && header_width >= 430.0;
         let session_badge = self
@@ -214,9 +216,11 @@ impl ChartCard {
                             .scope(|ui| {
                                 ui.set_max_width(name_max_width);
                                 ui.add(
-                                    egui::Label::new(egui::RichText::new(name).size(13.0).strong())
-                                        .truncate()
-                                        .sense(Sense::click()),
+                                    egui::Label::new(
+                                        egui::RichText::new(name).size(13.0).color(ink),
+                                    )
+                                    .truncate()
+                                    .sense(Sense::click()),
                                 )
                             })
                             .inner
@@ -244,7 +248,7 @@ impl ChartCard {
                             } else {
                                 tr!("Add to watchlist")
                             };
-                            header_buttons::star(ui, is_favorite, tip, watchlists, action);
+                            header_buttons::star(ui, is_favorite, ink, tip, watchlists, action);
                             ui.add_space(-STAR_TUCK);
                         }
                         match (fit.delay, delay) {
@@ -558,6 +562,63 @@ impl SettingsTip for egui::Response {
                 } else {
                     tr!("Chart settings")
                 })
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::editor_theme::{Rgba, contrast::contrast_ratio};
+    use crate::ui::render_tests::Screen;
+    use eframe::egui::{Color32, Shape, vec2};
+
+    /// The colour the header writes `words` in.
+    fn ink_of(card: &ChartCard, words: &str) -> Color32 {
+        fn find(shape: &Shape, words: &str) -> Option<Color32> {
+            match shape {
+                Shape::Vec(shapes) => shapes.iter().find_map(|shape| find(shape, words)),
+                Shape::Text(text) if text.galley.text() == words => {
+                    let own = text.galley.job.sections.first().map(|s| s.format.color);
+                    text.override_text_color
+                        .or(own.filter(|color| *color != Color32::PLACEHOLDER))
+                        .or(Some(text.fallback_color))
+                }
+                _ => None,
+            }
+        }
+        let mut screen = Screen::new(vec2(800.0, 100.0));
+        let mut draw = |ui: &mut egui::Ui| {
+            card.header(
+                ui,
+                words,
+                DataSource::Binance,
+                &[],
+                false,
+                true,
+                &[],
+                &mut ChartCardAction::default(),
+                1,
+            );
+        };
+        screen.run(Vec::new(), &mut draw);
+        let output = screen.run(Vec::new(), &mut draw);
+        output
+            .shapes
+            .iter()
+            .find_map(|clipped| find(&clipped.shape, words))
+            .unwrap_or_else(|| panic!("{words} is not written"))
+    }
+
+    #[test]
+    fn the_symbol_name_can_be_read_on_whatever_the_chart_is_painted() {
+        for background in [[255, 255, 255, 255], [0, 0, 0, 255], [128, 128, 128, 255]] {
+            let mut card = ChartCard::default();
+            card.appearance_mut().canvas.background.solid = Some(background);
+            let ink = ink_of(&card, "BTCUSDT");
+            let rgba = |[r, g, b, a]: [u8; 4]| Rgba::new(r, g, b, a);
+            let contrast = contrast_ratio(rgba(ink.to_array()), rgba(background));
+            assert!(contrast >= 3.0, "{ink:?} on {background:?}: {contrast}");
         }
     }
 }

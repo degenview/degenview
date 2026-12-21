@@ -311,8 +311,8 @@ impl TabBar<'_> {
     ) -> f32 {
         let dim = if block.stale { 0.55 } else { 1.0 };
         let tone = match block.direction {
-            Direction::Up => theme::UP,
-            Direction::Down => theme::DOWN,
+            Direction::Up => theme::up(),
+            Direction::Down => theme::down(),
             Direction::Flat => theme::text_secondary(),
         }
         .gamma_multiply(opacity * dim);

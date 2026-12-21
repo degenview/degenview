@@ -748,7 +748,7 @@ fn a_snapshot_is_an_image_of_the_chart_at_the_scale_asked_for() {
             })
             .count()
     };
-    let [ur, ug, ub] = harness.card.appearance().bullish;
+    let ([ur, ug, ub], _) = crate::ui::theme::candle_colors(&harness.card.appearance());
     let up_color = Color32::from_rgb(ur, ug, ub);
     let up = count(&two, up_color);
     assert!(up > 5_000, "the sample market only rises: {up}");

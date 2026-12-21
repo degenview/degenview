@@ -249,7 +249,7 @@ pub fn paint(painter: &Painter, area: Rect, time: f64) {
     let fade = band.width() * FADE_IN;
     let weight = move |x: f32| smoothstep((x - left) / fade);
     let fill_weight = move |x: f32| weight(x) * smoothstep((end - x) / (band.width() * FADE_OUT));
-    let color = theme::UP;
+    let color = theme::up();
 
     paint_grid(painter, band, time);
     fade_fill(

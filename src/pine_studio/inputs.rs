@@ -12,7 +12,7 @@ use degenview_market_core::calendar::{civil_from_days, days_from_civil};
 use degenview_pine::compiler::program::{InputControl, InputDefinition, InputSchema, InputValue};
 use degenview_pine::inputs::values::{InputEdit, InputValues};
 use degenview_pine::syntax::token::ValueType;
-use eframe::egui::{self, Align, Color32, FontId, Id, Layout, Margin, Ui, vec2};
+use eframe::egui::{self, Align, FontId, Id, Layout, Margin, Ui, vec2};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -217,20 +217,6 @@ pub fn option_titles(input: &InputDefinition) -> Vec<(String, String)> {
 /// Width cap for an options dropdown: a long title would crowd the card's name and hint.
 pub fn menu_width(titles: &[String]) -> Option<f32> {
     (titles.iter().map(|t| t.chars().count()).max().unwrap_or(0) > 20).then_some(95.0)
-}
-
-pub fn color_from_rgba(rgba: u32) -> Color32 {
-    Color32::from_rgba_unmultiplied(
-        (rgba >> 24) as u8,
-        (rgba >> 16) as u8,
-        (rgba >> 8) as u8,
-        rgba as u8,
-    )
-}
-
-pub fn rgba_from_color(color: Color32) -> u32 {
-    let [r, g, b, a] = color.to_srgba_unmultiplied();
-    u32::from(r) << 24 | u32::from(g) << 16 | u32::from(b) << 8 | u32::from(a)
 }
 
 /// The Swift app's `script_preview_inputs.json`: script UUID → input id → a synthesized-Codable
@@ -620,10 +606,10 @@ pub fn control(
             ui,
             vec2(44.0, 24.0),
             title,
-            color_from_rgba(*value),
+            value.to_be_bytes(),
             egui::color_picker::Alpha::OnlyBlend,
         )
-        .map(|color| InputValue::Color(rgba_from_color(color))),
+        .map(|color| InputValue::Color(u32::from_be_bytes(color))),
         (_, InputValue::Source(value)) => {
             let names = SOURCES;
             let labels: Vec<String> = names.iter().map(|name| capitalized(name)).collect();
@@ -1466,19 +1452,6 @@ mod tests {
         assert_eq!(parse_time("1970-01-01 00:00"), Some(0));
         assert_eq!(parse_time("2024-13-01 00:00"), None);
         assert_eq!(parse_time("nonsense"), None);
-    }
-
-    #[test]
-    fn rgba_converts_both_ways() {
-        // Opaque colours round-trip exactly; translucent ones lose at most a unit to premultiplying.
-        assert_eq!(
-            rgba_from_color(color_from_rgba(0x11_22_33_ff)),
-            0x11_22_33_ff
-        );
-        let c = color_from_rgba(0x11_22_33_80);
-        let [r, g, b, a] = c.to_srgba_unmultiplied();
-        assert_eq!(a, 0x80);
-        assert!(r.abs_diff(0x11) <= 1 && g.abs_diff(0x22) <= 1 && b.abs_diff(0x33) <= 1);
     }
 
     #[test]

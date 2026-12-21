@@ -154,9 +154,9 @@ pub fn paint_trail(painter: &Painter, rect: Rect, trend: Option<&Trend>) {
 
 fn trend_color(closes: &[f32]) -> Color32 {
     if rising(closes) {
-        theme::UP
+        theme::up()
     } else {
-        theme::DOWN
+        theme::down()
     }
 }
 

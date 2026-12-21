@@ -640,11 +640,10 @@ mod tests {
                 .chart
                 .appearance()
         };
-        let default_dark = crate::model::chart::template::BUILT_INS[0].appearance();
         assert_eq!(
-            look_of(&workspace, before.chart_id).canvas,
-            default_dark.canvas,
-            "none chosen yet: Default Dark"
+            look_of(&workspace, before.chart_id),
+            app_look,
+            "none chosen yet: the app's look"
         );
 
         let preset = &crate::model::chart::template::BUILT_INS[3];
@@ -660,7 +659,7 @@ mod tests {
         assert_ne!(preset.appearance().canvas, app_look.canvas);
         assert_eq!(
             look_of(&workspace, before.chart_id).canvas,
-            default_dark.canvas,
+            app_look.canvas,
             "an open chart is left alone"
         );
 
@@ -679,7 +678,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(9);
         let look = crate::model::ChartAppearance {
-            bullish: [1, 2, 3],
+            bullish: Some([1, 2, 3]),
             style: crate::model::ChartStyle {
                 chart_type: ChartType::Renko,
                 ..Default::default()
@@ -712,7 +711,7 @@ mod tests {
             .expect("chart")
             .chart
             .appearance();
-        assert_eq!(appearance.bullish, [1, 2, 3], "the colors come");
+        assert_eq!(appearance.bullish, Some([1, 2, 3]), "the colors come");
         assert_ne!(
             appearance.style.chart_type,
             ChartType::Renko,

@@ -274,7 +274,7 @@ impl ChartWorkspace {
                 let outline = if replaying {
                     Some(ui::theme::REPLAY)
                 } else {
-                    is_focused.then_some(ui::theme::ACCENT)
+                    is_focused.then_some(ui::theme::accent())
                 };
 
                 let selected_here = self.selected_on(chart_id);
