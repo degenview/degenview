@@ -7,6 +7,7 @@ use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::settings::card;
 use crate::ui::settings::window::{section, status_message};
+use crate::ui::theme;
 use degenview_data::metatrader::ServerClock;
 use eframe::egui;
 
@@ -46,34 +47,49 @@ fn clock_name(clock: ServerClock) -> String {
     }
 }
 
-/// What the terminal's state reads as, and whether it is a problem.
-fn state_of(settings: &Settings, status: &Status) -> (String, bool) {
+/// How the terminal's state reads.
+enum Tone {
+    /// Connected and reading.
+    Working,
+    /// Off, or not there yet: nothing to fix.
+    Waiting,
+    Problem,
+}
+
+/// What the terminal's state reads as.
+fn state_of(settings: &Settings, status: &Status) -> (String, Tone) {
     if !settings.enabled {
-        return (tr!("Off").to_owned(), false);
+        return (tr!("Off").to_owned(), Tone::Waiting);
     }
     match &status.fault {
-        Some(Fault::Unsupported) => (tr!("MetaTrader 5 runs on Windows only").to_owned(), true),
+        Some(Fault::Unsupported) => (
+            tr!("MetaTrader 5 runs on Windows only").to_owned(),
+            Tone::Problem,
+        ),
         Some(Fault::NotRunning) => (
             tr!("Open MetaTrader 5 and sign in to see its prices").to_owned(),
-            true,
+            Tone::Problem,
         ),
-        Some(Fault::NotReady) => (tr!("MetaTrader 5 is still starting").to_owned(), false),
+        Some(Fault::NotReady) => (
+            tr!("MetaTrader 5 is still starting").to_owned(),
+            Tone::Waiting,
+        ),
         Some(Fault::Busy) => (
             tr!("MetaTrader 5 is busy downloading history").to_owned(),
-            false,
+            Tone::Waiting,
         ),
         Some(Fault::Several(_)) => (
             tr!("Several terminals are running: choose one").to_owned(),
-            true,
+            Tone::Problem,
         ),
         Some(Fault::Failed(error)) => (
             tr!("MetaTrader 5 did not answer: {error}", error = error),
-            true,
+            Tone::Problem,
         ),
-        None if !status.connected => (tr!("Connecting").to_owned(), false),
+        None if !status.connected => (tr!("Connecting").to_owned(), Tone::Waiting),
         None if !status.online => (
             tr!("Connected, but the terminal is not signed in to its broker").to_owned(),
-            true,
+            Tone::Problem,
         ),
         None => (
             tr_n!(
@@ -81,7 +97,7 @@ fn state_of(settings: &Settings, status: &Status) -> (String, bool) {
                 "Connected: {count} symbol",
                 "Connected: {count} symbols"
             ),
-            false,
+            Tone::Working,
         ),
     }
 }
@@ -113,8 +129,22 @@ pub fn body(ui: &mut egui::Ui, input: &MetaTraderInput, actions: &mut Vec<MetaTr
             wanted.enabled = enabled;
         }
         ui.add_space(12.0);
-        let (words, problem) = state_of(settings, status);
-        status_message(ui, &words, problem);
+        match state_of(settings, status) {
+            (words, Tone::Working) => status_message(ui, &words, false),
+            (words, Tone::Problem) => status_message(ui, &words, true),
+            // No tick: nothing has succeeded.
+            (words, Tone::Waiting) => {
+                ui.add(
+                    egui::Label::new(kit::text(
+                        words,
+                        kit::size::CAPTION + 0.5,
+                        kit::REGULAR,
+                        theme::text_secondary(),
+                    ))
+                    .wrap(),
+                );
+            }
+        }
 
         let paths = match &status.fault {
             Some(Fault::Several(paths)) => paths.clone(),

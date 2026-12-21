@@ -38,7 +38,8 @@ this one gains a call that trades, signs in or launches.
   closed. It is read again on every new connection.
 - Requests run on their own worker lane: the terminal answers one question at a time. A search and a
   change of settings never wait for it: the search answers from the list known, and a connection in
-  use is dropped by the next question.
+  use is dropped by the next question. The settings page asks for the terminal's state one question at
+  a time, so none queue up behind a download.
 
 ## Server clock
 

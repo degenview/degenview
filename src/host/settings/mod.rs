@@ -121,8 +121,8 @@ pub struct SettingsHost {
     storage_events: StorageEvents,
     tiingo_deletion: TiingoDeletion,
     data_sources: crate::host::custom::DataSourcesHost,
-    /// When the terminal was last asked how it is, while its page is open.
-    metatrader_checked: Option<std::time::Instant>,
+    /// The last question to the terminal about how it is, while its page is open.
+    metatrader_check: Option<TerminalCheck>,
     /// Shared with the jobs that run Test, so a slow endpoint never blocks the UI.
     secrets: Arc<KeychainWebhookSecretStore>,
     transport: Arc<UreqTransport>,
@@ -350,7 +350,7 @@ impl SettingsHost {
                     // Applied even when the save fails, like the time zone.
                     let _ = store.set_metatrader(&settings);
                     crate::service::metatrader::bridge().configure(settings);
-                    self.metatrader_checked = None;
+                    self.metatrader_check = None;
                 }
                 SettingsAction::DataSources(action) => {
                     self.data_sources
@@ -462,20 +462,20 @@ impl SettingsHost {
     /// What the MetaTrader 5 page shows. While it is open the terminal is asked again every few
     /// seconds, off the interface's thread, so that one that has just started is found.
     fn metatrader_input(&mut self, ctx: &egui::Context) -> MetaTraderInput {
-        const EVERY: Duration = Duration::from_secs(3);
         let bridge = crate::service::metatrader::bridge();
         let settings = bridge.settings();
         if self.state.section == SettingsSection::MetaTrader && settings.enabled {
             ctx.request_repaint_after(Duration::from_millis(500));
-            if self
-                .metatrader_checked
-                .is_none_or(|at| at.elapsed() >= EVERY)
-            {
-                self.metatrader_checked = Some(std::time::Instant::now());
+            if check_is_due(self.metatrader_check.as_mut(), Duration::from_secs(3)) {
                 let asked = bridge.clone();
-                work_queue::submit_for(degenview_market_core::DataSource::MetaTrader, move || {
-                    asked.check();
-                });
+                let check = work_queue::start_for(
+                    degenview_market_core::DataSource::MetaTrader,
+                    None,
+                    move || {
+                        asked.check();
+                    },
+                );
+                self.metatrader_check = Some((std::time::Instant::now(), check));
             }
         }
         MetaTraderInput {
@@ -778,6 +778,18 @@ impl SettingsHost {
             }
         }
     }
+}
+
+/// When the terminal was asked, and the answer still to come.
+type TerminalCheck = (std::time::Instant, Pending<()>);
+
+/// Whether to ask the terminal again. Never while the last question waits: a terminal downloading
+/// history answers nothing for minutes, and the questions would queue up ahead of the charts.
+fn check_is_due(last: Option<&mut TerminalCheck>, every: Duration) -> bool {
+    last.is_none_or(|(at, check)| {
+        check.poll();
+        !check.is_pending() && at.elapsed() >= every
+    })
 }
 
 #[cfg(test)]
