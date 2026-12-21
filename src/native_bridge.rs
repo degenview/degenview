@@ -1130,6 +1130,125 @@ mod round_corners {
     }
 }
 
+/// Repaints a native title bar whose colour changed, on Windows; nothing elsewhere. Every window that
+/// keeps a native title bar calls it each frame.
+pub fn repaint_title_bars() {
+    #[cfg(windows)]
+    title_bars::apply();
+}
+
+/// egui asks for a dark title bar after the window is made. DWM then draws the caption text in the new
+/// colour but leaves the bar itself in the old one until the window is next activated: white text on
+/// a light bar when Windows is light and the app is dark.
+#[cfg(windows)]
+mod title_bars {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    use std::ffi::c_void;
+
+    type Hwnd = *mut c_void;
+
+    /// `DWMWA_USE_IMMERSIVE_DARK_MODE`.
+    const USE_IMMERSIVE_DARK_MODE: u32 = 20;
+    const WM_NCACTIVATE: u32 = 0x0086;
+
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn EnumThreadWindows(
+            thread: u32,
+            callback: unsafe extern "system" fn(Hwnd, isize) -> i32,
+            data: isize,
+        ) -> i32;
+        fn GetForegroundWindow() -> Hwnd;
+        fn GetWindowRect(window: Hwnd, rect: *mut [i32; 4]) -> i32;
+        fn GetClientRect(window: Hwnd, rect: *mut [i32; 4]) -> i32;
+        fn DefWindowProcW(window: Hwnd, message: u32, wparam: usize, lparam: isize) -> isize;
+    }
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentThreadId() -> u32;
+    }
+
+    #[link(name = "dwmapi")]
+    unsafe extern "system" {
+        fn DwmGetWindowAttribute(
+            window: Hwnd,
+            attribute: u32,
+            value: *mut c_void,
+            size: u32,
+        ) -> i32;
+    }
+
+    thread_local! {
+        /// Whether each window's title bar (by handle value) was last drawn dark.
+        static DRAWN: RefCell<HashMap<isize, bool>> = RefCell::new(HashMap::new());
+    }
+
+    pub fn apply() {
+        let mut windows: Vec<isize> = Vec::new();
+        let data = &raw mut windows as isize;
+        // SAFETY: `data` points at a local that outlives the synchronous enumeration, and only the
+        // callback touches it while it runs.
+        unsafe { EnumThreadWindows(GetCurrentThreadId(), collect, data) };
+        DRAWN.with_borrow_mut(|drawn| {
+            drawn.retain(|window, _| windows.contains(window));
+            for window in windows {
+                let dark = is_dark(window as Hwnd);
+                // A window starts out light.
+                let changed = drawn.insert(window, dark).unwrap_or(false) != dark;
+                if changed && has_title_bar(window as Hwnd) {
+                    redraw(window as Hwnd);
+                }
+            }
+        });
+    }
+
+    unsafe extern "system" fn collect(window: Hwnd, data: isize) -> i32 {
+        // SAFETY: `data` is the `Vec<isize>` `apply` passed, alive and unaliased during the enumeration.
+        unsafe { (*(data as *mut Vec<isize>)).push(window as isize) };
+        1
+    }
+
+    fn is_dark(window: Hwnd) -> bool {
+        let mut dark = 0_i32;
+        // SAFETY: the attribute is read into a local of the size given. A system that does not know the
+        // attribute fails the call and leaves the local at zero.
+        unsafe {
+            DwmGetWindowAttribute(
+                window,
+                USE_IMMERSIVE_DARK_MODE,
+                (&raw mut dark).cast(),
+                size_of::<i32>() as u32,
+            );
+        }
+        dark != 0
+    }
+
+    /// A tab window draws its own title bar: its client area is the whole window.
+    fn has_title_bar(window: Hwnd) -> bool {
+        let (mut outer, mut client) = ([0; 4], [0; 4]);
+        // SAFETY: each call writes one `RECT` (four `i32`s) into a local.
+        let read = unsafe {
+            GetWindowRect(window, &raw mut outer) != 0
+                && GetClientRect(window, &raw mut client) != 0
+        };
+        const LEAST_HEIGHT: i32 = 20;
+        read && (outer[3] - outer[1]) - (client[3] - client[1]) >= LEAST_HEIGHT
+    }
+
+    /// Hands the messages straight to the system's own handling, which draws the title bar: sent to the
+    /// window, they would read as losing and regaining focus.
+    fn redraw(window: Hwnd) {
+        // SAFETY: `window` is a live window of this thread; the messages carry no pointers.
+        unsafe {
+            let active = GetForegroundWindow() == window;
+            DefWindowProcW(window, WM_NCACTIVATE, usize::from(!active), 0);
+            DefWindowProcW(window, WM_NCACTIVATE, usize::from(active), 0);
+        }
+    }
+}
+
 /// Keeps the macOS window buttons centred in a title bar `height` points tall (see
 /// `platform::center_traffic_lights`); nothing to do elsewhere.
 pub fn center_traffic_lights(height: f32) {
