@@ -259,6 +259,41 @@ fn older_history_still_downloading_is_waited_for() {
 }
 
 #[test]
+fn older_history_that_arrives_late_is_still_read() {
+    let setup = Setup::new(&["EURUSD"], None);
+    let mut terminal = Fake::with("EURUSD", 100);
+    // Only the newest bars are there yet: the download from the broker is slow.
+    let older: Vec<TerminalBar> = terminal
+        .bars
+        .get_mut("EURUSD")
+        .unwrap()
+        .drain(..60)
+        .collect();
+    setup.session(|session| {
+        session.older_again = Duration::ZERO;
+        read_all(session, &mut terminal);
+        assert_eq!(setup.held("EURUSD").len(), 40);
+        terminal.bars.get_mut("EURUSD").unwrap().splice(0..0, older);
+        session.step(&mut terminal).unwrap();
+        read_all(session, &mut terminal);
+    });
+    assert_eq!(setup.held("EURUSD").len(), 100);
+}
+
+#[test]
+fn a_terminal_with_nothing_older_is_not_asked_again_at_once() {
+    let setup = Setup::new(&["EURUSD"], None);
+    let mut terminal = Fake::with("EURUSD", 40);
+    setup.session(|session| {
+        read_all(session, &mut terminal);
+        let waited = setup.pauses.get();
+        let step = session.step(&mut terminal).unwrap();
+        assert!(!step.backfilling);
+        assert_eq!(setup.pauses.get(), waited);
+    });
+}
+
+#[test]
 fn traded_volume_is_used_only_by_a_symbol_that_has_it() {
     let mut setup = Setup::new(&["EURUSD", "MSFT"], None);
     let Connector::MetaTrader { terminal: settings } = &mut setup.source.connector else {

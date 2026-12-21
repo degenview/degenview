@@ -26961,18 +26961,6 @@ msgstr "Та, которую вы выбрали при создании клю�
 msgid "Add MetaTrader 5…"
 msgstr "Добавить MetaTrader 5…"
 
-#: src/ui/settings/data_sources/push.rs
-msgid "Connect MetaTrader 5"
-msgstr "Подключение MetaTrader 5"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Receiving"
-msgstr "Получает данные"
-
-#: src/host/custom/mod.rs
-msgid "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
-msgstr "MetaTrader 5 уже настроен. Чтобы подключить его снова, выберите на его карточке Ещё ▸ Новый токен…."
-
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Web API"
 msgstr "Веб-API"
@@ -26984,10 +26972,6 @@ msgstr "Поток"
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Push source"
 msgstr "Push-источник"
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "MetaTrader 5"
-msgstr "MetaTrader 5"
 
 #: src/ui/settings/data_sources/kinds.rs
 msgid "CSV, JSON, JSON Lines or Parquet, read where it is."
@@ -28760,44 +28744,8 @@ msgid "That source holds these symbols. It is removed with its stored history, w
 msgstr "Этот источник содержит эти инструменты. Он удаляется вместе с сохранённой историей, которая заново читается из MetaTrader 5 и там может быть короче. Закройте приложение-мост."
 
 #: src/ui/settings/data_sources/metatrader.rs
-msgid "Download the Expert Advisor and compile it in MetaEditor"
-msgstr "Скачайте советник и скомпилируйте его в MetaEditor"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Copy DegenViewBridge.mq5 into MetaTrader's Experts folder and press F7."
-msgstr "Скопируйте DegenViewBridge.mq5 в папку Experts в MetaTrader и нажмите F7."
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Allow it to send to DegenView"
-msgstr "Разрешите ему отправлять в DegenView"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "In MetaTrader, Tools ▸ Options ▸ Expert Advisors: allow WebRequest for {address}."
-msgstr "В MetaTrader: Tools ▸ Options ▸ Expert Advisors — разрешите WebRequest для {address}."
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Drag it onto a chart and paste this token"
-msgstr "Перетащите его на график и вставьте этот токен"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Set your broker's server clock there too."
-msgstr "Там же укажите время сервера вашего брокера."
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Download the Expert Advisor"
-msgstr "Скачать советник"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Waiting for the Expert Advisor to connect…"
-msgstr "Ожидание подключения советника…"
-
-#: src/ui/settings/data_sources/metatrader.rs
 msgid "Live prices and history from MetaTrader 5 on this computer."
 msgstr "Живые цены и история из MetaTrader 5 на этом компьютере."
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Live prices from your MetaTrader 5 account, sent by an Expert Advisor."
-msgstr "Живые цены с вашего счёта MetaTrader 5, отправляемые советником."
 
 #: src/ui/settings/data_sources/metatrader.rs
 msgid "MetaTrader 5 keeps {count} bars of a chart. For more history, raise Max bars in chart there and restart it."

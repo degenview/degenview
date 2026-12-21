@@ -1,6 +1,6 @@
-//! The sheet that adds MetaTrader 5, or changes it: what the running terminal has to choose from,
-//! its server clock and how much history. Windows only, where the terminal can be asked;
-//! elsewhere MetaTrader sends to a push source (`push.rs`).
+//! The sheet of Settings ▸ MetaTrader 5 that adds a terminal, or changes it: what the running
+//! terminal has to choose from, its server clock and how much history. Windows only, where the
+//! terminal can be asked.
 
 use super::{Action, Input, State};
 use crate::i18n::{tr, tr_n};

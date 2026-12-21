@@ -285,7 +285,10 @@ impl SettingsHost {
         let proxy_status = crate::service::net::proxy_status();
         self.collect_network();
         // Reading what the sources hold is work only their page needs.
-        let data_sources = if self.state.section == SettingsSection::DataSources {
+        let data_sources = if matches!(
+            self.state.section,
+            SettingsSection::DataSources | SettingsSection::MetaTrader
+        ) {
             ctx.request_repaint_after(Duration::from_millis(500));
             self.data_sources
                 .input(ctx, store, self.state.data_sources.detail.as_ref(), now_ms)

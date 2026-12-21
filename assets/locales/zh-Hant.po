@@ -4334,10 +4334,6 @@ msgstr "在「設定」中連線 Alpaca，即可使用股票圖表。"
 msgid "Connect Alpaca to chart US stocks and ETFs in DegenView."
 msgstr "連線 Alpaca，在 DegenView 中檢視美股和 ETF 圖表。"
 
-#: src/ui/settings/data_sources/push.rs
-msgid "Connect MetaTrader 5"
-msgstr "連線 MetaTrader 5"
-
 #: src/ui/settings/window.rs
 msgid "Connect Oanda to chart forex, metals and index CFDs in DegenView."
 msgstr "連線 Oanda，在 DegenView 中檢視外匯、金屬和指數差價合約的圖表。"
@@ -10687,14 +10683,6 @@ msgstr "日誌停用期間，腳本在即時行情中寫出的訊息不會保留
 msgid "Messages to send once connected, one a line"
 msgstr "連線後傳送的訊息，每行一則"
 
-#: src/ui/settings/data_sources/kinds.rs
-msgid "MetaTrader 5"
-msgstr "MetaTrader 5"
-
-#: src/host/custom/mod.rs
-msgid "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
-msgstr "MetaTrader 5 已設定完成。要重新連線，請在其卡片上選擇「更多 ▸ 新權杖…」。"
-
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Method"
 msgstr "方法"
@@ -14350,10 +14338,6 @@ msgstr "存託憑證比率未知"
 #: src/ui/fundamentals/labels.rs
 msgid "Receivables"
 msgstr "應收帳款"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Receiving"
-msgstr "接收中"
 
 #: src/pine_studio/preview/market_picker.rs src/ui/chart/picker_kit/widgets.rs
 #: src/ui/chart/symbol_picker/mod.rs src/ui/kit/color_picker/mod.rs
@@ -26989,44 +26973,8 @@ msgid "That source holds these symbols. It is removed with its stored history, w
 msgstr "該資料來源包含這些商品。它將連同已儲存的歷史一起刪除；歷史會從 MetaTrader 5 重新讀取，那裡可能較短。請關閉橋接程式。"
 
 #: src/ui/settings/data_sources/metatrader.rs
-msgid "Download the Expert Advisor and compile it in MetaEditor"
-msgstr "下載 EA 並在 MetaEditor 中編譯"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Copy DegenViewBridge.mq5 into MetaTrader's Experts folder and press F7."
-msgstr "將 DegenViewBridge.mq5 複製到 MetaTrader 的 Experts 資料夾，然後按 F7。"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Allow it to send to DegenView"
-msgstr "允許它向 DegenView 傳送資料"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "In MetaTrader, Tools ▸ Options ▸ Expert Advisors: allow WebRequest for {address}."
-msgstr "在 MetaTrader 的 Tools ▸ Options ▸ Expert Advisors 中，允許對 {address} 使用 WebRequest。"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Drag it onto a chart and paste this token"
-msgstr "將它拖到圖表上並貼上此權杖"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Set your broker's server clock there too."
-msgstr "同時在那裡設定券商伺服器時間。"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Download the Expert Advisor"
-msgstr "下載 EA"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Waiting for the Expert Advisor to connect…"
-msgstr "正在等待 EA 連線…"
-
-#: src/ui/settings/data_sources/metatrader.rs
 msgid "Live prices and history from MetaTrader 5 on this computer."
 msgstr "來自本機 MetaTrader 5 的即時價格和歷史資料。"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Live prices from your MetaTrader 5 account, sent by an Expert Advisor."
-msgstr "來自你 MetaTrader 5 帳戶的即時價格，由 EA 傳送。"
 
 #: src/ui/settings/data_sources/metatrader.rs
 msgid "MetaTrader 5 keeps {count} bars of a chart. For more history, raise Max bars in chart there and restart it."

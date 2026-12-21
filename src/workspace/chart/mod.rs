@@ -874,6 +874,8 @@ impl Chart {
                     market::history::refreshed(self.source, &self.candles, fresh, rewritten);
                 if refreshed.restarted {
                     self.reset_history();
+                } else if rewritten {
+                    self.older.rewritten();
                 }
                 self.candles = refreshed.candles;
                 self.candles_restated = self.data_version.restated;
@@ -1215,6 +1217,19 @@ mod tests {
         chart.inbox = Some(receiver);
         chart.receive_fetch(Timeframe::HOUR_1);
         assert!(chart.candles.is_empty());
+    }
+
+    #[test]
+    fn history_filled_in_backwards_is_paged_to_after_the_start_was_reached() {
+        let mut chart = Chart::blank(1, "CHART_FILLED", DataSource::Custom);
+        refresh(&mut chart, vec![candle(10, 1.0)]);
+        // Asked while the history was still being read: there was nothing older yet.
+        chart.older.started();
+        chart.older.arrived(0);
+        assert!(chart.older.is_exhausted());
+        chart.data_version.restated += 1;
+        refresh(&mut chart, vec![candle(10, 1.0)]);
+        assert!(!chart.older.is_exhausted());
     }
 
     #[test]

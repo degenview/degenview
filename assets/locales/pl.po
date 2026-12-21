@@ -27848,18 +27848,6 @@ msgstr "To, które wybrano przy tworzeniu klucza"
 msgid "Add MetaTrader 5…"
 msgstr "Dodaj MetaTrader 5…"
 
-#: src/ui/settings/data_sources/push.rs
-msgid "Connect MetaTrader 5"
-msgstr "Połącz MetaTrader 5"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Receiving"
-msgstr "Odbiera dane"
-
-#: src/host/custom/mod.rs
-msgid "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
-msgstr "MetaTrader 5 jest już skonfigurowany. Aby połączyć go ponownie, użyj na jego karcie Więcej ▸ Nowy token…."
-
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Web API"
 msgstr "API web"
@@ -27871,10 +27859,6 @@ msgstr "Strumień"
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Push source"
 msgstr "Źródło push"
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "MetaTrader 5"
-msgstr "MetaTrader 5"
 
 #: src/ui/settings/data_sources/kinds.rs
 msgid "CSV, JSON, JSON Lines or Parquet, read where it is."
@@ -29642,44 +29626,8 @@ msgid "That source holds these symbols. It is removed with its stored history, w
 msgstr "To źródło zawiera te symbole. Zostanie usunięte wraz z zapisaną historią, która zostanie ponownie odczytana z MetaTrader 5 i może być tam krótsza. Zamknij aplikację mostu."
 
 #: src/ui/settings/data_sources/metatrader.rs
-msgid "Download the Expert Advisor and compile it in MetaEditor"
-msgstr "Pobierz Expert Advisor i skompiluj go w MetaEditor"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Copy DegenViewBridge.mq5 into MetaTrader's Experts folder and press F7."
-msgstr "Skopiuj DegenViewBridge.mq5 do folderu Experts w MetaTrader i naciśnij F7."
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Allow it to send to DegenView"
-msgstr "Zezwól mu na wysyłanie do DegenView"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "In MetaTrader, Tools ▸ Options ▸ Expert Advisors: allow WebRequest for {address}."
-msgstr "W MetaTrader, Tools ▸ Options ▸ Expert Advisors: zezwól na WebRequest dla {address}."
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Drag it onto a chart and paste this token"
-msgstr "Przeciągnij go na wykres i wklej ten token"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Set your broker's server clock there too."
-msgstr "Ustaw tam również zegar serwera brokera."
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Download the Expert Advisor"
-msgstr "Pobierz Expert Advisor"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Waiting for the Expert Advisor to connect…"
-msgstr "Oczekiwanie na połączenie Expert Advisor…"
-
-#: src/ui/settings/data_sources/metatrader.rs
 msgid "Live prices and history from MetaTrader 5 on this computer."
 msgstr "Ceny na żywo i historia z MetaTrader 5 na tym komputerze."
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Live prices from your MetaTrader 5 account, sent by an Expert Advisor."
-msgstr "Ceny na żywo z Twojego konta MetaTrader 5, wysyłane przez Expert Advisor."
 
 #: src/ui/settings/data_sources/metatrader.rs
 msgid "MetaTrader 5 keeps {count} bars of a chart. For more history, raise Max bars in chart there and restart it."

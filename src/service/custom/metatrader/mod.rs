@@ -17,7 +17,7 @@ use degenview_data::metatrader::{
 };
 use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data_core::{DataKind, Observation, ObservationStore, SymbolCode, SymbolDefinition};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Bars asked for at a time while history is read.
 const PAGE: u32 = 50_000;
@@ -31,8 +31,11 @@ const OVERLAP_SECS: i64 = 3 * 60;
 const PAST_NOW_SECS: i64 = 2 * 24 * 60 * 60;
 /// What a terminal that is still downloading a symbol's history is given to answer.
 const HISTORY_WAIT: Duration = Duration::from_secs(20);
-/// What it is given before older bars are taken not to exist.
+/// What it is given to answer with older bars at once.
 const OLDER_WAIT: Duration = Duration::from_secs(2);
+/// How long after it gave none it is asked again. It downloads from the broker at the broker's
+/// pace, so "none yet" looks like "none at all": history asked for is never given up on.
+const OLDER_AGAIN: Duration = Duration::from_secs(30);
 const ASK_AGAIN: Duration = Duration::from_millis(500);
 /// What "Max bars in chart: Unlimited" reads as.
 const UNLIMITED_BARS: u32 = 100_000_000;
@@ -110,6 +113,8 @@ struct Older {
     before: i64,
     /// Bars that may still be read, where the source limits them.
     room: Option<u64>,
+    /// When to ask again, after an ask that gave nothing.
+    again: Option<Instant>,
 }
 
 struct Feed {
@@ -149,6 +154,8 @@ pub struct Session<'a> {
     feeds: Vec<Feed>,
     /// Where the next page of history comes from.
     next: usize,
+    /// [`OLDER_AGAIN`].
+    older_again: Duration,
     total: Imported,
 }
 
@@ -192,6 +199,7 @@ impl<'a> Session<'a> {
             pause,
             feeds,
             next: 0,
+            older_again: OLDER_AGAIN,
             total: Imported::default(),
         })
     }
@@ -242,15 +250,28 @@ impl<'a> Session<'a> {
         self.total.replaced += written.replaced;
         Ok(Step {
             imported: self.total.clone(),
-            backfilling: self.next_older().is_some(),
+            // History being asked for again is no reason to hurry.
+            backfilling: self
+                .feeds
+                .iter()
+                .any(|feed| feed.older.is_some_and(|older| older.again.is_none())),
         })
     }
 
+    /// The series whose older history is read next: one not yet asked in vain, else one that is
+    /// due to be asked again.
     fn next_older(&self) -> Option<usize> {
         let count = self.feeds.len();
-        (0..count)
-            .map(|offset| (self.next + offset) % count)
-            .find(|index| self.feeds[*index].older.is_some())
+        let now = Instant::now();
+        let in_turn = || (0..count).map(|offset| (self.next + offset) % count);
+        let older = |index: usize| self.feeds[index].older;
+        in_turn()
+            .find(|index| older(*index).is_some_and(|older| older.again.is_none()))
+            .or_else(|| {
+                in_turn().find(|index| {
+                    older(*index).is_some_and(|older| older.again.is_some_and(|at| now >= at))
+                })
+            })
     }
 
     fn stopped(&self) -> Result<(), ImportError> {
@@ -308,6 +329,7 @@ impl<'a> Session<'a> {
                 let older = Older {
                     before: clock.to_server(held.first_event_ms / 1_000),
                     room,
+                    again: None,
                 };
                 (bars, Some(older))
             }
@@ -323,6 +345,7 @@ impl<'a> Session<'a> {
                 let older = Older {
                     before: oldest.time,
                     room: room.map(|room| room.saturating_sub(bars.len() as u64)),
+                    again: None,
                 };
                 (bars, Some(older))
             }
@@ -389,12 +412,23 @@ impl<'a> Session<'a> {
             .room
             .map_or(PAGE, |room| room.min(u64::from(PAGE)) as u32);
         // A terminal with nothing older answers with the bar asked before, which is held: that is
-        // no answer yet, as it may still be downloading.
-        let bars = self.waiting(OLDER_WAIT, || {
+        // no answer yet, as it may still be downloading. Asked again, it is not waited for.
+        let wait = match older.again {
+            Some(_) => Duration::ZERO,
+            None => OLDER_WAIT,
+        };
+        let bars = self.waiting(wait, || {
             let mut bars = terminal.before(&name, older.before, count)?;
             bars.retain(|bar| bar.time < older.before);
             Ok(bars)
         })?;
+        if bars.is_empty() {
+            self.feeds[index].older = Some(Older {
+                again: Some(Instant::now() + self.older_again),
+                ..older
+            });
+            return Ok(());
+        }
         // Newest first, so that what is held never has a hole in it.
         for chunk in bars.rchunks(WRITE) {
             self.write(&code, traded, chunk, writer)?;
@@ -413,6 +447,7 @@ impl<'a> Session<'a> {
             .map(|oldest| Older {
                 before: oldest.time,
                 room,
+                again: None,
             });
         self.feeds[index].older = next;
         Ok(())

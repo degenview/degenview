@@ -1,4 +1,5 @@
 //! Settings ▸ Data Sources: the user's sources, what each is doing, and the sheet that adds one.
+//! MetaTrader 5 has a page of its own, made of the same cards ([`metatrader_body`]).
 //! A pure view: it draws [`Input`] and returns [`Action`]s for `host::custom`.
 
 mod detail;
@@ -15,7 +16,7 @@ mod gallery_tests;
 pub use detail::LISTED;
 pub use dxfeed::DxFeedSheet;
 pub use metatrader::{Answer, MetaTraderSheet};
-pub use push::{Preset, PushSheet};
+pub use push::PushSheet;
 pub use sheet::{From, Sheet, Step};
 
 use crate::i18n::{tr, tr_n};
@@ -129,8 +130,7 @@ pub enum Action {
     AddPush,
     /// Add the dxFeed source the sheet describes.
     SaveDxFeed(Box<DxFeedForm>),
-    /// Open what adds MetaTrader 5: its sheet where the terminal can be read, and elsewhere a
-    /// push source for what sends from it.
+    /// Open the sheet that adds MetaTrader 5.
     AddMetaTrader,
     /// Ask the terminal of the MetaTrader sheet what it has.
     AskTerminal,
@@ -171,30 +171,83 @@ pub struct State {
     confirming: Option<(String, Destroy)>,
 }
 
+/// Which page is shown, and so which sources are on it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Page {
+    DataSources,
+    MetaTrader,
+}
+
+impl Page {
+    fn lists(self, row: &SourceRow) -> bool {
+        matches!(row.source.connector, Connector::MetaTrader { .. }) == (self == Page::MetaTrader)
+    }
+}
+
 pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut Vec<Action>) {
+    page(ui, state, input, actions, Page::DataSources);
+    sheet::show(ui.ctx(), state, actions);
+    push::show(ui.ctx(), state, actions);
+    dxfeed::show(ui.ctx(), state, actions);
+}
+
+/// The MetaTrader 5 page: its sources, and the sheet that adds one.
+pub fn metatrader_body(
+    ui: &mut egui::Ui,
+    state: &mut State,
+    input: &Input,
+    actions: &mut Vec<Action>,
+) {
+    page(ui, state, input, actions, Page::MetaTrader);
+    metatrader::show(ui.ctx(), state, input, actions);
+}
+
+fn page(
+    ui: &mut egui::Ui,
+    state: &mut State,
+    input: &Input,
+    actions: &mut Vec<Action>,
+    page: Page,
+) {
+    let rows: Vec<&SourceRow> = input.rows.iter().filter(|row| page.lists(row)).collect();
+    // A source looked into on the other page is not shown here.
+    let looked_into = state
+        .detail
+        .as_ref()
+        .is_some_and(|view| rows.iter().any(|row| row.source.id == view.id));
     if let Some(shown) = &input.detail
-        && state.detail.is_some()
+        && looked_into
     {
-        detail::body(ui, state, shown);
-    } else if input.rows.is_empty() {
+        let back = match page {
+            Page::DataSources => tr!("All sources"),
+            Page::MetaTrader => "MetaTrader 5",
+        };
+        detail::body(ui, state, shown, back);
+    } else if rows.is_empty() && page == Page::DataSources {
         kinds::choices(ui, state, actions);
     } else {
-        for row in &input.rows {
+        for row in &rows {
             source_card(ui, state, row, input.now_ms, actions);
             ui.add_space(10.0);
         }
         ui.add_space(2.0);
-        add_button(ui, state, actions);
+        match page {
+            Page::DataSources => {
+                add_button(ui, state, actions);
+            }
+            Page::MetaTrader => {
+                let label = tr!("Add MetaTrader 5…");
+                if kit::push_button(ui, Some(Icon::Plus), label, true).clicked() {
+                    actions.push(Action::AddMetaTrader);
+                }
+            }
+        }
     }
     if let Some(message) = &state.message {
         ui.add_space(10.0);
         status_message(ui, &message.text(), message.is_error);
     }
     confirm(ui.ctx(), state, input, actions);
-    sheet::show(ui.ctx(), state, actions);
-    push::show(ui.ctx(), state, input, actions);
-    dxfeed::show(ui.ctx(), state, actions);
-    metatrader::show(ui.ctx(), state, input, actions);
 }
 
 fn add_button(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) -> f32 {

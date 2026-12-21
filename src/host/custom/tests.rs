@@ -1,6 +1,6 @@
 use super::*;
 use crate::service::custom::tests::Scratch;
-use crate::ui::settings::data_sources::{Preset, PushSheet};
+use crate::ui::settings::data_sources::PushSheet;
 
 #[test]
 fn a_file_is_looked_at_whole_or_in_part() {
@@ -202,96 +202,6 @@ fn what_a_thousand_series_cost() {
     });
 }
 
-/// The sheet a click on "Add MetaTrader 5…" opens.
-fn metatrader_sheet(store: &Store) -> PushSheet {
-    match push::metatrader(store).unwrap() {
-        push::MetaTrader::Sheet(sheet) => sheet,
-        push::MetaTrader::InUse => panic!("a sheet was expected"),
-    }
-}
-
-#[test]
-fn the_metatrader_source_is_added_at_once_with_what_the_bridge_needs() {
-    let store = Store::open_in_memory().unwrap();
-    let sheet = metatrader_sheet(&store);
-    assert_eq!(sheet.preset, Some(Preset::MetaTrader5));
-    let id = sheet.created.expect("the source made");
-    let token = sheet.token.expect("its token, shown once");
-    assert!(token.0.starts_with("dvpush_"));
-
-    let (source, series) = held(&store, &id).expect("kept");
-    assert_eq!(source.name, "MetaTrader 5");
-    assert!(source.enabled);
-    assert!(series.is_empty());
-    // The bridge adds and describes symbols, and never removes any.
-    let Connector::Push {
-        register, delete, ..
-    } = source.connector
-    else {
-        panic!("a push source");
-    };
-    assert!(register && !delete);
-}
-
-#[test]
-fn a_second_click_uses_the_source_nothing_has_sent_to() {
-    let store = Store::open_in_memory().unwrap();
-    let first = metatrader_sheet(&store);
-    let second = metatrader_sheet(&store);
-
-    // The first sheet was closed with its token unread: the same source gets a token that is
-    // shown, and no second source is left beside it.
-    assert_eq!(second.created, first.created);
-    assert_eq!(second.preset, Some(Preset::MetaTrader5));
-    assert_ne!(
-        second.token.map(|token| token.0),
-        first.token.map(|token| token.0)
-    );
-    let named = store
-        .data_sources()
-        .into_iter()
-        .filter(|source| source.name == "MetaTrader 5")
-        .count();
-    assert_eq!(named, 1);
-}
-
-#[test]
-fn a_source_the_bridge_sends_to_keeps_its_token_on_a_second_click() {
-    let store = Store::open_in_memory().unwrap();
-    let id = metatrader_sheet(&store).created.expect("the source made");
-    let (source, _) = held(&store, &id).expect("kept");
-    let Connector::Push {
-        token_sha256: before,
-        ..
-    } = source.connector.clone()
-    else {
-        panic!("a push source");
-    };
-    // The bridge registered a symbol.
-    let mut definition = SymbolDefinition::new(
-        SymbolCode::parse("MT5_EURUSD").unwrap(),
-        "EURUSD",
-        degenview_data_core::DataKind::Candles,
-    );
-    definition.resolution = Some(degenview_market_core::Timeframe::DAY_1);
-    let series = vec![definition];
-    let _ = catalog::save(&store, source, series).unwrap();
-
-    assert!(matches!(
-        push::metatrader(&store).unwrap(),
-        push::MetaTrader::InUse
-    ));
-    let (source, _) = held(&store, &id).expect("kept");
-    let Connector::Push { token_sha256, .. } = source.connector else {
-        panic!("a push source");
-    };
-    assert_eq!(
-        token_sha256, before,
-        "the token the bridge uses is untouched"
-    );
-    assert_eq!(store.data_sources().len(), 1);
-}
-
 fn terminal_survey(names: &[(&str, bool)]) -> degenview_data::metatrader::Survey {
     degenview_data::metatrader::Survey {
         symbols: names
@@ -315,7 +225,13 @@ fn terminal_survey(names: &[(&str, bool)]) -> degenview_data::metatrader::Survey
 #[test]
 fn reading_the_terminal_takes_over_what_the_bridge_sent() {
     let store = Store::open_in_memory().unwrap();
-    let bridge = metatrader_sheet(&store).created.expect("the source made");
+    // The push source one adds for the bridge to send to.
+    let sheet = PushSheet {
+        name: "MetaTrader 5".to_owned(),
+        ..push::blank(&store)
+    };
+    let _ = push::save(&store, sheet).expect("its token");
+    let bridge = store.data_sources()[0].id.clone();
     let (source, _) = held(&store, &bridge).expect("kept");
     let mut series = SymbolDefinition::new(
         SymbolCode::parse("MT5_OVER_US30").unwrap(),
@@ -412,7 +328,6 @@ fn saving_a_source_leaves_the_series_other_tests_made() {
     ));
     let store = Store::open_in_memory().unwrap();
     save_dxfeed(&store, &dxfeed_form("SPY")).unwrap();
-    let _ = push::metatrader(&store).unwrap();
     assert!(
         library().definitions().iter().any(|held| held.code == code),
         "the series list is one for every test of the process"

@@ -1009,7 +1009,7 @@ msgstr ""
 msgid "Add MetaTrader 5"
 msgstr ""
 
-#: src/ui/settings/data_sources/kinds.rs
+#: src/ui/settings/data_sources/mod.rs
 msgid "Add MetaTrader 5…"
 msgstr ""
 
@@ -1630,7 +1630,7 @@ msgstr ""
 msgid "All scripts"
 msgstr ""
 
-#: src/ui/settings/data_sources/detail.rs
+#: src/ui/settings/data_sources/mod.rs
 msgid "All sources"
 msgstr ""
 
@@ -1674,10 +1674,6 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/database.rs
 msgid "Allow an unencrypted connection"
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Allow it to send to DegenView"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -4230,6 +4226,10 @@ msgstr ""
 msgid "Choose a transactions CSV to import"
 msgstr ""
 
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Choose another terminal"
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose at least one column of numbers."
 msgstr ""
@@ -5043,10 +5043,6 @@ msgstr ""
 msgid "Connect Alpaca to chart US stocks and ETFs in DegenView."
 msgstr ""
 
-#: src/ui/settings/data_sources/push.rs
-msgid "Connect MetaTrader 5"
-msgstr ""
-
 #: src/ui/settings/window.rs
 msgid "Connect Oanda to chart forex, metals and index CFDs in DegenView."
 msgstr ""
@@ -5265,10 +5261,6 @@ msgstr ""
 
 #: src/pine_studio/editor/gutter/changes.rs
 msgid "Copy Current Lines"
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Copy DegenViewBridge.mq5 into MetaTrader's Experts folder and press F7."
 msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
@@ -7295,14 +7287,6 @@ msgstr ""
 msgid "Download image"
 msgstr ""
 
-#: src/ui/settings/data_sources/push.rs
-msgid "Download the Expert Advisor"
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Download the Expert Advisor and compile it in MetaEditor"
-msgstr ""
-
 #: src/ui/settings/storage.rs
 msgid ""
 "Downloaded logos and saved lookups are deleted and fetched again as needed. "
@@ -7319,10 +7303,6 @@ msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Drag across the bars on the chart (Esc cancels)"
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Drag it onto a chart and paste this token"
 msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
@@ -10406,12 +10386,6 @@ msgstr ""
 msgid "In Account Management, open Personal Access Tokens and generate a token."
 msgstr ""
 
-#: src/ui/settings/data_sources/push.rs
-msgid ""
-"In MetaTrader, Tools ▸ Options ▸ Expert Advisors: allow WebRequest for "
-"{address}."
-msgstr ""
-
 #: src/ui/tradingview/done.rs
 msgid "In Pine Studio"
 msgstr ""
@@ -11670,12 +11644,8 @@ msgstr ""
 msgid "Live market value"
 msgstr ""
 
-#: src/platform.rs
+#: src/ui/settings/window.rs
 msgid "Live prices and history from MetaTrader 5 on this computer."
-msgstr ""
-
-#: src/platform.rs
-msgid "Live prices from your MetaTrader 5 account, sent by an Expert Advisor."
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -12378,22 +12348,12 @@ msgstr ""
 msgid "Messages to send once connected, one a line"
 msgstr ""
 
-#: src/ui/settings/data_sources/kinds.rs
-msgid "MetaTrader 5"
-msgstr ""
-
 #: src/ui/settings/data_sources/words.rs
 msgid "MetaTrader 5 can only be read on Windows."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "MetaTrader 5 has none of these symbols: {names}"
-msgstr ""
-
-#: src/host/custom/mod.rs
-msgid ""
-"MetaTrader 5 is already set up. To connect it again, use More ▸ New token…"
-" on its card."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -12404,14 +12364,14 @@ msgstr ""
 msgid "MetaTrader 5 is not running."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 is running but not answering yet."
+msgstr ""
+
 #: src/ui/settings/data_sources/mod.rs
 msgid ""
 "MetaTrader 5 keeps {count} bars of a chart. For more history, raise Max bars "
 "in chart there and restart it."
-msgstr ""
-
-#: src/ui/settings/data_sources/words.rs
-msgid "MetaTrader 5 is running but not answering yet."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -13436,6 +13396,7 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
 #: src/ui/chart/object_tree/mod.rs
+#: src/ui/settings/data_sources/metatrader.rs
 msgid "No matches"
 msgstr ""
 
@@ -16624,10 +16585,6 @@ msgstr ""
 msgid "Receivables"
 msgstr ""
 
-#: src/ui/settings/data_sources/push.rs
-msgid "Receiving"
-msgstr ""
-
 #: src/ui/chart/picker_kit/widgets.rs
 #: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/kit/color_picker/mod.rs
@@ -18864,10 +18821,6 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Set your broker's server clock there too."
 msgstr ""
 
 #: src/app/window.rs
@@ -23836,10 +23789,6 @@ msgid "Use the editor's own size"
 msgstr ""
 
 #: src/ui/settings/data_sources/metatrader.rs
-msgid "Choose another terminal"
-msgstr ""
-
-#: src/ui/settings/data_sources/metatrader.rs
 msgid "Use traded volume where there is any"
 msgstr ""
 
@@ -24222,10 +24171,6 @@ msgstr ""
 
 #: src/ui/market_flow/mod.rs
 msgid "Waiting for liquidations"
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Waiting for the Expert Advisor to connect…"
 msgstr ""
 
 #: src/model/broker/chart.rs

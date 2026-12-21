@@ -16,19 +16,17 @@ pub(super) enum Kind {
     Stream,
     Database,
     Push,
-    MetaTrader,
     DxFeed,
 }
 
 impl Kind {
     /// In the order the page and the menu list them: the sources one reads, then the ones that send.
-    pub(super) const ALL: [Kind; 7] = [
+    pub(super) const ALL: [Kind; 6] = [
         Kind::File,
         Kind::WebApi,
         Kind::Stream,
         Kind::Database,
         Kind::Push,
-        Kind::MetaTrader,
         Kind::DxFeed,
     ];
 
@@ -39,7 +37,6 @@ impl Kind {
             Kind::Stream => Icon::Waveform,
             Kind::Database => Icon::TableTool,
             Kind::Push => Icon::Download,
-            Kind::MetaTrader => Icon::BarChart,
             Kind::DxFeed => Icon::ChartUptrend,
         }
     }
@@ -52,7 +49,6 @@ impl Kind {
             Kind::Stream => tr!("Add a stream…"),
             Kind::Database => tr!("Add a database…"),
             Kind::Push => tr!("Add a push source…"),
-            Kind::MetaTrader => tr!("Add MetaTrader 5…"),
             Kind::DxFeed => tr!("Add dxFeed…"),
         }
     }
@@ -64,7 +60,6 @@ impl Kind {
             Kind::Stream => tr!("Stream"),
             Kind::Database => tr!("Database"),
             Kind::Push => tr!("Push source"),
-            Kind::MetaTrader => tr!("MetaTrader 5"),
             Kind::DxFeed => tr!("dxFeed"),
         }
     }
@@ -78,7 +73,6 @@ impl Kind {
             Kind::Stream => tr!("A WebSocket that sends JSON messages as things happen."),
             Kind::Database => tr!("A SQLite file or a PostgreSQL server, read with a query."),
             Kind::Push => tr!("Data your own programs send to DegenView."),
-            Kind::MetaTrader => crate::platform::metatrader_kind_detail(),
             Kind::DxFeed => tr!("Candles from dxFeed, the public demo or your own account."),
         }
     }
@@ -91,7 +85,6 @@ impl Kind {
             Kind::Stream => state.sheet = Some(Sheet::stream()),
             Kind::Database => state.sheet = Some(Sheet::database()),
             Kind::Push => actions.push(Action::AddPush),
-            Kind::MetaTrader => actions.push(Action::AddMetaTrader),
             Kind::DxFeed => state.dxfeed = Some(DxFeedSheet::default()),
         }
     }

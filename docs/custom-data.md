@@ -290,6 +290,11 @@ Programs on this computer send data to DegenView: the requests, answers, errors 
 A running terminal is read directly over its local named pipe (`Connector::MetaTrader`), on Windows
 only; nothing is installed in MetaTrader and no other program runs.
 
+It has a page of its own, **Settings ▸ MetaTrader 5**, which only Windows shows: its sources as the
+same cards Data Sources draws (that page lists every other source) and **Add MetaTrader 5…**, which
+opens the sheet (`data_sources/metatrader.rs`). Elsewhere MetaTrader sends to an ordinary push
+source with the Expert Advisor of [mt5-bridge](https://github.com/degenview/mt5-bridge).
+
 - `degenview_data::metatrader`: the server clock rules, series codes (`MT5_` and the broker's name,
   as the bridge app made them), symbol groups and bar to observation. No I/O.
 - `service::custom::metatrader`: `Session` reads M1 bars through the `Terminal` trait, the newest
@@ -300,6 +305,9 @@ only; nothing is installed in MetaTrader and no other program runs.
 - MetaTrader stamps bars with the broker's server time and does not say what that is, so the source
   keeps a clock rule. It is told once, from a live price, or chosen; changing it reads everything
   again.
+- The terminal downloads from the broker at the broker's pace and answers meanwhile with what it
+  has, so an empty older page is not the end: it is asked again every 30 seconds until what the
+  source asks for is there.
 - The terminal keeps at most "Max bars in chart" bars of a chart. The card says so where that is less
   than the source asks for. A bar takes about 110 bytes, so a raised limit can mean gigabytes over
   many symbols.
@@ -319,8 +327,9 @@ a script and its alerts go on through them.
 
 - A chart or overlay reads its series again as soon as the count moves, and wakes an idle window.
   As much is asked for as is on screen, so a correction far back shows too
-  (`DataSource::restates_history`). After a rewrite the answer replaces what is held; otherwise the
-  oldest candle stays, as on a venue's chart.
+  (`DataSource::restates_history`). After a rewrite the answer replaces what is held, and what was
+  said to be the series' start is asked again (`OlderHistory::rewritten`): a history filled in
+  backwards is paged to. Otherwise the oldest candle stays, as on a venue's chart.
 - The cache behind `request.security` asks from its newest candle on after an append, and for the
   whole series after a rewrite. A script that read a rewritten series is run again from the start.
 - A script on the chart of the series needs nothing of its own: changed bars rerun it.
@@ -411,7 +420,7 @@ proposed from the file; for a plain candle or price file a person only presses C
 A file with a column naming its series becomes one symbol per name found in the first rows.
 
 With no source yet the page shows one card per kind (`data_sources/kinds.rs`: File, Web API, Stream,
-Database, Push source, MetaTrader 5, dxFeed), so nothing has to be opened to see what can be added; once there
+Database, Push source, dxFeed), so nothing has to be opened to see what can be added; once there
 is a source, **Add a source** opens a menu of the same kinds. Both are built from `Kind::ALL`: a new
 kind is added there once, with its icon, titles, one-line detail and what starts it. The cards are two
 columns, one below 430 points, all as tall as the tallest in the language in use; a detail longer than
@@ -425,18 +434,6 @@ Adding a database takes them too, with the file or server and the query in place
 
 A push source has a sheet of its own: a name, the port and what programs may do. Its token and the
 commands to send with it are shown once.
-
-**Add MetaTrader 5…** opens, on Windows, a sheet of its own (`data_sources/metatrader.rs`, see
-[MetaTrader 5](#metatrader-5)). Elsewhere the terminal cannot be asked, so it skips the form:
-`host::custom::push::metatrader` adds a push source named "MetaTrader 5" (adds symbols, removes
-none) and opens the sheet with the steps for the Expert Advisor of
-[mt5-bridge](https://github.com/degenview/mt5-bridge) beside the token. The sheet looks the source up
-in the page's rows while it is open: **Waiting for the Expert Advisor to connect…** until it has
-registered a symbol, then **Receiving** with the symbols and what arrived. A source is not marked as
-made for it (`PushSheet::preset` lives only in the sheet), so **New token…** later shows the general
-sheet. Choosing **Add MetaTrader 5…** again does not add a second source: a source of that name that
-holds no symbols gets a new token and its sheet; one that holds symbols is left alone, because
-replacing its token would cut off what sends to it, and a line says where to make a new one.
 
 **Add dxFeed…** opens a sheet of its own (`data_sources/dxfeed.rs`) and adds an ordinary stream source:
 `model::custom::DxFeedForm::build` writes the dxLink conversation (SETUP, AUTH when signing in,

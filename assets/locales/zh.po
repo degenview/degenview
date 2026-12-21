@@ -25040,18 +25040,6 @@ msgstr "创建密钥时您设置的那个"
 msgid "Add MetaTrader 5…"
 msgstr "添加 MetaTrader 5…"
 
-#: src/ui/settings/data_sources/push.rs
-msgid "Connect MetaTrader 5"
-msgstr "连接 MetaTrader 5"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Receiving"
-msgstr "接收中"
-
-#: src/host/custom/mod.rs
-msgid "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
-msgstr "MetaTrader 5 已设置好。要重新连接，请在其卡片上选择“更多 ▸ 新令牌…”。"
-
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Web API"
 msgstr "网络 API"
@@ -25063,10 +25051,6 @@ msgstr "数据流"
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Push source"
 msgstr "推送数据源"
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "MetaTrader 5"
-msgstr "MetaTrader 5"
 
 #: src/ui/settings/data_sources/kinds.rs
 msgid "CSV, JSON, JSON Lines or Parquet, read where it is."
@@ -26824,44 +26808,8 @@ msgid "That source holds these symbols. It is removed with its stored history, w
 msgstr "该数据源包含这些品种。它将连同已保存的历史一起删除；历史会从 MetaTrader 5 重新读取，那里可能更短。请关闭桥接程序。"
 
 #: src/ui/settings/data_sources/metatrader.rs
-msgid "Download the Expert Advisor and compile it in MetaEditor"
-msgstr "下载 EA 并在 MetaEditor 中编译"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Copy DegenViewBridge.mq5 into MetaTrader's Experts folder and press F7."
-msgstr "将 DegenViewBridge.mq5 复制到 MetaTrader 的 Experts 文件夹，然后按 F7。"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Allow it to send to DegenView"
-msgstr "允许它向 DegenView 发送数据"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "In MetaTrader, Tools ▸ Options ▸ Expert Advisors: allow WebRequest for {address}."
-msgstr "在 MetaTrader 的 Tools ▸ Options ▸ Expert Advisors 中，允许对 {address} 使用 WebRequest。"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Drag it onto a chart and paste this token"
-msgstr "将它拖到图表上并粘贴此令牌"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Set your broker's server clock there too."
-msgstr "同时在那里设置券商服务器时间。"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Download the Expert Advisor"
-msgstr "下载 EA"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Waiting for the Expert Advisor to connect…"
-msgstr "正在等待 EA 连接…"
-
-#: src/ui/settings/data_sources/metatrader.rs
 msgid "Live prices and history from MetaTrader 5 on this computer."
 msgstr "来自本机 MetaTrader 5 的实时价格和历史数据。"
-
-#: src/ui/settings/data_sources/metatrader.rs
-msgid "Live prices from your MetaTrader 5 account, sent by an Expert Advisor."
-msgstr "来自你 MetaTrader 5 账户的实时价格，由 EA 发送。"
 
 #: src/ui/settings/data_sources/metatrader.rs
 msgid "MetaTrader 5 keeps {count} bars of a chart. For more history, raise Max bars in chart there and restart it."

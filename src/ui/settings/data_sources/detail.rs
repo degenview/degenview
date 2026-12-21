@@ -13,9 +13,10 @@ use eframe::egui::{self, Vec2};
 /// Observations listed, newest first.
 pub const LISTED: usize = 50;
 
-pub(super) fn body(ui: &mut egui::Ui, state: &mut State, detail: &DetailInput) {
+/// One source looked into; `back` names the list it was opened from.
+pub(super) fn body(ui: &mut egui::Ui, state: &mut State, detail: &DetailInput, back: &str) {
     ui.spacing_mut().item_spacing.y = 8.0;
-    if kit::push_button(ui, Some(Icon::ChevronLeft), tr!("All sources"), true).clicked() {
+    if kit::push_button(ui, Some(Icon::ChevronLeft), back, true).clicked() {
         state.detail = None;
         return;
     }

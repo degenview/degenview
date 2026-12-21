@@ -3,14 +3,14 @@
     "kind": "new",
     "rank": 6,
     "text": {
-      "en": "On Windows, MetaTrader 5 can be added directly: pick symbols from your terminal and DegenView reads their prices and history itself, with no bridge app or token.",
-      "de": "Unter Windows lässt sich MetaTrader 5 direkt hinzufügen: Wähle Symbole aus deinem Terminal, und DegenView liest Kurse und Verlauf selbst, ohne Bridge-App und ohne Token.",
-      "es": "En Windows, MetaTrader 5 se puede añadir directamente: elige símbolos de tu terminal y DegenView lee él mismo sus precios e historial, sin aplicación puente ni token.",
-      "hi": "Windows पर MetaTrader 5 को सीधे जोड़ा जा सकता है: अपने टर्मिनल से सिंबल चुनें और DegenView उनके भाव और इतिहास खुद पढ़ता है, बिना किसी ब्रिज ऐप या टोकन के।",
-      "pl": "W systemie Windows MetaTrader 5 można dodać bezpośrednio: wybierz symbole ze swojego terminala, a DegenView sam odczyta ich ceny i historię, bez aplikacji mostu i bez tokena.",
-      "ru": "В Windows MetaTrader 5 можно добавить напрямую: выберите инструменты из терминала, и DegenView сам прочитает их цены и историю без приложения-моста и токена.",
-      "zh": "在 Windows 上可以直接添加 MetaTrader 5：从终端中选择品种，DegenView 会自行读取价格和历史数据，无需桥接程序或令牌。",
-      "zh-Hant": "在 Windows 上可以直接新增 MetaTrader 5：從終端機中選擇商品，DegenView 會自行讀取價格和歷史資料，無需橋接程式或權杖。"
+      "en": "On Windows, MetaTrader 5 can be added directly, on its own Settings page: pick symbols from your terminal and DegenView reads their prices and history itself, with no bridge app or token. Elsewhere, add a push source for the Expert Advisor.",
+      "de": "Unter Windows lässt sich MetaTrader 5 direkt auf einer eigenen Einstellungsseite hinzufügen: Wähle Symbole aus deinem Terminal, und DegenView liest Kurse und Verlauf selbst, ohne Bridge-App und ohne Token. Auf anderen Systemen füge eine Push-Quelle für den Expert Advisor hinzu.",
+      "es": "En Windows, MetaTrader 5 se puede añadir directamente en su propia página de Ajustes: elige símbolos de tu terminal y DegenView lee él mismo sus precios e historial, sin aplicación puente ni token. En otros sistemas, añade una fuente push para el Expert Advisor.",
+      "hi": "Windows पर MetaTrader 5 को उसके अपने सेटिंग्स पेज से सीधे जोड़ा जा सकता है: अपने टर्मिनल से सिंबल चुनें और DegenView उनके भाव और इतिहास खुद पढ़ता है, बिना किसी ब्रिज ऐप या टोकन के। दूसरे सिस्टम पर Expert Advisor के लिए एक पुश स्रोत जोड़ें।",
+      "pl": "W systemie Windows MetaTrader 5 można dodać bezpośrednio, na osobnej stronie ustawień: wybierz symbole ze swojego terminala, a DegenView sam odczyta ich ceny i historię, bez aplikacji mostu i bez tokena. W innych systemach dodaj źródło push dla Expert Advisora.",
+      "ru": "В Windows MetaTrader 5 можно добавить напрямую на отдельной странице настроек: выберите инструменты из терминала, и DegenView сам прочитает их цены и историю без приложения-моста и токена. В других системах добавьте push-источник для советника (Expert Advisor).",
+      "zh": "在 Windows 上，可以在单独的设置页面中直接添加 MetaTrader 5：从终端中选择品种，DegenView 会自行读取价格和历史数据，无需桥接程序或令牌。在其他系统上，请为 Expert Advisor 添加推送数据源。",
+      "zh-Hant": "在 Windows 上，可以在獨立的設定頁面中直接新增 MetaTrader 5：從終端機中選擇商品，DegenView 會自行讀取價格和歷史資料，無需橋接程式或權杖。在其他系統上，請為 Expert Advisor 新增推送資料來源。"
     }
   }
 ]

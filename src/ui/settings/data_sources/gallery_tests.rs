@@ -82,6 +82,21 @@ fn terminal_sheet() -> MetaTraderSheet {
     sheet
 }
 
+/// A source that reads a terminal, with more history asked for than the terminal keeps.
+fn terminal_row() -> SourceRow {
+    let mut row = row("MetaTrader 5", ConnectionState::Connected, None, 0);
+    row.source.connector = Connector::MetaTrader {
+        terminal: degenview_data::metatrader::MetaTraderSettings {
+            clock: ServerClock::UTC,
+            history_bars: None,
+            real_volume: false,
+            terminal: String::new(),
+        },
+    };
+    row.max_bars = Some(100_000);
+    row
+}
+
 /// A push source the bridge sends to, holding one of the symbols picked and one not.
 fn bridge_row() -> SourceRow {
     let mut row = push_row();
@@ -122,17 +137,6 @@ fn token_sheet() -> PushSheet {
             "0123456789abcdef".repeat(4)
         ))),
         ..PushSheet::default()
-    }
-}
-
-/// The sheet of a source just made for the MetaTrader 5 Expert Advisor, which names `push_row()`'s source.
-fn metatrader_sheet(port: &str) -> PushSheet {
-    PushSheet {
-        name: "MetaTrader 5".to_owned(),
-        port: port.to_owned(),
-        preset: Some(Preset::MetaTrader5),
-        created: Some(push_row().source.id),
-        ..token_sheet()
     }
 }
 
@@ -233,7 +237,35 @@ fn web_row() -> SourceRow {
     row
 }
 
-/// Draws the page until it settles and returns what it asked for and the last frame.
+/// Draws a view's page until it settles and returns what it asked for and the last frame.
+fn draw_view(
+    name: &str,
+    screen: &mut Screen,
+    state: &mut State,
+    input: &Input,
+) -> (Vec<Action>, egui::FullOutput) {
+    if !name.starts_with("metatrader") {
+        return draw(screen, state, input);
+    }
+    let mut actions = Vec::new();
+    let mut last = None;
+    for _ in 0..4 {
+        last = Some(screen.run(Vec::new(), |ui| {
+            ui.painter()
+                .rect_filled(ui.max_rect(), 0.0, crate::ui::theme::background());
+            let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
+            page_shell(
+                &mut page,
+                SettingsSection::MetaTrader,
+                "Live prices and history from MetaTrader 5 on this computer.",
+                |ui| metatrader_body(ui, state, input, &mut actions),
+            );
+        }));
+    }
+    (actions, last.expect("a frame"))
+}
+
+/// Draws the Data Sources page until it settles.
 fn draw(screen: &mut Screen, state: &mut State, input: &Input) -> (Vec<Action>, egui::FullOutput) {
     let mut actions = Vec::new();
     let mut last = None;
@@ -364,6 +396,8 @@ fn views() -> Vec<(&'static str, State, Input)> {
     };
     vec![
         ("empty", state(None), input(Vec::new())),
+        ("metatrader-empty", state(None), input(Vec::new())),
+        ("metatrader-list", state(None), input(vec![terminal_row()])),
         ("list", state(None), input(rows())),
         ("file", state(Some(sheet(Step::File))), input(Vec::new())),
         (
@@ -454,14 +488,6 @@ fn views() -> Vec<(&'static str, State, Input)> {
             input(Vec::new()),
         ),
         (
-            "metatrader-waiting",
-            State {
-                push: Some(metatrader_sheet("8766")),
-                ..State::default()
-            },
-            input(Vec::new()),
-        ),
-        (
             "metatrader-terminal",
             State {
                 metatrader: Some(terminal_sheet()),
@@ -497,14 +523,6 @@ fn views() -> Vec<(&'static str, State, Input)> {
             },
             input(Vec::new()),
         ),
-        (
-            "metatrader-receiving",
-            State {
-                push: Some(metatrader_sheet("9000")),
-                ..State::default()
-            },
-            input(vec![push_row()]),
-        ),
     ]
 }
 
@@ -512,36 +530,10 @@ fn views() -> Vec<(&'static str, State, Input)> {
 fn every_view_draws_without_asking_for_anything() {
     for (name, mut state, input) in views() {
         let mut screen = Screen::new(egui::vec2(616.0, 600.0));
-        let (actions, output) = draw(&mut screen, &mut state, &input);
+        let (actions, output) = draw_view(name, &mut screen, &mut state, &input);
         assert_eq!(actions, [], "{name}");
         assert!(!Screen::words(&output).is_empty(), "{name}");
     }
-}
-
-#[test]
-fn the_metatrader_sheet_says_what_to_do_and_what_has_arrived() {
-    let words = |name: &str| {
-        let (_, mut state, input) = views()
-            .into_iter()
-            .find(|(view, ..)| *view == name)
-            .expect("a view");
-        let mut screen = Screen::new(egui::vec2(616.0, 700.0));
-        Screen::words(&draw(&mut screen, &mut state, &input).1).join("\n")
-    };
-    let waiting = words("metatrader-waiting");
-    assert!(waiting.contains("Connect MetaTrader 5"), "{waiting}");
-    assert!(waiting.contains("Download the Expert Advisor"), "{waiting}");
-    assert!(
-        waiting.contains("Waiting for the Expert Advisor to connect"),
-        "{waiting}"
-    );
-    // MetaTrader is told which address to allow.
-    assert!(waiting.contains("127.0.0.1:8766"), "{waiting}");
-
-    let receiving = words("metatrader-receiving");
-    assert!(receiving.contains("Receiving"), "{receiving}");
-    assert!(!receiving.contains("Waiting for the"), "{receiving}");
-    assert!(receiving.contains("http://127.0.0.1:9000"), "{receiving}");
 }
 
 #[test]
@@ -552,7 +544,7 @@ fn the_metatrader_sheet_fits_in_a_longer_language() {
             .filter(|(name, ..)| name.starts_with("metatrader"))
         {
             let mut screen = Screen::new(egui::vec2(616.0, 900.0));
-            let (_, output) = draw(&mut screen, &mut state, &input);
+            let (_, output) = draw_view(name, &mut screen, &mut state, &input);
             assert_eq!(
                 Screen::truncated_text(&output),
                 Vec::<String>::new(),
@@ -653,13 +645,66 @@ fn a_terminal_that_does_not_answer_can_be_left_for_another() {
     let input = Input::default();
     let mut actions = Vec::new();
     let mut clicker = Clicker::new(egui::vec2(616.0, 900.0));
-    let mut body = |ui: &mut egui::Ui| body(ui, &mut state, &input, &mut actions);
+    let mut body = |ui: &mut egui::Ui| metatrader_body(ui, &mut state, &input, &mut actions);
     clicker.frame(Vec::new(), &mut body);
     clicker.frame(Vec::new(), &mut body);
     clicker.click("Choose another terminal", &mut body);
     drop(body);
     assert_eq!(actions, [Action::AskTerminal]);
     assert_eq!(state.metatrader.expect("still open").form.terminal, "");
+}
+
+#[test]
+fn a_terminals_source_is_on_the_metatrader_page_and_no_other() {
+    let input = Input {
+        rows: vec![terminal_row(), push_row()],
+        detail: None,
+        now_ms: 1_200_000,
+    };
+    let words = |name: &str| {
+        let mut screen = Screen::new(egui::vec2(616.0, 700.0));
+        Screen::words(&draw_view(name, &mut screen, &mut State::default(), &input).1).join("\n")
+    };
+    let metatrader = words("metatrader-list");
+    assert!(metatrader.contains("CUSTOM:METATRADER_5"), "{metatrader}");
+    assert!(!metatrader.contains("My trading bot"), "{metatrader}");
+    let sources = words("list");
+    assert!(sources.contains("My trading bot"), "{sources}");
+    assert!(!sources.contains("CUSTOM:METATRADER_5"), "{sources}");
+}
+
+#[test]
+fn a_computer_with_only_a_terminal_still_offers_every_kind_of_source() {
+    use crate::ui::render_tests::Clicker;
+    let mut state = State::default();
+    let input = Input {
+        rows: vec![terminal_row()],
+        detail: None,
+        now_ms: 1_200_000,
+    };
+    let mut actions = Vec::new();
+    let mut clicker = Clicker::new(egui::vec2(616.0, 600.0));
+    let mut body = |ui: &mut egui::Ui| body(ui, &mut state, &input, &mut actions);
+    clicker.frame(Vec::new(), &mut body);
+    clicker.frame(Vec::new(), &mut body);
+    clicker.click("Push source", &mut body);
+    drop(body);
+    assert_eq!(actions, [Action::AddPush]);
+}
+
+#[test]
+fn the_metatrader_page_adds_a_terminal() {
+    use crate::ui::render_tests::Clicker;
+    let mut state = State::default();
+    let input = Input::default();
+    let mut actions = Vec::new();
+    let mut clicker = Clicker::new(egui::vec2(616.0, 600.0));
+    let mut body = |ui: &mut egui::Ui| metatrader_body(ui, &mut state, &input, &mut actions);
+    clicker.frame(Vec::new(), &mut body);
+    clicker.frame(Vec::new(), &mut body);
+    clicker.click("Add MetaTrader 5…", &mut body);
+    drop(body);
+    assert_eq!(actions, [Action::AddMetaTrader]);
 }
 
 #[test]
@@ -676,7 +721,6 @@ fn the_empty_page_offers_every_kind_of_source_at_once() {
         "Stream",
         "Database",
         "Push source",
-        "MetaTrader 5",
         "dxFeed",
     ] {
         assert!(words.iter().any(|word| word == title), "{title}: {words:?}");
@@ -697,7 +741,6 @@ fn pressing_a_card_starts_that_kind_of_source() {
         ("Stream", None),
         ("Database", None),
         ("Push source", Some(Action::AddPush)),
-        ("MetaTrader 5", Some(Action::AddMetaTrader)),
         ("dxFeed", None),
     ] {
         let mut state = State::default();
@@ -803,7 +846,7 @@ fn gallery_of_the_data_sources_page() {
             let mut screen = Screen::new(size);
             egui_extras::install_image_loaders(&screen.ctx);
             crate::ui::theme::apply(&screen.ctx, app_theme);
-            let (_, mut output) = draw(&mut screen, &mut state, &input);
+            let (_, mut output) = draw_view(name, &mut screen, &mut state, &input);
             if name == "stream-options" {
                 output = scroll_sheet(&mut screen, &mut state, &input, size);
             }
