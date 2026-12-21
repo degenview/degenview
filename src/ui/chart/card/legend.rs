@@ -130,12 +130,10 @@ impl ChartCard {
                 row.values.clear();
             }
         }
-        // With nothing on the price chart there is no toggle to unfold with, so nothing is folded.
-        let collapsed = self.legend_collapsed
-            && stacks
-                .iter()
-                .any(|stack| stack.pane.is_none() && !stack.rows.is_empty());
-        Plan { stacks, collapsed }
+        Plan {
+            stacks,
+            collapsed: self.legend_collapsed,
+        }
     }
 
     fn script_row(

@@ -22,16 +22,16 @@ TradingView. Rows replaced the header's indicator chips
   else the last; no value reads `∅`.
 - Under the pointer the values give way to a bordered pill: eye, gear, `{}`, bin, `…`, 28x22 each.
 - A hidden indicator keeps its pane, a dimmed name and its crossed eye.
-- The toggle under the price chart's rows folds the price chart's rows, and only those: every pane
-  keeps its one row, whether the pane is tall or a title strip. Folded it shows how many rows the
-  price chart has, only when more than one; with no price row there is no toggle and nothing stays
-  folded. TradingView also gives another pane a toggle for two or more rows, which this app, one
-  script to a pane, never has. Read from TradingView's `visibleDataSourceCount`,
-  `showCollapserWithOneIndicator` and `onlyOneSourceShown` (2026-12-04). That reading was taken to
-  mean the toggle folds the rows of every pane, which left a tall pane drawing its plots with no
-  name ([issue 1475](https://github.com/degenview/degenview/issues/1475)). A pane's only row is the
-  case `onlyOneSourceShown` names, and a title strip already kept its row, so the folded legend
-  keeps every pane's. Inferred from those names, not measured on TradingView again.
+- The toggle under the price chart's rows folds the rows of every pane (seen with RSI in a pane,
+  2026-12-20). Folded it shows how many rows the price chart has, only when more than one; with no
+  price row there is no toggle and nothing stays folded. TradingView also gives another pane a
+  toggle for two or more rows, which this app, one script to a pane, never has. Read from
+  TradingView's `visibleDataSourceCount`, `showCollapserWithOneIndicator` and `onlyOneSourceShown`
+  (2026-12-04).
+- **This app differs on purpose:** the toggle folds the price chart's rows only, and every pane
+  keeps its row. TradingView's folded pane is still named by the tags on its scale ("RSI",
+  "RSI-based MA"). This app has no such tags, so its pane would draw plots with nothing to say what
+  they are ([issue 1475](https://github.com/degenview/degenview/issues/1475)).
 
 ## What a row does
 

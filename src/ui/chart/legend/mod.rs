@@ -604,8 +604,8 @@ fn show_button(
     }
 }
 
-/// The toggle under the price chart's rows: folds every row on every pane away, and brings them
-/// back. Folded it also says how many rows the price chart has, where that is more than one.
+/// The toggle under the price chart's rows: folds those rows away, and brings them back. Folded it
+/// also says how many there are, where that is more than one.
 fn show_toggle(
     ui: &mut Ui,
     painter: &egui::Painter,
