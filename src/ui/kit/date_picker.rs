@@ -154,7 +154,7 @@ pub fn show(
     let (rect, response) = ui.allocate_exact_size(vec2(width, height), Sense::click());
     let response = response.on_hover_cursor(CursorIcon::PointingHand);
     let (stroke_width, stroke_color) = if error {
-        (1.5, theme::DOWN)
+        (1.5, theme::down())
     } else if open {
         (1.5, theme::text_secondary())
     } else if compact {

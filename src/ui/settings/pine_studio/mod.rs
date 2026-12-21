@@ -1423,7 +1423,7 @@ fn name_dialog(
     sheet::show(ctx, Id::unique(id), DIALOG_WIDTH, |ui| {
         ui.add_space(24.0);
         sheet::inset(ui, |ui| {
-            sheet::header(ui, Icon::Palette, title, subtitle, theme::ACCENT);
+            sheet::header(ui, Icon::Palette, title, subtitle, theme::accent());
             ui.add_space(20.0);
             caption(ui, tr!("Name"));
             crate::ui::chart::settings::templates::text_field(

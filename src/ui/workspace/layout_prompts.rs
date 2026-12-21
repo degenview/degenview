@@ -96,7 +96,7 @@ pub fn show_name(
                 prompt.icon(),
                 prompt.title(),
                 prompt.message(),
-                theme::ACCENT,
+                theme::accent(),
             );
             ui.add_space(20.0);
             let focused = ui.memory(|memory| memory.has_focus(field_id));

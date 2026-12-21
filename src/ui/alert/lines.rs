@@ -1216,9 +1216,9 @@ mod tests {
                             ),
                             1.0,
                             if index % 3 == 0 {
-                                theme::DOWN
+                                theme::down()
                             } else {
-                                theme::UP
+                                theme::up()
                             },
                         );
                     }

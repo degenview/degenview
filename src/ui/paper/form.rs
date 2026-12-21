@@ -22,7 +22,7 @@ pub fn field_label(ui: &mut egui::Ui, text: &str) {
 /// The red error, or the quiet hint, under a field.
 pub fn field_footer(ui: &mut egui::Ui, error: Option<&String>, hint: Option<&str>) {
     let (text, color) = match (error, hint) {
-        (Some(error), _) => (error.as_str(), theme::DOWN),
+        (Some(error), _) => (error.as_str(), theme::down()),
         (None, Some(hint)) => (hint, theme::text_tertiary()),
         _ => return,
     };
@@ -56,7 +56,7 @@ pub fn text_field(
         egui::Sense::click(),
     );
     let (border, width) = if is_error {
-        (theme::with_alpha(theme::DOWN, 0.8), 1.5)
+        (theme::with_alpha(theme::down(), 0.8), 1.5)
     } else if focused {
         (theme::with_alpha(theme::text_secondary(), 0.8), 1.5)
     } else {
