@@ -17,8 +17,8 @@ use degenview_market_core::DataSource;
 use degenview_market_core::market::feed::SETTLED_POLL;
 use degenview_market_core::market::session::SessionMode;
 use eframe::egui::{
-    self, Align, Color32, CursorIcon, FontId, Id, Layout, Rect, RichText, Sense, Stroke, Ui, Vec2,
-    pos2, vec2,
+    self, Align, CursorIcon, FontId, Id, Layout, Rect, RichText, Sense, Stroke, Ui, Vec2, pos2,
+    vec2,
 };
 use std::cell::RefCell;
 
@@ -228,7 +228,7 @@ pub(super) fn message(
     }
 }
 
-fn stale_banner(ui: &mut Ui, area: Rect, top: f32) -> Rect {
+pub(super) fn stale_banner(ui: &mut Ui, area: Rect, top: f32) -> Rect {
     let text = tr!("Fix the errors to update the chart — showing the last working version");
     let font = FontId::proportional(10.0);
     let galley = ui
@@ -237,7 +237,7 @@ fn stale_banner(ui: &mut Ui, area: Rect, top: f32) -> Rect {
     let size = vec2(galley.size().x + 20.0 + 18.0, 24.0);
     let rect = Rect::from_center_size(pos2(area.center().x, top + 4.0 + size.y / 2.0), size);
     let painter = ui.painter();
-    painter.rect_filled(rect, 12.0, Color32::from_rgba_unmultiplied(40, 48, 52, 235));
+    painter.rect_filled(rect, 12.0, theme::popover());
     painter.rect_stroke(
         rect,
         12.0,
@@ -259,7 +259,7 @@ fn stale_banner(ui: &mut Ui, area: Rect, top: f32) -> Rect {
 }
 
 /// Returns whether Retry was clicked.
-fn error_banner(ui: &mut Ui, area: Rect, message: &str) -> bool {
+pub(super) fn error_banner(ui: &mut Ui, area: Rect, message: &str) -> bool {
     let font = FontId::proportional(9.0);
     let galley =
         ui.painter()
@@ -274,7 +274,13 @@ fn error_banner(ui: &mut Ui, area: Rect, message: &str) -> bool {
         vec2(width, 22.0),
     );
     let painter = ui.painter();
-    painter.rect_filled(rect, 4.0, Color32::from_rgba_unmultiplied(40, 48, 52, 235));
+    painter.rect_filled(rect, 4.0, theme::popover());
+    painter.rect_stroke(
+        rect,
+        4.0,
+        Stroke::new(1.0, theme::border()),
+        egui::StrokeKind::Inside,
+    );
     icons::paint(
         painter,
         Rect::from_center_size(pos2(rect.min.x + 12.0, rect.center().y), Vec2::splat(11.0)),
