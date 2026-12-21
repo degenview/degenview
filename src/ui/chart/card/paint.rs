@@ -1,7 +1,7 @@
 //! The live chart's layers under the crosshair: the grid, the series, volume, the built-in
 //! indicators, trend-flip markers, the last price and the time axis.
 
-use super::overlays::{SessionTag, on_color};
+use super::overlays::SessionTag;
 use super::*;
 use crate::model::IndicatorConfig;
 use crate::model::VOLUME_FOLLOW_ALPHA;
@@ -342,6 +342,7 @@ impl ChartCard {
             };
             let x = x_for(index);
             let color = colors.side(bullish);
+            let ink = price_text::on_color(color);
             let galley = painter.layout_no_wrap(
                 if bullish {
                     tr!("Bullish")
@@ -350,7 +351,7 @@ impl ChartCard {
                 }
                 .to_owned(),
                 FontId::proportional(TREND_FLIP_LABEL_FONT_SIZE),
-                Color32::WHITE,
+                ink,
             );
             let label_size = galley.size() + TREND_FLIP_LABEL_PAD * 2.0;
             let group_height = TREND_FLIP_MARKER_SIZE + TREND_FLIP_LABEL_GAP + label_size.y;
@@ -387,7 +388,7 @@ impl ChartCard {
 
             let pill = Rect::from_center_size(Pos2::new(label_center_x, label_y), label_size);
             painter.rect_filled(pill, label_size.y / 2.0, color);
-            painter.galley(pill.min + TREND_FLIP_LABEL_PAD, galley, Color32::WHITE);
+            painter.galley(pill.min + TREND_FLIP_LABEL_PAD, galley, ink);
         }
     }
 
@@ -465,7 +466,7 @@ impl ChartCard {
         } else {
             (y - half - pitch, y + half)
         };
-        let ink = on_color(color);
+        let ink = price_text::on_color(color);
         let rows = [
             Some((scale.tag_label(self.price_format(), last.close), y)),
             countdown
@@ -513,7 +514,7 @@ impl ChartCard {
         style: &CanvasStyle,
     ) {
         let half = style.tag_half_height();
-        let ink = on_color(theme::ORANGE);
+        let ink = price_text::on_color(theme::ORANGE);
         let letter = painter.layout_no_wrap(
             crate::model::labels::delay_badge().to_owned(),
             style.price_font(),

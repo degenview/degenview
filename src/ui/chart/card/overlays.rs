@@ -181,18 +181,6 @@ fn color32(color: Rgba) -> Color32 {
     Color32::from_rgba_unmultiplied(color.r, color.g, color.b, color.a)
 }
 
-/// Black or white text, whichever reads on `fill`: dark on the greens and lighter colours white
-/// text washes out on, white on reds and darker fills.
-pub(super) fn on_color(fill: Color32) -> Color32 {
-    let luminance =
-        0.299 * f32::from(fill.r()) + 0.587 * f32::from(fill.g()) + 0.114 * f32::from(fill.b());
-    if luminance > 140.0 {
-        Color32::BLACK
-    } else {
-        Color32::WHITE
-    }
-}
-
 impl ChartCard {
     /// Whether `set_overlays` has something new: the hub changed, the overlays were edited, or the
     /// chart's own market changed (an overlay of that market can no longer be drawn).
@@ -511,7 +499,7 @@ impl ChartCard {
                 .as_ref()
                 .filter(|session| session.color == fill && session.price == text)
             {
-                let ink = on_color(fill);
+                let ink = price_text::on_color(fill);
                 let name =
                     axis_painter.layout_no_wrap(session.name.to_owned(), style.price_font(), ink);
                 let chip = Rect::from_min_max(
@@ -528,7 +516,7 @@ impl ChartCard {
                 Align2::CENTER_CENTER,
                 &text,
                 style.price_font(),
-                on_color(fill),
+                price_text::on_color(fill),
             );
         }
         // A late market's "D" stands inside the plot, where these tags are, and so does a last
@@ -537,7 +525,7 @@ impl ChartCard {
             delayed_tag.or_else(|| last_price_tag.filter(|tag| tag.left < plot.right()));
         for (y, fill, text) in spread(inside, half, plot, in_the_way) {
             let galley =
-                plot_painter.layout_no_wrap(text.clone(), style.price_font(), Color32::WHITE);
+                plot_painter.layout_no_wrap(text.clone(), style.price_font(), Color32::PLACEHOLDER);
             let width = galley.size().x + 10.0;
             let tag = Rect::from_min_max(
                 Pos2::new(plot.right() - 4.0 - width, y - half),
@@ -550,7 +538,7 @@ impl ChartCard {
                 Align2::CENTER_CENTER,
                 &text,
                 style.price_font(),
-                on_color(fill),
+                price_text::on_color(fill),
             );
         }
     }

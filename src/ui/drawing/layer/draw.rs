@@ -1349,14 +1349,15 @@ pub(super) fn paint_tag(
                 &[&label],
                 &style.price_font(),
             );
-            painter.rect_filled(area, 3.0, series::color(color).to_opaque());
+            let fill = series::color(color).to_opaque();
+            painter.rect_filled(area, 3.0, fill);
             price_text::paint(
                 painter,
                 area.center(),
                 Align2::CENTER_CENTER,
                 &label,
                 style.price_font(),
-                Color32::WHITE,
+                price_text::on_color(fill),
             );
         }
         Tag::Time { x, time_ms, color } => time_tag::paint(

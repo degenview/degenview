@@ -65,7 +65,7 @@ fn the_price_and_the_countdown_start_at_one_left_edge() {
 
 #[test]
 fn the_tag_text_is_dark_on_the_greens_and_white_on_the_reds() {
-    use super::overlays::on_color;
+    use crate::ui::chart::price_text::on_color;
     use eframe::egui::Color32;
     assert_eq!(on_color(Color32::from_rgb(48, 209, 88)), Color32::BLACK);
     assert_eq!(on_color(Color32::from_rgb(242, 54, 69)), Color32::WHITE);
