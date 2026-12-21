@@ -364,3 +364,80 @@ fn a_click_means_the_modifiers_it_was_made_with() {
     shift_click_letting_go_at_once(&mut rig, at);
     assert_eq!(rig.selected, vec![id]);
 }
+
+/// The point a click at `at` would take, as the crosshair previews it.
+fn previewed(rig: &mut Rig, at: Pos2) -> Anchor {
+    let frame = DrawingFrame::new(&rig.drawings, rig.tool, None, rig.next_id)
+        .with_selection(rig.selected.clone())
+        .with_behavior(rig.magnet, rig.keep_drawing)
+        .with_cursor(rig.cursor);
+    let proj = projection(&rig.data, &rig.scale);
+    let magnet = rig.layer.hover_magnet(&frame, at, rig.modifiers, &proj);
+    proj.bar_anchor(at, magnet).0
+}
+
+/// The first point of what a click has just started.
+fn started(rig: &Rig) -> Anchor {
+    match (&rig.layer.gesture, rig.layer.measure_drawing()) {
+        (Some(Gesture::Draft(draft)), _) => draft.placed[0],
+        (_, Some(Drawing::Ruler { a, .. })) => a,
+        _ => panic!("nothing was started"),
+    }
+}
+
+/// A point 8 px above a bar's high: inside the weak magnet's reach, and on no price of the bar, so
+/// a snapped point and a raw one differ there.
+fn above_a_high(rig: &Rig) -> Pos2 {
+    let time_ms = previewed_raw(rig, FROM).time_ms;
+    let bar = rig.data.iter().find(|bar| bar.open_time == time_ms);
+    let price = bar.expect("a bar under FROM").high;
+    let at = rig.px(Anchor { time_ms, price }) - vec2(0.0, 8.0);
+    let strong = rig.proj().bar_anchor(at, MagnetMode::Strong).0;
+    assert_ne!(strong, previewed_raw(rig, at));
+    at
+}
+
+#[test]
+fn the_crosshair_previews_where_the_click_lands() {
+    for tool in [Tool::Cursor, Tool::TrendLine, Tool::Ruler] {
+        for magnet in [MagnetMode::Off, MagnetMode::Strong] {
+            for modifiers in [
+                Modifiers::NONE,
+                Modifiers::COMMAND,
+                Modifiers::SHIFT,
+                Modifiers::SHIFT | Modifiers::COMMAND,
+            ] {
+                // A plain click of the cursor places nothing.
+                if tool == Tool::Cursor && !modifiers.shift {
+                    continue;
+                }
+                let mut rig = Rig::with_tool(tool);
+                rig.magnet = magnet;
+                rig.modifiers = modifiers;
+                let at = above_a_high(&rig);
+                rig.move_to(at);
+                let preview = previewed(&mut rig, at);
+                rig.click(at);
+                assert_eq!(preview, started(&rig), "{tool:?} {magnet:?} {modifiers:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_crosshair_previews_the_second_point_of_a_measurement() {
+    let mut rig = Rig::new();
+    rig.magnet = MagnetMode::Strong;
+    shift_click(&mut rig, FROM);
+    rig.move_to(TO);
+    let preview = previewed(&mut rig, TO);
+    let Some(Drawing::Ruler { b, .. }) = rig.layer.measure_drawing() else {
+        panic!("a measurement");
+    };
+    assert_eq!(preview, b);
+    assert_ne!(preview, previewed_raw(&rig, TO), "the magnet took it");
+}
+
+fn previewed_raw(rig: &Rig, at: Pos2) -> Anchor {
+    rig.proj().bar_anchor(at, MagnetMode::Off).0
+}
