@@ -870,9 +870,9 @@ impl ChartWorkspace {
         egui::Popup::is_any_open(ctx) || ui::kit::popover::is_open(ctx) || self.context_menu_open()
     }
 
-    /// Whether something lies over the charts that a press of Esc is for: any sheet or dialog,
-    /// menu or popover, a text field, or the drawing properties window.
-    fn covered_for_escape(&self, ctx: &egui::Context) -> bool {
+    /// Whether something lies over the charts that a plain key press is for, Esc or typing: any
+    /// sheet or dialog, menu or popover, a text field, or the drawing properties window.
+    pub(in crate::workspace) fn covered_for_keys(&self, ctx: &egui::Context) -> bool {
         self.menu_over_charts(ctx)
             || ctx.memory(|memory| memory.top_modal_layer().is_some())
             || self.tools.properties_open()
@@ -882,7 +882,7 @@ impl ChartWorkspace {
     /// Ends a frame: records what lies over the charts now that everything is drawn.
     pub(in crate::workspace) fn note_over_charts(&mut self, ctx: &egui::Context) {
         self.over_charts.menu = self.menu_over_charts(ctx);
-        self.over_charts.anything = self.covered_for_escape(ctx);
+        self.over_charts.anything = self.covered_for_keys(ctx);
     }
 
     /// Starts a frame: a press made while a menu was up is spent on shutting it.
@@ -917,7 +917,7 @@ impl ChartWorkspace {
             // A setup is given up for good, so an Esc meant for something on top of the chart
             // must not reach it.
             // egui shuts a menu as it draws it, so what was up a frame ago counts too.
-            let covered = self.over_charts.anything || self.covered_for_escape(ctx);
+            let covered = self.over_charts.anything || self.covered_for_keys(ctx);
             if (covered || !self.cancel_setup())
                 && (covered || self.selected_indicator.take().is_none())
             {

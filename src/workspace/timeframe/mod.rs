@@ -7,6 +7,7 @@
 use super::ChartWorkspace;
 use super::chart::Chart;
 use crate::model::ChartSyncSettings;
+use crate::store::timeframe_picker::TimeframeEdit;
 use crate::ui::workspace::interval_jump::{self, IntervalJump};
 use degenview_market_core::{InstrumentId, Listing, Timeframe};
 use eframe::egui;
@@ -74,9 +75,8 @@ impl ChartWorkspace {
             || self.indicator_picker.is_open()
             || self.market_charts() == 0
             || !self.can_pick_timeframe()
-            || egui::Popup::is_any_open(ui.ctx())
-            // The chart menu is no egui popup.
-            || self.context_menu_open()
+            // What a press of Esc would be for keeps what is typed too.
+            || self.covered_for_keys(ui.ctx())
             || !crate::ui::kit::focus::keys_reach(ui)
             // A selected table cell starts editing with what is typed.
             || crate::ui::table_cell_selected(ui.ctx())
@@ -100,7 +100,6 @@ impl ChartWorkspace {
 
     /// Draws the interval box while it is open and applies what it asks for.
     pub(super) fn show_interval_jump(&mut self, ctx: &egui::Context) {
-        let current = self.timeframe();
         let sources: Vec<Listing> = self
             .charts_a_pick_reaches()
             .map(|chart| InstrumentId::new(chart.source, chart.symbol.as_str()).listing())
@@ -108,13 +107,17 @@ impl ChartWorkspace {
         let Some(jump) = self.interval_jump.as_mut() else {
             return;
         };
-        match jump.show(ctx, current, &sources) {
-            Some(interval_jump::Outcome::Chart(timeframe)) => {
-                self.interval_jump = None;
+        let Some(outcome) = jump.show(ctx, &sources) else {
+            return;
+        };
+        self.interval_jump = None;
+        match outcome {
+            interval_jump::Outcome::Chart(timeframe) => self.pick_timeframe(timeframe, ctx),
+            interval_jump::Outcome::ChartAndKeep(timeframe) => {
+                self.edit_timeframes(TimeframeEdit::Keep(timeframe));
                 self.pick_timeframe(timeframe, ctx);
             }
-            Some(interval_jump::Outcome::Close) => self.interval_jump = None,
-            None => {}
+            interval_jump::Outcome::Close => {}
         }
     }
 
