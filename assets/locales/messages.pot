@@ -241,6 +241,10 @@ msgstr ""
 msgid "20,000 bars"
 msgstr ""
 
+#: src/ui/workspace/interval_jump.rs
+msgid "22m, 3h, 2D"
+msgstr ""
+
 #: src/model/chart/time_format.rs
 msgid "24-hour"
 msgstr ""
@@ -733,6 +737,10 @@ msgstr ""
 
 #: src/model/editor_theme/theme/mod.rs
 msgid "A theme with that name already exists."
+msgstr ""
+
+#: src/model/labels.rs
+msgid "A timeframe can't be zero"
 msgstr ""
 
 #: src/ui/settings/mcp/credentials.rs
@@ -3758,6 +3766,10 @@ msgstr ""
 msgid "Change in ticks"
 msgstr ""
 
+#: src/ui/workspace/interval_jump.rs
+msgid "Change interval"
+msgstr ""
+
 #: src/pine_studio/drawer/intro.rs
 msgid "Change it and the preview chart updates."
 msgstr ""
@@ -6401,6 +6413,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Days counted"
+msgstr ""
+
+#: src/model/labels.rs
+msgid "Days go from 1 to {max}"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -9979,6 +9995,10 @@ msgstr ""
 msgid "Hours from 1 to 12, with AM or PM."
 msgstr ""
 
+#: src/model/labels.rs
+msgid "Hours go from 1 to {max}"
+msgstr ""
+
 #: src/ui/settings/data_sources/dxfeed.rs
 msgid "Hours of the market"
 msgstr ""
@@ -12357,6 +12377,10 @@ msgstr ""
 msgid "Minutes"
 msgstr ""
 
+#: src/model/labels.rs
+msgid "Minutes go from 1 to {max}"
+msgstr ""
+
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Mirrored"
@@ -12419,6 +12443,10 @@ msgstr ""
 
 #: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Months"
+msgstr ""
+
+#: src/model/labels.rs
+msgid "Months go from 1 to {max}"
 msgstr ""
 
 #: src/ui/chart/legend/mod.rs
@@ -14270,6 +14298,10 @@ msgstr ""
 
 #: src/model/labels.rs
 msgid "One-second candles"
+msgstr ""
+
+#: src/model/labels.rs
+msgid "Only 1Y is a year; use up to 12M for anything shorter"
 msgstr ""
 
 #: src/service/annotation/ingest.rs
@@ -18283,6 +18315,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Seconds between those messages"
+msgstr ""
+
+#: src/model/labels.rs
+msgid "Seconds go from 1 to {max}"
 msgstr ""
 
 #: src/ui/webhook/editor.rs
@@ -23135,6 +23171,10 @@ msgstr ""
 msgid "Type a message; until then the breakpoint stops as usual."
 msgstr ""
 
+#: src/model/labels.rs
+msgid "Type a number and a unit: 30s, 22m, 3h, 2D, 1W, 3M"
+msgstr ""
+
 #: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Type a number, then choose a unit"
 msgstr ""
@@ -24274,6 +24314,10 @@ msgstr ""
 
 #: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Weeks"
+msgstr ""
+
+#: src/model/labels.rs
+msgid "Weeks go from 1 to {max}"
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -25810,6 +25854,7 @@ msgid_plural "{count} could not be read"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/model/labels.rs
 #: src/pine_studio/inputs.rs
 msgid "{count} day"
 msgid_plural "{count} days"
@@ -25975,6 +26020,7 @@ msgid_plural "{count} historical"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/model/labels.rs
 #: src/pine_studio/inputs.rs
 msgid "{count} hour"
 msgid_plural "{count} hours"
@@ -26116,6 +26162,7 @@ msgid_plural "{count} min. ago"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/model/labels.rs
 #: src/pine_studio/inputs.rs
 msgid "{count} minute"
 msgid_plural "{count} minutes"
@@ -26134,6 +26181,7 @@ msgid_plural "{count} models available."
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/model/labels.rs
 #: src/pine_studio/inputs.rs
 msgid "{count} month"
 msgid_plural "{count} months"
@@ -26343,6 +26391,12 @@ msgid_plural "{count} sec. ago"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/model/labels.rs
+msgid "{count} second"
+msgid_plural "{count} seconds"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/model/watchlist/text.rs
 msgid "{count} section"
 msgid_plural "{count} sections"
@@ -26495,6 +26549,7 @@ msgid_plural "{count} watchlists"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/model/labels.rs
 #: src/pine_studio/inputs.rs
 msgid "{count} week"
 msgid_plural "{count} weeks"
