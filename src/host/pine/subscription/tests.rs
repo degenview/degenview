@@ -214,6 +214,25 @@ fn expiration_stops_dispatch_and_owner_handoff_warms_up_again() {
     assert_eq!(update(&mut host, &data, NOW + 3).len(), 1);
 }
 
+/// The alert worker holds a system activity for as long as `running_scripts` says a script runs,
+/// and syncs it after every pass: a pass that panicked suspends the runner, which must end the
+/// hold too, or a process with no script left stays out of the system's reach for good.
+#[test]
+fn the_activity_follows_the_running_scripts_through_a_suspend() {
+    use crate::host::alert::activity::AlertActivity;
+    let (_, mut host) = setup(&[row(1, CALL)]);
+    let data = market();
+    let mut activity = AlertActivity::default();
+    activity.sync(host.running_scripts());
+    assert!(!activity.is_held());
+    update(&mut host, &data, NOW);
+    activity.sync(host.running_scripts());
+    assert!(activity.is_held());
+    host.suspend();
+    activity.sync(host.running_scripts());
+    assert!(!activity.is_held());
+}
+
 #[test]
 fn restatement_rebuilds_silently_and_a_broken_stream_waits_for_its_repair() {
     let (_, mut host) = setup(&[row(1, CALL)]);

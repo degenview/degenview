@@ -81,9 +81,7 @@ impl PineWorker {
                             notifier.as_ref(),
                         )
                     }));
-                    if pass.is_ok() {
-                        activity.sync(runner.running_scripts());
-                    } else {
+                    if pass.is_err() {
                         eprintln!("Pine alerts: evaluation stopped unexpectedly; restarting");
                         runner.suspend();
                         seen = None;
@@ -93,6 +91,9 @@ impl PineWorker {
                             delivery.recover_interrupted(&store, notifier.as_ref(), now_ms());
                         }));
                     }
+                    // Whatever the pass did, the hold follows what the runner still runs: a pass
+                    // that panicked suspended it, so nothing is run and nothing is held.
+                    activity.sync(runner.running_scripts());
                 }
                 runner.suspend();
                 drop(lease);
