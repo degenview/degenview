@@ -2964,7 +2964,7 @@ fn applying_a_template_restyles_the_chart_and_keeps_everything_else() {
     harness.card.set_title(Some("Title".into()));
     harness.card.appearance_mut().axis_decimals = Some(3);
     let mut template = ChartAppearance::default();
-    template.bullish = [1, 2, 3];
+    template.bullish = Some([1, 2, 3]);
     template.canvas.margins.right = 33;
     template.canvas.background.mode = BackgroundMode::Gradient;
     template.style.chart_type = ChartType::Renko;
@@ -2975,7 +2975,7 @@ fn applying_a_template_restyles_the_chart_and_keeps_everything_else() {
         crate::model::chart::template::ApplyScope::AppearanceAndCanvas,
     );
     let after = harness.card.appearance();
-    assert_eq!(after.bullish, [1, 2, 3]);
+    assert_eq!(after.bullish, Some([1, 2, 3]));
     assert_eq!(after.canvas, template.canvas);
     assert_eq!(after.style.chart_type, ChartType::Renko);
     assert_eq!(after.axis_decimals, Some(3), "the market's precision stays");

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "New charts follow the app's light or dark theme, and charts without colors of their own have the darker background.",
+      "de": "Neue Charts folgen dem hellen oder dunklen Design der App, und Charts ohne eigene Farben haben den dunkleren Hintergrund.",
+      "es": "Los gráficos nuevos siguen el tema claro u oscuro de la aplicación, y los gráficos sin colores propios tienen el fondo más oscuro.",
+      "hi": "नए चार्ट ऐप की लाइट या डार्क थीम के अनुसार बनते हैं, और जिन चार्ट के अपने रंग नहीं हैं उनका बैकग्राउंड अब ज़्यादा गहरा है।",
+      "pl": "Nowe wykresy dopasowują się do jasnego lub ciemnego motywu aplikacji, a wykresy bez własnych kolorów mają ciemniejsze tło.",
+      "ru": "Новые графики следуют светлой или тёмной теме приложения, а у графиков без собственных цветов фон стал темнее.",
+      "zh": "新图表会跟随应用的浅色或深色主题，没有自定义颜色的图表使用更深的背景。",
+      "zh-Hant": "新圖表會跟隨應用程式的淺色或深色主題，沒有自訂顏色的圖表使用更深的背景。"
+    }
+  }
+]

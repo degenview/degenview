@@ -577,9 +577,12 @@ fn the_preview_chart_follows_the_look_new_charts_get() {
     let mut preview = PreviewState::load(&shared);
     let canvas = |preview: &PreviewState| preview.card.appearance().canvas;
 
-    // Default Dark until another look is chosen.
+    // The app's look until a template is chosen.
     preview.follow_default_look();
-    assert_eq!(canvas(&preview), BUILT_INS[0].appearance().canvas);
+    assert_eq!(
+        canvas(&preview),
+        crate::model::ChartAppearance::default().canvas
+    );
     let own_type = preview.card.appearance().style.chart_type;
 
     // A change of the choice restyles it, and keeps the preview's own chart type.
@@ -592,7 +595,7 @@ fn the_preview_chart_follows_the_look_new_charts_get() {
     assert_eq!(canvas(&preview), BUILT_INS[3].appearance().canvas);
     assert_eq!(preview.card.appearance().style.chart_type, own_type);
 
-    // The app's own look is a choice too.
+    // And back to it when the choice is taken away.
     shared
         .lock()
         .unwrap()
