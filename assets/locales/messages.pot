@@ -23836,6 +23836,10 @@ msgid "Use the editor's own size"
 msgstr ""
 
 #: src/ui/settings/data_sources/metatrader.rs
+msgid "Choose another terminal"
+msgstr ""
+
+#: src/ui/settings/data_sources/metatrader.rs
 msgid "Use traded volume where there is any"
 msgstr ""
 

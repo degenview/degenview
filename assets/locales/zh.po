@@ -26808,6 +26808,10 @@ msgid "One-minute bars for each symbol. Empty takes all MetaTrader 5 has; for mo
 msgstr "每个品种的 1 分钟 K 线。留空则读取 MetaTrader 5 的全部数据；如需更多，请在其中调高“Max bars in chart”。"
 
 #: src/ui/settings/data_sources/metatrader.rs
+msgid "Choose another terminal"
+msgstr "选择其他终端"
+
+#: src/ui/settings/data_sources/metatrader.rs
 msgid "Use traded volume where there is any"
 msgstr "有成交量时使用成交量"
 

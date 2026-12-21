@@ -192,10 +192,26 @@ fn body(ui: &mut egui::Ui, open: &mut MetaTraderSheet, actions: &mut Vec<Action>
                     chosen = Some(terminal.clone());
                 }
             }
-            let again = terminals.is_empty()
-                && kit::push_button(ui, None, tr!("Try again"), true).clicked();
+            let mut again = false;
+            let mut other = false;
+            if terminals.is_empty() {
+                // The one named, which did not answer: without a way off it, a source whose
+                // terminal is gone could never be given another.
+                if !form.terminal.is_empty() {
+                    note(ui, &form.terminal);
+                }
+                ui.horizontal(|ui| {
+                    again = kit::push_button(ui, None, tr!("Try again"), true).clicked();
+                    other = !form.terminal.is_empty()
+                        && kit::push_button(ui, None, tr!("Choose another terminal"), true)
+                            .clicked();
+                });
+            }
             if let Some(terminal) = chosen {
                 form.terminal = terminal;
+                actions.push(Action::AskTerminal);
+            } else if other {
+                form.terminal.clear();
                 actions.push(Action::AskTerminal);
             } else if again {
                 actions.push(Action::AskTerminal);

@@ -636,6 +636,33 @@ fn typing_a_symbol_and_pressing_add_asks_for_that_dxfeed_source() {
 }
 
 #[test]
+fn a_terminal_that_does_not_answer_can_be_left_for_another() {
+    use crate::ui::render_tests::Clicker;
+    let mut sheet = MetaTraderSheet {
+        answer: Answer::Failed {
+            problem: "MetaTrader 5 is not running.".to_owned(),
+            terminals: Vec::new(),
+        },
+        ..MetaTraderSheet::default()
+    };
+    sheet.form.terminal = "C:\\Gone\\terminal64.exe".to_owned();
+    let mut state = State {
+        metatrader: Some(sheet),
+        ..State::default()
+    };
+    let input = Input::default();
+    let mut actions = Vec::new();
+    let mut clicker = Clicker::new(egui::vec2(616.0, 900.0));
+    let mut body = |ui: &mut egui::Ui| body(ui, &mut state, &input, &mut actions);
+    clicker.frame(Vec::new(), &mut body);
+    clicker.frame(Vec::new(), &mut body);
+    clicker.click("Choose another terminal", &mut body);
+    drop(body);
+    assert_eq!(actions, [Action::AskTerminal]);
+    assert_eq!(state.metatrader.expect("still open").form.terminal, "");
+}
+
+#[test]
 fn the_empty_page_offers_every_kind_of_source_at_once() {
     let (_, mut state, input) = views()
         .into_iter()

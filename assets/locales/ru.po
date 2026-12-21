@@ -28744,6 +28744,10 @@ msgid "One-minute bars for each symbol. Empty takes all MetaTrader 5 has; for mo
 msgstr "Минутные бары по каждому инструменту. Пустое поле берёт всё, что есть в MetaTrader 5; чтобы получить больше, увеличьте там «Max bars in chart»."
 
 #: src/ui/settings/data_sources/metatrader.rs
+msgid "Choose another terminal"
+msgstr "Выбрать другой терминал"
+
+#: src/ui/settings/data_sources/metatrader.rs
 msgid "Use traded volume where there is any"
 msgstr "Использовать торговый объём, где он есть"
 
