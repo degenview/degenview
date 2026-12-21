@@ -301,7 +301,10 @@ only; nothing is installed in MetaTrader and no other program runs.
   keeps a clock rule. It is told once, from a live price, or chosen; changing it reads everything
   again.
 - The terminal keeps at most "Max bars in chart" bars of a chart. The card says so where that is less
-  than the source asks for.
+  than the source asks for. A bar takes about 110 bytes, so a raised limit can mean gigabytes over
+  many symbols.
+- Volume is the tick volume. With "traded volume" on, a symbol that has traded any (looked for in
+  its newest bars) takes that instead; one that has none, as in forex, keeps the tick volume.
 - A push source holding a picked series (the bridge's) is replaced, after asking: it is removed with
   its history, which is read again from the terminal.
 - The pipe protocol is not documented by MetaQuotes: a terminal update can break it. The Expert
