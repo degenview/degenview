@@ -12,6 +12,7 @@
 pub mod alert;
 pub mod audit;
 pub mod bridge;
+pub mod calendar;
 pub mod chart;
 pub mod confirm;
 pub mod data;

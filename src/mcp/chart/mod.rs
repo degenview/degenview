@@ -8,7 +8,7 @@ pub mod drawings;
 pub mod tools;
 
 use crate::i18n::tr_n;
-use crate::mcp::chart::control::{REMOVE_CHART, SET_CHART_TYPE, SET_TIMEFRAME};
+use crate::mcp::chart::control::{REMOVE_CHART, SET_CHART_TYPE, SET_SYMBOL, SET_TIMEFRAME};
 use crate::mcp::chart::drawings::{DrawingEdit, NewDrawing};
 use crate::mcp::confirm::{Confirm, Gate, Operation};
 use crate::mcp::indicator::ReadingRequest;
@@ -18,6 +18,7 @@ use crate::mcp::tools::{
     ADD_CHART, ADD_DRAWINGS, ADD_INDICATOR, DELETE_DRAWINGS, McpIndicator, UPDATE_DRAWING,
 };
 use crate::model::ChartType;
+use crate::model::watchlist::WatchlistInstrument;
 use degenview_market_core::{InstrumentId, Timeframe};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -85,6 +86,13 @@ pub enum ChartCommand {
         workspace_id: u64,
         timeframe: Timeframe,
     },
+    /// Puts another market on a chart. No workspace means the one in front, no chart the focused
+    /// one; a chart is only named together with its workspace.
+    SetSymbol {
+        workspace_id: Option<u64>,
+        chart_id: Option<u64>,
+        item: Box<WatchlistInstrument>,
+    },
     SetChartType {
         workspace_id: u64,
         chart_id: u64,
@@ -140,6 +148,7 @@ impl ChartCommand {
             | Self::ApplyIndicator { .. }
             | Self::RemoveIndicator { .. }
             | Self::SetTimeframe { .. }
+            | Self::SetSymbol { .. }
             | Self::SetChartType { .. }
             | Self::RemoveChart { .. } => None,
         }
@@ -159,6 +168,7 @@ impl Confirm for ChartCommand {
             Self::AddDrawings { .. } => Gate::AskRemote(ADD_DRAWINGS),
             Self::EditDrawing { .. } => Gate::AskRemote(UPDATE_DRAWING),
             Self::SetTimeframe { .. } => Gate::AskRemote(SET_TIMEFRAME),
+            Self::SetSymbol { .. } => Gate::AskRemote(SET_SYMBOL),
             Self::SetChartType { .. } => Gate::AskRemote(SET_CHART_TYPE),
             // Reads.
             Self::ListWorkspaces
@@ -187,6 +197,7 @@ impl Confirm for ChartCommand {
             Self::SetTimeframe { timeframe, .. } => {
                 (Operation::ChangeTimeframe, timeframe.to_string())
             }
+            Self::SetSymbol { item, .. } => (Operation::ChangeSymbol, item.instrument.key()),
             Self::SetChartType { chart_type, .. } => {
                 (Operation::ChangeChartType, format!("{chart_type:?}"))
             }
