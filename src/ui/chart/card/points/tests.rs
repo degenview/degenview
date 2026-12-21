@@ -770,3 +770,35 @@ fn a_pane_stretched_by_its_markers_has_one_scale_for_everything() {
     };
     near(moved.price, expected, "dragged line");
 }
+
+#[test]
+fn the_crosshair_takes_the_magnet_with_a_dragged_price_point() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let level = harness.candles[harness.candles.len() - 20].close;
+    let source = format!(
+        "//@version=6\nindicator(\"M\", overlay = true)\n\
+         level = input.price({level}, \"Level\")\nplot(level)"
+    );
+    let id = harness.card.add_pine_instance(None, "M", &source);
+    harness.card.set_marked_script(Some(id));
+    harness.draw();
+    harness.magnet = crate::model::MagnetMode::Strong;
+    let view = harness.card.drawn.clone().expect("drawn view");
+    let slot = view.end - 10;
+    let from = Pos2::new(view.slots().centre(slot as f64), view.scale().y(level));
+    harness.pointer = Some(from);
+    harness.frame();
+    harness.frame();
+    harness.button = Some(true);
+    harness.frame();
+    harness.pointer = Some(from + Vec2::new(0.0, -40.0));
+    harness.frame();
+    let (_, dragging) = harness.frame();
+    harness.button = Some(false);
+    harness.frame();
+    let moves = harness.card.take_point_moves();
+    let [moved] = moves[..] else {
+        panic!("{moves:?}");
+    };
+    assert_eq!(dragging.hover_level, Some(HoverLevel::Price(moved.price)));
+}
