@@ -16,7 +16,12 @@ const UNLINKED: ChartSyncSettings = ChartSyncSettings {
 
 /// Two charts on the one-hour timeframe, the first focused.
 fn rig(ctx: &egui::Context) -> (ChartWorkspace, u64, u64) {
-    let mut workspace = empty_workspace(1);
+    rig_numbered(ctx, 1)
+}
+
+/// [`rig`] as the tab `tab`.
+fn rig_numbered(ctx: &egui::Context, tab: u64) -> (ChartWorkspace, u64, u64) {
+    let mut workspace = empty_workspace(tab);
     let mut add = |symbol: &str| {
         workspace
             .add_chart_for(&InstrumentId::new(DataSource::DexScreener, symbol), ctx)
@@ -693,6 +698,31 @@ fn the_caret_follows_the_typed_digit_whatever_the_box_last_held() {
         vec![vec![egui::Event::Text("5".into())], vec![enter]],
     );
     assert_eq!(charted(&workspace), "15m");
+}
+
+#[test]
+fn a_box_left_on_another_tab_does_not_come_back() {
+    let ctx = egui::Context::default();
+    let (mut left, ..) = rig(&ctx);
+    let (mut shown, ..) = rig_numbered(&ctx, 2);
+    let before = charted(&left);
+    use_interval_box(&mut left, &ctx, "5", vec![Vec::new()]);
+    // The other tab is drawn in its place, and opens a box of its own.
+    for _ in 0..2 {
+        let mut output = ctx.run_ui(Default::default(), |_| {});
+        output.textures_delta.clear();
+    }
+    use_interval_box(&mut shown, &ctx, "7", vec![Vec::new()]);
+    assert!(shown.interval_jump.is_some());
+    // Back on the first tab.
+    let input = egui::RawInput {
+        events: vec![key(egui::Key::Enter, egui::Modifiers::NONE)],
+        ..Default::default()
+    };
+    let mut output = ctx.run_ui(input, |_| left.show_interval_jump(&ctx));
+    output.textures_delta.clear();
+    assert!(left.interval_jump.is_none());
+    assert_eq!(charted(&left), before);
 }
 
 #[test]

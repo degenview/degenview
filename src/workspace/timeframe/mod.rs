@@ -87,7 +87,7 @@ impl ChartWorkspace {
             let modifiers = input.modifiers;
             IntervalJump::take_seed(&mut input.events, modifiers)
         });
-        self.interval_jump = seed.map(IntervalJump::new);
+        self.interval_jump = seed.map(|seed| IntervalJump::new(seed, self.id));
     }
 
     /// Closes the interval box on Esc, before the charts are drawn: they would take the same press

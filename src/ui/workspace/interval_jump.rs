@@ -37,8 +37,11 @@ const UNITS: [TimeUnit; 6] = [
 ];
 
 /// What the box holds while it is open.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct IntervalJump {
+    /// The field's id, the tab's own: a tab's box lives by its field having the keyboard, and
+    /// every tab of a window draws into the same context.
+    field: Id,
     query: String,
     /// The row Return charts.
     highlighted: usize,
@@ -113,9 +116,10 @@ impl Offers {
 }
 
 impl IntervalJump {
-    /// Opens with `seed` in the field.
-    pub fn new(seed: String) -> Self {
+    /// Opens on the tab `tab` with `seed` in the field.
+    pub fn new(seed: String, tab: impl std::hash::Hash + std::fmt::Debug) -> Self {
         Self {
+            field: Id::unique(("interval-jump-field", tab)),
             query: seed,
             highlighted: 0,
             focus: true,
@@ -164,7 +168,7 @@ impl IntervalJump {
     /// One frame of the box. `sources` are the markets a pick would reach, for the line that warns
     /// of one that cannot draw the highlighted timeframe.
     pub fn show(&mut self, ctx: &egui::Context, sources: &[Listing]) -> Option<Outcome> {
-        let field_id = Id::unique("interval-jump-field");
+        let field_id = self.field;
         if !self.focus && !ctx.memory(|memory| memory.has_focus(field_id)) {
             return Some(Outcome::Close);
         }
