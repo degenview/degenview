@@ -48,8 +48,25 @@ pub struct MetaTraderSheet {
 }
 
 impl MetaTraderSheet {
-    /// The terminal's answer, Market Watch first and then by name.
+    /// The terminal's answer, Market Watch first and then by name. A symbol of the source that
+    /// the terminal no longer lists is listed too, so that it can be unselected.
     pub fn read(&mut self, mut survey: Survey) {
+        let gone: Vec<TerminalSymbol> = self
+            .form
+            .picked
+            .iter()
+            .filter(|name| survey.symbols.iter().all(|symbol| symbol.name != **name))
+            .map(|name| TerminalSymbol {
+                name: name.clone(),
+                description: String::new(),
+                path: String::new(),
+                digits: 0,
+                tick_size: 0.0,
+                currency: String::new(),
+                in_market_watch: false,
+            })
+            .collect();
+        survey.symbols.extend(gone);
         survey
             .symbols
             .sort_by(|a, b| (!a.in_market_watch, &a.name).cmp(&(!b.in_market_watch, &b.name)));

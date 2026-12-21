@@ -341,6 +341,17 @@ fn reading_the_terminal_takes_over_what_the_bridge_sent() {
     // Changed: the source keeps its identity and its name.
     let id = sources[0].id.clone();
     let mut edit = metatrader::of(&store, &id).expect("its sheet");
+    // A symbol the terminal no longer lists can still be unselected.
+    metatrader::read(&store, &mut edit, terminal_survey(&[("OVER_EURUSD", true)]));
+    let Answer::Read(listed) = &edit.answer else {
+        panic!("{:?}", edit.answer);
+    };
+    assert!(
+        listed
+            .symbols
+            .iter()
+            .any(|symbol| symbol.name == "OVER_US30")
+    );
     edit.form.picked.remove("OVER_US30");
     metatrader::save(&store, &edit, &survey).unwrap();
     assert_eq!(store.data_sources()[0].id, id);
