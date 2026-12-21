@@ -133,7 +133,7 @@ pub fn show(
             let frame = kit::menu_frame()
                 .inner_margin(egui::Margin::ZERO)
                 .corner_radius(RADIUS)
-                .fill(theme::background())
+                .fill(theme::floating())
                 .stroke(Stroke::new(1.0, theme::border()));
             let outer = frame
                 .show(ui, |ui| {

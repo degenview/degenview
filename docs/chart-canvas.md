@@ -468,15 +468,21 @@ market, not the look.
 - **Manage**: apply, duplicate (`<name> copy`, numbered), rename (with description), update from
   this chart (asks first, never silent), delete (asks first), created/updated time.
 - **New charts** start from one template, chosen with the star on its row in Manage (a preset
-  can be chosen; the star again goes back to the app's own look). The choice is the setting
+  can be chosen). Until a choice is made it is the Default Dark preset (`DEFAULT_PRESET`), so a
+  new chart's background, grid and scales are Default Dark's; the star on that row again goes
+  back to the app's own look, which is then remembered as the choice (the setting holds `0`; no
+  setting is the factory Default Dark). The choice is the setting
   `chart.defaultTemplate`, an id, so updating or renaming the template changes what new charts get,
-  and deleting it clears the choice. It applies where a chart is added (Add Chart, ⌘K, a
+  and deleting it puts the factory choice back. It applies where a chart is added (Add Chart, ⌘K, a
   watchlist row, MCP `add_chart`, a new tab), through `ChartWorkspace::new_chart`, with the same
   rule as Apply to all: a market that cannot draw the template's chart type, or is drawn as a
   line, takes its colors and canvas only (`scope_for_new_chart`). Charts that already exist, saved
   layouts and duplicated charts keep their own look, and *Reset chart appearance* still returns to
   the app's own defaults. A Mac that has the choice but not yet the template (iCloud) starts
-  charts from the app's look until it arrives.
+  charts from the app's look until it arrives. Default Dark keeps its colours in a light app, so
+  new charts there are dark until the user stars another look.
+  The Pine Studio preview chart follows the same choice (`PreviewState::follow_default_look`, colours
+  and canvas only: it keeps its own chart type) and restyles when the choice or the template changes.
 - **Names** are trimmed, 1–48 characters, no control characters, unique ignoring case (presets
   included); descriptions are up to 200 characters.
 - **Storage**: the `chart_template` document table (`id/position/payload`). The sheet reads it
