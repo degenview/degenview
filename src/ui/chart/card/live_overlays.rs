@@ -289,6 +289,7 @@ impl Overlays for LiveOverlays<'_> {
         );
         self.overlay_action = card.action;
         self.on_overlay_card = card.on_card;
+        self.card.readouts_bottom.set(written.readouts_bottom);
         // Under the status line, the legend and the compared markets, which share its corner.
         if let Some(tag) = self.pick_tag.take() {
             let readouts = written.readouts_bottom;

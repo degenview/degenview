@@ -351,6 +351,8 @@ pub struct ChartCard {
     /// Pine Studio's preview: its header has nothing that acts on a workspace (no drag handle, no
     /// watchlist star), and its market title opens the market picker.
     preview: bool,
+    /// How far down the last frame's status line and legend reached.
+    readouts_bottom: std::cell::Cell<f32>,
     /// Whether the header last drawn needed a second row.
     header_wraps: std::cell::Cell<bool>,
     /// A human-readable title shown instead of an opaque provider id.
@@ -581,6 +583,7 @@ impl Default for ChartCard {
             top_inset: 0.0,
             closable: false,
             preview: false,
+            readouts_bottom: Default::default(),
             header_wraps: Default::default(),
             title: None,
             series: Vec::new(),

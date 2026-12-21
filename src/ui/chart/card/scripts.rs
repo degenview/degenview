@@ -229,6 +229,12 @@ impl ChartCard {
         self.preview = true;
     }
 
+    /// Where the last frame's status line and legend ended: what is laid over the chart stands
+    /// under it.
+    pub fn readouts_bottom(&self) -> f32 {
+        self.readouts_bottom.get()
+    }
+
     /// Sets (or clears) the one script the preview chart runs.
     pub fn set_pine_source(&mut self, source: Option<String>) {
         match source {

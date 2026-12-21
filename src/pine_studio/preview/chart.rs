@@ -174,7 +174,8 @@ pub fn chart(
 
     // The stale banner, over the top of the chart.
     if preview.stale {
-        let rect = stale_banner(ui, area, header_rect.bottom());
+        let under = preview.card.readouts_bottom().max(header_rect.bottom());
+        let rect = stale_banner(ui, area, under);
         let response = ui.interact(rect, Id::unique("preview-stale"), Sense::click());
         if response.clicked() {
             cmds.borrow_mut().push(Cmd::SetDrawerTab(
