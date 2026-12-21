@@ -1,5 +1,13 @@
 # Pine and Pine Studio guidance
 
+## Pine Studio preview chart
+
+The preview is a `ChartCard` with `set_preview`: a workspace chart's header (no drag handle or
+watchlist star; the market's name opens the market picker) and indicator legend. The script's row
+cannot be removed and has no menu; it hides the script and opens `PineSettingsPopover` (not
+dockable), which edits the same inputs as the drawer's Inputs tab. Style choices last as long as the
+script stays open in the preview.
+
 ## Pine Studio preview history
 
 The preview runs the script over its history range (`pine_studio::preview::history`): 500 candles

@@ -195,8 +195,9 @@ pub struct ChartPointer {
     pub rect: Option<Rect>,
     /// What a control on the overlay card or the indicator legend asked for.
     pub overlay_action: Option<indicator_action::Action>,
-    /// The pointer is on the overlay card or the legend, which take it from the plot.
-    pub on_overlay_card: bool,
+    /// The pointer is on a control drawn over the plot (a header button, the legend, the overlay
+    /// card, the navigation or pane buttons), which takes it from the plot.
+    pub on_control: bool,
 }
 
 impl ChartPointer {
@@ -210,6 +211,22 @@ impl ChartPointer {
             time: self.hover_time,
             level: self.hover_level,
         })
+    }
+
+    /// The crosshair as it stays while the pointer is on a control over chart `chart_id`'s plot:
+    /// where it was, drawn as readouts only, so those do not jump to the last bar. Only the chart
+    /// that owned `previous` keeps it.
+    pub fn held_crosshair(
+        &self,
+        previous: Option<CrosshairInfo>,
+        chart_id: u64,
+    ) -> Option<CrosshairInfo> {
+        previous
+            .filter(|crosshair| self.on_control && crosshair.owner_id == chart_id)
+            .map(|crosshair| CrosshairInfo {
+                frozen: true,
+                ..crosshair
+            })
     }
 }
 
@@ -351,8 +368,17 @@ pub struct ChartCard {
     top_inset: f32,
     /// The header offers to remove the card: it is not the only one in its grid.
     closable: bool,
+    /// Pine Studio's preview: its header has nothing that acts on a workspace (no drag handle, no
+    /// watchlist star), and its market title opens the market picker.
+    preview: bool,
+    /// How far down the last frame's status line and legend reached.
+    readouts_bottom: std::cell::Cell<f32>,
     /// Whether the header last drawn needed a second row.
     header_wraps: std::cell::Cell<bool>,
+    /// Where the header's buttons stood when it was last drawn; it is drawn over the plot.
+    header_controls: std::cell::RefCell<Vec<Rect>>,
+    /// Where the navigation and pane buttons stand on the plot this frame.
+    plot_controls: Vec<Rect>,
     /// A human-readable title shown instead of an opaque provider id.
     title: Option<String>,
     /// The choices of a multi-choice prediction market; empty for every other chart.
@@ -580,7 +606,11 @@ impl Default for ChartCard {
             bar_change: Default::default(),
             top_inset: 0.0,
             closable: false,
+            preview: false,
+            readouts_bottom: Default::default(),
             header_wraps: Default::default(),
+            header_controls: Default::default(),
+            plot_controls: Vec::new(),
             title: None,
             series: Vec::new(),
             series_cutoff: None,
@@ -862,12 +892,8 @@ impl ChartCard {
         self.extended.filter(|_| self.series_cutoff.is_none())
     }
 
-    /// The change across the candles on screen, by the same window the plot draws.
-    pub fn visible_change(&self, candles: &[Kline]) -> Option<f64> {
-        self.visible_move(candles).map(|(_, percent)| percent)
-    }
-
-    /// The change across the candles on screen as (price, percent).
+    /// The change across the candles on screen as (price, percent), by the same window the plot
+    /// draws.
     pub fn visible_move(&self, candles: &[Kline]) -> Option<(f64, f64)> {
         visible_price_move(
             candles,

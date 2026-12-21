@@ -62,7 +62,6 @@ fn items(state: &BarState) -> (Vec<BarItem>, Vec<BarItem>) {
         .on_click(BarAction::Market);
     market.weight = BOLD;
     market.keep_label = true;
-    market.suffix = state.market.price.clone();
 
     let mut left = vec![Item::Button(market), Item::Separator];
     let timeframes = timeframe_picker::bar_buttons(
@@ -208,7 +207,6 @@ mod tests {
             chart_visible,
             market: preview::Summary {
                 title: "BTCUSDT".to_owned(),
-                price: Some("64,210.50  +1.20%".to_owned()),
                 timeframe: Timeframe::DAY_1,
                 listing: DataSource::Binance.into(),
                 range: BacktestRange::default(),
@@ -372,16 +370,6 @@ mod tests {
         assert_eq!(picked, Some(BacktestRange::Medium));
     }
 
-    #[test]
-    fn the_market_button_shows_the_price_after_its_name() {
-        let (left, _) = items(&state(true, true));
-        let market = buttons(&left)
-            .into_iter()
-            .find(|b| b.action == Some(BarAction::Market))
-            .expect("a market button");
-        assert_eq!(market.label.as_deref(), Some("BTCUSDT"));
-        assert_eq!(market.suffix.as_deref(), Some("64,210.50  +1.20%"));
-    }
     /// Pictures of the bar at two widths in both themes, to compare with the chart toolbar's.
     #[test]
     #[ignore = "writes images for a person to look at"]

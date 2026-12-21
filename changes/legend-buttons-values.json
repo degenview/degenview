@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 3,
+    "text": {
+      "en": "The chart's open, high, low and close no longer jump while the pointer is on a button over the chart, such as those of an indicator's legend row, the zoom arrows or the star.",
+      "de": "Eröffnung, Hoch, Tief und Schluss des Charts springen nicht mehr, während der Zeiger auf einer Schaltfläche über dem Chart steht, etwa in der Legendenzeile eines Indikators, auf den Zoom-Pfeilen oder dem Stern.",
+      "es": "La apertura, el máximo, el mínimo y el cierre del gráfico ya no saltan mientras el puntero está sobre un botón encima del gráfico, como los de la fila de un indicador en la leyenda, las flechas de zoom o la estrella.",
+      "hi": "चार्ट के ऊपर के किसी बटन पर पॉइंटर रहने पर अब चार्ट के ओपन, हाई, लो और क्लोज़ के मान नहीं उछलते, जैसे इंडिकेटर की लेजेंड पंक्ति के बटन, ज़ूम के तीर या तारा।",
+      "pl": "Otwarcie, maksimum, minimum i zamknięcie na wykresie nie przeskakują już, gdy wskaźnik myszy jest nad przyciskiem leżącym na wykresie, na przykład w wierszu wskaźnika w legendzie, na strzałkach powiększania czy gwiazdce.",
+      "ru": "Значения открытия, максимума, минимума и закрытия на графике больше не скачут, пока указатель находится на кнопке поверх графика, например в строке индикатора в легенде, на стрелках масштаба или на звёздочке.",
+      "zh": "指针停在图表上方的按钮上时（例如图例中指标行的按钮、缩放箭头或星标），图表的开盘价、最高价、最低价和收盘价不再跳动。",
+      "zh-Hant": "指標停在圖表上方的按鈕上時（例如圖例中指標列的按鈕、縮放箭頭或星號），圖表的開盤價、最高價、最低價和收盤價不再跳動。"
+    }
+  }
+]
