@@ -635,3 +635,33 @@ fn the_scripts_legend_row_hides_it_and_sets_its_inputs() {
     preview.script_changed("s2");
     assert!(preview.settings.is_none());
 }
+
+/// The values line and the legend name the bar the crosshair was on while the pointer is on the
+/// legend, as a workspace's chart does, instead of jumping to the last one.
+#[test]
+fn the_crosshair_is_held_while_the_pointer_is_on_the_legend() {
+    let mut preview = state();
+    let mut screen = Screen::new(egui::vec2(800.0, 600.0));
+    let script = input(
+        "//@version=6\nindicator(\"Avg\", overlay = true)\nplot(close)\n",
+        false,
+    );
+    preview.script_changed("s1");
+    preview.take_newest(days(10_000, 200));
+    let cmds = RefCell::new(Vec::new());
+    let mut to = |preview: &mut PreviewState, at| {
+        let mut events = vec![egui::Event::PointerMoved(at)];
+        for _ in 0..3 {
+            screen.run(std::mem::take(&mut events), |ui| {
+                chart::chart(ui, preview, &script, &cmds)
+            });
+        }
+        preview.crosshair
+    };
+    to(&mut preview, egui::pos2(300.0, 300.0));
+    let hovered = to(&mut preview, egui::pos2(300.0, 300.0)).expect("on the plot");
+    let row = preview.card.legend_rects()[0].center();
+    let held = to(&mut preview, row).expect("held on the legend");
+    assert!(held.frozen);
+    assert_eq!(held.x_fraction, hovered.x_fraction);
+}

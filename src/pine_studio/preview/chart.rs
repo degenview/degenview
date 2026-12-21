@@ -145,7 +145,9 @@ pub fn chart(
         &mut replay,
     );
     // The chart's own crosshair, as a chart workspace keeps one for each of its charts.
-    preview.crosshair = pointer.crosshair(CHART_ID);
+    preview.crosshair = pointer
+        .crosshair(CHART_ID)
+        .or_else(|| pointer.held_crosshair(crosshair, CHART_ID));
     preview.card.run_script_commands();
     preview.header(&mut chart_ui, header_rect, &candles);
     preview.candles = candles;

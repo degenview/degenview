@@ -211,6 +211,23 @@ impl ChartPointer {
             level: self.hover_level,
         })
     }
+
+    /// The crosshair as it stays while the pointer is on what lies over chart `chart_id`'s plot
+    /// (its legend, the overlay card), which takes the pointer from the plot: where it was, drawn
+    /// as readouts only, so those do not jump to the last bar. Only the chart that owned
+    /// `previous` keeps it.
+    pub fn held_crosshair(
+        &self,
+        previous: Option<CrosshairInfo>,
+        chart_id: u64,
+    ) -> Option<CrosshairInfo> {
+        previous
+            .filter(|crosshair| self.on_overlay_card && crosshair.owner_id == chart_id)
+            .map(|crosshair| CrosshairInfo {
+                frozen: true,
+                ..crosshair
+            })
+    }
 }
 
 /// `label` cut to `max` characters, with an ellipsis when it was longer.
