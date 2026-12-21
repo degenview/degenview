@@ -26,3 +26,9 @@ fn a_week_and_the_economies_are_answered() {
     let countries = fetch_countries().expect("economies");
     assert!(countries.iter().any(|country| country.code == "us"));
 }
+
+#[test]
+fn a_range_nobody_waits_for_asks_the_provider_for_nothing() {
+    let given_up = fetch_range(20_000, 20_060, true, &|| true);
+    assert!(matches!(given_up, Err(Error::Fetch(_))), "{given_up:?}");
+}
