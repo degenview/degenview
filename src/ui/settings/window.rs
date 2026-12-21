@@ -42,6 +42,7 @@ pub enum SettingsSection {
     Oanda,
     Tiingo,
     Bitpanda,
+    MetaTrader,
     Brokers,
     CoinMarketCap,
     SecEdgar,
@@ -58,7 +59,7 @@ pub enum SettingsSection {
 }
 
 impl SettingsSection {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::Appearance,
         Self::PineStudio,
         Self::Graphics,
@@ -66,6 +67,7 @@ impl SettingsSection {
         Self::Oanda,
         Self::Tiingo,
         Self::Bitpanda,
+        Self::MetaTrader,
         Self::Brokers,
         Self::CoinMarketCap,
         Self::SecEdgar,
@@ -81,11 +83,14 @@ impl SettingsSection {
         Self::About,
     ];
 
-    /// The sections this build shows. iCloud Sync only exists where it can work.
+    /// The sections this build shows. iCloud Sync and MetaTrader 5 only exist where they can
+    /// work.
     pub fn visible() -> impl Iterator<Item = Self> {
-        Self::ALL
-            .into_iter()
-            .filter(|section| *section != Self::Sync || crate::platform::has_icloud_sync())
+        Self::ALL.into_iter().filter(|section| match section {
+            Self::Sync => crate::platform::has_icloud_sync(),
+            Self::MetaTrader => crate::platform::reads_metatrader(),
+            _ => true,
+        })
     }
 
     pub fn title(self) -> &'static str {
@@ -97,6 +102,7 @@ impl SettingsSection {
             Self::Oanda => "Oanda",
             Self::Tiingo => "Tiingo",
             Self::Bitpanda => "Bitpanda",
+            Self::MetaTrader => "MetaTrader 5",
             Self::Brokers => tr!("Brokers"),
             Self::CoinMarketCap => "CoinMarketCap",
             Self::SecEdgar => "SEC EDGAR",
@@ -123,6 +129,7 @@ impl SettingsSection {
             Self::Oanda => Color32::from_rgb(0, 166, 81),
             Self::Tiingo => Color32::from_rgb(88, 86, 214),
             Self::Bitpanda => Color32::from_rgb(39, 174, 96),
+            Self::MetaTrader => Color32::from_rgb(212, 175, 55),
             Self::Brokers => Color32::from_rgb(255, 112, 67),
             Self::CoinMarketCap => Color32::from_rgb(10, 132, 255),
             Self::SecEdgar => Color32::from_rgb(125, 150, 185),
@@ -149,6 +156,7 @@ impl SettingsSection {
             Self::Oanda => "oanda",
             Self::Tiingo => "tiingo",
             Self::Bitpanda => "bitpanda",
+            Self::MetaTrader => "metatrader",
             Self::Brokers => "brokers",
             Self::CoinMarketCap => "coinmarketcap",
             Self::SecEdgar => "secedgar",
@@ -173,6 +181,8 @@ pub enum SettingsAction {
     Storage(StorageAction),
     /// A request from the Tiingo page about the history kept on this computer.
     Tiingo(TiingoAction),
+    /// The MetaTrader 5 page changed something.
+    MetaTrader(crate::ui::settings::metatrader::MetaTraderAction),
     /// The Data Sources page asked for something.
     DataSources(crate::ui::settings::data_sources::Action),
     /// A theme tile on the Appearance page was picked.
@@ -222,6 +232,7 @@ pub struct SettingsInput<'a> {
     pub doji: Option<crate::ui::settings::ai::DojiEngine>,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsInput<'a>,
     pub data_sources: &'a crate::ui::settings::data_sources::Input,
+    pub metatrader: crate::ui::settings::metatrader::MetaTraderInput,
     pub network: crate::ui::settings::network::NetworkInput<'a>,
     pub graphics: crate::ui::settings::graphics::GraphicsInput<'a>,
     pub updates: &'a crate::host::update::UpdateHost,
@@ -401,6 +412,7 @@ impl SettingsSection {
             Self::Oanda => Icon::OandaMark,
             Self::Tiingo => Icon::TiingoMark,
             Self::Bitpanda => Icon::BitpandaMark,
+            Self::MetaTrader => Icon::BarChart,
             Self::Brokers => Icon::ArrowLeftRight,
             Self::CoinMarketCap => Icon::CoinMarketCapMark,
             Self::SecEdgar => Icon::SecEdgarMark,
@@ -675,6 +687,26 @@ pub fn show(
                 },
             );
             actions.extend(data_actions.into_iter().map(SettingsAction::DataSources));
+        }
+        SettingsSection::MetaTrader => {
+            let mut metatrader_actions = Vec::new();
+            page_shell(
+                &mut page,
+                section,
+                tr!("Live prices and history from MetaTrader 5 on this computer."),
+                |ui| {
+                    crate::ui::settings::metatrader::body(
+                        ui,
+                        &input.metatrader,
+                        &mut metatrader_actions,
+                    )
+                },
+            );
+            actions.extend(
+                metatrader_actions
+                    .into_iter()
+                    .map(SettingsAction::MetaTrader),
+            );
         }
         SettingsSection::Network => {
             let mut network_actions = Vec::new();

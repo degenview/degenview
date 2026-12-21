@@ -545,6 +545,9 @@ impl DegenViewMcp {
         // Naming no source searches the user's own data too, if the client may read it.
         let asked = params.sources.unwrap_or_else(|| {
             let mut all = ALL_SOURCES.to_vec();
+            if crate::service::metatrader::bridge().settings().enabled {
+                all.push(McpSource::Metatrader);
+            }
             if self.shared.allows(&client.id, Permission::DataSourcesRead) {
                 all.push(McpSource::Custom);
             }

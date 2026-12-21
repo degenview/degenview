@@ -27095,3 +27095,139 @@ msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} सेकंड"
 msgstr[1] "{count} सेकंड"
+
+#: src/ui/settings/metatrader.rs
+msgid "Automatic: {clock}"
+msgstr "स्वचालित: {clock}"
+
+#: src/ui/settings/metatrader.rs
+msgid "Broker clock"
+msgstr "ब्रोकर की घड़ी"
+
+#: src/ui/setup/words.rs
+msgid "Candles load as you open and scroll a chart"
+msgstr "चार्ट खोलने और स्क्रॉल करने पर कैंडल लोड होती हैं"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Charts and prices of your broker's symbols, from the terminal running on this "
+"computer. DegenView only reads: it never signs in, starts the terminal or "
+"places orders."
+msgstr "इस कंप्यूटर पर चल रहे टर्मिनल से आपके ब्रोकर के सिंबल के चार्ट और भाव। DegenView केवल पढ़ता है: यह कभी साइन इन नहीं करता, टर्मिनल शुरू नहीं करता और ऑर्डर नहीं देता।"
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected, but the terminal is not signed in to its broker"
+msgstr "कनेक्ट है, लेकिन टर्मिनल अपने ब्रोकर में साइन इन नहीं है"
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected: {count} symbol"
+msgid_plural "Connected: {count} symbols"
+msgstr[0] "कनेक्ट है: {count} सिंबल"
+msgstr[1] "कनेक्ट है: {count} सिंबल"
+
+#: src/ui/settings/metatrader.rs
+msgid "Data"
+msgstr "डेटा"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2, GMT+3 in European summer"
+msgstr "GMT+2, यूरोपीय गर्मियों में GMT+3"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2, GMT+3 in US summer"
+msgstr "GMT+2, अमेरिकी गर्मियों में GMT+3"
+
+#: src/ui/settings/window.rs
+msgid "Live prices and history from MetaTrader 5 on this computer."
+msgstr "इस कंप्यूटर पर MetaTrader 5 से लाइव भाव और इतिहास।"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 did not answer: {error}"
+msgstr "MetaTrader 5 ने जवाब नहीं दिया: {error}"
+
+#: src/service/provider_message.rs
+msgid "MetaTrader 5 is downloading this history. It shows in a moment"
+msgstr "MetaTrader 5 यह इतिहास डाउनलोड कर रहा है। यह थोड़ी देर में दिखेगा"
+
+#: src/ui/setup/words.rs
+msgid ""
+"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
+"symbols from it. It only reads: it never signs in or places orders."
+msgstr "इस कंप्यूटर पर MetaTrader 5 चल रहा है। DegenView उससे आपके ब्रोकर के सिंबल के चार्ट दिखा सकता है। यह केवल पढ़ता है: कभी साइन इन नहीं करता और ऑर्डर नहीं देता।"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is still starting"
+msgstr "MetaTrader 5 अभी शुरू हो रहा है"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 runs on Windows only"
+msgstr "MetaTrader 5 केवल Windows पर चलता है"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"MetaTrader stamps its bars with the broker's own time. Change it only if "
+"candles show at the wrong hour."
+msgstr "MetaTrader अपनी कैंडल पर ब्रोकर का समय लगाता है। इसे तभी बदलें जब कैंडल गलत घंटे पर दिखें।"
+
+#: src/model/watchlist/text.rs
+msgid "Not a MetaTrader 5 symbol like EURUSD"
+msgstr "यह EURUSD जैसा MetaTrader 5 सिंबल नहीं है"
+
+#: src/service/provider_message.rs
+#: src/ui/settings/metatrader.rs
+msgid "Open MetaTrader 5 and sign in to see its prices"
+msgstr "भाव देखने के लिए MetaTrader 5 खोलें और साइन इन करें"
+
+#: src/ui/settings/metatrader.rs
+msgid "Read MetaTrader 5"
+msgstr "MetaTrader 5 पढ़ें"
+
+#: src/ui/settings/metatrader.rs
+msgid "Several terminals are running: choose one"
+msgstr "कई टर्मिनल चल रहे हैं: एक चुनें"
+
+#: src/ui/settings/metatrader.rs
+msgid "Terminal"
+msgstr "टर्मिनल"
+
+#: src/ui/settings/metatrader.rs
+msgid "The broker's clock could not be found yet, so candle times may be off"
+msgstr "ब्रोकर की घड़ी अभी पता नहीं चल सकी, इसलिए कैंडल का समय गलत हो सकता है"
+
+#: src/ui/settings/metatrader.rs
+msgid "The one running"
+msgstr "जो चल रहा है"
+
+#: src/ui/settings/metatrader.rs
+msgid "Traded volume"
+msgstr "ट्रेड किया गया वॉल्यूम"
+
+#: src/service/provider_message.rs
+msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
+msgstr "इसके सिंबल के चार्ट देखने के लिए सेटिंग में MetaTrader 5 चालू करें"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Where the broker reports it. Otherwise, and for currencies, volume is the "
+"number of price changes."
+msgstr "जहाँ ब्रोकर यह बताता है। वरना, और मुद्राओं के लिए, वॉल्यूम भाव में बदलावों की संख्या होता है।"
+
+#: src/ui/settings/metatrader.rs
+msgid "Which terminal"
+msgstr "कौन-सा टर्मिनल"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's markets"
+msgstr "आपके ब्रोकर के बाज़ार"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's prices and history, under its own symbol names"
+msgstr "आपके ब्रोकर के भाव और इतिहास, उसके अपने सिंबल नामों से"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Broker"
+msgstr "ब्रोकर"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "CFD"
+msgstr "CFD"

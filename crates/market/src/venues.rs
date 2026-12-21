@@ -21,6 +21,7 @@ use super::hyperliquid::Hyperliquid;
 use super::kalshi::Kalshi;
 use super::kraken::Kraken;
 use super::kucoin::KuCoin;
+use super::metatrader::MetaTrader;
 use super::mexc::Mexc;
 use super::moex::Moex;
 use super::oanda::Oanda;
@@ -60,6 +61,7 @@ pub struct Venues {
     pub kraken: Kraken,
     pub kucoin: KuCoin,
     pub mexc: Mexc,
+    pub metatrader: MetaTrader,
     pub moex: Moex,
     pub oanda: Oanda,
     pub tiingo: Tiingo,
@@ -97,6 +99,7 @@ impl Venues {
             kraken: Kraken::new(context),
             kucoin: KuCoin::new(context),
             mexc: Mexc::new(context),
+            metatrader: MetaTrader::new(context),
             moex: Moex::new(context),
             oanda: Oanda::new(context),
             tiingo: Tiingo::new(context),
@@ -127,6 +130,7 @@ impl Venues {
             DataSource::Alpaca => &self.alpaca,
             DataSource::Binance => &self.binance,
             DataSource::Biquote => &self.biquote,
+            DataSource::MetaTrader => &self.metatrader,
             DataSource::Bitget => &self.bitget,
             DataSource::Bitstamp => &self.bitstamp,
             DataSource::Bitpanda => &self.bitpanda,

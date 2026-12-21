@@ -27,6 +27,7 @@ use crate::store::frame_cache::ChangeCached;
 use crate::ui::settings::card::StatusMessage;
 use crate::ui::settings::forms::{FormInputs, KeyForms};
 use crate::ui::settings::graphics::GraphicsAction;
+use crate::ui::settings::metatrader::{MetaTraderAction, MetaTraderInput};
 use crate::ui::settings::network::NetworkAction;
 use crate::ui::settings::snapshots::SnapshotsAction;
 use crate::ui::settings::storage::StorageAction;
@@ -120,6 +121,8 @@ pub struct SettingsHost {
     storage_events: StorageEvents,
     tiingo_deletion: TiingoDeletion,
     data_sources: crate::host::custom::DataSourcesHost,
+    /// When the terminal was last asked how it is, while its page is open.
+    metatrader_checked: Option<std::time::Instant>,
     /// Shared with the jobs that run Test, so a slow endpoint never blocks the UI.
     secrets: Arc<KeychainWebhookSecretStore>,
     transport: Arc<UreqTransport>,
@@ -282,6 +285,7 @@ impl SettingsHost {
         let graphics_prefs = *self
             .graphics_prefs
             .get(store.change_stamp(), || graphics::load(store));
+        let metatrader = self.metatrader_input(ctx);
         let proxy_status = crate::service::net::proxy_status();
         self.collect_network();
         // Reading what the sources hold is work only their page needs.
@@ -315,6 +319,7 @@ impl SettingsHost {
                 status: &proxy_status,
                 dns_check: dns_check.as_ref(),
             },
+            metatrader,
             graphics: crate::ui::settings::graphics::GraphicsInput {
                 prefs: graphics_prefs,
                 adapter: &self.graphics_adapter,
@@ -341,6 +346,12 @@ impl SettingsHost {
                 }
                 SettingsAction::Storage(action) => self.apply_storage(action, ctx),
                 SettingsAction::Tiingo(action) => self.apply_tiingo(action, store, ctx),
+                SettingsAction::MetaTrader(MetaTraderAction::Save(settings)) => {
+                    // Applied even when the save fails, like the time zone.
+                    let _ = store.set_metatrader(&settings);
+                    crate::service::metatrader::bridge().configure(settings);
+                    self.metatrader_checked = None;
+                }
                 SettingsAction::DataSources(action) => {
                     self.data_sources
                         .apply(action, ctx, store, &mut self.state.data_sources);
@@ -446,6 +457,31 @@ impl SettingsHost {
         self.state.network.status = saved.err().map(|error| {
             StatusMessage::error(tr!("Could not save the settings: {error}", error = error))
         });
+    }
+
+    /// What the MetaTrader 5 page shows. While it is open the terminal is asked again every few
+    /// seconds, off the interface's thread, so that one that has just started is found.
+    fn metatrader_input(&mut self, ctx: &egui::Context) -> MetaTraderInput {
+        const EVERY: Duration = Duration::from_secs(3);
+        let bridge = crate::service::metatrader::bridge();
+        let settings = bridge.settings();
+        if self.state.section == SettingsSection::MetaTrader && settings.enabled {
+            ctx.request_repaint_after(Duration::from_millis(500));
+            if self
+                .metatrader_checked
+                .is_none_or(|at| at.elapsed() >= EVERY)
+            {
+                self.metatrader_checked = Some(std::time::Instant::now());
+                let asked = bridge.clone();
+                work_queue::submit_for(degenview_market_core::DataSource::MetaTrader, move || {
+                    asked.check();
+                });
+            }
+        }
+        MetaTraderInput {
+            settings,
+            status: bridge.status(),
+        }
     }
 
     /// Shows what the proxy worker has to say, which waits here while the window is closed.

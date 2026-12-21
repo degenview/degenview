@@ -1,0 +1,555 @@
+//! The MetaTrader 5 terminal on this computer, which only Windows can read, as the market
+//! engine's [`Terminal`]: its symbol list, its broker's server clock, and its bars moved to UTC.
+//! Nothing here trades, signs in or starts a program. docs/metatrader.md.
+
+#[cfg(windows)]
+mod terminal;
+#[cfg(test)]
+mod tests;
+
+pub use crate::model::metatrader::Settings;
+
+use degenview_data::metatrader::{ServerClock, detect};
+use degenview_market::ports::cache::CacheStore;
+use degenview_market::ports::terminal::{Error, Terminal, TerminalSymbol, Tick};
+use degenview_market_core::lock::lock;
+use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::metatrader::{self, Kind, TerminalMarket};
+use degenview_market_core::{DataSource, Kline, Timeframe};
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+/// Why the terminal is not being read.
+#[derive(Clone, Debug, Eq, PartialEq)]
+// Only Windows reads a terminal; elsewhere only the tests make most of these.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub enum Fault {
+    /// This computer cannot run it.
+    Unsupported,
+    NotRunning,
+    /// Running, but still loading.
+    NotReady,
+    /// Several are running and none is chosen: their paths.
+    Several(Vec<String>),
+    /// The pipe broke or the terminal refused, in words of its own.
+    Failed(String),
+}
+
+/// How things stand, for Settings.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Status {
+    /// Why the last attempt to read failed; `None` while it works.
+    pub fault: Option<Fault>,
+    /// A terminal has answered in this run.
+    pub connected: bool,
+    /// Whether that terminal is signed in and connected to its broker.
+    pub online: bool,
+    pub symbols: usize,
+    /// The broker clock in use.
+    pub clock: Option<ServerClock>,
+    /// The clock was chosen, or the terminal's own data agrees with it.
+    pub checked: bool,
+}
+
+/// One of the terminal's symbols, as it says it.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct RawSymbol {
+    pub name: String,
+    pub description: String,
+    pub path: String,
+    pub base: String,
+    pub currency: String,
+    pub digits: u32,
+    pub tick_size: f64,
+    /// In Market Watch.
+    pub visible: bool,
+}
+
+/// One bar as the terminal gives it: the open time in server seconds.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct RawBar {
+    pub time: i64,
+    pub open: f64,
+    pub high: f64,
+    pub low: f64,
+    pub close: f64,
+    pub tick_volume: u64,
+    pub real_volume: u64,
+}
+
+/// The last price, its time in server seconds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RawTick {
+    pub time: i64,
+    pub price: f64,
+}
+
+/// What is read from a terminal. Times are the broker's server seconds.
+pub trait Raw: Send {
+    /// Whether it is signed in and connected to its broker.
+    fn online(&mut self) -> Result<bool, Fault>;
+    fn symbols(&mut self) -> Result<Vec<RawSymbol>, Fault>;
+    /// Puts a symbol in Market Watch, without which it has no data; `false` when there is no such
+    /// symbol.
+    fn select(&mut self, name: &str) -> Result<bool, Fault>;
+    fn tick(&mut self, name: &str) -> Result<Option<RawTick>, Fault>;
+    /// The newest `count` bars of `period`, oldest first.
+    fn newest(&mut self, name: &str, period: Timeframe, count: usize)
+    -> Result<Vec<RawBar>, Fault>;
+    /// The newest `count` bars of `period` opening at `time` or before it, oldest first.
+    fn up_to(
+        &mut self,
+        name: &str,
+        period: Timeframe,
+        time: i64,
+        count: usize,
+    ) -> Result<Vec<RawBar>, Fault>;
+}
+
+/// Connects to the terminal at the path, or to the only one running when it is empty.
+pub type Connect = fn(&str) -> Result<Box<dyn Raw>, Fault>;
+
+/// How long after a failed connect it is not tried again.
+const RETRY_CONNECT: Duration = Duration::from_secs(3);
+/// One-hour bars the broker's clock is told from: over a year of weeks.
+const CLOCK_BARS: usize = 9_000;
+/// Where the symbol list and the clock found are kept between launches.
+const CACHE: &str = "metatrader";
+const CACHE_KEY: &str = "terminal";
+
+/// What was last learned of a terminal.
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default)]
+struct Known {
+    symbols: Vec<RawSymbol>,
+    clock: Option<ServerClock>,
+}
+
+/// What is held between calls; never locked while the terminal is being asked.
+#[derive(Default)]
+struct State {
+    settings: Settings,
+    list: Arc<Vec<TerminalSymbol>>,
+    symbols: Vec<RawSymbol>,
+    /// Names in Market Watch.
+    watched: HashSet<String>,
+    /// Symbols seen to have traded volume.
+    traded: HashSet<String>,
+    /// The clock found from the terminal's own data.
+    found: Option<ServerClock>,
+    /// Each symbol's last tick time, to tell a ticking market from a shut one.
+    ticked: HashMap<String, i64>,
+    status: Status,
+    /// When a connect last failed, and why.
+    failed: Option<(Instant, Fault)>,
+}
+
+impl State {
+    fn clock(&self) -> ServerClock {
+        self.settings
+            .clock
+            .or(self.found)
+            .unwrap_or(ServerClock::NEW_YORK_CLOSE)
+    }
+}
+
+pub struct Bridge {
+    connect: Connect,
+    cache: Arc<dyn CacheStore>,
+    /// The connection, held while the terminal is asked: one question at a time.
+    wire: Mutex<Option<Box<dyn Raw>>>,
+    state: Mutex<State>,
+}
+
+/// Whether a terminal is running on this computer. Looks at the processes only: nothing is
+/// connected to.
+pub fn found() -> bool {
+    #[cfg(windows)]
+    return terminal::running();
+    #[cfg(not(windows))]
+    false
+}
+
+/// The app's terminal.
+pub fn bridge() -> Arc<Bridge> {
+    static BRIDGE: OnceLock<Arc<Bridge>> = OnceLock::new();
+    BRIDGE
+        .get_or_init(|| {
+            #[cfg(windows)]
+            let connect: Connect = terminal::connect;
+            #[cfg(not(windows))]
+            let connect: Connect = |_| Err(Fault::Unsupported);
+            Arc::new(Bridge::new(
+                connect,
+                Arc::new(crate::service::wiring::SharedLookups),
+            ))
+        })
+        .clone()
+}
+
+impl Bridge {
+    pub fn new(connect: Connect, cache: Arc<dyn CacheStore>) -> Self {
+        Self {
+            connect,
+            cache,
+            wire: Mutex::new(None),
+            state: Mutex::new(State::default()),
+        }
+    }
+
+    /// Takes the user's choices, and at the first of them what was kept of the terminal, so that
+    /// saved charts know their markets with it closed.
+    pub fn configure(&self, settings: Settings) {
+        let kept = self
+            .cache
+            .get::<Known>(CACHE, CACHE_KEY, Duration::MAX)
+            .map(|cached| cached.value);
+        let reconnect = {
+            let mut state = lock(&self.state);
+            let reconnect = state.settings.terminal != settings.terminal
+                || state.settings.enabled != settings.enabled;
+            state.settings = settings;
+            if let Some(known) = kept
+                && state.symbols.is_empty()
+            {
+                state.found = known.clock;
+                list(&mut state, known.symbols);
+            }
+            if reconnect {
+                state.failed = None;
+                state.status.connected = false;
+                state.status.fault = None;
+            }
+            self.publish_clock(&mut state);
+            reconnect
+        };
+        if reconnect {
+            *lock(&self.wire) = None;
+        }
+    }
+
+    pub fn settings(&self) -> Settings {
+        lock(&self.state).settings.clone()
+    }
+
+    pub fn status(&self) -> Status {
+        lock(&self.state).status.clone()
+    }
+
+    /// Connects, if it can, and reads what Settings shows. Blocks.
+    pub fn check(&self) -> Status {
+        // Asked by hand, so a failure just before does not stand.
+        lock(&self.state).failed = None;
+        let online = self.ask(|_, raw| raw.online());
+        let mut state = lock(&self.state);
+        state.status.online = online.unwrap_or(false);
+        state.status.clone()
+    }
+
+    fn publish_clock(&self, state: &mut State) {
+        let clock = state.clock();
+        state.status.clock = Some(clock);
+        state.status.checked = state.settings.clock.is_some() || state.found.is_some();
+        if metatrader::publish_clock(clock.rules()) {
+            crate::service::cache::forget_source(DataSource::MetaTrader);
+        }
+    }
+
+    fn keep(&self) {
+        let known = {
+            let state = lock(&self.state);
+            Known {
+                symbols: state.symbols.clone(),
+                clock: state.found,
+            }
+        };
+        self.cache.put(CACHE, CACHE_KEY, &known);
+    }
+
+    /// Asks the connected terminal, connecting first if it must. A broken pipe is opened again
+    /// once: the terminal may have restarted.
+    fn ask<T>(
+        &self,
+        question: impl Fn(&Self, &mut dyn Raw) -> Result<T, Fault>,
+    ) -> Result<T, Error> {
+        if !lock(&self.state).settings.enabled {
+            return Err(Error::Off);
+        }
+        let mut wire = lock(&self.wire);
+        let mut again = wire.is_some();
+        loop {
+            let answered = match wire.as_mut() {
+                Some(raw) => question(self, raw.as_mut()),
+                None => self.open().and_then(|mut raw| {
+                    let answered = question(self, raw.as_mut());
+                    *wire = Some(raw);
+                    answered
+                }),
+            };
+            let fault = match answered {
+                Ok(answer) => {
+                    let mut state = lock(&self.state);
+                    state.status.connected = true;
+                    state.status.fault = None;
+                    return Ok(answer);
+                }
+                Err(fault) => fault,
+            };
+            let lost = matches!(fault, Fault::Failed(_));
+            if lost {
+                *wire = None;
+                if std::mem::take(&mut again) {
+                    continue;
+                }
+            }
+            let mut state = lock(&self.state);
+            state.status.connected = false;
+            state.status.fault = Some(fault.clone());
+            return Err(match fault {
+                Fault::Unsupported => Error::Off,
+                Fault::NotRunning | Fault::NotReady | Fault::Several(_) => Error::Closed,
+                Fault::Failed(words) => Error::Failed(words),
+            });
+        }
+    }
+
+    /// A new connection, with the symbol list and the clock read from it.
+    fn open(&self) -> Result<Box<dyn Raw>, Fault> {
+        let path = {
+            let state = lock(&self.state);
+            if let Some((at, fault)) = &state.failed
+                && at.elapsed() < RETRY_CONNECT
+            {
+                return Err(fault.clone());
+            }
+            state.settings.terminal.clone()
+        };
+        let mut raw = (self.connect)(&path).inspect_err(|fault| {
+            lock(&self.state).failed = Some((Instant::now(), fault.clone()));
+        })?;
+        let online = raw.online()?;
+        let symbols = raw.symbols()?;
+        {
+            let mut state = lock(&self.state);
+            state.status.online = online;
+            state.failed = None;
+            // A terminal still loading lists nothing: what was known stands.
+            if !symbols.is_empty() {
+                list(&mut state, symbols);
+            }
+        }
+        self.find_clock(raw.as_mut())?;
+        self.keep();
+        Ok(raw)
+    }
+
+    /// The broker's clock, from a currency pair's history.
+    fn find_clock(&self, raw: &mut dyn Raw) -> Result<(), Fault> {
+        let pair = {
+            let state = lock(&self.state);
+            let forex = |name: &str| {
+                state.symbols.iter().find(|symbol| {
+                    Kind::of_path(&symbol.path) == Kind::Forex && symbol.name.starts_with(name)
+                })
+            };
+            ["EURUSD", "GBPUSD", "USDJPY", ""]
+                .iter()
+                .find_map(|name| forex(name))
+                .map(|symbol| symbol.name.clone())
+        };
+        let Some(pair) = pair else {
+            return Ok(());
+        };
+        if !raw.select(&pair)? {
+            return Ok(());
+        }
+        let hours: Vec<i64> = raw
+            .newest(&pair, Timeframe::HOUR_1, CLOCK_BARS)?
+            .iter()
+            .map(|bar| bar.time)
+            .collect();
+        let mut state = lock(&self.state);
+        state.watched.insert(pair);
+        if let Some(clock) = ServerClock::from_weeks(&hours) {
+            state.found = Some(clock);
+        }
+        self.publish_clock(&mut state);
+        Ok(())
+    }
+
+    /// The symbol, put in Market Watch so that it has data.
+    fn select(&self, raw: &mut dyn Raw, name: &str) -> Result<bool, Fault> {
+        if lock(&self.state).watched.contains(name) {
+            return Ok(true);
+        }
+        let known = raw.select(name)?;
+        if known {
+            lock(&self.state).watched.insert(name.to_owned());
+        }
+        Ok(known)
+    }
+
+    fn bars(
+        &self,
+        symbol: &str,
+        period: Timeframe,
+        read: impl Fn(&mut dyn Raw, ServerClock) -> Result<Vec<RawBar>, Fault>,
+    ) -> Result<Vec<Kline>, Error> {
+        let answered = self.ask(|bridge, raw| {
+            if !bridge.select(raw, symbol)? {
+                return Ok(None);
+            }
+            read(raw, lock(&bridge.state).clock()).map(Some)
+        })?;
+        let rows = answered.ok_or(Error::UnknownSymbol)?;
+        let mut state = lock(&self.state);
+        let clock = state.clock();
+        if rows.iter().any(|bar| bar.real_volume > 0) {
+            state.traded.insert(symbol.to_owned());
+        }
+        // A symbol with no traded volume at all, as a currency pair, keeps its price changes.
+        let traded = state.settings.real_volume && state.traded.contains(symbol);
+        drop(state);
+        let grid = Grid::Zoned(clock.rules());
+        Ok(rows
+            .into_iter()
+            .map(|bar| {
+                let open_time = clock.to_utc(bar.time).saturating_mul(1_000);
+                Kline {
+                    open_time,
+                    close_time: grid.next_bucket_start_ms(period, open_time) - 1,
+                    open: bar.open,
+                    high: bar.high,
+                    low: bar.low,
+                    close: bar.close,
+                    volume: if traded {
+                        bar.real_volume
+                    } else {
+                        bar.tick_volume
+                    } as f64,
+                }
+            })
+            .collect())
+    }
+
+    /// Where no history told the clock: a market whose ticks move on is open, and its newest one
+    /// reads the clock's offset.
+    fn confirm_by_tick(&self, name: &str, time: i64) {
+        let changed = {
+            let mut state = lock(&self.state);
+            let before = state.ticked.insert(name.to_owned(), time);
+            if state.found.is_some() || before.is_none_or(|before| time <= before) {
+                return;
+            }
+            let Some(clock) = detect(&[time], crate::clock::now_ms() / 1_000)
+                .first()
+                .copied()
+            else {
+                return;
+            };
+            state.found = Some(clock);
+            self.publish_clock(&mut state);
+            true
+        };
+        if changed {
+            self.keep();
+        }
+    }
+}
+
+/// Holds the terminal's symbols and tells the rest of the app what they are.
+fn list(state: &mut State, symbols: Vec<RawSymbol>) {
+    metatrader::publish_markets(symbols.iter().map(|symbol| {
+        let kind = Kind::of_path(&symbol.path);
+        let pair = kind.is_pair() && symbol.base != symbol.currency;
+        let market = TerminalMarket {
+            kind,
+            base: if pair {
+                symbol.base.clone()
+            } else {
+                String::new()
+            },
+            currency: symbol.currency.clone(),
+            digits: u8::try_from(symbol.digits.min(12)).unwrap_or_default(),
+            tick_size: Some(symbol.tick_size).filter(|tick| tick.is_finite() && *tick > 0.0),
+        };
+        (symbol.name.clone(), market)
+    }));
+    state.list = Arc::new(
+        symbols
+            .iter()
+            .map(|symbol| TerminalSymbol {
+                name: symbol.name.clone(),
+                description: symbol.description.clone(),
+                path: symbol.path.clone(),
+                base: symbol.base.clone(),
+                currency: symbol.currency.clone(),
+            })
+            .collect(),
+    );
+    state.watched = symbols
+        .iter()
+        .filter(|symbol| symbol.visible)
+        .map(|symbol| symbol.name.clone())
+        .collect();
+    state.status.symbols = symbols.len();
+    state.symbols = symbols;
+}
+
+impl Terminal for Bridge {
+    fn symbols(&self) -> Result<Arc<Vec<TerminalSymbol>>, Error> {
+        // Connecting refreshes the list; without a terminal the kept one serves.
+        let reached = self.ask(|_, _| Ok(()));
+        let list = lock(&self.state).list.clone();
+        match reached {
+            Err(Error::Off) => Err(Error::Off),
+            Err(error) if list.is_empty() => Err(error),
+            _ => Ok(list),
+        }
+    }
+
+    fn newest(&self, symbol: &str, period: Timeframe, count: usize) -> Result<Vec<Kline>, Error> {
+        self.bars(symbol, period, |raw, _| raw.newest(symbol, period, count))
+    }
+
+    fn before(
+        &self,
+        symbol: &str,
+        period: Timeframe,
+        before_ms: i64,
+        count: usize,
+    ) -> Result<Vec<Kline>, Error> {
+        let mut bars = self.bars(symbol, period, |raw, clock| {
+            let before = clock.to_server(before_ms.div_euclid(1_000));
+            raw.up_to(symbol, period, before - 1, count)
+        })?;
+        // The terminal answers the first bar it has to a time before it.
+        bars.retain(|bar| bar.open_time < before_ms);
+        Ok(bars)
+    }
+
+    fn tick(&self, symbol: &str) -> Result<Option<Tick>, Error> {
+        let answered = self.ask(|bridge, raw| {
+            if !bridge.select(raw, symbol)? {
+                return Ok(None);
+            }
+            raw.tick(symbol).map(Some)
+        })?;
+        let Some(tick) = answered.ok_or(Error::UnknownSymbol)? else {
+            return Ok(None);
+        };
+        self.confirm_by_tick(symbol, tick.time);
+        let clock = lock(&self.state).clock();
+        Ok(Some(Tick {
+            price: tick.price,
+            time_ms: clock.to_utc(tick.time).saturating_mul(1_000),
+        }))
+    }
+
+    fn watches(&self, symbol: &str) -> bool {
+        let state = lock(&self.state);
+        state.settings.enabled && state.watched.contains(symbol)
+    }
+}

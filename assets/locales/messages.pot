@@ -2578,11 +2578,16 @@ msgid ""
 msgstr ""
 
 #: src/ui/settings/graphics.rs
+#: src/ui/settings/metatrader.rs
 msgid "Automatic"
 msgstr ""
 
 #: src/service/update/install/app_bundle.rs
 msgid "Automatic updates are not available on this platform."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Automatic: {clock}"
 msgstr ""
 
 #: src/ui/workspace/toolbar.rs
@@ -3169,6 +3174,14 @@ msgstr ""
 msgid "British Pound"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Broker"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Broker clock"
+msgstr ""
+
 #: src/ui/broker/panel.rs
 msgid "Broker's figure for the changed order: {total}"
 msgstr ""
@@ -3344,6 +3357,10 @@ msgstr ""
 
 #: src/model/pine/bundled/mod.rs
 msgid "CCI"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "CFD"
 msgstr ""
 
 #: src/ui/chart/cmc_gauge.rs
@@ -3646,6 +3663,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Candles from dxFeed, the public demo or your own account."
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Candles load as you open and scroll a chart"
 msgstr ""
 
 #: src/ui/chart/settings/mod.rs
@@ -3991,6 +4012,13 @@ msgstr ""
 #: src/model/mcp/mod.rs
 #: src/ui/tradingview/preview/mod.rs
 msgid "Charts"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Charts and prices of your broker's symbols, from the terminal running on this "
+"computer. DegenView only reads: it never signs in, starts the terminal or "
+"places orders."
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
@@ -5088,11 +5116,22 @@ msgid ""
 "start: {error}"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Connected, but the terminal is not signed in to its broker"
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid "Connected. Nothing is saved: connect again after restarting DegenView."
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Connected: {count} symbol"
+msgid_plural "Connected: {count} symbols"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/settings/data_sources/words.rs
+#: src/ui/settings/metatrader.rs
 msgid "Connecting"
 msgstr ""
 
@@ -6327,6 +6366,10 @@ msgstr ""
 #: src/model/labels.rs
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Dashed"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Data"
 msgstr ""
 
 #: src/model/mcp/mod.rs
@@ -9280,6 +9323,14 @@ msgstr ""
 msgid "Futures day"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2, GMT+3 in European summer"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2, GMT+3 in US summer"
+msgstr ""
+
 #: src/ui/settings/graphics.rs
 msgid "GPU"
 msgstr ""
@@ -11602,6 +11653,10 @@ msgstr ""
 msgid "Live market value"
 msgstr ""
 
+#: src/ui/settings/window.rs
+msgid "Live prices and history from MetaTrader 5 on this computer."
+msgstr ""
+
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
 msgstr ""
@@ -12314,10 +12369,38 @@ msgstr ""
 msgid "MetaTrader 5"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 did not answer: {error}"
+msgstr ""
+
 #: src/host/custom/mod.rs
 msgid ""
 "MetaTrader 5 is already set up. To connect it again, use More ▸ New token…"
 " on its card."
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "MetaTrader 5 is downloading this history. It shows in a moment"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid ""
+"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
+"symbols from it. It only reads: it never signs in or places orders."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is still starting"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 runs on Windows only"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"MetaTrader stamps its bars with the broker's own time. Change it only if "
+"candles show at the wrong hour."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -13592,6 +13675,10 @@ msgid "Not Now"
 msgstr ""
 
 #: src/model/watchlist/text.rs
+msgid "Not a MetaTrader 5 symbol like EURUSD"
+msgstr ""
+
+#: src/model/watchlist/text.rs
 msgid "Not a custom data symbol like CUSTOM:NAME or CUSTOM:NAME.FIELD"
 msgstr ""
 
@@ -14095,6 +14182,7 @@ msgstr ""
 #: src/ui/chart/settings/scripts/rows.rs
 #: src/ui/replay/bar.rs
 #: src/ui/settings/data_sources/words.rs
+#: src/ui/settings/metatrader.rs
 #: src/ui/settings/network/mod.rs
 #: src/ui/settings/sync.rs
 #: src/ui/webhook/picker.rs
@@ -14435,6 +14523,11 @@ msgstr ""
 
 #: src/ui/tradingview/done.rs
 msgid "Open Layout"
+msgstr ""
+
+#: src/service/provider_message.rs
+#: src/ui/settings/metatrader.rs
+msgid "Open MetaTrader 5 and sign in to see its prices"
 msgstr ""
 
 #: src/pine_studio/drawer/figures.rs
@@ -16280,6 +16373,10 @@ msgstr ""
 
 #: src/ui/settings/mcp/mod.rs
 msgid "Read & write"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Read MetaTrader 5"
 msgstr ""
 
 #: src/model/mcp/operation.rs
@@ -18779,6 +18876,10 @@ msgstr ""
 msgid "Setup needed"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Several terminals are running: choose one"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Shade between each band and its mirror."
 msgstr ""
@@ -20360,6 +20461,10 @@ msgstr ""
 msgid "Templates"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Terminal"
+msgstr ""
+
 #: src/ui/settings/provider_card.rs
 #: src/ui/webhook/settings.rs
 msgid "Test"
@@ -20866,6 +20971,10 @@ msgstr ""
 
 #: src/trading/edit/mod.rs
 msgid "The broker's check of this change is out of date. Review it again."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "The broker's clock could not be found yet, so candle times may be off"
 msgstr ""
 
 #: src/ui/settings/storage.rs
@@ -21383,6 +21492,10 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "The number of the line the caret is on."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "The one running"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -22885,6 +22998,10 @@ msgstr ""
 msgid "Traded"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Traded volume"
+msgstr ""
+
 #: src/model/indicators/catalog.rs
 msgid "Traded volume under the candles."
 msgstr ""
@@ -23101,6 +23218,10 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 msgid "Turn on Indicator titles to show inputs."
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
 msgstr ""
 
 #: src/host/snapshot/mod.rs
@@ -24477,6 +24598,12 @@ msgid ""
 "bottom."
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Where the broker reports it. Otherwise, and for currencies, volume is the "
+"number of price changes."
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid "Where the close sits inside the recent range, 0 to 100."
 msgstr ""
@@ -24497,6 +24624,10 @@ msgstr ""
 msgid ""
 "Which API starts the app first. A change needs a restart; if it cannot start, "
 "the app falls back to another."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Which terminal"
 msgstr ""
 
 #: src/model/drawings/style.rs
@@ -24802,6 +24933,14 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Your Alpaca plan does not include this data"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Your broker's markets"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Your broker's prices and history, under its own symbol names"
 msgstr ""
 
 #: src/pine_studio/library/unsaved.rs

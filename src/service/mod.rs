@@ -17,6 +17,7 @@ pub mod keychain;
 pub mod liquidation;
 pub mod live;
 pub mod llm;
+pub mod metatrader;
 pub mod net;
 pub mod notify;
 pub mod portfolio;

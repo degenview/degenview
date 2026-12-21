@@ -27059,3 +27059,139 @@ msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} Sekunde"
 msgstr[1] "{count} Sekunden"
+
+#: src/ui/settings/metatrader.rs
+msgid "Automatic: {clock}"
+msgstr "Automatisch: {clock}"
+
+#: src/ui/settings/metatrader.rs
+msgid "Broker clock"
+msgstr "Broker-Uhr"
+
+#: src/ui/setup/words.rs
+msgid "Candles load as you open and scroll a chart"
+msgstr "Kerzen werden geladen, wenn du einen Chart öffnest und scrollst"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Charts and prices of your broker's symbols, from the terminal running on this "
+"computer. DegenView only reads: it never signs in, starts the terminal or "
+"places orders."
+msgstr "Charts und Kurse der Symbole deines Brokers aus dem Terminal, das auf diesem Computer läuft. DegenView liest nur: Es meldet sich nie an, startet das Terminal nicht und gibt keine Orders auf."
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected, but the terminal is not signed in to its broker"
+msgstr "Verbunden, aber das Terminal ist nicht bei seinem Broker angemeldet"
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected: {count} symbol"
+msgid_plural "Connected: {count} symbols"
+msgstr[0] "Verbunden: {count} Symbol"
+msgstr[1] "Verbunden: {count} Symbole"
+
+#: src/ui/settings/metatrader.rs
+msgid "Data"
+msgstr "Daten"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2, GMT+3 in European summer"
+msgstr "GMT+2, GMT+3 zur europäischen Sommerzeit"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2, GMT+3 in US summer"
+msgstr "GMT+2, GMT+3 zur US-Sommerzeit"
+
+#: src/ui/settings/window.rs
+msgid "Live prices and history from MetaTrader 5 on this computer."
+msgstr "Live-Kurse und Verlauf aus MetaTrader 5 auf diesem Computer."
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 did not answer: {error}"
+msgstr "MetaTrader 5 hat nicht geantwortet: {error}"
+
+#: src/service/provider_message.rs
+msgid "MetaTrader 5 is downloading this history. It shows in a moment"
+msgstr "MetaTrader 5 lädt diesen Verlauf herunter. Er erscheint gleich"
+
+#: src/ui/setup/words.rs
+msgid ""
+"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
+"symbols from it. It only reads: it never signs in or places orders."
+msgstr "MetaTrader 5 läuft auf diesem Computer. DegenView kann daraus die Symbole deines Brokers im Chart anzeigen. Es liest nur: Es meldet sich nie an und gibt keine Orders auf."
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is still starting"
+msgstr "MetaTrader 5 startet noch"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 runs on Windows only"
+msgstr "MetaTrader 5 läuft nur unter Windows"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"MetaTrader stamps its bars with the broker's own time. Change it only if "
+"candles show at the wrong hour."
+msgstr "MetaTrader versieht seine Kerzen mit der Zeit des Brokers. Ändere dies nur, wenn Kerzen zur falschen Stunde erscheinen."
+
+#: src/model/watchlist/text.rs
+msgid "Not a MetaTrader 5 symbol like EURUSD"
+msgstr "Kein MetaTrader-5-Symbol wie EURUSD"
+
+#: src/service/provider_message.rs
+#: src/ui/settings/metatrader.rs
+msgid "Open MetaTrader 5 and sign in to see its prices"
+msgstr "Öffne MetaTrader 5 und melde dich an, um die Kurse zu sehen"
+
+#: src/ui/settings/metatrader.rs
+msgid "Read MetaTrader 5"
+msgstr "MetaTrader 5 lesen"
+
+#: src/ui/settings/metatrader.rs
+msgid "Several terminals are running: choose one"
+msgstr "Mehrere Terminals laufen: Wähle eines aus"
+
+#: src/ui/settings/metatrader.rs
+msgid "Terminal"
+msgstr "Terminal"
+
+#: src/ui/settings/metatrader.rs
+msgid "The broker's clock could not be found yet, so candle times may be off"
+msgstr "Die Uhr des Brokers konnte noch nicht ermittelt werden, daher können die Kerzenzeiten abweichen"
+
+#: src/ui/settings/metatrader.rs
+msgid "The one running"
+msgstr "Das laufende"
+
+#: src/ui/settings/metatrader.rs
+msgid "Traded volume"
+msgstr "Gehandeltes Volumen"
+
+#: src/service/provider_message.rs
+msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
+msgstr "Aktiviere MetaTrader 5 in den Einstellungen, um seine Symbole im Chart anzuzeigen"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Where the broker reports it. Otherwise, and for currencies, volume is the "
+"number of price changes."
+msgstr "Sofern der Broker es meldet. Sonst, und bei Währungen, ist das Volumen die Anzahl der Kursänderungen."
+
+#: src/ui/settings/metatrader.rs
+msgid "Which terminal"
+msgstr "Welches Terminal"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's markets"
+msgstr "Die Märkte deines Brokers"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's prices and history, under its own symbol names"
+msgstr "Kurse und Verlauf deines Brokers unter seinen eigenen Symbolnamen"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Broker"
+msgstr "Broker"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "CFD"
+msgstr "CFD"

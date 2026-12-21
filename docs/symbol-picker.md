@@ -280,6 +280,7 @@ The Description column and the line under the preview's ticker come from
 | Alpaca | the company, without "Common Stock" and the like (cut once, in the catalog's hit label) | the well-known companies (`degenview_market_core::market::well_known`) |
 | Oanda | `displayName`, when it says more than the id | currency table only |
 | biquote | the description in `/symbols` (`Gold / US Dollar` names both sides) | currency table only |
+| MetaTrader 5 | the broker's description of the symbol (not for pairs); asked only while it is turned on | the name itself |
 | Tiingo | its built-in list's name for a metal, index or oil CFD (`tiingo::catalog`) | currency table only |
 | Polymarket, Kalshi | the event's title | |
 

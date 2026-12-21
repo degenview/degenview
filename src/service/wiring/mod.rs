@@ -18,6 +18,8 @@ mod http;
 mod legs;
 mod socket;
 
+pub(crate) use cache::SharedLookups;
+
 use degenview_market::catalog::registry::Registry;
 use degenview_market::ports::context::MarketContext;
 use degenview_market::venues::Venues;
@@ -38,6 +40,7 @@ fn context() -> MarketContext {
         catalogs: Arc::default(),
         legs: Arc::new(legs::AppLegs),
         series: crate::service::custom::library(),
+        terminal: crate::service::metatrader::bridge(),
     }
 }
 

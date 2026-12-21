@@ -1,0 +1,293 @@
+use super::*;
+use degenview_market::ports::fakes::{FixedClock, MemoryCache};
+use std::cell::RefCell;
+
+const HOUR_S: i64 = 3_600;
+
+/// A terminal the tests fill, and what was asked of it.
+#[derive(Default)]
+struct Fake {
+    running: bool,
+    symbols: Vec<RawSymbol>,
+    bars: HashMap<(String, Timeframe), Vec<RawBar>>,
+    ticks: HashMap<String, RawTick>,
+    connects: usize,
+    selected: Vec<String>,
+}
+
+thread_local! {
+    static FAKE: RefCell<Fake> = RefCell::default();
+}
+
+fn fake<T>(with: impl FnOnce(&mut Fake) -> T) -> T {
+    FAKE.with_borrow_mut(with)
+}
+
+struct Wire;
+
+impl Raw for Wire {
+    fn online(&mut self) -> Result<bool, Fault> {
+        Ok(true)
+    }
+
+    fn symbols(&mut self) -> Result<Vec<RawSymbol>, Fault> {
+        Ok(fake(|fake| fake.symbols.clone()))
+    }
+
+    fn select(&mut self, name: &str) -> Result<bool, Fault> {
+        Ok(fake(|fake| {
+            fake.selected.push(name.to_owned());
+            fake.symbols.iter().any(|symbol| symbol.name == name)
+        }))
+    }
+
+    fn tick(&mut self, name: &str) -> Result<Option<RawTick>, Fault> {
+        Ok(fake(|fake| fake.ticks.get(name).copied()))
+    }
+
+    fn newest(
+        &mut self,
+        name: &str,
+        period: Timeframe,
+        count: usize,
+    ) -> Result<Vec<RawBar>, Fault> {
+        self.up_to(name, period, i64::MAX, count)
+    }
+
+    fn up_to(
+        &mut self,
+        name: &str,
+        period: Timeframe,
+        time: i64,
+        count: usize,
+    ) -> Result<Vec<RawBar>, Fault> {
+        Ok(fake(|fake| {
+            let held = fake
+                .bars
+                .get(&(name.to_owned(), period))
+                .map_or(&[][..], Vec::as_slice);
+            // As a terminal does, a time before the first bar answers that bar.
+            let end = held.partition_point(|bar| bar.time <= time).max(1);
+            held[end.saturating_sub(count)..end.min(held.len())].to_vec()
+        }))
+    }
+}
+
+fn connect(_path: &str) -> Result<Box<dyn Raw>, Fault> {
+    fake(|fake| {
+        fake.connects += 1;
+        if fake.running {
+            Ok(Box::new(Wire) as Box<dyn Raw>)
+        } else {
+            Err(Fault::NotRunning)
+        }
+    })
+}
+
+fn cache() -> Arc<MemoryCache> {
+    Arc::new(MemoryCache::new(Arc::new(FixedClock::at(0))))
+}
+
+fn on() -> Settings {
+    Settings {
+        enabled: true,
+        ..Settings::default()
+    }
+}
+
+fn bridge(cache: Arc<MemoryCache>, settings: Settings) -> Bridge {
+    let bridge = Bridge::new(connect, cache);
+    bridge.configure(settings);
+    bridge
+}
+
+fn symbol(name: &str, path: &str) -> RawSymbol {
+    RawSymbol {
+        name: name.to_owned(),
+        path: path.to_owned(),
+        base: "EUR".to_owned(),
+        currency: "USD".to_owned(),
+        digits: 5,
+        ..RawSymbol::default()
+    }
+}
+
+fn utc(text: &str) -> i64 {
+    text.parse::<jiff::Timestamp>().unwrap().as_second()
+}
+
+fn bar(time: i64) -> RawBar {
+    RawBar {
+        time,
+        open: 1.0,
+        high: 2.0,
+        low: 0.5,
+        close: 1.5,
+        tick_volume: 10,
+        real_volume: 0,
+    }
+}
+
+/// A year of a currency pair's one-hour bars as a terminal on `clock` holds them.
+fn year(clock: ServerClock) -> Vec<RawBar> {
+    let new_york = degenview_data_core::zone_rules("America/New_York").unwrap();
+    (0..52)
+        .flat_map(|week| {
+            let sunday = utc("2026-01-04T00:00:00Z") + week * 7 * 24 * HOUR_S;
+            let offset = new_york.offset_ms((sunday + 21 * HOUR_S) * 1_000) / 1_000;
+            let open = sunday + 17 * HOUR_S - offset;
+            (0..5 * 24).map(move |hour| bar(clock.to_server(open + hour * HOUR_S)))
+        })
+        .collect()
+}
+
+/// A terminal with a currency pair, whose market is shut: no ticks at all.
+fn running() {
+    fake(|fake| {
+        *fake = Fake {
+            running: true,
+            symbols: vec![
+                symbol("EURUSD.r", "Forex\\Majors\\EURUSD.r"),
+                symbol("US500", "Indices\\US500"),
+            ],
+            ..Fake::default()
+        };
+        fake.bars.insert(
+            ("EURUSD.r".to_owned(), Timeframe::HOUR_1),
+            year(ServerClock::EUROPE),
+        );
+        // Server noon on a summer day: 09:00 UTC on a European clock.
+        fake.bars.insert(
+            ("US500".to_owned(), Timeframe::HOUR_1),
+            vec![
+                bar(utc("2026-07-15T12:00:00Z")),
+                bar(utc("2026-07-15T13:00:00Z")),
+            ],
+        );
+    });
+}
+
+#[test]
+fn with_the_market_shut_the_history_tells_the_clock_and_bars_move_to_utc() {
+    running();
+    let bridge = bridge(cache(), on());
+    let bars = bridge.newest("US500", Timeframe::HOUR_1, 10).unwrap();
+    assert_eq!(bars.len(), 2);
+    assert_eq!(bars[0].open_time, utc("2026-07-15T09:00:00Z") * 1_000);
+    assert_eq!(bars[0].close_time, bars[1].open_time - 1);
+    assert_eq!(bars[0].volume, 10.0);
+    let status = bridge.status();
+    assert_eq!(status.clock, Some(ServerClock::EUROPE));
+    assert!(status.checked && status.connected);
+    assert_eq!(status.symbols, 2);
+}
+
+#[test]
+fn a_chosen_clock_stands() {
+    running();
+    let bridge = bridge(
+        cache(),
+        Settings {
+            clock: Some(ServerClock::UTC),
+            ..on()
+        },
+    );
+    let bars = bridge.newest("US500", Timeframe::HOUR_1, 10).unwrap();
+    assert_eq!(bars[0].open_time, utc("2026-07-15T12:00:00Z") * 1_000);
+}
+
+#[test]
+fn older_bars_end_where_the_history_does() {
+    running();
+    let bridge = bridge(cache(), on());
+    let bars = bridge.newest("US500", Timeframe::HOUR_1, 1).unwrap();
+    let older = bridge
+        .before("US500", Timeframe::HOUR_1, bars[0].open_time, 100)
+        .unwrap();
+    assert_eq!(older.len(), 1);
+    // The terminal answers its first bar again: that is nothing older.
+    let none = bridge
+        .before("US500", Timeframe::HOUR_1, older[0].open_time, 100)
+        .unwrap();
+    assert!(none.is_empty());
+}
+
+#[test]
+fn nothing_is_read_until_it_is_turned_on() {
+    running();
+    let bridge = bridge(cache(), Settings::default());
+    assert_eq!(
+        bridge.newest("US500", Timeframe::HOUR_1, 1),
+        Err(Error::Off)
+    );
+    assert_eq!(bridge.symbols(), Err(Error::Off));
+    assert_eq!(fake(|fake| fake.connects), 0);
+}
+
+#[test]
+fn what_was_learned_serves_with_the_terminal_closed() {
+    running();
+    let cache = cache();
+    bridge(cache.clone(), on()).check();
+    fake(|fake| fake.running = false);
+    let next = bridge(cache, on());
+    assert_eq!(next.symbols().unwrap().len(), 2);
+    assert_eq!(next.status().clock, Some(ServerClock::EUROPE));
+    assert_eq!(
+        next.newest("US500", Timeframe::HOUR_1, 1),
+        Err(Error::Closed)
+    );
+    assert_eq!(next.status().fault, Some(Fault::NotRunning));
+}
+
+#[test]
+fn a_symbol_the_broker_does_not_list_is_unknown() {
+    running();
+    let bridge = bridge(cache(), on());
+    assert_eq!(
+        bridge.newest("NOPE", Timeframe::HOUR_1, 1),
+        Err(Error::UnknownSymbol)
+    );
+}
+
+#[test]
+fn a_symbol_is_put_in_market_watch_once() {
+    running();
+    let bridge = bridge(cache(), on());
+    for _ in 0..3 {
+        bridge.newest("US500", Timeframe::HOUR_1, 1).unwrap();
+    }
+    assert!(bridge.watches("US500"));
+    let selected = fake(|fake| fake.selected.clone());
+    assert_eq!(selected.iter().filter(|name| *name == "US500").count(), 1);
+}
+
+#[test]
+fn traded_volume_is_shown_where_there_is_some_and_asked_for() {
+    running();
+    fake(|fake| {
+        let bars = fake
+            .bars
+            .get_mut(&("US500".to_owned(), Timeframe::HOUR_1))
+            .unwrap();
+        for bar in bars {
+            bar.real_volume = 3;
+        }
+    });
+    let traded = bridge(
+        cache(),
+        Settings {
+            real_volume: true,
+            ..on()
+        },
+    );
+    assert_eq!(
+        traded.newest("US500", Timeframe::HOUR_1, 1).unwrap()[0].volume,
+        3.0
+    );
+    let changes = bridge(cache(), on());
+    assert_eq!(
+        changes.newest("US500", Timeframe::HOUR_1, 1).unwrap()[0].volume,
+        10.0
+    );
+}

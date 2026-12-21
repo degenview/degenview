@@ -259,6 +259,9 @@ fn a_rewritten_history_replaces_what_is_held_and_is_asked_for_whole() {
         refresh_count(DataSource::Binance, "BTCUSDT", 1_500, 500),
         500
     );
+    // The terminal's charts open deeper than the usual.
+    let terminal = DataSource::MetaTrader;
+    assert_eq!(refresh_count(terminal, "EURUSD", 0, 500), 5_000);
     // A formula made with the user's data is rewritten with it; another is not.
     let formula = DataSource::Formula;
     let own = "CUSTOM:GOLD/BINANCE:BTCUSDT";

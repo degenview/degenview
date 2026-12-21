@@ -320,6 +320,7 @@ impl Chart {
             | DataSource::Oanda
             | DataSource::Tiingo
             | DataSource::Biquote
+            | DataSource::MetaTrader
             | DataSource::Deriv
             | DataSource::Vci
             | DataSource::Moex
@@ -693,7 +694,7 @@ impl Chart {
 
     /// Whether the user's series on the chart changed since it was last read.
     fn has_news(&self) -> bool {
-        self.source.restates_history(&self.symbol)
+        (self.source.restates_history(&self.symbol) || self.source == DataSource::MetaTrader)
             && crate::service::custom::changes::version_of(self.source, &self.symbol).any
                 != self.data_version.any
     }
@@ -872,7 +873,7 @@ impl Chart {
                 let rewritten = self.data_version.restated != self.candles_restated;
                 let refreshed =
                     market::history::refreshed(self.source, &self.candles, fresh, rewritten);
-                if refreshed.restarted {
+                if refreshed.restarted || rewritten {
                     self.reset_history();
                 }
                 self.candles = refreshed.candles;

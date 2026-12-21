@@ -323,6 +323,7 @@ fn only_sources_with_utc_candles_count_down() {
             DataSource::DexScreener,
             DataSource::Oanda,
             DataSource::Biquote,
+            DataSource::MetaTrader,
             DataSource::Deriv,
         ]
     );

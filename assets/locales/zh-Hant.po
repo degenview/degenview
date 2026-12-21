@@ -26934,3 +26934,138 @@ msgstr "只有 1Y 代表一年；更短的週期最多用 12M"
 msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} 秒"
+
+#: src/ui/settings/metatrader.rs
+msgid "Automatic: {clock}"
+msgstr "自動：{clock}"
+
+#: src/ui/settings/metatrader.rs
+msgid "Broker clock"
+msgstr "券商時鐘"
+
+#: src/ui/setup/words.rs
+msgid "Candles load as you open and scroll a chart"
+msgstr "開啟和捲動圖表時載入 K 線"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Charts and prices of your broker's symbols, from the terminal running on this "
+"computer. DegenView only reads: it never signs in, starts the terminal or "
+"places orders."
+msgstr "來自本機執行中終端機的券商標的圖表和價格。DegenView 只讀取：絕不登入、不啟動終端機，也不下單。"
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected, but the terminal is not signed in to its broker"
+msgstr "已連線，但終端機未登入券商"
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected: {count} symbol"
+msgid_plural "Connected: {count} symbols"
+msgstr[0] "已連線：{count} 個標的"
+
+#: src/ui/settings/metatrader.rs
+msgid "Data"
+msgstr "資料"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2, GMT+3 in European summer"
+msgstr "GMT+2，歐洲夏令時間為 GMT+3"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2, GMT+3 in US summer"
+msgstr "GMT+2，美國夏令時間為 GMT+3"
+
+#: src/ui/settings/window.rs
+msgid "Live prices and history from MetaTrader 5 on this computer."
+msgstr "來自本機 MetaTrader 5 的即時價格和歷史資料。"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 did not answer: {error}"
+msgstr "MetaTrader 5 未回應：{error}"
+
+#: src/service/provider_message.rs
+msgid "MetaTrader 5 is downloading this history. It shows in a moment"
+msgstr "MetaTrader 5 正在下載這段歷史資料，稍後即會顯示"
+
+#: src/ui/setup/words.rs
+msgid ""
+"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
+"symbols from it. It only reads: it never signs in or places orders."
+msgstr "本機正在執行 MetaTrader 5。DegenView 可以用它顯示券商標的圖表。它只讀取：絕不登入，也不下單。"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is still starting"
+msgstr "MetaTrader 5 仍在啟動"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 runs on Windows only"
+msgstr "MetaTrader 5 僅支援 Windows"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"MetaTrader stamps its bars with the broker's own time. Change it only if "
+"candles show at the wrong hour."
+msgstr "MetaTrader 使用券商時間標記 K 線。僅當 K 線顯示在錯誤的時間時才需要變更。"
+
+#: src/model/watchlist/text.rs
+msgid "Not a MetaTrader 5 symbol like EURUSD"
+msgstr "不是 EURUSD 這樣的 MetaTrader 5 標的"
+
+#: src/service/provider_message.rs
+#: src/ui/settings/metatrader.rs
+msgid "Open MetaTrader 5 and sign in to see its prices"
+msgstr "開啟 MetaTrader 5 並登入即可查看價格"
+
+#: src/ui/settings/metatrader.rs
+msgid "Read MetaTrader 5"
+msgstr "讀取 MetaTrader 5"
+
+#: src/ui/settings/metatrader.rs
+msgid "Several terminals are running: choose one"
+msgstr "有多個終端機正在執行：請選擇一個"
+
+#: src/ui/settings/metatrader.rs
+msgid "Terminal"
+msgstr "終端機"
+
+#: src/ui/settings/metatrader.rs
+msgid "The broker's clock could not be found yet, so candle times may be off"
+msgstr "尚未確定券商時鐘，K 線時間可能有偏差"
+
+#: src/ui/settings/metatrader.rs
+msgid "The one running"
+msgstr "目前執行中的終端機"
+
+#: src/ui/settings/metatrader.rs
+msgid "Traded volume"
+msgstr "實際成交量"
+
+#: src/service/provider_message.rs
+msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
+msgstr "在設定中開啟 MetaTrader 5 即可查看其標的圖表"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Where the broker reports it. Otherwise, and for currencies, volume is the "
+"number of price changes."
+msgstr "僅在券商提供時使用。否則（以及外匯標的）成交量為價格變動次數。"
+
+#: src/ui/settings/metatrader.rs
+msgid "Which terminal"
+msgstr "使用哪個終端機"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's markets"
+msgstr "券商的市場"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's prices and history, under its own symbol names"
+msgstr "券商的價格和歷史資料，沿用其標的名稱"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Broker"
+msgstr "券商"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "CFD"
+msgstr "差價合約"

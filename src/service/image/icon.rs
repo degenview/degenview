@@ -236,7 +236,8 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
         | DataSource::Bitpanda
         | DataSource::Robinhood
         | DataSource::Hyperliquid
-        | DataSource::Biquote => source.base_asset(symbol).to_lowercase(),
+        | DataSource::Biquote
+        | DataSource::MetaTrader => source.base_asset(symbol).to_lowercase(),
         _ => symbol.to_lowercase(),
     }
 }

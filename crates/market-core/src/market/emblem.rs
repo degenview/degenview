@@ -5,6 +5,7 @@
 use super::crypto_cap::Art;
 use super::grammar::biquote::{self, CURRENCIES};
 use crate::DataSource;
+use crate::market::metatrader::Kind;
 
 /// One disc of an [`Emblem`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -141,7 +142,13 @@ pub fn of(source: DataSource, symbol: &str) -> Option<Emblem> {
             _ => source.base_asset(symbol).to_ascii_uppercase(),
         });
     }
-    if !source.is_forex() && source.biquote_class(symbol) != Some(biquote::Class::Forex) {
+    let pair = source.is_forex()
+        || source.biquote_class(symbol) == Some(biquote::Class::Forex)
+        || matches!(
+            source.terminal_kind(symbol),
+            Some(Kind::Forex | Kind::Commodity)
+        );
+    if !pair {
         return None;
     }
     let front = side(&source.base_asset(symbol))?;

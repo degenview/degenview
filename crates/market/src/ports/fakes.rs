@@ -12,6 +12,7 @@ use super::ledger::RequestLedger;
 use super::legs::Legs;
 use super::series::SeriesLibrary;
 use super::socket::{Question, Socket};
+use super::terminal::{self, Terminal, TerminalSymbol, Tick};
 use crate::catalog::registry::Registry;
 use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, Span};
@@ -20,9 +21,9 @@ use degenview_market_core::VenueSymbol;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::oanda::OandaCredentials;
 use degenview_market_core::market::quote::SourceQuote;
-use degenview_market_core::{DataSource, Kline};
+use degenview_market_core::{DataSource, Kline, Timeframe};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -377,6 +378,7 @@ pub struct Rig {
     pub catalogs: Arc<Registry>,
     pub legs: Arc<FakeLegs>,
     pub series: Arc<MemorySeries>,
+    pub terminal: Arc<FakeTerminal>,
 }
 
 impl Default for Rig {
@@ -394,6 +396,7 @@ impl Default for Rig {
             catalogs: Arc::default(),
             legs: Arc::default(),
             series: Arc::default(),
+            terminal: Arc::default(),
         }
     }
 }
@@ -419,6 +422,7 @@ impl Rig {
             catalogs: self.catalogs.clone(),
             legs: self.legs.clone(),
             series: self.series.clone(),
+            terminal: self.terminal.clone(),
         }
     }
 }
@@ -664,5 +668,84 @@ impl Legs for FakeLegs {
         let excess = candles.len().saturating_sub(request.span.count());
         candles.drain(..excess);
         Ok(candles)
+    }
+}
+
+/// A terminal of bars set by the test, and what was asked of it.
+#[derive(Default)]
+pub struct FakeTerminal {
+    pub symbols: Mutex<Vec<TerminalSymbol>>,
+    pub bars: Mutex<HashMap<(String, Timeframe), Vec<Kline>>>,
+    pub ticks: Mutex<HashMap<String, Tick>>,
+    pub watched: Mutex<HashSet<String>>,
+    /// Every read of bars: the symbol, the period and how many were asked for.
+    pub asked: Mutex<Vec<(String, Timeframe, usize)>>,
+    /// What every call answers instead, while set.
+    pub failure: Mutex<Option<terminal::Error>>,
+}
+
+impl FakeTerminal {
+    pub fn holds(&self, symbol: &str, period: Timeframe, bars: Vec<Kline>) {
+        lock(&self.bars).insert((symbol.to_owned(), period), bars);
+    }
+
+    fn check(&self) -> Result<(), terminal::Error> {
+        lock(&self.failure).clone().map_or(Ok(()), Err)
+    }
+
+    fn read(
+        &self,
+        symbol: &str,
+        period: Timeframe,
+        before_ms: i64,
+        count: usize,
+    ) -> Result<Vec<Kline>, terminal::Error> {
+        self.check()?;
+        lock(&self.asked).push((symbol.to_owned(), period, count));
+        let bars = lock(&self.bars);
+        let held = bars
+            .get(&(symbol.to_owned(), period))
+            .map_or(&[][..], Vec::as_slice);
+        let end = held.partition_point(|bar| bar.open_time < before_ms);
+        Ok(held[end.saturating_sub(count)..end].to_vec())
+    }
+}
+
+impl Terminal for FakeTerminal {
+    fn symbols(&self) -> Result<Arc<Vec<TerminalSymbol>>, terminal::Error> {
+        self.check()?;
+        Ok(Arc::new(lock(&self.symbols).clone()))
+    }
+
+    fn newest(
+        &self,
+        symbol: &str,
+        period: Timeframe,
+        count: usize,
+    ) -> Result<Vec<Kline>, terminal::Error> {
+        self.read(symbol, period, i64::MAX, count)
+    }
+
+    fn before(
+        &self,
+        symbol: &str,
+        period: Timeframe,
+        before_ms: i64,
+        count: usize,
+    ) -> Result<Vec<Kline>, terminal::Error> {
+        self.read(symbol, period, before_ms, count)
+    }
+
+    fn tick(&self, symbol: &str) -> Result<Option<Tick>, terminal::Error> {
+        self.check()?;
+        lock(&self.ticks)
+            .get(symbol)
+            .copied()
+            .map(Some)
+            .ok_or(terminal::Error::UnknownSymbol)
+    }
+
+    fn watches(&self, symbol: &str) -> bool {
+        lock(&self.watched).contains(symbol)
     }
 }

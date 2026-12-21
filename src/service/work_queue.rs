@@ -361,6 +361,9 @@ struct Lanes {
     /// Deriv's older pages, which may sleep up to a minute on the small allowance for old
     /// history: no chart's newest candles wait behind them.
     deriv_older: WorkQueue,
+    /// The user's MetaTrader terminal answers one question at a time, and a first download keeps
+    /// it for seconds.
+    metatrader: WorkQueue,
     /// Alpaca's requests go at once while its budget has room, so as many as the general workers.
     /// The only workers that wait for it: elsewhere its requests are counted and go.
     alpaca: WorkQueue,
@@ -388,6 +391,7 @@ impl Lanes {
             crypto_cap: WorkQueue::new(1),
             deriv: WorkQueue::new(1),
             deriv_older: WorkQueue::new(1),
+            metatrader: WorkQueue::set_aside(2),
             alpaca: WorkQueue::set_aside(4),
             binance: WorkQueue::set_aside(4),
             binance_futures: WorkQueue::set_aside(4),
@@ -401,6 +405,9 @@ impl Lanes {
     fn of(&self, source: DataSource) -> &WorkQueue {
         if source == DataSource::Formula {
             return &self.formula;
+        }
+        if source == DataSource::MetaTrader {
+            return &self.metatrader;
         }
         match crate::service::for_source(source).info().pace {
             Some(Pace::CoinGecko) => &self.coingecko,
@@ -438,7 +445,7 @@ impl Lanes {
     /// The workers that suit a search of `source`'s provider: its lane where its host spaces
     /// requests, otherwise the search workers (a search never waits for a budget of candles).
     fn of_search(&self, source: DataSource) -> &WorkQueue {
-        if crate::service::is_paced(source) {
+        if crate::service::is_paced(source) || source == DataSource::MetaTrader {
             self.of(source)
         } else {
             &self.searches
@@ -775,6 +782,8 @@ mod tests {
                 DataSource::Tiingo,
                 DataSource::CryptoCap,
                 DataSource::Deriv,
+                // The terminal answers one question at a time.
+                DataSource::MetaTrader,
             ];
             let unlimited = !limited.contains(&source);
             assert_eq!(
