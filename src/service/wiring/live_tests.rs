@@ -3204,6 +3204,14 @@ fn live_yahoo_serves_turkish_listings() {
             .all(|bar| local(bar.open_time).rem_euclid(DAY) == 0),
         "days open at midnight in Istanbul"
     );
+    // Yahoo has no daily bar on a day the exchange's calendar shuts (`schedule::bist`), so a bar
+    // on one means the calendar or its table is out of date.
+    assert!(
+        days.iter().all(|bar| {
+            degenview_market_core::market::schedule::BIST.is_open(bar.open_time + 11 * HOUR)
+        }),
+        "a daily bar on a day the calendar says Borsa Istanbul was shut"
+    );
     let weeks = fetch_klines(DataSource::Yahoo, "THYAO.IS", Timeframe::WEEK_1, 10).expect("1W");
     assert!(
         weeks.iter().all(|bar| weekday(bar.open_time) == 0),

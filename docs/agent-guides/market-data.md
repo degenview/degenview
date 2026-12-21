@@ -987,7 +987,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   `bars_are_settled` ask that one, so a new exchange is a `Schedule` and no new branch. A quote asks
   at the market's time (`market_time_ms`), which for a late market is behind the clock. Markets on a
   US or Toronto session grid keep the grid's hours, which know holidays and half days; a `Schedule`
-  knows neither. A new Yahoo suffix is a row of `LISTINGS`: currency, the grid its candles are cut
+  knows them only where it names a `Calendar` (Borsa Istanbul's, below), and otherwise counts a
+  holiday as the day of the week it falls on. A new Yahoo suffix is a row of `LISTINGS`: currency, the grid its candles are cut
   on, its schedule, and whether shares are charted as well as ETFs.
 - **Toronto listings** (Yahoo Finance only: `.TO` the TSX, `.V` TSX Venture, `yahoo_listing`) are
   shares and ETFs on `Grid::Toronto`: New York's hours, which are Toronto's, on the Toronto
@@ -1037,7 +1038,17 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   are shares and funds priced in Turkish lira on `Grid::Zoned(&ISTANBUL_ZONE)`, the Istanbul clock
   (UTC+3 all year since 27 March 2016; before it Europe's changes with Turkey's own exceptions, from
   the tz database back to 2000). Hours (`schedule::BIST`) are weekdays 10:00 to 18:00 Istanbul time,
-  07:00 to 15:00 UTC; holidays (the religious bayrams, 29 October's eve, half days) are not modelled.
+  07:00 to 15:00 UTC. **Holidays are modelled** (`schedule::bist`, the one `Schedule` with a
+  `Calendar`): the national holidays are a rule (1 Jan, 23 Apr, 1 May, 19 May, 15 Jul, 30 Aug,
+  29 Oct shut, 28 Oct a half day), the bayrams a table, `BAYRAMS`: 2026 is the exchange's own schedule,
+  2027 the Diyanet's calendar. **A year missing from the table has no bayram, and the exchange reads
+  as open on them: add the next year when Borsa Istanbul publishes its "Equity Market Holiday
+  Schedule" appendix each December.** A half day ends its session at 13:00 (the schedule does not
+  say it; the press does, and Yahoo's last half hour of 2026-10-28 opens at 12:30). Checked
+  2026-12-21: Yahoo has no daily bar on any closed 2026 weekday and one on each half day and on
+  25 May (a normal day). Not in it: closures the government adds (administrative leave, bridge
+  days) and a holiday on a weekend is not moved. A quote reads Market closed on a holiday, and the
+  holiday is not a candle, as for the other exchanges.
   Search keeps `EQUITY`/`ETF` whose suffix is `.IS` and, once a `v7` quote says so, whose currency is
   `TRY`; `BIST:THYAO` reads as `THYAO.IS` (`venue::listed_ticker`, and so the TradingView import and
   the watchlist text). Search text puts Turkish letters on their ASCII base
@@ -1046,6 +1057,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   the exchange and the quote is in `TRY`; days open at Istanbul midnight, weeks on Monday, and no
   bar falls on a weekend. **A flat row with no volume is stamped at 18:00**, the close, in the 1m
   answer, so `closing_print` is true and it closes the session's last candle (as for Saudi).
+  **Open question**: Yahoo's 30m answer starts with a flat, volumeless bar at 09:30 on a regular day
+  (the opening auction's placeholder, before the 10:00 session), which draws a candle of its own.
   **Not measured**: how far 1m, 5m and 30m reach, the exact exchange code Yahoo sends (search and
   quotes check only the suffix and the currency), and the data's delay (BIST is probably 15 minutes
   late on Yahoo: declare it in `DataSource::data_delay` once measured, as for Moscow). Not compared

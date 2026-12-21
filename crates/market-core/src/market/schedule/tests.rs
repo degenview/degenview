@@ -132,7 +132,7 @@ fn colombia_trades_new_yorks_hours_winter_and_summer() {
 #[test]
 fn istanbul_trades_ten_to_six_on_a_clock_with_no_summer_time() {
     let utc = |date: i64, hour: i64, minute: i64| date * DAY_MS + at(hour, minute);
-    for date in [days_from_civil(2026, 12, 2), days_from_civil(2026, 7, 15)] {
+    for date in [days_from_civil(2026, 12, 2), days_from_civil(2026, 7, 14)] {
         assert!(!BIST.is_open(utc(date, 6, 59)));
         assert!(BIST.is_open(utc(date, 7, 0)));
         assert!(BIST.is_open(utc(date, 14, 59)));
@@ -141,4 +141,37 @@ fn istanbul_trades_ten_to_six_on_a_clock_with_no_summer_time() {
     }
     // Saturday 5 December holds nothing.
     assert!(!BIST.is_open(utc(days_from_civil(2026, 12, 5), 10, 0)));
+}
+
+/// A holiday shuts Borsa Istanbul all day, and a half day ends its session at 13:00. Istanbul keeps
+/// UTC+3, so 10:00 is 07:00 UTC.
+#[test]
+fn borsa_istanbul_is_shut_on_a_holiday_and_closes_at_one_on_a_half_day() {
+    let utc = |year, month, date, hour: i64, minute: i64| {
+        days_from_civil(year, month, date) * DAY_MS + at(hour, minute)
+    };
+    // Thursday 19 March 2026, the eve of the Ramadan Feast: 07:00 to 10:00 UTC.
+    assert!(!BIST.is_open(utc(2026, 3, 19, 6, 59)));
+    assert!(BIST.is_open(utc(2026, 3, 19, 7, 0)));
+    assert!(BIST.is_open(utc(2026, 3, 19, 9, 59)));
+    assert!(!BIST.is_open(utc(2026, 3, 19, 10, 0)));
+    assert!(BIST.is_close(utc(2026, 3, 19, 10, 0)));
+    assert!(!BIST.is_close(utc(2026, 3, 19, 15, 0)));
+    // Friday 20 March and Thursday 23 April: shut all day. Wednesday 18 March trades.
+    for (month, date) in [(3, 20), (4, 23)] {
+        assert!(
+            !BIST.is_open(utc(2026, month, date, 10, 0)),
+            "{month}-{date}"
+        );
+        assert!(
+            !BIST.is_close(utc(2026, month, date, 15, 0)),
+            "{month}-{date}"
+        );
+    }
+    assert!(BIST.is_open(utc(2026, 3, 18, 10, 0)));
+    assert!(BIST.is_close(utc(2026, 3, 18, 15, 0)));
+    // The holiday is the day on Istanbul's clock: the evening before it is a trading day's.
+    assert!(!BIST.is_open(utc(2026, 4, 22, 21, 0)));
+    // Exchanges with no calendar are open on a holiday.
+    assert!(TADAWUL.is_open(utc(2026, 4, 23, 8, 0)));
 }
