@@ -9,7 +9,7 @@ use crate::model::chart::kind::{
     RangeLook, Rgba, SizeMethod, SizeRule,
 };
 use crate::ui::chart::card::ChartCard;
-use crate::ui::chart::series::{HLC_FILL_ALPHA, color as paint_color, line_default, neutral_line};
+use crate::ui::chart::series::{HLC_FILL_ALPHA, line_default, neutral_line};
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::settings::card;
@@ -326,9 +326,9 @@ pub(in crate::ui) fn color_sub_row(
 }
 
 fn color_well_of(ui: &mut Ui, title: &str, slot: &mut Option<Rgba>, default: Rgba) {
-    let shown = paint_color(slot.unwrap_or(default));
+    let shown = slot.unwrap_or(default);
     if let Some(picked) = kit::color_well(ui, vec2(44.0, 24.0), title, shown, Alpha::OnlyBlend) {
-        *slot = Some(picked.to_srgba_unmultiplied());
+        *slot = Some(picked);
     }
 }
 

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "The color picker no longer loses a color when its opacity goes to zero, and changing the opacity no longer moves the chosen point.",
+      "de": "Der Farbwähler verliert eine Farbe nicht mehr, wenn ihre Deckkraft auf null geht, und eine Änderung der Deckkraft verschiebt den gewählten Punkt nicht mehr.",
+      "es": "El selector de color ya no pierde un color cuando su opacidad llega a cero, y cambiar la opacidad ya no mueve el punto elegido.",
+      "hi": "अपारदर्शिता शून्य करने पर कलर पिकर अब रंग नहीं खोता, और अपारदर्शिता बदलने पर चुना हुआ बिंदु अब नहीं खिसकता।",
+      "pl": "Próbnik kolorów nie gubi już koloru, gdy krycie spada do zera, a zmiana krycia nie przesuwa już wybranego punktu.",
+      "ru": "Палитра больше не теряет цвет, когда непрозрачность доходит до нуля, а изменение непрозрачности больше не сдвигает выбранную точку.",
+      "zh": "不透明度调到零时，取色器不会再丢失颜色；更改不透明度时，所选的点也不会再移动。",
+      "zh-Hant": "不透明度調到零時，檢色器不會再遺失顏色；變更不透明度時，所選的點也不會再移動。"
+    }
+  }
+]

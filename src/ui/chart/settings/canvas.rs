@@ -241,15 +241,14 @@ fn fill_preview(ui: &mut Ui, fill: Fill) {
 /// A colour well that follows `default` until picked. A colour without a reset button of its
 /// own: the card's one "Reset" covers it.
 fn well(ui: &mut Ui, name: &str, slot: &mut Option<Rgba>, default: Rgba) {
-    let shown = crate::ui::chart::series::color(slot.unwrap_or(default));
     if let Some(picked) = kit::color_well(
         ui,
         vec2(44.0, 24.0),
         name,
-        shown,
+        slot.unwrap_or(default),
         egui::color_picker::Alpha::OnlyBlend,
     ) {
-        *slot = Some(picked.to_srgba_unmultiplied());
+        *slot = Some(picked);
     }
 }
 

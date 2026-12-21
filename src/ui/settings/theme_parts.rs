@@ -651,9 +651,8 @@ fn color_line(ui: &mut Ui, row: &ColorRow) -> Option<ColorEdit> {
         } else {
             egui::color_picker::Alpha::Opaque
         };
-        let shown = Color32::from_rgba_unmultiplied(color.r, color.g, color.b, color.a);
-        if let Some(picked) = kit::color_well(ui, vec2(34.0, 22.0), row.label, shown, alpha) {
-            let [r, g, b, a] = picked.to_srgba_unmultiplied();
+        let shown = [color.r, color.g, color.b, color.a];
+        if let Some([r, g, b, a]) = kit::color_well(ui, vec2(34.0, 22.0), row.label, shown, alpha) {
             let a = if row.translucent { a } else { 255 };
             edit = Some(ColorEdit::Set(Rgba::new(r, g, b, a)));
         }

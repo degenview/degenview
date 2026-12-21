@@ -3,7 +3,9 @@
 //! with the painter in the app's own style, so it looks the same on every platform and matches
 //! the other controls; egui's stock picker is not used.
 //!
-//! [`show`] edits a straight-alpha `Color32` in place. The geometry (where the square and the
+//! [`show`] edits straight-alpha sRGB bytes in place. Never a `Color32` between edits: it keeps
+//! its channels multiplied by the opacity, so a faint colour drifts and an invisible one is lost.
+//! The geometry (where the square and the
 //! sliders are, what a pointer position means) and the text handling (hex) are pure functions
 //! below, tested without a window.
 
@@ -67,7 +69,7 @@ pub const SYSTEM_SWATCHES: [[u8; 3]; 20] = [
 
 /// `text` as a colour: `#` optional, 3, 6 or 8 hex digits, any case. Eight digits carry alpha and
 /// are refused when `alpha` is off; three and six are opaque.
-pub fn parse_hex(text: &str, alpha: bool) -> Option<Color32> {
+pub fn parse_hex(text: &str, alpha: bool) -> Option<[u8; 4]> {
     let trimmed = text.trim();
     let digits = trimmed.strip_prefix('#').unwrap_or(trimmed);
     if !digits.chars().all(|c| c.is_ascii_hexdigit()) {
@@ -81,22 +83,16 @@ pub fn parse_hex(text: &str, alpha: bool) -> Option<Color32> {
                     .ok()
                     .map(|value| value * 17)
             };
-            Some(Color32::from_rgb(each(0)?, each(1)?, each(2)?))
+            Some([each(0)?, each(1)?, each(2)?, 255])
         }
-        6 => Some(Color32::from_rgb(pair(0..2)?, pair(2..4)?, pair(4..6)?)),
-        8 if alpha => Some(Color32::from_rgba_unmultiplied(
-            pair(0..2)?,
-            pair(2..4)?,
-            pair(4..6)?,
-            pair(6..8)?,
-        )),
+        6 => Some([pair(0..2)?, pair(2..4)?, pair(4..6)?, 255]),
+        8 if alpha => Some([pair(0..2)?, pair(2..4)?, pair(4..6)?, pair(6..8)?]),
         _ => None,
     }
 }
 
 /// `color` as `#RRGGBB`, or `#RRGGBBAA` when `alpha` is on and the colour is not opaque.
-pub fn format_hex(color: Color32, alpha: bool) -> String {
-    let [r, g, b, a] = color.to_srgba_unmultiplied();
+pub fn format_hex([r, g, b, a]: [u8; 4], alpha: bool) -> String {
     if alpha && a != 255 {
         format!("#{r:02X}{g:02X}{b:02X}{a:02X}")
     } else {
@@ -207,9 +203,13 @@ impl Hsv {
 
 impl From<Hsv> for Color32 {
     fn from(hsv: Hsv) -> Self {
-        let [r, g, b, a] = hsv.to_srgba_unmultiplied();
-        Color32::from_rgba_unmultiplied(r, g, b, a)
+        painted(hsv.to_srgba_unmultiplied())
     }
+}
+
+/// Straight-alpha bytes as egui paints them.
+fn painted([r, g, b, a]: [u8; 4]) -> Color32 {
+    Color32::from_rgba_unmultiplied(r, g, b, a)
 }
 
 /// The colours picked last, newest first, kept across restarts with egui's persisted memory.
@@ -229,10 +229,10 @@ fn recents_id() -> Id {
     Id::unique("degenview-recent-colors")
 }
 
-fn remember(ctx: &egui::Context, color: Color32) {
+fn remember(ctx: &egui::Context, color: [u8; 4]) {
     ctx.data_mut(|data| {
         data.get_persisted_mut_or_default::<Recents>(recents_id())
-            .push(color.to_srgba_unmultiplied());
+            .push(color);
     });
 }
 
@@ -603,7 +603,7 @@ fn hue_stops() -> Vec<Color32> {
 
 /// Edits `color` in place; returns whether it changed. `alpha` says whether opacity is offered:
 /// without it the colour stays opaque.
-pub fn show(ui: &mut Ui, color: &mut Color32, alpha: Alpha) -> bool {
+pub fn show(ui: &mut Ui, color: &mut [u8; 4], alpha: Alpha) -> bool {
     let with_alpha = alpha != Alpha::Opaque;
     let id = ui.scope_id().with("degenview-color-picker");
     // On whole pixels: the gradients are meshes, which are not anti-aliased as the rounded
@@ -615,7 +615,7 @@ pub fn show(ui: &mut Ui, color: &mut Color32, alpha: Alpha) -> bool {
     // The hue, saturation and brightness live apart from the colour while the picker is open: a
     // grey or black has no hue of its own, and converting back and forth would lose it.
     let state_id = id.with("hsv");
-    let current = color.to_srgba_unmultiplied();
+    let current = *color;
     let mut hsv = ui
         .data(|data| data.get_temp::<Hsv>(state_id))
         .filter(|known| known.to_srgba_unmultiplied() == current)
@@ -718,13 +718,12 @@ pub fn show(ui: &mut Ui, color: &mut Color32, alpha: Alpha) -> bool {
         hsv.a = 1.0;
     }
 
-    let [r, g, b, a] = hsv.to_srgba_unmultiplied();
-    let mut next = Color32::from_rgba_unmultiplied(r, g, b, a);
+    let mut next = hsv.to_srgba_unmultiplied();
 
     // The preview, the hex field and the opacity field.
     let fields = layout.fields;
     let preview = Rect::from_min_size(fields.min, Vec2::splat(PREVIEW));
-    paint_swatch(ui.painter(), preview, next, 6.0);
+    paint_swatch(ui.painter(), preview, painted(next), 6.0);
     let mut cursor = fields.left() + PREVIEW + 8.0;
     // Each field is its text plus 18 points of border and padding; together with the preview and
     // the gaps they fill the width exactly.
@@ -752,8 +751,7 @@ pub fn show(ui: &mut Ui, color: &mut Color32, alpha: Alpha) -> bool {
         && let Some(parsed) = parse_hex(&text, with_alpha)
         && parsed != next
     {
-        let [r, g, b, a] = parsed.to_srgba_unmultiplied();
-        hsv = Hsv::from_srgba_unmultiplied([r, g, b, if with_alpha { a } else { 255 }]);
+        hsv = Hsv::from_srgba_unmultiplied(parsed);
         next = parsed;
         edited = true;
         finished = true;
@@ -781,8 +779,7 @@ pub fn show(ui: &mut Ui, color: &mut Color32, alpha: Alpha) -> bool {
             && value.is_finite()
         {
             hsv.a = (value / 100.0).clamp(0.0, 1.0);
-            let [r, g, b, a] = hsv.to_srgba_unmultiplied();
-            next = Color32::from_rgba_unmultiplied(r, g, b, a);
+            next = hsv.to_srgba_unmultiplied();
             edited = true;
             finished = true;
         }
@@ -792,19 +789,15 @@ pub fn show(ui: &mut Ui, color: &mut Color32, alpha: Alpha) -> bool {
     let mut swatch_pick = None;
     for (index, rgb) in SYSTEM_SWATCHES.iter().enumerate() {
         let rect = Layout::swatch(layout.swatches, index);
-        let swatch = Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
+        let swatch = [rgb[0], rgb[1], rgb[2], 255];
         let name = tr!("Color {hex}", hex = format_hex(swatch, false));
-        if swatch_button(ui, id.with(("system", index)), rect, swatch, &name) {
-            swatch_pick = Some(Color32::from_rgba_unmultiplied(
-                rgb[0],
-                rgb[1],
-                rgb[2],
-                if with_alpha {
-                    (hsv.a * 255.0).round() as u8
-                } else {
-                    255
-                },
-            ));
+        if swatch_button(ui, id.with(("system", index)), rect, painted(swatch), &name) {
+            let opacity = if with_alpha {
+                (hsv.a * 255.0).round() as u8
+            } else {
+                255
+            };
+            swatch_pick = Some([rgb[0], rgb[1], rgb[2], opacity]);
         }
     }
 
@@ -830,15 +823,14 @@ pub fn show(ui: &mut Ui, color: &mut Color32, alpha: Alpha) -> bool {
     }
     for (index, [r, g, b, a]) in recents.0.iter().enumerate() {
         let rect = Layout::swatch(layout.recents, index);
-        let recent = Color32::from_rgba_unmultiplied(*r, *g, *b, if with_alpha { *a } else { 255 });
+        let recent = [*r, *g, *b, if with_alpha { *a } else { 255 }];
         let name = tr!("Recent color {hex}", hex = format_hex(recent, with_alpha));
-        if swatch_button(ui, id.with(("recent", index)), rect, recent, &name) {
+        if swatch_button(ui, id.with(("recent", index)), rect, painted(recent), &name) {
             swatch_pick = Some(recent);
         }
     }
     if let Some(picked) = swatch_pick {
-        let [r, g, b, a] = picked.to_srgba_unmultiplied();
-        hsv = Hsv::from_srgba_unmultiplied([r, g, b, a]);
+        hsv = Hsv::from_srgba_unmultiplied(picked);
         next = picked;
         edited = true;
         finished = true;
