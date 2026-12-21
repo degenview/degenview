@@ -29,6 +29,7 @@ pub fn chart(
 ) {
     let area = ui.max_rect();
     ui.painter().rect_filled(area, 0.0, theme::background());
+    preview.follow_default_look();
     preview.source_changed(input);
     preview.maybe_apply(input);
 

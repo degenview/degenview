@@ -1519,6 +1519,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr "允許「{client}」修改自選清單嗎？"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr "要允許「{client}」變更圖表商品嗎？"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr "允許「{client}」更改圖表類型嗎？"
 
@@ -3296,6 +3300,10 @@ msgstr "較前收盤價的漲跌"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Change syntax colors, editor backgrounds, selection colors and the other colors the editor paints."
 msgstr "變更語法顏色、編輯器背景、選取範圍顏色，以及編輯器繪製的其他顏色。"
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
+msgstr "變更圖表商品"
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
@@ -12750,12 +12758,12 @@ msgid "OpenAI-compatible"
 msgstr "相容 OpenAI"
 
 #: src/platform.rs
-msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this Mac."
-msgstr "適用於 OpenRouter、Ollama、LM Studio 等。使用 https://，這台 Mac 上的伺服器可用 http://。"
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
+msgstr "適用於 OpenRouter、Ollama、LM Studio 等。使用 https://；這台 Mac、區域網路 IP 位址或 .local 名稱可用 http://。"
 
 #: src/platform.rs
-msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this computer."
-msgstr "適用於 OpenRouter、Ollama、LM Studio 等。使用 https://，這台電腦上的伺服器可用 http://。"
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
+msgstr "適用於 OpenRouter、Ollama、LM Studio 等。使用 https://；這台電腦、區域網路 IP 位址或 .local 名稱可用 http://。"
 
 #: src/ui/settings/about.rs
 msgid "Open…"
@@ -15974,8 +15982,8 @@ msgid "Search symbol…"
 msgstr "搜尋標的…"
 
 #: src/model/mcp/mod.rs
-msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
-msgstr "在資料供應商中搜尋標的，讀取市場的最新價格、24 小時漲跌幅和成交量，並讀取美股公司的資料：財務報表、財報、股息和 SEC 申報文件。"
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the economic calendar, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "在資料供應商中搜尋標的，讀取市場的最新價格、24 小時漲跌幅和成交量，讀取財經日曆，並讀取美股公司的資料：財務報表、財報、股息和 SEC 申報文件。"
 
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Search to add to {list}…"
@@ -20703,12 +20711,12 @@ msgid "Use from other machines"
 msgstr "允許從其他裝置使用"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
-msgstr "請使用 https://；僅這台 Mac 上的伺服器可用 http://。"
+msgid "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+msgstr "請使用 https://；僅這台 Mac、區域網路 IP 位址或 .local 名稱可用 http://。"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
-msgstr "請使用 https://；僅這台電腦上的伺服器可用 http://。"
+msgid "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+msgstr "請使用 https://；僅這台電腦、區域網路 IP 位址或 .local 名稱可用 http://。"
 
 #: src/ui/settings/sync.rs
 msgid "Use iCloud's Data"
@@ -25564,8 +25572,8 @@ msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr "變更提醒的價格、方向、幣別、頻率或備註。"
 
 #: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
-msgstr "變更週期和圖表類型"
+msgid "Change symbol, timeframe and chart type"
+msgstr "變更商品、時間週期和圖表類型"
 
 #: src/model/mcp/mod.rs
 msgid "Close paper positions at the market, one or all of an account's."
@@ -25800,8 +25808,8 @@ msgid "Start, step, seek and stop a workspace's replay. While it runs every char
 msgstr "開始、單步、跳轉和停止工作區的回放。回放進行時，工作區中的每張圖表都會顯示過去的行情，K 線工具讀取的也是這段行情。"
 
 #: src/model/mcp/mod.rs
-msgid "Switch a workspace to another timeframe and a chart to another chart type."
-msgstr "將工作區切換到其他週期，並將圖表切換到其他圖表類型。"
+msgid "Switch a chart to another market or chart type, and a workspace to another timeframe."
+msgstr "將圖表切換到其他市場或圖表類型，將工作區切換到其他時間週期。"
 
 #: src/model/mcp/mod.rs
 msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
@@ -26860,32 +26868,17 @@ msgstr "無事件"
 msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
 msgstr "新增 Bitpanda Fusion 的 API 金鑰，即可搜尋 Bitpanda 的市場並檢視圖表。"
 
-msgid "Bitpanda Fusion gives its prices only to a signed-in account. A key with the Read scope is enough."
-msgstr "Bitpanda Fusion 只向已登入的帳號提供價格。具有 Read 權限的金鑰即可。"
-
 msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Bitpanda 市場寫作「基礎貨幣-計價貨幣」，例如 BTC-EUR"
 
-msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
-msgstr "Bitpanda Fusion 所交易市場的 K 線和自選清單價格"
-
 msgid "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
 msgstr "連接 Bitpanda Fusion 的 API 金鑰，即可搜尋 Bitpanda 交易的加密貨幣市場並檢視圖表。"
-
-msgid "Crypto from Bitpanda Fusion"
-msgstr "來自 Bitpanda Fusion 的加密貨幣"
-
-msgid "Free with a Bitpanda account"
-msgstr "擁有 Bitpanda 帳號即可免費"
 
 msgid "On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key does not work."
 msgstr "在 Fusion 分頁建立一個具有 Read 權限的金鑰。Bitpanda Public API 的金鑰無法使用。"
 
 msgid "Open Bitpanda’s API keys page"
 msgstr "開啟 Bitpanda 的 API 金鑰頁面"
-
-msgid "Search by ticker or coin name"
-msgstr "依代號或幣種名稱搜尋"
 
 msgid "Set up Bitpanda to search its markets"
 msgstr "設定 Bitpanda 以搜尋其市場"
@@ -26910,4 +26903,3 @@ msgstr "在網頁瀏覽器中登入 Bitpanda，在帳號設定中開啟 API 金�
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "切換到 Fusion 分頁。Bitpanda Public API 的金鑰在這裡無法使用。"
-

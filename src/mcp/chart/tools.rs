@@ -10,7 +10,7 @@ use crate::mcp::chart::drawings::{
 };
 use crate::mcp::tools::{
     Caller, DegenViewMcp, McpIndicator, McpSource, alpaca_configured, failure, invalid,
-    oanda_configured, parse_chart_id, parse_workspace_id, unexpected,
+    oanda_configured, parse_chart_id, parse_workspace_id, tiingo_configured, unexpected,
 };
 use crate::mcp::types::{
     AddChartResult, AddIndicatorResult, CandlesResult, ChartsResult, DrawingsChangeResult,
@@ -154,6 +154,26 @@ pub struct DeleteDrawingsParams {
     /// `drawing_id`s from `degenview_list_drawings`, up to 50.
     #[schemars(length(min = 1, max = 50))]
     pub drawing_ids: Vec<String>,
+}
+
+/// Refuses a provider that answers nothing until it is connected.
+pub(in crate::mcp) async fn require_login(source: DataSource) -> Result<(), CallToolResult> {
+    if source == DataSource::Alpaca && !alpaca_configured().await {
+        return Err(failure(&McpError::Unsupported(
+            "Alpaca needs a login: connect it in DegenView Settings > Alpaca".into(),
+        )));
+    }
+    if source == DataSource::Oanda && !oanda_configured().await {
+        return Err(failure(&McpError::Unsupported(
+            "Oanda needs API credentials: add them in DegenView Settings > Oanda".into(),
+        )));
+    }
+    if source == DataSource::Tiingo && !tiingo_configured().await {
+        return Err(failure(&McpError::Unsupported(
+            "Tiingo needs a token: add it in DegenView Settings > Tiingo".into(),
+        )));
+    }
+    Ok(())
 }
 
 #[tool_router(router = chart_router, vis = "pub(in crate::mcp)")]
@@ -310,16 +330,7 @@ impl DegenViewMcp {
         let workspace_id = parse_workspace_id(&params.workspace_id)?;
         let source = params.source.data_source();
         let instrument = validate_market(source, &params.symbol).map_err(invalid)?;
-        if source == DataSource::Alpaca && !alpaca_configured().await {
-            return Err(failure(&McpError::Unsupported(
-                "Alpaca needs a login: connect it in DegenView Settings > Alpaca".into(),
-            )));
-        }
-        if source == DataSource::Oanda && !oanda_configured().await {
-            return Err(failure(&McpError::Unsupported(
-                "Oanda needs API credentials: add them in DegenView Settings > Oanda".into(),
-            )));
-        }
+        require_login(source).await?;
         match self
             .bridge
             .call(

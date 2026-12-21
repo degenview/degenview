@@ -1,15 +1,19 @@
-//! Chart control tools: move a workspace to another timeframe, switch a chart's type, and remove
-//! a chart. They call the workspace's own methods, the ones behind the toolbar's timeframe
-//! buttons and the chart's type menu and Remove button.
+//! Chart control tools: move a workspace to another timeframe, put another market on a chart,
+//! switch a chart's type, and remove a chart. They call the workspace's own methods, the ones
+//! behind the toolbar's timeframe buttons, the symbol search and the chart's type menu and Remove
+//! button.
 
 use crate::mcp::bridge::{McpReply, REQUEST_TIMEOUT};
 use crate::mcp::chart::ChartCommand;
+use crate::mcp::chart::tools::require_login;
 use crate::mcp::tools::{
-    Caller, DegenViewMcp, failure, invalid, parse_chart_id, parse_workspace_id, unexpected,
+    Caller, DegenViewMcp, McpSource, failure, invalid, parse_chart_id, parse_workspace_id,
+    unexpected,
 };
 use crate::mcp::types::ChartInfo;
 use crate::model::ChartType;
 use crate::model::mcp::Permission;
+use crate::model::watchlist::text::market_item;
 use degenview_market_core::Timeframe;
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::model::CallToolResult;
@@ -18,6 +22,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 pub const SET_TIMEFRAME: &str = "degenview_set_timeframe";
+pub const SET_SYMBOL: &str = "degenview_set_symbol";
 pub const SET_CHART_TYPE: &str = "degenview_set_chart_type";
 pub const REMOVE_CHART: &str = "degenview_remove_chart";
 
@@ -68,6 +73,23 @@ pub struct SetTimeframeParams {
     /// for example 15m, 4h, 1D, 2W, 3M.
     #[schemars(length(min = 1, max = 16))]
     pub timeframe: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetSymbolParams {
+    /// The market data provider.
+    pub source: McpSource,
+    /// The provider's own symbol, written as for `degenview_add_chart`.
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
+    pub symbol: String,
+    /// A `workspace_id` from `degenview_list_workspaces`. Left out: the one in front (`active`).
+    #[schemars(length(max = 20))]
+    pub workspace_id: Option<String>,
+    /// A `chart_id` from `degenview_list_charts`; needs `workspace_id`. Left out: the chart that
+    /// is selected (`focused`).
+    #[schemars(length(max = 20))]
+    pub chart_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -136,6 +158,54 @@ impl DegenViewMcp {
             .await
         {
             Ok(McpReply::Timeframe(result)) => Ok(Json(result)),
+            Ok(_) => Err(unexpected()),
+            Err(error) => Err(failure(&error)),
+        }
+    }
+
+    #[tool(
+        name = "degenview_set_symbol",
+        description = "Put another market on a chart, as picking it in the symbol search does. With no workspace_id and chart_id it changes the chart the person has selected in the workspace in front; a chart_id needs its workspace_id. The chart keeps its timeframe, type, place and, where the market takes them, its indicators; its drawings stay with the market they were made on. The changed chart becomes the selected one. With linked symbols the other charts and linked tabs follow. The person can undo it. Portfolio cards cannot be changed. The symbol's shape is checked, not whether the market exists: read the chart's `status` in degenview_list_charts. Answers `unchanged` when the chart already shows the market.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = true
+        )
+    )]
+    async fn set_symbol(
+        &self,
+        Caller(client): Caller,
+        Parameters(params): Parameters<SetSymbolParams>,
+    ) -> Result<Json<ChartChangeResult>, CallToolResult> {
+        let workspace_id = params
+            .workspace_id
+            .as_deref()
+            .map(parse_workspace_id)
+            .transpose()?;
+        let chart_id = params.chart_id.as_deref().map(parse_chart_id).transpose()?;
+        // Chart ids repeat between workspaces, and the one in front may not be the one meant.
+        if chart_id.is_some() && workspace_id.is_none() {
+            return Err(invalid("chart_id needs the workspace_id it was listed in"));
+        }
+        let source = params.source.data_source();
+        let item = market_item(source, &params.symbol).map_err(invalid)?;
+        require_login(source).await?;
+        match self
+            .bridge
+            .call(
+                &client,
+                Permission::ChartsViewWrite,
+                ChartCommand::SetSymbol {
+                    workspace_id,
+                    chart_id,
+                    item: Box::new(item),
+                },
+                REQUEST_TIMEOUT,
+            )
+            .await
+        {
+            Ok(McpReply::ChartChanged(result)) => Ok(Json(*result)),
             Ok(_) => Err(unexpected()),
             Err(error) => Err(failure(&error)),
         }

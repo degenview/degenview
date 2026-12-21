@@ -1723,6 +1723,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr ""
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr ""
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr ""
 
@@ -2968,12 +2972,6 @@ msgstr ""
 msgid "Bitcoin price"
 msgstr ""
 
-#: src/ui/setup/words.rs
-msgid ""
-"Bitpanda Fusion gives its prices only to a signed-in account. A key with the "
-"Read scope is enough."
-msgstr ""
-
 #: src/model/watchlist/text.rs
 msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
 msgstr ""
@@ -3632,10 +3630,6 @@ msgstr ""
 msgid "Candles"
 msgstr ""
 
-#: src/ui/setup/words.rs
-msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
-msgstr ""
-
 #: src/ui/settings/data_sources/dxfeed.rs
 msgid ""
 "Candles from dxFeed's market data. Each symbol becomes a series called "
@@ -3796,10 +3790,18 @@ msgstr ""
 msgid "Change since the previous close"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Change symbol, timeframe and chart type"
+msgstr ""
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid ""
 "Change syntax colors, editor backgrounds, selection colors and the other "
 "colors the editor paints."
+msgstr ""
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
 msgstr ""
 
 #: src/model/mcp/operation.rs
@@ -3812,10 +3814,6 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Change the timeframe"
-msgstr ""
-
-#: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
 msgstr ""
 
 #: src/ui/portfolio/transaction_editor.rs
@@ -6107,10 +6105,6 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Crypto exchanges"
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid "Crypto from Bitpanda Fusion"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
@@ -9185,10 +9179,6 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid "Free practice account"
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid "Free with a Bitpanda account"
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -14561,14 +14551,14 @@ msgstr ""
 
 #: src/platform.rs
 msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this Mac."
+"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this "
+"Mac, a local network IP address or a .local name."
 msgstr ""
 
 #: src/platform.rs
 msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this computer."
+"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this "
+"computer, a local network IP address or a .local name."
 msgstr ""
 
 #: src/ui/settings/about.rs
@@ -18186,10 +18176,6 @@ msgstr ""
 msgid "Search asset, notes, or source"
 msgstr ""
 
-#: src/ui/setup/words.rs
-msgid "Search by ticker or coin name"
-msgstr ""
-
 #: src/ui/chart/type_menu.rs
 msgid "Search chart types"
 msgstr ""
@@ -18259,8 +18245,8 @@ msgstr ""
 #: src/model/mcp/mod.rs
 msgid ""
 "Search the data providers for symbols, read the last price, 24-hour change and"
-" volume of a market, and read a US stock's company data: financial statements,"
-" earnings, dividends and SEC filings."
+" volume of a market, read the economic calendar, and read a US stock's company"
+" data: financial statements, earnings, dividends and SEC filings."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
@@ -20061,13 +20047,14 @@ msgstr ""
 msgid "Swiss Franc"
 msgstr ""
 
-#: src/ui/chart/settings/scripts/mod.rs
-msgid "Switch a script on to run it on this chart."
-msgstr ""
-
 #: src/model/mcp/mod.rs
 msgid ""
-"Switch a workspace to another timeframe and a chart to another chart type."
+"Switch a chart to another market or chart type, and a workspace to another "
+"timeframe."
+msgstr ""
+
+#: src/ui/chart/settings/scripts/mod.rs
+msgid "Switch a script on to run it on this chart."
 msgstr ""
 
 #: src/ui/paper/header.rs
@@ -23608,11 +23595,15 @@ msgid "Use from other machines"
 msgstr ""
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
+msgid ""
+"Use https://, or http:// only for this Mac, a local network IP address or a "
+".local name."
 msgstr ""
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
+msgid ""
+"Use https://, or http:// only for this computer, a local network IP address or"
+" a .local name."
 msgstr ""
 
 #: src/ui/settings/sync.rs
