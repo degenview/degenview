@@ -81,8 +81,9 @@ copies of one script read `Name` and `Name #2`); then one toolbar row: the searc
 bar range on the left, the logging switch and the level filter (a funnel, with a dot while a level
 is hidden) on the right. The search field and the range pill are DegenView's layout, not TradingView's.
 
-- **Rows** list the messages oldest first, newest at the bottom: the time in UTC (ISO 8601 with
-  milliseconds) above the text, which is gray for info, orange for a warning, red for an error.
+- **Rows** list the messages oldest first, newest at the bottom: the time in the chart's time
+  zone (ISO 8601 with milliseconds and the offset from UTC, `2026-10-24T20:00:00.000+08:00`, `Z` in
+  UTC, the time the bar has on the time axis; `model::pine::logs_view::iso_time`) above the text, which is gray for info, orange for a warning, red for an error.
   Text is drawn as plain text; multi-line messages keep their lines and long tokens wrap. A
   right-click opens a narrow menu: Source code, Scroll to bar, Copy message, Copy with time, and
   **Clear logs**, which forgets every message kept for the script (the run goes on and what it
