@@ -72,9 +72,11 @@ pub struct TerminalBar {
 }
 
 impl MetaTraderSettings {
-    /// The bar as an observation of a candle series, its time moved to UTC.
-    pub fn observation(&self, bar: &TerminalBar) -> Observation {
-        let volume = if self.real_volume {
+    /// The bar as an observation of a candle series, its time moved to UTC. `traded` says the
+    /// symbol has traded volume at all: one without it, as in forex, keeps its tick volume even
+    /// where traded volume is asked for.
+    pub fn observation(&self, bar: &TerminalBar, traded: bool) -> Observation {
+        let volume = if self.real_volume && traded {
             bar.real_volume
         } else {
             bar.tick_volume
