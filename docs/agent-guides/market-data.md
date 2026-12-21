@@ -1043,7 +1043,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   29 Oct shut, 28 Oct a half day), the bayrams a table, `BAYRAMS`: 2026 is the exchange's own schedule,
   2027 the Diyanet's calendar. **A year missing from the table has no bayram, and the exchange reads
   as open on them: add the next year when Borsa Istanbul publishes its "Equity Market Holiday
-  Schedule" appendix each December.** A half day ends its session at 13:00 (the schedule does not
+  Schedule" appendix each December** (`live_yahoo_serves_turkish_listings` fails from 15 December
+  until the table holds the next year: `Schedule::calendar_last_year`). A half day ends its session at 13:00 (the schedule does not
   say it; the press does, and Yahoo's last half hour of 2026-10-28 opens at 12:30). Checked
   2026-12-21: Yahoo has no daily bar on any closed 2026 weekday and one on each half day and on
   25 May (a normal day). Not in it: closures the government adds (administrative leave, bridge

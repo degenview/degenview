@@ -60,6 +60,15 @@ const HOLIDAYS: [(i64, i64); 7] = [(1, 1), (4, 23), (5, 1), (5, 19), (7, 15), (8
 /// The eve of Republic Day.
 const REPUBLIC_EVE: (i64, i64) = (10, 28);
 
+/// The last year whose bayrams the table holds: a later year reads as having none.
+pub(super) fn last_year() -> i64 {
+    BAYRAMS
+        .iter()
+        .map(|bayram| bayram.year)
+        .max()
+        .unwrap_or_default()
+}
+
 /// What the exchange does on the day `day` (days since the epoch, on its clock).
 pub(super) fn day(day: i64) -> Day {
     if !is_weekday(day) {

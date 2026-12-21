@@ -86,6 +86,14 @@ enum Calendar {
 }
 
 impl Calendar {
+    /// The last year whose religious holidays the calendar holds, where it has a table of them.
+    fn last_year(self) -> Option<i64> {
+        match self {
+            Self::None => None,
+            Self::Bist => Some(bist::last_year()),
+        }
+    }
+
     /// What the exchange does on the day `day` of its clock (days since the epoch).
     fn day(self, day: i64) -> Day {
         match self {
@@ -125,6 +133,13 @@ impl Schedule {
                 .count_ones()
                 .into(),
         }
+    }
+
+    /// The last year whose religious holidays the schedule's calendar holds; `None` without a
+    /// table. A later year reads as having none, so whatever tests the calendar against the
+    /// clock asks this.
+    pub fn calendar_last_year(&self) -> Option<i64> {
+        self.calendar.last_year()
     }
 
     /// Whether a session shuts at the very moment `t_ms`.

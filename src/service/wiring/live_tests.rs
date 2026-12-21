@@ -3204,6 +3204,23 @@ fn live_yahoo_serves_turkish_listings() {
             .all(|bar| local(bar.open_time).rem_euclid(DAY) == 0),
         "days open at midnight in Istanbul"
     );
+    // The bayram table runs out silently: a year it lacks has no bayram. From mid-December the
+    // exchange has published the next year's schedule, so the table must hold it (add it to
+    // `schedule::bist::BAYRAMS`, from the "Equity Market Holiday Schedule" at borsaistanbul.com).
+    let (year, month, date) =
+        degenview_market_core::calendar::civil_from_days(crate::clock::now_ms().div_euclid(DAY));
+    let needed = if (month, date) >= (12, 15) {
+        year + 1
+    } else {
+        year
+    };
+    let held = degenview_market_core::market::schedule::BIST
+        .calendar_last_year()
+        .expect("Borsa Istanbul has a calendar");
+    assert!(
+        held >= needed,
+        "the Borsa Istanbul bayram table ends in {held}, and {needed} is needed"
+    );
     // Yahoo has no daily bar on a day the exchange's calendar shuts (`schedule::bist`), so a bar
     // on one means the calendar or its table is out of date.
     assert!(
