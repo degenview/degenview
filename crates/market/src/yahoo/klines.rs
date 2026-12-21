@@ -872,6 +872,25 @@ mod tests {
         assert_eq!(bars[1].volume, 20_015_813.0);
     }
 
+    /// `THYAO.IS`'s days stamped at the session's open, 10:00 in Istanbul (07:00 UTC), like
+    /// Riyadh's; the prices are made up, the live test checks the stamps against Yahoo.
+    #[test]
+    fn a_turkish_days_bar_opens_at_midnight_in_istanbul() {
+        let body = r#"{"chart":{"result":[{"meta":{"symbol":"THYAO.IS","currency":"TRY",
+        "exchangeName":"IST","instrumentType":"EQUITY","dataGranularity":"1d"},
+        "timestamp":[1797231600,1797318000],"indicators":{"quote":[{"open":[300.5,301.0],
+        "high":[303.0,304.5],"low":[299.0,300.0],"close":[301.0,303.5],
+        "volume":[21000000,18500000]}]}}],"error":null}}"#;
+        let bars = parse_bars(body, Timeframe::DAY_1, i64::MAX).expect("bars");
+        // Monday 14 and Tuesday 15 December at 00:00 in Istanbul, 21:00 UTC the evening before.
+        let monday = degenview_market_core::calendar::days_from_civil(2026, 12, 14) * DAY_MS;
+        assert_eq!(bars[0].open_time, monday - 3 * 3_600_000);
+        assert_eq!(bars[1].open_time, bars[0].open_time + DAY_MS);
+        assert_eq!(bars[0].close_time, bars[1].open_time - 1);
+        assert_eq!(bars[1].close, 303.5);
+        assert_eq!(bars[1].volume, 18_500_000.0);
+    }
+
     /// The last rows of `2222.SR`'s 30 minute answer: the session's last half hour from 11:30 UTC,
     /// and a flat row with no volume stamped at 12:00 UTC, 15:00 in Riyadh, where the session shuts.
     fn saudi_half_hours(print: f64) -> String {

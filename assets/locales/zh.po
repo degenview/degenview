@@ -621,6 +621,10 @@ msgid ""
 msgstr "一天即一个 UTC 日期：哥伦比亚交易所在纽约时间 09:30 至 16:00 交易。"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid "A day is a UTC date: Borsa Istanbul trades from 10:00 to 18:00 in Istanbul."
+msgstr "一天即一个 UTC 日期：伊斯坦布尔证券交易所在伊斯坦布尔时间 10:00 至 18:00 交易。"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
@@ -3889,6 +3893,10 @@ msgstr "折叠分组"
 #: src/model/session_stats/mod.rs
 msgid "Colombian exchange days"
 msgstr "哥伦比亚交易所交易日"
+
+#: src/model/session_stats/mod.rs
+msgid "Turkish exchange days"
+msgstr "土耳其交易所交易日"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Color"

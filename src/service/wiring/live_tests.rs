@@ -3141,3 +3141,81 @@ fn live_yahoo_serves_colombian_listings() {
     assert!(quote.price > 0.0);
     assert!(quotes.outcome.rejected.is_empty());
 }
+
+/// Borsa Istanbul through Yahoo (`THYAO.IS`): measured 2026-12-21, prices in liras,
+/// weekdays 10:00 to 18:00 in Istanbul (UTC+3 all year), days at Istanbul midnight, and a flat
+/// row with no volume at 18:00 (the listing's `closing_print`).
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_serves_turkish_listings() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    const HOUR: i64 = 3_600_000;
+    const DAY: i64 = 86_400_000;
+    let yahoo = &venues().yahoo;
+    for (query, wanted) in [("THYAO.IS", "THYAO.IS"), ("turk hava", "THYAO.IS")] {
+        let hits = search(yahoo, query).expect("search");
+        assert!(
+            hits.iter().any(|hit| hit.full_symbol == wanted),
+            "{query}: {hits:?}"
+        );
+    }
+    let listing = crate::service::stock_listing(DataSource::Yahoo, "THYAO.IS")
+        .expect("search")
+        .expect("listed");
+    assert_eq!(listing.exchange.as_deref(), Some("BIST"), "{listing:?}");
+    let local = |time: i64| time + 3 * HOUR;
+    let weekday = |time: i64| (local(time).div_euclid(DAY) + 3).rem_euclid(7);
+    for native in DataSource::Yahoo.natives() {
+        let candles = fetch_klines(DataSource::Yahoo, "THYAO.IS", *native, 200).expect("candles");
+        assert!(!candles.is_empty(), "{native}");
+        assert!(
+            candles
+                .iter()
+                .all(|bar| !matches!(weekday(bar.open_time), 5 | 6)),
+            "{native}: a Saturday or Sunday bar"
+        );
+        if native.is_intraday() {
+            assert!(
+                candles.iter().all(|bar| {
+                    let into_day = local(bar.open_time).rem_euclid(DAY);
+                    (9 * HOUR + HOUR / 2..18 * HOUR).contains(&into_day)
+                }),
+                "{native}: a bar outside the session (an 18:00 one is the closing print): {:?}",
+                candles
+                    .iter()
+                    .filter(|bar| {
+                        let into_day = local(bar.open_time).rem_euclid(DAY);
+                        !(9 * HOUR + HOUR / 2..18 * HOUR).contains(&into_day)
+                    })
+                    .map(|bar| (
+                        local(bar.open_time).rem_euclid(DAY) / 60_000,
+                        bar.open,
+                        bar.close,
+                        bar.volume
+                    ))
+                    .collect::<Vec<_>>()
+            );
+        }
+    }
+    let days = fetch_klines(DataSource::Yahoo, "THYAO.IS", Timeframe::DAY_1, 30).expect("1D");
+    assert!(
+        days.iter()
+            .all(|bar| local(bar.open_time).rem_euclid(DAY) == 0),
+        "days open at midnight in Istanbul"
+    );
+    let weeks = fetch_klines(DataSource::Yahoo, "THYAO.IS", Timeframe::WEEK_1, 10).expect("1W");
+    assert!(
+        weeks.iter().all(|bar| weekday(bar.open_time) == 0),
+        "weeks open on Monday"
+    );
+    let requests = [QuoteRequest::plain(DataSource::Yahoo, "THYAO.IS")];
+    let quotes = yahoo.fetch_quotes(Market::Spot, &requests).expect("quotes");
+    let quote = quotes
+        .outcome
+        .quotes
+        .get("THYAO.IS")
+        .expect("THYAO.IS quote");
+    assert!(quote.price > 0.0);
+    assert!(quotes.outcome.rejected.is_empty());
+}

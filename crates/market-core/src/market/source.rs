@@ -1010,6 +1010,16 @@ mod tests {
         assert!(
             !yahoo.has_extended_hours("ECOPETROL.CL") && yahoo.sessions("ECOPETROL.CL").is_empty()
         );
+        // A Turkish share is a stock in liras on the Istanbul clock, with no US company data and
+        // no pre or post market.
+        assert!(yahoo.is_stock("THYAO.IS") && !yahoo.is_us_stock("THYAO.IS"));
+        assert_eq!(
+            yahoo.market_grid("THYAO.IS"),
+            Grid::Zoned(&crate::market::bucket::ISTANBUL_ZONE)
+        );
+        assert_eq!(yahoo.price_currency("THYAO.IS"), "TRY");
+        assert_eq!(yahoo.written_currency("THYAO.IS").as_deref(), Some("TRY"));
+        assert!(!yahoo.has_extended_hours("THYAO.IS") && yahoo.sessions("THYAO.IS").is_empty());
         // Which exchange's hours a market keeps: its own where no session grid says them.
         use crate::market::schedule;
         for (source, symbol, hours) in [
@@ -1019,6 +1029,7 @@ mod tests {
                 Some(&schedule::CENTRAL_EUROPE),
             ),
             (DataSource::Yahoo, "2222.SR", Some(&schedule::TADAWUL)),
+            (DataSource::Yahoo, "THYAO.IS", Some(&schedule::BIST)),
             (DataSource::Yahoo, "RY.TO", None),
             (DataSource::Yahoo, "AAPL", None),
             (DataSource::Alpaca, "2222.SR", None),

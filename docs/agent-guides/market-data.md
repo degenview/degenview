@@ -357,8 +357,8 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
 ## Prices carry the market's currency
 
 Never write `$` in front of a market's price or turnover. Ask `DataSource::price_currency(symbol)`
-(the pair's `quote_asset`, else the listing's own for a European ETF, a Toronto, a Saudi or a Colombian listing on Yahoo
-(`yahoo_listing::currency`: euros, Swiss francs, Canadian dollars, riyals, Colombian pesos), else US dollars: stocks, CoinGecko coins, DEX pools
+(the pair's `quote_asset`, else the listing's own for a European ETF, a Toronto, a Saudi, a Colombian or a Turkish listing on Yahoo
+(`yahoo_listing::currency`: euros, Swiss francs, Canadian dollars, riyals, Colombian pesos, Turkish lira), else US dollars: stocks, CoinGecko coins, DEX pools
 and prediction markets; a portfolio asset takes it too, `asset_from_search_result`) and write the sum with `crate::format::headline` or `in_currency`: `$` for a dollar or a
 coin pegged to one (`market::currency::is_dollar_quote`), `€`, `£`, otherwise the code after the
 number (`152.345 JPY`). A DEX search hit's own quote (`WETH`) names the pool, not what its prices
@@ -1033,6 +1033,26 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   30 October, 09:30 on 3 November). Holidays are not modelled; 2h, 3h and 4h candles are cut from Bogotá midnight. **Not done**: a
   portfolio cannot hold them (Colombian pesos are no `PortfolioCurrency`, as for Riyadh and Moscow).
   Live check: `cargo test -p degenview --lib service::wiring::live_tests::live_yahoo_serves_colombian_listings -- --ignored --nocapture`.
+- **Turkish listings** (Yahoo Finance only: `.IS`, shown as `BIST`, a row of `yahoo_listing::LISTINGS`)
+  are shares and funds priced in Turkish lira on `Grid::Zoned(&ISTANBUL_ZONE)`, the Istanbul clock
+  (UTC+3 all year since 27 March 2016; before it Europe's changes with Turkey's own exceptions, from
+  the tz database back to 2000). Hours (`schedule::BIST`) are weekdays 10:00 to 18:00 Istanbul time,
+  07:00 to 15:00 UTC; holidays (the religious bayrams, 29 October's eve, half days) are not modelled.
+  Search keeps `EQUITY`/`ETF` whose suffix is `.IS` and, once a `v7` quote says so, whose currency is
+  `TRY`; `BIST:THYAO` reads as `THYAO.IS` (`venue::listed_ticker`, and so the TradingView import and
+  the watchlist text). Search text puts Turkish letters on their ASCII base
+  (`search_text::normalize`: `Türk Hava Yolları` is found by `turk hava`, `İ` and `ı` alike).
+  Measured 2026-12-21 on `THYAO.IS` (`live_yahoo_serves_turkish_listings`): Yahoo's search names
+  the exchange and the quote is in `TRY`; days open at Istanbul midnight, weeks on Monday, and no
+  bar falls on a weekend. **A flat row with no volume is stamped at 18:00**, the close, in the 1m
+  answer, so `closing_print` is true and it closes the session's last candle (as for Saudi).
+  **Not measured**: how far 1m, 5m and 30m reach, the exact exchange code Yahoo sends (search and
+  quotes check only the suffix and the currency), and the data's delay (BIST is probably 15 minutes
+  late on Yahoo: declare it in `DataSource::data_delay` once measured, as for Moscow). Not compared
+  with TradingView's `BIST:THYAO`. 2h, 3h and 4h candles are cut from Istanbul midnight. **Not
+  done**: a portfolio cannot hold them (Turkish lira is no
+  `PortfolioCurrency`, as for Riyadh, Bogotá and Moscow); the BIST indices (`XU100.IS`) are not
+  offered (Yahoo's indices are a fixed `^` list, `market::index`).
 - Prediction-market lines: `degenview_market_core::market::line::window(timeframe)` (span and point spacing), read by
   `polymarket::pm_window` and `kalshi::kalshi_window`; the table above has the rules.
 

@@ -111,6 +111,52 @@ pub static BOGOTA_ZONE: ZoneRules = ZoneRules {
     week_starts_sunday: false,
 };
 
+/// Istanbul: UTC+3 all year since 27 March 2016, when Turkey's summer time became permanent
+/// (confirmed by decree on 7 September). Before it the clocks changed twice a year on Europe's
+/// rule, with Turkey's own exceptions (2011 and 2014 a day or two late, the autumn of 2015 put off
+/// from 25 October to 8 November). The changes are the tz database's, back to 2000; earlier
+/// ones keep UTC+2, which moves no day's date.
+pub static ISTANBUL_ZONE: ZoneRules = ZoneRules {
+    name: "Europe/Istanbul",
+    first_offset_ms: 2 * 3_600_000,
+    changes: &[
+        (954_025_200_000, 3 * 3_600_000),   // 2000-03-25 23:00 UTC
+        (972_774_000_000, 2 * 3_600_000),   // 2000-10-28 23:00 UTC
+        (985_474_800_000, 3 * 3_600_000),   // 2001-03-24 23:00 UTC
+        (1_004_223_600_000, 2 * 3_600_000), // 2001-10-27 23:00 UTC
+        (1_017_529_200_000, 3 * 3_600_000), // 2002-03-30 23:00 UTC
+        (1_035_673_200_000, 2 * 3_600_000), // 2002-10-26 23:00 UTC
+        (1_048_978_800_000, 3 * 3_600_000), // 2003-03-29 23:00 UTC
+        (1_067_122_800_000, 2 * 3_600_000), // 2003-10-25 23:00 UTC
+        (1_080_428_400_000, 3 * 3_600_000), // 2004-03-27 23:00 UTC
+        (1_099_177_200_000, 2 * 3_600_000), // 2004-10-30 23:00 UTC
+        (1_111_878_000_000, 3 * 3_600_000), // 2005-03-26 23:00 UTC
+        (1_130_626_800_000, 2 * 3_600_000), // 2005-10-29 23:00 UTC
+        (1_143_327_600_000, 3 * 3_600_000), // 2006-03-25 23:00 UTC
+        (1_162_076_400_000, 2 * 3_600_000), // 2006-10-28 23:00 UTC
+        (1_174_784_400_000, 3 * 3_600_000), // 2007-03-25 01:00 UTC
+        (1_193_533_200_000, 2 * 3_600_000), // 2007-10-28 01:00 UTC
+        (1_206_838_800_000, 3 * 3_600_000), // 2008-03-30 01:00 UTC
+        (1_224_982_800_000, 2 * 3_600_000), // 2008-10-26 01:00 UTC
+        (1_238_288_400_000, 3 * 3_600_000), // 2009-03-29 01:00 UTC
+        (1_256_432_400_000, 2 * 3_600_000), // 2009-10-25 01:00 UTC
+        (1_269_738_000_000, 3 * 3_600_000), // 2010-03-28 01:00 UTC
+        (1_288_486_800_000, 2 * 3_600_000), // 2010-10-31 01:00 UTC
+        (1_301_274_000_000, 3 * 3_600_000), // 2011-03-28 01:00 UTC
+        (1_319_936_400_000, 2 * 3_600_000), // 2011-10-30 01:00 UTC
+        (1_332_637_200_000, 3 * 3_600_000), // 2012-03-25 01:00 UTC
+        (1_351_386_000_000, 2 * 3_600_000), // 2012-10-28 01:00 UTC
+        (1_364_691_600_000, 3 * 3_600_000), // 2013-03-31 01:00 UTC
+        (1_382_835_600_000, 2 * 3_600_000), // 2013-10-27 01:00 UTC
+        (1_396_227_600_000, 3 * 3_600_000), // 2014-03-31 01:00 UTC
+        (1_414_285_200_000, 2 * 3_600_000), // 2014-10-26 01:00 UTC
+        (1_427_590_800_000, 3 * 3_600_000), // 2015-03-29 01:00 UTC
+        (1_446_944_400_000, 2 * 3_600_000), // 2015-11-08 01:00 UTC: the autumn change was put off
+        (1_459_040_400_000, 3 * 3_600_000), // 2016-03-27 01:00 UTC: summer time for good
+    ],
+    week_starts_sunday: false,
+};
+
 /// Moscow: UTC+3 since 26 October 2014. From 27 March 2011 to then it kept UTC+4 all year, and the
 /// years before it (back to 2007, where the Moscow Exchange's candles begin) changed clocks on the
 /// last Sundays of March and October, as Europe's do now.
@@ -191,6 +237,28 @@ mod tests {
         // The instants are the changes' own: 02:00 and 03:00 on the clock the zone leaves.
         assert_eq!(MOSCOW_ZONE.changes[0].0, at(2007, 3, 24, 23));
         assert_eq!(MOSCOW_ZONE.changes[9].0, at(2014, 10, 25, 22));
+    }
+
+    #[test]
+    fn istanbul_follows_europes_clock_to_2016_and_keeps_summer_time_after() {
+        let at = |year, month, day, hour| utc(year, month, day, hour);
+        assert_eq!(ISTANBUL_ZONE.offset_ms(at(1999, 12, 1, 0)), 2 * HOUR_MS);
+        assert_eq!(ISTANBUL_ZONE.offset_ms(at(2008, 7, 1, 0)), 3 * HOUR_MS);
+        assert_eq!(ISTANBUL_ZONE.offset_ms(at(2008, 12, 1, 0)), 2 * HOUR_MS);
+        // The autumn of 2015 was put off to 8 November.
+        assert_eq!(ISTANBUL_ZONE.offset_ms(at(2015, 10, 30, 12)), 3 * HOUR_MS);
+        assert_eq!(ISTANBUL_ZONE.offset_ms(at(2015, 11, 8, 2)), 2 * HOUR_MS);
+        // Summer time for good from 27 March 2016.
+        assert_eq!(ISTANBUL_ZONE.offset_ms(at(2016, 3, 27, 0)), 2 * HOUR_MS);
+        assert_eq!(ISTANBUL_ZONE.offset_ms(at(2016, 3, 27, 1)), 3 * HOUR_MS);
+        assert_eq!(ISTANBUL_ZONE.offset_ms(at(2016, 12, 15, 0)), 3 * HOUR_MS);
+        assert_eq!(ISTANBUL_ZONE.offset_ms(at(2026, 12, 15, 0)), 3 * HOUR_MS);
+        assert!(
+            ISTANBUL_ZONE
+                .changes
+                .windows(2)
+                .all(|pair| pair[0].0 < pair[1].0)
+        );
     }
 
     #[test]

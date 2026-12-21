@@ -9,7 +9,7 @@
 mod tests;
 
 use crate::calendar::{civil_from_days, days_from_civil};
-use crate::market::bucket::{MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules};
+use crate::market::bucket::{ISTANBUL_ZONE, MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules};
 use crate::market::session::eastern_offset_ms;
 
 const DAY_MS: i64 = 86_400_000;
@@ -161,6 +161,14 @@ pub static MOEX: Schedule = Schedule {
 pub static BVC: Schedule = Schedule {
     clock: Clock::NewYork,
     windows: &[window(MONDAY_TO_FRIDAY, at(9, 30), at(16, 0))],
+};
+
+/// Borsa Istanbul's shares: the continuous session, weekdays 10:00 to 18:00 in Istanbul (the
+/// opening auction before it and the closing session after it are not counted). The hours are the
+/// exchange's published ones; not yet compared with Yahoo's bars.
+pub static BIST: Schedule = Schedule {
+    clock: Clock::Zone(&ISTANBUL_ZONE),
+    windows: &[window(MONDAY_TO_FRIDAY, at(10, 0), at(18, 0))],
 };
 
 /// Central European time's offset from UTC at `t_ms`: one hour, two from the last Sunday of March

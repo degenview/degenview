@@ -106,6 +106,7 @@ fn an_exchanges_open_week_counts_every_session_on_each_of_its_days() {
     assert_eq!(TADAWUL.open_week(), week(5 * 300, 5));
     assert_eq!(VIETNAM.open_week(), week(5 * 255, 5));
     assert_eq!(BVC.open_week(), week(5 * 390, 5));
+    assert_eq!(BIST.open_week(), week(5 * 480, 5));
     assert_eq!(MOEX.open_week(), week(5 * 1005 + 2 * 550, 7));
 }
 
@@ -125,4 +126,19 @@ fn colombia_trades_new_yorks_hours_winter_and_summer() {
     assert!(BVC.is_open(utc(summer, 13, 30)));
     assert!(BVC.is_open(utc(summer, 19, 59)));
     assert!(!BVC.is_open(utc(summer, 20, 0)));
+}
+
+/// Istanbul keeps UTC+3 all year: the session is 07:00 to 15:00 UTC, in winter and in summer.
+#[test]
+fn istanbul_trades_ten_to_six_on_a_clock_with_no_summer_time() {
+    let utc = |date: i64, hour: i64, minute: i64| date * DAY_MS + at(hour, minute);
+    for date in [days_from_civil(2026, 12, 2), days_from_civil(2026, 7, 15)] {
+        assert!(!BIST.is_open(utc(date, 6, 59)));
+        assert!(BIST.is_open(utc(date, 7, 0)));
+        assert!(BIST.is_open(utc(date, 14, 59)));
+        assert!(!BIST.is_open(utc(date, 15, 0)));
+        assert!(BIST.is_close(utc(date, 15, 0)));
+    }
+    // Saturday 5 December holds nothing.
+    assert!(!BIST.is_open(utc(days_from_civil(2026, 12, 5), 10, 0)));
 }
