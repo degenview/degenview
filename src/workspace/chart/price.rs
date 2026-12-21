@@ -54,13 +54,11 @@ impl Chart {
         let newest = self.candles.last()?;
         let provided_ms = self.provided_ms?;
         let market = (self.symbol.as_str(), self.source);
-        // A market published late has bars that are over by the clock while they still fill, and
-        // a prediction line writes the newest ask onto a point stamped when it was sampled.
+        // A market published late has bars that are over by the clock while they still fill.
         let reached_ms = self
             .source
             .market_time_ms(&self.symbol, self.shown_session, now_ms);
-        let over = !self.source.is_prediction_market()
-            && reached_ms - newest.close_time > maximum_age_secs(self.source) * 1_000;
+        let over = reached_ms - newest.close_time > maximum_age_secs(self.source) * 1_000;
         // An answer of before the open may end in a longer bar that is still running, with the
         // last session's close.
         let present = !over
@@ -280,12 +278,16 @@ mod tests {
     }
 
     #[test]
-    fn a_prediction_ask_is_present_however_old_its_point_is() {
+    fn a_prediction_line_is_present_only_while_its_ask_is() {
         let mut line = chart(1, 0.79, NOW - 1_000);
         line.source = DataSource::Polymarket;
         line.data_timeframe = Some(Timeframe::HOUR_1);
-        line.candles[0].close_time = NOW - 20 * 60_000;
+        // Stamped with when the ask was read.
+        line.candles[0].close_time = NOW - 1_000;
         assert!(line.present_price(NOW).is_some());
+        // The ask failed: the line ends in the sample of twenty minutes ago.
+        line.candles[0].close_time = NOW - 20 * 60_000;
+        assert_eq!(line.present_price(NOW), None);
     }
 
     #[test]

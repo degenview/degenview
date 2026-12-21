@@ -181,10 +181,11 @@ impl WatchlistQuote {
         let Some(last) = self.last else {
             return self.clone();
         };
+        // A market published late is that far behind the provider's answer.
+        let reached_ms = source.market_time_ms(symbol, SessionMode::Regular, provided_ms);
         let reference_holds = match self.change_basis {
             Some(ChangeBasis::PreviousClose) => self.timestamp_ms.is_some_and(|quoted_ms| {
                 let grid = source.market_grid(symbol);
-                let reached_ms = source.market_time_ms(symbol, SessionMode::Regular, provided_ms);
                 // A trade of before the open is measured from the session before's reference.
                 (!grid.is_us_session() || grid.is_open(quoted_ms))
                     && trading_day((symbol, source), quoted_ms)
@@ -201,7 +202,7 @@ impl WatchlistQuote {
             last: Some(price),
             change,
             change_percent,
-            timestamp_ms: Some(provided_ms),
+            timestamp_ms: Some(reached_ms),
             freshness: Freshness::Live,
             // The market trades: a pre or post market price is of a break that is over.
             extended: None,
@@ -316,7 +317,7 @@ fn price_move(source: DataSource, price: f64, previous: Option<f64>) -> (Option<
 fn trading_day((symbol, source): (&str, DataSource), t_ms: i64) -> i64 {
     match source.market_grid(symbol) {
         Grid::UsEquities | Grid::Toronto | Grid::CboeFull => session::local_day(t_ms),
-        grid => grid.dated_ms(t_ms).div_euclid(DAY_MS),
+        grid => grid.trading_day(t_ms),
     }
 }
 
@@ -731,6 +732,19 @@ mod tests {
 
         let unpriced = WatchlistQuote::default();
         assert_eq!(unpriced.at_chart_price(tsla, 359.6, arrived), unpriced);
+    }
+
+    #[test]
+    fn a_late_markets_charted_price_is_as_late_as_its_quote() {
+        // Yahoo's gold is published 10 minutes late, so its answer's price is that old.
+        let quote = WatchlistQuote {
+            last: Some(2_650.0),
+            timestamp_ms: Some(MONDAY_10AM_EST - 11 * 60_000),
+            freshness: Freshness::Live,
+            ..WatchlistQuote::default()
+        };
+        let charted = quote.at_chart_price(("GC=F", DataSource::Yahoo), 2_651.0, MONDAY_10AM_EST);
+        assert_eq!(charted.timestamp_ms, Some(MONDAY_10AM_EST - 10 * 60_000));
     }
 
     #[test]

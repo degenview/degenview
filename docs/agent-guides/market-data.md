@@ -1201,7 +1201,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   answer reaches the worker, not when a tab collects it), not from the arrival, plus one poll
   (`Chart::confirmed_ms`) so a series held for its whole window does not lapse before the poll
   that replaces it. An answer of before the open prices nothing after it (its newest bar may be the
-  last session's). A prediction line's newest point is as current as its fetch. A cached quote's
+  last session's). A prediction line's last point is stamped with when its ask was read
+  (`replace_last_price`), so a line whose ask failed ends at its sample and prices nothing. The
+  price's time on the row is the market time the answer reached (`market_time_ms`). A cached quote's
   open/shut label is of its arrival: a chart price overrides a "closed" one, and paper trading asks
   `watchlist::quote::is_shut` again when it reads a snapshot. Only the sidebar: alerts and MCP quotes
   stay on `last`. Read a chart's price through `market_close`, never `candles.last()`.
