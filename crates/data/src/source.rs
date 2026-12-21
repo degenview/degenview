@@ -147,8 +147,9 @@ impl Connector {
                 },
             ) => database.engine != other_database.engine || database.query != other_database.query,
             // Another clock moves every time, another terminal is perhaps another broker. A
-            // longer or shorter history only changes how much is read, and no terminal named is
-            // the only one running: naming it since is not naming another.
+            // longer or shorter history only changes how much is read. No terminal named is the
+            // only one running, so naming it since is not naming another; the name is only taken
+            // off to leave a terminal for another.
             (
                 Self::MetaTrader { terminal },
                 Self::MetaTrader {
@@ -157,8 +158,7 @@ impl Connector {
             ) => {
                 terminal.clock != other_terminal.clock
                     || terminal.real_volume != other_terminal.real_volume
-                    || (!terminal.terminal.is_empty()
-                        && !other_terminal.terminal.is_empty()
+                    || (!other_terminal.terminal.is_empty()
                         && terminal.terminal != other_terminal.terminal)
             }
             (Self::Push { .. }, Self::Push { .. }) => false,
@@ -346,6 +346,7 @@ mod tests {
         let named = reading(|one| one.terminal = "a".into());
         assert!(!reading(|one| one.history_bars = Some(5)).reads_differently(&plain));
         assert!(!named.reads_differently(&plain));
+        assert!(plain.reads_differently(&named));
         assert!(reading(|one| one.terminal = "b".into()).reads_differently(&named));
         assert!(reading(|one| one.clock = ServerClock::EUROPE).reads_differently(&plain));
         assert!(reading(|one| one.real_volume = true).reads_differently(&plain));
