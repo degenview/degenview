@@ -6,11 +6,12 @@ use super::events;
 use super::frame::FrameLayout;
 use super::*;
 use crate::i18n::tr;
-use crate::model::MagnetMode;
 use crate::model::chart::session_choice;
 use crate::model::chart::sync::BarPeriod;
+use crate::model::{MagnetMode, Tool};
 use crate::service::provider_message;
 use crate::ui::chart::time_tag;
+use crate::ui::drawing::layer::placing_magnet;
 use crate::ui::kit::{click, loading};
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
 use degenview_market_core::market::bucket::Grid;
@@ -489,12 +490,17 @@ impl ChartCard {
 /// price plot and the script panes under it share the time axis, so either gives a column; each
 /// gives a level on its own scale. The time shared is the period of the bar under the pointer.
 /// `period_at` names the time of a slot (see [`ChartCard::shared_period`]): the other charts find the pointer's column by it.
+/// `magnet` is the one the drawing tool in hand places points with (off with no tool): the
+/// crosshair's price snaps by it, jumping to an open, high, low or close as the pointer nears it,
+/// where the point would land.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn report_hover(
     pointer: &mut ChartPointer,
     response: &Response,
     layout: &FrameLayout,
     view: &View,
     projection: &Projection,
+    magnet: MagnetMode,
     period_at: &dyn Fn(f64) -> Option<BarPeriod>,
 ) {
     let Some(position) = response.hover_pos() else {
@@ -516,8 +522,9 @@ pub(super) fn report_hover(
     let column = slots.middle_under(position.x, (plot.left(), plot.right()));
     pointer.hover_time = period_at(slots.at(column));
     if on_plot {
-        pointer.hover_level = Some(HoverLevel::Price(view.scale.price(position.y)));
-        pointer.hover_anchor = Some(projection.bar_anchor(position, MagnetMode::Off).0);
+        let anchor = projection.bar_anchor(position, magnet).0;
+        pointer.hover_level = Some(HoverLevel::Price(anchor.price));
+        pointer.hover_anchor = Some(anchor);
     } else if let Some((pane, (id, pine))) = on_pane {
         let shown = &layout.bars[view.start..view.end];
         pointer.hover_level =
@@ -841,12 +848,22 @@ impl ChartCard {
             );
         }
         self.paint_markers(&painter, &layout, &view, &projection);
+        let hover_magnet = if drawing.tool == Tool::Cursor {
+            MagnetMode::Off
+        } else {
+            placing_magnet(
+                drawing.tool,
+                ui.input(|input| input.modifiers),
+                drawing.magnet,
+            )
+        };
         body::report_hover(
             &mut pointer,
             &response,
             &layout,
             &view,
             &projection,
+            hover_magnet,
             &|at| self.shared_period((symbol, source), bars, at),
         );
 

@@ -442,7 +442,10 @@ The strip's magnet cycles Off → Weak → Strong. Strong snaps an anchor to the
 close of the nearest bar; Weak only within 20 px. Holding ⌘/Ctrl turns it on when it is off and off
 when it is on (**doc**). It acts on placement and on handle drags, never on freehand samples or on
 moving a whole drawing, and it reads the constructed bars the chart draws (Renko bricks…) cut at
-the replay cursor, so it cannot reach a bar replay has not shown.
+the replay cursor, so it cannot reach a bar replay has not shown. With a drawing tool in hand, the
+crosshair's price line and tag snap by the same rule (`layer::placing_magnet`, used by
+`body::report_hover`), so they jump to the open, high, low or close the point would take before
+the click; with no tool the magnet leaves the crosshair alone.
 
 Keep drawing (off by default, as TradingView's "Stay in drawing mode" is) stays on the tool after
 a drawing; off returns to the crosshair. Magnet, keep drawing and the grouped tile's tool persist.

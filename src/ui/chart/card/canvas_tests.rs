@@ -137,6 +137,8 @@ pub(super) struct Harness {
     pub(super) cursor: egui::CursorIcon,
     /// The drawing tool the workspace has armed.
     pub(super) tool: crate::model::Tool,
+    /// The workspace's magnet.
+    pub(super) magnet: crate::model::MagnetMode,
     /// What the drawing layer asked of the store, over all frames.
     pub(super) commands: Vec<crate::model::drawings::DrawingCommand>,
 }
@@ -170,6 +172,7 @@ impl Harness {
             size: SIZE,
             cursor: egui::CursorIcon::Default,
             tool: crate::model::Tool::Cursor,
+            magnet: crate::model::MagnetMode::Off,
             commands: Vec::new(),
             selected: Vec::new(),
         }
@@ -241,13 +244,14 @@ impl Harness {
             self.scale_mode,
         );
         let (indicators, drawings) = (&self.indicators, &self.drawings);
-        let tool = self.tool;
+        let (tool, magnet) = (self.tool, self.magnet);
         let selected = self.selected.clone();
         let commands = &mut self.commands;
         let mut output = self.ctx.run_ui(input, |ui| {
             let mut drawing = DrawingFrame::new(drawings, tool, None, 1)
                 .with_selection(selected.clone())
                 .with_view(Timeframe::HOUR_1, false);
+            drawing.magnet = magnet;
             let mut replay = ReplayChartFrame {
                 selecting: picking,
                 active: replay_active,
@@ -3294,4 +3298,34 @@ fn a_picks_tag_is_clear_of_the_status_line_and_the_legend() {
             "{kind:?}: a taller legend moves it down"
         );
     }
+}
+
+/// With a drawing tool in hand and the magnet on, the crosshair's price is the one a point would
+/// land on: an open, high, low or close of the bar under the pointer, not the pointer's height.
+/// With no tool the magnet leaves the crosshair alone.
+#[test]
+fn an_armed_tool_shows_the_crosshair_at_the_price_the_magnet_takes() {
+    use crate::model::{MagnetMode, Tool};
+    let hover = |tool: Tool| {
+        let mut harness = Harness::new(ChartCanvas::default());
+        harness.tool = tool;
+        harness.magnet = MagnetMode::Strong;
+        harness.draw();
+        let plot = harness.card.probe.expect("a plot").plot;
+        harness.pointer = Some(plot.center());
+        let (_, pointer) = harness.draw();
+        let Some(HoverLevel::Price(price)) = pointer.hover_level else {
+            panic!("a price under the pointer: {:?}", pointer.hover_level);
+        };
+        let anchor = pointer.hover_anchor.expect("an anchor");
+        assert_eq!(anchor.price, price, "the crosshair and the anchor agree");
+        let bar = harness
+            .candles
+            .iter()
+            .find(|bar| bar.open_time == anchor.time_ms)
+            .expect("a bar under the pointer");
+        [bar.open, bar.high, bar.low, bar.close].contains(&price)
+    };
+    assert!(hover(Tool::TrendLine), "snapped to the bar");
+    assert!(!hover(Tool::Cursor), "no tool, no magnet");
 }

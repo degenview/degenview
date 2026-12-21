@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "With the magnet on and a drawing tool in hand, the crosshair now jumps to the open, high, low or close the point will take, so you see where it lands before you click.",
+      "de": "Mit eingeschaltetem Magneten und einem Zeichenwerkzeug springt das Fadenkreuz jetzt auf den Eröffnungs-, Höchst-, Tiefst- oder Schlusskurs, den der Punkt übernimmt, sodass Sie vor dem Klick sehen, wo er landet.",
+      "es": "Con el imán activado y una herramienta de dibujo en uso, la cruz salta ahora al precio de apertura, máximo, mínimo o cierre que tomará el punto, así ves dónde cae antes de hacer clic.",
+      "hi": "मैग्नेट चालू होने और ड्रॉइंग टूल चुने होने पर, क्रॉसहेयर अब उसी ओपन, हाई, लो या क्लोज़ पर कूद जाता है जो पॉइंट लेगा, ताकि क्लिक करने से पहले ही आप देख सकें कि वह कहाँ लगेगा।",
+      "pl": "Przy włączonym magnesie i wybranym narzędziu rysowania krzyż kursora przeskakuje teraz do ceny otwarcia, maksimum, minimum lub zamknięcia, którą przyjmie punkt, więc przed kliknięciem widać, gdzie wyląduje.",
+      "ru": "При включённом магните и выбранном инструменте рисования перекрестие теперь перескакивает на цену открытия, максимум, минимум или закрытия, которую примет точка, так что видно, куда она встанет, ещё до щелчка.",
+      "zh": "打开磁铁并拿着画线工具时，十字光标会跳到点将吸附的开、高、低、收价，点下去之前就能看到点会落在哪里。",
+      "zh-Hant": "開啟磁鐵並拿著畫線工具時，十字游標會跳到點將吸附的開、高、低、收價，點下去之前就能看到點會落在哪裡。"
+    }
+  }
+]

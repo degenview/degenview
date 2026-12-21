@@ -613,6 +613,21 @@ struct Draft {
 /// Whether a press at `press` that is let go at `release` drew from `from` to `to`: the pointer
 /// travelled, and the two ends are apart. Ends stand on bars, so their distance alone would take
 /// a wobble over the edge between two bars for a drag.
+/// The magnet a point of `tool` is placed with: inverted while the invert key is held; Shift holds
+/// it off, and a freehand stroke never takes it. Where a point lands and the price the crosshair
+/// shows while hovering both follow it, so a point lands where the crosshair said it would.
+pub(in crate::ui) fn placing_magnet(
+    tool: Tool,
+    modifiers: egui::Modifiers,
+    magnet: MagnetMode,
+) -> MagnetMode {
+    if tool.spec().placement == Placement::Freehand || modifiers.shift {
+        MagnetMode::Off
+    } else {
+        magnet.inverted(modifiers.command)
+    }
+}
+
 fn dragged_apart(press: Pos2, release: Pos2, from: Anchor, to: Anchor, proj: &Projection) -> bool {
     press.distance(release) >= MIN_DRAG && proj.point(from).distance(proj.point(to)) >= MIN_DRAG
 }
@@ -1206,8 +1221,7 @@ impl DrawingLayer {
     }
 
     /// The anchor a placed or dragged point lands on: on the bar under the pointer, its price
-    /// snapped by the magnet (inverted while the invert key is held; Shift holds it off, and a
-    /// freehand stroke never takes it).
+    /// snapped by the magnet (see [`placing_magnet`]).
     fn anchor_for(
         tool: Tool,
         point: Pos2,
@@ -1215,13 +1229,8 @@ impl DrawingLayer {
         frame: &DrawingFrame,
         proj: &Projection,
     ) -> Anchor {
-        let freehand = tool.spec().placement == Placement::Freehand;
-        let magnet = if freehand || modifiers.shift {
-            MagnetMode::Off
-        } else {
-            frame.magnet.inverted(modifiers.command)
-        };
-        proj.bar_anchor(point, magnet).0
+        proj.bar_anchor(point, placing_magnet(tool, modifiers, frame.magnet))
+            .0
     }
 
     fn handle_keys(
