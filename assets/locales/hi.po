@@ -25076,8 +25076,6 @@ msgstr "अमेरिकी स्टॉक डेटा Alpaca से आत�
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} ने सहेजा गया लॉगिन स्वीकार नहीं किया।"
 
-
-
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "kraken.com में साइन इन करें और अपने खाते की API सेटिंग खोलें (Settings, फिर API)।"
@@ -27057,3 +27055,43 @@ msgstr "वेब ब्राउज़र में Bitpanda में सा�
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Fusion टैब पर जाएँ। Bitpanda Public API की कुंजी यहाँ काम नहीं करती।"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "Change interval"
+msgstr "इंटरवल बदलें"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "22m, 3h, 2D"
+msgstr "22m, 3h, 2D"
+
+msgid "Type a number and a unit: 30s, 22m, 3h, 2D, 1W, 3M"
+msgstr "संख्या और इकाई लिखें: 30s, 22m, 3h, 2D, 1W, 3M"
+
+msgid "A timeframe can't be zero"
+msgstr "टाइमफ़्रेम शून्य नहीं हो सकता"
+
+msgid "Seconds go from 1 to {max}"
+msgstr "सेकंड 1 से {max} तक होते हैं"
+
+msgid "Minutes go from 1 to {max}"
+msgstr "मिनट 1 से {max} तक होते हैं"
+
+msgid "Hours go from 1 to {max}"
+msgstr "घंटे 1 से {max} तक होते हैं"
+
+msgid "Days go from 1 to {max}"
+msgstr "दिन 1 से {max} तक होते हैं"
+
+msgid "Weeks go from 1 to {max}"
+msgstr "सप्ताह 1 से {max} तक होते हैं"
+
+msgid "Months go from 1 to {max}"
+msgstr "महीने 1 से {max} तक होते हैं"
+
+msgid "Only 1Y is a year; use up to 12M for anything shorter"
+msgstr "केवल 1Y एक साल है; इससे कम के लिए 12M तक लिखें"
+
+msgid "{count} second"
+msgid_plural "{count} seconds"
+msgstr[0] "{count} सेकंड"
+msgstr[1] "{count} सेकंड"
