@@ -14,7 +14,8 @@
 //! background; a *failed* lookup is never stored. The image bytes behind a URL are cached
 //! separately (`image::loader`).
 //!
-//! Equities (every stock source: Alpaca, Yahoo) are kept out of every coin-oriented step: an absent logo must become a
+//! Equities (every stock source: Alpaca, Yahoo), and the perpetuals an exchange lists as
+//! something other than a coin, are kept out of every coin-oriented step: an absent logo must become a
 //! monogram, never a plausible but wrong crypto match. Polymarket artwork is looked up by
 //! token; the other prediction markets have none. Callers draw a monogram until `get_url` has an answer.
 
@@ -78,7 +79,13 @@ fn cache() -> &'static Mutex<HashMap<String, Entry>> {
 }
 
 fn key(source: DataSource, ticker: &str) -> String {
-    format!("{}:{}", source.watchlist_slug(), ticker.to_lowercase())
+    let key = format!("{}:{}", source.watchlist_slug(), ticker.to_lowercase());
+    // Answers stored without asking the listing gave a stock a coin's picture.
+    if source.may_be_traditional(ticker) {
+        key + "#listed"
+    } else {
+        key
+    }
 }
 
 /// Reads the persisted answer into a fresh entry, once.
@@ -106,6 +113,14 @@ fn seed(entry: &mut Entry, key: &str, store: &LookupCache) {
 /// The picture of the flag a mark of an emblem is drawn with, where it has one.
 pub fn flag_url(mark: Mark) -> Option<String> {
     Some(format!("{FLAGS}/{}.svg", mark.flag()?))
+}
+
+/// The flag of the country with the two-letter `code`, in lower case.
+pub fn country_flag_url(code: &str) -> String {
+    format!(
+        "{FLAGS}/{}.svg",
+        degenview_market_core::market::emblem::country_flag(code)
+    )
 }
 
 /// The cached icon URL for a market, or `None` if unresolved (callers draw a monogram).
@@ -218,6 +233,8 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Bitpanda
+        | DataSource::Robinhood
         | DataSource::Hyperliquid
         | DataSource::Biquote => source.base_asset(symbol).to_lowercase(),
         _ => symbol.to_lowercase(),
@@ -286,6 +303,21 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
     // A share or a commodity under a coin's ticker would take that coin's artwork.
     if source.is_builder_market(ticker) {
         return (None, false);
+    }
+    // Nor does a perpetual its exchange lists as a stock, commodity or currency: only the listing
+    // tells it from a coin's, and while that cannot be had neither picture is safe.
+    if source.may_be_traditional(ticker)
+        && let Some(listings) = crate::service::for_source(source).traditional()
+    {
+        match listings.traditional_listing(ticker) {
+            Ok(Some(asset)) => {
+                return asset
+                    .us_ticker
+                    .map_or((None, false), |ticker| stock_icon(&ticker));
+            }
+            Ok(None) => {}
+            Err(_) => return (None, true),
+        }
     }
     let mut symbol = base.to_owned();
     let mut failed = false;
@@ -528,6 +560,22 @@ fn parse_dex_pair(body: &str) -> Option<DexPairIcon> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_answer_stored_before_perpetuals_asked_their_listing_is_not_read_again() {
+        let old = |source: DataSource, ticker: &str| {
+            format!("{}:{}", source.watchlist_slug(), ticker.to_lowercase())
+        };
+        let perpetual = "CATUSDT.P";
+        assert_ne!(
+            key(DataSource::Binance, perpetual),
+            old(DataSource::Binance, perpetual)
+        );
+        assert_eq!(
+            key(DataSource::Binance, "CATUSDT"),
+            old(DataSource::Binance, "CATUSDT")
+        );
+    }
 
     #[test]
     fn an_option_is_drawn_with_the_artwork_of_what_it_is_on() {

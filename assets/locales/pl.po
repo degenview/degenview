@@ -1624,6 +1624,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr "Pozwolić „{client}” na zmianę listy obserwowanych?"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr "Zezwolić „{client}” na zmianę symbolu wykresu?"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr "Pozwolić „{client}” na zmianę typu wykresu?"
 
@@ -3493,6 +3497,10 @@ msgid ""
 msgstr ""
 "Zmień kolory składni, tła edytora, kolory wyboru i inne kolory, które maluje "
 "edytor"
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
+msgstr "Zmień symbol wykresu"
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
@@ -8024,10 +8032,6 @@ msgstr "Znajdź poprzedni"
 msgid "Find Usages"
 msgstr "Znajdź użycia"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Find a symbol to run this script on."
-msgstr "Znajdź symbol do uruchomienia tego skryptu."
-
 #: src/pine_studio/profiler/ui.rs
 msgid "Find what makes a script slow"
 msgstr "Znajdź, co spowalnia skrypt."
@@ -10061,6 +10065,10 @@ msgstr "Słowa kluczowe"
 msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
 msgstr "Rynki KuCoin są zapisywane jako BASE-QUOTE, np. BTC-USDT"
 
+#: src/model/watchlist/text.rs
+msgid "Robinhood markets are written BASE-QUOTE, like BTC-USD"
+msgstr "Rynki Robinhood są zapisywane jako BASE-QUOTE, np. BTC-USD"
+
 #: src/ui/trade/venue_pill.rs
 msgid "LIVE"
 msgstr "LIVE"
@@ -10456,7 +10464,7 @@ msgstr "Linia - Najniższa"
 
 #: src/model/pattern/bars.rs
 msgid "Line - Open"
-msgstr "Linia - Otwórz"
+msgstr "Linia - Otwarcie"
 
 #: src/model/chart/kind.rs src/ui/pine/report.rs
 msgid "Line Break"
@@ -11126,13 +11134,6 @@ msgstr "Ramy"
 #: src/ui/paper/tables.rs
 msgid "Mark"
 msgstr "Znak"
-
-#: src/ui/chart/settings/events.rs
-msgid ""
-"Mark corporate events along the bottom of the chart. Prices are not changed."
-msgstr ""
-"Zaznacz wydarzenia korporacyjne wzdłuż dolnej krawędzi wykresu. Ceny nie są "
-"zmieniane."
 
 #: src/ui/drawing/properties/style.rs
 msgid "Marker"
@@ -12325,10 +12326,6 @@ msgstr ""
 "Brak rynków pasujących do „{query}”. Wyszukano: {searched}. Spróbuj tematu, "
 "jak Bitcoin lub Fed."
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "No markets found"
-msgstr "Brak znalezionych rynków"
-
 #: src/pine_studio/debug/panel/mod.rs src/ui/chart/object_tree/mod.rs
 msgid "No matches"
 msgstr "Brak dopasowań"
@@ -13378,11 +13375,11 @@ msgstr "Otwórz układ"
 
 #: src/pine_studio/drawer/figures.rs src/ui/pine/report.rs
 msgid "Open P&L"
-msgstr "Otwórz P&L"
+msgstr "Otwarty P&L"
 
 #: src/ui/drawing/layer/forecast_shapes.rs
 msgid "Open P&L: {amount}"
-msgstr "Otwórz P&L: {amount}"
+msgstr "Otwarty P&L: {amount}"
 
 #: src/model/chart/context/mod.rs src/ui/alert/script_list.rs
 #: src/ui/chart/indicator_host.rs src/ui/chart/settings/scripts/mod.rs
@@ -13429,7 +13426,7 @@ msgstr "Otwórz skrypt"
 
 #: src/ui/chart/settings/style.rs
 msgid "Open and close ticks"
-msgstr "Otwórz i zamknij tyki"
+msgstr "Tyki otwarcia i zamknięcia"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Open in Focused Chart"
@@ -13453,7 +13450,7 @@ msgstr "Otwórz link"
 
 #: src/trading/broker/backend.rs src/ui/trade/order_sheet/open_orders.rs
 msgid "Open orders"
-msgstr "Otwórz zlecenia"
+msgstr "Otwarte zlecenia"
 
 #: src/ui/settings/api_keys.rs
 msgid "Open the API Keys section of the dashboard and generate a key."
@@ -13514,20 +13511,12 @@ msgid "OpenAI-compatible"
 msgstr "Kompatybilny z OpenAI"
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this Mac."
-msgstr ""
-"OpenRouter, Ollama, LM Studio i podobne. Użyj https:// lub http:// dla "
-"serwera na tym Macu."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio i podobne. Użyj https:// lub http:// dla tego Maca, adresu IP w sieci lokalnej albo nazwy .local."
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this computer."
-msgstr ""
-"OpenRouter, Ollama, LM Studio i podobne. Użyj https:// lub http:// dla "
-"serwera na tym komputerze."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio i podobne. Użyj https:// lub http:// dla tego komputera, adresu IP w sieci lokalnej albo nazwy .local."
 
 #: src/ui/settings/about.rs
 msgid "Open…"
@@ -13595,6 +13584,14 @@ msgstr "Zlecenie niezmienione"
 #: src/model/broker/ticket.rs
 msgid "Order partly filled"
 msgstr "Zlecenie częściowo wykonane"
+
+#: src/model/broker/ticket.rs
+msgid "Order not placed"
+msgstr "Zlecenie niezłożone"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr "{what}. Broker nie ma po nim śladu, więc nic nie zostało złożone."
 
 #: src/model/broker/ticket.rs
 msgid "Order placed"
@@ -15039,6 +15036,10 @@ msgstr "Przekroczono limit szybkości"
 #: src/ui/settings/data_sources/words.rs
 msgid "Rate limited"
 msgstr "Ograniczenie częstotliwości"
+
+#: src/service/provider_message.rs
+msgid "{provider} is limiting requests from this computer: wait {seconds} s before asking again"
+msgstr "{provider} ogranicza zapytania z tego komputera: odczekaj {seconds} s, zanim zapytasz ponownie"
 
 #: src/service/provider_message.rs
 msgid "Rate limited by the provider"
@@ -16758,10 +16759,6 @@ msgstr "Szukaj ponownie"
 msgid "Search Failed"
 msgstr "Szukanie nie powiodło się"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search US stocks and ETFs, e.g. AAPL, Tesla"
-msgstr "Wyszukaj amerykańskie akcje i ETF-y, np. AAPL, Tesla"
-
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Search a US stock or ETF for its options"
 msgstr "Wyszukaj amerykańską akcję lub ETF, aby sprawdzić jej opcje"
@@ -16789,10 +16786,6 @@ msgstr "Wyszukaj aktywa, notatki lub źródło"
 #: src/ui/chart/type_menu.rs
 msgid "Search chart types"
 msgstr "Wyszukaj typy wykresów"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search coins and tokens, e.g. BTC, ETH, PEPE"
-msgstr "Wyszukaj kryptowaluty i tokeny, np. BTC, ETH, PEPE"
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Search colors"
@@ -17947,6 +17940,62 @@ msgstr "Podział"
 #: src/ui/chart/settings/events.rs
 msgid "Splits"
 msgstr "Splity"
+
+#: src/ui/chart/settings/events.rs
+msgid "A flag at each important release of the economies behind the market's currencies."
+msgstr "Flaga przy każdej ważnej publikacji gospodarek stojących za walutami rynku."
+
+#: src/ui/calendar/release_popover.rs
+msgid "Actual"
+msgstr "Odczyt"
+
+#: src/ui/chart/settings/events.rs
+msgid "Economic events"
+msgstr "Zdarzenia gospodarcze"
+
+#: src/ui/chart/settings/events.rs
+msgid "Events breaks"
+msgstr "Linie zdarzeń"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Forecast"
+msgstr "Prognoza"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide events on chart"
+msgstr "Ukryj zdarzenia na wykresie"
+
+#: src/ui/calendar/release_popover.rs
+msgid "High importance"
+msgstr "Wysoka waga"
+
+#: src/ui/chart/settings/events.rs
+msgid "Mark events along the bottom of the chart. Prices are not changed."
+msgstr "Oznaczaj zdarzenia wzdłuż dolnej krawędzi wykresu. Ceny nie są zmieniane."
+
+#: src/ui/chart/settings/events.rs
+msgid "Only future events"
+msgstr "Tylko przyszłe zdarzenia"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Prior"
+msgstr "Poprzednio"
+
+#: src/ui/chart/card/events.rs
+msgid "Show dividends"
+msgstr "Pokaż dywidendy"
+
+#: src/ui/chart/card/events.rs
+msgid "Show earnings"
+msgstr "Pokaż wyniki finansowe"
+
+#: src/ui/chart/card/events.rs
+msgid "Show splits"
+msgstr "Pokaż splity"
+
+#: src/ui/chart/settings/events.rs
+msgid "The economic calendar could not be loaded."
+msgstr "Nie udało się wczytać kalendarza gospodarczego."
 
 #: src/ui/fundamentals/labels.rs
 msgid "Splits not loaded"
@@ -21451,10 +21500,6 @@ msgstr "Spróbuj ponownie…"
 msgid "Try again"
 msgstr "Spróbuj ponownie"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Try another symbol or name."
-msgstr "Spróbuj inny symbol lub nazwę."
-
 #: src/pine_studio/drawer/intro.rs
 msgid "Tune a script without editing it"
 msgstr "Dostosuj skrypt bez jego edycji"
@@ -21920,12 +21965,12 @@ msgid "Use from other machines"
 msgstr "Użyj z innych maszyn"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
-msgstr "Użyj https://, lub http:// tylko dla serwera na tym Macu."
+msgid "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+msgstr "Użyj https:// lub http:// tylko dla tego Maca, adresu IP w sieci lokalnej albo nazwy .local."
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
-msgstr "Użyj https://, lub http:// tylko dla serwera na tym komputerze."
+msgid "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+msgstr "Użyj https:// lub http:// tylko dla tego komputera, adresu IP w sieci lokalnej albo nazwy .local."
 
 #: src/ui/settings/sync.rs
 msgid "Use iCloud's Data"
@@ -23808,7 +23853,7 @@ msgstr "{allowed} z {total}"
 
 #: src/model/broker/ticket.rs src/ui/broker/panel.rs src/ui/trade/tables.rs
 msgid "{amount} (spend)"
-msgstr "{amount} (wydane)"
+msgstr "{amount} (do wydania)"
 
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"
@@ -26350,10 +26395,6 @@ msgstr[2] "{name}: {count} sekcji"
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  nawigacja      ↵  otwórz      esc  zamknij"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "↑↓ Navigate    ↩ Select    esc Close"
-msgstr "↑↓ Nawiguj      esc Zamknij"
-
 #: src/pine_studio/ai/review_view.rs
 msgid "↑↓ move · space toggles"
 msgstr "↑↓ Przesuń · spacja przełącza"
@@ -27527,6 +27568,7 @@ msgid "{provider} did not accept the saved login."
 msgstr "{provider} nie zaakceptował zapisanego logowania."
 
 
+
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "Zaloguj się na kraken.com i otwórz ustawienia API swojego konta (Settings, potem API)."
@@ -28195,8 +28237,8 @@ msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr "Zmienia cenę, kierunek, walutę, częstotliwość lub notatkę alarmu."
 
 #: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
-msgstr "Zmiana interwału i typu wykresu"
+msgid "Change symbol, timeframe and chart type"
+msgstr "Zmiana symbolu, interwału i typu wykresu"
 
 #: src/model/mcp/mod.rs
 msgid "Close paper positions at the market, one or all of an account's."
@@ -28431,8 +28473,8 @@ msgid "Start, step, seek and stop a workspace's replay. While it runs every char
 msgstr "Uruchamia, przesuwa krokowo, przewija i zatrzymuje odtwarzanie obszaru roboczego. Gdy trwa, każdy wykres w obszarze roboczym pokazuje przeszłość, a narzędzia do świec ją odczytują."
 
 #: src/model/mcp/mod.rs
-msgid "Switch a workspace to another timeframe and a chart to another chart type."
-msgstr "Przełącza obszar roboczy na inny interwał, a wykres na inny typ wykresu."
+msgid "Switch a chart to another market or chart type, and a workspace to another timeframe."
+msgstr "Przełączanie wykresu na inny rynek lub typ wykresu, a obszaru roboczego na inny interwał."
 
 #: src/model/mcp/mod.rs
 msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
@@ -28505,6 +28547,10 @@ msgstr "Zamienić „{name}”?"
 #: src/ui/drawing/properties/templates.rs
 msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
 msgstr "Szablon o takiej nazwie już istnieje. Po zamianie przyjmie styl tego rysunku. Rysunki, które już go używają, zachowają swój styl."
+
+#: src/ui/drawing/properties/templates.rs
+msgid "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
+msgstr "Szablon o takiej nazwie już istnieje. Po zamianie przyjmie styl i tekst tego rysunku. Rysunki, które już go używają, zachowają swój styl i tekst."
 
 #: src/ui/drawing/properties/templates.rs
 msgid "Replaced “{name}”"
@@ -29017,3 +29063,494 @@ msgstr[2] "{count} modeli dostępnych."
 #: src/ui/doji/engine.rs
 msgid "Change model in Settings…"
 msgstr "Zmień model w Ustawieniach…"
+
+#: src/ui/settings/broker_words.rs
+msgid "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
+msgstr "Robinhood prosi o klucz publiczny i przechowuje tylko jego. Wygeneruj parę kluczy Ed25519 skryptem z dokumentacji API Robinhood (docs.robinhood.com/crypto/trading, „Creating a key pair”)."
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to robinhood.com in a web browser, open your crypto account settings (robinhood.com/account/crypto) and select Add key."
+msgstr "Zaloguj się na robinhood.com w przeglądarce, otwórz ustawienia konta kryptowalut (robinhood.com/account/crypto) i wybierz Add key."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the public key, and enable the actions to read accounts, holdings, orders, products and quotes. Enable placing and cancelling orders only if you want to trade from DegenView, and tell DegenView below which placing action you enabled: with fee tiers or without."
+msgstr "Wklej klucz publiczny i włącz działania odczytu kont, pozycji, zleceń, produktów i kwotowań. Składanie i anulowanie zleceń włącz tylko, jeśli chcesz handlować z DegenView, i wskaż poniżej, które działanie składania włączono: z progami opłat czy bez."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key Robinhood shows you."
+msgstr "Skopiuj klucz API, który pokaże Robinhood."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the API key and your private key into the fields below. The private key never leaves this computer."
+msgstr "Wklej klucz API i swój klucz prywatny w pola poniżej. Klucz prywatny nigdy nie opuszcza tego komputera."
+
+#: src/ui/settings/broker_words.rs
+msgid "Reading lets DegenView read balances and orders. Placing and cancelling orders lets it trade. The Crypto Trading API cannot move money or crypto out of the account."
+msgstr "Odczyt pozwala DegenView czytać salda i zlecenia. Składanie i anulowanie zleceń pozwala handlować. Crypto Trading API nie może wyprowadzić z konta pieniędzy ani kryptowalut."
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders the key may place"
+msgstr "Zlecenia, które może składać klucz"
+
+#: src/ui/settings/broker_words.rs
+msgid "rh-api-…, shown by Robinhood after you add a key"
+msgstr "rh-api-…, Robinhood pokazuje go po dodaniu klucza"
+
+#: src/ui/settings/broker_words.rs
+msgid "The base64 private key of the pair you generated"
+msgstr "Klucz prywatny (base64) z wygenerowanej pary"
+
+#: src/ui/settings/broker_words.rs
+msgid "The order action you enabled for this key in Robinhood"
+msgstr "Działanie zleceń włączone dla tego klucza w Robinhood"
+
+#: src/ui/settings/broker_words.rs
+msgid "With fee tiers, where the account has them"
+msgstr "Z progami opłat, jeśli konto je ma"
+
+#: src/ui/settings/broker_words.rs
+msgid "Without fee tiers"
+msgstr "Bez progów opłat"
+
+#: src/ui/settings/brokers.rs
+msgctxt "badge on a broker that only takes customers in the United States"
+msgid "US only"
+msgstr "Tylko USA"
+
+#: src/ui/calendar/panel.rs
+msgid "Economic calendar"
+msgstr "Kalendarz ekonomiczny"
+
+#: src/ui/calendar/panel.rs
+msgid "Close economic calendar"
+msgstr "Zamknij kalendarz ekonomiczny"
+
+#: src/ui/calendar/panel.rs
+msgid "Filters"
+msgstr "Filtry"
+
+#: src/ui/calendar/panel.rs
+msgid "Only high importance"
+msgstr "Tylko o dużym znaczeniu"
+
+#: src/ui/calendar/panel.rs
+msgid "Categories"
+msgstr "Kategorie"
+
+#: src/ui/calendar/panel.rs
+msgid "All categories"
+msgstr "Wszystkie kategorie"
+
+#: src/ui/calendar/panel.rs
+msgid "Countries"
+msgstr "Kraje"
+
+#: src/ui/calendar/panel.rs
+msgid "Top 20 economies"
+msgstr "20 największych gospodarek"
+
+#: src/ui/calendar/panel.rs
+msgid "Loading the economic calendar…"
+msgstr "Wczytywanie kalendarza ekonomicznego…"
+
+#: src/ui/calendar/panel.rs
+msgid "No releases for this week. The calendar reaches about 90 days back and ahead."
+msgstr "Brak publikacji w tym tygodniu. Kalendarz sięga około 90 dni wstecz i w przód."
+
+#: src/ui/calendar/panel.rs
+msgid "No releases match the filters this week."
+msgstr "W tym tygodniu żadna publikacja nie pasuje do filtrów."
+
+#: src/ui/calendar/mod.rs
+msgid "Low importance"
+msgstr "Małe znaczenie"
+
+#: src/ui/calendar/mod.rs
+msgid "Medium importance"
+msgstr "Średnie znaczenie"
+
+#: src/ui/calendar/release_popover.rs
+msgid "See all economic events"
+msgstr "Zobacz wszystkie wydarzenia ekonomiczne"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "GDP"
+msgstr "PKB"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Jobs"
+msgstr "Rynek pracy"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Prices"
+msgstr "Ceny"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Money"
+msgstr "Pieniądz"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Trade"
+msgstr "Handel"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Government"
+msgstr "Sektor publiczny"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Business"
+msgstr "Biznes"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Consumer"
+msgstr "Konsumenci"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Housing"
+msgstr "Nieruchomości"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Markets"
+msgstr "Rynki"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Holidays"
+msgstr "Święta"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Arab Emirates"
+msgstr "Zjednoczone Emiraty Arabskie"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Austria"
+msgstr "Austria"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Australia"
+msgstr "Australia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Belgium"
+msgstr "Belgia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Bulgaria"
+msgstr "Bułgaria"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Brazil"
+msgstr "Brazylia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Canada"
+msgstr "Kanada"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Switzerland"
+msgstr "Szwajcaria"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "China"
+msgstr "Chiny"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Czech Republic"
+msgstr "Czechy"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Germany"
+msgstr "Niemcy"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Denmark"
+msgstr "Dania"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Estonia"
+msgstr "Estonia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Egypt"
+msgstr "Egipt"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Spain"
+msgstr "Hiszpania"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "European Union"
+msgstr "Unia Europejska"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Finland"
+msgstr "Finlandia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "France"
+msgstr "Francja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Kingdom"
+msgstr "Wielka Brytania"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Georgia"
+msgstr "Gruzja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Greece"
+msgstr "Grecja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hong Kong"
+msgstr "Hongkong"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Croatia"
+msgstr "Chorwacja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hungary"
+msgstr "Węgry"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Indonesia"
+msgstr "Indonezja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ireland"
+msgstr "Irlandia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Israel"
+msgstr "Izrael"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "India"
+msgstr "Indie"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Italy"
+msgstr "Włochy"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Japan"
+msgstr "Japonia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Korea"
+msgstr "Korea Południowa"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Kazakhstan"
+msgstr "Kazachstan"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Lithuania"
+msgstr "Litwa"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Latvia"
+msgstr "Łotwa"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Mexico"
+msgstr "Meksyk"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Malaysia"
+msgstr "Malezja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Netherlands"
+msgstr "Holandia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Norway"
+msgstr "Norwegia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "New Zealand"
+msgstr "Nowa Zelandia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Philippines"
+msgstr "Filipiny"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Poland"
+msgstr "Polska"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Portugal"
+msgstr "Portugalia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Romania"
+msgstr "Rumunia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Russia"
+msgstr "Rosja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Saudi Arabia"
+msgstr "Arabia Saudyjska"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Sweden"
+msgstr "Szwecja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Singapore"
+msgstr "Singapur"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovenia"
+msgstr "Słowenia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovakia"
+msgstr "Słowacja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Thailand"
+msgstr "Tajlandia"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Turkey"
+msgstr "Turcja"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Taiwan"
+msgstr "Tajwan"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ukraine"
+msgstr "Ukraina"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United States"
+msgstr "Stany Zjednoczone"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Vietnam"
+msgstr "Wietnam"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "World"
+msgstr "Świat"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Africa"
+msgstr "Republika Południowej Afryki"
+
+msgid "No events"
+msgstr "Brak zdarzeń"
+
+msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
+msgstr "Dodaj klucz API Bitpanda Fusion, aby wyszukiwać rynki Bitpanda i wyświetlać ich wykresy."
+
+msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
+msgstr "Rynki Bitpanda zapisuje się jako BAZA-KWOTOWANA, np. BTC-EUR"
+
+msgid "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
+msgstr "Połącz klucz API Bitpanda Fusion, aby wyszukiwać rynki kryptowalut Bitpanda i wyświetlać ich wykresy."
+
+msgid "On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key does not work."
+msgstr "Na karcie Fusion utwórz klucz z uprawnieniem Read. Klucz Bitpanda Public API nie działa."
+
+msgid "Open Bitpanda’s API keys page"
+msgstr "Otwórz stronę kluczy API Bitpanda"
+
+msgid "Set up Bitpanda to search its markets"
+msgstr "Skonfiguruj Bitpanda, aby wyszukiwać jej rynki"
+
+msgid "Sign in to Bitpanda and open API keys in your account settings."
+msgstr "Zaloguj się do Bitpanda i otwórz klucze API w ustawieniach konta."
+
+msgid "A key created on the Fusion tab; shown once"
+msgstr "Klucz utworzony na karcie Fusion; pokazywany tylko raz"
+
+msgid "Copy the key Bitpanda shows you, once, and paste it below."
+msgstr "Skopiuj klucz, który Bitpanda pokazuje tylko raz, i wklej go poniżej."
+
+msgid "Create a key with the Read scope. Add the Trade scope only if you want to trade from DegenView. Leave Transfer off."
+msgstr "Utwórz klucz z uprawnieniem Read. Dodaj uprawnienie Trade tylko, jeśli chcesz handlować z DegenView. Zostaw Transfer wyłączone."
+
+msgid "Read lets DegenView read balances, orders and prices. Trade lets it place and cancel orders. Leave Transfer off: DegenView never moves money. A key lasts a year at most."
+msgstr "Read pozwala DegenView odczytywać salda, zlecenia i ceny. Trade pozwala składać i anulować zlecenia. Zostaw Transfer wyłączone: DegenView nigdy nie przenosi pieniędzy. Klucz działa najwyżej rok."
+
+msgid "Sign in to Bitpanda in a web browser and open API Keys in your account settings (app.bitpanda.com/my-account/apikey)."
+msgstr "Zaloguj się do Bitpanda w przeglądarce i otwórz klucze API w ustawieniach konta (app.bitpanda.com/my-account/apikey)."
+
+msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
+msgstr "Przejdź na kartę Fusion. Klucz Bitpanda Public API tutaj nie działa."

@@ -114,8 +114,9 @@ impl TradeDraft {
         {
             self.class = *first;
         }
-        if !caps.time_in_force.contains(&self.tif)
-            && let Some(first) = caps.time_in_force.first()
+        let lasting = caps.time_in_force_for(self.class);
+        if !lasting.contains(&self.tif)
+            && let Some(first) = lasting.first()
         {
             self.tif = *first;
         }
@@ -234,6 +235,7 @@ mod tests {
         TicketCaps {
             order_classes: classes.to_vec(),
             time_in_force: vec![TimeInForce::GoodTilCancelled],
+            stop_limit_time_in_force: vec![TimeInForce::GoodTilCancelled],
             post_only: false,
             reduce_only: false,
             brackets: false,
@@ -241,6 +243,31 @@ mod tests {
             shorting: false,
             edit_in_place: false,
         }
+    }
+
+    #[test]
+    fn a_stop_limit_takes_its_own_times_in_force() {
+        let venue = TicketCaps {
+            time_in_force: vec![
+                TimeInForce::GoodTilCancelled,
+                TimeInForce::ImmediateOrCancel,
+            ],
+            stop_limit_time_in_force: vec![TimeInForce::GoodTilCancelled, TimeInForce::Day],
+            ..caps(&[OrderClass::Limit, OrderClass::StopLimit])
+        };
+        let mut draft = TradeDraft::new(Side::Buy);
+        draft.class = OrderClass::StopLimit;
+        draft.tif = TimeInForce::Day;
+        draft.fit_to(&venue);
+        assert_eq!(draft.tif, TimeInForce::Day, "offered for a stop-limit");
+        draft.class = OrderClass::Limit;
+        draft.tif = TimeInForce::ImmediateOrCancel;
+        draft.fit_to(&venue);
+        assert_eq!(draft.tif, TimeInForce::ImmediateOrCancel);
+        // A choice the limit order had does not travel to a stop-limit that lacks it.
+        draft.class = OrderClass::StopLimit;
+        draft.fit_to(&venue);
+        assert_eq!(draft.tif, TimeInForce::GoodTilCancelled);
     }
 
     #[test]

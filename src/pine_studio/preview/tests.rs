@@ -96,10 +96,20 @@ fn defaults_and_support() {
     let preview = state();
     assert_eq!(preview.market, PreviewMarket::default_market());
     assert_eq!(preview.timeframe, Timeframe::DAY_1);
-    assert!(PreviewMarket::is_supported(DataSource::Alpaca));
-    assert!(PreviewMarket::is_supported(DataSource::Custom));
-    assert!(!PreviewMarket::is_supported(DataSource::Polymarket));
-    assert!(!PreviewMarket::is_supported(DataSource::CoinMarketCap));
+}
+
+/// A spread is a market like any other: the preview takes it, and has it again next time.
+#[test]
+fn a_formula_of_markets_is_kept_as_the_preview_market() {
+    let shared: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+    for source in [DataSource::Formula, DataSource::Vci, DataSource::Oanda] {
+        let market = PreviewMarket {
+            ticker: "BINANCE:BTCUSDT-COINBASE:BTC-USD".into(),
+            source,
+        };
+        PreviewState::load(&shared).select_market(market.clone());
+        assert_eq!(PreviewState::load(&shared).market, market, "{source:?}");
+    }
 }
 
 #[test]
@@ -174,28 +184,6 @@ fn broken_source_keeps_the_last_output_and_goes_stale() {
     preview.changed_at = Some(Instant::now() - APPLY_DELAY - Duration::from_millis(5));
     preview.maybe_apply(&fixed);
     assert!(!preview.stale && !preview.compile_failed);
-}
-
-#[test]
-fn recents_are_newest_first_unique_and_capped() {
-    let mut preview = state();
-    for i in 0..7 {
-        preview.select_market(PreviewMarket {
-            ticker: format!("T{i}"),
-            source: DataSource::Binance,
-        });
-    }
-    assert_eq!(preview.recents.len(), RECENTS_LIMIT);
-    assert_eq!(preview.recents[0].ticker, "T6");
-    preview.select_market(PreviewMarket {
-        ticker: "T4".into(),
-        source: DataSource::Binance,
-    });
-    assert_eq!(preview.recents[0].ticker, "T4");
-    assert_eq!(
-        preview.recents.iter().filter(|m| m.ticker == "T4").count(),
-        1
-    );
 }
 
 #[test]
@@ -555,4 +543,39 @@ fn a_rewritten_series_of_your_own_replaces_the_history_a_long_range_kept() {
     preview.note_restated();
     preview.take_newest(days(10_001, 300));
     assert_eq!(preview.candles.len(), 300);
+}
+
+#[test]
+fn the_preview_chart_follows_the_look_new_charts_get() {
+    use crate::model::chart::template::BUILT_INS;
+    let shared: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+    let mut preview = PreviewState::load(&shared);
+    let canvas = |preview: &PreviewState| preview.card.appearance().canvas;
+
+    // Default Dark until another look is chosen.
+    preview.follow_default_look();
+    assert_eq!(canvas(&preview), BUILT_INS[0].appearance().canvas);
+    let own_type = preview.card.appearance().style.chart_type;
+
+    // A change of the choice restyles it, and keeps the preview's own chart type.
+    shared
+        .lock()
+        .unwrap()
+        .set_default_chart_template(Some(BUILT_INS[3].id))
+        .unwrap();
+    preview.follow_default_look();
+    assert_eq!(canvas(&preview), BUILT_INS[3].appearance().canvas);
+    assert_eq!(preview.card.appearance().style.chart_type, own_type);
+
+    // The app's own look is a choice too.
+    shared
+        .lock()
+        .unwrap()
+        .set_default_chart_template(None)
+        .unwrap();
+    preview.follow_default_look();
+    assert_eq!(
+        canvas(&preview),
+        crate::model::ChartAppearance::default().canvas
+    );
 }

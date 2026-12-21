@@ -6,7 +6,8 @@ use crate::i18n::tr;
 use crate::model::labels;
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::ports::http;
-use degenview_market_core::DataSource;
+use degenview_market_core::{DataSource, Listing};
+use std::time::Duration;
 
 /// Who failed, as a message names it: the service that answered in the venue's place, or the
 /// venue (`Binance perp` for its perpetuals).
@@ -29,9 +30,21 @@ fn transport_detail(error: &http::Error) -> String {
 
 /// The failure as the chart, the symbol picker, Settings and MCP word it.
 pub fn message(error: &ProviderError) -> String {
+    worded(error, super::rate_wait::pause_left)
+}
+
+/// [`message`], with how much is left of the pause a provider's host asked this address for.
+fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration>) -> String {
     let provider = provider(error);
     match &error.kind {
-        ErrorKind::RateLimited => tr!("Rate limited by the provider").to_owned(),
+        ErrorKind::RateLimited => match pause_left(error.venue) {
+            Some(left) => tr!(
+                "{provider} is limiting requests from this computer: wait {seconds} s before asking again",
+                provider = provider,
+                seconds = left.as_secs().max(1)
+            ),
+            None => tr!("Rate limited by the provider").to_owned(),
+        },
         ErrorKind::Blocked => tr!(
             "{provider} refused the request (HTTP 403): it is not available in every country, and it refuses a client that asks too often",
             provider = provider
@@ -149,6 +162,23 @@ mod tests {
 
     fn said(source: DataSource, kind: ErrorKind) -> String {
         message(&ProviderError::new(source, kind))
+    }
+
+    #[test]
+    fn a_host_that_asked_this_address_to_wait_is_named_with_how_long() {
+        let limited = ProviderError::new(Listing::BINANCE_PERPETUAL, ErrorKind::RateLimited);
+        let asked = |seconds| {
+            move |venue| {
+                assert_eq!(venue, Listing::BINANCE_PERPETUAL);
+                Some(Duration::from_millis(seconds))
+            }
+        };
+        assert_eq!(
+            worded(&limited, asked(90_400)),
+            "Binance perp is limiting requests from this computer: wait 90 s before asking again"
+        );
+        assert!(worded(&limited, asked(300)).contains("wait 1 s"), "never 0");
+        assert_eq!(worded(&limited, |_| None), "Rate limited by the provider");
     }
 
     #[test]

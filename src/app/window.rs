@@ -84,6 +84,7 @@ pub(super) struct WindowEnv {
     pub(super) snapshots: SnapshotHost,
     pub(super) liquidations: crate::host::liquidation::LiquidationHost,
     pub(super) fundamentals: Option<crate::host::fundamentals::FundamentalsHost>,
+    pub(super) calendar: crate::host::calendar::CalendarHost,
     pub(super) taker_flow: crate::host::taker_flow::TakerFlowHost,
     pub(super) depth: crate::host::depth::DepthHost,
     pub(super) mcp_questions: McpQuestions,
@@ -123,6 +124,7 @@ fn show_window(
     if focused {
         env.tabs.windows().note_focused(window_id);
     }
+    env.doji.take_up_dock();
     // The floating card belongs to the window of the app that was in front last, and stays in it
     // while another program has the focus: it is not drawn by every window, but not by a window
     // only while that window is focused either.
@@ -432,6 +434,7 @@ impl DegenViewApp {
             snapshots: self.snapshots.clone(),
             liquidations: self.liquidations.clone(),
             fundamentals: self.fundamentals.clone(),
+            calendar: self.calendar.clone(),
             taker_flow: self.taker_flow.clone(),
             depth: self.depth.clone(),
             mcp_questions: self.mcp.questions().clone(),
@@ -448,9 +451,10 @@ impl DegenViewApp {
                     Some((content.title(), matches!(&*content, TabContent::Pine(_))))
                 })
                 .unwrap_or_default();
-            // The Pine Studio shrinks to what its panes' minimums allow.
+            // The Pine Studio shrinks to what its panes' minimums allow, and no further than
+            // its market picker fits.
             let min = if is_scripts {
-                [620.0, 420.0]
+                [620.0, crate::ui::chart::symbol_picker::MIN_HOST_SIZE[1]]
             } else {
                 [960.0, 620.0]
             };

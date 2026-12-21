@@ -9,7 +9,7 @@
 
 use crate::mcp::audit::{AuditGuard, outcome_of};
 use crate::mcp::bridge::{BridgeClient, McpError};
-use crate::mcp::chart::control::{REMOVE_CHART, SET_CHART_TYPE, SET_TIMEFRAME};
+use crate::mcp::chart::control::{REMOVE_CHART, SET_CHART_TYPE, SET_SYMBOL, SET_TIMEFRAME};
 use crate::mcp::data::tools::{
     ADD_DATA_OBSERVATIONS, GET_DATA_DIAGNOSTICS, GET_DATA_OBSERVATIONS, LIST_DATA_SOURCES,
     LIST_DATA_SYMBOLS, READ_DATA_SOURCE, REGISTER_DATA_SYMBOL,
@@ -92,7 +92,7 @@ pub fn required_permission(tool: &str) -> Option<Permission> {
         GET_REPLAY => Some(Permission::ChartsRead),
         GET_CHART_SNAPSHOT => Some(Permission::ChartsSnapshotRead),
         CONTROL_REPLAY => Some(Permission::ChartsReplayWrite),
-        SET_TIMEFRAME | SET_CHART_TYPE => Some(Permission::ChartsViewWrite),
+        SET_TIMEFRAME | SET_SYMBOL | SET_CHART_TYPE => Some(Permission::ChartsViewWrite),
         REMOVE_CHART => Some(Permission::ChartsDelete),
         GET_CANDLES | GET_INDICATOR_VALUES | GET_SESSION_STATS => {
             Some(Permission::ChartsCandlesRead)
@@ -158,6 +158,8 @@ pub enum McpSource {
     Mexc,
     Bitvavo,
     Bitstamp,
+    Bitpanda,
+    Robinhood,
     Hyperliquid,
     Coingecko,
     Dexscreener,
@@ -188,6 +190,8 @@ impl McpSource {
             Self::Mexc => DataSource::Mexc,
             Self::Bitvavo => DataSource::Bitvavo,
             Self::Bitstamp => DataSource::Bitstamp,
+            Self::Bitpanda => DataSource::Bitpanda,
+            Self::Robinhood => DataSource::Robinhood,
             Self::Hyperliquid => DataSource::Hyperliquid,
             Self::Coingecko => DataSource::CoinGecko,
             Self::Dexscreener => DataSource::DexScreener,

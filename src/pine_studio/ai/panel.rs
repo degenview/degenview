@@ -393,12 +393,15 @@ fn setup_card(ui: &mut Ui, problem: &str, claude: bool) -> bool {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 icons::inline(ui, Icon::Key, 14.0, kit::ACCENT);
-                ui.label(kit::text(
-                    problem,
-                    kit::size::SUBHEADLINE + 1.0,
-                    kit::SEMIBOLD,
-                    theme::text_primary(),
-                ));
+                ui.add(
+                    egui::Label::new(kit::text(
+                        problem,
+                        kit::size::SUBHEADLINE + 1.0,
+                        kit::SEMIBOLD,
+                        theme::text_primary(),
+                    ))
+                    .wrap(),
+                );
             });
             ui.add(
                 egui::Label::new(kit::text(
@@ -997,7 +1000,7 @@ fn composer(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, actions: &mut Vec<Pa
                 .show(ui, |ui| {
                     let response = ui.add_enabled(
                         !ai.is_running(),
-                        egui::TextEdit::multiline(&mut ai.input)
+                        crate::ui::kit::TextEdit::multiline(&mut ai.input)
                             .id(id)
                             .frame(egui::Frame::NONE)
                             .font(FontId::proportional(kit::size::BODY))

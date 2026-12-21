@@ -9,6 +9,7 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit::sheet;
 use crate::ui::kit::{self, Confirm, ConfirmOutcome};
 use crate::ui::theme;
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Key};
 
 /// Every Pine Studio sheet is this wide, as the layout sheets are.
@@ -183,18 +184,23 @@ impl PineStudio {
                 Some(Sheet::Alert(state))
             }
             Some(PineAlertEditorOutcome::OpenMarketSettings(source)) => {
-                use degenview_market_core::DataSource;
-                let action = match source {
-                    DataSource::Alpaca => Some(PineStudioAction::OpenAlpacaSettings),
-                    DataSource::Oanda => Some(PineStudioAction::OpenOandaSettings),
-                    DataSource::Tiingo => Some(PineStudioAction::OpenTiingoSettings),
-                    _ => None,
-                };
-                self.actions.extend(action);
+                self.open_market_settings(source);
                 Some(Sheet::Alert(state))
             }
             None => Some(Sheet::Alert(state)),
         }
+    }
+
+    /// Asks for Settings on the page where `source`'s keys are set.
+    pub(super) fn open_market_settings(&mut self, source: DataSource) {
+        let action = match source {
+            DataSource::Alpaca => Some(PineStudioAction::OpenAlpacaSettings),
+            DataSource::Oanda => Some(PineStudioAction::OpenOandaSettings),
+            DataSource::Tiingo => Some(PineStudioAction::OpenTiingoSettings),
+            DataSource::Bitpanda => Some(PineStudioAction::OpenBitpandaSettings),
+            _ => None,
+        };
+        self.actions.extend(action);
     }
 
     fn delete_sheet(&mut self, ctx: &egui::Context, id: String, name: String) -> Option<Sheet> {

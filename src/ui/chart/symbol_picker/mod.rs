@@ -22,6 +22,7 @@ mod offer;
 pub mod options;
 pub mod predictions;
 mod results;
+mod script;
 pub mod search;
 mod tabs;
 pub mod watchlists;
@@ -42,6 +43,7 @@ use degenview_market_core::market::option::Right;
 use degenview_market_core::{DataSource, InstrumentId};
 use detail::PreviewChart;
 use detail::action::Actions;
+use eframe::egui::text::{CCursor, CCursorRange};
 use eframe::egui::{
     self, Color32, Context, Id, Key, Modifiers, Rect, Stroke, Ui, Vec2, pos2, vec2,
 };
@@ -82,6 +84,8 @@ const DETAIL_MIN_WIDTH: f32 = 760.0;
 /// The search field asks for focus this many frames: the first only measures the modal.
 const FOCUS_FRAMES: u8 = 3;
 
+pub(crate) use script::ScriptPick;
+
 /// What the picker asks the workspace to do.
 #[derive(Clone, Debug)]
 pub enum Output {
@@ -106,6 +110,8 @@ pub enum Output {
     OpenOandaSettings,
     /// Open Settings on the Tiingo page; the picker stays open.
     OpenTiingoSettings,
+    /// Open Settings on the Bitpanda page; the picker stays open.
+    OpenBitpandaSettings,
 }
 
 /// What the picker was opened for.
@@ -118,8 +124,9 @@ pub enum PickMode {
     Add,
     /// Compare markets on the focused chart (the Compare button): a pick draws it over the chart.
     Compare,
-    /// Select a market for an independent script alert.
-    Alert,
+    /// Choose the market a script runs on: the one Pine Studio tries it on, or the one a script
+    /// alert watches (the `script` module).
+    Script,
     /// Add markets to a watchlist (its plus): a pick follows the market, and the picker stays open
     /// for the next. [`SymbolPicker::open_for_watchlist`] names the list.
     Watchlist,
@@ -132,10 +139,6 @@ pub enum PickKind {
     Add,
     Overlay,
     Watchlist,
-}
-
-pub(crate) fn supports_script_alert_market(source: DataSource) -> bool {
-    !source.is_prediction_market() && source != DataSource::CoinMarketCap
 }
 
 /// What a pick picks: a market, or a view of the user's portfolios.
@@ -251,7 +254,9 @@ pub struct SymbolPicker {
     /// The highlight was put on a row: scroll that row to the middle.
     center: bool,
     focus_frames: u8,
-    select_all: bool,
+    /// What to select in the box once it has the keyboard: all of its text when the picker opens,
+    /// and what was selected when a click took the keyboard, as egui forgets it then.
+    selection: Option<CCursorRange>,
     /// The user's watchlists, fed by the workspace while the Watchlists tab shows.
     watchlists: Vec<WatchlistGroup>,
     pick_needs_credentials: Option<SettingsPage>,
@@ -324,7 +329,7 @@ impl SymbolPicker {
             reveal: false,
             center: false,
             focus_frames: 0,
-            select_all: false,
+            selection: None,
             watchlists: Vec::new(),
             pick_needs_credentials: None,
             offer_dismissed: false,
@@ -340,11 +345,6 @@ impl SymbolPicker {
     /// text selected so typing replaces it. `source` is that chart's, `None` with no chart.
     pub fn open(&mut self, current: &str, source: Option<DataSource>) {
         self.open_for(current, source, PickMode::Chart);
-    }
-
-    /// Opens the picker to choose which market an alert evaluates.
-    pub(crate) fn open_for_alert(&mut self, current: &str, source: Option<DataSource>) {
-        self.open_for(current, source, PickMode::Alert);
     }
 
     /// Opens the picker to add a chart: nothing is searched for at first (recent and popular
@@ -385,7 +385,10 @@ impl SymbolPicker {
             self.query = current.to_owned();
         }
         self.search.ask_now();
-        self.select_all = !self.query.is_empty();
+        self.selection = Some(CCursorRange::two(
+            CCursor::new(0),
+            CCursor::new(self.query.chars().count()),
+        ));
         self.focus_frames = FOCUS_FRAMES;
         self.mode = mode;
         self.open = true;
@@ -458,7 +461,6 @@ impl SymbolPicker {
             return None;
         }
         let search_id = Id::unique("symbol_picker_search");
-        self.claim_keys(ctx, search_id);
         self.caches.names.poll(ctx, self.backend);
         let keys = Keys::read(ctx, self.chain_keys());
 
@@ -497,7 +499,7 @@ impl SymbolPicker {
             .backdrop_color(Color32::from_black_alpha(110))
             .frame(
                 egui::Frame::new()
-                    .fill(theme::chrome())
+                    .fill(theme::floating())
                     .corner_radius(12.0)
                     .stroke(Stroke::new(1.0, theme::ink(22)))
                     .shadow(egui::Shadow {
@@ -521,21 +523,24 @@ impl SymbolPicker {
                     env,
                 );
             });
+        // A picker just opened lies over what opened it. egui keeps a closed layer's place, and a
+        // tap that presses and releases in one frame raises the sheet under the picker along with
+        // it, which leaves them in their old order: raise the picker again on the frames after.
+        if self.focus_frames > 0 {
+            ctx.move_to_top(modal.response.layer_id);
+        }
         // A click on the dimmed window outside the sheet closes it.
         let clicked_outside = modal.backdrop_response.clicked();
 
         if let Some((pick, kind)) = picked {
             output = output.or_else(|| self.commit(pick, kind, env));
         }
-        if self.select_all && ctx.memory(|memory| memory.has_focus(search_id)) {
-            select_all(ctx, search_id, &self.query);
-            self.select_all = false;
-        }
         if let Some(page) = std::mem::take(&mut self.settings_request) {
             output = Some(match page {
                 SettingsPage::Alpaca => Output::OpenAlpacaSettings,
                 SettingsPage::Oanda => Output::OpenOandaSettings,
                 SettingsPage::Tiingo => Output::OpenTiingoSettings,
+                SettingsPage::Bitpanda => Output::OpenBitpandaSettings,
             });
         }
         if keys.back {
@@ -567,21 +572,6 @@ impl SymbolPicker {
             self.close();
         }
         output
-    }
-
-    /// Keeps Tab and the arrows with the picker while the box has focus, instead of moving focus.
-    fn claim_keys(&self, ctx: &egui::Context, id: Id) {
-        ctx.memory_mut(|memory| {
-            memory.set_focus_lock_filter(
-                id,
-                egui::EventFilter {
-                    tab: true,
-                    horizontal_arrows: false,
-                    vertical_arrows: true,
-                    escape: false,
-                },
-            );
-        });
     }
 
     /// What the providers answered for the box, and (on the Predictions tab) the events that
@@ -959,7 +949,7 @@ impl SymbolPicker {
     /// What a pick in this mode does by default (a click, Return).
     fn default_kind(&self) -> PickKind {
         match self.mode {
-            PickMode::Chart | PickMode::Alert => PickKind::Replace,
+            PickMode::Chart | PickMode::Script => PickKind::Replace,
             PickMode::Add => PickKind::Add,
             PickMode::Compare => PickKind::Overlay,
             PickMode::Watchlist => PickKind::Watchlist,
@@ -970,7 +960,7 @@ impl SymbolPicker {
     fn add_kind(&self) -> PickKind {
         match self.mode {
             PickMode::Watchlist => PickKind::Watchlist,
-            PickMode::Alert => PickKind::Replace,
+            PickMode::Script => PickKind::Replace,
             _ => PickKind::Add,
         }
     }
@@ -984,7 +974,7 @@ impl SymbolPicker {
     /// for.
     fn use_item(&mut self, item: &Item, keys: &Keys, env: &Env) -> Option<Output> {
         let offer = Offer::of(self.mode, Some(item), env);
-        if (self.mode == PickMode::Alert && !offer.enabled) || self.open_row(item) {
+        if (self.mode == PickMode::Script && !offer.enabled) || self.open_row(item) {
             return None;
         }
         let kind = if keys.add {
@@ -1082,8 +1072,8 @@ impl SymbolPicker {
             self.added = None;
             return None;
         }
-        if self.mode == PickMode::Alert
-            && !matches!(&pick, Pick::Market(result) if supports_script_alert_market(result.source))
+        if self.mode == PickMode::Script
+            && !matches!(&pick, Pick::Market(result) if result.source.takes_indicators())
         {
             return None;
         }
@@ -1146,8 +1136,19 @@ impl SymbolPicker {
             vec2(full.width() - 2.0 * PADDING, kit::search_box::LARGE_HEIGHT),
         );
         let mut field = ui.new_child(egui::UiBuilder::new().max_rect(search_area));
-        let focus = self.focus_frames > 0;
+        // egui takes the keyboard from the box on any click outside it. The box is the picker's only
+        // field, so it takes it back, but not from under an open menu.
+        let unclaimed = kit::focus::keys_reach(ui) && !egui::Popup::is_any_open(ui.ctx());
+        let focus = self.focus_frames > 0 || unclaimed;
         self.focus_frames = self.focus_frames.saturating_sub(1);
+        let selected = ui
+            .memory(|memory| memory.has_focus(search_id))
+            .then(|| {
+                egui::TextEdit::load_state(ui.ctx(), search_id)?
+                    .cursor
+                    .char_range()
+            })
+            .flatten();
         let placeholder = self.placeholder();
         let event = kit::search_box::large_search_box(
             &mut field,
@@ -1158,6 +1159,13 @@ impl SymbolPicker {
             search_id,
             focus,
         );
+        if !ui.memory(|memory| memory.has_focus(search_id)) {
+            self.selection = selected.or(self.selection);
+        } else if let Some(range) = self.selection.take()
+            && focus
+        {
+            select(ui.ctx(), search_id, range);
+        }
         if event.changed || event.cleared {
             if event.cleared {
                 self.query.clear();
@@ -1346,14 +1354,10 @@ fn pick_name(result: &SearchResult) -> String {
     }
 }
 
-/// Selects all of `text` in the text field `id`, replacing a cursor left over from an earlier sheet.
-fn select_all(ctx: &egui::Context, id: Id, text: &str) {
-    use egui::text::{CCursor, CCursorRange};
+/// Selects `range` in the text field `id`.
+fn select(ctx: &egui::Context, id: Id, range: CCursorRange) {
     let mut edit = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
-    edit.cursor.set_char_range(Some(CCursorRange::two(
-        CCursor::new(0),
-        CCursor::new(text.chars().count()),
-    )));
+    edit.cursor.set_char_range(Some(range));
     edit.store(ctx, id);
 }
 

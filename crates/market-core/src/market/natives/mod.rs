@@ -188,6 +188,28 @@ const BYBIT: [Timeframe; 13] = [
     Timeframe::MONTH_1,
 ];
 
+/// Bitpanda Fusion's candle intervals: 1, 5, 10, 15 and 30 minutes, 1 and 4 hours and `1d`.
+const BITPANDA: [Timeframe; 8] = [
+    minutes(1),
+    minutes(5),
+    minutes(10),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(4),
+    Timeframe::DAY_1,
+];
+
+/// Robinhood's candle intervals: 1, 5 and 30 minutes, an hour and `day`. Its 10 minutes, `week`
+/// and `month` are left out: they reach no further back than what they fold from.
+const ROBINHOOD: [Timeframe; 5] = [
+    minutes(1),
+    minutes(5),
+    minutes(30),
+    hours(1),
+    Timeframe::DAY_1,
+];
+
 /// Bitvavo's candle intervals: 1, 5, 15 and 30 minutes, 1, 2, 4, 6, 8 and 12 hours and `1d`. Left
 /// out: its `1W` and `1M`, which paging with `end` returns cut off, or not at all (the week or
 /// short month before the cursor), so weeks, months and years fold from days.
@@ -435,6 +457,8 @@ impl DataSource {
             Self::Mexc => &MEXC,
             Self::Bitvavo => &BITVAVO,
             Self::Bitstamp => &BITSTAMP,
+            Self::Bitpanda => &BITPANDA,
+            Self::Robinhood => &ROBINHOOD,
             Self::Deriv => &DERIV,
             Self::Hyperliquid => &HYPERLIQUID,
             Self::Alpaca => &ALPACA,
@@ -708,6 +732,8 @@ impl DataSource {
             | Self::Mexc
             | Self::Bitvavo
             | Self::Bitstamp
+            | Self::Bitpanda
+            | Self::Robinhood
             | Self::Hyperliquid
             | Self::CoinGecko
             | Self::DexScreener
@@ -945,6 +971,8 @@ impl DataSource {
             | Self::Mexc
             | Self::Bitvavo
             | Self::Bitstamp
+            | Self::Bitpanda
+            | Self::Robinhood
             | Self::Hyperliquid
             | Self::Alpaca
             | Self::Yahoo

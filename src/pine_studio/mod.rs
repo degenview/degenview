@@ -64,6 +64,7 @@ pub enum PineStudioAction {
     OpenAlpacaSettings,
     OpenOandaSettings,
     OpenTiingoSettings,
+    OpenBitpandaSettings,
     /// Open the webhooks list in Settings.
     OpenWebhookSettings,
     /// Open Settings on the AI Assistant page.
@@ -427,15 +428,18 @@ impl PineStudio {
         let ctx = ui.ctx().clone();
         self.begin_frame(&ctx);
         self.shortcuts(&ctx);
-        if !self.picker.is_open() {
+        if !self.under_picker() {
             self.debug_shortcuts(&ctx);
             self.profiler_shortcuts(&ctx);
         }
         self.debug_frame(&ctx);
         self.profiler_frame(&ctx);
-        // Before the toolbar and the editor: the picker takes the arrows, Return and Escape
+        // Before the toolbar and the editor: a picker takes the arrows, Return and Escape
         // before either sees them.
         self.picker_ui(&ctx);
+        if let Some(source) = self.preview.market_picker(&ctx) {
+            self.open_market_settings(source);
+        }
 
         egui::Panel::top("pine-studio-toolbar")
             .exact_size(crate::ui::kit::bar::HEIGHT)
@@ -492,6 +496,11 @@ impl PineStudio {
         }
     }
 
+    /// Whether the script picker or the market picker covers the studio.
+    fn under_picker(&self) -> bool {
+        self.picker.is_open() || self.preview.picking_market()
+    }
+
     fn shortcuts(&mut self, ctx: &egui::Context) {
         let (save, picker, chart, new_script) = ctx.input(|i| {
             (
@@ -508,8 +517,8 @@ impl PineStudio {
         if save && self.open.is_some() {
             self.cmds.push(Cmd::Save);
         }
-        // Under the open picker these would change what cannot be seen.
-        if self.picker.is_open() {
+        // Under an open picker these would change what cannot be seen.
+        if self.under_picker() {
             return;
         }
         if picker {

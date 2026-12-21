@@ -8,7 +8,9 @@
 use crate::service::notify::Notify;
 use degenview_market::ports::http::Pace;
 use degenview_market_core::DataSource;
+use degenview_market_core::exchange::Market;
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::grammar::perpetual::split_market;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::hash::Hash;
@@ -362,6 +364,10 @@ struct Lanes {
     /// Alpaca's requests go at once while its budget has room, so as many as the general workers.
     /// The only workers that wait for it: elsewhere its requests are counted and go.
     alpaca: WorkQueue,
+    /// Binance's, as Alpaca's. Its futures API keeps a budget of its own, so a wait for that one
+    /// holds up no spot chart.
+    binance: WorkQueue,
+    binance_futures: WorkQueue,
     /// A formula's candles wait on whatever its markets' venues keep to, so they take none of the
     /// workers above and may wait for a budget.
     formula: WorkQueue,
@@ -383,6 +389,8 @@ impl Lanes {
             deriv: WorkQueue::new(1),
             deriv_older: WorkQueue::new(1),
             alpaca: WorkQueue::set_aside(4),
+            binance: WorkQueue::set_aside(4),
+            binance_futures: WorkQueue::set_aside(4),
             formula: WorkQueue::set_aside(4),
             paced_formula: WorkQueue::set_aside(2),
         }
@@ -402,6 +410,8 @@ impl Lanes {
             Some(Pace::CryptoCap) => &self.crypto_cap,
             Some(Pace::Deriv | Pace::DerivHistory) => &self.deriv,
             Some(Pace::Alpaca { .. }) => &self.alpaca,
+            Some(Pace::Binance { futures: true, .. }) => &self.binance_futures,
+            Some(Pace::Binance { .. }) => &self.binance,
             None => &self.general,
         }
     }
@@ -410,6 +420,9 @@ impl Lanes {
     fn of_market(&self, source: DataSource, symbol: &str) -> &WorkQueue {
         if source == DataSource::Formula && is_paced_formula(symbol) {
             return &self.paced_formula;
+        }
+        if source == DataSource::Binance && split_market(symbol).1 == Market::Perpetual {
+            return &self.binance_futures;
         }
         self.of(source)
     }
@@ -673,12 +686,14 @@ mod tests {
     }
 
     #[test]
-    fn only_the_workers_of_alpacas_lane_may_wait_for_its_budget() {
+    fn only_the_workers_of_a_budgets_lane_may_wait_for_it() {
         let lanes = Lanes::new();
         let may_wait = |queue: &WorkQueue| {
             poll_until(&mut queue.start(None, may_wait_for_budget)).expect("an answer")
         };
         assert!(may_wait(lanes.of(DataSource::Alpaca)));
+        assert!(may_wait(lanes.of(DataSource::Binance)));
+        assert!(may_wait(lanes.of_market(DataSource::Binance, "BTCUSDT.P")));
         assert!(!may_wait(&lanes.general), "Pine scripts and the like");
         assert!(!may_wait(&lanes.searches));
         assert!(!may_wait_for_budget(), "any other thread, the UI one too");
@@ -726,6 +741,15 @@ mod tests {
             &lanes.searches
         ));
         assert!(!crate::service::is_paced(DataSource::Alpaca));
+        let spot = lanes.of_market(DataSource::Binance, "BTCUSDT");
+        let futures = lanes.of_market(DataSource::Binance, "BTCUSDT.P");
+        assert!(std::ptr::eq(spot, &lanes.binance));
+        assert!(std::ptr::eq(futures, &lanes.binance_futures));
+        assert!(std::ptr::eq(
+            lanes.of_search(DataSource::Binance),
+            &lanes.searches
+        ));
+        assert!(!crate::service::is_paced(DataSource::Binance));
         // A formula may wait for any of them, on workers of its own, and so may its legs' threads.
         assert!(std::ptr::eq(lanes.of(DataSource::Formula), &lanes.formula));
         let mut pending = lanes.formula.start(None, || {
@@ -738,10 +762,12 @@ mod tests {
         });
         assert!(matches!(poll_until(&mut pending), Some(Ok(true))));
         // An unlimited provider keeps the general workers, and its searches the search ones.
-        for source in DataSource::ALL
-            .into_iter()
-            .filter(|source| !matches!(source, DataSource::Alpaca | DataSource::Formula))
-        {
+        for source in DataSource::ALL.into_iter().filter(|source| {
+            !matches!(
+                source,
+                DataSource::Alpaca | DataSource::Binance | DataSource::Formula
+            )
+        }) {
             let limited = [
                 DataSource::CoinGecko,
                 DataSource::DexScreener,
@@ -776,8 +802,8 @@ mod tests {
                 let _ = lock(&released).recv();
             });
         }
-        let candles = lanes.of(DataSource::Binance).start(None, || 1);
-        let search = lanes.of_search(DataSource::Binance).start(None, || 2);
+        let candles = lanes.of(DataSource::Bybit).start(None, || 1);
+        let search = lanes.of_search(DataSource::Bybit).start(None, || 2);
         assert_eq!(candles.wait(), Some(1));
         assert_eq!(search.wait(), Some(2));
         drop(release);

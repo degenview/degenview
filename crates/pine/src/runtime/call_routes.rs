@@ -41,7 +41,7 @@ impl Session {
             Route::Receiver => self.receiver_call(name, arguments, site, range, context),
             Route::Scalar => self.scalar_call(name, arguments, site, range, context),
             Route::Collection => self.collection_call(name, arguments, range, context),
-            Route::Math => self.math_call(name, arguments, context).map(Some),
+            Route::Math => self.math_call(name, arguments, site, context).map(Some),
             Route::Strings => self.strings_call(name, arguments, range, context).map(Some),
             Route::TaTable => self.ta_table_call(name, arguments, site, context).map(Some),
             Route::TaExtra => self.extra_ta_call(name, arguments, site, range, context),
@@ -71,10 +71,65 @@ impl Session {
         &mut self,
         name: &str,
         arguments: &[Argument],
+        site: usize,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
+        if name == "math.random" {
+            return self.random_call(arguments, site, context);
+        }
         let values = self.eval_all(arguments, context)?;
         Ok(math::call(name, &values, self.mintick))
+    }
+
+    /// `math.random(min, max, seed)`, by position or by name: `min` and `max` default to 0 and 1.
+    /// Which generator a seed (or none) draws on is in `builtins::random`.
+    fn random_call(
+        &mut self,
+        arguments: &[Argument],
+        site: usize,
+        context: &mut RuntimeContext,
+    ) -> Result<RuntimeValue, Diagnostic> {
+        const NAMES: [&str; 3] = ["min", "max", "seed"];
+        let mut values = [None, None, None];
+        let mut position = 0;
+        for argument in arguments {
+            let slot = match argument.name.as_deref() {
+                Some(name) => NAMES.iter().position(|known| *known == name),
+                None => {
+                    position += 1;
+                    Some(position - 1)
+                }
+            };
+            let value = self.eval(&argument.value, context)?;
+            if let Some(slot) = slot.filter(|slot| *slot < NAMES.len()) {
+                values[slot] = Some(value);
+            }
+        }
+        let [min, max, seed] = values;
+        let bound = |value: Option<RuntimeValue>, default: f64| {
+            value
+                .map_or(Some(default), |value| value.raw_number())
+                .filter(|bound| bound.is_finite())
+        };
+        let (Some(min), Some(max)) = (bound(min, 0.0), bound(max, 1.0)) else {
+            return Ok(RuntimeValue::Na);
+        };
+        // An na seed is seed 0's sequence, a seed of 0 is none.
+        let seed = seed.map(|seed| match seed {
+            RuntimeValue::Int(seed) => (seed != 0).then_some(seed),
+            other => match other.raw_number().filter(|seed| seed.is_finite()) {
+                Some(seed) => (seed as i64 != 0).then_some(seed as i64),
+                None => Some(0),
+            },
+        });
+        let value = match seed.flatten() {
+            Some(seed) => {
+                let key = self.site_key(site, context);
+                self.working.random.draw(key, seed, min, max)
+            }
+            None => self.unseeded.draw(min, max),
+        };
+        Ok(RuntimeValue::Float(value))
     }
 
     pub(crate) fn strings_call(

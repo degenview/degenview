@@ -12,7 +12,7 @@ use super::PickMode;
 use super::lookup::Lookup;
 use crate::i18n::{tr, tr_c};
 use crate::service::discovery::coin_index::CoinIndex;
-use crate::service::discovery::names::{self, Listed};
+use crate::service::discovery::names::{self, Listed, Traditional};
 use crate::service::discovery::rank;
 use crate::service::discovery::trend::Fetch;
 use crate::service::work_queue::{self, Pending};
@@ -42,7 +42,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 23] = [
+pub const PROVIDERS: [DataSource; 25] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -54,6 +54,8 @@ pub const PROVIDERS: [DataSource; 23] = [
     DataSource::Mexc,
     DataSource::Bitvavo,
     DataSource::Bitstamp,
+    DataSource::Bitpanda,
+    DataSource::Robinhood,
     DataSource::Hyperliquid,
     // Figures of the whole crypto market, aggregated like CoinGecko's, not a market anything
     // trades on. A short list of what someone looks for, so it is asked before the pools and coins
@@ -238,7 +240,7 @@ impl Scope {
             .into_iter()
             .filter(|tab| match mode {
                 PickMode::Compare => !matches!(tab, Self::Predictions | Self::Dashboards),
-                PickMode::Alert => {
+                PickMode::Script => {
                     !matches!(tab, Self::Predictions | Self::Dashboards | Self::Watchlists)
                 }
                 PickMode::Watchlist => *tab != Self::Watchlists,
@@ -336,17 +338,6 @@ pub fn synthetic_indices() -> Vec<SearchResult> {
                 index.code,
             )
         })
-        .collect()
-}
-
-/// The indices known here that a script can run on, the crypto market caps and Deriv's synthetic
-/// indices: those `query` names by code or name, all of them for an empty one.
-pub fn script_indices(query: &str) -> Vec<SearchResult> {
-    let query = query.trim().to_lowercase();
-    crypto_caps()
-        .into_iter()
-        .chain(synthetic_indices())
-        .filter(|hit| hit.symbol.to_lowercase().contains(&query))
         .collect()
 }
 
@@ -466,6 +457,8 @@ pub fn venue_group(source: DataSource) -> &'static str {
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Bitpanda
+        | DataSource::Robinhood
         | DataSource::Hyperliquid => tr!("Crypto exchanges"),
         // CoinMarketCap's figures of the whole market are an aggregate as CoinGecko's coins are.
         DataSource::DexScreener | DataSource::CoinGecko | DataSource::CryptoCap => {
@@ -514,6 +507,8 @@ pub fn trading_kind(result: &SearchResult) -> &'static str {
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Bitpanda
+        | DataSource::Robinhood
         | DataSource::Hyperliquid => tr!("Spot"),
         DataSource::DexScreener => tr!("DEX"),
         DataSource::CoinGecko => tr!("Aggregate"),
@@ -545,6 +540,8 @@ pub struct Backend {
     pub coin_names: fn() -> Arc<CoinIndex>,
     /// The names the exchanges that publish them list.
     pub listed_names: fn() -> Arc<Listed>,
+    /// The perpetuals that are not coins, so none is named as one.
+    pub traditional: fn() -> Arc<Traditional>,
     /// The candles the preview's chart draws.
     pub candles: Fetch,
     /// The options on a stock.
@@ -559,6 +556,7 @@ impl Backend {
         trending: service::trending,
         coin_names: names::load_coins,
         listed_names: service::listed_asset_names,
+        traditional: service::traditional_perpetuals,
         candles: service::glance_klines,
         chain: service::option_chain,
     };
@@ -805,6 +803,8 @@ fn related_markets(asset: &str) -> Vec<SearchResult> {
         DataSource::Mexc,
         DataSource::Bitvavo,
         DataSource::Bitstamp,
+        DataSource::Bitpanda,
+        DataSource::Robinhood,
         DataSource::Hyperliquid,
     ]
     .into_iter()
@@ -1077,6 +1077,8 @@ mod tests {
             DataSource::Mexc,
             DataSource::Bitvavo,
             DataSource::Bitstamp,
+            DataSource::Bitpanda,
+            DataSource::Robinhood,
             DataSource::Hyperliquid,
             DataSource::DexScreener,
             DataSource::CoinGecko,

@@ -7,6 +7,7 @@ mod fonts_tests;
 mod han_fallback;
 #[cfg(test)]
 mod scroll_tests;
+mod system_fallback;
 mod text_fields;
 #[cfg(test)]
 pub(crate) use coverage::covers;
@@ -50,11 +51,18 @@ pub const THEME_KEY: &str = "appTheme";
 /// replay…) stay the same in both.
 #[derive(Clone, Copy, Debug)]
 struct Palette {
+    /// The app's one surface: the page, the toolbars, the side panels, sheets and the showing
+    /// tab. It is the colour of Doji's window.
     background: Color32,
-    chrome: Color32,
-    /// Behind the window's tabs, set apart from `chrome` so the showing tab reads as one with
+    /// What floats over the page: sheets, dialogs and the pickers that open over a dimmed chart.
+    /// Lighter than `background` in dark so a sheet is told from the scrim behind it.
+    floating: Color32,
+    /// Behind the window's tabs, set apart from `background` so the showing tab reads as one with
     /// the bar under it.
     tab_strip: Color32,
+    /// What an idle tab's title and price are written in: dimmer than [`text_secondary`] so the
+    /// showing tab is plainly the one in front, still at least 4.5:1 against `tab_strip`.
+    tab_idle_text: Color32,
     surface: Color32,
     surface_selected: Color32,
     border: Color32,
@@ -69,9 +77,10 @@ struct Palette {
 }
 
 const DARK: Palette = Palette {
-    background: Color32::from_rgb(18, 22, 25),
-    chrome: Color32::from_rgb(24, 29, 32),
-    tab_strip: Color32::from_rgb(21, 25, 28),
+    background: Color32::from_rgb(10, 13, 15),
+    floating: Color32::from_rgb(15, 19, 22),
+    tab_strip: Color32::from_rgb(4, 6, 7),
+    tab_idle_text: Color32::from_rgb(125, 129, 134),
     surface: Color32::from_rgb(20, 26, 28),
     surface_selected: Color32::from_rgb(34, 41, 44),
     border: Color32::from_rgb(44, 53, 57),
@@ -88,8 +97,9 @@ const DARK: Palette = Palette {
 /// secondary/tertiary opacities over white.
 const LIGHT: Palette = Palette {
     background: Color32::from_rgb(246, 246, 247),
-    chrome: Color32::from_rgb(236, 236, 238),
+    floating: Color32::from_rgb(236, 236, 238),
     tab_strip: Color32::from_rgb(219, 220, 224),
+    tab_idle_text: Color32::from_rgb(88, 88, 94),
     surface: Color32::from_rgb(255, 255, 255),
     surface_selected: Color32::from_rgb(226, 228, 232),
     border: Color32::from_rgb(208, 209, 213),
@@ -198,11 +208,22 @@ pub fn pick_value(dark: f32, light: f32) -> f32 {
 pub fn background() -> Color32 {
     palette().background
 }
+/// The window's chrome, the bars and panels around a chart: the same colour as [`background`],
+/// so the page, its toolbars and the showing tab are one surface and only a hairline tells them
+/// apart. Named apart so a bar says what it is.
 pub fn chrome() -> Color32 {
-    palette().chrome
+    background()
+}
+/// The fill of a sheet, a dialog or a picker over a dimmed window.
+pub fn floating() -> Color32 {
+    palette().floating
 }
 pub fn tab_strip() -> Color32 {
     palette().tab_strip
+}
+/// An idle tab's title and price.
+pub fn tab_idle_text() -> Color32 {
+    palette().tab_idle_text
 }
 pub fn surface() -> Color32 {
     palette().surface
@@ -382,6 +403,22 @@ pub fn event_split() -> Color32 {
     )
 }
 
+/// The ring of an economic release marked as important, in TradingView's red.
+pub fn event_release() -> Color32 {
+    pick(
+        Color32::from_rgb(242, 54, 69),
+        Color32::from_rgb(214, 40, 57),
+    )
+}
+
+/// The line down the plot at a release, unless a colour is picked.
+pub fn event_break() -> Color32 {
+    pick(
+        Color32::from_rgb(90, 93, 102),
+        Color32::from_rgb(120, 123, 134),
+    )
+}
+
 pub const UP: Color32 = Color32::from_rgb(23, 201, 114);
 pub const DOWN: Color32 = Color32::from_rgb(245, 72, 76);
 pub const ACCENT: Color32 = Color32::from_rgb(191, 82, 203);
@@ -454,7 +491,7 @@ fn visuals(theme: egui::Theme, palette: &Palette) -> egui::Visuals {
     };
     visuals.override_text_color = Some(palette.text_primary);
     visuals.panel_fill = palette.background;
-    visuals.window_fill = palette.chrome;
+    visuals.window_fill = palette.floating;
     visuals.window_stroke = egui::Stroke::new(1.0, palette.border);
     visuals.extreme_bg_color = palette.editor_background;
     visuals.faint_bg_color = palette.surface;
@@ -741,15 +778,16 @@ use crate::ui::editor_appearance::EDITOR_FAMILY;
 /// otherwise: so a context that never hears from the host (a snapshot, a test) draws the default.
 fn install_fonts(ctx: &egui::Context) {
     ctx.set_fonts(font_definitions(&EditorFontSource::Bundled));
-    install_han_fallback(ctx);
+    install_font_fallbacks(ctx);
 }
 
-/// Han, kana and Hangul in any interface language: the system's font for them is found when a
-/// character that needs one is first drawn (`han_fallback`). Replaces the context's providers, so
-/// installing again changes nothing; fonts the editor's choice changes keep it, which only
-/// `set_fonts` does.
-fn install_han_fallback(ctx: &egui::Context) {
-    ctx.set_font_providers(vec![han_fallback::provider()]);
+/// The system's fonts for the characters no installed font has, found when one is first drawn:
+/// Han, kana and Hangul in the regional form the system writes (`han_fallback`), then every other
+/// writing system, such as Arabic, Hebrew or Thai (`system_fallback`). Replaces the context's
+/// providers, so installing again changes nothing; fonts the editor's choice changes keep it, which
+/// only `set_fonts` does.
+fn install_font_fallbacks(ctx: &egui::Context) {
+    ctx.set_font_providers(vec![han_fallback::provider(), system_fallback::provider()]);
 }
 
 /// Sets the font the editor's code is drawn in. egui compares the new fonts to the old byte for byte, so

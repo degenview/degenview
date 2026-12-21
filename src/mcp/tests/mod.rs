@@ -1138,6 +1138,25 @@ fn stub_app(
                 },
             ))
         }
+        McpCommand::Chart(ChartCommand::SetSymbol {
+            workspace_id,
+            chart_id,
+            item,
+        }) => {
+            stub.draw_calls.lock().unwrap().push(format!(
+                "symbol:{workspace_id:?}:{chart_id:?}:{}",
+                item.instrument.key()
+            ));
+            Ok(McpReply::ChartChanged(Box::new(
+                crate::mcp::chart::control::ChartChangeResult {
+                    workspace_id: "1".into(),
+                    chart_id: "2".into(),
+                    status: "changed".into(),
+                    chart: None,
+                    charts_in_workspace: 1,
+                },
+            )))
+        }
         McpCommand::Chart(ChartCommand::SetChartType {
             workspace_id,
             chart_id,
@@ -1635,7 +1654,7 @@ fn every_routed_tool_has_a_permission_and_an_unmapped_name_is_not_run() {
 #[test]
 fn the_tool_list_and_its_permissions_are_pinned() {
     use crate::mcp::tools::{DegenViewMcp, required_permission};
-    const TOOLS: [(&str, &str); 68] = [
+    const TOOLS: [(&str, &str); 69] = [
         ("degenview_add_chart", "charts.create"),
         ("degenview_add_data_observations", "data_sources.ingest"),
         ("degenview_add_drawings", "drawings.write"),
@@ -1707,6 +1726,7 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_save_pine_script", "pine.scripts.save"),
         ("degenview_search_symbols", "markets.read"),
         ("degenview_set_chart_type", "charts.view.write"),
+        ("degenview_set_symbol", "charts.view.write"),
         ("degenview_set_timeframe", "charts.view.write"),
         ("degenview_update_drawing", "drawings.write"),
         (

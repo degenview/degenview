@@ -97,7 +97,7 @@ impl Session {
             return Ok(array::new_array(&mut self.working, pieces));
         }
         if math::SUPPORTED.contains(&name) && name != "math.sum" {
-            return self.math_call(name, arguments, context);
+            return self.math_call(name, arguments, site, context);
         }
         if strings::SUPPORTED.contains(&name) && name != "str.tostring" {
             return self.strings_call(name, arguments, range, context);

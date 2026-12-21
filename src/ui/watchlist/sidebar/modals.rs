@@ -202,7 +202,7 @@ fn import_editor(ui: &mut egui::Ui, text: &mut String) {
                     .max_height(IMPORT_EDITOR_HEIGHT)
                     .show(ui, |ui| {
                         ui.add(
-                            egui::TextEdit::multiline(text)
+                            crate::ui::kit::TextEdit::multiline(text)
                                 .char_limit(crate::model::watchlist::text::MAX_IMPORT_BYTES)
                                 .font(egui::TextStyle::Monospace)
                                 .frame(egui::Frame::NONE)

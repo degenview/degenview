@@ -129,7 +129,8 @@ pub struct WatchlistMembership {
 }
 
 /// The shared crosshair a tab draws across all its charts: the owner follows the pointer, every
-/// other chart puts its column at the same instant, whatever its zoom or bars.
+/// other chart puts its column at the same instant and its horizontal line at the shared price,
+/// each on its own scales.
 #[derive(Clone, Copy, Debug)]
 pub struct CrosshairInfo {
     /// The pointer is on the overlay card, not the plot: the bar stays where it was and only the
@@ -139,10 +140,12 @@ pub struct CrosshairInfo {
     /// Where the pointer is on the owner's plot, as a share of its width; the column stands in
     /// the middle of the slot under it. Only the owner reads it: another chart's plot has other bars under that share.
     pub x_fraction: f64,
-    /// The period of the bar under the pointer, when the owner's slots are time. A price-based
-    /// chart's are not, and then no other chart has a column to draw.
+    /// The period of the bar under the pointer (see `ChartCard::shared_period`), by which every
+    /// other chart places its column.
     pub time: Option<BarPeriod>,
-    /// What the pointer is level with on the owner: the horizontal line and its tag.
+    /// What the pointer is level with: a price, which every chart draws on its own scale, or a
+    /// value in the pane of the script instance `id`, which only the chart the pointer is over
+    /// draws.
     pub level: Option<HoverLevel>,
 }
 
@@ -349,6 +352,14 @@ pub struct ChartCard {
     /// The stock's company and filings, and the results releases worked out from them once.
     company: Option<Arc<degenview_fundamentals::CompanyFilings>>,
     results: Vec<degenview_fundamentals::ResultsRelease>,
+    /// The economic releases of every economy, and the ones this market's chart marks. Set each
+    /// frame.
+    releases: Option<std::sync::Arc<Vec<degenview_calendar::EconomicEvent>>>,
+    release_countries: Vec<&'static str>,
+    /// A marker's menu asked for the Events page of the settings.
+    events_settings_requested: bool,
+    /// The day a marker's popover asked to see the calendar at, until the workspace reads it.
+    calendar_requested: Option<i64>,
     /// The event marker a click pinned open. View state, not saved.
     event_pin: Option<crate::model::chart::events::MarkerKey>,
     /// Where the event markers were at the last frame: a press there is a marker's, not the
@@ -562,6 +573,10 @@ impl Default for ChartCard {
             company: None,
             results: Vec::new(),
             event_pin: None,
+            releases: None,
+            release_countries: Vec::new(),
+            events_settings_requested: false,
+            calendar_requested: None,
             event_hits: Vec::new(),
             marker_press: None,
             financials_requested: None,
@@ -747,6 +762,12 @@ impl ChartCard {
     /// The time the forming bar has left, or `None` where there is nothing to promise (see
     /// [`Countdown::resolve`]). What the last-price tag shows, and what a snapshot freezes.
     /// Whether prices grow downward on this chart's price scale (TradingView's "Invert scale").
+    /// Ends a move of drawings under way, before an undo or redo
+    /// ([`DrawingLayer::end_move_for_history`]).
+    pub fn end_drawing_move(&mut self) -> Option<crate::model::DrawingCommand> {
+        self.layer.end_move_for_history()
+    }
+
     pub fn set_scale_inverted(&mut self, inverted: bool) {
         self.scale_inverted = inverted;
     }

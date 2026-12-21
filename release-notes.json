@@ -1,6 +1,530 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.57",
+      "date": "2026-12-20",
+      "changes": [
+        {
+          "kind": "fixed",
+          "rank": 8,
+          "text": {
+            "en": "Fixed a crash when deleting a word in a text field that holds Hindi, Arabic, Persian or Hebrew text.",
+            "de": "Ein Absturz beim Löschen eines Wortes in einem Textfeld mit hindi-, arabisch-, persisch- oder hebräischsprachigem Text wurde behoben.",
+            "es": "Se corrigió un cierre inesperado al borrar una palabra en un campo de texto con texto en hindi, árabe, persa o hebreo.",
+            "ru": "Исправлен сбой при удалении слова в текстовом поле с текстом на хинди, арабском, персидском или иврите.",
+            "zh": "修复了在包含印地语、阿拉伯语、波斯语或希伯来语文字的输入框中删除单词时发生的崩溃。",
+            "zh-Hant": "修正了在包含印地語、阿拉伯語、波斯語或希伯來語文字的輸入欄中刪除單字時發生的當機。",
+            "hi": "हिंदी, अरबी, फ़ारसी या हिब्रू टेक्स्ट वाले टेक्स्ट फ़ील्ड में कोई शब्द हटाने पर होने वाला क्रैश ठीक किया गया।",
+            "pl": "Naprawiono awarię przy usuwaniu słowa w polu tekstowym z tekstem w języku hindi, arabskim, perskim lub hebrajskim."
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Live trading on Bitpanda Fusion (experimental): market, limit and stop-limit orders, with your own Fusion API key.",
+            "de": "Live-Handel über Bitpanda Fusion (experimentell): Market-, Limit- und Stop-Limit-Orders mit deinem eigenen API-Schlüssel für Fusion.",
+            "es": "Operaciones reales en Bitpanda Fusion (experimental): órdenes de mercado, limitadas y stop limitadas, con tu propia clave de API de Fusion.",
+            "hi": "Bitpanda Fusion पर लाइव ट्रेडिंग (प्रायोगिक): आपकी अपनी Fusion API कुंजी से मार्केट, लिमिट और स्टॉप-लिमिट ऑर्डर।",
+            "pl": "Handel na żywo na Bitpanda Fusion (eksperymentalnie): zlecenia rynkowe, z limitem i stop-limit, z własnym kluczem API Fusion.",
+            "ru": "Реальная торговля на Bitpanda Fusion (экспериментально): рыночные, лимитные и стоп-лимитные ордера с вашим API-ключом Fusion.",
+            "zh": "支持在 Bitpanda Fusion 上实盘交易（实验性）：使用你自己的 Fusion API 密钥下市价单、限价单和止损限价单。",
+            "zh-Hant": "支援在 Bitpanda Fusion 上實盤交易（實驗性）：使用你自己的 Fusion API 金鑰下市價單、限價單和停損限價單。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Charts can mark important economic releases, such as inflation figures and rate decisions, with their actual, forecast and prior values. Turn them off or show past ones too in the chart settings under Events. Stock and stock index charts can switch them on there too. A release's popup opens a calendar listing the week's releases, filtered by importance, category and country.",
+            "de": "Charts können wichtige Wirtschaftsveröffentlichungen wie Inflationszahlen und Zinsentscheide mit Ist-, Prognose- und Vorwert markieren. In den Chart-Einstellungen unter Ereignisse lassen sie sich ausschalten oder auch vergangene anzeigen. Charts von Aktien und Aktienindizes können sie dort ebenfalls einschalten. Das Popup einer Veröffentlichung öffnet einen Kalender mit den Veröffentlichungen der Woche, filterbar nach Wichtigkeit, Kategorie und Land.",
+            "es": "Los gráficos pueden marcar publicaciones económicas importantes, como datos de inflación y decisiones de tipos, con sus valores actual, previsto y anterior. Se pueden desactivar o mostrar también las pasadas en los ajustes del gráfico, en Eventos. Los gráficos de acciones e índices bursátiles también pueden activarlas ahí. La ventana emergente de una publicación abre un calendario con las publicaciones de la semana, filtrables por importancia, categoría y país.",
+            "hi": "चार्ट पर महंगाई के आँकड़े और ब्याज दर के फ़ैसले जैसी अहम आर्थिक घोषणाएँ उनके वास्तविक, अनुमानित और पिछले मान के साथ दिख सकती हैं। चार्ट सेटिंग के इवेंट पेज पर इन्हें बंद करें या बीती घोषणाएँ भी दिखाएँ। स्टॉक और स्टॉक इंडेक्स के चार्ट पर भी इन्हें वहीं से चालू किया जा सकता है। किसी घोषणा का पॉपअप सप्ताह की घोषणाओं वाला कैलेंडर खोलता है, जिसे महत्व, श्रेणी और देश के अनुसार छाँटा जा सकता है।",
+            "pl": "Wykresy mogą oznaczać ważne publikacje gospodarcze, takie jak dane o inflacji i decyzje o stopach, z odczytem, prognozą i poprzednią wartością. W ustawieniach wykresu w sekcji Zdarzenia można je wyłączyć lub pokazać także minione. Na wykresach akcji i indeksów giełdowych można je tam również włączyć. Okienko publikacji otwiera kalendarz z publikacjami z całego tygodnia, filtrowanymi według znaczenia, kategorii i kraju.",
+            "ru": "На графиках можно отмечать важные экономические публикации, например данные по инфляции и решения по ставкам, с фактическим, прогнозным и предыдущим значениями. В настройках графика в разделе «События» их можно отключить или показать и прошедшие. На графиках акций и фондовых индексов их тоже можно включить там же. Из всплывающего окна публикации открывается календарь публикаций за неделю с фильтрами по важности, категории и стране.",
+            "zh": "图表可以标记重要的经济数据发布，例如通胀数据和利率决议，并显示公布值、预测值和前值。可在图表设置的“事件”中关闭，或同时显示过去的事件。股票和股指图表也可以在那里开启。点开事件弹窗还可打开本周数据发布日历，并按重要性、类别和国家筛选。",
+            "zh-Hant": "圖表可以標示重要的經濟數據發布，例如通膨數據和利率決議，並顯示公布值、預測值和前值。可在圖表設定的「事件」中關閉，或一併顯示過去的事件。股票和股指圖表也可以在那裡開啟。點開事件彈窗還可打開本週數據發布日曆，並依重要性、類別和國家篩選。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Robinhood can be connected for live trading of its crypto markets in Settings ▸ Brokers. Robinhood offers this to US customers only. It is marked experimental: it has not been tried with a real key yet.",
+            "de": "Robinhood lässt sich unter Einstellungen ▸ Broker für den Live-Handel in seinen Kryptomärkten verbinden. Robinhood bietet dies nur Kunden in den USA an. Es ist als experimentell markiert: Mit einem echten Schlüssel wurde es noch nicht ausprobiert.",
+            "es": "Robinhood se puede conectar para operar en vivo sus mercados de criptomonedas en Ajustes ▸ Brókers. Robinhood lo ofrece solo a clientes de Estados Unidos. Está marcado como experimental: todavía no se ha probado con una clave real.",
+            "hi": "Robinhood को सेटिंग ▸ ब्रोकर में उसके क्रिप्टो बाज़ारों की लाइव ट्रेडिंग के लिए जोड़ा जा सकता है। Robinhood यह सुविधा केवल अमेरिकी ग्राहकों को देता है। यह प्रायोगिक है: इसे अभी असली कुंजी से आज़माया नहीं गया है।",
+            "pl": "Robinhood można połączyć do handlu na żywo na jego rynkach kryptowalut w Ustawienia ▸ Brokerzy. Robinhood udostępnia to tylko klientom z USA. Jest oznaczony jako eksperymentalny: nie był jeszcze sprawdzany z prawdziwym kluczem.",
+            "ru": "Robinhood можно подключить для живой торговли на его крипторынках в Настройки ▸ Брокеры. Robinhood предоставляет это только клиентам из США. Функция помечена как экспериментальная: её ещё не проверяли с реальным ключом.",
+            "zh": "现在可以在“设置 ▸ 券商”中连接 Robinhood，对其加密货币市场进行实盘交易。Robinhood 仅向美国客户提供此功能。该功能被标记为实验性：尚未用真实密钥试过。",
+            "zh-Hant": "現在可以在「設定 ▸ 券商」中連接 Robinhood，對其加密貨幣市場進行實盤交易。Robinhood 僅向美國客戶提供此功能。此功能被標記為實驗性：尚未用真實金鑰試過。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Bitpanda Fusion crypto markets: search, charts and watchlists. It needs a Bitpanda Fusion API key with the Read scope (Settings ▸ Bitpanda).",
+            "de": "Kryptomärkte von Bitpanda Fusion: Suche, Charts und Watchlists. Dafür braucht es einen API-Schlüssel für Bitpanda Fusion mit der Berechtigung „Read“ (Einstellungen ▸ Bitpanda).",
+            "es": "Mercados de criptomonedas de Bitpanda Fusion: búsqueda, gráficos y listas de seguimiento. Requiere una clave de API de Bitpanda Fusion con el permiso «Read» (Ajustes ▸ Bitpanda).",
+            "hi": "Bitpanda Fusion के क्रिप्टो मार्केट: खोज, चार्ट और वॉचलिस्ट। इसके लिए Read स्कोप वाली Bitpanda Fusion की API कुंजी चाहिए (सेटिंग ▸ Bitpanda)।",
+            "pl": "Rynki kryptowalut Bitpanda Fusion: wyszukiwanie, wykresy i listy obserwowanych. Wymagają klucza API Bitpanda Fusion z uprawnieniem Read (Ustawienia ▸ Bitpanda).",
+            "ru": "Крипторынки Bitpanda Fusion: поиск, графики и списки наблюдения. Нужен API-ключ Bitpanda Fusion с правом Read (Настройки ▸ Bitpanda).",
+            "zh": "新增 Bitpanda Fusion 加密货币市场：支持搜索、图表和自选列表。需要拥有 Read 权限的 Bitpanda Fusion API 密钥（设置 ▸ Bitpanda）。",
+            "zh-Hant": "新增 Bitpanda Fusion 加密貨幣市場：支援搜尋、圖表和自選清單。需要具有 Read 權限的 Bitpanda Fusion API 金鑰（設定 ▸ Bitpanda）。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Settings ▸ AI Assistant and Doji can now connect to OpenCode's Go gateway, with the model list loaded from your API key.",
+            "de": "Einstellungen ▸ KI-Assistent und Doji können jetzt eine Verbindung zum Go-Gateway von OpenCode herstellen; die Modellliste wird mit deinem API-Schlüssel geladen.",
+            "es": "Ajustes ▸ Asistente de IA y Doji ahora pueden conectarse a la pasarela Go de OpenCode, con la lista de modelos cargada desde tu clave API.",
+            "hi": "सेटिंग्स ▸ AI असिस्टेंट और Doji अब OpenCode के Go गेटवे से जुड़ सकते हैं, और मॉडल सूची आपकी API कुंजी से लोड होती है।",
+            "pl": "Ustawienia ▸ Asystent AI i Doji mogą teraz łączyć się z bramą Go OpenCode, a lista modeli jest ładowana z twojego klucza API.",
+            "ru": "Настройки ▸ AI Ассистент и Doji теперь могут подключаться к шлюзу OpenCode Go, а список моделей загружается по вашему API-ключу.",
+            "zh": "“设置 ▸ AI 助手”和 Doji 现在可以连接到 OpenCode 的 Go 网关，并根据你的 API 密钥加载模型列表。",
+            "zh-Hant": "「設定 ▸ AI 助理」和 Doji 現在可以連線到 OpenCode 的 Go 閘道，並依據你的 API 金鑰載入模型清單。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "Text in Arabic, Hebrew, Thai, Tamil, Bengali and many other writing systems now displays instead of empty boxes. In Arabic and Hebrew each word reads correctly, but the order of several words is still reversed.",
+            "de": "Text in arabischer, hebräischer, thailändischer, tamilischer, bengalischer und vielen anderen Schriften wird jetzt angezeigt statt leerer Kästchen. Im Arabischen und Hebräischen wird jedes Wort richtig dargestellt, die Reihenfolge mehrerer Wörter ist aber noch vertauscht.",
+            "es": "El texto en árabe, hebreo, tailandés, tamil, bengalí y muchos otros sistemas de escritura ahora se muestra en lugar de recuadros vacíos. En árabe y hebreo cada palabra se lee correctamente, pero el orden de varias palabras sigue invertido.",
+            "ru": "Текст на арабском, иврите, тайском, тамильском, бенгальском и многих других письменностях теперь отображается вместо пустых квадратов. В арабском и иврите каждое слово читается правильно, но порядок нескольких слов пока обратный.",
+            "zh": "阿拉伯文、希伯来文、泰文、泰米尔文、孟加拉文等多种文字现在可以正常显示，不再是空白方框。阿拉伯文和希伯来文的单个词显示正确，但多个词的顺序仍然是反的。",
+            "zh-Hant": "阿拉伯文、希伯來文、泰文、泰米爾文、孟加拉文等多種文字現在可以正常顯示，不再是空白方框。阿拉伯文和希伯來文的單一詞顯示正確，但多個詞的順序仍然是反的。",
+            "hi": "अरबी, हिब्रू, थाई, तमिल, बंगाली और कई अन्य लिपियों का टेक्स्ट अब खाली बॉक्स की जगह दिखाई देता है। अरबी और हिब्रू में हर शब्द सही दिखता है, पर कई शब्दों का क्रम अभी भी उलटा है।",
+            "pl": "Tekst po arabsku, hebrajsku, tajsku, tamilsku, bengalsku i w wielu innych systemach pisma wyświetla się teraz zamiast pustych kwadratów. W arabskim i hebrajskim każde słowo jest poprawne, ale kolejność kilku słów jest nadal odwrócona."
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Pine Studio tests scripts on any market a chart takes, such as a spread of two markets or a forex pair.",
+            "de": "Pine Studio testet Skripte auf jedem Markt, den ein Chart annimmt, etwa einem Spread aus zwei Märkten oder einem Währungspaar.",
+            "es": "Pine Studio prueba scripts en cualquier mercado que admita un gráfico, como un spread de dos mercados o un par de divisas.",
+            "hi": "Pine Studio स्क्रिप्ट को हर उस मार्केट पर परख सकता है जिसे चार्ट लेता है, जैसे दो मार्केट का स्प्रेड या कोई फ़ॉरेक्स जोड़ी।",
+            "pl": "Pine Studio testuje skrypty na każdym rynku, który przyjmuje wykres, na przykład na spreadzie dwóch rynków lub parze walutowej.",
+            "ru": "Pine Studio тестирует скрипты на любом рынке, доступном на графике, например на спреде двух рынков или валютной паре.",
+            "zh": "Pine Studio 可以在图表支持的任何市场上测试脚本，例如两个市场的价差或外汇货币对。",
+            "zh-Hant": "Pine Studio 可以在圖表支援的任何市場上測試指令碼，例如兩個市場的價差或外匯貨幣對。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Robinhood crypto markets: search, charts and watchlists, with no API key. Robinhood states no volume, and charts reach back about a month in 1-minute bars, a year in hourly ones and to 2018 in daily ones.",
+            "de": "Robinhood-Kryptomärkte: Suche, Charts und Watchlists, ohne API-Schlüssel. Robinhood nennt kein Volumen; die Charts reichen bei 1-Minuten-Kerzen etwa einen Monat, bei Stundenkerzen ein Jahr und bei Tageskerzen bis 2018 zurück.",
+            "es": "Mercados de criptomonedas de Robinhood: búsqueda, gráficos y listas de seguimiento, sin clave API. Robinhood no indica el volumen, y los gráficos abarcan cerca de un mes en velas de 1 minuto, un año en velas de 1 hora y desde 2018 en velas diarias.",
+            "pl": "Rynki kryptowalut Robinhood: wyszukiwanie, wykresy i listy obserwowanych, bez klucza API. Robinhood nie podaje wolumenu, a wykresy sięgają około miesiąca wstecz na świecach 1-minutowych, roku na godzinowych i do 2018 roku na dziennych.",
+            "ru": "Крипторынки Robinhood: поиск, графики и списки наблюдения без API-ключа. Robinhood не сообщает объём, а графики охватывают около месяца на минутных свечах, год на часовых и период с 2018 года на дневных.",
+            "zh": "新增 Robinhood 加密货币市场：支持搜索、图表和自选列表，无需 API 密钥。Robinhood 不提供成交量；1 分钟图可回看约一个月，小时图约一年，日线图可回看至 2018 年。",
+            "zh-Hant": "新增 Robinhood 加密貨幣市場：支援搜尋、圖表和自選清單，無需 API 金鑰。Robinhood 不提供成交量；1 分鐘圖可回看約一個月，小時圖約一年，日線圖可回看至 2018 年。",
+            "hi": "Robinhood के क्रिप्टो मार्केट: खोज, चार्ट और वॉचलिस्ट, बिना API key के। Robinhood वॉल्यूम नहीं बताता; 1 मिनट के चार्ट लगभग एक महीने, घंटे वाले चार्ट एक साल और दैनिक चार्ट 2018 तक पीछे जाते हैं।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Arrow keys move selected drawings: Left and Right by one candle, Up and Down by one price tick. Holding a key is one undo step.",
+            "de": "Die Pfeiltasten verschieben ausgewählte Zeichnungen: Links und Rechts um eine Kerze, Hoch und Runter um einen Preis-Tick. Eine gehaltene Taste ist ein einziger Rückgängig-Schritt.",
+            "es": "Las teclas de flecha mueven los dibujos seleccionados: izquierda y derecha, una vela; arriba y abajo, un tick de precio. Mantener una tecla pulsada cuenta como un solo paso de deshacer.",
+            "hi": "तीर कुंजियाँ चयनित चित्रों को खिसकाती हैं: बाएँ और दाएँ एक कैंडल, ऊपर और नीचे कीमत का एक टिक। कुंजी दबाए रखना एक ही पूर्ववत चरण है।",
+            "pl": "Klawisze strzałek przesuwają zaznaczone rysunki: w lewo i w prawo o jedną świecę, w górę i w dół o jeden tick ceny. Przytrzymanie klawisza to jeden krok cofania.",
+            "ru": "Стрелки двигают выбранные рисунки: влево и вправо на одну свечу, вверх и вниз на один тик цены. Удержание клавиши отменяется за один шаг.",
+            "zh": "方向键移动选中的绘图：左右键移动一根 K 线，上下键移动一个最小价格单位。按住按键只算一个撤销步骤。",
+            "zh-Hant": "方向鍵移動選取的繪圖：左右鍵移動一根 K 線，上下鍵移動一個最小價格單位。按住按鍵只算一個復原步驟。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Drawing templates now also save the drawing's text, such as “Resistance” on a rectangle. Applying a template sets the text together with the style.",
+            "de": "Zeichnungsvorlagen speichern jetzt auch den Text der Zeichnung, etwa „Widerstand“ auf einem Rechteck. Beim Anwenden einer Vorlage wird der Text zusammen mit dem Stil übernommen.",
+            "es": "Las plantillas de dibujo ahora guardan también el texto del dibujo, como “Resistencia” en un rectángulo. Al aplicar una plantilla, se ponen el texto y el estilo a la vez.",
+            "ru": "Шаблоны рисунков теперь сохраняют и текст рисунка, например «Сопротивление» на прямоугольнике. При применении шаблона текст задаётся вместе со стилем.",
+            "zh": "绘图模板现在还会保存绘图的文本，例如矩形上的“阻力位”。应用模板时，文本会与样式一起设置。",
+            "zh-Hant": "繪圖範本現在也會儲存繪圖的文字，例如矩形上的「壓力位」。套用範本時，文字會與樣式一起設定。",
+            "hi": "ड्रॉइंग टेम्पलेट अब ड्रॉइंग का टेक्स्ट भी सहेजते हैं, जैसे आयत पर “प्रतिरोध”। टेम्पलेट लागू करने पर टेक्स्ट और स्टाइल दोनों साथ में सेट होते हैं।",
+            "pl": "Szablony rysunków zapisują teraz także tekst rysunku, na przykład „Opór” na prostokącie. Zastosowanie szablonu ustawia tekst razem ze stylem."
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "The AI assistant can use an OpenAI-compatible server on your local network over plain http://, at its IP address or .local name.",
+            "de": "Der KI-Assistent kann einen OpenAI-kompatiblen Server im lokalen Netzwerk über unverschlüsseltes http:// nutzen, unter seiner IP-Adresse oder seinem .local-Namen.",
+            "es": "El asistente de IA puede usar un servidor compatible con OpenAI de tu red local mediante http:// sin cifrar, con su dirección IP o su nombre .local.",
+            "hi": "AI सहायक आपके लोकल नेटवर्क पर चल रहे OpenAI-संगत सर्वर को सादे http:// से इस्तेमाल कर सकता है, उसके IP पते या .local नाम पर।",
+            "pl": "Asystent AI może korzystać z serwera zgodnego z OpenAI w sieci lokalnej przez zwykłe http://, pod jego adresem IP lub nazwą .local.",
+            "ru": "ИИ-ассистент может работать с OpenAI-совместимым сервером в локальной сети по обычному http:// — по его IP-адресу или имени .local.",
+            "zh": "AI 助手可以通过普通的 http:// 使用局域网中兼容 OpenAI 的服务器，填写其 IP 地址或 .local 名称即可。",
+            "zh-Hant": "AI 助手可以透過一般的 http:// 使用區域網路中相容 OpenAI 的伺服器，填寫其 IP 位址或 .local 名稱即可。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "The text of an arrow mark keeps the color you gave it when you open the drawing's settings or apply a template.",
+            "de": "Der Text einer Pfeilmarke behält die Farbe, die du ihm gegeben hast, wenn du die Einstellungen der Zeichnung öffnest oder eine Vorlage anwendest.",
+            "es": "El texto de una marca de flecha conserva el color que le diste al abrir los ajustes del dibujo o aplicar una plantilla.",
+            "hi": "ड्रॉइंग की सेटिंग खोलने या टेम्पलेट लागू करने पर तीर निशान के टेक्स्ट का वही रंग बना रहता है जो आपने चुना था।",
+            "pl": "Tekst strzałki w górę lub w dół zachowuje nadany mu kolor po otwarciu ustawień rysunku lub zastosowaniu szablonu.",
+            "ru": "Текст метки-стрелки сохраняет выбранный вами цвет, когда вы открываете настройки рисунка или применяете шаблон.",
+            "zh": "打开绘图设置或应用模板时，箭头标记的文字会保留你设置的颜色。",
+            "zh-Hant": "開啟繪圖設定或套用範本時，箭頭標記的文字會保留你設定的顏色。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "DegenView keeps its Binance requests within Binance's limits, so a long history or many charts no longer get this computer refused. If Binance limits requests anyway, DegenView waits as long as Binance asks and says how long, instead of a vague error.",
+            "de": "DegenView hält seine Anfragen an Binance innerhalb der Limits von Binance, sodass eine lange Historie oder viele Charts diesen Computer nicht mehr sperren lassen. Begrenzt Binance die Anfragen trotzdem, wartet DegenView so lange, wie Binance verlangt, und sagt, wie lange, statt eines unklaren Fehlers.",
+            "es": "DegenView mantiene sus solicitudes a Binance dentro de los límites de Binance, así que un historial largo o muchos gráficos ya no hacen que se rechace a este equipo. Si Binance limita las solicitudes de todos modos, DegenView espera lo que Binance pide y dice cuánto, en lugar de mostrar un error vago.",
+            "hi": "DegenView अब Binance से अपने अनुरोध Binance की सीमा के भीतर रखता है, इसलिए लंबा इतिहास या कई चार्ट इस कंप्यूटर को अब रुकवाते नहीं। अगर Binance फिर भी अनुरोध सीमित करे, तो DegenView उतना ही इंतज़ार करता है जितना Binance कहे और बताता है कि कितना, किसी अस्पष्ट त्रुटि के बजाय।",
+            "pl": "DegenView utrzymuje swoje zapytania do Binance w granicach limitów Binance, więc długa historia lub wiele wykresów nie powoduje już blokady tego komputera. Jeśli Binance mimo to ograniczy zapytania, DegenView czeka tyle, ile prosi Binance, i podaje, jak długo, zamiast niejasnego błędu.",
+            "ru": "DegenView держит запросы к Binance в пределах её лимитов, поэтому длинная история или много графиков больше не приводят к блокировке этого компьютера. Если Binance всё же ограничит запросы, DegenView подождёт столько, сколько просит Binance, и скажет, сколько именно, вместо непонятной ошибки.",
+            "zh": "DegenView 会将对 Binance 的请求控制在 Binance 的限额之内，因此长历史数据或多个图表不会再导致本机被拒绝。如果 Binance 仍然限制请求，DegenView 会按 Binance 的要求等待，并说明需要等待多久，而不是显示含糊的错误。",
+            "zh-Hant": "DegenView 會將對 Binance 的請求控制在 Binance 的限額之內，因此長歷史資料或多個圖表不會再導致本機被拒絕。如果 Binance 仍然限制請求，DegenView 會依 Binance 的要求等待，並說明需要等待多久，而不是顯示含糊的錯誤。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "Attaching several files to a message in Doji no longer pushes the Send button out of the panel.",
+            "de": "Wenn Sie in Doji mehrere Dateien an eine Nachricht anhängen, wird die Schaltfläche zum Senden nicht mehr aus dem Bereich geschoben.",
+            "es": "Adjuntar varios archivos a un mensaje en Doji ya no empuja el botón de enviar fuera del panel.",
+            "hi": "Doji में किसी संदेश के साथ कई फ़ाइलें जोड़ने पर अब भेजने का बटन पैनल से बाहर नहीं खिसकता।",
+            "pl": "Dołączenie kilku plików do wiadomości w Doji nie wypycha już przycisku wysyłania poza panel.",
+            "ru": "Если прикрепить к сообщению в Doji несколько файлов, кнопка отправки больше не уезжает за край панели.",
+            "zh": "在 Doji 中为一条消息附加多个文件时，发送按钮不再被挤出面板。",
+            "zh-Hant": "在 Doji 中為一則訊息附加多個檔案時，傳送按鈕不再被擠出面板。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "In a chart grid, the crosshair's horizontal line now appears on the other charts too, at the shared price on each chart's own scale. Renko, Kagi and the other price-based charts share the vertical line too.",
+            "de": "In einem Chart-Raster erscheint die waagerechte Linie des Fadenkreuzes jetzt auch auf den anderen Charts – zum gemeinsamen Preis auf der jeweiligen Skala des Charts. Auch Renko, Kagi und die anderen preisbasierten Charts teilen jetzt die senkrechte Linie.",
+            "es": "En una cuadrícula de gráficos, la línea horizontal de la cruz ahora también aparece en los demás gráficos, al precio compartido en la escala propia de cada gráfico. Renko, Kagi y los demás gráficos basados en el precio también comparten la línea vertical.",
+            "hi": "चार्ट ग्रिड में क्रॉसहेयर की क्षैतिज रेखा अब बाकी चार्टों पर भी दिखती है — हर चार्ट के अपने स्केल पर साझा मूल्य पर। Renko, Kagi और दूसरे मूल्य-आधारित चार्ट अब ऊर्ध्वाधर रेखा भी साझा करते हैं।",
+            "pl": "W siatce wykresów pozioma linia przekreślenia pojawia się teraz także na pozostałych wykresach – na wspólnej cenie w skali każdego wykresu. Renko, Kagi i pozostałe wykresy oparte na cenie współdzielą teraz także pionową linię.",
+            "ru": "В сетке графиков горизонтальная линия перекрестия теперь отображается и на остальных графиках — на общей цене в собственной шкале каждого графика. Графики Renko, Kagi и другие ценовые графики теперь разделяют и вертикальную линию.",
+            "zh": "在图表网格中，十字光标的水平线现在也会显示在其他图表上，并按各图表自身的价格刻度标出同一价格。Renko、Kagi 等基于价格的图表现在也会共享垂直线。",
+            "zh-Hant": "在圖表網格中，十字游標的水平線現在也會顯示在其他圖表上，並按各圖表自身的價格刻度標出同一價格。Renko、Kagi 等基於價格的圖表現在也會共享垂直線。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "Taker flow no longer mixes a stock with a coin of the same ticker, such as Caterpillar and Simon's Cat (CAT), or one coin with another of the same name (EDGE).",
+            "de": "Der Taker-Flow vermischt nicht mehr eine Aktie mit einem Coin mit demselben Kürzel, etwa Caterpillar und Simon's Cat (CAT), und nicht zwei gleichnamige Coins (EDGE).",
+            "es": "El flujo de taker ya no mezcla una acción con una moneda del mismo símbolo, como Caterpillar y Simon's Cat (CAT), ni dos monedas con el mismo nombre (EDGE).",
+            "pl": "Przepływ wykonawców nie miesza już akcji z monetą o tym samym symbolu, jak Caterpillar i Simon's Cat (CAT), ani dwóch monet o tej samej nazwie (EDGE).",
+            "ru": "Поток тейкеров больше не смешивает акцию с монетой с тем же тикером, например Caterpillar и Simon's Cat (CAT), и две монеты с одним названием (EDGE).",
+            "zh": "主动成交流不再把代码相同的股票和币种混在一起（例如 CAT：Caterpillar 与 Simon's Cat），也不再混淆两个同名币种（EDGE）。",
+            "zh-Hant": "主動成交流不再把代碼相同的股票和幣種混在一起（例如 CAT：Caterpillar 與 Simon's Cat），也不再混淆兩個同名幣種（EDGE）。",
+            "hi": "टेकर फ़्लो अब एक ही टिकर वाले शेयर और कॉइन को नहीं मिलाता, जैसे Caterpillar और Simon's Cat (CAT), और न ही एक ही नाम वाले दो कॉइनों को (EDGE)।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "AI tools connected over MCP can change the symbol of the selected chart, or of any chart they name.",
+            "de": "Über MCP verbundene KI-Werkzeuge können das Symbol des ausgewählten oder eines benannten Charts ändern.",
+            "es": "Las herramientas de IA conectadas por MCP pueden cambiar el símbolo del gráfico seleccionado o de cualquier gráfico que indiquen.",
+            "ru": "ИИ-инструменты, подключённые по MCP, могут менять символ выбранного или любого указанного графика.",
+            "zh": "通过 MCP 连接的 AI 工具可以更改所选图表或指定图表的品种。",
+            "zh-Hant": "透過 MCP 連線的 AI 工具可以變更所選圖表或指定圖表的商品。",
+            "hi": "MCP से जुड़े AI टूल चुने हुए या बताए गए किसी भी चार्ट का सिंबल बदल सकते हैं।",
+            "pl": "Narzędzia AI połączone przez MCP mogą zmienić symbol zaznaczonego lub dowolnego wskazanego wykresu."
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Renko and Line Break bars now carry the date of the candle that completed them, as on TradingView. Drawings made on these charts may appear one bar earlier.",
+            "de": "Renko- und Line-Break-Balken tragen jetzt wie bei TradingView das Datum der Kerze, die sie abgeschlossen hat. Zeichnungen auf diesen Charts können einen Balken früher erscheinen.",
+            "es": "Las barras de Renko y de Ruptura de línea ahora llevan la fecha de la vela que las completó, como en TradingView. Los dibujos hechos en estos gráficos pueden aparecer una barra antes.",
+            "hi": "Renko और लाइन ब्रेक बार पर अब TradingView की तरह उस कैंडल की तारीख होती है जिसने उन्हें पूरा किया। इन चार्ट पर बनाई गई ड्रॉइंग एक बार पहले दिख सकती हैं।",
+            "pl": "Słupki Renko i Przerwanie linii mają teraz datę świecy, która je domknęła, tak jak w TradingView. Rysunki wykonane na tych wykresach mogą pojawiać się o jeden słupek wcześniej.",
+            "ru": "Кирпичи «Ренко» и линии «Прорыв линии» теперь датируются свечой, которая их завершила, как в TradingView. Рисунки на этих графиках могут сместиться на один бар раньше.",
+            "zh": "砖形图和新价线图上的柱现在采用使其成形的那根 K 线的日期，与 TradingView 一致。在这些图表上绘制的图形可能会提前一根柱显示。",
+            "zh-Hant": "磚形圖和新價線圖上的柱現在採用使其成形的那根 K 線的日期，與 TradingView 一致。在這些圖表上繪製的圖形可能會提前一根柱顯示。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "Perpetuals of stocks and commodities no longer borrow the logo or name of a coin with the same ticker: Caterpillar's CAT no longer shows Simon's Cat.",
+            "de": "Perpetuals auf Aktien und Rohstoffe übernehmen nicht mehr das Logo oder den Namen eines Coins mit demselben Kürzel: CAT von Caterpillar zeigt nicht mehr Simon's Cat.",
+            "es": "Los perpetuos de acciones y materias primas ya no toman el logotipo ni el nombre de una moneda con el mismo ticker: CAT de Caterpillar ya no muestra Simon's Cat.",
+            "pl": "Kontrakty perpetual na akcje i surowce nie przejmują już logo ani nazwy monety o tym samym tickerze: CAT spółki Caterpillar nie pokazuje już Simon's Cat.",
+            "ru": "Бессрочные контракты на акции и сырьё больше не берут логотип и название монеты с тем же тикером: CAT компании Caterpillar больше не показывает Simon's Cat.",
+            "zh": "股票和大宗商品的永续合约不再套用同代码币种的图标或名称：卡特彼勒的 CAT 不再显示 Simon's Cat。",
+            "zh-Hant": "股票和大宗商品的永續合約不再套用同代號幣種的圖示或名稱：Caterpillar 的 CAT 不再顯示 Simon's Cat。",
+            "hi": "स्टॉक और कमोडिटी के परपेचुअल अब उसी टिकर वाले कॉइन का लोगो या नाम नहीं लेते: Caterpillar के CAT पर अब Simon's Cat नहीं दिखता।"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "In the symbol search you can keep typing after pressing Tab or clicking a tab or a button, without clicking the search box again.",
+            "de": "In der Symbolsuche kannst du nach Drücken der Tabulatortaste oder nach dem Klick auf einen Tab oder eine Schaltfläche weitertippen, ohne wieder in das Suchfeld zu klicken.",
+            "es": "En la búsqueda de símbolos puedes seguir escribiendo después de pulsar Tab o de hacer clic en una pestaña o un botón, sin volver a hacer clic en el cuadro de búsqueda.",
+            "hi": "सिंबल खोज में Tab दबाने या किसी टैब या बटन पर क्लिक करने के बाद आप टाइप करना जारी रख सकते हैं, सर्च बॉक्स पर दोबारा क्लिक किए बिना।",
+            "pl": "W wyszukiwaniu symboli możesz pisać dalej po naciśnięciu klawisza Tab albo kliknięciu zakładki lub przycisku, bez ponownego klikania pola wyszukiwania.",
+            "ru": "В поиске символов можно продолжать ввод после нажатия Tab или щелчка по вкладке или кнопке, не щёлкая снова по полю поиска.",
+            "zh": "在标的搜索中，按下 Tab 键或点击标签页、按钮后可以继续输入，无需再次点击搜索框。",
+            "zh-Hant": "在標的搜尋中，按下 Tab 鍵或點擊分頁、按鈕後可以繼續輸入，無需再次點擊搜尋框。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Each tab remembers its selected watchlist when you restart DegenView, even if the sidebar is hidden.",
+            "de": "Jeder Tab merkt sich beim Neustart von DegenView die ausgewählte Watchlist, auch wenn die Seitenleiste ausgeblendet ist.",
+            "es": "Cada pestaña recuerda la lista de seguimiento seleccionada al reiniciar DegenView, aunque la barra lateral esté oculta.",
+            "hi": "DegenView को फिर से शुरू करने पर हर टैब अपनी चुनी हुई वॉचलिस्ट याद रखता है, भले ही साइडबार छिपा हो।",
+            "pl": "Każda karta pamięta wybraną listę obserwowanych po ponownym uruchomieniu DegenView, również gdy pasek boczny jest ukryty.",
+            "ru": "Каждая вкладка запоминает выбранный список наблюдения при перезапуске DegenView, даже если боковая панель скрыта.",
+            "zh-Hant": "重新啟動 DegenView 後，每個分頁都會保留所選的自選清單，即使側邊欄已隱藏。",
+            "zh": "重新启动 DegenView 后，每个标签页都会保留所选的自选列表，即使侧边栏已隐藏。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "Long messages from Doji, such as why a provider refused a request, now wrap instead of being cut off at the panel's edge.",
+            "de": "Lange Meldungen von Doji, etwa warum ein Anbieter eine Anfrage abgelehnt hat, werden jetzt umgebrochen, statt am Rand des Bereichs abgeschnitten zu werden.",
+            "es": "Los mensajes largos de Doji, como el motivo por el que un proveedor rechazó una solicitud, ahora se ajustan en varias líneas en lugar de cortarse en el borde del panel.",
+            "hi": "Doji के लंबे संदेश, जैसे किसी प्रदाता ने अनुरोध क्यों अस्वीकार किया, अब पैनल के किनारे पर कटने के बजाय अगली पंक्ति में चले जाते हैं।",
+            "pl": "Długie komunikaty Doji, na przykład dlaczego dostawca odrzucił żądanie, są teraz zawijane zamiast obcinane na krawędzi panelu.",
+            "ru": "Длинные сообщения Doji, например о том, почему провайдер отклонил запрос, теперь переносятся по строкам, а не обрезаются у края панели.",
+            "zh": "Doji 的长消息（例如服务商拒绝请求的原因）现在会自动换行，不再在面板边缘被截断。",
+            "zh-Hant": "Doji 的長訊息（例如服務商拒絕請求的原因）現在會自動換行，不再在面板邊緣被截斷。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "Searching for gold, XAU or XAUUSD now finds Hyperliquid's gold perpetuals, xyz:GOLD and PAXG.",
+            "de": "Die Suche nach gold, XAU oder XAUUSD findet jetzt die Gold-Perpetuals von Hyperliquid, xyz:GOLD und PAXG.",
+            "es": "Al buscar gold, XAU o XAUUSD ahora aparecen los perpetuos de oro de Hyperliquid, xyz:GOLD y PAXG.",
+            "pl": "Wyszukiwanie gold, XAU lub XAUUSD znajduje teraz kontrakty perpetual na złoto z Hyperliquid: xyz:GOLD i PAXG.",
+            "ru": "Поиск по запросу gold, XAU или XAUUSD теперь находит бессрочные контракты на золото с Hyperliquid: xyz:GOLD и PAXG.",
+            "zh": "搜索 gold、XAU 或 XAUUSD 现在可以找到 Hyperliquid 的黄金永续合约 xyz:GOLD 和 PAXG。",
+            "zh-Hant": "搜尋 gold、XAU 或 XAUUSD 現在可以找到 Hyperliquid 的黃金永續合約 xyz:GOLD 和 PAXG。",
+            "hi": "अब gold, XAU या XAUUSD खोजने पर Hyperliquid के गोल्ड परपेचुअल xyz:GOLD और PAXG मिलते हैं।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Daily charts of Yahoo indices now scroll back past 1970 instead of stopping there, for example the S&P 500 from 1927.",
+            "de": "Tagescharts von Yahoo-Indizes lassen sich jetzt über 1970 hinaus zurückscrollen, statt dort zu enden, zum Beispiel der S&P 500 ab 1927.",
+            "es": "Los gráficos diarios de los índices de Yahoo ahora se desplazan hacia atrás más allá de 1970 en lugar de detenerse ahí, por ejemplo el S&P 500 desde 1927.",
+            "hi": "Yahoo सूचकांकों के दैनिक चार्ट अब 1970 पर रुकने के बजाय उससे पहले तक पीछे स्क्रोल होते हैं, जैसे S&P 500 1927 से।",
+            "pl": "Dzienne wykresy indeksów Yahoo można teraz przewijać wstecz poza rok 1970, zamiast urywać się na nim, na przykład S&P 500 od 1927.",
+            "ru": "Дневные графики индексов Yahoo теперь прокручиваются назад за 1970 год, а не обрываются на нём, например S&P 500 с 1927 года.",
+            "zh": "Yahoo 指数的日线图现在可以向前滚动到 1970 年之前，而不是停在那里，例如标普 500 可回溯到 1927 年。",
+            "zh-Hant": "Yahoo 指數的日線圖現在可以向前捲動到 1970 年之前，而不是停在那裡，例如標普 500 可回溯到 1927 年。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Kraken's Luna Classic market, which Kraken lists as LUNA, now shows that coin's name and logo instead of Terra's, and searching Kraken for LUNC finds it.",
+            "de": "Krakens Luna-Classic-Markt, den Kraken als LUNA führt, zeigt jetzt Namen und Logo dieses Coins statt der von Terra und wird bei der Suche nach LUNC auf Kraken gefunden.",
+            "es": "El mercado de Luna Classic en Kraken, que Kraken lista como LUNA, ahora muestra el nombre y el logotipo de esa moneda en lugar de los de Terra, y aparece al buscar LUNC en Kraken.",
+            "pl": "Rynek Luna Classic na Kraken, który Kraken oznacza jako LUNA, pokazuje teraz nazwę i logo tej monety zamiast Terra i jest znajdowany przy wyszukiwaniu LUNC na Kraken.",
+            "ru": "Рынок Luna Classic на Kraken, который Kraken называет LUNA, теперь показывает название и логотип этой монеты, а не Terra, и находится при поиске LUNC на Kraken.",
+            "zh": "Kraken 以 LUNA 列出的 Luna Classic 市场现在显示该币种自己的名称和图标，而不再是 Terra 的；在 Kraken 上搜索 LUNC 也能找到它。",
+            "zh-Hant": "Kraken 以 LUNA 列出的 Luna Classic 市場現在顯示該幣種自己的名稱和圖示，而不再是 Terra 的；在 Kraken 上搜尋 LUNC 也能找到它。",
+            "hi": "Kraken का Luna Classic बाज़ार, जिसे Kraken LUNA नाम से सूचीबद्ध करता है, अब Terra के बजाय इसी कॉइन का नाम और लोगो दिखाता है, और Kraken पर LUNC खोजने पर मिल जाता है।"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "Taker flow adds up the right coin where exchanges name it differently: Nano, Luna Classic and the new Terra (Luna) no longer miss markets or take in each other's trades.",
+            "de": "Der Taker-Flow zählt den richtigen Coin zusammen, auch wenn die Börsen ihn verschieden nennen: Bei Nano, Luna Classic und dem neuen Terra (Luna) fehlen keine Märkte mehr, und die Trades werden nicht mehr vermischt.",
+            "es": "El flujo de taker suma la moneda correcta cuando los exchanges la nombran de forma distinta: en Nano, Luna Classic y la nueva Terra (Luna) ya no faltan mercados ni se mezclan sus operaciones.",
+            "pl": "Przepływ wykonawców sumuje właściwą monetę, gdy giełdy nazywają ją różnie: dla Nano, Luna Classic i nowej Terry (Luna) nie brakuje już rynków, a ich transakcje się nie mieszają.",
+            "ru": "Поток тейкеров суммирует нужную монету, даже если биржи называют её по-разному: для Nano, Luna Classic и новой Terra (Luna) больше не теряются рынки и не смешиваются сделки.",
+            "zh": "当各交易所对同一币种的命名不同时，主动成交流现在汇总正确的币种：Nano、Luna Classic 和新 Terra（Luna）不再漏掉市场，也不再混入彼此的成交。",
+            "zh-Hant": "當各交易所對同一幣種的命名不同時，主動成交流現在彙總正確的幣種：Nano、Luna Classic 和新 Terra（Luna）不再漏掉市場，也不再混入彼此的成交。",
+            "hi": "जहाँ एक्सचेंज किसी कॉइन को अलग नाम देते हैं, वहाँ टेकर फ़्लो अब सही कॉइन जोड़ता है: Nano, Luna Classic और नए Terra (Luna) के बाज़ार अब छूटते नहीं और उनके ट्रेड आपस में नहीं मिलते।"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "Taker flow includes the markets of cheap coins such as PEPE, SHIB and Luna Classic that an exchange counts in thousands (1000PEPE).",
+            "de": "Der Taker-Flow enthält jetzt die Märkte günstiger Coins wie PEPE, SHIB und Luna Classic, die eine Börse in Tausendern zählt (1000PEPE).",
+            "es": "El flujo de taker incluye los mercados de monedas baratas como PEPE, SHIB y Luna Classic que un exchange cuenta en miles (1000PEPE).",
+            "pl": "Przepływ wykonawców obejmuje rynki tanich monet, takich jak PEPE, SHIB i Luna Classic, które giełda liczy w tysiącach (1000PEPE).",
+            "ru": "Поток тейкеров включает рынки дешёвых монет, таких как PEPE, SHIB и Luna Classic, которые биржа считает тысячами (1000PEPE).",
+            "zh": "主动成交流现在包含交易所按千枚计价（如 1000PEPE）的低价币种市场，例如 PEPE、SHIB 和 Luna Classic。",
+            "zh-Hant": "主動成交流現在包含交易所按千枚計價（如 1000PEPE）的低價幣種市場，例如 PEPE、SHIB 和 Luna Classic。",
+            "hi": "टेकर फ़्लो में अब PEPE, SHIB और Luna Classic जैसे सस्ते कॉइनों के वे बाज़ार भी शामिल हैं जिन्हें एक्सचेंज हज़ारों में गिनता है (1000PEPE)।"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "An unconfirmed order that turns out never to have reached the broker now says so instead of just disappearing.",
+            "de": "Eine unbestätigte Order, die den Broker nie erreicht hat, wird nun gemeldet, statt einfach zu verschwinden.",
+            "es": "Una orden sin confirmar que resulta no haber llegado nunca al bróker ahora lo indica, en vez de desaparecer sin más.",
+            "hi": "जो अपुष्ट ऑर्डर ब्रोकर तक कभी पहुँचा ही नहीं, वह अब चुपचाप गायब होने के बजाय यह बताता है।",
+            "pl": "Niepotwierdzone zlecenie, które nigdy nie dotarło do brokera, teraz o tym informuje, zamiast po prostu znikać.",
+            "ru": "Неподтверждённый ордер, который так и не дошёл до брокера, теперь сообщает об этом, а не просто исчезает.",
+            "zh": "从未到达券商的未确认订单，现在会明确提示，而不是直接消失。",
+            "zh-Hant": "從未送達券商的未確認訂單，現在會明確提示，而不是直接消失。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Pine scripts calling math.random now get a random number between its bounds instead of na, the same series every run when a seed is given.",
+            "de": "Pine-Skripte, die math.random aufrufen, erhalten jetzt eine Zufallszahl zwischen den Grenzen statt na, mit einem Seed bei jedem Lauf dieselbe Folge.",
+            "es": "Los scripts de Pine que llaman a math.random ahora obtienen un número aleatorio entre sus límites en lugar de na, y la misma serie en cada ejecución cuando se indica una semilla.",
+            "pl": "Skrypty Pine wywołujące math.random dostają teraz liczbę losową z zakresu zamiast na, a przy podanym ziarnie ten sam ciąg przy każdym uruchomieniu.",
+            "ru": "Скрипты Pine с math.random теперь получают случайное число в заданных границах, а не na, а с seed — одну и ту же последовательность при каждом запуске.",
+            "zh": "调用 math.random 的 Pine 脚本现在会得到范围内的随机数而不是 na，指定种子时每次运行得到相同的序列。",
+            "zh-Hant": "呼叫 math.random 的 Pine 腳本現在會得到範圍內的隨機數而不是 na，指定種子時每次執行得到相同的序列。",
+            "hi": "math.random कॉल करने वाली Pine स्क्रिप्ट को अब na के बजाय सीमाओं के बीच एक रैंडम संख्या मिलती है, और seed देने पर हर रन में वही क्रम।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Pine scripts that use once as the name of a variable, parameter or function now compile, as they do on TradingView.",
+            "de": "Pine-Skripte, die once als Namen einer Variablen, eines Parameters oder einer Funktion verwenden, lassen sich jetzt wie auf TradingView kompilieren.",
+            "es": "Los scripts de Pine que usan once como nombre de una variable, un parámetro o una función ahora compilan, igual que en TradingView.",
+            "pl": "Skrypty Pine, które używają once jako nazwy zmiennej, parametru lub funkcji, teraz się kompilują, tak jak na TradingView.",
+            "ru": "Скрипты Pine, где once служит именем переменной, параметра или функции, теперь компилируются, как на TradingView.",
+            "zh": "将 once 用作变量、参数或函数名称的 Pine 脚本现在可以像在 TradingView 上一样编译。",
+            "zh-Hant": "將 once 用作變數、參數或函式名稱的 Pine 腳本現在可以像在 TradingView 上一樣編譯。",
+            "hi": "once को वेरिएबल, पैरामीटर या फ़ंक्शन के नाम की तरह इस्तेमाल करने वाली Pine स्क्रिप्ट अब TradingView की तरह कंपाइल होती हैं।"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "The order ticket now offers a stop-limit order only the time-in-force options the broker takes for it. It could offer ones the broker refuses, or leave out one it accepts.",
+            "de": "Der Orderschein bietet für eine Stop-Limit-Order jetzt nur noch die Gültigkeitsoptionen an, die der Broker dafür annimmt. Er konnte Optionen anbieten, die der Broker ablehnt, oder eine zulässige auslassen.",
+            "es": "El formulario de orden ahora ofrece para una orden stop-limit solo las opciones de vigencia que el bróker admite para ella. Podía ofrecer opciones que el bróker rechaza u omitir una que acepta.",
+            "hi": "ऑर्डर टिकट अब स्टॉप-लिमिट ऑर्डर के लिए वही समय-अवधि विकल्प देता है जो ब्रोकर उसके लिए स्वीकार करता है। पहले वह ऐसे विकल्प दिखा सकता था जिन्हें ब्रोकर अस्वीकार करता है, या कोई स्वीकार्य विकल्प छोड़ सकता था।",
+            "pl": "Formularz zlecenia oferuje teraz dla zlecenia stop-limit tylko te opcje ważności, które broker dla niego przyjmuje. Mógł pokazywać opcje odrzucane przez brokera albo pomijać taką, którą broker akceptuje.",
+            "ru": "В форме заявки для стоп-лимитной заявки теперь предлагаются только те сроки действия, которые брокер для неё принимает. Раньше форма могла предлагать отклоняемые брокером варианты или не показывать допустимый.",
+            "zh": "订单面板现在只为止损限价单提供券商对其接受的有效期选项。此前可能会提供券商拒绝的选项，或遗漏券商接受的选项。",
+            "zh-Hant": "下單面板現在只為停損限價單提供券商對其接受的有效期限選項。先前可能提供券商拒絕的選項，或漏掉券商接受的選項。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 2,
+          "text": {
+            "en": "In a narrow Doji window or sidebar, the Ask and Act switch is no longer cut off in languages with longer words.",
+            "de": "In einem schmalen Doji-Fenster oder in der Seitenleiste wird der Schalter „Fragen“ und „Handeln“ in Sprachen mit längeren Wörtern nicht mehr abgeschnitten.",
+            "es": "En una ventana o barra lateral estrecha de Doji, el selector Preguntar y Actuar ya no aparece cortado en los idiomas con palabras más largas.",
+            "hi": "संकरी Doji विंडो या साइडबार में लंबे शब्दों वाली भाषाओं में पूछें और कार्य वाला स्विच अब कटता नहीं है।",
+            "pl": "W wąskim oknie lub panelu bocznym Doji przełącznik Ask i Działaj nie jest już ucinany w językach o dłuższych słowach.",
+            "ru": "В узком окне или боковой панели Doji переключатель «Спросить» и «Действовать» больше не обрезается в языках с длинными словами.",
+            "zh": "在较窄的 Doji 窗口或侧边栏中，较长语言下的“询问”和“执行”切换按钮不再被截断。",
+            "zh-Hant": "在較窄的 Doji 視窗或側邊欄中，較長語言下的「詢問」和「執行」切換按鈕不再被截斷。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Charts of markets without volume data no longer show a volume of 0 in the indicator legend.",
+            "de": "Charts von Märkten ohne Volumendaten zeigen in der Indikatorlegende kein Volumen von 0 mehr an.",
+            "es": "Los gráficos de mercados sin datos de volumen ya no muestran un volumen de 0 en la leyenda de indicadores.",
+            "pl": "Wykresy rynków bez danych o wolumenie nie pokazują już wolumenu 0 w legendzie wskaźników.",
+            "ru": "Графики рынков без данных об объёме больше не показывают объём 0 в легенде индикаторов.",
+            "zh": "没有成交量数据的市场图表，指标图例中不再显示成交量为 0。",
+            "zh-Hant": "沒有成交量資料的市場圖表，指標圖例中不再顯示成交量為 0。",
+            "hi": "बिना वॉल्यूम डेटा वाले मार्केट के चार्ट अब इंडिकेटर लेजेंड में 0 वॉल्यूम नहीं दिखाते।"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 2,
+          "text": {
+            "en": "A market buy placed as an amount to spend now shows that amount in the trading sheet's open orders, not a dash.",
+            "de": "Ein Market-Kauf mit einem auszugebenden Betrag zeigt diesen Betrag nun in den offenen Orders des Handelsbereichs statt eines Strichs.",
+            "es": "Una compra a mercado hecha como importe a gastar muestra ahora ese importe en las órdenes abiertas del panel de operaciones, en vez de un guion.",
+            "hi": "खर्च की रकम के रूप में लगाई गई मार्केट खरीद अब ट्रेडिंग शीट के खुले ऑर्डर में डैश की जगह वह रकम दिखाती है।",
+            "pl": "Zakup po cenie rynkowej złożony jako kwota do wydania pokazuje teraz tę kwotę w otwartych zleceniach arkusza handlowego zamiast kreski.",
+            "ru": "Рыночная покупка на заданную сумму теперь показывает эту сумму в открытых ордерах торговой панели, а не прочерк.",
+            "zh": "按支出金额下的市价买单，现在在交易面板的未成交订单中显示该金额，而不是短横线。",
+            "zh-Hant": "依支出金額下的市價買單，現在在交易面板的未成交委託單中顯示該金額，而不是短橫線。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 2,
+          "text": {
+            "en": "Messages in the trading sheet no longer run under their button, and the button that checks an unconfirmed order is no longer cut off.",
+            "de": "Meldungen im Handelsbereich laufen nicht mehr unter ihre Schaltfläche, und die Schaltfläche zum Prüfen einer unbestätigten Order ist nicht mehr abgeschnitten.",
+            "es": "Los mensajes del panel de operaciones ya no quedan debajo de su botón, y el botón para comprobar una orden sin confirmar ya no aparece cortado.",
+            "hi": "ट्रेडिंग शीट के संदेश अब अपने बटन के नीचे नहीं जाते, और अपुष्ट ऑर्डर जाँचने वाला बटन अब कटा नहीं दिखता।",
+            "pl": "Komunikaty w arkuszu handlowym nie wchodzą już pod swój przycisk, a przycisk sprawdzania niepotwierdzonego zlecenia nie jest już ucięty.",
+            "ru": "Сообщения в торговой панели больше не заезжают под свою кнопку, а кнопка проверки неподтверждённого ордера больше не обрезается.",
+            "zh": "交易面板中的消息不再被按钮遮挡，检查未确认订单的按钮也不再显示不全。",
+            "zh-Hant": "交易面板中的訊息不再被按鈕遮住，檢查未確認訂單的按鈕也不再顯示不全。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Undo pressed while dragging a drawing is no longer overwritten when you let go.",
+            "de": "Ein Rückgängig während des Ziehens einer Zeichnung wird beim Loslassen nicht mehr überschrieben.",
+            "es": "Deshacer mientras arrastras un dibujo ya no se sobrescribe al soltarlo.",
+            "hi": "किसी चित्र को खींचते समय किया गया पूर्ववत अब छोड़ने पर दोबारा नहीं बदलता।",
+            "pl": "Cofnięcie wykonane podczas przeciągania rysunku nie jest już nadpisywane po puszczeniu.",
+            "ru": "Отмена во время перетаскивания рисунка больше не перезаписывается, когда вы отпускаете кнопку.",
+            "zh": "拖动绘图时按下撤销，松开后不会再被覆盖。",
+            "zh-Hant": "拖曳繪圖時按下復原，放開後不會再被覆蓋。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.56",
       "date": "2026-12-18",
       "changes": [

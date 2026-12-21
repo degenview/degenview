@@ -58,16 +58,24 @@ calls. Each request starts its own process, told what was said so far.
 ## Providers
 
 `ProviderKind` is `OpenAi`, `Anthropic`, `Compatible` (any host that copies OpenAI's chat
-completions API at an address the user types: Ollama, LM Studio, ...) and six hosted services that
+completions API at an address the user types: Ollama, LM Studio, ...) and seven hosted services that
 copy the chat completions API with a built-in address, a suggested model and a "Get API Key" page, so
 the user only pastes a key: `DeepSeek` (`api.deepseek.com/v1`, `deepseek-flash`), `Gemini`
 (`generativelanguage.googleapis.com/v1beta/openai`, `gemini-3.8-flash`), `Xai` (`api.x.ai/v1`,
 `grok-4.7`), `Mistral` (`api.mistral.ai/v1`, `mistral-large-latest`), `Groq`
-(`api.groq.com/openai/v1`, `openai/gpt-oss-120b`) and `OpenRouter` (`openrouter.ai/api/v1`,
-`openrouter/auto`). Each has its own Keychain account (`kind.key()`) and variable
+(`api.groq.com/openai/v1`, `openai/gpt-oss-120b`), `OpenRouter` (`openrouter.ai/api/v1`,
+`openrouter/auto`) and `OpenCode` (`opencode.ai/inference/go/openai/v1`, `deepseek-v4.1-flash`;
+its Go gateway asks for the `User-Agent` and `x-opencode-session` headers `HttpProvider` adds;
+the session is the hash of the conversation's id, a Doji chat or a script's history, so it stays the
+same from one message to the next). Each has its own Keychain account (`kind.key()`) and variable
 (`DEGENVIEW_<NAME>_KEY`), and its model is kept in `AiPrefs.other_models` by that key. The
 addresses were written from memory of each provider's docs, the model names checked against them in
-December 2026, and neither is **verified against live accounts**; OpenAI's suggested model is
+December 2026, and, OpenCode apart, neither is **verified against live accounts**. OpenCode Go was
+tried with a real key on 2026-12-20. Its list also holds embedding and decision models, which are
+left out, and models whose own API is Anthropic's, Responses or Google's, which the chat
+completions address translates: tool calls, reopened chats and changes of model worked for every
+model the workspace's privacy settings allowed. MiniMax models are sent `reasoning_split`, without
+which M3 puts its thinking into the reply. OpenAI's suggested model is
 `gpt-6.2-sol`; a model name can still be typed, and loading the list checks the key. The suggested
 model is never stored as a choice (`AiPrefs::set_model`), so a later suggestion replaces it; a saved
 `gpt-5`, shut down on 2026-12-11, is dropped on load. Only
@@ -104,6 +112,7 @@ its source (provider, address and model), and `HttpProvider` sends it to that so
 | Gemini | each call's `extra_content` (the thought signature) | for the rest of the chat |
 | Mistral | the `thinking` chunks of the content | for the rest of the chat |
 | OpenRouter | `reasoning_details`, streamed pieces joined | within the tool loop |
+| OpenCode | any of the four fields above | for the rest of the chat when it is `reasoning_content` alone, else within the tool loop |
 | Compatible | any of the four fields above | within the tool loop |
 
 - "Within the tool loop" data is never saved with the chat, and is dropped as soon as anything sent
@@ -111,6 +120,8 @@ its source (provider, address and model), and `HttpProvider` sends it to that so
 - DeepSeek refuses a request with tools whose history lacks the reasoning of any assistant turn
   (one another model wrote, say), so thinking is switched off for such a request. Pine Studio's
   history keeps only words, so its later requests run without thinking.
+- A DeepSeek model behind OpenCode's gateway is instead sent an empty `reasoning_content` on every
+  assistant turn that has none, as OpenCode's own client does.
 - Claude Sonnet 5.5 and later send their notes between tool calls as thinking, with no text unless
   the request asks for it (a beta), so the panel does not show them.
 
@@ -144,9 +155,12 @@ caching still works.
   page says it is not saved for later.
 - **`ai.prefs`** (provider, models, compatible server URL, and the Manual/Auto switch) is a local `setting`; it is in the
   never-sync test in `sync::record::policy` because it names the user's own account and server.
-- **Base URLs** must be `https://`, or `http://` to `localhost`, `127.0.0.1` or `::1`
-  (`validate_base_url`). A user name in the URL is rejected so `http://localhost@evil.example`
-  cannot pass.
+- **Base URLs** must be `https://`, or `http://` to a host on this computer or its local network
+  (`validate_base_url`): the hosts `service::net::proxy::is_local` names, so loopback, private and
+  link-local addresses, `localhost` and `.local` names. Those never go through a proxy, so a key sent
+  unencrypted stays on the local network. A name without a dot (`gpu-box`) or any other name is
+  refused over plain HTTP, since with a proxy it could be sent there. A user name in the URL is
+  rejected so `http://localhost@evil.example` cannot pass.
 - **No redirects** are followed, so a redirect cannot carry the key to another host.
 - Blocking `ureq` on a worker thread, no async runtime (core guide). `cancel` is an `AtomicBool`
   checked between SSE lines; a connection that stalls mid-line ends at the read timeout, so the UI

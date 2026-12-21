@@ -64,11 +64,34 @@ numbers undercount a busy moment (below).
 
 `crates/market-core/src/taker_flow` (pure), `service/taker_flow` (the feed; each exchange's trade socket is `crates/market/src/<exchange>/taker_flow.rs`), `host/taker_flow`
 (`TakerFlowHost`), the body in `ui/market_flow/flow.rs`. The asset is the focused chart's:
-`taker_flow::asset_of(source, symbol)` is its base (Kraken's `XBT` is `BTC`), for the crypto
+`taker_flow::asset_of(source, symbol)` is the coin of its base (Kraken's `XBT` is `BTC`), for the crypto
 exchanges only (a one-letter asset such as `S` counts: Binance's and Bybit's `SUSDT` are split on
 their dollar quote); a stock or prediction market shows "No flow for this market". Its `{ASSET}USDT`
 markets on four venues are followed, Binance spot and USDⓈ-M perpetual and Bybit spot and linear,
 and its `{ASSET}-EUR` market on Bitvavo.
+
+Exchanges do not all name a coin alike. `asset_of` answers with the ticker the coin lists use, and
+`ExchangeMarket::listed_asset` gives the name each venue's socket asks for: Luna Classic is `LUNA`
+on Bitvavo and `1000LUNC` on the perpetuals, the new Terra is `LUNA2` on Bitvavo and the
+perpetuals, and some cheap coins are counted in thousands (`1000PEPE`, `SHIB1000`). Both ways come
+from `OWN_LISTINGS` in `crates/market-core/src/exchange`; price × size stays right for a
+multiplied contract. Add a row when an exchange lists a coin under another name.
+
+Nor does one ticker always name one thing, so a feed is of a ticker **and a kind**
+(`taker_flow::FlowAsset`), and a venue whose market of that name is another kind is noted as not
+listing the asset (its row reads dashes):
+
+- **Traditional**: stocks, funds, commodities and currencies, listed as perpetuals only (`CAT` is
+  Caterpillar on Binance, Simon's Cat elsewhere). The exchanges' own lists say which
+  (`TakerFlowStream::lists_traditional`: Binance `TRADIFI_PERPETUAL`, Bybit `symbolType`), so a new
+  listing needs no change here. A perpetual's socket opens once its list has answered, and so
+  does the whole feed of a chart of a Binance or Bybit perpetual.
+- **Namesake**: two coins with one ticker, listed by hand in `NAMESAKES` (`EDGE` is Definitive on
+  Bitvavo, Coinbase, Gate and Kraken, edgeX on Binance and Bybit).
+- **Coin**: everything else.
+
+Only venues the panel follows were compared coin by coin. A chart-only exchange may still list
+another coin under a ticker the venues use.
 
 | Venue | Socket | Taker side |
 | --- | --- | --- |
@@ -103,7 +126,7 @@ and its `{ASSET}-EUR` market on Bitvavo.
   table are muted, and the minute bars it touches are faded (not drawn, on a dark cell, for a
   minute no socket was connected). Totals are partial when any venue's is, so a panel just opened
   shows every span partial until an hour has passed.
-- A venue that does not list the market (many perpetuals are `1000PEPEUSDT`) simply stays empty;
+- A venue that does not list the market simply stays empty;
   the panel says "Waiting for ... trades" only until any venue has traded.
 - Flow is not advice: it says who was aggressive, not who was right.
 

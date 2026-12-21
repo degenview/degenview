@@ -1590,6 +1590,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr "允许“{client}”修改自选列表吗？"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr "允许“{client}”更改图表品种吗？"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr "允许“{client}”更改图表类型吗？"
 
@@ -2510,6 +2514,10 @@ msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
 msgstr "KuCoin 市场的写法为 基础币-计价币，例如 BTC-USDT"
 
 #: src/model/watchlist/text.rs
+msgid "Robinhood markets are written BASE-QUOTE, like BTC-USD"
+msgstr "Robinhood 市场的写法为 基础币-计价币，例如 BTC-USD"
+
+#: src/model/watchlist/text.rs
 msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
 msgstr "Hyperliquid 市场的写法如 BTC、xyz:SP500 或 PURR/USDC"
 
@@ -3171,6 +3179,10 @@ msgstr "较前收盘价的涨跌"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Change syntax colors, editor backgrounds, selection colors and the other colors the editor paints."
 msgstr "更改语法颜色、编辑器背景、选区颜色，以及编辑器绘制的其他颜色。"
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
+msgstr "更改图表品种"
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
@@ -6862,10 +6874,6 @@ msgstr "查找上一个"
 msgid "Find Usages"
 msgstr "查找用法"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Find a symbol to run this script on."
-msgstr "查找要运行此脚本的标的。"
-
 #: src/pine_studio/profiler/ui.rs
 msgid "Find what makes a script slow"
 msgstr "找出脚本慢在哪里"
@@ -10350,10 +10358,6 @@ msgstr "没有匹配“{query}”的市场"
 msgid "No market matches “{query}”. Searched: {searched}. Try a topic like Bitcoin or the Fed."
 msgstr "没有匹配“{query}”的市场。已搜索：{searched}。试试比特币或美联储这样的话题。"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "No markets found"
-msgstr "未找到市场"
-
 #: src/pine_studio/debug/panel/mod.rs src/pine_studio/library/picker.rs
 #: src/ui/chart/object_tree/mod.rs
 msgid "No matches"
@@ -11318,14 +11322,12 @@ msgid "OpenAI-compatible"
 msgstr "兼容 OpenAI"
 
 #: src/ui/settings/ai.rs
-msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this Mac."
-msgstr "适用于 OpenRouter、Ollama、LM Studio 等。使用 https://，本机上的服务器可用 http://。"
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
+msgstr "适用于 OpenRouter、Ollama、LM Studio 等。使用 https://；本机、局域网 IP 地址或 .local 名称可用 http://。"
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this computer."
-msgstr "适用于 OpenRouter、Ollama、LM Studio 等。使用 https://，本机上的服务器可用 http://。"
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
+msgstr "适用于 OpenRouter、Ollama、LM Studio 等。使用 https://；本机、局域网 IP 地址或 .local 名称可用 http://。"
 
 #: src/model/editor_theme/roles.rs
 msgid "Operators"
@@ -11375,6 +11377,14 @@ msgstr "订单未更改"
 #: src/model/broker/ticket.rs
 msgid "Order partly filled"
 msgstr "订单部分成交"
+
+#: src/model/broker/ticket.rs
+msgid "Order not placed"
+msgstr "订单未提交"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr "{what}。券商没有该订单的记录，因此没有提交任何订单。"
 
 #: src/model/broker/ticket.rs
 msgid "Order placed"
@@ -12627,6 +12637,10 @@ msgstr "已达到速率限制"
 #: src/ui/settings/data_sources/words.rs
 msgid "Rate limited"
 msgstr "请求受限"
+
+#: src/service/provider_message.rs
+msgid "{provider} is limiting requests from this computer: wait {seconds} s before asking again"
+msgstr "{provider} 正在限制来自此计算机的请求：请等待 {seconds} 秒后再试"
 
 #: src/service/provider_message.rs
 msgid "Rate limited by the provider"
@@ -14126,10 +14140,6 @@ msgstr "搜索"
 msgid "Search Failed"
 msgstr "搜索失败"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search US stocks and ETFs, e.g. AAPL, Tesla"
-msgstr "搜索美股和 ETF，例如 AAPL、Tesla"
-
 #: src/ui/workspace/empty_state/mod.rs
 msgid "Search a market, or pick up where you left off."
 msgstr "搜索市场，或从上次离开的地方继续。"
@@ -14153,10 +14163,6 @@ msgstr "搜索资产、备注或来源"
 #: src/ui/chart/type_menu.rs
 msgid "Search chart types"
 msgstr "搜索图表类型"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search coins and tokens, e.g. BTC, ETH, PEPE"
-msgstr "搜索币种和代币，例如 BTC、ETH、PEPE"
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Search colors"
@@ -17876,10 +17882,6 @@ msgstr "重试…"
 msgid "Try again"
 msgstr "重试"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Try another symbol or name."
-msgstr "试试其他标的或名称。"
-
 #: src/pine_studio/drawer/intro.rs
 msgid "Tune a script without editing it"
 msgstr "不改代码也能调整脚本"
@@ -18330,12 +18332,12 @@ msgid "Use from other machines"
 msgstr "允许从其他设备使用"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
-msgstr "请使用 https://；仅本机上的服务器可用 http://。"
+msgid "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+msgstr "请使用 https://；仅本机、局域网 IP 地址或 .local 名称可用 http://。"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
-msgstr "请使用 https://；仅本机上的服务器可用 http://。"
+msgid "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+msgstr "请使用 https://；仅本机、局域网 IP 地址或 .local 名称可用 http://。"
 
 #: src/ui/settings/sync.rs
 msgid "Use iCloud's Data"
@@ -21650,10 +21652,6 @@ msgstr[0] "“{name}”：{count} 个分区"
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  导航      ↵  打开      esc  关闭"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "↑↓ Navigate    ↩ Select    esc Close"
-msgstr "↑↓ 导航    ↩ 选择    esc 关闭"
-
 #: src/pine_studio/ai/review_view.rs
 msgid "↑↓ move · space toggles"
 msgstr "↑↓ 移动 · 空格切换"
@@ -22820,12 +22818,64 @@ msgid "Events"
 msgstr "事件"
 
 #: src/ui/chart/settings/events.rs
-msgid "Mark corporate events along the bottom of the chart. Prices are not changed."
-msgstr "在图表底部标记公司事件。价格不会改变。"
-
-#: src/ui/chart/settings/events.rs
 msgid "Splits"
 msgstr "拆股"
+
+#: src/ui/chart/settings/events.rs
+msgid "A flag at each important release of the economies behind the market's currencies."
+msgstr "在市场所涉货币的经济体发布每项重要数据时显示一面旗帜。"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Actual"
+msgstr "公布值"
+
+#: src/ui/chart/settings/events.rs
+msgid "Economic events"
+msgstr "经济事件"
+
+#: src/ui/chart/settings/events.rs
+msgid "Events breaks"
+msgstr "事件分隔线"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Forecast"
+msgstr "预测值"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide events on chart"
+msgstr "在图表上隐藏事件"
+
+#: src/ui/calendar/release_popover.rs
+msgid "High importance"
+msgstr "高重要性"
+
+#: src/ui/chart/settings/events.rs
+msgid "Mark events along the bottom of the chart. Prices are not changed."
+msgstr "在图表底部标记事件。价格不会改变。"
+
+#: src/ui/chart/settings/events.rs
+msgid "Only future events"
+msgstr "仅未来事件"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Prior"
+msgstr "前值"
+
+#: src/ui/chart/card/events.rs
+msgid "Show dividends"
+msgstr "显示股息"
+
+#: src/ui/chart/card/events.rs
+msgid "Show earnings"
+msgstr "显示财报"
+
+#: src/ui/chart/card/events.rs
+msgid "Show splits"
+msgstr "显示拆股"
+
+#: src/ui/chart/settings/events.rs
+msgid "The economic calendar could not be loaded."
+msgstr "无法加载经济日历。"
 
 #: src/ui/fundamentals/message.rs
 msgid "Your {provider} plan does not include this data."
@@ -24708,6 +24758,7 @@ msgid "{provider} did not accept the saved login."
 msgstr "{provider} 未接受已保存的登录。"
 
 
+
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "登录 kraken.com，打开账户的 API 设置（Settings，然后 API）。"
@@ -25368,8 +25419,8 @@ msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr "修改提醒的价格、方向、币种、频率或备注。"
 
 #: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
-msgstr "更改周期和图表类型"
+msgid "Change symbol, timeframe and chart type"
+msgstr "更改品种、时间周期和图表类型"
 
 #: src/model/mcp/mod.rs
 msgid "Close paper positions at the market, one or all of an account's."
@@ -25604,8 +25655,8 @@ msgid "Start, step, seek and stop a workspace's replay. While it runs every char
 msgstr "开始、单步、跳转和停止工作区的回放。回放期间，工作区中的每个图表都显示过去的行情，K线工具读取的也是这些数据。"
 
 #: src/model/mcp/mod.rs
-msgid "Switch a workspace to another timeframe and a chart to another chart type."
-msgstr "将工作区切换到其他周期，将图表切换到其他图表类型。"
+msgid "Switch a chart to another market or chart type, and a workspace to another timeframe."
+msgstr "将图表切换到其他市场或图表类型，将工作区切换到其他时间周期。"
 
 #: src/model/mcp/mod.rs
 msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
@@ -25678,6 +25729,10 @@ msgstr "替换“{name}”？"
 #: src/ui/drawing/properties/templates.rs
 msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
 msgstr "已存在同名模板。替换后，它会采用此绘图的样式。已使用该模板的绘图保持各自的样式。"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
+msgstr "已存在同名模板。替换后，它会采用此绘图的样式和文本。已使用该模板的绘图保持各自的样式和文本。"
 
 #: src/ui/drawing/properties/templates.rs
 msgid "Replaced “{name}”"
@@ -26184,3 +26239,494 @@ msgstr[0] "可用模型：{count} 个。"
 #: src/ui/doji/engine.rs
 msgid "Change model in Settings…"
 msgstr "在设置中更换模型…"
+
+#: src/ui/settings/broker_words.rs
+msgid "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
+msgstr "Robinhood 只要求并保存公钥。请用 Robinhood API 文档中的脚本生成一对 Ed25519 密钥（docs.robinhood.com/crypto/trading，“Creating a key pair”）。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to robinhood.com in a web browser, open your crypto account settings (robinhood.com/account/crypto) and select Add key."
+msgstr "在网页浏览器中登录 robinhood.com，打开加密货币账户设置（robinhood.com/account/crypto），然后选择 Add key。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the public key, and enable the actions to read accounts, holdings, orders, products and quotes. Enable placing and cancelling orders only if you want to trade from DegenView, and tell DegenView below which placing action you enabled: with fee tiers or without."
+msgstr "粘贴公钥，并启用读取账户、持仓、订单、产品和报价的操作。仅当你要从 DegenView 交易时才启用下单和撤单，并在下方告诉 DegenView 你启用的是哪种下单操作：带费率等级还是不带。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key Robinhood shows you."
+msgstr "复制 Robinhood 显示的 API 密钥。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the API key and your private key into the fields below. The private key never leaves this computer."
+msgstr "将 API 密钥和你的私钥粘贴到下面的字段中。私钥绝不会离开这台电脑。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Reading lets DegenView read balances and orders. Placing and cancelling orders lets it trade. The Crypto Trading API cannot move money or crypto out of the account."
+msgstr "读取权限让 DegenView 查看余额和订单。下单和撤单权限让它可以交易。Crypto Trading API 无法将资金或加密货币转出账户。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders the key may place"
+msgstr "密钥可下的订单"
+
+#: src/ui/settings/broker_words.rs
+msgid "rh-api-…, shown by Robinhood after you add a key"
+msgstr "rh-api-…，添加密钥后由 Robinhood 显示"
+
+#: src/ui/settings/broker_words.rs
+msgid "The base64 private key of the pair you generated"
+msgstr "你生成的密钥对中的私钥（base64）"
+
+#: src/ui/settings/broker_words.rs
+msgid "The order action you enabled for this key in Robinhood"
+msgstr "你在 Robinhood 中为此密钥启用的下单操作"
+
+#: src/ui/settings/broker_words.rs
+msgid "With fee tiers, where the account has them"
+msgstr "带费率等级（如账户有）"
+
+#: src/ui/settings/broker_words.rs
+msgid "Without fee tiers"
+msgstr "不带费率等级"
+
+#: src/ui/settings/brokers.rs
+msgctxt "badge on a broker that only takes customers in the United States"
+msgid "US only"
+msgstr "仅限美国"
+
+#: src/ui/calendar/panel.rs
+msgid "Economic calendar"
+msgstr "财经日历"
+
+#: src/ui/calendar/panel.rs
+msgid "Close economic calendar"
+msgstr "关闭财经日历"
+
+#: src/ui/calendar/panel.rs
+msgid "Filters"
+msgstr "筛选"
+
+#: src/ui/calendar/panel.rs
+msgid "Only high importance"
+msgstr "仅高重要性"
+
+#: src/ui/calendar/panel.rs
+msgid "Categories"
+msgstr "类别"
+
+#: src/ui/calendar/panel.rs
+msgid "All categories"
+msgstr "所有类别"
+
+#: src/ui/calendar/panel.rs
+msgid "Countries"
+msgstr "国家和地区"
+
+#: src/ui/calendar/panel.rs
+msgid "Top 20 economies"
+msgstr "前 20 大经济体"
+
+#: src/ui/calendar/panel.rs
+msgid "Loading the economic calendar…"
+msgstr "正在加载财经日历…"
+
+#: src/ui/calendar/panel.rs
+msgid "No releases for this week. The calendar reaches about 90 days back and ahead."
+msgstr "本周没有数据发布。日历覆盖前后约 90 天。"
+
+#: src/ui/calendar/panel.rs
+msgid "No releases match the filters this week."
+msgstr "本周没有符合筛选条件的数据。"
+
+#: src/ui/calendar/mod.rs
+msgid "Low importance"
+msgstr "低重要性"
+
+#: src/ui/calendar/mod.rs
+msgid "Medium importance"
+msgstr "中重要性"
+
+#: src/ui/calendar/release_popover.rs
+msgid "See all economic events"
+msgstr "查看所有财经事件"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "GDP"
+msgstr "GDP"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Jobs"
+msgstr "就业"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Prices"
+msgstr "物价"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Money"
+msgstr "货币"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Trade"
+msgstr "贸易"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Government"
+msgstr "政府"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Business"
+msgstr "企业"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Consumer"
+msgstr "消费"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Housing"
+msgstr "房地产"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Markets"
+msgstr "市场"
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Holidays"
+msgstr "假日"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Arab Emirates"
+msgstr "阿联酋"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Austria"
+msgstr "奥地利"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Australia"
+msgstr "澳大利亚"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Belgium"
+msgstr "比利时"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Bulgaria"
+msgstr "保加利亚"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Brazil"
+msgstr "巴西"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Canada"
+msgstr "加拿大"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Switzerland"
+msgstr "瑞士"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "China"
+msgstr "中国"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Czech Republic"
+msgstr "捷克"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Germany"
+msgstr "德国"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Denmark"
+msgstr "丹麦"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Estonia"
+msgstr "爱沙尼亚"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Egypt"
+msgstr "埃及"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Spain"
+msgstr "西班牙"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "European Union"
+msgstr "欧盟"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Finland"
+msgstr "芬兰"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "France"
+msgstr "法国"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Kingdom"
+msgstr "英国"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Georgia"
+msgstr "格鲁吉亚"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Greece"
+msgstr "希腊"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hong Kong"
+msgstr "中国香港"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Croatia"
+msgstr "克罗地亚"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hungary"
+msgstr "匈牙利"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Indonesia"
+msgstr "印度尼西亚"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ireland"
+msgstr "爱尔兰"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Israel"
+msgstr "以色列"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "India"
+msgstr "印度"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Italy"
+msgstr "意大利"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Japan"
+msgstr "日本"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Korea"
+msgstr "韩国"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Kazakhstan"
+msgstr "哈萨克斯坦"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Lithuania"
+msgstr "立陶宛"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Latvia"
+msgstr "拉脱维亚"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Mexico"
+msgstr "墨西哥"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Malaysia"
+msgstr "马来西亚"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Netherlands"
+msgstr "荷兰"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Norway"
+msgstr "挪威"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "New Zealand"
+msgstr "新西兰"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Philippines"
+msgstr "菲律宾"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Poland"
+msgstr "波兰"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Portugal"
+msgstr "葡萄牙"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Romania"
+msgstr "罗马尼亚"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Russia"
+msgstr "俄罗斯"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Saudi Arabia"
+msgstr "沙特阿拉伯"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Sweden"
+msgstr "瑞典"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Singapore"
+msgstr "新加坡"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovenia"
+msgstr "斯洛文尼亚"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovakia"
+msgstr "斯洛伐克"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Thailand"
+msgstr "泰国"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Turkey"
+msgstr "土耳其"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Taiwan"
+msgstr "中国台湾"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ukraine"
+msgstr "乌克兰"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United States"
+msgstr "美国"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Vietnam"
+msgstr "越南"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "World"
+msgstr "全球"
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Africa"
+msgstr "南非"
+
+msgid "No events"
+msgstr "无事件"
+
+msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
+msgstr "添加 Bitpanda Fusion 的 API 密钥，即可搜索 Bitpanda 的市场并查看图表。"
+
+msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
+msgstr "Bitpanda 市场写作“基础货币-计价货币”，例如 BTC-EUR"
+
+msgid "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
+msgstr "连接 Bitpanda Fusion 的 API 密钥，即可搜索 Bitpanda 交易的加密货币市场并查看图表。"
+
+msgid "On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key does not work."
+msgstr "在 Fusion 标签页创建一个拥有 Read 权限的密钥。Bitpanda Public API 的密钥无法使用。"
+
+msgid "Open Bitpanda’s API keys page"
+msgstr "打开 Bitpanda 的 API 密钥页面"
+
+msgid "Set up Bitpanda to search its markets"
+msgstr "配置 Bitpanda 以搜索其市场"
+
+msgid "Sign in to Bitpanda and open API keys in your account settings."
+msgstr "登录 Bitpanda，在账户设置中打开 API 密钥。"
+
+msgid "A key created on the Fusion tab; shown once"
+msgstr "在 Fusion 标签页创建的密钥；只显示一次"
+
+msgid "Copy the key Bitpanda shows you, once, and paste it below."
+msgstr "复制 Bitpanda 只显示一次的密钥，并粘贴到下方。"
+
+msgid "Create a key with the Read scope. Add the Trade scope only if you want to trade from DegenView. Leave Transfer off."
+msgstr "创建一个拥有 Read 权限的密钥。只有想在 DegenView 中交易时才添加 Trade 权限。不要开启 Transfer。"
+
+msgid "Read lets DegenView read balances, orders and prices. Trade lets it place and cancel orders. Leave Transfer off: DegenView never moves money. A key lasts a year at most."
+msgstr "Read 让 DegenView 读取余额、订单和价格。Trade 让它下单和撤单。不要开启 Transfer：DegenView 从不转移资金。密钥最长有效一年。"
+
+msgid "Sign in to Bitpanda in a web browser and open API Keys in your account settings (app.bitpanda.com/my-account/apikey)."
+msgstr "在网页浏览器中登录 Bitpanda，在账户设置中打开 API 密钥（app.bitpanda.com/my-account/apikey）。"
+
+msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
+msgstr "切换到 Fusion 标签页。Bitpanda Public API 的密钥在这里无法使用。"

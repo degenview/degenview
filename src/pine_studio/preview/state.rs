@@ -4,12 +4,13 @@
 
 use super::{
     APPLY_DELAY, BacktestRange, CANDLE_KEY, MARKET_KEY, PreviewMarket, PreviewState, RANGE_KEY,
-    RECENTS_KEY, RunIdentity, TIMEFRAME_KEY, YZOOM_KEY, inputs_fingerprint, inputs_path,
+    RunIdentity, TIMEFRAME_KEY, YZOOM_KEY, inputs_fingerprint, inputs_path,
 };
 use crate::i18n::{tr, tr_n};
 use crate::model::pine::script::ScriptType;
 use crate::pine_studio::inputs::InputsStore;
 use crate::store::SharedStore;
+use crate::ui::chart::symbol_picker::SymbolPicker;
 use crate::ui::{ChartCard, PREVIEW_INSTANCE};
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::market::session::SessionMode;
@@ -26,23 +27,40 @@ use degenview_market_core::DataSource;
 use degenview_pine::compiler::program::InputValue;
 
 impl PreviewState {
+    /// Dresses the preview chart in the look new charts get (Default Dark unless the user chose
+    /// otherwise), so it matches the charts beside it, and again whenever that choice or the
+    /// template changes. Only the colours and the canvas: the preview keeps its own chart type.
+    pub(super) fn follow_default_look(&mut self) {
+        let Some(shared) = &self.shared else {
+            return;
+        };
+        let chosen = degenview_market_core::lock::lock(shared).default_chart_template_cached();
+        if self
+            .followed_look
+            .as_ref()
+            .is_some_and(|seen| std::sync::Arc::ptr_eq(seen, &chosen))
+        {
+            return;
+        }
+        let look = chosen.look.unwrap_or_default();
+        self.card.apply_template(
+            &look,
+            crate::model::chart::template::ApplyScope::ColorsAndCanvas,
+        );
+        self.followed_look = Some(chosen);
+    }
+
     pub fn load(shared: &SharedStore) -> Self {
         let read = |f: &dyn Fn(&crate::store::Store) -> Option<PreviewMarket>| {
             shared.lock().ok().and_then(|store| f(&store))
         };
         let market = read(&|s| s.setting::<PreviewMarket>(MARKET_KEY))
-            .filter(|m| PreviewMarket::is_supported(m.source))
+            .filter(|m| m.source.takes_indicators())
             .unwrap_or_else(PreviewMarket::default_market);
-        let (recents, timeframe, candles, y_zoom) = shared
+        let (timeframe, candles, y_zoom) = shared
             .lock()
             .map(|store| {
                 (
-                    store
-                        .setting::<Vec<PreviewMarket>>(RECENTS_KEY)
-                        .unwrap_or_default()
-                        .into_iter()
-                        .filter(|m| PreviewMarket::is_supported(m.source))
-                        .collect::<Vec<_>>(),
                     store
                         .setting::<Timeframe>(TIMEFRAME_KEY)
                         .unwrap_or(Timeframe::DAY_1),
@@ -50,7 +68,7 @@ impl PreviewState {
                     store.setting::<f64>(YZOOM_KEY),
                 )
             })
-            .unwrap_or_else(|_| (Vec::new(), Timeframe::DAY_1, None, None));
+            .unwrap_or_else(|_| (Timeframe::DAY_1, None, None));
         let mut card = ChartCard::default();
         // A script preview has no price-scale menu: its scale is always plain.
         card.set_scale_menu(false);
@@ -69,7 +87,6 @@ impl PreviewState {
         Self {
             shared: Some(shared.clone()),
             market,
-            recents,
             timeframe,
             candles: Vec::new(),
             candles_fingerprint: crate::host::pine::chart::candles_fingerprint(&[]),
@@ -84,6 +101,7 @@ impl PreviewState {
             older: OlderHistory::default(),
             backfill: None,
             card,
+            followed_look: None,
             script_id: None,
             script_type: None,
             latest_source: None,
@@ -92,7 +110,7 @@ impl PreviewState {
             stale: false,
             compile_failed: false,
             drawn_this_frame: false,
-            picker: None,
+            market_picker: SymbolPicker::new(shared.clone()),
             saved_zoom,
             script_title: None,
             input_schema: InputSchema::default(),

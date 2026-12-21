@@ -25,9 +25,22 @@ Limit restyling to the requested screens.
 - **Colour means state or data.** Selected row `theme::selected_tint`, status `kit::status_badge`,
   a series or price its own colour. Chrome, icons, controls neutral. Never blue; see
   Buttons and Links below.
-- **The showing tab is part of the bar under it.** The strip is `theme::tab_strip()`, the showing tab
-  `theme::chrome()` like the bar below, with curved feet. A hairline runs under the strip and round the
-  showing tab, never between it and the bar (`paint_outline`; the panel has no separator of its own).
+- **One app surface.** The page, the toolbars, side panels, sheets and the showing tab share one colour,
+  `theme::background()` (`theme::chrome()` is its name for bars and sheets; Doji's window is the same
+  surface when docked). Panels and bars are told apart by a hairline, never by a lighter or darker fill.
+- **What floats is lifted.** Sheets, dialogs, pickers over a dimmed chart and the floating Doji window
+  are `theme::floating()`, lighter than the surface in dark, so they stand out from the scrim and the
+  chart behind them (the same surface would vanish into it). A scroll fade inside one fades to
+  `floating()`, not `chrome()`. Menus and popovers (`kit::menu_fill()`) are the same colour in dark; light keeps its near-white.
+- **The showing tab is part of the bar under it.** The strip is `theme::tab_strip()`, darker than the
+  surface in dark and light, the showing tab `theme::chrome()` like the bar below, with curved feet. A
+  hairline runs under the strip and round the showing tab, never between it and the bar
+  (`paint_outline`; the panel has no separator of its own).
+- **Idle tabs recede.** A tab that is neither showing nor under the pointer writes its title, layout name
+  and price in `theme::tab_idle_text()`, lays the strip's colour half over its logo and shows its up and
+  down colours at 90%; the showing tab and a hovered one are at full strength, and the change takes
+  0.12 s. `tab_idle_text` is at least 4.5:1 against `tab_strip` in both themes (a test checks it), so
+  dimming never costs legibility; keep it that way when you change either colour.
 - **Native window controls.** Secondary windows (Settings, Alerts) keep the platform title bar and
   close / minimise / zoom. Only tab windows draw their own strip (`ui::window::chrome`). Never draw an
   in-window title bar, gear-and-title header or close button in a window that has one.
@@ -65,6 +78,7 @@ Limit restyling to the requested screens.
 - **Links are gray.** Underlined `theme::text_secondary()` for hyperlinks and link-like text, never blue. Add no decorative accent use; do not change selection/focus colours unless asked.
 - **Dialogs.** `kit::confirm`, `kit::alert` or `kit::notice` through `ui::kit::dialog::show`; never custom modal frames or stacked full-width buttons. Layout: tinted title badge, message, close button, bottom-right Cancel/action. `Dialog::destructive` for destructive actions (red, Cancel focused), `cautious` when Enter must not approve, `body` for extra content, `leading` for a third left-side button. Tint only the badge, never blue. Large forms go in `ui::kit::sheet`. Verify in `gallery_of_the_dialogs`.
 - **Ids in a sheet are per window.** All windows draw with one egui context, which keys widget state (scroll positions among it) by id alone, so the same sheet open in two windows must not share ids. `kit::sheet::modal` and `kit::dialog::show` handle it; a bare `egui::Modal` takes `kit::sheet::window_id(ctx, id)`. A text field's cursor and undo history need nothing at the field, whatever its id: `kit::window_text` (installed once on the context) keeps each window's own.
+- **Text fields are `kit::TextEdit`**, never `egui::TextEdit` or `ui.text_edit_singleline`: it repairs egui's glyph list, without which deleting a word panics on Arabic, Hindi, Tamil and other text ([Localization](../localization.md)). A test enforces it.
 
 ## Pages have no bar and no Save button
 
