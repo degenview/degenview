@@ -190,9 +190,10 @@ Keeps a hostile change out of a signed release; each rule's reason is in `releas
   needs a reason. Locally: `cargo install cargo-deny --locked && cargo deny check`.
   Nothing is patched or vendored. The one dependency we changed is `eframe` (window fixes: a hidden
   viewport is never presented, issues #622 and #733, every other window shown only after its first
-  painted frame, and on macOS a zoom made through the system is seen): it is our own crate `degenview-eframe` (repository
+  painted frame, on macOS a zoom made through the system is seen, and on Windows no raw mouse or
+  keyboard input is registered, issue #1186): it is our own crate `degenview-eframe` (repository
   `degenview/eframe`, eframe 0.37 plus that diff), published to crates.io and pinned exactly in `Cargo.toml` as
-  `eframe = { package = "degenview-eframe", version = "=0.37.4" }`, so `cargo deny` and the checksum in
+  `eframe = { package = "degenview-eframe", version = "=0.37.5" }`, so `cargo deny` and the checksum in
   `Cargo.lock` cover it like any other crate. Remove it once egui ships the fix. Its default features are listed in
   `Cargo.toml` without `system_fonts` (the app picks its own fonts), and a direct `winit` line turns on
   winit's defaults, which that list cannot name; compare both with the new eframe on every upgrade.

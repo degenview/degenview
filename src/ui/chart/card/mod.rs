@@ -199,6 +199,20 @@ pub struct ChartPointer {
     pub on_overlay_card: bool,
 }
 
+impl ChartPointer {
+    /// The crosshair the pointer leaves on chart `owner_id`, for the next frame to draw: where it
+    /// is across the plot, the bar's period and what it is level with. None off the plot.
+    pub fn crosshair(&self, owner_id: u64) -> Option<CrosshairInfo> {
+        self.hover_x_fraction.map(|x_fraction| CrosshairInfo {
+            frozen: false,
+            owner_id,
+            x_fraction,
+            time: self.hover_time,
+            level: self.hover_level,
+        })
+    }
+}
+
 /// `label` cut to `max` characters, with an ellipsis when it was longer.
 fn truncated(label: &str, max: usize) -> String {
     if label.chars().count() <= max {
@@ -1123,6 +1137,26 @@ pub fn take_table_cell_selected(ctx: &egui::Context) -> bool {
         data.remove_temp::<bool>(egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG))
             .unwrap_or(false)
     })
+}
+
+/// [`take_table_cell_selected`] without forgetting it, for what must ask before the clipboard does:
+/// a selected cell also takes the characters typed, so nothing else may start on them.
+pub fn table_cell_selected(ctx: &egui::Context) -> bool {
+    ctx.data(|data| {
+        data.get_temp::<bool>(egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG))
+            .unwrap_or(false)
+    })
+}
+
+/// What the drawing layer leaves while a table's cell is selected, for the workspace tests.
+#[cfg(test)]
+pub(crate) fn mark_table_cell_selected(ctx: &egui::Context) {
+    ctx.data_mut(|data| {
+        data.insert_temp(
+            egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG),
+            true,
+        );
+    });
 }
 
 impl ChartCard {

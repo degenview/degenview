@@ -27018,3 +27018,42 @@ msgstr "上漲與買進"
 
 msgid "“{name}” will be deleted. The built-in theme takes its place."
 msgstr "「{name}」將被刪除，由內建主題取代。"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "Change interval"
+msgstr "切換週期"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "22m, 3h, 2D"
+msgstr "22m、3h、2D"
+
+msgid "Type a number and a unit: 30s, 22m, 3h, 2D, 1W, 3M"
+msgstr "輸入數字和單位：30s、22m、3h、2D、1W、3M"
+
+msgid "A timeframe can't be zero"
+msgstr "週期不能為零"
+
+msgid "Seconds go from 1 to {max}"
+msgstr "秒數範圍為 1 到 {max}"
+
+msgid "Minutes go from 1 to {max}"
+msgstr "分鐘數範圍為 1 到 {max}"
+
+msgid "Hours go from 1 to {max}"
+msgstr "小時數範圍為 1 到 {max}"
+
+msgid "Days go from 1 to {max}"
+msgstr "天數範圍為 1 到 {max}"
+
+msgid "Weeks go from 1 to {max}"
+msgstr "週數範圍為 1 到 {max}"
+
+msgid "Months go from 1 to {max}"
+msgstr "月數範圍為 1 到 {max}"
+
+msgid "Only 1Y is a year; use up to 12M for anything shorter"
+msgstr "只有 1Y 代表一年；更短的週期最多用 12M"
+
+msgid "{count} second"
+msgid_plural "{count} seconds"
+msgstr[0] "{count} 秒"
