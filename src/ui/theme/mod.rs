@@ -15,6 +15,7 @@ pub(crate) use coverage::covers;
 use crate::model::ChartAppearance;
 use crate::model::app_theme::{AppBuiltIn, AppColor, AppPalette};
 use crate::model::chart::look::Palette;
+use crate::model::editor_theme::{Rgba, contrast::contrast_ratio};
 use degenview_market_core::market::quote::ExtendedSession;
 use eframe::egui::{self, Color32};
 
@@ -227,6 +228,21 @@ fn is_light_fill(fill: Color32) -> bool {
 pub fn on_selected_plate() -> Color32 {
     if is_light_fill(selected_plate()) {
         Color32::from_rgb(29, 29, 31)
+    } else {
+        Color32::WHITE
+    }
+}
+/// Strong text and glyphs painted straight on `fill`, a chart's own background, which need not
+/// be as light or as dark as the window: [`text_primary`] where it reads there.
+pub fn text_on(fill: Color32) -> Color32 {
+    let rgba = |color: Color32| {
+        let [r, g, b, a] = color.to_srgba_unmultiplied();
+        Rgba::new(r, g, b, a)
+    };
+    if contrast_ratio(rgba(text_primary()), rgba(fill)) >= 3.0 {
+        text_primary()
+    } else if is_light_fill(fill) {
+        Color32::from_gray(22)
     } else {
         Color32::WHITE
     }
