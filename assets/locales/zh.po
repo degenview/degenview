@@ -26890,3 +26890,24 @@ msgstr "只有 1Y 表示一年；更短的周期最多用 12M"
 msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} 秒"
+
+msgid "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
+msgstr "登录 bybit.com，打开 Account > API。只有全球站 bybit.com 可用：Bybit 各地区站点（如欧盟、荷兰、土耳其或哈萨克斯坦站）的账户使用其他服务器。"
+
+msgid "Create a System-generated API key (HMAC). Self-generated (RSA) keys are not supported."
+msgstr "创建系统生成的 (System-generated) API 密钥 (HMAC)。不支持自行生成的 (RSA) 密钥。"
+
+msgid "Choose Read-Only, or Read-Write and tick Spot Trade if you want to place orders from DegenView."
+msgstr "选择 Read-Only；如果要从 DegenView 下单，则选择 Read-Write 并勾选 Spot Trade。"
+
+msgid "Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView never moves funds and does not need them."
+msgstr "不要勾选 Withdrawal、Account Transfer 或 Subaccount Transfer。DegenView 从不转移资金，也不需要这些权限。"
+
+msgid "Under IP restrictions, link the key to this computer's public IP address. Bybit then refuses the key anywhere else, and expires keys that have no IP address after a while."
+msgstr "在 IP restrictions 中，把密钥绑定到这台电脑的公网 IP 地址。这样 Bybit 会拒绝其他任何地方使用该密钥，未绑定 IP 地址的密钥过一段时间会失效。"
+
+msgid "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Read-Only 让 DegenView 读取余额和订单。Read-Write 加 Spot Trade 让它下达、修改和撤销现货订单。从不需要提现和划转权限。"
+
+msgid "Shown on the API page of your account"
+msgstr "显示在你账户的 API 页面上"

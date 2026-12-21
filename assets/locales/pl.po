@@ -29710,3 +29710,24 @@ msgid_plural "{count} seconds"
 msgstr[0] "{count} sekunda"
 msgstr[1] "{count} sekundy"
 msgstr[2] "{count} sekund"
+
+msgid "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
+msgstr "Zaloguj się na bybit.com i otwórz Account > API. Działa tylko globalne bybit.com: konta regionalnych serwisów Bybit (np. dla UE, Holandii, Turcji lub Kazachstanu) korzystają z innych serwerów."
+
+msgid "Create a System-generated API key (HMAC). Self-generated (RSA) keys are not supported."
+msgstr "Utwórz klucz API typu System-generated (HMAC). Klucze generowane samodzielnie (RSA) nie są obsługiwane."
+
+msgid "Choose Read-Only, or Read-Write and tick Spot Trade if you want to place orders from DegenView."
+msgstr "Wybierz Read-Only albo Read-Write i zaznacz Spot Trade, jeśli chcesz składać zlecenia z DegenView."
+
+msgid "Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView never moves funds and does not need them."
+msgstr "Nie zaznaczaj Withdrawal, Account Transfer ani Subaccount Transfer. DegenView nigdy nie przenosi środków i ich nie potrzebuje."
+
+msgid "Under IP restrictions, link the key to this computer's public IP address. Bybit then refuses the key anywhere else, and expires keys that have no IP address after a while."
+msgstr "W sekcji IP restrictions powiąż klucz z publicznym adresem IP tego komputera. Bybit odrzuci wtedy ten klucz z każdego innego miejsca, a klucze bez adresu IP po pewnym czasie wygasają."
+
+msgid "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Read-Only pozwala DegenView czytać salda i zlecenia. Read-Write ze Spot Trade pozwala składać, zmieniać i anulować zlecenia spot. Uprawnienia do wypłat i przelewów nigdy nie są potrzebne."
+
+msgid "Shown on the API page of your account"
+msgstr "Widoczny na stronie API Twojego konta"
