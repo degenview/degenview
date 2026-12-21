@@ -248,10 +248,14 @@ impl DataSource {
         }
     }
 
-    /// Whether a chart fetches a page of older candles before the user scrolls there. Not where
-    /// each page can mean a download that keeps everything else waiting.
-    pub fn reads_ahead(self) -> bool {
-        self != Self::MetaTrader
+    /// Whether what is shown of the market `symbol` names comes from a terminal's history, where
+    /// asking for candles it does not hold keeps everything else waiting.
+    pub fn reads_terminal(self, symbol: &str) -> bool {
+        self == Self::MetaTrader
+            || self
+                .legs(symbol)
+                .iter()
+                .any(|leg| leg.source == Self::MetaTrader)
     }
 
     /// Whether any part of the series `symbol` names may be rewritten at any time, so that an

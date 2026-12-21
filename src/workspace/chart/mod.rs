@@ -790,7 +790,7 @@ impl Chart {
         let wanted = self.older.should_request(
             crate::service::pages_back(self.source, timeframe),
             self.chart.near_oldest_bar()
-                || (self.older.untouched() && self.source.reads_ahead())
+                || (self.older.untouched() && !self.source.reads_terminal(&self.symbol))
                 || market::history::short_for_scripts(
                     self.chart.runs_scripts()
                         || self

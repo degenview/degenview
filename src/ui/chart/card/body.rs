@@ -145,7 +145,7 @@ impl ChartCard {
             } else if let Some(waited) = args.waited {
                 let left = loading::SHOWN_AFTER.saturating_sub(waited);
                 if left.is_zero() {
-                    let words = if args.source == DataSource::MetaTrader
+                    let words = if args.source.reads_terminal(args.symbol)
                         && crate::service::metatrader::bridge().slow()
                     {
                         tr!("MetaTrader 5 is busy downloading history")
