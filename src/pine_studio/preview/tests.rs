@@ -670,3 +670,63 @@ fn the_crosshair_is_held_while_the_pointer_is_on_the_legend() {
     let held = to(&mut preview, icon).expect("held on the header");
     assert!(held.frozen);
 }
+
+/// What the banners over the chart write, each text with the colour it is written in and the fill
+/// it is written on.
+fn banner_inks(
+    screen: &mut Screen,
+    banner: impl Fn(&mut egui::Ui, egui::Rect),
+) -> Vec<(egui::Color32, egui::Color32)> {
+    let output = screen.run(Vec::new(), |ui| {
+        crate::ui::theme::sync(ui.ctx());
+        banner(ui, ui.max_rect());
+    });
+    let mut fill = None;
+    let mut inks = Vec::new();
+    for clipped in &output.shapes {
+        match &clipped.shape {
+            egui::Shape::Rect(rect) if rect.fill != egui::Color32::TRANSPARENT => {
+                fill = Some(rect.fill);
+            }
+            egui::Shape::Text(text) => {
+                let own = text.galley.job.sections[0].format.color;
+                inks.push((own, fill.expect("a banner has a fill")));
+            }
+            _ => {}
+        }
+    }
+    inks
+}
+
+#[test]
+fn the_banners_can_be_read_in_either_appearance() {
+    use crate::model::editor_theme::{Rgba, contrast::contrast_ratio};
+    let _theme = crate::ui::theme::RestoreDefaultTheme;
+    let rgba = |color: egui::Color32| {
+        let [r, g, b, a] = color.to_srgba_unmultiplied();
+        Rgba::new(r, g, b, a)
+    };
+    let stale = |ui: &mut egui::Ui, area: egui::Rect| {
+        chart::stale_banner(ui, area, area.top());
+    };
+    let failed = |ui: &mut egui::Ui, area: egui::Rect| {
+        chart::error_banner(ui, area, "Network error");
+    };
+    for appearance in [egui::ThemePreference::Dark, egui::ThemePreference::Light] {
+        let mut screen = Screen::new(egui::vec2(800.0, 100.0));
+        screen.ctx.set_theme(appearance);
+        for (inks, texts) in [
+            (banner_inks(&mut screen, stale), 1),
+            (banner_inks(&mut screen, failed), 2),
+        ] {
+            assert_eq!(inks.len(), texts);
+            for (ink, fill) in inks {
+                let contrast = contrast_ratio(rgba(ink), rgba(fill));
+                assert!(
+                    contrast >= 3.0,
+                    "{appearance:?}: {ink:?} on {fill:?}: {contrast}"
+                );
+            }
+        }
+    }
+}
