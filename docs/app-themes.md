@@ -24,9 +24,9 @@ person can duplicate any of them and change its colours. The Pine editor has its
   files and in iCloud: never rename one.
 - **A custom theme is a built-in plus overrides**, one level deep. The base says whether it is light
   or dark. Overrides and fields a newer version wrote are kept.
-- **Readable text.** If the chosen text colour has a contrast below 1.5 on the background or a
-  dialog, the theme is worn with a text colour that can be read, and the editor says so: a theme can
-  never make Settings unusable.
+- **Readable text.** A primary, secondary or tertiary text colour with a contrast below 1.5 on the
+  background or a dialog is worn as one that can be read (mid grey when one of the two surfaces is
+  light and the other dark), and the editor says so: a theme can never make Settings unusable.
 - **Two slots.** `app.themeSlots` names the theme of a light and of a dark appearance; `appTheme`
   (System, Light, Dark) says which shows. Picking a theme fills its slot and switches to that
   appearance. Older versions know only `appTheme` and still follow it. A slot naming a theme that is

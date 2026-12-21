@@ -84,24 +84,29 @@ impl CustomTheme {
         palette
     }
 
-    /// Whether the chosen text could not be seen, so [`Self::palette`] uses another.
+    /// Whether some chosen text could not be seen, so [`Self::palette`] uses another.
     pub fn text_is_unreadable(&self) -> bool {
-        text_contrast(&self.colors(), self.colors().get(AppColor::TextPrimary)) < MIN_TEXT_CONTRAST
+        let colors = self.colors();
+        TEXT.into_iter()
+            .any(|key| !readable(&colors, colors.get(key)))
     }
 
     /// The colours to wear: [`Self::colors`], with text that can be seen whatever was chosen, so
     /// the settings that undo a choice can always be read.
     pub fn palette(&self) -> AppPalette {
         let mut palette = self.colors();
-        if self.text_is_unreadable() {
+        if !readable(&palette, palette.get(AppColor::TextPrimary)) {
+            // The mid grey is for a light surface beside a dark one, where neither end is seen on
+            // both.
             let candidates = [
                 self.base_theme().color(AppColor::TextPrimary),
                 Rgba::hex(0xFFFFFF),
                 Rgba::hex(0x1D1D1F),
+                Rgba::hex(0x808080),
             ];
-            let readable = candidates
+            let substitute = candidates
                 .into_iter()
-                .find(|text| text_contrast(&palette, *text) >= MIN_TEXT_CONTRAST)
+                .find(|text| readable(&palette, *text))
                 .unwrap_or_else(|| {
                     candidates
                         .into_iter()
@@ -110,7 +115,13 @@ impl CustomTheme {
                         })
                         .unwrap_or(candidates[0])
                 });
-            palette.set(AppColor::TextPrimary, readable);
+            palette.set(AppColor::TextPrimary, substitute);
+        }
+        let primary = palette.get(AppColor::TextPrimary);
+        for key in TEXT {
+            if !readable(&palette, palette.get(key)) {
+                palette.set(key, primary);
+            }
         }
         palette
     }
@@ -127,6 +138,17 @@ impl CustomTheme {
             .filter(|key| self.is_overridden(*key))
             .count()
     }
+}
+
+/// The text a theme cannot make unseeable.
+const TEXT: [AppColor; 3] = [
+    AppColor::TextPrimary,
+    AppColor::TextSecondary,
+    AppColor::TextTertiary,
+];
+
+fn readable(palette: &AppPalette, text: Rgba) -> bool {
+    text_contrast(palette, text) >= MIN_TEXT_CONTRAST
 }
 
 /// The lower of `text`'s contrasts against the surfaces the app's text is mostly on.
@@ -425,6 +447,35 @@ mod tests {
             theme.colors().get(AppColor::TextPrimary),
             Rgba::hex(0x808080)
         );
+    }
+
+    #[test]
+    fn all_text_stays_readable_beside_any_window_colour() {
+        for base in AppBuiltIn::ALL {
+            // No built-in needs the fallback.
+            let mut book = AppThemeBook::default();
+            let id = book
+                .create(2_000, "Plain", AppThemeRef::BuiltIn(base), 1)
+                .expect("made");
+            let plain = book.get(id).expect("there").clone();
+            assert!(!plain.text_is_unreadable(), "{base:?}");
+            for surface in [AppColor::Background, AppColor::Floating] {
+                for color in [0x000000, 0x808080, 0xFFFFFF] {
+                    let mut theme = plain.clone();
+                    theme
+                        .overrides
+                        .insert(surface.key().into(), Rgba::hex(color).to_hex());
+                    let worn = theme.palette();
+                    for key in TEXT {
+                        assert!(
+                            readable(&worn, worn.get(key)),
+                            "{base:?} {surface:?} {color:06X} {key:?} {:?}",
+                            worn.get(key)
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]
