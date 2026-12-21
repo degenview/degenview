@@ -1,17 +1,10 @@
-//! The price each market's chart shows as the present one. A watchlist row of a charted market
-//! shows it too: its own quote is another request, sampled at another moment, and on a fast
-//! market the two read dollars apart.
+//! The price each market's chart shows as the present one, published for the watchlist rows
+//! (see [`crate::model::watchlist::chart_price`]): a row of a charted market reads it in whichever
+//! window it is drawn, in place of its own quote's.
 
 use super::super::*;
-use crate::model::watchlist::quote::{Freshness, evaluate_freshness, is_shut, maximum_age_secs};
+use crate::model::watchlist::chart_price::{self, ChartObservation};
 use std::collections::HashMap;
-
-/// A chart's newest close and when the provider gave it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(in crate::workspace) struct ChartPrice {
-    pub price: f64,
-    pub provided_ms: i64,
-}
 
 impl Chart {
     /// The newest close of the chart's own market, however old. `None` while the candles drawn
@@ -21,26 +14,28 @@ impl Chart {
         Some(newest.close)
     }
 
-    /// When the candles count as last confirmed: the provider's answer, allowing for the poll
-    /// that replaces it, so a series held as long as its price may be old does not lapse between
-    /// the two (and the row flicker between the chart's price and its own quote's).
-    fn confirmed_ms(&self, now_ms: i64) -> Option<i64> {
-        let poll_ms = self.refresh_cadence().as_millis() as i64;
-        Some((self.provided_ms? + poll_ms).min(now_ms))
+    fn poll_ms(&self) -> i64 {
+        self.refresh_cadence().as_millis() as i64
     }
 
     /// Whether the provider gave the candles too long ago to price anything, however recently
     /// they were handed over again from what is held.
     pub(in crate::workspace) fn candles_aged_out(&self, now_ms: i64) -> bool {
-        self.confirmed_ms(now_ms).is_some_and(|confirmed_ms| {
-            evaluate_freshness((&self.symbol, self.source), confirmed_ms, now_ms)
-                == Freshness::Stale
+        self.provided_ms.is_some_and(|provided_ms| {
+            chart_price::aged_out(
+                (&self.symbol, self.source),
+                provided_ms,
+                self.poll_ms(),
+                now_ms,
+            )
         })
     }
 
-    /// The market's price now as this chart has it: `None` while its bars may be late, its newest
-    /// bar is over, the provider stopped giving them or the market is shut.
-    fn present_price(&self, now_ms: i64) -> Option<ChartPrice> {
+    /// What this chart holds for the market's price: `None` while its bars may be late (a share's
+    /// Alpaca bars on SIP, the days of a Yahoo future around a roll), another market's, or the
+    /// chart's market is not one. Whether it still is the present price is judged when it is
+    /// read ([`ChartObservation::is_present`]).
+    pub(in crate::workspace) fn observation(&self) -> Option<ChartObservation> {
         if !self.is_market()
             || !self.source.bars_are_real_time(
                 &self.symbol,
@@ -50,51 +45,52 @@ impl Chart {
         {
             return None;
         }
-        let price = self.market_close()?;
-        let newest = self.candles.last()?;
-        let provided_ms = self.provided_ms?;
-        let market = (self.symbol.as_str(), self.source);
-        // A market published late has bars that are over by the clock while they still fill.
-        let reached_ms = self
-            .source
-            .market_time_ms(&self.symbol, self.shown_session, now_ms);
-        let over = reached_ms - newest.close_time > maximum_age_secs(self.source) * 1_000;
-        // An answer of before the open may end in a longer bar that is still running, with the
-        // last session's close.
-        let present = !over
-            && !is_shut(market, provided_ms)
-            && evaluate_freshness(market, self.confirmed_ms(now_ms)?, now_ms) == Freshness::Live;
-        present.then_some(ChartPrice { price, provided_ms })
+        Some(ChartObservation {
+            price: self.market_close()?,
+            provided_ms: self.provided_ms?,
+            bar_close_ms: self.candles.last()?.close_time,
+            poll_ms: self.poll_ms(),
+            session: self.shown_session,
+        })
     }
 }
 
 impl ChartWorkspace {
-    /// The present price of every charted market, by instrument key. Of several charts of one
-    /// market, the one answered last.
-    pub(in crate::workspace) fn chart_prices(&self, now_ms: i64) -> HashMap<String, ChartPrice> {
-        let mut prices: HashMap<String, ChartPrice> = HashMap::new();
+    /// Publishes what the charts hold, by instrument key, to the quote book every window's
+    /// watchlist reads. Of several charts of one market, the one answered last.
+    pub(in crate::workspace) fn publish_chart_prices(&self) {
+        let mut observed: HashMap<String, ChartObservation> = HashMap::new();
         for chart in &self.charts {
-            let Some(price) = chart.present_price(now_ms) else {
+            let Some(observation) = chart.observation() else {
                 continue;
             };
-            let held = prices
+            let held = observed
                 .entry(InstrumentId::new(chart.source, chart.symbol.as_str()).key())
-                .or_insert(price);
-            if price.provided_ms > held.provided_ms {
-                *held = price;
+                .or_insert(observation);
+            if observation.provided_ms > held.provided_ms {
+                *held = observation;
             }
         }
-        prices
+        self.quote_book.observe_charts(self.id, observed);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::watchlist::quote::Freshness;
     use crate::workspace::test_support::{candle, empty_workspace};
 
     // Monday 2026-12-07 14:41 UTC, 09:41 in New York.
     const NOW: i64 = 1_796_654_460_000;
+
+    impl Chart {
+        /// What a row reads of this chart at `now_ms`.
+        fn present_price(&self, now_ms: i64) -> Option<ChartObservation> {
+            self.observation()
+                .filter(|observed| observed.is_present((&self.symbol, self.source), now_ms))
+        }
+    }
 
     fn chart(id: u64, price: f64, provided_ms: i64) -> Chart {
         let mut chart = Chart::blank(id, "TSLA", DataSource::Yahoo);
@@ -111,47 +107,90 @@ mod tests {
     fn a_market_is_priced_by_the_chart_answered_last() {
         let mut workspace = empty_workspace(1);
         workspace.charts = vec![chart(1, 361.0, NOW - 4_000), chart(2, 359.6, NOW - 1_000)];
-        let key = InstrumentId::new(DataSource::Yahoo, "TSLA").key();
-        assert_eq!(workspace.chart_prices(NOW)[&key].price, 359.6);
+        workspace.publish_chart_prices();
+        let tsla = InstrumentId::new(DataSource::Yahoo, "TSLA");
+        workspace
+            .quote_book
+            .apply([(tsla.key(), tsla_quote(361.42))].into_iter().collect());
+        let row = workspace
+            .quote_book
+            .get_at_chart(&tsla, NOW)
+            .expect("a quote");
+        assert_eq!(row.last, Some(359.6));
     }
 
-    #[test]
-    fn a_row_reads_its_charts_price_and_the_book_keeps_the_quote() {
+    /// A TSLA quote from the session the charts are in, whose change is from the previous close.
+    fn tsla_quote(last: f64) -> crate::model::watchlist::quote::WatchlistQuote {
         use crate::model::watchlist::quote::{ChangeBasis, WatchlistQuote};
-        let mut workspace = empty_workspace(1);
-        workspace.charts = vec![chart(1, 359.6, NOW - 1_000)];
-        let tsla = InstrumentId::new(DataSource::Yahoo, "TSLA");
-        let other = InstrumentId::new(DataSource::Yahoo, "AAPL");
-        let quote = |last| WatchlistQuote {
+        WatchlistQuote {
             last: Some(last),
             change: Some(last - 410.65),
             change_basis: Some(ChangeBasis::PreviousClose),
             timestamp_ms: Some(NOW - 5_000),
             freshness: Freshness::Live,
             ..WatchlistQuote::default()
+        }
+    }
+
+    /// A row in one window reads the chart of another: the charts publish to the book every
+    /// window's watchlist reads, and a window whose chart is gone takes its price back.
+    #[test]
+    fn a_row_reads_a_chart_in_another_window() {
+        let charting = {
+            let mut workspace = empty_workspace(1);
+            workspace.charts = vec![chart(1, 359.6, NOW - 1_000)];
+            workspace
         };
-        workspace.quote_book.apply(
-            [(tsla.key(), quote(361.42)), (other.key(), quote(200.0))]
-                .into_iter()
-                .collect(),
+        let watching = empty_workspace(2);
+        // Both windows share one book, as the app gives them.
+        let book = watching.quote_book.clone();
+        let tsla = InstrumentId::new(DataSource::Yahoo, "TSLA");
+        book.apply([(tsla.key(), tsla_quote(361.42))].into_iter().collect());
+
+        assert_eq!(
+            book.get_at_chart(&tsla, NOW).expect("quote").last,
+            Some(361.42)
         );
-        let charted = workspace.chart_prices(NOW);
-        let row =
-            ChartWorkspace::row_quote(&workspace.quote_book, &tsla, &charted).expect("a quote");
+        let mut charting = charting;
+        charting.quote_book = book.clone();
+        charting.publish_chart_prices();
+        assert_eq!(
+            book.get_at_chart(&tsla, NOW).expect("quote").last,
+            Some(359.6)
+        );
+        charting.charts.clear();
+        charting.publish_chart_prices();
+        assert_eq!(
+            book.get_at_chart(&tsla, NOW).expect("quote").last,
+            Some(361.42)
+        );
+    }
+
+    #[test]
+    fn a_row_reads_its_charts_price_and_the_book_keeps_the_quote() {
+        let mut workspace = empty_workspace(1);
+        workspace.charts = vec![chart(1, 359.6, NOW - 1_000)];
+        workspace.publish_chart_prices();
+        let tsla = InstrumentId::new(DataSource::Yahoo, "TSLA");
+        let other = InstrumentId::new(DataSource::Yahoo, "AAPL");
+        let book = workspace.quote_book.clone();
+        book.apply(
+            [
+                (tsla.key(), tsla_quote(361.42)),
+                (other.key(), tsla_quote(200.0)),
+            ]
+            .into_iter()
+            .collect(),
+        );
+        let row = book.get_at_chart(&tsla, NOW).expect("a quote");
         assert_eq!(row.last, Some(359.6));
         assert!((row.change.expect("a change") + 51.05).abs() < 1e-9);
         // Alerts and the MCP read the book, which a chart does not change; a market without a
         // chart reads its own quote.
-        assert_eq!(workspace.quote_book.get(&tsla), Some(quote(361.42)));
-        assert_eq!(
-            ChartWorkspace::row_quote(&workspace.quote_book, &other, &charted),
-            Some(quote(200.0))
-        );
+        assert_eq!(book.get(&tsla), Some(tsla_quote(361.42)));
+        assert_eq!(book.get_at_chart(&other, NOW), Some(tsla_quote(200.0)));
         let unquoted = InstrumentId::new(DataSource::Yahoo, "MSFT");
-        assert_eq!(
-            ChartWorkspace::row_quote(&workspace.quote_book, &unquoted, &charted),
-            None
-        );
+        assert_eq!(book.get_at_chart(&unquoted, NOW), None);
     }
 
     /// The sidebar as drawn: a charted market's row reads its chart, another's its own quote.
@@ -191,6 +230,7 @@ mod tests {
                 .expect("added");
         }
         workspace.watchlist_pane.set_visible(true);
+        workspace.publish_chart_prices();
 
         let mut screen = Screen::new(egui::vec2(360.0, 420.0));
         let ctx = screen.ctx.clone();

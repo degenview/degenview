@@ -40,6 +40,7 @@ impl ChartWorkspace {
             let timeframe = chart.timeframe_in(shared);
             chart.publish_series(timeframe, now);
         }
+        self.publish_chart_prices();
     }
 
     fn update_live_feeds(&mut self, ctx: &egui::Context) {

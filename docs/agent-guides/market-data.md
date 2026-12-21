@@ -1189,24 +1189,30 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 - Quotes are transient. `WatchlistQuoteCoordinator` merges demand by `InstrumentId`, batches per
   source, shares Coinbase's socket, backs off per source, fills `WatchlistQuoteBook`; never persists
   quotes or uses the alert quote path.
-- A row of a market that a chart of the workspace shows live reads that chart's newest close
-  (`ChartWorkspace::chart_prices`, `WatchlistQuote::at_chart_price`): a quote is another request,
-  taken at another moment, and the two read apart on a fast market. The change is counted from the
-  quote's reference only while it is the price's (the previous close of the same trading day, or a
-  window a current quote measured), else left blank. Not while the chart's bars may be late or
-  another market's (`bars_are_real_time(symbol, timeframe)`: a Yahoo future's days around a roll;
-  `Chart::market_close`: another prediction outcome's candles standing in), the provider stopped
-  giving them or the market is shut (the row keeps the official close). Age is counted from when the
-  provider answered (`LiveCandles::age` for a series served from `service::cache`, read when the
-  answer reaches the worker, not when a tab collects it), not from the arrival, plus one poll
-  (`Chart::confirmed_ms`) so a series held for its whole window does not lapse before the poll
-  that replaces it. An answer of before the open prices nothing after it (its newest bar may be the
-  last session's). A prediction line's last point is stamped with when its ask was read
-  (`replace_last_price`), so a line whose ask failed ends at its sample and prices nothing. The
-  price's time on the row is the market time the answer reached (`market_time_ms`). A cached quote's
-  open/shut label is of its arrival: a chart price overrides a "closed" one, and paper trading asks
+- A row of a market that a chart shows live, in any window, reads that chart's newest close: a quote
+  is another request, taken at another moment, and the two read apart on a fast market. Each
+  workspace publishes what its charts hold (`Chart::observation`, `publish_chart_prices` from
+  `update_market_data`) as `ChartObservation`s in the `WatchlistQuoteBook`, and a row reads
+  `WatchlistQuoteBook::get_at_chart`, which judges them by the clock when it is read
+  (`model::watchlist::chart_price`, the only rules for it) and re-prices the quote
+  (`WatchlistQuote::at_chart_price`). The change is counted from the quote's reference only while
+  it is the price's (the previous close of the same trading day, or a window a current quote
+  measured), else left blank. Nothing is published while the chart's bars may be late or another
+  market's (`bars_are_real_time(symbol, timeframe)`: a Yahoo future's days at 1D and longer, which
+  stay on the expiring month around a roll; `Chart::market_close`: another prediction outcome's
+  candles standing in), and a reading is not present once the provider stopped giving it or the
+  market is shut (the row keeps the official close). Age is counted from when the provider
+  answered (`LiveCandles::age` for a series served from `service::cache`, read when the answer
+  reaches the worker, not when a tab collects it), plus one poll so a series held for its whole
+  window does not lapse before the poll that replaces it. An answer of before the open prices
+  nothing after it (its newest bar may be the last session's). A prediction line's last point is
+  stamped with when its ask was read (`replace_last_price`), so a line whose ask failed ends at its
+  sample and prices nothing. The price's time on the row is the market time the answer reached
+  (`market_time_ms`). A workspace that is dropped withdraws its readings. A cached quote's open/shut
+  label is of its arrival: a chart price overrides a "closed" one, and paper trading asks
   `watchlist::quote::is_shut` again when it reads a snapshot. Only the sidebar: alerts and MCP quotes
-  stay on `last`. Read a chart's price through `market_close`, never `candles.last()`.
+  stay on the book's `last`, since they must work with no chart open. Read a chart's price through
+  `market_close`, never `candles.last()`.
 - A sidebar requests quotes only for market rows it draws (`WatchlistSidebarState::quote_demand`):
   not other lists, filtered-out rows, collapsed sections or portfolio cards. The highlighted row is
   always drawn, so Enter/Delete and the detail card never act on a hidden one.
