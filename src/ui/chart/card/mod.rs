@@ -1122,6 +1122,26 @@ pub fn take_table_cell_selected(ctx: &egui::Context) -> bool {
     })
 }
 
+/// [`take_table_cell_selected`] without forgetting it, for what must ask before the clipboard does:
+/// a selected cell also takes the characters typed, so nothing else may start on them.
+pub fn table_cell_selected(ctx: &egui::Context) -> bool {
+    ctx.data(|data| {
+        data.get_temp::<bool>(egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG))
+            .unwrap_or(false)
+    })
+}
+
+/// What the drawing layer leaves while a table's cell is selected, for the workspace tests.
+#[cfg(test)]
+pub(crate) fn mark_table_cell_selected(ctx: &egui::Context) {
+    ctx.data_mut(|data| {
+        data.insert_temp(
+            egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG),
+            true,
+        );
+    });
+}
+
 impl ChartCard {
     /// Takes off a measurement made with Shift from the cursor.
     pub fn end_measure(&mut self) {
