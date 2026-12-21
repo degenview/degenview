@@ -1160,29 +1160,44 @@ mod tests {
     #[test]
     fn escape_in_an_input_leaves_the_field_before_the_popover() {
         use crate::ui::kit::focus::testing::{key, type_into};
-        use eframe::egui::{Event, Id, Key, Modifiers};
+        use crate::ui::render_tests::Screen;
+        use eframe::egui::{Event, Key, Modifiers, PointerButton};
         let source = "//@version=5\nindicator(\"X\")\nlen = input.int(14, \"Length\")\nplot(close)";
         let mut popover = PineSettingsPopover::open(1, &instance(source), Vec::new(), anchor());
-        let input = popover.schema.inputs[0].id.clone();
-        let edit = Id::unique(("input-int", &input)).with("edit");
-        let ctx = Context::default();
+        let mut screen = Screen::new(egui::vec2(900.0, 700.0));
+        let ctx = screen.ctx.clone();
         let mut frame = |events: Vec<Event>| {
-            let raw = egui::RawInput {
-                events,
-                ..Default::default()
-            };
             let mut outcome = Outcome::Open;
-            let mut output = ctx.run_ui(raw, |ui| outcome = popover.show(ui.ctx()));
-            output.textures_delta.clear();
-            (outcome, popover.inputs.len())
+            let output = screen.run(events, |ui| outcome = popover.show(ui.ctx()));
+            (outcome, popover.inputs.len(), output)
         };
+        // A click in the field says which widget it is.
+        for _ in 0..3 {
+            frame(Vec::new());
+        }
+        let value = Screen::rect_of(&frame(Vec::new()).2, "14").expect("the field");
+        let at = value.center();
+        frame(vec![Event::PointerMoved(at)]);
+        for pressed in [true, false] {
+            frame(vec![Event::PointerButton {
+                pos: at,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }]);
+        }
+        let edit = ctx.memory(|memory| memory.focused()).expect("in the field");
         let escape = || vec![key(Key::Escape, Modifiers::NONE)];
+        let mut held = |events| {
+            let (outcome, inputs, _) = frame(events);
+            (outcome, inputs)
+        };
 
         type_into(&ctx, edit, Some("30"), |events| {
-            frame(events);
+            held(events);
         });
-        assert_eq!(frame(escape()), (Outcome::Open, 0));
-        assert_eq!(frame(Vec::new()), (Outcome::Open, 0), "nothing was set");
-        assert_ne!(frame(escape()).0, Outcome::Open, "the next Esc closes it");
+        assert_eq!(held(escape()), (Outcome::Open, 0));
+        assert_eq!(held(Vec::new()), (Outcome::Open, 0), "nothing was set");
+        assert_ne!(held(escape()).0, Outcome::Open, "the next Esc closes it");
     }
 }

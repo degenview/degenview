@@ -139,12 +139,4 @@ impl PreviewState {
         self.card.set_visible_candles(candles);
         self.card.set_y_zoom(zoom);
     }
-
-    /// The last close and the change across the candles on screen. The warm-up candles off the
-    /// left edge are not counted: they would report a move nobody can see.
-    pub(super) fn price_line(&self) -> Option<(String, f64)> {
-        let last = self.candles.last()?;
-        let change = self.card.visible_change(&self.candles)?;
-        Some((self.card.price_format().format(last.close), change))
-    }
 }

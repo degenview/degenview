@@ -208,7 +208,7 @@ mod tests {
             chart_visible,
             market: preview::Summary {
                 title: "BTCUSDT".to_owned(),
-                price: Some("64,210.50  +1.20%".to_owned()),
+                price: Some("64,210.50".to_owned()),
                 timeframe: Timeframe::DAY_1,
                 listing: DataSource::Binance.into(),
                 range: BacktestRange::default(),
@@ -380,7 +380,7 @@ mod tests {
             .find(|b| b.action == Some(BarAction::Market))
             .expect("a market button");
         assert_eq!(market.label.as_deref(), Some("BTCUSDT"));
-        assert_eq!(market.suffix.as_deref(), Some("64,210.50  +1.20%"));
+        assert_eq!(market.suffix.as_deref(), Some("64,210.50"));
     }
     /// Pictures of the bar at two widths in both themes, to compare with the chart toolbar's.
     #[test]

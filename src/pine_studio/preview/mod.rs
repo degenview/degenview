@@ -183,8 +183,8 @@ fn inputs_path() -> Option<std::path::PathBuf> {
     crate::paths::data_dir().map(|dir| dir.join("script_preview_inputs.json"))
 }
 
-/// What the toolbar shows of the preview chart: its market, the last price with the change over
-/// what is visible, the timeframe, and where the candles come from.
+/// What the toolbar shows of the preview chart: its market, the last price, the timeframe, and
+/// where the candles come from.
 pub(super) struct Summary {
     pub title: String,
     pub price: Option<String>,
@@ -203,18 +203,14 @@ impl PreviewState {
         Summary {
             title: self.market.title(),
             price: self
-                .price_line()
-                .map(|(price, change)| format!("{price}  {}", signed_percent(change))),
+                .candles
+                .last()
+                .map(|last| self.card.price_format().format(last.close)),
             timeframe: self.timeframe,
             listing: InstrumentId::new(self.market.source, self.market.ticker.as_str()).listing(),
             range: self.range,
         }
     }
-}
-
-fn signed_percent(value: f64) -> String {
-    let sign = if value >= 0.0 { "+" } else { "−" };
-    format!("{sign}{:.2}%", value.abs())
 }
 
 #[cfg(test)]

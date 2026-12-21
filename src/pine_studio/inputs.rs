@@ -1104,8 +1104,14 @@ fn number_field<K: NumberKind>(
     result
 }
 
+/// The id of an input's field, its own in each form that draws it: the drawer's Inputs tab and a
+/// script's popover show the same inputs at once, and a shared id would type into both.
+fn field_id(ui: &Ui, kind: &str, input: &InputDefinition) -> Id {
+    ui.scope_id().with((kind, &input.id))
+}
+
 fn int_field(ui: &mut Ui, input: &InputDefinition, title: &str, value: i64) -> Option<InputValue> {
-    let id = Id::unique(("input-int", &input.id));
+    let id = field_id(ui, "input-int", input);
     number_field(ui, &IntBounds::of(input), id, title, value).map(InputValue::Int)
 }
 
@@ -1115,7 +1121,7 @@ fn float_field(
     title: &str,
     value: f64,
 ) -> Option<InputValue> {
-    let id = Id::unique(("input-float", &input.id));
+    let id = field_id(ui, "input-float", input);
     number_field(ui, &FloatBounds::of(input), id, title, value).map(InputValue::Float)
 }
 
@@ -1169,7 +1175,7 @@ pub fn parse_time(text: &str) -> Option<i64> {
 }
 
 fn time_field(ui: &mut Ui, input: &InputDefinition, ms: i64) -> Option<InputValue> {
-    let id = Id::unique(("input-time", &input.id));
+    let id = field_id(ui, "input-time", input);
     let mut text = ui
         .data_mut(|d| d.get_temp::<String>(id))
         .unwrap_or_else(|| format_time(ms));
@@ -1654,12 +1660,46 @@ mod tests {
         }
     }
 
+    /// The id of the field of `input` in a form drawn under `form` in any context's root `Ui`.
+    fn edit_id(input: &InputDefinition, form: Option<&str>) -> Id {
+        let mut edit = None;
+        let mut output = egui::Context::default().run_ui(Default::default(), |ui| {
+            let mut find = |ui: &mut Ui| edit = Some(field_id(ui, "input-int", input).with("edit"));
+            match form {
+                Some(form) => drop(ui.push_id(form, find)),
+                None => find(ui),
+            }
+        });
+        output.textures_delta.clear();
+        edit.expect("the frame ran")
+    }
+
     fn type_then_press(typed: &str, key: egui::Key) -> (Vec<InputValue>, bool) {
         let input = def("len", ValueType::Int, InputValue::Int(14), None);
-        let edit = Id::unique(("input-int", "len")).with("edit");
+        let edit = edit_id(&input, None);
         crate::ui::kit::focus::testing::type_then_press(edit, Some(typed), key, |ui| {
             int_field(ui, &input, "Length", 14)
         })
+    }
+
+    #[test]
+    fn a_number_typed_in_one_of_two_forms_is_not_typed_into_the_other() {
+        let input = def("len", ValueType::Int, InputValue::Int(14), None);
+        let (made, _) = crate::ui::kit::focus::testing::type_then_press(
+            edit_id(&input, Some("popover")),
+            Some("30"),
+            egui::Key::Enter,
+            |ui| {
+                let mut entered = None;
+                for form in ["popover", "tab"] {
+                    ui.push_id(form, |ui| {
+                        entered = entered.take().or(int_field(ui, &input, "Length", 14));
+                    });
+                }
+                entered
+            },
+        );
+        assert_eq!(made, [InputValue::Int(30)]);
     }
 
     #[test]

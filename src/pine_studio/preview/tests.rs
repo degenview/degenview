@@ -187,34 +187,6 @@ fn broken_source_keeps_the_last_output_and_goes_stale() {
 }
 
 #[test]
-fn the_change_counts_closes_across_the_visible_window_only() {
-    let mut preview = state();
-    // 40 candles closing 100, 101, … 139; the first 25 are warm-up off the left edge.
-    preview.candles = (0..40)
-        .map(|i| Kline {
-            open_time: i * 60_000,
-            close_time: i * 60_000 + 59_999,
-            open: 50.0,
-            high: 200.0,
-            low: 10.0,
-            close: 100.0 + i as f64,
-            volume: 1.0,
-        })
-        .collect();
-    preview.card.set_visible_candles(15);
-    let (price, change) = preview.price_line().unwrap();
-    assert_eq!(price, "139.00");
-    // Close 125 → close 139, not the first candle's open of 50.
-    assert!((change - (139.0 - 125.0) / 125.0 * 100.0).abs() < 1e-9);
-}
-
-#[test]
-fn percent_uses_a_real_minus() {
-    assert_eq!(signed_percent(1.5), "+1.50%");
-    assert_eq!(signed_percent(-0.25), "−0.25%");
-}
-
-#[test]
 fn a_fetch_on_its_way_is_dropped_with_the_market_or_timeframe_it_was_for() {
     let mut preview = state();
     let in_flight = || Some(crate::service::work_queue::start(None, || Ok(Vec::new())));

@@ -863,12 +863,8 @@ impl ChartCard {
         self.extended.filter(|_| self.series_cutoff.is_none())
     }
 
-    /// The change across the candles on screen, by the same window the plot draws.
-    pub fn visible_change(&self, candles: &[Kline]) -> Option<f64> {
-        self.visible_move(candles).map(|(_, percent)| percent)
-    }
-
-    /// The change across the candles on screen as (price, percent).
+    /// The change across the candles on screen as (price, percent), by the same window the plot
+    /// draws.
     pub fn visible_move(&self, candles: &[Kline]) -> Option<(f64, f64)> {
         visible_price_move(
             candles,
