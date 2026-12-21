@@ -5827,6 +5827,55 @@ fn a_position_size_rule_trims_the_entries() {
 }
 
 #[test]
+fn a_currency_pairs_daily_order_limit_lasts_until_17_00_new_york() {
+    use degenview_market_core::market::bucket::Grid;
+    const HOUR: i64 = 3_600_000;
+    // Hourly bars from Sunday 6 December 2026, 17:00 New York (22:00 UTC, five hours ahead), which
+    // is Monday's first: midnight UTC at 19:00 cuts nothing, and 17:00 on Monday starts Tuesday's.
+    let sunday_open = (20_793 * 24 + 22) * HOUR;
+    let bars: Vec<Kline> = (0..27)
+        .map(|index| Kline {
+            open_time: sunday_open + index * HOUR,
+            close_time: sunday_open + (index + 1) * HOUR - 1,
+            open: 100.0,
+            high: 101.0,
+            low: 99.0,
+            close: 100.0,
+            volume: 1.0,
+        })
+        .collect();
+    let source = format!(
+        "//@version=6\n{ONE_UNIT}\nstrategy.risk.max_intraday_filled_orders(1)\n\
+         strategy.entry(\"L\", strategy.long)\ncount = strategy.closedtrades"
+    );
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let symbol = SymbolInfo {
+        kind: "forex".to_owned(),
+        grid: Grid::Forex,
+        ..SymbolInfo::default()
+    };
+    let count_after = |bars: &[Kline]| {
+        let mut session = Session::new(
+            program.clone(),
+            HashMap::new(),
+            Limits::default(),
+            None,
+            symbol.clone(),
+            None,
+            None,
+        );
+        session.evaluate(bars).expect("runs");
+        value(&session, "count")
+    };
+    // Monday's one order is filled and closed by the rule; the rest of the day, past midnight UTC
+    // too, takes no more. The bar of 17:00 on Monday is Tuesday's: its entry fills on the next one,
+    // and the rule closes that trade at the bar after.
+    assert_eq!(count_after(&bars[..24]), RuntimeValue::Int(1));
+    assert_eq!(count_after(&bars), RuntimeValue::Int(2));
+}
+
+#[test]
 fn an_oca_group_cancels_the_orders_that_did_not_fill() {
     let session = run_priced_strategy(
         ONE_UNIT,
