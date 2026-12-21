@@ -598,7 +598,7 @@ fn shared_colours_follow_the_painted_types_colours_or_the_saved_palette() {
         kagi.down, saved.down,
         "an unset side keeps the saved palette"
     );
-    card.appearance_mut().bearish = [1, 2, 3];
+    card.appearance_mut().bearish = Some([1, 2, 3]);
     assert_eq!(
         card.bar_colors(ChartType::Kagi).down,
         Color32::from_rgb(1, 2, 3)

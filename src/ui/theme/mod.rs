@@ -12,7 +12,9 @@ mod text_fields;
 #[cfg(test)]
 pub(crate) use coverage::covers;
 
+use crate::model::ChartAppearance;
 use crate::model::app_theme::{AppBuiltIn, AppColor, AppPalette};
+use crate::model::chart::look::Palette;
 use degenview_market_core::market::quote::ExtendedSession;
 use eframe::egui::{self, Color32};
 use serde::{Deserialize, Serialize};
@@ -302,6 +304,25 @@ pub fn down() -> Color32 {
 }
 pub fn accent() -> Color32 {
     color(AppColor::Accent)
+}
+/// [`candle_colors`] as the bar renderer takes them.
+pub fn candle_palette(appearance: &ChartAppearance) -> Palette {
+    let (up, down) = candle_colors(appearance);
+    Palette::new(up, down)
+}
+/// The up and down colours `appearance` draws with: the ones picked for the chart, else the
+/// theme's candle colours.
+pub fn candle_colors(appearance: &ChartAppearance) -> ([u8; 3], [u8; 3]) {
+    let of = |picked: Option<[u8; 3]>, key| {
+        picked.unwrap_or_else(|| {
+            let [r, g, b, _] = color(key).to_array();
+            [r, g, b]
+        })
+    };
+    (
+        of(appearance.bullish, AppColor::CandleUp),
+        of(appearance.bearish, AppColor::CandleDown),
+    )
 }
 
 /// The editor's unsaved-change marks: a bar for added lines, a wedge for deleted ones, a blue bar

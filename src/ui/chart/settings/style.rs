@@ -13,6 +13,7 @@ use crate::ui::chart::series::{HLC_FILL_ALPHA, color as paint_color, line_defaul
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::settings::card;
+use crate::ui::theme;
 use degenview_market_core::DataSource;
 use eframe::egui::{self, Id, Ui, color_picker::Alpha, vec2};
 
@@ -28,7 +29,8 @@ pub fn show(
     beside_reset: impl FnOnce(&mut Ui, &mut ChartCard),
 ) {
     let appearance = card.appearance();
-    let palette: Pair = (opaque(appearance.bullish), opaque(appearance.bearish));
+    let (up, down) = theme::candle_colors(&appearance);
+    let palette: Pair = (opaque(up), opaque(down));
     let current = card.effective_chart_type(source);
     card::section_title(
         ui,
