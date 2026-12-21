@@ -14,6 +14,8 @@ struct Fake {
     bars: BTreeMap<String, Vec<TerminalBar>>,
     /// How many asks for bars find nothing yet.
     downloading: u32,
+    /// How many asks for older bars find only the oldest one already given.
+    boundary: u32,
     lost: bool,
     ticks: Vec<i64>,
 }
@@ -83,6 +85,10 @@ impl Terminal for Fake {
     ) -> Result<Vec<TerminalBar>, TerminalError> {
         let held = self.held(name);
         let end = held.partition_point(|bar| bar.time < time);
+        if self.boundary > 0 {
+            self.boundary -= 1;
+            return Ok(held[end..].iter().take(1).copied().collect());
+        }
         let bars = held[end.saturating_sub(count as usize)..end].to_vec();
         self.answer(bars)
     }
@@ -237,6 +243,18 @@ fn history_is_read_newest_first_until_there_is_no_more() {
         assert_eq!(imported.inserted, count as u64);
         assert_eq!(held_times(&setup, "EURUSD"), all);
     });
+}
+
+#[test]
+fn older_history_still_downloading_is_waited_for() {
+    let setup = Setup::new(&["EURUSD"], None);
+    let count = PAGE as usize + 100;
+    let mut terminal = Fake::with("EURUSD", count);
+    terminal.boundary = 2;
+    setup.session(|session| {
+        read_all(session, &mut terminal);
+    });
+    assert_eq!(setup.held("EURUSD").len(), count);
 }
 
 #[test]
