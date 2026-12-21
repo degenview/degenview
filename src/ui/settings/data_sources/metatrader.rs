@@ -147,12 +147,13 @@ pub(super) fn show(
                     sheet::inset(ui, |ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
                         body(ui, open, actions);
-                        if let Some(problem) = &open.problem {
-                            status_message(ui, problem, true);
-                        }
                         ui.add_space(8.0);
                     });
                 });
+            // Under the form, not in it: the form is longer than the sheet.
+            if let Some(problem) = &open.problem {
+                sheet::inset(ui, |ui| status_message(ui, problem, true));
+            }
             footer(ui, open, &replaced, actions)
         });
     if open.confirming {
@@ -270,6 +271,9 @@ fn symbol_list(
                 .min_scrolled_height(LIST_HEIGHT)
                 .auto_shrink([false, false])
                 .show_rows(ui, ROW, shown.len(), |ui, range| {
+                    if shown.is_empty() {
+                        note(ui, tr!("No matches"));
+                    }
                     for symbol in &shown[range] {
                         symbol_row(ui, form, symbol);
                     }
