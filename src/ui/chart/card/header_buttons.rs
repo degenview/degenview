@@ -5,7 +5,7 @@ use super::{ChartCardAction, WatchlistMembership};
 use crate::i18n::tr;
 use crate::ui::icons::{self, Icon};
 use crate::ui::theme;
-use eframe::egui::{self, Vec2};
+use eframe::egui::{self, Color32, Vec2};
 
 /// The centre of a header's first row, from the header's top. A market chart's drag handle, its
 /// name and these buttons all stand on it.
@@ -66,12 +66,13 @@ pub(in crate::ui) fn corner(ui: &mut egui::Ui, closable: bool) -> bool {
 pub(in crate::ui) fn star(
     ui: &mut egui::Ui,
     is_favorite: bool,
+    ink: Color32,
     tip: &str,
     watchlists: &[WatchlistMembership],
     action: &mut ChartCardAction,
 ) {
     let (icon, color) = if is_favorite {
-        (Icon::StarFill, theme::text_primary())
+        (Icon::StarFill, ink)
     } else {
         (Icon::Star, theme::text_secondary())
     };

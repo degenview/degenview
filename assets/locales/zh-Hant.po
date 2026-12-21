@@ -26980,6 +26980,129 @@ msgstr "cTrader 圖表來自 cTrader 橋接程式：一個用你自己的 cTrade
 msgid "cTrader instruments are written like EURUSD, XAUUSD or US500"
 msgstr "cTrader 商品的寫法如 EURUSD、XAUUSD 或 US500"
 
+msgid "\"{key}\" is not a colour this version has."
+msgstr "「{key}」不是此版本中的顏色。"
+
+msgid "A saved theme could not be read ({error}), so changes to themes are not saved."
+msgstr "無法讀取某個已儲存的主題（{error}），因此主題的變更不會儲存。"
+
+msgid "Accent"
+msgstr "強調色"
+
+msgid "Banners and flyouts"
+msgstr "橫幅和彈出面板"
+
+msgid "Buttons and steppers"
+msgstr "按鈕和步進器"
+
+msgid "Candle down"
+msgstr "下跌 K 線"
+
+msgid "Candle up"
+msgstr "上漲 K 線"
+
+msgid "Chart background"
+msgstr "圖表背景"
+
+msgid "Chart grid lines"
+msgstr "圖表格線"
+
+msgid "Controls"
+msgstr "控制項"
+
+msgid "Controls under the pointer"
+msgstr "指標停留的控制項"
+
+msgid "Crosshair labels"
+msgstr "十字游標標籤"
+
+msgid "Dark appearance"
+msgstr "深色外觀"
+
+msgid "Down and sell"
+msgstr "下跌與賣出"
+
+msgid "Every color of “{name}” goes back to the theme it started from. Reset Changes will bring them back until you leave the editor."
+msgstr "「{name}」的所有顏色將恢復為其起始主題的顏色。在離開編輯器之前，可以用「重設變更」找回。"
+
+msgid "Faint text"
+msgstr "淡色文字"
+
+msgid "Gradient tint"
+msgstr "漸層色調"
+
+msgid "Idle tab text"
+msgstr "未選取分頁文字"
+
+msgid "It is too close to what it is written on, so another color is used until you change it."
+msgstr "它與背景過於接近，因此在你變更之前會使用另一種顏色。"
+
+msgid "Light appearance"
+msgstr "淺色外觀"
+
+msgid "Line series"
+msgstr "折線序列"
+
+msgid "Lines and controls"
+msgstr "線條和控制項"
+
+msgid "Menus"
+msgstr "選單"
+
+msgid "Neutral line"
+msgstr "中性線"
+
+msgid "Pressed controls"
+msgstr "按下的控制項"
+
+msgid "Raised selection"
+msgstr "凸起選取區塊"
+
+msgid "Raised surfaces"
+msgstr "凸起表面"
+
+msgid "Secondary text"
+msgstr "次要文字"
+
+msgid "Selected row"
+msgstr "選取列"
+
+msgid "Selected segment"
+msgstr "選取分段"
+
+msgid "Separators"
+msgstr "分隔線"
+
+msgid "Sheets and dialogs"
+msgstr "面板和對話框"
+
+msgid "Surfaces"
+msgstr "表面"
+
+msgid "Tab bar"
+msgstr "分頁列"
+
+msgid "Table grid lines"
+msgstr "表格格線"
+
+msgid "Text fields"
+msgstr "文字欄位"
+
+msgid "That file is not a DegenView app theme."
+msgstr "該檔案不是 DegenView 應用程式主題。"
+
+msgid "The text color cannot be read"
+msgstr "文字顏色無法辨識"
+
+msgid "Tints and hairlines"
+msgstr "底色和細線"
+
+msgid "Up and buy"
+msgstr "上漲與買進"
+
+msgid "“{name}” will be deleted. The built-in theme takes its place."
+msgstr "「{name}」將被刪除，由內建主題取代。"
+
 #: src/ui/workspace/interval_jump.rs
 msgid "Change interval"
 msgstr "切換週期"

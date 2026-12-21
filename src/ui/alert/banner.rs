@@ -167,10 +167,7 @@ pub fn show(ctx: &egui::Context, state: &mut AlertBannerState, now_ms: i64) {
 fn capsule(ui: &mut egui::Ui, banner: &Banner) -> bool {
     let mut dismissed = false;
     egui::Frame::new()
-        .fill(theme::pick(
-            Color32::from_rgb(31, 36, 40),
-            Color32::from_rgb(250, 250, 251),
-        ))
+        .fill(theme::popover())
         .stroke(egui::Stroke::new(1.0, kit::primary(0.1)))
         .corner_radius(999.0)
         .shadow(egui::Shadow {

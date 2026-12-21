@@ -29631,6 +29631,129 @@ msgstr "Wykresy cTrader pochodzą z mostu cTrader, małej aplikacji, którą uru
 msgid "cTrader instruments are written like EURUSD, XAUUSD or US500"
 msgstr "Instrumenty cTrader zapisuje się jak EURUSD, XAUUSD lub US500"
 
+msgid "\"{key}\" is not a colour this version has."
+msgstr "„{key}” nie jest kolorem dostępnym w tej wersji."
+
+msgid "A saved theme could not be read ({error}), so changes to themes are not saved."
+msgstr "Nie udało się odczytać zapisanego motywu ({error}), więc zmiany w motywach nie są zapisywane."
+
+msgid "Accent"
+msgstr "Akcent"
+
+msgid "Banners and flyouts"
+msgstr "Banery i panele wysuwane"
+
+msgid "Buttons and steppers"
+msgstr "Przyciski i pola skokowe"
+
+msgid "Candle down"
+msgstr "Świeca spadkowa"
+
+msgid "Candle up"
+msgstr "Świeca wzrostowa"
+
+msgid "Chart background"
+msgstr "Tło wykresu"
+
+msgid "Chart grid lines"
+msgstr "Linie siatki wykresu"
+
+msgid "Controls"
+msgstr "Kontrolki"
+
+msgid "Controls under the pointer"
+msgstr "Kontrolki pod wskaźnikiem"
+
+msgid "Crosshair labels"
+msgstr "Etykiety celownika"
+
+msgid "Dark appearance"
+msgstr "Ciemny wygląd"
+
+msgid "Down and sell"
+msgstr "Spadek i sprzedaż"
+
+msgid "Every color of “{name}” goes back to the theme it started from. Reset Changes will bring them back until you leave the editor."
+msgstr "Wszystkie kolory motywu „{name}” wrócą do motywu wyjściowego. „Przywróć zmiany” odzyska je, dopóki nie zamkniesz edytora."
+
+msgid "Faint text"
+msgstr "Blady tekst"
+
+msgid "Gradient tint"
+msgstr "Odcień gradientu"
+
+msgid "Idle tab text"
+msgstr "Tekst nieaktywnych kart"
+
+msgid "It is too close to what it is written on, so another color is used until you change it."
+msgstr "Jest zbyt zbliżony do tła, więc do czasu zmiany używany jest inny kolor."
+
+msgid "Light appearance"
+msgstr "Jasny wygląd"
+
+msgid "Line series"
+msgstr "Seria liniowa"
+
+msgid "Lines and controls"
+msgstr "Linie i kontrolki"
+
+msgid "Menus"
+msgstr "Menu"
+
+msgid "Neutral line"
+msgstr "Linia neutralna"
+
+msgid "Pressed controls"
+msgstr "Wciśnięte kontrolki"
+
+msgid "Raised selection"
+msgstr "Uniesione zaznaczenie"
+
+msgid "Raised surfaces"
+msgstr "Uniesione powierzchnie"
+
+msgid "Secondary text"
+msgstr "Tekst drugorzędny"
+
+msgid "Selected row"
+msgstr "Zaznaczony wiersz"
+
+msgid "Selected segment"
+msgstr "Wybrany segment"
+
+msgid "Separators"
+msgstr "Separatory"
+
+msgid "Sheets and dialogs"
+msgstr "Arkusze i okna dialogowe"
+
+msgid "Surfaces"
+msgstr "Powierzchnie"
+
+msgid "Tab bar"
+msgstr "Pasek kart"
+
+msgid "Table grid lines"
+msgstr "Linie siatki tabel"
+
+msgid "Text fields"
+msgstr "Pola tekstowe"
+
+msgid "That file is not a DegenView app theme."
+msgstr "Ten plik nie jest motywem aplikacji DegenView."
+
+msgid "The text color cannot be read"
+msgstr "Koloru tekstu nie da się odczytać"
+
+msgid "Tints and hairlines"
+msgstr "Odcienie i cienkie linie"
+
+msgid "Up and buy"
+msgstr "Wzrost i kupno"
+
+msgid "“{name}” will be deleted. The built-in theme takes its place."
+msgstr "Motyw „{name}” zostanie usunięty. Zastąpi go motyw wbudowany."
+
 #: src/ui/workspace/interval_jump.rs
 msgid "Change interval"
 msgstr "Zmień interwał"

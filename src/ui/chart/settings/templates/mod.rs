@@ -582,7 +582,7 @@ fn save_dialog(
                 tr!(
                     "Saves this chart's type, colors and canvas, so any chart can wear them. Nothing about its market, indicators or drawings is saved."
                 ),
-                theme::ACCENT,
+                theme::accent(),
             );
             ui.add_space(20.0);
             text_field(
@@ -708,7 +708,7 @@ fn manage_dialog(
                     tr!(
                         "Saved looks for charts. Star one to start new charts with it. Presets are fixed; duplicate one to make it your own."
                     ),
-                    theme::ACCENT,
+                    theme::accent(),
                 );
                 ui.add_space(16.0);
                 if let Some(error) = load_error.as_deref() {

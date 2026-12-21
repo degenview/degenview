@@ -27,8 +27,8 @@ use degenview_market_core::DataSource;
 use degenview_pine::compiler::program::InputValue;
 
 impl PreviewState {
-    /// Dresses the preview chart in the look new charts get (Default Dark unless the user chose
-    /// otherwise), so it matches the charts beside it, and again whenever that choice or the
+    /// Dresses the preview chart in the look new charts get (the app's unless the user chose a
+    /// template), so it matches the charts beside it, and again whenever that choice or the
     /// template changes. Only the colours and the canvas: the preview keeps its own chart type.
     pub(super) fn follow_default_look(&mut self) {
         let Some(shared) = &self.shared else {
@@ -121,6 +121,7 @@ impl PreviewState {
             picked_bar: None,
             picking_range: false,
             picked_range: None,
+            crosshair: None,
         }
     }
 

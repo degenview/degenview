@@ -152,7 +152,6 @@ pub enum Icon {
     Paintbrush,
     SunMaxFill,
     MoonFill,
-    CircleLeftHalfFill,
     Ruler,
     ArrowLeftRight,
     ArrowUpDown,
@@ -1607,10 +1606,6 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 .flat_map(|k| [[k - 1, across(k - 1), k], [across(k - 1), k, across(k)]]);
             fill_outline(painter, &outline, None, strip, color);
         }
-        Icon::CircleLeftHalfFill => {
-            circle(p(8.0, 8.0), 6.6, false);
-            fill_poly(arc(8.0, 8.0, 6.6, 90.0, 270.0));
-        }
         Icon::Highlighter => {
             closed(&[p(9.6, 1.8), p(14.2, 6.4), p(8.6, 12.0), p(4.0, 7.4)]);
             line(&[
@@ -2984,7 +2979,6 @@ mod tests {
             Paintbrush,
             SunMaxFill,
             MoonFill,
-            CircleLeftHalfFill,
             Ruler,
             ArrowLeftRight,
             ArrowUpDown,

@@ -274,7 +274,7 @@ impl ChartWorkspace {
                 let outline = if replaying {
                     Some(ui::theme::REPLAY)
                 } else {
-                    is_focused.then_some(ui::theme::ACCENT)
+                    is_focused.then_some(ui::theme::accent())
                 };
 
                 let selected_here = self.selected_on(chart_id);
@@ -593,14 +593,8 @@ impl ChartWorkspace {
                         if let Some(request) = pointer.context.clone() {
                             context_request = Some((chart_id, request));
                         }
-                        if let Some(x_fraction) = pointer.hover_x_fraction {
-                            crosshair_update = Some(CrosshairInfo {
-                                frozen: false,
-                                owner_id: chart_id,
-                                x_fraction,
-                                time: pointer.hover_time,
-                                level: pointer.hover_level,
-                            });
+                        if let Some(crosshair) = pointer.crosshair(chart_id) {
+                            crosshair_update = Some(crosshair);
                         }
                         action
                     })

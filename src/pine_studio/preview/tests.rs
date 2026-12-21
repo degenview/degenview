@@ -482,6 +482,31 @@ fn run_script(preview: &mut PreviewState, screen: &mut Screen, input: &PreviewIn
     });
 }
 
+#[test]
+fn the_pointer_on_the_chart_leaves_a_crosshair_for_the_next_frame() {
+    let mut preview = state();
+    let mut screen = Screen::new(egui::vec2(800.0, 600.0));
+    let indicator = input("//@version=6\nindicator(\"x\")\nplot(close)\n", false);
+    preview.take_newest(days(10_000, 200));
+    let cmds = RefCell::new(Vec::new());
+    let draw = |preview: &mut PreviewState, screen: &mut Screen, events: Vec<egui::Event>| {
+        screen.run(events, |ui| chart::chart(ui, preview, &indicator, &cmds));
+    };
+    for _ in 0..3 {
+        let over = egui::Event::PointerMoved(egui::pos2(400.0, 300.0));
+        draw(&mut preview, &mut screen, vec![over]);
+    }
+    let crosshair = preview.crosshair.expect("a crosshair under the pointer");
+    assert!(!crosshair.frozen);
+    assert!(
+        crosshair.time.is_some(),
+        "the bar under it, for the time tag"
+    );
+    draw(&mut preview, &mut screen, vec![egui::Event::PointerGone]);
+    draw(&mut preview, &mut screen, Vec::new());
+    assert!(preview.crosshair.is_none());
+}
+
 const STRATEGY: &str = "//@version=6\nstrategy(\"s\")\nplot(close)\n";
 
 #[test]
@@ -552,9 +577,12 @@ fn the_preview_chart_follows_the_look_new_charts_get() {
     let mut preview = PreviewState::load(&shared);
     let canvas = |preview: &PreviewState| preview.card.appearance().canvas;
 
-    // Default Dark until another look is chosen.
+    // The app's look until a template is chosen.
     preview.follow_default_look();
-    assert_eq!(canvas(&preview), BUILT_INS[0].appearance().canvas);
+    assert_eq!(
+        canvas(&preview),
+        crate::model::ChartAppearance::default().canvas
+    );
     let own_type = preview.card.appearance().style.chart_type;
 
     // A change of the choice restyles it, and keeps the preview's own chart type.
@@ -567,7 +595,7 @@ fn the_preview_chart_follows_the_look_new_charts_get() {
     assert_eq!(canvas(&preview), BUILT_INS[3].appearance().canvas);
     assert_eq!(preview.card.appearance().style.chart_type, own_type);
 
-    // The app's own look is a choice too.
+    // And back to it when the choice is taken away.
     shared
         .lock()
         .unwrap()
