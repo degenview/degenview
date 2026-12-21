@@ -90,7 +90,7 @@ pub fn show(
         scrolled.content_size.y,
         viewport.height(),
     );
-    kit::scroll::fade_edges(ui.painter(), viewport, theme::chrome(), beyond);
+    kit::scroll::fade_edges(ui.painter(), viewport, theme::floating(), beyond);
     clicked
 }
 

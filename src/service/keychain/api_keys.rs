@@ -841,6 +841,11 @@ pub fn oanda_configured() -> bool {
     OandaCredentialsStore::shared().is_configured()
 }
 
+/// Whether a Tiingo token is saved or in the environment, without reading the saved one.
+pub fn tiingo_configured() -> bool {
+    ApiKeyStore::tiingo().is_configured() || from_environment(DataSource::Tiingo)
+}
+
 /// The Oanda login to send: what the user saved in Settings, else the environment.
 pub fn oanda_credentials_with(
     store: &OandaCredentialsStore,

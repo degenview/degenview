@@ -24341,8 +24341,8 @@ msgid "Search markets, read quotes and company data"
 msgstr "搜索市场、读取报价和公司数据"
 
 #: src/model/mcp/mod.rs
-msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
-msgstr "在数据提供方中搜索代码，读取市场的最新价格、24 小时涨跌幅和成交量，并读取美股公司的数据：财务报表、财报、股息和 SEC 申报文件。"
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the economic calendar, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "在数据提供方中搜索代码，读取市场的最新价格、24 小时涨跌幅和成交量，读取财经日历，并读取美股公司的数据：财务报表、财报、股息和 SEC 申报文件。"
 
 #: src/model/labels.rs
 msgid "A formula can hold at most {count} market."
