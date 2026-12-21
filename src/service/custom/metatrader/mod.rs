@@ -21,6 +21,8 @@ use std::time::Duration;
 
 /// Bars asked for at a time while history is read.
 const PAGE: u32 = 50_000;
+/// Bars looked at to tell whether a symbol has traded volume.
+const TRADED_SAMPLE: u32 = 10_000;
 /// Bars written at a time, so that a stop is not kept waiting for a whole page.
 const WRITE: usize = 10_000;
 /// Read again behind the newest bar held, so a bar that was still forming is finished.
@@ -120,6 +122,8 @@ struct Feed {
     /// Asked for its history once and got none.
     waited: bool,
     missing: bool,
+    /// Whether the symbol has traded volume, asked where the source wants it.
+    traded: bool,
     older: Option<Older>,
     last: Option<TerminalBar>,
 }
@@ -175,6 +179,7 @@ impl<'a> Session<'a> {
                 started: false,
                 waited: false,
                 missing: false,
+                traded: false,
                 older: None,
                 last: None,
             })
@@ -322,7 +327,14 @@ impl<'a> Session<'a> {
                 (bars, Some(older))
             }
         };
-        self.write(&code, &bars, writer)?;
+        // Looked at further back than what was just read, which may be a bar at a quiet hour.
+        let traded = self.settings.real_volume
+            && terminal
+                .newest(&name, TRADED_SAMPLE)?
+                .iter()
+                .any(|bar| bar.real_volume > 0);
+        self.feeds[index].traded = traded;
+        self.write(&code, traded, &bars, writer)?;
         let feed = &mut self.feeds[index];
         feed.started = true;
         feed.last = bars.last().copied();
@@ -339,6 +351,7 @@ impl<'a> Session<'a> {
     ) -> Result<(), ImportError> {
         let feed = &self.feeds[index];
         let (code, name, last) = (feed.code.clone(), feed.name.clone(), feed.last);
+        let traded = feed.traded;
         let asked = match last {
             Some(last) => {
                 let until = crate::clock::now_ms() / 1_000 + PAST_NOW_SECS;
@@ -354,7 +367,7 @@ impl<'a> Session<'a> {
         if bars.is_empty() || (bars.len() == 1 && last == bars.first().copied()) {
             return Ok(());
         }
-        self.write(&code, &bars, writer)?;
+        self.write(&code, traded, &bars, writer)?;
         self.feeds[index].last = bars.last().copied();
         Ok(())
     }
@@ -368,6 +381,7 @@ impl<'a> Session<'a> {
         self.next = index + 1;
         let feed = &self.feeds[index];
         let (code, name, cutoff_ms) = (feed.code.clone(), feed.name.clone(), feed.cutoff_ms);
+        let traded = feed.traded;
         let Some(older) = feed.older else {
             return Ok(());
         };
@@ -383,7 +397,7 @@ impl<'a> Session<'a> {
         })?;
         // Newest first, so that what is held never has a hole in it.
         for chunk in bars.rchunks(WRITE) {
-            self.write(&code, chunk, writer)?;
+            self.write(&code, traded, chunk, writer)?;
         }
         let room = older
             .room
@@ -407,6 +421,7 @@ impl<'a> Session<'a> {
     fn write(
         &mut self,
         code: &SymbolCode,
+        traded: bool,
         bars: &[TerminalBar],
         writer: &mut Writer<'_>,
     ) -> Result<(), ImportError> {
@@ -415,7 +430,7 @@ impl<'a> Session<'a> {
             .iter()
             .map(|bar| Observation {
                 ingested_ms: now,
-                ..self.settings.observation(bar)
+                ..self.settings.observation(bar, traded)
             })
             .filter(|observation| observation.values.check(DataKind::Candles).is_ok())
             .collect();

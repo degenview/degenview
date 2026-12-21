@@ -259,6 +259,35 @@ fn older_history_still_downloading_is_waited_for() {
 }
 
 #[test]
+fn traded_volume_is_used_only_by_a_symbol_that_has_it() {
+    let mut setup = Setup::new(&["EURUSD", "MSFT"], None);
+    let Connector::MetaTrader { terminal: settings } = &mut setup.source.connector else {
+        unreachable!();
+    };
+    settings.real_volume = true;
+    let mut terminal = Fake::with("EURUSD", 3);
+    terminal.add("MSFT", 3);
+    let traded = terminal.bars.get_mut("MSFT").unwrap();
+    traded[0].real_volume = 7;
+    setup.session(|session| {
+        read_all(session, &mut terminal);
+    });
+    let volumes = |name: &str| -> Vec<f64> {
+        let code = code_for(name).unwrap();
+        let held = setup.store.read(&code, Range::default()).unwrap();
+        held.into_iter()
+            .map(|observation| match observation.values {
+                Values::Bar { volume, .. } => volume.unwrap(),
+                other => panic!("{other:?}"),
+            })
+            .collect()
+    };
+    assert_eq!(volumes("EURUSD"), [10.0, 10.0, 10.0]);
+    // A bar nothing traded in is none, not the count of its price changes.
+    assert_eq!(volumes("MSFT"), [7.0, 0.0, 0.0]);
+}
+
+#[test]
 fn a_new_session_carries_on_from_what_is_held() {
     let setup = Setup::new(&["EURUSD"], None);
     let mut terminal = Fake::with("EURUSD", 100);

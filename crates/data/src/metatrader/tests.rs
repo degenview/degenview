@@ -192,13 +192,18 @@ fn a_bar_is_moved_to_utc_and_carries_the_volume_asked_for() {
         tick_volume: 10,
         real_volume: 3,
     };
-    let seen = settings.observation(&bar);
+    let seen = settings.observation(&bar, true);
     assert_eq!(seen.event_ms, utc("2026-01-15T10:00:00Z") * 1_000);
     assert_eq!(seen.values.check(DataKind::Candles), Ok(()));
     assert!(matches!(seen.values, Values::Bar { volume: Some(v), .. } if v == 10.0));
     settings.real_volume = true;
     assert!(matches!(
-        settings.observation(&bar).values,
+        settings.observation(&bar, true).values,
         Values::Bar { volume: Some(v), .. } if v == 3.0
+    ));
+    // A symbol with no traded volume at all.
+    assert!(matches!(
+        settings.observation(&bar, false).values,
+        Values::Bar { volume: Some(v), .. } if v == 10.0
     ));
 }
