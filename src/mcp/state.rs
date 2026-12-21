@@ -55,13 +55,15 @@ pub type FearGreedFetch = Arc<
         + Sync,
 >;
 
-/// Reads the economic calendar: `(first_day, last_day, high_only)`, days counted from 1970.
-/// Replaceable so tests never reach the network.
+/// Reads the economic calendar: `(first_day, last_day, high_only, abandoned)`, days counted from
+/// 1970; no further page is asked for once `abandoned` says so. Replaceable so tests never reach
+/// the network.
 pub type CalendarFetch = Arc<
     dyn Fn(
             i64,
             i64,
             bool,
+            &dyn Fn() -> bool,
         ) -> Result<Vec<degenview_calendar::EconomicEvent>, degenview_calendar::Error>
         + Send
         + Sync,

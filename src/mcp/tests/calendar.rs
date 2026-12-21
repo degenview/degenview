@@ -59,7 +59,7 @@ fn harness() -> (Harness, Requests) {
     let log = Arc::clone(&asked);
     harness
         .shared
-        .set_calendar_fetch(Arc::new(move |first, last, high_only| {
+        .set_calendar_fetch(Arc::new(move |first, last, high_only, _| {
             log.lock().unwrap().push((last - first + 1, high_only));
             Ok(vec![release(first, "us"), release(first, "eu")])
         }));
@@ -125,13 +125,40 @@ fn a_market_narrows_to_the_economies_it_follows() {
 }
 
 #[test]
+fn a_tiingo_chart_names_its_market_back() {
+    let (harness, _) = harness();
+    let result = call(
+        &harness.url(),
+        "tok",
+        TOOL,
+        json!({"source": "tiingo", "symbol": "EURUSD"}),
+    );
+    assert_eq!(structured(&result)["countries"], json!(["eu", "us"]));
+}
+
+#[test]
+fn a_range_reaching_past_what_is_held_is_answered_as_partial() {
+    let (harness, _) = harness();
+    let url = harness.url();
+    let today = crate::clock::now_ms().div_euclid(DAY_MS);
+    let ask = |from, to| json!({"from": crate::mcp::calendar::date(from), "to": crate::mcp::calendar::date(to)});
+    let result = call(&url, "tok", TOOL, ask(today - 100, today - 80));
+    assert_eq!(structured(&result)["partial"], true);
+    assert_eq!(
+        structured(&call(&url, "tok", TOOL, json!({})))["partial"],
+        false
+    );
+    assert!(rejected(&url, "tok", ask(today - 120, today - 91)));
+}
+
+#[test]
 fn bad_and_ungranted_requests_never_reach_the_provider() {
     let harness = Harness::start(&[
         ("c", "tok", MARKETS),
         ("n", "n-tok", &[Permission::ChartsRead]),
     ]);
     let url = harness.url();
-    harness.shared.set_calendar_fetch(Arc::new(|_, _, _| {
+    harness.shared.set_calendar_fetch(Arc::new(|_, _, _, _| {
         panic!("a refused request must not fetch")
     }));
     for arguments in [
@@ -154,7 +181,7 @@ fn bad_and_ungranted_requests_never_reach_the_provider() {
 #[test]
 fn a_provider_failure_is_reported() {
     let (harness, _) = harness();
-    harness.shared.set_calendar_fetch(Arc::new(|_, _, _| {
+    harness.shared.set_calendar_fetch(Arc::new(|_, _, _, _| {
         Err(Error::Fetch("biquote is down".into()))
     }));
     let failed = call(&harness.url(), "tok", TOOL, json!({}));

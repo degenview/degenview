@@ -10,7 +10,7 @@ use crate::mcp::chart::drawings::{
 };
 use crate::mcp::tools::{
     Caller, DegenViewMcp, McpIndicator, McpSource, alpaca_configured, failure, invalid,
-    oanda_configured, parse_chart_id, parse_workspace_id, unexpected,
+    oanda_configured, parse_chart_id, parse_workspace_id, tiingo_configured, unexpected,
 };
 use crate::mcp::types::{
     AddChartResult, AddIndicatorResult, CandlesResult, ChartsResult, DrawingsChangeResult,
@@ -157,7 +157,7 @@ pub struct DeleteDrawingsParams {
 }
 
 /// Refuses a provider that answers nothing until it is connected.
-pub(super) async fn require_login(source: DataSource) -> Result<(), CallToolResult> {
+pub(in crate::mcp) async fn require_login(source: DataSource) -> Result<(), CallToolResult> {
     if source == DataSource::Alpaca && !alpaca_configured().await {
         return Err(failure(&McpError::Unsupported(
             "Alpaca needs a login: connect it in DegenView Settings > Alpaca".into(),
@@ -166,6 +166,11 @@ pub(super) async fn require_login(source: DataSource) -> Result<(), CallToolResu
     if source == DataSource::Oanda && !oanda_configured().await {
         return Err(failure(&McpError::Unsupported(
             "Oanda needs API credentials: add them in DegenView Settings > Oanda".into(),
+        )));
+    }
+    if source == DataSource::Tiingo && !tiingo_configured().await {
+        return Err(failure(&McpError::Unsupported(
+            "Tiingo needs a token: add it in DegenView Settings > Tiingo".into(),
         )));
     }
     Ok(())

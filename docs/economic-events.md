@@ -91,7 +91,9 @@ releases to an MCP client and to Doji, with no chart and no app thread. It lists
 (UTC days, default a week from today, at most 31) for every economy, the `countries` named, or the
 economies of a `source` and `symbol` (`concern::countries`, as a chart of that market; a market
 that offers no events is `UNSUPPORTED`). `min_importance` defaults to `high`. It asks the provider
-on each call (`McpShared::calendar_fetch`, on biquote's lane) and keeps nothing; figures are the
+on each call (`McpShared::calendar_fetch`, on biquote's lane), stops between pages once the caller
+has given up, and keeps nothing. Days outside what the provider holds are marked `partial` with a
+note, so a missing release is not read as none; figures are the
 text the app writes, with the current time and whether each release is out.
 
 ## Data
@@ -101,7 +103,8 @@ applies. Charts ask for the important releases of the whole window; the panel as
 release of one week (with the day either side: the provider's `to` takes its first midnight only),
 and for `/api/calendar/countries` once. Measured 2026-12-19:
 
-- The provider keeps about 90 days back and 90 ahead. Older bars have no markers.
+- The provider keeps about 90 days back and 90 ahead. Older bars have no markers. Measured
+  2026-12-21: the oldest release was 90 days back to the hour, the newest scheduled 87 days ahead.
 - An answer holds at most 500 events and has no next page: the window is asked for 30 days at a
   time, and a full answer is halved and asked again. `from` equal to `to` is refused.
 - `eventId` names a series, `id` one row; neither is relied on beyond deduplicating one fetch.

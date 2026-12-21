@@ -4,7 +4,7 @@
 
 pub mod tools;
 
-use degenview_calendar::{EconomicEvent, Importance};
+use degenview_calendar::{EconomicEvent, Importance, biquote};
 use degenview_market_core::calendar::civil_from_days;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -78,6 +78,11 @@ pub struct EconomicEventsResult {
     pub to: String,
     /// The economies listed; null for every one.
     pub countries: Option<Vec<String>>,
+    /// Whether days asked for lie outside what the calendar holds, so their releases are missing.
+    pub partial: bool,
+    /// The first and last day the calendar holds whole, whatever was asked for.
+    pub complete_from: String,
+    pub complete_to: String,
     /// Oldest first.
     pub events: Vec<EventOut>,
     /// Releases that matched, which is more than `events` holds when it was cut short.
@@ -148,7 +153,25 @@ pub fn result(query: &Query, releases: &[EconomicEvent], now_ms: i64) -> Economi
                 .is_none_or(|countries| countries.contains(&event.country))
         })
         .collect();
+    let today = now_ms.div_euclid(DAY_MS);
+    // The oldest day kept is kept only in part.
+    let complete_from = today - biquote::HISTORY_DAYS + 1;
+    let complete_to = today + biquote::SCHEDULE_DAYS;
     let mut notes = Vec::new();
+    if query.first < complete_from {
+        notes.push(format!(
+            "The calendar keeps about {} days: releases before {} are missing here, which does \
+             not mean there were none.",
+            biquote::HISTORY_DAYS,
+            date(complete_from)
+        ));
+    }
+    if query.last > complete_to {
+        notes.push(format!(
+            "The schedule is not published that far ahead: days after {} may be missing releases.",
+            date(complete_to)
+        ));
+    }
     // Cut at the far end from today: a range that starts in the past keeps what is still to come.
     let skipped = matching.len().saturating_sub(query.max_events);
     let start = matching
@@ -169,6 +192,9 @@ pub fn result(query: &Query, releases: &[EconomicEvent], now_ms: i64) -> Economi
         from: date(query.first),
         to: date(query.last),
         countries: query.countries.clone(),
+        partial: query.first < complete_from || query.last > complete_to,
+        complete_from: date(complete_from),
+        complete_to: date(complete_to),
         events: matching
             .iter()
             .skip(start)
@@ -249,6 +275,25 @@ mod tests {
         assert_eq!(during.events[0].time, "1970-01-02");
         assert!(!during.events[0].released);
         assert!(result(&query(), &releases, 2 * DAY_MS).events[0].released);
+    }
+
+    #[test]
+    fn days_the_calendar_does_not_hold_are_said_to_be_missing() {
+        let now = 1_000 * DAY_MS;
+        let asked = |first, last| {
+            let mut asked = query();
+            (asked.first, asked.last) = (first, last);
+            result(&asked, &[], now)
+        };
+        let whole = asked(911, 1_085);
+        assert!(!whole.partial && whole.notes.is_empty(), "{whole:?}");
+        let old = asked(910, 930);
+        assert!(old.partial);
+        assert_eq!(old.complete_from, date(911));
+        assert!(old.notes[0].contains(&date(911)), "{old:?}");
+        let far = asked(1_080, 1_086);
+        assert!(far.partial);
+        assert!(far.notes[0].contains(&date(1_085)), "{far:?}");
     }
 
     #[test]

@@ -22,9 +22,19 @@ pub fn fetch_week(monday: i64) -> Result<Vec<EconomicEvent>, Error> {
 }
 
 /// Every release from day `first` to day `last` (counted from 1970), the important ones only with
-/// `high_only`.
-pub fn fetch_range(first: i64, last: i64, high_only: bool) -> Result<Vec<EconomicEvent>, Error> {
-    biquote::fetch_range(first, last, high_only, &get)
+/// `high_only`. No further page is asked for once `abandoned` says nobody waits for the answer.
+pub fn fetch_range(
+    first: i64,
+    last: i64,
+    high_only: bool,
+    abandoned: &dyn Fn() -> bool,
+) -> Result<Vec<EconomicEvent>, Error> {
+    biquote::fetch_range(first, last, high_only, &|url| {
+        if abandoned() {
+            return Err(Error::Fetch("the request was given up".to_owned()));
+        }
+        get(url)
+    })
 }
 
 /// The economies the calendar carries, by name.

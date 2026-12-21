@@ -18,8 +18,12 @@ use std::collections::HashSet;
 const URL: &str = "https://biquote.io/api/calendar";
 /// The most the provider answers with.
 const PAGE: usize = 500;
-/// How far either side of today the provider keeps releases.
+/// How far either side of today releases are asked for: a little past what the provider keeps.
 pub const WINDOW_DAYS: i64 = 92;
+/// How far back the provider keeps releases, to the hour: older ones are gone.
+pub const HISTORY_DAYS: i64 = 90;
+/// How far ahead its schedule can be counted on to be whole (87 to 90 days, as measured).
+pub const SCHEDULE_DAYS: i64 = 85;
 /// The days asked for at once: a month of important releases is well under a page.
 const STRETCH_DAYS: i64 = 30;
 const DAY_MS: i64 = 86_400_000;
