@@ -292,6 +292,61 @@ fn a_source_the_bridge_sends_to_keeps_its_token_on_a_second_click() {
     assert_eq!(store.data_sources().len(), 1);
 }
 
+fn terminal_survey(names: &[(&str, bool)]) -> degenview_data::metatrader::Survey {
+    degenview_data::metatrader::Survey {
+        symbols: names
+            .iter()
+            .map(
+                |&(name, in_market_watch)| degenview_data::metatrader::TerminalSymbol {
+                    name: name.to_owned(),
+                    description: String::new(),
+                    path: format!("Forex\\{name}"),
+                    digits: 5,
+                    tick_size: 0.00001,
+                    currency: "USD".to_owned(),
+                    in_market_watch,
+                },
+            )
+            .collect(),
+        clocks: vec![degenview_data::metatrader::ServerClock::UTC],
+    }
+}
+
+#[test]
+fn reading_the_terminal_takes_over_what_the_bridge_sent() {
+    let store = Store::open_in_memory().unwrap();
+    let bridge = metatrader_sheet(&store).created.expect("the source made");
+    let (source, _) = held(&store, &bridge).expect("kept");
+    let mut series = SymbolDefinition::new(
+        SymbolCode::parse("MT5_OVER_US30").unwrap(),
+        "US30",
+        degenview_data_core::DataKind::Candles,
+    );
+    series.resolution = Some(degenview_market_core::Timeframe::MINUTE_1);
+    let _ = catalog::save(&store, source, vec![series]).unwrap();
+
+    let survey = terminal_survey(&[("OVER_EURUSD", true), ("OVER_US30", false)]);
+    let mut sheet = MetaTraderSheet::default();
+    metatrader::read(&store, &mut sheet, survey.clone());
+    // Market Watch, and what the bridge had whether or not it is in it.
+    let picked: Vec<&str> = sheet.form.picked.iter().map(String::as_str).collect();
+    assert_eq!(picked, ["OVER_EURUSD", "OVER_US30"]);
+
+    metatrader::save(&store, &sheet, &survey).unwrap();
+    let sources = store.data_sources();
+    assert_eq!(sources.len(), 1);
+    assert!(matches!(sources[0].connector, Connector::MetaTrader { .. }));
+    assert_eq!(store.data_series().len(), 2);
+
+    // Changed: the source keeps its identity and its name.
+    let id = sources[0].id.clone();
+    let mut edit = metatrader::of(&store, &id).expect("its sheet");
+    edit.form.picked.remove("OVER_US30");
+    metatrader::save(&store, &edit, &survey).unwrap();
+    assert_eq!(store.data_sources()[0].id, id);
+    assert_eq!(store.data_series().len(), 1);
+}
+
 fn dxfeed_form(symbols: &str) -> DxFeedForm {
     DxFeedForm {
         symbols: symbols.to_owned(),

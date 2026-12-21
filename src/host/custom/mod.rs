@@ -2,6 +2,7 @@
 //! thread of its own, adding, changing and removing sources, and reading what each is doing.
 
 mod detail;
+mod metatrader;
 mod push;
 
 use crate::i18n::{tr, tr_n};
@@ -15,11 +16,12 @@ use crate::service::system::file_dialog;
 use crate::store::Store;
 use crate::ui::settings::card::{StatusMessage, Words};
 use crate::ui::settings::data_sources::{
-    Action, DetailView, From, Input, Sheet, SourceRow, State, Step, words,
+    Action, Answer, DetailView, From, Input, MetaTraderSheet, Sheet, SourceRow, State, Step, words,
 };
 use degenview_data::database::DatabaseSettings;
 use degenview_data::decode::MAX_DOCUMENT_BYTES;
 use degenview_data::detect::{Detection, PARQUET_START, detect, detect_lines, detect_table};
+use degenview_data::metatrader::{Survey, TerminalError};
 use degenview_data::rest::RestSettings;
 use degenview_data::source::{Connector, Setup, SetupError, SourceDefinition};
 use degenview_data::stream::StreamSettings;
@@ -56,6 +58,8 @@ enum Panel {
 pub struct DataSourcesHost {
     looking: Option<Receiver<Look>>,
     panel: Option<Receiver<Panel>>,
+    /// MetaTrader being asked what it has.
+    surveying: Option<Receiver<Result<Survey, TerminalError>>>,
     detail: detail::Loader,
     input: Input,
     read_at: Option<Instant>,
@@ -82,6 +86,7 @@ impl DataSourcesHost {
     /// Takes in what finished since the last frame.
     pub fn collect(&mut self, ctx: &egui::Context, store: &Store, state: &mut State) {
         self.collect_panel(ctx, state);
+        self.collect_survey(ctx, store, state);
         let Some(look) = finished(ctx, &mut self.looking) else {
             return;
         };
@@ -111,6 +116,54 @@ impl DataSourcesHost {
                 sheet.draft = None;
                 sheet.step = Step::File;
                 sheet.fail_attempt(problem);
+            }
+        }
+    }
+
+    fn collect_survey(&mut self, ctx: &egui::Context, store: &Store, state: &mut State) {
+        let Some(answer) = finished(ctx, &mut self.surveying).flatten() else {
+            return;
+        };
+        // The sheet may have been closed meanwhile.
+        let Some(sheet) = state.metatrader.as_mut() else {
+            return;
+        };
+        match answer {
+            Ok(survey) => metatrader::read(store, sheet, survey),
+            Err(error) => {
+                sheet.answer = match error {
+                    TerminalError::Several(terminals) => Answer::Failed {
+                        problem: tr!("More than one MetaTrader 5 is running. Choose one:")
+                            .to_owned(),
+                        terminals,
+                    },
+                    error => Answer::Failed {
+                        problem: words::terminal(&error),
+                        terminals: Vec::new(),
+                    },
+                };
+            }
+        }
+    }
+
+    /// Asks the terminal of the MetaTrader sheet what it has, which takes a while the first time.
+    fn ask_terminal(&mut self, ctx: &egui::Context, state: &mut State) {
+        let Some(sheet) = state.metatrader.as_mut() else {
+            return;
+        };
+        sheet.answer = Answer::Asking;
+        sheet.problem = None;
+        let path = sheet.form.terminal.clone();
+        match on_thread(ctx, "metatrader-survey", move || {
+            crate::service::custom::metatrader::survey(&path)
+        }) {
+            // An answer still on its way for another terminal is dropped.
+            Ok(receive) => self.surveying = Some(receive),
+            Err(problem) => {
+                sheet.answer = Answer::Failed {
+                    problem,
+                    terminals: Vec::new(),
+                };
             }
         }
     }
@@ -234,6 +287,28 @@ impl DataSourcesHost {
                 }
                 Ok(())
             }
+            Action::AddMetaTrader if crate::platform::reads_metatrader() => {
+                state.metatrader = Some(MetaTraderSheet::default());
+                self.ask_terminal(ctx, state);
+                Ok(())
+            }
+            Action::AskTerminal => {
+                self.ask_terminal(ctx, state);
+                Ok(())
+            }
+            Action::SaveMetaTrader(sheet) => {
+                if let Answer::Read(survey) = &sheet.answer {
+                    match metatrader::save(store, &sheet, survey) {
+                        Ok(()) => state.metatrader = None,
+                        Err(problem) => {
+                            if let Some(open) = state.metatrader.as_mut() {
+                                open.problem = Some(problem);
+                            }
+                        }
+                    }
+                }
+                Ok(())
+            }
             Action::AddMetaTrader => push::metatrader(store).map(|opened| match opened {
                 push::MetaTrader::Sheet(sheet) => state.push = Some(sheet),
                 push::MetaTrader::InUse => {
@@ -304,8 +379,12 @@ impl DataSourcesHost {
             Connector::Database { database, .. } => {
                 Sheet::reusing_form(from, Form::Database(Box::new(DatabaseForm::of(database))))
             }
-            // These have sheets of their own, and no setup to start another from.
-            Connector::MetaTrader { .. } | Connector::Push { .. } => return,
+            // Has a sheet of its own.
+            Connector::MetaTrader { .. } => {
+                state.metatrader = metatrader::of(store, id);
+                return self.ask_terminal(ctx, state);
+            }
+            Connector::Push { .. } => return,
         };
         state.sheet = Some(sheet);
         self.looking = None;
@@ -908,6 +987,7 @@ fn rows(store: &Store) -> Vec<SourceRow> {
             let push = push::row(store, &source, &mut standing.status, received);
             SourceRow {
                 push,
+                max_bars: standing.max_bars,
                 source,
                 series,
                 status: standing.status,

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "On Windows, MetaTrader 5 can be added directly: pick symbols from your terminal and DegenView reads their prices and history itself, with no bridge app or token.",
+      "de": "Unter Windows lässt sich MetaTrader 5 direkt hinzufügen: Wähle Symbole aus deinem Terminal, und DegenView liest Kurse und Verlauf selbst, ohne Bridge-App und ohne Token.",
+      "es": "En Windows, MetaTrader 5 se puede añadir directamente: elige símbolos de tu terminal y DegenView lee él mismo sus precios e historial, sin aplicación puente ni token.",
+      "hi": "Windows पर MetaTrader 5 को सीधे जोड़ा जा सकता है: अपने टर्मिनल से सिंबल चुनें और DegenView उनके भाव और इतिहास खुद पढ़ता है, बिना किसी ब्रिज ऐप या टोकन के।",
+      "pl": "W systemie Windows MetaTrader 5 można dodać bezpośrednio: wybierz symbole ze swojego terminala, a DegenView sam odczyta ich ceny i historię, bez aplikacji mostu i bez tokena.",
+      "ru": "В Windows MetaTrader 5 можно добавить напрямую: выберите инструменты из терминала, и DegenView сам прочитает их цены и историю без приложения-моста и токена.",
+      "zh": "在 Windows 上可以直接添加 MetaTrader 5：从终端中选择品种，DegenView 会自行读取价格和历史数据，无需桥接程序或令牌。",
+      "zh-Hant": "在 Windows 上可以直接新增 MetaTrader 5：從終端機中選擇商品，DegenView 會自行讀取價格和歷史資料，無需橋接程式或權杖。"
+    }
+  }
+]

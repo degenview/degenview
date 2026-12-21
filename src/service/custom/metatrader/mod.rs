@@ -12,7 +12,9 @@ mod tests;
 pub use terminal::connect;
 
 use super::import::{Gate, ImportError, Imported, Writer};
-use degenview_data::metatrader::{MetaTraderSettings, TerminalBar, TerminalError};
+use degenview_data::metatrader::{
+    MetaTraderSettings, Survey, TerminalBar, TerminalError, TerminalSymbol,
+};
 use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data_core::{DataKind, Observation, ObservationStore, SymbolCode, SymbolDefinition};
 use std::time::Duration;
@@ -45,9 +47,12 @@ pub struct TerminalState {
 /// What is read from a terminal. Times are the broker's server seconds.
 pub trait Terminal {
     fn state(&mut self) -> Result<TerminalState, TerminalError>;
+    /// Every symbol there is, to choose from.
+    fn symbols(&mut self) -> Result<Vec<TerminalSymbol>, TerminalError>;
     /// Puts a symbol in Market Watch, without which it has no data; `false` when there is no such
     /// symbol.
     fn select(&mut self, name: &str) -> Result<bool, TerminalError>;
+    fn last_tick(&mut self, name: &str) -> Result<Option<i64>, TerminalError>;
     /// The newest `count` minute bars, oldest first.
     fn newest(&mut self, name: &str, count: u32) -> Result<Vec<TerminalBar>, TerminalError>;
     /// The newest `count` minute bars opening before `time`, oldest first.
@@ -69,6 +74,32 @@ pub trait Terminal {
 #[cfg(not(windows))]
 pub fn connect(_path: &str) -> Result<Box<dyn Terminal>, TerminalError> {
     Err(TerminalError::Unsupported)
+}
+
+/// Symbols whose newest tick is looked at to tell the server clock.
+const TICKS_ASKED: usize = 10;
+
+pub fn survey(path: &str) -> Result<Survey, TerminalError> {
+    survey_of(connect(path)?.as_mut(), crate::clock::now_ms() / 1_000)
+}
+
+fn survey_of(terminal: &mut dyn Terminal, now_s: i64) -> Result<Survey, TerminalError> {
+    if !terminal.state()?.connected {
+        return Err(TerminalError::NotConnected);
+    }
+    let symbols = terminal.symbols()?;
+    let mut ticks = Vec::new();
+    for symbol in symbols
+        .iter()
+        .filter(|symbol| symbol.in_market_watch)
+        .take(TICKS_ASKED)
+    {
+        ticks.extend(terminal.last_tick(&symbol.name)?);
+    }
+    Ok(Survey {
+        clocks: degenview_data::metatrader::detect(&ticks, now_s),
+        symbols,
+    })
 }
 
 /// What is left of a series' history, older than what is held.

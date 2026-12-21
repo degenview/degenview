@@ -499,6 +499,21 @@ pub const fn has_icloud_sync() -> bool {
     cfg!(all(target_os = "macos", feature = "icloud"))
 }
 
+/// Whether a MetaTrader 5 terminal can be read here, which only Windows can. Elsewhere it sends
+/// to a push source.
+pub const fn reads_metatrader() -> bool {
+    cfg!(windows)
+}
+
+/// What MetaTrader 5 is offered as, on the Data Sources page.
+pub fn metatrader_kind_detail() -> &'static str {
+    if reads_metatrader() {
+        tr!("Live prices and history from MetaTrader 5 on this computer.")
+    } else {
+        tr!("Live prices from your MetaTrader 5 account, sent by an Expert Advisor.")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

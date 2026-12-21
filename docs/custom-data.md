@@ -285,6 +285,28 @@ Programs on this computer send data to DegenView: the requests, answers, errors 
 - Not served: while the app is closed (the alert service listens for nothing), and from other
   computers.
 
+## MetaTrader 5
+
+A running terminal is read directly over its local named pipe (`Connector::MetaTrader`), on Windows
+only; nothing is installed in MetaTrader and no other program runs.
+
+- `degenview_data::metatrader`: the server clock rules, series codes (`MT5_` and the broker's name,
+  as the bridge app made them), symbol groups and bar to observation. No I/O.
+- `service::custom::metatrader`: `Session` reads M1 bars through the `Terminal` trait, the newest
+  page first, then older history page by page, then the forming bar each second; a restart carries on
+  from what is held. `terminal.rs` is the Windows implementation and the only file that names the
+  `metatrader5` crate. The terminal is only read: `layout_tests.rs` forbids its sign-in, launch and
+  order calls.
+- MetaTrader stamps bars with the broker's server time and does not say what that is, so the source
+  keeps a clock rule. It is told once, from a live price, or chosen; changing it reads everything
+  again.
+- The terminal keeps at most "Max bars in chart" bars of a chart. The card says so where that is less
+  than the source asks for.
+- A push source holding a picked series (the bridge's) is replaced, after asking: it is removed with
+  its history, which is read again from the terminal.
+- The pipe protocol is not documented by MetaQuotes: a terminal update can break it. The Expert
+  Advisor and a push source do not depend on it.
+
 ## Live updates
 
 Every write goes through `service::custom::changes`, which counts per series any change and, apart,
@@ -401,16 +423,17 @@ Adding a database takes them too, with the file or server and the query in place
 A push source has a sheet of its own: a name, the port and what programs may do. Its token and the
 commands to send with it are shown once.
 
-**Add MetaTrader 5…** skips the form: `host::custom::push::metatrader` adds a push source named
-"MetaTrader 5" (adds symbols, removes none) and opens the sheet with the steps for the
-[DegenView MT5 Bridge](https://github.com/degenview/mt5-bridge) beside the token. The sheet looks the
-source up in the page's rows while it is open: **Waiting for the bridge to connect…** until the bridge
-has registered a symbol, then **Receiving** with the symbols and what arrived. A source is not marked
-as made for the bridge (`PushSheet::preset` lives only in the sheet), so **New token…** later shows
-the general sheet. Choosing **Add MetaTrader 5…** again does not add a second source: a source of that
-name that holds no symbols (nothing ever sent to it) gets a new token and its sheet; one that holds
-symbols is left alone, because replacing its token would cut off a running bridge, and a line says
-where to make a new one (`push::metatrader`, `MetaTrader::InUse`). The bridge sends to port 8766 unless told; another port adds a line saying so.
+**Add MetaTrader 5…** opens, on Windows, a sheet of its own (`data_sources/metatrader.rs`, see
+[MetaTrader 5](#metatrader-5)). Elsewhere the terminal cannot be asked, so it skips the form:
+`host::custom::push::metatrader` adds a push source named "MetaTrader 5" (adds symbols, removes
+none) and opens the sheet with the steps for the Expert Advisor of
+[mt5-bridge](https://github.com/degenview/mt5-bridge) beside the token. The sheet looks the source up
+in the page's rows while it is open: **Waiting for the Expert Advisor to connect…** until it has
+registered a symbol, then **Receiving** with the symbols and what arrived. A source is not marked as
+made for it (`PushSheet::preset` lives only in the sheet), so **New token…** later shows the general
+sheet. Choosing **Add MetaTrader 5…** again does not add a second source: a source of that name that
+holds no symbols gets a new token and its sheet; one that holds symbols is left alone, because
+replacing its token would cut off what sends to it, and a line says where to make a new one.
 
 **Add dxFeed…** opens a sheet of its own (`data_sources/dxfeed.rs`) and adds an ordinary stream source:
 `model::custom::DxFeedForm::build` writes the dxLink conversation (SETUP, AUTH when signing in,

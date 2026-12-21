@@ -3,7 +3,7 @@
 //! none of which is done (`layout_tests.rs` holds it to that).
 
 use super::{Terminal, TerminalState};
-use degenview_data::metatrader::{TerminalBar, TerminalError};
+use degenview_data::metatrader::{TerminalBar, TerminalError, TerminalSymbol};
 use metatrader5::client::{Client, ClientError};
 use metatrader5::constants::Timeframe;
 use metatrader5::pipe::PipeTransport;
@@ -74,10 +74,40 @@ impl Terminal for Mt5 {
         })
     }
 
+    fn symbols(&mut self) -> Result<Vec<TerminalSymbol>, TerminalError> {
+        Ok(self
+            .0
+            .symbols_get()
+            .map_err(said)?
+            .into_iter()
+            .map(|symbol| TerminalSymbol {
+                tick_size: if symbol.trade_tick_size > 0.0 {
+                    symbol.trade_tick_size
+                } else {
+                    symbol.point
+                },
+                name: symbol.name,
+                description: symbol.description,
+                path: symbol.path,
+                digits: symbol.digits,
+                currency: symbol.currency_profit,
+                in_market_watch: symbol.visible,
+            })
+            .collect())
+    }
+
     fn select(&mut self, name: &str) -> Result<bool, TerminalError> {
         match self.0.symbol_select(name, true).map_err(said) {
             Ok(()) => Ok(true),
             Err(TerminalError::Refused(_)) => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn last_tick(&mut self, name: &str) -> Result<Option<i64>, TerminalError> {
+        match self.0.symbol_info_tick(name).map_err(said) {
+            Ok(tick) => Ok(Some(tick.time).filter(|time| *time > 0)),
+            Err(TerminalError::Refused(_)) => Ok(None),
             Err(error) => Err(error),
         }
     }

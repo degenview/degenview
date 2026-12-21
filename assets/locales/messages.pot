@@ -456,10 +456,6 @@ msgstr ""
 msgid "A day is the trading day, from 17:00 to 17:00 in New York."
 msgstr ""
 
-#: src/ui/settings/data_sources/push.rs
-msgid "A demo account works."
-msgstr ""
-
 #: src/service/update/install/portable_binary.rs
 msgid "A development build does not update itself."
 msgstr ""
@@ -686,6 +682,7 @@ msgid ""
 "place it."
 msgstr ""
 
+#: src/host/custom/metatrader.rs
 #: src/host/custom/mod.rs
 msgid ""
 "A series called {code} already exists. Remove it first, or use another symbol."
@@ -976,6 +973,7 @@ msgstr ""
 #: src/ui/chart/indicator_host.rs
 #: src/ui/drawing/content/sheet.rs
 #: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/data_sources/metatrader.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -1005,6 +1003,10 @@ msgstr ""
 
 #: src/pine_studio/editor/gutter/breakpoints.rs
 msgid "Add Logpoint…"
+msgstr ""
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Add MetaTrader 5"
 msgstr ""
 
 #: src/ui/settings/data_sources/kinds.rs
@@ -1674,6 +1676,10 @@ msgstr ""
 msgid "Allow an unencrypted connection"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Allow it to send to DegenView"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Allow plain connections"
 msgstr ""
@@ -2046,6 +2052,10 @@ msgstr[1] ""
 
 #: src/ui/settings/sync.rs
 msgid "Another Mac deleted it. Everything on this Mac is still here."
+msgstr ""
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Another clock"
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -2457,6 +2467,10 @@ msgstr ""
 msgid ""
 "Asked when connecting and after a gap. May use {placeholders}. It must name "
 "its columns as the messages do."
+msgstr ""
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Asking MetaTrader 5…"
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -3165,6 +3179,10 @@ msgstr ""
 msgid "Broker's figure for the changed order: {total}"
 msgstr ""
 
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Broker's server clock"
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "Brokers"
 msgstr ""
@@ -3459,6 +3477,7 @@ msgstr ""
 #: src/ui/replay/date_sheet.rs
 #: src/ui/settings/alpaca_sign_in.rs
 #: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/data_sources/metatrader.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/mod.rs
@@ -3638,6 +3657,13 @@ msgstr ""
 
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Candles from dxFeed, the public demo or your own account."
+msgstr ""
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid ""
+"Candles read straight from MetaTrader 5 while it runs on this computer and is "
+"logged in. Each symbol becomes a series such as {example}. DegenView only "
+"reads: it never trades."
 msgstr ""
 
 #: src/ui/chart/settings/mod.rs
@@ -4287,6 +4313,10 @@ msgstr ""
 
 #: src/ui/trade/connect_list.rs
 msgid "Choose where to trade"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose your broker's server clock: there is no live price to tell it by."
 msgstr ""
 
 #: src/model/drawings/style.rs
@@ -5235,6 +5265,10 @@ msgstr ""
 
 #: src/pine_studio/editor/gutter/changes.rs
 msgid "Copy Current Lines"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy DegenViewBridge.mq5 into MetaTrader's Experts folder and press F7."
 msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
@@ -6905,6 +6939,22 @@ msgstr ""
 msgid "Detect"
 msgstr ""
 
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Detect automatically"
+msgstr ""
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Detected: European (GMT+2, +3)"
+msgstr ""
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Detected: New York close (GMT+2, +3)"
+msgstr ""
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Detected: UTC"
+msgstr ""
+
 #: src/ui/settings/sync.rs
 msgid "Development (test data)"
 msgstr ""
@@ -7237,10 +7287,6 @@ msgstr ""
 msgid "Download PNG"
 msgstr ""
 
-#: src/ui/settings/data_sources/push.rs
-msgid "Download and open the DegenView MT5 Bridge"
-msgstr ""
-
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
 msgstr ""
@@ -7250,7 +7296,11 @@ msgid "Download image"
 msgstr ""
 
 #: src/ui/settings/data_sources/push.rs
-msgid "Download the bridge"
+msgid "Download the Expert Advisor"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download the Expert Advisor and compile it in MetaEditor"
 msgstr ""
 
 #: src/ui/settings/storage.rs
@@ -7269,6 +7319,10 @@ msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Drag across the bars on the chart (Esc cancels)"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Drag it onto a chart and paste this token"
 msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
@@ -7669,6 +7723,10 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Edit Expression"
+msgstr ""
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Edit MetaTrader 5"
 msgstr ""
 
 #: src/ui/alert/editor.rs
@@ -8129,6 +8187,10 @@ msgstr ""
 #: src/model/drawings/style.rs
 #: src/model/portfolio/mod.rs
 msgid "Euro"
+msgstr ""
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "European (GMT+2, +3)"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -9865,6 +9927,14 @@ msgstr ""
 msgid "History address"
 msgstr ""
 
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "History bars"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "History bars is a number above 0, or empty."
+msgstr ""
+
 #: src/ui/portfolio/charts.rs
 msgid "History builds from transaction dates and available market candles."
 msgstr ""
@@ -9975,6 +10045,10 @@ msgstr ""
 #: src/ui/kit/timeframe_picker/grid.rs
 #: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Hours"
+msgstr ""
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Hours ahead of UTC"
 msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
@@ -10332,6 +10406,12 @@ msgstr ""
 msgid "In Account Management, open Personal Access Tokens and generate a token."
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid ""
+"In MetaTrader, Tools ▸ Options ▸ Expert Advisors: allow WebRequest for "
+"{address}."
+msgstr ""
+
 #: src/ui/tradingview/done.rs
 msgid "In Pine Studio"
 msgstr ""
@@ -10342,10 +10422,6 @@ msgstr ""
 
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "In profit"
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "In the bridge, set the DegenView address to http://127.0.0.1:{port}."
 msgstr ""
 
 #: src/ui/chart/settings/compare.rs
@@ -11594,8 +11670,12 @@ msgstr ""
 msgid "Live market value"
 msgstr ""
 
-#: src/ui/settings/data_sources/kinds.rs
-msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
+#: src/platform.rs
+msgid "Live prices and history from MetaTrader 5 on this computer."
+msgstr ""
+
+#: src/platform.rs
+msgid "Live prices from your MetaTrader 5 account, sent by an Expert Advisor."
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -11774,10 +11854,6 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Log a message instead of stopping"
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Log in to your account in MetaTrader 5"
 msgstr ""
 
 #: src/model/chart/price_scale.rs
@@ -12328,6 +12404,12 @@ msgstr ""
 msgid "MetaTrader 5 is not running."
 msgstr ""
 
+#: src/ui/settings/data_sources/mod.rs
+msgid ""
+"MetaTrader 5 keeps {count} bars of a chart. For more history, raise Max bars "
+"in chart there and restart it."
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "MetaTrader 5 says: {error}"
 msgstr ""
@@ -12512,6 +12594,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "More than one MetaTrader 5 is running. Choose one with Edit…"
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "More than one MetaTrader 5 is running. Choose one:"
 msgstr ""
 
 #: src/ui/indicator_picker/sections.rs
@@ -12886,6 +12972,10 @@ msgstr ""
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "New Watchlist…"
+msgstr ""
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "New York close (GMT+2, +3)"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
@@ -13316,6 +13406,12 @@ msgstr ""
 msgid "No line took a measurable share of the time."
 msgstr ""
 
+#: src/ui/settings/data_sources/metatrader.rs
+msgid ""
+"No live price to tell the clock by: markets may be shut. Choose your broker's "
+"clock, or try again when they open."
+msgstr ""
+
 #: src/ui/settings/mcp/security.rs
 msgid "No local network address found. Type the one to listen on"
 msgstr ""
@@ -13495,6 +13591,10 @@ msgstr ""
 #: src/pine_studio/library/empty_library.rs
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "No scripts yet"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "No series code can be made of {name}."
 msgstr ""
 
 #: src/service/provider_message.rs
@@ -14264,12 +14364,6 @@ msgid_plural "{count} earlier events. Zoom in to separate them."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/settings/data_sources/push.rs
-msgid ""
-"One file, nothing to install. It runs on Windows, on the computer that runs "
-"MetaTrader 5 and DegenView."
-msgstr ""
-
 #: src/trading/broker/commands.rs
 msgid "One order could not be found (it may already be finished)."
 msgstr ""
@@ -14298,6 +14392,12 @@ msgstr ""
 
 #: src/model/labels.rs
 msgid "One-hour candles"
+msgstr ""
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid ""
+"One-minute bars for each symbol. Empty takes all MetaTrader 5 has; for more, "
+"raise Max bars in chart there."
 msgstr ""
 
 #: src/model/labels.rs
@@ -15056,10 +15156,6 @@ msgid ""
 "orders, products and quotes. Enable placing and cancelling orders only if you "
 "want to trade from DegenView, and tell DegenView below which placing action "
 "you enabled: with fee tiers or without."
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Paste this token into the bridge and press Start"
 msgstr ""
 
 #: src/workspace/chart/context/mod.rs
@@ -17074,6 +17170,7 @@ msgstr ""
 #: src/ui/drawing/content/sheet.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/templates.rs
+#: src/ui/settings/data_sources/metatrader.rs
 msgid "Replace"
 msgstr ""
 
@@ -17106,6 +17203,10 @@ msgstr ""
 #: src/ui/chart/symbol_picker/footer.rs
 #: src/ui/chart/symbol_picker/list.rs
 msgid "Replace {market}"
+msgstr ""
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Replace {name}?"
 msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
@@ -17845,6 +17946,7 @@ msgstr ""
 #: src/ui/alert/pine_editor.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/properties/templates.rs
+#: src/ui/settings/data_sources/metatrader.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/workspace/layout_prompts.rs
@@ -18263,6 +18365,10 @@ msgstr ""
 msgid "Search symbol ({shortcut})"
 msgstr ""
 
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Search symbols"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Search symbol…"
 msgstr ""
@@ -18419,6 +18525,14 @@ msgstr ""
 
 #: src/ui/indicator_picker/detail.rs
 msgid "Select an indicator"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Select at least one symbol."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Select at most {count} symbols."
 msgstr ""
 
 #: src/pine_studio/debug/panel/bar_break.rs
@@ -18746,6 +18860,10 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Set your broker's server clock there too."
 msgstr ""
 
 #: src/app/window.rs
@@ -20029,6 +20147,10 @@ msgstr[1] ""
 msgid "Success"
 msgstr ""
 
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Such as +5.5 all year, or us:+3 and eu:+1 with one hour more in summer."
+msgstr ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "Suggest how to simplify this script"
 msgstr ""
@@ -20552,6 +20674,25 @@ msgstr ""
 msgid "That snapshot host is not available."
 msgstr ""
 
+#: src/ui/settings/data_sources/metatrader.rs
+msgid ""
+"That source holds these symbols. It is removed with its stored history, which "
+"is read from MetaTrader 5 again and may be shorter there. Close the bridge "
+"app."
+msgstr ""
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid ""
+"That source holds these symbols. It is removed with its stored history, which "
+"is read from MetaTrader 5 again and may be shorter there. {count} symbol you "
+"did not select goes too. Close the bridge app."
+msgid_plural ""
+"That source holds these symbols. It is removed with its stored history, which "
+"is read from MetaTrader 5 again and may be shorter there. {count} symbols you "
+"did not select go too. Close the bridge app."
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/model/chart/template/mod.rs
 #: src/ui/chart/settings/templates/mod.rs
 msgid "That template no longer exists."
@@ -20823,12 +20964,6 @@ msgstr ""
 
 #: src/ui/market_flow/book/mod.rs
 msgid "The book is shown again as soon as it is back."
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid ""
-"The bridge asks for your broker's clock. If you are unsure, leave it on Detect"
-" automatically and start it while the market is open."
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -21209,6 +21344,10 @@ msgstr ""
 
 #: src/model/portfolio/card.rs
 msgid "The holdings that gained the most over a range"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The hours ahead of UTC are written like +3, +5.5 or us:+3."
 msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
@@ -22491,6 +22630,7 @@ msgstr ""
 msgid "This source reports no volume"
 msgstr ""
 
+#: src/host/custom/metatrader.rs
 #: src/host/custom/push.rs
 msgid "This source was removed."
 msgstr ""
@@ -23069,6 +23209,7 @@ msgstr ""
 #: src/ui/broker/panel.rs
 #: src/ui/kit/menu/model.rs
 #: src/ui/settings/ai.rs
+#: src/ui/settings/data_sources/metatrader.rs
 #: src/ui/trade/order_sheet/status.rs
 #: src/workspace/chart/snapshot/mod.rs
 msgid "Try again"
@@ -23690,6 +23831,10 @@ msgstr ""
 msgid "Use the editor's own size"
 msgstr ""
 
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Use traded volume where there is any"
+msgstr ""
+
 #: src/ui/settings/provider_card.rs
 msgid "Use {name}"
 msgstr ""
@@ -24072,7 +24217,7 @@ msgid "Waiting for liquidations"
 msgstr ""
 
 #: src/ui/settings/data_sources/push.rs
-msgid "Waiting for the bridge to connect…"
+msgid "Waiting for the Expert Advisor to connect…"
 msgstr ""
 
 #: src/model/broker/chart.rs
@@ -26436,6 +26581,12 @@ msgid_plural "{count} steps"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "{count} symbol selected"
+msgid_plural "{count} symbols selected"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/tradingview/words.rs
 msgid "{count} symbol that doesn’t fit in one watchlist"
 msgid_plural "{count} symbols that don’t fit in one watchlist"
@@ -26720,6 +26871,10 @@ msgstr ""
 
 #: src/ui/kit/timeframe_picker/warning.rs
 msgid "{first} and {second} can't chart {timeframe}"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "{first} and {second} would be the same series. Select one of them."
 msgstr ""
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs

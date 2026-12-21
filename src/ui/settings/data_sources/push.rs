@@ -13,16 +13,16 @@ use eframe::egui::{self, Id, Vec2};
 
 const WIDTH: f32 = 560.0;
 
-/// Where the MetaTrader 5 bridge is downloaded.
-const METATRADER_BRIDGE_URL: &str = "https://github.com/degenview/mt5-bridge/releases/latest";
+/// Where the MetaTrader 5 Expert Advisor is downloaded.
+const METATRADER_EXPERT_URL: &str = "https://github.com/degenview/mt5-bridge/tree/main/mql5";
 
-/// The port the bridge sends to unless told otherwise, which is the port push sources start on.
+/// The port the Expert Advisor sends to unless told otherwise, which is the port push sources start on.
 const DEFAULT_PORT: u16 = 8766;
 
 /// A push source made for a program DegenView knows, so that its sheet can say how to connect it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Preset {
-    /// The DegenView MT5 Bridge, which sends a MetaTrader 5 terminal's candles.
+    /// The DegenView MT5 Expert Advisor, which sends a MetaTrader 5 terminal's candles.
     MetaTrader5,
 }
 
@@ -220,29 +220,29 @@ fn how_to_send(ui: &mut egui::Ui, open: &PushSheet, token: &str) {
     }
 }
 
-/// What to do with the token of a source made for the MetaTrader 5 bridge, and, once the bridge
-/// sends, what has arrived.
+/// What to do with the token of a source made for the MetaTrader 5 Expert Advisor, and, once it
+/// sends, what has arrived. Shown where the terminal cannot be read directly.
 fn connect_metatrader(ui: &mut egui::Ui, open: &PushSheet, token: &str, input: &Input) {
-    let port_detail = match open.port_number() {
-        Some(port) if port != DEFAULT_PORT => Some(tr!(
-            "In the bridge, set the DegenView address to http://127.0.0.1:{port}.",
-            port = port
-        )),
-        _ => None,
-    };
-    let mut paste = Step::new(tr!("Paste this token into the bridge and press Start"));
-    if let Some(detail) = &port_detail {
-        paste = paste.detail(detail);
-    }
+    let address = format!(
+        "http://127.0.0.1:{}",
+        open.port_number().unwrap_or(DEFAULT_PORT)
+    );
+    let allow = tr!(
+        "In MetaTrader, Tools ▸ Options ▸ Expert Advisors: allow WebRequest for {address}.",
+        address = address
+    );
     steps(
         ui,
         &[
-            Step::new(tr!("Download and open the DegenView MT5 Bridge")).detail(tr!(
-                "One file, nothing to install. It runs on Windows, on the computer that runs MetaTrader 5 and DegenView."
+            Step::new(tr!(
+                "Download the Expert Advisor and compile it in MetaEditor"
+            ))
+            .detail(tr!(
+                "Copy DegenViewBridge.mq5 into MetaTrader's Experts folder and press F7."
             )),
-            Step::new(tr!("Log in to your account in MetaTrader 5"))
-                .detail(tr!("A demo account works.")),
-            paste,
+            Step::new(tr!("Allow it to send to DegenView")).detail(&allow),
+            Step::new(tr!("Drag it onto a chart and paste this token"))
+                .detail(tr!("Set your broker's server clock there too.")),
         ],
         None,
     );
@@ -256,21 +256,15 @@ fn connect_metatrader(ui: &mut egui::Ui, open: &PushSheet, token: &str, input: &
         if kit::push_button(ui, Some(Icon::CopyDoc), tr!("Copy token"), true).clicked() {
             ui.ctx().copy_text(token.to_owned());
         }
-        if kit::push_button(ui, Some(Icon::Download), tr!("Download the bridge"), true)
-            .on_hover_text(METATRADER_BRIDGE_URL)
+        let download = tr!("Download the Expert Advisor");
+        if kit::push_button(ui, Some(Icon::Download), download, true)
+            .on_hover_text(METATRADER_EXPERT_URL)
             .clicked()
         {
             ui.ctx()
-                .open_url(egui::OpenUrl::new_tab(METATRADER_BRIDGE_URL));
+                .open_url(egui::OpenUrl::new_tab(METATRADER_EXPERT_URL));
         }
     });
-    ui.add_space(4.0);
-    note(
-        ui,
-        tr!(
-            "The bridge asks for your broker's clock. If you are unsure, leave it on Detect automatically and start it while the market is open."
-        ),
-    );
     let row = open
         .created
         .as_ref()
@@ -278,7 +272,7 @@ fn connect_metatrader(ui: &mut egui::Ui, open: &PushSheet, token: &str, input: &
     arrival(ui, row, input.now_ms);
 }
 
-/// Whether the bridge has sent anything yet. The page is redrawn each second while it waits.
+/// Whether anything has arrived yet. The page is redrawn each second while it waits.
 fn arrival(ui: &mut egui::Ui, row: Option<&SourceRow>, now_ms: i64) {
     ui.add_space(4.0);
     match row.filter(|row| !row.series.is_empty()) {
@@ -292,7 +286,7 @@ fn arrival(ui: &mut egui::Ui, row: Option<&SourceRow>, now_ms: i64) {
         None => {
             ui.horizontal(|ui| {
                 ui.add(LoadingIndicator::new().size(14.0));
-                super::quiet(ui, tr!("Waiting for the bridge to connect…"));
+                super::quiet(ui, tr!("Waiting for the Expert Advisor to connect…"));
             });
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_secs(1));

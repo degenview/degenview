@@ -4,6 +4,7 @@
 mod detail;
 mod dxfeed;
 mod kinds;
+mod metatrader;
 mod push;
 mod sheet;
 pub mod words;
@@ -13,6 +14,7 @@ mod gallery_tests;
 
 pub use detail::LISTED;
 pub use dxfeed::DxFeedSheet;
+pub use metatrader::{Answer, MetaTraderSheet};
 pub use push::{Preset, PushSheet};
 pub use sheet::{From, Sheet, Step};
 
@@ -48,6 +50,8 @@ pub struct SourceRow {
     pub covers: Option<(i64, i64)>,
     /// What a push source's card shows besides.
     pub push: Option<PushRow>,
+    /// Where MetaTrader keeps fewer bars of a chart than are asked for: how many.
+    pub max_bars: Option<u32>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -125,8 +129,12 @@ pub enum Action {
     AddPush,
     /// Add the dxFeed source the sheet describes.
     SaveDxFeed(Box<DxFeedForm>),
-    /// Add a push source for the MetaTrader 5 bridge and open the sheet that connects it.
+    /// Open what adds MetaTrader 5: its sheet where the terminal can be read, and elsewhere a
+    /// push source for what sends from it.
     AddMetaTrader,
+    /// Ask the terminal of the MetaTrader sheet what it has.
+    AskTerminal,
+    SaveMetaTrader(Box<MetaTraderSheet>),
     EditPush(String),
     /// Replace a push source's token with a new one.
     NewToken(String),
@@ -154,6 +162,8 @@ pub struct State {
     pub push: Option<PushSheet>,
     /// The sheet that adds dxFeed, while it is open.
     pub dxfeed: Option<DxFeedSheet>,
+    /// The sheet of MetaTrader 5, while it is open.
+    pub metatrader: Option<MetaTraderSheet>,
     /// The source being looked into, in place of the list.
     pub detail: Option<DetailView>,
     /// What went wrong with the last thing asked.
@@ -184,6 +194,7 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
     sheet::show(ui.ctx(), state, actions);
     push::show(ui.ctx(), state, input, actions);
     dxfeed::show(ui.ctx(), state, actions);
+    metatrader::show(ui.ctx(), state, input, actions);
 }
 
 fn add_button(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) -> f32 {
@@ -332,6 +343,20 @@ fn source_card(
                     "{count} rows could not be read"
                 ),
                 true,
+            );
+        }
+        if let Some(bars) = row.max_bars {
+            ui.add(
+                egui::Label::new(kit::text(
+                    tr!(
+                        "MetaTrader 5 keeps {count} bars of a chart. For more history, raise Max bars in chart there and restart it.",
+                        count = bars
+                    ),
+                    size::SUBHEADLINE,
+                    REGULAR,
+                    theme::text_secondary(),
+                ))
+                .wrap(),
             );
         }
         ui.add_space(4.0);

@@ -2,8 +2,8 @@
 
 use crate::i18n::tr;
 use crate::model::custom::{
-    AuthKind, DxFeedProblem, FormProblem, MAX_DXFEED_DAYS, MAX_DXFEED_SYMBOLS, PageKind, Problem,
-    Role,
+    AuthKind, DxFeedProblem, FormProblem, MAX_DXFEED_DAYS, MAX_DXFEED_SYMBOLS,
+    MAX_METATRADER_SYMBOLS, MetaTraderProblem, PageKind, Problem, Role,
 };
 use crate::ui::kit::Tone;
 use degenview_data::database::DatabaseError;
@@ -128,6 +128,32 @@ pub fn database(error: &DatabaseError) -> String {
 }
 
 /// What is wrong with a request or with the server's answer to it.
+pub fn metatrader(problem: &MetaTraderProblem) -> String {
+    match problem {
+        MetaTraderProblem::NoSymbols => tr!("Select at least one symbol.").to_owned(),
+        MetaTraderProblem::TooManySymbols => tr!(
+            "Select at most {count} symbols.",
+            count = MAX_METATRADER_SYMBOLS
+        ),
+        MetaTraderProblem::Name(name) => {
+            tr!("No series code can be made of {name}.", name = name)
+        }
+        MetaTraderProblem::Twice(first, second) => tr!(
+            "{first} and {second} would be the same series. Select one of them.",
+            first = first,
+            second = second
+        ),
+        MetaTraderProblem::NoClock => {
+            tr!("Choose your broker's server clock: there is no live price to tell it by.")
+                .to_owned()
+        }
+        MetaTraderProblem::BadClock => {
+            tr!("The hours ahead of UTC are written like +3, +5.5 or us:+3.").to_owned()
+        }
+        MetaTraderProblem::History => tr!("History bars is a number above 0, or empty.").to_owned(),
+    }
+}
+
 pub fn terminal(error: &TerminalError) -> String {
     match error {
         TerminalError::Unsupported => tr!("MetaTrader 5 can only be read on Windows.").to_owned(),

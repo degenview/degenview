@@ -39,7 +39,7 @@ No account. No subscription.
 - **Vietnamese shares and indices** (HOSE, HNX and UPCOM) from Vietcap, with no key.
 - **Forex, metals, oil, indices, US shares, crypto and Turkish bazaar gold** from [biquote](https://biquote.io), with no key and nothing to set up. Prices are indicative and the chart history is short.
 - **Your own data** as ordinary markets: files, web APIs, streams and SQLite databases, or values pushed from a script, as `CUSTOM:` symbols.
-- **MetaTrader 5** prices from your own broker (forex, metals, indices, shares), through the free [DegenView MT5 Bridge](https://github.com/degenview/mt5-bridge) for Windows. [Setup](https://docs.degenview.app/markets/metatrader).
+- **MetaTrader 5** prices from your own broker (forex, metals, indices, shares), read straight from the MetaTrader terminal on Windows, or sent by an [Expert Advisor](https://github.com/degenview/mt5-bridge) elsewhere. [Setup](https://docs.degenview.app/markets/metatrader).
 - **Prediction markets** from Polymarket and Kalshi, charted as probabilities.
 - **Market-wide gauges** such as Crypto Fear and Greed and Altcoin Season.
 - **Live prices** streamed in real time, with watchlists and a quick symbol search on `⌘K` or `Ctrl+K`.

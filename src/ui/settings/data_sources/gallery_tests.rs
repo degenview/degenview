@@ -9,6 +9,7 @@ use crate::ui::theme::AppTheme;
 use degenview_data::decode::Format;
 use degenview_data::detect::detect;
 use degenview_data::mapping::{Mapping, ValueColumns};
+use degenview_data::metatrader::{ServerClock, Survey, TerminalSymbol};
 use degenview_data_core::{DataKind, SymbolCode, Values};
 
 const CSV: &str = "Date,Open,High,Low,Close,Volume\n\
@@ -52,7 +53,45 @@ fn row(name: &str, state: ConnectionState, detail: Option<&str>, rejected: u64) 
         observations: 12_480,
         covers: Some((1_600_000_000_000, 1_709_700_000_000)),
         push: None,
+        max_bars: None,
     }
+}
+
+/// The sheet with a terminal's answer, its Market Watch picked.
+fn terminal_sheet() -> MetaTraderSheet {
+    let symbol = |name: &str, description: &str, in_market_watch| TerminalSymbol {
+        name: name.to_owned(),
+        description: description.to_owned(),
+        path: format!("Forex\\{name}"),
+        digits: 5,
+        tick_size: 0.00001,
+        currency: "USD".to_owned(),
+        in_market_watch,
+    };
+    let mut sheet = MetaTraderSheet::default();
+    sheet.form.picked = ["EURUSD".to_owned(), "XAUUSD".to_owned()].into();
+    sheet.read(Survey {
+        symbols: vec![
+            symbol("EURUSD", "Euro vs US Dollar", true),
+            symbol("GBPUSD", "Great Britain Pound vs US Dollar", true),
+            symbol("XAUUSD", "Gold vs US Dollar, one troy ounce, spot", true),
+            symbol("#AAPL", "Apple Inc", false),
+        ],
+        clocks: vec![ServerClock::NEW_YORK_CLOSE],
+    });
+    sheet
+}
+
+/// A push source the bridge sends to, holding one of the symbols picked and one not.
+fn bridge_row() -> SourceRow {
+    let mut row = push_row();
+    row.source.name = "MetaTrader 5".to_owned();
+    row.series = ["MT5_EURUSD", "MT5_US30"]
+        .map(|code| {
+            SymbolDefinition::new(SymbolCode::parse(code).unwrap(), code, DataKind::Candles)
+        })
+        .to_vec();
+    row
 }
 
 fn push_row() -> SourceRow {
@@ -86,7 +125,7 @@ fn token_sheet() -> PushSheet {
     }
 }
 
-/// The sheet of a source just made for the MetaTrader 5 bridge, which names `push_row()`'s source.
+/// The sheet of a source just made for the MetaTrader 5 Expert Advisor, which names `push_row()`'s source.
 fn metatrader_sheet(port: &str) -> PushSheet {
     PushSheet {
         name: "MetaTrader 5".to_owned(),
@@ -423,6 +462,42 @@ fn views() -> Vec<(&'static str, State, Input)> {
             input(Vec::new()),
         ),
         (
+            "metatrader-terminal",
+            State {
+                metatrader: Some(terminal_sheet()),
+                ..State::default()
+            },
+            input(Vec::new()),
+        ),
+        (
+            "metatrader-replace",
+            State {
+                metatrader: Some(MetaTraderSheet {
+                    confirming: true,
+                    ..terminal_sheet()
+                }),
+                ..State::default()
+            },
+            input(vec![bridge_row()]),
+        ),
+        (
+            "metatrader-several",
+            State {
+                metatrader: Some(MetaTraderSheet {
+                    answer: Answer::Failed {
+                        problem: "More than one MetaTrader 5 is running. Choose one:".to_owned(),
+                        terminals: vec![
+                            "C:\\Program Files\\MetaTrader 5\\terminal64.exe".to_owned(),
+                            "C:\\Program Files\\My Broker MetaTrader 5\\terminal64.exe".to_owned(),
+                        ],
+                    },
+                    ..MetaTraderSheet::default()
+                }),
+                ..State::default()
+            },
+            input(Vec::new()),
+        ),
+        (
             "metatrader-receiving",
             State {
                 push: Some(metatrader_sheet("9000")),
@@ -455,17 +530,17 @@ fn the_metatrader_sheet_says_what_to_do_and_what_has_arrived() {
     };
     let waiting = words("metatrader-waiting");
     assert!(waiting.contains("Connect MetaTrader 5"), "{waiting}");
-    assert!(waiting.contains("Download the bridge"), "{waiting}");
+    assert!(waiting.contains("Download the Expert Advisor"), "{waiting}");
     assert!(
-        waiting.contains("Waiting for the bridge to connect"),
+        waiting.contains("Waiting for the Expert Advisor to connect"),
         "{waiting}"
     );
-    // The bridge sends to port 8766 unless told: only another port is worth a line.
-    assert!(!waiting.contains("127.0.0.1"), "{waiting}");
+    // MetaTrader is told which address to allow.
+    assert!(waiting.contains("127.0.0.1:8766"), "{waiting}");
 
     let receiving = words("metatrader-receiving");
     assert!(receiving.contains("Receiving"), "{receiving}");
-    assert!(!receiving.contains("Waiting for the bridge"), "{receiving}");
+    assert!(!receiving.contains("Waiting for the"), "{receiving}");
     assert!(receiving.contains("http://127.0.0.1:9000"), "{receiving}");
 }
 

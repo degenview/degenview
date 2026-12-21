@@ -40,6 +40,14 @@ pub enum TerminalError {
     Refused(String),
 }
 
+/// What there is to choose from when a source is set up.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Survey {
+    pub symbols: Vec<TerminalSymbol>,
+    /// The server clocks a live price fits, the likeliest first; none while markets are shut.
+    pub clocks: Vec<ServerClock>,
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct MetaTraderSettings {
     /// What the broker's server time is, which the terminal does not say.

@@ -1,6 +1,6 @@
 use super::*;
 use degenview_data::mapping::Mapping;
-use degenview_data::metatrader::{ServerClock, TerminalSymbol, code_for, definition};
+use degenview_data::metatrader::{ServerClock, code_for, definition};
 use degenview_data_core::{MemoryStore, Range, Values};
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -15,6 +15,7 @@ struct Fake {
     /// How many asks for bars find nothing yet.
     downloading: u32,
     lost: bool,
+    ticks: Vec<i64>,
 }
 
 impl Fake {
@@ -56,8 +57,16 @@ impl Terminal for Fake {
         })
     }
 
+    fn symbols(&mut self) -> Result<Vec<TerminalSymbol>, TerminalError> {
+        Ok(self.bars.keys().map(|name| symbol(name)).collect())
+    }
+
     fn select(&mut self, name: &str) -> Result<bool, TerminalError> {
         Ok(self.bars.contains_key(name))
+    }
+
+    fn last_tick(&mut self, _name: &str) -> Result<Option<i64>, TerminalError> {
+        Ok(self.ticks.first().copied())
     }
 
     fn newest(&mut self, name: &str, count: u32) -> Result<Vec<TerminalBar>, TerminalError> {
@@ -374,4 +383,20 @@ fn a_terminal_that_keeps_fewer_bars_than_asked_is_told_of() {
     Setup::new(&["EURUSD"], Some(5_000)).session(|session| {
         assert_eq!(session.limited_to(state(100_000)), None);
     });
+}
+
+#[test]
+fn a_survey_needs_a_broker_and_tells_the_clock_from_a_live_price() {
+    let mut terminal = Fake::with("EURUSD", 5);
+    let now = 1_700_000_000;
+    terminal.ticks = vec![now];
+    let survey = survey_of(&mut terminal, now).unwrap();
+    assert_eq!(survey.symbols.len(), 1);
+    assert!(survey.clocks.contains(&ServerClock::UTC));
+
+    terminal.disconnected = true;
+    assert_eq!(
+        survey_of(&mut terminal, now),
+        Err(TerminalError::NotConnected)
+    );
 }

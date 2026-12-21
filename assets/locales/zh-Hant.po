@@ -447,10 +447,6 @@ msgstr "一天指多倫多的常規交易時段。"
 msgid "A day is the trading day, from 17:00 to 17:00 in New York."
 msgstr "一天指交易日，按紐約時間從 17:00 到次日 17:00。"
 
-#: src/ui/settings/data_sources/push.rs
-msgid "A demo account works."
-msgstr "模擬帳戶也可以。"
-
 #: src/service/update/install/portable_binary.rs
 msgid "A development build does not update itself."
 msgstr "開發版本不會自行更新。"
@@ -6212,10 +6208,6 @@ msgstr "下跌影線"
 msgid "Download PNG"
 msgstr "下載 PNG"
 
-#: src/ui/settings/data_sources/push.rs
-msgid "Download and open the DegenView MT5 Bridge"
-msgstr "下載並開啟 DegenView MT5 Bridge"
-
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
 msgstr "在背景下載歷史資料"
@@ -6223,10 +6215,6 @@ msgstr "在背景下載歷史資料"
 #: src/model/chart/snapshot/mod.rs
 msgid "Download image"
 msgstr "下載圖片"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Download the bridge"
-msgstr "下載 Bridge"
 
 #: src/ui/settings/storage.rs
 msgid "Downloaded logos and saved lookups are deleted and fetched again as needed. Your charts, watchlists, portfolios, alerts and scripts are not affected."
@@ -8982,10 +8970,6 @@ msgstr "編輯器中"
 msgid "In profit"
 msgstr "獲利"
 
-#: src/ui/settings/data_sources/push.rs
-msgid "In the bridge, set the DegenView address to http://127.0.0.1:{port}."
-msgstr "在 Bridge 中，將 DegenView 位址設為 http://127.0.0.1:{port}。"
-
 #: src/ui/chart/settings/compare.rs
 msgid "In the symbol search (⌘K), ⌥↵ adds the highlighted market to this chart."
 msgstr "在標的搜尋（⌘K）中，按 ⌥↵ 可將反白的市場加入此圖表。"
@@ -10095,10 +10079,6 @@ msgstr "即時 K 線，會通知 · {frequency}"
 msgid "Live market value"
 msgstr "即時市值"
 
-#: src/ui/settings/data_sources/kinds.rs
-msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
-msgstr "來自你的 MetaTrader 5 帳戶的即時價格，透過一個小型橋接應用程式。"
-
 #: src/ui/setup/words.rs
 msgid "Live quotes and candles for US stocks and ETFs from an official feed, with years of intraday history"
 msgstr "來自官方資料來源的美股和 ETF 即時報價與 K 線，附帶多年日內歷史資料"
@@ -10259,10 +10239,6 @@ msgstr "依時間鎖定垂直游標線"
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Log a message instead of stopping"
 msgstr "輸出一則訊息而不停止"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Log in to your account in MetaTrader 5"
-msgstr "在 MetaTrader 5 中登入你的帳戶"
 
 #: src/model/chart/price_scale.rs
 msgid "Logarithmic"
@@ -12485,10 +12461,6 @@ msgid "One earlier event. Zoom in to see it on its own."
 msgid_plural "{count} earlier events. Zoom in to separate them."
 msgstr[0] "還有 {count} 個更早的事件。放大圖表可分開檢視。"
 
-#: src/ui/settings/data_sources/push.rs
-msgid "One file, nothing to install. It runs on Windows, on the computer that runs MetaTrader 5 and DegenView."
-msgstr "只有一個檔案，無需安裝。它在 Windows 上執行，與 MetaTrader 5 和 DegenView 在同一台電腦上。"
-
 #: src/trading/broker/commands.rs
 msgid "One order could not be found (it may already be finished)."
 msgstr "有一筆委託單找不到（可能已經結束）。"
@@ -13165,10 +13137,6 @@ msgstr "貼上 X 上貼文的連結。它會放置在發文的時間點上。"
 #: src/ui/drawing/content/sheet.rs
 msgid "Paste the link of another post on X."
 msgstr "貼上 X 上另一則貼文的連結。"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Paste this token into the bridge and press Start"
-msgstr "將此權杖貼到 Bridge 中並點擊 Start"
 
 #: src/workspace/chart/context/mod.rs
 msgid "Pasted {count} drawing."
@@ -18230,10 +18198,6 @@ msgstr "閃爍的文字游標，包括額外的插入點。"
 msgid "The book is shown again as soon as it is back."
 msgstr "恢復後會立即重新顯示委託簿。"
 
-#: src/ui/settings/data_sources/push.rs
-msgid "The bridge asks for your broker's clock. If you are unsure, leave it on Detect automatically and start it while the market is open."
-msgstr "Bridge 會詢問你的券商的時鐘。如果不確定，請保持 Detect automatically，並在市場開盤時啟動。"
-
 #: src/ui/broker/panel.rs
 msgid "The broker could not preview this change ({error}). It cannot be sent without that."
 msgstr "券商無法預覽此變更（{error}）。沒有預覽就無法送出。"
@@ -21110,10 +21074,6 @@ msgstr "正在等待資料"
 #: src/ui/market_flow/mod.rs
 msgid "Waiting for liquidations"
 msgstr "正在等待強制平倉"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Waiting for the bridge to connect…"
-msgstr "正在等待 Bridge 連線…"
 
 #: src/model/broker/chart.rs
 msgid "Waiting for the broker's connection. Orders are paused until it is back."
@@ -26931,3 +26891,173 @@ msgstr "有多個 MetaTrader 5 正在執行。請用「編輯…」選擇其中�
 #: src/ui/settings/data_sources/words.rs
 msgid "The connection to MetaTrader 5 was lost: {error}"
 msgstr "與 MetaTrader 5 的連線已中斷：{error}"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Add MetaTrader 5"
+msgstr "新增 MetaTrader 5"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Edit MetaTrader 5"
+msgstr "編輯 MetaTrader 5"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Candles read straight from MetaTrader 5 while it runs on this computer and is logged in. Each symbol becomes a series such as {example}. DegenView only reads: it never trades."
+msgstr "只要 MetaTrader 5 在這台電腦上執行並已登入，就直接從中讀取 K 線。每個商品都會成為一個序列，例如 {example}。DegenView 只讀取，從不交易。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Asking MetaTrader 5…"
+msgstr "正在查詢 MetaTrader 5…"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "More than one MetaTrader 5 is running. Choose one:"
+msgstr "有多個 MetaTrader 5 正在執行。請選擇一個："
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Search symbols"
+msgstr "搜尋商品"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Broker's server clock"
+msgstr "券商伺服器時間"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Detect automatically"
+msgstr "自動偵測"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Detected: New York close (GMT+2, +3)"
+msgstr "已偵測到：紐約收盤（GMT+2、+3）"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Detected: European (GMT+2, +3)"
+msgstr "已偵測到：歐洲（GMT+2、+3）"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Detected: UTC"
+msgstr "已偵測到：UTC"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "New York close (GMT+2, +3)"
+msgstr "紐約收盤（GMT+2、+3）"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "European (GMT+2, +3)"
+msgstr "歐洲（GMT+2、+3）"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Another clock"
+msgstr "其他時間"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "No live price to tell the clock by: markets may be shut. Choose your broker's clock, or try again when they open."
+msgstr "沒有可用於判斷時間的即時價格：市場可能已休市。請選擇你券商的時間，或在開市後重試。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Hours ahead of UTC"
+msgstr "比 UTC 快的小時數"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Such as +5.5 all year, or us:+3 and eu:+1 with one hour more in summer."
+msgstr "例如全年 +5.5，或夏季多一小時的 us:+3 和 eu:+1。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "History bars"
+msgstr "歷史 K 線數"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "One-minute bars for each symbol. Empty takes all MetaTrader 5 has; for more, raise Max bars in chart there."
+msgstr "每個商品的 1 分鐘 K 線。留空則讀取 MetaTrader 5 的全部資料；如需更多，請在其中調高「Max bars in chart」。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Use traded volume where there is any"
+msgstr "有成交量時使用成交量"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Replace {name}?"
+msgstr "要取代 {name} 嗎？"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "That source holds these symbols. It is removed with its stored history, which is read from MetaTrader 5 again and may be shorter there. Close the bridge app."
+msgstr "該資料來源包含這些商品。它將連同已儲存的歷史一起刪除；歷史會從 MetaTrader 5 重新讀取，那裡可能較短。請關閉橋接程式。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Download the Expert Advisor and compile it in MetaEditor"
+msgstr "下載 EA 並在 MetaEditor 中編譯"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Copy DegenViewBridge.mq5 into MetaTrader's Experts folder and press F7."
+msgstr "將 DegenViewBridge.mq5 複製到 MetaTrader 的 Experts 資料夾，然後按 F7。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Allow it to send to DegenView"
+msgstr "允許它向 DegenView 傳送資料"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "In MetaTrader, Tools ▸ Options ▸ Expert Advisors: allow WebRequest for {address}."
+msgstr "在 MetaTrader 的 Tools ▸ Options ▸ Expert Advisors 中，允許對 {address} 使用 WebRequest。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Drag it onto a chart and paste this token"
+msgstr "將它拖到圖表上並貼上此權杖"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Set your broker's server clock there too."
+msgstr "同時在那裡設定券商伺服器時間。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Download the Expert Advisor"
+msgstr "下載 EA"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Waiting for the Expert Advisor to connect…"
+msgstr "正在等待 EA 連線…"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Live prices and history from MetaTrader 5 on this computer."
+msgstr "來自本機 MetaTrader 5 的即時價格和歷史資料。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Live prices from your MetaTrader 5 account, sent by an Expert Advisor."
+msgstr "來自你 MetaTrader 5 帳戶的即時價格，由 EA 傳送。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "MetaTrader 5 keeps {count} bars of a chart. For more history, raise Max bars in chart there and restart it."
+msgstr "MetaTrader 5 每個圖表保留 {count} 根 K 線。如需更長歷史，請在其中調高「Max bars in chart」並重新啟動。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Select at least one symbol."
+msgstr "請至少選擇一個商品。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Select at most {count} symbols."
+msgstr "最多選擇 {count} 個商品。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "No series code can be made of {name}."
+msgstr "無法根據 {name} 產生序列代碼。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "{first} and {second} would be the same series. Select one of them."
+msgstr "{first} 和 {second} 會成為同一個序列。請只選其一。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Choose your broker's server clock: there is no live price to tell it by."
+msgstr "請選擇券商伺服器時間：沒有可用於判斷的即時價格。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "The hours ahead of UTC are written like +3, +5.5 or us:+3."
+msgstr "比 UTC 快的小時數寫作 +3、+5.5 或 us:+3。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "History bars is a number above 0, or empty."
+msgstr "歷史 K 線數應為大於 0 的數字，或留空。"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "{count} symbol selected"
+msgid_plural "{count} symbols selected"
+msgstr[0] "已選擇 {count} 個商品"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "That source holds these symbols. It is removed with its stored history, which is read from MetaTrader 5 again and may be shorter there. {count} symbol you did not select goes too. Close the bridge app."
+msgid_plural "That source holds these symbols. It is removed with its stored history, which is read from MetaTrader 5 again and may be shorter there. {count} symbols you did not select go too. Close the bridge app."
+msgstr[0] "該資料來源包含這些商品。它將連同已儲存的歷史一起刪除；歷史會從 MetaTrader 5 重新讀取，那裡可能較短。另有 {count} 個未選擇的商品也會刪除。請關閉橋接程式。"

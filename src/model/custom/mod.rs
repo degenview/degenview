@@ -3,12 +3,17 @@
 
 mod database;
 mod dxfeed;
+mod metatrader;
 mod web;
 
 pub use database::{DatabaseForm, EngineKind};
 pub use dxfeed::{
     DxFeedForm, DxFeedProblem, Length as DxFeedLength, MAX_DAYS as MAX_DXFEED_DAYS,
     MAX_SYMBOLS as MAX_DXFEED_SYMBOLS, Market as DxFeedMarket,
+};
+pub use metatrader::{
+    ClockChoice, MAX_SYMBOLS as MAX_METATRADER_SYMBOLS, MetaTraderForm, MetaTraderProblem,
+    Replaced, replaced,
 };
 pub use web::{Asked, AuthKind, Form, FormProblem, PageKind, Secret, WebForm};
 

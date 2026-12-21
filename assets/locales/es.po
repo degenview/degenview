@@ -25260,10 +25260,6 @@ msgstr "Un UUID, 36 caracteres con guiones"
 msgid "The one you chose when you created the key"
 msgstr "La que elegiste al crear la clave"
 
-#: src/ui/settings/data_sources/push.rs
-msgid "A demo account works."
-msgstr "Una cuenta demo sirve."
-
 #: src/ui/settings/data_sources/mod.rs
 msgid "Add MetaTrader 5…"
 msgstr "Añadir MetaTrader 5…"
@@ -25273,40 +25269,8 @@ msgid "Connect MetaTrader 5"
 msgstr "Conectar MetaTrader 5"
 
 #: src/ui/settings/data_sources/push.rs
-msgid "Download and open the DegenView MT5 Bridge"
-msgstr "Descarga y abre DegenView MT5 Bridge"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Download the bridge"
-msgstr "Descargar el bridge"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Log in to your account in MetaTrader 5"
-msgstr "Inicia sesión con tu cuenta en MetaTrader 5"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "In the bridge, set the DegenView address to http://127.0.0.1:{port}."
-msgstr "En el bridge, pon la dirección de DegenView en http://127.0.0.1:{port}."
-
-#: src/ui/settings/data_sources/push.rs
-msgid "One file, nothing to install. It runs on Windows, on the computer that runs MetaTrader 5 and DegenView."
-msgstr "Un solo archivo, nada que instalar. Funciona en Windows, en el ordenador donde se ejecutan MetaTrader 5 y DegenView."
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Paste this token into the bridge and press Start"
-msgstr "Pega este token en el bridge y pulsa Start"
-
-#: src/ui/settings/data_sources/push.rs
 msgid "Receiving"
 msgstr "Recibiendo"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "The bridge asks for your broker's clock. If you are unsure, leave it on Detect automatically and start it while the market is open."
-msgstr "El bridge pregunta por el reloj de tu bróker. Si no estás seguro, déjalo en Detect automatically e inícialo con el mercado abierto."
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Waiting for the bridge to connect…"
-msgstr "Esperando a que el bridge se conecte…"
 
 #: src/host/custom/mod.rs
 msgid "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
@@ -25347,10 +25311,6 @@ msgstr "Un archivo SQLite o un servidor PostgreSQL, leído con una consulta."
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Data your own programs send to DegenView."
 msgstr "Datos que sus propios programas envían a DegenView."
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
-msgstr "Precios en vivo de su cuenta de MetaTrader 5, mediante una pequeña aplicación puente."
 
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Pick where the data comes from."
@@ -26995,3 +26955,175 @@ msgstr "Hay más de un MetaTrader 5 en ejecución. Elige uno con Editar…"
 #: src/ui/settings/data_sources/words.rs
 msgid "The connection to MetaTrader 5 was lost: {error}"
 msgstr "Se perdió la conexión con MetaTrader 5: {error}"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Add MetaTrader 5"
+msgstr "Añadir MetaTrader 5"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Edit MetaTrader 5"
+msgstr "Editar MetaTrader 5"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Candles read straight from MetaTrader 5 while it runs on this computer and is logged in. Each symbol becomes a series such as {example}. DegenView only reads: it never trades."
+msgstr "Las velas se leen directamente de MetaTrader 5 mientras se ejecuta en este ordenador con la sesión iniciada. Cada símbolo pasa a ser una serie como {example}. DegenView solo lee: nunca opera."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Asking MetaTrader 5…"
+msgstr "Consultando MetaTrader 5…"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "More than one MetaTrader 5 is running. Choose one:"
+msgstr "Hay más de un MetaTrader 5 en ejecución. Elige uno:"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Search symbols"
+msgstr "Buscar símbolos"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Broker's server clock"
+msgstr "Reloj del servidor del bróker"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Detect automatically"
+msgstr "Detectar automáticamente"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Detected: New York close (GMT+2, +3)"
+msgstr "Detectado: cierre de Nueva York (GMT+2, +3)"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Detected: European (GMT+2, +3)"
+msgstr "Detectado: europeo (GMT+2, +3)"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Detected: UTC"
+msgstr "Detectado: UTC"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "New York close (GMT+2, +3)"
+msgstr "Cierre de Nueva York (GMT+2, +3)"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "European (GMT+2, +3)"
+msgstr "Europeo (GMT+2, +3)"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Another clock"
+msgstr "Otro reloj"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "No live price to tell the clock by: markets may be shut. Choose your broker's clock, or try again when they open."
+msgstr "No hay ningún precio en vivo para saber la hora: puede que los mercados estén cerrados. Elige el reloj de tu bróker o inténtalo de nuevo cuando abran."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Hours ahead of UTC"
+msgstr "Horas por delante de UTC"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Such as +5.5 all year, or us:+3 and eu:+1 with one hour more in summer."
+msgstr "Por ejemplo, +5.5 todo el año, o us:+3 y eu:+1 con una hora más en verano."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "History bars"
+msgstr "Barras de historial"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "One-minute bars for each symbol. Empty takes all MetaTrader 5 has; for more, raise Max bars in chart there."
+msgstr "Barras de un minuto por símbolo. Vacío toma todo lo que tiene MetaTrader 5; para más, sube allí el máximo de barras en el gráfico (Max bars in chart)."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Use traded volume where there is any"
+msgstr "Usar el volumen negociado cuando lo haya"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Replace {name}?"
+msgstr "¿Reemplazar {name}?"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "That source holds these symbols. It is removed with its stored history, which is read from MetaTrader 5 again and may be shorter there. Close the bridge app."
+msgstr "Esa fuente tiene estos símbolos. Se elimina con su historial guardado, que se vuelve a leer de MetaTrader 5 y puede ser más corto allí. Cierra la aplicación puente."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Download the Expert Advisor and compile it in MetaEditor"
+msgstr "Descarga el Expert Advisor y compílalo en MetaEditor"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Copy DegenViewBridge.mq5 into MetaTrader's Experts folder and press F7."
+msgstr "Copia DegenViewBridge.mq5 en la carpeta Experts de MetaTrader y pulsa F7."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Allow it to send to DegenView"
+msgstr "Permítele enviar a DegenView"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "In MetaTrader, Tools ▸ Options ▸ Expert Advisors: allow WebRequest for {address}."
+msgstr "En MetaTrader, Tools ▸ Options ▸ Expert Advisors: permite WebRequest para {address}."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Drag it onto a chart and paste this token"
+msgstr "Arrástralo a un gráfico y pega este token"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Set your broker's server clock there too."
+msgstr "Configura allí también el reloj del servidor de tu bróker."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Download the Expert Advisor"
+msgstr "Descargar el Expert Advisor"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Waiting for the Expert Advisor to connect…"
+msgstr "Esperando a que se conecte el Expert Advisor…"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Live prices and history from MetaTrader 5 on this computer."
+msgstr "Precios en vivo e historial de MetaTrader 5 en este ordenador."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Live prices from your MetaTrader 5 account, sent by an Expert Advisor."
+msgstr "Precios en vivo de tu cuenta de MetaTrader 5, enviados por un Expert Advisor."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "MetaTrader 5 keeps {count} bars of a chart. For more history, raise Max bars in chart there and restart it."
+msgstr "MetaTrader 5 conserva {count} barras por gráfico. Para tener más historial, sube allí «Max bars in chart» y reinícialo."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Select at least one symbol."
+msgstr "Selecciona al menos un símbolo."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Select at most {count} symbols."
+msgstr "Selecciona como máximo {count} símbolos."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "No series code can be made of {name}."
+msgstr "No se puede formar un código de serie con {name}."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "{first} and {second} would be the same series. Select one of them."
+msgstr "{first} y {second} serían la misma serie. Selecciona solo uno."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "Choose your broker's server clock: there is no live price to tell it by."
+msgstr "Elige el reloj del servidor de tu bróker: no hay ningún precio en vivo para saberlo."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "The hours ahead of UTC are written like +3, +5.5 or us:+3."
+msgstr "Las horas por delante de UTC se escriben como +3, +5.5 o us:+3."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "History bars is a number above 0, or empty."
+msgstr "Las barras de historial son un número mayor que 0, o nada."
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "{count} symbol selected"
+msgid_plural "{count} symbols selected"
+msgstr[0] "{count} símbolo seleccionado"
+msgstr[1] "{count} símbolos seleccionados"
+
+#: src/ui/settings/data_sources/metatrader.rs
+msgid "That source holds these symbols. It is removed with its stored history, which is read from MetaTrader 5 again and may be shorter there. {count} symbol you did not select goes too. Close the bridge app."
+msgid_plural "That source holds these symbols. It is removed with its stored history, which is read from MetaTrader 5 again and may be shorter there. {count} symbols you did not select go too. Close the bridge app."
+msgstr[0] "Esa fuente tiene estos símbolos. Se elimina con su historial guardado, que se vuelve a leer de MetaTrader 5 y puede ser más corto allí. También se elimina {count} símbolo que no has seleccionado. Cierra la aplicación puente."
+msgstr[1] "Esa fuente tiene estos símbolos. Se elimina con su historial guardado, que se vuelve a leer de MetaTrader 5 y puede ser más corto allí. También se eliminan {count} símbolos que no has seleccionado. Cierra la aplicación puente."

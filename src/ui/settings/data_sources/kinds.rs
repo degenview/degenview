@@ -78,9 +78,7 @@ impl Kind {
             Kind::Stream => tr!("A WebSocket that sends JSON messages as things happen."),
             Kind::Database => tr!("A SQLite file or a PostgreSQL server, read with a query."),
             Kind::Push => tr!("Data your own programs send to DegenView."),
-            Kind::MetaTrader => {
-                tr!("Live prices from your MetaTrader 5 account, through a small bridge app.")
-            }
+            Kind::MetaTrader => crate::platform::metatrader_kind_detail(),
             Kind::DxFeed => tr!("Candles from dxFeed, the public demo or your own account."),
         }
     }
