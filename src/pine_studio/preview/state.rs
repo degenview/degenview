@@ -121,6 +121,7 @@ impl PreviewState {
             picked_bar: None,
             picking_range: false,
             picked_range: None,
+            crosshair: None,
         }
     }
 
