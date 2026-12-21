@@ -45,8 +45,9 @@ pub(super) struct AlertCoordinator {
     banner: SharedAlertBanner,
     script_cursor: Option<(i64, i64)>,
     last_script_poll: i64,
-    /// Keeps the system from napping this app while it has price alerts to judge.
-    activity: AlertActivity,
+    /// Whether this window ran the alerts on its last turn. Until it does, the agent does, and
+    /// what the agent saved last must be read before this window runs and saves the alerts.
+    runs_alerts: bool,
 }
 
 impl AlertCoordinator {
@@ -76,7 +77,7 @@ impl AlertCoordinator {
             banner: SharedAlertBanner::default(),
             script_cursor: None,
             last_script_poll: i64::MIN / 2,
-            activity: AlertActivity::default(),
+            runs_alerts: false,
         }
     }
 
@@ -149,14 +150,25 @@ impl AlertCoordinator {
             .unwrap_or_default();
         let turn = self.registration.decide(&health, now);
 
-        let events = if turn.decision == GuiRuntimeDecision::Foreground && turn.owns_lease {
+        let runs_alerts = turn.decision == GuiRuntimeDecision::Foreground && turn.owns_lease;
+        let taking_over = runs_alerts && !self.runs_alerts;
+        self.runs_alerts = runs_alerts;
+        let events = if runs_alerts {
+            // The agent may have fired an alert, or applied a command, after this window's last
+            // reload: running from that older snapshot would save over it.
+            let mut events = if taking_over {
+                let store = lock(store);
+                lock(&self.host).reload_from_store(&store, now)
+            } else {
+                Vec::new()
+            };
             let mut host = lock(&self.host);
             let runtime_state = if turn.service_state == AlertServiceState::Enabled {
                 AlertServiceState::Disabled
             } else {
                 turn.service_state
             };
-            let events = self.runner.tick(
+            events.extend(self.runner.tick(
                 &mut host,
                 store,
                 quote_book,
@@ -166,8 +178,7 @@ impl AlertCoordinator {
                 self.fx.rates(),
                 runtime_state,
                 now,
-            );
-            self.activity.sync(host.active_instruments().len());
+            ));
             events
         } else {
             // The agent judges them, and holds an activity of its own.
