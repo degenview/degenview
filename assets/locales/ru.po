@@ -5756,14 +5756,8 @@ msgid "Deleted “{name}”."
 msgstr "Удалено: «{name}»."
 
 #: src/ui/settings/storage.rs
-msgid ""
-"Deletes downloaded logos and saved lookups. Your charts, watchlists, "
-"portfolios, alerts and scripts are not affected. Logos and lookups download "
-"again as needed."
-msgstr ""
-"Удаляет загруженные логотипы и сохранённые результаты поиска. Ваши графики, "
-"списки наблюдения, портфели, оповещения и скрипты не будут затронуты. "
-"Логотипы и справочные данные загрузятся повторно при необходимости."
+msgid "Deletes downloaded logos, saved lookups and kept candles. Your charts, watchlists, portfolios, alerts and scripts are not affected. They download again as needed."
+msgstr "Удаляет загруженные логотипы, сохранённые результаты поиска и сохранённые свечи. Ваши графики, списки наблюдения, портфели, оповещения и скрипты не затрагиваются. При необходимости всё загрузится снова."
 
 #: src/pine_studio/library/script_actions.rs src/ui/alert/center.rs
 #: src/ui/settings/pine_studio/mod.rs src/ui/settings/sync.rs

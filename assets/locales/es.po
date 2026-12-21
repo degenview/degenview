@@ -5426,8 +5426,8 @@ msgid "Deleted “{name}”."
 msgstr "Plantilla “{name}” eliminada."
 
 #: src/ui/settings/storage.rs
-msgid "Deletes downloaded logos and saved lookups. Your charts, watchlists, portfolios, alerts and scripts are not affected. Logos and lookups download again as needed."
-msgstr "Elimina los logotipos descargados y las consultas guardadas. Tus gráficos, listas de seguimiento, carteras, alertas y scripts no se ven afectados. Los logotipos y las consultas se vuelven a descargar cuando hace falta."
+msgid "Deletes downloaded logos, saved lookups and kept candles. Your charts, watchlists, portfolios, alerts and scripts are not affected. They download again as needed."
+msgstr "Elimina los logotipos descargados, las consultas guardadas y las velas guardadas. Tus gráficos, listas de seguimiento, carteras, alertas y scripts no se ven afectados. Se vuelven a descargar cuando hace falta."
 
 #: src/pine_studio/library/script_actions.rs src/ui/alert/center.rs
 #: src/ui/settings/pine_studio/mod.rs src/ui/settings/sync.rs

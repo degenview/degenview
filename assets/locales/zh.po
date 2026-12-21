@@ -5393,8 +5393,8 @@ msgid "Deleted “{name}”."
 msgstr "已删除“{name}”。"
 
 #: src/ui/settings/storage.rs
-msgid "Deletes downloaded logos and saved lookups. Your charts, watchlists, portfolios, alerts and scripts are not affected. Logos and lookups download again as needed."
-msgstr "删除已下载的标志和已保存的查询结果。你的图表、自选列表、投资组合、提醒和脚本不受影响。标志和查询结果会在需要时重新下载。"
+msgid "Deletes downloaded logos, saved lookups and kept candles. Your charts, watchlists, portfolios, alerts and scripts are not affected. They download again as needed."
+msgstr "删除已下载的标志、已保存的查询结果和已保存的 K 线。你的图表、自选列表、投资组合、提醒和脚本不受影响。它们会在需要时重新下载。"
 
 #: src/pine_studio/library/script_actions.rs src/ui/alert/center.rs
 #: src/ui/settings/pine_studio/mod.rs src/ui/settings/sync.rs

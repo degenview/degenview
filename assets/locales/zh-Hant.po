@@ -5840,8 +5840,8 @@ msgid "Deleted “{name}”."
 msgstr "已刪除「{name}」。"
 
 #: src/ui/settings/storage.rs
-msgid "Deletes downloaded logos and saved lookups. Your charts, watchlists, portfolios, alerts and scripts are not affected. Logos and lookups download again as needed."
-msgstr "刪除已下載的標誌和已儲存的查詢結果。你的圖表、自選清單、投資組合、提醒和腳本不受影響。標誌和查詢結果會在需要時重新下載。"
+msgid "Deletes downloaded logos, saved lookups and kept candles. Your charts, watchlists, portfolios, alerts and scripts are not affected. They download again as needed."
+msgstr "刪除已下載的標誌、已儲存的查詢結果和已保存的 K 線。你的圖表、自選清單、投資組合、提醒和腳本不受影響。它們會在需要時重新下載。"
 
 #: src/pine_studio/library/script_actions.rs src/ui/alert/center.rs
 #: src/ui/alert/script_list.rs src/ui/settings/pine_studio/mod.rs

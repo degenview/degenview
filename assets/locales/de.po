@@ -5426,8 +5426,8 @@ msgid "Deleted “{name}”."
 msgstr "„{name}“ gelöscht."
 
 #: src/ui/settings/storage.rs
-msgid "Deletes downloaded logos and saved lookups. Your charts, watchlists, portfolios, alerts and scripts are not affected. Logos and lookups download again as needed."
-msgstr "Löscht heruntergeladene Logos und gespeicherte Abfragen. Deine Charts, Watchlists, Portfolios, Alarme und Skripte sind nicht betroffen. Logos und Abfragen werden bei Bedarf erneut geladen."
+msgid "Deletes downloaded logos, saved lookups and kept candles. Your charts, watchlists, portfolios, alerts and scripts are not affected. They download again as needed."
+msgstr "Löscht heruntergeladene Logos, gespeicherte Abfragen und gespeicherte Kerzen. Deine Charts, Watchlists, Portfolios, Alarme und Skripte sind nicht betroffen. Sie werden bei Bedarf erneut geladen."
 
 #: src/pine_studio/library/script_actions.rs src/ui/alert/center.rs
 #: src/ui/settings/pine_studio/mod.rs src/ui/settings/sync.rs

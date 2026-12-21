@@ -5518,8 +5518,8 @@ msgid "Deleted “{name}”."
 msgstr "“{name}” डिलीट किया गया।"
 
 #: src/ui/settings/storage.rs
-msgid "Deletes downloaded logos and saved lookups. Your charts, watchlists, portfolios, alerts and scripts are not affected. Logos and lookups download again as needed."
-msgstr "डाउनलोड किए गए लोगो और सहेजे गए लुकअप डिलीट करता है। आपके चार्ट, वॉचलिस्ट, पोर्टफ़ोलियो, अलर्ट और स्क्रिप्ट पर कोई असर नहीं पड़ता। ज़रूरत पड़ने पर लोगो और लुकअप फिर डाउनलोड हो जाते हैं।"
+msgid "Deletes downloaded logos, saved lookups and kept candles. Your charts, watchlists, portfolios, alerts and scripts are not affected. They download again as needed."
+msgstr "डाउनलोड किए गए लोगो, सहेजे गए लुकअप और रखी गई कैंडल डिलीट करता है। आपके चार्ट, वॉचलिस्ट, पोर्टफ़ोलियो, अलर्ट और स्क्रिप्ट पर कोई असर नहीं पड़ता। ज़रूरत पड़ने पर वे फिर डाउनलोड हो जाते हैं।"
 
 #: src/pine_studio/library/script_actions.rs src/ui/alert/center.rs
 #: src/ui/settings/pine_studio/mod.rs src/ui/settings/sync.rs
