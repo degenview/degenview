@@ -224,11 +224,7 @@ fn the_toggle_counts_the_price_charts_rows_only_and_a_single_one_goes_unnumbered
     at(&mut harness, "Osc");
 
     harness.indicators.show_ema = true;
-    assert_ne!(
-        find(&mut harness, "Osc"),
-        None,
-        "folding keeps the pane's row"
-    );
+    at(&mut harness, "Osc");
     for count in ["1", "2"] {
         assert_eq!(
             find(&mut harness, count),
@@ -246,15 +242,37 @@ fn the_toggle_counts_the_price_charts_rows_only_and_a_single_one_goes_unnumbered
 }
 
 #[test]
-fn removing_the_last_price_row_unfolds_the_panes() {
+fn folding_hides_the_price_rows_and_keeps_every_panes_row() {
+    let mut harness = with_ema();
+    let id = harness.card.add_pine_instance(None, "Saved name", PANE);
+    wait_for_run(&mut harness, id);
+    at(&mut harness, "EMA");
+    at(&mut harness, "Osc");
+    let toggle = harness.card.legend_toggle.expect("a toggle").center();
+    tap(&mut harness, toggle);
+    assert!(harness.card.legend_collapsed());
+    assert_eq!(find(&mut harness, "EMA"), None, "the price row is folded");
+    at(&mut harness, "Osc");
+    at(&mut harness, "14");
+
+    // The toggle unfolds it again.
+    let toggle = harness.card.legend_toggle.expect("a toggle").center();
+    tap(&mut harness, toggle);
+    assert!(!harness.card.legend_collapsed());
+    at(&mut harness, "EMA");
+    at(&mut harness, "Osc");
+}
+
+#[test]
+fn removing_the_last_price_row_takes_the_toggle_away() {
     let mut harness = with_ema();
     let id = harness.card.add_pine_instance(None, "Saved name", PANE);
     wait_for_run(&mut harness, id);
     let toggle = harness.card.legend_toggle.expect("a toggle").center();
     tap(&mut harness, toggle);
-    assert_ne!(find(&mut harness, "Osc"), None);
+    at(&mut harness, "Osc");
 
-    // Folding keeps the pane's row; nothing may stay folded without a price row.
+    // No price row is left to hang a toggle on, so nothing may stay folded.
     harness.indicators.show_ema = false;
     at(&mut harness, "Osc");
     assert!(harness.card.legend_toggle.is_none());
