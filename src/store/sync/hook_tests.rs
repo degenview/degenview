@@ -655,6 +655,41 @@ fn reconcile_queues_deletes_for_rows_an_older_build_removed() {
 }
 
 #[test]
+fn a_delete_whose_upload_could_not_be_queued_is_queued_by_the_next_reconcile() {
+    let store = store(true);
+    let one: HashMap<_, _> = [("a".to_string(), script("a", "x"))].into();
+    store.reconcile_kind(EntityKind::Script, &one).unwrap();
+    store
+        .connection
+        .execute("DELETE FROM sync_outbox", [])
+        .unwrap();
+    // The outbox refuses the row, as a busy database or a quit would leave it.
+    store
+        .connection
+        .execute_batch(
+            "CREATE TEMP TRIGGER refuse BEFORE INSERT ON sync_outbox
+             BEGIN SELECT RAISE(ABORT, 'busy'); END;",
+        )
+        .unwrap();
+    assert!(
+        store
+            .reconcile_kind(EntityKind::Script, &HashMap::new())
+            .is_err()
+    );
+    assert!(!is_tombstone(&store, EntityKind::Script, "a"));
+    store
+        .connection
+        .execute_batch("DROP TRIGGER refuse;")
+        .unwrap();
+    let done = store
+        .reconcile_kind(EntityKind::Script, &HashMap::new())
+        .unwrap();
+    assert_eq!(done.deletes, 1);
+    assert!(is_tombstone(&store, EntityKind::Script, "a"));
+    assert_eq!(store.outbox().unwrap()[0].op, OutboxOp::Delete);
+}
+
+#[test]
 fn reconcile_holds_a_mass_delete() {
     let store = store(true);
     let rows: Vec<_> = (1..=6).map(|id| watchlist(id, "x")).collect();
