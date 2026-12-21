@@ -10,6 +10,7 @@ pub mod math;
 pub mod matrix;
 pub mod misc;
 pub mod number_format;
+pub mod random;
 pub mod regex_lite;
 pub mod strings;
 pub mod ta;

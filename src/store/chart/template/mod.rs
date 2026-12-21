@@ -130,13 +130,13 @@ impl ChartTemplateStore {
         self.mutate(|book| book.duplicate(id, new_user_id(), now_ms()))
     }
 
-    /// Deletes a saved template; if new charts started from it they go back to the app's look.
+    /// Deletes a saved template; if new charts started from it they go back to Default Dark.
     pub fn delete(&mut self, id: TemplateId) -> Result<(), String> {
         self.mutate(|book| book.delete(id))?;
         let store = lock(&self.store);
         if store.default_chart_template().id == Some(id) {
             store
-                .set_default_chart_template(None)
+                .reset_default_chart_template()
                 .map_err(|error| format!("Could not save the template: {error}"))?;
         }
         Ok(())

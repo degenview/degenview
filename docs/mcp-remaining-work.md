@@ -17,7 +17,7 @@ next. Items below are not started unless they say otherwise.
 | 7 | Candles and drawings: read a chart's candles, list drawings, add/move/restyle/delete trend lines and rectangles | `charts.candles.read`, `drawings.read`, `drawings.write`, `drawings.delete` |
 | 8 | Markets and watchlists: search symbols, read quotes, list/read watchlists (with quotes), create, rename, add/remove markets, delete | `markets.read`, `watchlists.read`, `watchlists.write`, `watchlists.delete` |
 | 9 | Indicator values and removal: RSI, EMA, Bollinger and trend-flip series for a chart, and take a built-in indicator off | `charts.candles.read`, `charts.indicators.write` |
-| 10 | Chart control: set a workspace's timeframe, a chart's type, and remove a chart | `charts.view.write`, `charts.delete` |
+| 10 | Chart control: set a workspace's timeframe, a chart's symbol (the named or selected one) or type, and remove a chart | `charts.view.write`, `charts.delete` |
 | 11 | Paper trading, read-only: accounts and metrics, positions, working orders, fills, closed trades | `paper.read` |
 | 12 | Portfolio, read-only: portfolios, holdings valued at live prices (per currency), transactions | `portfolio.read` |
 | 13 | Candles of any market by symbol and timeframe, no chart needed | `markets.read` |
@@ -34,8 +34,8 @@ next. Items below are not started unless they say otherwise.
 
 Ranked by how soon someone would ask. Not started unless listed under "Done so far".
 
-- Chart control still missing: change a chart's symbol (remove and add instead), price scale mode,
-  scroll to a time, focus a chart, layouts. Timeframe, chart type and removal are done.
+- Chart control still missing: price scale mode, scroll to a time, focus a chart, layouts.
+  Timeframe, symbol, chart type and removal are done.
 - Indicators: hide and show one without removing it (`degenview_remove_indicator` and
   `degenview_get_indicator_values` are done); the chart's EMA period is changed through
   `degenview_add_indicator`.

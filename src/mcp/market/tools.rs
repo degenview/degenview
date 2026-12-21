@@ -7,6 +7,7 @@
 
 use crate::mcp::bridge::{McpError, McpReply, REQUEST_TIMEOUT};
 use crate::mcp::chart::control::parse_timeframe;
+use crate::mcp::chart::tools::require_login;
 use crate::mcp::market::{
     DEFAULT_FEAR_GREED_DAYS, FearGreedResult, MAX_EDIT_MARKETS, MAX_ENTRY_PAGE,
     MAX_FEAR_GREED_DAYS, MAX_QUOTE_MARKETS, QuoteInfo, QuotesResult, SearchSourceError,
@@ -16,7 +17,7 @@ use crate::mcp::market::{
 use crate::mcp::state::ClientIdentity;
 use crate::mcp::tools::{
     Caller, DegenViewMcp, McpSource, alpaca_configured, failure, invalid, oanda_configured,
-    parse_id, unexpected,
+    parse_id, unexpected, unless_abandoned,
 };
 use crate::model::mcp::Permission;
 use crate::model::watchlist::WatchlistInstrument;
@@ -57,7 +58,7 @@ const QUOTE_POLL: Duration = Duration::from_millis(100);
 const DEFAULT_ENTRY_PAGE: usize = 100;
 
 /// Providers searched when the caller names none: every one a market can be charted from.
-const ALL_SOURCES: [McpSource; 23] = [
+const ALL_SOURCES: [McpSource; 24] = [
     McpSource::Binance,
     McpSource::Coinbase,
     McpSource::Okx,
@@ -76,6 +77,7 @@ const ALL_SOURCES: [McpSource; 23] = [
     McpSource::Alpaca,
     McpSource::Yahoo,
     McpSource::Oanda,
+    McpSource::Tiingo,
     McpSource::Biquote,
     McpSource::Deriv,
     McpSource::Vci,
@@ -517,7 +519,7 @@ fn search_all(
 impl DegenViewMcp {
     #[tool(
         name = "degenview_search_symbols",
-        description = "Search the market data providers for symbols by ticker or name. Returns, per hit, the `source` and `symbol` to pass to degenview_add_chart, degenview_get_quotes, degenview_create_price_alert and the watchlist tools, plus how the app labels it. Searches Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Robinhood, Hyperliquid, CoinGecko, DEXScreener, Yahoo Finance stocks, indices, futures and currency pairs, biquote (currencies, metals, indices, shares and coins; indicative prices), Deriv's synthetic indices (source `deriv`: `R_75` is Volatility 75 Index, `1HZ100V`, `BOOM1000`, `CRASH500`, `stpRNG`; codes are case-sensitive; no volume), the crypto market caps (source `cryptocap`: `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D`, `USDT.D`; CoinMarketCap's unofficial website data) and (once connected) Alpaca stocks, Oanda forex and Bitpanda Fusion crypto (`BTC-EUR`) side by side. Binance, Bybit and Bitget hits ending in `.P` (`BTCUSDT.P`) are perpetual futures, priced apart from the spot pair: linear (USDⓈ-M on Binance, USDT-margined on Bitget), except Bybit's `USD` ones (`BTCUSD.P`), which are inverse (coin-margined, volume in USD). Hyperliquid names are case-sensitive, as it lists them: perpetuals `BTC`, `kPEPE` and, on dexes others deploy, `xyz:SP500` (S&P 500); spot pairs `PURR/USDC` or numbered like `@107`; a provider that fails is reported in `source_errors` while the others still answer. Hits only prove the provider lists the market; ask degenview_get_quotes for a price.",
+        description = "Search the market data providers for symbols by ticker or name. Returns, per hit, the `source` and `symbol` to pass to degenview_add_chart, degenview_get_quotes, degenview_create_price_alert and the watchlist tools, plus how the app labels it. Searches Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Robinhood, Hyperliquid, CoinGecko, DEXScreener, Yahoo Finance stocks, indices, futures and currency pairs, biquote (currencies, metals, indices, shares and coins; indicative prices), Deriv's synthetic indices (source `deriv`: `R_75` is Volatility 75 Index, `1HZ100V`, `BOOM1000`, `CRASH500`, `stpRNG`; codes are case-sensitive; no volume), the crypto market caps (source `cryptocap`: `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D`, `USDT.D`; CoinMarketCap's unofficial website data) and (once connected) Alpaca stocks, Oanda and Tiingo forex and Bitpanda Fusion crypto (`BTC-EUR`) side by side. Binance, Bybit and Bitget hits ending in `.P` (`BTCUSDT.P`) are perpetual futures, priced apart from the spot pair: linear (USDⓈ-M on Binance, USDT-margined on Bitget), except Bybit's `USD` ones (`BTCUSD.P`), which are inverse (coin-margined, volume in USD). Hyperliquid names are case-sensitive, as it lists them: perpetuals `BTC`, `kPEPE` and, on dexes others deploy, `xyz:SP500` (S&P 500); spot pairs `PURR/USDC` or numbered like `@107`; a provider that fails is reported in `source_errors` while the others still answer. Hits only prove the provider lists the market; ask degenview_get_quotes for a price.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -674,33 +676,20 @@ impl DegenViewMcp {
         let instrument = market_item(source, &params.symbol)
             .map_err(invalid)?
             .instrument;
-        if source == DataSource::Alpaca && !alpaca_configured().await {
-            return Err(failure(&McpError::Unsupported(
-                "Alpaca needs a login: connect it in DegenView Settings > Alpaca".into(),
-            )));
-        }
-        if source == DataSource::Oanda && !oanda_configured().await {
-            return Err(failure(&McpError::Unsupported(
-                "Oanda needs API credentials: add them in DegenView Settings > Oanda".into(),
-            )));
-        }
+        require_login(source).await?;
         let Some(permit) = self.shared.try_candle_job() else {
             return Err(failure(&McpError::ResourceLimit(
                 "Too many candle requests are running; try again shortly".into(),
             )));
         };
         let fetch = self.shared.candle_fetch();
-        let (sender, receiver) = tokio::sync::oneshot::channel();
-        {
-            let symbol = instrument.symbol.clone();
-            // The chart's own lane for that provider, so a slow or rate-limited one queues here
-            // exactly as it does for a chart.
-            let asked = symbol.clone();
-            crate::service::work_queue::submit_for_market(source, &asked, move || {
-                let _permit = permit;
-                let _ = sender.send(fetch(source, &symbol, timeframe, limit as u32));
-            });
-        }
+        let symbol = instrument.symbol.clone();
+        let (job, receiver) = unless_abandoned(permit, move |_| {
+            fetch(source, &symbol, timeframe, limit as u32)
+        });
+        // The chart's own lane for that provider, so a slow or rate-limited one queues here
+        // exactly as it does for a chart.
+        crate::service::work_queue::submit_for_market(source, &instrument.symbol, job);
         let candles = match tokio::time::timeout(CANDLE_DEADLINE, receiver).await {
             Ok(Ok(Ok(candles))) => candles,
             Ok(Ok(Err(error))) => {
@@ -780,12 +769,9 @@ impl DegenViewMcp {
             )));
         };
         let fetch = self.shared.fear_greed_fetch();
-        let (sender, receiver) = tokio::sync::oneshot::channel();
+        let (job, receiver) = unless_abandoned(permit, move |_| fetch(true));
         // CoinMarketCap's own lane, so a rate-limited answer queues as it does for a chart.
-        crate::service::work_queue::submit_for(DataSource::CoinMarketCap, move || {
-            let _permit = permit;
-            let _ = sender.send(fetch(true));
-        });
+        crate::service::work_queue::submit_for(DataSource::CoinMarketCap, job);
         let reading = match tokio::time::timeout(CANDLE_DEADLINE, receiver).await {
             Ok(Ok(Ok(found))) => found,
             Ok(Ok(Err(error))) => {
