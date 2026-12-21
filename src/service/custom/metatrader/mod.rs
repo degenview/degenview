@@ -343,8 +343,13 @@ impl<'a> Session<'a> {
         let count = older
             .room
             .map_or(PAGE, |room| room.min(u64::from(PAGE)) as u32);
-        let mut bars = self.waiting(OLDER_WAIT, || terminal.before(&name, older.before, count))?;
-        bars.retain(|bar| bar.time < older.before);
+        // A terminal with nothing older answers with the bar asked before, which is held: that is
+        // no answer yet, as it may still be downloading.
+        let bars = self.waiting(OLDER_WAIT, || {
+            let mut bars = terminal.before(&name, older.before, count)?;
+            bars.retain(|bar| bar.time < older.before);
+            Ok(bars)
+        })?;
         // Newest first, so that what is held never has a hole in it.
         for chunk in bars.rchunks(WRITE) {
             self.write(&code, chunk, writer)?;
