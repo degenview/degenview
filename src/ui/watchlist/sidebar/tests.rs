@@ -224,17 +224,48 @@ fn item(symbol: &str) -> WatchlistInstrument {
 fn the_window_shows_its_pick_else_favorites_else_the_first() {
     let lists = lists();
     let mut state = WatchlistSidebarState::default();
-    assert_eq!(state.resolved(&lists).unwrap().name, "Favorites");
+    assert_eq!(state.shown_list(&lists).unwrap().name, "Favorites");
     state.select_list(lists[0].id);
-    assert_eq!(state.resolved(&lists).unwrap().name, "Crypto");
-    // The picked list was deleted elsewhere: fall back, and remember the fallback.
+    assert_eq!(state.shown_list(&lists).unwrap().name, "Crypto");
     state.select_list(999);
-    assert_eq!(state.resolved(&lists).unwrap().name, "Favorites");
-    assert_eq!(state.selected_list_id(), Some(lists[1].id));
-    assert!(state.resolved(&[]).is_none());
-    assert_eq!(state.selected_list_id(), None);
+    assert_eq!(state.shown_list(&lists).unwrap().name, "Favorites");
+    assert!(state.shown_list(&[]).is_none());
     let only_one = vec![Watchlist::new("Solo")];
-    assert_eq!(state.resolved(&only_one).unwrap().name, "Solo");
+    assert_eq!(state.shown_list(&only_one).unwrap().name, "Solo");
+}
+
+#[test]
+fn a_picked_list_that_is_away_for_a_while_is_shown_again() {
+    let lists = lists();
+    let without_pick = &lists[1..];
+    let mut state = WatchlistSidebarState::default();
+    state.restore_selected_list(Some(lists[0].id));
+    let ctx = egui::Context::default();
+    crate::ui::theme::install_offscreen(&ctx);
+    let flags = Flags::default();
+    // Unreadable, deleted elsewhere or not yet synced: drawing must not take the fallback
+    // for the person's pick.
+    for load_failed in [true, false] {
+        let input = WatchlistSidebarInput {
+            volume: &|_| None,
+            fundamentals: &|_| None,
+            today: crate::model::chart::events::new_york(0).0,
+            lists: without_pick,
+            flags: &flags,
+            quote: &|_| None,
+            trends: &HashMap::new(),
+            focused_market: None,
+            load_failed,
+            error: None,
+            import_report: None,
+        };
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            show(ui, &mut state, &input);
+        });
+        output.textures_delta.clear();
+        assert_eq!(state.selected_list_id(), Some(lists[0].id));
+    }
+    assert_eq!(state.shown_list(&lists).unwrap().id, lists[0].id);
 }
 
 #[test]
@@ -348,7 +379,7 @@ impl SelectorRig {
         };
         let state = &mut self.state;
         let mut output = self.ctx.run_ui(raw, |ui| {
-            let list = state.resolved(input.lists);
+            let list = state.shown_list(input.lists);
             list_selector(ui, state, &input, list, Self::RECT);
         });
         output.textures_delta.clear();
@@ -393,7 +424,7 @@ impl SelectorRig {
 fn the_list_menu_opens_from_the_title_and_a_click_picks_a_list() {
     let mut rig = SelectorRig::new(lists());
     let crypto = rig.lists[0].id;
-    assert_ne!(rig.state.resolved(&rig.lists).map(|l| l.id), Some(crypto));
+    assert_ne!(rig.state.shown_list(&rig.lists).map(|l| l.id), Some(crypto));
     rig.open_menu();
     rig.click(rig.list_row(0));
     assert_eq!(rig.state.selected_list_id(), Some(crypto));
@@ -403,11 +434,11 @@ fn the_list_menu_opens_from_the_title_and_a_click_picks_a_list() {
 #[test]
 fn clicking_outside_the_list_menu_closes_it_and_changes_nothing() {
     let mut rig = SelectorRig::new(lists());
-    let before = rig.state.resolved(&rig.lists).map(|l| l.id);
+    let before = rig.state.shown_list(&rig.lists).map(|l| l.id);
     rig.open_menu();
     rig.click(Pos2::new(560.0, 560.0));
     assert!(!rig.open());
-    assert_eq!(rig.state.resolved(&rig.lists).map(|l| l.id), before);
+    assert_eq!(rig.state.shown_list(&rig.lists).map(|l| l.id), before);
 }
 
 #[test]

@@ -13,6 +13,7 @@ use super::state::{AlertEvent, RuntimeState};
 use super::support::{LibraryLinkage, SecurityDataProvider};
 use super::types::{Flow, RuntimeFunction};
 use super::value::RuntimeValue;
+use crate::builtins::random::Generator;
 use crate::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
 use crate::outputs::drawings;
 use crate::time::bucket::{seconds_of, timeframe_of};
@@ -211,6 +212,10 @@ pub struct Session {
     supplied_mintick: Option<f64>,
     /// Whether this run has said that it ignores a look ahead.
     pub(super) lookahead_warned: bool,
+    /// What `math.random` without a seed draws from: made again from `random_seed` when the run
+    /// starts over, so replaying the history gives the same values.
+    pub(crate) unseeded: Generator,
+    random_seed: i64,
     pub(crate) deadline_at: Option<Instant>,
     /// What the deadline is set and checked by: `Instant::now`, except in a test that must not
     /// depend on how fast the machine is.
@@ -326,6 +331,7 @@ impl Session {
         }
         self.logs.restart();
         self.lookahead_warned = false;
+        self.unseeded = Generator::seeded(self.random_seed);
         self.bar_seconds = self.known_bar_seconds().unwrap_or(0.0);
         self.last_bar_index = -1;
         self.last_bar_time = None;
