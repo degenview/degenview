@@ -147,7 +147,8 @@ impl Connector {
                 },
             ) => database.engine != other_database.engine || database.query != other_database.query,
             // Another clock moves every time, another terminal is perhaps another broker. A
-            // longer or shorter history only changes how much is read.
+            // longer or shorter history only changes how much is read, and no terminal named is
+            // the only one running: naming it since is not naming another.
             (
                 Self::MetaTrader { terminal },
                 Self::MetaTrader {
@@ -156,7 +157,9 @@ impl Connector {
             ) => {
                 terminal.clock != other_terminal.clock
                     || terminal.real_volume != other_terminal.real_volume
-                    || terminal.terminal != other_terminal.terminal
+                    || (!terminal.terminal.is_empty()
+                        && !other_terminal.terminal.is_empty()
+                        && terminal.terminal != other_terminal.terminal)
             }
             (Self::Push { .. }, Self::Push { .. }) => false,
             _ => true,
@@ -295,6 +298,7 @@ impl Setup {
 mod tests {
     use super::*;
     use crate::mapping::ValueColumns;
+    use crate::metatrader::ServerClock;
     use degenview_data_core::DataKind;
 
     #[test]
@@ -324,5 +328,26 @@ mod tests {
             Err(SetupError::Newer(2))
         );
         assert!(matches!(Setup::parse("{}"), Err(SetupError::Unreadable(_))));
+    }
+
+    #[test]
+    fn only_what_moves_a_terminals_bars_has_them_read_again() {
+        let reading = |change: fn(&mut MetaTraderSettings)| {
+            let mut terminal = MetaTraderSettings {
+                clock: ServerClock::UTC,
+                history_bars: None,
+                real_volume: false,
+                terminal: String::new(),
+            };
+            change(&mut terminal);
+            Connector::MetaTrader { terminal }
+        };
+        let plain = reading(|_| {});
+        let named = reading(|one| one.terminal = "a".into());
+        assert!(!reading(|one| one.history_bars = Some(5)).reads_differently(&plain));
+        assert!(!named.reads_differently(&plain));
+        assert!(reading(|one| one.terminal = "b".into()).reads_differently(&named));
+        assert!(reading(|one| one.clock = ServerClock::EUROPE).reads_differently(&plain));
+        assert!(reading(|one| one.real_volume = true).reads_differently(&plain));
     }
 }
