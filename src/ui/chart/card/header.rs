@@ -36,6 +36,8 @@ impl ChartCard {
         drag_id: u64,
     ) {
         let header_width = ui.available_width();
+        let mut controls = self.header_controls.borrow_mut();
+        controls.clear();
         // The body sets the card's own copy; the header is drawn from the market it is given.
         let places = source.quoted_decimals(symbol);
         // The right end holds the cross and little else. A chart alone in its tab has none, except
@@ -107,7 +109,7 @@ impl ChartCard {
             egui::Layout::left_to_right(egui::Align::Min),
             |ui| {
                 if !self.preview {
-                    self.drag_handle(ui, drag_id);
+                    controls.push(self.drag_handle(ui, drag_id));
                 }
                 ui.vertical(|ui| {
                     ui.set_width(title_content_width);
@@ -127,6 +129,7 @@ impl ChartCard {
                             source,
                             true,
                         );
+                        controls.push(icon_response.rect);
                         if icon_response.settings_tip(source, self.preview).clicked() {
                             action.settings_requested = source != DataSource::CoinMarketCap;
                         }
@@ -212,7 +215,7 @@ impl ChartCard {
                             } else {
                                 (title_max_width - delay_width).max(20.0)
                             };
-                        if ui
+                        let name_response = ui
                             .scope(|ui| {
                                 ui.set_max_width(name_max_width);
                                 ui.add(
@@ -223,10 +226,9 @@ impl ChartCard {
                                     .sense(Sense::click()),
                                 )
                             })
-                            .inner
-                            .settings_tip(source, self.preview)
-                            .clicked()
-                        {
+                            .inner;
+                        controls.push(name_response.rect);
+                        if name_response.settings_tip(source, self.preview).clicked() {
                             action.settings_requested = source != DataSource::CoinMarketCap;
                         }
                         if let Some(context) = context {
@@ -248,7 +250,9 @@ impl ChartCard {
                             } else {
                                 tr!("Add to watchlist")
                             };
-                            header_buttons::star(ui, is_favorite, ink, tip, watchlists, action);
+                            let star =
+                                header_buttons::star(ui, is_favorite, ink, tip, watchlists, action);
+                            controls.push(star.rect);
                             ui.add_space(-STAR_TUCK);
                         }
                         match (fit.delay, delay) {
@@ -358,8 +362,9 @@ impl ChartCard {
                 });
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if header_buttons::corner(ui, closable) {
-                        action.remove_requested = true;
+                    if let Some(cross) = header_buttons::corner(ui, closable) {
+                        controls.push(cross.rect);
+                        action.remove_requested |= cross.clicked();
                     }
                     if paper_price.is_some() || self.live.pills_visible() {
                         // The header is drawn over the plot, so the pills would cover the price
@@ -374,6 +379,7 @@ impl ChartCard {
                         && let Some(side) = pills_on_title_line(
                             ui,
                             chart_trading::quick_trade_width(ui, price_text),
+                            &mut controls,
                             |ui| chart_trading::quick_trade_buttons(ui, price_text),
                         )
                     {
@@ -388,6 +394,7 @@ impl ChartCard {
                                 self.live.bid.as_deref(),
                                 self.live.ask.as_deref(),
                             ),
+                            &mut controls,
                             |ui| {
                                 crate::ui::broker::chart_trading::quick_trade_buttons(
                                     ui,
@@ -409,7 +416,7 @@ impl ChartCard {
 
 impl ChartCard {
     /// The grip a chart is dragged by to another place in its grid.
-    fn drag_handle(&self, ui: &mut egui::Ui, drag_id: u64) {
+    fn drag_handle(&self, ui: &mut egui::Ui, drag_id: u64) -> Rect {
         ui.dnd_drag_source(egui::Id::unique(("chart-drag", drag_id)), drag_id, |ui| {
             let (rect, _) = ui.allocate_exact_size(Vec2::new(10.0, TITLE_ROW), Sense::hover());
             let color = theme::text_secondary().gamma_multiply(0.7);
@@ -421,7 +428,8 @@ impl ChartCard {
             }
         })
         .response
-        .on_hover_text(tr!("Drag to reorder charts"));
+        .on_hover_text(tr!("Drag to reorder charts"))
+        .rect
     }
 }
 
@@ -429,6 +437,24 @@ impl ChartCard {
 const AXIS_GAP: f32 = 8.0;
 
 impl ChartCard {
+    /// Where the header's buttons stood last frame, for tests that hover them.
+    #[cfg(test)]
+    pub fn header_control_rects(&self) -> Vec<Rect> {
+        self.header_controls.borrow().clone()
+    }
+
+    /// Whether the pointer is on a button over the plot, other than the legend's and the overlay
+    /// card's, which answer for themselves.
+    pub(super) fn control_has_pointer(&self, ctx: &egui::Context) -> bool {
+        ctx.pointer_latest_pos().is_some_and(|at| {
+            let header = self.header_controls.borrow();
+            header
+                .iter()
+                .chain(&self.plot_controls)
+                .any(|rect| rect.contains(at))
+        })
+    }
+
     /// How far from the header's right edge the trade pills must end: the price axis the header is
     /// drawn over, and a gap. Zero before a plot has been drawn, which leaves the pills at the corner.
     fn axis_clearance(&self) -> f32 {
@@ -446,17 +472,19 @@ impl ChartCard {
 fn pills_on_title_line<R>(
     ui: &mut egui::Ui,
     width: f32,
+    controls: &mut Vec<Rect>,
     pills: impl FnOnce(&mut egui::Ui) -> R,
 ) -> R {
-    ui.allocate_ui_with_layout(
+    let drawn = ui.allocate_ui_with_layout(
         Vec2::new(width, ui.available_height()),
         egui::Layout::top_down(egui::Align::Min),
         |ui| {
             ui.add_space(header_buttons::TITLE_LINE - QUICK_TRADE_HEIGHT / 2.0);
             pills(ui)
         },
-    )
-    .inner
+    );
+    controls.push(drawn.response.rect);
+    drawn.inner
 }
 
 /// What says a market is late, after its name.

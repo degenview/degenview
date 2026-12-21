@@ -155,7 +155,7 @@ pub fn header(
             });
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if header_buttons::corner(ui, true) {
+                if header_buttons::corner(ui, true).is_some_and(|cross| cross.clicked()) {
                     action.remove_requested = true;
                 }
             });

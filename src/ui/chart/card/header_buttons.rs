@@ -26,9 +26,9 @@ fn corner_width(closable: bool) -> f32 {
     INSET + if closable { SIZE } else { 0.0 }
 }
 
-/// Draws the cross of a card that can be removed into a header's right-to-left end. Returns whether
-/// it was clicked.
-pub(in crate::ui) fn corner(ui: &mut egui::Ui, closable: bool) -> bool {
+/// Draws the cross of a card that can be removed into a header's right-to-left end. Returns it,
+/// when the card has one.
+pub(in crate::ui) fn corner(ui: &mut egui::Ui, closable: bool) -> Option<egui::Response> {
     ui.spacing_mut().item_spacing.x = AFTER;
     let width = corner_width(closable);
     ui.allocate_ui_with_layout(
@@ -42,8 +42,8 @@ pub(in crate::ui) fn corner(ui: &mut egui::Ui, closable: bool) -> bool {
                 |ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
                     ui.add_space(INSET);
-                    closable
-                        && icons::button(
+                    closable.then(|| {
+                        icons::button(
                             ui,
                             Icon::Xmark,
                             SIZE,
@@ -52,7 +52,7 @@ pub(in crate::ui) fn corner(ui: &mut egui::Ui, closable: bool) -> bool {
                         )
                         // A header is drawn over the plot, whose crosshair cursor would show here.
                         .on_hover_cursor(egui::CursorIcon::PointingHand)
-                        .clicked()
+                    })
                 },
             )
             .inner
@@ -70,7 +70,7 @@ pub(in crate::ui) fn star(
     tip: &str,
     watchlists: &[WatchlistMembership],
     action: &mut ChartCardAction,
-) {
+) -> egui::Response {
     let (icon, color) = if is_favorite {
         (Icon::StarFill, ink)
     } else {
@@ -91,4 +91,5 @@ pub(in crate::ui) fn star(
     if star.clicked() {
         action.toggle_favorite = true;
     }
+    star
 }

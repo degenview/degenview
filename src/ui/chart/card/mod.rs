@@ -195,8 +195,9 @@ pub struct ChartPointer {
     pub rect: Option<Rect>,
     /// What a control on the overlay card or the indicator legend asked for.
     pub overlay_action: Option<indicator_action::Action>,
-    /// The pointer is on the overlay card or the legend, which take it from the plot.
-    pub on_overlay_card: bool,
+    /// The pointer is on a control drawn over the plot (a header button, the legend, the overlay
+    /// card, the navigation or pane buttons), which takes it from the plot.
+    pub on_control: bool,
 }
 
 impl ChartPointer {
@@ -212,17 +213,16 @@ impl ChartPointer {
         })
     }
 
-    /// The crosshair as it stays while the pointer is on what lies over chart `chart_id`'s plot
-    /// (its legend, the overlay card), which takes the pointer from the plot: where it was, drawn
-    /// as readouts only, so those do not jump to the last bar. Only the chart that owned
-    /// `previous` keeps it.
+    /// The crosshair as it stays while the pointer is on a control over chart `chart_id`'s plot:
+    /// where it was, drawn as readouts only, so those do not jump to the last bar. Only the chart
+    /// that owned `previous` keeps it.
     pub fn held_crosshair(
         &self,
         previous: Option<CrosshairInfo>,
         chart_id: u64,
     ) -> Option<CrosshairInfo> {
         previous
-            .filter(|crosshair| self.on_overlay_card && crosshair.owner_id == chart_id)
+            .filter(|crosshair| self.on_control && crosshair.owner_id == chart_id)
             .map(|crosshair| CrosshairInfo {
                 frozen: true,
                 ..crosshair
@@ -375,6 +375,10 @@ pub struct ChartCard {
     readouts_bottom: std::cell::Cell<f32>,
     /// Whether the header last drawn needed a second row.
     header_wraps: std::cell::Cell<bool>,
+    /// Where the header's buttons stood when it was last drawn; it is drawn over the plot.
+    header_controls: std::cell::RefCell<Vec<Rect>>,
+    /// Where the navigation and pane buttons stand on the plot this frame.
+    plot_controls: Vec<Rect>,
     /// A human-readable title shown instead of an opaque provider id.
     title: Option<String>,
     /// The choices of a multi-choice prediction market; empty for every other chart.
@@ -605,6 +609,8 @@ impl Default for ChartCard {
             preview: false,
             readouts_bottom: Default::default(),
             header_wraps: Default::default(),
+            header_controls: Default::default(),
+            plot_controls: Vec::new(),
             title: None,
             series: Vec::new(),
             series_cutoff: None,

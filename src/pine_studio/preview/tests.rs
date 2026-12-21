@@ -664,4 +664,9 @@ fn the_crosshair_is_held_while_the_pointer_is_on_the_legend() {
     let held = to(&mut preview, row).expect("held on the legend");
     assert!(held.frozen);
     assert_eq!(held.x_fraction, hovered.x_fraction);
+    // The market title in the header, which is drawn over the plot too.
+    let icon = preview.card.header_control_rects()[0].center();
+    to(&mut preview, egui::pos2(300.0, 300.0));
+    let held = to(&mut preview, icon).expect("held on the header");
+    assert!(held.frozen);
 }

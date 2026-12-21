@@ -972,7 +972,7 @@ mod freeze_tests {
     #[test]
     fn a_frozen_crosshair_stays_where_it_was_and_only_for_its_own_chart() {
         let on_card = ChartPointer {
-            on_overlay_card: true,
+            on_control: true,
             ..Default::default()
         };
         let freeze = |previous, chart_id| on_card.held_crosshair(previous, chart_id);

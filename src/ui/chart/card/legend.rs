@@ -213,7 +213,7 @@ impl ChartCard {
         {
             self.legend_toggle = outcome.toggle;
         }
-        pointer.on_overlay_card |= self.legend_has_pointer(ctx);
+        pointer.on_control |= self.legend_has_pointer(ctx);
         if let Some(action) = outcome.action {
             pointer.overlay_action = Some(action);
         }
