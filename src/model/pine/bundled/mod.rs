@@ -488,12 +488,12 @@ mod tests {
 
         let sma = find("sma").expect("the bundled SMA");
         let series = bars(120);
-        let pick: [(&str, fn(&Kline) -> f64); 3] = [
-            ("close", |bar| bar.close),
-            ("open", |bar| bar.open),
-            ("hl2", |bar| (bar.high + bar.low) / 2.0),
-        ];
-        for (source, value) in pick {
+        let value = |source: &str, bar: &Kline| match source {
+            "close" => bar.close,
+            "open" => bar.open,
+            _ => (bar.high + bar.low) / 2.0,
+        };
+        for source in ["close", "open", "hl2"] {
             for length in [1_usize, 20, 50, 200] {
                 let mut inputs = std::collections::HashMap::new();
                 inputs.insert("length".to_owned(), InputValue::Int(length as i64));
@@ -513,7 +513,8 @@ mod tests {
                         continue;
                     }
                     let window = &series[bar + 1 - length..=bar];
-                    let mean = window.iter().map(value).sum::<f64>() / length as f64;
+                    let mean =
+                        window.iter().map(|bar| value(source, bar)).sum::<f64>() / length as f64;
                     let shown =
                         shown.unwrap_or_else(|| panic!("{source} {length}: bar {bar} is na"));
                     assert!(
