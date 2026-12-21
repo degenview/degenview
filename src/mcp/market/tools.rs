@@ -622,7 +622,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_get_quotes",
-        description = "Read the last price, 24-hour change (previous-close change for stocks) and volume of up to 50 markets, from the same live feed the app's watchlists use. A price that is not known yet is waited for up to `wait_seconds` (default 5); markets still unpriced are returned with status `unavailable` and counted in `pending`, so ask again. `status` is `live`, `stale`, `market_closed` (a stock outside US hours: the last price is the close), `unavailable` or `unsupported`; a `note` says why a provider gave nothing. Works for any market, not only ones on a chart or watchlist.",
+        description = "Read the last price, 24-hour change (previous-close change for stocks) and volume of up to 50 markets, from the same live feed the app's watchlists use. A price that is not known yet is waited for up to `wait_seconds` (default 5); markets still unpriced are returned with status `unavailable` and counted in `pending`, so ask again. For a US stock (Yahoo Finance or Alpaca) whose regular session is shut, `extended_hours` holds the pre market, post market or overnight price (`session`, `price`, the change from the regular close, `as_of`) and `last` is the regular close. `status` is `live`, `stale`, `market_closed` (a stock outside US hours: the last price is the close), `unavailable` or `unsupported`; a `note` says why a provider gave nothing. Works for any market, not only ones on a chart or watchlist.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
