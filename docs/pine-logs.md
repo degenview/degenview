@@ -85,8 +85,9 @@ is hidden) on the right. The search field and the range pill are DegenView's lay
 
 - **Rows** list the messages oldest first, newest at the bottom: the time (ISO 8601 with
   milliseconds) above the text, which is gray for info, orange for a warning, red for an error. The
-  time is in UTC, except for a message on a US or Canadian stock's day, week or month: that is on
-  the exchange's clock, TradingView's default (`2026-12-22T09:30:00.000-05:00`, `ui::pine::bar_time`).
+  time is in the app's time zone with its offset from UTC (`Z` on UTC), except for a message on a US
+  or Canadian stock's day, week or month: that is on the exchange's clock
+  (`2026-12-22T09:30:00.000-05:00`, `ui::pine::bar_time`).
   Text is drawn as plain text; multi-line messages keep their lines and long tokens wrap. A
   right-click opens a narrow menu: Source code, Scroll to bar, Copy message, Copy with time, and
   **Clear logs**, which forgets every message kept for the script (the run goes on and what it

@@ -11,7 +11,7 @@
 
 use crate::i18n::datetime;
 use crate::model::pine::logs_view::{iso_utc, iso_zoned};
-use crate::model::timezone::bar_local_ms;
+use crate::model::timezone::{bar_local_ms, effective_offset_secs};
 use crate::ui::kit::time_text;
 use degenview_market_core::calendar::civil_from_days;
 use degenview_market_core::market::bucket::{Calendar, Grid};
@@ -70,12 +70,15 @@ pub fn iso_date(calendar: Option<Calendar>, at_ms: i64) -> Option<String> {
 
 /// The instant `at_ms` of a message written on such a bar, to the millisecond. On a stock's day or
 /// longer it is on the exchange's clock, the default of TradingView's logs, where a day opens at
-/// 09:30; else in UTC.
+/// 09:30; else in the app's time zone (`Z` on UTC).
 pub fn log_text(calendar: Option<Calendar>, at_ms: i64) -> String {
     if calendar.is_some_and(Calendar::holds_sessions) {
         iso_zoned(at_ms, eastern_offset_ms(at_ms))
     } else {
-        iso_utc(at_ms)
+        match effective_offset_secs(at_ms) {
+            0 => iso_utc(at_ms),
+            offset => iso_zoned(at_ms, offset * 1_000),
+        }
     }
 }
 
@@ -226,6 +229,11 @@ mod tests {
             "2026-09-08T09:30:00.000-04:00"
         );
         let midnight = at("2026-12-22T00:00:00Z");
+        use crate::model::timezone::{ChartTimezone, with_timezone};
+        assert_eq!(
+            with_timezone(ChartTimezone::Singapore, || log_text(None, midnight)),
+            "2026-12-22T08:00:00.000+08:00"
+        );
         for (calendar, at_ms, text) in [
             (stock(Timeframe::HOUR_1), open, "2026-12-22T14:30:00.000Z"),
             (crypto_day(), midnight, "2026-12-22T00:00:00.000Z"),
