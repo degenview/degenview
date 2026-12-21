@@ -1,7 +1,8 @@
 //! What a watchlist row shows for one market. Transient: never stored with a
 //! watchlist, and a missing value stays `None` so the row shows a dash, not zero.
 
-use crate::format::{COUNT_UNITS, in_currency};
+use crate::format::in_currency;
+use crate::i18n::number::count_unit;
 use crate::i18n::{tr, tr_c};
 use crate::model::PriceFormat;
 use degenview_market_core::DataSource;
@@ -601,22 +602,22 @@ pub fn volume_text(quote: Option<&WatchlistQuote>, currency: &str) -> String {
 
 /// 1,234 → "1.23K", 5,600,000 → "5.6M".
 pub fn compact_number(value: f64) -> String {
-    for (divisor, suffix) in COUNT_UNITS {
-        if value.abs() >= divisor {
-            return format!("{}{suffix}", trimmed(value / divisor));
-        }
+    match count_unit(value) {
+        Some((divisor, suffix)) => format!("{}{suffix}", trimmed(value / divisor)),
+        None => trimmed(value),
     }
-    trimmed(value)
 }
 
-/// A count as a detail panel writes it: always two decimals, the unit apart: "22.68 M".
+/// A count as a detail panel writes it: always two decimals, a Latin unit apart ("22.68 M") and a
+/// Chinese one against the figure ("2268.00万").
 pub fn spaced_number(value: f64) -> String {
-    for (divisor, suffix) in COUNT_UNITS {
-        if value.abs() >= divisor {
-            return format!("{:.2} {suffix}", value / divisor);
+    match count_unit(value) {
+        Some((divisor, suffix)) => {
+            let gap = if suffix.is_ascii() { " " } else { "" };
+            format!("{:.2}{gap}{suffix}", value / divisor)
         }
+        None => trimmed(value),
     }
-    trimmed(value)
 }
 
 /// At most two decimals, trailing zeros dropped.
@@ -1054,6 +1055,14 @@ mod tests {
         assert_eq!(spaced_number(22_680_000.0), "22.68 M");
         assert_eq!(spaced_number(250_200_000_000.0), "250.20 B");
         assert_eq!(spaced_number(12.5), "12.5");
+        let zh = crate::i18n::Locale::from_tag("zh").unwrap();
+        crate::i18n::with_locale(zh, || {
+            assert_eq!(compact_number(1_234.0), "1234");
+            assert_eq!(compact_number(5_600_000.0), "560万");
+            assert_eq!(compact_number(-350_000_000.0), "-3.5亿");
+            assert_eq!(compact_number(2_000_000_000_000.0), "2万亿");
+            assert_eq!(spaced_number(22_680_000.0), "2268.00万");
+        });
     }
 
     #[test]

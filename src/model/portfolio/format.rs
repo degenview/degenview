@@ -4,6 +4,7 @@
 //! return) stay readable, matching the Holdings table.
 
 use crate::model::portfolio::PortfolioCurrency;
+use crate::model::watchlist::quote::compact_number;
 
 /// What an amount is masked with in privacy mode.
 pub const MASK: &str = "••••••••";
@@ -110,24 +111,14 @@ impl PortfolioCurrency {
         format!("{}{}{body}", sign_for(value, &body), self.symbol_prefix())
     }
 
-    /// Short form for chart axes: `135.84K`. The currency is stated beside the chart.
+    /// Short form for chart axes, in the interface language's units: `135.84K`, in Chinese
+    /// `13.58万`. The currency is stated beside the chart.
     pub fn format_compact(self, value: f64) -> String {
         if self == Self::Btc {
             return self.format(value);
         }
-        for (divisor, suffix) in [(1e9, "B"), (1e6, "M"), (1e3, "K")] {
-            if value.abs() >= divisor {
-                return format!("{}{suffix}", trimmed(value / divisor));
-            }
-        }
-        trimmed(value)
+        compact_number(value)
     }
-}
-
-/// At most two decimals, trailing zeros dropped.
-fn trimmed(value: f64) -> String {
-    let text = format!("{value:.2}");
-    text.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
 /// Green for gains, red for losses.

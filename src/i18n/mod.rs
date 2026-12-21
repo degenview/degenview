@@ -19,7 +19,8 @@
 //!
 //! The English text is the key of the catalogs (gettext's `msgid`), so the code reads as it did
 //! before, and a message nobody translated shows in English. The catalogs are gettext `.po` files;
-//! dates and times are written by `datetime` with CLDR's patterns. A message is checked when it
+//! dates and times are written by `datetime` with CLDR's patterns, and the units of large numbers come
+//! from `number`. A message is checked when it
 //! compiles (`check`). `docs/localization.md` has the rules and how a language is added.
 //!
 //! The text a macro returns is for the frame being drawn: a language chosen in Settings changes
@@ -34,6 +35,7 @@ pub mod datetime;
 mod extract;
 mod list;
 mod locale;
+pub mod number;
 mod plural_forms;
 mod preference;
 mod pseudo;

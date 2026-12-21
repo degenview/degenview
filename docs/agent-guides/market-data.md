@@ -297,7 +297,8 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   oldest stretch failing is the chart's error.
 - **Written in units.** `TOTAL`, `TOTAL2` and `TOTAL3` are sums of trillions: `DataSource::quoted_in_units`
   is true for the three (and no other market), so charts, watchlists, tab titles, the picker and alerts write
-  `1.74T`, `773.0B` as TradingView does (letters of `format::COUNT_UNITS`, not translated); the dominances are
+  `1.74T`, `773.0B` as TradingView does, and `1.74万亿`, `7,730亿` in Chinese (the units follow the
+interface language, from `i18n::number`); the dominances are
   percents to two places (`quoted_decimals`). See [charts](charts.md).
 - **`USDT.D`** is Tether's market cap over the whole market's. The global reading has no figure of
   Tether, so its own history is read from the same website, `/data-api/v3/cryptocurrency/historical?id=825&convertId=2781`
