@@ -43,7 +43,11 @@ Limit restyling to the requested screens.
   dimming never costs legibility; keep it that way when you change either colour.
 - **Native window controls.** Secondary windows (Settings, Alerts) keep the platform title bar and
   close / minimise / zoom. Only tab windows draw their own strip (`ui::window::chrome`). Never draw an
-  in-window title bar, gear-and-title header or close button in a window that has one.
+  in-window title bar, gear-and-title header or close button in a window that has one. On Windows,
+  egui asks for a dark title bar only after the window exists, and DWM recolours the caption text but
+  not the bar until the next activation (white on light when Windows is light and the app dark), so
+  every window with a native title bar calls `native_bridge::repaint_title_bars` each frame: it walks
+  the thread's windows and has the system redraw a title bar whose darkness changed (a no-op elsewhere).
 - **Finished.** Design ships complete: every state (empty, loading, error, hover, disabled, long text) is designed, spacing and alignment are exact, and you have looked at it in a picture before pushing.
 - **Busy states.** Use `kit::loading::LoadingIndicator` throughout. Square size below 20 gives
   three candles, 20 adds wicks, 28 adds `theme::UP`/ `DOWN`; smaller sizes use
