@@ -183,11 +183,10 @@ fn inputs_path() -> Option<std::path::PathBuf> {
     crate::paths::data_dir().map(|dir| dir.join("script_preview_inputs.json"))
 }
 
-/// What the toolbar shows of the preview chart: its market, the last price, the timeframe, and
-/// where the candles come from.
+/// What the toolbar shows of the preview chart: its market, the timeframe, and where the candles
+/// come from.
 pub(super) struct Summary {
     pub title: String,
-    pub price: Option<String>,
     pub timeframe: Timeframe,
     pub listing: Listing,
     pub range: BacktestRange,
@@ -202,10 +201,6 @@ impl PreviewState {
     pub(super) fn summary(&self) -> Summary {
         Summary {
             title: self.market.title(),
-            price: self
-                .candles
-                .last()
-                .map(|last| self.card.price_format().format(last.close)),
             timeframe: self.timeframe,
             listing: InstrumentId::new(self.market.source, self.market.ticker.as_str()).listing(),
             range: self.range,
