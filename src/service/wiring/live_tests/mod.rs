@@ -3,6 +3,10 @@
 //! `#[ignore]`d; run them with
 //! `cargo test -p degenview --lib service::wiring::live_tests -- --ignored --nocapture`.
 
+#![cfg(test)]
+
+mod cut_proxy;
+
 use super::venues;
 use crate::service::discovery::rank::settle;
 use crate::service::{fetch_candles, fetch_klines};
@@ -1867,28 +1871,25 @@ fn live_hyperliquid_hub_drops_an_unlisted_market_and_rebuilds_without_a_gap() {
 }
 
 /// A connection that breaks is a gap for its markets, and the feed hears candles again once it
-/// reconnects. Run with a proxy that cuts its tunnels now and then listening on 127.0.0.1:18089
-/// (a CONNECT proxy that closes every tunnel each 20 s); the test points the app's proxy at it.
+/// reconnects.
 #[test]
-#[ignore = "needs the network and a proxy that cuts connections"]
+#[ignore = "needs the network"]
 fn live_binance_hub_reports_a_gap_when_the_connection_is_cut_and_recovers() {
+    cut_proxy::alone(
+        module_path!(),
+        "live_binance_hub_reports_a_gap_when_the_connection_is_cut_and_recovers",
+        a_cut_binance_connection_is_a_gap_and_recovers,
+    );
+}
+
+fn a_cut_binance_connection_is_a_gap_and_recovers() {
     use crate::service::live::LiveFeed;
     use crate::service::notify::Notify;
     use degenview_market::venue::Venue;
     use degenview_market_core::Listing;
     use std::time::{Duration, Instant};
 
-    use crate::service::net::proxy::{ProxyConfig, ProxyMode};
-
-    crate::service::net::apply_proxy_for_test(
-        ProxyConfig {
-            mode: ProxyMode::Manual,
-            host: "127.0.0.1".to_owned(),
-            port: Some(18089),
-            ..ProxyConfig::default()
-        },
-        None,
-    );
+    cut_proxy::connect_through_a_cutting_proxy(Duration::from_secs(20));
     let stream = venues().binance.candle_stream().expect("a candle stream");
     let listing = Listing::spot(DataSource::Binance);
     let markets = ["BTCUSDT", "ETHUSDT"].map(|name| symbol(DataSource::Binance, name));
@@ -1921,26 +1922,25 @@ fn live_binance_hub_reports_a_gap_when_the_connection_is_cut_and_recovers() {
 
 /// MEXC carries 30 markets a connection, so 35 are on two. When only one connection is cut,
 /// the gap names the markets of that connection (30 or 5) and not all 35, and the others keep
-/// their candles. Run with a proxy on 127.0.0.1:18089 that cuts only its newest tunnel every
-/// 20 s (`ONE=1`).
+/// their candles.
 #[test]
-#[ignore = "needs the network and a proxy that cuts one connection"]
+#[ignore = "needs the network"]
 fn live_mexc_hub_gaps_only_the_markets_of_the_cut_connection() {
+    cut_proxy::alone(
+        module_path!(),
+        "live_mexc_hub_gaps_only_the_markets_of_the_cut_connection",
+        a_cut_mexc_connection_is_a_gap_for_its_markets_only,
+    );
+}
+
+fn a_cut_mexc_connection_is_a_gap_for_its_markets_only() {
     use crate::service::live::LiveFeed;
     use crate::service::notify::Notify;
     use degenview_market::venue::Venue;
     use degenview_market_core::Listing;
     use std::time::{Duration, Instant};
 
-    crate::service::net::apply_proxy_for_test(
-        crate::service::net::proxy::ProxyConfig {
-            mode: crate::service::net::proxy::ProxyMode::Manual,
-            host: "127.0.0.1".to_owned(),
-            port: Some(18089),
-            ..Default::default()
-        },
-        None,
-    );
+    cut_proxy::connect_through_a_cutting_proxy(Duration::from_secs(20));
     let stream = venues().mexc.candle_stream().expect("a candle stream");
     let names: Vec<String> = [
         "BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "AVAX", "LINK", "DOT", "LTC", "BCH", "TRX",
