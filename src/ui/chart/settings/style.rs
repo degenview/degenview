@@ -301,16 +301,21 @@ pub(in crate::ui) fn color_control(
     slot: &mut Option<Rgba>,
     default: Rgba,
 ) {
-    if slot.is_some() {
-        if kit::push_button(ui, None, tr!("Reset"), true).clicked() {
-            *slot = None;
-        }
-    } else {
-        // egui numbers widgets in the order they come, and the open picker is known by the
-        // box's number: it must not change when the first pick brings "Reset".
-        ui.skip_ahead_auto_ids(1);
+    if reset_once_set(ui, slot.is_some()) {
+        *slot = None;
     }
     color_well_of(ui, title, slot, default);
+}
+
+/// "Reset" beside colour boxes, there only once a colour of one's own is `set`: whether it was
+/// clicked. It comes before the boxes, egui numbers widgets in the order they come and an open
+/// picker is known by its box's number, so its number is taken even while it is not there.
+pub(super) fn reset_once_set(ui: &mut Ui, set: bool) -> bool {
+    if !set {
+        ui.skip_ahead_auto_ids(1);
+        return false;
+    }
+    kit::push_button(ui, None, tr!("Reset"), true).clicked()
 }
 
 /// A [`card::sub_row`] for a colour that follows `default` until one is picked: "Reset" at the
