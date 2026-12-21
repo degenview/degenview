@@ -201,7 +201,7 @@ impl Env<'_> {
             "hl2" => RuntimeValue::Float((bar.high + bar.low) / 2.0),
             "hlc3" => RuntimeValue::Float((bar.high + bar.low + bar.close) / 3.0),
             "ohlc4" => RuntimeValue::Float((bar.open + bar.high + bar.low + bar.close) / 4.0),
-            "time" => RuntimeValue::Int(bar.open_time),
+            "time" => RuntimeValue::Int(self.session.script_time(bar.open_time)),
             "bar_index" => RuntimeValue::Int(self.session.working.bar_index),
             _ => return None,
         })

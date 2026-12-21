@@ -28,7 +28,7 @@ mod grid;
 mod plan;
 mod zoned;
 
-pub use calendar::Calendar;
+pub use calendar::{Calendar, Sessions};
 pub use grid::Grid;
 pub use plan::FoldPlan;
 pub use zoned::{BOGOTA_ZONE, MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules};

@@ -496,11 +496,13 @@ impl Session {
                     value: value.clone(),
                 }];
                 args.extend(self.eval_args(arguments, context)?);
+                let time = self.script_time(context.bar.open_time);
                 return drawings::call(
                     &full,
                     &args,
                     &mut self.working,
                     &context.bar,
+                    time,
                     &self.drawing_limits,
                     range,
                 );
