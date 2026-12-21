@@ -1,4 +1,5 @@
 use super::*;
+use crate::service::cache::disk::DiskCache;
 use degenview_market::ports::fakes::{FixedClock, MemoryCache};
 use std::cell::RefCell;
 
@@ -15,6 +16,9 @@ struct Fake {
     ticks: HashMap<String, RawTick>,
     connects: usize,
     selected: Vec<String>,
+    server: String,
+    /// How often the history the clock is told from was read.
+    clock_reads: usize,
 }
 
 thread_local! {
@@ -40,6 +44,11 @@ fn fake<T>(with: impl FnOnce(&mut Fake) -> T) -> T {
 struct Wire;
 
 impl Raw for Wire {
+    fn server(&mut self) -> Result<String, Fault> {
+        asked_with_the_state_free();
+        Ok(fake(|fake| fake.server.clone()))
+    }
+
     fn online(&mut self) -> Result<bool, Fault> {
         asked_with_the_state_free();
         Ok(true)
@@ -69,6 +78,9 @@ impl Raw for Wire {
         period: Timeframe,
         count: usize,
     ) -> Result<Vec<RawBar>, Fault> {
+        if count == CLOCK_BARS {
+            fake(|fake| fake.clock_reads += 1);
+        }
         self.up_to(name, period, i64::MAX, count)
     }
 
@@ -118,7 +130,11 @@ fn on() -> Settings {
 }
 
 fn bridge(cache: Arc<MemoryCache>, settings: Settings) -> Arc<Bridge> {
-    let bridge = Arc::new(Bridge::new(connect, cache));
+    bridge_on(cache, settings, Box::leak(Box::new(DiskCache::disabled())))
+}
+
+fn bridge_on(cache: Arc<MemoryCache>, settings: Settings, disk: &'static DiskCache) -> Arc<Bridge> {
+    let bridge = Arc::new(Bridge::new(connect, cache, disk));
     ASKING.set(Arc::downgrade(&bridge));
     bridge.configure(settings);
     bridge
@@ -355,4 +371,92 @@ fn neither_a_search_nor_a_setting_waits_behind_a_question_in_flight() {
     // The connection the settings could not drop is not asked again.
     bridge.symbols().unwrap();
     assert_eq!(fake(|fake| fake.connects), connects + 1);
+}
+
+#[test]
+fn a_known_clock_is_not_read_again_until_the_broker_is_another() {
+    running();
+    fake(|fake| fake.server = "One-Demo".to_owned());
+    let kept = cache();
+    bridge(kept.clone(), on()).symbols().unwrap();
+    assert_eq!(fake(|fake| fake.clock_reads), 1);
+    // The next launch, on the same broker.
+    bridge(kept.clone(), on()).symbols().unwrap();
+    assert_eq!(fake(|fake| fake.clock_reads), 1);
+    fake(|fake| fake.server = "Two-Demo".to_owned());
+    bridge(kept, on()).symbols().unwrap();
+    assert_eq!(fake(|fake| fake.clock_reads), 2);
+}
+
+#[test]
+fn kept_candles_are_the_brokers_own_and_only_where_asked_for() {
+    running();
+    fake(|fake| fake.server = "One-Demo".to_owned());
+    let folder = std::env::temp_dir().join(format!("degenview-mt5-shelf-{}", std::process::id()));
+    let disk: &'static DiskCache = Box::leak(Box::new(DiskCache::at(&folder)));
+    let settings = |keep_candles| Settings {
+        keep_candles,
+        ..on()
+    };
+    let kept = cache();
+    let candles = vec![Kline {
+        open_time: 1_000,
+        close_time: 1_999,
+        open: 1.0,
+        high: 2.0,
+        low: 0.5,
+        close: 1.5,
+        volume: 10.0,
+    }];
+
+    let off = bridge_on(kept.clone(), settings(false), disk);
+    off.symbols().unwrap();
+    off.keep_candles("EURUSD", Timeframe::HOUR_1, &candles);
+    assert_eq!(off.kept_candles("EURUSD", Timeframe::HOUR_1), None);
+
+    let on_one = bridge_on(kept.clone(), settings(true), disk);
+    on_one.symbols().unwrap();
+    on_one.keep_candles("EURUSD", Timeframe::HOUR_1, &candles);
+    // The next launch, with the terminal closed.
+    fake(|fake| fake.running = false);
+    let later = bridge_on(kept.clone(), settings(true), disk);
+    assert_eq!(
+        later.kept_candles("EURUSD", Timeframe::HOUR_1),
+        Some(candles)
+    );
+    assert_eq!(later.kept_candles("EURUSD", Timeframe::DAY_1), None);
+    // Another broker's prices for the same name are not these.
+    fake(|fake| {
+        fake.running = true;
+        fake.server = "Two-Demo".to_owned();
+    });
+    let other = bridge_on(kept, settings(true), disk);
+    other.symbols().unwrap();
+    assert_eq!(other.kept_candles("EURUSD", Timeframe::HOUR_1), None);
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[test]
+fn a_chart_with_no_candles_is_shown_its_newest_few_before_the_rest() {
+    running();
+    let bridge = bridge(cache(), on());
+    let market = VenueSymbol::new(DataSource::MetaTrader, "EURUSD");
+    let asked = RefCell::new(Vec::new());
+    let open = |bridge: &Bridge, holds_none| {
+        let (_, opening) = bridge
+            .chart_candles(&market, Timeframe::HOUR_1, 5_000, holds_none, |count| {
+                asked.borrow_mut().push(count);
+                Ok(LiveCandles::default())
+            })
+            .unwrap();
+        opening
+    };
+    assert_eq!(open(&bridge, true), Some(Opening::Newest));
+    assert_eq!(open(&bridge, false), None);
+    bridge.configure(Settings {
+        newest_first: false,
+        ..on()
+    });
+    assert_eq!(open(&bridge, true), None);
+    assert_eq!(asked.into_inner(), [FIRST_LOOK, 5_000, 5_000]);
 }

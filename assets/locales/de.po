@@ -27203,3 +27203,23 @@ msgstr "Füge es hinzu, um den Kurs zu sehen"
 #: src/ui/settings/metatrader.rs
 msgid "MetaTrader 5 is busy downloading history"
 msgstr "MetaTrader 5 lädt gerade Verlaufsdaten herunter"
+
+#: src/ui/settings/metatrader.rs
+msgid "Advanced"
+msgstr "Erweitert"
+
+#: src/ui/settings/metatrader.rs
+msgid "Show recent candles first"
+msgstr "Neueste Kerzen zuerst zeigen"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart shows its newest candles at once, then loads the rest. MetaTrader may answer nothing else while it downloads them."
+msgstr "Ein Chart zeigt sofort seine neuesten Kerzen und lädt dann den Rest. Während MetaTrader sie herunterlädt, antwortet es möglicherweise auf nichts anderes."
+
+#: src/ui/settings/metatrader.rs
+msgid "Keep candles on this computer"
+msgstr "Kerzen auf diesem Computer speichern"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart you opened before shows at once, also while MetaTrader is busy or closed. Settings ▸ Storage removes them."
+msgstr "Ein schon einmal geöffneter Chart erscheint sofort, auch wenn MetaTrader beschäftigt oder geschlossen ist. Unter Einstellungen ▸ Speicher lassen sie sich löschen."

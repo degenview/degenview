@@ -131,6 +131,12 @@ impl Raw for Mt5 {
         Ok(self.0.terminal_info().map_err(said)?.connected)
     }
 
+    fn server(&mut self) -> Result<String, Fault> {
+        // Only the server's name is taken: the account's number, owner and balance are not read
+        // out of the answer.
+        Ok(self.0.account_info().map_err(said)?.server)
+    }
+
     fn symbols(&mut self) -> Result<Vec<RawSymbol>, Fault> {
         Ok(self
             .0

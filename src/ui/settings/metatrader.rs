@@ -224,6 +224,31 @@ pub fn body(ui: &mut egui::Ui, input: &MetaTraderInput, actions: &mut Vec<MetaTr
             },
         );
     });
+    section(ui, tr!("Advanced"), None, |ui| {
+        card::card(
+            ui,
+            Icon::BarChart,
+            tr!("Show recent candles first"),
+            Some(tr!(
+                "A chart shows its newest candles at once, then loads the rest. MetaTrader may answer nothing else while it downloads them."
+            )),
+            |ui| {
+                card::switch(ui, &mut wanted.newest_first);
+            },
+        );
+        ui.add_space(12.0);
+        card::card(
+            ui,
+            Icon::Layers,
+            tr!("Keep candles on this computer"),
+            Some(tr!(
+                "A chart you opened before shows at once, also while MetaTrader is busy or closed. Settings ▸ Storage removes them."
+            )),
+            |ui| {
+                card::switch(ui, &mut wanted.keep_candles);
+            },
+        );
+    });
 
     if wanted != *settings {
         actions.push(MetaTraderAction::Save(wanted));

@@ -73,3 +73,17 @@ bars open Sunday 00:00 server time, monthly bars on the 1st.
 The push source for the [mt5-bridge](https://github.com/degenview/mt5-bridge) Expert Advisor
 ([Push API](push-api.md)) is unchanged and existing sources keep working. Where the app reads the
 terminal itself (Windows), Data Sources no longer offers to add one.
+
+## Opening a chart sooner
+
+- **Show recent candles first** (Advanced, on by default): a chart holding no candles asks for 500,
+  draws them, then asks for its 5,000 (`Bridge::chart_candles`). A small request is answered far
+  sooner than a large one on a symbol the terminal has not loaded (measured: a daily chart 1.6 s
+  against over a minute). Charts only: alerts, scripts on other markets and formulas read the whole.
+- **Keep candles on this computer** (Advanced, off by default): `shelf.rs` keeps a chart's candles
+  in the cache's `candles/` folder (capped, cleared with Settings ▸ Storage), per broker server,
+  timeframe and volume kind, with the clock they were read with. They are shown before the terminal
+  is asked and are not current: no alert reads them and no countdown runs on them.
+- No page of older candles is fetched before the user scrolls there (`DataSource::reads_ahead`).
+- The broker clock is read from history again only for another broker's server or after a week.
+- A chart still waiting after a question has been out for 3 s says the terminal is downloading.

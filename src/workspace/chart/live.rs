@@ -363,6 +363,7 @@ mod tests {
                 candles: vec![candle(0, 5.0)],
                 bars: Vec::new(),
                 series: Vec::new(),
+                opening: None,
             }))
             .expect("send");
         chart.inbox = Some(receiver);
@@ -771,6 +772,7 @@ mod tests {
                 candles: vec![fetched],
                 bars: Vec::new(),
                 series: Vec::new(),
+                opening: None,
             }))
             .unwrap();
         chart.inbox = Some(receiver);
@@ -834,6 +836,7 @@ mod tests {
                 }],
                 bars,
                 series: Vec::new(),
+                opening: None,
             }))
             .unwrap();
         chart.inbox = Some(receiver);

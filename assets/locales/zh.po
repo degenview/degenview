@@ -26910,3 +26910,23 @@ msgstr "添加后即可看到价格"
 #: src/ui/settings/metatrader.rs
 msgid "MetaTrader 5 is busy downloading history"
 msgstr "MetaTrader 5 正在忙于下载历史数据"
+
+#: src/ui/settings/metatrader.rs
+msgid "Advanced"
+msgstr "高级"
+
+#: src/ui/settings/metatrader.rs
+msgid "Show recent candles first"
+msgstr "优先显示最近的 K 线"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart shows its newest candles at once, then loads the rest. MetaTrader may answer nothing else while it downloads them."
+msgstr "图表会立即显示最新的 K 线，然后加载其余部分。下载期间，MetaTrader 可能无法响应其他请求。"
+
+#: src/ui/settings/metatrader.rs
+msgid "Keep candles on this computer"
+msgstr "在此电脑上保存 K 线"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart you opened before shows at once, also while MetaTrader is busy or closed. Settings ▸ Storage removes them."
+msgstr "之前打开过的图表会立即显示，即使 MetaTrader 正忙或已关闭。可在“设置 ▸ 存储”中删除。"

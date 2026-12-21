@@ -248,6 +248,12 @@ impl DataSource {
         }
     }
 
+    /// Whether a chart fetches a page of older candles before the user scrolls there. Not where
+    /// each page can mean a download that keeps everything else waiting.
+    pub fn reads_ahead(self) -> bool {
+        self != Self::MetaTrader
+    }
+
     /// Whether any part of the series `symbol` names may be rewritten at any time, so that an
     /// answer replaces what is held instead of adding to it: the user's own data, and formulas
     /// made with it.

@@ -27239,3 +27239,23 @@ msgstr "भाव देखने के लिए इसे जोड़ें"
 #: src/ui/settings/metatrader.rs
 msgid "MetaTrader 5 is busy downloading history"
 msgstr "MetaTrader 5 इतिहास डाउनलोड करने में व्यस्त है"
+
+#: src/ui/settings/metatrader.rs
+msgid "Advanced"
+msgstr "उन्नत"
+
+#: src/ui/settings/metatrader.rs
+msgid "Show recent candles first"
+msgstr "हाल की कैंडल पहले दिखाएँ"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart shows its newest candles at once, then loads the rest. MetaTrader may answer nothing else while it downloads them."
+msgstr "चार्ट अपनी सबसे नई कैंडल तुरंत दिखाता है, फिर बाकी लोड करता है। उन्हें डाउनलोड करते समय MetaTrader शायद किसी और बात का जवाब न दे।"
+
+#: src/ui/settings/metatrader.rs
+msgid "Keep candles on this computer"
+msgstr "कैंडल इस कंप्यूटर पर रखें"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart you opened before shows at once, also while MetaTrader is busy or closed. Settings ▸ Storage removes them."
+msgstr "पहले खोला गया चार्ट तुरंत दिखता है, तब भी जब MetaTrader व्यस्त या बंद हो। सेटिंग ▸ स्टोरेज से इन्हें हटाया जा सकता है।"

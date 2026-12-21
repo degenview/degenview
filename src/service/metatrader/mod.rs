@@ -2,6 +2,7 @@
 //! engine's [`Terminal`]: its symbol list, its broker's server clock, and its bars moved to UTC.
 //! Nothing here trades, signs in or starts a program. docs/metatrader.md.
 
+mod shelf;
 #[cfg(windows)]
 mod terminal;
 #[cfg(test)]
@@ -9,13 +10,16 @@ mod tests;
 
 pub use crate::model::metatrader::Settings;
 
+use crate::service::LiveCandles;
+use crate::service::cache::disk::{self, DiskCache};
 use degenview_data::metatrader::{ServerClock, detect};
+use degenview_market::error::ProviderError;
 use degenview_market::ports::cache::CacheStore;
 use degenview_market::ports::terminal::{Error, Terminal, TerminalSymbol, Tick};
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::metatrader::{self, Kind, TerminalMarket};
-use degenview_market_core::{DataSource, Kline, Timeframe};
+use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock, TryLockError};
@@ -93,6 +97,8 @@ pub struct RawTick {
 pub trait Raw: Send {
     /// Whether it is signed in and connected to its broker.
     fn online(&mut self) -> Result<bool, Fault>;
+    /// The broker's server the account is on: symbol names repeat between brokers, prices do not.
+    fn server(&mut self) -> Result<String, Fault>;
     fn symbols(&mut self) -> Result<Vec<RawSymbol>, Fault>;
     /// Puts a symbol in Market Watch, without which it has no data; `false` when there is no such
     /// symbol.
@@ -111,6 +117,15 @@ pub trait Raw: Send {
     ) -> Result<Vec<RawBar>, Fault>;
 }
 
+/// What a chart was given when it is not yet its whole history.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Opening {
+    /// Candles from an earlier run: how the market stands now is not in them.
+    Kept,
+    /// The newest few, as the terminal has them now.
+    Newest,
+}
+
 /// Connects to the terminal at the path, or to the only one running when it is empty.
 pub type Connect = fn(&str) -> Result<Box<dyn Raw>, Fault>;
 
@@ -118,6 +133,14 @@ pub type Connect = fn(&str) -> Result<Box<dyn Raw>, Fault>;
 const RETRY_CONNECT: Duration = Duration::from_secs(3);
 /// One-hour bars the broker's clock is told from: over a year of weeks.
 const CLOCK_BARS: usize = 9_000;
+/// How long a broker's clock is believed before its history is read for it again.
+const CLOCK_HOLDS_MS: i64 = 7 * 24 * 60 * 60 * 1_000;
+/// How long a question is out before a chart waiting for candles says why.
+const SLOW: Duration = Duration::from_secs(3);
+/// The candles a chart shows while the rest of its history loads.
+const FIRST_LOOK: u32 = 500;
+/// How often a chart's kept candles are written again while it refreshes.
+const KEEP_EVERY: Duration = Duration::from_secs(60);
 /// Where the symbol list and the clock found are kept between launches.
 const CACHE: &str = "metatrader";
 const CACHE_KEY: &str = "terminal";
@@ -128,6 +151,9 @@ const CACHE_KEY: &str = "terminal";
 struct Known {
     symbols: Vec<RawSymbol>,
     clock: Option<ServerClock>,
+    /// The broker's server they were read from, and when its clock was.
+    server: String,
+    clock_read_ms: i64,
 }
 
 /// What is held between calls; never locked while the terminal is being asked.
@@ -142,6 +168,13 @@ struct State {
     traded: HashSet<String>,
     /// The clock found from the terminal's own data.
     found: Option<ServerClock>,
+    /// The broker's server last connected to, and when its clock was found from history.
+    server: String,
+    clock_read_ms: i64,
+    /// When the question now out was asked.
+    asking_since: Option<Instant>,
+    /// When each series of candles was last written to disk.
+    written: HashMap<String, Instant>,
     /// Each symbol's last tick time, to tell a ticking market from a shut one.
     ticked: HashMap<String, i64>,
     status: Status,
@@ -166,6 +199,8 @@ pub struct Bridge {
     /// The connection, held while the terminal is asked: one question at a time.
     wire: Mutex<Option<Box<dyn Raw>>>,
     state: Mutex<State>,
+    /// Where charts' candles are kept, where the user wants them kept.
+    disk: &'static DiskCache,
 }
 
 /// Whether a terminal is running on this computer. Looks at the processes only: nothing is
@@ -189,16 +224,18 @@ pub fn bridge() -> Arc<Bridge> {
             Arc::new(Bridge::new(
                 connect,
                 Arc::new(crate::service::wiring::SharedLookups),
+                disk::global(),
             ))
         })
         .clone()
 }
 
 impl Bridge {
-    pub fn new(connect: Connect, cache: Arc<dyn CacheStore>) -> Self {
+    pub fn new(connect: Connect, cache: Arc<dyn CacheStore>, disk: &'static DiskCache) -> Self {
         Self {
             connect,
             cache,
+            disk,
             wire: Mutex::new(None),
             state: Mutex::new(State::default()),
         }
@@ -220,6 +257,8 @@ impl Bridge {
                 && state.symbols.is_empty()
             {
                 state.found = known.clock;
+                state.server = known.server;
+                state.clock_read_ms = known.clock_read_ms;
                 list(&mut state, known.symbols);
             }
             if reconnect {
@@ -244,6 +283,75 @@ impl Bridge {
 
     pub fn status(&self) -> Status {
         lock(&self.state).status.clone()
+    }
+
+    /// Whether the terminal has been a while over a question, as it is when it downloads history.
+    pub fn slow(&self) -> bool {
+        lock(&self.state)
+            .asking_since
+            .is_some_and(|at| at.elapsed() >= SLOW)
+    }
+
+    /// The candles kept of a chart, oldest first, where the user wants them kept. Nothing is asked
+    /// of the terminal.
+    pub fn kept_candles(&self, symbol: &str, period: Timeframe) -> Option<Vec<Kline>> {
+        let (series, clock) = self.series(symbol, period)?;
+        shelf::read(self.disk, &series, clock)
+    }
+
+    /// Keeps a chart's candles for the next time it opens, where the user wants them kept.
+    pub fn keep_candles(&self, symbol: &str, period: Timeframe, candles: &[Kline]) {
+        let Some((series, clock)) = self.series(symbol, period) else {
+            return;
+        };
+        {
+            let mut state = lock(&self.state);
+            let written = state.written.get(&series);
+            if candles.is_empty() || written.is_some_and(|at| at.elapsed() < KEEP_EVERY) {
+                return;
+            }
+            state.written.insert(series.clone(), Instant::now());
+        }
+        shelf::write(self.disk, &series, clock, candles);
+    }
+
+    /// A chart's candles. A chart holding none is shown what was kept of it, else, where the user
+    /// wants recent candles first, only its newest few: either way the rest is still to be asked.
+    pub fn chart_candles(
+        &self,
+        market: &VenueSymbol,
+        period: Timeframe,
+        count: u32,
+        holds_none: bool,
+        fetch: impl Fn(u32) -> Result<LiveCandles, ProviderError>,
+    ) -> Result<(LiveCandles, Option<Opening>), ProviderError> {
+        let symbol = market.as_str();
+        if holds_none {
+            if let Some(kept) = self.kept_candles(symbol, period) {
+                return Ok((kept.into(), Some(Opening::Kept)));
+            }
+            if self.settings().newest_first && count > FIRST_LOOK {
+                return Ok((fetch(FIRST_LOOK)?, Some(Opening::Newest)));
+            }
+        }
+        let live = fetch(count)?;
+        self.keep_candles(symbol, period, &live.candles);
+        Ok((live, None))
+    }
+
+    /// The name a chart's candles are kept under, and the clock their times were read with.
+    fn series(&self, symbol: &str, period: Timeframe) -> Option<(String, ServerClock)> {
+        let state = lock(&self.state);
+        let settings = &state.settings;
+        (settings.enabled && settings.keep_candles && !state.server.is_empty()).then(|| {
+            let volume = if settings.real_volume {
+                "traded"
+            } else {
+                "ticks"
+            };
+            let series = format!("{}\n{symbol}\n{period}\n{volume}", state.server);
+            (series, state.clock())
+        })
     }
 
     /// Connects, if it can, and reads what Settings shows. Blocks.
@@ -271,6 +379,8 @@ impl Bridge {
             Known {
                 symbols: state.symbols.clone(),
                 clock: state.found,
+                server: state.server.clone(),
+                clock_read_ms: state.clock_read_ms,
             }
         };
         self.cache.put(CACHE, CACHE_KEY, &known);
@@ -289,6 +399,7 @@ impl Bridge {
         if std::mem::take(&mut lock(&self.state).redial) {
             *wire = None;
         }
+        let _asking = Asking::new(&self.state);
         let mut again = wire.is_some();
         loop {
             let answered = match wire.as_mut() {
@@ -343,9 +454,16 @@ impl Bridge {
             lock(&self.state).failed = Some((Instant::now(), fault.clone()));
         })?;
         let online = raw.online()?;
+        let server = raw.server()?;
         let symbols = raw.symbols()?;
         {
             let mut state = lock(&self.state);
+            // Another broker: its clock and what it trades are its own.
+            if state.server != server {
+                state.server = server;
+                state.found = None;
+                state.traded.clear();
+            }
             state.status.online = online;
             state.failed = None;
             // A terminal still loading lists nothing: what was known stands.
@@ -358,10 +476,17 @@ impl Bridge {
         Ok(raw)
     }
 
-    /// The broker's clock, from a currency pair's history.
+    /// The broker's clock, from a currency pair's history. Not read again while it is known:
+    /// that history can take the terminal minutes, and every new connection would wait for it.
     fn find_clock(&self, raw: &mut dyn Raw) -> Result<(), Fault> {
         let pair = {
-            let state = lock(&self.state);
+            let mut state = lock(&self.state);
+            if state.found.is_some()
+                && crate::clock::now_ms() - state.clock_read_ms < CLOCK_HOLDS_MS
+            {
+                self.publish_clock(&mut state);
+                return Ok(());
+            }
             let forex = |name: &str| {
                 state.symbols.iter().find(|symbol| {
                     Kind::of_path(&symbol.path) == Kind::Forex && symbol.name.starts_with(name)
@@ -387,6 +512,7 @@ impl Bridge {
         state.watched.insert(pair);
         if let Some(clock) = ServerClock::from_weeks(&hours) {
             state.found = Some(clock);
+            state.clock_read_ms = crate::clock::now_ms();
         }
         self.publish_clock(&mut state);
         Ok(())
@@ -471,6 +597,22 @@ impl Bridge {
         if changed {
             self.keep();
         }
+    }
+}
+
+/// Marks a question as out for as long as it lives.
+struct Asking<'a>(&'a Mutex<State>);
+
+impl<'a> Asking<'a> {
+    fn new(state: &'a Mutex<State>) -> Self {
+        lock(state).asking_since = Some(Instant::now());
+        Self(state)
+    }
+}
+
+impl Drop for Asking<'_> {
+    fn drop(&mut self) {
+        lock(self.0).asking_since = None;
     }
 }
 

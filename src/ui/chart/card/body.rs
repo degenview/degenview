@@ -145,7 +145,14 @@ impl ChartCard {
             } else if let Some(waited) = args.waited {
                 let left = loading::SHOWN_AFTER.saturating_sub(waited);
                 if left.is_zero() {
-                    loading::message(ui, self.below_header(rect), tr!("Loading market data…"));
+                    let words = if args.source == DataSource::MetaTrader
+                        && crate::service::metatrader::bridge().slow()
+                    {
+                        tr!("MetaTrader 5 is busy downloading history")
+                    } else {
+                        tr!("Loading market data…")
+                    };
+                    loading::message(ui, self.below_header(rect), words);
                 } else {
                     ui.ctx().request_repaint_after(left);
                 }
