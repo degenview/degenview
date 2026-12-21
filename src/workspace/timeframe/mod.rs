@@ -75,6 +75,8 @@ impl ChartWorkspace {
             || self.market_charts() == 0
             || !self.can_pick_timeframe()
             || egui::Popup::is_any_open(ui.ctx())
+            // The chart menu is no egui popup.
+            || self.context_menu_open()
             || !crate::ui::kit::focus::keys_reach(ui)
             // A selected table cell starts editing with what is typed.
             || crate::ui::table_cell_selected(ui.ctx())

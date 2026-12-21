@@ -1,7 +1,9 @@
 //! The interval quick input, TradingView's "Change interval": type a digit anywhere on the chart
 //! and a small box opens with it already in the field; Return charts what it says (`5` is five
-//! minutes, `2h`, `1D`, `1W`), Esc or a click away closes it. A view only: the workspace owns the
-//! state and applies the pick.
+//! minutes, `2h`, `1D`, `1W`), Esc or a click away closes it. The box lives as long as its field
+//! has the keyboard: whatever else takes it (the symbol search, a sheet, another tab) ends the
+//! box, which would otherwise sit there deaf to typing and still answer Return. A view only: the
+//! workspace owns the state and applies the pick.
 
 use crate::i18n::tr;
 use crate::model::labels;
@@ -99,6 +101,9 @@ impl IntervalJump {
         sources: &[Listing],
     ) -> Option<Outcome> {
         let field_id = Id::unique("interval-jump-field");
+        if !self.focus && !ctx.memory(|memory| memory.has_focus(field_id)) {
+            return Some(Outcome::Close);
+        }
         let enter = ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Enter));
         let typed = Typed::read(&self.query);
         let mut outcome = None;
@@ -175,13 +180,26 @@ impl IntervalJump {
                     }
                 });
             });
-        // A click anywhere else puts the box away.
+        let (pressed, held, position) = ctx.input(|input| {
+            let pointer = &input.pointer;
+            (
+                pointer.any_pressed(),
+                pointer.any_down() || pointer.any_released(),
+                pointer.interact_pos(),
+            )
+        });
         if outcome.is_none()
-            && ctx.input(|input| input.pointer.any_pressed())
-            && let Some(position) = ctx.input(|input| input.pointer.interact_pos())
-            && !area.response.rect.contains(position)
+            && let Some(position) = position
         {
-            outcome = Some(Outcome::Close);
+            if !area.response.rect.contains(position) {
+                // A click anywhere else puts the box away.
+                if pressed {
+                    outcome = Some(Outcome::Close);
+                }
+            } else if held && !ctx.memory(|memory| memory.has_focus(field_id)) {
+                // A press on the box itself takes the keyboard off the field: give it back.
+                self.focus = true;
+            }
         }
         outcome
     }

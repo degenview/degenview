@@ -1046,6 +1046,111 @@ mod tests {
     }
 
     #[test]
+    fn the_interval_box_goes_once_something_else_takes_the_keyboard() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let mut time = 0.0;
+        let digit = || vec![egui::Event::Text("5".into())];
+        workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        workspace_frame(&ctx, &mut workspace, &paper, &mut time, digit());
+        for _ in 0..3 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        assert!(workspace.interval_jump.is_some());
+        workspace.open_symbol_picker();
+        for _ in 0..3 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        assert!(
+            workspace.interval_jump.is_none(),
+            "the search has the keyboard, so no box is left under it"
+        );
+    }
+
+    #[test]
+    fn a_press_on_the_interval_box_leaves_its_field_the_keyboard() {
+        use egui::{Event, Modifiers, PointerButton};
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let mut time = 0.0;
+        workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        workspace_frame(
+            &ctx,
+            &mut workspace,
+            &paper,
+            &mut time,
+            vec![Event::Text("5".into())],
+        );
+        for _ in 0..3 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        let area = ctx
+            .memory(|memory| memory.area_rect(egui::Id::unique("interval-jump")))
+            .expect("the box is up");
+        // Its title, above the field.
+        let title = area.center_top() + egui::vec2(0.0, 18.0);
+        let button = |pressed| Event::PointerButton {
+            pos: title,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        for events in [
+            vec![Event::PointerMoved(title)],
+            vec![button(true)],
+            vec![button(false)],
+            Vec::new(),
+            Vec::new(),
+        ] {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, events);
+        }
+        assert!(workspace.interval_jump.is_some());
+        assert!(ctx.text_edit_focused(), "the field has the keyboard again");
+    }
+
+    #[test]
+    fn a_digit_typed_over_a_chart_menu_opens_no_interval_box() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let mut time = 0.0;
+        workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        let chart_id = workspace.charts[0].id;
+        workspace.open_context_menu(
+            chart_id,
+            crate::ui::ContextRequest {
+                at: egui::pos2(600.0, 400.0),
+                time_ms: None,
+                price: None,
+                target: crate::model::chart::context::Target::Background,
+            },
+        );
+        workspace_frame(
+            &ctx,
+            &mut workspace,
+            &paper,
+            &mut time,
+            vec![egui::Event::Text("5".into())],
+        );
+        assert!(workspace.context_menu_open());
+        assert!(workspace.interval_jump.is_none());
+    }
+
+    #[test]
     fn escape_shuts_an_open_tool_menu_before_it_puts_the_tool_down() {
         use egui::{Event, Key, Modifiers, PointerButton};
         let ctx = egui::Context::default();
