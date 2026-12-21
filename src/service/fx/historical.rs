@@ -62,7 +62,9 @@ impl FxRateService {
 
     /// What needs no fetch: the rate of the newest day stored within a week before `requested`.
     /// `None` also when that day lacks one of the currencies (stored by a version that asked for
-    /// fewer), so an older day that has it does not stand in without the newer one being asked for.
+    /// fewer), so an older day that has it does not stand in without the newer one being asked for,
+    /// and when an earlier day would stand in for one no fetch has asked about yet: the week back
+    /// is for weekends and holidays, not for days after the last range fetched.
     pub(super) fn stored_historical(
         &self,
         state: &State,
@@ -76,11 +78,25 @@ impl FxRateService {
             let rates = state.historical.rates_by_day.get(&day_key(candidate))?;
             Some((candidate, rates))
         })?;
+        if observation_ms != requested && !self.asked_about(state, requested) {
+            return None;
+        }
         cross_rate(from, to, rates, btc_usd).map(|rate| Conversion {
             rate,
             observation_ms,
             is_cached: true,
         })
+    }
+
+    /// Whether a range fetch has asked about the day starting at `day` and its answer still
+    /// stands: a day that was over when it was asked for has its rate published (or none, on a
+    /// holiday), and a later one is asked for again after an hour.
+    fn asked_about(&self, state: &State, day: i64) -> bool {
+        const HOUR_MS: i64 = 3_600_000;
+        let cache = &state.historical;
+        cache.asked_through_ms.is_some_and(|through| day <= through)
+            && (day <= start_of_day(cache.asked_at_ms) - DAY_MS
+                || self.now() - cache.asked_at_ms < HOUR_MS)
     }
 
     /// The newest stored rate within a week before `requested` that covers both currencies.
@@ -125,6 +141,12 @@ impl FxRateService {
                 .entry(day)
                 .or_default()
                 .insert(quote, rate);
+        }
+        let through = start_of_day(end);
+        let cache = &mut state.historical;
+        if cache.asked_through_ms.is_none_or(|known| through >= known) {
+            cache.asked_through_ms = Some(through);
+            cache.asked_at_ms = self.now();
         }
         save(&self.directory, HISTORICAL_FILE, &state.historical);
         Ok(())

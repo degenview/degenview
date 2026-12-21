@@ -380,21 +380,7 @@ fn build_projection(
         .cloned()
         .collect();
 
-    let mut dates_by_pair: HashMap<CurrencyPair, Vec<i64>> = HashMap::new();
-    for transaction in &selected_transactions {
-        if transaction.price.is_some() && transaction.price_currency != reporting_currency {
-            dates_by_pair
-                .entry((transaction.price_currency, reporting_currency))
-                .or_default()
-                .push(transaction.timestamp);
-        }
-        if transaction.fee != 0.0 && transaction.fee_currency != reporting_currency {
-            dates_by_pair
-                .entry((transaction.fee_currency, reporting_currency))
-                .or_default()
-                .push(transaction.timestamp);
-        }
-    }
+    let mut dates_by_pair = transaction_dates(&selected_transactions, reporting_currency);
     for point in &selected_history {
         if let Some(base) = portfolios.get(&point.portfolio_id)
             && *base != reporting_currency
@@ -424,33 +410,8 @@ fn build_projection(
     for ((from, to), dates) in dates_by_pair {
         historical.insert((from, to), fx.conversions(from, to, &dates));
     }
-    let mut used_cache = false;
-    let mut transactions = Vec::with_capacity(selected_transactions.len());
-    for mut transaction in selected_transactions {
-        if transaction.price.is_some() && transaction.price_currency != reporting_currency {
-            let conversion = historical_conversion(
-                &historical,
-                transaction.price_currency,
-                reporting_currency,
-                transaction.timestamp,
-            )?;
-            transaction.price = transaction.price.map(|price| price * conversion.rate);
-            used_cache |= conversion.is_cached;
-        }
-        if transaction.fee != 0.0 && transaction.fee_currency != reporting_currency {
-            let conversion = historical_conversion(
-                &historical,
-                transaction.fee_currency,
-                reporting_currency,
-                transaction.timestamp,
-            )?;
-            transaction.fee *= conversion.rate;
-            used_cache |= conversion.is_cached;
-        }
-        transaction.price_currency = reporting_currency;
-        transaction.fee_currency = reporting_currency;
-        transactions.push(transaction);
-    }
+    let (transactions, mut used_cache) =
+        converted_at(selected_transactions, reporting_currency, &historical)?;
 
     let mut current_rates: HashMap<PortfolioCurrency, Conversion> = HashMap::new();
     let mut quotes = HashMap::new();
@@ -552,6 +513,81 @@ fn build_projection(
         unpriced_asset_count,
         awaiting_asset_count,
     })
+}
+
+/// The dates each currency pair needs a rate on to bring `transactions`' prices and fees into
+/// `to`: the day of each transaction that is priced or charged in another currency.
+fn transaction_dates(
+    transactions: &[PortfolioTransaction],
+    to: PortfolioCurrency,
+) -> HashMap<CurrencyPair, Vec<i64>> {
+    let mut dates_by_pair: HashMap<CurrencyPair, Vec<i64>> = HashMap::new();
+    for transaction in transactions {
+        if transaction.price.is_some() && transaction.price_currency != to {
+            dates_by_pair
+                .entry((transaction.price_currency, to))
+                .or_default()
+                .push(transaction.timestamp);
+        }
+        if transaction.fee != 0.0 && transaction.fee_currency != to {
+            dates_by_pair
+                .entry((transaction.fee_currency, to))
+                .or_default()
+                .push(transaction.timestamp);
+        }
+    }
+    dates_by_pair
+}
+
+/// `transactions` with their prices and fees in `to`, each at the rate of its own day, and
+/// whether a cached rate was used. Fails when a day's rate is unavailable.
+fn converted_at(
+    transactions: Vec<PortfolioTransaction>,
+    to: PortfolioCurrency,
+    historical: &HistoricalConversions,
+) -> Result<(Vec<PortfolioTransaction>, bool), String> {
+    let mut used_cache = false;
+    let mut converted = Vec::with_capacity(transactions.len());
+    for mut transaction in transactions {
+        if transaction.price.is_some() && transaction.price_currency != to {
+            let conversion = historical_conversion(
+                historical,
+                transaction.price_currency,
+                to,
+                transaction.timestamp,
+            )?;
+            transaction.price = transaction.price.map(|price| price * conversion.rate);
+            used_cache |= conversion.is_cached;
+        }
+        if transaction.fee != 0.0 && transaction.fee_currency != to {
+            let conversion = historical_conversion(
+                historical,
+                transaction.fee_currency,
+                to,
+                transaction.timestamp,
+            )?;
+            transaction.fee *= conversion.rate;
+            used_cache |= conversion.is_cached;
+        }
+        transaction.price_currency = to;
+        transaction.fee_currency = to;
+        converted.push(transaction);
+    }
+    Ok((converted, used_cache))
+}
+
+/// `transactions` with their prices and fees in `to`, each converted at the rate of the day it
+/// was made: what the live valuation and the rebuilt history both count cost and contributions in.
+pub fn transactions_in(
+    transactions: &[PortfolioTransaction],
+    to: PortfolioCurrency,
+    fx: &dyn PortfolioFxRates,
+) -> Result<Vec<PortfolioTransaction>, String> {
+    let historical: HistoricalConversions = transaction_dates(transactions, to)
+        .into_iter()
+        .map(|((from, to), dates)| ((from, to), fx.conversions(from, to, &dates)))
+        .collect();
+    converted_at(transactions.to_vec(), to, &historical).map(|(converted, _)| converted)
 }
 
 fn historical_conversion(
