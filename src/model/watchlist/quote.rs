@@ -14,8 +14,6 @@ use degenview_market_core::market::session::{self, SessionMode, forex};
 /// Text for a value the provider did not supply.
 pub const MISSING: &str = "–";
 
-const DAY_MS: i64 = 86_400_000;
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ChangeBasis {
     Rolling24h,
@@ -696,6 +694,8 @@ fn trimmed(value: f64) -> String {
 mod tests {
     use super::*;
     use degenview_market_core::market::quote::ExtendedSession;
+
+    const DAY_MS: i64 = 86_400_000;
 
     // 2024-01-15 (Monday) 15:00 UTC = 10:00 EST.
     const MONDAY_10AM_EST: i64 = 1_705_330_800_000;
