@@ -132,6 +132,7 @@ pub fn terminal(error: &TerminalError) -> String {
     match error {
         TerminalError::Unsupported => tr!("MetaTrader 5 can only be read on Windows.").to_owned(),
         TerminalError::NotRunning => tr!("MetaTrader 5 is not running.").to_owned(),
+        TerminalError::NotReady => tr!("MetaTrader 5 is running but not answering yet.").to_owned(),
         TerminalError::Several(_) => {
             tr!("More than one MetaTrader 5 is running. Choose one with Edit…").to_owned()
         }

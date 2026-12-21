@@ -28692,6 +28692,10 @@ msgid "MetaTrader 5 is not running."
 msgstr "MetaTrader 5 не запущен."
 
 #: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 is running but not answering yet."
+msgstr "MetaTrader 5 запущен, но пока не отвечает."
+
+#: src/ui/settings/data_sources/words.rs
 msgid "MetaTrader 5 says: {error}"
 msgstr "MetaTrader 5 сообщает: {error}"
 

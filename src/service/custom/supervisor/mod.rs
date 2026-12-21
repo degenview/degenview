@@ -905,7 +905,10 @@ fn failure(
         }
         ImportError::Network(_)
         | ImportError::Terminal(
-            TerminalError::NotRunning | TerminalError::NotConnected | TerminalError::Lost(_),
+            TerminalError::NotRunning
+            | TerminalError::NotReady
+            | TerminalError::NotConnected
+            | TerminalError::Lost(_),
         )
         | ImportError::Closed(_)
         | ImportError::Rest(RestError::Status(408 | 500..=599)) => {
