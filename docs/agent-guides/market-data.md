@@ -80,7 +80,9 @@
      policy and cut; the app's ranking belongs in `service::discovery::tests`.
    - Run `cargo test -p degenview-market` offline. Put live-only tests in the app's
      `service::wiring::live_tests` with `#[ignore]` and run
-     `cargo test -p degenview --lib service::wiring::live_tests -- --ignored`.
+     `cargo test -p degenview --lib service::wiring::live_tests -- --ignored`. They share one
+     process: a test that changes an app-wide setting such as the proxy runs in its own
+     (`live_tests::cut_proxy::alone`).
      Currency conversion (`service::fx`) is outside the venues and owns its transport and retries.
 5. Route picker predictions through `is_prediction_market()`. Use `SearchResult::named` for
    search names and `NamedAssets::fetch_asset_names` for names other venues lack. Set the
