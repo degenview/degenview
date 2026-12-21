@@ -368,6 +368,42 @@ fn stray_traded_counts_in_old_history_do_not_turn_a_currency_pair_over() {
 }
 
 #[test]
+fn candles_that_stay_empty_are_a_symbol_without_history() {
+    running();
+    fake(|fake| {
+        fake.bars.remove(&("US500".to_owned(), Timeframe::HOUR_1));
+    });
+    let bridge = bridge(cache(), on());
+    // Just asked: the terminal may be about to hand them over.
+    assert!(
+        bridge
+            .newest("US500", Timeframe::HOUR_1, 10)
+            .unwrap()
+            .is_empty()
+    );
+    // Empty for long: the broker has none.
+    for since in lock(&bridge.state).empty.values_mut() {
+        *since = Instant::now() - NO_HISTORY_AFTER * 2;
+    }
+    assert_eq!(
+        bridge.newest("US500", Timeframe::HOUR_1, 10),
+        Err(Error::NoHistory)
+    );
+    // Once it has candles, the wait starts over.
+    fake(|fake| {
+        fake.bars.insert(
+            ("US500".to_owned(), Timeframe::HOUR_1),
+            vec![bar(utc("2026-07-15T12:00:00Z"))],
+        );
+    });
+    assert_eq!(
+        bridge.newest("US500", Timeframe::HOUR_1, 10).unwrap().len(),
+        1
+    );
+    assert!(lock(&bridge.state).empty.is_empty());
+}
+
+#[test]
 fn a_terminal_that_is_busy_is_waited_for_and_not_asked_again_at_once() {
     fake(|fake| {
         fake.running = true;

@@ -42,6 +42,7 @@ fn failed(error: Error) -> ProviderError {
         Error::Closed => ErrorKind::TerminalClosed,
         Error::Busy => ErrorKind::Downloading,
         Error::UnknownSymbol => ErrorKind::UnknownSymbol,
+        Error::NoHistory => ErrorKind::NoData,
         Error::Failed(words) => ErrorKind::Refused(Some(words)),
     };
     ProviderError::new(DataSource::MetaTrader, kind)

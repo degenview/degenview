@@ -141,6 +141,8 @@ const SLOW: Duration = Duration::from_secs(3);
 const FIRST_LOOK: u32 = 500;
 /// How often a chart's kept candles are written again while it refreshes.
 const KEEP_EVERY: Duration = Duration::from_secs(60);
+/// How long a symbol's newest candles may be answered empty before the broker is taken to have none.
+const NO_HISTORY_AFTER: Duration = Duration::from_secs(30);
 /// How many of a read's newest bars tell whether a symbol has traded volume.
 const TRADED_LOOK: usize = 100;
 /// The fewest bars a read needs to settle it.
@@ -168,6 +170,8 @@ struct State {
     symbols: Vec<RawSymbol>,
     /// Names in Market Watch.
     watched: HashSet<String>,
+    /// Since when a symbol's newest candles have been answered empty, by symbol and period.
+    empty: HashMap<String, Instant>,
     /// Whether a symbol's bars carry traded volume, as its newest bars showed. Some brokers' history
     /// holds a few stray traded counts for a currency, which must not turn the whole symbol over.
     traded: HashMap<String, bool>,
@@ -697,9 +701,22 @@ impl Terminal for Bridge {
     }
 
     fn newest(&self, symbol: &str, period: Timeframe, count: usize) -> Result<Vec<Kline>, Error> {
-        self.bars(symbol, period, true, |raw, _| {
+        let bars = self.bars(symbol, period, true, |raw, _| {
             raw.newest(symbol, period, count)
-        })
+        })?;
+        let key = format!("{symbol}\n{period}");
+        let mut state = lock(&self.state);
+        if !bars.is_empty() {
+            state.empty.remove(&key);
+            return Ok(bars);
+        }
+        // A history being downloaded holds the terminal until it is here, so an answer that stays
+        // empty is a symbol the broker has no candles of.
+        let since = *state.empty.entry(key).or_insert_with(Instant::now);
+        if since.elapsed() >= NO_HISTORY_AFTER {
+            return Err(Error::NoHistory);
+        }
+        Ok(bars)
     }
 
     fn before(

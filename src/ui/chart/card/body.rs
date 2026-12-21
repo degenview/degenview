@@ -115,6 +115,15 @@ impl ChartCard {
         if let Some(error) = args.error
             && args.candles.is_empty()
         {
+            // Waiting for the terminal is not a failure: it shows the busy indicator, not red words.
+            if matches!(error.kind, degenview_market::error::ErrorKind::Downloading) {
+                loading::message(
+                    ui,
+                    self.below_header(rect),
+                    &provider_message::message(error),
+                );
+                return true;
+            }
             painter.text(
                 rect.center(),
                 Align2::CENTER_CENTER,

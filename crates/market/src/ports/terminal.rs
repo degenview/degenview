@@ -36,6 +36,9 @@ pub enum Error {
     Busy,
     /// The terminal lists no symbol of that name.
     UnknownSymbol,
+    /// The terminal has answered no candles of this symbol for long enough that none are coming:
+    /// its broker has no history of it.
+    NoHistory,
     /// The terminal refused, in words of its own.
     Failed(String),
 }
