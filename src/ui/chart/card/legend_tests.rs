@@ -272,3 +272,24 @@ fn removing_the_last_price_row_unfolds_the_panes() {
     at(&mut harness, "Osc");
     assert!(harness.card.legend_toggle.is_none());
 }
+
+#[test]
+fn the_chart_under_the_legend_sees_no_pointer() {
+    let mut harness = with_ema();
+    let name = at(&mut harness, "EMA") + Vec2::new(4.0, 6.0);
+    harness.pointer = Some(name);
+    harness.draw();
+    let pill = harness.card.legend_rects()[0];
+    // Across the row's name and buttons, and along the pill's edges.
+    for y in [pill.top() + 0.5, name.y, pill.bottom() - 0.5] {
+        let mut x = pill.left() + 1.0;
+        while x < pill.right() {
+            harness.pointer = Some(Pos2::new(x, y));
+            harness.frame();
+            let (_, pointer) = harness.frame();
+            assert!(pointer.on_overlay_card, "on the pill at {x},{y}");
+            assert!(pointer.crosshair(1).is_none(), "at {x},{y}");
+            x += 3.0;
+        }
+    }
+}

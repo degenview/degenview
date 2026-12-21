@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 3,
+    "text": {
+      "en": "The chart's open, high, low and close no longer jump while the pointer is on the buttons of an indicator's legend row.",
+      "de": "Eröffnung, Hoch, Tief und Schluss des Charts springen nicht mehr, während der Zeiger auf den Schaltflächen einer Indikatorzeile in der Legende steht.",
+      "es": "La apertura, el máximo, el mínimo y el cierre del gráfico ya no saltan mientras el puntero está sobre los botones de la fila de un indicador en la leyenda.",
+      "hi": "इंडिकेटर की लेजेंड पंक्ति के बटनों पर पॉइंटर रहने पर अब चार्ट के ओपन, हाई, लो और क्लोज़ के मान नहीं उछलते।",
+      "pl": "Otwarcie, maksimum, minimum i zamknięcie na wykresie nie przeskakują już, gdy wskaźnik myszy jest nad przyciskami wiersza wskaźnika w legendzie.",
+      "ru": "Значения открытия, максимума, минимума и закрытия на графике больше не скачут, пока указатель находится на кнопках строки индикатора в легенде.",
+      "zh": "指针停在图例中指标行的按钮上时，图表的开盘价、最高价、最低价和收盘价不再跳动。",
+      "zh-Hant": "指標停在圖例中指標列的按鈕上時，圖表的開盤價、最高價、最低價和收盤價不再跳動。"
+    }
+  }
+]

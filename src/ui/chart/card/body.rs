@@ -841,14 +841,18 @@ impl ChartCard {
             );
         }
         self.paint_markers(&painter, &layout, &view, &projection);
-        body::report_hover(
-            &mut pointer,
-            &response,
-            &layout,
-            &view,
-            &projection,
-            &|at| self.shared_period((symbol, source), bars, at),
-        );
+        // The chart under the legend sees no pointer. The plot's response alone does not say so:
+        // over a button that takes only clicks it still counts as hovered, for its drags.
+        if !self.legend_has_pointer(ui.ctx()) {
+            body::report_hover(
+                &mut pointer,
+                &response,
+                &layout,
+                &view,
+                &projection,
+                &|at| self.shared_period((symbol, source), bars, at),
+            );
+        }
 
         pointer.clicked = response.clicked() && !self.marker_claims_drag();
         pointer
