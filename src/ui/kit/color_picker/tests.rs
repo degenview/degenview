@@ -121,6 +121,11 @@ fn recents_put_the_newest_first_without_repeats_up_to_a_limit() {
     recents.push([5, 0, 0, 128]);
     assert_eq!(recents.0[0], [5, 0, 0, 128]);
     assert!(recents.0.contains(&[5, 0, 0, 255]));
+    // An invisible colour is not one to pick again, whatever it would show at more opacity.
+    let before = recents.0.clone();
+    recents.push([9, 0, 0, 0]);
+    recents.push([0, 9, 0, 0]);
+    assert_eq!(recents.0, before);
 }
 
 #[test]

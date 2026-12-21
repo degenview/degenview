@@ -217,8 +217,12 @@ fn painted([r, g, b, a]: [u8; 4]) -> Color32 {
 pub struct Recents(pub Vec<[u8; 4]>);
 
 impl Recents {
-    /// Puts `color` first; a colour already there moves up instead of repeating.
+    /// Puts `color` first; a colour already there moves up instead of repeating. A fully
+    /// transparent one is left out: they all look alike, and none is one to pick again.
     pub fn push(&mut self, color: [u8; 4]) {
+        if color[3] == 0 {
+            return;
+        }
         self.0.retain(|known| *known != color);
         self.0.insert(0, color);
         self.0.truncate(RECENT_LIMIT);
