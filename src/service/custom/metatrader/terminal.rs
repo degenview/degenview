@@ -37,7 +37,15 @@ pub fn connect(path: &str) -> Result<Box<dyn Terminal>, TerminalError> {
             .find(|one| one.exe_path.eq_ignore_ascii_case(path))
             .ok_or(TerminalError::NotRunning)?
     };
-    let mut client = Client::connect_to_terminal(&chosen.exe_path, ANSWER_WITHIN).map_err(said)?;
+    let mut client = Client::connect_to_terminal(&chosen.exe_path, ANSWER_WITHIN).map_err(
+        |error| match error {
+            // A terminal that has started opens its pipe only once it has loaded.
+            ClientError::Io(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                TerminalError::NotReady
+            }
+            other => said(other),
+        },
+    )?;
     client.handshake().map_err(said)?;
     Ok(Box::new(Mt5(client)))
 }

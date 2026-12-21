@@ -12411,6 +12411,10 @@ msgid ""
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 is running but not answering yet."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
 msgid "MetaTrader 5 says: {error}"
 msgstr ""
 

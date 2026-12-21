@@ -24,6 +24,9 @@ pub enum TerminalError {
     Unsupported,
     #[error("MetaTrader 5 is not running")]
     NotRunning,
+    /// Its program runs and has not opened its pipe: starting, or installing an update.
+    #[error("MetaTrader 5 is not answering yet")]
+    NotReady,
     /// More than one terminal runs and none was named: their paths.
     #[error("{} MetaTrader 5 terminals are running", .0.len())]
     Several(Vec<String>),
