@@ -922,6 +922,11 @@ fn hover_crosshair_snaps_to_candles_when_drawing_with_magnet_or_command() {
     let (_, pointer) = harness.draw();
     assert_eq!(pointer.hover_level, Some(HoverLevel::Price(raw_price)));
 
+    // Armed Rectangle + Strong Magnet + Shift: the click would hold the magnet off, so the crosshair does too.
+    harness.modifiers = egui::Modifiers::SHIFT;
+    let (_, pointer) = harness.draw();
+    assert_eq!(pointer.hover_level, Some(HoverLevel::Price(raw_price)));
+
     // Armed Freehand Brush + Strong Magnet: never snaps.
     harness.modifiers = egui::Modifiers::NONE;
     harness.tool = crate::model::Tool::Brush;
