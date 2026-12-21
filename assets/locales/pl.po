@@ -24379,8 +24379,8 @@ msgstr[2] "{count} historycznych"
 #: src/pine_studio/inputs.rs
 msgid "{count} hour"
 msgid_plural "{count} hours"
-msgstr[0] "{count} godziny"
-msgstr[1] "{count} godzin"
+msgstr[0] "{count} godzina"
+msgstr[1] "{count} godziny"
 msgstr[2] "{count} godzin"
 
 #: src/ui/kit/time_text.rs
@@ -24563,8 +24563,8 @@ msgstr[2] "{count} min. ago"
 #: src/pine_studio/inputs.rs
 msgid "{count} minute"
 msgid_plural "{count} minutes"
-msgstr[0] "{count} minuty"
-msgstr[1] "{count} minut"
+msgstr[0] "{count} minuta"
+msgstr[1] "{count} minuty"
 msgstr[2] "{count} minut"
 
 #: src/ui/kit/time_text.rs
@@ -24579,7 +24579,7 @@ msgid "{count} month"
 msgid_plural "{count} months"
 msgstr[0] "{count} miesiąc"
 msgstr[1] "{count} miesiące"
-msgstr[2] "{count} miesiące"
+msgstr[2] "{count} miesięcy"
 
 #: src/ui/portfolio/statistics/mod.rs
 msgid "{count} month ago"
@@ -27561,8 +27561,6 @@ msgstr "Dane o amerykańskich akcjach pochodzą z Alpaca. Wystarczy darmowe kont
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} nie zaakceptował zapisanego logowania."
 
-
-
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "Zaloguj się na kraken.com i otwórz ustawienia API swojego konta (Settings, potem API)."
@@ -29632,3 +29630,44 @@ msgstr "Wykresy cTrader pochodzą z mostu cTrader, małej aplikacji, którą uru
 
 msgid "cTrader instruments are written like EURUSD, XAUUSD or US500"
 msgstr "Instrumenty cTrader zapisuje się jak EURUSD, XAUUSD lub US500"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "Change interval"
+msgstr "Zmień interwał"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "22m, 3h, 2D"
+msgstr "22m, 3h, 2D"
+
+msgid "Type a number and a unit: 30s, 22m, 3h, 2D, 1W, 3M"
+msgstr "Wpisz liczbę i jednostkę: 30s, 22m, 3h, 2D, 1W, 3M"
+
+msgid "A timeframe can't be zero"
+msgstr "Interwał nie może wynosić zero"
+
+msgid "Seconds go from 1 to {max}"
+msgstr "Sekundy: od 1 do {max}"
+
+msgid "Minutes go from 1 to {max}"
+msgstr "Minuty: od 1 do {max}"
+
+msgid "Hours go from 1 to {max}"
+msgstr "Godziny: od 1 do {max}"
+
+msgid "Days go from 1 to {max}"
+msgstr "Dni: od 1 do {max}"
+
+msgid "Weeks go from 1 to {max}"
+msgstr "Tygodnie: od 1 do {max}"
+
+msgid "Months go from 1 to {max}"
+msgstr "Miesiące: od 1 do {max}"
+
+msgid "Only 1Y is a year; use up to 12M for anything shorter"
+msgstr "Tylko 1Y to rok; dla krótszych użyj najwyżej 12M"
+
+msgid "{count} second"
+msgid_plural "{count} seconds"
+msgstr[0] "{count} sekunda"
+msgstr[1] "{count} sekundy"
+msgstr[2] "{count} sekund"

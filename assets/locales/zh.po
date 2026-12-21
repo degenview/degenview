@@ -24757,8 +24757,6 @@ msgstr "美股数据来自 Alpaca。免费账户即可：在此连接。没有�
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} 未接受已保存的登录。"
 
-
-
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "登录 kraken.com，打开账户的 API 设置（Settings，然后 API）。"
@@ -26814,3 +26812,42 @@ msgstr "cTrader 品种的写法如 EURUSD、XAUUSD 或 US500"
 
 msgid "Free demo account"
 msgstr "免费模拟账户"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "Change interval"
+msgstr "切换周期"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "22m, 3h, 2D"
+msgstr "22m、3h、2D"
+
+msgid "Type a number and a unit: 30s, 22m, 3h, 2D, 1W, 3M"
+msgstr "输入数值和单位：30s、22m、3h、2D、1W、3M"
+
+msgid "A timeframe can't be zero"
+msgstr "周期不能为零"
+
+msgid "Seconds go from 1 to {max}"
+msgstr "秒数范围为 1 到 {max}"
+
+msgid "Minutes go from 1 to {max}"
+msgstr "分钟数范围为 1 到 {max}"
+
+msgid "Hours go from 1 to {max}"
+msgstr "小时数范围为 1 到 {max}"
+
+msgid "Days go from 1 to {max}"
+msgstr "天数范围为 1 到 {max}"
+
+msgid "Weeks go from 1 to {max}"
+msgstr "周数范围为 1 到 {max}"
+
+msgid "Months go from 1 to {max}"
+msgstr "月数范围为 1 到 {max}"
+
+msgid "Only 1Y is a year; use up to 12M for anything shorter"
+msgstr "只有 1Y 表示一年；更短的周期最多用 12M"
+
+msgid "{count} second"
+msgid_plural "{count} seconds"
+msgstr[0] "{count} 秒"

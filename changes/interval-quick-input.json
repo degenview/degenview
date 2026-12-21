@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Type a number on a chart to change its timeframe, as on TradingView: 5 for five minutes, then Return. Add a letter for other units, like 2h, 1D or 1W.",
+      "de": "Tippe auf einem Chart eine Zahl, um den Zeitrahmen zu wechseln, wie bei TradingView: 5 für fünf Minuten, dann Eingabe. Mit einem Buchstaben wählst du andere Einheiten, etwa 2h, 1D oder 1W.",
+      "es": "Escribe un número sobre un gráfico para cambiar su marco temporal, como en TradingView: 5 para cinco minutos y luego Intro. Añade una letra para otras unidades, como 2h, 1D o 1W.",
+      "hi": "TradingView की तरह चार्ट पर संख्या लिखकर टाइमफ़्रेम बदलें: पाँच मिनट के लिए 5, फिर Return। दूसरी इकाइयों के लिए अक्षर जोड़ें, जैसे 2h, 1D या 1W।",
+      "pl": "Wpisz liczbę na wykresie, aby zmienić jego interwał, jak w TradingView: 5 to pięć minut, potem Enter. Dodaj literę dla innych jednostek, np. 2h, 1D lub 1W.",
+      "ru": "Введите число на графике, чтобы сменить таймфрейм, как в TradingView: 5 — пять минут, затем Enter. Добавьте букву для других единиц, например 2h, 1D или 1W.",
+      "zh": "在图表上直接输入数字即可切换周期，和 TradingView 一样：输入 5 再按回车为 5 分钟。加上字母可选其他单位，如 2h、1D、1W。",
+      "zh-Hant": "在圖表上直接輸入數字即可切換週期，和 TradingView 一樣：輸入 5 再按 Enter 為 5 分鐘。加上字母可選其他單位，如 2h、1D、1W。"
+    }
+  }
+]

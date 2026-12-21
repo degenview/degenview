@@ -25040,8 +25040,6 @@ msgstr "US-Aktiendaten kommen von Alpaca. Ein kostenloses Konto genügt: Verbind
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} hat die gespeicherte Anmeldung nicht akzeptiert."
 
-
-
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "Melde dich auf kraken.com an und öffne die API-Einstellungen deines Kontos (Einstellungen, dann API)."
@@ -27105,3 +27103,43 @@ msgstr "cTrader-Instrumente werden wie EURUSD, XAUUSD oder US500 geschrieben"
 
 msgid "Free demo account"
 msgstr "Kostenloses Demokonto"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "Change interval"
+msgstr "Intervall ändern"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "22m, 3h, 2D"
+msgstr "22m, 3h, 2D"
+
+msgid "Type a number and a unit: 30s, 22m, 3h, 2D, 1W, 3M"
+msgstr "Gib eine Zahl und eine Einheit ein: 30s, 22m, 3h, 2D, 1W, 3M"
+
+msgid "A timeframe can't be zero"
+msgstr "Eine Zeiteinheit kann nicht null sein"
+
+msgid "Seconds go from 1 to {max}"
+msgstr "Sekunden gehen von 1 bis {max}"
+
+msgid "Minutes go from 1 to {max}"
+msgstr "Minuten gehen von 1 bis {max}"
+
+msgid "Hours go from 1 to {max}"
+msgstr "Stunden gehen von 1 bis {max}"
+
+msgid "Days go from 1 to {max}"
+msgstr "Tage gehen von 1 bis {max}"
+
+msgid "Weeks go from 1 to {max}"
+msgstr "Wochen gehen von 1 bis {max}"
+
+msgid "Months go from 1 to {max}"
+msgstr "Monate gehen von 1 bis {max}"
+
+msgid "Only 1Y is a year; use up to 12M for anything shorter"
+msgstr "Nur 1Y ist ein Jahr; für kürzere Zeiträume höchstens 12M"
+
+msgid "{count} second"
+msgid_plural "{count} seconds"
+msgstr[0] "{count} Sekunde"
+msgstr[1] "{count} Sekunden"
