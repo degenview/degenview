@@ -307,7 +307,11 @@ fn source_card(
             }
             None => {
                 quiet(ui, &symbols(&row.series));
-                quiet(ui, row.source.connector.place());
+                // Empty where there is nothing to name: the one terminal that runs.
+                let place = row.source.connector.place();
+                if !place.is_empty() {
+                    quiet(ui, place);
+                }
             }
         }
         quiet(ui, &coverage(row, now_ms));
