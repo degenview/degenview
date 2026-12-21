@@ -76,6 +76,7 @@ mod undo;
 mod watchlist;
 
 pub use chart::collection::{ChartSummary, ChartTypeError};
+pub(crate) use chart::listing::StockListings;
 pub use chart::snapshot::CaptureError;
 pub use pine::{
     IndicatorError, IndicatorOutcome, PineChartTarget, PineInstanceView, RemoveOutcome,

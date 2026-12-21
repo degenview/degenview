@@ -604,3 +604,59 @@ fn the_preview_chart_follows_the_look_new_charts_get() {
         crate::model::ChartAppearance::default().canvas
     );
 }
+
+#[test]
+fn the_scripts_legend_row_hides_it_and_sets_its_inputs() {
+    use crate::ui::chart::indicator_action::Action;
+    let mut preview = state();
+    let mut screen = Screen::new(egui::vec2(800.0, 600.0));
+    let source = "//@version=6\nindicator(\"Offset\", overlay = true)\nn = input.int(1, \"n\")\nplot(close + n)\n";
+    let script = input(source, false);
+    preview.script_changed("s1");
+    preview.take_newest(days(10_000, 200));
+    let cmds = RefCell::new(Vec::new());
+    let shown = |preview: &PreviewState| preview.card.pine_instances()[0].visible;
+    for _ in 0..3 {
+        screen.run(Vec::new(), |ui| {
+            chart::chart(ui, &mut preview, &script, &cmds)
+        });
+    }
+    assert!(!preview.card.legend_rects().is_empty(), "the script's row");
+
+    preview.legend_action(Action::ToggleVisible(crate::model::IndicatorKey::Script(0)));
+    assert!(!shown(&preview));
+    preview.legend_action(Action::ToggleVisible(crate::model::IndicatorKey::Script(0)));
+    assert!(shown(&preview));
+
+    // The row's name opens the settings on a double click, the header's the market picker on one.
+    let mut click = |preview: &mut PreviewState, word: &str, times: usize| {
+        let mut draw = |preview: &mut PreviewState, events| {
+            screen.run(events, |ui| chart::chart(ui, preview, &script, &cmds))
+        };
+        let output = draw(preview, Vec::new());
+        let at = Screen::rect_of(&output, word).expect(word).center();
+        draw(preview, vec![egui::Event::PointerMoved(at)]);
+        for _ in 0..times {
+            for pressed in [true, false] {
+                let event = egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                };
+                draw(preview, vec![event]);
+            }
+        }
+    };
+    click(&mut preview, "Offset", 2);
+    assert!(preview.settings.is_some());
+    preview.settings = None;
+    click(&mut preview, "BTCUSDT", 1);
+    assert!(preview.picking_market());
+    let edited = InputValues::from([("n".to_owned(), InputValue::Int(5))]);
+    preview.apply_settings(Some(edited.clone()), None);
+    assert_eq!(preview.input_values, edited, "what the Inputs tab shows");
+    assert_eq!(preview.card.pine_instances()[0].input_values(), edited);
+    preview.script_changed("s2");
+    assert!(preview.settings.is_none());
+}

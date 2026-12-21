@@ -348,6 +348,9 @@ pub struct ChartCard {
     top_inset: f32,
     /// The header offers to remove the card: it is not the only one in its grid.
     closable: bool,
+    /// Pine Studio's preview: its header has nothing that acts on a workspace (no drag handle, no
+    /// watchlist star), and its market title opens the market picker.
+    preview: bool,
     /// Whether the header last drawn needed a second row.
     header_wraps: std::cell::Cell<bool>,
     /// A human-readable title shown instead of an opaque provider id.
@@ -577,6 +580,7 @@ impl Default for ChartCard {
             bar_change: Default::default(),
             top_inset: 0.0,
             closable: false,
+            preview: false,
             header_wraps: Default::default(),
             title: None,
             series: Vec::new(),

@@ -104,19 +104,9 @@ impl ChartCard {
             // Top-aligned: what shares the title line is placed on it, however tall the header is.
             egui::Layout::left_to_right(egui::Align::Min),
             |ui| {
-                ui.dnd_drag_source(egui::Id::unique(("chart-drag", drag_id)), drag_id, |ui| {
-                    let (rect, _) =
-                        ui.allocate_exact_size(Vec2::new(10.0, TITLE_ROW), Sense::hover());
-                    let color = theme::text_secondary().gamma_multiply(0.7);
-                    for x in [-2.0, 2.0] {
-                        for y in [-4.0, 0.0, 4.0] {
-                            ui.painter()
-                                .circle_filled(rect.center() + Vec2::new(x, y), 1.0, color);
-                        }
-                    }
-                })
-                .response
-                .on_hover_text(tr!("Drag to reorder charts"));
+                if !self.preview {
+                    self.drag_handle(ui, drag_id);
+                }
                 ui.vertical(|ui| {
                     ui.set_width(title_content_width);
                     ui.spacing_mut().item_spacing.y = -3.0;
@@ -135,12 +125,15 @@ impl ChartCard {
                             source,
                             true,
                         );
-                        if icon_response.settings_tip(source).clicked() {
+                        if icon_response.settings_tip(source, self.preview).clicked() {
                             action.settings_requested = source != DataSource::CoinMarketCap;
                         }
                         // The star keeps its place however narrow the card: the words make room.
-                        let star_width =
-                            ui.spacing().item_spacing.x + header_buttons::SIZE - 2.0 * STAR_TUCK;
+                        let star_width = if self.preview {
+                            0.0
+                        } else {
+                            ui.spacing().item_spacing.x + header_buttons::SIZE - 2.0 * STAR_TUCK
+                        };
                         let title_max_width = (title_content_width
                             - 26.0
                             - star_width
@@ -227,7 +220,7 @@ impl ChartCard {
                                 )
                             })
                             .inner
-                            .settings_tip(source)
+                            .settings_tip(source, self.preview)
                             .clicked()
                         {
                             action.settings_requested = source != DataSource::CoinMarketCap;
@@ -244,14 +237,16 @@ impl ChartCard {
                                     .color(theme::text_secondary()),
                             );
                         }
-                        ui.add_space(-STAR_TUCK);
-                        let tip = if is_favorite {
-                            tr!("Remove from watchlist")
-                        } else {
-                            tr!("Add to watchlist")
-                        };
-                        header_buttons::star(ui, is_favorite, tip, watchlists, action);
-                        ui.add_space(-STAR_TUCK);
+                        if !self.preview {
+                            ui.add_space(-STAR_TUCK);
+                            let tip = if is_favorite {
+                                tr!("Remove from watchlist")
+                            } else {
+                                tr!("Add to watchlist")
+                            };
+                            header_buttons::star(ui, is_favorite, tip, watchlists, action);
+                            ui.add_space(-STAR_TUCK);
+                        }
                         match (fit.delay, delay) {
                             (Some(DelayMark::Badge), Some((Some(delayed), _, _))) => {
                                 crate::ui::kit::delay_badge(ui, delayed);
@@ -408,6 +403,24 @@ impl ChartCard {
     }
 }
 
+impl ChartCard {
+    /// The grip a chart is dragged by to another place in its grid.
+    fn drag_handle(&self, ui: &mut egui::Ui, drag_id: u64) {
+        ui.dnd_drag_source(egui::Id::unique(("chart-drag", drag_id)), drag_id, |ui| {
+            let (rect, _) = ui.allocate_exact_size(Vec2::new(10.0, TITLE_ROW), Sense::hover());
+            let color = theme::text_secondary().gamma_multiply(0.7);
+            for x in [-2.0, 2.0] {
+                for y in [-4.0, 0.0, 4.0] {
+                    ui.painter()
+                        .circle_filled(rect.center() + Vec2::new(x, y), 1.0, color);
+                }
+            }
+        })
+        .response
+        .on_hover_text(tr!("Drag to reorder charts"));
+    }
+}
+
 /// The gap between the trade pills and the price axis they must stay left of.
 const AXIS_GAP: f32 = 8.0;
 
@@ -528,19 +541,23 @@ fn session_pill(ui: &mut egui::Ui, session: ExtendedSession) {
     );
 }
 
-/// The "Chart settings" hover hint, except where a chart has no settings to open.
+/// The hover hint of the market's icon and name: "Chart settings", or the preview's market search, except where a chart has no settings to open.
 trait SettingsTip {
-    fn settings_tip(self, source: DataSource) -> Self;
+    fn settings_tip(self, source: DataSource, preview: bool) -> Self;
 }
 
 impl SettingsTip for egui::Response {
-    fn settings_tip(self, source: DataSource) -> Self {
+    fn settings_tip(self, source: DataSource, preview: bool) -> Self {
         if source == DataSource::CoinMarketCap {
             self
         } else {
             // The plot's crosshair cursor is set before the header is drawn over it.
             self.on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text(tr!("Chart settings"))
+                .on_hover_text(if preview {
+                    tr!("Search symbol")
+                } else {
+                    tr!("Chart settings")
+                })
         }
     }
 }

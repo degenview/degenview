@@ -96,6 +96,8 @@ pub struct PineSettingsPopover {
     auto_apply: bool,
     /// Docked beside the charts, drawn by `show_docked`.
     docked: bool,
+    /// Whether the opener has a place to dock it: the title then carries the pin.
+    dockable: bool,
     /// How far the title has dragged the popover from its chip.
     offset: Vec2,
     /// A drag of the title this frame, taken in by the next.
@@ -133,6 +135,7 @@ impl PineSettingsPopover {
             compact: false,
             auto_apply: false,
             docked: false,
+            dockable: true,
             offset: Vec2::ZERO,
             drag: Vec2::ZERO,
             undocked_now: false,
@@ -153,6 +156,11 @@ impl PineSettingsPopover {
 
     pub fn set_auto_apply(&mut self, auto_apply: bool) {
         self.auto_apply = auto_apply;
+    }
+
+    /// Leaves the pin out, for an opener with nowhere to dock it.
+    pub fn set_undockable(&mut self) {
+        self.dockable = false;
     }
 
     pub fn is_docked(&self) -> bool {
@@ -357,21 +365,24 @@ impl PineSettingsPopover {
             )
             .clicked();
         }
-        let pin = button(if stays { 1.0 } else { 0.0 });
-        left = left.min(pin.left());
-        if self.docked {
-            ui.painter().rect_filled(pin, 6.0, kit::primary(0.12));
-        }
-        let tooltip = if self.docked {
-            tr!("Undock")
-        } else {
-            tr!("Dock beside the charts")
-        };
-        if kit::hover_button(ui, pin, id.with("pin"), Icon::Pin, tooltip, true, true).clicked() {
-            self.docked = !self.docked;
-            self.offset = Vec2::ZERO;
-            self.drag = Vec2::ZERO;
-            self.undocked_now = !self.docked;
+        if self.dockable {
+            let pin = button(if stays { 1.0 } else { 0.0 });
+            left = left.min(pin.left());
+            if self.docked {
+                ui.painter().rect_filled(pin, 6.0, kit::primary(0.12));
+            }
+            let tooltip = if self.docked {
+                tr!("Undock")
+            } else {
+                tr!("Dock beside the charts")
+            };
+            if kit::hover_button(ui, pin, id.with("pin"), Icon::Pin, tooltip, true, true).clicked()
+            {
+                self.docked = !self.docked;
+                self.offset = Vec2::ZERO;
+                self.drag = Vec2::ZERO;
+                self.undocked_now = !self.docked;
+            }
         }
         let title = Rect::from_min_max(row.min, egui::pos2(left - 8.0, row.bottom()));
         // One line: a wrapped title would push the footer out of a full-height popover.

@@ -10,7 +10,9 @@ use crate::model::pine::script::ScriptType;
 use crate::service::work_queue::Pending;
 use crate::store::SharedStore;
 use crate::ui::chart::symbol_picker::SymbolPicker;
+use crate::ui::pine::settings_popover::PineSettingsPopover;
 use crate::ui::{ChartCard, CrosshairInfo};
+use crate::workspace::StockListings;
 use degenview_market::error::ProviderError;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe};
@@ -22,8 +24,10 @@ use std::time::{Duration, Instant};
 
 pub(super) mod chart;
 mod fetch;
+mod header;
 mod history;
 pub(super) mod market_picker;
+mod settings;
 mod source;
 mod state;
 
@@ -166,6 +170,10 @@ pub struct PreviewState {
     picked_range: Option<(i64, i64)>,
     /// The crosshair the pointer left on the chart last frame, which this one draws.
     crosshair: Option<CrosshairInfo>,
+    /// The script's Inputs and Style popover, opened from its legend row.
+    settings: Option<PineSettingsPopover>,
+    /// The company names of stock markets, for the header.
+    listings: StockListings,
 }
 
 fn inputs_path() -> Option<std::path::PathBuf> {

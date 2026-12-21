@@ -224,6 +224,11 @@ impl ChartCard {
     // The single-script preview (Pine Studio): one instance, id 0, that keeps its last good
     // output while a newer source fails to run.
 
+    /// Makes this card Pine Studio's preview chart (see the `preview` field).
+    pub fn set_preview(&mut self) {
+        self.preview = true;
+    }
+
     /// Sets (or clears) the one script the preview chart runs.
     pub fn set_pine_source(&mut self, source: Option<String>) {
         match source {
