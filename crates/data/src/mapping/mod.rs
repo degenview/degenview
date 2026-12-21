@@ -364,8 +364,12 @@ impl Converter {
             // A closing time may be written as the next opening or as its last millisecond.
             let close_ms = (event_ms + 999).div_euclid(1_000) * 1_000;
             // A day is not always as long, and a month never: those open where the calendar says.
+            // So does an intraday candle the session cuts short, as a stock's last hour from 15:30
+            // or a future's last 4 hours before the 17:00 break: counted back its full length it
+            // would open in the bucket before. One the grid does not cut keeps its own minute.
             event_ms = if length.is_intraday() {
-                close_ms - length.nominal_ms()
+                let nominal = close_ms - length.nominal_ms();
+                grid.bucket_start_ms(length, close_ms - 1).max(nominal)
             } else {
                 grid.bucket_start_ms(length, close_ms - 1)
             };
