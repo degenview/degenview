@@ -8,8 +8,8 @@
 mod tests;
 mod worker;
 
-use super::SeriesHold;
-use crate::model::chart::synthetic::Construction;
+use super::{SeriesHold, resolve_symbol};
+use crate::model::chart::synthetic::{Construction, ticker};
 use crate::model::pine::instance::{PineInstance, StoredInput, VisualOrder};
 use crate::ui::kit::loading::SHOWN_AFTER;
 use degenview_market_core::{Kline, Timeframe};
@@ -22,7 +22,7 @@ use eframe::egui;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use worker::{PineWorker, WorkerConfig, WorkerRequest};
 
 /// Whether a script asks where the chart is scrolled (`chart.left_visible_bar_time` and its
@@ -31,21 +31,17 @@ pub(crate) fn reads_visible_range(source: &str) -> bool {
     source.contains("visible_bar_time")
 }
 
-/// The visible range snapped down to bar opens. A live chart's right edge moves with
-/// every tick, so the raw range changes constantly and a script that reads it (only
-/// `Candle Visibility` does today) would rerun over the whole series per tick; snapped
-/// to bars it changes only when the view actually crosses a bar.
-fn quantize_visible_range(range: Option<(i64, i64)>, bars: &[Kline]) -> Option<(i64, i64)> {
-    let (left, right) = range?;
-    let floor_open = |t: i64| {
-        let past = bars.partition_point(|bar| bar.open_time <= t);
-        if past == 0 {
-            bars.first().map_or(t, |bar| bar.open_time)
-        } else {
-            bars[past - 1].open_time
-        }
-    };
-    Some((floor_open(left), floor_open(right)))
+/// How long after a bar's close a chart run takes it as final
+/// ([`with_settle_delay`](degenview_pine::runtime::execution::ExecutionController::with_settle_delay)),
+/// the same as an alert's run. Bars built from candles close at no set time and keep the
+/// controller's default. A late market's delay is not part of it: the run already takes that off
+/// the clock (`SymbolInfo::data_delay_ms`).
+fn run_settle_delay_ms(series: &Series) -> Option<i64> {
+    if series.construction.is_some() {
+        return Some(0);
+    }
+    let (plain, _) = ticker::split(&series.symbol.ticker_id);
+    resolve_symbol(plain).map_or(Some(0), |market| market.source().settle_delay_ms())
 }
 
 /// A hash of every field of every candle: two series with equal fingerprints run a script the same
@@ -473,15 +469,24 @@ impl ChartRuns {
         }
         let now_ms = crate::clock::now_ms();
         let bars = self.handed_bars(chart.bars);
+        // A bar is over for a run once its feed is done with it, not as soon as the clock passes
+        // its close: the revision has to change then, or a bar no newer one follows (a shut
+        // market) is never run as closed.
+        let market_ms = chart.series.symbol.market_time_ms(now_ms);
+        let final_ms =
+            market_ms.saturating_sub(run_settle_delay_ms(&chart.series).unwrap_or_default());
         let revision = RunRevision {
             candles: bars.fingerprint,
             visible_range: chart.visible_range,
-            last_is_closed: last_candle_is_closed(
-                chart.bars,
-                chart.series.symbol.market_time_ms(now_ms),
-            ),
+            last_is_closed: last_candle_is_closed(chart.bars, final_ms),
         };
-        let quantized_visible_range = quantize_visible_range(chart.visible_range, chart.bars);
+        if let Some(last) = chart.bars.last()
+            && !revision.last_is_closed
+            && last.close_time <= market_ms
+        {
+            let left = last.close_time.saturating_sub(final_ms).max(0) as u64;
+            repaint.request_repaint_after(Duration::from_millis(left));
+        }
         let bars = Arc::clone(&bars.bars);
         let visible_ids: HashSet<u64> = instances
             .iter()
@@ -534,13 +539,7 @@ impl ChartRuns {
             // Only a script that reads the visible range depends on where the chart is scrolled:
             // for every other one, panning is not a reason to run it again.
             let (revision, visible_range) = if reads_visible_range(&instance.source) {
-                (
-                    RunRevision {
-                        visible_range: quantized_visible_range,
-                        ..revision
-                    },
-                    quantized_visible_range,
-                )
+                (revision, chart.visible_range)
             } else {
                 (
                     RunRevision {
@@ -600,7 +599,7 @@ impl ChartRuns {
                 symbol: chart.series.symbol.clone(),
                 bar_seconds: chart.series.bar_seconds,
                 timeframe: chart.series.timeframe,
-                settle_ms: super::settle_ms_of(&chart.series.symbol.ticker_id),
+                settle_delay_ms: run_settle_delay_ms(&chart.series),
                 series: held_series.clone(),
             },
             repaint.clone(),

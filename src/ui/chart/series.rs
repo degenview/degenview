@@ -32,14 +32,6 @@ use eframe::egui::{
 /// How far a bar that can still change is faded.
 const UNCONFIRMED_ALPHA: f32 = 0.55;
 
-/// Visible bars from which the dense trace below appears: the `Candle Visibility`
-/// script this replaces defaults to 650; 450 keeps the effect at the reduced candle
-/// counts charts now restore with, without applying (and rerunning) that script.
-const DENSE_TRACE_BARS: usize = 450;
-/// That script's default tints: bright green up, near-white down.
-const DENSE_UP: Color32 = Color32::from_rgb(0x36, 0xE7, 0x69);
-const DENSE_DOWN: Color32 = Color32::from_rgb(0xE2, 0xE5, 0xE9);
-
 pub struct SeriesFrame<'a> {
     pub painter: &'a Painter,
     pub plot: Rect,
@@ -481,44 +473,6 @@ fn candles(frame: &SeriesFrame) {
     }
     if let Some((_, last)) = open {
         paint_candle(frame, last.index, last.x, last.half, last.ohlc, &last.look);
-    }
-    if !brick && frame.bars.len() >= DENSE_TRACE_BARS {
-        dense_trace(frame);
-    }
-}
-
-/// Zoomed far out the candle bodies merge into a few pixel columns and the range each
-/// bar covered is lost. Over the merged candles this draws what the `Candle
-/// Visibility` script drew with `plotcandle`/`plot`: a one-point wick line per bar in
-/// its up/down tint, and the close-to-close line at 62% over it, so a dense view still
-/// reads as candles. Bars are already the visible ones, so this is bounded by the
-/// threshold plus the plot width.
-fn dense_trace(frame: &SeriesFrame) {
-    let painter = frame.painter;
-    let mut previous: Option<Pos2> = None;
-    for (index, bar) in frame.bars.iter().enumerate() {
-        let tint = frame.fade(
-            index,
-            if bar.close >= bar.open {
-                DENSE_UP
-            } else {
-                DENSE_DOWN
-            },
-        );
-        let x = (frame.x_for)(index);
-        let (high, low) = drawn_extremes(bar.open, bar.high, bar.low, bar.close);
-        painter.line_segment(
-            [Pos2::new(x, frame.y(high)), Pos2::new(x, frame.y(low))],
-            Stroke::new(1.0, tint),
-        );
-        let point = Pos2::new(x, frame.y(bar.close));
-        if let Some(from) = previous {
-            painter.line_segment(
-                [from, point],
-                Stroke::new(1.0, with_opacity(tint, 0.62)),
-            );
-        }
-        previous = Some(point);
     }
 }
 

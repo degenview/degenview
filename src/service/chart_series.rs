@@ -27,10 +27,7 @@ struct Published {
     chart: ChartSnapshot,
 }
 
-/// Bars a chart is first fetched with. 2000, not 500: anchor-style indicators
-/// (AltDCA and family) warm up over 500 bars and only draw after deep moves, so a
-/// 500-bar start leaves seconds-timeframe charts blank until paging catches up.
-pub(crate) const INITIAL_CANDLES: u32 = 2000;
+pub(crate) const INITIAL_CANDLES: u32 = 500;
 
 #[derive(Clone, Default)]
 pub(crate) struct ChartSnapshot {

@@ -555,3 +555,75 @@ fn a_restarted_run_keeps_the_series_until_it_has_run() {
         cache.live() == 0
     });
 }
+
+#[test]
+fn a_late_markets_delay_is_waited_for_once() {
+    const MINUTE: i64 = 60_000;
+    let symbol = SymbolInfo::of_market(
+        degenview_market_core::DataSource::Yahoo,
+        "^VIX",
+        degenview_market_core::market::session::SessionMode::Regular,
+    );
+    // Published 15 minutes late: a bar that closed 20 minutes ago is over.
+    assert_eq!(symbol.data_delay_ms, 15 * MINUTE);
+    let close = crate::clock::now_ms() - 20 * MINUTE;
+    let bars: Vec<Kline> = (0..3)
+        .map(|index| {
+            let open_time = close - (3 - index) * MINUTE;
+            Kline {
+                open_time,
+                close_time: open_time + MINUTE,
+                ..candle(10.0, 11.0)
+            }
+        })
+        .collect();
+    let source = "//@version=6\nindicator(\"Confirmed\")\nplot(barstate.isconfirmed ? 1 : 0)\n";
+    let instances = vec![PineInstance::new(1, None, "Confirmed", source)];
+    let output = wait_for_plots(
+        &mut ChartRuns::default(),
+        &frame(&bars, &symbol),
+        &instances,
+    );
+    assert_eq!(output.plots[0].values.last(), Some(&Some(1.0)));
+}
+
+/// No newer bar comes to say the newest one is over (a shut market): the run must notice by the
+/// clock, once the time its feed may still change the bar is up.
+#[test]
+fn the_last_bar_is_confirmed_once_its_settling_time_is_over() {
+    const MINUTE: i64 = 60_000;
+    let symbol = SymbolInfo::of_market(
+        degenview_market_core::DataSource::Yahoo,
+        "^VIX",
+        degenview_market_core::market::session::SessionMode::Regular,
+    );
+    // Published 15 minutes late and settling in 1: final five seconds from now, enough for a
+    // loaded runner to see it unsettled first.
+    let close = crate::clock::now_ms() - 16 * MINUTE + 5_000;
+    let bars: Vec<Kline> = (0..3)
+        .map(|index| {
+            let open_time = close - (3 - index) * MINUTE;
+            Kline {
+                open_time,
+                close_time: open_time + MINUTE,
+                ..candle(10.0, 11.0)
+            }
+        })
+        .collect();
+    let source = "//@version=6\nindicator(\"Confirmed\")\nplot(barstate.isconfirmed ? 1 : 0)\n";
+    let instances = vec![PineInstance::new(1, None, "Confirmed", source)];
+    let mut runs = ChartRuns::default();
+    let chart = frame(&bars, &symbol);
+    let last = |output: &VisualOutput| output.plots[0].values.last().copied().flatten();
+    assert_eq!(
+        last(&wait_for_plots(&mut runs, &chart, &instances)),
+        Some(0.0),
+        "still settling"
+    );
+    let ctx = egui::Context::default();
+    wait_until("the last bar was never confirmed", || {
+        runs.update(&ctx, &chart, &instances)
+            .pop()
+            .is_some_and(|(output, ..)| last(&output) == Some(1.0))
+    });
+}

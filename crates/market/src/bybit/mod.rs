@@ -36,6 +36,7 @@ use crate::venue::socket::Keepalive;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::{DataSource, Listing};
 use std::sync::Arc;
+use std::time::Duration;
 
 pub(crate) const BASE_URL: &str = "https://api.bybit.com/v5/market";
 
@@ -81,7 +82,7 @@ pub const KEEPALIVE: Keepalive = Keepalive::Text {
 
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Bybit,
-    caching: Caching::WhenFolded,
+    caching: Caching::Always(Duration::ZERO),
     pace: None,
 };
 

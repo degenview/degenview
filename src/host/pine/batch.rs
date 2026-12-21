@@ -32,34 +32,31 @@ impl<K: Send + 'static> BatchRun<K> {
         repaint: egui::Context,
     ) -> Self {
         let (sender, results) = channel();
-        // One job per script on the SCRIPTS pool, sharing one hold so scripts that
-        // read the same series fetch it once (the cache dedupes the rest). The old
-        // single job ran every preview in order on one worker.
-        let hold = super::SeriesHold::default();
-        for (key, source) in scripts {
-            let sender = sender.clone();
-            let bars = Arc::clone(&bars);
-            let symbol = symbol.clone();
-            let repaint = repaint.clone();
-            let hold = hold.clone();
-            crate::service::work_queue::SCRIPTS.submit(move || {
+        crate::service::work_queue::SCRIPTS.submit(move || {
+            // Held for the whole batch, so scripts that read the same series fetch it once.
+            let hold = super::SeriesHold::default();
+            for (key, source) in scripts {
                 let (output, failure) = super::run_holding(
                     &source,
                     &bars,
                     &symbol,
                     &HashMap::new(),
                     None,
-                    hold,
+                    hold.clone(),
                 );
-                let _ = sender.send(Finished {
-                    key,
-                    output,
-                    failure,
-                });
+                if sender
+                    .send(Finished {
+                        key,
+                        output,
+                        failure,
+                    })
+                    .is_err()
+                {
+                    return;
+                }
                 repaint.request_repaint();
-            });
-        }
-        drop(sender);
+            }
+        });
         Self { results }
     }
 
