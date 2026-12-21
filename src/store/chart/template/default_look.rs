@@ -1,13 +1,18 @@
 //! Which chart template new charts start from. It is one `setting` holding the template's id (a
 //! preset's or a saved one's), so renaming or updating the template changes what new charts get.
-//! No setting means a new chart starts from the app's own look.
+//! No setting means the factory choice, the Default Dark preset; [`NO_TEMPLATE`] stored there is
+//! the user's choice of the app's own look.
 
 use crate::model::ChartAppearance;
-use crate::model::chart::template::{TemplateId, built_in};
+use crate::model::chart::template::{DEFAULT_PRESET, TemplateId, built_in};
 use crate::store::Store;
 
 /// Where the choice is kept (`sync::record::policy` lists it as a portable setting).
 pub const KEY: &str = "chart.defaultTemplate";
+
+/// Stored for "the app's own look": no template has this id (presets start at 1, saved templates
+/// at 1000), and having the setting at all tells it apart from never having chosen.
+const NO_TEMPLATE: TemplateId = 0;
 
 /// The template new charts start from, as far as it can be resolved.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -20,12 +25,14 @@ pub struct DefaultTemplate {
 }
 
 impl Store {
-    /// The default template, resolved. A table this version cannot read counts as having none
-    /// rather than failing a chart.
+    /// The default template, resolved: the user's choice, Default Dark while they have made none,
+    /// or nothing when they chose the app's own look. A table this version cannot read counts as
+    /// having none rather than failing a chart.
     pub fn default_chart_template(&self) -> DefaultTemplate {
-        let Some(id) = self.setting::<TemplateId>(KEY) else {
+        let id = self.setting::<TemplateId>(KEY).unwrap_or(DEFAULT_PRESET);
+        if id == NO_TEMPLATE {
             return DefaultTemplate::default();
-        };
+        }
         let look = match built_in(id) {
             Some(preset) => Some(preset.appearance()),
             None => self
@@ -37,13 +44,14 @@ impl Store {
         DefaultTemplate { id: Some(id), look }
     }
 
-    /// Makes `id` the template new charts start from, or with `None` puts that back to the app's
-    /// own look.
+    /// Makes `id` the template new charts start from, or with `None` the app's own look.
     pub fn set_default_chart_template(&self, id: Option<TemplateId>) -> rusqlite::Result<()> {
-        match id {
-            Some(id) => self.set_setting(KEY, &id),
-            None => self.remove_setting(KEY),
-        }
+        self.set_setting(KEY, &id.unwrap_or(NO_TEMPLATE))
+    }
+
+    /// Forgets the choice, so new charts start from Default Dark again.
+    pub fn reset_default_chart_template(&self) -> rusqlite::Result<()> {
+        self.remove_setting(KEY)
     }
 }
 
@@ -67,9 +75,14 @@ mod tests {
     }
 
     #[test]
-    fn with_no_choice_a_new_chart_gets_the_app_look() {
+    fn with_no_choice_a_new_chart_gets_default_dark() {
         let store = Store::open_in_memory().expect("open");
-        assert_eq!(store.default_chart_template(), DefaultTemplate::default());
+        let chosen = store.default_chart_template();
+        assert_eq!(chosen.id, Some(DEFAULT_PRESET));
+        assert_eq!(
+            chosen.look,
+            Some(built_in(DEFAULT_PRESET).expect("a preset").appearance())
+        );
     }
 
     #[test]
@@ -122,12 +135,11 @@ mod tests {
     }
 
     #[test]
-    fn clearing_the_choice_puts_the_app_look_back() {
+    fn choosing_the_app_look_sticks_and_forgetting_the_choice_brings_default_dark_back() {
         let store = Store::open_in_memory().expect("open");
-        store
-            .set_default_chart_template(Some(BUILT_INS[0].id))
-            .expect("set");
         store.set_default_chart_template(None).expect("cleared");
         assert_eq!(store.default_chart_template(), DefaultTemplate::default());
+        store.reset_default_chart_template().expect("forgotten");
+        assert_eq!(store.default_chart_template().id, Some(DEFAULT_PRESET));
     }
 }

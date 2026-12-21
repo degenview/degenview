@@ -1624,6 +1624,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr "Pozwolić „{client}” na zmianę listy obserwowanych?"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr "Zezwolić „{client}” na zmianę symbolu wykresu?"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr "Pozwolić „{client}” na zmianę typu wykresu?"
 
@@ -3493,6 +3497,10 @@ msgid ""
 msgstr ""
 "Zmień kolory składni, tła edytora, kolory wyboru i inne kolory, które maluje "
 "edytor"
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
+msgstr "Zmień symbol wykresu"
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
@@ -13503,20 +13511,12 @@ msgid "OpenAI-compatible"
 msgstr "Kompatybilny z OpenAI"
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this Mac."
-msgstr ""
-"OpenRouter, Ollama, LM Studio i podobne. Użyj https:// lub http:// dla "
-"serwera na tym Macu."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio i podobne. Użyj https:// lub http:// dla tego Maca, adresu IP w sieci lokalnej albo nazwy .local."
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this computer."
-msgstr ""
-"OpenRouter, Ollama, LM Studio i podobne. Użyj https:// lub http:// dla "
-"serwera na tym komputerze."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio i podobne. Użyj https:// lub http:// dla tego komputera, adresu IP w sieci lokalnej albo nazwy .local."
 
 #: src/ui/settings/about.rs
 msgid "Open…"
@@ -16850,14 +16850,8 @@ msgid "Search symbol…"
 msgstr "Szukaj symbolu…"
 
 #: src/model/mcp/mod.rs
-msgid ""
-"Search the data providers for symbols, read the last price, 24-hour change "
-"and volume of a market, and read a US stock's company data: financial "
-"statements, earnings, dividends and SEC filings."
-msgstr ""
-"Wyszukiwanie dostawców danych po symbolach, czytanie ostatniej ceny, zmiany "
-"w ciągu 24 godzin i wolumenu rynku oraz czytanie danych spółki amerykańskiej "
-"akcji: sprawozdań finansowych, wyników finansowych, dywidend i raportów SEC"
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the economic calendar, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "Wyszukiwanie dostawców danych po symbolach, czytanie ostatniej ceny, zmiany w ciągu 24 godzin i wolumenu rynku, czytanie kalendarza ekonomicznego oraz czytanie danych spółki amerykańskiej akcji: sprawozdań finansowych, wyników finansowych, dywidend i raportów SEC"
 
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Search to add to {list}…"
@@ -21965,12 +21959,12 @@ msgid "Use from other machines"
 msgstr "Użyj z innych maszyn"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
-msgstr "Użyj https://, lub http:// tylko dla serwera na tym Macu."
+msgid "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+msgstr "Użyj https:// lub http:// tylko dla tego Maca, adresu IP w sieci lokalnej albo nazwy .local."
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
-msgstr "Użyj https://, lub http:// tylko dla serwera na tym komputerze."
+msgid "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+msgstr "Użyj https:// lub http:// tylko dla tego komputera, adresu IP w sieci lokalnej albo nazwy .local."
 
 #: src/ui/settings/sync.rs
 msgid "Use iCloud's Data"
@@ -28237,8 +28231,8 @@ msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr "Zmienia cenę, kierunek, walutę, częstotliwość lub notatkę alarmu."
 
 #: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
-msgstr "Zmiana interwału i typu wykresu"
+msgid "Change symbol, timeframe and chart type"
+msgstr "Zmiana symbolu, interwału i typu wykresu"
 
 #: src/model/mcp/mod.rs
 msgid "Close paper positions at the market, one or all of an account's."
@@ -28473,8 +28467,8 @@ msgid "Start, step, seek and stop a workspace's replay. While it runs every char
 msgstr "Uruchamia, przesuwa krokowo, przewija i zatrzymuje odtwarzanie obszaru roboczego. Gdy trwa, każdy wykres w obszarze roboczym pokazuje przeszłość, a narzędzia do świec ją odczytują."
 
 #: src/model/mcp/mod.rs
-msgid "Switch a workspace to another timeframe and a chart to another chart type."
-msgstr "Przełącza obszar roboczy na inny interwał, a wykres na inny typ wykresu."
+msgid "Switch a chart to another market or chart type, and a workspace to another timeframe."
+msgstr "Przełączanie wykresu na inny rynek lub typ wykresu, a obszaru roboczego na inny interwał."
 
 #: src/model/mcp/mod.rs
 msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
@@ -29527,32 +29521,17 @@ msgstr "Brak zdarzeń"
 msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
 msgstr "Dodaj klucz API Bitpanda Fusion, aby wyszukiwać rynki Bitpanda i wyświetlać ich wykresy."
 
-msgid "Bitpanda Fusion gives its prices only to a signed-in account. A key with the Read scope is enough."
-msgstr "Bitpanda Fusion podaje ceny tylko zalogowanym kontom. Wystarczy klucz z uprawnieniem Read."
-
 msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Rynki Bitpanda zapisuje się jako BAZA-KWOTOWANA, np. BTC-EUR"
 
-msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
-msgstr "Świece i ceny na listę obserwowanych dla rynków, na których handluje Bitpanda Fusion"
-
 msgid "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
 msgstr "Połącz klucz API Bitpanda Fusion, aby wyszukiwać rynki kryptowalut Bitpanda i wyświetlać ich wykresy."
-
-msgid "Crypto from Bitpanda Fusion"
-msgstr "Kryptowaluty z Bitpanda Fusion"
-
-msgid "Free with a Bitpanda account"
-msgstr "Bezpłatnie z kontem Bitpanda"
 
 msgid "On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key does not work."
 msgstr "Na karcie Fusion utwórz klucz z uprawnieniem Read. Klucz Bitpanda Public API nie działa."
 
 msgid "Open Bitpanda’s API keys page"
 msgstr "Otwórz stronę kluczy API Bitpanda"
-
-msgid "Search by ticker or coin name"
-msgstr "Wyszukiwanie po symbolu lub nazwie monety"
 
 msgid "Set up Bitpanda to search its markets"
 msgstr "Skonfiguruj Bitpanda, aby wyszukiwać jej rynki"
@@ -29577,4 +29556,3 @@ msgstr "Zaloguj się do Bitpanda w przeglądarce i otwórz klucze API w ustawien
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Przejdź na kartę Fusion. Klucz Bitpanda Public API tutaj nie działa."
-

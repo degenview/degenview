@@ -20,6 +20,7 @@ pub mod sse;
 
 use crate::i18n::tr;
 use crate::service::net::agent::FollowingAgent;
+use crate::service::net::proxy::is_local;
 pub use degenview_doji::chat::ProviderData;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -602,6 +603,8 @@ pub(crate) fn run_turn<R: std::io::BufRead>(
 
 /// A base URL the key may be sent to: HTTPS, or plain HTTP to this machine (a local model server).
 /// Anything else would put the key on the network in the clear, or hand it to the wrong host.
+/// Plain HTTP is taken only for a host that never goes through a proxy (`is_local`: this
+/// computer and its local network), so the key is never sent unencrypted beyond that network.
 pub fn validate_base_url(text: &str) -> Result<String, String> {
     let text = text.trim();
     let (scheme, rest) = text
@@ -611,14 +614,13 @@ pub fn validate_base_url(text: &str) -> Result<String, String> {
     if authority.is_empty() || authority.contains('@') || authority.contains(char::is_whitespace) {
         return Err("The URL needs a host and no user name.".to_owned());
     }
-    let host = match authority.strip_prefix('[') {
-        Some(v6) => v6.split(']').next().unwrap_or(""),
-        None => authority.split(':').next().unwrap_or(""),
-    };
-    let local = matches!(host, "localhost" | "127.0.0.1" | "::1");
+    // Judged by the host the request will connect to, so read with the HTTP client's own parser.
+    let uri = text
+        .parse::<ureq::http::Uri>()
+        .map_err(|_| "Enter a full URL such as https://openrouter.ai/api/v1.")?;
     match scheme {
         "https" => {}
-        "http" if local => {}
+        "http" if uri.host().is_some_and(is_local) => {}
         "http" => return Err(crate::platform::ai_plain_http_refused().to_owned()),
         _ => return Err("The URL must start with https://.".to_owned()),
     }
@@ -1162,7 +1164,7 @@ mod tests {
     use std::sync::atomic::Ordering;
 
     #[test]
-    fn base_urls_must_be_https_or_this_machine() {
+    fn base_urls_must_be_https_or_on_the_local_network() {
         assert_eq!(
             validate_base_url(" https://openrouter.ai/api/v1/ ").as_deref(),
             Ok("https://openrouter.ai/api/v1")
@@ -1170,7 +1172,26 @@ mod tests {
         assert!(validate_base_url("http://localhost:11434/v1").is_ok());
         assert!(validate_base_url("http://127.0.0.1:1234/v1").is_ok());
         assert!(validate_base_url("http://[::1]:8080").is_ok());
-        assert!(validate_base_url("http://example.com/v1").is_err());
+        for local in [
+            "http://192.168.1.6:8080/v1",
+            "http://10.0.0.5/v1",
+            "http://172.16.0.2:1234/v1",
+            "http://169.254.3.4/v1",
+            "http://[fd12:3456::1]:8080/v1",
+            "http://gpu.local:8000/v1",
+        ] {
+            assert!(validate_base_url(local).is_ok(), "{local}");
+        }
+        for public in [
+            "http://example.com/v1",
+            "http://8.8.8.8/v1",
+            "http://172.32.0.1/v1",
+            "http://192.168.example.com/v1",
+            "http://10.0.0.1%.example.com/v1",
+            "http://example.com\\.local/v1",
+        ] {
+            assert!(validate_base_url(public).is_err(), "{public}");
+        }
         assert!(validate_base_url("ftp://example.com").is_err());
         assert!(validate_base_url("example.com/v1").is_err());
         assert!(validate_base_url("https://").is_err());
