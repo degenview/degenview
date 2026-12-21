@@ -287,7 +287,7 @@ fn grid_frame(chart: &mut Harness) -> (Vec<String>, ChartPointer) {
         .map(|(_, text, _)| text)
         .collect();
     let mut next = None;
-    if pointer.on_overlay_card {
+    if pointer.on_control {
         next = chart.crosshair.map(|crosshair| CrosshairInfo {
             frozen: true,
             ..crosshair
@@ -352,7 +352,7 @@ fn assert_steady_at(chart: &mut Harness, at: Pos2, what: &str) {
             chart.clock += TICK;
             let (texts, pointer) = grid_frame(chart);
             let named = texts.iter().any(|text| text == "ETHUSDT");
-            (named, pointer.on_overlay_card)
+            (named, pointer.on_control)
         })
         .collect();
     assert!(
@@ -370,7 +370,7 @@ fn a_pointer_on_the_card_keeps_it_up_and_steady() {
     let (mut chart, rect) = chart_with_card_at_rest();
     assert_steady_at(&mut chart, rect.center(), "inside the card");
     let (_, pointer) = grid_frame(&mut chart);
-    assert!(pointer.on_overlay_card);
+    assert!(pointer.on_control);
 }
 
 #[test]

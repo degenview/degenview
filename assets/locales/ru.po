@@ -26252,8 +26252,8 @@ msgid "Search markets, read quotes and company data"
 msgstr "Поиск рынков, чтение котировок и данных компаний"
 
 #: src/model/mcp/mod.rs
-msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
-msgstr "Искать символы у поставщиков данных, читать последнюю цену, изменение за 24 часа и объём рынка, а также данные компании американской акции: отчётность, финансовые результаты, дивиденды и документы SEC."
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the economic calendar, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "Искать символы у поставщиков данных, читать последнюю цену, изменение за 24 часа и объём рынка, читать экономический календарь, а также данные компании американской акции: отчётность, финансовые результаты, дивиденды и документы SEC."
 
 #: src/model/labels.rs
 msgid "A formula can hold at most {count} market."
@@ -26676,8 +26676,6 @@ msgstr "Данные по акциям США поступают от Alpaca. Д
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} не принял сохранённый вход."
 
-
-
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "Войдите на kraken.com и откройте настройки API вашего аккаунта (Settings, затем API)."
@@ -27052,8 +27050,6 @@ msgstr "Живые цены с вашего счёта MetaTrader 5 через �
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Pick where the data comes from."
 msgstr "Выберите, откуда берутся данные."
-
-
 
 #: src/model/mcp/mod.rs
 msgid "A broadcast address cannot be listened on"
@@ -27597,8 +27593,6 @@ msgstr "Делать снимки графиков"
 #: src/model/mcp/mod.rs
 msgid "Turn built-in indicators on a chart and set their period."
 msgstr "Включение встроенных индикаторов на графике и настройка их периода."
-
-
 
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to app.alpaca.markets and switch to your live account (Alpaca's trading API for a funded brokerage account; US stocks and ETFs only)."
@@ -28666,3 +28660,167 @@ msgstr "Войдите в Bitpanda в браузере и откройте API-�
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Перейдите на вкладку Fusion. Ключ Bitpanda Public API здесь не подходит."
+
+msgid "\"{key}\" is not a colour this version has."
+msgstr "«{key}» — такого цвета в этой версии нет."
+
+msgid "A saved theme could not be read ({error}), so changes to themes are not saved."
+msgstr "Не удалось прочитать сохранённую тему ({error}), поэтому изменения тем не сохраняются."
+
+msgid "Accent"
+msgstr "Акцент"
+
+msgid "Banners and flyouts"
+msgstr "Баннеры и выносные панели"
+
+msgid "Buttons and steppers"
+msgstr "Кнопки и счётчики"
+
+msgid "Candle down"
+msgstr "Падающая свеча"
+
+msgid "Candle up"
+msgstr "Растущая свеча"
+
+msgid "Chart background"
+msgstr "Фон графика"
+
+msgid "Chart grid lines"
+msgstr "Линии сетки графика"
+
+msgid "Controls"
+msgstr "Элементы управления"
+
+msgid "Controls under the pointer"
+msgstr "Элементы под указателем"
+
+msgid "Crosshair labels"
+msgstr "Подписи перекрестия"
+
+msgid "Dark appearance"
+msgstr "Тёмное оформление"
+
+msgid "Down and sell"
+msgstr "Падение и продажа"
+
+msgid "Every color of “{name}” goes back to the theme it started from. Reset Changes will bring them back until you leave the editor."
+msgstr "Все цвета темы «{name}» вернутся к исходной теме. «Сбросить изменения» вернёт их, пока вы не вышли из редактора."
+
+msgid "Faint text"
+msgstr "Бледный текст"
+
+msgid "Gradient tint"
+msgstr "Оттенок градиента"
+
+msgid "Idle tab text"
+msgstr "Текст неактивных вкладок"
+
+msgid "It is too close to what it is written on, so another color is used until you change it."
+msgstr "Он слишком близок к фону, поэтому, пока вы его не измените, используется другой цвет."
+
+msgid "Light appearance"
+msgstr "Светлое оформление"
+
+msgid "Line series"
+msgstr "Линейный ряд"
+
+msgid "Lines and controls"
+msgstr "Линии и элементы управления"
+
+msgid "Menus"
+msgstr "Меню"
+
+msgid "Neutral line"
+msgstr "Нейтральная линия"
+
+msgid "Pressed controls"
+msgstr "Нажатые элементы"
+
+msgid "Raised selection"
+msgstr "Приподнятое выделение"
+
+msgid "Raised surfaces"
+msgstr "Приподнятые поверхности"
+
+msgid "Secondary text"
+msgstr "Вторичный текст"
+
+msgid "Selected row"
+msgstr "Выбранная строка"
+
+msgid "Selected segment"
+msgstr "Выбранный сегмент"
+
+msgid "Separators"
+msgstr "Разделители"
+
+msgid "Sheets and dialogs"
+msgstr "Листы и диалоги"
+
+msgid "Surfaces"
+msgstr "Поверхности"
+
+msgid "Tab bar"
+msgstr "Панель вкладок"
+
+msgid "Table grid lines"
+msgstr "Линии сетки таблиц"
+
+msgid "Text fields"
+msgstr "Текстовые поля"
+
+msgid "That file is not a DegenView app theme."
+msgstr "Этот файл не является темой приложения DegenView."
+
+msgid "The text color cannot be read"
+msgstr "Цвет текста не читается"
+
+msgid "Tints and hairlines"
+msgstr "Оттенки и тонкие линии"
+
+msgid "Up and buy"
+msgstr "Рост и покупка"
+
+msgid "“{name}” will be deleted. The built-in theme takes its place."
+msgstr "Тема «{name}» будет удалена. Её заменит встроенная."
+
+#: src/ui/workspace/interval_jump.rs
+msgid "Change interval"
+msgstr "Сменить интервал"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "22m, 3h, 2D"
+msgstr "22m, 3h, 2D"
+
+msgid "Type a number and a unit: 30s, 22m, 3h, 2D, 1W, 3M"
+msgstr "Введите число и единицу: 30s, 22m, 3h, 2D, 1W, 3M"
+
+msgid "A timeframe can't be zero"
+msgstr "Таймфрейм не может быть нулевым"
+
+msgid "Seconds go from 1 to {max}"
+msgstr "Секунды: от 1 до {max}"
+
+msgid "Minutes go from 1 to {max}"
+msgstr "Минуты: от 1 до {max}"
+
+msgid "Hours go from 1 to {max}"
+msgstr "Часы: от 1 до {max}"
+
+msgid "Days go from 1 to {max}"
+msgstr "Дни: от 1 до {max}"
+
+msgid "Weeks go from 1 to {max}"
+msgstr "Недели: от 1 до {max}"
+
+msgid "Months go from 1 to {max}"
+msgstr "Месяцы: от 1 до {max}"
+
+msgid "Only 1Y is a year; use up to 12M for anything shorter"
+msgstr "Год — только 1Y; для меньших сроков используйте до 12M"
+
+msgid "{count} second"
+msgid_plural "{count} seconds"
+msgstr[0] "{count} секунда"
+msgstr[1] "{count} секунды"
+msgstr[2] "{count} секунд"

@@ -289,7 +289,7 @@ fn name_sheet(
         |ui| {
             ui.add_space(24.0);
             sheet::inset(ui, |ui| {
-                sheet::header(ui, spec.icon, spec.title, spec.subtitle, theme::ACCENT);
+                sheet::header(ui, spec.icon, spec.title, spec.subtitle, theme::accent());
                 ui.add_space(20.0);
                 let focused = ui.memory(|memory| memory.has_focus(field_id));
                 kit::field_frame(focused).show(ui, |ui| {

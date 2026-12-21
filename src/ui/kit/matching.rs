@@ -45,7 +45,7 @@ pub enum TallyKind {
 impl TallyKind {
     pub fn color(self) -> Color32 {
         match self {
-            Self::Matched => theme::UP,
+            Self::Matched => theme::up(),
             Self::Searching => theme::text_secondary(),
             Self::Unmatched => theme::REPLAY,
             Self::Skipped => theme::text_tertiary(),

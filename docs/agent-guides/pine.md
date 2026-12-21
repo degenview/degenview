@@ -1,5 +1,13 @@
 # Pine and Pine Studio guidance
 
+## Pine Studio preview chart
+
+The preview is a `ChartCard` with `set_preview`: a workspace chart's header (no drag handle or
+watchlist star; the market's name opens the market picker) and indicator legend. The script's row
+cannot be removed and has no menu; it hides the script and opens `PineSettingsPopover` (not
+dockable), which edits the same inputs as the drawer's Inputs tab. Style choices last as long as the
+script stays open in the preview.
+
 ## Pine Studio preview history
 
 The preview runs the script over its history range (`pine_studio::preview::history`): 500 candles
@@ -675,11 +683,15 @@ workers that fetch candles.
   vertex (a trade closed at the next open skips that bar's range); with no pending orders, high and
   low.
 - `strategy.risk.*` sets rules on `Broker::risk` (latest wins; invalid call changes nothing).
-  `Broker::process` rolls the trading day (exchange zone, `Broker::zone`); `check_risk` runs after
-  each bar's equity is recorded. A hit limit cancels pending orders, closes trades at the bar's
-  close, then `place` ignores orders: `max_drawdown` (from peak equity, cash or %) and
-  `max_cons_loss_days` for good; `max_intraday_loss` (from the day's best equity) and
-  `max_intraday_filled_orders` (per filled order, reversal counts once) until next day.
+  `Broker::process` rolls the trading day, which is the grid's (`Grid::trading_day`, what
+  `time_tradingday` reads): a currency pair's and a future's rolls over at 17:00 New York, a kept
+  zone's at its midnight, the UTC grids' at UTC midnight. Never derive a day from the market's time
+  zone: a market whose session crosses UTC midnight needs a grid of its own (`Grid::Zoned`), which
+  moves its charts' days and the risk rules' together. `check_risk` runs after each bar's equity is
+  recorded. A hit limit cancels pending orders, closes trades at the bar's close, then `place`
+  ignores orders: `max_drawdown` (from peak equity, cash or %) and `max_cons_loss_days` for good;
+  `max_intraday_loss` (from the day's best equity) and `max_intraday_filled_orders` (per filled
+  order, reversal counts once) until next day.
   `allow_entry_in` and `max_position_size` act on `strategy.entry` only. Checked at bar closes, so a
   limit can be passed intrabar unseen. OCA (`oca_name` with `oca_type` cancel or reduce) applies to
   entries and orders; an exit's own `oca_name` is still ignored.

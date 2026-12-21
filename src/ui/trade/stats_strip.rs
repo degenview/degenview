@@ -19,8 +19,8 @@ const CELL_HEIGHT: f32 = 31.0;
 pub fn tone_color(tone: StatTone, quiet: Color32) -> Color32 {
     match tone {
         StatTone::Neutral => quiet,
-        StatTone::Profit => theme::UP,
-        StatTone::Loss | StatTone::Critical => theme::DOWN,
+        StatTone::Profit => theme::up(),
+        StatTone::Loss | StatTone::Critical => theme::down(),
         StatTone::Thin => theme::REPLAY,
     }
 }

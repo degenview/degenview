@@ -359,6 +359,12 @@ impl PineSubscriptionHost {
         Some(self.status.get(&subscription_id)?.data.clone())
     }
 
+    /// How many scripts the last pass kept running: none once every alert is paused, expired or
+    /// deleted, or after [`Self::suspend`].
+    pub fn running_scripts(&self) -> usize {
+        self.running.len()
+    }
+
     pub fn run_active(&mut self, now_ms: i64) -> Vec<(PineAlertSubscription, AlertEvent)> {
         self.prepare(now_ms);
         let keys: HashSet<_> = self
