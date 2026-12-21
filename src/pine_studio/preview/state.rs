@@ -27,6 +27,29 @@ use degenview_market_core::DataSource;
 use degenview_pine::compiler::program::InputValue;
 
 impl PreviewState {
+    /// Dresses the preview chart in the look new charts get (Default Dark unless the user chose
+    /// otherwise), so it matches the charts beside it, and again whenever that choice or the
+    /// template changes. Only the colours and the canvas: the preview keeps its own chart type.
+    pub(super) fn follow_default_look(&mut self) {
+        let Some(shared) = &self.shared else {
+            return;
+        };
+        let chosen = degenview_market_core::lock::lock(shared).default_chart_template_cached();
+        if self
+            .followed_look
+            .as_ref()
+            .is_some_and(|seen| std::sync::Arc::ptr_eq(seen, &chosen))
+        {
+            return;
+        }
+        let look = chosen.look.unwrap_or_default();
+        self.card.apply_template(
+            &look,
+            crate::model::chart::template::ApplyScope::ColorsAndCanvas,
+        );
+        self.followed_look = Some(chosen);
+    }
+
     pub fn load(shared: &SharedStore) -> Self {
         let read = |f: &dyn Fn(&crate::store::Store) -> Option<PreviewMarket>| {
             shared.lock().ok().and_then(|store| f(&store))
@@ -78,6 +101,7 @@ impl PreviewState {
             older: OlderHistory::default(),
             backfill: None,
             card,
+            followed_look: None,
             script_id: None,
             script_type: None,
             latest_source: None,

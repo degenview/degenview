@@ -729,7 +729,12 @@ fn scrolled(
     kit::scroll::fade_edges(
         ui.painter(),
         area.inner_rect,
-        theme::chrome(),
+        // What the form is on: the sheet, or the window of its own.
+        if max_height.is_some() {
+            theme::floating()
+        } else {
+            theme::chrome()
+        },
         kit::scroll::Beyond::of(
             area.state.clamped_offset().y,
             area.content_size.y,

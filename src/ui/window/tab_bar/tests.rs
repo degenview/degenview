@@ -504,6 +504,50 @@ fn strip_over_bar(ui: &mut egui::Ui, quotes: &WatchlistQuoteBook, active: TabId)
         .show(ui, |_| {});
 }
 
+/// The WCAG contrast of `foreground` over an opaque `background`.
+fn contrast(foreground: egui::Color32, background: egui::Color32) -> f32 {
+    use crate::model::editor_theme::{Rgba, contrast::contrast_ratio};
+    let rgba = |color: egui::Color32| Rgba::new(color.r(), color.g(), color.b(), 255);
+    contrast_ratio(rgba(foreground), rgba(background))
+}
+
+/// Dimming the tabs behind the showing one must not make them hard to read, in either theme.
+#[test]
+fn an_idle_tabs_text_stays_readable_and_is_dimmer_than_the_showing_tabs() {
+    let _restore = theme::RestoreDefaultTheme;
+    for app_theme in [theme::AppTheme::Light, theme::AppTheme::Dark] {
+        let ctx = egui::Context::default();
+        theme::apply(&ctx, app_theme);
+        let idle = contrast(theme::tab_idle_text(), theme::tab_strip());
+        assert!(idle >= 4.5, "{app_theme:?}: idle text is {idle:.2}:1");
+        let showing = contrast(theme::text_primary(), theme::chrome());
+        assert!(
+            showing > idle * 1.5,
+            "{app_theme:?}: the showing tab ({showing:.2}) barely stands out from the rest ({idle:.2})"
+        );
+    }
+}
+
+/// The colour a tab's title is painted in.
+fn title_color(shapes: &[egui::epaint::ClippedShape], title: &str) -> egui::Color32 {
+    shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.text() == title => Some(text.fallback_color),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("no title {title:?} was painted"))
+}
+
+#[test]
+fn only_the_showing_tab_is_written_at_full_strength() {
+    let _restore = theme::RestoreDefaultTheme;
+    // Tabs 1 and 3 have no chart, so they paint their title as one piece.
+    let shapes = paint_strip(4, 1, 700.0, TabTitleStyle::Full);
+    assert_eq!(title_color(&shapes, "Tab 1"), theme::text_primary());
+    assert_eq!(title_color(&shapes, "Tab 3"), theme::tab_idle_text());
+}
+
 /// Pictures of the strip over its bar, written with `DEGENVIEW_GALLERY_DIR` set.
 #[test]
 fn gallery_of_the_tab_strip() {
