@@ -26895,3 +26895,39 @@ msgstr "在網頁瀏覽器中登入 Bitpanda，在帳號設定中開啟 API 金�
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "切換到 Fusion 分頁。Bitpanda Public API 的金鑰在這裡無法使用。"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Everything received is removed and read from MetaTrader 5 again. What it no longer has is lost."
+msgstr "已接收的全部資料將被刪除，並從 MetaTrader 5 重新讀取。其中已不再保留的資料將遺失。"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Its symbols and everything received are removed. Charts, scripts and alerts that use them stop getting data."
+msgstr "其商品和已接收的全部資料將被刪除。使用這些商品的圖表、指令碼和警示將不再收到資料。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 can only be read on Windows."
+msgstr "只能在 Windows 上讀取 MetaTrader 5。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 has none of these symbols: {names}"
+msgstr "MetaTrader 5 中沒有下列任何商品：{names}"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 is not connected to your broker."
+msgstr "MetaTrader 5 未連線到你的券商。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 is not running."
+msgstr "MetaTrader 5 未在執行。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 says: {error}"
+msgstr "MetaTrader 5 回應：{error}"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "More than one MetaTrader 5 is running. Choose one with Edit…"
+msgstr "有多個 MetaTrader 5 正在執行。請用「編輯…」選擇其中一個。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The connection to MetaTrader 5 was lost: {error}"
+msgstr "與 MetaTrader 5 的連線已中斷：{error}"

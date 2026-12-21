@@ -4,6 +4,7 @@
 use crate::database::DatabaseSettings;
 use crate::decode::Format;
 use crate::mapping::Mapping;
+use crate::metatrader::MetaTraderSettings;
 use crate::rest::RestSettings;
 use crate::stream::StreamSettings;
 use degenview_data_core::{SymbolCode, SymbolDefinition};
@@ -39,6 +40,10 @@ pub enum Connector {
         database: DatabaseSettings,
         format: Format,
     },
+    /// A MetaTrader 5 terminal on this computer, asked for its bars ([`crate::metatrader`]). Like
+    /// a push source it has no mapping ([`Mapping::unused`]).
+    #[serde(rename = "metatrader")]
+    MetaTrader { terminal: MetaTraderSettings },
     /// Programs on this computer send the data to the host's push API ([`crate::push`]). Such a
     /// source reads nothing: it has no mapping ([`Mapping::unused`]) and registers its own series.
     Push {
@@ -60,7 +65,7 @@ impl Connector {
             | Self::Rest { format, .. }
             | Self::Stream { format, .. }
             | Self::Database { format, .. } => format,
-            Self::Push { .. } => &Format::Ndjson,
+            Self::MetaTrader { .. } | Self::Push { .. } => &Format::Ndjson,
         }
     }
 
@@ -70,7 +75,7 @@ impl Connector {
             | Self::Rest { format, .. }
             | Self::Stream { format, .. }
             | Self::Database { format, .. } => *format = next,
-            Self::Push { .. } => {}
+            Self::MetaTrader { .. } | Self::Push { .. } => {}
         }
     }
 
@@ -78,7 +83,10 @@ impl Connector {
     pub fn follows(&self) -> bool {
         match self {
             Self::File { watch, .. } => *watch,
-            Self::Rest { .. } | Self::Stream { .. } | Self::Database { .. } => true,
+            Self::Rest { .. }
+            | Self::Stream { .. }
+            | Self::Database { .. }
+            | Self::MetaTrader { .. } => true,
             // Senders come to the host; there is nothing for it to go and read.
             Self::Push { .. } => false,
         }
@@ -91,6 +99,7 @@ impl Connector {
             Self::Rest { request, .. } => without_query(&request.url),
             Self::Stream { stream, .. } => without_query(&stream.url),
             Self::Database { database, .. } => database.place(),
+            Self::MetaTrader { terminal } => &terminal.terminal,
             Self::Push { .. } => "",
         }
     }
@@ -137,6 +146,18 @@ impl Connector {
                     ..
                 },
             ) => database.engine != other_database.engine || database.query != other_database.query,
+            // Another clock moves every time, another terminal is perhaps another broker. A
+            // longer or shorter history only changes how much is read.
+            (
+                Self::MetaTrader { terminal },
+                Self::MetaTrader {
+                    terminal: other_terminal,
+                },
+            ) => {
+                terminal.clock != other_terminal.clock
+                    || terminal.real_volume != other_terminal.real_volume
+                    || terminal.terminal != other_terminal.terminal
+            }
             (Self::Push { .. }, Self::Push { .. }) => false,
             _ => true,
         }
@@ -145,7 +166,7 @@ impl Connector {
     /// Whether reading it takes a secret, which the host keeps apart from the definition.
     pub fn needs_secret(&self) -> bool {
         match self {
-            Self::File { .. } | Self::Push { .. } => false,
+            Self::File { .. } | Self::MetaTrader { .. } | Self::Push { .. } => false,
             Self::Rest { request, .. } => request.auth.needs_secret(),
             Self::Stream { stream, .. } => stream.auth.needs_secret(),
             Self::Database { database, .. } => database.needs_secret(),
@@ -155,7 +176,7 @@ impl Connector {
     /// The server a source's secret is for, where it takes one.
     pub fn secret_origin(&self) -> Option<String> {
         let origin = match self {
-            Self::File { .. } | Self::Push { .. } => return None,
+            Self::File { .. } | Self::MetaTrader { .. } | Self::Push { .. } => return None,
             Self::Rest { request, .. } => request.origin(),
             Self::Stream { stream, .. } => stream.origin(),
             Self::Database { database, .. } => database.origin(),

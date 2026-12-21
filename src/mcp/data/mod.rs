@@ -194,6 +194,7 @@ fn kind_of(connector: &Connector) -> &'static str {
         Connector::Rest { .. } => "web_api",
         Connector::Stream { .. } => "stream",
         Connector::Database { .. } => "database",
+        Connector::MetaTrader { .. } => "metatrader",
         Connector::Push { .. } => "push",
     }
 }
@@ -222,7 +223,8 @@ fn location(connector: &Connector) -> Option<String> {
                 format!("postgres {host}:{port}")
             }
         }),
-        Connector::Push { .. } => None,
+        // A terminal's path names the user's folders.
+        Connector::MetaTrader { .. } | Connector::Push { .. } => None,
     }
 }
 
@@ -230,7 +232,8 @@ fn location(connector: &Connector) -> Option<String> {
 pub struct SourceInfo {
     pub source_id: String,
     pub name: String,
-    /// `file`, `web_api`, `stream`, `database` or `push` (programs send it values).
+    /// `file`, `web_api`, `stream`, `database`, `metatrader` (a MetaTrader 5 terminal) or `push`
+    /// (programs send it values).
     pub kind: String,
     pub enabled: bool,
     /// `connected`, `connecting`, `stale`, `error`, `disabled` and the like. Only `connected`,

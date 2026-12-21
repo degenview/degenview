@@ -70,6 +70,7 @@ impl Loader {
                 Connector::Rest { .. }
                 | Connector::Stream { .. }
                 | Connector::Database { .. }
+                | Connector::MetaTrader { .. }
                 | Connector::Push { .. } => None,
             };
             let request = Request {

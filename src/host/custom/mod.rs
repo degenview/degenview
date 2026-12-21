@@ -304,8 +304,8 @@ impl DataSourcesHost {
             Connector::Database { database, .. } => {
                 Sheet::reusing_form(from, Form::Database(Box::new(DatabaseForm::of(database))))
             }
-            // Has a sheet of its own, and no setup to start another from.
-            Connector::Push { .. } => return,
+            // These have sheets of their own, and no setup to start another from.
+            Connector::MetaTrader { .. } | Connector::Push { .. } => return,
         };
         state.sheet = Some(sheet);
         self.looking = None;
@@ -314,7 +314,7 @@ impl DataSourcesHost {
             Connector::Rest { .. } | Connector::Stream { .. } | Connector::Database { .. } => {
                 self.test(ctx, state)
             }
-            Connector::Push { .. } => {}
+            Connector::MetaTrader { .. } | Connector::Push { .. } => {}
         }
     }
 
@@ -758,6 +758,7 @@ fn save(store: &Store, draft: &Draft, from: Option<&From>, secret: &Secret) -> R
                 Connector::Rest { .. } => "web",
                 Connector::Stream { .. } => "stream",
                 Connector::Database { .. } => "database",
+                Connector::MetaTrader { .. } => "mt5",
                 Connector::Push { .. } => "push",
             };
             let random = getrandom::u64().map_err(|error| error.to_string())?;
@@ -867,6 +868,7 @@ fn said(refusal: &Refusal) -> String {
             "The server closed the connection: {reason}",
             reason = reason
         ),
+        Refusal::Terminal(error) => words::terminal(error),
         Refusal::Rows(number, error) => tr!(
             "Row {number}: {error}",
             number = number,

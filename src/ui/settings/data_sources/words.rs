@@ -9,6 +9,7 @@ use crate::ui::kit::Tone;
 use degenview_data::database::DatabaseError;
 use degenview_data::decode::Format;
 use degenview_data::mapping::{MappingError, RowError};
+use degenview_data::metatrader::TerminalError;
 use degenview_data::rest::RestError;
 use degenview_data::time::{TimeError, TimeFormat};
 use degenview_data_core::{
@@ -127,6 +128,28 @@ pub fn database(error: &DatabaseError) -> String {
 }
 
 /// What is wrong with a request or with the server's answer to it.
+pub fn terminal(error: &TerminalError) -> String {
+    match error {
+        TerminalError::Unsupported => tr!("MetaTrader 5 can only be read on Windows.").to_owned(),
+        TerminalError::NotRunning => tr!("MetaTrader 5 is not running.").to_owned(),
+        TerminalError::Several(_) => {
+            tr!("More than one MetaTrader 5 is running. Choose one with Edit…").to_owned()
+        }
+        TerminalError::NotConnected => {
+            tr!("MetaTrader 5 is not connected to your broker.").to_owned()
+        }
+        TerminalError::NoSymbols(names) => tr!(
+            "MetaTrader 5 has none of these symbols: {names}",
+            names = names.join(", ")
+        ),
+        TerminalError::Lost(error) => tr!(
+            "The connection to MetaTrader 5 was lost: {error}",
+            error = error
+        ),
+        TerminalError::Refused(error) => tr!("MetaTrader 5 says: {error}", error = error),
+    }
+}
+
 pub fn rest(error: &RestError) -> String {
     match error {
         RestError::Address => tr!("Type a web address that starts with https://.").to_owned(),

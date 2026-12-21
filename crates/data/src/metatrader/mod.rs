@@ -15,6 +15,30 @@ pub use symbols::{Group, TerminalSymbol, code_for, definition, group_of};
 
 use degenview_data_core::{Observation, Values};
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+/// Why a terminal could not be read.
+#[derive(Clone, Debug, Eq, Error, PartialEq)]
+pub enum TerminalError {
+    #[error("MetaTrader 5 is read on Windows only")]
+    Unsupported,
+    #[error("MetaTrader 5 is not running")]
+    NotRunning,
+    /// More than one terminal runs and none was named: their paths.
+    #[error("{} MetaTrader 5 terminals are running", .0.len())]
+    Several(Vec<String>),
+    #[error("MetaTrader 5 is not connected to a broker")]
+    NotConnected,
+    /// None of the source's symbols is the terminal's.
+    #[error("MetaTrader 5 has none of the symbols: {}", .0.join(", "))]
+    NoSymbols(Vec<String>),
+    /// The connection cannot be used further.
+    #[error("the connection to MetaTrader 5 was lost: {0}")]
+    Lost(String),
+    /// The terminal refused one request; the connection holds.
+    #[error("{0}")]
+    Refused(String),
+}
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct MetaTraderSettings {

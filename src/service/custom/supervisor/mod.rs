@@ -2,14 +2,16 @@
 //! whenever the file changes: changes are seen by looking, and a file is read again once it has
 //! stopped changing, or after a while if it never does. A web API's asks it when the thread starts
 //! and then every so often, waiting longer after failures. A stream's stays connected, and
-//! connects again when that ends.
+//! connects again when that ends; so does a MetaTrader 5 terminal's, which is asked each second.
 
 use super::import::{self, Gate, ImportError, Imported, Tail};
+use super::metatrader;
 use super::stream::{Heard, Reception};
 use super::{database, web};
 use crate::service::keychain::data_secrets::DataSecrets;
 use degenview_data::database::DatabaseError;
 use degenview_data::mapping::RowError;
+use degenview_data::metatrader::TerminalError;
 use degenview_data::rest::{MIN_EVERY_SECS, RestError};
 use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data::stream::StreamSettings;
@@ -35,6 +37,8 @@ const BACK_OFF_AT_MOST: Duration = Duration::from_secs(15 * 60);
 /// How soon a stream that ended is connected again, and the longest that is put off.
 const RECONNECT_AFTER: Duration = Duration::from_secs(1);
 const RECONNECT_AT_MOST: Duration = Duration::from_secs(60);
+/// How often a terminal is asked for what is new.
+const ASK_TERMINAL_EVERY: Duration = Duration::from_secs(1);
 
 /// What is known about a source.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -50,6 +54,8 @@ pub struct Standing {
     /// Why a stream's history could not be read, until it is. Apart from the status, which the
     /// stream's own data keeps renewing.
     pub history_failure: Option<HistoryFailure>,
+    /// A terminal that keeps fewer bars of a chart than the source asks for: how many.
+    pub max_bars: Option<u32>,
 }
 
 impl Standing {
@@ -81,6 +87,8 @@ pub enum Refusal {
     Network(String),
     /// The server ended a stream's connection, for the reason it gave.
     Closed(Option<String>),
+    /// A MetaTrader 5 terminal could not be read.
+    Terminal(TerminalError),
     /// No row of the last reading was accepted; this is the first one refused.
     Rows(u64, RowError),
 }
@@ -94,6 +102,7 @@ impl Refusal {
             ImportError::SignIn(said) => Some(Self::SignIn(said.clone())),
             ImportError::Network(said) => Some(Self::Network(said.clone())),
             ImportError::Closed(reason) => Some(Self::Closed(reason.clone())),
+            ImportError::Terminal(error) => Some(Self::Terminal(error.clone())),
             _ => None,
         }
     }
@@ -118,6 +127,7 @@ impl std::fmt::Display for Refusal {
                 formatter.write_str(said)
             }
             Self::Closed(reason) => ImportError::Closed(reason.clone()).fmt(formatter),
+            Self::Terminal(error) => error.fmt(formatter),
             Self::Rows(row, error) => write!(formatter, "row {row}: {error}"),
         }
     }
@@ -314,6 +324,7 @@ impl Reader {
             Connector::Rest { request, .. } => self.follow_asking(request.every_secs, asked),
             Connector::Database { database, .. } => self.follow_asking(database.every_secs, asked),
             Connector::Stream { stream, .. } => self.follow_stream(stream, asked),
+            Connector::MetaTrader { terminal } => self.follow_terminal(&terminal.terminal, asked),
             Connector::Push { .. } => self.follow_push(asked),
         }
     }
@@ -419,22 +430,11 @@ impl Reader {
                 });
             }
             Heard::Data(imported) => {
-                let before = self.standing();
-                // The counts are of everything so far: what is new is what they grew by.
-                let counted = before
-                    .as_ref()
-                    .and_then(|standing| standing.last_import.as_ref())
-                    .map_or(0, |last| last.inserted + last.replaced);
-                let grew = imported.inserted + imported.replaced > counted;
-                let when_read = match before.as_ref().map(|standing| standing.status.state) {
+                let when_read = match self.standing().map(|standing| standing.status.state) {
                     Some(ConnectionState::Backfilling) => ConnectionState::Backfilling,
                     _ => ConnectionState::Connected,
                 };
-                self.succeeded(*imported, when_read);
-                if !grew {
-                    let last_data_ms = before.and_then(|standing| standing.status.last_data_ms);
-                    self.record(|standing| standing.status.last_data_ms = last_data_ms);
-                }
+                self.received(*imported, when_read);
             }
             // Until rows arrive, what the server says is the only sign of what is wrong.
             Heard::Said(text) => self.record(|standing| {
@@ -462,6 +462,122 @@ impl Reader {
                 }
             }
             Heard::Quiet => {}
+        }
+    }
+
+    /// Records what a connection has read, its counts being of everything so far.
+    fn received(&self, imported: Imported, when_read: ConnectionState) {
+        let before = self.standing();
+        // What is new is what the counts grew by.
+        let counted = before
+            .as_ref()
+            .and_then(|standing| standing.last_import.as_ref())
+            .map_or(0, |last| last.inserted + last.replaced);
+        let grew = imported.inserted + imported.replaced > counted;
+        self.succeeded(imported, when_read);
+        if !grew {
+            let last_data_ms = before.and_then(|standing| standing.status.last_data_ms);
+            self.record(|standing| standing.status.last_data_ms = last_data_ms);
+        }
+    }
+
+    /// Stays with a terminal: brings the series up to date, reads older history a page at a time
+    /// and then what is new each second. A lost or closed terminal is tried again.
+    fn follow_terminal(&self, path: &str, asked: &Receiver<()>) {
+        let observations = match super::library().observations() {
+            Ok(observations) => observations,
+            Err(error) => return self.failed(ConnectionState::Error, error.to_string()),
+        };
+        let pause = |duration| std::thread::sleep(duration);
+        let mut session = match metatrader::Session::new(
+            &self.source,
+            &self.series,
+            observations.as_ref(),
+            &self.gate,
+            &pause,
+        ) {
+            Ok(session) => session,
+            Err(error) => {
+                return self.failed(ConnectionState::ConfigurationInvalid, error.to_string());
+            }
+        };
+        let mut terminal: Option<Box<dyn metatrader::Terminal>> = None;
+        let mut failures: u32 = 0;
+        let mut trimmed: Option<Instant> = None;
+        loop {
+            if trimmed.is_none_or(|at| at.elapsed() >= TRIM_EVERY) {
+                self.trim();
+                trimmed = Some(Instant::now());
+            }
+            let outcome = (|| {
+                let held = match terminal.take() {
+                    Some(held) => held,
+                    None => {
+                        self.record(|standing| {
+                            if standing.status.state != ConnectionState::Reconnecting {
+                                standing.status.state = ConnectionState::Connecting;
+                            }
+                        });
+                        let mut found = metatrader::connect(path)?;
+                        let state = found.state()?;
+                        if !state.connected {
+                            return Err(TerminalError::NotConnected.into());
+                        }
+                        let limit = session.limited_to(state);
+                        self.record(|standing| standing.max_bars = limit);
+                        session.reset();
+                        found
+                    }
+                };
+                let held = terminal.insert(held);
+                session.step(held.as_mut())
+            })();
+            let wait = match outcome {
+                Ok(step) => {
+                    failures = 0;
+                    let state = if step.backfilling {
+                        ConnectionState::Backfilling
+                    } else {
+                        ConnectionState::Connected
+                    };
+                    self.received(step.imported, state);
+                    Some(if step.backfilling {
+                        Duration::ZERO
+                    } else {
+                        ASK_TERMINAL_EVERY
+                    })
+                }
+                Err(ImportError::Stopped) => return,
+                Err(error) => {
+                    terminal = None;
+                    failures = failures.saturating_add(1);
+                    let backed_off = RECONNECT_AFTER
+                        .saturating_mul(1 << (failures - 1).min(16))
+                        .min(RECONNECT_AT_MOST);
+                    let (state, wait) = failure(&error, RECONNECT_AFTER, backed_off);
+                    self.record(|standing| {
+                        standing.status.state = state;
+                        standing.says_why(&error);
+                        standing.status.retry_at_ms = wait.map(|wait| {
+                            crate::clock::now_ms().saturating_add(wait.as_millis() as i64)
+                        });
+                    });
+                    wait
+                }
+            };
+            let woken = match wait {
+                Some(wait) => asked.recv_timeout(wait),
+                None => asked.recv().map_err(|_| RecvTimeoutError::Disconnected),
+            };
+            match woken {
+                // "Reconnect": another terminal may be running by now.
+                Ok(()) => {
+                    failures = 0;
+                    terminal = None;
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
         }
     }
 
@@ -782,7 +898,15 @@ fn failure(
                 Some(asked.unwrap_or(backed_off).max(every)),
             )
         }
+        // Only another setup or another system helps with these.
+        ImportError::Terminal(TerminalError::Unsupported) => (State::ConfigurationInvalid, None),
+        ImportError::Terminal(TerminalError::Several(_) | TerminalError::NoSymbols(_)) => {
+            (State::ConfigurationInvalid, Some(backed_off))
+        }
         ImportError::Network(_)
+        | ImportError::Terminal(
+            TerminalError::NotRunning | TerminalError::NotConnected | TerminalError::Lost(_),
+        )
         | ImportError::Closed(_)
         | ImportError::Rest(RestError::Status(408 | 500..=599)) => {
             (State::Reconnecting, Some(backed_off))

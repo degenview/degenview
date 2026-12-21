@@ -8256,6 +8256,12 @@ msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
 msgid ""
+"Everything received is removed and read from MetaTrader 5 again. What it no "
+"longer has is lost."
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid ""
 "Everything received is removed. It comes back only if your program sends it "
 "again."
 msgstr ""
@@ -10653,6 +10659,12 @@ msgid ""
 "that use them stop getting data. The file itself is not touched."
 msgstr ""
 
+#: src/ui/settings/data_sources/mod.rs
+msgid ""
+"Its symbols and everything received are removed. Charts, scripts and alerts "
+"that use them stop getting data."
+msgstr ""
+
 #: src/ui/watchlist/sidebar/modals.rs
 msgid ""
 "Its symbols stay in your other watchlists. Charts, drawings and alerts are not"
@@ -12294,10 +12306,30 @@ msgstr ""
 msgid "MetaTrader 5"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 can only be read on Windows."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 has none of these symbols: {names}"
+msgstr ""
+
 #: src/host/custom/mod.rs
 msgid ""
 "MetaTrader 5 is already set up. To connect it again, use More ▸ New token…"
 " on its card."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 is not connected to your broker."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 is not running."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 says: {error}"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -12476,6 +12508,10 @@ msgstr ""
 
 #: src/ui/workspace/tool_sidebar.rs
 msgid "More text and notes"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "More than one MetaTrader 5 is running. Choose one with Edit…"
 msgstr ""
 
 #: src/ui/indicator_picker/sections.rs
@@ -20963,6 +20999,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "The connection test stopped unexpectedly."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The connection to MetaTrader 5 was lost: {error}"
 msgstr ""
 
 #: src/ui/workspace/layout_prompts.rs

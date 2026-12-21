@@ -908,7 +908,7 @@ fn series_step(ui: &mut egui::Ui, open: &mut Sheet) {
             Connector::File { .. } => tr!(
                 "Saving reads the file again from scratch: what was imported before is replaced."
             ),
-            Connector::Rest { .. } | Connector::Database { .. } => {
+            Connector::Rest { .. } | Connector::Database { .. } | Connector::MetaTrader { .. } => {
                 tr!("Saving asks for everything again: what was received before is replaced.")
             }
             Connector::Stream { .. } | Connector::Push { .. } => {

@@ -2,7 +2,7 @@
 //! and `load` reads, and their observations in `custom-data.sqlite` beside it, opened on first use.
 //! The `custom` venue reads both through [`degenview_market::ports::series`]. [`catalog`] changes
 //! what there is, [`supervisor`] reads the sources' data in, [`import`] one file at a time,
-//! [`web`], [`stream`] and [`database`] what a server answers or sends or a database holds, [`changes`] says what is new, and [`away`] reads for alerts while the app is closed.
+//! [`web`], [`stream`] and [`database`] what a server answers or sends or a database holds, [`metatrader`] a MetaTrader 5 terminal, [`changes`] says what is new, and [`away`] reads for alerts while the app is closed.
 //! docs/custom-data.md.
 
 pub mod away;
@@ -10,6 +10,7 @@ pub mod catalog;
 pub mod changes;
 pub mod database;
 pub mod import;
+pub mod metatrader;
 pub mod stream;
 mod supervisor;
 pub mod web;

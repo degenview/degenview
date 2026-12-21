@@ -4,6 +4,7 @@ use degenview_data::columnar::{Ranges, Table};
 use degenview_data::database::DatabaseError;
 use degenview_data::decode::Format;
 use degenview_data::ingest::{Ingest, IngestError, Report};
+use degenview_data::metatrader::TerminalError;
 use degenview_data::rest::{LATE_MS, RestError};
 use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data_core::{
@@ -31,6 +32,8 @@ pub enum ImportError {
     Rest(#[from] RestError),
     #[error(transparent)]
     Database(#[from] DatabaseError),
+    #[error(transparent)]
+    Terminal(#[from] TerminalError),
     /// What the database says of the query.
     #[error("{0}")]
     Query(String),

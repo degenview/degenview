@@ -29548,3 +29548,39 @@ msgstr "Zaloguj się do Bitpanda w przeglądarce i otwórz klucze API w ustawien
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Przejdź na kartę Fusion. Klucz Bitpanda Public API tutaj nie działa."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Everything received is removed and read from MetaTrader 5 again. What it no longer has is lost."
+msgstr "Wszystko, co odebrano, zostanie usunięte i ponownie odczytane z MetaTrader 5. To, czego już tam nie ma, przepadnie."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Its symbols and everything received are removed. Charts, scripts and alerts that use them stop getting data."
+msgstr "Jego symbole i wszystko, co odebrano, zostaną usunięte. Wykresy, skrypty i alerty, które ich używają, przestaną otrzymywać dane."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 can only be read on Windows."
+msgstr "MetaTrader 5 można odczytywać tylko w systemie Windows."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 has none of these symbols: {names}"
+msgstr "MetaTrader 5 nie ma żadnego z tych symboli: {names}"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 is not connected to your broker."
+msgstr "MetaTrader 5 nie jest połączony z Twoim brokerem."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 is not running."
+msgstr "MetaTrader 5 nie jest uruchomiony."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "MetaTrader 5 says: {error}"
+msgstr "MetaTrader 5 informuje: {error}"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "More than one MetaTrader 5 is running. Choose one with Edit…"
+msgstr "Uruchomiony jest więcej niż jeden MetaTrader 5. Wybierz jeden za pomocą „Edytuj…”."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The connection to MetaTrader 5 was lost: {error}"
+msgstr "Utracono połączenie z MetaTrader 5: {error}"

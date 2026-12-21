@@ -485,8 +485,8 @@ impl Draft {
             Connector::Rest { request, .. } => request.stem(),
             Connector::Stream { stream, .. } => stream.stem(),
             Connector::Database { database, .. } => database.stem(),
-            // Not set up with a draft: what sends to it names its series.
-            Connector::Push { .. } => String::new(),
+            // Not set up with a draft: what sends to it, or the terminal, names its series.
+            Connector::MetaTrader { .. } | Connector::Push { .. } => String::new(),
         };
         let mut used = self.taken.clone();
         self.series.retain(|series| series.fixed);
@@ -804,7 +804,7 @@ impl Draft {
                 Engine::Sqlite { path } => file_name(path),
                 Engine::Postgres { host, database, .. } => format!("{database} @ {host}"),
             },
-            Connector::Push { .. } => String::new(),
+            Connector::MetaTrader { .. } | Connector::Push { .. } => String::new(),
         };
         let source = SourceDefinition {
             id: id.to_owned(),

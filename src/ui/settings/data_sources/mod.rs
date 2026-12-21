@@ -354,7 +354,7 @@ fn source_card(
             // A push source is sent to: there is nothing to ask it for.
             if row.push.is_none() {
                 let again = match row.source.connector {
-                    Connector::Stream { .. } => tr!("Reconnect"),
+                    Connector::Stream { .. } | Connector::MetaTrader { .. } => tr!("Reconnect"),
                     _ => tr!("Read now"),
                 };
                 if kit::push_button(ui, None, again, row.source.enabled).clicked() {
@@ -396,7 +396,8 @@ fn more_menu(
     let mut rows = vec![(More::Edit, Icon::Pencil, tr!("Edit…"))];
     if push {
         rows.push((More::NewToken, Icon::Key, tr!("New token…")));
-    } else {
+    } else if !matches!(row.source.connector, Connector::MetaTrader { .. }) {
+        // A terminal's symbols are one source's, and its setup is of this computer.
         rows.push((More::Duplicate, Icon::CopyDoc, tr!("Duplicate…")));
         rows.push((More::Export, Icon::ArrowUpRightSquare, tr!("Export setup…")));
     }
@@ -452,6 +453,9 @@ fn confirm(ctx: &egui::Context, state: &mut State, input: &Input, actions: &mut 
                 Connector::File { .. } => tr!(
                     "Everything imported is removed. Charts of these symbols are empty until the file is read again. The file itself is not touched."
                 ),
+                Connector::MetaTrader { .. } => tr!(
+                    "Everything received is removed and read from MetaTrader 5 again. What it no longer has is lost."
+                ),
                 Connector::Push { .. } => tr!(
                     "Everything received is removed. It comes back only if your program sends it again."
                 ),
@@ -466,6 +470,9 @@ fn confirm(ctx: &egui::Context, state: &mut State, input: &Input, actions: &mut 
                         "Its symbols, everything received and the stored key are removed. Charts, scripts and alerts that use them stop getting data."
                     )
                 }
+                Connector::MetaTrader { .. } => tr!(
+                    "Its symbols and everything received are removed. Charts, scripts and alerts that use them stop getting data."
+                ),
                 Connector::File { .. } => tr!(
                     "Its symbols and everything imported are removed. Charts, scripts and alerts that use them stop getting data. The file itself is not touched."
                 ),
