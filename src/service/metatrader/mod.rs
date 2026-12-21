@@ -27,6 +27,7 @@ use std::time::{Duration, Instant};
 #[cfg_attr(not(windows), allow(dead_code))]
 pub enum Fault {
     /// This computer cannot run it.
+    #[cfg_attr(windows, allow(dead_code))]
     Unsupported,
     NotRunning,
     /// Running, but still loading.
