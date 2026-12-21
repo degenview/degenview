@@ -177,6 +177,7 @@ impl Reclaimer {
             local_history_bar: _,
             expression_values,
             ta_states,
+            random: _,
             once_finished: _,
             plots: _,
             hlines: _,

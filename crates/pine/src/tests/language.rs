@@ -2430,9 +2430,11 @@ fn a_zero_divisor_quotient_is_an_infinity_to_arithmetic_and_na_to_the_na_functio
     }
 }
 
-/// TradingView (probes V7 U1 and P18, BTCUSDT 4h): a divisor that folds to zero does not compile
-/// ("Division by zero", CE10224), whatever the dividend and in `/=` too; `%` and a divisor that is
-/// zero only at run time do.
+/// TradingView (probes V7 U1 and P18, BTCUSDT 4h; the variable and call rows 2026-12-01): a divisor
+/// that folds to zero does not compile ("Division by zero", CE10224), whatever the dividend and in
+/// `/=` too, also when the zero comes through variables set in straight-line code or `math.abs` /
+/// `int` of a constant; `%`, a zero that depends on a branch, an input or a call's argument, and
+/// a divisor that is zero only at run time do.
 #[test]
 fn a_constant_zero_divisor_is_a_compile_error() {
     let errors = |body: &str| -> Vec<String> {
@@ -2457,6 +2459,33 @@ fn a_constant_zero_divisor_is_a_compile_error() {
         "x = close\nx /= 0\nplot(x)",
         "x = close\nif close > 0\n    x /= 0.0\nplot(x)",
         "type P\n    float v = 1.0\np = P.new()\np.v /= 0\nplot(p.v)",
+        "z = 0\nplot(close / z)",
+        "const int z = 0\nplot(close / z)",
+        "float z = 0.0\nplot(close / z)",
+        "var z = 0\nplot(close / z)",
+        "z = 0\ny = z * 5\nplot(close / y)",
+        "z = 1\nz := 0\nplot(close / z)",
+        "z = 0\nx = close\nx /= z",
+        "plot(close / math.abs(0))",
+        "plot(close / int(0.5))",
+        "plot(close / math.abs(-0.0))",
+        "plot(close / int(-0.5))",
+        "z = 5\nz -= 5\nplot(close / z)",
+        "z = 0\nplot(close / math.abs(z))",
+        "z = 0\ny = close / z\nplot(y)",
+        // Explicit qualifiers and a later reassignment do not stop it (2026-12-20).
+        "series float z = 0\nplot(close / z)",
+        "simple int z = 0\nplot(close / z)",
+        "z = 0\nplot(close / z)\nz := 1\nplot(z)",
+        "z = 0\nif close / z > 0\n    z = 1\nplot(close)",
+        // A condition that certainly runs the division.
+        "z = 0\nplot(true ? close / z : close)",
+        "z = 0\nplot(z == 0 ? close / z : close)",
+        "z = 0\ny = z != 0 ? close : close / z\nplot(y)",
+        "z = 0\nb = close / z > 1 and close > 0\nplot(b ? 1 : 0)",
+        // A literal zero is refused wherever it stands.
+        "plot(false ? close / 0 : close)",
+        "z = 0\nplot(z != 0 ? close / 0 : close)",
     ] {
         assert_eq!(errors(body), vec!["Division by zero".to_string()], "{body}");
     }
@@ -2470,6 +2499,40 @@ fn a_constant_zero_divisor_is_a_compile_error() {
         "var float z = 0.0\nif bar_index > 5\n    z := 1.0\nplot(close / z)",
         "plot(close / 2)",
         "plot(0 / close)",
+        // A reassignment inside a branch makes the name unknown, wherever it is read from.
+        "z = 0\nif close > 0\n    z := 1\nplot(close / z)",
+        "z = 1\nif close > 0\n    z := 0\nplot(close / z)",
+        "z = 0\nplot(close / z)\nif close > 0\n    z := 1\nplot(z)",
+        "z = 0\nwhile z < 3\n    z += 1\nplot(close / z)",
+        "z = 0\nfor i = 0 to 3\n    z := i\nplot(close / z)",
+        // A variable that keeps its value between bars, once it can change.
+        "var z = 0\nz := 1\nplot(close / z)",
+        "varip z = 0\nplot(close / z)",
+        // Not measured on TradingView: the names of a block, a function, a tuple or a field.
+        "z = 0\nif close > 0\n    plot(close / z)",
+        "z = 0\nf() => close / z\nplot(f())",
+        "[z, w] = [0, 1]\nplot(close / z)",
+        "type P\n    float v = 0.0\np = P.new()\nplot(close / p.v)",
+        "z = 0\nz := close\nplot(close / z)",
+        "z = 0\nz += close\nplot(close / z)",
+        "plot(close / math.abs(close))",
+        "plot(close / int(close))",
+        "plot(close / int(1.5))",
+        "plot(close / math.floor(0.5))",
+        // A constant condition rules the division out (TradingView, 2026-12-20).
+        "z = 0\ny = z != 0 ? close / z : 0.0\nplot(y)",
+        "z = 0\nplot(z == 0 ? close : close / z)",
+        "z = 0\nb = z != 0 and close / z > 1\nplot(b ? 1 : 0)",
+        "z = 0\nb = z == 0 or close / z > 1\nplot(b ? 1 : 0)",
+        "z = 0\nb = close > 0 and z != 0 and close / z > 1\nplot(b ? 1 : 0)",
+        "z = 0\nplot(z != 0 ? close > 0 ? close / z : 1 : close)",
+        "z = 0\nok = z != 0\nplot(ok ? close / z : close)",
+        "z = 0\nplot(math.floor(z) != 0 ? close / z : close)",
+        "plot(false ? close / math.abs(0) : close)",
+        "x = close\nif false\n    x := close / math.abs(0)\nplot(x)",
+        // Not certain to run, so left to the run although TradingView refuses some of these.
+        "z = 0\nplot(close > 0 ? close / z : 0.0)",
+        "z = 0\nswitch\n    z == 0 => 1\n    close / z > 1 => 2\nplot(close)",
     ] {
         assert!(errors(body).is_empty(), "{body}");
     }
@@ -3968,6 +4031,55 @@ fn a_numeric_once_condition_is_rejected() {
 #[test]
 fn once_cannot_be_assigned_to_a_variable() {
     assert!(!diagnostic_codes("x = once\n    1").is_empty());
+}
+
+/// TradingView lets `once` name a variable, parameter or function (measured 2026-12-20).
+#[test]
+fn once_names_a_variable_a_parameter_and_a_function() {
+    for body in [
+        "once = 1\nout = once",
+        "var once = 1\nout = once",
+        "var int once = 0\nout = once + 1",
+        "int once = 0\nonce := 1\nout = once",
+        "once = 0\nonce += 1\nout = once",
+        "f(once) => once\nout = f(1)",
+        "once() => 1\nout = once()",
+    ] {
+        let session = run(body, 3);
+        assert_eq!(value(&session, "out"), RuntimeValue::Int(1), "{body:?}");
+    }
+}
+
+/// Where TradingView still reads a block in a script that has a `once` of its own: the word stands
+/// alone, or in front of a condition, with a block under it.
+#[test]
+fn a_once_block_and_a_once_name_live_together() {
+    for body in [
+        "once = bar_index >= 1\nonce once\n    hits += 1",
+        "once = 2\nonce\n    hits += once - 1",
+        "once(x) => x\nonce (bar_index >= 1)\n    hits += 1",
+        "once(x) => x\nonce(bar_index >= 1)\n    hits += 1",
+        "once -1 < 0\n    hits += 1",
+        "type once\n    int step = 1\nonce t = once.new()\nonce bar_index >= 1\n    hits += t.step",
+        "other = 0, once bar_index >= 1\n    hits += 1",
+    ] {
+        let session = run(&format!("var int hits = 0\n{body}"), 4);
+        assert_eq!(value(&session, "hits"), RuntimeValue::Int(1), "{body:?}");
+    }
+
+    // Without a block under it, `once(…)` is a call and `once` on a block's last line its value.
+    let session = run(
+        "var seen = array.new<int>()\nonce(x) =>\n    seen.push(x)\nonce(1)\n\
+         f(once) =>\n    once\nout = f(seen.size())",
+        3,
+    );
+    assert_eq!(value(&session, "out"), RuntimeValue::Int(3));
+
+    // `[` never starts a condition: this reads the history of a `once` nobody declared.
+    assert!(!diagnostic_codes("once [1]\n    x = 1").is_empty());
+
+    // A condition that lost its block is still reported as one.
+    assert_eq!(diagnostic_codes("once bar_index > 1\nx = 1"), ["PINE2002"]);
 }
 
 #[test]
@@ -7544,4 +7656,191 @@ fn colors_comments_and_invisible_characters() {
     let codes: Vec<&str> = hidden.diagnostics.iter().map(|d| d.code.as_str()).collect();
     assert_eq!(codes, ["PINE1001"]);
     assert!(hidden.diagnostics[0].message.contains("U+200B"));
+}
+
+#[test]
+fn math_random_draws_floats_in_its_range() {
+    let body = "a = math.random()\nb = math.random(5, 7)\nc = math.random(min = -2, max = -1, seed = 3)\n\
+                d = math.random(seed = 3)\nplot(a, \"a\")\nplot(b, \"b\")\nplot(c, \"c\")\nplot(d, \"d\")";
+    for (title, min, max) in [
+        ("a", 0.0, 1.0),
+        ("b", 5.0, 7.0),
+        ("c", -2.0, -1.0),
+        ("d", 0.0, 1.0),
+    ] {
+        let values = plot_values(body, 50, title);
+        assert!(
+            values
+                .iter()
+                .all(|value| value.is_some_and(|value| min <= value && value < max)),
+            "{title}: {values:?}"
+        );
+        assert!(
+            values.windows(2).any(|pair| pair[0] != pair[1]),
+            "{title} varies"
+        );
+    }
+}
+
+/// The values were read off a TradingView chart, bar 0 on.
+#[test]
+fn math_random_with_a_seed_draws_what_tradingview_draws() {
+    let body = "f() => math.random(0, 1, 7)\n\
+                direct = math.random(0, 1, 7)\nfirst = f()\nsecond = f()\n\
+                looped = 0.0\nfor i = 0 to 1\n    looped := f()\n\
+                turns = math.random(0, 1, bar_index % 2 == 0 ? 7 : 8)\n\
+                int nothing = na\nunset = math.random(0, 1, nothing)\n\
+                reversed = math.random(5, 2, 7)\n\
+                plot(direct, \"direct\")\nplot(first, \"first\")\nplot(second, \"second\")\n\
+                plot(looped, \"looped\")\nplot(turns, \"turns\")\nplot(unset, \"unset\")\n\
+                plot(reversed, \"reversed\")";
+    let seven = [0.7306990421, 0.7491696031, 0.3483097030];
+    for (title, expected) in [
+        ("direct", seven),
+        // A function's call site is a site of its own in each place the function is called from.
+        ("first", seven),
+        ("second", seven),
+        ("looped", [0.7491696031, 0.8972771427, 0.3519147776]),
+        // Each seed goes on with its own sequence.
+        ("turns", [0.7306990421, 0.7302511332, 0.7491696031]),
+        // An na seed is seed 0.
+        ("unset", [0.7309677874, 0.2405364157, 0.6374174254]),
+        ("reversed", [2.8079028738, 2.7524911906, 3.9550708909]),
+    ] {
+        let values = plot_values(body, 3, title);
+        assert!(
+            values
+                .iter()
+                .zip(expected)
+                .all(|(value, expected)| value.is_some_and(|value| (value - expected).abs() < 1e-9)),
+            "{title}: {values:?}"
+        );
+    }
+}
+
+/// TradingView does not take a draw back with an unconfirmed bar, and replaying a history must not
+/// draw other values.
+#[test]
+fn math_random_draws_anew_on_every_live_tick_and_alike_on_a_replay() {
+    let source = "//@version=6\nindicator(\"T\")\nplot(math.random(0, 1, 7))\n\
+                  plot(math.random())\nplot(math.random(0, 1, 0))";
+    let mut chart = crate::runtime::execution::ExecutionController::new(
+        source,
+        HashMap::new(),
+        SymbolInfo::default(),
+        None,
+        Limits::default(),
+        &NoLibraries,
+        None,
+        None,
+    )
+    .expect("compiles");
+    let mut candles = bars(3);
+    let now = candles[2].open_time + 1;
+    let mut drawn = |candles: &[Kline], now: i64| -> Vec<Vec<f64>> {
+        let update = chart.update(candles, None, now);
+        assert!(update.error.is_none(), "{:?}", update.error);
+        update
+            .output
+            .plots
+            .iter()
+            .map(|plot| plot.values.iter().map(|v| v.expect("a value")).collect())
+            .collect()
+    };
+    let loaded = drawn(&candles, now);
+    let live: Vec<f64> = (1..4)
+        .map(|tick| {
+            candles[2].close += 1.0;
+            let values = drawn(&candles, now + tick);
+            assert_ne!(values[1][2], loaded[1][2], "an unseeded tick");
+            values[0][2]
+        })
+        .collect();
+    // The fourth, fifth and sixth draws of seed 7: one for each tick after the history's three.
+    let mut seven = crate::builtins::random::Generator::seeded(7);
+    let expected: Vec<f64> = (0..6).map(|_| seven.draw(0.0, 1.0)).skip(3).collect();
+    assert_eq!(live, expected);
+    // A seed of 0 is no seed: its column is not seed 0's sequence.
+    assert_ne!(loaded[2], loaded[1]);
+    assert!((loaded[2][0] - 0.7309677874).abs() > 1e-9);
+
+    // Another past restates the history, which the chart runs again from the start.
+    candles[0].close += 1.0;
+    let replayed = drawn(&candles, now + 4);
+    assert_eq!(replayed[0], loaded[0]);
+    assert_eq!(replayed[1][..2], loaded[1][..2]);
+}
+
+#[test]
+fn math_random_in_a_skipped_branch_draws_only_when_it_runs() {
+    // Every draw moves the generator, so a call its branch skips must not be run ahead of it: the
+    // every-second-bar draws are the first draws of the same seed made on every bar.
+    let body = "lazy = bar_index % 2 == 0 ? math.random(0, 1, 9) : na\n\
+                every = math.random(0, 1, 9)\nplot(lazy, \"lazy\")\nplot(every, \"every\")";
+    let lazy = plot_values(body, 40, "lazy");
+    let every = plot_values(body, 40, "every");
+    let drawn: Vec<Option<f64>> = lazy.iter().step_by(2).copied().collect();
+    assert_eq!(drawn, every[..drawn.len()].to_vec());
+    assert!(lazy.iter().skip(1).step_by(2).all(Option::is_none));
+}
+
+/// Read off TradingView: a request has generators of its own, and draws once per candle of its
+/// series, looking ahead or not.
+#[test]
+fn math_random_in_a_request_draws_once_per_requested_candle() {
+    struct Weeks(Vec<Kline>);
+    impl crate::runtime::support::SecurityDataProvider for Weeks {
+        fn candles(&self, _: &crate::runtime::support::SecurityKey) -> Option<Vec<Kline>> {
+            Some(self.0.clone())
+        }
+    }
+    const DAY_MS: i64 = 86_400_000;
+    // A Monday.
+    let monday = 1_704_067_200_000_i64;
+    let candles = |count: i64, days: i64| -> Vec<Kline> {
+        (0..count)
+            .map(|index| Kline {
+                open_time: monday + index * days * DAY_MS,
+                close_time: monday + (index + 1) * days * DAY_MS - 1,
+                open: 1.0,
+                high: 1.0,
+                low: 1.0,
+                close: 1.0,
+                volume: 1.0,
+            })
+            .collect()
+    };
+    let source = "//@version=6\nindicator(\"T\")\nf() => math.random(0, 1, 7)\n\
+        plot(math.random(0, 1, 7))\n\
+        plot(request.security(syminfo.tickerid, timeframe.period, f()))\n\
+        plot(request.security(syminfo.tickerid, \"W\", f(), lookahead = barmerge.lookahead_on))\n\
+        plot(request.security(syminfo.tickerid, \"W\", f()))";
+    let mut chart = crate::runtime::execution::ExecutionController::new(
+        source,
+        HashMap::new(),
+        SymbolInfo::default(),
+        None,
+        Limits::default(),
+        &NoLibraries,
+        Some(Box::new(Weeks(candles(3, 7)))),
+        None,
+    )
+    .expect("compiles")
+    .with_timeframe(degenview_market_core::Timeframe::DAY_1);
+    let update = chart.update(&candles(21, 1), None, monday + 30 * DAY_MS);
+    assert!(update.error.is_none(), "{:?}", update.error);
+    let plot = |index: usize| -> Vec<Option<f64>> { update.output.plots[index].values.clone() };
+    assert_eq!(plot(1), plot(0), "the chart's own timeframe");
+    let drawn = |values: &[Option<f64>], bar: usize, expected: f64| {
+        assert!(
+            values[bar].is_some_and(|value| (value - expected).abs() < 1e-9),
+            "bar {bar}: {values:?}"
+        );
+    };
+    let weeks = [0.7306990421, 0.7491696031, 0.3483097030];
+    for (week, expected) in weeks.into_iter().enumerate() {
+        // Looking ahead, the week's value is there on all its days; otherwise from its last.
+        drawn(&plot(2), week * 7, expected);
+        drawn(&plot(3), week * 7 + 6, expected);
+    }
 }

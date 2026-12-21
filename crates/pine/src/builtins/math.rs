@@ -367,6 +367,8 @@ mod tests {
             Float(10.0)
         );
         assert_eq!(call("math.nope", &[Int(1)]), Na);
+        // `math.random` draws on the run's state (`builtins::random`, through `Session::math_call`)
+        // and `math.sum` keeps a window, so neither is this function's.
         for name in SUPPORTED
             .iter()
             .filter(|n| **n != "math.random" && **n != "math.sum")

@@ -272,7 +272,7 @@ fn notes_list(
                     output.inner_rect.height(),
                 );
                 // What the card is on: the sheet under the card's faint fill.
-                let ground = theme::chrome().blend(theme::card_fill(false));
+                let ground = theme::floating().blend(theme::card_fill(false));
                 kit::scroll::fade_edges(
                     ui.painter(),
                     output.inner_rect.shrink2(egui::vec2(6.0, 0.0)),
