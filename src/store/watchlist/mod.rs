@@ -144,8 +144,17 @@ pub struct WatchlistStore {
     lists: Vec<Watchlist>,
     flags: Flags,
     symbol_displays: SymbolDisplays,
+    /// What is stored could not be read: nothing is written over it, and the sidebar says so in
+    /// place of the lists.
     load_failed: bool,
-    last_error: Option<String>,
+    /// Why the last save failed, until it is dismissed. A failed load is not one.
+    save_error: Option<String>,
+}
+
+/// The sidebar explains a failed load in words of its own; the database's are for whoever looks
+/// into it.
+fn log_load_error(error: &str) {
+    eprintln!("DegenView: could not load the watchlists: {error}");
 }
 
 fn apply_symbol_displays(lists: &mut [Watchlist], displays: &SymbolDisplays) {
@@ -182,7 +191,7 @@ fn respell_flags(flags: Flags) -> (Flags, bool) {
 
 impl WatchlistStore {
     pub fn new(store: SharedStore) -> Self {
-        let (mut lists, flags, symbol_displays, load_failed, last_error) = {
+        let (mut lists, flags, symbol_displays, load_error) = {
             let store = lock(&store);
             let loaded = store.documents_strict::<Watchlist>("watchlist");
             let loaded_flags = store.setting_strict::<Flags>("watchlist.flags");
@@ -197,10 +206,12 @@ impl WatchlistStore {
                 loaded.unwrap_or_default(),
                 loaded_flags.unwrap_or_default().unwrap_or_default(),
                 loaded_displays.unwrap_or_default().unwrap_or_default(),
-                error.is_some(),
                 error,
             )
         };
+        if let Some(error) = &load_error {
+            log_load_error(error);
+        }
         let had_favorites = lists.iter().any(|list| list.is_favorites);
         if !had_favorites {
             let mut favorites = Watchlist::new("Favorites");
@@ -214,8 +225,8 @@ impl WatchlistStore {
             lists,
             flags,
             symbol_displays,
-            load_failed,
-            last_error,
+            load_failed: load_error.is_some(),
+            save_error: None,
         };
         if !this.load_failed {
             let repaired = this.repair();
@@ -255,10 +266,10 @@ impl WatchlistStore {
             .map(ToString::to_string)
             .or_else(|| loaded_flags.as_ref().err().map(ToString::to_string))
             .or_else(|| loaded_displays.as_ref().err().map(ToString::to_string));
-        if error.is_some() {
+        if let Some(error) = error {
             // Keep what is in memory and refuse writes, as at startup.
+            log_load_error(&error);
             self.load_failed = true;
-            self.last_error = error;
             return;
         }
         let mut lists = loaded.unwrap_or_default();
@@ -270,7 +281,7 @@ impl WatchlistStore {
         self.flags = flags;
         self.symbol_displays = symbol_displays;
         self.load_failed = false;
-        self.last_error = None;
+        self.save_error = None;
         let had_favorites = lists.iter().any(|list| list.is_favorites);
         if !had_favorites {
             let mut favorites = Watchlist::new("Favorites");
@@ -309,12 +320,12 @@ impl WatchlistStore {
         self.load_failed
     }
 
-    pub fn last_error(&self) -> Option<&str> {
-        self.last_error.as_deref()
+    pub fn save_error(&self) -> Option<&str> {
+        self.save_error.as_deref()
     }
 
-    pub fn clear_error(&mut self) {
-        self.last_error = None;
+    pub fn clear_save_error(&mut self) {
+        self.save_error = None;
     }
 
     fn persist(&mut self) -> bool {
@@ -325,7 +336,7 @@ impl WatchlistStore {
         match store.replace_documents("watchlist", &self.lists) {
             Ok(()) => true,
             Err(error) => {
-                self.last_error = Some(format!("Could not save watchlists: {error}"));
+                self.save_error = Some(format!("Could not save watchlists: {error}"));
                 match store.documents_strict::<Watchlist>("watchlist") {
                     Ok(mut lists) => {
                         if !lists.iter().any(|list| list.is_favorites) {
@@ -349,7 +360,7 @@ impl WatchlistStore {
         }
         let store = lock(&self.store);
         if let Err(error) = store.set_setting("watchlist.flags", &self.flags) {
-            self.last_error = Some(format!("Could not save watchlist flags: {error}"));
+            self.save_error = Some(format!("Could not save watchlist flags: {error}"));
             match store.setting_strict::<Flags>("watchlist.flags") {
                 Ok(flags) => self.flags = flags.unwrap_or_default(),
                 Err(_) => self.load_failed = true,
@@ -365,7 +376,7 @@ impl WatchlistStore {
         match store.set_setting(SYMBOL_DISPLAY_KEY, &self.symbol_displays) {
             Ok(()) => true,
             Err(error) => {
-                self.last_error = Some(format!("Could not save watchlist display: {error}"));
+                self.save_error = Some(format!("Could not save watchlist display: {error}"));
                 match store.setting_strict::<SymbolDisplays>(SYMBOL_DISPLAY_KEY) {
                     Ok(displays) => {
                         self.symbol_displays = displays.unwrap_or_default();
