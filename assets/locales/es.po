@@ -1599,6 +1599,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr "¿Permitir que “{client}” cambie una lista de seguimiento?"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr "¿Permitir que «{client}» cambie el símbolo del gráfico?"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr "¿Permitir que “{client}” cambie el tipo de gráfico?"
 
@@ -3199,6 +3203,10 @@ msgstr "Cambio desde el cierre anterior"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Change syntax colors, editor backgrounds, selection colors and the other colors the editor paints."
 msgstr "Cambia los colores de la sintaxis, los fondos del editor, los colores de selección y el resto de colores que usa el editor."
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
+msgstr "Cambiar el símbolo del gráfico"
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
@@ -11356,14 +11364,12 @@ msgid "OpenAI-compatible"
 msgstr "Compatible con OpenAI"
 
 #: src/ui/settings/ai.rs
-msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this Mac."
-msgstr "OpenRouter, Ollama, LM Studio y similares. Usa https://, o http:// para un servidor en este Mac."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio y similares. Usa https://, o http:// para este Mac, una dirección IP de la red local o un nombre .local."
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this computer."
-msgstr "OpenRouter, Ollama, LM Studio y similares. Usa https://, o http:// para un servidor en este ordenador."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio y similares. Usa https://, o http:// para este ordenador, una dirección IP de la red local o un nombre .local."
 
 #: src/model/editor_theme/roles.rs
 msgid "Operators"
@@ -18379,12 +18385,12 @@ msgid "Use from other machines"
 msgstr "Usar desde otros equipos"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
-msgstr "Usa https://, o http:// solo para un servidor en este Mac."
+msgid "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+msgstr "Usa https://, o http:// solo para este Mac, una dirección IP de la red local o un nombre .local."
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
-msgstr "Usa https://, o http:// solo para un servidor en este ordenador."
+msgid "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+msgstr "Usa https://, o http:// solo para este ordenador, una dirección IP de la red local o un nombre .local."
 
 #: src/ui/settings/sync.rs
 msgid "Use iCloud's Data"
@@ -24552,8 +24558,8 @@ msgid "Search markets, read quotes and company data"
 msgstr "Buscar mercados, leer cotizaciones y datos de empresas"
 
 #: src/model/mcp/mod.rs
-msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
-msgstr "Buscar símbolos en los proveedores de datos, leer el último precio, la variación en 24 horas y el volumen de un mercado, y leer los datos de una empresa de EE. UU.: estados financieros, resultados, dividendos y documentos presentados a la SEC."
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the economic calendar, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "Buscar símbolos en los proveedores de datos, leer el último precio, la variación en 24 horas y el volumen de un mercado, leer el calendario económico, y leer los datos de una empresa de EE. UU.: estados financieros, resultados, dividendos y documentos presentados a la SEC."
 
 #: src/model/labels.rs
 msgid "A formula can hold at most {count} market."
@@ -25639,8 +25645,8 @@ msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr "Cambia el precio, la dirección, la moneda, la frecuencia o la nota de una alerta."
 
 #: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
-msgstr "Cambiar marco temporal y tipo de gráfico"
+msgid "Change symbol, timeframe and chart type"
+msgstr "Cambiar símbolo, temporalidad y tipo de gráfico"
 
 #: src/model/mcp/mod.rs
 msgid "Close paper positions at the market, one or all of an account's."
@@ -25875,8 +25881,8 @@ msgid "Start, step, seek and stop a workspace's replay. While it runs every char
 msgstr "Inicia, avanza paso a paso, desplaza y detiene la repetición de un espacio de trabajo. Mientras se ejecuta, todos los gráficos del espacio de trabajo muestran el pasado y las herramientas de velas lo leen."
 
 #: src/model/mcp/mod.rs
-msgid "Switch a workspace to another timeframe and a chart to another chart type."
-msgstr "Cambia un espacio de trabajo a otro marco temporal y un gráfico a otro tipo de gráfico."
+msgid "Switch a chart to another market or chart type, and a workspace to another timeframe."
+msgstr "Cambiar un gráfico a otro mercado o tipo de gráfico, y un espacio de trabajo a otra temporalidad."
 
 #: src/model/mcp/mod.rs
 msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
@@ -26926,32 +26932,17 @@ msgstr "Sin eventos"
 msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
 msgstr "Añade una clave de API de Bitpanda Fusion para buscar y ver en gráfico los mercados de Bitpanda."
 
-msgid "Bitpanda Fusion gives its prices only to a signed-in account. A key with the Read scope is enough."
-msgstr "Bitpanda Fusion solo da sus precios a una cuenta identificada. Basta una clave con el permiso «Read»."
-
 msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Los mercados de Bitpanda se escriben BASE-COTIZADA, como BTC-EUR"
 
-msgid "Candles and watchlist prices for the markets Bitpanda Fusion trades"
-msgstr "Velas y precios para listas de seguimiento de los mercados que opera Bitpanda Fusion"
-
 msgid "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
 msgstr "Conecta una clave de API de Bitpanda Fusion para buscar y ver en gráfico los mercados de criptomonedas que opera Bitpanda."
-
-msgid "Crypto from Bitpanda Fusion"
-msgstr "Criptomonedas de Bitpanda Fusion"
-
-msgid "Free with a Bitpanda account"
-msgstr "Gratis con una cuenta de Bitpanda"
 
 msgid "On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key does not work."
 msgstr "En la pestaña Fusion, crea una clave con el permiso «Read». Una clave de Bitpanda Public API no sirve."
 
 msgid "Open Bitpanda’s API keys page"
 msgstr "Abrir la página de claves de API de Bitpanda"
-
-msgid "Search by ticker or coin name"
-msgstr "Búsqueda por símbolo o nombre de la moneda"
 
 msgid "Set up Bitpanda to search its markets"
 msgstr "Configura Bitpanda para buscar en sus mercados"
@@ -26976,4 +26967,3 @@ msgstr "Inicia sesión en Bitpanda en un navegador y abre las claves de API en l
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Cambia a la pestaña Fusion. Una clave de Bitpanda Public API no sirve aquí."
-

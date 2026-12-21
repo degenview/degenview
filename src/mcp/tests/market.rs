@@ -150,6 +150,7 @@ fn the_new_tools_are_listed_only_for_the_permissions_that_unlock_them() {
     assert_eq!(
         tool_names(&url, "m-tok"),
         [
+            "degenview_get_economic_events",
             "degenview_get_fear_greed",
             "degenview_get_fundamentals",
             "degenview_get_market_candles",

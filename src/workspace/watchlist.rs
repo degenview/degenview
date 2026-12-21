@@ -86,6 +86,27 @@ impl WatchlistPane {
         self.visible = visible;
     }
 
+    pub(super) fn selected_list_id(&self) -> Option<EntryId> {
+        self.sidebar.selected_list_id()
+    }
+
+    pub(super) fn restore_selected_list(&mut self, id: Option<EntryId>) {
+        self.sidebar.restore_selected_list(id);
+    }
+
+    #[cfg(test)]
+    pub(super) fn shown_list<'a>(
+        &self,
+        lists: &'a [crate::model::watchlist::Watchlist],
+    ) -> Option<&'a crate::model::watchlist::Watchlist> {
+        self.sidebar.shown_list(lists)
+    }
+
+    #[cfg(test)]
+    pub(super) fn select_list(&mut self, id: EntryId) {
+        self.sidebar.select_list(id);
+    }
+
     pub(super) fn toggle(&mut self) {
         self.visible = !self.visible;
     }

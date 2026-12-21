@@ -9,7 +9,8 @@
 
 use crate::mcp::audit::{AuditGuard, outcome_of};
 use crate::mcp::bridge::{BridgeClient, McpError};
-use crate::mcp::chart::control::{REMOVE_CHART, SET_CHART_TYPE, SET_TIMEFRAME};
+use crate::mcp::calendar::tools::GET_ECONOMIC_EVENTS;
+use crate::mcp::chart::control::{REMOVE_CHART, SET_CHART_TYPE, SET_SYMBOL, SET_TIMEFRAME};
 use crate::mcp::data::tools::{
     ADD_DATA_OBSERVATIONS, GET_DATA_DIAGNOSTICS, GET_DATA_OBSERVATIONS, LIST_DATA_SOURCES,
     LIST_DATA_SYMBOLS, READ_DATA_SOURCE, REGISTER_DATA_SYMBOL,
@@ -92,7 +93,7 @@ pub fn required_permission(tool: &str) -> Option<Permission> {
         GET_REPLAY => Some(Permission::ChartsRead),
         GET_CHART_SNAPSHOT => Some(Permission::ChartsSnapshotRead),
         CONTROL_REPLAY => Some(Permission::ChartsReplayWrite),
-        SET_TIMEFRAME | SET_CHART_TYPE => Some(Permission::ChartsViewWrite),
+        SET_TIMEFRAME | SET_SYMBOL | SET_CHART_TYPE => Some(Permission::ChartsViewWrite),
         REMOVE_CHART => Some(Permission::ChartsDelete),
         GET_CANDLES | GET_INDICATOR_VALUES | GET_SESSION_STATS => {
             Some(Permission::ChartsCandlesRead)
@@ -125,9 +126,8 @@ pub fn required_permission(tool: &str) -> Option<Permission> {
         LIST_PORTFOLIOS | GET_PORTFOLIO_HOLDINGS | LIST_PORTFOLIO_TRANSACTIONS => {
             Some(Permission::PortfolioRead)
         }
-        SEARCH_SYMBOLS | GET_QUOTES | GET_MARKET_CANDLES | GET_FUNDAMENTALS | GET_FEAR_GREED => {
-            Some(Permission::MarketsRead)
-        }
+        SEARCH_SYMBOLS | GET_QUOTES | GET_MARKET_CANDLES | GET_FUNDAMENTALS | GET_FEAR_GREED
+        | GET_ECONOMIC_EVENTS => Some(Permission::MarketsRead),
         LIST_WATCHLISTS | GET_WATCHLIST => Some(Permission::WatchlistsRead),
         CREATE_WATCHLIST | UPDATE_WATCHLIST => Some(Permission::WatchlistsWrite),
         DELETE_WATCHLIST => Some(Permission::WatchlistsDelete),
@@ -166,6 +166,7 @@ pub enum McpSource {
     Alpaca,
     Yahoo,
     Oanda,
+    Tiingo,
     Biquote,
     Deriv,
     Vci,
@@ -198,6 +199,7 @@ impl McpSource {
             Self::Alpaca => DataSource::Alpaca,
             Self::Yahoo => DataSource::Yahoo,
             Self::Oanda => DataSource::Oanda,
+            Self::Tiingo => DataSource::Tiingo,
             Self::Biquote => DataSource::Biquote,
             Self::Deriv => DataSource::Deriv,
             Self::Vci => DataSource::Vci,
@@ -343,6 +345,7 @@ impl DegenViewMcp {
                 + Self::market_router()
                 + Self::indicator_router()
                 + Self::session_stats_router()
+                + Self::calendar_router()
                 + Self::fundamentals_router()
                 + Self::chart_control_router()
                 + Self::paper_router()
@@ -517,6 +520,36 @@ fn names_own_data(arguments: Option<&JsonObject>) -> bool {
 /// off the async worker: its first answer is a Keychain lookup.
 pub(super) async fn alpaca_configured() -> bool {
     tokio::task::spawn_blocking(crate::service::keychain::api_keys::alpaca_configured)
+        .await
+        .unwrap_or(false)
+}
+
+/// A call's work for a provider's lane, holding its permit, and where its answer arrives. Nothing
+/// is asked for once the caller has given up (Stop, a hung-up client, the deadline); `work` is
+/// told how to see that between requests.
+pub(super) fn unless_abandoned<T: Send + 'static>(
+    permit: tokio::sync::OwnedSemaphorePermit,
+    work: impl FnOnce(&dyn Fn() -> bool) -> T + Send + 'static,
+) -> (
+    impl FnOnce() + Send + 'static,
+    tokio::sync::oneshot::Receiver<T>,
+) {
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    let job = move || {
+        let _permit = permit;
+        if sender.is_closed() {
+            return;
+        }
+        let answer = work(&|| sender.is_closed());
+        let _ = sender.send(answer);
+    };
+    (job, receiver)
+}
+
+/// [`api_keys::tiingo_configured`](crate::service::keychain::api_keys::tiingo_configured), off the
+/// server's thread: the first answer reads the Keychain.
+pub(super) async fn tiingo_configured() -> bool {
+    tokio::task::spawn_blocking(crate::service::keychain::api_keys::tiingo_configured)
         .await
         .unwrap_or(false)
 }
@@ -708,6 +741,30 @@ impl ServerHandler for DegenViewMcp {
 #[cfg(test)]
 mod own_data_tests {
     use super::*;
+
+    #[test]
+    fn a_job_nobody_waits_for_asks_nothing_and_frees_its_permit() {
+        let permits = Arc::new(tokio::sync::Semaphore::new(1));
+        let permit = permits.clone().try_acquire_owned().expect("a permit");
+        let (job, receiver) = unless_abandoned(permit, |_| panic!("asked for"));
+        drop::<tokio::sync::oneshot::Receiver<()>>(receiver);
+        job();
+        assert_eq!(permits.available_permits(), 1);
+    }
+
+    #[test]
+    fn every_market_a_tool_names_can_be_named_back() {
+        for source in DataSource::ALL {
+            // Events and gauges are not asked for by symbol.
+            if source.is_line_chart() {
+                continue;
+            }
+            let written = json!(crate::mcp::market::source_id(source));
+            let read: McpSource = serde_json::from_value(written)
+                .unwrap_or_else(|error| panic!("{source:?}: {error}"));
+            assert_eq!(read.data_source(), source);
+        }
+    }
 
     #[test]
     fn every_way_of_writing_the_source_counts() {
