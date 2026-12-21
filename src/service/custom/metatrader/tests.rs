@@ -74,12 +74,13 @@ impl Terminal for Fake {
         time: i64,
         count: u32,
     ) -> Result<Vec<TerminalBar>, TerminalError> {
-        let held = self.held(name);
-        let end = held.partition_point(|bar| bar.time < time);
         if self.boundary > 0 {
             self.boundary -= 1;
-            return Ok(held[end..].iter().take(1).copied().collect());
+            let held = self.held(name).iter().find(|bar| bar.time >= time);
+            return Ok(held.into_iter().copied().collect());
         }
+        let held = self.held(name);
+        let end = held.partition_point(|bar| bar.time < time);
         let bars = held[end.saturating_sub(count as usize)..end].to_vec();
         self.answer(bars)
     }
