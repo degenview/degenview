@@ -248,8 +248,11 @@ pub fn trade_property(
     let Some(trade) = index.and_then(|i| broker.open_trades.get(i)) else {
         return Some(RuntimeValue::Na);
     };
+    // Net of the commission paid to open it, as a closed trade's profit is net of both of its
+    // commissions: the open trades' profits add up to `strategy.openprofit`.
     let profit =
-        if trade.is_long { 1.0 } else { -1.0 } * (close - trade.entry_price) * trade.quantity;
+        if trade.is_long { 1.0 } else { -1.0 } * (close - trade.entry_price) * trade.quantity
+            - trade.entry_commission;
     Some(match property {
         "entry_bar_index" => RuntimeValue::Int(trade.entry_bar as i64),
         "entry_id" => RuntimeValue::String(trade.entry_id.clone()),
@@ -331,7 +334,7 @@ fn statistic(name: &str, broker: &Broker, close: f64) -> Option<RuntimeValue> {
         }
         // Unrealized profit against the equity the closed trades have realized.
         "strategy.openprofit_percent" => {
-            share(broker.open_profit(close), initial + broker.net_profit)
+            share(broker.open_profit_net(close), initial + broker.net_profit)
         }
         "strategy.max_drawdown" => RuntimeValue::Float(broker.equity_extremes(close).max_drawdown),
         "strategy.max_drawdown_percent" => {
@@ -402,7 +405,9 @@ pub fn strategy_value(name: &str, broker: &Broker, close: f64) -> Option<Runtime
         }
         "strategy.equity" => Some(RuntimeValue::Float(broker.equity(close))),
         "strategy.netprofit" => Some(RuntimeValue::Float(broker.net_profit)),
-        "strategy.openprofit" => Some(RuntimeValue::Float(broker.open_profit(close))),
+        // What `strategy.equity` adds to the initial capital and the net profit, as TradingView
+        // defines it: the open trades net of the commission paid to open them.
+        "strategy.openprofit" => Some(RuntimeValue::Float(broker.open_profit_net(close))),
         "strategy.initial_capital" => Some(RuntimeValue::Float(broker.settings.initial_capital)),
         "strategy.closedtrades" => Some(RuntimeValue::Int(broker.closed_trades.len() as i64)),
         "strategy.opentrades" => Some(RuntimeValue::Int(broker.open_trades.len() as i64)),

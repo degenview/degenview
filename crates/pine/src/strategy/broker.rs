@@ -123,6 +123,12 @@ impl Order {
     pub fn protects(&self, entry_id: &str) -> bool {
         self.from_entry.as_deref().is_none_or(|id| id == entry_id)
     }
+
+    /// Whether this exit order can still fill `trade`: it protects the trade's entry and has not
+    /// already closed part of it (an exit fills once per entry).
+    fn can_exit(&self, trade: &OpenTrade) -> bool {
+        self.protects(&trade.entry_id) && !trade.partly_exited_by.contains(&self.id)
+    }
 }
 
 /// The bar an order is being processed against.
@@ -268,14 +274,43 @@ impl Broker {
             .sum()
     }
 
-    pub fn equity(&self, price: f64) -> f64 {
-        self.settings.initial_capital + self.net_profit + self.open_profit(price)
-            - self.open_entry_commission()
+    /// Unrealized P&L of the open trades at `price`, net of the commission paid to open them.
+    pub fn open_profit_net(&self, price: f64) -> f64 {
+        self.open_profit(price) - self.open_entry_commission()
     }
 
-    pub fn record_equity(&mut self, close: f64) {
-        self.last_close = close;
-        let equity = self.equity(close);
+    /// `strategy.equity`: the initial capital, the net profit and the open profit.
+    pub fn equity(&self, price: f64) -> f64 {
+        self.settings.initial_capital + self.net_profit + self.open_profit_net(price)
+    }
+
+    /// The equity with each open trade marked at `price`, as far as the trade has seen it: a trade
+    /// opened inside the bar was never at the prices the bar reached before it.
+    fn equity_seen_at(&self, price: f64) -> f64 {
+        let open: f64 = self
+            .open_trades
+            .iter()
+            .map(|trade| {
+                let seen = price.clamp(
+                    trade.lowest_price,
+                    trade.highest_price.max(trade.lowest_price),
+                );
+                let direction = if trade.is_long { 1.0 } else { -1.0 };
+                direction * (seen - trade.entry_price) * trade.quantity
+            })
+            .sum();
+        self.settings.initial_capital + self.net_profit + open - self.open_entry_commission()
+    }
+
+    /// Ends the bar: the curve gets the equity at its close, and the drawdown and run-up the
+    /// equity at every price of its path, as TradingView measures them (intrabar).
+    pub fn record_equity(&mut self, bar: &Kline) {
+        self.last_close = bar.close;
+        for price in Self::price_path(bar) {
+            let equity = self.equity_seen_at(price);
+            self.extremes.include(equity);
+        }
+        let equity = self.equity(bar.close);
         self.equity_curve.push(equity);
         self.extremes.include(equity);
     }
@@ -294,7 +329,8 @@ impl Broker {
             trades: self.closed_trades.to_vec(),
             open_trades: self.open_trades.clone(),
             equity: self.equity_curve.to_vec(),
-            open_profit: self.open_profit(self.last_close) - self.open_entry_commission(),
+            open_profit: self.open_profit_net(self.last_close),
+            intrabar: self.extremes,
             chart: degenview_bars::ChartKind::Standard,
         }
     }
@@ -420,7 +456,14 @@ impl Broker {
             OrderKind::Entry | OrderKind::Order => {
                 other.kind.is_entry_like() && other.id == order.id
             }
-            OrderKind::Exit | OrderKind::Close => other.kind == order.kind && other.id == order.id,
+            // An exit is the exit `id` of its entry: `strategy.exit("Exit", "Long")` and
+            // `strategy.exit("Exit", "Short")` are two orders, as on TradingView.
+            OrderKind::Exit => {
+                other.kind == order.kind
+                    && other.id == order.id
+                    && other.from_entry == order.from_entry
+            }
+            OrderKind::Close => other.kind == order.kind && other.id == order.id,
             OrderKind::CloseAll => other.kind == OrderKind::CloseAll,
         };
         self.orders.retain(|other| !replaced(other));
@@ -552,7 +595,7 @@ impl Broker {
             if order.kind != OrderKind::Exit {
                 return true;
             }
-            if trades.iter().any(|trade| order.protects(&trade.entry_id)) {
+            if trades.iter().any(|trade| order.can_exit(trade)) {
                 return true;
             }
             pending.iter().any(|entry| order.protects(&entry.id))
@@ -714,6 +757,7 @@ impl Broker {
             entry_time: context.bar.open_time,
             entry_price: price,
             entry_commission: self.commission(quantity, price, true),
+            partly_exited_by: Vec::new(),
         });
         true
     }
@@ -882,7 +926,7 @@ impl Broker {
                 }
                 OrderKind::Exit => {
                     for (index, trade) in self.open_trades.iter().enumerate() {
-                        if !order.protects(&trade.entry_id) {
+                        if !order.can_exit(trade) {
                             continue;
                         }
                         let (stop, limit) = exit_levels(order, trade, mintick);
@@ -968,8 +1012,10 @@ impl Broker {
             order.comment_profit.as_ref()
         };
         let comment = specific.unwrap_or(&order.comment).clone();
+        let same_trade =
+            |t: &OpenTrade| t.entry_id == trade.entry_id && t.entry_bar == trade.entry_bar;
         let closed = self.close(
-            &|t| t.entry_id == trade.entry_id && t.entry_bar == trade.entry_bar,
+            &same_trade,
             Some(requested.unwrap_or(trade.quantity).min(trade.quantity)),
             price,
             &order.id,
@@ -979,7 +1025,14 @@ impl Broker {
         if closed {
             self.note_fill();
         }
-        if !self.open_trades.iter().any(|t| order.protects(&t.entry_id)) {
+        // What a partial exit leaves open is not this exit's again: without the mark it would
+        // fill once more at the same price, and again, until the whole trade was gone.
+        for rest in self.open_trades.iter_mut().filter(|t| same_trade(t)) {
+            if !rest.partly_exited_by.contains(&order.id) {
+                rest.partly_exited_by.push(order.id.clone());
+            }
+        }
+        if !self.open_trades.iter().any(|t| order.can_exit(t)) {
             self.orders.retain(|o| o.sequence != order.sequence);
         }
     }
@@ -1175,6 +1228,111 @@ mod tests {
             .iter()
             .map(|order| (order.kind, order.id.as_str()))
             .collect()
+    }
+
+    fn partial_exit(id: &str, limit: f64) -> Order {
+        let mut exit = order(OrderKind::Exit, id, true, None);
+        exit.from_entry = Some("L".to_owned());
+        exit.limit = Some(limit);
+        exit
+    }
+
+    #[test]
+    fn a_partial_exit_fills_once_and_leaves_the_rest_open() {
+        let mut broker = Broker::new(settings());
+        broker.place(order(OrderKind::Entry, "L", true, Some(3.0)));
+        let mut tp1 = partial_exit("tp1", 110.0);
+        tp1.quantity = Some(1.0);
+        broker.place(tp1.clone());
+        broker.process(bar(100.0, 112.0, 99.0, 105.0), 0, 0.01);
+        assert_eq!(broker.closed_trades.len(), 1);
+        assert_eq!(broker.closed_trades[0].quantity, 1.0);
+        assert_eq!(broker.position_size(), 2.0);
+        // The script places it again on the next bar; it has had its fill for this entry.
+        broker.place(tp1);
+        broker.process(bar(111.0, 115.0, 108.0, 112.0), 1, 0.01);
+        assert_eq!(broker.closed_trades.len(), 1);
+        assert_eq!(broker.position_size(), 2.0);
+    }
+
+    #[test]
+    fn a_percentage_exit_leaves_the_rest_to_the_next_exit() {
+        let mut broker = Broker::new(settings());
+        broker.place(order(OrderKind::Entry, "L", true, Some(2.0)));
+        let mut tp1 = partial_exit("tp1", 110.0);
+        tp1.quantity_percent = Some(50.0);
+        broker.place(tp1);
+        broker.place(partial_exit("tp2", 120.0));
+        broker.process(bar(100.0, 125.0, 99.0, 121.0), 0, 0.01);
+        let fills: Vec<(&str, f64, f64)> = broker
+            .closed_trades
+            .iter()
+            .map(|trade| (trade.exit_id.as_str(), trade.quantity, trade.exit_price))
+            .collect();
+        assert_eq!(fills, [("tp1", 1.0, 110.0), ("tp2", 1.0, 120.0)]);
+        assert!(broker.open_trades.is_empty());
+        assert!(broker.orders.is_empty());
+    }
+
+    #[test]
+    fn the_drawdown_counts_the_prices_a_bar_reached_with_a_trade_open() {
+        let mut broker = Broker::new(settings());
+        broker.place(order(OrderKind::Entry, "L", true, Some(10.0)));
+        step(&mut broker, bar(100.0, 100.0, 100.0, 100.0), 0);
+        step(&mut broker, bar(100.0, 101.0, 80.0, 99.0), 1);
+        // At the close the trade is down 10; on the way it went from up 10 at 101 to down 200.
+        assert_eq!(broker.report().max_drawdown().0, 210.0);
+        assert_eq!(broker.equity_extremes(99.0).max_drawdown, 210.0);
+    }
+
+    #[test]
+    fn a_trade_opened_inside_a_bar_is_not_marked_at_prices_from_before_it() {
+        let mut broker = Broker::new(settings());
+        let mut entry = order(OrderKind::Entry, "L", true, Some(10.0));
+        entry.stop = Some(110.0);
+        broker.place(entry);
+        // Down to 90 first, then up through the stop at 110 to 120, closing at 115.
+        step(&mut broker, bar(100.0, 120.0, 90.0, 115.0), 0);
+        assert_eq!(broker.open_trades[0].entry_price, 110.0);
+        assert_eq!(broker.report().max_drawdown().0, 50.0);
+    }
+
+    #[test]
+    fn exits_sharing_an_id_for_different_entries_are_both_kept() {
+        let mut broker = Broker::new(settings());
+        broker.place(order(OrderKind::Entry, "Long", true, Some(1.0)));
+        broker.place(protecting_exit("Exit", "Long"));
+        broker.place(protecting_exit("Exit", "Short"));
+        assert_eq!(
+            pending(&broker),
+            [
+                (OrderKind::Entry, "Long"),
+                (OrderKind::Exit, "Exit"),
+                (OrderKind::Exit, "Exit")
+            ]
+        );
+        // The long's own exit closes it at its target.
+        broker.process(bar(100.0, 112.0, 99.0, 105.0), 0, 0.01);
+        assert_eq!(broker.closed_trades.len(), 1);
+        assert_eq!(broker.closed_trades[0].exit_price, 110.0);
+    }
+
+    #[test]
+    fn the_net_profit_percentage_leaves_the_open_trade_out() {
+        let mut broker = Broker::new(StrategySettings {
+            initial_capital: 1_000.0,
+            ..settings()
+        });
+        broker.place(order(OrderKind::Entry, "A", true, Some(1.0)));
+        step(&mut broker, bar(100.0, 100.0, 100.0, 100.0), 0);
+        broker.place(order(OrderKind::CloseAll, "close", true, None));
+        step(&mut broker, bar(200.0, 200.0, 200.0, 200.0), 1);
+        broker.place(order(OrderKind::Entry, "B", true, Some(5.0)));
+        step(&mut broker, bar(200.0, 200.0, 100.0, 100.0), 2);
+        let report = broker.report();
+        // +100 closed, -500 open: the net profit is +10 %, the equity -40 %.
+        assert_eq!(report.net_profit_fraction(), 0.1);
+        assert_eq!(report.return_fraction(), -0.4);
     }
 
     #[test]
@@ -1380,7 +1538,7 @@ mod tests {
     /// One bar the way a strategy run does it: orders fill, the equity is recorded, the rules are checked.
     fn step(broker: &mut Broker, bar: Kline, index: usize) {
         broker.process(bar.clone(), index, 0.01);
-        broker.record_equity(bar.close);
+        broker.record_equity(&bar);
         broker.check_risk(&bar, index, 0.01);
     }
 

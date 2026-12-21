@@ -3603,6 +3603,7 @@ mod tests {
             }],
             equity: Vec::new(),
             open_profit: 0.0,
+            intrabar: Default::default(),
             chart: crate::model::ChartKind::Standard,
         });
         let layer = layer(&output, &candles, &x, &y);
@@ -3687,6 +3688,7 @@ mod tests {
             open_trades: Vec::new(),
             equity: Vec::new(),
             open_profit: 0.0,
+            intrabar: Default::default(),
             chart: crate::model::ChartKind::Standard,
         });
         let mut layer = layer(&output, &candles, &x, &own);
