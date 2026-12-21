@@ -48,7 +48,8 @@ MetaTrader stamps bars in the broker's server time. `ServerClock::from_weeks` re
 the weeks of March and November, when Europe and the US change their clocks on different dates, tell
 which rule the broker follows. Where history does not say, a tick whose time advances gives the
 offset; failing both, the New York close convention is used and Settings says the times may be off.
-A clock chosen in Settings is left alone.
+A clock found is believed for a week, or until the terminal reports another broker server, so a
+connection does not read the history again. A clock chosen in Settings is left alone.
 
 A changed clock makes every bar read on the old one wrong: the source's cached candles are dropped
 and `custom::changes::version_of` moves, so open charts, scripts and alerts read again.
