@@ -184,9 +184,7 @@ mod tests {
             open_trades: Vec::new(),
             equity: Vec::new(),
             open_profit: 0.0,
-            sharpe_ratio: None,
-            buy_and_hold_return: None,
-            risk: Default::default(),
+            intrabar: Default::default(),
             chart: degenview_bars::ChartKind::Standard,
         }
     }

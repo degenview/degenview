@@ -104,6 +104,9 @@ pub struct OpenTrade {
     /// run-up and drawdown follow.
     pub highest_price: f64,
     pub lowest_price: f64,
+    /// The `strategy.exit` ids that have closed part of the trade. An exit fills once per entry,
+    /// as on TradingView, so the rest is left to the trade's other exits.
+    pub partly_exited_by: Vec<String>,
 }
 
 impl OpenTrade {}
@@ -188,6 +191,13 @@ pub struct EquityExtremes {
     pub max_runup_percent: f64,
 }
 
+impl Default for EquityExtremes {
+    /// A curve that has not started: nothing drawn down or run up.
+    fn default() -> Self {
+        Self::starting_at(0.0)
+    }
+}
+
 impl EquityExtremes {
     pub fn starting_at(initial_capital: f64) -> Self {
         Self {
@@ -232,14 +242,9 @@ pub struct StrategyReport {
     pub equity: Vec<f64>,
     /// Unrealized P&L of the open position at the last bar, net of entry commissions.
     pub open_profit: f64,
-    /// The Sharpe ratio, as TradingView measures it (see `performance`); `None` for a run too
-    /// short to say.
-    pub sharpe_ratio: Option<f64>,
-    /// The Sortino ratio, and what the equity did from day to day.
-    pub risk: risk::RiskFigures,
-    /// What holding the market would have returned on the initial capital (0.1 = 10%), bought at
-    /// the first trade's entry price and held to the last bar, with no costs. `None` without a trade.
-    pub buy_and_hold_return: Option<f64>,
+    /// The equity's extremes with the open trades marked at every price each bar reached, not
+    /// only at its close: TradingView's intrabar drawdown and run-up.
+    pub intrabar: EquityExtremes,
     /// The chart the strategy ran on. On a price-based chart its orders filled at that chart's
     /// constructed prices, which are not prices anyone traded at.
     pub chart: degenview_bars::ChartKind,
@@ -330,6 +335,17 @@ impl StrategyReport {
             .unwrap_or(self.settings.initial_capital)
     }
 
+    /// The closed trades' net profit as a fraction of the initial capital: TradingView's net
+    /// profit percentage, which leaves the open position out as its net profit does.
+    pub fn net_profit_fraction(&self) -> f64 {
+        if self.settings.initial_capital > 0.0 {
+            self.net_profit() / self.settings.initial_capital
+        } else {
+            0.0
+        }
+    }
+
+    /// The change of the equity, open position included, as a fraction of the initial capital.
     pub fn return_fraction(&self) -> f64 {
         if self.settings.initial_capital > 0.0 {
             (self.final_equity() - self.settings.initial_capital) / self.settings.initial_capital
@@ -338,7 +354,8 @@ impl StrategyReport {
         }
     }
 
-    /// Largest peak-to-trough fall of the equity curve, in currency and as a fraction of the peak.
+    /// Largest peak-to-trough fall of the equity, in currency and as a fraction of the peak,
+    /// intrabar: the closes' curve and every price the bars reached with trades open.
     pub fn max_drawdown(&self) -> (f64, f64) {
         let mut peak = self.settings.initial_capital;
         let mut worst = (0.0, 0.0);
@@ -348,6 +365,12 @@ impl StrategyReport {
             if drop > worst.0 {
                 worst = (drop, if peak > 0.0 { drop / peak } else { 0.0 });
             }
+        }
+        if self.intrabar.max_drawdown > worst.0 {
+            worst = (
+                self.intrabar.max_drawdown,
+                self.intrabar.max_drawdown_percent / 100.0,
+            );
         }
         worst
     }

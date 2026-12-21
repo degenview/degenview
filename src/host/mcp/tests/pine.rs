@@ -66,9 +66,7 @@ fn report(trades: Vec<Trade>, equity: Vec<f64>) -> StrategyReport {
         }],
         equity,
         open_profit: 3.5,
-        sharpe_ratio: None,
-        buy_and_hold_return: None,
-        risk: Default::default(),
+        intrabar: Default::default(),
         chart: crate::model::ChartKind::Standard,
     }
 }

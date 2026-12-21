@@ -125,7 +125,7 @@ pub(super) fn strategy(ui: &mut Ui, report: &StrategyReport, covered: Option<&st
 /// The net profit as large as the tab gets, its return beside it.
 fn headline(ui: &mut Ui, report: &StrategyReport) {
     let net = PineReportFormat::signed_money(report.net_profit());
-    let ret = PineReportFormat::percent(report.return_fraction(), true);
+    let ret = PineReportFormat::percent(report.net_profit_fraction(), true);
     let tint = report::tint(report.net_profit(), theme::text_primary());
     let width = ui.available_width();
     let label = kit::galley(
@@ -149,8 +149,8 @@ fn headline(ui: &mut Ui, report: &StrategyReport) {
         &ret,
         kit::size::SUBHEADLINE,
         kit::MEDIUM,
-        report::tint(report.return_fraction(), theme::text_secondary()),
-        width,
+        report::tint(report.net_profit_fraction(), theme::text_secondary()),
+        room,
     );
     let beside = value.size().x + 8.0 + ret_galley.size().x <= width;
     let under = if beside {

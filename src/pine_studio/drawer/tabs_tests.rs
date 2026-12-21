@@ -179,15 +179,7 @@ fn strategy_of(profits: impl Iterator<Item = f64>) -> StrategyReport {
         open_trades: Vec::new(),
         equity,
         open_profit: 0.0,
-        sharpe_ratio: long.then_some(0.31),
-        buy_and_hold_return: long.then_some(0.054),
-        risk: RiskFigures {
-            sortino_ratio: long.then_some(0.52),
-            annual_return: long.then_some(0.384),
-            annual_volatility: long.then_some(0.062),
-            omega_ratio: long.then_some(1.74),
-            too_short: !long,
-        },
+        intrabar: Default::default(),
         chart: crate::model::ChartKind::Standard,
     }
 }
@@ -225,7 +217,7 @@ fn the_report_figures_are_named_for_a_screen_reader() {
         format!(
             "Net profit {}, {}",
             PineReportFormat::signed_money(report.net_profit()),
-            PineReportFormat::percent(report.return_fraction(), true)
+            PineReportFormat::percent(report.net_profit_fraction(), true)
         ),
         format!(
             "Win rate: {}, {} of 24",
