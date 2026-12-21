@@ -102,7 +102,13 @@ impl Store {
             .optional()
     }
 
+    /// Marks `entity` changed and queues its upload, as one write: a mark without its outbox row
+    /// would never be sent.
     fn queue_upsert(&self, entity: &Projected, device: &str) -> rusqlite::Result<()> {
+        self.in_transaction(|| self.mark_and_queue_upsert(entity, device))
+    }
+
+    fn mark_and_queue_upsert(&self, entity: &Projected, device: &str) -> rusqlite::Result<()> {
         self.connection.execute(
             "INSERT INTO sync_entity (entity_type, sync_id, local_id, logical_revision, origin_device)
              VALUES (?1, ?2, ?3, 1, ?4)
@@ -121,7 +127,19 @@ impl Store {
         )
     }
 
+    /// Marks `entity` deleted and queues the deletion, as one write: a tombstone without its
+    /// outbox row is never sent, and a later reconcile takes the tombstone for a delete already
+    /// queued, so the item would stay in iCloud and on the other Macs.
     fn queue_delete(
+        &self,
+        entity: &Projected,
+        device: &str,
+        state: OutboxState,
+    ) -> rusqlite::Result<()> {
+        self.in_transaction(|| self.mark_and_queue_delete(entity, device, state))
+    }
+
+    fn mark_and_queue_delete(
         &self,
         entity: &Projected,
         device: &str,
