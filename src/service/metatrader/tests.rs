@@ -19,6 +19,18 @@ struct Fake {
 
 thread_local! {
     static FAKE: RefCell<Fake> = RefCell::default();
+    /// The bridge asking, so that every question can check what it holds meanwhile.
+    static ASKING: RefCell<std::sync::Weak<Bridge>> = RefCell::default();
+}
+
+/// The window reads the state while the terminal is asked, which can take minutes.
+fn asked_with_the_state_free() {
+    if let Some(bridge) = ASKING.with_borrow(std::sync::Weak::upgrade) {
+        assert!(
+            bridge.state.try_lock().is_ok(),
+            "the state is held while the terminal is asked"
+        );
+    }
 }
 
 fn fake<T>(with: impl FnOnce(&mut Fake) -> T) -> T {
@@ -29,14 +41,17 @@ struct Wire;
 
 impl Raw for Wire {
     fn online(&mut self) -> Result<bool, Fault> {
+        asked_with_the_state_free();
         Ok(true)
     }
 
     fn symbols(&mut self) -> Result<Vec<RawSymbol>, Fault> {
+        asked_with_the_state_free();
         Ok(fake(|fake| fake.symbols.clone()))
     }
 
     fn select(&mut self, name: &str) -> Result<bool, Fault> {
+        asked_with_the_state_free();
         Ok(fake(|fake| {
             fake.selected.push(name.to_owned());
             fake.symbols.iter().any(|symbol| symbol.name == name)
@@ -44,6 +59,7 @@ impl Raw for Wire {
     }
 
     fn tick(&mut self, name: &str) -> Result<Option<RawTick>, Fault> {
+        asked_with_the_state_free();
         Ok(fake(|fake| fake.ticks.get(name).copied()))
     }
 
@@ -63,6 +79,7 @@ impl Raw for Wire {
         time: i64,
         count: usize,
     ) -> Result<Vec<RawBar>, Fault> {
+        asked_with_the_state_free();
         if fake(|fake| std::mem::take(&mut fake.busy)) {
             return Err(Fault::Busy);
         }
@@ -100,8 +117,9 @@ fn on() -> Settings {
     }
 }
 
-fn bridge(cache: Arc<MemoryCache>, settings: Settings) -> Bridge {
-    let bridge = Bridge::new(connect, cache);
+fn bridge(cache: Arc<MemoryCache>, settings: Settings) -> Arc<Bridge> {
+    let bridge = Arc::new(Bridge::new(connect, cache));
+    ASKING.set(Arc::downgrade(&bridge));
     bridge.configure(settings);
     bridge
 }

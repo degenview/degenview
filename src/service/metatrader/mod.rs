@@ -414,7 +414,9 @@ impl Bridge {
             if !bridge.select(raw, symbol)? {
                 return Ok(None);
             }
-            read(raw, lock(&bridge.state).clock()).map(Some)
+            // A statement of its own: the lock must not last as long as the terminal takes.
+            let clock = lock(&bridge.state).clock();
+            read(raw, clock).map(Some)
         })?;
         let rows = answered.ok_or(Error::UnknownSymbol)?;
         let mut state = lock(&self.state);
