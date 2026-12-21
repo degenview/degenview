@@ -470,9 +470,46 @@ pub const fn has_file_dialogs() -> bool {
     cfg!(any(target_os = "macos", target_os = "linux", windows))
 }
 
-/// Whether the background alert agent, Login Items and the macOS notification centre exist.
+/// Whether the background alert agent and Login Items exist.
 pub const fn has_system_notifications() -> bool {
     cfg!(target_os = "macos")
+}
+
+/// Whether alerts can go out as system notifications (`service::alert::macos_notifications`):
+/// the macOS notification centre or Windows notifications.
+pub const fn has_desktop_notifications() -> bool {
+    cfg!(any(target_os = "macos", windows))
+}
+
+/// The name of the system-notifications switch in Settings ▸ Notifications.
+pub fn desktop_notifications_title() -> &'static str {
+    if cfg!(windows) {
+        tr!("Windows Notifications")
+    } else {
+        tr!("macOS Notifications")
+    }
+}
+
+/// What the system-notifications switch does. Windows has no background agent: only while open.
+pub fn desktop_notifications_hint() -> &'static str {
+    if cfg!(windows) {
+        tr!("Send alerts as Windows notifications while DegenView is open.")
+    } else {
+        tr!("Send alerts through Notification Center, including in the background.")
+    }
+}
+
+/// The Alerts window's note when the system has DegenView's notifications turned off.
+pub fn desktop_notifications_denied() -> &'static str {
+    if cfg!(windows) {
+        tr!(
+            "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
+        )
+    } else {
+        tr!(
+            "Alerts still fire and are logged here, but macOS will not show them. Allow DegenView in System Settings."
+        )
+    }
 }
 
 /// Opens the OS file browser on `path`, selecting it where the OS can.
@@ -520,6 +557,7 @@ mod tests {
             );
             assert_eq!(show_in_file_manager(), "Show in Explorer");
             assert!(!has_system_notifications());
+            assert!(has_desktop_notifications());
         } else {
             assert_eq!(
                 webhook_secret_in_use(),

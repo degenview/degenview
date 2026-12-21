@@ -26997,3 +26997,12 @@ msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} segundo"
 msgstr[1] "{count} segundos"
+
+msgid "Windows Notifications"
+msgstr "Notificaciones de Windows"
+
+msgid "Send alerts as Windows notifications while DegenView is open."
+msgstr "Enviar las alertas como notificaciones de Windows mientras DegenView está abierto."
+
+msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
+msgstr "Las alertas se siguen activando y se registran aquí, pero Windows no las mostrará. Activa las notificaciones de DegenView en la Configuración de Windows."

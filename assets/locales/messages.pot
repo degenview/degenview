@@ -1566,7 +1566,13 @@ msgstr ""
 msgid "Alerts send their final message as the request body."
 msgstr ""
 
-#: src/ui/alert/center.rs
+#: src/platform.rs
+msgid ""
+"Alerts still fire and are logged here, but Windows will not show them. Turn on"
+" notifications for DegenView in Windows Settings."
+msgstr ""
+
+#: src/platform.rs
 msgid ""
 "Alerts still fire and are logged here, but macOS will not show them. Allow "
 "DegenView in System Settings."
@@ -18523,7 +18529,11 @@ msgid ""
 "chat channel."
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/platform.rs
+msgid "Send alerts as Windows notifications while DegenView is open."
+msgstr ""
+
+#: src/platform.rs
 msgid "Send alerts through Notification Center, including in the background."
 msgstr ""
 
@@ -24571,6 +24581,10 @@ msgstr ""
 msgid "Win rate"
 msgstr ""
 
+#: src/platform.rs
+msgid "Windows Notifications"
+msgstr ""
+
 #: src/mcp/transport/tls_protect.rs
 msgid "Windows could not protect the TLS key (error {code})"
 msgstr ""
@@ -25274,7 +25288,7 @@ msgstr ""
 msgid "loading older bars…"
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/platform.rs
 msgid "macOS Notifications"
 msgstr ""
 

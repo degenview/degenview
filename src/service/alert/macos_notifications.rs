@@ -1,5 +1,6 @@
-//! Native user-notification delivery. Bundled macOS builds use `UNUserNotificationCenter`;
-//! tests, unbundled development binaries and other platforms use a no-op implementation.
+//! Native user-notification delivery. Bundled macOS builds use `UNUserNotificationCenter` and
+//! Windows its toast notifications; tests, unbundled macOS development binaries and other platforms
+//! use a no-op implementation.
 
 use crate::model::alert::AlertNotificationPermission;
 use crate::model::alert::notification::NotificationContent;
@@ -256,7 +257,116 @@ mod platform {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+mod platform {
+    use super::*;
+    use crate::build_info::{APP_ICON_PNG, APP_ID};
+    use windows::Data::Xml::Dom::XmlDocument;
+    use windows::UI::Notifications::{
+        NotificationSetting, ToastNotification, ToastNotificationManager, ToastNotifier,
+    };
+    use windows::core::HSTRING;
+
+    /// [`toast`] fills the two lines with text nodes, so a title or message needs no escaping.
+    const TOAST: &str = r#"<toast><visual><binding template="ToastGeneric"><text/><text/></binding></visual></toast>"#;
+    /// For a trigger that plays its own sound (or with sound off): no system chime.
+    const SILENT_TOAST: &str = r#"<toast><visual><binding template="ToastGeneric"><text/><text/></binding></visual><audio silent="true"/></toast>"#;
+    const GROUP: &str = "degenview-alerts";
+
+    /// Windows has no app bundle to be inside: every build can notify.
+    pub fn is_bundled() -> bool {
+        true
+    }
+
+    pub struct NativeNotifier;
+
+    impl NativeNotifier {
+        pub fn new() -> Self {
+            register_app_id();
+            Self
+        }
+    }
+
+    /// A program no installer registered shows toasts under [`APP_ID`] only once the id has a name
+    /// (and an icon) under `HKCU\Software\Classes\AppUserModelId`. Written at each start, so the
+    /// icon follows a move of the data folder.
+    fn register_app_id() {
+        let key = format!(r"Software\Classes\AppUserModelId\{APP_ID}");
+        set_value(&key, "DisplayName", "DegenView");
+        if let Some(icon) = icon_path() {
+            set_value(&key, "IconUri", &icon.to_string_lossy());
+        }
+    }
+
+    /// The registry takes an icon by file path, so the embedded icon is written to the data folder.
+    fn icon_path() -> Option<std::path::PathBuf> {
+        let path = crate::paths::data_dir()?.join("notification-icon.png");
+        let current = std::fs::metadata(&path).ok().map(|meta| meta.len());
+        if current != Some(APP_ICON_PNG.len() as u64) {
+            std::fs::write(&path, APP_ICON_PNG).ok()?;
+        }
+        Some(path)
+    }
+
+    fn set_value(key: &str, name: &str, value: &str) {
+        use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW};
+        let wide = |text: &str| text.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+        let (key, name, value) = (wide(key), wide(name), wide(value));
+        // SAFETY: all three are NUL-terminated UTF-16 strings alive for the call; the byte count
+        // includes the trailing NUL.
+        unsafe {
+            RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                key.as_ptr(),
+                name.as_ptr(),
+                REG_SZ,
+                value.as_ptr().cast(),
+                (value.len() * 2) as u32,
+            );
+        }
+    }
+
+    fn notifier() -> windows::core::Result<ToastNotifier> {
+        ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APP_ID))
+    }
+
+    fn toast(value: &NotificationContent) -> windows::core::Result<()> {
+        let xml = XmlDocument::new()?;
+        xml.LoadXml(&HSTRING::from(if value.sound {
+            TOAST
+        } else {
+            SILENT_TOAST
+        }))?;
+        let lines = xml.GetElementsByTagName(&HSTRING::from("text"))?;
+        for (index, text) in [&value.title, &value.body].into_iter().enumerate() {
+            let node = xml.CreateTextNode(&HSTRING::from(text.as_str()))?;
+            lines.Item(index as u32)?.AppendChild(&node)?;
+        }
+        let toast = ToastNotification::CreateToastNotification(&xml)?;
+        // Resending a trigger replaces its toast instead of adding a second one.
+        toast.SetTag(&HSTRING::from(value.identifier.as_str()))?;
+        toast.SetGroup(&HSTRING::from(GROUP))?;
+        notifier()?.Show(&toast)
+    }
+
+    impl Notifier for NativeNotifier {
+        fn deliver(&self, value: &NotificationContent) -> Result<(), String> {
+            toast(value).map_err(|error| error.message())
+        }
+
+        /// Denied when the person turned DegenView's notifications off in Windows Settings (or a
+        /// policy did), so the Alerts window can say so.
+        fn permission(&self) -> AlertNotificationPermission {
+            match notifier().and_then(|notifier| notifier.Setting()) {
+                Ok(NotificationSetting::Enabled) => AlertNotificationPermission::Authorized,
+                Ok(_) => AlertNotificationPermission::Denied,
+                Err(_) => AlertNotificationPermission::Unknown,
+            }
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 mod platform {
     use super::*;
 

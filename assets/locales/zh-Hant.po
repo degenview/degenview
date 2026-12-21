@@ -26934,3 +26934,12 @@ msgstr "只有 1Y 代表一年；更短的週期最多用 12M"
 msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} 秒"
+
+msgid "Windows Notifications"
+msgstr "Windows 通知"
+
+msgid "Send alerts as Windows notifications while DegenView is open."
+msgstr "DegenView 開啟時，以 Windows 通知傳送提醒。"
+
+msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
+msgstr "提醒仍會觸發並記錄在這裡，但 Windows 不會顯示它們。請在 Windows「設定」中為 DegenView 開啟通知。"
