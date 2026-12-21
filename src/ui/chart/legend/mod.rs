@@ -41,15 +41,14 @@ pub struct Stack {
     /// Where the rows may stand: its top is the first row's, its bottom the last one's limit.
     pub area: Rect,
     pub rows: Vec<Row>,
-    /// A pane folded to its title strip: one compact row naming it, kept while the legend is
-    /// folded, since the strip has nothing else to say what it is.
+    /// A pane squeezed or folded to its title strip: one compact row naming it.
     pub strip: bool,
 }
 
 /// A chart's legend for one frame.
 pub struct Plan {
     pub stacks: Vec<Stack>,
-    /// The toggle under the price chart's rows has folded every row away, on every pane.
+    /// The toggle under the price chart's rows has folded those rows away; every pane keeps its own.
     pub collapsed: bool,
 }
 
@@ -265,9 +264,8 @@ fn paint_resting(
     }
 }
 
-/// The stacks that show rows: all of them. Folded, the price chart's rows give way to
-/// the toggle's count, while every pane keeps its single row — a pane stripped of its
-/// row leaves nothing to say what it is.
+/// The stacks that show rows: all of them, or with the legend folded the panes', whose single
+/// row is all that says what a pane is. The price chart's rows give way to the toggle's count.
 fn shown(plan: &Plan) -> impl Iterator<Item = &Stack> {
     plan.stacks
         .iter()
