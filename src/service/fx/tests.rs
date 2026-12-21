@@ -313,6 +313,32 @@ fn a_historical_rate_falls_back_up_to_a_week_and_is_cached() {
 }
 
 #[test]
+fn a_later_day_than_any_fetch_asked_for_is_fetched_not_taken_from_an_earlier_one() {
+    let f = fixture(None);
+    f.transport.ok(
+        "from=2024-02-23&to=2024-03-01",
+        &history_body(&[("2024-03-01", "EUR", 0.9)]),
+    );
+    let first = DAY - 4 * DAY_MS;
+    assert_eq!(
+        f.service.conversion(Usd, Eur, Some(first)).unwrap().rate,
+        0.9
+    );
+    f.transport.ok(
+        "from=2024-02-26&to=2024-03-04",
+        &history_body(&[("2024-03-04", "EUR", 0.92)]),
+    );
+    let later = DAY - DAY_MS;
+    assert_eq!(
+        f.service.conversion(Usd, Eur, Some(later)).unwrap().rate,
+        0.92
+    );
+    let batch = f.service.conversions(Usd, Eur, &[later]);
+    assert_eq!(batch[&later].as_ref().unwrap().rate, 0.92);
+    assert_eq!(f.transport.calls().len(), 2);
+}
+
+#[test]
 fn a_date_with_nothing_within_a_week_is_unavailable() {
     let f = fixture(None);
     f.transport.ok(

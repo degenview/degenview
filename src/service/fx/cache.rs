@@ -19,6 +19,14 @@ pub(super) struct CurrentCache {
 pub(super) struct HistoricalCache {
     #[serde(default)]
     pub(super) rates_by_day: BTreeMap<String, HashMap<String, f64>>,
+    /// The start of the latest day a range fetch asked for. A day after it was never asked for,
+    /// so a stored earlier day does not stand in for it.
+    #[serde(default)]
+    pub(super) asked_through_ms: Option<i64>,
+    /// When that fetch was made: a day it asked for that had not yet been published then is
+    /// asked for again once this is an hour old.
+    #[serde(default)]
+    pub(super) asked_at_ms: i64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
