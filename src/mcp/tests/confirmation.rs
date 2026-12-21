@@ -402,6 +402,26 @@ mod summaries {
         assert!(placed.target.starts_with("Buy 0.5 "), "{}", placed.target);
         assert!(placed.target.contains("limit 48.5") && placed.target.contains("“Main”"));
         assert_eq!(placed.note.as_deref(), Some("Simulated money."));
+        let bracketed = describe::place_order(
+            &host,
+            &PaperOrderRequest {
+                take_profit: Some(60.0),
+                stop_loss: Some(40.0),
+                time_in_force: PaperTimeInForce::Day,
+                ..request(account, PaperOrderType::Limit, Some(48.5))
+            },
+        )
+        .unwrap();
+        assert!(
+            bracketed.target.ends_with("; take profit 60, stop loss 40"),
+            "{}",
+            bracketed.target
+        );
+        assert_eq!(
+            bracketed.note.as_deref(),
+            Some("Simulated money. Expires when the trading day ends.")
+        );
+        assert!(!bracketed.same_effect(&placed));
 
         let changed = describe::modify_order(
             &host,

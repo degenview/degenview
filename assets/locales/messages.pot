@@ -14808,6 +14808,10 @@ msgid "PAPER order canceled"
 msgstr ""
 
 #: src/model/paper/note.rs
+msgid "PAPER day order expired"
+msgstr ""
+
+#: src/model/paper/note.rs
 msgid ""
 "PAPER order for {symbol} canceled: it is priced in {quote}, which a {currency}"
 " account cannot book"
@@ -27377,6 +27381,22 @@ msgstr ""
 
 #: src/host/mcp/confirmation.rs
 msgid "{side} {quantity} {market} {kind} on “{account}”"
+msgstr ""
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {take_profit}, stop loss {stop_loss}"
+msgstr ""
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {price}"
+msgstr ""
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; stop loss {price}"
+msgstr ""
+
+#: src/host/mcp/confirmation.rs
+msgid "Simulated money. Expires when the trading day ends."
 msgstr ""
 
 #: src/model/paper/note.rs

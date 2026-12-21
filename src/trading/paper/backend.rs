@@ -212,14 +212,25 @@ fn paper_ticket(
         TimeInForce::Day => PaperTimeInForce::Day,
         _ => PaperTimeInForce::GoodTilCanceled,
     };
-    ticket.quantity_text = draft.size_text.clone();
-    ticket.limit_price_text = draft.price_text.clone();
-    ticket.stop_price_text = draft.stop_text.clone();
+    ticket.quantity_text = sheet_number(&draft.size_text);
+    ticket.limit_price_text = sheet_number(&draft.price_text);
+    ticket.stop_price_text = sheet_number(&draft.stop_text);
     if draft.bracket {
-        ticket.take_profit_text = draft.take_profit_text.clone();
-        ticket.stop_loss_text = draft.stop_loss_text.clone();
+        ticket.take_profit_text = sheet_number(&draft.take_profit_text);
+        ticket.stop_loss_text = sheet_number(&draft.stop_loss_text);
     }
     Some((ticket, account.id))
+}
+
+/// A number typed in the order sheet, as the sheet itself reads it for every venue: `,` is a
+/// decimal point and never a thousands separator, so `1,500` is one and a half here too, not the
+/// 1500 the paper ticket's own reading of a lone comma group would make of it. Text that is no
+/// number is left for the ticket to refuse.
+fn sheet_number(text: &str) -> String {
+    match degenview_brokers::model::ticket::parse_decimal(text) {
+        Ok(Some(value)) => value.normalize().to_string(),
+        _ => text.to_owned(),
+    }
 }
 
 fn field_of(field: TicketField) -> DraftField {
@@ -524,5 +535,19 @@ impl TradingBackend for PaperBackend {
             return Task::ready(Err(tr!("That is not a paper order.").to_owned()));
         };
         Task::ready(self.host().cancel(id).map_err(|error| error.to_string()))
+    }
+}
+
+#[cfg(test)]
+mod number_tests {
+    use super::sheet_number;
+
+    #[test]
+    fn the_paper_ticket_reads_a_typed_number_as_the_order_sheet_does() {
+        assert_eq!(sheet_number("1,500"), "1.5");
+        assert_eq!(sheet_number("2250.25"), "2250.25");
+        assert_eq!(sheet_number(" 0,1 "), "0.1");
+        assert_eq!(sheet_number(""), "");
+        assert_eq!(sheet_number("1.000,5"), "1.000,5");
     }
 }

@@ -58,6 +58,8 @@ fn order(id: u64, symbol: &str, side: PaperOrderSide, kind: PaperOrderType) -> P
         rejection_reason: None,
         created_at: 0,
         updated_at: 0,
+        take_profit: None,
+        stop_loss: None,
     }
 }
 

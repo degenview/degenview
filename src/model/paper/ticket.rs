@@ -362,19 +362,31 @@ impl TicketDraft {
         }
     }
 
+    /// What the engine holds the order to: its margin and, when it adds exposure, its commission.
+    /// An order that only closes needs neither.
+    pub fn funds_needed(&self) -> Option<f64> {
+        let quantity = self.quantity()?;
+        let margin = self.required_margin()?;
+        if quantity <= self.reducible_quantity() {
+            return Some(margin);
+        }
+        Some(margin + self.estimated_fee().unwrap_or(0.0))
+    }
+
     pub fn exceeds_funds(&self) -> bool {
-        match (self.required_margin(), self.available_funds) {
+        match (self.funds_needed(), self.available_funds) {
             (Some(required), Some(funds)) => required > funds,
             _ => false,
         }
     }
 
-    /// How much margin is missing, when the order needs more than the account has free.
+    /// How much is missing, margin and commission, when the order needs more than the account
+    /// has free.
     pub fn shortfall(&self) -> Option<f64> {
         if !self.exceeds_funds() {
             return None;
         }
-        Some(self.required_margin()? - self.available_funds?)
+        Some(self.funds_needed()? - self.available_funds?)
     }
 
     // MARK: Validation
@@ -429,19 +441,33 @@ impl TicketDraft {
     // MARK: Actions
 
     /// The quantity that would use `fraction` (0...1) of the available funds at the valuation
-    /// price, rounded down to the instrument's increment. None when funds, price or minimum size
-    /// rule it out.
+    /// price, as the engine counts them: the margin and the commission of what the order adds,
+    /// with the part that closes an opposite position free. Rounded down to the instrument's
+    /// increment. None when funds, price or minimum size rule it out.
     pub fn quantity_for_funds_fraction(&self, fraction: f64) -> Option<f64> {
-        let funds = self.available_funds.filter(|funds| *funds > 0.0)?;
         if fraction <= 0.0 {
             return None;
         }
+        let funds = self.available_funds?.max(0.0) * fraction.min(1.0);
         let price = self.valuation_price().or_else(|| self.market_price())?;
         if price <= 0.0 {
             return None;
         }
-        let raw = funds * fraction.min(1.0) * self.leverage.max(1.0)
-            / (price * self.instrument.contract_multiplier);
+        let closing = self.reducible_quantity();
+        // Margin per contract added, and the commission per contract of the whole order.
+        let margin = price * self.instrument.contract_multiplier / self.leverage.max(1.0);
+        let (fee_each, fee_once) = match self.commission {
+            PaperCommissionConfiguration::None => (0.0, 0.0),
+            PaperCommissionConfiguration::FixedPerOrder { value } => (0.0, value),
+            PaperCommissionConfiguration::Percentage { value } => (
+                price * self.instrument.contract_multiplier * value / 100.0,
+                0.0,
+            ),
+            PaperCommissionConfiguration::PerContract { value } => (value, 0.0),
+        };
+        // margin · (q - closing) + fee_each · q + fee_once <= funds, for an order that adds.
+        let adding = (funds - fee_once + margin * closing) / (margin + fee_each);
+        let raw = if adding > closing { adding } else { closing };
         let rounded = rounded_down(raw, self.instrument.quantity_increment);
         (rounded >= self.instrument.minimum_quantity && rounded > 0.0).then_some(rounded)
     }
@@ -877,6 +903,26 @@ mod tests {
         );
         ticket.available_funds = None;
         assert_eq!(ticket.quantity_for_funds_fraction(1.0), None);
+    }
+
+    #[test]
+    fn the_most_an_order_can_be_is_what_the_engine_accepts() {
+        let mut ticket = draft();
+        // All of $10,000 at 0.1 %: the order and its fee fit, not the order alone.
+        ticket.commission = PaperCommissionConfiguration::Percentage { value: 0.1 };
+        let most = ticket.quantity_for_funds_fraction(1.0).unwrap();
+        ticket.quantity_text = most.to_string();
+        assert!(!ticket.exceeds_funds(), "{most}");
+        ticket.quantity_text = (most + 0.01).to_string();
+        assert!(ticket.exceeds_funds());
+
+        // Long 5 with nothing left: selling it needs no funds.
+        let mut ticket = draft();
+        ticket.commission = PaperCommissionConfiguration::None;
+        ticket.available_funds = Some(0.0);
+        ticket.existing_signed_quantity = 5.0;
+        ticket.side = PaperOrderSide::Sell;
+        assert_eq!(ticket.quantity_for_funds_fraction(1.0), Some(5.0));
     }
 
     #[test]

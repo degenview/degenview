@@ -12339,6 +12339,10 @@ msgid "PAPER order canceled"
 msgstr "PAPER-ордер отменён"
 
 #: src/model/paper/note.rs
+msgid "PAPER day order expired"
+msgstr "Дневной PAPER-ордер истёк"
+
+#: src/model/paper/note.rs
 msgid "PAPER order modified"
 msgstr "PAPER-ордер изменён"
 
@@ -22996,6 +23000,22 @@ msgstr "{side} {quantity} {market} на «{account}»: {changes}"
 #: src/host/mcp/confirmation.rs
 msgid "{side} {quantity} {market} {kind} on “{account}”"
 msgstr "{side} {quantity} {market} {kind} на «{account}»"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {take_profit}, stop loss {stop_loss}"
+msgstr "{order}; тейк-профит {take_profit}, стоп-лосс {stop_loss}"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {price}"
+msgstr "{order}; тейк-профит {price}"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; stop loss {price}"
+msgstr "{order}; стоп-лосс {price}"
+
+#: src/host/mcp/confirmation.rs
+msgid "Simulated money. Expires when the trading day ends."
+msgstr "Виртуальные средства. Истекает в конце торгового дня."
 
 #: src/model/paper/note.rs
 msgid "{side} {quantity} {symbol} {kind} order submitted"

@@ -317,6 +317,41 @@ impl PaperInstrument {
         }
     }
 
+    /// `quantity` on the market's quantity grid. Sums of fills drift off it in binary floating
+    /// point (0.1 + 0.1 + 0.1 - 0.3 is not 0), and a position must still come out flat, or
+    /// closed rather than reversed, when its fills add up to nothing.
+    pub fn snap_quantity(&self, quantity: f64) -> f64 {
+        let step = self.quantity_increment;
+        if step > 0.0 && step.is_finite() && quantity.is_finite() {
+            (quantity / step).round() * step
+        } else {
+            quantity
+        }
+    }
+
+    /// When a day order placed at `placed_ms` expires: at the close of the regular session it
+    /// was placed for on a US stock market (the next one when placed after the close or on a
+    /// day without one), at the 17:00 New York rollover for a currency pair, and at the end of
+    /// the UTC day for a market that trades around the clock.
+    pub fn day_order_end(&self, placed_ms: i64) -> i64 {
+        const DAY_MS: i64 = 86_400_000;
+        if self.source.trades_us_session() && self.asset_class == PaperAssetClass::Stock {
+            let mut day = session::local_day(placed_ms);
+            while !session::is_trading_day(day) || placed_ms >= session::close_ms(day) {
+                day += 1;
+            }
+            return session::close_ms(day);
+        }
+        if self.asset_class == PaperAssetClass::Forex {
+            let mut day = session::forex::trading_day(placed_ms);
+            while !session::forex::is_trading_day(day) {
+                day += 1;
+            }
+            return session::forex::day_open_ms(day + 1);
+        }
+        (placed_ms.div_euclid(DAY_MS) + 1) * DAY_MS
+    }
+
     /// The market's name as it is shown: `EURUSD` for the `eurusd` Tiingo files it under. The
     /// raw `symbol` is the id, which is not always how a name is written.
     pub fn written(&self) -> String {
@@ -445,6 +480,12 @@ pub struct PaperOrder {
     pub created_at: i64,
     #[serde(default)]
     pub updated_at: i64,
+    /// The take profit and stop loss an entry arms when it fills, kept on the order so an entry
+    /// that waits for its price still gets them.
+    #[serde(default)]
+    pub take_profit: Option<f64>,
+    #[serde(default)]
+    pub stop_loss: Option<f64>,
 }
 
 impl PaperOrder {
@@ -802,6 +843,24 @@ mod tests {
     }
 
     #[test]
+    fn a_day_order_lasts_until_its_market_s_trading_day_ends() {
+        // Friday 18 December 2026; New York is five hours behind UTC.
+        let utc = |day: i64, hour: i64| 1_797_552_000_000 + day * 86_400_000 + hour * 3_600_000;
+        let share = PaperInstrument::chart("AAPL", "AAPL", DataSource::Yahoo);
+        // Placed in the session: its 16:00 close. After the close: Monday's.
+        assert_eq!(share.day_order_end(utc(0, 20)), utc(0, 21));
+        assert_eq!(share.day_order_end(utc(0, 22)), utc(3, 21));
+
+        let euro = PaperInstrument::chart("EURUSD=X", "EURUSD", DataSource::Yahoo);
+        // Wednesday morning: Wednesday's 17:00 rollover. Friday evening: Monday's.
+        assert_eq!(euro.day_order_end(utc(-2, 15)), utc(-2, 22));
+        assert_eq!(euro.day_order_end(utc(0, 23)), utc(3, 22));
+
+        let coin = instrument(DataSource::Binance);
+        assert_eq!(coin.day_order_end(utc(0, 20)), utc(1, 0));
+    }
+
+    #[test]
     fn an_option_is_whole_contracts_of_a_hundred_that_expire() {
         let call = PaperInstrument::chart(
             "AAPL261218C00200000",
@@ -860,6 +919,8 @@ mod tests {
             rejection_reason: None,
             created_at: 0,
             updated_at: 0,
+            take_profit: None,
+            stop_loss: None,
         };
         assert_eq!(order.remaining_quantity(), 6.0);
     }
