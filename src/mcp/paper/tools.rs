@@ -297,7 +297,7 @@ impl DegenViewMcp {
 impl DegenViewMcp {
     #[tool(
         name = "degenview_list_paper_accounts",
-        description = "List the paper-trading accounts (simulated money): name, currency, cash, equity, realized and unrealized profit and loss, margin and available funds, and which one is selected. An account another Mac runs says so in `run_by_another_mac`. Read-only: orders cannot be placed or changed over MCP.",
+        description = "List the paper-trading accounts (simulated money): name, currency, cash, equity, realized and unrealized profit and loss, margin and available funds, and which one is selected. An account another Mac runs says so in `run_by_another_mac`. Reads only; orders are placed, changed, cancelled and closed with `degenview_place_paper_order`, `degenview_modify_paper_order`, `degenview_cancel_paper_orders` and `degenview_close_paper_positions`.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,

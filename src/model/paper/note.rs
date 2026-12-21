@@ -32,6 +32,8 @@ pub enum PaperNote {
     },
     OrderAccepted,
     OrderCanceled,
+    /// A day order still working when its trading day ended.
+    OrderExpired,
     OrderModified,
     StopTriggered,
     Filled {
@@ -116,6 +118,7 @@ impl PaperNote {
             ),
             Self::OrderAccepted => tr!("PAPER order accepted").to_owned(),
             Self::OrderCanceled => tr!("PAPER order canceled").to_owned(),
+            Self::OrderExpired => tr!("PAPER day order expired").to_owned(),
             Self::OrderModified => tr!("PAPER order modified").to_owned(),
             Self::StopTriggered => tr!("Stop triggered; PAPER stop-limit activated").to_owned(),
             Self::Filled {
