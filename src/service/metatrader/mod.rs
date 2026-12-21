@@ -141,6 +141,10 @@ const SLOW: Duration = Duration::from_secs(3);
 const FIRST_LOOK: u32 = 500;
 /// How often a chart's kept candles are written again while it refreshes.
 const KEEP_EVERY: Duration = Duration::from_secs(60);
+/// How many of a read's newest bars tell whether a symbol has traded volume.
+const TRADED_LOOK: usize = 100;
+/// The fewest bars a read needs to settle it.
+const TRADED_SETTLES: usize = 20;
 /// Where the symbol list and the clock found are kept between launches.
 const CACHE: &str = "metatrader";
 const CACHE_KEY: &str = "terminal";
@@ -164,8 +168,9 @@ struct State {
     symbols: Vec<RawSymbol>,
     /// Names in Market Watch.
     watched: HashSet<String>,
-    /// Symbols seen to have traded volume.
-    traded: HashSet<String>,
+    /// Whether a symbol's bars carry traded volume, as its newest bars showed. Some brokers' history
+    /// holds a few stray traded counts for a currency, which must not turn the whole symbol over.
+    traded: HashMap<String, bool>,
     /// The clock found from the terminal's own data.
     found: Option<ServerClock>,
     /// The broker's server last connected to, and when its clock was found from history.
@@ -534,6 +539,7 @@ impl Bridge {
         &self,
         symbol: &str,
         period: Timeframe,
+        reads_newest: bool,
         read: impl Fn(&mut dyn Raw, ServerClock) -> Result<Vec<RawBar>, Fault>,
     ) -> Result<Vec<Kline>, Error> {
         let answered = self.ask(|bridge, raw| {
@@ -547,11 +553,26 @@ impl Bridge {
         let rows = answered.ok_or(Error::UnknownSymbol)?;
         let mut state = lock(&self.state);
         let clock = state.clock();
-        if rows.iter().any(|bar| bar.real_volume > 0) {
-            state.traded.insert(symbol.to_owned());
-        }
-        // A symbol with no traded volume at all, as a currency pair, keeps its price changes.
-        let traded = state.settings.real_volume && state.traded.contains(symbol);
+        // The newest bars say whether a symbol trades with volume: a currency pair keeps its price
+        // changes, though its history may hold stray traded counts. A few bars do not settle it, and
+        // older pages follow what was settled.
+        let looks_traded = {
+            let newest = &rows[rows.len().saturating_sub(TRADED_LOOK)..];
+            newest.iter().filter(|bar| bar.real_volume > 0).count() * 2 >= newest.len()
+                && !newest.is_empty()
+        };
+        let settled = state.traded.get(symbol).copied();
+        let traded = match settled {
+            Some(known) if !reads_newest || rows.len() < TRADED_SETTLES => known,
+            _ if reads_newest => {
+                if rows.len() >= TRADED_SETTLES {
+                    state.traded.insert(symbol.to_owned(), looks_traded);
+                }
+                looks_traded
+            }
+            _ => false,
+        };
+        let traded = state.settings.real_volume && traded;
         drop(state);
         let grid = Grid::Zoned(clock.rules());
         Ok(rows
@@ -676,7 +697,9 @@ impl Terminal for Bridge {
     }
 
     fn newest(&self, symbol: &str, period: Timeframe, count: usize) -> Result<Vec<Kline>, Error> {
-        self.bars(symbol, period, |raw, _| raw.newest(symbol, period, count))
+        self.bars(symbol, period, true, |raw, _| {
+            raw.newest(symbol, period, count)
+        })
     }
 
     fn before(
@@ -686,7 +709,7 @@ impl Terminal for Bridge {
         before_ms: i64,
         count: usize,
     ) -> Result<Vec<Kline>, Error> {
-        let mut bars = self.bars(symbol, period, |raw, clock| {
+        let mut bars = self.bars(symbol, period, false, |raw, clock| {
             let before = clock.to_server(before_ms.div_euclid(1_000));
             raw.up_to(symbol, period, before - 1, count)
         })?;

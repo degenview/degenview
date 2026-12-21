@@ -332,6 +332,42 @@ fn traded_volume_is_shown_where_there_is_some_and_asked_for() {
 }
 
 #[test]
+fn stray_traded_counts_in_old_history_do_not_turn_a_currency_pair_over() {
+    running();
+    // A currency pair whose oldest bars carry a traded count and whose recent ones carry none.
+    fake(|fake| {
+        let bars = fake
+            .bars
+            .get_mut(&("EURUSD.r".to_owned(), Timeframe::HOUR_1))
+            .unwrap();
+        for bar in bars.iter_mut().take(1_000) {
+            bar.real_volume = 4;
+        }
+    });
+    let bridge = bridge(
+        cache(),
+        Settings {
+            real_volume: true,
+            ..on()
+        },
+    );
+    let newest = bridge.newest("EURUSD.r", Timeframe::HOUR_1, 5_000).unwrap();
+    assert!(newest.iter().all(|bar| bar.volume == 10.0));
+    // The newest few bars after it settled keep it, and so does an older page of the same symbol.
+    let latest = bridge.newest("EURUSD.r", Timeframe::HOUR_1, 2).unwrap();
+    assert!(latest.iter().all(|bar| bar.volume == 10.0));
+    let older = bridge
+        .before(
+            "EURUSD.r",
+            Timeframe::HOUR_1,
+            newest[3_000].open_time,
+            1_000,
+        )
+        .unwrap();
+    assert!(older.iter().all(|bar| bar.volume == 10.0));
+}
+
+#[test]
 fn a_terminal_that_is_busy_is_waited_for_and_not_asked_again_at_once() {
     fake(|fake| {
         fake.running = true;
