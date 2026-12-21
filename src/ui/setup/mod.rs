@@ -576,7 +576,7 @@ fn body(
         output.content_size.y,
         output.inner_rect.height(),
     );
-    scroll::fade_edges(ui.painter(), output.inner_rect, theme::chrome(), beyond);
+    scroll::fade_edges(ui.painter(), output.inner_rect, theme::floating(), beyond);
 }
 
 fn page_content(

@@ -143,8 +143,9 @@ fn namespaces() -> &'static HashSet<String> {
 
 const QUALIFIERS: [&str; 4] = ["series", "simple", "const", "input"];
 const RESERVED_WORDS: [&str; 6] = ["import", "export", "method", "type", "enum", "as"];
-/// Words the lexer reads as plain names but that steer a loop: `for i = 0 to 9`, `for x in xs`.
-const CONTROL_WORDS: [&str; 2] = ["in", "to"];
+/// Words the lexer reads as plain names but that steer the flow: `for i = 0 to 9`, `for x in xs`,
+/// and a `once` whose block is not typed yet.
+const CONTROL_WORDS: [&str; 3] = ["in", "to", "once"];
 
 fn token_name(token: &Token) -> Option<String> {
     match &token.kind {

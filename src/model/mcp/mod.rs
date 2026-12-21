@@ -195,7 +195,7 @@ impl Permission {
             Self::ChartsIndicatorsWrite => "Add and configure indicators",
             Self::ChartsPineInstancesWrite => "Apply and configure scripts on charts",
             Self::ChartsCandlesRead => "Read chart candles",
-            Self::ChartsViewWrite => "Change timeframe and chart type",
+            Self::ChartsViewWrite => "Change symbol, timeframe and chart type",
             Self::ChartsDelete => "Remove charts",
             Self::ChartsReplayWrite => "Control chart replay",
             Self::ChartsSnapshotRead => "Take chart pictures",
@@ -242,7 +242,7 @@ impl Permission {
             Self::ChartsIndicatorsWrite => tr!("Add and configure indicators"),
             Self::ChartsPineInstancesWrite => tr!("Apply and configure scripts on charts"),
             Self::ChartsCandlesRead => tr!("Read chart candles"),
-            Self::ChartsViewWrite => tr!("Change timeframe and chart type"),
+            Self::ChartsViewWrite => tr!("Change symbol, timeframe and chart type"),
             Self::ChartsDelete => tr!("Remove charts"),
             Self::ChartsReplayWrite => tr!("Control chart replay"),
             Self::ChartsSnapshotRead => tr!("Take chart pictures"),
@@ -295,7 +295,9 @@ impl Permission {
                 tr!("Read the price candles a chart has loaded: open, high, low, close and volume.")
             }
             Self::ChartsViewWrite => {
-                tr!("Switch a workspace to another timeframe and a chart to another chart type.")
+                tr!(
+                    "Switch a chart to another market or chart type, and a workspace to another timeframe."
+                )
             }
             Self::ChartsDelete => {
                 tr!("Remove a chart from a workspace, together with the drawings on it.")
@@ -331,7 +333,7 @@ impl Permission {
             Self::PineReportsRead => tr!("Read strategy backtest reports."),
             Self::PineAlertsRead => tr!("List script alert subscriptions."),
             Self::MarketsRead => tr!(
-                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the economic calendar, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
             ),
             Self::WatchlistsRead => tr!("List watchlists and the markets in them."),
             Self::WatchlistsWrite => {
@@ -383,7 +385,7 @@ impl Permission {
                 "Read the price candles a chart has loaded: open, high, low, close and volume."
             }
             Self::ChartsViewWrite => {
-                "Switch a workspace to another timeframe and a chart to another chart type."
+                "Switch a chart to another market or chart type, and a workspace to another timeframe."
             }
             Self::ChartsDelete => {
                 "Remove a chart from a workspace, together with the drawings on it."
@@ -415,7 +417,7 @@ impl Permission {
             Self::PineReportsRead => "Read strategy backtest reports.",
             Self::PineAlertsRead => "List script alert subscriptions.",
             Self::MarketsRead => {
-                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the Crypto Fear & Greed Index, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the Crypto Fear & Greed Index and the economic calendar, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
             }
             Self::WatchlistsRead => "List watchlists and the markets in them.",
             Self::WatchlistsWrite => "Create watchlists, rename them, and add or remove markets.",

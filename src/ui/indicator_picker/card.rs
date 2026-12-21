@@ -156,7 +156,7 @@ pub(super) fn card_ui(
         painter.rect_filled(
             star_rect,
             6.0,
-            theme::with_alpha(theme::chrome(), if star.hovered() { 0.95 } else { 0.75 }),
+            theme::with_alpha(theme::floating(), if star.hovered() { 0.95 } else { 0.75 }),
         );
         icons::paint(
             painter,
