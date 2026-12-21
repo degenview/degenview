@@ -17,6 +17,7 @@ use super::options::{
 use super::search::{hit_kind, trading_kind};
 use super::{Item, PickKind, predictions};
 use crate::format;
+use crate::i18n::number::count_unit;
 use crate::i18n::{tr, tr_c, tr_n};
 use crate::model::session_stats::MarketHours;
 use crate::model::watchlist::quote::{
@@ -386,16 +387,14 @@ fn stat_rows(stats: &EventStats) -> Vec<(&'static str, String)> {
     rows
 }
 
-/// Whole dollars the short way: `$412`, `$12.3K`, `$31.6M`, `$1.2B`.
+/// Whole dollars the short way, in the interface language's units: `$412`, `$12.3K`, `$31.6M`,
+/// `$1.2B` (in Chinese `$3160万`).
 fn compact_money(dollars: u64) -> String {
     let value = dollars as f64;
-    let (scaled, suffix) = match dollars {
-        0..1_000 => return format!("${dollars}"),
-        1_000..1_000_000 => (value / 1e3, "K"),
-        1_000_000..1_000_000_000 => (value / 1e6, "M"),
-        _ => (value / 1e9, "B"),
+    let Some((divisor, suffix)) = count_unit(value) else {
+        return format!("${dollars}");
     };
-    let text = format!("{scaled:.1}");
+    let text = format!("{:.1}", value / divisor);
     format!("${}{suffix}", text.trim_end_matches(".0"))
 }
 
