@@ -364,3 +364,67 @@ fn a_click_means_the_modifiers_it_was_made_with() {
     shift_click_letting_go_at_once(&mut rig, at);
     assert_eq!(rig.selected, vec![id]);
 }
+
+/// The point a click at `at` would take, as the crosshair previews it.
+fn previewed(rig: &mut Rig, at: Pos2) -> Anchor {
+    let frame = DrawingFrame::new(&rig.drawings, rig.tool, None, rig.next_id)
+        .with_selection(rig.selected.clone())
+        .with_behavior(rig.magnet, rig.keep_drawing)
+        .with_cursor(rig.cursor);
+    let proj = projection(&rig.data, &rig.scale);
+    let magnet = rig.layer.hover_magnet(&frame, at, rig.modifiers, &proj);
+    proj.bar_anchor(at, magnet).0
+}
+
+/// The first point of what a click has just started.
+fn started(rig: &Rig) -> Anchor {
+    match (&rig.layer.gesture, rig.layer.measure_drawing()) {
+        (Some(Gesture::Draft(draft)), _) => draft.placed[0],
+        (_, Some(Drawing::Ruler { a, .. })) => a,
+        _ => panic!("nothing was started"),
+    }
+}
+
+#[test]
+fn the_crosshair_previews_where_the_click_lands() {
+    for tool in [Tool::Cursor, Tool::TrendLine, Tool::Ruler] {
+        for magnet in [MagnetMode::Off, MagnetMode::Strong] {
+            for modifiers in [
+                Modifiers::NONE,
+                Modifiers::COMMAND,
+                Modifiers::SHIFT,
+                Modifiers::SHIFT | Modifiers::COMMAND,
+            ] {
+                // A plain click of the cursor places nothing.
+                if tool == Tool::Cursor && !modifiers.shift {
+                    continue;
+                }
+                let mut rig = Rig::with_tool(tool);
+                rig.magnet = magnet;
+                rig.modifiers = modifiers;
+                rig.move_to(FROM);
+                let preview = previewed(&mut rig, FROM);
+                rig.click(FROM);
+                assert_eq!(preview, started(&rig), "{tool:?} {magnet:?} {modifiers:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_crosshair_previews_the_second_point_of_a_measurement() {
+    let mut rig = Rig::new();
+    rig.magnet = MagnetMode::Strong;
+    shift_click(&mut rig, FROM);
+    rig.move_to(TO);
+    let preview = previewed(&mut rig, TO);
+    let Some(Drawing::Ruler { b, .. }) = rig.layer.measure_drawing() else {
+        panic!("a measurement");
+    };
+    assert_eq!(preview, b);
+    assert_ne!(preview, previewed_raw(&rig, TO), "the magnet took it");
+}
+
+fn previewed_raw(rig: &Rig, at: Pos2) -> Anchor {
+    rig.proj().bar_anchor(at, MagnetMode::Off).0
+}

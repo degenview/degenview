@@ -850,9 +850,15 @@ impl ChartCard {
         }
         self.paint_markers(&painter, &layout, &view, &projection);
         let modifiers = ui.input(|input| input.modifiers);
-        let hover_magnet =
-            self.layer
-                .hover_magnet(drawing.tool, drawing.magnet, picking, modifiers);
+        // A script's point, asked for or dragged, comes before any drawing.
+        let hover_magnet = match response.hover_pos() {
+            _ if taken => MagnetMode::Off,
+            _ if picking || self.dragging_price_point(&layout) => {
+                drawing.magnet.inverted(modifiers.command)
+            }
+            Some(at) => self.layer.hover_magnet(drawing, at, modifiers, &projection),
+            None => MagnetMode::Off,
+        };
         body::report_hover(
             &mut pointer,
             &response,
