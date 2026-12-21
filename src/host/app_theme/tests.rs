@@ -1,0 +1,122 @@
+use super::*;
+use crate::model::app_theme::SLOTS_KEY;
+use crate::ui::theme::RestoreDefaultTheme;
+
+const NORD: AppThemeRef = AppThemeRef::BuiltIn(AppBuiltIn::Nord);
+
+fn loaded(store: &Store) -> AppThemeHost {
+    AppThemeHost::new(store.load_app_themes())
+}
+
+fn worn(color: AppColor) -> egui::Color32 {
+    theme::color(color)
+}
+
+fn built_in(theme: AppBuiltIn, color: AppColor) -> egui::Color32 {
+    let color = theme.color(color);
+    egui::Color32::from_rgb(color.r, color.g, color.b)
+}
+
+#[test]
+fn a_picked_theme_is_worn_at_once_and_after_a_restart() {
+    let _theme = RestoreDefaultTheme;
+    let store = Store::open_in_memory().expect("open");
+    let ctx = egui::Context::default();
+    let host = loaded(&store);
+    theme::install(&ctx, AppTheme::Dark);
+    host.attach(&ctx);
+    host.select(NORD);
+    assert_eq!(
+        worn(AppColor::Background),
+        built_in(AppBuiltIn::Nord, AppColor::Background)
+    );
+    assert_eq!(
+        ctx.style_of(egui::Theme::Dark).visuals.panel_fill,
+        worn(AppColor::Background)
+    );
+    host.flush(&store);
+
+    let again = loaded(&store);
+    assert_eq!(again.view().dark, NORD);
+    assert_eq!(again.view().mode, AppTheme::Dark);
+}
+
+#[test]
+fn a_light_theme_switches_the_appearance_and_leaves_the_dark_slot() {
+    let _theme = RestoreDefaultTheme;
+    let host = AppThemeHost::default();
+    host.select(NORD);
+    host.select(AppThemeRef::BuiltIn(AppBuiltIn::SolarizedLight));
+    let view = host.view();
+    assert_eq!(view.mode, AppTheme::Light);
+    assert_eq!(view.dark, NORD);
+    assert_eq!(view.light, AppThemeRef::BuiltIn(AppBuiltIn::SolarizedLight));
+}
+
+#[test]
+fn saving_waits_for_the_last_change() {
+    let _theme = RestoreDefaultTheme;
+    let store = Store::open_in_memory().expect("open");
+    let host = loaded(&store);
+    let id = host.create("Mine", NORD).expect("made");
+    host.set_color(id, AppColor::Up, Rgba::hex(0x00FF00))
+        .expect("set");
+    host.tick(&store, Instant::now());
+    assert!(store.load_app_themes().book.saved().is_empty());
+    host.tick(&store, Instant::now() + SAVE_DELAY);
+    let saved = store.load_app_themes();
+    assert_eq!(saved.book.saved().len(), 1);
+    assert!(saved.slots.dark == Some(AppThemeRef::Custom(id)));
+}
+
+#[test]
+fn deleting_the_worn_theme_wears_the_built_in() {
+    let _theme = RestoreDefaultTheme;
+    let store = Store::open_in_memory().expect("open");
+    let host = loaded(&store);
+    let id = host.create("Mine", NORD).expect("made");
+    host.delete(id).expect("deleted");
+    assert_eq!(host.view().dark, AppThemeRef::BuiltIn(AppBuiltIn::Dark));
+    assert_eq!(
+        worn(AppColor::Background),
+        built_in(AppBuiltIn::Dark, AppColor::Background)
+    );
+    host.flush(&store);
+    assert!(
+        !store
+            .setting::<serde_json::Value>(SLOTS_KEY)
+            .expect("saved")
+            .as_object()
+            .expect("an object")
+            .contains_key("dark")
+    );
+}
+
+#[test]
+fn a_reload_takes_what_sync_wrote_but_not_over_unsaved_changes() {
+    let _theme = RestoreDefaultTheme;
+    let store = Store::open_in_memory().expect("open");
+    let host = loaded(&store);
+    let mut slots = AppThemeSlots::default();
+    slots.set(false, NORD);
+    store.set_app_theme_slots(&slots).expect("written");
+    host.reload(&store);
+    assert_eq!(host.view().dark, NORD);
+
+    let midnight = AppThemeRef::BuiltIn(AppBuiltIn::Midnight);
+    host.select(midnight);
+    host.reload(&store);
+    assert_eq!(host.view().dark, midnight);
+}
+
+#[test]
+fn a_placeholder_host_never_undoes_what_is_worn() {
+    let _theme = RestoreDefaultTheme;
+    let host = AppThemeHost::default();
+    host.select(NORD);
+    let _placeholder = AppThemeHost::default();
+    assert_eq!(
+        worn(AppColor::Background),
+        built_in(AppBuiltIn::Nord, AppColor::Background)
+    );
+}

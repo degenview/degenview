@@ -17,38 +17,8 @@ use crate::model::app_theme::{AppBuiltIn, AppColor, AppPalette};
 use crate::model::chart::look::Palette;
 use degenview_market_core::market::quote::ExtendedSession;
 use eframe::egui::{self, Color32};
-use serde::{Deserialize, Serialize};
 
-/// The app theme, as Settings ▸ Appearance stores it under [`THEME_KEY`] (Swift's `appTheme`).
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-pub enum AppTheme {
-    System,
-    Light,
-    #[default]
-    Dark,
-}
-
-impl AppTheme {
-    pub const ALL: [Self; 3] = [Self::System, Self::Light, Self::Dark];
-
-    pub fn title(self) -> &'static str {
-        match self {
-            Self::System => crate::i18n::tr!("System"),
-            Self::Light => crate::i18n::tr!("Light"),
-            Self::Dark => crate::i18n::tr!("Dark"),
-        }
-    }
-
-    fn preference(self) -> egui::ThemePreference {
-        match self {
-            Self::System => egui::ThemePreference::System,
-            Self::Light => egui::ThemePreference::Light,
-            Self::Dark => egui::ThemePreference::Dark,
-        }
-    }
-}
-
-pub const THEME_KEY: &str = "appTheme";
+pub use crate::model::app_theme::{AppTheme, THEME_KEY};
 
 /// The colours worn in one appearance, resolved for egui.
 type Colors = [Color32; AppColor::COUNT];
@@ -78,10 +48,9 @@ fn defaults() -> [Colors; 2] {
 mod state {
     use super::{AppColor, Color32};
     use std::sync::LazyLock;
-    use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
     static LIGHT_ACTIVE: AtomicBool = AtomicBool::new(false);
-    static CHOICE: AtomicU8 = AtomicU8::new(super::DEFAULT_CHOICE);
     /// Every colour is one word, so reading one while drawing takes no lock.
     static COLORS: LazyLock<[[AtomicU32; AppColor::COUNT]; 2]> = LazyLock::new(|| {
         super::defaults().map(|colors| colors.map(|color| AtomicU32::new(pack(color))))
@@ -98,17 +67,17 @@ mod state {
         Color32::from_rgba_premultiplied(r, g, b, a)
     }
 
+    pub fn set_colors(light: bool, colors: super::Colors) {
+        for (slot, color) in COLORS[usize::from(light)].iter().zip(colors) {
+            slot.store(pack(color), Ordering::Relaxed);
+        }
+    }
+
     pub fn light() -> bool {
         LIGHT_ACTIVE.load(Ordering::Relaxed)
     }
     pub fn set_light(light: bool) {
         LIGHT_ACTIVE.store(light, Ordering::Relaxed);
-    }
-    pub fn choice() -> u8 {
-        CHOICE.load(Ordering::Relaxed)
-    }
-    pub fn set_choice(choice: u8) {
-        CHOICE.store(choice, Ordering::Relaxed);
     }
 }
 
@@ -119,12 +88,15 @@ mod state {
 
     thread_local! {
         static LIGHT_ACTIVE: Cell<bool> = const { Cell::new(false) };
-        static CHOICE: Cell<u8> = const { Cell::new(super::DEFAULT_CHOICE) };
         static COLORS: RefCell<[Colors; 2]> = RefCell::new(super::defaults());
     }
 
     pub fn color(light: bool, key: AppColor) -> Color32 {
         COLORS.with_borrow(|colors| colors[usize::from(light)][key.index()])
+    }
+
+    pub fn set_colors(light: bool, colors: Colors) {
+        COLORS.with_borrow_mut(|worn| worn[usize::from(light)] = colors);
     }
 
     pub fn light() -> bool {
@@ -133,16 +105,7 @@ mod state {
     pub fn set_light(light: bool) {
         LIGHT_ACTIVE.with(|cell| cell.set(light));
     }
-    pub fn choice() -> u8 {
-        CHOICE.with(Cell::get)
-    }
-    pub fn set_choice(choice: u8) {
-        CHOICE.with(|cell| cell.set(choice));
-    }
 }
-
-/// The index of Dark, the default, in [`AppTheme::ALL`].
-const DEFAULT_CHOICE: u8 = 2;
 
 /// Puts the theme back to the default when dropped, for a test that switches it: libtest may run
 /// several tests on one thread (`--test-threads=1`), and the next must not inherit Light.
@@ -153,16 +116,10 @@ pub(crate) struct RestoreDefaultTheme;
 impl Drop for RestoreDefaultTheme {
     fn drop(&mut self) {
         state::set_light(false);
-        state::set_choice(DEFAULT_CHOICE);
+        let [dark, light] = defaults();
+        state::set_colors(false, dark);
+        state::set_colors(true, light);
     }
-}
-
-/// The theme picked in Settings ▸ Appearance.
-pub fn choice() -> AppTheme {
-    AppTheme::ALL
-        .get(state::choice() as usize)
-        .copied()
-        .unwrap_or_default()
 }
 
 /// The colour worn now.
@@ -477,9 +434,25 @@ pub fn install_offscreen(ctx: &egui::Context) {
     });
 }
 
+/// Takes the colours worn in a dark and in a light appearance, and repaints every window of
+/// `ctx` with them.
+pub fn wear(ctx: Option<&egui::Context>, dark: &AppPalette, light: &AppPalette) {
+    state::set_colors(false, resolve(dark));
+    state::set_colors(true, resolve(light));
+    if let Some(ctx) = ctx {
+        set_visuals(ctx);
+        ctx.request_repaint();
+    }
+}
+
 fn install_styles(ctx: &egui::Context) {
     install_fonts(ctx);
     text_fields::install(ctx);
+    set_visuals(ctx);
+}
+
+/// egui's colours and shapes for both appearances, from the colours worn.
+fn set_visuals(ctx: &egui::Context) {
     for egui_theme in [egui::Theme::Dark, egui::Theme::Light] {
         ctx.set_visuals_of(egui_theme, visuals(egui_theme));
         ctx.style_mut_of(egui_theme, |style| {
@@ -501,9 +474,11 @@ fn install_styles(ctx: &egui::Context) {
 
 /// Switches to `theme`; System follows the Mac's appearance.
 pub fn apply(ctx: &egui::Context, theme: AppTheme) {
-    let index = AppTheme::ALL.iter().position(|each| *each == theme);
-    state::set_choice(index.unwrap_or_default() as u8);
-    ctx.set_theme(theme.preference());
+    ctx.set_theme(match theme {
+        AppTheme::System => egui::ThemePreference::System,
+        AppTheme::Light => egui::ThemePreference::Light,
+        AppTheme::Dark => egui::ThemePreference::Dark,
+    });
     sync(ctx);
 }
 
@@ -964,26 +939,11 @@ mod tests {
     }
 
     #[test]
-    fn the_theme_round_trips_under_the_swift_key_and_names() {
-        assert_eq!(THEME_KEY, "appTheme");
-        for (theme, raw) in AppTheme::ALL
-            .into_iter()
-            .zip(["\"System\"", "\"Light\"", "\"Dark\""])
-        {
-            assert_eq!(serde_json::to_string(&theme).unwrap(), raw);
-            assert_eq!(serde_json::from_str::<AppTheme>(raw).unwrap(), theme);
-        }
-        assert_eq!(AppTheme::default(), AppTheme::Dark);
-        assert_eq!(AppTheme::ALL[state::choice() as usize], AppTheme::default());
-    }
-
-    #[test]
     fn the_palette_follows_the_resolved_theme() {
         let _theme = RestoreDefaultTheme;
         let ctx = egui::Context::default();
         install(&ctx, AppTheme::Light);
         assert!(is_light());
-        assert_eq!(choice(), AppTheme::Light);
         assert_eq!(
             surface(),
             resolve(&AppBuiltIn::Light.palette())[AppColor::Surface.index()]
@@ -991,7 +951,6 @@ mod tests {
         assert_eq!(ink(255), Color32::BLACK);
         apply(&ctx, AppTheme::Dark);
         assert!(!is_light());
-        assert_eq!(choice(), AppTheme::Dark);
         assert_eq!(
             text_primary(),
             resolve(&AppBuiltIn::Dark.palette())[AppColor::TextPrimary.index()]
