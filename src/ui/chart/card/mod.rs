@@ -251,10 +251,14 @@ fn refresh_warning(ui: &egui::Ui, rect: Rect, error: &ProviderError, source: Dat
     painter.rect_stroke(
         pill,
         size.y / 2.0,
-        Stroke::new(1.0, theme::DOWN.gamma_multiply(0.6)),
+        Stroke::new(1.0, theme::down().gamma_multiply(0.6)),
         egui::StrokeKind::Inside,
     );
-    painter.circle_filled(pill.left_center() + Vec2::new(11.0, 0.0), 3.0, theme::DOWN);
+    painter.circle_filled(
+        pill.left_center() + Vec2::new(11.0, 0.0),
+        3.0,
+        theme::down(),
+    );
     painter.galley(
         pill.left_center() + Vec2::new(20.0, -galley.size().y / 2.0),
         galley,

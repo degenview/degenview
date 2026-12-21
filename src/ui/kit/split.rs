@@ -177,7 +177,7 @@ pub fn show(
     }
     let active = response.hovered() || response.dragged();
     let (width, color) = if active {
-        (2.0, theme::with_alpha(theme::ACCENT, 0.6))
+        (2.0, theme::with_alpha(theme::accent(), 0.6))
     } else {
         (1.0, theme::separator())
     };

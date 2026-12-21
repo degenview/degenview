@@ -12,6 +12,7 @@
 
 use super::card::PriceScale;
 use crate::model::PriceFormat;
+use crate::model::app_theme::AppColor;
 use crate::model::chart;
 use crate::model::chart::kind::{
     BarSettings, CandleSettings, ChartStyle, ChartType, ColumnSettings, LineDash, LineSettings,
@@ -72,22 +73,15 @@ fn with_opacity(color: Color32, opacity: f32) -> Color32 {
     Color32::from_rgba_unmultiplied(r, g, b, (f32::from(a) * opacity).round() as u8)
 }
 
-/// The blue the line family defaults to, lifted a little on dark backgrounds.
+/// What the line family is drawn in unless a colour is picked: the theme's line colour.
 pub fn line_default() -> Rgba {
-    if theme::is_light() {
-        [41, 98, 255, 255]
-    } else {
-        [76, 141, 255, 255]
-    }
+    theme::color(AppColor::ChartLine).to_srgba_unmultiplied()
 }
 
-/// The grey the HLC Area's close line defaults to: it sits between the high and low lines.
+/// What the HLC Area's close line is drawn in unless a colour is picked: it sits between the high
+/// and low lines.
 pub fn neutral_line() -> Rgba {
-    if theme::is_light() {
-        [120, 126, 138, 255]
-    } else {
-        [160, 166, 178, 255]
-    }
+    theme::color(AppColor::ChartNeutralLine).to_srgba_unmultiplied()
 }
 
 /// How strong the HLC Area's fills are against the line they follow.

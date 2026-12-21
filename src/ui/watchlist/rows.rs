@@ -218,8 +218,8 @@ pub fn subtitle(item: &WatchlistInstrument, display: WatchlistSymbolDisplay) -> 
 
 fn direction_color(direction: Direction, flat: Color32) -> Color32 {
     match direction {
-        Direction::Up => theme::UP,
-        Direction::Down => theme::DOWN,
+        Direction::Up => theme::up(),
+        Direction::Down => theme::down(),
         Direction::Flat => flat,
     }
 }

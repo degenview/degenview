@@ -120,7 +120,7 @@ impl ChartCard {
                 Align2::CENTER_CENTER,
                 provider_message::message(error),
                 FontId::proportional(13.0),
-                theme::DOWN,
+                theme::down(),
             );
             return true;
         }
