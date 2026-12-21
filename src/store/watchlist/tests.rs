@@ -196,8 +196,12 @@ fn unreadable_watchlist_is_reported_and_preserved() {
             [],
         )
         .expect("seed");
-    let list = WatchlistStore::new(shared.clone());
+    let mut list = WatchlistStore::new(shared.clone());
     assert!(list.load_failed());
+    assert_eq!(list.save_error(), None, "nothing was being saved");
+    list.reload();
+    assert!(list.load_failed());
+    assert_eq!(list.save_error(), None, "nor when it is read again");
     let count: i64 = shared
         .lock()
         .unwrap()
@@ -282,6 +286,7 @@ fn unreadable_flags_are_not_overwritten() {
         .expect("seed");
     let mut watchlists = WatchlistStore::new(shared.clone());
     assert!(watchlists.load_failed());
+    assert_eq!(watchlists.save_error(), None);
     watchlists.set_flag(
         &InstrumentId::new(DataSource::Binance, "BTCUSDT"),
         Some(WatchlistFlag::Blue),
@@ -319,7 +324,7 @@ fn failed_write_restores_the_stored_list_and_reports_error() {
         watchlists.create_list("Unsaved", None),
         Err(WatchlistError::SaveFailed)
     );
-    assert!(watchlists.last_error().is_some());
+    assert!(watchlists.save_error().is_some());
     assert_eq!(watchlists.lists().len(), 1);
     assert_eq!(watchlists.favorites(), favorites);
     assert_eq!(
@@ -396,7 +401,7 @@ fn a_change_that_changes_nothing_writes_nothing() {
     assert_eq!(store.rename_list(favorites, "Favorites"), Ok(false));
     let id = store.lists()[0].instruments().next().unwrap().id;
     assert_eq!(store.move_instruments(favorites, &[id], None), Ok(false));
-    assert_eq!(store.last_error(), None, "nothing was written");
+    assert_eq!(store.save_error(), None, "nothing was written");
     // A real change does try, and reports the failed save.
     assert_eq!(
         store.rename_list(favorites, "Other"),
@@ -465,7 +470,7 @@ fn startup_does_not_rewrite_clean_watchlists() {
         .unwrap();
     let reopened = WatchlistStore::new(std::sync::Arc::clone(&shared));
     assert!(!reopened.load_failed());
-    assert_eq!(reopened.last_error(), None);
+    assert_eq!(reopened.save_error(), None);
 }
 
 #[test]
