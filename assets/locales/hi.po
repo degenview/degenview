@@ -27231,3 +27231,11 @@ msgstr "ब्रोकर"
 #: src/ui/chart/symbol_picker/search.rs
 msgid "CFD"
 msgstr "CFD"
+
+#: src/workspace/chart/symbol_picker.rs
+msgid "Add it to see its price"
+msgstr "भाव देखने के लिए इसे जोड़ें"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is busy downloading history"
+msgstr "MetaTrader 5 इतिहास डाउनलोड करने में व्यस्त है"

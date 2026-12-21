@@ -27133,3 +27133,11 @@ msgstr "Bróker"
 #: src/ui/chart/symbol_picker/search.rs
 msgid "CFD"
 msgstr "CFD"
+
+#: src/workspace/chart/symbol_picker.rs
+msgid "Add it to see its price"
+msgstr "Añádelo para ver su precio"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is busy downloading history"
+msgstr "MetaTrader 5 está ocupado descargando el historial"

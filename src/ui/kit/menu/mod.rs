@@ -13,7 +13,8 @@ pub use fit::{
 };
 pub use model::{ModelMenuEvent, model_menu};
 pub use picker::{
-    menu_picker, menu_picker_field, menu_picker_fitted, menu_picker_hinted, picker_trigger,
+    fitted_picker_width, menu_picker, menu_picker_field, menu_picker_fitted, menu_picker_hinted,
+    picker_trigger,
 };
 
 use super::{RED, REGULAR, SEMIBOLD, galley, hairline, primary, size};

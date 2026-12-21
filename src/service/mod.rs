@@ -266,6 +266,13 @@ pub fn glance_klines(
     .map(normalize)
 }
 
+/// Whether a glance may ask for this market's price (`QuoteSource::glances`).
+pub fn glances_quote(source: DataSource, symbol: &str) -> bool {
+    for_source(source)
+        .quotes()
+        .is_none_or(|quotes| quotes.glances(symbol))
+}
+
 /// A chart's candles and, for a streamed source that folds its candles, the base candles the
 /// newest of them is made of.
 #[derive(Clone, Debug, Default, PartialEq)]

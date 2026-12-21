@@ -113,6 +113,8 @@ fn paint(ui: &Ui, rect: Rect, trend: Option<Trend>, quote: Option<&WatchlistQuot
             let color = if rising { theme::UP } else { theme::DOWN };
             sparkline::paint_area(ui.painter(), rect, &closes, color);
         }
+        // The price line says why there is nothing, so the chart's place stays empty.
+        Some(Trend::Unavailable) if quote.is_some_and(|quote| quote.note.is_some()) => {}
         Some(Trend::Unavailable) => {
             let galley = kit::galley(
                 ui,

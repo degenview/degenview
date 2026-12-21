@@ -31,6 +31,9 @@ pub enum Error {
     Off,
     /// No terminal is running and signed in.
     Closed,
+    /// The terminal did not answer in time: it is downloading history, and answers nothing else
+    /// until it is done.
+    Busy,
     /// The terminal lists no symbol of that name.
     UnknownSymbol,
     /// The terminal refused, in words of its own.

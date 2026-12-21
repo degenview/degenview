@@ -27,13 +27,18 @@ this one gains a call that trades, signs in or launches.
   come as it is scrolled back. A refresh reads the newest bars only (the app's candle cache).
 - Timeframes the terminal has are read as they are; other lengths fold from them on the broker's
   clock.
-- The terminal downloads history when it is first asked. An empty answer is `ErrorKind::Downloading`,
-  retried like any failed request.
+- The terminal downloads history when it is first asked, before it answers, and answers nothing
+  else meanwhile. Decades of weekly bars took a minute and a half on a demo account, so a request is
+  waited for up to three minutes. No answer by then, or a pipe that stays busy, is `Error::Busy`;
+  that and an empty answer are `ErrorKind::Downloading`, retried like any failed request.
 - Asking for a symbol puts it in Market Watch. A preview (sparkline, picker detail) therefore reads
-  only symbols already watched this run.
+  only symbols already watched this run: candles through `KeptCandles`, the price through
+  `QuoteSource::glances`. The picker says to add the market to see its price.
 - The symbol list is kept in the cache store, so saved charts know their markets with the terminal
   closed. It is read again on every new connection.
-- Requests run on their own worker lane: the terminal answers one question at a time.
+- Requests run on their own worker lane: the terminal answers one question at a time. A search and a
+  change of settings never wait for it: the search answers from the list known, and a connection in
+  use is dropped by the next question.
 
 ## Server clock
 

@@ -18,7 +18,7 @@ use degenview_market_core::market::metatrader::{self, Kind, TerminalMarket};
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, TryLockError};
 use std::time::{Duration, Instant};
 
 /// Why the terminal is not being read.
@@ -32,6 +32,8 @@ pub enum Fault {
     NotRunning,
     /// Running, but still loading.
     NotReady,
+    /// No answer in time: it is downloading history, and answers nothing else until it is done.
+    Busy,
     /// Several are running and none is chosen: their paths.
     Several(Vec<String>),
     /// The pipe broke or the terminal refused, in words of its own.
@@ -145,6 +147,8 @@ struct State {
     status: Status,
     /// When a connect last failed, and why.
     failed: Option<(Instant, Fault)>,
+    /// The choice of terminal changed while the connection was in use.
+    redial: bool,
 }
 
 impl State {
@@ -219,6 +223,7 @@ impl Bridge {
                 list(&mut state, known.symbols);
             }
             if reconnect {
+                state.redial = true;
                 state.failed = None;
                 state.status.connected = false;
                 state.status.fault = None;
@@ -226,8 +231,10 @@ impl Bridge {
             self.publish_clock(&mut state);
             reconnect
         };
-        if reconnect {
-            *lock(&self.wire) = None;
+        // Called from the window: it never waits for an answer the terminal is busy with. A
+        // connection in use is dropped by the next question instead.
+        if reconnect && let Ok(mut wire) = self.wire.try_lock() {
+            *wire = None;
         }
     }
 
@@ -279,6 +286,9 @@ impl Bridge {
             return Err(Error::Off);
         }
         let mut wire = lock(&self.wire);
+        if std::mem::take(&mut lock(&self.state).redial) {
+            *wire = None;
+        }
         let mut again = wire.is_some();
         loop {
             let answered = match wire.as_mut() {
@@ -298,12 +308,13 @@ impl Bridge {
                 }
                 Err(fault) => fault,
             };
-            let lost = matches!(fault, Fault::Failed(_));
-            if lost {
+            // An answer that comes too late would be read as the next question's: that pipe is
+            // done with too, but asking the same again at once would only wait behind it.
+            if matches!(fault, Fault::Failed(_) | Fault::Busy) {
                 *wire = None;
-                if std::mem::take(&mut again) {
-                    continue;
-                }
+            }
+            if matches!(fault, Fault::Failed(_)) && std::mem::take(&mut again) {
+                continue;
             }
             let mut state = lock(&self.state);
             state.status.connected = false;
@@ -311,6 +322,7 @@ impl Bridge {
             return Err(match fault {
                 Fault::Unsupported => Error::Off,
                 Fault::NotRunning | Fault::NotReady | Fault::Several(_) => Error::Closed,
+                Fault::Busy => Error::Busy,
                 Fault::Failed(words) => Error::Failed(words),
             });
         }
@@ -501,6 +513,14 @@ fn list(state: &mut State, symbols: Vec<RawSymbol>) {
 
 impl Terminal for Bridge {
     fn symbols(&self) -> Result<Arc<Vec<TerminalSymbol>>, Error> {
+        // A search never queues behind another question: a terminal downloading history holds
+        // one for minutes, and the list known serves.
+        if matches!(self.wire.try_lock(), Err(TryLockError::WouldBlock)) {
+            let state = lock(&self.state);
+            if state.settings.enabled && !state.list.is_empty() {
+                return Ok(state.list.clone());
+            }
+        }
         // Connecting refreshes the list; without a terminal the kept one serves.
         let reached = self.ask(|_, _| Ok(()));
         let list = lock(&self.state).list.clone();

@@ -27069,3 +27069,11 @@ msgstr "券商"
 #: src/ui/chart/symbol_picker/search.rs
 msgid "CFD"
 msgstr "差價合約"
+
+#: src/workspace/chart/symbol_picker.rs
+msgid "Add it to see its price"
+msgstr "加入後即可看到價格"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is busy downloading history"
+msgstr "MetaTrader 5 正在忙於下載歷史資料"

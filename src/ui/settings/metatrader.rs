@@ -21,11 +21,6 @@ pub struct MetaTraderInput {
     pub status: Status,
 }
 
-/// Room for the clock picker, whose choices are words.
-const CLOCK_RESERVE: f32 = 240.0;
-/// Room for a terminal's path.
-const TERMINAL_RESERVE: f32 = 280.0;
-
 /// The clocks offered beside the automatic one.
 fn clocks() -> [ServerClock; 5] {
     let fixed = |text| ServerClock::parse(text).unwrap_or(ServerClock::UTC);
@@ -63,6 +58,10 @@ fn state_of(settings: &Settings, status: &Status) -> (String, bool) {
             true,
         ),
         Some(Fault::NotReady) => (tr!("MetaTrader 5 is still starting").to_owned(), false),
+        Some(Fault::Busy) => (
+            tr!("MetaTrader 5 is busy downloading history").to_owned(),
+            false,
+        ),
         Some(Fault::Several(_)) => (
             tr!("Several terminals are running: choose one").to_owned(),
             true,
@@ -132,23 +131,15 @@ pub fn body(ui: &mut egui::Ui, input: &MetaTraderInput, actions: &mut Vec<MetaTr
                 .iter()
                 .position(|path| *path == settings.terminal)
                 .map_or(0, |index| index + 1);
-            card::card_reserving(
-                ui,
-                Icon::Layers,
-                tr!("Which terminal"),
-                None,
-                TERMINAL_RESERVE,
-                |ui| {
-                    if let Some(picked) =
-                        kit::menu_picker_fitted(ui, 160.0, &labels, selected, true)
-                    {
-                        wanted.terminal = picked
-                            .checked_sub(1)
-                            .and_then(|index| paths.get(index).cloned())
-                            .unwrap_or_default();
-                    }
-                },
-            );
+            let width = kit::fitted_picker_width(ui, 160.0, &labels);
+            card::card_reserving(ui, Icon::Layers, tr!("Which terminal"), None, width, |ui| {
+                if let Some(picked) = kit::menu_picker_fitted(ui, 160.0, &labels, selected, true) {
+                    wanted.terminal = picked
+                        .checked_sub(1)
+                        .and_then(|index| paths.get(index).cloned())
+                        .unwrap_or_default();
+                }
+            });
         }
     });
 
@@ -167,6 +158,7 @@ pub fn body(ui: &mut egui::Ui, input: &MetaTraderInput, actions: &mut Vec<MetaTr
             .clock
             .and_then(|chosen| clocks().into_iter().position(|clock| clock == chosen))
             .map_or(0, |index| index + 1);
+        let width = kit::fitted_picker_width(ui, 120.0, &labels);
         card::card_reserving(
             ui,
             Icon::GaugeHigh,
@@ -174,7 +166,7 @@ pub fn body(ui: &mut egui::Ui, input: &MetaTraderInput, actions: &mut Vec<MetaTr
             Some(tr!(
                 "MetaTrader stamps its bars with the broker's own time. Change it only if candles show at the wrong hour."
             )),
-            CLOCK_RESERVE,
+            width,
             |ui| {
                 if let Some(picked) = kit::menu_picker_fitted(ui, 120.0, &labels, selected, true) {
                     wanted.clock = picked.checked_sub(1).map(|index| clocks()[index]);

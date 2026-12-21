@@ -96,6 +96,11 @@ fn nothing_yet_is_a_download_and_a_closed_terminal_says_so() {
         venue.fetch_candles(&latest).unwrap_err().kind,
         ErrorKind::Downloading
     );
+    *rig.terminal.failure.lock().unwrap() = Some(Error::Busy);
+    assert_eq!(
+        venue.fetch_candles(&latest).unwrap_err().kind,
+        ErrorKind::Downloading
+    );
     *rig.terminal.failure.lock().unwrap() = Some(Error::Closed);
     assert_eq!(
         venue.fetch_candles(&latest).unwrap_err().kind,
@@ -114,12 +119,14 @@ fn a_glance_reads_only_what_is_watched() {
         venue.kept_candles(&glance).unwrap_err().kind,
         ErrorKind::NoData
     );
+    assert!(!venue.glances("XAUUSD"));
     assert!(rig.terminal.asked.lock().unwrap().is_empty());
     rig.terminal
         .watched
         .lock()
         .unwrap()
         .insert("XAUUSD".to_owned());
+    assert!(venue.glances("XAUUSD"));
     assert_eq!(venue.kept_candles(&glance).unwrap().len(), 5);
 }
 

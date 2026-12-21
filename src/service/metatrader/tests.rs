@@ -8,6 +8,8 @@ const HOUR_S: i64 = 3_600;
 #[derive(Default)]
 struct Fake {
     running: bool,
+    /// The next request for bars is not answered in time.
+    busy: bool,
     symbols: Vec<RawSymbol>,
     bars: HashMap<(String, Timeframe), Vec<RawBar>>,
     ticks: HashMap<String, RawTick>,
@@ -61,6 +63,9 @@ impl Raw for Wire {
         time: i64,
         count: usize,
     ) -> Result<Vec<RawBar>, Fault> {
+        if fake(|fake| std::mem::take(&mut fake.busy)) {
+            return Err(Fault::Busy);
+        }
         Ok(fake(|fake| {
             let held = fake
                 .bars
@@ -290,4 +295,46 @@ fn traded_volume_is_shown_where_there_is_some_and_asked_for() {
         changes.newest("US500", Timeframe::HOUR_1, 1).unwrap()[0].volume,
         10.0
     );
+}
+
+#[test]
+fn a_terminal_that_is_busy_is_waited_for_and_not_asked_again_at_once() {
+    fake(|fake| {
+        fake.running = true;
+        fake.symbols = vec![symbol("EURUSD", "Forex\\EURUSD")];
+    });
+    let bridge = bridge(cache(), on());
+    bridge.symbols().unwrap();
+    let connects = fake(|fake| fake.connects);
+    fake(|fake| fake.busy = true);
+    assert_eq!(
+        bridge.newest("EURUSD", Timeframe::WEEK_1, 5_000),
+        Err(Error::Busy)
+    );
+    assert_eq!(fake(|fake| fake.connects), connects);
+    assert_eq!(bridge.status().fault, Some(Fault::Busy));
+    // The next question goes over a new connection.
+    assert!(bridge.newest("EURUSD", Timeframe::WEEK_1, 5_000).is_ok());
+    assert_eq!(fake(|fake| fake.connects), connects + 1);
+}
+
+#[test]
+fn neither_a_search_nor_a_setting_waits_behind_a_question_in_flight() {
+    fake(|fake| {
+        fake.running = true;
+        fake.symbols = vec![symbol("EURUSD", "Forex\\EURUSD")];
+    });
+    let bridge = bridge(cache(), on());
+    bridge.symbols().unwrap();
+    let connects = fake(|fake| fake.connects);
+    {
+        // Held as a question in flight holds it: either call deadlocks here if it waits.
+        let _asking = lock(&bridge.wire);
+        assert_eq!(bridge.symbols().unwrap().len(), 1);
+        bridge.configure(Settings::default());
+        bridge.configure(on());
+    }
+    // The connection the settings could not drop is not asked again.
+    bridge.symbols().unwrap();
+    assert_eq!(fake(|fake| fake.connects), connects + 1);
 }

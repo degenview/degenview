@@ -40,6 +40,7 @@ fn failed(error: Error) -> ProviderError {
     let kind = match error {
         Error::Off => ErrorKind::TerminalOff,
         Error::Closed => ErrorKind::TerminalClosed,
+        Error::Busy => ErrorKind::Downloading,
         Error::UnknownSymbol => ErrorKind::UnknownSymbol,
         Error::Failed(words) => ErrorKind::Refused(Some(words)),
     };

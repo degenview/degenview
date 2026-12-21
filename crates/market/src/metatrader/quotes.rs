@@ -16,6 +16,10 @@ impl QuoteSource for MetaTrader {
         50
     }
 
+    fn glances(&self, symbol: &str) -> bool {
+        self.terminal.watches(symbol)
+    }
+
     fn fetch_quotes(
         &self,
         _market: Market,

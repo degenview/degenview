@@ -11,9 +11,12 @@ use metatrader5::terminals::find_running_terminals;
 use metatrader5::types::MqlRates;
 use std::time::Duration;
 
-/// The longest the terminal is waited for, connecting or answering. Its first answer after it
-/// starts takes the better part of twenty seconds.
-const ANSWER_WITHIN: Duration = Duration::from_secs(30);
+/// The longest the terminal is waited for, connecting or answering. Asked for history it does not
+/// hold, it downloads it before answering, and answers nothing else meanwhile: decades of weekly
+/// bars took a minute and a half. Giving up sooner frees nothing and loses the answer.
+const ANSWER_WITHIN: Duration = Duration::from_secs(180);
+/// Windows' `ERROR_SEM_TIMEOUT`: the wait for a pipe the terminal is too busy to take ran out.
+const PIPE_STAYED_BUSY: i32 = 121;
 
 struct Mt5(Client<PipeTransport>);
 
@@ -54,7 +57,15 @@ pub fn connect(path: &str) -> Result<Box<dyn Raw>, Fault> {
 }
 
 fn said(error: ClientError) -> Fault {
-    Fault::Failed(error.to_string())
+    match &error {
+        ClientError::Io(io)
+            if io.kind() == std::io::ErrorKind::TimedOut
+                || io.raw_os_error() == Some(PIPE_STAYED_BUSY) =>
+        {
+            Fault::Busy
+        }
+        _ => Fault::Failed(error.to_string()),
+    }
 }
 
 /// `answer`, with `otherwise` in place of a refusal: the pipe is fine, the question had no answer.
