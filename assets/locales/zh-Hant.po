@@ -15982,8 +15982,8 @@ msgid "Search symbol…"
 msgstr "搜尋標的…"
 
 #: src/model/mcp/mod.rs
-msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
-msgstr "在資料供應商中搜尋標的，讀取市場的最新價格、24 小時漲跌幅和成交量，並讀取美股公司的資料：財務報表、財報、股息和 SEC 申報文件。"
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the economic calendar, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "在資料供應商中搜尋標的，讀取市場的最新價格、24 小時漲跌幅和成交量，讀取財經日曆，並讀取美股公司的資料：財務報表、財報、股息和 SEC 申報文件。"
 
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Search to add to {list}…"

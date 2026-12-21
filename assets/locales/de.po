@@ -24620,8 +24620,8 @@ msgid "Search markets, read quotes and company data"
 msgstr "Märkte suchen, Kurse und Unternehmensdaten lesen"
 
 #: src/model/mcp/mod.rs
-msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
-msgstr "Die Datenanbieter nach Symbolen durchsuchen, letzten Kurs, 24-Stunden-Änderung und Volumen eines Markts lesen und die Unternehmensdaten einer US-Aktie lesen: Abschlüsse, Quartalszahlen, Dividenden und SEC-Meldungen."
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the economic calendar, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "Die Datenanbieter nach Symbolen durchsuchen, letzten Kurs, 24-Stunden-Änderung und Volumen eines Markts lesen, den Wirtschaftskalender lesen und die Unternehmensdaten einer US-Aktie lesen: Abschlüsse, Quartalszahlen, Dividenden und SEC-Meldungen."
 
 #: src/model/labels.rs
 msgid "A formula can hold at most {count} market."

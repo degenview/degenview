@@ -199,3 +199,24 @@ fn halving_stops_at_two_days_and_keeps_what_the_page_holds() {
     let events = fetch(NOW, &|_| Ok(full.clone())).expect("an end to it");
     assert_eq!(events.len(), 1);
 }
+
+#[test]
+fn a_range_keeps_both_its_days_whole_and_nothing_past_them() {
+    let asked = std::cell::RefCell::new(Vec::new());
+    // 2026-12-21 to 2026-12-22.
+    let events = fetch_range(20_808, 20_809, false, &|url| {
+        asked.borrow_mut().push(url.to_owned());
+        Ok(format!(
+            "[{},{},{}]",
+            row("a", "2026-12-20T23:59:00Z"),
+            row("b", "2026-12-22T23:59:00Z"),
+            row("c", "2026-12-23T00:00:00Z"),
+        ))
+    })
+    .expect("range");
+    assert_eq!(events.len(), 1);
+    assert_eq!(
+        asked.into_inner(),
+        [format!("{URL}?limit={PAGE}&from=2026-12-21&to=2026-12-23")]
+    );
+}

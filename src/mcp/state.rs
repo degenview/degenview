@@ -55,6 +55,20 @@ pub type FearGreedFetch = Arc<
         + Sync,
 >;
 
+/// Reads the economic calendar: `(first_day, last_day, high_only, abandoned)`, days counted from
+/// 1970; no further page is asked for once `abandoned` says so. Replaceable so tests never reach
+/// the network.
+pub type CalendarFetch = Arc<
+    dyn Fn(
+            i64,
+            i64,
+            bool,
+            &dyn Fn() -> bool,
+        ) -> Result<Vec<degenview_calendar::EconomicEvent>, degenview_calendar::Error>
+        + Send
+        + Sync,
+>;
+
 /// Script reads and compiles running at once.
 const PINE_JOBS: usize = 2;
 /// Provider searches running at once. Each is a blocking network call.
@@ -180,6 +194,7 @@ pub struct McpShared {
     candle_jobs: Arc<tokio::sync::Semaphore>,
     candle_fetch: RwLock<CandleFetch>,
     fear_greed_fetch: RwLock<FearGreedFetch>,
+    calendar_fetch: RwLock<CalendarFetch>,
     market_search: RwLock<MarketSearch>,
     data: RwLock<Arc<dyn DataWorld>>,
     quotes: RwLock<Option<QuoteAccess>>,
@@ -211,6 +226,7 @@ impl McpShared {
             candle_jobs: Arc::new(tokio::sync::Semaphore::new(CANDLE_JOBS)),
             candle_fetch: RwLock::new(Arc::new(crate::service::fetch_klines)),
             fear_greed_fetch: RwLock::new(Arc::new(crate::service::cmc_fear_greed)),
+            calendar_fetch: RwLock::new(Arc::new(crate::service::calendar::fetch_range)),
             market_search: RwLock::new(Arc::new(|source, query| {
                 crate::service::search(source, query)
             })),
@@ -540,6 +556,16 @@ impl McpShared {
     #[cfg(test)]
     pub fn set_fear_greed_fetch(&self, fetch: FearGreedFetch) {
         *write(&self.fear_greed_fetch) = fetch;
+    }
+
+    pub fn calendar_fetch(&self) -> CalendarFetch {
+        read(&self.calendar_fetch).clone()
+    }
+
+    /// Points economic calendar reads somewhere else (tests serve canned releases).
+    #[cfg(test)]
+    pub fn set_calendar_fetch(&self, fetch: CalendarFetch) {
+        *write(&self.calendar_fetch) = fetch;
     }
 
     pub fn market_search(&self) -> MarketSearch {
