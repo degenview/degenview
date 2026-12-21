@@ -1,4 +1,5 @@
 use super::*;
+use crate::store::Store;
 use crate::ui::render_tests::{Screen, gallery_dir};
 use crate::ui::settings::window::{SIDEBAR_WIDTH, WINDOW_SIZE};
 use crate::ui::theme::RestoreDefaultTheme;
@@ -85,6 +86,51 @@ fn duplicate_and_customize_opens_an_editable_copy() {
         Some(view.customs[0].id)
     );
     rig.settle();
+}
+
+#[test]
+fn a_change_from_another_mac_is_not_something_to_reset() {
+    let _theme = RestoreDefaultTheme;
+    let store = Store::open_in_memory().unwrap();
+    let mut rig = Rig::new(CONTENT);
+    apply(Action::Customize(NORD), &mut rig.state, &rig.host);
+    let id = rig.state.editing.as_ref().expect("open").id;
+    rig.settle();
+    rig.host.flush(&store);
+
+    let other = AppThemeHost::new(store.load_app_themes());
+    other
+        .set_color(id, AppColor::Up, Rgba::hex(0x00FF00))
+        .expect("set");
+    other.flush(&store);
+    rig.host.reload(&store);
+    rig.settle();
+    let theme = rig.host.theme(id).expect("there");
+    let editing = rig.state.editing.as_ref().expect("still open");
+    assert!(
+        !editing.changed(&theme),
+        "Reset Changes would undo the other Mac"
+    );
+}
+
+#[test]
+fn themes_that_cannot_be_written_are_not_opened_for_editing() {
+    let _theme = RestoreDefaultTheme;
+    let store = Store::open_in_memory().unwrap();
+    store
+        .raw_connection()
+        .execute_batch(
+            r#"INSERT INTO app_theme (id, position, payload) VALUES
+               ('2000', 0, '{"id":2000,"name":"Mine"}'),
+               ('2001', 1, '{"name":7}')"#,
+        )
+        .expect("planted");
+    let mut rig = Rig::new(CONTENT);
+    rig.host.reload(&store);
+    assert!(rig.host.view().unwritable.is_some());
+    apply(Action::Edit(2000), &mut rig.state, &rig.host);
+    rig.settle();
+    assert!(rig.state.editing.is_none());
 }
 
 #[test]

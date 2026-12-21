@@ -118,20 +118,22 @@ pub fn import(text: &str) -> Result<Imported, ImportError> {
         None => {}
         Some(Value::Object(entries)) => {
             for (key, value) in entries {
+                let shown: String = key.chars().take(60).collect();
                 let Some(color_key) = AppColor::from_key(key) else {
                     skipped.push(tr!(
                         "\"{key}\" is not a colour this version has.",
-                        key = key
+                        key = shown
                     ));
                     continue;
                 };
                 let Some(color) = value.as_str().and_then(Rgba::parse) else {
                     skipped.push(tr!(
                         "\"{key}\" is not a colour (#RRGGBB or #RRGGBBAA).",
-                        key = key
+                        key = shown
                     ));
                     continue;
                 };
+                let color = color_key.fit(color);
                 if color != base.color(color_key) {
                     overrides.insert(key.clone(), color.to_hex());
                 }
@@ -155,7 +157,7 @@ pub fn import(text: &str) -> Result<Imported, ImportError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::app_theme::{AppThemeBook, AppThemeRef};
+    use crate::model::app_theme::{AppThemeBook, AppThemeRef, CustomTheme};
 
     #[test]
     fn an_export_imports_as_the_same_theme() {
@@ -169,6 +171,34 @@ mod tests {
         assert!(read.skipped.is_empty());
         assert_eq!(read.theme.base, AppBuiltIn::Nord);
         assert_eq!(read.theme.overrides, theme.overrides);
+    }
+
+    #[test]
+    fn only_what_is_drawn_over_something_else_may_be_see_through() {
+        let text = format!(
+            r##"{{"format":"{FORMAT}","version":1,"name":"Glass","base":"builtin.dark",
+            "colors":{{"background":"#10203000","chartGrid":"#10203040"}}}}"##
+        );
+        let theme = import(&text).expect("read").theme;
+        assert_eq!(theme.overrides["background"], "#102030");
+        assert_eq!(theme.overrides["chartGrid"], "#10203040");
+
+        // A row another version or a hand wrote is worn the same way.
+        let row: CustomTheme = serde_json::from_str(
+            r##"{"id":2000,"name":"Glass","overrides":{"background":"#10203000"}}"##,
+        )
+        .expect("read");
+        assert_eq!(row.colors().get(AppColor::Background), Rgba::hex(0x102030));
+        // No built-in relies on a see-through colour where one is refused.
+        for base in AppBuiltIn::ALL {
+            for key in AppColor::ALL {
+                assert_eq!(
+                    key.fit(base.color(key)),
+                    base.color(key),
+                    "{base:?} {key:?}"
+                );
+            }
+        }
     }
 
     #[test]

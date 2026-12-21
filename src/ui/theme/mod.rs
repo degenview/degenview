@@ -21,7 +21,7 @@ use eframe::egui::{self, Color32};
 pub use crate::model::app_theme::{AppTheme, THEME_KEY};
 
 /// The colours worn in one appearance, resolved for egui.
-type Colors = [Color32; AppColor::COUNT];
+pub type Colors = [Color32; AppColor::COUNT];
 
 fn resolve(palette: &AppPalette) -> Colors {
     AppColor::ALL.map(|key| {
@@ -120,6 +120,11 @@ impl Drop for RestoreDefaultTheme {
         state::set_colors(false, dark);
         state::set_colors(true, light);
     }
+}
+
+/// Every colour worn now, to tell whether a picture drawn earlier still wears them.
+pub fn worn() -> Colors {
+    AppColor::ALL.map(color)
 }
 
 /// The colour worn now.

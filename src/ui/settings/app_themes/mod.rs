@@ -411,7 +411,7 @@ fn apply(action: Action, state: &mut State, host: &AppThemeHost) {
 
 fn edit(state: &mut State, host: &AppThemeHost, id: ThemeId) {
     if let Some(theme) = host.theme(id) {
-        state.editing = Some(Box::new(Editing::new(theme)));
+        state.editing = Some(Box::new(Editing::new(theme, &host.view())));
     }
 }
 
@@ -674,8 +674,8 @@ fn dialogs(ctx: &egui::Context, state: &mut State, host: &AppThemeHost, view: &V
                 Outcome::Confirm => match host.rename(id, &name) {
                     Ok(()) => {
                         // The editor's snapshot keeps the old name; the name is not a change to undo.
-                        if let Some(editing) = &mut state.editing {
-                            editing.renamed(&name);
+                        if let (Some(editing), Some(theme)) = (&mut state.editing, host.theme(id)) {
+                            editing.renamed(&theme.name);
                         }
                         None
                     }

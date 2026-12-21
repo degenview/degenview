@@ -26,13 +26,16 @@ pub(super) struct Editing {
     pub(super) id: crate::model::editor_theme::ThemeId,
     /// What Reset Changes goes back to.
     entry: CustomTheme,
+    /// How many changes from elsewhere `entry` has taken in.
+    arrivals: u64,
     query: String,
 }
 
 impl Editing {
-    pub(super) fn new(theme: CustomTheme) -> Self {
+    pub(super) fn new(theme: CustomTheme, view: &View) -> Self {
         Self {
             id: theme.id,
+            arrivals: view.arrivals.get(&theme.id).copied().unwrap_or(0),
             entry: theme,
             query: String::new(),
         }
@@ -43,7 +46,17 @@ impl Editing {
         self.entry.name = name.to_owned();
     }
 
-    fn changed(&self, theme: &CustomTheme) -> bool {
+    /// A change that arrived from another Mac is the theme now, not something of this editor's to
+    /// undo.
+    fn take_arrivals(&mut self, theme: &CustomTheme, view: &View) {
+        let arrivals = view.arrivals.get(&self.id).copied().unwrap_or(0);
+        if arrivals != self.arrivals {
+            self.arrivals = arrivals;
+            self.entry = theme.clone();
+        }
+    }
+
+    pub(super) fn changed(&self, theme: &CustomTheme) -> bool {
         theme.overrides != self.entry.overrides
     }
 }
@@ -68,6 +81,10 @@ pub(super) fn show(
     let Some(theme) = view.customs.iter().find(|theme| theme.id == editing.id) else {
         return true;
     };
+    if view.unwritable.is_some() {
+        return true;
+    }
+    editing.take_arrivals(theme, view);
     let area = ui.max_rect();
     let body_rect = Rect::from_min_max(
         pos2(area.left() + INSET, area.top() + 18.0),
@@ -275,6 +292,7 @@ fn group_rows(
             let edit = theme_parts::color_row(
                 ui,
                 &ColorRow {
+                    id: Id::unique(("app-theme-color", key)),
                     label: key.label(),
                     hint: None,
                     color: colors.get(key),

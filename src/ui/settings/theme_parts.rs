@@ -611,6 +611,8 @@ pub fn group_heading(ui: &mut Ui, label: &str, changed: usize) -> bool {
 
 /// One colour of a theme being edited.
 pub struct ColorRow<'a> {
+    /// Which colour this is: the open picker stays with it when rows above come and go.
+    pub id: egui::Id,
     pub label: &'a str,
     /// What it is for, shown over the name.
     pub hint: Option<&'a str>,
@@ -632,6 +634,13 @@ pub enum ColorEdit {
 /// One colour: its swatch (which opens the colour picker), its name, its value, and a reset that
 /// is there only while it differs from the base theme's.
 pub fn color_row(ui: &mut Ui, row: &ColorRow) -> Option<ColorEdit> {
+    ui.scope_builder(egui::UiBuilder::new().scope_id(row.id), |ui| {
+        color_line(ui, row)
+    })
+    .inner
+}
+
+fn color_line(ui: &mut Ui, row: &ColorRow) -> Option<ColorEdit> {
     let mut edit = None;
     let color = row.color;
     ui.horizontal(|ui| {
@@ -696,5 +705,47 @@ pub fn imported_message(name: &str, skipped: &[String]) -> String {
             name = name,
             value = value
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::render_tests::Clicker;
+
+    #[test]
+    fn a_rows_picker_stays_open_when_something_appears_above_it() {
+        let _theme = crate::ui::theme::RestoreDefaultTheme;
+        let mut screen = Clicker::new(vec2(600.0, 600.0));
+        let row = |warned: bool| {
+            move |ui: &mut Ui| {
+                // A contrast warning comes and goes while a colour is dragged.
+                if warned {
+                    ui.label("hard to read");
+                }
+                color_row(
+                    ui,
+                    &ColorRow {
+                        id: egui::Id::unique("row-under-test"),
+                        label: "Text color",
+                        hint: None,
+                        color: Rgba::hex(0x808080),
+                        translucent: false,
+                        overridden: false,
+                        base_name: "Dark",
+                        base_color: Rgba::hex(0xFFFFFF),
+                    },
+                );
+            }
+        };
+        screen.frame(Vec::new(), &mut row(false));
+        // The swatch leads the row.
+        screen.click_at(egui::pos2(20.0, 14.0), &mut row(false));
+        assert!(screen.popup_open(), "the swatch opens the picker");
+        screen.frame(Vec::new(), &mut row(true));
+        screen.frame(Vec::new(), &mut row(true));
+        assert!(screen.popup_open(), "the warning closed the picker");
+        screen.frame(Vec::new(), &mut row(false));
+        assert!(screen.popup_open(), "its leaving closed the picker");
     }
 }

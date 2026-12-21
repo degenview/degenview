@@ -524,6 +524,7 @@ fn color_row(
     let edit = theme_parts::color_row(
         ui,
         &ColorRow {
+            id: egui::Id::unique(("editor-theme-color", key)),
             label: key.label(),
             hint: Some(key.hint()),
             color: palette.get(key),

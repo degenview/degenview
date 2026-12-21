@@ -5,7 +5,7 @@
 
 use super::{AppBuiltIn, AppThemeBook};
 use crate::model::editor_theme::ThemeId;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize, Serializer};
 use std::collections::BTreeMap;
 
 /// The `setting` key the two choices are stored under.
@@ -44,24 +44,34 @@ impl Serialize for AppThemeRef {
     }
 }
 
-/// A slot's text; one that names nothing this version knows is left unset.
-fn tolerant<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<AppThemeRef>, D::Error> {
-    let value = serde_json::Value::deserialize(deserializer)?;
-    Ok(value.as_str().and_then(AppThemeRef::from_text))
-}
-
 /// The theme in each appearance. A slot left unset, or naming a theme that is not here (deleted,
 /// or still on its way from iCloud), wears the built-in Light or Dark. It is not rewritten for
 /// that: the theme may yet arrive.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
-#[serde(default)]
+#[serde(from = "BTreeMap<String, serde_json::Value>")]
 pub struct AppThemeSlots {
-    #[serde(deserialize_with = "tolerant", skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub light: Option<AppThemeRef>,
-    #[serde(deserialize_with = "tolerant", skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub dark: Option<AppThemeRef>,
+    /// What this version does not know, a slot naming a newer one's theme included.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+impl From<BTreeMap<String, serde_json::Value>> for AppThemeSlots {
+    fn from(mut stored: BTreeMap<String, serde_json::Value>) -> Self {
+        let mut slot = |key: &str| {
+            let theme = stored.get(key)?.as_str().and_then(AppThemeRef::from_text)?;
+            stored.remove(key);
+            Some(theme)
+        };
+        Self {
+            light: slot("light"),
+            dark: slot("dark"),
+            extra: stored,
+        }
+    }
 }
 
 impl AppThemeSlots {
@@ -85,8 +95,10 @@ impl AppThemeSlots {
     pub fn set(&mut self, light: bool, theme: AppThemeRef) {
         if light {
             self.light = Some(theme);
+            self.extra.remove("light");
         } else {
             self.dark = Some(theme);
+            self.extra.remove("dark");
         }
     }
 }
@@ -124,9 +136,14 @@ mod tests {
             serde_json::from_str::<AppThemeSlots>(&text).expect("read"),
             slots
         );
-        let odd: AppThemeSlots =
+        let mut odd: AppThemeSlots =
             serde_json::from_str(r#"{"light":"builtin.sepia","dark":7,"sepia":1}"#).expect("read");
         assert_eq!((odd.light, odd.dark), (None, None));
         assert!(odd.extra.contains_key("sepia"));
+        // Picking a dark theme leaves the newer light one where it was.
+        odd.set(false, AppThemeRef::Custom(2_000));
+        let written = serde_json::to_string(&odd).expect("written");
+        assert!(written.contains(r#""light":"builtin.sepia""#), "{written}");
+        assert_eq!(written.matches("\"dark\"").count(), 1, "{written}");
     }
 }

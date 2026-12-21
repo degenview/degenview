@@ -20,6 +20,7 @@ use crate::store::app_theme::Loaded;
 use crate::ui::theme::{self, AppTheme, THEME_KEY};
 use degenview_market_core::lock::lock;
 use eframe::egui;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -39,6 +40,8 @@ pub struct View {
     pub customs: Vec<CustomTheme>,
     pub unwritable: Option<String>,
     pub notice: Option<String>,
+    /// How often each theme was changed by something other than this Mac's own edits.
+    pub arrivals: HashMap<ThemeId, u64>,
 }
 
 impl View {
@@ -70,6 +73,7 @@ struct Inner {
     slots: AppThemeSlots,
     mode: AppTheme,
     themes_unwritable: Option<String>,
+    arrivals: HashMap<ThemeId, u64>,
     stored: Stored,
     changed_at: Option<Instant>,
     notice: Option<String>,
@@ -156,14 +160,26 @@ impl Inner {
             }
         }
         let mut slots = loaded.slots.clone();
-        if self.slots.light != self.stored.slots.light {
-            slots.light = self.slots.light;
-        }
-        if self.slots.dark != self.stored.slots.dark {
-            slots.dark = self.slots.dark;
+        for (light, mine, before) in [
+            (true, self.slots.light, self.stored.slots.light),
+            (false, self.slots.dark, self.stored.slots.dark),
+        ] {
+            if mine == before {
+                continue;
+            }
+            match mine {
+                Some(theme) => slots.set(light, theme),
+                None if light => slots.light = None,
+                None => slots.dark = None,
+            }
         }
         if self.mode == self.stored.mode {
             self.mode = loaded.mode;
+        }
+        for theme in &themes {
+            if self.book.get(theme.id).is_some_and(|mine| mine != theme) {
+                *self.arrivals.entry(theme.id).or_default() += 1;
+            }
         }
         self.book = AppThemeBook::new(themes);
         self.slots = slots;
@@ -248,6 +264,7 @@ impl AppThemeHost {
                 slots: loaded.slots,
                 mode: loaded.mode,
                 themes_unwritable: loaded.themes_unwritable,
+                arrivals: HashMap::new(),
                 changed_at: None,
                 notice: None,
             })),
@@ -298,6 +315,7 @@ impl AppThemeHost {
             customs: inner.book.saved().to_vec(),
             unwritable: inner.themes_unwritable.clone(),
             notice: inner.notice.clone(),
+            arrivals: inner.arrivals.clone(),
         }
     }
 

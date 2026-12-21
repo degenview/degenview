@@ -1,4 +1,5 @@
 use crate::i18n::tr;
+use crate::model::editor_theme::Rgba;
 
 /// What the theme editor lists a colour under.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -102,6 +103,16 @@ impl AppColor {
             self,
             Self::Segment | Self::ChartGrid | Self::ChartCrosshair | Self::ChartWatermark
         )
+    }
+
+    /// `color` as this place can wear it. A see-through background would leave the window with
+    /// nothing behind its text, whatever a file or a synced row says.
+    pub fn fit(self, color: Rgba) -> Rgba {
+        if self.translucent() {
+            color
+        } else {
+            Rgba { a: 255, ..color }
+        }
     }
 
     pub const COUNT: usize = 37;

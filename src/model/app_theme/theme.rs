@@ -78,7 +78,7 @@ impl CustomTheme {
         let mut palette = self.base_theme().palette();
         for (key, text) in &self.overrides {
             if let (Some(key), Some(color)) = (AppColor::from_key(key), Rgba::parse(text)) {
-                palette.set(key, color);
+                palette.set(key, key.fit(color));
             }
         }
         palette
@@ -309,6 +309,7 @@ impl AppThemeBook {
         now_ms: i64,
     ) -> Result<(), ThemeError> {
         let theme = self.get_mut(id)?;
+        let color = key.fit(color);
         if color == theme.base_theme().color(key) {
             theme.overrides.remove(key.key());
         } else {

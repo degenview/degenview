@@ -54,6 +54,23 @@ fn a_light_theme_switches_the_appearance_and_leaves_the_dark_slot() {
 }
 
 #[test]
+fn a_change_from_elsewhere_is_counted_and_this_macs_own_are_not() {
+    let _theme = RestoreDefaultTheme;
+    let store = Store::open_in_memory().expect("open");
+    let host = loaded(&store);
+    let id = host.create("Night", NORD).expect("made");
+    host.flush(&store);
+    host.reload(&store);
+    assert_eq!(host.view().arrivals.get(&id), None);
+
+    let other = loaded(&store);
+    other.rename(id, "Dusk").expect("renamed");
+    other.flush(&store);
+    host.reload(&store);
+    assert_eq!(host.view().arrivals.get(&id), Some(&1));
+}
+
+#[test]
 fn saving_waits_for_the_last_change() {
     let _theme = RestoreDefaultTheme;
     let store = Store::open_in_memory().expect("open");
