@@ -708,7 +708,7 @@ fn request_newest(
         instrument.source,
         &instrument.symbol,
         series.candles.len(),
-        CANDLE_LIMIT,
+        instrument.source.opening_candles(CANDLE_LIMIT),
     );
     series.data_version =
         crate::service::custom::changes::version_of(instrument.source, &instrument.symbol).any;
@@ -777,7 +777,7 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
                 series.instrument.source,
                 &series.instrument.symbol,
                 fresh.candles.len(),
-                CANDLE_LIMIT,
+                series.instrument.source.opening_candles(CANDLE_LIMIT),
             );
             let live_open = series
                 .live

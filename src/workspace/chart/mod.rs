@@ -509,8 +509,12 @@ impl Chart {
         self.show_session_of(timeframe);
         let market = self.venue_symbol();
         self.publish_series(timeframe, Instant::now());
-        let count =
-            market::history::refresh_count(source, &symbol, self.candles.len(), CANDLE_LIMIT);
+        let count = market::history::refresh_count(
+            source,
+            &symbol,
+            self.candles.len(),
+            source.opening_candles(CANDLE_LIMIT),
+        );
         // Noted before the read, so that what arrives during it is read again.
         self.data_version = crate::service::custom::changes::version_of(source, &symbol);
         self.chart.set_market(source, &symbol, timeframe);
@@ -886,7 +890,7 @@ impl Chart {
                         self.source,
                         &self.symbol,
                         fetched_len,
-                        CANDLE_LIMIT,
+                        self.source.opening_candles(CANDLE_LIMIT),
                     ) as usize,
                 );
                 let rewritten = self.data_version.restated != self.candles_restated;
