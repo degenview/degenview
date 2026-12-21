@@ -187,6 +187,28 @@ impl Loaded {
     }
 }
 
+/// The magnifier of `bars` from `floor` on that have closed at `now`, of the candles that have. A
+/// candle still open is no step of the path, and a bar still open keeps moving past the high and
+/// low its candles in would be held to: it runs unmagnified, and is fetched again whole once a run
+/// starts after it has closed ([`Lack::Newer`]).
+fn magnify(
+    bars: &[Kline],
+    plan: &Plan,
+    floor: i64,
+    candles: &[Kline],
+    proxy: bool,
+    now: i64,
+) -> Magnifier {
+    let step = plan.lower.nominal_ms().max(1);
+    let length = plan.timeframe.nominal_ms().max(1);
+    let closed = candles.partition_point(|candle| candle.open_time + step <= now);
+    let from_bar = bars.partition_point(|bar| bar.open_time < floor);
+    let shut = bars
+        .partition_point(|bar| bar.open_time + length <= now)
+        .max(from_bar);
+    Magnifier::new(&bars[from_bar..shut], step, &candles[..closed], proxy)
+}
+
 /// The most windows' worth of candles a load asks for, in caps: a market closed most of the day
 /// (or with holes in its history) still fills its cap, and one with nothing to give is not asked
 /// forever.
@@ -400,13 +422,10 @@ impl Fetching {
             &self.plan.symbol,
             self.notify.clone(),
             move || {
-                // A candle that has not closed yet is still moving: it is no step of the path.
                 let step = plan.lower.nominal_ms().max(1);
                 let now = now_ms();
-                let closed = candles.partition_point(|candle| candle.open_time + step <= now);
                 let to = top.min(now - now.rem_euclid(step));
-                let from_bar = bars.partition_point(|bar| bar.open_time < floor);
-                let built = Magnifier::new(&bars[from_bar..], step, &candles[..closed], proxy);
+                let built = magnify(&bars, &plan, floor, &candles, proxy, now);
                 match previous {
                     // The cap or the windows' bound stopped the newer bars short of the candles
                     // in: carried on, they would leave bars between unmagnified unsaid. The
@@ -838,6 +857,31 @@ mod tests {
             WINDOWS_PER_CAP * 60 / 12,
             "the windows' bound"
         );
+    }
+
+    #[test]
+    fn a_bar_still_open_is_left_unmagnified() {
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let bars = hours(5);
+        let candles = market(&calls)(
+            DataSource::Binance,
+            "BTCUSDT",
+            Timeframe::MINUTE_5,
+            0,
+            5 * 3_600_000,
+            usize::MAX,
+        )
+        .expect("candles");
+        // Half an hour into the bar at 4h: its first candles have closed, the bar has not.
+        let now = 4 * 3_600_000 + 30 * 60_000;
+        for proxy in [false, true] {
+            let built = magnify(&bars, &plan(), 0, &candles, proxy, now);
+            assert_eq!(built.bars_covered(), 4, "proxy {proxy}");
+            assert!(built.within(4 * 3_600_000).is_empty(), "proxy {proxy}");
+            assert_eq!(built.within(3 * 3_600_000).len(), 12, "proxy {proxy}");
+        }
+        let later = magnify(&bars, &plan(), 0, &candles, false, 5 * 3_600_000);
+        assert_eq!(later.bars_covered(), 5, "closed, it is magnified");
     }
 
     #[test]
