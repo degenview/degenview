@@ -205,6 +205,7 @@ impl ChartWorkspace {
             config: session.config,
             max_px: output.preview_pixels,
             coarse: output.interacting,
+            theme: crate::ui::theme::worn(),
         });
         self.tick_previews(ctx, &mut session);
         self.snapshot.studio = Some(session);

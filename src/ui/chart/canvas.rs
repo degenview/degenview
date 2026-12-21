@@ -26,6 +26,13 @@ pub enum Fill {
 
 impl Fill {
     /// The colour at the foot of the plot.
+    pub fn head(self) -> Color32 {
+        match self {
+            Self::Solid(color) => color,
+            Self::Gradient { top, .. } => top,
+        }
+    }
+
     pub fn foot(self) -> Color32 {
         match self {
             Self::Solid(color) => color,

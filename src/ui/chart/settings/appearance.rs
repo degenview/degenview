@@ -457,10 +457,10 @@ fn color_well(ui: &mut Ui, name: &str, shown: [u8; 3]) -> Option<[u8; 3]> {
         ui,
         vec2(44.0, 24.0),
         name,
-        rgb(shown),
+        [shown[0], shown[1], shown[2], 255],
         egui::color_picker::Alpha::Opaque,
     )
-    .map(|picked| [picked.r(), picked.g(), picked.b()])
+    .map(|[r, g, b, _]| [r, g, b])
 }
 
 fn rgb([r, g, b]: [u8; 3]) -> Color32 {

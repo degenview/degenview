@@ -134,7 +134,14 @@ pub fn header(
                     } else {
                         tr!("Add to Favorites")
                     };
-                    header_buttons::star(ui, is_favorite, tip, watchlists, action);
+                    header_buttons::star(
+                        ui,
+                        is_favorite,
+                        theme::text_primary(),
+                        tip,
+                        watchlists,
+                        action,
+                    );
                 });
                 ui.add(
                     egui::Label::new(kit::text(

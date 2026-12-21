@@ -15,7 +15,6 @@ impl AppPalette {
     }
 
     /// Lays a theme's own colour over its base.
-    #[allow(dead_code)]
     pub fn set(&mut self, key: AppColor, color: Rgba) {
         self.0[key.index()] = color;
     }

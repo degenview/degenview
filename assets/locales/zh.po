@@ -26729,6 +26729,129 @@ msgstr "在网页浏览器中登录 Bitpanda，在账户设置中打开 API 密�
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "切换到 Fusion 标签页。Bitpanda Public API 的密钥在这里无法使用。"
 
+msgid "\"{key}\" is not a colour this version has."
+msgstr "“{key}”不是此版本中的颜色。"
+
+msgid "A saved theme could not be read ({error}), so changes to themes are not saved."
+msgstr "无法读取某个已存储的主题（{error}），因此主题的更改不会保存。"
+
+msgid "Accent"
+msgstr "强调色"
+
+msgid "Banners and flyouts"
+msgstr "横幅和浮出面板"
+
+msgid "Buttons and steppers"
+msgstr "按钮和步进器"
+
+msgid "Candle down"
+msgstr "下跌蜡烛"
+
+msgid "Candle up"
+msgstr "上涨蜡烛"
+
+msgid "Chart background"
+msgstr "图表背景"
+
+msgid "Chart grid lines"
+msgstr "图表网格线"
+
+msgid "Controls"
+msgstr "控件"
+
+msgid "Controls under the pointer"
+msgstr "指针悬停的控件"
+
+msgid "Crosshair labels"
+msgstr "十字光标标签"
+
+msgid "Dark appearance"
+msgstr "深色外观"
+
+msgid "Down and sell"
+msgstr "下跌与卖出"
+
+msgid "Every color of “{name}” goes back to the theme it started from. Reset Changes will bring them back until you leave the editor."
+msgstr "“{name}”的所有颜色将恢复为其起始主题的颜色。在离开编辑器之前，可以用“重置更改”找回。"
+
+msgid "Faint text"
+msgstr "淡色文字"
+
+msgid "Gradient tint"
+msgstr "渐变色调"
+
+msgid "Idle tab text"
+msgstr "未选中标签页文字"
+
+msgid "It is too close to what it is written on, so another color is used until you change it."
+msgstr "它与背景过于接近，因此在你更改之前会使用另一种颜色。"
+
+msgid "Light appearance"
+msgstr "浅色外观"
+
+msgid "Line series"
+msgstr "折线序列"
+
+msgid "Lines and controls"
+msgstr "线条和控件"
+
+msgid "Menus"
+msgstr "菜单"
+
+msgid "Neutral line"
+msgstr "中性线"
+
+msgid "Pressed controls"
+msgstr "按下的控件"
+
+msgid "Raised selection"
+msgstr "凸起选中块"
+
+msgid "Raised surfaces"
+msgstr "凸起表面"
+
+msgid "Secondary text"
+msgstr "次要文字"
+
+msgid "Selected row"
+msgstr "选中行"
+
+msgid "Selected segment"
+msgstr "选中分段"
+
+msgid "Separators"
+msgstr "分隔线"
+
+msgid "Sheets and dialogs"
+msgstr "面板和对话框"
+
+msgid "Surfaces"
+msgstr "表面"
+
+msgid "Tab bar"
+msgstr "标签栏"
+
+msgid "Table grid lines"
+msgstr "表格网格线"
+
+msgid "Text fields"
+msgstr "文本框"
+
+msgid "That file is not a DegenView app theme."
+msgstr "该文件不是 DegenView 应用主题。"
+
+msgid "The text color cannot be read"
+msgstr "文字颜色无法辨认"
+
+msgid "Tints and hairlines"
+msgstr "底色和细线"
+
+msgid "Up and buy"
+msgstr "上涨与买入"
+
+msgid "“{name}” will be deleted. The built-in theme takes its place."
+msgstr "“{name}”将被删除，由内置主题代替。"
+
 #: src/ui/workspace/interval_jump.rs
 msgid "Change interval"
 msgstr "切换周期"
