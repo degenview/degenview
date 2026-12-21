@@ -2,12 +2,15 @@
 
 use super::ChartWorkspace;
 use super::alerts::AlertRequest;
+use super::chart::price::ChartPrice;
 use crate::i18n::tr;
 use crate::model::alert::AlertAsset;
 use crate::model::chart::events::new_york;
+use crate::model::watchlist::quote::WatchlistQuote;
 use crate::model::watchlist::text::ImportReport;
 use crate::model::watchlist::{EntryId, WatchlistError, WatchlistInstrument, WatchlistNotice};
 use crate::service::system::file_dialog;
+use crate::service::watchlist_quotes::WatchlistQuoteBook;
 use crate::service::work_queue::{self, Pending};
 use crate::ui::fundamentals::financials::Place;
 use crate::ui::watchlist::sidebar::{
@@ -17,6 +20,7 @@ use degenview_fundamentals::{Part, Priority};
 use degenview_market_core::InstrumentId;
 use degenview_market_core::lock::lock;
 use eframe::egui;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Shows why a change was refused. A failed save already shows the store's own message.
@@ -182,6 +186,23 @@ impl ChartWorkspace {
             .show(ui, |ui| self.show_watchlist(ui, ctx));
     }
 
+    /// The quote a row of `id` shows: the book's, at the price of a chart of the market when one
+    /// of `charted` has it (see [`WatchlistQuote::at_chart_price`]). The book itself, which alerts
+    /// and MCP read, is not touched.
+    pub(in crate::workspace) fn row_quote(
+        book: &WatchlistQuoteBook,
+        id: &InstrumentId,
+        charted: &HashMap<String, ChartPrice>,
+    ) -> Option<WatchlistQuote> {
+        let quote = book.get(id)?;
+        Some(match charted.get(&id.key()) {
+            Some(chart) => {
+                quote.at_chart_price((&id.symbol, id.source), chart.price, chart.provided_ms)
+            }
+            None => quote,
+        })
+    }
+
     fn show_watchlist(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         if let Some(export) = &mut self.watchlist_pane.file_result {
             if let Some(Err(error)) = export.poll() {
@@ -197,17 +218,8 @@ impl ChartWorkspace {
             let lists = store.lists();
             let flags = store.flags();
             let charted = self.chart_prices(crate::clock::now_ms());
-            let quote = |id: &InstrumentId| {
-                let quote = self.quote_book.get(id)?;
-                Some(match charted.get(&id.key()) {
-                    Some(chart) => quote.at_chart_price(
-                        (&id.symbol, id.source),
-                        chart.price,
-                        chart.provided_ms,
-                    ),
-                    None => quote,
-                })
-            };
+            let book = &self.quote_book;
+            let quote = |id: &InstrumentId| Self::row_quote(book, id, &charted);
             let trends = crate::service::month_trends().snapshot();
             let focused_market = self
                 .resolved_focused_id()

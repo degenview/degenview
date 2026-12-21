@@ -185,8 +185,9 @@ pub(super) struct Fetched {
     series: Vec<(String, Vec<Kline>)>,
     /// The candles are not the history of the chart's own market.
     borrowed: bool,
-    /// How old the candles were when they arrived (see [`service::LiveCandles::age`]).
-    age: Duration,
+    /// When the provider gave the candles, read as the answer reaches the worker (see
+    /// [`service::LiveCandles::age`]): a tab that is not drawn may collect it much later.
+    provided_ms: i64,
 }
 
 impl Fetched {
@@ -206,7 +207,7 @@ impl Fetched {
             .ok_or_else(|| ProviderError::new(source, ErrorKind::NoData))?;
         Ok(Self {
             borrowed,
-            age: Duration::ZERO,
+            provided_ms: crate::clock::now_ms(),
             candles,
             bars: Vec::new(),
             series: histories,
@@ -544,7 +545,7 @@ impl Chart {
                     bars: live.bars,
                     series: Vec::new(),
                     borrowed: false,
-                    age: live.age,
+                    provided_ms: crate::clock::now_ms() - live.age.as_millis() as i64,
                 })
             } else {
                 Fetched::from_choices(
@@ -920,7 +921,7 @@ impl Chart {
                 self.data_as_of_ms = self.data_as_of_ms.max(Some(self.fetch_began_ms));
                 let now_ms = crate::clock::now_ms();
                 self.note_arrival(timeframe, now_ms);
-                self.provided_ms = Some(now_ms - fetched.age.as_millis() as i64);
+                self.provided_ms = Some(fetched.provided_ms);
             }
             Err(error) => {
                 // The user's data was cleared or replaced by nothing: what was drawn is gone.
@@ -1173,7 +1174,7 @@ mod tests {
                 bars: Vec::new(),
                 series: Vec::new(),
                 borrowed: false,
-                age: Duration::ZERO,
+                provided_ms: crate::clock::now_ms(),
             }))
             .unwrap();
         chart.inbox = Some(receiver);
@@ -1347,12 +1348,32 @@ mod tests {
                 bars: Vec::new(),
                 series: Vec::new(),
                 borrowed: false,
-                age: Duration::ZERO,
+                provided_ms: crate::clock::now_ms(),
             }))
             .unwrap();
         chart.inbox = Some(receiver);
         chart.receive_fetch(Timeframe::HOUR_1);
         chart
+    }
+
+    #[test]
+    fn an_answer_is_as_old_as_the_provider_gave_it_not_as_it_was_collected() {
+        let mut chart = Chart::blank(1, "pair", DataSource::DexScreener);
+        let given_ms = crate::clock::now_ms() - 90_000;
+        let (sender, receiver) = mpsc::channel();
+        sender
+            .send(Ok(Fetched {
+                candles: vec![candle(1, 1.0)],
+                bars: Vec::new(),
+                series: Vec::new(),
+                borrowed: false,
+                provided_ms: given_ms,
+            }))
+            .unwrap();
+        chart.inbox = Some(receiver);
+        chart.receive_fetch(Timeframe::HOUR_1);
+        assert_eq!(chart.provided_ms, Some(given_ms));
+        assert!(chart.last_data_ms.is_some_and(|at| at > given_ms));
     }
 
     #[test]
@@ -1437,7 +1458,7 @@ mod tests {
             bars: Default::default(),
             series: Vec::new(),
             borrowed: false,
-            age: Duration::ZERO,
+            provided_ms: crate::clock::now_ms(),
         });
         sender.send(fetched).expect("the chart holds the receiver");
         chart.inbox = Some(receiver);

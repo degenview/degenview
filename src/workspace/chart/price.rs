@@ -3,7 +3,7 @@
 //! market the two read dollars apart.
 
 use super::super::*;
-use crate::model::watchlist::quote::{Freshness, evaluate_freshness, maximum_age_secs};
+use crate::model::watchlist::quote::{Freshness, evaluate_freshness, is_shut, maximum_age_secs};
 use std::collections::HashMap;
 
 /// A chart's newest close and when the provider gave it.
@@ -21,11 +21,20 @@ impl Chart {
         Some(newest.close)
     }
 
+    /// When the candles count as last confirmed: the provider's answer, allowing for the poll
+    /// that replaces it, so a series held as long as its price may be old does not lapse between
+    /// the two (and the row flicker between the chart's price and its own quote's).
+    fn confirmed_ms(&self, now_ms: i64) -> Option<i64> {
+        let poll_ms = self.refresh_cadence().as_millis() as i64;
+        Some((self.provided_ms? + poll_ms).min(now_ms))
+    }
+
     /// Whether the provider gave the candles too long ago to price anything, however recently
     /// they were handed over again from what is held.
     pub(in crate::workspace) fn candles_aged_out(&self, now_ms: i64) -> bool {
-        self.provided_ms.is_some_and(|provided_ms| {
-            evaluate_freshness((&self.symbol, self.source), provided_ms, now_ms) == Freshness::Stale
+        self.confirmed_ms(now_ms).is_some_and(|confirmed_ms| {
+            evaluate_freshness((&self.symbol, self.source), confirmed_ms, now_ms)
+                == Freshness::Stale
         })
     }
 
@@ -44,6 +53,7 @@ impl Chart {
         let price = self.market_close()?;
         let newest = self.candles.last()?;
         let provided_ms = self.provided_ms?;
+        let market = (self.symbol.as_str(), self.source);
         // A market published late has bars that are over by the clock while they still fill, and
         // a prediction line writes the newest ask onto a point stamped when it was sampled.
         let reached_ms = self
@@ -51,9 +61,11 @@ impl Chart {
             .market_time_ms(&self.symbol, self.shown_session, now_ms);
         let over = !self.source.is_prediction_market()
             && reached_ms - newest.close_time > maximum_age_secs(self.source) * 1_000;
+        // An answer of before the open may end in a longer bar that is still running, with the
+        // last session's close.
         let present = !over
-            && evaluate_freshness((&self.symbol, self.source), provided_ms, now_ms)
-                == Freshness::Live;
+            && !is_shut(market, provided_ms)
+            && evaluate_freshness(market, self.confirmed_ms(now_ms)?, now_ms) == Freshness::Live;
         present.then_some(ChartPrice { price, provided_ms })
     }
 }
@@ -106,6 +118,105 @@ mod tests {
     }
 
     #[test]
+    fn a_row_reads_its_charts_price_and_the_book_keeps_the_quote() {
+        use crate::model::watchlist::quote::{ChangeBasis, WatchlistQuote};
+        let mut workspace = empty_workspace(1);
+        workspace.charts = vec![chart(1, 359.6, NOW - 1_000)];
+        let tsla = InstrumentId::new(DataSource::Yahoo, "TSLA");
+        let other = InstrumentId::new(DataSource::Yahoo, "AAPL");
+        let quote = |last| WatchlistQuote {
+            last: Some(last),
+            change: Some(last - 410.65),
+            change_basis: Some(ChangeBasis::PreviousClose),
+            timestamp_ms: Some(NOW - 5_000),
+            freshness: Freshness::Live,
+            ..WatchlistQuote::default()
+        };
+        workspace.quote_book.apply(
+            [(tsla.key(), quote(361.42)), (other.key(), quote(200.0))]
+                .into_iter()
+                .collect(),
+        );
+        let charted = workspace.chart_prices(NOW);
+        let row =
+            ChartWorkspace::row_quote(&workspace.quote_book, &tsla, &charted).expect("a quote");
+        assert_eq!(row.last, Some(359.6));
+        assert!((row.change.expect("a change") + 51.05).abs() < 1e-9);
+        // Alerts and the MCP read the book, which a chart does not change; a market without a
+        // chart reads its own quote.
+        assert_eq!(workspace.quote_book.get(&tsla), Some(quote(361.42)));
+        assert_eq!(
+            ChartWorkspace::row_quote(&workspace.quote_book, &other, &charted),
+            Some(quote(200.0))
+        );
+        let unquoted = InstrumentId::new(DataSource::Yahoo, "MSFT");
+        assert_eq!(
+            ChartWorkspace::row_quote(&workspace.quote_book, &unquoted, &charted),
+            None
+        );
+    }
+
+    /// The sidebar as drawn: a charted market's row reads its chart, another's its own quote.
+    #[test]
+    fn a_drawn_row_agrees_with_the_chart_beside_it() {
+        use crate::model::watchlist::WatchlistInstrument;
+        use crate::model::watchlist::quote::{ChangeBasis, WatchlistQuote};
+        use crate::ui::render_tests::Screen;
+        use degenview_market_core::lock::lock;
+
+        let now = crate::clock::now_ms();
+        let mut workspace = empty_workspace(1);
+        let mut btc = Chart::blank(1, "BTCUSDT", DataSource::Binance);
+        let mut newest = candle(now - 30_000, 61_234.5);
+        newest.close_time = now + 30_000;
+        btc.candles = vec![newest];
+        btc.last_data_ms = Some(now);
+        btc.provided_ms = Some(now);
+        btc.data_timeframe = Some(Timeframe::MINUTE_1);
+        workspace.charts = vec![btc];
+        let quote = |last| WatchlistQuote {
+            last: Some(last),
+            change: Some(-500.0),
+            change_basis: Some(ChangeBasis::Rolling24h),
+            timestamp_ms: Some(now),
+            freshness: Freshness::Live,
+            ..WatchlistQuote::default()
+        };
+        let markets = [("BTCUSDT", 61_999.5), ("ETHUSDT", 1_898.25)];
+        for (symbol, last) in markets {
+            let id = InstrumentId::new(DataSource::Binance, symbol);
+            workspace.quote_book.apply([(id.key(), quote(last))].into());
+            let item = WatchlistInstrument::new(id, symbol, symbol);
+            let list = lock(&workspace.watchlist).lists()[0].id;
+            lock(&workspace.watchlist)
+                .add_to_list(list, item)
+                .expect("added");
+        }
+        workspace.watchlist_pane.set_visible(true);
+
+        let mut screen = Screen::new(egui::vec2(360.0, 420.0));
+        let ctx = screen.ctx.clone();
+        let mut output = None;
+        for _ in 0..3 {
+            output = Some(screen.run(Vec::new(), |ui| {
+                workspace.show_watchlist_panel(ui, &ctx);
+            }));
+        }
+        let output = output.expect("a frame");
+        let words = Screen::words(&output);
+        let shown = |price: &str| words.iter().any(|word| word.contains(price));
+        assert!(shown("61,234"), "the chart's price: {words:?}");
+        // Counted from the quote's reference, 62,499.5.
+        assert!(shown("-1,265"), "the change is the price's: {words:?}");
+        assert!(!shown("61,999"), "not the quote's: {words:?}");
+        assert!(
+            shown("1,898"),
+            "a market without a chart keeps its quote: {words:?}"
+        );
+        screen.save("watchlist-follows-chart", output);
+    }
+
+    #[test]
     fn a_chart_that_is_not_of_the_present_prices_nothing() {
         let live = chart(1, 359.6, NOW - 1_000);
         assert!(live.present_price(NOW).is_some());
@@ -140,6 +251,32 @@ mod tests {
         held.provided_ms = Some(NOW - 60_000);
         assert_eq!(held.present_price(NOW), None);
         assert!(held.candles_aged_out(NOW));
+    }
+
+    #[test]
+    fn a_series_held_for_its_whole_window_does_not_lapse_before_the_next_poll() {
+        // CoinGecko's answers are held for the two minutes its prices may be old.
+        let mut coin = chart(1, 64_000.0, NOW - 125_000);
+        coin.source = DataSource::CoinGecko;
+        coin.symbol = "bitcoin".into();
+        assert!(!coin.candles_aged_out(NOW));
+        assert!(coin.present_price(NOW).is_some());
+        coin.provided_ms = Some(NOW - 200_000);
+        assert!(coin.candles_aged_out(NOW));
+        assert_eq!(coin.present_price(NOW), None);
+    }
+
+    #[test]
+    fn an_answer_of_before_the_open_prices_nothing_after_it() {
+        // 09:30 in New York is eleven minutes before `NOW`.
+        let open = NOW - 11 * 60_000;
+        let mut week = chart(1, 359.6, open - 10_000);
+        week.data_timeframe = Some(Timeframe::WEEK_1);
+        week.candles[0].close_time = NOW + 3 * 86_400_000;
+        assert_eq!(week.present_price(open + 10_000), None);
+        // The same answer after the open is the present.
+        week.provided_ms = Some(NOW - 1_000);
+        assert!(week.present_price(NOW).is_some());
     }
 
     #[test]

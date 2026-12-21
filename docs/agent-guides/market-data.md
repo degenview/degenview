@@ -1197,8 +1197,11 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   another market's (`bars_are_real_time(symbol, timeframe)`: a Yahoo future's days around a roll;
   `Chart::market_close`: another prediction outcome's candles standing in), the provider stopped
   giving them or the market is shut (the row keeps the official close). Age is counted from when the
-  provider answered (`LiveCandles::age` for a series served from `service::cache`), not from the
-  arrival, and a prediction line's newest point is as current as its fetch. A cached quote's
+  provider answered (`LiveCandles::age` for a series served from `service::cache`, read when the
+  answer reaches the worker, not when a tab collects it), not from the arrival, plus one poll
+  (`Chart::confirmed_ms`) so a series held for its whole window does not lapse before the poll
+  that replaces it. An answer of before the open prices nothing after it (its newest bar may be the
+  last session's). A prediction line's newest point is as current as its fetch. A cached quote's
   open/shut label is of its arrival: a chart price overrides a "closed" one, and paper trading asks
   `watchlist::quote::is_shut` again when it reads a snapshot. Only the sidebar: alerts and MCP quotes
   stay on `last`. Read a chart's price through `market_close`, never `candles.last()`.
