@@ -37,9 +37,9 @@ fn clocks() -> [ServerClock; 5] {
 /// A clock in words.
 fn clock_name(clock: ServerClock) -> String {
     if clock == ServerClock::NEW_YORK_CLOSE {
-        tr!("GMT+2, GMT+3 in US summer").to_owned()
+        tr!("GMT+2/+3, US summer").to_owned()
     } else if clock == ServerClock::EUROPE {
-        tr!("GMT+2, GMT+3 in European summer").to_owned()
+        tr!("GMT+2/+3, EU summer").to_owned()
     } else if clock == ServerClock::UTC {
         "UTC".to_owned()
     } else {

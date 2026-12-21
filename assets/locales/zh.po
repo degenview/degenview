@@ -26801,12 +26801,12 @@ msgid "Data"
 msgstr "数据"
 
 #: src/ui/settings/metatrader.rs
-msgid "GMT+2, GMT+3 in European summer"
-msgstr "GMT+2，欧洲夏令时为 GMT+3"
+msgid "GMT+2/+3, EU summer"
+msgstr "GMT+2/+3，欧洲夏令时"
 
 #: src/ui/settings/metatrader.rs
-msgid "GMT+2, GMT+3 in US summer"
-msgstr "GMT+2，美国夏令时为 GMT+3"
+msgid "GMT+2/+3, US summer"
+msgstr "GMT+2/+3，美国夏令时"
 
 #: src/ui/settings/window.rs
 msgid "Live prices and history from MetaTrader 5 on this computer."

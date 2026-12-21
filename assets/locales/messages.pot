@@ -9321,11 +9321,11 @@ msgid "Futures day"
 msgstr ""
 
 #: src/ui/settings/metatrader.rs
-msgid "GMT+2, GMT+3 in European summer"
+msgid "GMT+2/+3, EU summer"
 msgstr ""
 
 #: src/ui/settings/metatrader.rs
-msgid "GMT+2, GMT+3 in US summer"
+msgid "GMT+2/+3, US summer"
 msgstr ""
 
 #: src/ui/settings/graphics.rs

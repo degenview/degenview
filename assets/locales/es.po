@@ -27032,12 +27032,12 @@ msgid "Data"
 msgstr "Datos"
 
 #: src/ui/settings/metatrader.rs
-msgid "GMT+2, GMT+3 in European summer"
-msgstr "GMT+2, GMT+3 en el verano europeo"
+msgid "GMT+2/+3, EU summer"
+msgstr "GMT+2/+3, verano UE"
 
 #: src/ui/settings/metatrader.rs
-msgid "GMT+2, GMT+3 in US summer"
-msgstr "GMT+2, GMT+3 en el verano de EE. UU."
+msgid "GMT+2/+3, US summer"
+msgstr "GMT+2/+3, verano EE. UU."
 
 #: src/ui/settings/window.rs
 msgid "Live prices and history from MetaTrader 5 on this computer."
