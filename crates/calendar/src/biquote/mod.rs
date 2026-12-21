@@ -19,7 +19,7 @@ const URL: &str = "https://biquote.io/api/calendar";
 /// The most the provider answers with.
 const PAGE: usize = 500;
 /// How far either side of today the provider keeps releases.
-const WINDOW_DAYS: i64 = 92;
+pub const WINDOW_DAYS: i64 = 92;
 /// The days asked for at once: a month of important releases is well under a page.
 const STRETCH_DAYS: i64 = 30;
 const DAY_MS: i64 = 86_400_000;
@@ -67,6 +67,21 @@ pub fn fetch_week(monday: i64, get: &Get) -> Result<Vec<EconomicEvent>, Error> {
     // The provider's `to` takes its first midnight only: the Monday after the week is wholly
     // asked for with the day after it.
     days(monday - 1, monday + 8, Rated::Any, get)
+}
+
+/// Every release from day `first` to day `last`, both whole and counted from 1970 in UTC, oldest
+/// first: the important ones only with `high_only`.
+pub fn fetch_range(
+    first: i64,
+    last: i64,
+    high_only: bool,
+    get: &Get,
+) -> Result<Vec<EconomicEvent>, Error> {
+    let rated = if high_only { Rated::High } else { Rated::Any };
+    // The provider's `to` takes its first midnight only.
+    let mut events = days(first, last + 1, rated, get)?;
+    events.retain(|event| (first..=last).contains(&event.at_ms.div_euclid(DAY_MS)));
+    Ok(events)
 }
 
 /// The economies the calendar carries, by name.

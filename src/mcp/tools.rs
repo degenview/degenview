@@ -9,6 +9,7 @@
 
 use crate::mcp::audit::{AuditGuard, outcome_of};
 use crate::mcp::bridge::{BridgeClient, McpError};
+use crate::mcp::calendar::tools::GET_ECONOMIC_EVENTS;
 use crate::mcp::chart::control::{REMOVE_CHART, SET_CHART_TYPE, SET_SYMBOL, SET_TIMEFRAME};
 use crate::mcp::data::tools::{
     ADD_DATA_OBSERVATIONS, GET_DATA_DIAGNOSTICS, GET_DATA_OBSERVATIONS, LIST_DATA_SOURCES,
@@ -125,9 +126,8 @@ pub fn required_permission(tool: &str) -> Option<Permission> {
         LIST_PORTFOLIOS | GET_PORTFOLIO_HOLDINGS | LIST_PORTFOLIO_TRANSACTIONS => {
             Some(Permission::PortfolioRead)
         }
-        SEARCH_SYMBOLS | GET_QUOTES | GET_MARKET_CANDLES | GET_FUNDAMENTALS | GET_FEAR_GREED => {
-            Some(Permission::MarketsRead)
-        }
+        SEARCH_SYMBOLS | GET_QUOTES | GET_MARKET_CANDLES | GET_FUNDAMENTALS | GET_FEAR_GREED
+        | GET_ECONOMIC_EVENTS => Some(Permission::MarketsRead),
         LIST_WATCHLISTS | GET_WATCHLIST => Some(Permission::WatchlistsRead),
         CREATE_WATCHLIST | UPDATE_WATCHLIST => Some(Permission::WatchlistsWrite),
         DELETE_WATCHLIST => Some(Permission::WatchlistsDelete),
@@ -343,6 +343,7 @@ impl DegenViewMcp {
                 + Self::market_router()
                 + Self::indicator_router()
                 + Self::session_stats_router()
+                + Self::calendar_router()
                 + Self::fundamentals_router()
                 + Self::chart_control_router()
                 + Self::paper_router()

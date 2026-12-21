@@ -84,6 +84,16 @@ The app keeps the requests (`service::calendar`), the background work and repain
 (`host::calendar`), the markers (`model::chart::events`), the saved filters (`store::calendar`) and
 the screens.
 
+## MCP and Doji
+
+`degenview_get_economic_events` (`mcp::calendar`, permission `markets.read`) gives the same
+releases to an MCP client and to Doji, with no chart and no app thread. It lists `from` to `to`
+(UTC days, default a week from today, at most 31) for every economy, the `countries` named, or the
+economies of a `source` and `symbol` (`concern::countries`, as a chart of that market; a market
+that offers no events is `UNSUPPORTED`). `min_importance` defaults to `high`. It asks the provider
+on each call (`McpShared::calendar_fetch`, on biquote's lane) and keeps nothing; figures are the
+text the app writes, with the current time and whether each release is out.
+
 ## Data
 
 `https://biquote.io/api/calendar` (no key) is read through `service::net`, so the proxy setting

@@ -21,6 +21,12 @@ pub fn fetch_week(monday: i64) -> Result<Vec<EconomicEvent>, Error> {
     biquote::fetch_week(monday, &get)
 }
 
+/// Every release from day `first` to day `last` (counted from 1970), the important ones only with
+/// `high_only`.
+pub fn fetch_range(first: i64, last: i64, high_only: bool) -> Result<Vec<EconomicEvent>, Error> {
+    biquote::fetch_range(first, last, high_only, &get)
+}
+
 /// The economies the calendar carries, by name.
 pub fn fetch_countries() -> Result<Vec<Country>, Error> {
     biquote::fetch_countries(&get)
