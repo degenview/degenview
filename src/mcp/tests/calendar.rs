@@ -125,6 +125,18 @@ fn a_market_narrows_to_the_economies_it_follows() {
 }
 
 #[test]
+fn an_end_already_past_lists_the_week_ending_on_it() {
+    let (harness, asked) = harness();
+    let today = crate::clock::now_ms().div_euclid(DAY_MS);
+    let to = crate::mcp::calendar::date(today - 10);
+    let result = call(&harness.url(), "tok", TOOL, json!({"to": to}));
+    let out = structured(&result);
+    assert_eq!(out["from"], crate::mcp::calendar::date(today - 16));
+    assert_eq!(out["to"], to);
+    assert_eq!(*asked.lock().unwrap(), [(7, true)]);
+}
+
+#[test]
 fn a_tiingo_chart_names_its_market_back() {
     let (harness, _) = harness();
     let result = call(

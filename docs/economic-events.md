@@ -88,7 +88,7 @@ the screens.
 
 `degenview_get_economic_events` (`mcp::calendar`, permission `markets.read`) gives the same
 releases to an MCP client and to Doji, with no chart and no app thread. It lists `from` to `to`
-(UTC days, default a week from today, at most 31) for every economy, the `countries` named, or the
+(UTC days, default a week from today, or the week ending on a past `to`; at most 31) for every economy, the `countries` named, or the
 economies of a `source` and `symbol` (`concern::countries`, as a chart of that market; a market
 that offers no events is `UNSUPPORTED`). `min_importance` defaults to `high`. It asks the provider
 on each call (`McpShared::calendar_fetch`, on biquote's lane), stops between pages once the caller
