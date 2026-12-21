@@ -119,7 +119,7 @@ impl ChartCard {
             width_for: &|_| view.slot_width,
             x_for: &x_for,
             scale: &view.scale,
-            palette: Palette::new(self.appearance.bullish, self.appearance.bearish),
+            palette: theme::candle_palette(&self.appearance),
             style: &self.appearance.style,
             chart_type: data.chart_type,
             recolor: Some(&recolor),

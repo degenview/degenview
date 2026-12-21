@@ -113,7 +113,7 @@ of words (statuses, kinds, versions) are snake_case enums in `mcp::types`.
 
 Permissions separate reads and mutations: charts read/create/indicator-write/Pine-instance-write/candles-read/snapshot-read/view-write/delete/replay-write; drawings read/write/delete; alerts
 read/create/edit/pause/delete; Pine script list/read/write/save plus diagnostics, inputs, styles,
-reports, and alert reads; markets read (symbol search, quotes, market candles and the Fear & Greed Index); watchlists read/write/delete; paper-trading read, place/change, cancel and close; portfolio read.
+reports, and alert reads; markets read (symbol search, quotes, market candles, the Fear & Greed Index and the economic calendar); watchlists read/write/delete; paper-trading read, place/change, cancel and close; portfolio read.
 Delete and saved-source writes require their own grants.
 
 ## Tool behavior
@@ -124,7 +124,7 @@ Delete and saved-source writes require their own grants.
 | Price alerts | `list_price_alerts`, `create_price_alert`, `update_price_alert`, `pause_price_alert`, `resume_price_alert`, `delete_price_alert` |
 | Pine scripts | `list_pine_scripts`, `get_pine_script`, `create_pine_script`, `update_pine_script`, `save_pine_script`, `compile_pine_script`, `get_pine_inputs` |
 | Candles and drawings | `get_candles`, `get_indicator_values`, `get_session_stats`, `list_drawings`, `add_drawings`, `update_drawing`, `delete_drawings` |
-| Markets | `search_symbols`, `get_quotes`, `get_market_candles`, `get_fundamentals` |
+| Markets | `search_symbols`, `get_quotes`, `get_market_candles`, `get_fundamentals`, `get_fear_greed`, `get_economic_events` |
 | Watchlists | `list_watchlists`, `get_watchlist`, `create_watchlist`, `update_watchlist`, `delete_watchlist` |
 | Paper trading | `list_paper_accounts`, `get_paper_account`, `list_paper_fills`, `list_paper_trades`, `place_paper_order`, `modify_paper_order`, `cancel_paper_orders`, `close_paper_positions` |
 | Portfolio (read-only) | `list_portfolios`, `get_portfolio_holdings`, `list_portfolio_transactions` |
@@ -289,6 +289,8 @@ Delete and saved-source writes require their own grants.
   `unavailable` with a reason (`alpaca_keys_missing`, `sec_contact_missing`, `no_sec_company`, `sec_company_mismatch`, ...) and advice written
   in `build`, never the provider's own error text. A figure not reported is null. Earnings figures
   are the report's own first statement (`model::fundamentals::as_released`, shared with the window).
+- `get_economic_events` (`mcp::calendar`) reads the economic calendar charts mark and the Calendar
+  panel lists; `markets.read`, no chart. See [Economic events](../economic-events.md#mcp-and-doji).
 - `get_fear_greed` reads CoinMarketCap's Crypto Fear & Greed Index, the figure the CoinMarketCap
   gauge draws: `service::cmc_fear_greed` (via `McpShared::fear_greed_fetch`, so tests never reach the
   network) calls `CoinMarketCap::fear_greed(true)` on the provider's own `work_queue` lane, sharing

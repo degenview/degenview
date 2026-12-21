@@ -82,7 +82,7 @@ pub(super) fn show(ui: &mut Ui, height: f32, summary: &Summary, actions: &mut Ve
             problem_card(
                 ui,
                 Icon::TriangleFill,
-                theme::DOWN,
+                theme::down(),
                 tr!("Some things couldn\u{2019}t be added"),
                 None,
                 &summary.failures,

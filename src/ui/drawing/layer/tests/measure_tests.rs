@@ -385,6 +385,18 @@ fn started(rig: &Rig) -> Anchor {
     }
 }
 
+/// A point 8 px above a bar's high: inside the weak magnet's reach, and on no price of the bar, so
+/// a snapped point and a raw one differ there.
+fn above_a_high(rig: &Rig) -> Pos2 {
+    let time_ms = previewed_raw(rig, FROM).time_ms;
+    let bar = rig.data.iter().find(|bar| bar.open_time == time_ms);
+    let price = bar.expect("a bar under FROM").high;
+    let at = rig.px(Anchor { time_ms, price }) - vec2(0.0, 8.0);
+    let strong = rig.proj().bar_anchor(at, MagnetMode::Strong).0;
+    assert_ne!(strong, previewed_raw(rig, at));
+    at
+}
+
 #[test]
 fn the_crosshair_previews_where_the_click_lands() {
     for tool in [Tool::Cursor, Tool::TrendLine, Tool::Ruler] {
@@ -402,9 +414,10 @@ fn the_crosshair_previews_where_the_click_lands() {
                 let mut rig = Rig::with_tool(tool);
                 rig.magnet = magnet;
                 rig.modifiers = modifiers;
-                rig.move_to(FROM);
-                let preview = previewed(&mut rig, FROM);
-                rig.click(FROM);
+                let at = above_a_high(&rig);
+                rig.move_to(at);
+                let preview = previewed(&mut rig, at);
+                rig.click(at);
                 assert_eq!(preview, started(&rig), "{tool:?} {magnet:?} {modifiers:?}");
             }
         }

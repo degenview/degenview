@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "The symbol name and its star can be read on a light chart in a dark app, and on a dark chart in a light one.",
+      "de": "Der Symbolname und sein Stern sind auf einem hellen Chart in einer dunklen App lesbar, ebenso auf einem dunklen Chart in einer hellen.",
+      "es": "El nombre del símbolo y su estrella se leen en un gráfico claro dentro de la aplicación oscura, y en un gráfico oscuro dentro de la clara.",
+      "hi": "डार्क ऐप में लाइट चार्ट पर, और लाइट ऐप में डार्क चार्ट पर, सिंबल का नाम और उसका तारा पढ़े जा सकते हैं।",
+      "pl": "Nazwę symbolu i jego gwiazdkę widać na jasnym wykresie w ciemnej aplikacji i na ciemnym wykresie w jasnej.",
+      "ru": "Название символа и его звёздочка читаются на светлом графике в тёмном приложении и на тёмном графике в светлом.",
+      "zh": "在深色应用中的浅色图表上，以及在浅色应用中的深色图表上，品种名称和星标都清晰可见。",
+      "zh-Hant": "在深色應用程式中的淺色圖表上，以及在淺色應用程式中的深色圖表上，商品名稱和星號都清晰可見。"
+    }
+  }
+]

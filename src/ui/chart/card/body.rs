@@ -120,7 +120,7 @@ impl ChartCard {
                 Align2::CENTER_CENTER,
                 provider_message::message(error),
                 FontId::proportional(13.0),
-                theme::DOWN,
+                theme::down(),
             );
             return true;
         }
@@ -765,6 +765,7 @@ impl ChartCard {
             indicator_clicked: None,
             raised: None,
             on_overlay_card: false,
+            controls: Vec::new(),
             events: Default::default(),
             markers_enabled,
             legend: Default::default(),
@@ -799,13 +800,15 @@ impl ChartCard {
             indicator_clicked,
             raised,
             on_overlay_card,
+            controls,
             events,
             legend,
             ..
         } = overlays;
         self.raised = raised;
         pointer.overlay_action = overlay_action.or(indicator_clicked);
-        pointer.on_overlay_card = on_overlay_card;
+        self.plot_controls = controls;
+        pointer.on_control = on_overlay_card || self.control_has_pointer(ui.ctx());
         self.apply_legend(ui.ctx(), legend, &mut pointer);
         self.layer = layer;
         let hovered = self.crosshair_bar(crosshair, chart_id, (symbol, source), plot, &view, bars);
@@ -849,25 +852,29 @@ impl ChartCard {
             );
         }
         self.paint_markers(&painter, &layout, &view, &projection);
-        let modifiers = ui.input(|input| input.modifiers);
-        // A script's point, asked for or dragged, comes before any drawing.
-        let hover_magnet = match response.hover_pos() {
-            _ if taken => MagnetMode::Off,
-            _ if picking || self.dragging_price_point(&layout) => {
-                drawing.magnet.inverted(modifiers.command)
-            }
-            Some(at) => self.layer.hover_magnet(drawing, at, modifiers, &projection),
-            None => MagnetMode::Off,
-        };
-        body::report_hover(
-            &mut pointer,
-            &response,
-            &layout,
-            &view,
-            &projection,
-            &|at| self.shared_period((symbol, source), bars, at),
-            hover_magnet,
-        );
+        // The chart under a control sees no pointer. The plot's response alone does not say so:
+        // over a button that takes only clicks it still counts as hovered, for its drags.
+        if !pointer.on_control {
+            let modifiers = ui.input(|input| input.modifiers);
+            // A script's point, asked for or dragged, comes before any drawing.
+            let hover_magnet = match response.hover_pos() {
+                _ if taken => MagnetMode::Off,
+                _ if picking || self.dragging_price_point(&layout) => {
+                    drawing.magnet.inverted(modifiers.command)
+                }
+                Some(at) => self.layer.hover_magnet(drawing, at, modifiers, &projection),
+                None => MagnetMode::Off,
+            };
+            body::report_hover(
+                &mut pointer,
+                &response,
+                &layout,
+                &view,
+                &projection,
+                &|at| self.shared_period((symbol, source), bars, at),
+                hover_magnet,
+            );
+        }
 
         pointer.clicked = response.clicked() && !self.marker_claims_drag();
         pointer

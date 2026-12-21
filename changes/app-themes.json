@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "More app themes (Midnight, Dracula, Nord and Solarized), and your own: duplicate one in Settings, Appearance, change its colors, and share it as a file.",
+      "de": "Mehr App-Themes (Midnight, Dracula, Nord und Solarized) und eigene: Duplizieren Sie eines in den Einstellungen unter Erscheinungsbild, ändern Sie seine Farben und teilen Sie es als Datei.",
+      "es": "Más temas para la aplicación (Midnight, Dracula, Nord y Solarized), y los tuyos: duplica uno en Ajustes, Apariencia, cambia sus colores y compártelo como archivo.",
+      "hi": "ऐप की और थीम (Midnight, Dracula, Nord और Solarized), और आपकी अपनी: सेटिंग में “दिखावट” से किसी थीम की कॉपी बनाएँ, उसके रंग बदलें और उसे फ़ाइल के रूप में साझा करें।",
+      "pl": "Więcej motywów aplikacji (Midnight, Dracula, Nord i Solarized) oraz własne: powiel motyw w Ustawieniach, w sekcji Wygląd, zmień jego kolory i udostępnij go jako plik.",
+      "ru": "Больше тем приложения (Midnight, Dracula, Nord и Solarized) и свои: продублируйте тему в настройках, в разделе «Вид», измените цвета и поделитесь ею как файлом.",
+      "zh": "更多应用主题（Midnight、Dracula、Nord 和 Solarized），还可以创建自己的主题：在“设置”的“外观”中复制一个主题，修改颜色，并以文件形式分享。",
+      "zh-Hant": "更多應用程式主題（Midnight、Dracula、Nord 和 Solarized），還可以建立自己的主題：在「設定」的「外觀」中複製一個主題，修改顏色，並以檔案形式分享。"
+    }
+  },
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "New charts follow the app's light or dark theme, and charts without colors of their own have the darker background.",
+      "de": "Neue Charts folgen dem hellen oder dunklen Design der App, und Charts ohne eigene Farben haben den dunkleren Hintergrund.",
+      "es": "Los gráficos nuevos siguen el tema claro u oscuro de la aplicación, y los gráficos sin colores propios tienen el fondo más oscuro.",
+      "hi": "नए चार्ट ऐप की लाइट या डार्क थीम के अनुसार बनते हैं, और जिन चार्ट के अपने रंग नहीं हैं उनका बैकग्राउंड अब ज़्यादा गहरा है।",
+      "pl": "Nowe wykresy dopasowują się do jasnego lub ciemnego motywu aplikacji, a wykresy bez własnych kolorów mają ciemniejsze tło.",
+      "ru": "Новые графики следуют светлой или тёмной теме приложения, а у графиков без собственных цветов фон стал темнее.",
+      "zh": "新图表会跟随应用的浅色或深色主题，没有自定义颜色的图表使用更深的背景。",
+      "zh-Hant": "新圖表會跟隨應用程式的淺色或深色主題，沒有自訂顏色的圖表使用更深的背景。"
+    }
+  }
+]
