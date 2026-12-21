@@ -545,8 +545,13 @@ impl ScriptStore {
     fn rescan(&mut self) -> Result<()> {
         fs::create_dir_all(&self.scripts_dir)?;
         fs::create_dir_all(&self.meta_root)?;
-        if !self.loaded {
-            self.file_names = read_json(&self.index_path()).unwrap_or_default();
+        // Another store of the same folder (an MCP call, the alert editor) may have written the
+        // index since this one last read it. Off macOS the index is the only record of which id a
+        // file has, so a file this store has not seen yet keeps the id it was given there.
+        match read_json(&self.index_path()) {
+            Some(index) => self.file_names = index,
+            None if !self.loaded => self.file_names = HashMap::new(),
+            None => {}
         }
 
         let mut files: Vec<(PathBuf, Option<ScriptId>)> = fs::read_dir(&self.scripts_dir)?
@@ -767,8 +772,24 @@ impl ScriptStore {
         Ok(())
     }
 
+    /// Writes this store's ids over the index on disk, keeping what another store of the same
+    /// folder added there since this one read it: a script whose file is there and that this
+    /// store knows neither by id nor by name.
     fn save_index(&self) -> Result<()> {
-        atomic_write_json(&self.file_names, &self.index_path())
+        let mut index: HashMap<ScriptId, String> =
+            read_json(&self.index_path()).unwrap_or_default();
+        let ours: HashSet<&str> = self.file_names.values().map(String::as_str).collect();
+        index.retain(|id, name| {
+            !self.file_names.contains_key(id)
+                && !ours.contains(name.as_str())
+                && self.scripts_dir.join(name.as_str()).is_file()
+        });
+        index.extend(
+            self.file_names
+                .iter()
+                .map(|(id, name)| (id.clone(), name.clone())),
+        );
+        atomic_write_json(&index, &self.index_path())
     }
 
     fn write_record(&self, record: &Record) -> Result<()> {
