@@ -15,7 +15,7 @@ mod sidebar;
 mod state;
 #[cfg(test)]
 mod tests;
-mod warning;
+pub(crate) mod warning;
 
 use super::search_box::compact_search_box;
 use super::{

@@ -6,9 +6,10 @@
 use crate::i18n::tr;
 use crate::model::labels;
 use crate::ui::icons::{self, Icon};
+use crate::ui::kit::timeframe_picker::warning;
 use crate::ui::kit::{self, MEDIUM, REGULAR, size};
 use crate::ui::theme;
-use degenview_market_core::{Timeframe, TimeframeParseError};
+use degenview_market_core::{Listing, Timeframe, TimeframeParseError};
 use eframe::egui::{self, Event, Id, Key, Modifiers};
 
 const WIDTH: f32 = 300.0;
@@ -61,18 +62,17 @@ impl IntervalJump {
 
     /// The digits the person typed with nothing taking the keyboard, taken out of `events` so that
     /// nothing else sees them. Only digits start the box (a letter alone is no timeframe, and a
-    /// chord's character is not typing); anything else typed stays for the rest of the app.
+    /// chord's character is not typing); anything else typed stays for the rest of the app. Shift
+    /// is no chord here: a shifted digit key types a symbol (`%`, which is no digit), while on an
+    /// AZERTY keyboard the digits are the shifted keys and must open the box all the same.
+    /// Every digit of the frame is taken, so that two keys struck within one frame are not half lost.
     pub fn take_seed(events: &mut Vec<Event>, modifiers: Modifiers) -> Option<String> {
-        if modifiers.command || modifiers.ctrl || modifiers.alt || modifiers.shift {
+        if modifiers.command || modifiers.ctrl || modifiers.alt {
             return None;
         }
         let mut seed = String::new();
         events.retain(|event| match event {
-            Event::Text(text)
-                if seed.is_empty()
-                    && !text.is_empty()
-                    && text.chars().all(|c| c.is_ascii_digit()) =>
-            {
+            Event::Text(text) if !text.is_empty() && text.chars().all(|c| c.is_ascii_digit()) => {
                 seed.push_str(text);
                 false
             }
@@ -81,24 +81,34 @@ impl IntervalJump {
         (!seed.is_empty()).then_some(seed)
     }
 
-    /// One frame of the box. `current` is what the tab is on, for the line under an empty field.
-    pub fn show(&mut self, ctx: &egui::Context, current: Timeframe) -> Option<Outcome> {
+    /// Takes this frame's Esc and says whether the box was open to take it. Ask before anything
+    /// else of the frame reads keys: egui takes the focus off the field on the very press of Esc,
+    /// so the chart under the box (a selected drawing, an armed tool, a draft) would otherwise
+    /// answer the same press that was meant to close the box.
+    pub fn take_escape(ctx: &egui::Context) -> bool {
+        ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
+    }
+
+    /// One frame of the box. `current` is what the tab is on, for the line under an empty field,
+    /// and `sources` the markets a pick would reach, for the line that warns of one that cannot
+    /// draw the timeframe typed.
+    pub fn show(
+        &mut self,
+        ctx: &egui::Context,
+        current: Timeframe,
+        sources: &[Listing],
+    ) -> Option<Outcome> {
         let field_id = Id::unique("interval-jump-field");
-        let (enter, escape) = ctx.input_mut(|input| {
-            (
-                input.consume_key(Modifiers::NONE, Key::Enter),
-                input.consume_key(Modifiers::NONE, Key::Escape),
-            )
-        });
+        let enter = ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Enter));
         let typed = Typed::read(&self.query);
-        let mut outcome = escape.then_some(Outcome::Close);
+        let mut outcome = None;
         if enter {
             outcome = match typed {
                 Typed::Valid(timeframe) => Some(Outcome::Chart(timeframe)),
                 // Nothing typed and Return: the box has nothing to say, so it goes.
                 Typed::Empty => Some(Outcome::Close),
                 // A refusal stays up with its reason.
-                Typed::Invalid(_) => outcome,
+                Typed::Invalid(_) => None,
             };
         }
         let area = egui::Area::new(Id::unique("interval-jump"))
@@ -144,17 +154,25 @@ impl IntervalJump {
                         });
                     });
                     ui.add_space(6.0);
-                    let line = match Typed::read(&self.query) {
-                        Typed::Empty => tr!("{timeframe} now", timeframe = current),
-                        Typed::Valid(timeframe) => labels::timeframe_description(timeframe),
-                        Typed::Invalid(error) => error.to_string(),
+                    let (line, warning) = match Typed::read(&self.query) {
+                        Typed::Empty => (tr!("{timeframe} now", timeframe = current), None),
+                        Typed::Valid(timeframe) => (
+                            labels::timeframe_description(timeframe),
+                            warning::cannot_chart(sources, timeframe),
+                        ),
+                        Typed::Invalid(error) => (error.to_string(), None),
                     };
-                    ui.label(kit::text(
-                        &line,
-                        size::CAPTION,
-                        REGULAR,
-                        theme::text_secondary(),
-                    ));
+                    for line in std::iter::once(line).chain(warning) {
+                        ui.add(
+                            egui::Label::new(kit::text(
+                                &line,
+                                size::CAPTION,
+                                REGULAR,
+                                theme::text_secondary(),
+                            ))
+                            .wrap(),
+                        );
+                    }
                 });
             });
         // A click anywhere else puts the box away.
@@ -197,17 +215,35 @@ mod tests {
     }
 
     #[test]
-    fn a_digit_held_with_a_modifier_is_a_shortcut_not_typing() {
-        for modifiers in [
-            Modifiers::COMMAND,
-            Modifiers::CTRL,
-            Modifiers::ALT,
-            Modifiers::SHIFT,
-        ] {
+    fn a_digit_held_with_a_chord_modifier_is_a_shortcut_not_typing() {
+        for modifiers in [Modifiers::COMMAND, Modifiers::CTRL, Modifiers::ALT] {
             let mut events = vec![text("5")];
             assert_eq!(IntervalJump::take_seed(&mut events, modifiers), None);
             assert_eq!(events.len(), 1);
         }
+    }
+
+    #[test]
+    fn a_digit_typed_with_shift_opens_it_as_on_an_azerty_keyboard() {
+        let mut events = vec![text("5")];
+        assert_eq!(
+            IntervalJump::take_seed(&mut events, Modifiers::SHIFT),
+            Some("5".to_owned())
+        );
+        // On a QWERTY keyboard the same key types a symbol, which is left alone.
+        let mut events = vec![text("%")];
+        assert_eq!(IntervalJump::take_seed(&mut events, Modifiers::SHIFT), None);
+        assert_eq!(events.len(), 1);
+    }
+
+    #[test]
+    fn digits_struck_within_one_frame_are_all_taken() {
+        let mut events = vec![text("1"), text("5")];
+        assert_eq!(
+            IntervalJump::take_seed(&mut events, Modifiers::NONE),
+            Some("15".to_owned())
+        );
+        assert!(events.is_empty());
     }
 
     #[test]

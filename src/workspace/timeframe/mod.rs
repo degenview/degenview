@@ -8,7 +8,7 @@ use super::ChartWorkspace;
 use super::chart::Chart;
 use crate::model::ChartSyncSettings;
 use crate::ui::workspace::interval_jump::{self, IntervalJump};
-use degenview_market_core::Timeframe;
+use degenview_market_core::{InstrumentId, Listing, Timeframe};
 use eframe::egui;
 
 impl Chart {
@@ -76,6 +76,8 @@ impl ChartWorkspace {
             || !self.can_pick_timeframe()
             || egui::Popup::is_any_open(ui.ctx())
             || !crate::ui::kit::focus::keys_reach(ui)
+            // A selected table cell starts editing with what is typed.
+            || crate::ui::table_cell_selected(ui.ctx())
         {
             return;
         }
@@ -86,13 +88,25 @@ impl ChartWorkspace {
         self.interval_jump = seed.map(IntervalJump::new);
     }
 
+    /// Closes the interval box on Esc, before the charts are drawn: they would take the same press
+    /// to deselect a drawing or put the armed tool down.
+    pub(super) fn reserve_escape_for_interval_jump(&mut self, ctx: &egui::Context) {
+        if self.interval_jump.is_some() && IntervalJump::take_escape(ctx) {
+            self.interval_jump = None;
+        }
+    }
+
     /// Draws the interval box while it is open and applies what it asks for.
     pub(super) fn show_interval_jump(&mut self, ctx: &egui::Context) {
         let current = self.timeframe();
+        let sources: Vec<Listing> = self
+            .charts_a_pick_reaches()
+            .map(|chart| InstrumentId::new(chart.source, chart.symbol.as_str()).listing())
+            .collect();
         let Some(jump) = self.interval_jump.as_mut() else {
             return;
         };
-        match jump.show(ctx, current) {
+        match jump.show(ctx, current, &sources) {
             Some(interval_jump::Outcome::Chart(timeframe)) => {
                 self.interval_jump = None;
                 self.pick_timeframe(timeframe, ctx);

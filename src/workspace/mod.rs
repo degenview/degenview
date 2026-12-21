@@ -693,6 +693,7 @@ impl ChartWorkspace {
         // after, so a menu must have taken the key before the rail and the grid are drawn.
         self.reserve_escape_for_favorites_menu(&ctx);
         self.reserve_escape_for_tool_menus(&ctx);
+        self.reserve_escape_for_interval_jump(&ctx);
         self.handle_keyboard(ui);
         self.handle_clipboard(ui);
         self.tick_content(&ctx);
@@ -927,6 +928,121 @@ mod tests {
             }
         }
         labels
+    }
+
+    #[test]
+    fn escape_shuts_the_interval_box_and_leaves_the_armed_tool_in_hand() {
+        use egui::{Event, Key, Modifiers};
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let mut time = 0.0;
+        workspace.arm_tool(crate::model::Tool::TrendLine);
+        for _ in 0..3 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        workspace_frame(
+            &ctx,
+            &mut workspace,
+            &paper,
+            &mut time,
+            vec![Event::Text("5".into())],
+        );
+        assert!(workspace.interval_jump.is_some(), "a digit opens the box");
+        for _ in 0..3 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        assert!(ctx.text_edit_focused(), "the box has the keyboard");
+        let key = |pressed| Event::Key {
+            key: Key::Escape,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        workspace_frame(
+            &ctx,
+            &mut workspace,
+            &paper,
+            &mut time,
+            vec![key(true), key(false)],
+        );
+        assert!(workspace.interval_jump.is_none(), "Escape shuts the box");
+        assert_eq!(
+            workspace.tools.active_tool(),
+            crate::model::Tool::TrendLine,
+            "and only the box: the tool is still in hand"
+        );
+    }
+
+    #[test]
+    fn a_digit_typed_after_clicking_the_chart_opens_the_interval_box() {
+        use egui::{Event, Modifiers, PointerButton};
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let mut time = 0.0;
+        for _ in 0..3 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        let spot = egui::pos2(600.0, 450.0);
+        let button = |pressed| Event::PointerButton {
+            pos: spot,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        for events in [
+            vec![Event::PointerMoved(spot)],
+            vec![button(true)],
+            vec![button(false)],
+        ] {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, events);
+        }
+        for _ in 0..3 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        workspace_frame(
+            &ctx,
+            &mut workspace,
+            &paper,
+            &mut time,
+            vec![Event::Text("5".into())],
+        );
+        assert!(
+            workspace.interval_jump.is_some(),
+            "a click on the chart leaves the keyboard to the shortcuts"
+        );
+    }
+
+    #[test]
+    fn a_selected_table_cell_keeps_the_digits_typed_for_it() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let mut time = 0.0;
+        // What the drawing layer leaves each frame while a cell of a table is selected.
+        crate::ui::mark_table_cell_selected(&ctx);
+        workspace_frame(
+            &ctx,
+            &mut workspace,
+            &paper,
+            &mut time,
+            vec![egui::Event::Text("5".into())],
+        );
+        assert!(workspace.interval_jump.is_none());
     }
 
     #[test]
