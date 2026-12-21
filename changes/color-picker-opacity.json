@@ -12,5 +12,19 @@
       "zh": "不透明度调到零时，取色器不会再丢失颜色；更改不透明度时，所选的点也不会再移动。",
       "zh-Hant": "不透明度調到零時，檢色器不會再遺失顏色；變更不透明度時，所選的點也不會再移動。"
     }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "The color picker in chart settings no longer closes when you pick the first color of your own.",
+      "de": "Der Farbwähler in den Chart-Einstellungen schließt sich nicht mehr, wenn Sie die erste eigene Farbe wählen.",
+      "es": "El selector de color de los ajustes del gráfico ya no se cierra al elegir el primer color propio.",
+      "hi": "चार्ट सेटिंग में पहला अपना रंग चुनने पर कलर पिकर अब बंद नहीं होता।",
+      "pl": "Próbnik kolorów w ustawieniach wykresu nie zamyka się już po wybraniu pierwszego własnego koloru.",
+      "ru": "Палитра в настройках графика больше не закрывается при выборе первого собственного цвета.",
+      "zh": "在图表设置中选择第一个自定义颜色时，取色器不会再关闭。",
+      "zh-Hant": "在圖表設定中選擇第一個自訂顏色時，檢色器不會再關閉。"
+    }
   }
 ]

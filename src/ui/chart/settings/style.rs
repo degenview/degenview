@@ -301,8 +301,14 @@ pub(in crate::ui) fn color_control(
     slot: &mut Option<Rgba>,
     default: Rgba,
 ) {
-    if slot.is_some() && kit::push_button(ui, None, tr!("Reset"), true).clicked() {
-        *slot = None;
+    if slot.is_some() {
+        if kit::push_button(ui, None, tr!("Reset"), true).clicked() {
+            *slot = None;
+        }
+    } else {
+        // egui numbers widgets in the order they come, and the open picker is known by the
+        // box's number: it must not change when the first pick brings "Reset".
+        ui.skip_ahead_auto_ids(1);
     }
     color_well_of(ui, title, slot, default);
 }
@@ -907,6 +913,7 @@ fn fade(color: Rgba, alpha: f32) -> Rgba {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::render_tests::Clicker;
 
     fn draw(card: &mut ChartCard, source: DataSource) -> f32 {
         let ctx = egui::Context::default();
@@ -955,5 +962,30 @@ mod tests {
             card.effective_chart_type(DataSource::CoinGecko),
             ChartType::Candles
         );
+    }
+
+    #[test]
+    fn picking_the_first_colour_keeps_the_picker_open() {
+        fn page(slot: &mut Option<Rgba>) -> impl FnMut(&mut Ui) + '_ {
+            move |ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    color_control(ui, "Up body", slot, [8, 153, 129, 255]);
+                });
+            }
+        }
+        let mut screen = Clicker::new(vec2(600.0, 700.0));
+        let mut slot = None;
+        // The first frame is drawn before the screen has its size.
+        screen.frame(Vec::new(), &mut page(&mut slot));
+        screen.frame(Vec::new(), &mut page(&mut slot));
+        screen.click("Up body", &mut page(&mut slot));
+        // "Reset" appears beside the box with the first pick.
+        for _ in 0..2 {
+            let square = screen.rect_of("Saturation and brightness");
+            screen.click_at(square.lerp_inside(vec2(0.3, 0.3)), &mut page(&mut slot));
+            screen.frame(Vec::new(), &mut page(&mut slot));
+            assert!(screen.popup_open(), "picked {slot:?}");
+        }
+        assert!(slot.is_some());
     }
 }
