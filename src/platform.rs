@@ -512,6 +512,20 @@ pub fn desktop_notifications_denied() -> &'static str {
     }
 }
 
+/// Opens the system's own notification settings, where DegenView's are turned back on.
+pub fn open_notification_settings() {
+    let mut command = if cfg!(windows) {
+        let mut command = std::process::Command::new("explorer");
+        command.arg("ms-settings:notifications");
+        command
+    } else {
+        let mut command = std::process::Command::new("/usr/bin/open");
+        command.arg("x-apple.systempreferences:com.apple.Notifications-Settings.extension");
+        command
+    };
+    let _ = command.spawn();
+}
+
 /// Opens the OS file browser on `path`, selecting it where the OS can.
 pub fn reveal_in_file_manager(path: &std::path::Path) {
     let mut command = if cfg!(target_os = "macos") {

@@ -91,6 +91,11 @@ Source: "..\..\assets\fonts\README.md"; DestDir: "{app}\licenses"; DestName: "FO
 Name: "{autoprograms}\DegenView"; Filename: "{app}\degenview.exe"
 Name: "{autodesktop}\DegenView"; Filename: "{app}\degenview.exe"; Tasks: desktopicon
 
+[Registry]
+; The name and icon Windows notifications show under. The app rewrites both at each start
+; (`service::alert::macos_notifications`); uninstalling takes them away.
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\es.nico.degenview"; ValueType: string; ValueName: "DisplayName"; ValueData: "DegenView"; Flags: uninsdeletekey
+
 [Run]
 Filename: "{app}\degenview.exe"; Description: "{cm:LaunchProgram,DegenView}"; Flags: nowait postinstall skipifsilent
 

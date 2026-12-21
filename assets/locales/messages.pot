@@ -13988,6 +13988,7 @@ msgstr ""
 msgid "Notifications"
 msgstr ""
 
+#: src/service/alert/macos_notifications.rs
 #: src/ui/alert/center.rs
 msgid "Notifications are turned off"
 msgstr ""

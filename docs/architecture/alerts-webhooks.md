@@ -89,8 +89,11 @@ short stall the closes of bars that ended in the last five minutes are still del
 The GUI shares the unseen bell and banner preferences across both rule types. Native desktop
 notification support depends on the platform and packaging: on macOS only the bundled app sends
 them; Windows uses toast notifications and registers the app's name and icon under
-`HKCU\Software\Classes\AppUserModelId\<APP_ID>` at start, so an unpackaged build shows them too;
-other platforms send none. A script alert's sound is the notification's own chime, so where no
+`HKCU\Software\Classes\AppUserModelId\<APP_ID>` at start, so an unpackaged build shows them too,
+and the installer's uninstaller removes the key; other platforms send none. Windows takes a toast
+it will not show without complaint, so delivery reports failure while notifications are turned
+off. It also refuses a tag over 64 characters, a control character or about 12 KB of text: the
+notifier digests long identifiers and cuts long lines. A script alert's sound is the notification's own chime, so where no
 notification goes out a script alert is silent too. Pine history records the notification
 outcome and associates webhook attempts by event ID. A successful OS request does not guarantee
 that the user saw the notification.

@@ -3,14 +3,14 @@
     "kind": "fixed",
     "rank": 6,
     "text": {
-      "en": "On Windows, alerts now show as Windows notifications, so script alerts set to notify and play a sound are no longer silent. Turn them off under Settings ▸ Notifications ▸ Windows Notifications.",
-      "de": "Unter Windows erscheinen Alarme jetzt als Windows-Benachrichtigungen, sodass Skript-Alarme mit Benachrichtigung und Ton nicht mehr stumm bleiben. Ausschalten lassen sie sich unter Einstellungen ▸ Benachrichtigungen ▸ Windows-Benachrichtigungen.",
-      "es": "En Windows, las alertas aparecen ahora como notificaciones de Windows, así que las alertas de script configuradas para notificar y sonar ya no quedan en silencio. Desactívalas en Ajustes ▸ Notificaciones ▸ Notificaciones de Windows.",
-      "hi": "Windows पर अलर्ट अब Windows सूचनाओं के रूप में दिखते हैं, इसलिए सूचना और ध्वनि के लिए सेट स्क्रिप्ट अलर्ट अब चुप नहीं रहते। इन्हें सेटिंग्स ▸ सूचनाएँ ▸ Windows सूचनाएँ में बंद करें।",
-      "pl": "W systemie Windows alerty pojawiają się teraz jako powiadomienia Windows, więc alerty skryptów ustawione na powiadomienie i dźwięk nie są już nieme. Wyłącz je w Ustawienia ▸ Powiadomienia ▸ Powiadomienia Windows.",
-      "ru": "В Windows оповещения теперь показываются как уведомления Windows, поэтому оповещения скриптов с уведомлением и звуком больше не остаются беззвучными. Отключить их можно в Настройки ▸ Уведомления ▸ Уведомления Windows.",
-      "zh": "Windows 上的提醒现在以系统通知弹出，设置了通知和声音的脚本提醒不再无声无息。可在「设置 ▸ 通知 ▸ Windows 通知」中关闭。",
-      "zh-Hant": "Windows 上的提醒現在以系統通知彈出，設定了通知和聲音的腳本提醒不再無聲無息。可在「設定 ▸ 通知 ▸ Windows 通知」中關閉。"
+      "en": "On Windows, alerts, order updates and AI permission questions now show as Windows notifications, and script alerts set to notify and play a sound are no longer silent. Turn alert notifications off under Settings ▸ Notifications ▸ Windows Notifications.",
+      "de": "Unter Windows erscheinen Alarme, Order-Meldungen und KI-Berechtigungsanfragen jetzt als Windows-Benachrichtigungen, und Skript-Alarme mit Benachrichtigung und Ton bleiben nicht mehr stumm. Alarm-Benachrichtigungen lassen sich unter Einstellungen ▸ Benachrichtigungen ▸ Windows-Benachrichtigungen ausschalten.",
+      "es": "En Windows, las alertas, los avisos de órdenes y las solicitudes de permiso de la IA aparecen ahora como notificaciones de Windows, y las alertas de script configuradas para notificar y sonar ya no quedan en silencio. Desactiva las notificaciones de alertas en Ajustes ▸ Notificaciones ▸ Notificaciones de Windows.",
+      "hi": "Windows पर अलर्ट, ऑर्डर अपडेट और AI के अनुमति अनुरोध अब Windows सूचनाओं के रूप में दिखते हैं, और सूचना और ध्वनि के लिए सेट स्क्रिप्ट अलर्ट अब चुप नहीं रहते। अलर्ट सूचनाएँ सेटिंग्स ▸ सूचनाएँ ▸ Windows सूचनाएँ में बंद करें।",
+      "pl": "W systemie Windows alerty, informacje o zleceniach i prośby AI o zgodę pojawiają się teraz jako powiadomienia Windows, a alerty skryptów ustawione na powiadomienie i dźwięk nie są już nieme. Powiadomienia o alertach wyłączysz w Ustawienia ▸ Powiadomienia ▸ Powiadomienia Windows.",
+      "ru": "В Windows оповещения, сообщения о заявках и запросы разрешений от ИИ теперь показываются как уведомления Windows, а оповещения скриптов с уведомлением и звуком больше не остаются беззвучными. Отключить уведомления об оповещениях можно в Настройки ▸ Уведомления ▸ Уведомления Windows.",
+      "zh": "Windows 上的提醒、订单动态和 AI 权限请求现在以系统通知弹出，设置了通知和声音的脚本提醒不再无声无息。提醒通知可在「设置 ▸ 通知 ▸ Windows 通知」中关闭。",
+      "zh-Hant": "Windows 上的提醒、訂單動態和 AI 權限請求現在以系統通知彈出，設定了通知和聲音的腳本提醒不再無聲無息。提醒通知可在「設定 ▸ 通知 ▸ Windows 通知」中關閉。"
     }
   }
 ]

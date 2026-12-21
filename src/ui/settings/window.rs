@@ -985,6 +985,7 @@ impl NotificationSwitch {
             Self::Delivery => Icon::BellBadge,
             Self::Sound => Icon::SpeakerWave,
             Self::InAppBanners => Icon::RectTop,
+            Self::MacosNotifications if cfg!(windows) => Icon::Bell,
             Self::MacosNotifications => Icon::MacWindow,
         }
     }
