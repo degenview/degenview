@@ -480,6 +480,51 @@ mod tests {
         assert!(plotted[1][21..].iter().all(Option::is_some));
     }
 
+    /// The bundled SMA is the plain mean of the last `length` values of its source: na until the
+    /// window is full, then equal to a hand-computed average, for any length and source.
+    #[test]
+    fn the_bundled_sma_is_the_plain_mean_of_its_window() {
+        use degenview_pine::compiler::program::InputValue;
+
+        let sma = find("sma").expect("the bundled SMA");
+        let series = bars(120);
+        let pick: [(&str, fn(&Kline) -> f64); 3] = [
+            ("close", |bar| bar.close),
+            ("open", |bar| bar.open),
+            ("hl2", |bar| (bar.high + bar.low) / 2.0),
+        ];
+        for (source, value) in pick {
+            for length in [1_usize, 20, 50, 200] {
+                let mut inputs = std::collections::HashMap::new();
+                inputs.insert("length".to_owned(), InputValue::Int(length as i64));
+                inputs.insert("source".to_owned(), InputValue::Source(source.to_owned()));
+                let (output, failure) =
+                    crate::host::pine::run_script_checked(sma.source, &series, &symbol(), &inputs);
+                assert!(failure.is_none(), "{source} {length}: {failure:?}");
+                assert_eq!(output.plots.len(), 1, "{source} {length}");
+                let plotted = &output.plots[0].values;
+                assert_eq!(plotted.len(), series.len(), "{source} {length}");
+                for (bar, shown) in plotted.iter().enumerate() {
+                    if bar + 1 < length {
+                        assert_eq!(
+                            *shown, None,
+                            "{source} {length}: bar {bar} is before the window"
+                        );
+                        continue;
+                    }
+                    let window = &series[bar + 1 - length..=bar];
+                    let mean = window.iter().map(value).sum::<f64>() / length as f64;
+                    let shown =
+                        shown.unwrap_or_else(|| panic!("{source} {length}: bar {bar} is na"));
+                    assert!(
+                        (shown - mean).abs() < 1e-9,
+                        "{source} {length}: bar {bar} shows {shown}, the mean is {mean}"
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn bounded_oscillators_stay_inside_their_range() {
         // (indicator id, plot title, lowest, highest)

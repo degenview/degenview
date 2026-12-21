@@ -2266,6 +2266,52 @@ fn with_bundled(id: &str) -> Harness {
     harness
 }
 
+/// Two copies of the bundled SMA, 50 and 200 long, share the price chart: each draws its own line
+/// and each legend row says which length it is.
+#[test]
+fn two_smas_with_different_lengths_draw_and_read_apart() {
+    use degenview_pine::compiler::program::InputValue;
+    let mut harness = Harness::new(ChartCanvas::default());
+    let indicator = crate::model::pine::bundled::find("sma").expect("the bundled SMA");
+    let mut ids = Vec::new();
+    for length in [50_i64, 200] {
+        let id = harness.card.add_pine_instance(
+            Some(crate::model::pine::bundled::script_id(indicator)),
+            indicator.name.msgid(),
+            indicator.source,
+        );
+        harness.card.set_pine_instance_inputs(
+            id,
+            &std::collections::HashMap::from([("length".to_owned(), InputValue::Int(length))]),
+        );
+        ids.push(id);
+    }
+    wait_until("both SMAs run", || {
+        harness.frame();
+        ids.iter().all(|id| {
+            harness
+                .card
+                .pine_status(*id)
+                .is_some_and(|status| status.error.is_none())
+        })
+    });
+    assert_eq!(harness.card.pane_count(), 0, "an overlay takes no pane");
+    let (drawn, _) = harness.draw();
+    let legend: Vec<&str> = drawn
+        .texts
+        .iter()
+        .map(|(_, text, _)| text.as_str())
+        .collect();
+    assert!(
+        legend.iter().any(|text| text.contains("50 close")),
+        "{legend:?}"
+    );
+    assert!(
+        legend.iter().any(|text| text.contains("200 close")),
+        "{legend:?}"
+    );
+}
+
 /// The numbers a chart prints on its price axis below `top`: what its panes' scales say.
 fn axis_values_below(drawn: &Drawn, top: f32) -> Vec<f64> {
     drawn
