@@ -56,11 +56,12 @@ pub struct Imported {
     pub skipped: Vec<String>,
 }
 
-#[derive(Default)]
-struct Dirty {
-    themes: bool,
-    slots: bool,
-    mode: bool,
+/// What the store held when it was last read or written. Where this Mac's state differs from it,
+/// it has a change to save.
+struct Stored {
+    book: AppThemeBook,
+    slots: AppThemeSlots,
+    mode: AppTheme,
 }
 
 struct Inner {
@@ -69,7 +70,7 @@ struct Inner {
     slots: AppThemeSlots,
     mode: AppTheme,
     themes_unwritable: Option<String>,
-    dirty: Dirty,
+    stored: Stored,
     changed_at: Option<Instant>,
     notice: Option<String>,
 }
@@ -110,17 +111,12 @@ impl Inner {
     fn wear(&mut self, theme: AppThemeRef) {
         let light = self.light_slot(theme);
         self.slots.set(light, theme);
-        self.dirty.slots = true;
         // Under System the Mac decides what shows; picking a theme must show it.
-        let mode = if light {
+        self.mode = if light {
             AppTheme::Light
         } else {
             AppTheme::Dark
         };
-        if self.mode != mode {
-            self.mode = mode;
-            self.dirty.mode = true;
-        }
     }
 
     /// Puts `theme` on screen, to be edited or just made: in its slot, leaving "System" only when
@@ -129,7 +125,6 @@ impl Inner {
         let light = self.light_slot(theme);
         if self.mode == AppTheme::System && light == theme::is_light() {
             self.slots.set(light, theme);
-            self.dirty.slots = true;
         } else {
             self.wear(theme);
         }
@@ -142,23 +137,62 @@ impl Inner {
         }
     }
 
+    /// Takes what the store holds now and lays this Mac's unsaved changes over it, so that
+    /// saving never takes back what iCloud Sync wrote in the meantime.
+    fn rebase(&mut self, loaded: Loaded) {
+        let mut themes = loaded.book.saved().to_vec();
+        // Deleted here since the store was last read.
+        themes.retain(|theme| {
+            self.stored.book.get(theme.id).is_none() || self.book.get(theme.id).is_some()
+        });
+        // Made or changed here.
+        for theme in self.book.saved() {
+            if self.stored.book.get(theme.id) == Some(theme) {
+                continue;
+            }
+            match themes.iter_mut().find(|other| other.id == theme.id) {
+                Some(other) => *other = theme.clone(),
+                None => themes.push(theme.clone()),
+            }
+        }
+        let mut slots = loaded.slots.clone();
+        if self.slots.light != self.stored.slots.light {
+            slots.light = self.slots.light;
+        }
+        if self.slots.dark != self.stored.slots.dark {
+            slots.dark = self.slots.dark;
+        }
+        if self.mode == self.stored.mode {
+            self.mode = loaded.mode;
+        }
+        self.book = AppThemeBook::new(themes);
+        self.slots = slots;
+        self.themes_unwritable = loaded.themes_unwritable;
+        self.stored = Stored {
+            book: loaded.book,
+            slots: loaded.slots,
+            mode: loaded.mode,
+        };
+    }
+
     fn flush(&mut self, store: &Store) {
+        self.rebase(store.load_app_themes());
         let mut failed = None;
-        if self.dirty.themes && self.themes_unwritable.is_none() {
+        if self.book != self.stored.book && self.themes_unwritable.is_none() {
             match store.replace_app_themes(self.book.saved()) {
-                Ok(()) => self.dirty.themes = false,
+                Ok(()) => self.stored.book = self.book.clone(),
                 Err(error) => failed = Some(error),
             }
         }
-        if self.dirty.slots {
+        if self.slots != self.stored.slots {
             match store.set_app_theme_slots(&self.slots) {
-                Ok(()) => self.dirty.slots = false,
+                Ok(()) => self.stored.slots = self.slots.clone(),
                 Err(error) => failed = Some(error),
             }
         }
-        if self.dirty.mode {
+        if self.mode != self.stored.mode {
             match store.set_setting(THEME_KEY, &self.mode) {
-                Ok(()) => self.dirty.mode = false,
+                Ok(()) => self.stored.mode = self.mode,
                 Err(error) => failed = Some(error),
             }
         }
@@ -171,6 +205,7 @@ impl Inner {
                 self.notice = None;
             }
         }
+        self.publish();
     }
 }
 
@@ -204,11 +239,15 @@ impl AppThemeHost {
         Self {
             inner: Arc::new(Mutex::new(Inner {
                 ctx: None,
+                stored: Stored {
+                    book: loaded.book.clone(),
+                    slots: loaded.slots.clone(),
+                    mode: loaded.mode,
+                },
                 book: loaded.book,
                 slots: loaded.slots,
                 mode: loaded.mode,
                 themes_unwritable: loaded.themes_unwritable,
-                dirty: Dirty::default(),
                 changed_at: None,
                 notice: None,
             })),
@@ -237,18 +276,11 @@ impl AppThemeHost {
         }
     }
 
-    /// Reads everything again, after iCloud Sync changed it. Unsaved changes of this Mac are not
-    /// thrown away: they are saved a moment later and win, as the later edit.
+    /// Reads everything again, after iCloud Sync changed it. Unsaved changes of this Mac stay on
+    /// top: they are saved a moment later and win, as the later edit.
     pub fn reload(&self, store: &Store) {
         let mut inner = self.lock();
-        if inner.dirty.themes || inner.dirty.slots || inner.dirty.mode {
-            return;
-        }
-        let loaded = store.load_app_themes();
-        inner.book = loaded.book;
-        inner.slots = loaded.slots;
-        inner.mode = loaded.mode;
-        inner.themes_unwritable = loaded.themes_unwritable;
+        inner.rebase(store.load_app_themes());
         inner.publish();
     }
 
@@ -272,7 +304,6 @@ impl AppThemeHost {
     pub fn set_mode(&self, mode: AppTheme) {
         let mut inner = self.lock();
         inner.mode = mode;
-        inner.dirty.mode = true;
         inner.changed();
     }
 
@@ -294,7 +325,6 @@ impl AppThemeHost {
     pub fn set_slot(&self, light: bool, theme: AppThemeRef) {
         let mut inner = self.lock();
         inner.slots.set(light, theme);
-        inner.dirty.slots = true;
         inner.changed();
     }
 
@@ -318,7 +348,6 @@ impl AppThemeHost {
         let mut inner = self.lock();
         inner.writable()?;
         let result = change(&mut inner).map_err(ThemeError::message)?;
-        inner.dirty.themes = true;
         inner.changed();
         Ok(result)
     }
@@ -352,11 +381,9 @@ impl AppThemeHost {
             let gone = Some(AppThemeRef::Custom(id));
             if inner.slots.light == gone {
                 inner.slots.light = None;
-                inner.dirty.slots = true;
             }
             if inner.slots.dark == gone {
                 inner.slots.dark = None;
-                inner.dirty.slots = true;
             }
             Ok(())
         })

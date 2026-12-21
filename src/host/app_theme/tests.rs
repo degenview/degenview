@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::app_theme::SLOTS_KEY;
+use crate::model::app_theme::{CustomTheme, SLOTS_KEY};
 use crate::ui::theme::RestoreDefaultTheme;
 
 const NORD: AppThemeRef = AppThemeRef::BuiltIn(AppBuiltIn::Nord);
@@ -75,6 +75,7 @@ fn deleting_the_worn_theme_wears_the_built_in() {
     let store = Store::open_in_memory().expect("open");
     let host = loaded(&store);
     let id = host.create("Mine", NORD).expect("made");
+    host.flush(&store);
     host.delete(id).expect("deleted");
     assert_eq!(host.view().dark, AppThemeRef::BuiltIn(AppBuiltIn::Dark));
     assert_eq!(
@@ -93,7 +94,43 @@ fn deleting_the_worn_theme_wears_the_built_in() {
 }
 
 #[test]
-fn a_reload_takes_what_sync_wrote_but_not_over_unsaved_changes() {
+fn what_sync_wrote_survives_the_save_of_an_unsaved_change() {
+    let _theme = RestoreDefaultTheme;
+    let store = Store::open_in_memory().expect("open");
+    let host = loaded(&store);
+    let mine = host.create("Mine", NORD).expect("made");
+    let gone = host.create("Gone", NORD).expect("made");
+    host.flush(&store);
+
+    // Changes here, not saved yet.
+    host.set_color(mine, AppColor::Up, Rgba::hex(0x00FF00))
+        .expect("set");
+    host.delete(gone).expect("deleted");
+    // Sync adds a theme and picks one for the light appearance.
+    let mut themes = store.load_app_themes().book.saved().to_vec();
+    themes.push(CustomTheme {
+        id: 5_000,
+        name: "Theirs".into(),
+        ..themes[0].clone()
+    });
+    store.replace_app_themes(&themes).expect("written");
+    let mut slots = store.load_app_themes().slots;
+    let paper = AppThemeRef::BuiltIn(AppBuiltIn::SolarizedLight);
+    slots.set(true, paper);
+    store.set_app_theme_slots(&slots).expect("written");
+
+    // Saved with or without a reload in between, both Macs' changes are kept.
+    host.flush(&store);
+    let saved = store.load_app_themes();
+    let names: Vec<_> = saved.book.saved().iter().map(|t| t.name.as_str()).collect();
+    assert_eq!(names, ["Mine", "Theirs"]);
+    assert_eq!(saved.book.get(mine).unwrap().override_count(), 1);
+    assert_eq!(saved.slots.light, Some(paper));
+    assert_eq!(host.view().customs.len(), 2);
+}
+
+#[test]
+fn a_reload_takes_what_sync_wrote_under_unsaved_changes() {
     let _theme = RestoreDefaultTheme;
     let store = Store::open_in_memory().expect("open");
     let host = loaded(&store);
