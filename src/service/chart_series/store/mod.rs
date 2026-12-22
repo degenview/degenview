@@ -8,8 +8,9 @@
 //! - A page of the newest `M` candles opening before `E` is complete from its first candle to `E`,
 //!   short or full. An empty page says the venue has nothing older, which becomes a range with no
 //!   lower end. A short, non-empty page says nothing of the kind: venues cap their pages.
-//! - The newest window is complete from its first candle to just past its last closed one. The
-//!   forming candle is left out (a `Kline` does not say whether it is closed, the clock does).
+//! - The newest window is complete from its first candle to just past its last closed one. A candle
+//!   that may still be forming is left out, in a page too (a `Kline` does not say whether it is
+//!   closed): one counts as closed only once the longest span its timeframe can have is over.
 //!
 //! Spacing between candles proves nothing (weekends and halts leave holes), so ranges only come
 //! from answers, and ranges that overlap or abut join. Nothing is kept for an error.
