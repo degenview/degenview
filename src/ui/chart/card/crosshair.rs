@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::i18n::{tr, tr_c};
+use crate::model::app_theme::AppColor;
 use crate::model::chart::viewport::zoom::Slots;
 use crate::ui::chart::time_tag;
 use degenview_market_core::market::bucket::{Calendar, Grid};
@@ -216,7 +217,7 @@ impl ChartCard {
             rect,
             x,
             time_tag::text(time_ms, self.timeframe, grid, moment_format::active()),
-            Color32::from_gray(79),
+            theme::color(AppColor::ChartCrosshairTag),
             style,
         );
     }
@@ -491,7 +492,7 @@ pub(super) fn paint_value_tag(
     let half = style.tag_half_height();
     let ends = (y - half, y + half);
     let tag = price_text::axis_tag(painter, axis, ends, &[label], &style.price_font());
-    painter.rect_filled(tag, 3.0, Color32::from_gray(79));
+    painter.rect_filled(tag, 3.0, theme::color(AppColor::ChartCrosshairTag));
     price_text::paint(
         painter,
         tag.center(),

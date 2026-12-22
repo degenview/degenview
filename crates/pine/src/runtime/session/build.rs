@@ -275,8 +275,6 @@ impl Session {
         broker.point_value = broker
             .settings
             .account_point_value(self.symbol.point_value, &self.symbol.currency);
-        // The trading days the risk rules count are the exchange's.
-        broker.zone = Some(crate::time::trading_session::MarketSessions::of(&self.symbol).zone());
         broker.grid = self.symbol.grid;
         RuntimeState {
             broker,

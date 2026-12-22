@@ -5,8 +5,8 @@ use super::{CARD_SPACING, SECTION_GAP};
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::ui::chart::settings::style::picker_row;
 use crate::ui::icons::Icon;
-use crate::ui::{chart::series, kit, settings::card, theme};
-use eframe::egui::{Color32, Sense, Ui, color_picker::Alpha, vec2};
+use crate::ui::{kit, settings::card, theme};
+use eframe::egui::{Sense, Ui, color_picker::Alpha, vec2};
 
 /// The headings of one page. Every card of a page sits `CARD_SPACING` apart; a heading adds
 /// `SECTION_GAP` above itself (except the first) and hands the card spacing back to the cards
@@ -56,19 +56,9 @@ pub(super) fn rule(ui: &mut Ui) {
     ui.painter().rect_filled(rect, 0.0, theme::separator());
 }
 
-fn paint_color(color: Rgba) -> Color32 {
-    series::color(color)
-}
-
 pub(super) fn color_well(ui: &mut Ui, title: &str, color: &mut Rgba) {
-    if let Some(picked) = kit::color_well(
-        ui,
-        vec2(44.0, 24.0),
-        title,
-        paint_color(*color),
-        Alpha::OnlyBlend,
-    ) {
-        *color = picked.to_srgba_unmultiplied();
+    if let Some(picked) = kit::color_well(ui, vec2(44.0, 24.0), title, *color, Alpha::OnlyBlend) {
+        *color = picked;
     }
 }
 

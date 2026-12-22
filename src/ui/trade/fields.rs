@@ -79,7 +79,7 @@ pub fn market_hero(ui: &mut Ui, hero: &Hero) {
             f32::INFINITY,
         );
         let change = hero.change.as_ref().map(|(text, up)| {
-            let tint = if *up { theme::UP } else { theme::DOWN };
+            let tint = if *up { theme::up() } else { theme::down() };
             (
                 kit::galley(
                     ui,
@@ -221,7 +221,7 @@ pub fn number_field(ui: &mut Ui, text: &mut String, input: &NumberInput, is_erro
     let (rect, background) =
         ui.allocate_exact_size(vec2(ui.available_width(), FIELD_HEIGHT), Sense::click());
     let (border, width) = if is_error {
-        (theme::with_alpha(theme::DOWN, 0.8), 1.5)
+        (theme::with_alpha(theme::down(), 0.8), 1.5)
     } else if focused {
         (theme::with_alpha(theme::text_secondary(), 0.8), 1.5)
     } else {
@@ -363,8 +363,8 @@ pub fn side_tabs(ui: &mut Ui, side: &mut Side) {
         egui::StrokeKind::Inside,
     );
     for (index, (value, label, tint)) in [
-        (Side::Buy, tr!("Buy"), theme::UP),
-        (Side::Sell, tr!("Sell"), theme::DOWN),
+        (Side::Buy, tr!("Buy"), theme::up()),
+        (Side::Sell, tr!("Sell"), theme::down()),
     ]
     .into_iter()
     .enumerate()

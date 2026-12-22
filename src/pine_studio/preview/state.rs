@@ -12,6 +12,7 @@ use crate::pine_studio::inputs::InputsStore;
 use crate::store::SharedStore;
 use crate::ui::chart::symbol_picker::SymbolPicker;
 use crate::ui::{ChartCard, PREVIEW_INSTANCE};
+use crate::workspace::StockListings;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{Kline, Timeframe};
@@ -27,8 +28,8 @@ use degenview_market_core::DataSource;
 use degenview_pine::compiler::program::InputValue;
 
 impl PreviewState {
-    /// Dresses the preview chart in the look new charts get (Default Dark unless the user chose
-    /// otherwise), so it matches the charts beside it, and again whenever that choice or the
+    /// Dresses the preview chart in the look new charts get (the app's unless the user chose a
+    /// template), so it matches the charts beside it, and again whenever that choice or the
     /// template changes. Only the colours and the canvas: the preview keeps its own chart type.
     pub(super) fn follow_default_look(&mut self) {
         let Some(shared) = &self.shared else {
@@ -72,6 +73,7 @@ impl PreviewState {
         let mut card = ChartCard::default();
         // A script preview has no price-scale menu: its scale is always plain.
         card.set_scale_menu(false);
+        card.set_preview();
         if let Some(count) = candles {
             card.set_visible_candles(count);
         }
@@ -121,6 +123,9 @@ impl PreviewState {
             picked_bar: None,
             picking_range: false,
             picked_range: None,
+            crosshair: None,
+            settings: None,
+            listings: StockListings::default(),
         }
     }
 
@@ -301,6 +306,7 @@ impl PreviewState {
         self.stale = false;
         self.compile_failed = false;
         self.card.set_pine_source(None);
+        self.settings = None;
         self.flush_inputs();
         self.input_schema = InputSchema::default();
         self.input_values = self.inputs_store.inputs(id);

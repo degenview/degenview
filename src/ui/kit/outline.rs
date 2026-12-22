@@ -4,7 +4,7 @@
 
 use super::{BOLD, primary};
 use crate::ui::theme;
-use eframe::egui::{Color32, Painter, Rect, Stroke, StrokeKind, pos2};
+use eframe::egui::{Painter, Rect, Stroke, StrokeKind, pos2};
 
 /// The height of a segmented control or a picker in a form row, level with the fields and buttons
 /// beside it.
@@ -55,7 +55,7 @@ pub fn paint_track(painter: &Painter, rect: Rect, radius: f32, wash: Wash) {
 /// The plate under the chosen segment: flat, lighter than the well, no edge or shadow. `faded`
 /// dims it for a disabled control.
 pub fn paint_plate(painter: &Painter, rect: Rect, radius: f32, faded: bool) {
-    let fill = theme::pick(primary(0.16), Color32::WHITE);
+    let fill = theme::segment_plate();
     painter.rect_filled(
         rect,
         radius,

@@ -371,18 +371,25 @@ pub fn stepper_arrows(ui: &mut Ui, id: Id) -> Option<StepDirection> {
 }
 
 /// `ColorPicker` as the macOS well: a rounded swatch (over a checkerboard when it is translucent)
-/// that opens [`color_picker`](crate::ui::kit::color_picker). Returns the new colour when it changed.
+/// that opens [`color_picker`](crate::ui::kit::color_picker). `color` and the colour returned when
+/// it changed are straight-alpha sRGB.
+///
+/// The picker stays where it opened: what it edits can reflow the page (a warning appearing above
+/// the swatch), and a picker that moved under a held pointer would pick another colour, reflowing
+/// the page again.
 pub fn color_well(
     ui: &mut Ui,
     size: Vec2,
     name: &str,
-    color: Color32,
+    color: [u8; 4],
     alpha: egui::color_picker::Alpha,
-) -> Option<Color32> {
+) -> Option<[u8; 4]> {
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     let response = crate::ui::accessibility::label(response, name)
         .on_hover_cursor(egui::CursorIcon::PointingHand);
-    crate::ui::kit::color_picker::paint_swatch(ui.painter(), rect, color, 6.0);
+    let [r, g, b, a] = color;
+    let shown = Color32::from_rgba_unmultiplied(r, g, b, a);
+    crate::ui::kit::color_picker::paint_swatch(ui.painter(), rect, shown, 6.0);
     if response.hovered() {
         ui.painter().rect_stroke(
             rect,
@@ -392,8 +399,18 @@ pub fn color_well(
         );
     }
     let mut picked = None;
+    let anchor_id = response.id.with("picker-anchor");
+    let popup_id = egui::Popup::default_response_id(&response);
+    let anchor = if egui::Popup::is_id_open(ui.ctx(), popup_id) {
+        ui.data_mut(|data| *data.get_temp_mut_or(anchor_id, rect))
+    } else {
+        // Until it opens the anchor is wherever the swatch is now.
+        ui.data_mut(|data| data.insert_temp(anchor_id, rect));
+        rect
+    };
     // A panel of controls, not a menu: only a click outside it ends it.
     let popup = egui::Popup::from_toggle_button_response(&response)
+        .anchor(anchor)
         .frame(menu_frame().inner_margin(egui::Margin::same(12)))
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
     crate::ui::kit::show_popup(&response, popup, |ui| {
@@ -413,7 +430,7 @@ mod tests {
     use eframe::egui::{Event, Key, Modifiers, color_picker::Alpha};
 
     /// Draws one colour well that keeps what is picked in `color`.
-    fn well(color: &mut Color32) -> impl FnMut(&mut Ui) + '_ {
+    fn well(color: &mut [u8; 4]) -> impl FnMut(&mut Ui) + '_ {
         |ui| {
             if let Some(picked) =
                 color_well(ui, vec2(44.0, 24.0), "Line color", *color, Alpha::OnlyBlend)
@@ -430,7 +447,7 @@ mod tests {
     #[test]
     fn the_colour_wells_panel_stays_open_while_it_is_used() {
         let mut screen = Clicker::new(vec2(600.0, 600.0));
-        let mut color = Color32::WHITE;
+        let mut color = [255; 4];
         screen.frame(Vec::new(), &mut well(&mut color));
         screen.click("Line color", &mut well(&mut color));
         assert!(screen.popup_open(), "the swatch opens the picker");
@@ -444,29 +461,136 @@ mod tests {
             screen.click(name, &mut well(&mut color));
             assert!(screen.popup_open(), "a click on {name} closed the picker");
         }
-        assert_eq!(color, Color32::from_rgb(52, 199, 89));
+        assert_eq!(color, [52, 199, 89, 255]);
 
         screen.click_at(pos2(590.0, 590.0), &mut well(&mut color));
         assert!(!screen.popup_open(), "a click outside closes the picker");
     }
 
     #[test]
+    fn opacity_taken_to_nothing_and_back_keeps_the_colour() {
+        let mut screen = Clicker::new(vec2(600.0, 600.0));
+        let mut color = [10, 200, 90, 255];
+        screen.frame(Vec::new(), &mut well(&mut color));
+        screen.click("Line color", &mut well(&mut color));
+        let slider = screen.rect_of("Opacity");
+        screen.click_at(
+            pos2(slider.left(), slider.center().y),
+            &mut well(&mut color),
+        );
+        screen.click_at(
+            pos2(slider.right() - 0.01, slider.center().y),
+            &mut well(&mut color),
+        );
+        assert_eq!(color, [10, 200, 90, 255]);
+    }
+
+    /// A theme editor's page: a warning appears above the swatch while the colour is bright.
+    fn warning_page(color: &mut [u8; 4]) -> impl FnMut(&mut Ui) + '_ {
+        |ui| {
+            if color[0] > 127 {
+                ui.add_space(80.0);
+            }
+            if let Some(picked) =
+                color_well(ui, vec2(44.0, 24.0), "Line color", *color, Alpha::Opaque)
+            {
+                *color = picked;
+            }
+        }
+    }
+
+    #[test]
+    fn a_page_that_reflows_as_the_colour_changes_does_not_move_the_picker() {
+        let mut screen = Clicker::new(vec2(600.0, 700.0));
+        let mut color = [10, 20, 30, 255];
+        screen.frame(Vec::new(), &mut warning_page(&mut color));
+        screen.click("Line color", &mut warning_page(&mut color));
+        let square = screen.rect_of("Saturation and brightness");
+        let at = square.lerp_inside(vec2(0.1, 0.1));
+        let press = Event::PointerButton {
+            pos: at,
+            button: eframe::egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: Modifiers::NONE,
+        };
+        screen.frame(
+            vec![Event::PointerMoved(at), press],
+            &mut warning_page(&mut color),
+        );
+        screen.frame(Vec::new(), &mut warning_page(&mut color));
+        let held = color;
+        assert!(held[0] > 127, "bright enough to show the warning: {held:?}");
+        for frame in 0..6 {
+            screen.frame(Vec::new(), &mut warning_page(&mut color));
+            assert_eq!(
+                color, held,
+                "frame {frame}: the colour moved under a still pointer"
+            );
+            assert_eq!(screen.rect_of("Saturation and brightness"), square);
+        }
+    }
+
+    #[test]
+    fn the_picker_opens_at_the_swatch_wherever_it_has_moved_since() {
+        let mut screen = Clicker::new(vec2(600.0, 700.0));
+        let mut color = [200, 20, 30, 255];
+        screen.frame(Vec::new(), &mut warning_page(&mut color));
+        screen.click("Line color", &mut warning_page(&mut color));
+        let first = screen.rect_of("Saturation and brightness");
+        screen.click_at(pos2(590.0, 690.0), &mut warning_page(&mut color));
+        assert!(!screen.popup_open());
+
+        // Now dark: the warning is gone and the swatch sits higher.
+        color = [20, 20, 30, 255];
+        screen.frame(Vec::new(), &mut warning_page(&mut color));
+        screen.click("Line color", &mut warning_page(&mut color));
+        let second = screen.rect_of("Saturation and brightness");
+        assert!(second.top() < first.top(), "{first:?} {second:?}");
+    }
+
+    #[test]
+    fn what_is_typed_as_opacity_is_clamped_and_never_costs_the_colour() {
+        let mut screen = Clicker::new(vec2(600.0, 600.0));
+        let mut color = [10, 200, 90, 255];
+        screen.frame(Vec::new(), &mut well(&mut color));
+        screen.click("Line color", &mut well(&mut color));
+        for (typed, opacity) in [
+            ("0", 0),
+            ("150", 255),
+            ("-5", 0),
+            ("abc", 0),
+            ("50%", 128),
+            ("", 128),
+            ("100", 255),
+        ] {
+            screen.click("Opacity percent", &mut well(&mut color));
+            screen.frame(select_all_and_type(typed), &mut well(&mut color));
+            screen.frame(
+                vec![key(Key::Enter, Modifiers::NONE)],
+                &mut well(&mut color),
+            );
+            screen.frame(Vec::new(), &mut well(&mut color));
+            assert_eq!(color, [10, 200, 90, opacity], "typed {typed:?}");
+        }
+    }
+
+    #[test]
     fn a_colour_typed_in_the_well_is_kept_by_a_click_outside() {
         let mut screen = Clicker::new(vec2(600.0, 600.0));
-        let mut color = Color32::WHITE;
+        let mut color = [255; 4];
         screen.frame(Vec::new(), &mut well(&mut color));
         screen.click("Line color", &mut well(&mut color));
         screen.click("Hex color", &mut well(&mut color));
         screen.frame(select_all_and_type("#112233"), &mut well(&mut color));
         screen.click_at(pos2(590.0, 590.0), &mut well(&mut color));
         assert!(!screen.popup_open());
-        assert_eq!(color, Color32::from_rgb(0x11, 0x22, 0x33));
+        assert_eq!(color, [0x11, 0x22, 0x33, 255]);
     }
 
     #[test]
     fn a_colour_typed_in_the_well_is_kept_by_a_click_on_the_swatch() {
         let mut screen = Clicker::new(vec2(600.0, 600.0));
-        let mut color = Color32::WHITE;
+        let mut color = [255; 4];
         screen.frame(Vec::new(), &mut well(&mut color));
         for (field, typed) in [("Hex color", "#112233"), ("Opacity percent", "50")] {
             screen.click("Line color", &mut well(&mut color));
@@ -475,16 +599,13 @@ mod tests {
             screen.click("Line color", &mut well(&mut color));
             assert!(!screen.popup_open(), "the swatch closes the picker");
         }
-        assert_eq!(
-            color,
-            Color32::from_rgba_unmultiplied(0x11, 0x22, 0x33, 128)
-        );
+        assert_eq!(color, [0x11, 0x22, 0x33, 128]);
     }
 
     #[test]
     fn escape_closes_the_wells_panel_and_stops_there() {
         let mut screen = Clicker::new(vec2(600.0, 600.0));
-        let mut color = Color32::WHITE;
+        let mut color = [255; 4];
         let mut left_over = false;
         let mut body = |ui: &mut Ui| {
             well(&mut color)(ui);

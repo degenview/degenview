@@ -166,8 +166,8 @@ impl Tint {
         match color {
             Some(color) => Self::Single(color),
             None if size >= MARKET_FROM => Self::Market {
-                up: theme::UP,
-                down: theme::DOWN,
+                up: theme::up(),
+                down: theme::down(),
             },
             None => Self::Single(theme::text_secondary()),
         }

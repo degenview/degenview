@@ -117,6 +117,26 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
   keyboard. Starring a timeframe that is
   not listed (a custom one, a removed preset) lists it. Favorites are the `timeframePicker.favorites`
   setting; a favorite that arrives without being listed (the lists sync apart) still gets a chip.
+- **Typing on the chart** (`ui/workspace/interval_jump.rs`, `workspace/timeframe`), TradingView's "Change
+  interval": a digit typed while nothing takes the keyboard (no text field, popup, sheet, chart menu,
+  drawing properties or picker, `covered_for_keys`; no selected table cell, which edits with what is
+  typed; and a chart a pick would reach) opens a box in the middle of the window with the digit in the
+  field. A comma opens it empty; `0` alone opens nothing. Under the field is one row for every unit the
+  number can be: minutes, seconds, hours, days, weeks, months, each only within its ceiling (`60`
+  reads as 1 hour and 60 days). A unit letter narrows the list (`2h`, `1D`); `m` and `M` offer both
+  minutes and months, the typed one first. Return charts the highlighted row (`pick_timeframe`, so Tab
+  Linking hears of it), Up and Down move the highlight, ⇧Return also keeps it among the chips. Text no
+  unit takes shows why (`labels::timeframe_error`), and Return then keeps the box up, as it does on an
+  empty field. A line warns when a chart the pick reaches cannot draw the highlighted one
+  (`timeframe_picker::warning`). Esc closes it before the charts are drawn
+  (`reserve_escape_for_interval_jump`), so the same press does not also put the armed tool down or
+  deselect a drawing; a click away closes it and still does what it was made for. The box lives as long
+  as its field has the keyboard: the symbol search, a sheet or a switch to another tab end it, while
+  Tab, the arrows and a press on the box itself leave it there. Only bare digits (and the comma) open
+  it: a letter or a chord (Cmd, Ctrl, Alt) is left to the rest of the app. Shift does not count as a
+  chord, as the digits are the shifted keys of an AZERTY keyboard; on QWERTY it types a symbol.
+  Unlike TradingView: Esc leaves an armed tool armed, nothing opens over the right-click menu, and
+  seconds stop at 59.
 - **Chips** by section (`Timeframe::section`), one row each: SECONDS `1s 5s 10s 15s 30s 45s`, MINUTES
   `1m 2m 3m 5m 10m 15m 30m`, HOURS `1h 2h 3h 4h 6h 8h 12h`, DAYS AND UP `1D 2D 3D 1W 1M 3M 1Y`
   (`Timeframe::PRESETS`; a chip a chart's source cannot serve only warns). Custom timeframes join

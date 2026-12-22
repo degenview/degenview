@@ -187,34 +187,6 @@ fn broken_source_keeps_the_last_output_and_goes_stale() {
 }
 
 #[test]
-fn the_change_counts_closes_across_the_visible_window_only() {
-    let mut preview = state();
-    // 40 candles closing 100, 101, … 139; the first 25 are warm-up off the left edge.
-    preview.candles = (0..40)
-        .map(|i| Kline {
-            open_time: i * 60_000,
-            close_time: i * 60_000 + 59_999,
-            open: 50.0,
-            high: 200.0,
-            low: 10.0,
-            close: 100.0 + i as f64,
-            volume: 1.0,
-        })
-        .collect();
-    preview.card.set_visible_candles(15);
-    let (price, change) = preview.price_line().unwrap();
-    assert_eq!(price, "139.00");
-    // Close 125 → close 139, not the first candle's open of 50.
-    assert!((change - (139.0 - 125.0) / 125.0 * 100.0).abs() < 1e-9);
-}
-
-#[test]
-fn percent_uses_a_real_minus() {
-    assert_eq!(signed_percent(1.5), "+1.50%");
-    assert_eq!(signed_percent(-0.25), "−0.25%");
-}
-
-#[test]
 fn a_fetch_on_its_way_is_dropped_with_the_market_or_timeframe_it_was_for() {
     let mut preview = state();
     let in_flight = || Some(crate::service::work_queue::start(None, || Ok(Vec::new())));
@@ -482,6 +454,31 @@ fn run_script(preview: &mut PreviewState, screen: &mut Screen, input: &PreviewIn
     });
 }
 
+#[test]
+fn the_pointer_on_the_chart_leaves_a_crosshair_for_the_next_frame() {
+    let mut preview = state();
+    let mut screen = Screen::new(egui::vec2(800.0, 600.0));
+    let indicator = input("//@version=6\nindicator(\"x\")\nplot(close)\n", false);
+    preview.take_newest(days(10_000, 200));
+    let cmds = RefCell::new(Vec::new());
+    let draw = |preview: &mut PreviewState, screen: &mut Screen, events: Vec<egui::Event>| {
+        screen.run(events, |ui| chart::chart(ui, preview, &indicator, &cmds));
+    };
+    for _ in 0..3 {
+        let over = egui::Event::PointerMoved(egui::pos2(400.0, 300.0));
+        draw(&mut preview, &mut screen, vec![over]);
+    }
+    let crosshair = preview.crosshair.expect("a crosshair under the pointer");
+    assert!(!crosshair.frozen);
+    assert!(
+        crosshair.time.is_some(),
+        "the bar under it, for the time tag"
+    );
+    draw(&mut preview, &mut screen, vec![egui::Event::PointerGone]);
+    draw(&mut preview, &mut screen, Vec::new());
+    assert!(preview.crosshair.is_none());
+}
+
 const STRATEGY: &str = "//@version=6\nstrategy(\"s\")\nplot(close)\n";
 
 #[test]
@@ -552,9 +549,12 @@ fn the_preview_chart_follows_the_look_new_charts_get() {
     let mut preview = PreviewState::load(&shared);
     let canvas = |preview: &PreviewState| preview.card.appearance().canvas;
 
-    // Default Dark until another look is chosen.
+    // The app's look until a template is chosen.
     preview.follow_default_look();
-    assert_eq!(canvas(&preview), BUILT_INS[0].appearance().canvas);
+    assert_eq!(
+        canvas(&preview),
+        crate::model::ChartAppearance::default().canvas
+    );
     let own_type = preview.card.appearance().style.chart_type;
 
     // A change of the choice restyles it, and keeps the preview's own chart type.
@@ -567,7 +567,7 @@ fn the_preview_chart_follows_the_look_new_charts_get() {
     assert_eq!(canvas(&preview), BUILT_INS[3].appearance().canvas);
     assert_eq!(preview.card.appearance().style.chart_type, own_type);
 
-    // The app's own look is a choice too.
+    // And back to it when the choice is taken away.
     shared
         .lock()
         .unwrap()
@@ -578,4 +578,95 @@ fn the_preview_chart_follows_the_look_new_charts_get() {
         canvas(&preview),
         crate::model::ChartAppearance::default().canvas
     );
+}
+
+#[test]
+fn the_scripts_legend_row_hides_it_and_sets_its_inputs() {
+    use crate::ui::chart::indicator_action::Action;
+    let mut preview = state();
+    let mut screen = Screen::new(egui::vec2(800.0, 600.0));
+    let source = "//@version=6\nindicator(\"Offset\", overlay = true)\nn = input.int(1, \"n\")\nplot(close + n)\n";
+    let script = input(source, false);
+    preview.script_changed("s1");
+    preview.take_newest(days(10_000, 200));
+    let cmds = RefCell::new(Vec::new());
+    let shown = |preview: &PreviewState| preview.card.pine_instances()[0].visible;
+    for _ in 0..3 {
+        screen.run(Vec::new(), |ui| {
+            chart::chart(ui, &mut preview, &script, &cmds)
+        });
+    }
+    assert!(!preview.card.legend_rects().is_empty(), "the script's row");
+
+    preview.legend_action(Action::ToggleVisible(crate::model::IndicatorKey::Script(0)));
+    assert!(!shown(&preview));
+    preview.legend_action(Action::ToggleVisible(crate::model::IndicatorKey::Script(0)));
+    assert!(shown(&preview));
+
+    // The row's name opens the settings on a double click, the header's the market picker on one.
+    let mut click = |preview: &mut PreviewState, word: &str, times: usize| {
+        let mut draw = |preview: &mut PreviewState, events| {
+            screen.run(events, |ui| chart::chart(ui, preview, &script, &cmds))
+        };
+        let output = draw(preview, Vec::new());
+        let at = Screen::rect_of(&output, word).expect(word).center();
+        draw(preview, vec![egui::Event::PointerMoved(at)]);
+        for _ in 0..times {
+            for pressed in [true, false] {
+                let event = egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                };
+                draw(preview, vec![event]);
+            }
+        }
+    };
+    click(&mut preview, "Offset", 2);
+    assert!(preview.settings.is_some());
+    preview.settings = None;
+    click(&mut preview, "BTCUSDT", 1);
+    assert!(preview.picking_market());
+    let edited = InputValues::from([("n".to_owned(), InputValue::Int(5))]);
+    preview.apply_settings(Some(edited.clone()), None);
+    assert_eq!(preview.input_values, edited, "what the Inputs tab shows");
+    assert_eq!(preview.card.pine_instances()[0].input_values(), edited);
+    preview.script_changed("s2");
+    assert!(preview.settings.is_none());
+}
+
+/// The values line and the legend name the bar the crosshair was on while the pointer is on the
+/// legend, as a workspace's chart does, instead of jumping to the last one.
+#[test]
+fn the_crosshair_is_held_while_the_pointer_is_on_the_legend() {
+    let mut preview = state();
+    let mut screen = Screen::new(egui::vec2(800.0, 600.0));
+    let script = input(
+        "//@version=6\nindicator(\"Avg\", overlay = true)\nplot(close)\n",
+        false,
+    );
+    preview.script_changed("s1");
+    preview.take_newest(days(10_000, 200));
+    let cmds = RefCell::new(Vec::new());
+    let mut to = |preview: &mut PreviewState, at| {
+        let mut events = vec![egui::Event::PointerMoved(at)];
+        for _ in 0..3 {
+            screen.run(std::mem::take(&mut events), |ui| {
+                chart::chart(ui, preview, &script, &cmds)
+            });
+        }
+        preview.crosshair
+    };
+    to(&mut preview, egui::pos2(300.0, 300.0));
+    let hovered = to(&mut preview, egui::pos2(300.0, 300.0)).expect("on the plot");
+    let row = preview.card.legend_rects()[0].center();
+    let held = to(&mut preview, row).expect("held on the legend");
+    assert!(held.frozen);
+    assert_eq!(held.x_fraction, hovered.x_fraction);
+    // The market title in the header, which is drawn over the plot too.
+    let icon = preview.card.header_control_rects()[0].center();
+    to(&mut preview, egui::pos2(300.0, 300.0));
+    let held = to(&mut preview, icon).expect("held on the header");
+    assert!(held.frozen);
 }

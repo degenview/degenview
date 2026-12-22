@@ -665,7 +665,7 @@ impl ChartCard {
                     width_for: &width_for,
                     x_for: &x_for,
                     scale,
-                    palette: Palette::new(self.appearance.bullish, self.appearance.bearish),
+                    palette: theme::candle_palette(&self.appearance),
                     style: &self.appearance.style,
                     chart_type,
                     recolor: bar_color,
