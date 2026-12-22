@@ -22,7 +22,7 @@ pub const LOGO_SIZE_COMPACT: f32 = 20.0;
 pub const LOGO_GAP: f32 = 8.0;
 /// Spacing between the value columns.
 pub const COLUMN_GAP: f32 = 6.0;
-/// The month's sparkline, left of the value columns.
+/// The sparkline, left of the value columns.
 pub const CHART_WIDTH: f32 = 64.0;
 /// Space the name keeps clear before the sparkline.
 pub const CHART_GAP: f32 = 12.0;

@@ -36,19 +36,41 @@ pub fn day_volume(candles: &[Kline]) -> Option<DayVolume> {
     (average > 0.0).then_some(DayVolume { latest, average })
 }
 
-/// The closes of the daily candles that opened within `days` calendar days of the newest one,
-/// oldest first. A calendar span, not a candle count, so a stock's week is its five sessions and
-/// a coin's is seven days.
-pub fn closes_within(candles: &[Kline], days: u32) -> Vec<f32> {
-    let Some(newest) = candles.last() else {
-        return Vec::new();
-    };
-    let since = newest.open_time - i64::from(days.saturating_sub(1)) * DAY_MS;
+/// The daily candles that opened within `days` calendar days of the newest one, oldest first. A
+/// calendar span, not a candle count, so a stock's week is its five sessions and a coin's is seven
+/// days.
+pub fn within(candles: &[Kline], days: u32) -> impl Iterator<Item = &Kline> {
+    let since = candles
+        .last()
+        .map_or(0, |newest| first_day_of(newest.open_time, days));
     candles
         .iter()
-        .filter(|candle| candle.open_time >= since)
-        .map(|candle| candle.close as f32)
-        .collect()
+        .filter(move |candle| candle.open_time >= since)
+}
+
+/// The fewest closes a span is cut down to: a stock's three days are its last three sessions, not
+/// the one that a weekend leaves of them on a Monday.
+const SHORTEST_CUT: usize = 3;
+
+/// The part of a line of daily closes that `days` calendar days up to its newest take in, oldest
+/// first, but at least the newest three. `opens` are the open times of the candles that gave
+/// `closes`.
+pub fn cut_to_days<'a>(opens: &[i64], closes: &'a [f32], days: u32) -> &'a [f32] {
+    let Some(newest) = opens.last() else {
+        return closes;
+    };
+    let since = first_day_of(*newest, days);
+    let within = opens
+        .iter()
+        .rev()
+        .take_while(|open| **open >= since)
+        .count();
+    &closes[closes.len().saturating_sub(within.max(SHORTEST_CUT))..]
+}
+
+/// When the first of `days` calendar days ending with the candle that opened at `newest` began.
+fn first_day_of(newest: i64, days: u32) -> i64 {
+    newest - i64::from(days.saturating_sub(1)) * DAY_MS
 }
 
 /// The line of the candles that opened within the 24 hours up to the newest one.
@@ -117,6 +139,10 @@ mod tests {
         }
     }
 
+    fn closes_within(candles: &[Kline], days: u32) -> Vec<f64> {
+        within(candles, days).map(|candle| candle.close).collect()
+    }
+
     #[test]
     fn keeps_the_days_of_the_span_ending_at_the_newest_candle() {
         let candles: Vec<Kline> = (0..10).map(|index| day(index, index as f64)).collect();
@@ -126,6 +152,28 @@ mod tests {
         );
         assert_eq!(closes_within(&candles[..3], 7), vec![0.0, 1.0, 2.0]);
         assert!(closes_within(&[], 7).is_empty());
+    }
+
+    #[test]
+    fn a_line_is_cut_to_its_newest_days_and_a_weekend_does_not_empty_it() {
+        let cut = |days: &[i64], span| {
+            let opens: Vec<i64> = days.iter().map(|day| day * DAY_MS).collect();
+            let closes: Vec<f32> = days.iter().map(|day| *day as f32).collect();
+            cut_to_days(&opens, &closes, span).to_vec()
+        };
+        // A coin trades every day.
+        let coin: Vec<i64> = (0..30).collect();
+        assert_eq!(cut(&coin, 3), [27.0, 28.0, 29.0]);
+        assert_eq!(cut(&coin, 7).len(), 7);
+        assert_eq!(cut(&coin, 30).len(), 30);
+        // A stock on a Monday: Thursday and Friday lie before the weekend.
+        let stock = [0, 1, 2, 3, 4, 7, 8, 9, 10, 11, 14];
+        assert_eq!(cut(&stock, 3), [10.0, 11.0, 14.0]);
+        assert_eq!(cut(&stock, 7), [8.0, 9.0, 10.0, 11.0, 14.0]);
+        // A market with fewer draws what it has.
+        assert_eq!(cut(&[4, 5], 3), [4.0, 5.0]);
+        assert_eq!(cut(&[4, 5], 7), [4.0, 5.0]);
+        assert!(cut(&[], 3).is_empty());
     }
 
     #[test]

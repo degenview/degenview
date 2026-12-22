@@ -306,6 +306,45 @@ impl WatchlistSymbolDisplay {
     }
 }
 
+/// How far back a watchlist's small charts reach.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum WatchlistChartRange {
+    ThreeDays,
+    Week,
+    #[default]
+    Month,
+}
+
+impl WatchlistChartRange {
+    pub const ALL: [Self; 3] = [Self::ThreeDays, Self::Week, Self::Month];
+
+    /// Calendar days of daily closes.
+    pub fn days(self) -> u32 {
+        match self {
+            Self::ThreeDays => 3,
+            Self::Week => 7,
+            Self::Month => 30,
+        }
+    }
+
+    /// The range of `days`; a length this build does not offer is the default.
+    fn of_days(days: u32) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|range| range.days() == days)
+            .unwrap_or_default()
+    }
+
+    /// The title over the chart: "1M" is how English abbreviates one month.
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::ThreeDays => tr_c!("sparkline column", "3D"),
+            Self::Week => tr_c!("sparkline column", "7D"),
+            Self::Month => tr_c!("sparkline column", "1M"),
+        }
+    }
+}
+
 /// How one watchlist looks. Sorting lives here but never rewrites the manual order.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(from = "StoredDisplay", into = "StoredDisplay")]
@@ -313,9 +352,11 @@ pub struct WatchlistDisplaySettings {
     pub columns: Vec<WatchlistColumn>,
     pub sort: WatchlistSort,
     pub shows_description: bool,
-    /// The last month of daily closes drawn small beside the values. On for lists saved before
-    /// it existed too.
+    /// Recent daily closes drawn small beside the values. On for lists saved before it existed
+    /// too.
     pub shows_chart: bool,
+    /// How far back they reach.
+    pub chart_range: WatchlistChartRange,
     /// Whether rows lead with the company name (default) or only the ticker symbol.
     pub symbol_display: WatchlistSymbolDisplay,
 }
@@ -327,6 +368,7 @@ impl Default for WatchlistDisplaySettings {
             sort: WatchlistSort::MANUAL,
             shows_description: true,
             shows_chart: true,
+            chart_range: WatchlistChartRange::default(),
             symbol_display: WatchlistSymbolDisplay::default(),
         }
     }
@@ -362,6 +404,10 @@ struct StoredDisplay {
     sort: WatchlistSort,
     shows_description: bool,
     shows_chart: bool,
+    /// The chart's range in days, written only when it is not the default: a number, so a build
+    /// that does not offer a range can still read the list.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chart_days: Option<u32>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     shows_extended_hours: bool,
     /// Ascending or not, while the list is sorted by extended hours; `sort` is then Manual.
@@ -392,6 +438,9 @@ impl From<WatchlistDisplaySettings> for StoredDisplay {
             extended_hours_ascending: by_extended.then_some(display.sort.ascending),
             shows_description: display.shows_description,
             shows_chart: display.shows_chart,
+            chart_days: Some(display.chart_range)
+                .filter(|range| *range != WatchlistChartRange::default())
+                .map(WatchlistChartRange::days),
         }
     }
 }
@@ -411,6 +460,9 @@ impl From<StoredDisplay> for WatchlistDisplaySettings {
             sort,
             shows_description: stored.shows_description,
             shows_chart: stored.shows_chart,
+            chart_range: stored
+                .chart_days
+                .map_or_else(Default::default, WatchlistChartRange::of_days),
             // Persisted separately in the `watchlist.symbolDisplay` setting so older builds never
             // strip it when re-saving a watchlist.
             symbol_display: WatchlistSymbolDisplay::default(),
@@ -1784,6 +1836,28 @@ mod tests {
             serde_json::from_str(r#"{"columns":["Last"],"shows_description":false}"#).unwrap();
         assert!(display.shows_chart);
         assert!(!minimal.is_favorites);
+    }
+
+    #[test]
+    fn the_chart_range_is_stored_as_days_and_only_when_it_is_not_the_month() {
+        let stored = |range| {
+            let display = WatchlistDisplaySettings {
+                chart_range: range,
+                ..Default::default()
+            };
+            let value = serde_json::to_value(&display).unwrap();
+            let days = value.get("chart_days").cloned();
+            let read: WatchlistDisplaySettings = serde_json::from_value(value).unwrap();
+            assert_eq!(read, display);
+            days
+        };
+        assert_eq!(stored(WatchlistChartRange::Month), None);
+        assert_eq!(stored(WatchlistChartRange::Week), Some(7.into()));
+        assert_eq!(stored(WatchlistChartRange::ThreeDays), Some(3.into()));
+        // A range of a later build does not cost the list.
+        let later: WatchlistDisplaySettings =
+            serde_json::from_str(r#"{"columns":["Last"],"chart_days":90}"#).unwrap();
+        assert_eq!(later.chart_range, WatchlistChartRange::Month);
     }
 
     #[test]
