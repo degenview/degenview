@@ -4082,6 +4082,42 @@ fn a_once_block_and_a_once_name_live_together() {
     assert_eq!(diagnostic_codes("once bar_index > 1\nx = 1"), ["PINE2002"]);
 }
 
+/// As TradingView's compiler (CE10013): only a statement that opens a block has lines indented
+/// under it.
+#[test]
+fn a_line_indented_under_a_statement_that_opens_no_block_is_refused() {
+    for body in [
+        "foo = 1\n    x = 1\nplot(1)",
+        "plot(1)\n    x = 1",
+        "foo = array.new_int()\nfoo.push(1)\n    x = 1\nplot(1)",
+        "if close > open\n    a = 1\n        b = 2\nplot(1)",
+        "f(x) => x\n    y = 1\nplot(f(1))",
+        // The block around it goes on, and so does what belongs to that block.
+        "if close > open\n    a = 1\n        b = 2\n    c = 3\nelse\n    d = 4\nplot(1)",
+        // One mistake however many lines are indented, and once each time it is made.
+        "foo = 1\n    x = 1\n    y = 2\nplot(1)",
+    ] {
+        assert_eq!(diagnostic_codes(body), ["PINE2018"], "{body:?}");
+    }
+    assert_eq!(
+        diagnostic_codes("a = 1\n    b = 1\nc = 1\n    d = 1"),
+        ["PINE2018", "PINE2018"]
+    );
+    // The block of a statement that did not parse is not a second mistake.
+    assert!(!diagnostic_codes("if close >\n    x = 1").contains(&"PINE2018".to_owned()));
+
+    for body in [
+        "if close > open\n    a = 1\n\n    b = 2\nplot(1)",
+        "if close > open\n    a = 1\n// note\n        // deeper note\n    b = 2\nplot(1)",
+        "foo = 1\n    // a comment, not a line\nplot(foo)",
+        "foo = close +\n  open\nplot(foo)",
+        "for i = 0 to 1\n    if i > 0\n        a = 1\n    b = 2\nplot(1)",
+        "x = switch\n    close > open =>\n        a = 1\n        a\n    => 2\nplot(x)",
+    ] {
+        assert!(diagnostic_codes(body).is_empty(), "{body:?}");
+    }
+}
+
 #[test]
 fn linefill_and_polyline_annotations_are_typed_handles() {
     let session = run(
