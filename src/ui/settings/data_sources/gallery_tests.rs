@@ -583,7 +583,8 @@ fn the_twelve_data_sheet_fits_in_a_longer_language() {
 }
 
 #[test]
-fn the_twelve_data_sheet_scrolls_in_a_short_window_and_keeps_its_title_and_buttons_in_view() {
+fn the_twelve_data_sheet_scrolls_in_a_short_window_and_keeps_its_title_refusal_and_buttons_in_view()
+{
     for name in ["twelvedata", "twelvedata-problem"] {
         for height in [520.0, 700.0, 1200.0] {
             let (_, mut state, input) = views()
@@ -592,7 +593,14 @@ fn the_twelve_data_sheet_scrolls_in_a_short_window_and_keeps_its_title_and_butto
                 .expect("a view");
             let mut screen = Screen::new(egui::vec2(616.0, height));
             let (_, output) = draw(&mut screen, &mut state, &input);
-            for word in ["Add Twelve Data", "Cancel"] {
+            // A refusal is read without scrolling: it stays above the buttons, not in the form.
+            let refusal = "Type the seconds between checks as a whole number from 5 to 86400.";
+            let words: &[&str] = if name == "twelvedata-problem" {
+                &["Add Twelve Data", "Cancel", refusal]
+            } else {
+                &["Add Twelve Data", "Cancel"]
+            };
+            for word in words {
                 let rect = Screen::rect_of(&output, word)
                     .unwrap_or_else(|| panic!("{name} at {height}: {word} is drawn"));
                 assert!(

@@ -71,12 +71,15 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
                     sheet::inset(ui, |ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
                         form(ui, open);
-                        if let Some(problem) = &open.problem {
-                            status_message(ui, problem, true);
-                        }
                         ui.add_space(8.0);
                     });
                 });
+            // Outside the scroll area, so a refusal is seen without scrolling to the bottom.
+            if let Some(problem) = &open.problem {
+                sheet::inset(ui, |ui| status_message(ui, problem, true));
+                ui.add_space(8.0);
+            }
+
             footer(ui, open, actions)
         });
     if close || escaped {
