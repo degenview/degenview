@@ -368,6 +368,9 @@ struct Lanes {
     /// holds up no spot chart.
     binance: WorkQueue,
     binance_futures: WorkQueue,
+    /// Twelve Data's: a few credits a minute, so a request waits its turn on the plan's budget
+    /// here and holds no worker anything else needs.
+    twelvedata: WorkQueue,
     /// A formula's candles wait on whatever its markets' venues keep to, so they take none of the
     /// workers above and may wait for a budget.
     formula: WorkQueue,
@@ -391,6 +394,7 @@ impl Lanes {
             alpaca: WorkQueue::set_aside(4),
             binance: WorkQueue::set_aside(4),
             binance_futures: WorkQueue::set_aside(4),
+            twelvedata: WorkQueue::set_aside(2),
             formula: WorkQueue::set_aside(4),
             paced_formula: WorkQueue::set_aside(2),
         }
@@ -412,6 +416,7 @@ impl Lanes {
             Some(Pace::Alpaca { .. }) => &self.alpaca,
             Some(Pace::Binance { futures: true, .. }) => &self.binance_futures,
             Some(Pace::Binance { .. }) => &self.binance,
+            Some(Pace::TwelveData { .. }) => &self.twelvedata,
             None => &self.general,
         }
     }
@@ -437,8 +442,10 @@ impl Lanes {
 
     /// The workers that suit a search of `source`'s provider: its lane where its host spaces
     /// requests, otherwise the search workers (a search never waits for a budget of candles).
+    /// Twelve Data's first search downloads its lists, seven requests of a budget of a few a
+    /// minute, which only its own lane's workers wait for.
     fn of_search(&self, source: DataSource) -> &WorkQueue {
-        if crate::service::is_paced(source) {
+        if crate::service::is_paced(source) || source == DataSource::TwelveData {
             self.of(source)
         } else {
             &self.searches
@@ -773,6 +780,7 @@ mod tests {
                 DataSource::DexScreener,
                 DataSource::Kraken,
                 DataSource::Tiingo,
+                DataSource::TwelveData,
                 DataSource::CryptoCap,
                 DataSource::Deriv,
             ];
