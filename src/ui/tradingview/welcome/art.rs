@@ -129,7 +129,7 @@ fn check(painter: &Painter, centre: Pos2, drawn: f32) {
         line.push(from + (until - from) * (left / length).min(1.0));
         left -= length;
     }
-    painter.add(Shape::line(line, Stroke::new(4.0, theme::UP)));
+    painter.add(Shape::line(line, Stroke::new(4.0, theme::up())));
 }
 
 fn app_icon() -> egui::ImageSource<'static> {

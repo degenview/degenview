@@ -175,8 +175,6 @@ pub enum SettingsAction {
     Tiingo(TiingoAction),
     /// The Data Sources page asked for something.
     DataSources(crate::ui::settings::data_sources::Action),
-    /// A theme tile on the Appearance page was picked.
-    SetTheme(crate::ui::theme::AppTheme),
     /// A tab title style on the Appearance page was picked (or restored to the default).
     SetTabTitleStyle(crate::model::tab::title::TabTitleStyle),
     /// A language on the Appearance page was picked; it applies at the next start.
@@ -228,6 +226,7 @@ pub struct SettingsInput<'a> {
     pub sync: &'a crate::host::sync::SyncHost,
     pub trading_hub: &'a std::sync::Arc<crate::host::trading::TradingHub>,
     pub editor_themes: &'a crate::host::editor_theme::EditorThemeHost,
+    pub app_themes: &'a crate::host::app_theme::AppThemeHost,
     pub tab_title_style: crate::model::tab::title::TabTitleStyle,
     /// The language the next start uses: the saved choice.
     pub language: crate::i18n::Preference,
@@ -246,6 +245,7 @@ pub struct SettingsState {
     pub data_sources: crate::ui::settings::data_sources::State,
     pub mcp: McpSettingsState,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsState,
+    pub app_themes: crate::ui::settings::app_themes::State,
     pub pine_studio: crate::ui::settings::pine_studio::PineStudioState,
     /// The question "restart to change the language?" is waiting for an answer.
     pub restart_prompt: bool,
@@ -478,23 +478,21 @@ pub fn show(
     if section != SettingsSection::Tiingo {
         state.tiingo.leave();
     }
+    if section != SettingsSection::Appearance {
+        state.app_themes.leave();
+    }
     if section != SettingsSection::PineStudio {
         // Coming back to the page starts at the themes, not in the middle of an edit.
         state.pine_studio.leave();
     }
     match section {
         SettingsSection::Appearance => {
-            page_shell(
+            crate::ui::settings::app_themes::page(
                 &mut page,
                 section,
-                tr!("Choose how DegenView looks across every window and chart."),
+                &mut state.app_themes,
+                input.app_themes,
                 |ui| {
-                    if let Some(theme) =
-                        crate::ui::settings::appearance::body(ui, crate::ui::theme::choice())
-                    {
-                        actions.push(SettingsAction::SetTheme(theme));
-                    }
-                    ui.add_space(22.0);
                     if let Some(style) =
                         crate::ui::settings::appearance::tabs(ui, input.tab_title_style)
                     {
@@ -1259,13 +1257,12 @@ mod tests {
             for _ in 0..3 {
                 last = Some(screen.run(Vec::new(), |ui| {
                     let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
-                    page_shell(
+                    crate::ui::settings::app_themes::page(
                         &mut page,
                         SettingsSection::Appearance,
-                        "Choose how DegenView looks.",
+                        &mut Default::default(),
+                        &Default::default(),
                         |ui| {
-                            crate::ui::settings::appearance::body(ui, theme::choice());
-                            ui.add_space(22.0);
                             crate::ui::settings::appearance::tabs(
                                 ui,
                                 crate::model::tab::title::TabTitleStyle::SymbolOnly,
@@ -1312,15 +1309,12 @@ mod tests {
             for _ in 0..3 {
                 last = Some(screen.run(Vec::new(), |ui| {
                     let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
-                    page_shell(
+                    crate::ui::settings::app_themes::page(
                         &mut page,
                         SettingsSection::Appearance,
-                        crate::i18n::tr!(
-                            "Choose how DegenView looks across every window and chart."
-                        ),
+                        &mut Default::default(),
+                        &Default::default(),
                         |ui| {
-                            crate::ui::settings::appearance::body(ui, theme::choice());
-                            ui.add_space(22.0);
                             crate::ui::settings::appearance::tabs(
                                 ui,
                                 crate::model::tab::title::TabTitleStyle::Full,

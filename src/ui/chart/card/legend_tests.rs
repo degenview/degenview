@@ -5,7 +5,7 @@ use crate::model::BuiltIn;
 use crate::model::chart::canvas::ChartCanvas;
 use crate::model::chart::context::Target;
 use crate::ui::chart::indicator_action::Action;
-use eframe::egui::{Pos2, Shape, Vec2};
+use eframe::egui::{self, Pos2, Shape, Vec2};
 
 const PANE: &str = "//@version=6\nindicator(\"Oscillator\", shorttitle = \"Osc\")\n\
                     length = input.int(14, \"Length\")\nplot(close)\n";
@@ -271,4 +271,54 @@ fn removing_the_last_price_row_unfolds_the_panes() {
     harness.indicators.show_ema = false;
     at(&mut harness, "Osc");
     assert!(harness.card.legend_toggle.is_none());
+}
+
+#[test]
+fn the_chart_under_the_legend_sees_no_pointer() {
+    let mut harness = with_ema();
+    let name = at(&mut harness, "EMA") + Vec2::new(4.0, 6.0);
+    harness.pointer = Some(name);
+    harness.draw();
+    let pill = harness.card.legend_rects()[0];
+    // Across the row's name and buttons, and along the pill's edges.
+    for y in [pill.top() + 0.5, name.y, pill.bottom() - 0.5] {
+        let mut x = pill.left() + 1.0;
+        while x < pill.right() {
+            harness.pointer = Some(Pos2::new(x, y));
+            harness.frame();
+            let (_, pointer) = harness.frame();
+            assert!(pointer.on_control, "on the pill at {x},{y}");
+            assert!(pointer.crosshair(1).is_none(), "at {x},{y}");
+            x += 3.0;
+        }
+    }
+}
+
+#[test]
+fn the_chart_under_the_plot_buttons_sees_no_pointer() {
+    let mut harness = with_ema();
+    let id = harness.card.add_pine_instance(None, "Saved name", PANE);
+    wait_for_run(&mut harness, id);
+    harness.draw();
+    let chart = egui::Rect::from_min_size(Pos2::ZERO, harness.size);
+    let mut pressed = 0;
+    // The navigation group shows with the pointer anywhere on the chart, a pane's buttons with
+    // it in the pane.
+    for over in [chart.center(), chart.center_bottom() - Vec2::new(0.0, 60.0)] {
+        harness.pointer = Some(over);
+        for _ in 0..20 {
+            // The buttons fade in, which takes time.
+            harness.clock += 0.1;
+            harness.frame();
+        }
+        for button in harness.card.plot_controls.clone() {
+            harness.pointer = Some(button.center());
+            harness.frame();
+            let (_, pointer) = harness.frame();
+            assert!(pointer.on_control, "on {button:?}");
+            assert!(pointer.crosshair(1).is_none(), "on {button:?}");
+            pressed += 1;
+        }
+    }
+    assert!(pressed >= 3, "the group and the pane's buttons: {pressed}");
 }

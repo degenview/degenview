@@ -24978,8 +24978,6 @@ msgstr "Los datos de acciones de EE. UU. vienen de Alpaca. Basta con una cuenta 
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} no aceptó el inicio de sesión guardado."
 
-
-
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "Inicia sesión en kraken.com y abre los ajustes de API de tu cuenta (Settings y luego API)."
@@ -26967,3 +26965,166 @@ msgstr "Inicia sesión en Bitpanda en un navegador y abre las claves de API en l
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Cambia a la pestaña Fusion. Una clave de Bitpanda Public API no sirve aquí."
+
+msgid "\"{key}\" is not a colour this version has."
+msgstr "«{key}» no es un color que tenga esta versión."
+
+msgid "A saved theme could not be read ({error}), so changes to themes are not saved."
+msgstr "No se pudo leer un tema guardado ({error}), así que los cambios en los temas no se guardan."
+
+msgid "Accent"
+msgstr "Acento"
+
+msgid "Banners and flyouts"
+msgstr "Avisos y paneles desplegables"
+
+msgid "Buttons and steppers"
+msgstr "Botones y selectores de paso"
+
+msgid "Candle down"
+msgstr "Vela bajista"
+
+msgid "Candle up"
+msgstr "Vela alcista"
+
+msgid "Chart background"
+msgstr "Fondo del gráfico"
+
+msgid "Chart grid lines"
+msgstr "Líneas de cuadrícula del gráfico"
+
+msgid "Controls"
+msgstr "Controles"
+
+msgid "Controls under the pointer"
+msgstr "Controles bajo el puntero"
+
+msgid "Crosshair labels"
+msgstr "Etiquetas de la cruz"
+
+msgid "Dark appearance"
+msgstr "Apariencia oscura"
+
+msgid "Down and sell"
+msgstr "Bajada y venta"
+
+msgid "Every color of “{name}” goes back to the theme it started from. Reset Changes will bring them back until you leave the editor."
+msgstr "Todos los colores de «{name}» vuelven a los del tema del que partió. Restablecer cambios los recupera mientras no salgas del editor."
+
+msgid "Faint text"
+msgstr "Texto tenue"
+
+msgid "Gradient tint"
+msgstr "Tinte del degradado"
+
+msgid "Idle tab text"
+msgstr "Texto de pestañas inactivas"
+
+msgid "It is too close to what it is written on, so another color is used until you change it."
+msgstr "Se parece demasiado al fondo, así que se usa otro color hasta que lo cambies."
+
+msgid "Light appearance"
+msgstr "Apariencia clara"
+
+msgid "Line series"
+msgstr "Serie de línea"
+
+msgid "Lines and controls"
+msgstr "Líneas y controles"
+
+msgid "Menus"
+msgstr "Menús"
+
+msgid "Neutral line"
+msgstr "Línea neutra"
+
+msgid "Pressed controls"
+msgstr "Controles pulsados"
+
+msgid "Raised selection"
+msgstr "Selección resaltada"
+
+msgid "Raised surfaces"
+msgstr "Superficies elevadas"
+
+msgid "Secondary text"
+msgstr "Texto secundario"
+
+msgid "Selected row"
+msgstr "Fila seleccionada"
+
+msgid "Selected segment"
+msgstr "Segmento seleccionado"
+
+msgid "Separators"
+msgstr "Separadores"
+
+msgid "Sheets and dialogs"
+msgstr "Hojas y diálogos"
+
+msgid "Surfaces"
+msgstr "Superficies"
+
+msgid "Tab bar"
+msgstr "Barra de pestañas"
+
+msgid "Table grid lines"
+msgstr "Líneas de cuadrícula de tablas"
+
+msgid "Text fields"
+msgstr "Campos de texto"
+
+msgid "That file is not a DegenView app theme."
+msgstr "Ese archivo no es un tema de aplicación de DegenView."
+
+msgid "The text color cannot be read"
+msgstr "El color del texto no se lee"
+
+msgid "Tints and hairlines"
+msgstr "Tintes y líneas finas"
+
+msgid "Up and buy"
+msgstr "Subida y compra"
+
+msgid "“{name}” will be deleted. The built-in theme takes its place."
+msgstr "Se eliminará «{name}». El tema integrado ocupa su lugar."
+
+#: src/ui/workspace/interval_jump.rs
+msgid "Change interval"
+msgstr "Cambiar intervalo"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "22m, 3h, 2D"
+msgstr "22m, 3h, 2D"
+
+msgid "Type a number and a unit: 30s, 22m, 3h, 2D, 1W, 3M"
+msgstr "Escribe un número y una unidad: 30s, 22m, 3h, 2D, 1W, 3M"
+
+msgid "A timeframe can't be zero"
+msgstr "Un marco temporal no puede ser cero"
+
+msgid "Seconds go from 1 to {max}"
+msgstr "Los segundos van de 1 a {max}"
+
+msgid "Minutes go from 1 to {max}"
+msgstr "Los minutos van de 1 a {max}"
+
+msgid "Hours go from 1 to {max}"
+msgstr "Las horas van de 1 a {max}"
+
+msgid "Days go from 1 to {max}"
+msgstr "Los días van de 1 a {max}"
+
+msgid "Weeks go from 1 to {max}"
+msgstr "Las semanas van de 1 a {max}"
+
+msgid "Months go from 1 to {max}"
+msgstr "Los meses van de 1 a {max}"
+
+msgid "Only 1Y is a year; use up to 12M for anything shorter"
+msgstr "Solo 1Y es un año; usa hasta 12M para algo más corto"
+
+msgid "{count} second"
+msgid_plural "{count} seconds"
+msgstr[0] "{count} segundo"
+msgstr[1] "{count} segundos"

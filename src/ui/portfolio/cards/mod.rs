@@ -134,7 +134,14 @@ pub fn header(
                     } else {
                         tr!("Add to Favorites")
                     };
-                    header_buttons::star(ui, is_favorite, tip, watchlists, action);
+                    header_buttons::star(
+                        ui,
+                        is_favorite,
+                        theme::text_primary(),
+                        tip,
+                        watchlists,
+                        action,
+                    );
                 });
                 ui.add(
                     egui::Label::new(kit::text(
@@ -148,7 +155,7 @@ pub fn header(
             });
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if header_buttons::corner(ui, true) {
+                if header_buttons::corner(ui, true).is_some_and(|cross| cross.clicked()) {
                     action.remove_requested = true;
                 }
             });
@@ -345,8 +352,8 @@ fn describe(card: &PortfolioCard, data: &CardData) -> String {
 
 pub(crate) fn tone_color(tone: Option<Tone>) -> Color32 {
     match tone {
-        Some(Tone::Gain) => theme::UP,
-        Some(Tone::Loss) => theme::DOWN,
+        Some(Tone::Gain) => theme::up(),
+        Some(Tone::Loss) => theme::down(),
         None => theme::text_secondary(),
     }
 }

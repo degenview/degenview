@@ -7,7 +7,9 @@
 use super::ChartWorkspace;
 use super::chart::Chart;
 use crate::model::ChartSyncSettings;
-use degenview_market_core::Timeframe;
+use crate::store::timeframe_picker::TimeframeEdit;
+use crate::ui::workspace::interval_jump::{self, IntervalJump};
+use degenview_market_core::{InstrumentId, Listing, Timeframe};
 use eframe::egui;
 
 impl Chart {
@@ -62,6 +64,60 @@ impl ChartWorkspace {
     pub(super) fn pick_timeframe(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
         if self.apply_timeframe(timeframe, ctx) {
             self.announce_timeframe();
+        }
+    }
+
+    /// Opens the interval box with the digit the person just typed, when nothing else is taking
+    /// the keyboard: no text field, popup or picker, and a chart a pick would reach.
+    pub(super) fn open_interval_jump_on_typing(&mut self, ui: &egui::Ui) {
+        if self.interval_jump.is_some()
+            || self.symbol_picker.is_open()
+            || self.indicator_picker.is_open()
+            || self.market_charts() == 0
+            || !self.can_pick_timeframe()
+            // What a press of Esc would be for keeps what is typed too.
+            || self.covered_for_keys(ui.ctx())
+            || !crate::ui::kit::focus::keys_reach(ui)
+            // A selected table cell starts editing with what is typed.
+            || crate::ui::table_cell_selected(ui.ctx())
+        {
+            return;
+        }
+        let seed = ui.input_mut(|input| {
+            let modifiers = input.modifiers;
+            IntervalJump::take_seed(&mut input.events, modifiers)
+        });
+        self.interval_jump = seed.map(|seed| IntervalJump::new(seed, self.id));
+    }
+
+    /// Closes the interval box on Esc, before the charts are drawn: they would take the same press
+    /// to deselect a drawing or put the armed tool down.
+    pub(super) fn reserve_escape_for_interval_jump(&mut self, ctx: &egui::Context) {
+        if self.interval_jump.is_some() && IntervalJump::take_escape(ctx) {
+            self.interval_jump = None;
+        }
+    }
+
+    /// Draws the interval box while it is open and applies what it asks for.
+    pub(super) fn show_interval_jump(&mut self, ctx: &egui::Context) {
+        let sources: Vec<Listing> = self
+            .charts_a_pick_reaches()
+            .map(|chart| InstrumentId::new(chart.source, chart.symbol.as_str()).listing())
+            .collect();
+        let Some(jump) = self.interval_jump.as_mut() else {
+            return;
+        };
+        let Some(outcome) = jump.show(ctx, &sources) else {
+            return;
+        };
+        self.interval_jump = None;
+        match outcome {
+            interval_jump::Outcome::Chart(timeframe) => self.pick_timeframe(timeframe, ctx),
+            interval_jump::Outcome::ChartAndKeep(timeframe) => {
+                self.edit_timeframes(TimeframeEdit::Keep(timeframe));
+                self.pick_timeframe(timeframe, ctx);
+            }
+            interval_jump::Outcome::Close => {}
         }
     }
 
