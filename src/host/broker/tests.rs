@@ -970,3 +970,79 @@ fn the_trading_layer_does_not_reach_into_the_screens() {
         );
     }
 }
+
+/// Bybit through the host, the way a person meets it when the exchange misbehaves.
+mod bybit_outages {
+    use super::*;
+    use degenview_brokers::bybit::{self, fake::BybitExchange};
+    use degenview_brokers::testing::conformance::Exchange as _;
+
+    const BYBIT: BrokerId = bybit::ID;
+
+    fn connected() -> (BybitExchange, Arc<BrokerHost>) {
+        let exchange = BybitExchange::start();
+        let store = store();
+        let host = BrokerHost::new(
+            Arc::new(MemorySecretStore::new()),
+            Arc::new(store_journal(store.clone())),
+            Some(store),
+            test_support::env_at(exchange.rest.url(), exchange.stream.url.clone()),
+            test_support::runtime,
+        );
+        host.adopt(BYBIT, bybit::fake::credentials())
+            .wait()
+            .expect("connected");
+        wait_for("live", || {
+            host.snapshot(BYBIT)
+                .is_some_and(|s| s.status == Status::Live)
+        });
+        (exchange, host)
+    }
+
+    fn limit() -> OrderDraft {
+        OrderDraft {
+            product: ProductId::new("BTCUSDT"),
+            side: Side::Buy,
+            kind: OrderKind::Limit {
+                base_size: "0.001".parse().unwrap(),
+                price: "90000.00".parse().unwrap(),
+                tif: TimeInForce::GoodTilCancelled,
+                post_only: false,
+            },
+        }
+    }
+
+    #[test]
+    fn a_revoked_key_shows_as_needing_attention() {
+        let (exchange, host) = connected();
+        exchange.revoke_key();
+        host.runtime(BYBIT).unwrap().refresh();
+        wait_for("the failure", || {
+            host.snapshot(BYBIT)
+                .is_some_and(|s| matches!(s.status, Status::Failed(_)))
+        });
+    }
+
+    #[test]
+    fn a_lost_order_stream_comes_back_and_a_fill_made_meanwhile_still_shows() {
+        let (exchange, host) = connected();
+        let window = host.runtime(BYBIT).unwrap();
+        window
+            .submit(limit(), super::super::account_of(&window))
+            .wait()
+            .expect("placed");
+        assert_eq!(window.snapshot().working_orders().count(), 1);
+        let before = exchange.stream_connections();
+
+        exchange.drop_stream();
+        let id = exchange.order_ids().remove(0);
+        // Filled while nothing was listening: no push reaches the app.
+        exchange.change_order(&id, "FILLED", "0.001", false);
+        wait_for("the stream to come back", || {
+            exchange.stream_connections() > before
+        });
+        wait_for("the fill to show", || {
+            window.snapshot().working_orders().count() == 0
+        });
+    }
+}
