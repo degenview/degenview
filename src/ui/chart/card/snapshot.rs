@@ -300,6 +300,12 @@ impl ChartCard {
             // A picture is of the view the viewport asks for, never of one in motion.
             eased: None,
         };
+        // A picture's own scripts are frozen with it; the live ones' hidden panes keep their scale.
+        let hidden_panes = if frame.include_indicators && frame.outputs.is_none() {
+            self.hidden_pane_scales(&self.instances)
+        } else {
+            HashMap::new()
+        };
         let data = FrameData {
             symbol: input.symbol,
             source,
@@ -311,6 +317,7 @@ impl ChartCard {
             bars,
             constructed: constructed.as_deref(),
             outputs: &outputs,
+            hidden_panes: &hidden_panes,
             indicators: &indicators,
             scripts: Some(match (frame.include_indicators, frame.outputs) {
                 (false, _) => &[],

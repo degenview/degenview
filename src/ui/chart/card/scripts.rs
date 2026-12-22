@@ -323,6 +323,7 @@ impl ChartCard {
             visible_range: self.visible_open_range(bars),
         };
         let outputs = self.pine.update(ctx, &chart, &self.instances);
+        self.remember_pane_scales(&outputs);
         let mut outputs = self.with_empty_panes(outputs);
         // A script waiting for its inputs that draws under the chart has its pane already, empty.
         outputs.extend(
@@ -333,6 +334,33 @@ impl ChartCard {
                 .map(|pending| (Arc::default(), VisualOrder::Script, pending.id)),
         );
         outputs
+    }
+
+    /// Keeps what each script pane drew this frame, for its drawings to stay on while the script
+    /// is hidden, and lets go of the panes of scripts no longer on the chart. A pane that drew
+    /// nothing yet (a script still waiting for its inputs) keeps what it had.
+    fn remember_pane_scales(&mut self, outputs: &[frame::Placed]) {
+        for (output, _, id) in outputs {
+            if !output.overlay && output.bar_count > 0 {
+                self.pane_scales.insert(*id, Arc::clone(output));
+            }
+        }
+        let instances = &self.instances;
+        self.pane_scales
+            .retain(|id, _| instances.iter().any(|instance| instance.id == *id));
+    }
+
+    /// The remembered output of every hidden script pane: what its scale is read from. A shown
+    /// script draws its own.
+    pub(super) fn hidden_pane_scales(
+        &self,
+        scripts: &[PineInstance],
+    ) -> HashMap<u64, Arc<VisualOutput>> {
+        scripts
+            .iter()
+            .filter(|script| !script.visible)
+            .filter_map(|script| Some((script.id, Arc::clone(self.pane_scales.get(&script.id)?))))
+            .collect()
     }
 
     /// `outputs`, in the order of the scripts, with an empty one for every script that draws

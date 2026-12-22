@@ -2466,6 +2466,44 @@ fn level_lines(drawn: &Drawn) -> Vec<f32> {
         .collect()
 }
 
+/// A hidden script does not run, but its pane keeps the scale it had, so a value can still be read
+/// there and the drawings made on it stay where they were (TradingView keeps drawing them).
+#[test]
+fn a_hidden_scripts_pane_keeps_the_scale_its_drawings_stand_on() {
+    let mut harness = two_panes();
+    let plot = harness.card.probe.expect("a plot").plot;
+    let levels = |harness: &mut Harness| {
+        let mut levels = std::collections::BTreeMap::new();
+        let mut y = plot.bottom() + 1.0;
+        while y < harness.size.y {
+            let (pointer, _) = hovered_panes(harness, y, 1);
+            if let Some(HoverLevel::Pane { id, value }) = pointer.hover_level {
+                levels.insert(y as i32, (id, value));
+            }
+            y += 5.0;
+        }
+        levels
+    };
+    let before = levels(&mut harness);
+    let hidden = *harness.card.pane_ids.first().expect("a pane");
+    harness.card.set_pine_visible(hidden, false);
+    harness.draw();
+    let after = levels(&mut harness);
+    let on_hidden = |levels: &std::collections::BTreeMap<i32, (u64, f64)>| {
+        levels
+            .iter()
+            .filter(|(_, (id, _))| *id == hidden)
+            .map(|(y, (_, value))| (*y, *value))
+            .collect::<Vec<_>>()
+    };
+    assert!(!on_hidden(&before).is_empty(), "the pane answered shown");
+    assert_eq!(
+        on_hidden(&before),
+        on_hidden(&after),
+        "the hidden pane reads the values it read shown"
+    );
+}
+
 /// Sweeps the whole chart: wherever a pane gives a level, the one line is at the pointer, and the
 /// tag fits the price axis.
 #[test]

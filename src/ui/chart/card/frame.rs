@@ -57,6 +57,9 @@ pub(super) struct FrameData<'a> {
     pub bars: &'a [Kline],
     pub constructed: Option<&'a ConstructedSeries>,
     pub outputs: &'a [Placed],
+    /// What the hidden scripts' panes drew while they were shown, by instance id: a hidden script
+    /// has no output, and its pane's drawings are laid on the scale of this one.
+    pub hidden_panes: &'a HashMap<u64, Arc<VisualOutput>>,
     pub indicators: &'a IndicatorConfig,
     /// The scripts the legend names when not the card's own: a picture's, frozen or left out.
     /// A picture has none still being set up.
@@ -264,11 +267,12 @@ impl ChartCard {
             },
             framing.eased,
         );
+        // A hidden script's pane keeps the output it drew last, for the scale its drawings stand on.
         let pane_outputs: Vec<(u64, &Arc<VisualOutput>)> = data
             .outputs
             .iter()
             .filter(|(output, _, _)| !output.overlay && !line)
-            .map(|(output, _, id)| (*id, output))
+            .map(|(output, _, id)| (*id, data.hidden_panes.get(id).unwrap_or(output)))
             .collect();
         let overlay_outputs: Vec<(&Arc<VisualOutput>, VisualOrder, u64)> = data
             .outputs
@@ -379,7 +383,11 @@ impl ChartCard {
                 for text in self.overlay_tag_texts(bars, &view, chart_type) {
                     widest = widest.max(measure(&text));
                 }
-                for (pane_rect, (_, pine)) in pane_rects.iter().zip(&pane_outputs) {
+                for (pane_rect, (id, pine)) in pane_rects.iter().zip(&pane_outputs) {
+                    // A hidden script's pane writes no axis labels.
+                    if data.hidden_panes.contains_key(id) {
+                        continue;
+                    }
                     let height = (pane_rect.height() - 16.0).max(0.0);
                     for (_, label, bold) in pane_labels(
                         pine,
@@ -1022,9 +1030,11 @@ impl ChartCard {
             grid,
             indicators: &series,
             indicator_config: &drawn_indicators,
+            // What a hidden script's pane remembers is a scale, not values to read.
             pane_pine: layout
                 .pane_outputs
                 .iter()
+                .filter(|(id, _)| !data.hidden_panes.contains_key(id))
                 .map(|(_, output)| &***output)
                 .collect(),
         };
