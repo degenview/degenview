@@ -281,3 +281,23 @@ fn unknown_portfolios_and_bad_arguments_are_refused() {
         json!({"wait_seconds": 16})
     ));
 }
+
+/// Nothing was sold down to nothing, so that profit is the sum of nothing, which is minus zero.
+#[test]
+fn a_portfolio_with_no_closed_positions_answers_with_plain_zeros() {
+    let harness = Harness::start(&[("p", "tok", PORTFOLIO)]);
+    let id = harness
+        .portfolio()
+        .create_portfolio("Main", PortfolioCurrency::Usd)
+        .unwrap();
+    let answer = call(
+        &harness.url(),
+        "tok",
+        "degenview_get_portfolio_holdings",
+        json!({"portfolio_id": id.to_string(), "include_prices": false}),
+    );
+    assert_eq!(answer["isError"], json!(false), "{answer}");
+    let text = answer.to_string();
+    assert!(text.contains("0.0"), "{text}");
+    assert!(!text.contains("-0.0"), "{text}");
+}

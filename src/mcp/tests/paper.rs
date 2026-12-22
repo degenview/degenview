@@ -244,6 +244,30 @@ const TRADE: &[Permission] = &[
     Permission::PaperPositionsClose,
 ];
 
+/// With no orders, positions or trades every total is the sum of nothing, which is minus zero.
+#[test]
+fn an_account_with_nothing_in_it_answers_with_plain_zeros() {
+    let harness = Harness::start(&[("paper", "tok", PAPER)]);
+    let account = funded(&harness);
+    for (tool, arguments) in [
+        ("degenview_list_paper_accounts", json!({})),
+        (
+            "degenview_get_paper_account",
+            json!({"account_id": account.to_string()}),
+        ),
+        (
+            "degenview_list_paper_trades",
+            json!({"account_id": account.to_string()}),
+        ),
+    ] {
+        let answer = call(&harness.url(), "tok", tool, arguments);
+        assert_eq!(answer["isError"], json!(false), "{answer}");
+        let text = answer.to_string();
+        assert!(text.contains("0.0"), "{tool} has totals: {text}");
+        assert!(!text.contains("-0.0"), "{tool}: {text}");
+    }
+}
+
 /// An account with a live quote for BTCUSDT (bid 99, ask 100) and nothing else.
 fn funded(harness: &Harness) -> u64 {
     let mut host = harness.paper();
