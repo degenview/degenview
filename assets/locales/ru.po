@@ -9181,8 +9181,8 @@ msgid "Layouts"
 msgstr "Макеты"
 
 #: src/ui/settings/data_sources/sheet.rs
-msgid "Leave empty to decide by the size of each value."
-msgstr "Оставьте пустым, чтобы определять по величине значения."
+msgid "Leave empty to follow the smallest price step, or the size of each value without one."
+msgstr "Оставьте пустым, чтобы использовать минимальный шаг цены, а без него — величину значения."
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Leave empty to keep the stored one."
@@ -13669,6 +13669,22 @@ msgstr "Переподключить"
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Reconnect after seconds of silence"
 msgstr "Переподключаться после секунд тишины"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Reply to wait for"
+msgstr "Ответ, которого нужно ждать"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that must accept the sign-in before it takes a subscription, such as {example}. Empty sends every message at once."
+msgstr "Для сервера, который должен принять вход до подписки, например {example}. Если пусто, все сообщения отправляются сразу."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Messages to send after that reply, one a line"
+msgstr "Сообщения после этого ответа, по одному в строке"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write the reply to wait for as a JSON Pointer, =, and a value, such as {example}, and the messages to send after it."
+msgstr "Запишите ответ, которого нужно ждать, как JSON Pointer, =, и значение, например {example}, а также сообщения, которые отправляются после него."
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Message to send now and then"

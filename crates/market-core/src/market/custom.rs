@@ -52,6 +52,29 @@ impl Default for CustomMarket {
     }
 }
 
+/// The most decimal places a tick is read to.
+const MAX_TICK_PLACES: u8 = 12;
+
+impl CustomMarket {
+    /// The decimal places to write: the ones declared, else those the smallest price step needs
+    /// (0.25 is written with two), else none, and the price is written by its size. Without this a
+    /// future priced at 28,000 with a step of 0.25 was written as whole numbers.
+    pub fn quoted_decimals(&self) -> Option<u8> {
+        self.decimals.or_else(|| places_of_step(self.min_tick?))
+    }
+}
+
+/// The least places that write `step` exactly: `0.25` is two, `5` none.
+fn places_of_step(step: f64) -> Option<u8> {
+    if !step.is_finite() || step <= 0.0 {
+        return None;
+    }
+    (0..=MAX_TICK_PLACES).find(|places| {
+        let scaled = step * 10f64.powi(i32::from(*places));
+        (scaled - scaled.round()).abs() < 1e-6 * scaled.max(1.0)
+    })
+}
+
 static MARKETS: RwLock<BTreeMap<String, Arc<CustomMarket>>> = RwLock::new(BTreeMap::new());
 
 /// The code of `symbol`, which may name one field of a series (`CPI.YOY`), as it is filed.
@@ -93,6 +116,27 @@ pub fn find(symbol: &str) -> Option<Arc<CustomMarket>> {
 mod tests {
     use super::*;
     use crate::{DataSource, Timeframe};
+
+    #[test]
+    fn a_price_step_says_the_places_where_none_are_declared() {
+        let with = |decimals, min_tick| CustomMarket {
+            decimals,
+            min_tick,
+            ..CustomMarket::default()
+        };
+        assert_eq!(with(None, None).quoted_decimals(), None);
+        assert_eq!(with(None, Some(0.25)).quoted_decimals(), Some(2));
+        assert_eq!(with(None, Some(0.5)).quoted_decimals(), Some(1));
+        assert_eq!(with(None, Some(0.0001)).quoted_decimals(), Some(4));
+        assert_eq!(with(None, Some(5.0)).quoted_decimals(), Some(0));
+        // Not a step at all.
+        assert_eq!(with(None, Some(0.0)).quoted_decimals(), None);
+        assert_eq!(with(None, Some(f64::NAN)).quoted_decimals(), None);
+        // What was declared wins.
+        assert_eq!(with(Some(3), Some(0.25)).quoted_decimals(), Some(3));
+        set("core_stepped", with(None, Some(0.25)));
+        assert_eq!(DataSource::Custom.quoted_decimals("CORE_STEPPED"), Some(2));
+    }
 
     #[test]
     fn a_series_answers_as_a_market_with_what_was_published_of_it() {

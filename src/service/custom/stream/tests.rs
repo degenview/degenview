@@ -3,7 +3,7 @@ use crate::service::custom::{HistoryFailure, Supervisor, library, tests::wait_fo
 use degenview_data::decode::Format;
 use degenview_data::mapping::{Mapping, ValueColumns};
 use degenview_data::rest::{Auth, RestSettings};
-use degenview_data::stream::{Backfill, Heartbeat};
+use degenview_data::stream::{Backfill, Heartbeat, Reply};
 use degenview_data::time::TimeFormat;
 use degenview_data_core::{ConnectionState, DataKind, Range};
 use degenview_market::ports::series::SeriesLibrary;
@@ -17,6 +17,9 @@ struct Script {
     sends: Vec<String>,
     /// Whether the server then hangs up, rather than waiting for the client to.
     closes: bool,
+    /// What it sends once the client has said one thing more, which it has been left a while to say
+    /// too early: a server that wants the client to wait for its word.
+    after: Vec<String>,
 }
 
 struct Server {
@@ -52,8 +55,24 @@ fn serve(scripts: Vec<Script>) -> Server {
                 let said = socket.read().unwrap().into_text().unwrap().to_string();
                 seen.lock().unwrap().push(said);
             }
+            if !script.after.is_empty() {
+                // Nothing may come before the server has spoken.
+                socket
+                    .get_mut()
+                    .set_read_timeout(Some(Duration::from_millis(400)))
+                    .unwrap();
+                assert!(matches!(socket.read(), Err(tungstenite::Error::Io(_))));
+                socket.get_mut().set_read_timeout(None).unwrap();
+            }
             for message in script.sends {
                 socket.send(Message::text(message)).unwrap();
+            }
+            if !script.after.is_empty() {
+                let said = socket.read().unwrap().into_text().unwrap().to_string();
+                seen.lock().unwrap().push(said);
+                for message in script.after {
+                    socket.send(Message::text(message)).unwrap();
+                }
             }
             if script.closes {
                 let _ = socket.close(None);
@@ -79,6 +98,7 @@ fn script(sends: &[&str], closes: bool) -> Script {
         reads: 1,
         sends: sends.iter().map(|&text| text.to_owned()).collect(),
         closes,
+        after: Vec::new(),
     }
 }
 
@@ -521,5 +541,26 @@ fn a_server_that_hangs_up_after_rows_is_not_blamed_on_what_it_said_first() {
     wait_for(|| supervisor.standing(&source.id).status.state == ConnectionState::Reconnecting);
     let detail = supervisor.standing(&source.id).status.detail.unwrap();
     assert!(!detail.contains("hello"), "{detail}");
+    supervisor.apply(&[], &[]);
+}
+
+#[test]
+fn what_waits_for_the_servers_reply_is_sent_after_it_and_not_before() {
+    // As a server that takes no subscription before it has accepted the sign-in.
+    let server = serve(vec![Script {
+        after: vec![r#"{"t":100,"p":1}"#.to_owned()],
+        ..script(&[r#"{"type":"AUTH_STATE","state":"AUTHORIZED"}"#], false)
+    }]);
+    let (mut source, series) = source("SOCK_WAIT", &server.url);
+    let stream = stream_of(&mut source);
+    stream.then = vec!["feed".to_owned()];
+    stream.after = Some(Reply {
+        pointer: "/state".to_owned(),
+        equals: "AUTHORIZED".to_owned(),
+    });
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
+    wait_for(|| times(&series) == [100_000]);
+    assert_eq!(*server.heard.lock().unwrap(), ["subscribe", "feed"]);
     supervisor.apply(&[], &[]);
 }

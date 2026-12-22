@@ -10,7 +10,7 @@ use degenview_data::decode::Format;
 use degenview_data::mapping::{Mapping, ValueColumns};
 use degenview_data::rest::{Auth, RestError};
 use degenview_data::source::{Connector, SourceDefinition};
-use degenview_data::stream::{Heartbeat, SECRET, StreamSettings};
+use degenview_data::stream::{Heartbeat, Reply, SECRET, StreamSettings};
 use degenview_data::time::TimeFormat;
 use degenview_data_core::{DataKind, SessionCalendar, SymbolCode, SymbolDefinition};
 use degenview_market_core::Timeframe;
@@ -34,6 +34,10 @@ pub const MAX_SYMBOLS: usize = 50;
 pub const MAX_DAYS: u32 = 3650;
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
+
+/// How long dxFeed may collect events into one message, in seconds. Its own default of a second makes
+/// a live candle trail the market by that much.
+const AGGREGATION_SECS: f64 = 0.1;
 
 /// How often the heartbeat goes: well inside the minute dxLink allows.
 const HEARTBEAT_SECS: u64 = 20;
@@ -257,7 +261,7 @@ impl DxFeedForm {
         } else {
             Auth::None
         };
-        send.extend([
+        let feed = [
             message(json!({
                 "channel": 1,
                 "type": "CHANNEL_REQUEST",
@@ -267,11 +271,26 @@ impl DxFeedForm {
             message(json!({
                 "channel": 1,
                 "type": "FEED_SETUP",
-                "acceptAggregationPeriod": 1,
+                "acceptAggregationPeriod": AGGREGATION_SECS,
                 "acceptDataFormat": "FULL",
             })),
             message(json!({"channel": 1, "type": "FEED_SUBSCRIPTION", "add": asks})),
-        ]);
+        ];
+        // An account's server takes no channel before it has accepted the token (Tastytrade's
+        // answers "AUTH step missing"), so the feed waits for its word. The public demo needs no
+        // sign-in and takes everything at once.
+        let (then, after) = if self.account {
+            (
+                feed.to_vec(),
+                Some(Reply {
+                    pointer: "/state".to_owned(),
+                    equals: "AUTHORIZED".to_owned(),
+                }),
+            )
+        } else {
+            send.extend(feed);
+            (Vec::new(), None)
+        };
         let stream = StreamSettings {
             url: if self.account {
                 self.address.trim().to_owned()
@@ -280,6 +299,8 @@ impl DxFeedForm {
             },
             auth,
             send,
+            then,
+            after,
             rows: "/data".to_owned(),
             heartbeat: Some(Heartbeat {
                 message: message(json!({"channel": 0, "type": "KEEPALIVE"})),
