@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine scripts with a line indented where no block begins are now refused with an error, as on TradingView.",
+      "de": "Pine-Skripte mit einer eingerückten Zeile, wo kein Block beginnt, werden jetzt wie bei TradingView mit einem Fehler abgelehnt.",
+      "es": "Los scripts de Pine con una línea sangrada donde no empieza ningún bloque ahora se rechazan con un error, como en TradingView.",
+      "hi": "जिन Pine स्क्रिप्ट में ऐसी जगह पंक्ति इंडेंट की गई हो जहाँ कोई ब्लॉक शुरू नहीं होता, उन्हें अब TradingView की तरह त्रुटि के साथ अस्वीकार किया जाता है।",
+      "pl": "Skrypty Pine z wciętym wierszem w miejscu, gdzie nie zaczyna się żaden blok, są teraz odrzucane z błędem, tak jak w TradingView.",
+      "ru": "Скрипты Pine со строкой, сдвинутой там, где не начинается блок, теперь отклоняются с ошибкой, как в TradingView.",
+      "zh": "Pine 脚本中，如果在没有代码块开始的地方缩进了一行，现在会像 TradingView 一样报错。",
+      "zh-Hant": "Pine 指令碼中，如果在沒有程式碼區塊開始的地方縮排了一行，現在會像 TradingView 一樣報錯。"
+    }
+  }
+]
