@@ -233,7 +233,13 @@ impl ChartCard {
             job.wrap.break_anywhere = true;
             painter.layout_job(job)
         };
-        let bar_color = self.bar_colors(info.chart_type).of(candle, previous_close);
+        let bar_color = self.readable_bar_color(
+            info.chart_type,
+            self.bar_colors(info.chart_type)
+                .is_rising(candle, previous_close),
+            theme::chrome(),
+            theme::text_primary(),
+        );
         // Rows in order while they fit, keeping room for the counter when some are left out.
         let mut shown: Vec<(&str, std::sync::Arc<egui::Galley>, f32)> = Vec::new();
         let mut used = 0.0;

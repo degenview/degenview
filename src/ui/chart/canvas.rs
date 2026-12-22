@@ -39,6 +39,12 @@ impl Fill {
             Self::Gradient { bottom, .. } => bottom,
         }
     }
+
+    /// The colour at `y` of a chart painted over `rect` ([`paint_background`]).
+    pub fn at(self, y: f32, rect: Rect) -> Color32 {
+        let down = (y - rect.top()) / rect.height().max(1.0);
+        self.head().lerp_to_gamma(self.foot(), down.clamp(0.0, 1.0))
+    }
 }
 
 /// One kind of line, resolved: its stroke and how it is broken up.
@@ -761,6 +767,25 @@ mod tests {
             };
             assert_eq!(vertex.color, expected);
         }
+    }
+
+    #[test]
+    fn the_backdrops_colour_at_a_height_runs_from_top_to_bottom() {
+        let rect = Rect::from_min_size(Pos2::new(0.0, 100.0), Vec2::new(10.0, 200.0));
+        let fill = Fill::Gradient {
+            top: Color32::from_gray(200),
+            bottom: Color32::from_gray(100),
+        };
+        for (y, gray) in [
+            (0.0, 200),
+            (100.0, 200),
+            (200.0, 150),
+            (300.0, 100),
+            (400.0, 100),
+        ] {
+            assert_eq!(fill.at(y, rect), Color32::from_gray(gray), "{y}");
+        }
+        assert_eq!(Fill::Solid(Color32::RED).at(150.0, rect), Color32::RED);
     }
 
     #[test]
