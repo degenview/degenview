@@ -608,7 +608,7 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
 
     if points.len() > 1 {
         for (from, to, profit) in profit_runs(&points) {
-            let colour = if profit { theme::UP } else { theme::DOWN };
+            let colour = if profit { theme::up() } else { theme::down() };
             let mut mesh = Mesh::default();
             for index in from..=to {
                 let top = position(index);
@@ -624,9 +624,9 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
         }
         for (index, point) in points.iter().enumerate().skip(1) {
             let colour = if is_profit(point) {
-                theme::UP
+                theme::up()
             } else {
-                theme::DOWN
+                theme::down()
             };
             painter.line_segment(
                 [position(index - 1), position(index)],
@@ -638,9 +638,9 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
     // The live point.
     let last = points.len() - 1;
     let live_colour = if is_profit(&points[last]) {
-        theme::UP
+        theme::up()
     } else {
-        theme::DOWN
+        theme::down()
     };
     painter.circle_filled(position(last), 3.5, live_colour);
 
@@ -689,9 +689,9 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
             dash,
         );
         let tint = if is_profit(&points[index]) {
-            theme::UP
+            theme::up()
         } else {
-            theme::DOWN
+            theme::down()
         };
         painter.circle(spot, 4.5, tint, Stroke::new(1.5, theme::background()));
 

@@ -1,4 +1,5 @@
-//! Settings ▸ Appearance: the app theme, picked from small previews of a window in each theme.
+//! Settings ▸ Appearance, under the theme (see [`super::app_themes`]): tab titles, language, time
+//! zone and the watchlist's daily change.
 
 use crate::i18n::{Locale, Preference, tr};
 use crate::model::tab::title::TabTitleStyle;
@@ -6,12 +7,9 @@ use crate::model::timezone::ChartTimezone;
 use crate::model::watchlist::daily_change::DailyChange;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
-use crate::ui::theme::{self, AppTheme};
-use eframe::egui::{
-    self, Color32, CornerRadius, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2, pos2,
-};
+use crate::ui::theme;
+use eframe::egui::{self, Color32, CornerRadius, Rect, Sense, Stroke, StrokeKind, Vec2, pos2};
 
-const PREVIEW_HEIGHT: f32 = 92.0;
 const TAB_PREVIEW_HEIGHT: f32 = 64.0;
 const TILE_GAP: f32 = 12.0;
 /// Each tile keeps this width however wide the window is; extra room stays empty on the right.
@@ -24,39 +22,10 @@ const LABEL_LINE: f32 = 18.0;
 const MARK_ROOM: f32 = 22.0;
 const ICON_ROOM: f32 = 20.0;
 
-/// The theme tiles. Returns the theme picked this frame.
-pub fn body(ui: &mut egui::Ui, current: AppTheme) -> Option<AppTheme> {
-    let mut picked = None;
-    super::window::section(
-        ui,
-        tr!("Theme"),
-        Some(crate::platform::system_theme_hint()),
-        |ui| {
-            let labels: Vec<TileLabel> = AppTheme::ALL
-                .into_iter()
-                .map(|theme| TileLabel::new(ui, theme.title(), Some(icon(theme))))
-                .collect();
-            let row = allocate_tile_row(ui, PREVIEW_HEIGHT, &labels);
-            for (index, theme) in AppTheme::ALL.into_iter().enumerate() {
-                if tile(
-                    ui,
-                    tile_rect(row, index),
-                    theme,
-                    &labels[index],
-                    theme == current,
-                ) {
-                    picked = Some(theme);
-                }
-            }
-        },
-    );
-    picked.filter(|theme| *theme != current)
-}
-
 /// How chart tabs name themselves. Returns the choice made this frame. TradingView's own
 /// setting is a layout name in place of the symbol; the price shown with the symbol is this
 /// app's addition. Each choice is a tile with a miniature tab strip showing what it makes of a
-/// tab, as the theme tiles above show a window.
+/// tab.
 pub fn tabs(ui: &mut egui::Ui, current: TabTitleStyle) -> Option<TabTitleStyle> {
     let mut picked = None;
     super::window::section(
@@ -441,131 +410,6 @@ fn paint_tile_label(painter: &egui::Painter, preview: Rect, label: &TileLabel, s
             mark,
             Icon::Circle,
             theme::text_secondary().gamma_multiply(0.6),
-        );
-    }
-}
-
-fn icon(theme: AppTheme) -> Icon {
-    match theme {
-        AppTheme::System => Icon::CircleLeftHalfFill,
-        AppTheme::Light => Icon::SunMaxFill,
-        AppTheme::Dark => Icon::MoonFill,
-    }
-}
-
-/// One theme as a miniature window in that theme (System shows both halves), with its name.
-fn tile(ui: &mut egui::Ui, rect: Rect, theme: AppTheme, label: &TileLabel, selected: bool) -> bool {
-    let response = ui
-        .interact(
-            rect,
-            egui::Id::unique(("appearance-theme", std::mem::discriminant(&theme))),
-            Sense::click(),
-        )
-        .on_hover_cursor(egui::CursorIcon::PointingHand);
-    let response = crate::ui::accessibility::label_as(
-        response,
-        egui::Role::RadioButton,
-        tr!("{theme} theme", theme = theme.title()),
-    );
-    let painter = ui.painter();
-    paint_tile_frame(painter, rect, selected, response.hovered());
-
-    let preview = tile_preview(rect, PREVIEW_HEIGHT);
-    match theme {
-        AppTheme::Light => mini_window(painter, preview, false, CornerRadius::same(8)),
-        AppTheme::Dark => mini_window(painter, preview, true, CornerRadius::same(8)),
-        AppTheme::System => {
-            let (left, right) = preview.split_left_right_at_fraction(0.5);
-            mini_window(painter, left, false, corners(8, true, false));
-            mini_window(painter, right, true, corners(8, false, true));
-        }
-    }
-    painter.rect_stroke(
-        preview,
-        8.0,
-        Stroke::new(1.0, theme::separator()),
-        StrokeKind::Inside,
-    );
-
-    paint_tile_label(painter, preview, label, selected);
-    response.clicked()
-}
-
-fn corners(radius: u8, left: bool, right: bool) -> CornerRadius {
-    let left = if left { radius } else { 0 };
-    let right = if right { radius } else { 0 };
-    CornerRadius {
-        nw: left,
-        sw: left,
-        ne: right,
-        se: right,
-    }
-}
-
-/// A stylised window in fixed light or dark colours: title bar with traffic lights, a rising
-/// line chart on a card and two cards under it.
-fn mini_window(painter: &egui::Painter, rect: Rect, dark: bool, radius: CornerRadius) {
-    let gray = |white: f32| {
-        let v = (white * 255.0).round() as u8;
-        Color32::from_rgb(v, v, v)
-    };
-    let background = if dark { gray(0.13) } else { gray(0.96) };
-    let bar = if dark { gray(0.2) } else { gray(0.88) };
-    let card = if dark { gray(0.2) } else { Color32::WHITE };
-
-    painter.rect_filled(rect, radius, background);
-    painter.rect_filled(
-        Rect::from_min_size(rect.min, Vec2::new(rect.width(), 14.0)),
-        CornerRadius {
-            nw: radius.nw,
-            ne: radius.ne,
-            sw: 0,
-            se: 0,
-        },
-        bar,
-    );
-    for (index, color) in [
-        Color32::from_rgb(255, 95, 87),
-        Color32::from_rgb(254, 188, 46),
-        Color32::from_rgb(40, 200, 64),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        painter.circle_filled(
-            pos2(
-                rect.left() + 6.0 + 2.5 + index as f32 * 8.0,
-                rect.top() + 7.0,
-            ),
-            2.5,
-            color.gamma_multiply(0.85),
-        );
-    }
-
-    let width = rect.width() - 16.0;
-    let chart = Rect::from_min_size(rect.min + Vec2::new(8.0, 22.0), Vec2::new(width, 34.0));
-    painter.rect_filled(chart, 4.0, card);
-    let at = |x: f32, y: f32| Pos2::new(chart.left() + x, chart.top() + y);
-    painter.add(egui::Shape::line(
-        vec![
-            at(4.0, 28.0),
-            at(width * 0.3, 20.0),
-            at(width * 0.5, 24.0),
-            at(width * 0.75, 10.0),
-            at(width - 4.0, 14.0),
-        ],
-        Stroke::new(1.5, Color32::from_rgb(52, 199, 89)),
-    ));
-
-    let half = (width - 4.0) / 2.0;
-    for index in 0..2 {
-        painter.rect_filled(
-            Rect::from_min_size(
-                rect.min + Vec2::new(8.0 + index as f32 * (half + 4.0), 62.0),
-                Vec2::new(half, 22.0),
-            ),
-            3.0,
-            card,
         );
     }
 }

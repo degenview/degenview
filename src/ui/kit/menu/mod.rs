@@ -297,7 +297,7 @@ pub fn menu_separator(ui: &mut Ui) {
 
 /// What menus and popovers are filled with.
 pub fn menu_fill() -> Color32 {
-    theme::pick(theme::floating(), Color32::from_rgb(250, 250, 251))
+    theme::menu()
 }
 
 const MENU_RADIUS: u8 = 9;

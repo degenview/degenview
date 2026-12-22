@@ -78,9 +78,9 @@ fn footnote_text(asset: &str) -> String {
 /// Net flow reads green when buyers were the aggressors, red when sellers were. Colour is data.
 fn net_color(net: f64) -> Color32 {
     if net > 0.0 {
-        theme::UP
+        theme::up()
     } else if net < 0.0 {
-        theme::DOWN
+        theme::down()
     } else {
         theme::text_secondary()
     }
@@ -265,7 +265,7 @@ fn split_bar(ui: &mut Ui, volumes: Volumes, width: f32, note: Option<&str>) {
                 sw: round,
                 ..Default::default()
             },
-            theme::UP,
+            theme::up(),
         );
         painter.rect_filled(
             Rect::from_min_max(pos2(split, rect.min.y), rect.max),
@@ -274,7 +274,7 @@ fn split_bar(ui: &mut Ui, volumes: Volumes, width: f32, note: Option<&str>) {
                 se: round,
                 ..Default::default()
             },
-            theme::DOWN,
+            theme::down(),
         );
     }
     let mut text = tr!(
@@ -521,8 +521,8 @@ mod tests {
 
     #[test]
     fn net_flow_reads_by_its_sign() {
-        assert_eq!(net_color(5.0), theme::UP);
-        assert_eq!(net_color(-5.0), theme::DOWN);
+        assert_eq!(net_color(5.0), theme::up());
+        assert_eq!(net_color(-5.0), theme::down());
         assert_eq!(net_color(0.0), theme::text_secondary());
         assert_eq!(signed_usd(1_234_567.0), "+$1.23M");
         assert_eq!(signed_usd(-340_000.0), "-$340K");
