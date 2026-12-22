@@ -196,7 +196,8 @@ impl ChartWorkspace {
             let store = lock(&watchlist);
             let lists = store.lists();
             let flags = store.flags();
-            let quote = |id: &InstrumentId| self.quote_book.get(id);
+            let (book, now_ms) = (&self.quote_book, crate::clock::now_ms());
+            let quote = |id: &InstrumentId| book.get_at_chart(id, now_ms);
             let trends = crate::service::month_trends().snapshot();
             let focused_market = self
                 .resolved_focused_id()
