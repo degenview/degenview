@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine scripts that call a variable, give a function too many arguments or use a function or type as a condition are now refused with an error, as on TradingView.",
+      "de": "Pine-Skripte, die eine Variable aufrufen, einer Funktion zu viele Argumente geben oder eine Funktion oder einen Typ als Bedingung verwenden, werden jetzt wie bei TradingView mit einem Fehler abgelehnt.",
+      "es": "Los scripts de Pine que llaman a una variable, dan demasiados argumentos a una función o usan una función o un tipo como condición ahora se rechazan con un error, como en TradingView.",
+      "hi": "जो Pine स्क्रिप्ट किसी वेरिएबल को कॉल करती हैं, फ़ंक्शन को ज़रूरत से ज़्यादा आर्ग्युमेंट देती हैं या फ़ंक्शन या टाइप को शर्त की तरह इस्तेमाल करती हैं, उन्हें अब TradingView की तरह त्रुटि के साथ अस्वीकार किया जाता है।",
+      "pl": "Skrypty Pine, które wywołują zmienną, podają funkcji za dużo argumentów albo używają funkcji lub typu jako warunku, są teraz odrzucane z błędem, tak jak w TradingView.",
+      "ru": "Скрипты Pine, которые вызывают переменную, передают функции лишние аргументы или используют функцию или тип как условие, теперь отклоняются с ошибкой, как в TradingView.",
+      "zh": "Pine 脚本中，如果调用变量、给函数传入过多参数，或把函数或类型用作条件，现在会像 TradingView 一样报错。",
+      "zh-Hant": "Pine 指令碼中，如果呼叫變數、給函式傳入過多引數，或把函式或型別用作條件，現在會像 TradingView 一樣報錯。"
+    }
+  }
+]
