@@ -27,12 +27,18 @@ fn day_before(series: &[Kline]) -> Option<f64> {
 }
 
 /// Overlay the executable YES ask on the final sample so the chart's endpoint,
-/// current-price line, and headline match the provider's market page.
-pub(crate) fn replace_last_price(mut candles: Vec<Kline>, price: f64) -> Vec<Kline> {
+/// current-price line, and headline match the provider's market page. The point's close moves to
+/// `observed_ms`, when the ask was read: a line that ends without one keeps its sample's time.
+pub(crate) fn replace_last_price(
+    mut candles: Vec<Kline>,
+    price: f64,
+    observed_ms: i64,
+) -> Vec<Kline> {
     if price.is_finite()
         && (0.0..=1.0).contains(&price)
         && let Some(last) = candles.last_mut()
     {
+        last.close_time = last.close_time.max(observed_ms);
         last.close = price;
         last.high = price;
         last.low = price;
@@ -113,7 +119,12 @@ mod tests {
     #[test]
     fn the_ask_replaces_the_last_point_only_when_it_is_a_probability() {
         let line = || vec![point(0, 0.2), point(1, 0.3)];
-        let replaced = replace_last_price(line(), 0.55);
+        let observed = 3 * 3_600_000;
+        let replaced = replace_last_price(line(), 0.55, observed);
+        assert_eq!(
+            (replaced[1].open_time, replaced[1].close_time),
+            (3_600_000, observed)
+        );
         assert_eq!(replaced[0], point(0, 0.2));
         assert_eq!(
             (replaced[1].close, replaced[1].high, replaced[1].low),
@@ -121,9 +132,13 @@ mod tests {
         );
         assert_eq!(replaced[1].open, 0.3, "the open stays");
         for rejected in [1.2, -0.1, f64::NAN, f64::INFINITY] {
-            assert_eq!(replace_last_price(line(), rejected), line(), "{rejected}");
+            assert_eq!(
+                replace_last_price(line(), rejected, observed),
+                line(),
+                "{rejected}"
+            );
         }
-        assert!(replace_last_price(Vec::new(), 0.5).is_empty());
+        assert!(replace_last_price(Vec::new(), 0.5, observed).is_empty());
     }
 
     /// Answers each symbol with its line, or the failure it is given, and notes what was asked.
