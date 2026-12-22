@@ -1385,6 +1385,10 @@ msgstr ""
 msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Add your credentials in Settings to chart its markets."
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid ""
 "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
@@ -3462,6 +3466,10 @@ msgstr ""
 msgid "Can't be negative."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Can't reach {provider}"
+msgstr ""
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Can't trade this market here"
 msgstr ""
@@ -4090,6 +4098,10 @@ msgstr ""
 msgid "Check the spelling or try a new search."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Check them in Settings, then try again."
+msgstr ""
+
 #: src/ui/settings/about.rs
 msgid "Checked {ago}"
 msgstr ""
@@ -4163,7 +4175,9 @@ msgid "Choose Folder…"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
-msgid "Choose Read-Only, or Read-Write and tick Spot Trade if you want to place orders from DegenView."
+msgid ""
+"Choose Read-Only, or Read-Write and tick Spot Trade if you want to place "
+"orders from DegenView."
 msgstr ""
 
 #: src/host/tradingview/mod.rs
@@ -5827,6 +5841,10 @@ msgstr ""
 msgid "Couldn't find this pair's network"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Couldn't load this chart"
+msgstr ""
+
 #: src/ui/chart/settings/compare.rs
 msgid "Couldn't load: {message}"
 msgstr ""
@@ -5959,7 +5977,9 @@ msgid "Create Your First Script"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
-msgid "Create a System-generated API key (HMAC). Self-generated (RSA) keys are not supported."
+msgid ""
+"Create a System-generated API key (HMAC). Self-generated (RSA) keys are not "
+"supported."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -7186,7 +7206,9 @@ msgid "Do not tick Withdraw. DegenView never moves funds and does not need it."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
-msgid "Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView never moves funds and does not need them."
+msgid ""
+"Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView "
+"never moves funds and does not need them."
 msgstr ""
 
 #: src/ui/pine/settings_popover.rs
@@ -10714,6 +10736,12 @@ msgstr ""
 msgid "It filled before the cancel arrived."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid ""
+"It is not available in every country, and it refuses a client that asks too "
+"often."
+msgstr ""
+
 #: src/ui/settings/app_themes/editor.rs
 msgid ""
 "It is too close to what it is written on, so another color is used until you "
@@ -12241,6 +12269,10 @@ msgid ""
 "chart sharing and live trading."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Market not found"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Market open"
 msgstr ""
@@ -13329,6 +13361,10 @@ msgstr ""
 msgid "No data arrived. The server's last message: {message}"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "No data available"
+msgstr ""
+
 #: src/service/provider_message.rs
 msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
 msgstr ""
@@ -13824,6 +13860,10 @@ msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Not in any line"
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "Not included in your plan"
 msgstr ""
 
 #: src/ui/settings/ai.rs
@@ -14610,6 +14650,7 @@ msgstr ""
 #: src/pine_studio/preview/chart.rs
 #: src/ui/alert/center.rs
 #: src/ui/broker/panel.rs
+#: src/ui/chart/card/error_state.rs
 #: src/ui/chart/symbol_picker/notice.rs
 #: src/ui/doji/transcript.rs
 #: src/ui/trade/order_sheet/mod.rs
@@ -16568,7 +16609,10 @@ msgid "Read {name}'s instructions"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
-msgid "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgid ""
+"Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade "
+"lets it place, change and cancel spot orders. Withdrawal and transfer "
+"permissions are never needed."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -17353,7 +17397,6 @@ msgid "Research & development"
 msgstr ""
 
 #: src/ui/calendar/panel.rs
-#: src/ui/chart/settings/canvas.rs
 #: src/ui/chart/settings/style.rs
 #: src/ui/kit/matching.rs
 #: src/ui/settings/mcp/mod.rs
@@ -18421,6 +18464,7 @@ msgstr ""
 msgid "Search stocks and crypto"
 msgstr ""
 
+#: src/ui/chart/card/header.rs
 #: src/ui/workspace/toolbar.rs
 msgid "Search symbol"
 msgstr ""
@@ -19410,7 +19454,10 @@ msgid ""
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
-msgid "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
+msgid ""
+"Sign in to bybit.com and open Account > API. Only the global bybit.com works: "
+"accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or "
+"Kazakhstan sites) use other servers."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -22991,6 +23038,10 @@ msgstr ""
 msgid "Too many closed trades to reshuffle here"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Too many requests"
+msgstr ""
+
 #: src/model/chart/snapshot/mod.rs
 msgid "Too many uploads. Try again in a moment."
 msgstr ""
@@ -23297,6 +23348,7 @@ msgstr ""
 #: src/pine_studio/ai/panel.rs
 #: src/pine_studio/profiler/ui.rs
 #: src/ui/broker/panel.rs
+#: src/ui/chart/card/error_state.rs
 #: src/ui/kit/menu/model.rs
 #: src/ui/settings/ai.rs
 #: src/ui/trade/order_sheet/status.rs
@@ -23559,7 +23611,10 @@ msgid ""
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
-msgid "Under IP restrictions, link the key to this computer's public IP address. Bybit then refuses the key anywhere else, and expires keys that have no IP address after a while."
+msgid ""
+"Under IP restrictions, link the key to this computer's public IP address. "
+"Bybit then refuses the key anywhere else, and expires keys that have no IP "
+"address after a while."
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
@@ -27531,7 +27586,12 @@ msgstr ""
 msgid "{provider} is limiting requests. Trying again shortly."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} isn't set up"
+msgstr ""
+
 #: src/service/provider_message.rs
+#: src/ui/chart/card/error_state.rs
 msgid "{provider} refused the request"
 msgstr ""
 
@@ -27551,12 +27611,20 @@ msgstr ""
 msgid "{provider} refused your API key. Check it in Settings"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} refused your credentials"
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid "{provider} sent an answer DegenView cannot read."
 msgstr ""
 
 #: src/service/provider_message.rs
 msgid "{provider} sent an answer DegenView could not read"
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} turned this request away"
 msgstr ""
 
 #: src/ui/portfolio/empty.rs

@@ -161,6 +161,9 @@ pub enum HoverLevel {
 use bar_colors::BarColors;
 pub use context::ContextRequest;
 use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
+pub use error_state::ErrorAction;
+#[cfg(test)]
+pub use error_state::has_settings_page;
 use legend_change::BarChange;
 use live_overlays::LiveOverlays;
 use overlays::TagBand;
@@ -195,6 +198,8 @@ pub struct ChartPointer {
     pub rect: Option<Rect>,
     /// What a control on the overlay card or the indicator legend asked for.
     pub overlay_action: Option<indicator_action::Action>,
+    /// What a button of the error card, shown where candles would be, asked for.
+    pub error_action: Option<ErrorAction>,
     /// The pointer is on a control drawn over the plot (a header button, the legend, the overlay
     /// card, the navigation or pane buttons), which takes it from the plot.
     pub on_control: bool,
@@ -1215,6 +1220,7 @@ mod context;
 mod crosshair;
 mod cursor;
 mod demonstration;
+mod error_state;
 mod events;
 #[cfg(test)]
 mod events_tests;
