@@ -149,6 +149,20 @@ impl Drop for Connection {
     }
 }
 
+/// A clock that stands still until the test moves it on.
+#[derive(Clone)]
+struct HandClock(Arc<Mutex<Instant>>);
+
+impl HandClock {
+    fn new() -> Self {
+        Self(Arc::new(Mutex::new(Instant::now())))
+    }
+
+    fn advance(&self, by: Duration) {
+        *lock(&self.0) += by;
+    }
+}
+
 struct Rig {
     hub: &'static TradeHub,
     plan: &'static Plan,
@@ -170,6 +184,28 @@ impl Rig {
     }
 
     fn with_policy(allowance: Option<usize>, policy: Policy) -> Self {
+        Self::with_hub(
+            allowance,
+            TradeHub {
+                policy,
+                ..TradeHub::default()
+            },
+        )
+    }
+
+    /// A rig whose hub tells the time by the clock it comes with.
+    fn with_clock(allowance: Option<usize>, policy: Policy) -> (Self, HandClock) {
+        let clock = HandClock::new();
+        let read = clock.clone();
+        let hub = TradeHub {
+            policy,
+            clock: Box::new(move || *lock(&read.0)),
+            ..TradeHub::default()
+        };
+        (Self::with_hub(allowance, hub), clock)
+    }
+
+    fn with_hub(allowance: Option<usize>, hub: TradeHub) -> Self {
         let venue = Arc::new(Venue::default());
         venue.in_place.store(true, Ordering::SeqCst);
         venue.ends_after_ms.store(50, Ordering::SeqCst);
@@ -183,10 +219,7 @@ impl Rig {
             Box::new(Connection(Arc::clone(&dialling), None))
         });
         Self {
-            hub: Box::leak(Box::new(TradeHub {
-                policy,
-                ..TradeHub::default()
-            })),
+            hub: Box::leak(Box::new(hub)),
             plan: Box::leak(Box::new(Plan {
                 available: AtomicBool::new(true),
                 stamp: AtomicU64::new(1),
@@ -647,25 +680,13 @@ fn nothing_is_asked_again_while_the_connection_is_down() {
 
 #[test]
 fn the_chart_of_the_workspace_that_is_shown_beats_one_that_is_not_at_the_cap() {
-    let rig = Rig::with_policy(
-        Some(2),
-        Policy {
-            shown_within: Duration::from_millis(300),
-            ..Policy::default()
-        },
-    );
+    let policy = Policy::default();
+    let shown_within = policy.shown_within;
+    let (rig, clock) = Rig::with_clock(Some(2), policy);
     let (row, left, right) = (rig.reader(), rig.reader(), rig.reader());
     row.want(wants(Want::Row, &["ROW"]));
     // Both tabs have a focused chart; the names would give the plan to AAA.
     let renew = |feed: &TradeFeed, name: &str| feed.want(wants(Want::FocusedChart, &[name]));
-    let keep_showing = |shown: &TradeFeed, name: &str, shown_for: u64| {
-        let until = Instant::now() + Duration::from_millis(shown_for);
-        while Instant::now() < until {
-            renew(shown, name);
-            rig.hub.sync();
-            std::thread::sleep(Duration::from_millis(40));
-        }
-    };
     renew(&left, "AAA");
     renew(&right, "ZZZ");
     rig.hub.sync();
@@ -675,39 +696,45 @@ fn the_chart_of_the_workspace_that_is_shown_beats_one_that_is_not_at_the_cap() {
         "both shown: the name decides"
     );
 
-    // The right tab is the one on screen: the left one stops renewing.
-    keep_showing(&right, "ZZZ", 700);
+    // The right tab is the one on screen: the left one stops renewing, and counts as shown until
+    // `shown_within` has passed.
+    clock.advance(shown_within);
+    renew(&right, "ZZZ");
+    rig.hub.sync();
+    assert_eq!(rig.carried(), ["AAA", "ROW"], "not hidden for long enough");
+    clock.advance(Duration::from_millis(1));
+    rig.hub.sync();
     assert_eq!(rig.carried(), ["ROW", "ZZZ"]);
     assert_eq!(rig.hub.status(SOURCE).beyond_allowance, 1);
 
     // The left tab is brought back and the right one hidden: its wants win again.
-    keep_showing(&left, "AAA", 700);
+    clock.advance(shown_within);
+    renew(&left, "AAA");
+    rig.hub.sync();
     assert_eq!(rig.carried(), ["AAA", "ROW"]);
 
+    // And the right one's again.
+    clock.advance(shown_within + Duration::from_millis(1));
+    renew(&right, "ZZZ");
+    rig.hub.sync();
+    assert_eq!(rig.carried(), ["ROW", "ZZZ"]);
+
     // Both on screen (two windows): the name decides again.
-    let until = Instant::now() + Duration::from_millis(300);
-    while Instant::now() < until {
-        renew(&left, "AAA");
-        renew(&right, "ZZZ");
-        rig.hub.sync();
-        std::thread::sleep(Duration::from_millis(40));
-    }
+    renew(&left, "AAA");
+    renew(&right, "ZZZ");
+    rig.hub.sync();
     assert_eq!(rig.carried(), ["AAA", "ROW"]);
 }
 
 #[test]
 fn a_hidden_workspaces_markets_stay_subscribed_while_there_is_room() {
-    let rig = Rig::with_policy(
-        Some(3),
-        Policy {
-            shown_within: Duration::from_millis(200),
-            ..Policy::default()
-        },
-    );
+    let policy = Policy::default();
+    let hidden_after = policy.shown_within + Duration::from_millis(1);
+    let (rig, clock) = Rig::with_clock(Some(3), policy);
     let (hidden, shown) = (rig.reader(), rig.reader());
     hidden.want(wants(Want::FocusedChart, &["HID"]));
     shown.want(wants(Want::FocusedChart, &["SHOWN"]));
-    std::thread::sleep(Duration::from_millis(400));
+    clock.advance(hidden_after);
     shown.want(wants(Want::FocusedChart, &["SHOWN"]));
     rig.sync();
     assert_eq!(rig.carried(), ["HID", "SHOWN"]);

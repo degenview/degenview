@@ -390,12 +390,24 @@ fn describe(refusal: StreamRefusal) -> String {
     }
 }
 
-#[derive(Default)]
 pub struct TradeHub {
     sources: Mutex<HashMap<DataSource, Source>>,
     /// One `sync` at a time: it works on a source outside the lock.
     gate: Mutex<()>,
     policy: Policy,
+    /// What time it is, for every pause and limit of [`Policy`].
+    clock: Box<dyn Fn() -> Instant + Send + Sync>,
+}
+
+impl Default for TradeHub {
+    fn default() -> Self {
+        Self {
+            sources: Mutex::default(),
+            gate: Mutex::default(),
+            policy: Policy::default(),
+            clock: Box::new(Instant::now),
+        }
+    }
 }
 
 static HUB: LazyLock<TradeHub> = LazyLock::new(TradeHub::default);
@@ -460,7 +472,7 @@ impl TradeHub {
             keys: Mutex::default(),
             inbox: Mutex::default(),
             gaps: Mutex::default(),
-            renewed: Mutex::new(Instant::now()),
+            renewed: Mutex::new((self.clock)()),
             notify,
         });
         lock(&self.sources)
@@ -524,7 +536,7 @@ impl TradeHub {
     }
 
     fn sync_source(&'static self, source: DataSource) {
-        let now = Instant::now();
+        let now = (self.clock)();
         let (target, old, replace) = {
             let mut sources = lock(&self.sources);
             let Some(held) = sources.get_mut(&source) else {
@@ -771,7 +783,7 @@ impl TradeFeed {
     /// next `sync`; an unchanged list costs a comparison. A reader that is drawn says it every
     /// frame: it is how the hub knows its charts are on screen.
     pub fn want(&self, wants: Wants) {
-        *lock(&self.reader.renewed) = Instant::now();
+        *lock(&self.reader.renewed) = (self.hub.clock)();
         if *lock(&self.reader.wants) == wants {
             return;
         }
