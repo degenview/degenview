@@ -631,21 +631,13 @@ impl DataSource {
     /// every leg is such a one.
     pub fn hours_market(self, symbol: &str) -> (Self, Cow<'_, str>) {
         let mut legs = self.legs(symbol);
-        if legs
-            .iter()
-            .any(|leg| !leg.source.holds_last_value(&leg.symbol))
-        {
-            legs.retain(|leg| !leg.source.holds_last_value(&leg.symbol));
+        match open_least(&legs) {
+            Some(index) => {
+                let leg = legs.swap_remove(index);
+                (leg.source, leg.symbol.into())
+            }
+            None => (self, symbol.into()),
         }
-        legs.into_iter()
-            .max_by_key(|leg| {
-                let grid = leg.source.market_grid(&leg.symbol);
-                (
-                    Reverse(leg.source.open_week(&leg.symbol, grid).ms),
-                    leg.source.contract(&leg.symbol).is_some(),
-                )
-            })
-            .map_or((self, symbol.into()), |leg| (leg.source, leg.symbol.into()))
     }
 
     /// The providers a request for the market `symbol` names goes to: its own, and for a formula
@@ -762,7 +754,14 @@ impl DataSource {
                 || self.is_shutting_biquote_market(symbol)
                 || self.is_shutting_twelvedata_market(symbol)
                 || self.is_shutting_synthetic(symbol));
-        let grid = if resting { Grid::WeekdayUtc } else { grid };
+        let grid = if self.is_spot_metal(symbol) {
+            // Whichever clock its days are cut on, it rests for an hour of each.
+            Grid::Globex
+        } else if resting {
+            Grid::WeekdayUtc
+        } else {
+            grid
+        };
         OpenWeek {
             ms: grid.open_week_ms(),
             days: grid.open_days(),
@@ -1110,7 +1109,8 @@ impl DataSource {
             Self::Polymarket | Self::Kalshi => !timeframe.is_subminute(),
             // Which lengths one series has is its venue's say.
             Self::CoinMarketCap | Self::Custom => true,
-            // Its legs' say: each is asked for the length, and one that has none answers so.
+            // Its legs' say: each is asked for what its bars need (`formula::Plan`), and one that
+            // has no candles of that length answers so.
             Self::Formula => true,
         }
     }
@@ -1130,6 +1130,23 @@ impl DataSource {
             _ => true,
         }
     }
+}
+
+/// Which of the markets `legs` of a formula gives it its hours ([`DataSource::hours_market`]).
+pub(crate) fn open_least(legs: &[InstrumentId]) -> Option<usize> {
+    let stands = |leg: &InstrumentId| leg.source.holds_last_value(&leg.symbol);
+    let all_stand = legs.iter().all(stands);
+    legs.iter()
+        .enumerate()
+        .filter(|(_, leg)| all_stand || !stands(leg))
+        .max_by_key(|(_, leg)| {
+            let grid = leg.source.market_grid(&leg.symbol);
+            (
+                Reverse(leg.source.open_week(&leg.symbol, grid).ms),
+                leg.source.contract(&leg.symbol).is_some(),
+            )
+        })
+        .map(|(index, _)| index)
 }
 
 /// What Alpaca calls a stock Yahoo calls `symbol`. A share class is `BRK-B` there and `BRK.B`
