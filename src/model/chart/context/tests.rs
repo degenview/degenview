@@ -48,6 +48,34 @@ fn facts() -> Facts {
 }
 
 #[test]
+fn the_background_menu_lists_every_watchlist_and_checks_those_holding_the_market() {
+    let shown = |watchlists| {
+        let facts = Facts {
+            watchlists,
+            ..facts()
+        };
+        items(&menu(&context(Some(100.0)), &facts))
+            .into_iter()
+            .find(|item| item.label == "Add to Watchlist")
+            .cloned()
+    };
+    assert_eq!(shown(Vec::new()), None, "no market to add");
+    let row = |id, name: &str, contains_market| WatchlistMembership {
+        id,
+        name: name.to_owned(),
+        contains_market,
+    };
+    let item = shown(vec![row(1, "Favorites", true), row(2, "Metals", false)]).unwrap();
+    assert_eq!(labels(&item.children), ["Favorites", "Metals"]);
+    let checked = |id| {
+        find(&item.children, &Command::ToggleWatchlist(id))
+            .unwrap()
+            .checked
+    };
+    assert!(checked(1) && !checked(2));
+}
+
+#[test]
 fn orders_follow_the_side_of_the_market_the_price_is_on() {
     let above = suggest_orders(118_150.99, 118_000.0, 0.01).unwrap();
     assert_eq!(

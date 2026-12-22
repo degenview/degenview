@@ -27,6 +27,7 @@ use crate::model::overlay::{Move, OverlayCommand};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::command::ScriptCommand;
 use crate::model::session_stats;
+use crate::model::watchlist::WatchlistMembership;
 use crate::model::{BuiltIn, IndicatorConfig, IndicatorKey};
 use crate::ui::ContextRequest;
 use crate::ui::PlotMap;
@@ -40,6 +41,7 @@ use crate::workspace::alerts::AlertRequest;
 use crate::workspace::overlay::actions::reverts_to_regular;
 use crate::workspace::undo::Snapshot;
 use crate::workspace::*;
+use degenview_market_core::lock::lock;
 use eframe::egui::{Context, Id, Pos2, Rect, Vec2};
 
 /// How long a message stays up.
@@ -352,6 +354,18 @@ impl ChartWorkspace {
             _ => {}
         }
         facts.templates = templates.to_vec();
+        if chart.is_market() {
+            let instrument = Self::chart_instrument(chart);
+            facts.watchlists = lock(&self.watchlist)
+                .lists()
+                .iter()
+                .map(|list| WatchlistMembership {
+                    id: list.id,
+                    name: list.name.clone(),
+                    contains_market: list.contains(&instrument),
+                })
+                .collect();
+        }
         Some(facts)
     }
 
@@ -533,6 +547,23 @@ impl ChartWorkspace {
             Command::Paste => self.paste(ctx, &context),
             Command::DuplicateChart => self.duplicate_chart(chart_id, ctx),
             Command::RemoveChart => self.removing_chart = Some(chart_id),
+            Command::ToggleWatchlist(list) => {
+                let instrument = Self::chart_instrument(&self.charts[index]);
+                let item = self.favorite_item(&self.charts[index]);
+                let result = {
+                    let mut store = lock(&self.watchlist);
+                    let held = store
+                        .lists()
+                        .iter()
+                        .any(|each| each.id == list && each.contains(&instrument));
+                    if held {
+                        store.remove_from_list(list, &instrument)
+                    } else {
+                        store.add_to_list(list, item)
+                    }
+                };
+                self.watchlist_pane.report(result.map(|_| ()));
+            }
             Command::AddAlert => self.start_alert(&context, host),
             Command::QuickOrder(order) => {
                 if let Some(price) = context.price() {

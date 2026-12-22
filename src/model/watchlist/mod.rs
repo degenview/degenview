@@ -632,6 +632,14 @@ impl WatchlistEntry {
     }
 }
 
+/// A watchlist, and whether a chart's market is in it, for the menus that toggle that.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WatchlistMembership {
+    pub id: EntryId,
+    pub name: String,
+    pub contains_market: bool,
+}
+
 /// A named, ordered list of markets and section dividers.
 ///
 /// `entries` is one flat vector. A section owns the instruments after it until the
