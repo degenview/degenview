@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "A chart of your own data now scrolls back to history that arrived after the chart was opened.",
+      "de": "Ein Chart deiner eigenen Daten lässt sich jetzt auch zu Verlauf zurückscrollen, der erst nach dem Öffnen des Charts eingetroffen ist.",
+      "es": "Un gráfico de tus propios datos ahora permite retroceder hasta el historial que llegó después de abrir el gráfico.",
+      "hi": "आपके अपने डेटा का चार्ट अब उस इतिहास तक भी पीछे स्क्रॉल होता है जो चार्ट खुलने के बाद आया।",
+      "pl": "Wykres własnych danych można teraz przewinąć wstecz także do historii, która dotarła po otwarciu wykresu.",
+      "ru": "График ваших собственных данных теперь прокручивается назад и к истории, поступившей после открытия графика.",
+      "zh": "自有数据的图表现在可以向后滚动到图表打开之后才到达的历史数据。",
+      "zh-Hant": "自有資料的圖表現在可以向後捲動到圖表開啟之後才抵達的歷史資料。"
+    }
+  }
+]
