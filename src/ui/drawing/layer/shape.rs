@@ -615,6 +615,17 @@ pub(super) fn build(drawing: &Drawing, proj: &Projection) -> Option<Screen> {
             ..
         } => freehand(points, *smooth, style, proj),
         Drawing::Shape {
+            geometry: Geometry::Crossline { at },
+            style,
+            text,
+            ..
+        } if drawing.pane() != proj.pane => {
+            // Seen from another pane, a crossline is its vertical line: the horizontal one has
+            // a price that means nothing on this pane's scale.
+            let geometry = Geometry::VerticalLine { at: *at };
+            finished(shape(&geometry, style, text, proj)?, style)
+        }
+        Drawing::Shape {
             geometry,
             style,
             text,

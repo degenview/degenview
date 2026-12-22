@@ -142,8 +142,26 @@ impl DrawingLayer {
         self.run(Action::Duplicate, &ids, None, frame, proj);
     }
 
+    /// The pane whose projection [`Self::overlay`] runs on: where the drawing the menu, the text
+    /// editor, a waiting copy or the selection is about stands. `None` is the price plot.
+    pub(in crate::ui) fn overlay_pane(&self, frame: &DrawingFrame) -> Option<u64> {
+        let id = self
+            .menu
+            .as_ref()
+            .map(|menu| menu.target.id)
+            .or_else(|| self.text_edit.as_ref().map(|editing| editing.id))
+            .or_else(|| self.pending_clone.as_ref()?.first().copied())
+            .or_else(|| frame.selected.first().copied())?;
+        frame
+            .drawings
+            .iter()
+            .find(|drawing| drawing.id() == id)
+            .and_then(Drawing::pane)
+    }
+
     /// Draws what floats over the chart: the toolbar and the open menu.
     pub(in crate::ui) fn overlay(&mut self, ui: &Ui, proj: &Projection, frame: &mut DrawingFrame) {
+        frame.pane = proj.pane;
         // Asked for from outside the chart (the Object tree's Duplicate): the copies are set
         // beside their originals by this chart's scale, whatever the pointer holds.
         if let Some(ids) = self.pending_clone.take() {
@@ -821,7 +839,11 @@ impl DrawingLayer {
                 false,
                 Action::Hide,
             );
-            if drawings.iter().all(|drawing| drawing.filing().is_some()) {
+            // A script pane's drawings belong to their chart: there is nothing to share them with.
+            if drawings
+                .iter()
+                .all(|drawing| drawing.filing().is_some() && drawing.pane().is_none())
+            {
                 kit::menu_separator(ui);
                 for reach in sync::REACHES {
                     let current = drawings
@@ -1095,12 +1117,14 @@ impl DrawingLayer {
 
 /// The vertex limits of a path or polyline: its minimum and its current count.
 /// Whether the drawing marks one price: a horizontal line or ray, or a crossline. An alert needs
-/// a price that does not change with time, so a sloped line offers none.
+/// a price that does not change with time, so a sloped line offers none. On a script pane the
+/// line marks a value of the script, not a price.
 pub(super) fn is_price_line(drawing: &Drawing) -> bool {
-    matches!(
-        drawing.tool(),
-        Some(Tool::HorizontalLine | Tool::HorizontalRay | Tool::Crossline)
-    )
+    drawing.pane().is_none()
+        && matches!(
+            drawing.tool(),
+            Some(Tool::HorizontalLine | Tool::HorizontalRay | Tool::Crossline)
+        )
 }
 
 fn vertex_kind(drawing: &Drawing) -> Option<(usize, usize)> {

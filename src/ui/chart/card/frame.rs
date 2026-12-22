@@ -168,6 +168,16 @@ pub(super) trait Overlays {
     ) {
     }
 
+    /// After a script pane's drawings: what floats over the drawing the selection, the menu or
+    /// the text editor is about, when it is one of this pane's.
+    fn pane_overlay(
+        &mut self,
+        _layer: &mut DrawingLayer,
+        _projection: &Projection,
+        _drawing: &mut DrawingFrame,
+    ) {
+    }
+
     /// After the script tables: a replay pick and the replay badge.
     fn after_tables(
         &mut self,
@@ -735,9 +745,11 @@ impl ChartCard {
         if values_line {
             projection.header_bottom += values_line::LINE_HEIGHT;
         }
+        layer.begin_paint();
+        drawing.pane = None;
         // A plot with no room can be inside out, which the drawings' geometry is not made for.
         if main_visible {
-            layer.paint(&clipped, &projection, drawing);
+            layer.paint_pane(&clipped, &projection, drawing, Pass::All);
             self.paint_event_markers(&clipped, &event_markers, style.fill.foot());
         }
         overlays.after_drawings(layer, &projection, drawing, layout);
@@ -796,9 +808,9 @@ impl ChartCard {
         self.draw_time_axis(painter, rect, &time_labels, &x_for, plot.right(), style);
         // The tags of the lines at a price or a time sit on the axes, which the drawings'
         // clipped painter cannot reach.
+        let time_text =
+            |time_ms| time_tag::text(time_ms, self.timeframe, grid, moment_format::active());
         if main_visible {
-            let format = moment_format::active();
-            let time_text = |time_ms| time_tag::text(time_ms, self.timeframe, grid, format);
             layer.paint_tags(&main_painter, rect, plot, &projection, style, &time_text);
         }
         // The bar under the crosshair, or else the last one: what the values line and the legend
@@ -863,6 +875,36 @@ impl ChartCard {
                 .iter()
                 .any(|script| script.id == *id && !script.visible);
             let waiting = data.scripts.is_none() && self.pending_script(*id).is_some();
+            // The pane's drawings, which a script shown or not keeps: they are the user's.
+            let mut pane_drawings =
+                |pass: Pass, painter: &egui::Painter, area: Rect, scale: &PriceScale| {
+                    let projection = view.projection_on(
+                        Some(*id),
+                        area,
+                        scale,
+                        pane_price_format(pine, scale),
+                        bars,
+                        data.candles,
+                        calendar,
+                        painter.ctx(),
+                    );
+                    drawing.pane = Some(*id);
+                    layer.paint_pane(painter, &projection, drawing, pass);
+                    if pass == Pass::Over {
+                        layer.paint_tags(painter, rect, plot, &projection, style, &time_text);
+                        overlays.pane_overlay(layer, &projection, drawing);
+                    }
+                };
+            if shows_values(*pane_rect)
+                && (hidden || waiting)
+                && *id != PREVIEW_INSTANCE
+                && let Some(scale) =
+                    readable_pane_scale(pine, view.visible, shown, plot, *pane_rect, slot_width)
+            {
+                let area = super::scripts::pane_plot(plot, *pane_rect);
+                pane_drawings(Pass::Under, painter, area, &scale);
+                pane_drawings(Pass::Over, painter, area, &scale);
+            }
             if shows_values(*pane_rect) && !hidden && !waiting {
                 let drawn = draw_script_pane(
                     painter,
@@ -878,9 +920,11 @@ impl ChartCard {
                     &tick_xs,
                     pointer,
                     click.map(|(at, _)| at),
+                    &mut pane_drawings,
                 );
-                if let Some((_, click)) = click.filter(|_| drawn.clicked && *id != PREVIEW_INSTANCE)
-                {
+                if let Some((_, click)) = click.filter(|_| {
+                    drawn.clicked && !layer.is_over_drawing() && *id != PREVIEW_INSTANCE
+                }) {
                     overlays.clicked_indicator(IndicatorKey::Script(*id), click);
                 }
                 tooltip = tooltip.or(drawn.tooltip);
@@ -920,6 +964,8 @@ impl ChartCard {
                 );
             }
         }
+        drawing.pane = None;
+        layer.end_paint(drawing);
 
         if let Some(target) = &tooltip {
             overlays.pine_tooltip(target);

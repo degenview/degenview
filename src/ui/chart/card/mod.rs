@@ -34,7 +34,7 @@ use crate::ui::chart::price_text;
 use crate::ui::chart::scale_menu;
 use crate::ui::chart::series::{self, SeriesFrame};
 use crate::ui::chart::session_menu;
-use crate::ui::drawing::layer::{DrawingFrame, DrawingLayer, Projection, TextMeasure};
+use crate::ui::drawing::layer::{DrawingFrame, DrawingLayer, Pass, Projection, TextMeasure};
 use crate::ui::drawing::render::TimeIndex;
 use crate::ui::paper::chart_trading::{self, PaperCardState};
 use crate::ui::pine::chart_render::{self, HoverTarget, PineLayer};
@@ -169,7 +169,10 @@ pub use plot_map::PlotMap;
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
-use scripts::{draw_script_pane, own_scale, pane_labels, pane_tag_label, readable_pane_scale};
+use scripts::{
+    draw_script_pane, own_scale, pane_labels, pane_price_format, pane_tag_label,
+    readable_pane_scale,
+};
 pub use snapshot::{FrozenOutputs, SnapshotError, SnapshotFrame, SnapshotGeometry, SnapshotInput};
 use time_axis::{TimeAxisCache, TimeLabel};
 #[cfg(test)]

@@ -62,7 +62,27 @@ impl Overlays for LiveOverlays<'_> {
             .card
             .pointer_is_held(layout.main_visible, self.replay.selecting);
         let taken = self.replay.selecting || held;
-        if layout.main_visible && !taken && !self.card.picking_point(drawing.tool, taken) {
+        if layout.main_visible
+            && !taken
+            && !self.card.picking_point(drawing.tool, taken)
+            && layer.overlay_pane(drawing).is_none()
+        {
+            layer.overlay(self.ui, projection, drawing);
+        }
+    }
+
+    fn pane_overlay(
+        &mut self,
+        layer: &mut DrawingLayer,
+        projection: &Projection,
+        drawing: &mut DrawingFrame,
+    ) {
+        let held = self.card.pointer_is_held(true, self.replay.selecting);
+        let taken = self.replay.selecting || held;
+        if !taken
+            && !self.card.picking_point(drawing.tool, taken)
+            && layer.overlay_pane(drawing) == projection.pane
+        {
             layer.overlay(self.ui, projection, drawing);
         }
     }

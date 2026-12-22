@@ -91,7 +91,7 @@ impl ChartCard {
         response: &egui::Response,
         regions: &Regions,
         panes: &[Rect],
-        projection: &Projection,
+        (projection, released_on): (&Projection, &Projection),
         scale: &PriceScale,
         drawing: &mut DrawingFrame,
     ) -> Option<ContextRequest> {
@@ -135,7 +135,7 @@ impl ChartCard {
         let spot = spot(at, regions, panes)?;
         let on_chart = matches!(spot, Spot::Plot | Spot::Pane(_));
         if on_chart && (drawing.tool != Tool::Cursor || self.is_zoom_armed()) {
-            self.layer.release(drawing, projection);
+            self.layer.release(drawing, released_on);
             drawing.put_down = true;
             return None;
         }

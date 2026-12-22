@@ -666,8 +666,53 @@ the Minutes bit. A mask without it was saved before minutes existed (the old "ev
 on minutes if it showed on hours. The last visible row cannot be hidden.
 An anchor's time is edited through the shared date picker (`kit::date_picker`), which steps hours and minutes: on a chart of seconds an anchor nobody touched keeps its exact time, and one the user picks again lands on a whole minute. The picker has no seconds stepper.
 
-Drawings are main-pane only. Indicator panes are separate coordinate spaces and a drawing is never
-reinterpreted as a pane value.
+### Drawing on indicator panes
+
+Drawings can sit on a script's pane (RSI, MACD, your own Pine), as on TradingView (measured live
+2026-12-21 on a BTCUSDT 15m chart with an RSI pane; closes issue #974).
+
+- **Which pane.** `Filing::pane` (`Drawing::pane()`, `set_pane`) holds the `PineInstance::id` of the
+  script, `None` on the price plot; a `Ruler` carries it as its own field. The first click fixes the
+  pane and the layer's `engaged` pane holds it until the gesture, measurement or sweep ends; later
+  points and endpoint drags clamp to that pane's plot; a body drag never moves the drawing to
+  another pane. Anchors are in the pane's own values (RSI 36.95), so they may be zero or negative on
+  a log chart; nothing converts them to a price.
+- **One projection per pane.** `Projection::pane` is `None` for the price plot; a pane's holds its
+  own `PriceScale` (`readable_pane_scale`) and plot (`pane_plot`). `DrawingFrame::pane` says which
+  one the layer works on, and `DrawingFrame::shows` is the one predicate for what is seen and
+  picked there. The card runs `DrawingLayer::update` once a frame, on `engaged_pane()` or else the
+  pane under the pointer (`ChartCard::update_drawings`), and paints each pane in two passes
+  (`Pass::Under` before the script's plots, `Pass::Over` for handles, drafts and measurements),
+  between `begin_paint` and `end_paint`. TradingView puts a pane's drawings under the study's plot
+  (z -15000..-10625, study -10000); the main pane's go over the series.
+- **Lines across panes.** A vertical line or crossline belongs to the pane clicked, but its vertical
+  segment is painted in every pane and a vertical line is picked and edited from any of them (a
+  crossline's horizontal part, which has a value of one pane, only on its own).
+- **Price-chart only.** Tools that read the candles (`Tool::reads_candles`: regression trend, long and
+  short position, position forecast, bars pattern, ghost feed, anchored VWAP, both volume profiles)
+  are refused over a pane (the pointer shows "not allowed"). TradingView accepts them and plots
+  price values on the pane's scale; that was judged a bug to copy.
+- **No magnet, no price alert, no sharing.** `Projection::bar_anchor` does not snap on a pane (TradingView's
+  weak magnet did not take the RSI line either). "Add alert at this price" is offered on price drawings
+  only. A pane's drawings take `own_next_id` ids and the menu offers no share levels (TradingView:
+  `isSynchronizable()` is true only for the main series' drawings), so they never reach another chart.
+- **Removal and undo.** A script that leaves the chart takes its drawings with it (TradingView does
+  the same), in every market the chart holds. `ChartDrawings::follow_panes`, run each frame by
+  `follow_shared_drawings`, sets them aside under the script's id (`buried`, in memory, never saved,
+  64 at most) and gives them back when a script of that id returns, which is what undoing the
+  removal does (ids are never reused within a session). Hiding the script keeps them, as TradingView
+  does; a folded pane hides them; moving the pane moves them.
+- **Saving.** A pane drawing is stored `"since": 4` (`PANE_FORMAT`): an older build keeps it whole as
+  `Unreadable` instead of showing 36.95 as a price. Drawings off panes stay as they were.
+- **Paste.** A copy of a pane drawing goes back to its pane, in its values, only on the chart it was
+  copied from and while the script is there (`DrawingClip::placed(.., panes, ..)`; else `NoPane`).
+- **Object tree and MCP.** The Object tree names the indicator in a pane drawing's detail. The MCP
+  drawing list reports `pane` and marks those drawings not editable: its tools place price points.
+- **Not done.** The TradingView importer reads no pane (its drawings land on the price chart);
+  "Add alert on trendline" on a pane drawing (TradingView has it, we have no drawing alerts); a
+  switch for a vertical line not to cross panes; moving a drawing over the indicator's plot; a
+  pane drawing's labels show plain numbers (a pane that declares percent or volume units is not
+  written with them).
 
 ## Not done, approximate or unverified
 
