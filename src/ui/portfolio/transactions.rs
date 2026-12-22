@@ -152,8 +152,8 @@ pub const ALL_TYPES: [PortfolioTransactionType; 11] = {
 pub fn type_tint(kind: PortfolioTransactionType) -> Color32 {
     use PortfolioTransactionType::*;
     match kind {
-        Buy => theme::UP,
-        Sell => theme::DOWN,
+        Buy => theme::up(),
+        Sell => theme::down(),
         TransferIn | TransferOut => Color32::from_rgb(10, 132, 255),
         Reward | StakingReward | Airdrop | Mining | Interest => Color32::from_rgb(191, 90, 242),
         Fee => theme::REPLAY,
@@ -1124,8 +1124,8 @@ fn transaction_row(
         primary
     } else {
         match quantity_sign(tx.kind) {
-            QuantitySign::Plus => theme::UP,
-            QuantitySign::Minus => theme::DOWN,
+            QuantitySign::Plus => theme::up(),
+            QuantitySign::Minus => theme::down(),
             QuantitySign::None => primary,
         }
     };

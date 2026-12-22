@@ -87,7 +87,7 @@ pub(super) fn show(ui: &mut Ui, input: &Input) {
                 text: text::amount(*total),
             })
             .collect();
-        column_chart::show(ui, &columns, CHART_HEIGHT, theme::UP);
+        column_chart::show(ui, &columns, CHART_HEIGHT, theme::up());
         ui.add_space(10.0);
     }
     let dated = dates_width(ui);

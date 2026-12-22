@@ -57,7 +57,7 @@ tar = { version = "0.4.46", default-features = false }
 
 [package]
 name = "degenview"
-version = "0.6.0-rc.57"
+version = "0.6.0-rc.58"
 edition.workspace = true
 rust-version.workspace = true
 description = "A native macOS market dashboard, rewritten in Rust"
@@ -91,7 +91,7 @@ dev-mock-broker = ["degenview-brokers/testing"]
 # The library is still called `eframe`, so `use eframe::...` is unchanged.
 # Its default features are listed, all but `system_fonts` (on-demand system font fallback, new in 0.37):
 # the app picks its own fonts and wraps that lookup itself (`ui::theme`).
-eframe = { package = "degenview-eframe", version = "=0.37.4", default-features = false, features = [
+eframe = { package = "degenview-eframe", version = "=0.37.5", default-features = false, features = [
     "accesskit",
     "clipboard",
     "default_fonts",
@@ -139,7 +139,7 @@ thiserror.workspace = true
 # system is set to, CLDR locale fallback, and dates and lists written the way a language writes them. ICU4X
 # formatters use their compiled-in data (every language, about 1.5 MB in a release build); no
 # build script and no data files to ship.
-ferrocat-po = { version = "3.6.0", default-features = false }
+ferrocat-po = { version = "4.0.1", default-features = false }
 sys-locale = "0.3.2"
 icu_locale = "2.4.0"
 icu_locale_core = "2.4.0"
@@ -260,6 +260,7 @@ objc2-foundation = { version = "0.3.2", features = [
     "NSError",
     "NSNotification",
     "NSObject",
+    "NSProcessInfo",
     "NSRunLoop",
     "NSString",
 ] }

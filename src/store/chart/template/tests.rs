@@ -1,6 +1,6 @@
 use super::*;
 use crate::model::chart::canvas::BackgroundMode;
-use crate::model::chart::template::{BUILT_INS, DEFAULT_PRESET};
+use crate::model::chart::template::BUILT_INS;
 use std::sync::{Arc, Mutex};
 
 fn shared() -> SharedStore {
@@ -201,8 +201,8 @@ fn deleting_the_template_new_charts_use_puts_them_back_to_default_dark() {
     templates.delete(id).expect("deleted");
     assert_eq!(
         lock(&store).default_chart_template().id,
-        Some(DEFAULT_PRESET),
-        "back to Default Dark"
+        None,
+        "back to the app's look"
     );
 }
 
@@ -211,10 +211,7 @@ fn a_template_that_does_not_exist_cannot_become_the_default() {
     let store = shared();
     let mut templates = ChartTemplateStore::new(store.clone());
     assert!(templates.set_default(Some(424_242)).is_err());
-    assert_eq!(
-        lock(&store).default_chart_template().id,
-        Some(DEFAULT_PRESET)
-    );
+    assert_eq!(lock(&store).default_chart_template().id, None);
     // A preset can.
     let preset = BUILT_INS[2].id;
     templates.set_default(Some(preset)).expect("chosen");
