@@ -335,7 +335,7 @@ workers that fetch candles.
     Matching needs the origin tracked (measured 2026-12-03).
   - Not matched (open): TradingView gives every `var` and object field its own copy of an array,
     map or matrix once a bar confirms, with no `varip` involved; we keep sharing one.
-- Builtin variables read with `[]` (`hlcc4[1]`, `ta.tr[1]`) are recorded by `read_history_builtins`
+- Builtin variables read with `[]` (`hlcc4[1]`, `ta.tr[1]`, `box.all[1]`) are recorded by `read_history_builtins`
   at each confirmed bar's end; names found once by `history_builtin_names`. Inside
   `request.security` the same call runs in the request's frame, before its candle is committed
   (`evaluate_higher_timeframe`), so `ta.tr[1]` reads the requested series' previous bar.
