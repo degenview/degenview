@@ -1046,6 +1046,16 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   whole fetch is slow; its `fetch_candles` must honour a small `Span::Latest` cheaply. `service::net::rate_limit`
   spaces CoinGecko and GeckoTerminal; `work_queue::submit_for` gives each its own worker; submit chart
   requests through it.
+- `service::chart_series::store` keeps the older pages a chart or an alert paged back through, in memory
+  by `(VenueSymbol, Timeframe)`, so a timeframe switch back (the chart drops its candles on reload)
+  does not download them again. Only `chart_series::page` (reads, merges on a miss, takes the
+  caller's cap) and `chart_series::fetch` (newest windows) feed it; never `service::fetch_candles`,
+  or sparklines and `request.security` would evict useful series. Coverage comes only from answers:
+  a page of the newest `M` candles before `E` is complete over `[first, E)` even when short; only
+  an empty `Ok` page marks the start of history (venues cap short pages, so a short one proves
+  nothing); never infer contiguity from candle spacing. A new venue needs no change unless its
+  history can be restated: add it to `chart_series::storable` as Yahoo is (`shortcut:` there).
+  Markets that restate history, a venue with `kept()`, errors and the forming candle are never kept.
 - Regenerable slow data persists in the OS cache directory, never the data directory, via
   `service::cache::disk`/`cache::lookup` (TTL, stale-while-revalidate, stale-on-error). Discard corrupt
   files. New caches join `cache::control::clear`; writes use `DiskCache::write(..., generation)` so an

@@ -818,8 +818,9 @@ impl Chart {
         let session = self.shown_session;
         let repaint = ctx.clone();
         let asked = self.venue_symbol();
+        let room = market::history::FULL_CANDLES.saturating_sub(self.candles.len());
         service::work_queue::submit_for_older(source, &self.symbol, move || {
-            let page = service::chart_series::page(&asked, timeframe, end);
+            let page = service::chart_series::page(&asked, timeframe, end, room);
             let _ = sender.send(page);
             repaint.request_repaint();
         });

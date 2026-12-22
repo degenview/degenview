@@ -7,11 +7,14 @@ use degenview_market::error::ProviderError;
 use degenview_market::venue::candles::CandleRequest;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::history;
-use degenview_market_core::{Kline, Timeframe, VenueSymbol};
+use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, Weak};
 use std::time::{Duration, Instant};
+use store::{Key as StoreKey, STORE};
+
+mod store;
 
 // A chart's workspace requests a frame every 250 ms. A tab that is no longer serviced retains
 // its view, but it no longer owns acquisition for alert readers.
@@ -209,6 +212,14 @@ pub(super) fn fetch(
         return answer.result.clone();
     }
     let result = make();
+    if let (Some(key), Ok(answer)) = (storable(market, timeframe), &result) {
+        lock(&STORE).record_newest(
+            &key,
+            version,
+            answer.candles.clone(),
+            crate::clock::now_ms(),
+        );
+    }
     *fetched = Some(Fetched {
         limit,
         version,
@@ -218,15 +229,37 @@ pub(super) fn fetch(
     result
 }
 
-/// A page shared by charts and alerts that already have the same earliest candle.
+/// Whether what a venue answers for `market` may be kept and served again.
+fn storable(market: &VenueSymbol, timeframe: Timeframe) -> Option<StoreKey> {
+    let source = market.source();
+    // shortcut: Yahoo answers an intraday range that ends before a split unadjusted, so a kept page
+    // would disagree with the newest window; keep it out until its pages are checked for that.
+    let keep = !source.restates_history(market.as_str())
+        && source != DataSource::Yahoo
+        && super::for_source(source).kept().is_none();
+    keep.then(|| (market.clone(), timeframe))
+}
+
+/// Forgets every kept page (the user cleared the cache).
+pub(crate) fn clear_stored() {
+    store::clear();
+}
+
+/// A page shared by charts and alerts that already have the same earliest candle. The candles of
+/// earlier answers are served while they are known to be complete: the newest at most `cap`
+/// opening before `end`, which is more than a page when more are kept. The caller keeps within
+/// what it holds.
 pub(crate) fn page(
     market: &VenueSymbol,
     timeframe: Timeframe,
     end: i64,
+    cap: usize,
 ) -> Result<Vec<Kline>, ProviderError> {
     let shared = find(market, timeframe);
-    let mut fetched = lock(&shared.page);
     let version = changes::version_of(market.source(), market.as_str());
+    let key = storable(market, timeframe);
+    let now_ms = crate::clock::now_ms();
+    let mut fetched = lock(&shared.page);
     if let Some(answer) = &*fetched
         && answer.end == end
         && answer.version == version
@@ -234,18 +267,23 @@ pub(crate) fn page(
     {
         return answer.result.clone();
     }
-    let result = super::fetch_candles(&CandleRequest::between(
-        market,
-        timeframe,
-        0,
-        end,
-        history::PAGE,
-    ));
-    *fetched = Some(FetchedPage {
-        end,
-        version,
-        at: Instant::now(),
-        result: result.clone(),
+    let (result, asked) = store::serve(&STORE, key.as_ref(), version, end, cap, now_ms, || {
+        super::fetch_candles(&CandleRequest::between(
+            market,
+            timeframe,
+            0,
+            end,
+            history::PAGE,
+        ))
     });
+    // What the store served is the caller's own size; only an answer of the venue is shared.
+    if asked {
+        *fetched = Some(FetchedPage {
+            end,
+            version,
+            at: Instant::now(),
+            result: result.clone(),
+        });
+    }
     result
 }

@@ -1,0 +1,250 @@
+//! The older candles a chart has already paged back through, kept in memory so that switching
+//! timeframe and back (or reopening a replay start) does not download them again.
+//!
+//! A series holds sorted candles and the half-open time ranges `[lo, hi)` (ms) known to be complete:
+//! no candle that opens in a range is missing from the series. Only an answer proves that, and only
+//! what the answer says:
+//!
+//! - A page of the newest `M` candles opening before `E` is complete from its first candle to `E`,
+//!   short or full. An empty page says the venue has nothing older, which becomes a range with no
+//!   lower end. A short, non-empty page says nothing of the kind: venues cap their pages.
+//! - The newest window is complete from its first candle to just past its last closed one. The
+//!   forming candle is left out (a `Kline` does not say whether it is closed, the clock does).
+//!
+//! Spacing between candles proves nothing (weekends and halts leave holes), so ranges only come
+//! from answers, and ranges that overlap or abut join. Nothing is kept for an error.
+
+use crate::service::custom::changes::Version;
+use degenview_market::error::ProviderError;
+use degenview_market_core::lock::lock;
+use degenview_market_core::market::history::PAGE;
+use degenview_market_core::{Kline, Timeframe, VenueSymbol};
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
+
+/// Candles held over all series (about 17 MB at 56 bytes a candle). The series used longest ago
+/// goes first, whole.
+const MAX_HELD: usize = 300_000;
+/// How long a range is believed (ms): after it, the candles in it are fetched again, which also
+/// picks up a restated past (a split, a corrected print).
+const MAX_AGE_MS: i64 = 4 * 60 * 60 * 1000;
+/// The most candles one hit hands back. The caller asks for fewer to stay within what it holds.
+pub(super) const MAX_ANSWER: usize = 10_000;
+
+pub(super) type Key = (VenueSymbol, Timeframe);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Range {
+    /// `i64::MIN`: the start of the venue's history.
+    lo: i64,
+    hi: i64,
+    /// When the oldest part of it was fetched.
+    at_ms: i64,
+}
+
+struct Series {
+    candles: Vec<Kline>,
+    /// Sorted, apart, and not touching.
+    ranges: Vec<Range>,
+    version: Version,
+    used: u64,
+}
+
+#[derive(Default)]
+pub(super) struct Store {
+    series: HashMap<Key, Series>,
+    held: usize,
+    tick: u64,
+}
+
+pub(super) static STORE: LazyLock<Mutex<Store>> = LazyLock::new(Mutex::default);
+
+pub(super) fn clear() {
+    *lock(&STORE) = Store::default();
+}
+
+impl Store {
+    /// The newest candles (at most `cap`, and [`MAX_ANSWER`]) that open before `end`, oldest first,
+    /// when a range reaching `end` holds a whole page of them or the venue's start; `None` when the
+    /// venue has to be asked.
+    pub(super) fn page(
+        &mut self,
+        key: &Key,
+        version: Version,
+        end: i64,
+        cap: usize,
+        now_ms: i64,
+    ) -> Option<Vec<Kline>> {
+        self.expire(key, version, now_ms);
+        self.tick += 1;
+        let series = self.series.get_mut(key)?;
+        let range = series
+            .ranges
+            .iter()
+            .find(|range| range.lo < end && end <= range.hi)?;
+        let from = series.candles.partition_point(|c| c.open_time < range.lo);
+        let to = series.candles.partition_point(|c| c.open_time < end);
+        if to - from < PAGE && range.lo != i64::MIN {
+            return None;
+        }
+        series.used = self.tick;
+        let from = from.max(to.saturating_sub(cap.min(MAX_ANSWER)));
+        Some(series.candles[from..to].to_vec())
+    }
+
+    /// An answer to "the newest `max` candles opening before `end`".
+    pub(super) fn record_page(
+        &mut self,
+        key: &Key,
+        version: Version,
+        end: i64,
+        mut answer: Vec<Kline>,
+        now_ms: i64,
+    ) {
+        answer.retain(|candle| candle.open_time < end);
+        normalize(&mut answer);
+        let lo = answer.first().map_or(i64::MIN, |first| first.open_time);
+        self.record(key, version, lo, end, answer, now_ms);
+    }
+
+    /// An answer to "the newest candles".
+    pub(super) fn record_newest(
+        &mut self,
+        key: &Key,
+        version: Version,
+        mut answer: Vec<Kline>,
+        now_ms: i64,
+    ) {
+        normalize(&mut answer);
+        let length = key.1.nominal_ms();
+        let mut hi = None;
+        while let Some(last) = answer.last()
+            && last.open_time + length > now_ms
+        {
+            hi = Some(last.open_time);
+            answer.pop();
+        }
+        let (Some(first), Some(last)) = (answer.first(), answer.last()) else {
+            return;
+        };
+        let (lo, hi) = (first.open_time, hi.unwrap_or(last.open_time + 1));
+        self.record(key, version, lo, hi, answer, now_ms);
+    }
+
+    fn record(
+        &mut self,
+        key: &Key,
+        version: Version,
+        lo: i64,
+        hi: i64,
+        answer: Vec<Kline>,
+        now_ms: i64,
+    ) {
+        self.expire(key, version, now_ms);
+        self.tick += 1;
+        let series = self.series.entry(key.clone()).or_insert_with(|| Series {
+            candles: Vec::new(),
+            ranges: Vec::new(),
+            version,
+            used: 0,
+        });
+        series.used = self.tick;
+        let before = series.candles.len();
+        // An empty answer proves where history starts, not that what is held is wrong.
+        if !answer.is_empty() {
+            // Only the stretch the answer covers is replaced: a refresh of the newest candles
+            // touches the tail, never the older ones.
+            let from = series.candles.partition_point(|c| c.open_time < lo);
+            let to = series.candles.partition_point(|c| c.open_time < hi);
+            series.candles.splice(from..to, answer);
+        }
+        series.ranges.push(Range {
+            lo,
+            hi,
+            at_ms: now_ms,
+        });
+        series.ranges.sort_by_key(|range| range.lo);
+        let mut joined: Vec<Range> = Vec::with_capacity(series.ranges.len());
+        for range in series.ranges.drain(..) {
+            match joined.last_mut() {
+                Some(last) if range.lo <= last.hi => {
+                    last.hi = last.hi.max(range.hi);
+                    last.at_ms = last.at_ms.min(range.at_ms);
+                }
+                _ => joined.push(range),
+            }
+        }
+        series.ranges = joined;
+        self.held = self.held + series.candles.len() - before;
+        self.evict(key);
+    }
+
+    /// Drops a series whose data changed, and the ranges that are too old to believe (with the
+    /// candles only they vouched for).
+    fn expire(&mut self, key: &Key, version: Version, now_ms: i64) {
+        let Some(series) = self.series.get_mut(key) else {
+            return;
+        };
+        let old = series.ranges.len();
+        series.ranges.retain(|r| now_ms - r.at_ms < MAX_AGE_MS);
+        if series.version != version || series.ranges.is_empty() {
+            self.held -= series.candles.len();
+            self.series.remove(key);
+        } else if series.ranges.len() != old {
+            let before = series.candles.len();
+            let ranges = &series.ranges;
+            series.candles.retain(|c| {
+                ranges
+                    .iter()
+                    .any(|r| r.lo <= c.open_time && c.open_time < r.hi)
+            });
+            self.held -= before - series.candles.len();
+        }
+    }
+
+    fn evict(&mut self, keep: &Key) {
+        while self.held > MAX_HELD {
+            let Some(oldest) = self
+                .series
+                .iter()
+                .filter(|(key, _)| *key != keep)
+                .min_by_key(|(_, series)| series.used)
+                .map(|(key, _)| key.clone())
+            else {
+                return;
+            };
+            if let Some(gone) = self.series.remove(&oldest) {
+                self.held -= gone.candles.len();
+            }
+        }
+    }
+}
+
+/// What is kept for `end` if it is, else what `fetch` answers, kept in turn; and whether `fetch`
+/// ran. The lock is never held while it does. `key` is `None` for a market that is not kept.
+pub(super) fn serve(
+    store: &Mutex<Store>,
+    key: Option<&Key>,
+    version: Version,
+    end: i64,
+    cap: usize,
+    now_ms: i64,
+    fetch: impl FnOnce() -> Result<Vec<Kline>, ProviderError>,
+) -> (Result<Vec<Kline>, ProviderError>, bool) {
+    if let Some(kept) = key.and_then(|key| lock(store).page(key, version, end, cap, now_ms)) {
+        return (Ok(kept), false);
+    }
+    let result = fetch();
+    if let (Some(key), Ok(answer)) = (key, &result) {
+        lock(store).record_page(key, version, end, answer.clone(), now_ms);
+    }
+    (result, true)
+}
+
+fn normalize(candles: &mut Vec<Kline>) {
+    candles.sort_by_key(|candle| candle.open_time);
+    candles.dedup_by_key(|candle| candle.open_time);
+}
+
+#[cfg(test)]
+mod tests;
