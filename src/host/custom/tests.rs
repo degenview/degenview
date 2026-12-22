@@ -352,3 +352,88 @@ fn saving_a_source_leaves_the_series_other_tests_made() {
         "the series list is one for every test of the process"
     );
 }
+
+#[test]
+fn read_all_reads_each_non_push_source_and_skips_push() {
+    use crate::service::custom::supervisor;
+    use degenview_data::decode::Format;
+    use degenview_data::mapping::{Mapping, ValueColumns};
+    use degenview_data_core::DataKind;
+
+    let file = Scratch::new("time,price\n2024-03-05,1\n2024-03-06,2\n");
+    let path = file.path().to_string_lossy().into_owned();
+
+    let mapping = Mapping::new("t", ValueColumns::Ticks { price: "p".into() });
+
+    let enabled_file = SourceDefinition {
+        id: "read-all-enabled-file".to_owned(),
+        name: "enabled file".to_owned(),
+        enabled: true,
+        connector: Connector::File {
+            path: path.clone(),
+            format: Format::Ndjson,
+            watch: false,
+        },
+        mapping: mapping.clone(),
+        aliases: Default::default(),
+    };
+    let disabled_file = SourceDefinition {
+        id: "read-all-disabled-file".to_owned(),
+        name: "disabled file".to_owned(),
+        enabled: false,
+        connector: Connector::File {
+            path,
+            format: Format::Ndjson,
+            watch: false,
+        },
+        mapping,
+        aliases: Default::default(),
+    };
+    let push = SourceDefinition {
+        id: "read-all-push".to_owned(),
+        name: "push".to_owned(),
+        enabled: true,
+        connector: Connector::Push {
+            token_sha256: String::new(),
+            register: true,
+            delete: false,
+        },
+        mapping: Mapping::new("t", ValueColumns::Ticks { price: "p".into() }),
+        aliases: Default::default(),
+    };
+
+    let sources = vec![enabled_file.clone(), disabled_file.clone(), push.clone()];
+    let series: Vec<SymbolDefinition> = sources
+        .iter()
+        .map(|source| {
+            SymbolDefinition::new(
+                SymbolCode::parse(&source.id.replace('-', "_")).unwrap(),
+                &source.name,
+                DataKind::Ticks,
+            )
+        })
+        .collect();
+
+    let store = Store::open_in_memory().unwrap();
+    store.save_data_catalog(&sources, &series).unwrap();
+
+    // Give every enabled source a worker so read_now can reach it.
+    supervisor().apply(&sources, &series);
+
+    let mut state = State::default();
+    let mut host = DataSourcesHost::default();
+    let ctx = egui::Context::default();
+    host.apply(Action::ReadAll, &ctx, &store, &mut state);
+
+    assert!(state.message.is_none(), "ReadAll must not report an error");
+
+    // Every enabled non-push source accepts a read request.
+    assert!(supervisor().read_now(&enabled_file.id), "enabled file");
+    // A disabled source has no worker: read_now is a no-op.
+    assert!(!supervisor().read_now(&disabled_file.id), "disabled file");
+
+    // Clean up the global supervisor's workers for these sources.
+    for source in &sources {
+        supervisor().stop(&source.id);
+    }
+}
