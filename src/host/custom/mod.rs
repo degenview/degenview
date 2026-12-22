@@ -5,7 +5,9 @@ mod detail;
 mod push;
 
 use crate::i18n::{tr, tr_n};
-use crate::model::custom::{Asked, DatabaseForm, Draft, DxFeedForm, Form, Reuse, Secret, WebForm};
+use crate::model::custom::{
+    Asked, DatabaseForm, Draft, DxFeedForm, Form, Reuse, Secret, TwelveDataForm, WebForm,
+};
 use crate::service::custom::import::ImportError;
 use crate::service::custom::{
     HistoryFailure, Refusal, catalog, database, import, library, stream, supervisor, web,
@@ -228,6 +230,17 @@ impl DataSourcesHost {
                     Ok(()) => state.dxfeed = None,
                     Err(problem) => {
                         if let Some(sheet) = state.dxfeed.as_mut() {
+                            sheet.problem = Some(problem);
+                        }
+                    }
+                }
+                Ok(())
+            }
+            Action::SaveTwelveData(form) => {
+                match save_twelvedata(store, &form) {
+                    Ok(()) => state.twelvedata = None,
+                    Err(problem) => {
+                        if let Some(sheet) = state.twelvedata.as_mut() {
                             sheet.problem = Some(problem);
                         }
                     }
@@ -826,6 +839,58 @@ fn save_dxfeed(store: &Store, form: &DxFeedForm) -> Result<(), String> {
         error.to_string()
     })?;
     changed.activate().map_err(|error| error.to_string())
+}
+
+/// Adds the web API source of each symbol of the Twelve Data sheet, and its series: all of them or
+/// none. The sheet stays open with the reason when it cannot be.
+fn save_twelvedata(store: &Store, form: &TwelveDataForm) -> Result<(), String> {
+    let random = getrandom::u64().map_err(|error| error.to_string())?;
+    let built = form
+        .build(&format!("web-{random:x}"), crate::clock::now_ms())
+        .map_err(|problem| words::twelvedata(&problem))?;
+    let held = taken(store);
+    if let Some((_, series)) = built.iter().find(|(_, series)| held.contains(&series.code)) {
+        return Err(tr!(
+            "A series called {code} already exists. Remove it first, or use another symbol.",
+            code = series.code.as_str()
+        )
+        .to_owned());
+    }
+    let key = form.secret();
+    let mut added: Vec<String> = Vec::new();
+    let mut last = None;
+    let mut failed = None;
+    for (mut source, series) in built {
+        let id = source.id.clone();
+        source.name = own_name(store, &id, &source.name);
+        // The key first: the source is read as soon as it is in use.
+        if let Err(error) = keep_secret(&source, &key) {
+            failed = Some(error);
+            break;
+        }
+        match catalog::save(store, source, vec![series]) {
+            Ok(changed) => {
+                added.push(id);
+                last = Some(changed);
+            }
+            Err(error) => {
+                let _ = DataSecrets::shared().remove(&id);
+                failed = Some(error.to_string());
+                break;
+            }
+        }
+    }
+    if let Some(error) = failed {
+        // Not a part of it: what was added goes again, and nothing of it has been started.
+        for id in added {
+            let _ = catalog::remove(store, &id);
+        }
+        return Err(error);
+    }
+    // The last change holds every source and series saved so far: one start for all of them.
+    last.map_or(Ok(()), |changed| {
+        changed.activate().map_err(|error| error.to_string())
+    })
 }
 
 fn set_enabled(store: &Store, id: &str, enabled: bool) -> Result<(), String> {

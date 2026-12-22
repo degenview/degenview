@@ -352,3 +352,60 @@ fn saving_a_source_leaves_the_series_other_tests_made() {
         "the series list is one for every test of the process"
     );
 }
+
+fn twelvedata_form(symbols: &str) -> TwelveDataForm {
+    TwelveDataForm {
+        key: Secret("td-k3y-1234567".to_owned()),
+        symbols: symbols.to_owned(),
+        ..TwelveDataForm::default()
+    }
+}
+
+#[test]
+fn twelve_data_is_added_as_a_web_source_for_each_symbol_with_the_key_kept_for_each() {
+    let store = Store::open_in_memory().unwrap();
+    save_twelvedata(&store, &twelvedata_form("aapl eur/usd")).unwrap();
+
+    let mut sources = store.data_sources();
+    sources.sort_by(|a, b| a.name.cmp(&b.name));
+    let names: Vec<_> = sources.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["Twelve Data AAPL", "Twelve Data EUR/USD"]);
+    let mut codes = Vec::new();
+    for source in &sources {
+        assert!(source.enabled);
+        assert!(matches!(source.connector, Connector::Rest { .. }));
+        let (_, series) = held(&store, &source.id).expect("kept");
+        assert_eq!(series.len(), 1);
+        assert_eq!(series[0].source, source.id);
+        codes.push(series[0].code.to_string());
+        // The key is in the password storage, for the server it was typed for, and nowhere else.
+        let origin = source.connector.secret_origin().unwrap();
+        assert_eq!(origin, "https://api.twelvedata.com");
+        assert_eq!(
+            DataSecrets::shared().read(&source.id, &origin).as_deref(),
+            Some("td-k3y-1234567")
+        );
+        assert!(!serde_json::to_string(source).unwrap().contains("td-k3y"));
+    }
+    codes.sort();
+    assert_eq!(codes, ["TD_AAPL", "TD_EUR_USD"]);
+}
+
+#[test]
+fn a_twelve_data_symbol_that_exists_adds_nothing_and_a_refused_form_says_why() {
+    let store = Store::open_in_memory().unwrap();
+    save_twelvedata(&store, &twelvedata_form("AAPL")).unwrap();
+    let again = save_twelvedata(&store, &twelvedata_form("MSFT AAPL")).unwrap_err();
+    assert!(again.contains("TD_AAPL"), "{again}");
+    // Nothing of the refused one is left, MSFT included.
+    assert_eq!(store.data_sources().len(), 1);
+    assert_eq!(store.data_series().len(), 1);
+
+    let nothing = save_twelvedata(&store, &twelvedata_form(" ")).unwrap_err();
+    assert!(nothing.contains("symbol"), "{nothing}");
+    let mut keyless = twelvedata_form("MSFT");
+    keyless.key = Secret::default();
+    let nokey = save_twelvedata(&store, &keyless).unwrap_err();
+    assert!(nokey.contains("API key"), "{nokey}");
+    assert_eq!(store.data_sources().len(), 1);
+}

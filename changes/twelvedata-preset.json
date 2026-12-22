@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Settings ▸ Data Sources has a Twelve Data card: enter your API key and some symbols, pick a candle length and chart Twelve Data's stocks, forex and crypto candles like any other market.",
+      "de": "Unter Einstellungen ▸ Datenquellen gibt es eine Twelve-Data-Karte: API-Schlüssel und Symbole eingeben, Kerzenlänge wählen und die Aktien-, Forex- und Krypto-Kerzen von Twelve Data wie jeden anderen Markt im Chart ansehen.",
+      "es": "Ajustes ▸ Fuentes de datos tiene una tarjeta de Twelve Data: escribe tu clave API y unos símbolos, elige la duración de la vela y grafica las velas de acciones, forex y cripto de Twelve Data como cualquier otro mercado.",
+      "hi": "सेटिंग्स ▸ डेटा स्रोत में Twelve Data कार्ड है: अपनी API कुंजी और कुछ सिंबल लिखें, कैंडल की अवधि चुनें और Twelve Data के स्टॉक, फ़ॉरेक्स और क्रिप्टो कैंडल को किसी भी दूसरे बाज़ार की तरह चार्ट पर देखें।",
+      "pl": "W Ustawienia ▸ Źródła danych jest karta Twelve Data: wpisz klucz API i kilka symboli, wybierz długość świecy i oglądaj świece akcji, forexu i krypto z Twelve Data na wykresie jak każdy inny rynek.",
+      "ru": "В Настройки ▸ Источники данных появилась карточка Twelve Data: введите API-ключ и несколько символов, выберите длину свечи и стройте график по свечам акций, форекса и криптовалют Twelve Data, как по любому другому рынку.",
+      "zh": "设置 ▸ 数据源新增 Twelve Data 卡片：输入你的 API 密钥和一些标的，选择蜡烛周期，即可像其他市场一样在图表上查看 Twelve Data 的股票、外汇和加密货币蜡烛图。",
+      "zh-Hant": "設定 ▸ 資料來源新增 Twelve Data 卡片：輸入你的 API 金鑰和一些標的，選擇 K 線週期，即可像其他市場一樣在圖表上查看 Twelve Data 的股票、外匯和加密貨幣 K 線。"
+    }
+  }
+]

@@ -830,6 +830,7 @@ msgstr ""
 
 #: src/ui/doji/engine.rs
 #: src/ui/settings/broker_words.rs
+#: src/ui/settings/data_sources/twelvedata.rs
 msgid "API key"
 msgstr ""
 
@@ -1001,6 +1002,7 @@ msgstr ""
 #: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
+#: src/ui/settings/data_sources/twelvedata.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Add"
 msgstr ""
@@ -1049,6 +1051,14 @@ msgstr ""
 #: src/ui/portfolio/transaction_editor.rs
 #: src/ui/portfolio/transactions.rs
 msgid "Add Transaction"
+msgstr ""
+
+#: src/ui/settings/data_sources/twelvedata.rs
+msgid "Add Twelve Data"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Add Twelve Data…"
 msgstr ""
 
 #: src/ui/webhook/editor.rs
@@ -1180,6 +1190,10 @@ msgstr ""
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Add as New Chart"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Add at most {count} symbols at a time."
 msgstr ""
 
 #: src/ui/trade/venue_pill.rs
@@ -2353,7 +2367,7 @@ msgid ""
 "uptrend."
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/data_sources/preset.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Around the clock"
 msgstr ""
@@ -3498,6 +3512,7 @@ msgstr ""
 #: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
+#: src/ui/settings/data_sources/twelvedata.rs
 #: src/ui/settings/mcp/mod.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
 #: src/ui/settings/theme_parts.rs
@@ -3659,6 +3674,7 @@ msgid "Candle down"
 msgstr ""
 
 #: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/data_sources/twelvedata.rs
 msgid "Candle length"
 msgstr ""
 
@@ -3673,6 +3689,12 @@ msgstr ""
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Candles"
+msgstr ""
+
+#: src/ui/settings/data_sources/twelvedata.rs
+msgid ""
+"Candles from Twelve Data's market data. Each symbol becomes a series called "
+"{example}, on charts, in watchlists, scripts and alerts."
 msgstr ""
 
 #: src/ui/settings/data_sources/dxfeed.rs
@@ -4069,6 +4091,7 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
+#: src/ui/settings/data_sources/twelvedata.rs
 msgid "Check every (seconds)"
 msgstr ""
 
@@ -6492,6 +6515,7 @@ msgid "Days it happened"
 msgstr ""
 
 #: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/data_sources/twelvedata.rs
 msgid "Days of history"
 msgstr ""
 
@@ -7637,6 +7661,12 @@ msgstr ""
 
 #: src/ui/chart/settings/style.rs
 msgid "Each brick covers this much price."
+msgstr ""
+
+#: src/ui/settings/data_sources/twelvedata.rs
+msgid ""
+"Each check is one request for each symbol. Empty takes the usual for the "
+"length."
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -9216,7 +9246,7 @@ msgid "Foreground only"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
-#: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/data_sources/preset.rs
 msgid "Forex"
 msgstr ""
 
@@ -9329,6 +9359,10 @@ msgstr ""
 msgid "From the loaded bars only"
 msgstr ""
 
+#: src/ui/settings/data_sources/twelvedata.rs
+msgid "From your Twelve Data account. Kept in the system's password storage."
+msgstr ""
+
 #: src/ui/settings/data_sources/dxfeed.rs
 msgid "From your dxFeed welcome letter."
 msgstr ""
@@ -9363,7 +9397,7 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/chart/symbol_picker/search.rs
-#: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/data_sources/preset.rs
 msgid "Futures"
 msgstr ""
 
@@ -10095,6 +10129,7 @@ msgid "Hours go from 1 to {max}"
 msgstr ""
 
 #: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/data_sources/twelvedata.rs
 msgid "Hours of the market"
 msgstr ""
 
@@ -10105,6 +10140,7 @@ msgid ""
 msgstr ""
 
 #: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/data_sources/twelvedata.rs
 msgid "How far back the first read goes. Empty takes the usual for the length."
 msgstr ""
 
@@ -17337,7 +17373,6 @@ msgid "Research & development"
 msgstr ""
 
 #: src/ui/calendar/panel.rs
-#: src/ui/chart/settings/canvas.rs
 #: src/ui/chart/settings/style.rs
 #: src/ui/kit/matching.rs
 #: src/ui/settings/mcp/mod.rs
@@ -18405,6 +18440,7 @@ msgstr ""
 msgid "Search stocks and crypto"
 msgstr ""
 
+#: src/ui/chart/card/header.rs
 #: src/ui/workspace/toolbar.rs
 msgid "Search symbol"
 msgstr ""
@@ -18801,6 +18837,12 @@ msgstr ""
 
 #: src/ui/doji/body.rs
 msgid "Separate window"
+msgstr ""
+
+#: src/ui/settings/data_sources/twelvedata.rs
+msgid ""
+"Separated by commas or spaces, as Twelve Data writes them. Each is asked for "
+"on its own."
 msgstr ""
 
 #: src/ui/settings/data_sources/dxfeed.rs
@@ -20002,6 +20044,10 @@ msgstr ""
 msgid "Stocks could not be searched"
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Stocks, forex and crypto candles from Twelve Data, with your API key."
+msgstr ""
+
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/drawing/properties/coordinates.rs
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -20322,6 +20368,7 @@ msgid "Symbol: {symbol}. Search for another"
 msgstr ""
 
 #: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/data_sources/twelvedata.rs
 msgid "Symbols"
 msgstr ""
 
@@ -21361,6 +21408,12 @@ msgstr ""
 
 #: src/model/labels.rs
 msgid "The formula is not finished."
+msgstr ""
+
+#: src/ui/settings/data_sources/twelvedata.rs
+msgid ""
+"The free plan allows 8 requests a minute and 800 a day. Twelve Data refuses "
+"more, and the source waits and tries again."
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -23362,6 +23415,10 @@ msgstr ""
 msgid "Tweet image"
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Twelve Data"
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Two columns are named {name}. Give one another name with AS."
 msgstr ""
@@ -23410,6 +23467,10 @@ msgid "Type any timeframe: 22m, 3h, 2D"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
+msgid "Type at least one symbol, such as AAPL."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
 msgid "Type at least one symbol, such as SPY."
 msgstr ""
 
@@ -23431,6 +23492,10 @@ msgid "Type the name of the header or parameter, or the user name."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds between checks as a whole number from 5 to {max}."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds between heartbeats as a whole number."
 msgstr ""
 
@@ -23448,6 +23513,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the token for your dxFeed account."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type your Twelve Data API key."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -23490,7 +23559,7 @@ msgstr ""
 msgid "US stock symbol or company name (e.g. AAPL)"
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/data_sources/preset.rs
 msgid "US stocks"
 msgstr ""
 
@@ -27764,6 +27833,12 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "{symbol} and another symbol would be the same series."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"{symbol} cannot be used as a Twelve Data symbol here: letters, digits and / . "
+": - _ only, up to 24 of them."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs

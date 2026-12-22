@@ -27218,3 +27218,45 @@ msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} सेकंड"
 msgstr[1] "{count} सेकंड"
+
+msgid "Add Twelve Data"
+msgstr "Twelve Data जोड़ें"
+
+msgid "Add Twelve Data…"
+msgstr "Twelve Data जोड़ें…"
+
+msgid "Twelve Data"
+msgstr "Twelve Data"
+
+msgid "Stocks, forex and crypto candles from Twelve Data, with your API key."
+msgstr "Twelve Data से स्टॉक, फ़ॉरेक्स और क्रिप्टो की कैंडल, आपकी API कुंजी से।"
+
+msgid "Candles from Twelve Data's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
+msgstr "Twelve Data के बाज़ार डेटा से कैंडल। हर सिंबल {example} जैसी एक शृंखला बन जाता है, जो चार्ट, वॉचलिस्ट, स्क्रिप्ट और अलर्ट में दिखती है।"
+
+msgid "From your Twelve Data account. Kept in the system's password storage."
+msgstr "आपके Twelve Data खाते से। सिस्टम के पासवर्ड स्टोरेज में रखी जाती है।"
+
+msgid "Separated by commas or spaces, as Twelve Data writes them. Each is asked for on its own."
+msgstr "अल्पविराम या स्पेस से अलग करें, जैसे Twelve Data उन्हें लिखता है। हर सिंबल का अनुरोध अलग से होता है।"
+
+msgid "Each check is one request for each symbol. Empty takes the usual for the length."
+msgstr "हर जाँच में हर सिंबल के लिए एक अनुरोध जाता है। खाली छोड़ने पर अवधि के हिसाब से सामान्य मान लिया जाता है।"
+
+msgid "The free plan allows 8 requests a minute and 800 a day. Twelve Data refuses more, and the source waits and tries again."
+msgstr "मुफ़्त प्लान में प्रति मिनट 8 और प्रति दिन 800 अनुरोध मिलते हैं। Twelve Data इससे ज़्यादा मना कर देता है, तब स्रोत रुककर फिर कोशिश करता है।"
+
+msgid "Type at least one symbol, such as AAPL."
+msgstr "कम से कम एक सिंबल लिखें, जैसे AAPL।"
+
+msgid "Add at most {count} symbols at a time."
+msgstr "एक बार में अधिकतम {count} सिंबल जोड़ें।"
+
+msgid "{symbol} cannot be used as a Twelve Data symbol here: letters, digits and / . : - _ only, up to 24 of them."
+msgstr "{symbol} यहाँ Twelve Data सिंबल के रूप में इस्तेमाल नहीं हो सकता: केवल अक्षर, अंक और / . : - _ , अधिकतम 24 वर्ण।"
+
+msgid "Type the seconds between checks as a whole number from 5 to {max}."
+msgstr "जाँचों के बीच के सेकंड 5 से {max} तक की पूर्ण संख्या में लिखें।"
+
+msgid "Type your Twelve Data API key."
+msgstr "अपनी Twelve Data API कुंजी लिखें।"

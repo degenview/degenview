@@ -2,10 +2,11 @@
 //! public demo or an account. What it comes to is a stream source, built by
 //! [`crate::model::custom::DxFeedForm`]; the source then lives and is changed like any other.
 
+use super::preset::{caption, market_picker, note};
 use super::{Action, State};
 use crate::i18n::tr;
-use crate::model::custom::{DxFeedForm, DxFeedLength, DxFeedMarket};
-use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};
+use crate::model::custom::{DxFeedForm, DxFeedLength};
+use crate::ui::kit::{self, SEMIBOLD, sheet, size};
 use crate::ui::settings::window::status_message;
 use crate::ui::theme;
 use eframe::egui::{self, Id, Vec2};
@@ -39,36 +40,6 @@ fn length_label(length: DxFeedLength) -> &'static str {
         DxFeedLength::Hour => "1h",
         DxFeedLength::Day => "1D",
     }
-}
-
-fn market_label(market: DxFeedMarket) -> &'static str {
-    match market {
-        DxFeedMarket::UsStocks => tr!("US stocks"),
-        DxFeedMarket::Forex => tr!("Forex"),
-        DxFeedMarket::Futures => tr!("Futures"),
-        DxFeedMarket::AroundTheClock => tr!("Around the clock"),
-    }
-}
-
-fn note(ui: &mut egui::Ui, text: &str) {
-    ui.add(
-        egui::Label::new(kit::text(
-            text,
-            size::SUBHEADLINE,
-            REGULAR,
-            theme::text_secondary(),
-        ))
-        .wrap(),
-    );
-}
-
-fn caption(ui: &mut egui::Ui, text: &str) {
-    ui.label(kit::text(
-        text,
-        size::SUBHEADLINE,
-        REGULAR,
-        theme::text_primary(),
-    ));
 }
 
 pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Action>) {
@@ -179,17 +150,7 @@ fn form(ui: &mut egui::Ui, open: &mut DxFeedSheet) {
         .collect();
     kit::segmented(ui, Id::unique("dxfeed-length"), &lengths, &mut typed.length);
     caption(ui, tr!("Hours of the market"));
-    let labels: Vec<String> = DxFeedMarket::ALL
-        .iter()
-        .map(|market| market_label(*market).to_owned())
-        .collect();
-    let at = DxFeedMarket::ALL
-        .iter()
-        .position(|market| *market == typed.market)
-        .unwrap_or_default();
-    if let Some(picked) = kit::menu_picker_fitted(ui, 160.0, &labels, at, true) {
-        typed.market = DxFeedMarket::ALL[picked];
-    }
+    market_picker(ui, &mut typed.market);
     let default_days = typed.length.default_days().to_string();
     ui.scope(|ui| {
         kit::field(

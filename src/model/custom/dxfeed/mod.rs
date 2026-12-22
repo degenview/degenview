@@ -6,13 +6,14 @@
 //! say something at least every minute or the server closes it (the stream's heartbeat).
 
 use super::Secret;
+use super::market::Market;
 use degenview_data::decode::Format;
 use degenview_data::mapping::{Mapping, ValueColumns};
 use degenview_data::rest::{Auth, RestError};
 use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data::stream::{Heartbeat, SECRET, StreamSettings};
 use degenview_data::time::TimeFormat;
-use degenview_data_core::{DataKind, SessionCalendar, SymbolCode, SymbolDefinition};
+use degenview_data_core::{DataKind, SymbolCode, SymbolDefinition};
 use degenview_market_core::Timeframe;
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -85,40 +86,6 @@ impl Length {
             Length::Minutes5 | Length::Minutes15 => 7,
             Length::Hour => 60,
             Length::Day => 730,
-        }
-    }
-}
-
-/// What the symbols trade like, which says where a day starts and ends.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Market {
-    UsStocks,
-    Forex,
-    Futures,
-    AroundTheClock,
-}
-
-impl Market {
-    pub const ALL: [Market; 4] = [
-        Market::UsStocks,
-        Market::Forex,
-        Market::Futures,
-        Market::AroundTheClock,
-    ];
-
-    fn calendar(self) -> SessionCalendar {
-        match self {
-            Market::UsStocks => SessionCalendar::UsEquities,
-            Market::Forex => SessionCalendar::Forex,
-            Market::Futures => SessionCalendar::Futures,
-            Market::AroundTheClock => SessionCalendar::Continuous,
-        }
-    }
-
-    fn time_zone(self) -> &'static str {
-        match self {
-            Market::UsStocks => "America/New_York",
-            Market::Forex | Market::Futures | Market::AroundTheClock => "UTC",
         }
     }
 }

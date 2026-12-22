@@ -1,7 +1,8 @@
 use super::sheet::Step;
 use super::*;
 use crate::model::custom::{
-    AuthKind, Draft, DxFeedLength, DxFeedMarket, EngineKind, Form, PageKind, Secret,
+    AuthKind, Draft, DxFeedLength, EngineKind, Form, PageKind, PresetMarket, Secret,
+    TwelveDataForm, TwelveDataLength,
 };
 use crate::ui::render_tests::{Screen, gallery_dir};
 use crate::ui::settings::window::{SettingsSection, WINDOW_SIZE, page_shell};
@@ -374,6 +375,42 @@ fn views() -> Vec<(&'static str, State, Input)> {
             input(Vec::new()),
         ),
         (
+            "twelvedata",
+            State {
+                twelvedata: Some(TwelveDataSheet {
+                    form: TwelveDataForm {
+                        key: Secret("not-a-real-key".to_owned()),
+                        symbols: "AAPL, EUR/USD".to_owned(),
+                        ..TwelveDataForm::default()
+                    },
+                    problem: None,
+                }),
+                ..State::default()
+            },
+            input(Vec::new()),
+        ),
+        (
+            "twelvedata-problem",
+            State {
+                twelvedata: Some(TwelveDataSheet {
+                    form: TwelveDataForm {
+                        key: Secret("not-a-real-key".to_owned()),
+                        symbols: "BTC/USD".to_owned(),
+                        length: TwelveDataLength::Minutes30,
+                        market: PresetMarket::AroundTheClock,
+                        days: "30".to_owned(),
+                        every: "4".to_owned(),
+                    },
+                    problem: Some(
+                        "Type the seconds between checks as a whole number from 5 to 86400."
+                            .to_owned(),
+                    ),
+                }),
+                ..State::default()
+            },
+            input(Vec::new()),
+        ),
+        (
             "dxfeed-account",
             State {
                 dxfeed: Some(DxFeedSheet {
@@ -383,7 +420,7 @@ fn views() -> Vec<(&'static str, State, Input)> {
                         token: Secret("not-a-real-token".to_owned()),
                         symbols: "/ES:XCME".to_owned(),
                         length: DxFeedLength::Hour,
-                        market: DxFeedMarket::Futures,
+                        market: PresetMarket::Futures,
                         days: "30".to_owned(),
                     },
                     problem: Some(
@@ -528,6 +565,92 @@ fn the_dxfeed_sheet_scrolls_in_a_short_window_and_keeps_its_title_and_buttons_in
 }
 
 #[test]
+fn the_twelve_data_sheet_fits_in_a_longer_language() {
+    crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
+        for (name, mut state, input) in views()
+            .into_iter()
+            .filter(|(name, ..)| name.starts_with("twelvedata"))
+        {
+            let mut screen = Screen::new(egui::vec2(616.0, 1200.0));
+            let (_, output) = draw(&mut screen, &mut state, &input);
+            assert_eq!(
+                Screen::truncated_text(&output),
+                Vec::<String>::new(),
+                "{name}"
+            );
+        }
+    });
+}
+
+#[test]
+fn the_twelve_data_sheet_scrolls_in_a_short_window_and_keeps_its_title_and_buttons_in_view() {
+    for name in ["twelvedata", "twelvedata-problem"] {
+        for height in [520.0, 700.0, 1200.0] {
+            let (_, mut state, input) = views()
+                .into_iter()
+                .find(|(view, ..)| *view == name)
+                .expect("a view");
+            let mut screen = Screen::new(egui::vec2(616.0, height));
+            let (_, output) = draw(&mut screen, &mut state, &input);
+            for word in ["Add Twelve Data", "Cancel"] {
+                let rect = Screen::rect_of(&output, word)
+                    .unwrap_or_else(|| panic!("{name} at {height}: {word} is drawn"));
+                assert!(
+                    rect.top() >= 0.0 && rect.bottom() <= height,
+                    "{name} at {height}: {word} at {rect:?} is on screen"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn adding_twelve_data_needs_a_key_and_asks_for_what_was_typed() {
+    use crate::ui::render_tests::Clicker;
+    // With a symbol typed and no key, Add asks for nothing; with the key, it asks for what was typed.
+    for (key, expected) in [("", None), ("abc123", Some(Secret("abc123".to_owned())))] {
+        let mut state = State {
+            twelvedata: Some(TwelveDataSheet {
+                form: TwelveDataForm {
+                    key: Secret(key.to_owned()),
+                    ..TwelveDataForm::default()
+                },
+                problem: None,
+            }),
+            ..State::default()
+        };
+        let input = Input::default();
+        let mut actions = Vec::new();
+        let mut clicker = Clicker::new(egui::vec2(616.0, 900.0));
+        let mut body = |ui: &mut egui::Ui| body(ui, &mut state, &input, &mut actions);
+        clicker.frame(Vec::new(), &mut body);
+        clicker.frame(Vec::new(), &mut body);
+        // Nothing to add until a symbol is typed.
+        clicker.click("Add", &mut body);
+        // The field, by its prompt.
+        let field = clicker.rects_of("AAPL, EUR/USD, BTC/USD")[0].center();
+        clicker.click_at(field, &mut body);
+        clicker.frame(vec![egui::Event::Text("aapl".to_owned())], &mut body);
+        clicker.frame(Vec::new(), &mut body);
+        clicker.click("1h", &mut body);
+        clicker.click("Add", &mut body);
+        drop(body);
+        match expected {
+            None => assert_eq!(actions, [], "no key"),
+            Some(key) => assert_eq!(
+                actions,
+                [Action::SaveTwelveData(Box::new(TwelveDataForm {
+                    key,
+                    symbols: "aapl".to_owned(),
+                    length: TwelveDataLength::Hour,
+                    ..TwelveDataForm::default()
+                }))]
+            ),
+        }
+    }
+}
+
+#[test]
 fn typing_a_symbol_and_pressing_add_asks_for_that_dxfeed_source() {
     use crate::ui::render_tests::Clicker;
     let mut state = State {
@@ -576,6 +699,7 @@ fn the_empty_page_offers_every_kind_of_source_at_once() {
         "Push source",
         "MetaTrader 5",
         "dxFeed",
+        "Twelve Data",
     ] {
         assert!(words.iter().any(|word| word == title), "{title}: {words:?}");
     }
@@ -597,6 +721,7 @@ fn pressing_a_card_starts_that_kind_of_source() {
         ("Push source", Some(Action::AddPush)),
         ("MetaTrader 5", Some(Action::AddMetaTrader)),
         ("dxFeed", None),
+        ("Twelve Data", None),
     ] {
         let mut state = State::default();
         let input = Input::default();
@@ -612,7 +737,7 @@ fn pressing_a_card_starts_that_kind_of_source() {
             None => {
                 assert_eq!(actions, [], "{title}");
                 assert!(
-                    state.sheet.is_some() || state.dxfeed.is_some(),
+                    state.sheet.is_some() || state.dxfeed.is_some() || state.twelvedata.is_some(),
                     "{title} opens its sheet"
                 );
             }

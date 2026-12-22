@@ -27120,3 +27120,45 @@ msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} segundo"
 msgstr[1] "{count} segundos"
+
+msgid "Add Twelve Data"
+msgstr "Añadir Twelve Data"
+
+msgid "Add Twelve Data…"
+msgstr "Añadir Twelve Data…"
+
+msgid "Twelve Data"
+msgstr "Twelve Data"
+
+msgid "Stocks, forex and crypto candles from Twelve Data, with your API key."
+msgstr "Velas de acciones, forex y cripto de Twelve Data, con tu clave API."
+
+msgid "Candles from Twelve Data's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
+msgstr "Velas de los datos de mercado de Twelve Data. Cada símbolo se convierte en una serie llamada {example}, en gráficos, listas de seguimiento, scripts y alertas."
+
+msgid "From your Twelve Data account. Kept in the system's password storage."
+msgstr "De tu cuenta de Twelve Data. Se guarda en el almacén de contraseñas del sistema."
+
+msgid "Separated by commas or spaces, as Twelve Data writes them. Each is asked for on its own."
+msgstr "Separados por comas o espacios, como los escribe Twelve Data. Cada uno se pide por separado."
+
+msgid "Each check is one request for each symbol. Empty takes the usual for the length."
+msgstr "Cada consulta es una petición por símbolo. Vacío usa lo habitual para la duración."
+
+msgid "The free plan allows 8 requests a minute and 800 a day. Twelve Data refuses more, and the source waits and tries again."
+msgstr "El plan gratuito permite 8 peticiones por minuto y 800 al día. Twelve Data rechaza más, y la fuente espera y lo intenta de nuevo."
+
+msgid "Type at least one symbol, such as AAPL."
+msgstr "Escribe al menos un símbolo, por ejemplo AAPL."
+
+msgid "Add at most {count} symbols at a time."
+msgstr "Añade como máximo {count} símbolos a la vez."
+
+msgid "{symbol} cannot be used as a Twelve Data symbol here: letters, digits and / . : - _ only, up to 24 of them."
+msgstr "{symbol} no sirve aquí como símbolo de Twelve Data: solo letras, cifras y / . : - _ , hasta 24 caracteres."
+
+msgid "Type the seconds between checks as a whole number from 5 to {max}."
+msgstr "Escribe los segundos entre consultas como un número entero de 5 a {max}."
+
+msgid "Type your Twelve Data API key."
+msgstr "Escribe tu clave API de Twelve Data."

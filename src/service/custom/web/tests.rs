@@ -5,7 +5,7 @@ use degenview_data::decode::Format;
 use degenview_data::mapping::{Mapping, ValueColumns};
 use degenview_data::rest::{Auth, Pagination, RestError};
 use degenview_data::time::TimeFormat;
-use degenview_data_core::{ConnectionState, DataKind, Range};
+use degenview_data_core::{ConnectionState, DataKind, Range, Values};
 use degenview_market::ports::series::SeriesLibrary;
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -330,4 +330,165 @@ fn a_row_that_stays_refused_does_not_hold_the_reading_back_for_good() {
     // Asked for once more, and then past it.
     assert!(asked[1].starts_with("GET /x?since=0 "), "{}", asked[1]);
     assert!(asked[2].starts_with("GET /x?since=200 "), "{}", asked[2]);
+}
+
+fn twelve_data(
+    symbol: &str,
+    length: crate::model::custom::TwelveDataLength,
+) -> (SourceDefinition, SymbolDefinition) {
+    use crate::model::custom::{Secret, TwelveDataForm};
+    let form = TwelveDataForm {
+        key: Secret("td-k3y-1234567".to_owned()),
+        symbols: symbol.to_owned(),
+        length,
+        ..TwelveDataForm::default()
+    };
+    let mut built = form.build("web-td", crate::clock::now_ms()).unwrap();
+    built.remove(0)
+}
+
+fn closes(series: &SymbolDefinition) -> Vec<(i64, f64)> {
+    library()
+        .observations()
+        .unwrap()
+        .read(&series.code, Range::default())
+        .unwrap()
+        .iter()
+        .map(|observation| match observation.values {
+            Values::Bar { close, .. } => (observation.event_ms, close),
+            ref other => panic!("not a candle: {other:?}"),
+        })
+        .collect()
+}
+
+#[test]
+fn a_twelve_data_source_asks_from_its_newest_candle_and_takes_the_one_still_forming_again() {
+    use crate::model::custom::TwelveDataLength;
+    let candle = |time: &str, close: &str| {
+        format!(
+            r#"{{"datetime":"{time}","open":"10","high":"12","low":"9","close":"{close}","volume":"100"}}"#
+        )
+    };
+    let first = format!(
+        r#"{{"meta":{{"symbol":"WEBTD"}},"values":[{},{}],"status":"ok"}}"#,
+        candle("2026-12-21 20:58:00", "10.5"),
+        candle("2026-12-21 20:59:00", "10.6")
+    );
+    // The second answer starts at the newest candle held, now closed at another price, and goes on.
+    let second = format!(
+        r#"{{"meta":{{"symbol":"WEBTD"}},"values":[{},{}],"status":"ok"}}"#,
+        candle("2026-12-21 20:59:00", "10.8"),
+        candle("2026-12-21 21:00:00", "10.9")
+    );
+    let server = serve(vec![ok(&first), ok(&second)]);
+    let (mut source, series) = twelve_data("WEBTD", TwelveDataLength::Minute);
+    let Connector::Rest { request, .. } = &mut source.connector else {
+        panic!("a web API");
+    };
+    // The same request, to a server of ours.
+    request.url = request.url.replace(
+        "https://api.twelvedata.com/time_series",
+        &format!("{}/time_series", server.base),
+    );
+    let secret = Some("td-k3y-1234567");
+    run(&source, &series, secret).unwrap();
+    let at = |text: &str| text.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+    assert_eq!(
+        closes(&series),
+        [
+            (at("2026-12-21T20:58:00Z"), 10.5),
+            (at("2026-12-21T20:59:00Z"), 10.6)
+        ]
+    );
+    run(&source, &series, secret).unwrap();
+    assert_eq!(
+        closes(&series),
+        [
+            (at("2026-12-21T20:58:00Z"), 10.5),
+            (at("2026-12-21T20:59:00Z"), 10.8),
+            (at("2026-12-21T21:00:00Z"), 10.9)
+        ]
+    );
+    let asked = server.asked.lock().unwrap();
+    assert!(
+        asked[0].starts_with("GET /time_series?symbol=WEBTD&interval=1min&order=asc&outputsize=5000&timezone=UTC&start_date="),
+        "{}",
+        asked[0]
+    );
+    assert!(asked[0].contains("&apikey=td-k3y-1234567 "), "{}", asked[0]);
+    assert!(
+        asked[1].contains("&start_date=2026-12-21T20%3A59%3A00Z&apikey="),
+        "{}",
+        asked[1]
+    );
+}
+
+#[test]
+fn twelve_data_refusing_the_key_or_the_plan_is_told_apart() {
+    use crate::model::custom::TwelveDataLength;
+    let server = serve(vec![
+        reply(
+            "401 Unauthorized",
+            "",
+            r#"{"code":401,"message":"**apikey** parameter is incorrect","status":"error"}"#,
+        ),
+        reply(
+            "429 Too Many Requests",
+            "",
+            r#"{"code":429,"message":"run out of API credits for the current minute","status":"error"}"#,
+        ),
+        reply(
+            "400 Bad Request",
+            "",
+            r#"{"code":400,"message":"No data is available on the specified dates.","status":"error"}"#,
+        ),
+    ]);
+    let (mut source, series) = twelve_data("WEBTDERR", TwelveDataLength::Hour);
+    let Connector::Rest { request, .. } = &mut source.connector else {
+        panic!("a web API");
+    };
+    request.url = request.url.replace(
+        "https://api.twelvedata.com/time_series",
+        &format!("{}/time_series", server.base),
+    );
+    let secret = Some("td-k3y-1234567");
+    assert!(matches!(
+        run(&source, &series, secret).unwrap_err(),
+        ImportError::Rest(RestError::Unauthorized(401))
+    ));
+    assert!(matches!(
+        run(&source, &series, secret).unwrap_err(),
+        ImportError::Rest(RestError::RateLimited { .. })
+    ));
+    assert!(matches!(
+        run(&source, &series, secret).unwrap_err(),
+        ImportError::Rest(RestError::Status(400))
+    ));
+    assert!(closes(&series).is_empty());
+}
+
+#[test]
+#[ignore = "needs the network: Twelve Data, with its public demo key (AAPL only)"]
+fn live_the_twelve_data_preset_reads_daily_and_intraday_candles_of_a_demo_symbol() {
+    use crate::model::custom::TwelveDataLength;
+    for (length, step_ms) in [
+        (TwelveDataLength::Day, 24 * 60 * 60 * 1000),
+        (TwelveDataLength::Minute, 60 * 1000),
+    ] {
+        let (source, series) = twelve_data("AAPL", length);
+        // The code is the same for both lengths, so each starts from an empty series.
+        library()
+            .observations()
+            .unwrap()
+            .clear(&series.code)
+            .unwrap();
+        run(&source, &series, Some("demo")).unwrap();
+        let held = closes(&series);
+        assert!(held.len() >= 2, "{length:?}: {held:?}");
+        assert!(
+            held.windows(2).all(|pair| pair[1].0 - pair[0].0 >= step_ms),
+            "{length:?} candles are at least {step_ms} ms apart: {held:?}"
+        );
+        assert!(held.iter().all(|(_, close)| *close > 1.0), "{held:?}");
+    }
 }

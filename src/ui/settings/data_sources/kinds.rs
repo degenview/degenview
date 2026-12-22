@@ -1,7 +1,7 @@
 //! The kinds of data source one can add, as cards on the page and as rows of the "Add a source" menu.
 //! Both come from [`Kind::ALL`], so a new kind is added once and cannot be missing from either.
 
-use super::{Action, DxFeedSheet, Sheet, State};
+use super::{Action, DxFeedSheet, Sheet, State, TwelveDataSheet};
 use crate::i18n::tr;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, CARD_RADIUS, REGULAR, SEMIBOLD, size};
@@ -18,11 +18,12 @@ pub(super) enum Kind {
     Push,
     MetaTrader,
     DxFeed,
+    TwelveData,
 }
 
 impl Kind {
     /// In the order the page and the menu list them: the sources one reads, then the ones that send.
-    pub(super) const ALL: [Kind; 7] = [
+    pub(super) const ALL: [Kind; 8] = [
         Kind::File,
         Kind::WebApi,
         Kind::Stream,
@@ -30,6 +31,7 @@ impl Kind {
         Kind::Push,
         Kind::MetaTrader,
         Kind::DxFeed,
+        Kind::TwelveData,
     ];
 
     pub(super) fn icon(self) -> Icon {
@@ -41,6 +43,7 @@ impl Kind {
             Kind::Push => Icon::Download,
             Kind::MetaTrader => Icon::BarChart,
             Kind::DxFeed => Icon::ChartUptrend,
+            Kind::TwelveData => Icon::ChartLine,
         }
     }
 
@@ -54,6 +57,7 @@ impl Kind {
             Kind::Push => tr!("Add a push source…"),
             Kind::MetaTrader => tr!("Add MetaTrader 5…"),
             Kind::DxFeed => tr!("Add dxFeed…"),
+            Kind::TwelveData => tr!("Add Twelve Data…"),
         }
     }
 
@@ -66,6 +70,7 @@ impl Kind {
             Kind::Push => tr!("Push source"),
             Kind::MetaTrader => tr!("MetaTrader 5"),
             Kind::DxFeed => tr!("dxFeed"),
+            Kind::TwelveData => tr!("Twelve Data"),
         }
     }
 
@@ -82,6 +87,9 @@ impl Kind {
                 tr!("Live prices from your MetaTrader 5 account, through a small bridge app.")
             }
             Kind::DxFeed => tr!("Candles from dxFeed, the public demo or your own account."),
+            Kind::TwelveData => {
+                tr!("Stocks, forex and crypto candles from Twelve Data, with your API key.")
+            }
         }
     }
 
@@ -95,6 +103,7 @@ impl Kind {
             Kind::Push => actions.push(Action::AddPush),
             Kind::MetaTrader => actions.push(Action::AddMetaTrader),
             Kind::DxFeed => state.dxfeed = Some(DxFeedSheet::default()),
+            Kind::TwelveData => state.twelvedata = Some(TwelveDataSheet::default()),
         }
     }
 }

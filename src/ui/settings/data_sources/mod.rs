@@ -4,8 +4,10 @@
 mod detail;
 mod dxfeed;
 mod kinds;
+mod preset;
 mod push;
 mod sheet;
+mod twelvedata;
 pub mod words;
 
 #[cfg(test)]
@@ -15,9 +17,10 @@ pub use detail::LISTED;
 pub use dxfeed::DxFeedSheet;
 pub use push::{Preset, PushSheet};
 pub use sheet::{From, Sheet, Step};
+pub use twelvedata::TwelveDataSheet;
 
 use crate::i18n::{tr, tr_n};
-use crate::model::custom::{Draft, DxFeedForm};
+use crate::model::custom::{Draft, DxFeedForm, TwelveDataForm};
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, size, time_text};
 use crate::ui::settings::card::StatusMessage;
@@ -125,6 +128,8 @@ pub enum Action {
     AddPush,
     /// Add the dxFeed source the sheet describes.
     SaveDxFeed(Box<DxFeedForm>),
+    /// Add the Twelve Data sources the sheet describes.
+    SaveTwelveData(Box<TwelveDataForm>),
     /// Add a push source for the MetaTrader 5 bridge and open the sheet that connects it.
     AddMetaTrader,
     EditPush(String),
@@ -154,6 +159,8 @@ pub struct State {
     pub push: Option<PushSheet>,
     /// The sheet that adds dxFeed, while it is open.
     pub dxfeed: Option<DxFeedSheet>,
+    /// The sheet that adds Twelve Data, while it is open.
+    pub twelvedata: Option<TwelveDataSheet>,
     /// The source being looked into, in place of the list.
     pub detail: Option<DetailView>,
     /// What went wrong with the last thing asked.
@@ -184,6 +191,7 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
     sheet::show(ui.ctx(), state, actions);
     push::show(ui.ctx(), state, input, actions);
     dxfeed::show(ui.ctx(), state, actions);
+    twelvedata::show(ui.ctx(), state, actions);
 }
 
 fn add_button(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) -> f32 {

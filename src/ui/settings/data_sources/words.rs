@@ -2,8 +2,9 @@
 
 use crate::i18n::tr;
 use crate::model::custom::{
-    AuthKind, DxFeedProblem, FormProblem, MAX_DXFEED_DAYS, MAX_DXFEED_SYMBOLS, PageKind, Problem,
-    Role,
+    AuthKind, DxFeedProblem, FormProblem, MAX_DXFEED_DAYS, MAX_DXFEED_SYMBOLS,
+    MAX_TWELVE_DATA_DAYS, MAX_TWELVE_DATA_EVERY_SECS, MAX_TWELVE_DATA_SYMBOLS, PageKind, Problem,
+    Role, TwelveDataProblem,
 };
 use crate::ui::kit::Tone;
 use degenview_data::database::DatabaseError;
@@ -61,6 +62,35 @@ pub fn dxfeed(problem: &DxFeedProblem) -> String {
         ),
         DxFeedProblem::Request(error) => rest(error),
         DxFeedProblem::NoToken => tr!("Type the token for your dxFeed account.").to_owned(),
+    }
+}
+
+/// What is wrong with the Twelve Data sheet's form.
+pub fn twelvedata(problem: &TwelveDataProblem) -> String {
+    match problem {
+        TwelveDataProblem::NoSymbols => tr!("Type at least one symbol, such as AAPL.").to_owned(),
+        TwelveDataProblem::TooManySymbols => tr!(
+            "Add at most {count} symbols at a time.",
+            count = MAX_TWELVE_DATA_SYMBOLS
+        ),
+        TwelveDataProblem::Symbol(symbol) => tr!(
+            "{symbol} cannot be used as a Twelve Data symbol here: letters, digits and / . : - _ only, up to 24 of them.",
+            symbol = symbol
+        ),
+        TwelveDataProblem::Twice(symbol) => tr!(
+            "{symbol} and another symbol would be the same series.",
+            symbol = symbol
+        ),
+        TwelveDataProblem::Days => tr!(
+            "Type the days of history as a whole number from 1 to {max}.",
+            max = MAX_TWELVE_DATA_DAYS
+        ),
+        TwelveDataProblem::Every => tr!(
+            "Type the seconds between checks as a whole number from 5 to {max}.",
+            max = MAX_TWELVE_DATA_EVERY_SECS
+        ),
+        TwelveDataProblem::NoKey => tr!("Type your Twelve Data API key.").to_owned(),
+        TwelveDataProblem::Request(error) => rest(error),
     }
 }
 

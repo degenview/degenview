@@ -386,7 +386,7 @@ proposed from the file; for a plain candle or price file a person only presses C
 A file with a column naming its series becomes one symbol per name found in the first rows.
 
 With no source yet the page shows one card per kind (`data_sources/kinds.rs`: File, Web API, Stream,
-Database, Push source, MetaTrader 5, dxFeed), so nothing has to be opened to see what can be added; once there
+Database, Push source, MetaTrader 5, dxFeed, Twelve Data), so nothing has to be opened to see what can be added; once there
 is a source, **Add a source** opens a menu of the same kinds. Both are built from `Kind::ALL`: a new
 kind is added there once, with its icon, titles, one-line detail and what starts it. The cards are two
 columns, one below 430 points, all as tall as the tallest in the language in use; a detail longer than
@@ -429,6 +429,30 @@ again after every reconnect (candles are corrected by their time, so nothing is 
 checked: an account's endpoint and token (only the public demo was reachable), futures roots such as
 `/ES:XCME` and which candle lengths an account's subscription allows. A symbol dxFeed does not know
 simply sends nothing.
+
+**Add Twelve Data…** opens a sheet of its own (`data_sources/twelvedata.rs`) and adds ordinary web API
+sources: `model::custom::TwelveDataForm::build` makes **one source and one series for each symbol**,
+because `time_series` answers for one symbol at a time and its rows do not say which. A source is
+named `Twelve Data AAPL`, its series `TD_AAPL` (`EUR/USD` is `TD_EUR_USD`, `AAPL:NASDAQ` is
+`TD_AAPL_NASDAQ`). `host::custom::save_twelvedata` adds all of them or none, and starts them with one
+`activate`. The request is `https://api.twelvedata.com/time_series?symbol=…&interval=…&order=asc&outputsize=5000&timezone=UTC&start_date={since_iso}`
+read at `/values`, with the API key as the query parameter `apikey` (`Auth::Query`: the key is in the
+keychain, one item for each source, bound to `https://api.twelvedata.com`). `start_date` is
+inclusive, so a check begins at the newest candle held and the one still forming is read again;
+`order=asc` means that a gap over 5,000 candles (a first read of many days of 1m candles) is caught up
+5,000 at a time over as many checks as it takes instead of leaving a hole. The first check starts at
+the days of history (3 days of 1m up to 730 of 1D by default), and checks come every 60 s for 1m, 300
+for 5m, 900 for 15m, 1,800 for 30m and an hour for 1h and 1D unless the person types another number,
+5 to 86,400. Intraday candles are asked for in UTC (`timezone=UTC`); a day's candle is dated by the
+exchange, which the API cannot change, so a `1D` source reads its dates in the market's zone (New York
+for US stocks, else UTC). Twelve Data gives no volume for forex pairs and coins, so only US stocks and
+futures series say they have one. Nothing is remembered about the preset: **Edit** shows the generated
+source like any other web API. Twelve Data answers a request with an HTTP status of its own (`401` for a
+bad key, `429` past the plan's 8 requests a minute or 800 a day, `400` for an unknown symbol or when
+nothing is newer than the date asked for); the source shows it and tries again with the usual back-off.
+Checked on 2026-12-22 against the live API with its `demo` key (AAPL, EUR/USD and BTC/USD answers,
+the `start_date` forms, `AAPL:NASDAQ`); not checked with an account's key: a symbol's own exchange,
+plan limits on intraday history and the volume of crypto candles.
 
 Each source shows its state, symbols, file, how much it holds and which days, and rows refused.
 It can be switched off, read now, edited, duplicated, cleared or removed. Removing takes its
