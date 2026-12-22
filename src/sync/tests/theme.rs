@@ -261,7 +261,7 @@ fn a_choice_that_arrives_before_its_theme_is_not_rewritten() {
 }
 
 #[test]
-fn reloading_picks_up_what_sync_wrote_unless_this_mac_has_unsaved_changes() {
+fn reloading_picks_up_what_sync_wrote_under_unsaved_changes() {
     let _theme = RestoreDefaultTheme;
     let _published = RestorePublished;
     let (_cloud, mut a, mut b) = pair();
@@ -300,12 +300,9 @@ fn reloading_picks_up_what_sync_wrote_unless_this_mac_has_unsaved_changes() {
     settle(&mut a, &mut b);
     host.reload(&b.store.lock().unwrap());
     assert_eq!(host.view().typography.font_size, 20.0);
-    assert_eq!(
-        host.view().customs.len(),
-        1,
-        "it waits until this Mac has saved"
-    );
+    assert_eq!(host.view().customs.len(), 2, "the theme that arrived");
     host.flush(&b.store.lock().unwrap());
-    host.reload(&b.store.lock().unwrap());
-    assert_eq!(host.view().customs.len(), 2);
+    let saved = b.store.lock().unwrap().load_editor_themes();
+    assert_eq!(saved.book.saved().len(), 2);
+    assert_eq!(saved.prefs.typography.font_size, 20.0);
 }

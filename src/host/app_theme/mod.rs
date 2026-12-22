@@ -12,7 +12,7 @@ use crate::model::app_theme::codec;
 use crate::model::app_theme::{
     AppBuiltIn, AppColor, AppThemeBook, AppThemeRef, AppThemeSlots, CustomTheme,
 };
-use crate::model::editor_theme::{Rgba, ThemeError, ThemeId, new_user_id};
+use crate::model::editor_theme::{Rgba, ThemeError, ThemeId, lay_over, new_user_id};
 use crate::service::editor_theme::files;
 use crate::service::work_queue::{self, Pending};
 use crate::store::Store;
@@ -144,21 +144,12 @@ impl Inner {
     /// Takes what the store holds now and lays this Mac's unsaved changes over it, so that
     /// saving never takes back what iCloud Sync wrote in the meantime.
     fn rebase(&mut self, loaded: Loaded) {
-        let mut themes = loaded.book.saved().to_vec();
-        // Deleted here since the store was last read.
-        themes.retain(|theme| {
-            self.stored.book.get(theme.id).is_none() || self.book.get(theme.id).is_some()
-        });
-        // Made or changed here.
-        for theme in self.book.saved() {
-            if self.stored.book.get(theme.id) == Some(theme) {
-                continue;
-            }
-            match themes.iter_mut().find(|other| other.id == theme.id) {
-                Some(other) => *other = theme.clone(),
-                None => themes.push(theme.clone()),
-            }
-        }
+        let themes = lay_over(
+            self.stored.book.saved(),
+            self.book.saved(),
+            loaded.book.saved(),
+            |theme| theme.id,
+        );
         let mut slots = loaded.slots.clone();
         for (light, mine, before) in [
             (true, self.slots.light, self.stored.slots.light),
@@ -191,7 +182,7 @@ impl Inner {
         };
     }
 
-    fn flush(&mut self, store: &Store) {
+    fn flush(&mut self, store: &Store, now: Instant) {
         self.rebase(store.load_app_themes());
         let mut failed = None;
         if self.book != self.stored.book && self.themes_unwritable.is_none() {
@@ -212,15 +203,9 @@ impl Inner {
                 Err(error) => failed = Some(error),
             }
         }
-        match failed {
-            Some(error) => {
-                self.notice = Some(tr!("Could not save your themes: {error}", error = error))
-            }
-            None => {
-                self.changed_at = None;
-                self.notice = None;
-            }
-        }
+        // What could not be saved is tried again after the same pause, not every frame.
+        self.changed_at = failed.is_some().then_some(now);
+        self.notice = failed.map(|error| tr!("Could not save your themes: {error}", error = error));
         self.publish();
     }
 }
@@ -289,7 +274,7 @@ impl AppThemeHost {
             .changed_at
             .is_some_and(|at| now.duration_since(at) >= SAVE_DELAY)
         {
-            inner.flush(store);
+            inner.flush(store, now);
         }
     }
 
@@ -303,7 +288,7 @@ impl AppThemeHost {
 
     /// Saves anything not saved yet. The app calls it as it quits.
     pub fn flush(&self, store: &Store) {
-        self.lock().flush(store);
+        self.lock().flush(store, Instant::now());
     }
 
     pub fn view(&self) -> View {
