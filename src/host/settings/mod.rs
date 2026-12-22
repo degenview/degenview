@@ -94,6 +94,8 @@ impl Default for StorageEvents {
 pub struct SettingsHost {
     /// The snapshot choices the Snapshots page edits.
     snapshots: crate::host::snapshot::SnapshotHost,
+    /// The app's themes and appearance, which the Appearance page edits.
+    app_themes: crate::host::app_theme::AppThemeHost,
     /// The editor's themes and typography, which the Pine Studio page edits.
     editor_themes: crate::host::editor_theme::EditorThemeHost,
     /// How chart tabs name themselves, which the Appearance page edits.
@@ -133,12 +135,14 @@ impl SettingsHost {
         forms: SharedForms,
         snapshots: crate::host::snapshot::SnapshotHost,
         editor_themes: crate::host::editor_theme::EditorThemeHost,
+        app_themes: crate::host::app_theme::AppThemeHost,
         tab_titles: crate::host::tab::title::TabTitleHost,
     ) -> Self {
         Self {
             forms,
             snapshots,
             editor_themes,
+            app_themes,
             tab_titles,
             ..Self::default()
         }
@@ -326,6 +330,7 @@ impl SettingsHost {
             trading_hub,
             data_sources,
             editor_themes: &self.editor_themes,
+            app_themes: &self.app_themes,
             tab_title_style: self.tab_titles.style(),
             language: self.language.unwrap_or_else(crate::i18n::preference),
             now_ms,
@@ -349,10 +354,6 @@ impl SettingsHost {
                 SettingsAction::Network(action) => self.apply_network(action, store, ctx),
                 SettingsAction::Graphics(action) => self.apply_graphics(action, store, &mut out),
                 SettingsAction::Form(action) => self.forms.apply(store, action),
-                SettingsAction::SetTheme(theme) => {
-                    let _ = store.set_setting(crate::ui::theme::THEME_KEY, &theme);
-                    crate::ui::theme::apply(ctx, theme);
-                }
                 SettingsAction::SetTabTitleStyle(style) => {
                     // The page draws under the store's lock, so it is written through it.
                     let _ = self.tab_titles.set(Some(store), style);

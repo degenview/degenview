@@ -211,14 +211,14 @@ pub(super) fn paint(
     let drawing = painter.with_clip_rect(clip);
     if points.len() > 1 {
         for (from, to, profit) in profit_runs(&points) {
-            let colour = if profit { theme::UP } else { theme::DOWN };
+            let colour = if profit { theme::up() } else { theme::down() };
             area_under(&drawing, &positions[from..=to], plot.bottom(), colour, 0.24);
         }
         for index in 1..points.len() {
             let colour = if is_profit(&points[index]) {
-                theme::UP
+                theme::up()
             } else {
-                theme::DOWN
+                theme::down()
             };
             drawing.line_segment(
                 [positions[index - 1], positions[index]],
@@ -230,9 +230,9 @@ pub(super) fn paint(
     // Today's value: a dashed line out to a badge in the gutter, and a dot where the line ends.
     let last = points.len() - 1;
     let live = if is_profit(&points[last]) {
-        theme::UP
+        theme::up()
     } else {
-        theme::DOWN
+        theme::down()
     };
     if progress >= 1.0 {
         painter.circle_filled(positions[last], 7.0, live.gamma_multiply(0.22));
@@ -300,9 +300,9 @@ pub(super) fn paint(
     let guide = Stroke::new(1.0, theme::text_secondary().gamma_multiply(0.5));
     dashed_v(&painter, spot.x, plot.top(), plot.bottom(), guide);
     let tint = if is_profit(point) {
-        theme::UP
+        theme::up()
     } else {
-        theme::DOWN
+        theme::down()
     };
     painter.circle_filled(spot, 6.5, theme::background());
     painter.circle_filled(spot, 4.0, tint);

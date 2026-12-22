@@ -24,6 +24,24 @@ fn the_offset_follows_the_us_clock_changes() {
 }
 
 #[test]
+fn years_before_2007_change_on_their_own_dates() {
+    // TradingView, `NASDAQ:AAPL`: Friday 30 March 1990 closes at 21:00 UTC and Monday 1 April 1991
+    // opens at 14:30, standard time until the first Sunday of April.
+    assert_eq!(
+        close_ms(days_from_civil(1990, 3, 30)),
+        utc(1990, 3, 30, 21, 0)
+    );
+    assert_eq!(
+        open_ms(days_from_civil(1991, 4, 1)),
+        utc(1991, 4, 1, 14, 30)
+    );
+    // Daylight time ran to the last Sunday of October, so 1 November 2006 was standard time and
+    // 30 October 2005 changed that morning.
+    assert_eq!(eastern_offset_ms(utc(2005, 10, 30, 5, 59)), -4 * HOUR_MS);
+    assert_eq!(eastern_offset_ms(utc(2005, 10, 30, 6, 0)), -5 * HOUR_MS);
+}
+
+#[test]
 fn the_session_opens_at_half_past_nine_new_york_time() {
     // 24 Nov 2026 is in standard time (13:30 UTC would be 08:30), 14:30 UTC is 09:30.
     let winter = local_day(utc(2026, 11, 24, 15, 0));

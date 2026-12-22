@@ -16,7 +16,12 @@ const UNLINKED: ChartSyncSettings = ChartSyncSettings {
 
 /// Two charts on the one-hour timeframe, the first focused.
 fn rig(ctx: &egui::Context) -> (ChartWorkspace, u64, u64) {
-    let mut workspace = empty_workspace(1);
+    rig_numbered(ctx, 1)
+}
+
+/// [`rig`] as the tab `tab`.
+fn rig_numbered(ctx: &egui::Context, tab: u64) -> (ChartWorkspace, u64, u64) {
+    let mut workspace = empty_workspace(tab);
     let mut add = |symbol: &str| {
         workspace
             .add_chart_for(&InstrumentId::new(DataSource::DexScreener, symbol), ctx)
@@ -553,4 +558,219 @@ fn the_mcp_answers_follow_each_charts_timeframe() {
         !workspace.sync.timeframe,
         "the person's switch stays as it was"
     );
+}
+
+/// Runs one frame of `workspace`'s keyboard handling with `events` typed.
+fn type_on_chart(workspace: &mut ChartWorkspace, ctx: &egui::Context, events: Vec<egui::Event>) {
+    let input = egui::RawInput {
+        events,
+        ..Default::default()
+    };
+    let mut output = ctx.run_ui(input, |ui| workspace.open_interval_jump_on_typing(ui));
+    output.textures_delta.clear();
+}
+
+#[test]
+fn a_digit_typed_on_the_chart_opens_the_interval_box_and_return_charts_it() {
+    let ctx = egui::Context::default();
+    let (mut workspace, ..) = rig(&ctx);
+    type_on_chart(&mut workspace, &ctx, vec![egui::Event::Text("5".into())]);
+    assert!(workspace.interval_jump.is_some());
+    let enter = egui::Event::Key {
+        key: egui::Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let input = egui::RawInput {
+        events: vec![enter],
+        ..Default::default()
+    };
+    let mut output = ctx.run_ui(input, |_| workspace.show_interval_jump(&ctx));
+    output.textures_delta.clear();
+    assert!(workspace.interval_jump.is_none());
+    assert_eq!(timeframes(&workspace), [Timeframe::parse("5m").unwrap(); 2]);
+}
+
+fn key(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
+    egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers,
+    }
+}
+
+/// Opens the interval box by typing `seed`, then runs one frame of it for each batch of events.
+fn use_interval_box(
+    workspace: &mut ChartWorkspace,
+    ctx: &egui::Context,
+    seed: &str,
+    frames: Vec<Vec<egui::Event>>,
+) {
+    let input = egui::RawInput {
+        events: vec![egui::Event::Text(seed.into())],
+        ..Default::default()
+    };
+    let mut output = ctx.run_ui(input, |ui| {
+        workspace.open_interval_jump_on_typing(ui);
+        workspace.show_interval_jump(ctx);
+    });
+    output.textures_delta.clear();
+    for events in frames {
+        let modifiers = events
+            .iter()
+            .find_map(|event| match event {
+                egui::Event::Key { modifiers, .. } => Some(*modifiers),
+                _ => None,
+            })
+            .unwrap_or_default();
+        let mut events = events;
+        events.insert(0, egui::Event::ModifiersChanged(modifiers));
+        let input = egui::RawInput {
+            events,
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |_| workspace.show_interval_jump(ctx));
+        output.textures_delta.clear();
+    }
+}
+
+fn charted(workspace: &ChartWorkspace) -> String {
+    timeframes(workspace)[0].label()
+}
+
+#[test]
+fn down_and_up_choose_the_unit_return_charts() {
+    let ctx = egui::Context::default();
+    let (mut workspace, ..) = rig(&ctx);
+    let press = |k| vec![key(k, egui::Modifiers::NONE)];
+    use_interval_box(
+        &mut workspace,
+        &ctx,
+        "5",
+        vec![
+            press(egui::Key::ArrowDown),
+            press(egui::Key::ArrowDown),
+            press(egui::Key::ArrowDown),
+            press(egui::Key::ArrowUp),
+            press(egui::Key::Enter),
+        ],
+    );
+    assert_eq!(charted(&workspace), "5h");
+}
+
+#[test]
+fn a_digit_and_return_in_one_frame_chart_the_whole_number() {
+    let ctx = egui::Context::default();
+    let (mut workspace, ..) = rig(&ctx);
+    use_interval_box(
+        &mut workspace,
+        &ctx,
+        "1",
+        vec![vec![
+            egui::Event::Text("5".into()),
+            key(egui::Key::Enter, egui::Modifiers::NONE),
+        ]],
+    );
+    assert!(workspace.interval_jump.is_none());
+    assert_eq!(charted(&workspace), "15m");
+}
+
+#[test]
+fn the_caret_follows_the_typed_digit_whatever_the_box_last_held() {
+    let ctx = egui::Context::default();
+    let (mut workspace, ..) = rig(&ctx);
+    // An empty box leaves the field's caret at the start, and egui remembers it.
+    use_interval_box(&mut workspace, &ctx, ",", vec![Vec::new()]);
+    workspace.interval_jump = None;
+    for _ in 0..2 {
+        let mut output = ctx.run_ui(Default::default(), |_| {});
+        output.textures_delta.clear();
+    }
+    let enter = key(egui::Key::Enter, egui::Modifiers::NONE);
+    use_interval_box(
+        &mut workspace,
+        &ctx,
+        "1",
+        vec![vec![egui::Event::Text("5".into())], vec![enter]],
+    );
+    assert_eq!(charted(&workspace), "15m");
+}
+
+#[test]
+fn a_box_left_on_another_tab_does_not_come_back() {
+    let ctx = egui::Context::default();
+    let (mut left, ..) = rig(&ctx);
+    let (mut shown, ..) = rig_numbered(&ctx, 2);
+    let before = charted(&left);
+    use_interval_box(&mut left, &ctx, "5", vec![Vec::new()]);
+    // The other tab is drawn in its place, and opens a box of its own.
+    for _ in 0..2 {
+        let mut output = ctx.run_ui(Default::default(), |_| {});
+        output.textures_delta.clear();
+    }
+    use_interval_box(&mut shown, &ctx, "7", vec![Vec::new()]);
+    assert!(shown.interval_jump.is_some());
+    // Back on the first tab.
+    let input = egui::RawInput {
+        events: vec![key(egui::Key::Enter, egui::Modifiers::NONE)],
+        ..Default::default()
+    };
+    let mut output = ctx.run_ui(input, |_| left.show_interval_jump(&ctx));
+    output.textures_delta.clear();
+    assert!(left.interval_jump.is_none());
+    assert_eq!(charted(&left), before);
+}
+
+#[test]
+fn return_with_nothing_to_chart_keeps_the_interval_box_up() {
+    for (seed, typed) in [(",", None), ("5", Some("x"))] {
+        let ctx = egui::Context::default();
+        let (mut workspace, ..) = rig(&ctx);
+        let before = charted(&workspace);
+        let enter = key(egui::Key::Enter, egui::Modifiers::NONE);
+        let mut frames: Vec<Vec<egui::Event>> = Vec::new();
+        frames.extend(typed.map(|text| vec![egui::Event::Text(text.into())]));
+        frames.extend([vec![enter], Vec::new()]);
+        use_interval_box(&mut workspace, &ctx, seed, frames);
+        assert!(workspace.interval_jump.is_some(), "seed {seed:?}");
+        assert_eq!(charted(&workspace), before);
+    }
+}
+
+#[test]
+fn no_key_moves_the_focus_off_the_interval_box() {
+    // Pressed on the very next frame, before egui would heed a focus filter.
+    for pressed in [egui::Key::Tab, egui::Key::ArrowLeft, egui::Key::ArrowDown] {
+        let ctx = egui::Context::default();
+        let (mut workspace, ..) = rig(&ctx);
+        let press = key(pressed, egui::Modifiers::NONE);
+        use_interval_box(&mut workspace, &ctx, "5", vec![vec![press], Vec::new()]);
+        assert!(workspace.interval_jump.is_some(), "{pressed:?}");
+    }
+}
+
+#[test]
+fn shift_return_charts_the_timeframe_and_keeps_it_among_the_chips() {
+    let ctx = egui::Context::default();
+    let (mut workspace, ..) = rig(&ctx);
+    let enter = key(egui::Key::Enter, egui::Modifiers::SHIFT);
+    use_interval_box(&mut workspace, &ctx, "7", vec![vec![enter]]);
+    assert_eq!(charted(&workspace), "7m");
+    let store = workspace.store.lock().unwrap();
+    assert_eq!(
+        *store.pinned_timeframes_cached(),
+        [Timeframe::parse("7m").unwrap()]
+    );
+}
+
+#[test]
+fn letters_typed_on_the_chart_leave_the_interval_box_closed() {
+    let ctx = egui::Context::default();
+    let (mut workspace, ..) = rig(&ctx);
+    type_on_chart(&mut workspace, &ctx, vec![egui::Event::Text("h".into())]);
+    assert!(workspace.interval_jump.is_none());
 }

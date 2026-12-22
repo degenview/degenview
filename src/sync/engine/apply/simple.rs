@@ -27,8 +27,10 @@ impl Work<'_> {
         {
             return self.keep(record, LOCAL_UNREADABLE);
         }
-        if matches!(kind, EntityKind::ChartTemplate | EntityKind::EditorTheme)
-            && id.parse::<u64>().is_ok_and(|n| n < FIRST_USER_TEMPLATE_ID)
+        if matches!(
+            kind,
+            EntityKind::ChartTemplate | EntityKind::EditorTheme | EntityKind::AppTheme
+        ) && id.parse::<u64>().is_ok_and(|n| n < FIRST_USER_TEMPLATE_ID)
         {
             return self.keep(record, "invalid");
         }
@@ -113,6 +115,7 @@ fn compose_row(
         EntityKind::ChartTemplate
         | EntityKind::DrawingTemplate
         | EntityKind::EditorTheme
+        | EntityKind::AppTheme
         | EntityKind::Portfolio => {}
         _ => return None,
     }
