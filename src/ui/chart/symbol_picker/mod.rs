@@ -112,6 +112,8 @@ pub enum Output {
     OpenTiingoSettings,
     /// Open Settings on the Bitpanda page; the picker stays open.
     OpenBitpandaSettings,
+    /// Open Settings on the Twelve Data page; the picker stays open.
+    OpenTwelveDataSettings,
 }
 
 /// What the picker was opened for.
@@ -541,6 +543,7 @@ impl SymbolPicker {
                 SettingsPage::Oanda => Output::OpenOandaSettings,
                 SettingsPage::Tiingo => Output::OpenTiingoSettings,
                 SettingsPage::Bitpanda => Output::OpenBitpandaSettings,
+                SettingsPage::TwelveData => Output::OpenTwelveDataSettings,
             });
         }
         if keys.back {
