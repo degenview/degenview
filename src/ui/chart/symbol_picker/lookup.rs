@@ -419,7 +419,14 @@ mod tests {
         );
         assert_eq!(
             names(&of("eur", Scope::Forex), Scope::Forex),
-            ["Yahoo Finance", "Tiingo", "Oanda", "cTrader", "Twelve Data", "biquote"]
+            [
+                "Yahoo Finance",
+                "Tiingo",
+                "Oanda",
+                "cTrader",
+                "Twelve Data",
+                "biquote"
+            ]
         );
     }
 }
