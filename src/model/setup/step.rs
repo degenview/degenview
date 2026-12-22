@@ -18,6 +18,7 @@ pub enum StepKey {
     Alpaca,
     Oanda,
     Tiingo,
+    TwelveData,
     CoinMarketCap,
     SecEdgar,
     Sync,
@@ -27,10 +28,11 @@ pub enum StepKey {
 impl StepKey {
     /// Every step, in the order the assistant shows them. TradingView is last: it is not a setting
     /// but an offer to bring a whole account over, which is best done once the rest is ready.
-    pub const ORDER: [Self; 7] = [
+    pub const ORDER: [Self; 8] = [
         Self::Alpaca,
         Self::Oanda,
         Self::Tiingo,
+        Self::TwelveData,
         Self::CoinMarketCap,
         Self::SecEdgar,
         Self::Sync,
@@ -43,6 +45,7 @@ impl StepKey {
             Self::Alpaca => "alpaca",
             Self::Oanda => "oanda",
             Self::Tiingo => "tiingo",
+            Self::TwelveData => "twelvedata",
             Self::CoinMarketCap => "coinmarketcap",
             Self::SecEdgar => "sec-edgar",
             Self::Sync => "icloud-sync",

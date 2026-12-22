@@ -27128,3 +27128,63 @@ msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} segundo"
 msgstr[1] "{count} segundos"
+
+msgid "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
+msgstr "Inicia sesión en bybit.com y abre Account > API. Solo funciona el bybit.com global: las cuentas de los sitios regionales de Bybit (como los de la UE, los Países Bajos, Turquía o Kazajistán) usan otros servidores."
+
+msgid "Create a System-generated API key (HMAC). Self-generated (RSA) keys are not supported."
+msgstr "Crea una clave API System-generated (HMAC). No se admiten las claves generadas por ti (RSA)."
+
+msgid "Choose Read-Only, or Read-Write and tick Spot Trade if you want to place orders from DegenView."
+msgstr "Elige Read-Only, o Read-Write y marca Spot Trade si quieres colocar órdenes desde DegenView."
+
+msgid "Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView never moves funds and does not need them."
+msgstr "No marques Withdrawal, Account Transfer ni Subaccount Transfer. DegenView nunca mueve fondos y no los necesita."
+
+msgid "Under IP restrictions, link the key to this computer's public IP address. Bybit then refuses the key anywhere else, and expires keys that have no IP address after a while."
+msgstr "En IP restrictions, vincula la clave a la dirección IP pública de este ordenador. Bybit rechazará entonces la clave desde cualquier otro sitio y hace caducar al cabo de un tiempo las claves sin dirección IP."
+
+msgid "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Read-Only permite a DegenView leer saldos y órdenes. Read-Write con Spot Trade le permite colocar, modificar y cancelar órdenes spot. Los permisos de retirada y transferencia nunca hacen falta."
+
+msgid "Shown on the API page of your account"
+msgstr "Aparece en la página de API de tu cuenta"
+
+msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
+msgstr "Los mercados de Twelve Data se escriben como AAPL, EUR/USD o BTC/USD"
+
+msgid "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "Conecta una clave de API de Twelve Data para buscar y ver en gráfico acciones y ETF de EE. UU., pares de divisas, metales y monedas cripto. El plan gratuito basta."
+
+msgid "Create a free Twelve Data account."
+msgstr "Crea una cuenta gratuita de Twelve Data."
+
+msgid "Open the API keys page of your dashboard and copy your key."
+msgstr "Abre la página de claves de API de tu panel y copia tu clave."
+
+msgid "Open Twelve Data’s API keys page"
+msgstr "Abrir la página de claves de API de Twelve Data"
+
+msgid "US stocks, forex and coins on one key"
+msgstr "Acciones de EE. UU., divisas y monedas cripto con una sola clave"
+
+msgid "Twelve Data's free plan covers US stocks and ETFs, forex pairs and coins, within 8 requests a minute and 800 a day. DegenView spreads its requests to stay within them."
+msgstr "El plan gratuito de Twelve Data cubre acciones y ETF de EE. UU., pares de divisas y monedas cripto, con 8 solicitudes por minuto y 800 al día. DegenView reparte sus solicitudes para no pasarse."
+
+msgid "US stocks and ETFs, forex pairs, metals and coins, found in the symbol search"
+msgstr "Acciones y ETF de EE. UU., pares de divisas, metales y monedas cripto, en el buscador de símbolos"
+
+msgid "Candles with years of history, and prices in watchlists"
+msgstr "Velas con años de historial y precios en las listas de seguimiento"
+
+msgid "Set up Twelve Data to search its markets"
+msgstr "Configura Twelve Data para buscar en sus mercados"
+
+msgid "Add a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "Añade una clave de API de Twelve Data para buscar y ver en gráfico acciones y ETF de EE. UU., pares de divisas, metales y monedas cripto. El plan gratuito basta."
+
+msgid "Add your Twelve Data API key in Settings to see Twelve Data quotes"
+msgstr "Añade tu clave de API de Twelve Data en Ajustes para ver las cotizaciones de Twelve Data"
+
+msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
+msgstr "Configura tu clave de API de Twelve Data en Ajustes antes de usar los gráficos de Twelve Data."

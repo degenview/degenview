@@ -3161,3 +3161,67 @@ fn live_yahoo_serves_colombian_listings() {
     assert!(quote.price > 0.0);
     assert!(quotes.outcome.rejected.is_empty());
 }
+
+/// Twelve Data's own public `demo` key serves AAPL, EUR/USD and BTC/USD only; any other key serves
+/// the rest. The app never uses `demo` by itself: it is set here for the run, in the environment.
+#[test]
+#[ignore = "needs the network and a Twelve Data key in DEGENVIEW_TWELVEDATA_API_KEY"]
+fn live_twelve_data_serves_a_share_a_pair_and_a_coin() {
+    use crate::service::keychain::api_keys::TWELVEDATA_API_KEY_ENV;
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    if std::env::var(TWELVEDATA_API_KEY_ENV).is_err() {
+        return;
+    }
+    let twelvedata = &venues().twelvedata;
+    twelvedata.test_connection().expect("the key works");
+    for (text, class) in [("AAPL", "share"), ("EUR/USD", "pair"), ("BTC/USD", "coin")] {
+        let market = symbol(DataSource::TwelveData, text);
+        for timeframe in [Timeframe::MINUTE_5, Timeframe::HOUR_1, Timeframe::DAY_1] {
+            let candles = twelvedata
+                .fetch_candles(&CandleRequest::latest(&market, timeframe, 200))
+                .expect(text);
+            assert!(!candles.is_empty(), "{text} {timeframe}");
+            assert!(
+                candles
+                    .windows(2)
+                    .all(|pair| pair[0].open_time < pair[1].open_time),
+                "{text} {timeframe}: oldest first"
+            );
+            assert!(candles.iter().all(|c| c.high >= c.low), "{text}");
+            // Only shares state a volume.
+            let volume: f64 = candles.iter().map(|c| c.volume).sum();
+            assert_eq!(volume > 0.0, class == "share", "{text} {timeframe}");
+        }
+        // An older page ends before the first candle of the newest one.
+        let newest = twelvedata
+            .fetch_candles(&CandleRequest::latest(&market, Timeframe::DAY_1, 50))
+            .expect("newest");
+        let older = twelvedata
+            .fetch_candles(&CandleRequest::between(
+                &market,
+                Timeframe::DAY_1,
+                0,
+                newest[0].open_time,
+                50,
+            ))
+            .expect("older");
+        assert!(
+            older.last().unwrap().open_time < newest[0].open_time,
+            "{text}"
+        );
+    }
+    let requests = ["AAPL", "EUR/USD", "BTC/USD"]
+        .map(|text| QuoteRequest::plain(DataSource::TwelveData, text));
+    let quotes = twelvedata
+        .fetch_quotes(Market::Spot, &requests)
+        .expect("quotes");
+    for text in ["AAPL", "EUR/USD", "BTC/USD"] {
+        let quote = quotes.outcome.quotes.get(text).expect(text);
+        assert!(quote.price > 0.0, "{text}");
+    }
+    assert!(quotes.outcome.rejected.is_empty());
+    // A name the catalog lists is found, with its company.
+    let hits = search(twelvedata, "apple").expect("search");
+    assert!(hits.iter().any(|hit| hit.full_symbol == "AAPL"));
+}

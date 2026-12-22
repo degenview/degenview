@@ -42,6 +42,7 @@ pub mod symbol;
 #[cfg(test)]
 mod tests;
 mod tiingo;
+pub mod twelvedata;
 pub mod vci;
 mod yahoo;
 
@@ -182,6 +183,7 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
         DataSource::Okx => &okx::Grammar,
         DataSource::Polymarket => &polymarket::Grammar,
         DataSource::Tiingo => &tiingo::Grammar,
+        DataSource::TwelveData => &twelvedata::Grammar,
         DataSource::Vci => &vci::Grammar,
     }
 }

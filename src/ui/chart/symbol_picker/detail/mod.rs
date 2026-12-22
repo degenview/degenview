@@ -609,7 +609,10 @@ fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'st
     }
     // Forex, the CFDs on it and the synthetic baskets of currencies rest over the weekend.
     Some(
-        if source.is_forex() || source.is_shutting_synthetic(symbol) {
+        if source.is_forex()
+            || source.is_shutting_synthetic(symbol)
+            || source.is_shutting_twelvedata_market(symbol)
+        {
             (tr!("Open 24/5"), true)
         } else {
             (tr!("Open 24/7"), true)
