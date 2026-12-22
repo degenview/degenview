@@ -7,6 +7,7 @@
 //! canvas repaints without reaching the constructed bars, the indicators or Pine.
 
 use crate::model::ChartCanvas;
+use crate::model::app_theme::AppColor;
 use crate::model::chart::canvas::{BackgroundMode, ButtonVisibility, LineAppearance};
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::ui::theme;
@@ -25,6 +26,13 @@ pub enum Fill {
 
 impl Fill {
     /// The colour at the foot of the plot.
+    pub fn head(self) -> Color32 {
+        match self {
+            Self::Solid(color) => color,
+            Self::Gradient { top, .. } => top,
+        }
+    }
+
     pub fn foot(self) -> Color32 {
         match self {
             Self::Solid(color) => color,
@@ -135,7 +143,10 @@ pub struct ThemeColors {
     pub grid: Color32,
     pub text: Color32,
     pub border: Color32,
-    pub ink: Color32,
+    pub watermark: Color32,
+    pub crosshair: Color32,
+    /// What the bottom of a gradient background leans towards.
+    pub gradient: Color32,
     /// How far the default gradient's bottom leans towards the accent.
     pub gradient_tint: f32,
 }
@@ -144,10 +155,12 @@ impl ThemeColors {
     pub fn current() -> Self {
         Self {
             surface: theme::chart_surface(),
-            grid: theme::grid(),
-            text: theme::text_secondary(),
-            border: theme::border(),
-            ink: theme::ink(22),
+            grid: theme::color(AppColor::ChartGrid),
+            text: theme::color(AppColor::ChartText),
+            border: theme::color(AppColor::ChartScaleLine),
+            watermark: theme::color(AppColor::ChartWatermark),
+            crosshair: theme::color(AppColor::ChartCrosshair),
+            gradient: theme::color(AppColor::ChartGradient),
             gradient_tint: theme::pick_value(0.16, 0.10),
         }
     }
@@ -165,11 +178,10 @@ impl CanvasStyle {
             BackgroundMode::Solid => Fill::Solid(background.solid.map_or(surface, rgba)),
             BackgroundMode::Gradient => Fill::Gradient {
                 top: background.top.map_or(surface, rgba),
-                // The surface leaning towards the accent: a visible but quiet gradient.
-                bottom: background.bottom.map_or_else(
-                    || mix(surface, theme::SYSTEM_ACCENT, colors.gradient_tint),
-                    rgba,
-                ),
+                // The surface leaning towards the theme's gradient colour: a visible but quiet gradient.
+                bottom: background
+                    .bottom
+                    .map_or_else(|| mix(surface, colors.gradient, colors.gradient_tint), rgba),
             },
         };
         let grid = colors.grid;
@@ -184,10 +196,10 @@ impl CanvasStyle {
                     visible: true,
                     ..canvas.crosshair
                 },
-                Color32::from_gray(135).gamma_multiply(0.6),
+                colors.crosshair,
             )
             .expect("a crosshair is always drawn"),
-            watermark: canvas.watermark.color.map_or(colors.ink, rgba),
+            watermark: canvas.watermark.color.map_or(colors.watermark, rgba),
             brand_mark: true,
             text_color: canvas.scales.text_color.map_or(colors.text, rgba),
             price_size: size.points(),
@@ -573,7 +585,9 @@ mod tests {
             grid: Color32::from_rgb(36, 44, 48),
             text: Color32::from_rgb(152, 152, 157),
             border: Color32::from_rgb(44, 53, 57),
-            ink: Color32::from_white_alpha(22),
+            watermark: Color32::from_white_alpha(22),
+            crosshair: Color32::from_gray(135).gamma_multiply(0.6),
+            gradient: theme::SYSTEM_ACCENT,
             gradient_tint: 0.16,
         }
     }
@@ -584,7 +598,9 @@ mod tests {
             grid: Color32::from_rgb(236, 237, 240),
             text: Color32::from_rgb(110, 110, 115),
             border: Color32::from_rgb(208, 209, 213),
-            ink: Color32::from_black_alpha(22),
+            watermark: Color32::from_black_alpha(22),
+            crosshair: Color32::from_gray(135).gamma_multiply(0.6),
+            gradient: theme::SYSTEM_ACCENT,
             gradient_tint: 0.10,
         }
     }
@@ -601,7 +617,7 @@ mod tests {
             );
             assert_eq!(style.text_color, colors.text);
             assert_eq!(style.scale_line, colors.border);
-            assert_eq!(style.watermark, colors.ink);
+            assert_eq!(style.watermark, colors.watermark);
             assert_eq!(style.price_size, 12.0);
             assert_eq!(style.time_size, 11.0);
             assert_eq!(style.crosshair.dash, LineDash::Dashed);

@@ -1235,14 +1235,7 @@ fn tooltip(ui: &Ui, id: Id, response: &egui::Response, tile: Rect, strip_right: 
         }
         .as_shape(rect, 8.0),
     );
-    painter.rect_filled(
-        rect,
-        8.0,
-        theme::pick(
-            Color32::from_rgb(33, 40, 44),
-            Color32::from_rgb(250, 250, 251),
-        ),
-    );
+    painter.rect_filled(rect, 8.0, theme::popover());
     painter.rect_stroke(
         rect,
         8.0,

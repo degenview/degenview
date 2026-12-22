@@ -1,6 +1,222 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.58",
+      "date": "2026-12-21",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "More app themes (Midnight, Dracula, Nord and Solarized), and your own: duplicate one in Settings, Appearance, change its colors, and share it as a file.",
+            "de": "Mehr App-Themes (Midnight, Dracula, Nord und Solarized) und eigene: Duplizieren Sie eines in den Einstellungen unter Erscheinungsbild, ändern Sie seine Farben und teilen Sie es als Datei.",
+            "es": "Más temas para la aplicación (Midnight, Dracula, Nord y Solarized), y los tuyos: duplica uno en Ajustes, Apariencia, cambia sus colores y compártelo como archivo.",
+            "hi": "ऐप की और थीम (Midnight, Dracula, Nord और Solarized), और आपकी अपनी: सेटिंग में “दिखावट” से किसी थीम की कॉपी बनाएँ, उसके रंग बदलें और उसे फ़ाइल के रूप में साझा करें।",
+            "pl": "Więcej motywów aplikacji (Midnight, Dracula, Nord i Solarized) oraz własne: powiel motyw w Ustawieniach, w sekcji Wygląd, zmień jego kolory i udostępnij go jako plik.",
+            "ru": "Больше тем приложения (Midnight, Dracula, Nord и Solarized) и свои: продублируйте тему в настройках, в разделе «Вид», измените цвета и поделитесь ею как файлом.",
+            "zh": "更多应用主题（Midnight、Dracula、Nord 和 Solarized），还可以创建自己的主题：在“设置”的“外观”中复制一个主题，修改颜色，并以文件形式分享。",
+            "zh-Hant": "更多應用程式主題（Midnight、Dracula、Nord 和 Solarized），還可以建立自己的主題：在「設定」的「外觀」中複製一個主題，修改顏色，並以檔案形式分享。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "Price and script alerts no longer fire late, or not at all, while DegenView is in the background on a Mac.",
+            "de": "Preis- und Skript-Alarme lösen auf dem Mac nicht mehr verspätet oder gar nicht aus, wenn DegenView im Hintergrund läuft.",
+            "es": "Las alertas de precio y de script ya no se retrasan ni dejan de saltar en el Mac cuando DegenView está en segundo plano.",
+            "ru": "Ценовые оповещения и оповещения скриптов на Mac больше не приходят с опозданием и не пропадают, пока DegenView работает в фоне.",
+            "zh": "DegenView 在 Mac 上处于后台时，价格提醒和脚本提醒不再延迟触发或漏触发。",
+            "hi": "Mac पर DegenView के बैकग्राउंड में रहने पर प्राइस और स्क्रिप्ट अलर्ट अब देर से या बिल्कुल नहीं बजने की समस्या नहीं रहेगी।",
+            "pl": "Alarmy cenowe i alarmy skryptów na Macu nie uruchamiają się już z opóźnieniem ani nie przepadają, gdy DegenView działa w tle.",
+            "zh-Hant": "DegenView 在 Mac 上處於背景時，價格提醒和腳本提醒不再延遲觸發或漏觸發。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Doji and connected AI apps can read the economic calendar: upcoming and past releases such as rate decisions and inflation, with their actual, forecast and prior figures.",
+            "de": "Doji und verbundene KI-Apps können den Wirtschaftskalender lesen: kommende und vergangene Veröffentlichungen wie Zinsentscheidungen und Inflationsdaten mit Ist-, Prognose- und Vorwert.",
+            "es": "Doji y las aplicaciones de IA conectadas pueden leer el calendario económico: publicaciones pasadas y futuras, como las decisiones de tipos y la inflación, con sus cifras actual, prevista y anterior.",
+            "hi": "Doji और जुड़े हुए AI ऐप आर्थिक कैलेंडर पढ़ सकते हैं: ब्याज दर के फ़ैसले और महंगाई जैसी आने वाली और पिछली रिलीज़, उनके वास्तविक, अनुमानित और पिछले आँकड़ों के साथ।",
+            "pl": "Doji i połączone aplikacje AI mogą czytać kalendarz ekonomiczny: przeszłe i nadchodzące publikacje, takie jak decyzje o stopach i inflacja, wraz z odczytem, prognozą i poprzednią wartością.",
+            "ru": "Doji и подключённые ИИ-приложения могут читать экономический календарь: прошедшие и предстоящие публикации, такие как решения по ставкам и инфляция, с фактическим значением, прогнозом и предыдущим значением.",
+            "zh": "Doji 和已连接的 AI 应用可以读取财经日历：利率决议、通胀等过去和即将发布的数据，包括实际值、预测值和前值。",
+            "zh-Hant": "Doji 和已連接的 AI 應用程式可以讀取財經日曆：利率決策、通膨等過去和即將公布的數據，包括實際值、預測值和前值。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Holding Ctrl or Cmd (or using the Magnet tool) now snaps the hover crosshair onto a candle's OHLC price before clicking while a drawing tool or handle drag is active.",
+            "de": "Bei aktivem Zeichenwerkzeug oder beim Ziehen eines Griffs springt das Fadenkreuz beim Halten von Strg bzw. Cmd (oder aktiviertem Magneten) schon vor dem Klick auf den OHLC-Kurs der Kerze.",
+            "es": "Mantener Ctrl o Cmd (o usar el imán) ahora ajusta la cruz al precio OHLC de la vela antes de hacer clic mientras hay una herramienta de dibujo o un tirador activo.",
+            "hi": "जब कोई ड्रॉइंग टूल या हैंडल ड्रैग सक्रिय हो, तो Ctrl या Cmd दबाए रखने (या मैग्नेट चालू होने) पर क्लिक करने से पहले ही क्रॉसहेयर कैंडल के OHLC मूल्य पर स्नैप होता है।",
+            "pl": "Przytrzymanie Ctrl lub Cmd (albo włączenie magnesu) przy aktywnym narzędziu rysowania lub przeciąganiu uchwytu przyciąga teraz krzyżyk do ceny OHLC świecy jeszcze przed kliknięciem.",
+            "ru": "При активном инструменте рисования или перетаскивании маркера удержание Ctrl или Cmd (либо включённый магнит) теперь привязывает перекрестие к цене OHLC свечи ещё до клика.",
+            "zh": "在启用绘图工具或拖拽控制点时，按住 Ctrl 或 Cmd（或开启磁铁）现在会在点击前就把十字准星吸附到 K 线的开高低收价格上。",
+            "zh-Hant": "在啟用繪圖工具或拖曳控制點時，按住 Ctrl 或 Cmd（或開啟磁鐵）現在會在點擊前就把十字準星吸附到 K 線的開高低收價格上。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Type a number on a chart to change its timeframe, as on TradingView: 5 for five minutes, then Return. Add a letter for other units, like 2h, 1D or 1W.",
+            "de": "Tippe auf einem Chart eine Zahl, um den Zeitrahmen zu wechseln, wie bei TradingView: 5 für fünf Minuten, dann Eingabe. Mit einem Buchstaben wählst du andere Einheiten, etwa 2h, 1D oder 1W.",
+            "es": "Escribe un número sobre un gráfico para cambiar su marco temporal, como en TradingView: 5 para cinco minutos y luego Intro. Añade una letra para otras unidades, como 2h, 1D o 1W.",
+            "hi": "TradingView की तरह चार्ट पर संख्या लिखकर टाइमफ़्रेम बदलें: पाँच मिनट के लिए 5, फिर Return। दूसरी इकाइयों के लिए अक्षर जोड़ें, जैसे 2h, 1D या 1W।",
+            "pl": "Wpisz liczbę na wykresie, aby zmienić jego interwał, jak w TradingView: 5 to pięć minut, potem Enter. Dodaj literę dla innych jednostek, np. 2h, 1D lub 1W.",
+            "ru": "Введите число на графике, чтобы сменить таймфрейм, как в TradingView: 5 — пять минут, затем Enter. Добавьте букву для других единиц, например 2h, 1D или 1W.",
+            "zh": "在图表上直接输入数字即可切换周期，和 TradingView 一样：输入 5 再按回车为 5 分钟。加上字母可选其他单位，如 2h、1D、1W。",
+            "zh-Hant": "在圖表上直接輸入數字即可切換週期，和 TradingView 一樣：輸入 5 再按 Enter 為 5 分鐘。加上字母可選其他單位，如 2h、1D、1W。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Pine Studio's preview chart shows the market's logo, name and change like the other charts, and its legend lets you hide the script and change its inputs and style.",
+            "de": "Der Vorschau-Chart in Pine Studio zeigt wie die übrigen Charts Logo, Name und Veränderung des Marktes, und in seiner Legende lässt sich das Skript ausblenden und seine Eingaben und sein Stil ändern.",
+            "es": "El gráfico de vista previa de Pine Studio muestra el logotipo, el nombre y el cambio del mercado como los demás gráficos, y su leyenda permite ocultar el script y cambiar sus entradas y su estilo.",
+            "hi": "Pine Studio का प्रीव्यू चार्ट अब बाकी चार्ट की तरह बाज़ार का लोगो, नाम और बदलाव दिखाता है, और उसके लेजेंड से आप स्क्रिप्ट छिपा सकते हैं और उसके इनपुट और स्टाइल बदल सकते हैं।",
+            "pl": "Wykres podglądu w Pine Studio pokazuje logo, nazwę i zmianę rynku tak jak pozostałe wykresy, a jego legenda pozwala ukryć skrypt oraz zmienić jego parametry i styl.",
+            "ru": "График предпросмотра в Pine Studio показывает логотип, название и изменение рынка, как остальные графики, а в его легенде можно скрыть скрипт и изменить его входные параметры и стиль.",
+            "zh": "Pine Studio 的预览图表像其他图表一样显示市场的图标、名称和涨跌，并可在图例中隐藏脚本、修改其输入和样式。",
+            "zh-Hant": "Pine Studio 的預覽圖表像其他圖表一樣顯示市場的圖示、名稱和漲跌，並可在圖例中隱藏腳本、修改其輸入和樣式。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "New charts follow the app's light or dark theme, and charts without colors of their own have the darker background.",
+            "de": "Neue Charts folgen dem hellen oder dunklen Design der App, und Charts ohne eigene Farben haben den dunkleren Hintergrund.",
+            "es": "Los gráficos nuevos siguen el tema claro u oscuro de la aplicación, y los gráficos sin colores propios tienen el fondo más oscuro.",
+            "hi": "नए चार्ट ऐप की लाइट या डार्क थीम के अनुसार बनते हैं, और जिन चार्ट के अपने रंग नहीं हैं उनका बैकग्राउंड अब ज़्यादा गहरा है।",
+            "pl": "Nowe wykresy dopasowują się do jasnego lub ciemnego motywu aplikacji, a wykresy bez własnych kolorów mają ciemniejsze tło.",
+            "ru": "Новые графики следуют светлой или тёмной теме приложения, а у графиков без собственных цветов фон стал темнее.",
+            "zh": "新图表会跟随应用的浅色或深色主题，没有自定义颜色的图表使用更深的背景。",
+            "zh-Hant": "新圖表會跟隨應用程式的淺色或深色主題，沒有自訂顏色的圖表使用更深的背景。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "Doji and connected AI apps can read the pre-market, post-market and overnight prices of US stocks.",
+            "de": "Doji und verbundene KI-Apps können die Kurse von US-Aktien aus Vorbörse, Nachbörse und Nachthandel lesen.",
+            "es": "Doji y las aplicaciones de IA conectadas pueden leer los precios de premercado, postmercado y nocturnos de las acciones de EE. UU.",
+            "hi": "Doji और जुड़े हुए AI ऐप अमेरिकी शेयरों की प्री-मार्केट, पोस्ट-मार्केट और ओवरनाइट कीमतें पढ़ सकते हैं।",
+            "pl": "Doji i połączone aplikacje AI mogą odczytywać ceny akcji z USA z handlu przedsesyjnego, posesyjnego i nocnego.",
+            "ru": "Doji и подключённые ИИ-приложения могут читать цены американских акций на премаркете, постмаркете и в ночные часы.",
+            "zh": "Doji 和已连接的 AI 应用可以读取美股的盘前、盘后和夜盘价格。",
+            "zh-Hant": "Doji 和已連接的 AI 應用程式可以讀取美股的盤前、盤後和夜盤價格。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "The symbol name and its star can be read on a light chart in a dark app, and on a dark chart in a light one.",
+            "de": "Der Symbolname und sein Stern sind auf einem hellen Chart in einer dunklen App lesbar, ebenso auf einem dunklen Chart in einer hellen.",
+            "es": "El nombre del símbolo y su estrella se leen en un gráfico claro dentro de la aplicación oscura, y en un gráfico oscuro dentro de la clara.",
+            "hi": "डार्क ऐप में लाइट चार्ट पर, और लाइट ऐप में डार्क चार्ट पर, सिंबल का नाम और उसका तारा पढ़े जा सकते हैं।",
+            "pl": "Nazwę symbolu i jego gwiazdkę widać na jasnym wykresie w ciemnej aplikacji i na ciemnym wykresie w jasnej.",
+            "ru": "Название символа и его звёздочка читаются на светлом графике в тёмном приложении и на тёмном графике в светлом.",
+            "zh": "在深色应用中的浅色图表上，以及在浅色应用中的深色图表上，品种名称和星标都清晰可见。",
+            "zh-Hant": "在深色應用程式中的淺色圖表上，以及在淺色應用程式中的深色圖表上，商品名稱和星號都清晰可見。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "The color picker no longer loses a color when its opacity goes to zero, and changing the opacity no longer moves the chosen point.",
+            "de": "Der Farbwähler verliert eine Farbe nicht mehr, wenn ihre Deckkraft auf null geht, und eine Änderung der Deckkraft verschiebt den gewählten Punkt nicht mehr.",
+            "es": "El selector de color ya no pierde un color cuando su opacidad llega a cero, y cambiar la opacidad ya no mueve el punto elegido.",
+            "hi": "अपारदर्शिता शून्य करने पर कलर पिकर अब रंग नहीं खोता, और अपारदर्शिता बदलने पर चुना हुआ बिंदु अब नहीं खिसकता।",
+            "pl": "Próbnik kolorów nie gubi już koloru, gdy krycie spada do zera, a zmiana krycia nie przesuwa już wybranego punktu.",
+            "ru": "Палитра больше не теряет цвет, когда непрозрачность доходит до нуля, а изменение непрозрачности больше не сдвигает выбранную точку.",
+            "zh": "不透明度调到零时，取色器不会再丢失颜色；更改不透明度时，所选的点也不会再移动。",
+            "zh-Hant": "不透明度調到零時，檢色器不會再遺失顏色；變更不透明度時，所選的點也不會再移動。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "A strategy's daily risk limits now count the trading day of forex and futures, which starts at 17:00 New York time: Sunday evening is part of Monday, and a day is no longer split in two at midnight UTC.",
+            "de": "Die Tageslimits des Risikomanagements einer Strategie zählen bei Devisen und Futures jetzt den Handelstag, der um 17:00 Uhr New Yorker Zeit beginnt: Der Sonntagabend gehört zum Montag, und ein Tag wird nicht mehr um Mitternacht UTC geteilt.",
+            "es": "Los límites diarios de riesgo de una estrategia cuentan ahora la jornada de negociación de divisas y futuros, que empieza a las 17:00 de Nueva York: la tarde del domingo forma parte del lunes y un día ya no se parte en dos a medianoche UTC.",
+            "hi": "किसी स्ट्रैटेजी की दैनिक जोखिम सीमाएँ अब फ़ॉरेक्स और फ़्यूचर्स का ट्रेडिंग दिन गिनती हैं, जो न्यूयॉर्क समय 17:00 बजे शुरू होता है: रविवार की शाम सोमवार का हिस्सा है, और दिन अब UTC आधी रात पर दो हिस्सों में नहीं बँटता।",
+            "pl": "Dzienne limity ryzyka strategii liczą teraz dzień handlowy walut i kontraktów terminowych, który zaczyna się o 17:00 czasu nowojorskiego: niedzielny wieczór należy do poniedziałku, a dzień nie jest już dzielony na dwie części o północy UTC.",
+            "ru": "Дневные лимиты риска стратегии теперь считают торговый день форекса и фьючерсов, который начинается в 17:00 по Нью-Йорку: вечер воскресенья относится к понедельнику, и день больше не делится надвое в полночь по UTC.",
+            "zh": "策略的每日风控限额现在按外汇和期货的交易日计算，该交易日从纽约时间 17:00 开始：周日晚间计入周一，一天也不再在 UTC 午夜被分成两段。",
+            "zh-Hant": "策略的每日風控限額現在依外匯和期貨的交易日計算，該交易日從紐約時間 17:00 開始：週日晚間計入週一，一天也不再於 UTC 午夜被分成兩段。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "The color picker in chart settings no longer closes when you pick the first color of your own.",
+            "de": "Der Farbwähler in den Chart-Einstellungen schließt sich nicht mehr, wenn Sie die erste eigene Farbe wählen.",
+            "es": "El selector de color de los ajustes del gráfico ya no se cierra al elegir el primer color propio.",
+            "hi": "चार्ट सेटिंग में पहला अपना रंग चुनने पर कलर पिकर अब बंद नहीं होता।",
+            "pl": "Próbnik kolorów w ustawieniach wykresu nie zamyka się już po wybraniu pierwszego własnego koloru.",
+            "ru": "Палитра в настройках графика больше не закрывается при выборе первого собственного цвета.",
+            "zh": "在图表设置中选择第一个自定义颜色时，取色器不会再关闭。",
+            "zh-Hant": "在圖表設定中選擇第一個自訂顏色時，檢色器不會再關閉。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "The chart's open, high, low and close no longer jump while the pointer is on a button over the chart, such as those of an indicator's legend row, the zoom arrows or the star.",
+            "de": "Eröffnung, Hoch, Tief und Schluss des Charts springen nicht mehr, während der Zeiger auf einer Schaltfläche über dem Chart steht, etwa in der Legendenzeile eines Indikators, auf den Zoom-Pfeilen oder dem Stern.",
+            "es": "La apertura, el máximo, el mínimo y el cierre del gráfico ya no saltan mientras el puntero está sobre un botón encima del gráfico, como los de la fila de un indicador en la leyenda, las flechas de zoom o la estrella.",
+            "hi": "चार्ट के ऊपर के किसी बटन पर पॉइंटर रहने पर अब चार्ट के ओपन, हाई, लो और क्लोज़ के मान नहीं उछलते, जैसे इंडिकेटर की लेजेंड पंक्ति के बटन, ज़ूम के तीर या तारा।",
+            "pl": "Otwarcie, maksimum, minimum i zamknięcie na wykresie nie przeskakują już, gdy wskaźnik myszy jest nad przyciskiem leżącym na wykresie, na przykład w wierszu wskaźnika w legendzie, na strzałkach powiększania czy gwiazdce.",
+            "ru": "Значения открытия, максимума, минимума и закрытия на графике больше не скачут, пока указатель находится на кнопке поверх графика, например в строке индикатора в легенде, на стрелках масштаба или на звёздочке.",
+            "zh": "指针停在图表上方的按钮上时（例如图例中指标行的按钮、缩放箭头或星标），图表的开盘价、最高价、最低价和收盘价不再跳动。",
+            "zh-Hant": "指標停在圖表上方的按鈕上時（例如圖例中指標列的按鈕、縮放箭頭或星號），圖表的開盤價、最高價、最低價和收盤價不再跳動。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "Pine Studio's preview chart has the crosshair of the other charts, with the date, time and weekday on its time axis.",
+            "de": "Der Vorschau-Chart in Pine Studio hat das Fadenkreuz der übrigen Charts, mit Datum, Uhrzeit und Wochentag auf der Zeitachse.",
+            "es": "El gráfico de vista previa de Pine Studio tiene la cruz de los demás gráficos, con la fecha, la hora y el día de la semana en su eje de tiempo.",
+            "hi": "Pine Studio के प्रीव्यू चार्ट में अब बाकी चार्ट जैसा क्रॉसहेयर है, जिसके समय अक्ष पर तारीख, समय और सप्ताह का दिन दिखता है।",
+            "pl": "Wykres podglądu w Pine Studio ma krzyż kursora jak pozostałe wykresy, z datą, godziną i dniem tygodnia na osi czasu.",
+            "ru": "У графика предпросмотра в Pine Studio теперь есть перекрестие, как у остальных графиков, с датой, временем и днём недели на оси времени.",
+            "zh": "Pine Studio 的预览图表有了和其他图表一样的十字光标，时间轴上显示日期、时间和星期。",
+            "zh-Hant": "Pine Studio 的預覽圖表有了和其他圖表一樣的十字游標，時間軸上顯示日期、時間和星期。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 2,
+          "text": {
+            "en": "Doji and connected AI apps can work with Tiingo forex markets.",
+            "de": "Doji und verbundene KI-Apps können mit den Devisenmärkten von Tiingo arbeiten.",
+            "es": "Doji y las aplicaciones de IA conectadas pueden trabajar con los mercados de divisas de Tiingo.",
+            "hi": "Doji और जुड़े हुए AI ऐप Tiingo के फ़ॉरेक्स मार्केट के साथ काम कर सकते हैं।",
+            "pl": "Doji i połączone aplikacje AI mogą pracować z rynkami walutowymi Tiingo.",
+            "ru": "Doji и подключённые ИИ-приложения могут работать с валютными рынками Tiingo.",
+            "zh": "Doji 和已连接的 AI 应用可以使用 Tiingo 的外汇市场。",
+            "zh-Hant": "Doji 和已連接的 AI 應用程式可以使用 Tiingo 的外匯市場。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.57",
       "date": "2026-12-20",
       "changes": [

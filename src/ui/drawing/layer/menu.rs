@@ -12,7 +12,7 @@ use crate::model::{Caps, Drawing, DrawingCommand, Geometry, MagnetMode, Tool};
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::sync;
 use crate::ui::icons::{self, Icon};
-use crate::ui::{chart::series, kit, shortcut, theme};
+use crate::ui::{kit, shortcut, theme};
 use eframe::egui::{
     self, Align2, Color32, Id, Order, Pos2, Rect, Stroke, Ui, color_picker::Alpha, pos2, vec2,
 };
@@ -1239,22 +1239,22 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
             ui,
             vec2(24.0, 20.0),
             tr!("Line color"),
-            series::color(style.stroke.color),
+            style.stroke.color,
             Alpha::OnlyBlend,
         )
     {
-        next.recolor(picked.to_srgba_unmultiplied(), caps);
+        next.recolor(picked, caps);
     }
     if caps.has(Caps::FILL)
         && let Some(picked) = kit::color_well(
             ui,
             vec2(24.0, 20.0),
             tr!("Fill color"),
-            series::color(style.fill.color),
+            style.fill.color,
             Alpha::OnlyBlend,
         )
     {
-        next.fill.color = picked.to_srgba_unmultiplied();
+        next.fill.color = picked;
         next.fill.enabled = true;
     }
     if caps.has(Caps::BOX)
@@ -1262,11 +1262,11 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
             ui,
             vec2(24.0, 20.0),
             tr!("Border color"),
-            series::color(style.border.color),
+            style.border.color,
             Alpha::OnlyBlend,
         )
     {
-        next.border.color = picked.to_srgba_unmultiplied();
+        next.border.color = picked;
         next.border.enabled = true;
     }
     // A drawing with text has its colour at hand; the rest of the text's look is in Settings.
@@ -1277,11 +1277,11 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
             ui,
             vec2(24.0, 20.0),
             tr!("Text color"),
-            series::color(style.text.color),
+            style.text.color,
             Alpha::OnlyBlend,
         )
     {
-        next.recolor_text(picked.to_srgba_unmultiplied());
+        next.recolor_text(picked);
     }
     if caps.has(Caps::BOX) && has_text {
         let labels: Vec<String> = FONT_SIZES.iter().map(|size| format!("{size:.0}")).collect();
