@@ -25,7 +25,7 @@ pub(super) fn kept(
     data: Option<Value>,
 ) -> Option<Value> {
     let wanted: &[&str] = match kind {
-        ProviderKind::DeepSeek => &[REASONING_TEXT],
+        ProviderKind::DeepSeek | ProviderKind::Bf16 => &[REASONING_TEXT],
         ProviderKind::Gemini => &[TOOL_EXTRA],
         ProviderKind::Mistral => &[THINKING],
         ProviderKind::OpenRouter => &[REASONING_DETAILS],
@@ -1020,6 +1020,37 @@ mod tests {
                 "{kind:?}"
             );
         }
+    }
+
+    #[test]
+    fn bf16_keeps_and_replays_reasoning_content() {
+        let data = json!({
+            "reasoning_content": "step by step",
+            "reasoning_details": [{"type": "reasoning.text", "index": 0, "text": "ignored"}],
+            "unknown": "dropped",
+        });
+        let kept_data = kept(ProviderKind::Bf16, &request(), Some(data)).unwrap();
+        assert_eq!(kept_data, json!({"reasoning_content": "step by step"}));
+        let sent = sent_back(
+            ProviderKind::Bf16,
+            ChatMessage::assistant("Done."),
+            kept_data,
+        );
+        assert_eq!(sent["reasoning_content"], "step by step");
+        // Without a reasoning field on an earlier assistant turn, nothing extra is injected.
+        let mut with_tools = request();
+        with_tools.model = "deepseek/deepseek-v4.1-flash-uncensored".to_owned();
+        with_tools.tools = vec![lookup_tool()];
+        let wire = build(
+            ProviderKind::Bf16,
+            "https://api.bf16.ai/v1",
+            None,
+            &with_tools,
+        );
+        let body: Value = serde_json::from_slice(&wire.body).unwrap();
+        assert!(body.get("thinking").is_none());
+        assert!(body.get("reasoning_split").is_none());
+        assert!(body["messages"][2].get("reasoning_content").is_none());
     }
 
     #[test]

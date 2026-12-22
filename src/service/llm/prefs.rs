@@ -307,8 +307,26 @@ mod tests {
             prefs.other_models.get("opencode").map(String::as_str),
             Some("glm-5.3")
         );
+        // bf16.ai keeps its chosen model in the shared hosted-provider map too.
+        assert_eq!(
+            prefs.model(ProviderKind::Bf16),
+            ProviderKind::Bf16.default_model()
+        );
+        prefs.set_model(ProviderKind::Bf16, "zai-org/glm-5.3-uncensored");
+        assert_eq!(
+            prefs.model(ProviderKind::Bf16),
+            "zai-org/glm-5.3-uncensored"
+        );
+        assert_eq!(
+            prefs.other_models.get("bf16").map(String::as_str),
+            Some("zai-org/glm-5.3-uncensored")
+        );
+        prefs.provider = ProviderKind::Bf16;
         let again: AiPrefs = serde_json::from_str(&serde_json::to_string(&prefs).unwrap()).unwrap();
         assert_eq!(again, prefs);
+        assert_eq!(again.provider, ProviderKind::Bf16);
+        prefs.set_model(ProviderKind::Bf16, ProviderKind::Bf16.default_model());
+        assert!(!prefs.other_models.contains_key("bf16"));
         // A setting saved before these providers existed still decodes.
         let old: AiPrefs =
             serde_json::from_str(r#"{"provider":"openAi","openaiModel":"x"}"#).unwrap();
