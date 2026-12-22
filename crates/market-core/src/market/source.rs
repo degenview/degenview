@@ -816,7 +816,7 @@ impl DataSource {
         if self.is_forex() {
             return Some(if currency_pair() { WHOLE } else { CFD });
         }
-        match self.biquote_class(symbol) {
+        match self.market_class(symbol) {
             Some(biquote::Class::Forex) => Some(if currency_pair() { WHOLE } else { CFD }),
             Some(biquote::Class::Index) => Some(CFD),
             Some(biquote::Class::Stock) => Some(WHOLE),
