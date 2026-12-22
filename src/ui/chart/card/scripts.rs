@@ -337,17 +337,21 @@ impl ChartCard {
     }
 
     /// Keeps what each script pane drew this frame, for its drawings to stay on while the script
-    /// is hidden, and lets go of the panes of scripts no longer on the chart. A pane that drew
-    /// nothing yet (a script still waiting for its inputs) keeps what it had.
+    /// is hidden. A pane that drew nothing yet (a script still waiting for its inputs) keeps what
+    /// it had.
     fn remember_pane_scales(&mut self, outputs: &[frame::Placed]) {
         for (output, _, id) in outputs {
             if !output.overlay && output.bar_count > 0 {
                 self.pane_scales.insert(*id, Arc::clone(output));
             }
         }
-        let instances = &self.instances;
-        self.pane_scales
-            .retain(|id, _| instances.iter().any(|instance| instance.id == *id));
+        // A removed script's pane stays remembered for the undo that brings it back (ids are not
+        // reused within a session); only a long list of them is cleared.
+        if self.pane_scales.len() > MAX_REMEMBERED_PANES {
+            let instances = &self.instances;
+            self.pane_scales
+                .retain(|id, _| instances.iter().any(|instance| instance.id == *id));
+        }
     }
 
     /// The remembered output of every hidden script pane: what its scale is read from. A shown
@@ -519,6 +523,10 @@ pub(super) fn pane_labels(
         })
         .collect()
 }
+
+/// How many script panes a chart remembers the scale of before it lets go of those of removed
+/// scripts.
+const MAX_REMEMBERED_PANES: usize = 16;
 
 /// The part of a script pane its values are drawn in: top and bottom leave just enough room for
 /// the outermost axis labels.

@@ -2502,6 +2502,17 @@ fn a_hidden_scripts_pane_keeps_the_scale_its_drawings_stand_on() {
         on_hidden(&after),
         "the hidden pane reads the values it read shown"
     );
+    // Removing the script and undoing it brings the pane back hidden, on the scale it had.
+    let scripts = harness.card.instances.clone();
+    harness.card.remove_pine_instance(hidden);
+    harness.draw();
+    harness.card.set_pine_instances(scripts);
+    harness.draw();
+    assert_eq!(
+        on_hidden(&before),
+        on_hidden(&levels(&mut harness)),
+        "a removed script's pane keeps its scale for the undo"
+    );
 }
 
 /// Sweeps the whole chart: wherever a pane gives a level, the one line is at the pointer, and the
