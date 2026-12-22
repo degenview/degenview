@@ -18,25 +18,25 @@ use eframe::egui::{self, Color32};
 
 pub fn pnl_color(tone: PnlTone, flat: Color32) -> Color32 {
     match tone {
-        PnlTone::Profit => theme::UP,
-        PnlTone::Loss => theme::DOWN,
+        PnlTone::Profit => theme::up(),
+        PnlTone::Loss => theme::down(),
         PnlTone::Flat => flat,
     }
 }
 
 pub fn side_tint(side: PaperOrderSide) -> Color32 {
     if side.is_buy() {
-        theme::UP
+        theme::up()
     } else {
-        theme::DOWN
+        theme::down()
     }
 }
 
 pub fn position_tint(side: PaperPositionSide) -> Color32 {
     if side.is_long() {
-        theme::UP
+        theme::up()
     } else {
-        theme::DOWN
+        theme::down()
     }
 }
 

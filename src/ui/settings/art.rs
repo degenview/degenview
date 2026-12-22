@@ -141,7 +141,7 @@ impl Art<'_> {
         );
         // The choices below, one of them taken.
         let y = card.bottom() + 9.0;
-        let colors = [self.tint, kit::ORANGE, kit::GREEN, theme::ACCENT];
+        let colors = [self.tint, kit::ORANGE, kit::GREEN, theme::accent()];
         for (index, color) in colors.into_iter().enumerate() {
             let x = centre.x - 16.5 + index as f32 * 11.0;
             self.painter.circle_filled(pos2(x, y), 3.4, color);

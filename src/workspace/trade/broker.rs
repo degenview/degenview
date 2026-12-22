@@ -139,8 +139,8 @@ impl ChartWorkspace {
                         price_text: order.price_text,
                         remaining_text: order.remaining_text,
                         tint: match order.side {
-                            Side::Buy => theme::UP,
-                            Side::Sell => theme::DOWN,
+                            Side::Buy => theme::up(),
+                            Side::Sell => theme::down(),
                         },
                         note: order.note,
                         can_edit: order.can_edit,

@@ -20,6 +20,7 @@ fn key(background: Background) -> Key {
     let mut config = StudioConfig::new(Area::FullChart);
     config.background = background;
     Key {
+        theme: crate::ui::theme::worn(),
         config,
         max_px: (800, 600),
         coarse: false,

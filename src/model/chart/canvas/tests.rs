@@ -55,12 +55,12 @@ fn the_canvas_round_trips_through_json() {
 #[test]
 fn an_old_appearance_without_a_canvas_keeps_its_palette_and_gets_the_default_canvas() {
     let mut appearance = ChartAppearance::default();
-    appearance.bullish = [1, 2, 3];
+    appearance.bullish = Some([1, 2, 3]);
     appearance.axis_decimals = Some(4);
     let mut row = serde_json::to_value(appearance).expect("serialize");
     row.as_object_mut().expect("object").remove("canvas");
     let restored: ChartAppearance = serde_json::from_value(row).expect("decode");
-    assert_eq!(restored.bullish, [1, 2, 3]);
+    assert_eq!(restored.bullish, Some([1, 2, 3]));
     assert_eq!(restored.axis_decimals, Some(4));
     assert_eq!(restored.canvas, ChartCanvas::default());
 }

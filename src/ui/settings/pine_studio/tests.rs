@@ -3,6 +3,7 @@ use crate::model::editor_theme::{ColorKey, Rgba, SyntaxRole, ThemeSource};
 use crate::service::work_queue::Pending;
 use crate::ui::editor_appearance::{Appearance, RestorePublished, current, editor_font};
 use crate::ui::render_tests::{Screen, gallery_dir};
+use crate::ui::settings::theme_parts::{TILE_GAP, tile_width};
 use crate::ui::theme::{AppTheme, RestoreDefaultTheme};
 use eframe::egui::{Event, Modifiers, PointerButton, Vec2};
 use std::path::PathBuf;

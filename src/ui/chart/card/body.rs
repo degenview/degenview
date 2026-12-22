@@ -120,7 +120,7 @@ impl ChartCard {
                 Align2::CENTER_CENTER,
                 provider_message::message(error),
                 FontId::proportional(13.0),
-                theme::DOWN,
+                theme::down(),
             );
             return true;
         }
@@ -496,6 +496,7 @@ pub(super) fn report_hover(
     view: &View,
     projection: &Projection,
     period_at: &dyn Fn(f64) -> Option<BarPeriod>,
+    magnet: MagnetMode,
 ) {
     let Some(position) = response.hover_pos() else {
         return;
@@ -516,8 +517,14 @@ pub(super) fn report_hover(
     let column = slots.middle_under(position.x, (plot.left(), plot.right()));
     pointer.hover_time = period_at(slots.at(column));
     if on_plot {
-        pointer.hover_level = Some(HoverLevel::Price(view.scale.price(position.y)));
-        pointer.hover_anchor = Some(projection.bar_anchor(position, MagnetMode::Off).0);
+        let (anchor, snapped) = projection.bar_anchor(position, magnet);
+        let price = if snapped {
+            anchor.price
+        } else {
+            view.scale.price(position.y)
+        };
+        pointer.hover_level = Some(HoverLevel::Price(price));
+        pointer.hover_anchor = Some(anchor);
     } else if let Some((pane, (id, pine))) = on_pane {
         let shown = &layout.bars[view.start..view.end];
         pointer.hover_level =
@@ -758,6 +765,7 @@ impl ChartCard {
             indicator_clicked: None,
             raised: None,
             on_overlay_card: false,
+            controls: Vec::new(),
             events: Default::default(),
             markers_enabled,
             legend: Default::default(),
@@ -792,13 +800,15 @@ impl ChartCard {
             indicator_clicked,
             raised,
             on_overlay_card,
+            controls,
             events,
             legend,
             ..
         } = overlays;
         self.raised = raised;
         pointer.overlay_action = overlay_action.or(indicator_clicked);
-        pointer.on_overlay_card = on_overlay_card;
+        self.plot_controls = controls;
+        pointer.on_control = on_overlay_card || self.control_has_pointer(ui.ctx());
         self.apply_legend(ui.ctx(), legend, &mut pointer);
         self.layer = layer;
         let hovered = self.crosshair_bar(crosshair, chart_id, (symbol, source), plot, &view, bars);
@@ -828,7 +838,8 @@ impl ChartCard {
         let taken = replay.selecting
             || self.pointer_is_held(layout.main_visible, replay.selecting)
             || self.zoom_is_live(layout.main_visible, replay.selecting);
-        if self.picking_point(drawing.tool, taken) {
+        let picking = self.picking_point(drawing.tool, taken);
+        if picking {
             self.handle_point_pick(
                 ui,
                 &response,
@@ -841,14 +852,29 @@ impl ChartCard {
             );
         }
         self.paint_markers(&painter, &layout, &view, &projection);
-        body::report_hover(
-            &mut pointer,
-            &response,
-            &layout,
-            &view,
-            &projection,
-            &|at| self.shared_period((symbol, source), bars, at),
-        );
+        // The chart under a control sees no pointer. The plot's response alone does not say so:
+        // over a button that takes only clicks it still counts as hovered, for its drags.
+        if !pointer.on_control {
+            let modifiers = ui.input(|input| input.modifiers);
+            // A script's point, asked for or dragged, comes before any drawing.
+            let hover_magnet = match response.hover_pos() {
+                _ if taken => MagnetMode::Off,
+                _ if picking || self.dragging_price_point(&layout) => {
+                    drawing.magnet.inverted(modifiers.command)
+                }
+                Some(at) => self.layer.hover_magnet(drawing, at, modifiers, &projection),
+                None => MagnetMode::Off,
+            };
+            body::report_hover(
+                &mut pointer,
+                &response,
+                &layout,
+                &view,
+                &projection,
+                &|at| self.shared_period((symbol, source), bars, at),
+                hover_magnet,
+            );
+        }
 
         pointer.clicked = response.clicked() && !self.marker_claims_drag();
         pointer

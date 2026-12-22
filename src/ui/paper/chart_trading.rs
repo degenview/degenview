@@ -143,11 +143,11 @@ pub fn position_pill(position: &PaperPosition, pnl: f64, currency: PaperCurrency
 /// Take profit green, stop loss and plain stops orange-red, resting limits in the accent colour.
 pub fn order_tint(order: &PaperOrder) -> Color32 {
     match order.role {
-        PaperOrderRole::TakeProfit => theme::UP,
-        PaperOrderRole::StopLoss => theme::DOWN,
+        PaperOrderRole::TakeProfit => theme::up(),
+        PaperOrderRole::StopLoss => theme::down(),
         PaperOrderRole::Entry => match order.kind {
             PaperOrderType::Stop | PaperOrderType::StopLimit => theme::REPLAY,
-            _ => theme::ACCENT,
+            _ => theme::accent(),
         },
     }
 }
@@ -717,11 +717,11 @@ mod tests {
             120.0,
         );
         assert_eq!(take_profit.tag, "TP");
-        assert_eq!(take_profit.tint, theme::UP);
+        assert_eq!(take_profit.tint, theme::up());
         let stop_loss = order_pill(&order(PaperOrderType::Stop, PaperOrderRole::StopLoss), 90.0);
         assert_eq!(
             (stop_loss.tag.as_str(), stop_loss.tint),
-            ("SL", theme::DOWN)
+            ("SL", theme::down())
         );
     }
 
@@ -739,12 +739,12 @@ mod tests {
         };
         let pill = position_pill(&position, 12.5, PaperCurrency::Usd);
         assert_eq!(pill.tag, "SHORT");
-        assert_eq!(pill.tint, theme::DOWN);
+        assert_eq!(pill.tint, theme::down());
         assert_eq!(pill.text, "2 @ 100");
-        assert_eq!(pill.pnl, Some(("+$12.50".to_owned(), theme::UP)));
+        assert_eq!(pill.pnl, Some(("+$12.50".to_owned(), theme::up())));
         assert_eq!(pill.close_label, "Close paper short position, 2");
         let loss = position_pill(&position, -3.0, PaperCurrency::Usd);
-        assert_eq!(loss.pnl, Some(("-$3.00".to_owned(), theme::DOWN)));
+        assert_eq!(loss.pnl, Some(("-$3.00".to_owned(), theme::down())));
     }
 
     #[test]

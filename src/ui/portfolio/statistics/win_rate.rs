@@ -63,8 +63,8 @@ fn paint_win_rate(ui: &Ui, area: Rect, stats: &PortfolioStatistics) {
         radius,
         width,
         &[
-            (shares[0], theme::UP),
-            (shares[1], theme::DOWN),
+            (shares[0], theme::up()),
+            (shares[1], theme::down()),
             (shares[2], theme::text_tertiary()),
         ],
     );
@@ -86,8 +86,8 @@ fn paint_win_rate(ui: &Ui, area: Rect, stats: &PortfolioStatistics) {
     );
 
     let mut rows = vec![
-        (theme::UP, tr!("In profit"), stats.winners),
-        (theme::DOWN, tr!("At a loss"), stats.losers),
+        (theme::up(), tr!("In profit"), stats.winners),
+        (theme::down(), tr!("At a loss"), stats.losers),
         (theme::text_tertiary(), tr!("Break-even"), level),
     ];
     if unpriced > 0 {
