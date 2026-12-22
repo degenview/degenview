@@ -43,7 +43,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 26] = [
+pub const PROVIDERS: [DataSource; 28] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -51,6 +51,7 @@ pub const PROVIDERS: [DataSource; 26] = [
     DataSource::Bybit,
     DataSource::Bitget,
     DataSource::KuCoin,
+    DataSource::BingX,
     DataSource::Gate,
     DataSource::Mexc,
     DataSource::Bitvavo,
@@ -71,6 +72,8 @@ pub const PROVIDERS: [DataSource; 26] = [
     // Tiingo's free plan serves every country; Oanda only the ones it opens accounts in.
     DataSource::Tiingo,
     DataSource::Oanda,
+    // One key for the US markets, pairs and coins, which only exists once it is saved.
+    DataSource::TwelveData,
     // Indicative prices from third parties: listed after the venues markets trade on.
     DataSource::Biquote,
     // Indices Deriv generates itself, a market nowhere else.
@@ -166,6 +169,18 @@ impl Scope {
         if source == DataSource::MetaTrader {
             return !matches!(self, Self::Options | Self::Predictions | Self::Dashboards);
         }
+        // Twelve Data lists shares and funds, pairs and coins: everything but indices, futures and
+        // options, which [`Self::shows`] sorts.
+        if source == DataSource::TwelveData {
+            return !matches!(
+                self,
+                Self::Indices
+                    | Self::Futures
+                    | Self::Options
+                    | Self::Predictions
+                    | Self::Dashboards
+            );
+        }
         match self {
             Self::All | Self::Watchlists => opens_as_market(source),
             Self::Stocks => source.lists_stocks(),
@@ -197,18 +212,15 @@ impl Scope {
     /// are listed under Indices, its futures under Futures and its currency pairs under Forex, none
     /// among its stocks, and a forex source's currency pairs are no index.
     pub fn shows(self, result: &SearchResult) -> bool {
-        if let Some(class) = result.source.biquote_class(&result.full_symbol) {
+        if let Some(class) = result.source.market_class(&result.full_symbol) {
             return match self {
                 Self::All | Self::Watchlists => true,
-                Self::Stocks => class == Class::Stock,
+                Self::Stocks => class == Class::Stock && !result.etf,
+                Self::Etfs => class == Class::Stock && result.etf,
                 Self::Indices => class == Class::Index,
                 Self::Crypto => class == Class::Crypto,
                 Self::Forex => class == Class::Forex,
-                Self::Etfs
-                | Self::Futures
-                | Self::Options
-                | Self::Predictions
-                | Self::Dashboards => false,
+                Self::Futures | Self::Options | Self::Predictions | Self::Dashboards => false,
             };
         }
         if let Some(kind) = result.source.terminal_kind(&result.full_symbol) {
@@ -463,9 +475,10 @@ pub fn hit_kind(result: &SearchResult) -> &'static str {
             if let Some(kind) = result.source.terminal_kind(&result.full_symbol) {
                 return terminal_hit_kind(kind);
             }
-            match result.source.biquote_class(&result.full_symbol) {
+            match result.source.market_class(&result.full_symbol) {
                 Some(Class::Stock) => tr!("Stock"),
                 Some(Class::Crypto) => tr!("Crypto"),
+                Some(Class::Forex) => tr!("Forex"),
                 _ => market_kind(result.source),
             }
         }),
@@ -495,6 +508,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
@@ -512,6 +526,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         | DataSource::Moex
         | DataSource::Oanda
         | DataSource::Tiingo
+        | DataSource::TwelveData
         | DataSource::Biquote
         | DataSource::MetaTrader => {
             tr!("Stocks & forex")
@@ -546,6 +561,7 @@ pub fn trading_kind(result: &SearchResult) -> &'static str {
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
@@ -558,8 +574,8 @@ pub fn trading_kind(result: &SearchResult) -> &'static str {
         DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci | DataSource::Moex => {
             tr!("Stock")
         }
-        DataSource::Biquote
-            if result.source.biquote_class(&result.full_symbol) == Some(Class::Stock) =>
+        DataSource::Biquote | DataSource::TwelveData
+            if result.source.market_class(&result.full_symbol) == Some(Class::Stock) =>
         {
             tr!("Stock")
         }
@@ -802,8 +818,10 @@ impl Related {
             false
         });
         // A share's ticker is often also a coin's (`C`, `F`, `T`), whose markets are not its own.
-        let share = of.source.lists_stocks()
-            || of.source.biquote_class(&of.full_symbol) == Some(Class::Stock);
+        let share = match of.source.market_class(&of.full_symbol) {
+            Some(class) => class == Class::Stock,
+            None => of.source.lists_stocks(),
+        };
         if !PROVIDERS.contains(&of.source) || share || has_free_ticker(of) {
             return Some(Vec::new());
         }
@@ -851,6 +869,7 @@ fn related_markets(asset: &str) -> Vec<SearchResult> {
         DataSource::Bybit,
         DataSource::Bitget,
         DataSource::KuCoin,
+        DataSource::BingX,
         DataSource::Gate,
         DataSource::Mexc,
         DataSource::Bitvavo,
@@ -941,6 +960,34 @@ mod tests {
             assert_eq!(hit_kind(cap), tr!("Index"));
         }
         assert_eq!(caps[0].symbol, "TOTAL — Crypto Total Market Cap");
+    }
+
+    #[test]
+    fn a_twelve_data_market_is_listed_under_the_tab_of_its_class() {
+        let hit = |symbol: &str, etf: bool| {
+            let mut result = SearchResult::new(DataSource::TwelveData, symbol, symbol);
+            result.etf = etf;
+            result
+        };
+        for (result, tabs, kind) in [
+            (hit("AAPL", false), [Scope::Stocks], tr!("Stock")),
+            (hit("SPY", true), [Scope::Etfs], tr!("ETF")),
+            (hit("EUR/USD", false), [Scope::Forex], tr!("Forex")),
+            (hit("XAU/USD", false), [Scope::Forex], tr!("Forex")),
+            (hit("BTC/USD", false), [Scope::Crypto], tr!("Crypto")),
+        ] {
+            assert_eq!(hit_kind(&result), kind, "{}", result.full_symbol);
+            for scope in Scope::TABS {
+                let listed =
+                    matches!(scope, Scope::All | Scope::Watchlists) || tabs.contains(&scope);
+                assert_eq!(
+                    scope.shows(&result) && scope.includes(DataSource::TwelveData),
+                    listed,
+                    "{} {scope:?}",
+                    result.full_symbol
+                );
+            }
+        }
     }
 
     #[test]
@@ -1037,6 +1084,7 @@ mod tests {
                 DataSource::Yahoo,
                 DataSource::Vci,
                 DataSource::Moex,
+                DataSource::TwelveData,
                 DataSource::Biquote
             ]
         );
@@ -1046,6 +1094,7 @@ mod tests {
                 DataSource::Yahoo,
                 DataSource::Tiingo,
                 DataSource::Oanda,
+                DataSource::TwelveData,
                 DataSource::Biquote,
             ]
         );
@@ -1152,6 +1201,7 @@ mod tests {
             DataSource::Bybit,
             DataSource::Bitget,
             DataSource::KuCoin,
+            DataSource::BingX,
             DataSource::Gate,
             DataSource::Mexc,
             DataSource::Bitvavo,
@@ -1166,6 +1216,7 @@ mod tests {
             DataSource::Moex,
             DataSource::Oanda,
             DataSource::Tiingo,
+            DataSource::TwelveData,
             DataSource::Biquote,
             DataSource::CryptoCap,
             DataSource::Deriv,

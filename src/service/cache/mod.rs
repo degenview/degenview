@@ -169,6 +169,13 @@ pub fn fetch(
     Ok(store(&key, limit, candles, limit))
 }
 
+/// How long ago the provider answered the series held: what a request served from it is as old as.
+pub fn age(symbol: &VenueSymbol, timeframe: Timeframe) -> Option<Duration> {
+    let held = held().lock().ok()?;
+    let entry = held.entries.get(&key(symbol, timeframe))?;
+    Some(entry.fetched.elapsed())
+}
+
 /// Keeps `candles` and returns the newest `limit` of them.
 fn store(key: &str, requested: u32, mut candles: Vec<Kline>, limit: u32) -> Vec<Kline> {
     // A series stays as long as it was asked for, however many buckets arrived since.
@@ -494,6 +501,7 @@ mod tests {
             (DataSource::Bybit, None),
             (DataSource::Bitget, None),
             (DataSource::KuCoin, None),
+            (DataSource::BingX, None),
             (DataSource::Gate, None),
             (DataSource::Mexc, None),
             (DataSource::Bitvavo, None),
@@ -507,6 +515,7 @@ mod tests {
             (DataSource::Yahoo, Some(0)),
             (DataSource::Oanda, None),
             (DataSource::Tiingo, Some(1)),
+            (DataSource::TwelveData, Some(30)),
             (DataSource::Biquote, None),
             (DataSource::MetaTrader, Some(0)),
             (DataSource::Deriv, Some(0)),

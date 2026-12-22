@@ -598,7 +598,7 @@ fn shared_colours_follow_the_painted_types_colours_or_the_saved_palette() {
         kagi.down, saved.down,
         "an unset side keeps the saved palette"
     );
-    card.appearance_mut().bearish = [1, 2, 3];
+    card.appearance_mut().bearish = Some([1, 2, 3]);
     assert_eq!(
         card.bar_colors(ChartType::Kagi).down,
         Color32::from_rgb(1, 2, 3)
@@ -823,7 +823,7 @@ fn stock_header_frame(
     }));
     let bar = candle(258.50, 266.10);
     let candles = [bar.clone()];
-    card.bar_change = BarChange::new(&bar, Some(258.50), theme::UP);
+    card.bar_change = BarChange::new(&bar, Some(258.50), theme::up());
     let mut screen = Screen::new(egui::vec2(width, 60.0));
     let mut output = None;
     for _ in 0..3 {
@@ -901,7 +901,7 @@ fn a_forex_pairs_change_is_written_to_the_places_it_is_quoted_in() {
     let mut card = ChartCard::default();
     let bar = candle(1.14000, 1.14123);
     let candles = [bar.clone()];
-    card.bar_change = BarChange::new(&bar, Some(1.14000), theme::UP);
+    card.bar_change = BarChange::new(&bar, Some(1.14000), theme::up());
     let mut screen = Screen::new(egui::vec2(700.0, 60.0));
     let output = screen.run(Vec::new(), |ui| {
         card.header(
@@ -1148,7 +1148,7 @@ fn the_headers_handle_name_and_buttons_stand_on_one_line() {
     let bar = candle(64_000.0, 64_348.0);
     let mut card = ChartCard::default();
     card.set_closable(true);
-    card.bar_change = BarChange::new(&bar, Some(64_000.0), theme::UP);
+    card.bar_change = BarChange::new(&bar, Some(64_000.0), theme::up());
     let candles = [bar];
     // A wide card's header is one row; a narrow one wraps the change under the name.
     for (width, rows) in [(500.0, 1), (230.0, 2)] {

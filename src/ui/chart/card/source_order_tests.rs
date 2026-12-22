@@ -38,7 +38,8 @@ fn is_plot(shape: &Shape) -> bool {
 fn bodies(harness: &Harness, shapes: &[Shape]) -> Vec<(usize, Rect)> {
     let appearance = &harness.card.appearance;
     let rgb = |[r, g, b]: [u8; 3]| Color32::from_rgb(r, g, b);
-    let (up, down) = (rgb(appearance.bullish), rgb(appearance.bearish));
+    let (up, down) = crate::ui::theme::candle_colors(appearance);
+    let (up, down) = (rgb(up), rgb(down));
     // The last price's tag, on the axis, is the same colour.
     let plot = harness.card.probe.expect("a plot").plot;
     shapes

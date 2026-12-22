@@ -30,6 +30,7 @@ pub fn paint(ui: &Ui, rect: Rect, section: SettingsSection) {
         SettingsSection::Alpaca => art.alpaca(),
         SettingsSection::Oanda => art.oanda(),
         SettingsSection::Tiingo => art.tiingo(),
+        SettingsSection::TwelveData => art.twelvedata(),
         SettingsSection::Bitpanda => art.bitpanda(),
         SettingsSection::MetaTrader => art.metatrader(),
         SettingsSection::Brokers => art.brokers(),
@@ -142,7 +143,7 @@ impl Art<'_> {
         );
         // The choices below, one of them taken.
         let y = card.bottom() + 9.0;
-        let colors = [self.tint, kit::ORANGE, kit::GREEN, theme::ACCENT];
+        let colors = [self.tint, kit::ORANGE, kit::GREEN, theme::accent()];
         for (index, color) in colors.into_iter().enumerate() {
             let x = centre.x - 16.5 + index as f32 * 11.0;
             self.painter.circle_filled(pos2(x, y), 3.4, color);
@@ -402,6 +403,37 @@ impl Art<'_> {
             coin.y - 2.8..=coin.y + 2.8,
             Stroke::new(1.5, Color32::WHITE),
         );
+    }
+
+    /// Candles over a rising line and a chip with the mark: one key for shares, pairs and coins.
+    fn twelvedata(&self) {
+        let card = self.scene();
+        let base = card.bottom() - 10.0;
+        let candles = [
+            (4.0, 12.0, true),
+            (7.0, 14.0, true),
+            (6.0, 16.0, false),
+            (10.0, 20.0, true),
+            (12.0, 24.0, true),
+            (11.0, 18.0, false),
+        ];
+        for (index, (low, high, up)) in candles.into_iter().enumerate() {
+            let x = card.left() + 12.0 + index as f32 * 8.0;
+            let color = if up { kit::GREEN } else { kit::RED };
+            self.painter.vline(
+                x,
+                base - high - 2.5..=base - low + 2.5,
+                Stroke::new(1.0, color),
+            );
+            self.painter.rect_filled(
+                Rect::from_min_max(pos2(x - 2.0, base - high), pos2(x + 2.0, base - low)),
+                1.0,
+                color,
+            );
+        }
+        let chip = Rect::from_center_size(card.right_bottom() + vec2(-3.0, -1.0), vec2(24.0, 15.0));
+        self.chip(chip);
+        self.glyph(Icon::TwelveDataMark, chip.center(), 9.0, Color32::WHITE);
     }
 
     /// Rising candles and a chip with the market's mark.

@@ -26729,6 +26729,129 @@ msgstr "在网页浏览器中登录 Bitpanda，在账户设置中打开 API 密�
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "切换到 Fusion 标签页。Bitpanda Public API 的密钥在这里无法使用。"
 
+msgid "\"{key}\" is not a colour this version has."
+msgstr "“{key}”不是此版本中的颜色。"
+
+msgid "A saved theme could not be read ({error}), so changes to themes are not saved."
+msgstr "无法读取某个已存储的主题（{error}），因此主题的更改不会保存。"
+
+msgid "Accent"
+msgstr "强调色"
+
+msgid "Banners and flyouts"
+msgstr "横幅和浮出面板"
+
+msgid "Buttons and steppers"
+msgstr "按钮和步进器"
+
+msgid "Candle down"
+msgstr "下跌蜡烛"
+
+msgid "Candle up"
+msgstr "上涨蜡烛"
+
+msgid "Chart background"
+msgstr "图表背景"
+
+msgid "Chart grid lines"
+msgstr "图表网格线"
+
+msgid "Controls"
+msgstr "控件"
+
+msgid "Controls under the pointer"
+msgstr "指针悬停的控件"
+
+msgid "Crosshair labels"
+msgstr "十字光标标签"
+
+msgid "Dark appearance"
+msgstr "深色外观"
+
+msgid "Down and sell"
+msgstr "下跌与卖出"
+
+msgid "Every color of “{name}” goes back to the theme it started from. Reset Changes will bring them back until you leave the editor."
+msgstr "“{name}”的所有颜色将恢复为其起始主题的颜色。在离开编辑器之前，可以用“重置更改”找回。"
+
+msgid "Faint text"
+msgstr "淡色文字"
+
+msgid "Gradient tint"
+msgstr "渐变色调"
+
+msgid "Idle tab text"
+msgstr "未选中标签页文字"
+
+msgid "It is too close to what it is written on, so another color is used until you change it."
+msgstr "它与背景过于接近，因此在你更改之前会使用另一种颜色。"
+
+msgid "Light appearance"
+msgstr "浅色外观"
+
+msgid "Line series"
+msgstr "折线序列"
+
+msgid "Lines and controls"
+msgstr "线条和控件"
+
+msgid "Menus"
+msgstr "菜单"
+
+msgid "Neutral line"
+msgstr "中性线"
+
+msgid "Pressed controls"
+msgstr "按下的控件"
+
+msgid "Raised selection"
+msgstr "凸起选中块"
+
+msgid "Raised surfaces"
+msgstr "凸起表面"
+
+msgid "Secondary text"
+msgstr "次要文字"
+
+msgid "Selected row"
+msgstr "选中行"
+
+msgid "Selected segment"
+msgstr "选中分段"
+
+msgid "Separators"
+msgstr "分隔线"
+
+msgid "Sheets and dialogs"
+msgstr "面板和对话框"
+
+msgid "Surfaces"
+msgstr "表面"
+
+msgid "Tab bar"
+msgstr "标签栏"
+
+msgid "Table grid lines"
+msgstr "表格网格线"
+
+msgid "Text fields"
+msgstr "文本框"
+
+msgid "That file is not a DegenView app theme."
+msgstr "该文件不是 DegenView 应用主题。"
+
+msgid "The text color cannot be read"
+msgstr "文字颜色无法辨认"
+
+msgid "Tints and hairlines"
+msgstr "底色和细线"
+
+msgid "Up and buy"
+msgstr "上涨与买入"
+
+msgid "“{name}” will be deleted. The built-in theme takes its place."
+msgstr "“{name}”将被删除，由内置主题代替。"
+
 #: src/ui/workspace/interval_jump.rs
 msgid "Change interval"
 msgstr "切换周期"
@@ -26930,3 +27053,84 @@ msgstr "在此电脑上保存 K 线"
 #: src/ui/settings/metatrader.rs
 msgid "A chart you opened before shows at once, also while MetaTrader is busy or closed. Settings ▸ Storage removes them."
 msgstr "之前打开过的图表会立即显示，即使 MetaTrader 正忙或已关闭。可在“设置 ▸ 存储”中删除。"
+
+msgid "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
+msgstr "登录 bybit.com，打开 Account > API。只有全球站 bybit.com 可用：Bybit 各地区站点（如欧盟、荷兰、土耳其或哈萨克斯坦站）的账户使用其他服务器。"
+
+msgid "Create a System-generated API key (HMAC). Self-generated (RSA) keys are not supported."
+msgstr "创建系统生成的 (System-generated) API 密钥 (HMAC)。不支持自行生成的 (RSA) 密钥。"
+
+msgid "Choose Read-Only, or Read-Write and tick Spot Trade if you want to place orders from DegenView."
+msgstr "选择 Read-Only；如果要从 DegenView 下单，则选择 Read-Write 并勾选 Spot Trade。"
+
+msgid "Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView never moves funds and does not need them."
+msgstr "不要勾选 Withdrawal、Account Transfer 或 Subaccount Transfer。DegenView 从不转移资金，也不需要这些权限。"
+
+msgid "Under IP restrictions, link the key to this computer's public IP address. Bybit then refuses the key anywhere else, and expires keys that have no IP address after a while."
+msgstr "在 IP restrictions 中，把密钥绑定到这台电脑的公网 IP 地址。这样 Bybit 会拒绝其他任何地方使用该密钥，未绑定 IP 地址的密钥过一段时间会失效。"
+
+msgid "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Read-Only 让 DegenView 读取余额和订单。Read-Write 加 Spot Trade 让它下达、修改和撤销现货订单。从不需要提现和划转权限。"
+
+msgid "Shown on the API page of your account"
+msgstr "显示在你账户的 API 页面上"
+
+msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
+msgstr "Twelve Data 市场写作 AAPL、EUR/USD 或 BTC/USD"
+
+msgid "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "连接 Twelve Data 的 API 密钥，即可搜索美股和 ETF、外汇货币对、金属与加密币并查看图表。免费套餐就够用。"
+
+msgid "Create a free Twelve Data account."
+msgstr "创建免费的 Twelve Data 账户。"
+
+msgid "Open the API keys page of your dashboard and copy your key."
+msgstr "在控制台中打开 API 密钥页面，复制你的密钥。"
+
+msgid "Open Twelve Data’s API keys page"
+msgstr "打开 Twelve Data 的 API 密钥页面"
+
+msgid "US stocks, forex and coins on one key"
+msgstr "一个密钥，美股、外汇和加密币"
+
+msgid "Twelve Data's free plan covers US stocks and ETFs, forex pairs and coins, within 8 requests a minute and 800 a day. DegenView spreads its requests to stay within them."
+msgstr "Twelve Data 的免费套餐涵盖美股和 ETF、外汇货币对与加密币，每分钟 8 次请求、每天 800 次。DegenView 会分散自己的请求，以保持在限额之内。"
+
+msgid "US stocks and ETFs, forex pairs, metals and coins, found in the symbol search"
+msgstr "美股和 ETF、外汇货币对、金属与加密币，可在代码搜索中找到"
+
+msgid "Candles with years of history, and prices in watchlists"
+msgstr "拥有多年历史的 K 线，以及自选列表中的价格"
+
+msgid "Set up Twelve Data to search its markets"
+msgstr "配置 Twelve Data 以搜索其市场"
+
+msgid "Add a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "添加 Twelve Data 的 API 密钥，即可搜索美股和 ETF、外汇货币对、金属与加密币并查看图表。免费套餐就够用。"
+
+msgid "Add your Twelve Data API key in Settings to see Twelve Data quotes"
+msgstr "在设置中添加你的 Twelve Data API 密钥，即可查看 Twelve Data 的行情"
+
+msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
+msgstr "使用 Twelve Data 图表之前，请先在设置中配置你的 Twelve Data API 密钥。"
+
+msgid "Sign in to bingx.com and open the API management page of your account (Account > API management)."
+msgstr "登录 bingx.com，打开账户的 API 管理页面（Account > API management）。"
+
+msgid "Create a new API key. BingX makes a new key read-only: it can read balances and orders and nothing else."
+msgstr "创建新的 API 密钥。BingX 新建的密钥是只读的：只能读取余额和订单，不能做其他事。"
+
+msgid "To place orders from DegenView, also enable spot trading for the key. Leave futures trading off: DegenView trades spot only."
+msgstr "如需从 DegenView 下单，请再为该密钥开启现货交易。保持合约交易关闭：DegenView 只交易现货。"
+
+msgid "Do not enable withdrawals, universal (account-to-account) transfers or internal transfers. DegenView never moves funds and does not need them."
+msgstr "不要开启提现、通用（账户间）划转或内部划转。DegenView 从不转移资金，也不需要这些权限。"
+
+msgid "Restrict the key to this computer's public IP address. BingX then refuses the key from anywhere else."
+msgstr "将密钥限制在这台电脑的公网 IP 地址上。之后 BingX 会拒绝从其他任何地方使用该密钥。"
+
+msgid "Read-only lets DegenView read balances and orders. Enabling spot trading lets it place and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "只读权限让 DegenView 读取余额和订单。开启现货交易后，它可以下现货订单和撤单。提现和划转权限永远不需要。"
+
+msgid "Shown on the API management page of your account"
+msgstr "显示在你账户的 API 管理页面上"

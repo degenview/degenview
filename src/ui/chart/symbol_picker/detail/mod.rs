@@ -610,7 +610,10 @@ fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'st
     }
     // Forex, the CFDs on it and the synthetic baskets of currencies rest over the weekend.
     Some(
-        if source.is_forex() || source.is_shutting_synthetic(symbol) {
+        if source.is_forex()
+            || source.is_shutting_synthetic(symbol)
+            || source.is_shutting_twelvedata_market(symbol)
+        {
             (tr!("Open 24/5"), true)
         } else {
             (tr!("Open 24/7"), true)
@@ -637,7 +640,7 @@ fn listing_line(ui: &Ui, line: Rect, result: &SearchResult, quote: Option<&Watch
     };
     let left = line.left() + listed.x + STATUS_GAP;
     let dot = if open {
-        theme::UP
+        theme::up()
     } else {
         theme::text_tertiary()
     };
@@ -694,9 +697,9 @@ fn venue_line(ui: &Ui, at: Pos2, result: &SearchResult, width: f32) -> Vec2 {
 
 fn change_color(change: f64) -> Color32 {
     if change > 0.0 {
-        theme::UP
+        theme::up()
     } else if change < 0.0 {
-        theme::DOWN
+        theme::down()
     } else {
         theme::text_secondary()
     }

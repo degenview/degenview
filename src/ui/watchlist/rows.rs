@@ -77,6 +77,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         DataSource::Coinbase
         | DataSource::Okx
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Bitvavo
         | DataSource::Bitpanda
         | DataSource::Robinhood => symbol.split('-').next().unwrap_or(symbol).to_uppercase(),
@@ -85,6 +86,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
             symbol.split('_').next().unwrap_or(symbol).to_uppercase()
         }
         source @ (DataSource::Tiingo
+        | DataSource::TwelveData
         | DataSource::Biquote
         | DataSource::MetaTrader
         | DataSource::Deriv) => source.base_asset(symbol),
@@ -219,8 +221,8 @@ pub fn subtitle(item: &WatchlistInstrument, display: WatchlistSymbolDisplay) -> 
 
 fn direction_color(direction: Direction, flat: Color32) -> Color32 {
     match direction {
-        Direction::Up => theme::UP,
-        Direction::Down => theme::DOWN,
+        Direction::Up => theme::up(),
+        Direction::Down => theme::down(),
         Direction::Flat => flat,
     }
 }

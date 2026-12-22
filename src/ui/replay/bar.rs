@@ -86,7 +86,7 @@ pub fn tint(status: ReplayStatus, preparing: bool) -> Color32 {
         return Color32::from_gray(150);
     }
     match status {
-        ReplayStatus::Playing => theme::UP,
+        ReplayStatus::Playing => theme::up(),
         ReplayStatus::Completed => Color32::from_gray(150),
         _ => theme::REPLAY,
     }
@@ -1093,8 +1093,8 @@ fn live_button(ui: &mut egui::Ui, actions: &mut Vec<ReplayBarAction>) {
     );
     let painter = ui.painter();
     let dot = Pos2::new(rect.left() + 14.0, rect.center().y);
-    painter.circle_filled(dot, 4.5, theme::UP.gamma_multiply(0.22));
-    painter.circle_filled(dot, 2.5, theme::UP);
+    painter.circle_filled(dot, 4.5, theme::up().gamma_multiply(0.22));
+    painter.circle_filled(dot, 2.5, theme::up());
     painter.galley(
         Pos2::new(rect.left() + 25.0, rect.center().y - label.size().y / 2.0),
         label,

@@ -44,8 +44,8 @@ pub fn badge_tone(tone: Tone) -> BadgeTone {
 
 fn side_color(side: Side) -> egui::Color32 {
     match side {
-        Side::Buy => theme::UP,
-        Side::Sell => theme::DOWN,
+        Side::Buy => theme::up(),
+        Side::Sell => theme::down(),
     }
 }
 
@@ -233,9 +233,9 @@ pub fn orders(
                         ui,
                         tag.label,
                         if tag.tone == Tone::Good {
-                            theme::UP
+                            theme::up()
                         } else {
-                            theme::DOWN
+                            theme::down()
                         },
                     );
                 }

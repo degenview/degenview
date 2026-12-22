@@ -2,6 +2,7 @@
 
 use super::alpaca::Alpaca;
 use super::binance::Binance;
+use super::bingx::BingX;
 use super::biquote::Biquote;
 use super::bitget::Bitget;
 use super::bitpanda::Bitpanda;
@@ -30,6 +31,7 @@ use super::polymarket::Polymarket;
 use super::ports::context::MarketContext;
 use super::robinhood::Robinhood;
 use super::tiingo::Tiingo;
+use super::twelvedata::TwelveData;
 use super::vci::Vci;
 use super::venue::Venue;
 use super::venue::exchange::ExchangeVenue;
@@ -40,6 +42,7 @@ use degenview_market_core::exchange::Exchange;
 pub struct Venues {
     pub alpaca: Alpaca,
     pub binance: Binance,
+    pub bingx: BingX,
     pub biquote: Biquote,
     pub bitget: Bitget,
     pub bitstamp: Bitstamp,
@@ -65,6 +68,7 @@ pub struct Venues {
     pub moex: Moex,
     pub oanda: Oanda,
     pub tiingo: Tiingo,
+    pub twelvedata: TwelveData,
     pub vci: Vci,
     pub okx: Okx,
     pub polymarket: Polymarket,
@@ -78,6 +82,7 @@ impl Venues {
         Self {
             alpaca: Alpaca::new(context),
             binance: Binance::new(context),
+            bingx: BingX::new(context),
             biquote: Biquote::new(context),
             bitget: Bitget::new(context),
             bitstamp: Bitstamp::new(context),
@@ -103,6 +108,7 @@ impl Venues {
             moex: Moex::new(context),
             oanda: Oanda::new(context),
             tiingo: Tiingo::new(context),
+            twelvedata: TwelveData::new(context),
             vci: Vci::new(context),
             okx: Okx::new(context),
             polymarket: Polymarket::new(context),
@@ -129,6 +135,7 @@ impl Venues {
         match id {
             DataSource::Alpaca => &self.alpaca,
             DataSource::Binance => &self.binance,
+            DataSource::BingX => &self.bingx,
             DataSource::Biquote => &self.biquote,
             DataSource::MetaTrader => &self.metatrader,
             DataSource::Bitget => &self.bitget,
@@ -154,6 +161,7 @@ impl Venues {
             DataSource::Moex => &self.moex,
             DataSource::Oanda => &self.oanda,
             DataSource::Tiingo => &self.tiingo,
+            DataSource::TwelveData => &self.twelvedata,
             DataSource::Vci => &self.vci,
             DataSource::Okx => &self.okx,
             DataSource::Polymarket => &self.polymarket,

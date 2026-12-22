@@ -98,19 +98,20 @@ impl DrawingLayer {
             && (frame.selected.is_empty() || self.hit_test(frame, point, proj, true).is_none())
     }
 
-    /// A point of a measurement lands where the Ruler's would. Shift is the gesture itself, so
-    /// it does not turn the magnet off.
+    /// The magnet a measurement's point takes. Shift is the gesture itself, so unlike on a
+    /// drawing's point it does not turn the magnet off.
+    pub(super) fn measure_magnet(modifiers: egui::Modifiers, frame: &DrawingFrame) -> MagnetMode {
+        frame.magnet.inverted(modifiers.command)
+    }
+
     fn measure_anchor(
         point: Pos2,
         modifiers: egui::Modifiers,
         frame: &DrawingFrame,
         proj: &Projection,
     ) -> Anchor {
-        let modifiers = egui::Modifiers {
-            shift: false,
-            ..modifiers
-        };
-        Self::anchor_for(Tool::Ruler, point, modifiers, frame, proj)
+        proj.bar_anchor(point, Self::measure_magnet(modifiers, frame))
+            .0
     }
 
     fn begin_measure(

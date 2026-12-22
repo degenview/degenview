@@ -5,9 +5,9 @@ use crate::service::{
     candle_stream_listings, fetch_candles, pages_back, streams_candles, supports_trending, trending,
 };
 use DataSource::{
-    Alpaca, Binance, Bitget, Bitpanda, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap,
+    Alpaca, Binance, BingX, Bitget, Bitpanda, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap,
     Coinbase, Custom, Deriv, DexScreener, Formula, Gate, Hyperliquid, Kalshi, Kraken, KuCoin,
-    MetaTrader, Mexc, Moex, Oanda, Okx, Polymarket, Robinhood, Tiingo, Vci, Yahoo,
+    MetaTrader, Mexc, Moex, Oanda, Okx, Polymarket, Robinhood, Tiingo, TwelveData, Vci, Yahoo,
 };
 use degenview_market::error::ErrorKind;
 use degenview_market::venue::candles::CandleRequest;
@@ -54,6 +54,7 @@ fn older_candles_can_be_had_where_they_could_when_the_sources_were_listed_by_han
         Bybit,
         Bitget,
         KuCoin,
+        BingX,
         Gate,
         Mexc,
         Bitvavo,
@@ -65,6 +66,7 @@ fn older_candles_can_be_had_where_they_could_when_the_sources_were_listed_by_han
         Yahoo,
         Oanda,
         Tiingo,
+        TwelveData,
         Vci,
         Moex,
         // A year of days, and as far back as it keeps the finer ones.

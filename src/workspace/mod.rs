@@ -76,6 +76,7 @@ mod undo;
 mod watchlist;
 
 pub use chart::collection::{ChartSummary, ChartTypeError};
+pub(crate) use chart::listing::StockListings;
 pub use chart::snapshot::CaptureError;
 pub use pine::{
     IndicatorError, IndicatorOutcome, PineChartTarget, PineInstanceView, RemoveOutcome,
@@ -118,6 +119,8 @@ pub enum WorkspaceAction {
     OpenTiingoSettings,
     /// Open Settings on the Bitpanda page.
     OpenBitpandaSettings,
+    /// Open Settings on the Twelve Data page.
+    OpenTwelveDataSettings,
     /// Open Settings on the Brokers page (the live trading panel).
     OpenBrokerSettings,
     /// Open Settings on the Snapshots page (the camera menu's "Configure Snapshots…").
@@ -868,6 +871,9 @@ impl Drop for ChartWorkspace {
             .release(chart::extended::extended_quote_owner(self.id));
         self.quote_coordinator
             .release(chart::market_state::market_state_owner(self.id));
+        // The rows of other windows stop reading this workspace's charts.
+        self.quote_book
+            .observe_charts(self.id, std::collections::HashMap::new(), 0);
     }
 }
 
@@ -1420,8 +1426,8 @@ mod tests {
                         ..IndicatorConfig::default()
                     },
                     appearance: crate::model::ChartAppearance {
-                        bullish: [12, 34, 56],
-                        bearish: [210, 87, 65],
+                        bullish: Some([12, 34, 56]),
+                        bearish: Some([210, 87, 65]),
                         axis_decimals: Some(3),
                         axis_small_prices: crate::model::SmallPrices::Decimals,
                         style: crate::model::ChartStyle {

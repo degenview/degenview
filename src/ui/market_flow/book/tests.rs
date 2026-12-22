@@ -177,11 +177,11 @@ fn stacked_and_pulled_size_reads_by_sign_and_is_coloured_when_notable() {
         "a tenth of what rests is not notable"
     );
     let (text, colour) = stack_figure(&row(10.0, 3.0)).unwrap();
-    assert_eq!((text.as_str(), colour), ("+3.00", theme::UP));
+    assert_eq!((text.as_str(), colour), ("+3.00", theme::up()));
     let (text, colour) = stack_figure(&row(0.0, -4.0)).unwrap();
     assert_eq!(
         (text.as_str(), colour),
-        ("−4.00", theme::DOWN),
+        ("−4.00", theme::down()),
         "all of it pulled"
     );
 }

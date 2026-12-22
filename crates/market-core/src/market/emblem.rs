@@ -69,8 +69,11 @@ const METALS: [(&str, &str); 9] = [
     ("XZN", "Zn"),
 ];
 
-/// Oil and gas, by the names biquote (`USOIL`, `XNG`) and Oanda (`WTICO`) give them.
-const ENERGIES: [&str; 6] = ["BCO", "NATGAS", "UKOIL", "USOIL", "WTICO", "XNG"];
+/// Oil and gas, by the names biquote (`USOIL`, `XNG`), Oanda (`WTICO`) and Twelve Data (`WTI`,
+/// `XBR`) give them.
+const ENERGIES: [&str; 8] = [
+    "BCO", "NATGAS", "UKOIL", "USOIL", "WTI", "WTICO", "XBR", "XNG",
+];
 
 /// The indices the sources quote: the name each gives it, its short text and its country.
 const INDICES: [(&str, &str, &str); 39] = [
@@ -143,7 +146,8 @@ pub fn of(source: DataSource, symbol: &str) -> Option<Emblem> {
         });
     }
     let pair = source.is_forex()
-        || source.biquote_class(symbol) == Some(biquote::Class::Forex)
+        || source.market_class(symbol) == Some(biquote::Class::Forex)
+        || source.is_shutting_twelvedata_market(symbol)
         || matches!(
             source.terminal_kind(symbol),
             Some(Kind::Forex | Kind::Commodity)

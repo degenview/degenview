@@ -665,7 +665,7 @@ impl ChartCard {
                     width_for: &width_for,
                     x_for: &x_for,
                     scale,
-                    palette: Palette::new(self.appearance.bullish, self.appearance.bearish),
+                    palette: theme::candle_palette(&self.appearance),
                     style: &self.appearance.style,
                     chart_type,
                     recolor: bar_color,
@@ -699,14 +699,8 @@ impl ChartCard {
         for (pine_layer, _, _) in &pine_layers {
             pine_layer.draw_trades_in_front(&clipped);
         }
-        // Over the bars and the scripts, under the drawings: TradingView's logo sits there too.
-        // Above the event markers on the plot's foot, as the navigation group is.
-        let mut mark = if layout.mark_pane().is_none() {
-            let strip = super::events::strip_height(&event_markers);
-            brand_mark::paint(&clipped, layout.foot(strip), style)
-        } else {
-            None
-        };
+        // Painted below, over the drawings and the event markers.
+        let mut mark = None;
 
         let click = overlays.indicator_click();
         if let Some((at, click)) = click.filter(|(at, _)| main_visible && plot.contains(*at)) {
@@ -739,6 +733,11 @@ impl ChartCard {
         if main_visible {
             layer.paint(&clipped, &projection, drawing);
             self.paint_event_markers(&clipped, &event_markers, style.fill.foot());
+        }
+        // The mark and the navigation group float over everything else on the plot's foot: the
+        // event markers stand under them and never lift them.
+        if layout.mark_pane().is_none() {
+            mark = brand_mark::paint(&clipped, layout.foot(0.0), style);
         }
         overlays.after_drawings(layer, &projection, drawing, layout);
         let tables: Vec<Rect> = pine_layers

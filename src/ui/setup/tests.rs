@@ -13,7 +13,7 @@ pub(super) const WINDOW: Vec2 = vec2(1200.0, 800.0);
 /// The smallest window the app opens.
 pub(super) const SMALLEST: Vec2 = vec2(620.0, 420.0);
 /// The steps a Mac with everything on offers.
-pub(super) const ALL: [StepKey; 8] = StepKey::ORDER;
+pub(super) const ALL: [StepKey; 9] = StepKey::ORDER;
 
 /// What the sheet reads that is not the plan: saved values, a sync host that is not running and what it
 /// would draw.
@@ -470,8 +470,8 @@ fn the_welcome_waits_while_the_machine_is_looked_at() {
 fn a_row_of_the_list_opens_its_step() {
     let mut scene = scene(Occasion::First, Page::Welcome);
     scene.settle();
-    scene.click("iCloud Sync");
-    assert_eq!(scene.take(), [SetupAction::Show(StepKey::Sync)]);
+    scene.click("Tiingo");
+    assert_eq!(scene.take(), [SetupAction::Show(StepKey::Tiingo)]);
 }
 
 #[test]
@@ -532,7 +532,7 @@ fn the_progress_header_lines_up_with_the_body_and_the_footer() {
         let caption = if page == Page::Finish {
             "Summary"
         } else {
-            "Step 1 of 8"
+            "Step 1 of 9"
         };
         let left = scene.rects(caption);
         let right = scene.rects("2 set up");
@@ -681,10 +681,11 @@ pub(super) fn every_page() -> Vec<(String, Plan, StepSet)> {
 }
 
 /// Names that are data or products, which no catalog translates.
-const KNOWN: [&str; 10] = [
+const KNOWN: [&str; 11] = [
     "Alpaca",
     "Oanda",
     "Tiingo",
+    "Twelve Data",
     "CoinMarketCap",
     "SEC EDGAR",
     "MetaTrader 5",

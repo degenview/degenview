@@ -39,6 +39,7 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataS
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
@@ -57,7 +58,7 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataS
             Some(Kind::Stock | Kind::Fund) => Some((DataSource::Yahoo, base.clone())),
             _ => None,
         },
-        DataSource::Biquote => match source.biquote_class(market) {
+        DataSource::Biquote | DataSource::TwelveData => match source.market_class(market) {
             Some(Class::Crypto) => Some((DataSource::Binance, format!("{base}USDT"))),
             Some(Class::Stock) => Some((source, base.clone())),
             _ => None,

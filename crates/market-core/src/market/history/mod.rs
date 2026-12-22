@@ -44,6 +44,8 @@ pub struct OlderHistory {
     /// The provider has nothing older.
     exhausted: bool,
     in_flight: bool,
+    /// The series was rewritten while the request that is out was being answered.
+    overtaken: bool,
     retry_at: Option<Instant>,
 }
 
@@ -73,6 +75,15 @@ impl OlderHistory {
 
     pub fn started(&mut self) {
         self.in_flight = true;
+        self.overtaken = false;
+    }
+
+    /// What had been read of the past no longer holds, as when a series of the user's own is
+    /// filled in backwards: what was its start may not be any more, and a page still on its way
+    /// was read from what it was.
+    pub fn rewritten(&mut self) {
+        self.exhausted = false;
+        self.overtaken = self.in_flight;
     }
 
     /// Whether a request is out.
@@ -86,7 +97,7 @@ impl OlderHistory {
         self.in_flight = false;
         self.retry_at = None;
         if added == 0 {
-            self.exhausted = true;
+            self.exhausted = !self.overtaken;
         } else {
             self.loaded = true;
         }

@@ -86,6 +86,27 @@ fn a_failure_waits_before_the_next_try() {
 }
 
 #[test]
+fn a_series_rewritten_has_a_start_that_is_not_known() {
+    let now = Instant::now();
+    let mut history = OlderHistory::default();
+    history.started();
+    history.arrived(0);
+    assert!(history.is_exhausted());
+    history.rewritten();
+    assert!(history.should_request(true, true, 500, now));
+
+    // A page asked before the rewrite says nothing about what is there since.
+    history.started();
+    history.rewritten();
+    history.arrived(0);
+    assert!(!history.is_exhausted());
+    // One asked after it does.
+    history.started();
+    history.arrived(0);
+    assert!(history.is_exhausted());
+}
+
+#[test]
 fn a_dropped_request_can_be_made_again_at_once() {
     let mut history = OlderHistory::default();
     history.started();
