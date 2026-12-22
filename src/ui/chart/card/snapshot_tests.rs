@@ -426,6 +426,49 @@ fn hidden_drawings_stay_hidden_and_visible_ones_are_drawn() {
     assert_eq!(none, sorted(&harness, false), "one hidden drawing");
 }
 
+/// A script hidden after it ran has no output, but the drawings on its pane stay in a picture of
+/// the chart, live or frozen as the Studio does, on the scale the pane last had.
+#[test]
+fn drawings_on_a_hidden_scripts_pane_are_in_the_picture() {
+    let mut harness = with_panes(ChartCanvas::default());
+    for id in harness.card.pane_ids.clone() {
+        wait_for_run(&mut harness, id);
+    }
+    settled(&mut harness);
+    let hidden = harness.card.pane_ids[0];
+    harness.card.set_pine_visible(hidden, false);
+    settled(&mut harness);
+    let rect = Rect::from_min_size(Pos2::ZERO, SIZE);
+    let sorted = |harness: &Harness, frozen: bool| {
+        let ctx = egui::Context::default();
+        let raw = egui::RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        };
+        let kept = harness.card.snapshot_outputs(&input(harness, false));
+        let mut input = input(harness, false);
+        if frozen {
+            input.frame.outputs = Some(&kept);
+        }
+        let mut out = ctx.run_ui(raw, |ui| {
+            harness
+                .card
+                .paint_snapshot(&ui.painter_at(rect), rect, &input)
+                .expect("a chart");
+        });
+        out.textures_delta.clear();
+        let mut shapes = dumped(&std::mem::take(&mut out.shapes));
+        shapes.sort();
+        shapes
+    };
+    let (live_none, frozen_none) = (sorted(&harness, false), sorted(&harness, true));
+    let mut line = trend_line();
+    line.set_pane(Some(hidden));
+    harness.drawings = vec![line];
+    assert_ne!(live_none, sorted(&harness, false), "in a live picture");
+    assert_ne!(frozen_none, sorted(&harness, true), "in a frozen one");
+}
+
 const OVERLAY_VISUALS: &str = "//@version=6
 indicator(\"Visuals\", overlay = true)
 plot(ta.sma(close, 5), color = color.orange)

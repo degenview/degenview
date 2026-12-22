@@ -99,6 +99,8 @@ pub struct FrozenOutputs {
     /// What each of them declared, by instance id: the card's own cache follows its scripts as
     /// they are now.
     declared: HashMap<u64, Arc<ScriptDeclaration>>,
+    /// The scales the panes without an output stood on (a hidden script's), by instance id.
+    held: HashMap<u64, Arc<VisualOutput>>,
 }
 
 impl FrozenOutputs {
@@ -242,8 +244,10 @@ impl ChartCard {
         let bars = constructed
             .as_ref()
             .map_or(input.candles, |built| built.klines.as_slice());
+        let outputs = self.last_pine_outputs(input, bars);
         FrozenOutputs {
-            outputs: self.last_pine_outputs(input, bars),
+            held: self.held_pane_scales(&outputs),
+            outputs,
             instances: self.instances.clone(),
             declared: self
                 .instances
@@ -300,12 +304,19 @@ impl ChartCard {
             // A picture is of the view the viewport asks for, never of one in motion.
             eased: None,
         };
-        // A picture's own scripts are frozen with it; the live ones' panes without an output keep
-        // their scale.
-        let held_panes = if frame.include_indicators && frame.outputs.is_none() {
-            self.held_pane_scales(&outputs)
-        } else {
-            HashMap::new()
+        // The panes without an output (a hidden script's) keep the scale they last had: a picture
+        // of frozen scripts, the one they were frozen with.
+        let (none, live);
+        let held_panes = match (frame.include_indicators, frame.outputs) {
+            (false, _) => {
+                none = HashMap::new();
+                &none
+            }
+            (true, Some(frozen)) => &frozen.held,
+            (true, None) => {
+                live = self.held_pane_scales(&outputs);
+                &live
+            }
         };
         let data = FrameData {
             symbol: input.symbol,
@@ -318,7 +329,7 @@ impl ChartCard {
             bars,
             constructed: constructed.as_deref(),
             outputs: &outputs,
-            held_panes: &held_panes,
+            held_panes,
             indicators: &indicators,
             scripts: Some(match (frame.include_indicators, frame.outputs) {
                 (false, _) => &[],
