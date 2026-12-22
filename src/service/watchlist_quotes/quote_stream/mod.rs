@@ -453,6 +453,31 @@ mod tests {
         );
     }
 
+    /// Run with `cargo test --lib quote_stream::tests::live_bingx -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn live_bingx_streams_perpetual_tickers_beside_an_unknown_product() {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let _socket = connect(
+            DataSource::BingX,
+            &["NOPEUSDT.P", "BTCUSDT.P", "ETHUSDT.P"],
+            sender,
+        );
+        let mut seen = std::collections::BTreeSet::new();
+        while seen.len() < 2 {
+            let tick = receiver
+                .recv_timeout(std::time::Duration::from_secs(30))
+                .expect("a tick in 30 s");
+            assert_eq!(tick.source, DataSource::BingX);
+            assert!(tick.quote.price > 0.0 && tick.quote.timestamp_ms.is_some());
+            seen.insert(tick.product_id);
+        }
+        assert_eq!(
+            seen.into_iter().collect::<Vec<_>>(),
+            ["BTCUSDT.P", "ETHUSDT.P"]
+        );
+    }
+
     /// Run with `cargo test --lib quote_stream::tests::live_gate -- --ignored --nocapture`.
     #[test]
     #[ignore = "needs the network"]

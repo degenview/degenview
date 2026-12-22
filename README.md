@@ -30,9 +30,9 @@ No account. No subscription.
 
 ### Markets
 
-- **Crypto** from Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda (with a free API key), Robinhood, Hyperliquid, CoinGecko and on-chain DEX pairs, searchable side by side.
+- **Crypto** from Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, BingX, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda (with a free API key), Robinhood, Hyperliquid, CoinGecko and on-chain DEX pairs, searchable side by side.
 - **Crypto market caps**: `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D` and `USDT.D` as candle charts, named as on TradingView (`CRYPTOCAP:TOTAL`), from CoinMarketCap's website data with no key. In search, watchlists, alerts, indicators and Pine.
-- **Binance, Bybit and Bitget perpetual futures** (USDⓈ-M, linear, inverse and USDT-margined) next to spot, written `BTCUSDT.P`, with their own history and live candles, and on Binance and Bybit their order book.
+- **Binance, Bybit, Bitget and BingX perpetual futures** (USDⓈ-M, linear, inverse and USDT-margined) next to spot, written `BTCUSDT.P`, with their own history and live candles, and on Binance and Bybit their order book.
 - **US stocks and ETFs** through Yahoo Finance with no key, or through Alpaca with a free key for its feed and longer intraday history.
 - **Russian shares and funds** from the Moscow Exchange (MOEX) with no key: charts, search by ticker or company name and watchlist prices, 15 minutes delayed as the exchange publishes them for free.
 - **US stocks and ETFs, forex pairs, metals and coins** through Twelve Data with a free API key, searchable and chartable like any other market.

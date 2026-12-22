@@ -28968,3 +28968,24 @@ msgstr "Добавьте в настройках API-ключ Twelve Data, чт�
 
 msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
 msgstr "Настройте в параметрах API-ключ Twelve Data, прежде чем пользоваться графиками Twelve Data."
+
+msgid "Sign in to bingx.com and open the API management page of your account (Account > API management)."
+msgstr "Войдите на bingx.com и откройте страницу управления API своего аккаунта (Account > API management)."
+
+msgid "Create a new API key. BingX makes a new key read-only: it can read balances and orders and nothing else."
+msgstr "Создайте новый API-ключ. BingX делает новый ключ только для чтения: он может читать балансы и ордера и ничего больше."
+
+msgid "To place orders from DegenView, also enable spot trading for the key. Leave futures trading off: DegenView trades spot only."
+msgstr "Чтобы выставлять ордера из DegenView, включите для ключа ещё и спотовую торговлю. Фьючерсную торговлю оставьте выключенной: DegenView торгует только на споте."
+
+msgid "Do not enable withdrawals, universal (account-to-account) transfers or internal transfers. DegenView never moves funds and does not need them."
+msgstr "Не включайте вывод средств, универсальные переводы (между аккаунтами) и внутренние переводы. DegenView никогда не двигает средства и они ему не нужны."
+
+msgid "Restrict the key to this computer's public IP address. BingX then refuses the key from anywhere else."
+msgstr "Ограничьте ключ публичным IP-адресом этого компьютера. Тогда BingX будет отклонять ключ с любого другого адреса."
+
+msgid "Read-only lets DegenView read balances and orders. Enabling spot trading lets it place and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Права только на чтение позволяют DegenView читать балансы и ордера. Включённая спотовая торговля позволяет выставлять и отменять спотовые ордера. Права на вывод и переводы не нужны никогда."
+
+msgid "Shown on the API management page of your account"
+msgstr "Показан на странице управления API вашего аккаунта"

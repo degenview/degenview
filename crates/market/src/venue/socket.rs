@@ -61,4 +61,13 @@ pub enum Keepalive {
         pong: &'static str,
         every: Duration,
     },
+    /// A server that compresses every message it sends and pings in a message of its own, which
+    /// it wants answered (BingX: a gzipped `Ping` every five seconds, the connection closed after
+    /// thirty without a `Pong`). The transport inflates each binary message into the text it
+    /// holds, so a venue reads text, answers `ping` with `pong` and takes neither for data. A
+    /// quiet socket is probed with a ping frame, as [`Self::Frame`].
+    Gzipped {
+        ping: &'static str,
+        pong: &'static str,
+    },
 }

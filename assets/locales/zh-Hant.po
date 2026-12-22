@@ -27201,3 +27201,24 @@ msgstr "在設定中新增你的 Twelve Data API 金鑰，即可檢視 Twelve Da
 
 msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
 msgstr "使用 Twelve Data 圖表之前，請先在設定中設定你的 Twelve Data API 金鑰。"
+
+msgid "Sign in to bingx.com and open the API management page of your account (Account > API management)."
+msgstr "登入 bingx.com，開啟帳戶的 API 管理頁面（Account > API management）。"
+
+msgid "Create a new API key. BingX makes a new key read-only: it can read balances and orders and nothing else."
+msgstr "建立新的 API 金鑰。BingX 新建的金鑰是唯讀的：只能讀取餘額和訂單，不能做其他事。"
+
+msgid "To place orders from DegenView, also enable spot trading for the key. Leave futures trading off: DegenView trades spot only."
+msgstr "若要從 DegenView 下單，請再為該金鑰開啟現貨交易。保持合約交易關閉：DegenView 只交易現貨。"
+
+msgid "Do not enable withdrawals, universal (account-to-account) transfers or internal transfers. DegenView never moves funds and does not need them."
+msgstr "不要開啟提領、通用（帳戶間）劃轉或內部劃轉。DegenView 從不轉移資金，也不需要這些權限。"
+
+msgid "Restrict the key to this computer's public IP address. BingX then refuses the key from anywhere else."
+msgstr "將金鑰限制在這台電腦的公開 IP 位址上。之後 BingX 會拒絕從其他任何地方使用該金鑰。"
+
+msgid "Read-only lets DegenView read balances and orders. Enabling spot trading lets it place and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "唯讀權限讓 DegenView 讀取餘額和訂單。開啟現貨交易後，它可以下現貨訂單和取消訂單。提領和劃轉權限永遠不需要。"
+
+msgid "Shown on the API management page of your account"
+msgstr "顯示在你帳戶的 API 管理頁面上"
