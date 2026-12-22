@@ -502,6 +502,7 @@ mod tests {
             (DataSource::Yahoo, Some(0)),
             (DataSource::Oanda, None),
             (DataSource::Tiingo, Some(1)),
+            (DataSource::TwelveData, Some(30)),
             (DataSource::Biquote, None),
             (DataSource::Deriv, Some(0)),
             (DataSource::Vci, Some(0)),

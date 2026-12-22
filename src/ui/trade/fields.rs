@@ -235,10 +235,6 @@ pub fn number_field(ui: &mut Ui, text: &mut String, input: &NumberInput, is_erro
         egui::Stroke::new(width, border),
         egui::StrokeKind::Inside,
     );
-    if background.clicked() {
-        ui.memory_mut(|memory| memory.request_focus(id));
-    }
-
     let mut edit = Edit::None;
     let before = text.clone();
     let buttons = if step.is_some() {
@@ -318,6 +314,11 @@ pub fn number_field(ui: &mut Ui, text: &mut String, input: &NumberInput, is_erro
         kit::REGULAR,
         field_width,
     );
+    // After the text box exists: its own press check gives up a focus taken before it, as the
+    // press was not on it, and the box is only as wide as its text.
+    if background.clicked() {
+        ui.memory_mut(|memory| memory.request_focus(id));
+    }
     if !unit.is_empty() {
         inner.add_space(6.0);
         inner.label(kit::text(
@@ -601,4 +602,49 @@ pub fn summary_card(ui: &mut Ui, rows: &[SummaryRow]) {
                 });
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::render_tests::Clicker;
+    use egui::Pos2;
+
+    const SCOPE: &str = "focus-test";
+
+    fn field(ui: &mut Ui, text: &mut String) {
+        let input = NumberInput {
+            scope: SCOPE,
+            placeholder: "Amount",
+            unit: "",
+            step: None,
+            start: None,
+        };
+        number_field(ui, text, &input, false);
+    }
+
+    fn focused(screen: &Clicker) -> bool {
+        let id = Id::unique(("trade-number-field", SCOPE));
+        screen.context().memory(|memory| memory.has_focus(id))
+    }
+
+    /// The rounded box looks like the input, so a press anywhere in it types into it, not only a
+    /// press on the typed text: the text box inside is only as wide as its text.
+    #[test]
+    fn a_press_in_the_blank_part_of_the_box_focuses_the_field() {
+        let mut text = "0.001".to_owned();
+        let mut screen = Clicker::new(vec2(400.0, 200.0));
+        screen.frame(Vec::new(), &mut |ui| field(ui, &mut text));
+        screen.click_at(Pos2::new(300.0, 20.0), &mut |ui| field(ui, &mut text));
+        assert!(focused(&screen), "no focus after a press at the blank end");
+    }
+
+    #[test]
+    fn a_press_on_the_text_focuses_the_field() {
+        let mut text = "0.001".to_owned();
+        let mut screen = Clicker::new(vec2(400.0, 200.0));
+        screen.frame(Vec::new(), &mut |ui| field(ui, &mut text));
+        screen.click_at(Pos2::new(24.0, 20.0), &mut |ui| field(ui, &mut text));
+        assert!(focused(&screen));
+    }
 }

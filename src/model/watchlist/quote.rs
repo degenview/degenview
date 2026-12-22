@@ -48,6 +48,7 @@ impl ChangeBasis {
             // Its price is the newest day's close against the one before it.
             DataSource::Alpaca
             | DataSource::Yahoo
+            | DataSource::TwelveData
             | DataSource::Vci
             | DataSource::Moex
             | DataSource::Biquote
@@ -305,6 +306,8 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 30,
         // Every market is a request of its own, out of 220 a minute; its socket brings the price.
         DataSource::Deriv => 30,
+        // Every market is a credit, out of the plan's 8 a minute and 800 a day: a minute apart.
+        DataSource::TwelveData => 60,
         // Its readings come every five minutes and are kept for one.
         DataSource::CryptoCap => 60,
         DataSource::CoinMarketCap => 0,
@@ -358,6 +361,8 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Vci
         | DataSource::Moex => 45,
         DataSource::DexScreener | DataSource::Hyperliquid | DataSource::Formula => 60,
+        // Three rounds, which a plan's budget may spread over more than one minute.
+        DataSource::TwelveData => 180,
         // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet, and
         // Deriv is polled that often.
         DataSource::Coinbase | DataSource::Deriv => 90,

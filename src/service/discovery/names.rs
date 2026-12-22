@@ -21,7 +21,10 @@ static STOCK_COMPANIES: std::sync::LazyLock<std::sync::Mutex<HashMap<String, Str
 /// Keeps the company of every stock among `hits`.
 pub fn remember_stock_companies(hits: &[SearchResult]) {
     let mut held = degenview_market_core::lock::lock(&STOCK_COMPANIES);
-    for hit in hits.iter().filter(|hit| hit.source.lists_stocks()) {
+    for hit in hits
+        .iter()
+        .filter(|hit| hit.source.lists_stock(&hit.full_symbol))
+    {
         if let Some(company) = hit.company() {
             held.insert(hit.ticker().to_uppercase(), company.to_owned());
         }
@@ -152,6 +155,19 @@ impl Directory {
                 quote: quote
                     .and_then(|quote| currency_name(&quote))
                     .map(str::to_owned),
+            },
+            // A share is its company; a pair or a coin has the names its list gives each side.
+            DataSource::TwelveData if result.company().is_some() => AssetNames {
+                base: result.company().map(company_name),
+                quote: None,
+            },
+            DataSource::TwelveData => AssetNames {
+                base: own.base.or_else(|| {
+                    currency_name(&base)
+                        .map(str::to_owned)
+                        .or_else(|| self.coin(&base))
+                }),
+                quote: own.quote.or_else(|| self.quote_name(quote.as_deref()?)),
             },
             DataSource::Deriv => AssetNames {
                 base: result
