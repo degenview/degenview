@@ -344,6 +344,16 @@ fn out_of_bounds(name: &str, index: &str, size: usize, range: SourceRange) -> Di
     )
 }
 
+/// `array.pop`, `shift`, `first` and `last` need an element to give: TradingView stops the script
+/// on an empty array, where a `na` would pass for an element.
+fn no_element(name: &str, range: SourceRange) -> Diagnostic {
+    runtime_error(
+        "PINE4010",
+        format!("{name} cannot be called on an empty array."),
+        range,
+    )
+}
+
 /// Runs one `array.*` call. `all_arguments` is every evaluated argument in order (for
 /// `array.from`).
 pub fn call(
@@ -505,7 +515,7 @@ impl Context<'_> {
             }
             "array.shift" | "array.pop" => {
                 if size == 0 {
-                    return Ok(Some(RuntimeValue::Na));
+                    return Err(no_element(self.name, self.range));
                 }
                 let index = if self.name == "array.pop" {
                     size - 1
@@ -571,8 +581,15 @@ impl Context<'_> {
                 let indices = sorted_indices(items, self.descending(), self.mintick);
                 new_array(state, indices)
             }
-            "array.first" => items.first().cloned().unwrap_or(RuntimeValue::Na),
-            "array.last" => items.last().cloned().unwrap_or(RuntimeValue::Na),
+            "array.first" | "array.last" => {
+                let end = if self.name == "array.first" {
+                    items.first()
+                } else {
+                    items.last()
+                };
+                end.cloned()
+                    .ok_or_else(|| no_element(self.name, self.range))?
+            }
             "array.includes" => RuntimeValue::Bool(items.contains(&value)),
             "array.indexof" => RuntimeValue::Int(
                 items
@@ -1043,12 +1060,30 @@ mod tests {
         f.ok("array.reverse", std::slice::from_ref(&a));
         assert_eq!(f.items(&a), ints(&[3, 2]));
         f.ok("array.clear", std::slice::from_ref(&a));
-        assert_eq!(
-            f.ok("array.shift", std::slice::from_ref(&a)),
-            Na,
-            "shifting an empty array is na"
-        );
-        assert_eq!(f.ok("array.pop", &[a]), Na);
+        assert_eq!(f.items(&a), []);
+    }
+
+    #[test]
+    fn an_empty_array_has_no_element_to_give() {
+        let mut f = Fixture::new();
+        let a = f.array(&ints(&[1, 2]));
+        // An empty window onto an array that has elements is as empty.
+        let window = f.ok("array.slice", &[a.clone(), Int(0), Int(1)]);
+        f.ok("array.pop", std::slice::from_ref(&window));
+        let empty = f.array(&[]);
+        for name in ["array.pop", "array.shift", "array.first", "array.last"] {
+            for array in [&empty, &window] {
+                let error = f.run(name, std::slice::from_ref(array)).unwrap_err();
+                assert_eq!(
+                    (error.code.as_str(), error.message),
+                    (
+                        "PINE4010",
+                        format!("{name} cannot be called on an empty array.")
+                    )
+                );
+            }
+        }
+        assert_eq!(f.items(&a), ints(&[2]), "nothing was taken");
     }
 
     #[test]
@@ -1126,9 +1161,6 @@ mod tests {
             s("5 | 2.5 | x | NaN")
         );
         assert_eq!(f.items(&a).len(), 4);
-        let empty = f.array(&[]);
-        assert_eq!(f.ok("array.first", std::slice::from_ref(&empty)), Na);
-        assert_eq!(f.ok("array.last", &[empty]), Na);
     }
 
     #[test]

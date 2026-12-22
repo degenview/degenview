@@ -318,6 +318,8 @@ plot(holder.items.size() + color.get(0) + value.doubled() + (na(missing) ? 100 :
         ("none.size()", "PINE4007"),
         ("ints.get(9)", "PINE4010"),
         ("ints.get(index = -1)", "PINE4010"),
+        ("array.new<int>().pop()", "PINE4010"),
+        ("array.first(array.new<int>())", "PINE4010"),
     ] {
         let output = same_both_ways(&format!(
             "//@version=6\nindicator(\"T\")\nints = array.from(1)\narray<int> none = na\nplot({call})\n"

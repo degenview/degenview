@@ -210,6 +210,9 @@ workers that fetch candles.
     pushed meanwhile is visited, and `clear()` ends the loop. A snapshot loop made BigBeluga's
     OrderFlow Volume S/R keep a different `topFlow`. Maps still refuse key changes (PINE4039).
     The walked array is the one the loop started on, also if its variable is reassigned.
+  - `array.pop()`, `shift()`, `first()` and `last()` on an empty array stop the script (`PINE4010`), as
+    TradingView documents (`pop`, `shift` in the user manual, `first`, `last` in the reference); only
+    `pop()` on an empty slice was measured there (2026-12-02).
   - **`array.slice()` is a window onto its array** (TradingView, measured 2026-12-02;
     `runtime::arrays`, expected values in `tests/array_slice.rs`). It is the only function probed
     that shares data: `copy`, `abs`, `sort_indices`, `matrix.row/col/submatrix/copy/transpose/
