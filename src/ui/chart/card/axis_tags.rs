@@ -203,7 +203,8 @@ fn sides<T>(tags: &[(f32, T)], line: f32) -> (usize, usize) {
 }
 
 /// Where the top of the last price's `band` goes so that `(above, below)` tags fit on its two
-/// sides: where it is, unless one side is short of room.
+/// sides: where it is, unless one side is short of room. When the plot cannot hold both sides
+/// and the band, the band stays in the plot and each side gets its share of what is left.
 pub(super) fn make_room(
     band: TagBand,
     (above, below): (usize, usize),
@@ -213,14 +214,15 @@ pub(super) fn make_room(
     let pitch = 2.0 * half + 1.0;
     let height = band.bottom - band.top;
     // A side with no tags asks for nothing: at an edge the tag stays centred on its line.
-    let mut top = band.top;
-    if below > 0 {
-        top = top.min(plot.bottom() - below as f32 * pitch - height);
+    let highest = (above > 0).then(|| plot.top() + above as f32 * pitch);
+    let lowest = (below > 0).then(|| plot.bottom() - below as f32 * pitch - height);
+    let needed = (above + below) as f32 * pitch + height;
+    if above + below > 0 && needed > plot.height() {
+        let spare = (plot.height() - height).max(0.0);
+        return plot.top() + spare * above as f32 / (above + below) as f32;
     }
-    if above > 0 {
-        top = top.max(plot.top() + above as f32 * pitch);
-    }
-    top
+    let top = lowest.map_or(band.top, |lowest| band.top.min(lowest));
+    highest.map_or(top, |highest| top.max(highest))
 }
 
 /// Pushes tags apart so neighbours do not stack, keeping them in the plot, top to bottom. With
@@ -242,8 +244,12 @@ pub(super) fn spread<T>(
             Pos2::new(plot.right(), bottom.max(top)),
         )
     };
-    let mut placed = stack(upper, half, part(plot.top(), band.top - 1.0));
-    placed.extend(stack(lower, half, part(band.bottom + 1.0, plot.bottom())));
+    // A side left with less than a tag's height still gets one, over the band but in the plot.
+    let tag = 2.0 * half;
+    let upper_end = (band.top - 1.0).max(plot.top() + tag);
+    let lower_start = (band.bottom + 1.0).min(plot.bottom() - tag);
+    let mut placed = stack(upper, half, part(plot.top(), upper_end));
+    placed.extend(stack(lower, half, part(lower_start, plot.bottom())));
     placed
 }
 

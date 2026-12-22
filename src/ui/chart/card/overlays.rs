@@ -96,7 +96,7 @@ impl OverlayLine<'_> {
 
     /// Whether the market is meant to be on this chart, drawn or not for now (loading, nothing in
     /// view): hidden, blocked and unsupported ones are not.
-    pub(super) fn listed(&self) -> bool {
+    fn listed(&self) -> bool {
         !matches!(
             self.state,
             LineState::Hidden | LineState::Blocked(_) | LineState::Unsupported

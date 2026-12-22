@@ -349,13 +349,26 @@ mod placement {
 
     #[test]
     fn more_tags_than_the_axis_holds_overlap_inside_the_plot_without_panicking() {
-        let plot = plot(60.0);
-        let band = band(29.0);
-        make_room(band, (2, 2), HALF, plot);
-        let placed = place(&[10.0, 20.0, 40.0, 55.0], plot, Some(band));
-        assert_eq!(placed.len(), 4);
-        for y in &placed {
-            assert!(*y >= plot.top() && *y <= plot.bottom() + 2.0 * HALF, "{y}");
+        let plot = plot(120.0);
+        let many: Vec<f32> = (0..10).map(|i| 5.0 + 11.0 * i as f32).collect();
+        // Tags on both sides of the price, only above it, only below it.
+        for line in [60.0, 118.0, 2.0] {
+            let band = band(line);
+            let above = many.iter().filter(|y| **y < line).count();
+            let top = make_room(band, (above, many.len() - above), HALF, plot);
+            let bottom = top + (band.bottom - band.top);
+            assert!(
+                top >= plot.top() && bottom <= plot.bottom(),
+                "{top}..{bottom}"
+            );
+            let moved = TagBand {
+                top,
+                bottom,
+                ..band
+            };
+            let placed = place(&many, plot, Some(moved));
+            assert_eq!(placed.len(), many.len());
+            inside(&placed, plot);
         }
     }
 

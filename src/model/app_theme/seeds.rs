@@ -69,7 +69,7 @@ impl Seeds {
             C::Up | C::CandleUp => Rgba::hex(self.up),
             C::Down | C::CandleDown => Rgba::hex(self.down),
             C::ChartCrosshair => Rgba::with_alpha(self.text_secondary, 153),
-            // White text is drawn on it, in every theme.
+            // Dark, so the tag reads as one with white text; its ink follows a custom fill.
             C::ChartCrosshairTag => Rgba::hex(if self.light {
                 self.text_secondary
             } else {

@@ -764,6 +764,9 @@ impl ChartCard {
                 target_at(&targets, pointer).cloned()
             });
 
+        // The constructed close's line first: the market's own line reads over it.
+        let constructed_last = shown_synthetic.and_then(|_| bars.last());
+        let constructed = self.draw_constructed_close(&main_painter, plot, scale, constructed_last);
         let last_price = self.draw_last_price(
             &main_painter,
             plot,
@@ -774,9 +777,8 @@ impl ChartCard {
             style,
             colors,
         );
-        let constructed_last = shown_synthetic.and_then(|_| bars.last());
         let mut axis_tags: Vec<_> = [
-            self.draw_constructed_close(&main_painter, plot, scale, constructed_last),
+            constructed,
             self.draw_extended_line(&main_painter, plot, scale, data.extended),
         ]
         .into_iter()
