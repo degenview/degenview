@@ -89,6 +89,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         | DataSource::CTrader
         | DataSource::TwelveData
         | DataSource::Biquote
+        | DataSource::MetaTrader
         | DataSource::Deriv) => source.base_asset(symbol),
         source @ DataSource::Hyperliquid if !source.is_opaque(symbol) => source.base_asset(symbol),
         DataSource::CoinGecko | DataSource::DexScreener | DataSource::Hyperliquid => item

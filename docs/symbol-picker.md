@@ -281,6 +281,7 @@ The Description column and the line under the preview's ticker come from
 | Oanda | `displayName`, when it says more than the id | currency table only |
 | Twelve Data | the listing's own name (`/stocks`, `/etfs`, `/cryptocurrencies`, `/commodities`; a forex pair from its `currency_base` and `currency_quote`) | the shared tables |
 | biquote | the description in `/symbols` (`Gold / US Dollar` names both sides) | currency table only |
+| MetaTrader 5 | the broker's description of the symbol (not for pairs); asked only while it is turned on | the name itself |
 | Tiingo | its built-in list's name for a metal, index or oil CFD (`tiingo::catalog`) | currency table only |
 | cTrader | the broker's `description` (`Gold vs US Dollar`), which search matches too | currency table only |
 | Polymarket, Kalshi | the event's title | |

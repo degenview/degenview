@@ -24,6 +24,8 @@ pub enum FormAction {
     Ai(AiAction),
     /// The SEC contact address, empty to remove it.
     SetSecContact(String),
+    /// MetaTrader was turned on or off.
+    SetMetaTrader(bool),
 }
 
 /// What the forms show that they do not keep themselves: the saved values. Read once per frame by
@@ -33,4 +35,5 @@ pub struct FormInputs {
     pub ai_prefs: AiPrefs,
     /// The saved contact address for the SEC; empty when none.
     pub sec_contact: String,
+    pub metatrader: crate::model::metatrader::Settings,
 }

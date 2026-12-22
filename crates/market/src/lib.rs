@@ -35,6 +35,7 @@ mod kalshi;
 mod kline_endpoint;
 mod kraken;
 mod kucoin;
+mod metatrader;
 mod mexc;
 mod moex;
 mod oanda;

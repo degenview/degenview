@@ -1,7 +1,7 @@
 # Setup Assistant
 
 A sheet that walks a person through the keys, accounts and permissions that unlock more of the app:
-Alpaca, Oanda, cTrader, Tiingo, Twelve Data, CoinMarketCap, SEC EDGAR, iCloud Sync and the TradingView import. Each page says why the thing is asked for, what it gives and whether it is free, and takes
+Alpaca, Oanda, cTrader, Tiingo, Twelve Data, CoinMarketCap, MetaTrader 5, SEC EDGAR, iCloud Sync and the TradingView import. Each page says why the thing is asked for, what it gives and whether it is free, and takes
 the key right there. Nothing is required: every step can be skipped and every page can be reached
 again.
 
@@ -66,6 +66,7 @@ over, which is best done once the rest is ready.
 | Tiingo | `tiingo` | Tiingo | Everywhere | Same, for Tiingo |
 | Twelve Data | `twelvedata` | Twelve Data | Everywhere | Same, for Twelve Data |
 | CoinMarketCap | `coinmarketcap` | CoinMarketCap | Everywhere | Same, for CoinMarketCap |
+| MetaTrader 5 | `metatrader` | MetaTrader 5 | Only where a terminal is running (Windows) | The switch is on |
 | SEC EDGAR | `sec-edgar` | SEC EDGAR | Everywhere | A contact address is saved, or the environment gives one |
 | iCloud Sync | `icloud-sync` | iCloud Sync | Only builds with iCloud Sync (`platform::has_icloud_sync`) | The switch is on and no consent prompt waits |
 | TradingView | `tradingview` | none | Only when the TradingView app is on this computer (`tradingview::installed`: its data folder exists; nothing in it is read) | Never (an action) |

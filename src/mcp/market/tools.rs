@@ -559,6 +559,9 @@ impl DegenViewMcp {
         // Naming no source searches the user's own data too, if the client may read it.
         let asked = params.sources.unwrap_or_else(|| {
             let mut all = ALL_SOURCES.to_vec();
+            if crate::service::metatrader::bridge().settings().enabled {
+                all.push(McpSource::Metatrader);
+            }
             if self.shared.allows(&client.id, Permission::DataSourcesRead) {
                 all.push(McpSource::Custom);
             }
@@ -1134,8 +1137,9 @@ mod tests {
 
         let searched: Vec<_> = ALL_SOURCES.iter().map(|s| s.data_source()).collect();
         for id in ids {
-            // A formula is typed, not found; the user's own data needs a permission of its own.
-            if matches!(id, "formula" | "custom") {
+            // A formula is typed, not found; the user's own data needs a permission of its own;
+            // MetaTrader 5 is searched while its bridge is on.
+            if matches!(id, "formula" | "custom" | "metatrader") {
                 continue;
             }
             let source: McpSource = serde_json::from_value(id.into()).unwrap();

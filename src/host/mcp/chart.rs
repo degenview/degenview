@@ -201,6 +201,7 @@ pub fn source_slug(source: DataSource) -> &'static str {
         DataSource::Tiingo => "tiingo",
         DataSource::CTrader => "ctrader",
         DataSource::Biquote => "biquote",
+        DataSource::MetaTrader => "metatrader",
         DataSource::Deriv => "deriv",
         DataSource::Vci => "vci",
         DataSource::Moex => "moex",

@@ -33,6 +33,7 @@ pub fn paint(ui: &Ui, rect: Rect, section: SettingsSection) {
         SettingsSection::Tiingo => art.tiingo(),
         SettingsSection::TwelveData => art.twelvedata(),
         SettingsSection::Bitpanda => art.bitpanda(),
+        SettingsSection::MetaTrader => art.metatrader(),
         SettingsSection::Brokers => art.brokers(),
         SettingsSection::CoinMarketCap => art.coinmarketcap(),
         SettingsSection::SecEdgar => art.sec_edgar(),
@@ -298,6 +299,43 @@ impl Art<'_> {
         let chip = Rect::from_min_size(card.left_top() + vec2(-7.0, -5.0), vec2(30.0, 12.0));
         self.chip(chip);
         self.glyph(Icon::Exchange, chip.center(), 9.0, Color32::WHITE);
+    }
+
+    /// A terminal's window, with candles in it.
+    fn metatrader(&self) {
+        let card = self.scene();
+        let title = card.top() + 9.0;
+        for index in 0..3 {
+            let x = card.left() + 7.0 + index as f32 * 5.0;
+            self.painter
+                .circle_filled(pos2(x, title - 2.0), 1.4, ghost());
+        }
+        self.painter.hline(
+            card.left() + 3.0..=card.right() - 3.0,
+            title + 3.0,
+            Stroke::new(1.0, ghost()),
+        );
+        let base = card.bottom() - 7.0;
+        let candles = [
+            (5.0, 12.0),
+            (8.0, 19.0),
+            (13.0, 17.0),
+            (11.0, 25.0),
+            (20.0, 29.0),
+        ];
+        for (index, (low, high)) in candles.into_iter().enumerate() {
+            let x = card.left() + 12.0 + index as f32 * 10.0;
+            self.painter.vline(
+                x,
+                base - high - 3.0..=base - low + 2.0,
+                Stroke::new(1.1, self.tint),
+            );
+            self.painter.rect_filled(
+                Rect::from_min_max(pos2(x - 2.6, base - high), pos2(x + 2.6, base - low)),
+                1.2,
+                self.tint,
+            );
+        }
     }
 
     /// Two order lines across a chart, a buy under the price and a sell above it, and a chip with

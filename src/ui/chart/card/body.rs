@@ -115,6 +115,15 @@ impl ChartCard {
         if let Some(error) = args.error
             && args.candles.is_empty()
         {
+            // Waiting for the terminal is not a failure: it shows the busy indicator, not an error.
+            if matches!(error.kind, degenview_market::error::ErrorKind::Downloading) {
+                loading::message(
+                    ui,
+                    self.below_header(rect),
+                    &provider_message::message(error),
+                );
+                return true;
+            }
             let retrying = args.waited.is_some();
             let notice = error_state::notice(error);
             pointer.error_action =
@@ -143,7 +152,14 @@ impl ChartCard {
             } else if let Some(waited) = args.waited {
                 let left = loading::SHOWN_AFTER.saturating_sub(waited);
                 if left.is_zero() {
-                    loading::message(ui, self.below_header(rect), tr!("Loading market data…"));
+                    let words = if args.source.reads_terminal(args.symbol)
+                        && crate::service::metatrader::bridge().slow()
+                    {
+                        tr!("MetaTrader 5 is busy downloading history")
+                    } else {
+                        tr!("Loading market data…")
+                    };
+                    loading::message(ui, self.below_header(rect), words);
                 } else {
                     ui.ctx().request_repaint_after(left);
                 }

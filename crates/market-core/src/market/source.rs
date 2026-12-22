@@ -7,6 +7,7 @@ use crate::market::grammar;
 use crate::market::grammar::biquote;
 use crate::market::grammar::twelvedata;
 use crate::market::index::{self, StockIndex};
+use crate::market::metatrader;
 use crate::market::option::{self, OptionContract};
 use crate::market::timeframe::Timeframe;
 use serde::{Deserialize, Serialize};
@@ -56,6 +57,10 @@ pub enum DataSource {
     /// coins, and listings of other exchanges on a plan that has them, from one key.
     TwelveData,
     Biquote,
+    /// The user's own MetaTrader 5 terminal ([`crate::market::metatrader`]): its broker's symbols,
+    /// by the broker's names.
+    #[serde(rename = "metatrader")]
+    MetaTrader,
     /// Deriv's synthetic indices ([`crate::market::deriv`]): prices Deriv generates itself, trading
     /// around the clock.
     Deriv,
@@ -102,6 +107,7 @@ impl DataSource {
             Self::CTrader => "cTrader",
             Self::TwelveData => "Twelve Data",
             Self::Biquote => "biquote",
+            Self::MetaTrader => "MetaTrader 5",
             Self::Deriv => "Deriv",
             Self::Vci => "Vietcap",
             Self::Moex => "Moscow Exchange",
@@ -141,6 +147,7 @@ impl DataSource {
             Self::CTrader => "CTRADER",
             Self::TwelveData => "TWELVEDATA",
             Self::Biquote => "BIQUOTE",
+            Self::MetaTrader => "MT5",
             Self::Deriv => "DERIV",
             Self::Vci => "VCI",
             Self::Moex => "MOEX",
@@ -154,7 +161,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 33] = [
+    pub const ALL: [DataSource; 34] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -179,6 +186,7 @@ impl DataSource {
         DataSource::CTrader,
         DataSource::TwelveData,
         DataSource::Biquote,
+        DataSource::MetaTrader,
         DataSource::Deriv,
         DataSource::Vci,
         DataSource::Moex,
@@ -236,6 +244,7 @@ impl DataSource {
             | Self::Tiingo
             | Self::TwelveData
             | Self::Biquote
+            | Self::MetaTrader
             | Self::Polymarket
             | Self::Kalshi
             | Self::CoinMarketCap
@@ -249,6 +258,25 @@ impl DataSource {
     /// above zero only.
     pub fn takes_alert_levels_below_zero(self) -> bool {
         self == Self::Custom
+    }
+
+    /// How many of the newest candles a chart opens with, where `usual` is the app's number. A
+    /// terminal's history is read from the computer itself, so its charts open deeper.
+    pub fn opening_candles(self, usual: u32) -> u32 {
+        match self {
+            Self::MetaTrader => usual.max(5_000),
+            _ => usual,
+        }
+    }
+
+    /// Whether what is shown of the market `symbol` names comes from a terminal's history, where
+    /// asking for candles it does not hold keeps everything else waiting.
+    pub fn reads_terminal(self, symbol: &str) -> bool {
+        self == Self::MetaTrader
+            || self
+                .legs(symbol)
+                .iter()
+                .any(|leg| leg.source == Self::MetaTrader)
     }
 
     /// Whether any part of the series `symbol` names may be rewritten at any time, so that an
@@ -310,6 +338,9 @@ impl DataSource {
     pub fn quoted_decimals(self, symbol: &str) -> Option<u8> {
         if self == Self::Custom {
             return custom::find(symbol).and_then(|market| market.decimals);
+        }
+        if self == Self::MetaTrader {
+            return metatrader::find(symbol).map(|market| market.digits);
         }
         if self.is_vci_index(symbol) {
             return Some(2);
@@ -414,6 +445,15 @@ impl DataSource {
             .flatten()
     }
 
+    /// What kind of market `symbol` is on a MetaTrader 5 terminal, whose markets are not all of one
+    /// kind; `None` for every other source and while the terminal's symbols are not known.
+    pub fn terminal_kind(self, symbol: &str) -> Option<metatrader::Kind> {
+        if self != Self::MetaTrader {
+            return None;
+        }
+        metatrader::find(symbol.trim()).map(|market| market.kind)
+    }
+
     /// What kind of market `symbol` is on biquote or Twelve Data, whose markets are not all of one
     /// kind; `None` for every other source.
     pub fn market_class(self, symbol: &str) -> Option<biquote::Class> {
@@ -461,7 +501,8 @@ impl DataSource {
             || self.crypto_cap(symbol).is_some()
             || self.market_class(symbol) == Some(biquote::Class::Index)
             || self.is_index_cfd(symbol)
-            || (self == Self::Custom && self.syminfo_kind(symbol) == "index")
+            || (matches!(self, Self::Custom | Self::MetaTrader)
+                && self.syminfo_kind(symbol) == "index")
     }
 
     /// Index CFDs are named for their index and its number (`US500`, `JPN225`), but for the few
@@ -535,6 +576,7 @@ impl DataSource {
                 | Self::CTrader
                 | Self::TwelveData
                 | Self::Biquote
+                | Self::MetaTrader
                 | Self::Formula
                 // Where a series has traded amounts: [`Self::provides_volume`] asks the series.
                 | Self::Custom
@@ -597,6 +639,9 @@ impl DataSource {
         if self == Self::Custom {
             return custom::find(symbol).map_or("custom", |market| market.syminfo_kind);
         }
+        if self == Self::MetaTrader {
+            return metatrader::find(symbol).map_or("cfd", |market| market.kind.syminfo());
+        }
         let class = self.market_class(symbol);
         if self.index(symbol).is_some()
             || self == Self::Deriv
@@ -647,10 +692,11 @@ impl DataSource {
     /// The smallest step between two prices of `symbol`, where the market says one; scripts
     /// otherwise work it out from the bars.
     pub fn min_tick(self, symbol: &str) -> Option<f64> {
-        (self == Self::Custom)
-            .then(|| custom::find(symbol))
-            .flatten()
-            .and_then(|market| market.min_tick)
+        match self {
+            Self::Custom => custom::find(symbol).and_then(|market| market.min_tick),
+            Self::MetaTrader => metatrader::find(symbol).and_then(|market| market.tick_size),
+            _ => None,
+        }
     }
 
     /// The step between two prices of `symbol` around `price`, where it is known without
@@ -714,6 +760,7 @@ impl DataSource {
             | Self::CTrader
             | Self::TwelveData
             | Self::Biquote
+            | Self::MetaTrader
             | Self::Deriv
             | Self::Polymarket
             | Self::Kalshi => true,
@@ -782,6 +829,12 @@ impl DataSource {
         if self == Self::Custom {
             return self.written_currency(symbol).unwrap_or_default();
         }
+        if self == Self::MetaTrader
+            && let Some(market) = metatrader::find(symbol)
+            && !market.currency.is_empty()
+        {
+            return market.currency.clone();
+        }
         if let Some(contract) = self.contract(symbol) {
             return contract.currency.to_owned();
         }
@@ -814,6 +867,7 @@ impl DataSource {
             && !self.is_vci_index(symbol)
             && self != Self::Formula
             && self.market_class(symbol) != Some(biquote::Class::Index)
+            && !(self == Self::MetaTrader && self.is_index(symbol))
             && !percent)
             .then(|| self.price_currency(symbol))
     }
