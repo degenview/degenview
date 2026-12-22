@@ -21,7 +21,6 @@ use crate::app::session::next_tab_id;
 use crate::app::tabs::TabContent;
 use crate::app::tabs::TabSlot;
 use crate::app::tabs::TabState;
-use crate::app::window::settings_viewport_id;
 use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
 use crate::host::app_theme::AppThemeHost;
@@ -32,6 +31,7 @@ use crate::host::portfolio::PortfolioHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
 use crate::host::settings::SettingsHost;
 use crate::host::settings::forms::SharedForms;
+use crate::host::settings::viewport as settings_viewport;
 use crate::host::setup::SetupAssistant;
 use crate::host::snapshot::SnapshotHost;
 use crate::host::tab::link::TabLinkHost;
@@ -276,7 +276,7 @@ impl DegenViewApp {
             let repaint = creation.egui_ctx.clone();
             snapshots
                 .secrets()
-                .set_on_ready(Arc::new(move || repaint.request_repaint()));
+                .set_on_ready(Arc::new(move || settings_viewport::wake(&repaint)));
         }
         let tab_title_host = TabTitleHost::load(store.clone());
         let tab_link_host = TabLinkHost::load(store.clone());
@@ -285,7 +285,7 @@ impl DegenViewApp {
             let repaint = creation.egui_ctx.clone();
             let catalog = crate::service::editor_theme::fonts::FontCatalog::start(
                 crate::service::editor_theme::fonts::system_font_dirs(),
-                move || repaint.request_repaint(),
+                move || settings_viewport::wake(&repaint),
             );
             let host = EditorThemeHost::new(loaded, catalog);
             host.attach(&creation.egui_ctx);
@@ -346,12 +346,7 @@ impl DegenViewApp {
                 sync_factory,
                 crate::store::scripts::ScriptStore::default_location(),
                 backups,
-                // The sync page lives in the Settings window, a viewport of its own: waking only the
-                // root one leaves that page showing stale state until the mouse moves.
-                Arc::new(move || {
-                    ctx.request_repaint();
-                    ctx.request_repaint_of(settings_viewport_id());
-                }),
+                Arc::new(move || settings_viewport::wake(&ctx)),
             )
         };
         let setup = SetupAssistant::new(store.clone(), forms, sync.clone(), &creation.egui_ctx);

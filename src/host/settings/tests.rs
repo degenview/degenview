@@ -312,3 +312,21 @@ fn the_terminal_is_not_asked_again_while_a_question_waits() {
     answer.send(()).unwrap();
     assert!(check_is_due(Some(&mut last), Duration::ZERO));
 }
+
+#[test]
+fn the_storage_sizes_wake_the_settings_window() {
+    let ctx = egui::Context::default();
+    viewport::set_open(&ctx, true);
+    let (sender, woken) = mpsc::channel();
+    let sender = std::sync::Mutex::new(sender);
+    ctx.set_request_repaint_callback(move |info| {
+        let _ = sender.lock().expect("not poisoned").send(info.viewport_id);
+    });
+    let mut host = SettingsHost::default();
+    host.apply_storage(StorageAction::Refresh, &ctx);
+    let woken = std::iter::from_fn(|| woken.recv_timeout(JOB_DEADLINE).ok())
+        .find(|woken| *woken == viewport::id());
+    assert_eq!(woken, Some(viewport::id()));
+    host.collect_storage_events();
+    assert!(host.state.storage.stats.is_some());
+}

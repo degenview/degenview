@@ -3,11 +3,12 @@
 use super::fx::SharedFxRates;
 use super::registration::AlertRegistration;
 use crate::app::AppAction;
-use crate::app::window::{raise_viewport, settings_viewport_id};
+use crate::app::window::raise_viewport;
 use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
 use crate::host::pine::subscription::PineSubscriptionHost;
 use crate::host::settings::SettingsHost;
+use crate::host::settings::viewport as settings_viewport;
 use crate::i18n::tr;
 use crate::model::alert::pine::{PineAlertState, PineAlertSubscription};
 use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertState, PriceUnit};
@@ -336,7 +337,7 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
             AlertCenterAction::OpenNotificationSettings => {
                 if let Ok(mut host) = env.settings_host.lock() {
                     if host.is_open() {
-                        raise_viewport(ui.ctx(), settings_viewport_id());
+                        raise_viewport(ui.ctx(), settings_viewport::id());
                     }
                     host.set_open(true);
                 }
@@ -568,7 +569,7 @@ fn show_script_editor(ui: &mut egui::Ui, window: &mut AlertsWindowState, env: &A
 fn open_script_settings(ctx: &egui::Context, env: &AlertsWindowEnv, source: Option<DataSource>) {
     let mut host = lock(&env.settings_host);
     if host.is_open() {
-        raise_viewport(ctx, settings_viewport_id());
+        raise_viewport(ctx, settings_viewport::id());
     }
     match source {
         None => host.open_webhooks(),
