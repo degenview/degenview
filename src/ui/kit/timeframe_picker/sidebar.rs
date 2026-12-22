@@ -153,7 +153,11 @@ fn new_timeframe(
             &labels::timeframe_description(*timeframe),
             theme::text_secondary(),
         ),
-        Some(Err(error)) => note(ui, &error.to_string(), theme::text_secondary()),
+        Some(Err(error)) => note(
+            ui,
+            &labels::timeframe_error(*error),
+            theme::text_secondary(),
+        ),
         None => note(
             ui,
             tr!("Type a number, then choose a unit"),

@@ -17,6 +17,7 @@ fn a_script_row_tooltip_can_open_with_the_visibility_button_present() {
         mark: None,
         has_settings: true,
         has_source: true,
+        removable: true,
     };
     let look = Look {
         text: Color32::GRAY,
@@ -79,6 +80,7 @@ fn a_long_name_never_pushes_a_rows_buttons_past_the_plot() {
                     mark: None,
                     has_settings: true,
                     has_source: true,
+                    removable: true,
                 }],
             }],
             collapsed: false,

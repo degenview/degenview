@@ -444,7 +444,7 @@ mod tests {
         let old: ChartAppearance =
             serde_json::from_str(r#"{"bullish":[1,2,3],"bearish":[4,5,6],"axis_decimals":2}"#)
                 .unwrap();
-        assert_eq!(old.bullish, [1, 2, 3]);
+        assert_eq!(old.bullish, Some([1, 2, 3]));
         assert_eq!(old.style, crate::model::ChartStyle::default());
         assert_eq!(old.style.chart_type, crate::model::ChartType::Candles);
     }

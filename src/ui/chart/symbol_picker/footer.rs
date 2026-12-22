@@ -88,7 +88,7 @@ pub(super) fn show(ui: &mut Ui, area: Rect, footer: Footer) -> bool {
             ui.painter(),
             Rect::from_center_size(pos2(left - 14.0, area.center().y), Vec2::splat(14.0)),
             Icon::Check,
-            theme::UP,
+            theme::up(),
         );
         right = left - 30.0;
     }

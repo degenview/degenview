@@ -208,7 +208,7 @@ fn label(ui: &mut egui::Ui, text: &str) {
 fn footnote(ui: &mut egui::Ui, error: Option<&String>, hint: Option<&str>) {
     if let Some(error) = error {
         ui.add_space(5.0);
-        ui.label(RichText::new(error).small().color(theme::DOWN));
+        ui.label(RichText::new(error).small().color(theme::down()));
     } else if let Some(hint) = hint {
         ui.add_space(5.0);
         ui.label(RichText::new(hint).small().weak());
@@ -290,7 +290,7 @@ fn field(
             .inner
         });
     let (stroke_width, stroke_color) = if error {
-        (1.5, theme::DOWN)
+        (1.5, theme::down())
     } else if focused {
         (1.5, theme::text_secondary())
     } else {
@@ -611,7 +611,7 @@ fn form(ui: &mut egui::Ui, state: &mut TransactionEditorState) {
         kit::notice_card(
             ui,
             Icon::TriangleFill,
-            theme::DOWN,
+            theme::down(),
             tr!("Transaction not saved"),
             Some(error),
             None,

@@ -179,7 +179,7 @@ fn status(ui: &mut Ui, tally: &Tally, jump: Id, opening: u64) {
             ui.ctx().request_repaint();
         }
     } else if tally.matched > 0 {
-        dot(ui, theme::UP);
+        dot(ui, theme::up());
         caption(
             ui,
             tr_n!(tally.matched, "{count} matched", "{count} matched"),

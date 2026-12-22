@@ -23,6 +23,8 @@ impl ChartWorkspace {
             self.open_symbol_picker();
             return;
         }
+        // A digit typed on the chart opens the interval box, as on TradingView.
+        self.open_interval_jump_on_typing(ui);
         // A text field (the properties dialog's) keeps its own undo and its Option+letters, and a
         // modal dialog keeps everything.
         let reach = crate::ui::kit::focus::chords_reach(ui);

@@ -48,7 +48,7 @@ pub(super) fn chart(
             }),
         })
         .collect();
-    column_chart::show(ui, &columns, CHART_HEIGHT, theme::UP);
+    column_chart::show(ui, &columns, CHART_HEIGHT, theme::up());
 }
 
 /// The statement: metric names stay at the left and period names at the top while the figures
@@ -242,7 +242,7 @@ fn value(
     let observation = &cell.observation;
     let number = observation.value();
     let colour = if number < 0.0 {
-        theme::DOWN
+        theme::down()
     } else {
         theme::text_primary()
     };
@@ -260,7 +260,11 @@ fn value(
             Align2::RIGHT_CENTER,
             percent(growth),
             FontId::proportional(size::CAPTION),
-            if growth < 0.0 { theme::DOWN } else { theme::UP },
+            if growth < 0.0 {
+                theme::down()
+            } else {
+                theme::up()
+            },
         );
     }
     ui.interact(visible, Id::unique(("financials-cell", id)), Sense::hover())

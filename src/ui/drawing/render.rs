@@ -366,9 +366,9 @@ pub fn draw_ruler(
     dashed_draft: bool,
 ) {
     let color = if readout.is_upward() {
-        theme::UP
+        theme::up()
     } else {
-        theme::DOWN
+        theme::down()
     };
     let clipped = painter.with_clip_rect(plot);
     clipped.rect_filled(rect, 0.0, theme::with_alpha_byte(color, 36));

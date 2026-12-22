@@ -1,7 +1,7 @@
 //! The read-only paper-trading tools over a real loopback socket, against the real paper host
 //! (in-memory database) that the stub app serves.
 
-use super::{Harness, call, error_code, rpc, tool_names};
+use super::{Harness, assert_no_minus_zero, call, error_code, rpc, tool_names};
 use crate::clock::now_ms;
 use crate::model::mcp::Permission;
 use crate::model::paper::{
@@ -243,6 +243,38 @@ const TRADE: &[Permission] = &[
     Permission::PaperOrdersCancel,
     Permission::PaperPositionsClose,
 ];
+
+/// With no orders, positions or trades every total is the sum of nothing, which is minus zero.
+#[test]
+fn an_account_with_nothing_in_it_answers_with_plain_zeros() {
+    let harness = Harness::start(&[("paper", "tok", PAPER)]);
+    let account = funded(&harness);
+    for (tool, arguments) in [
+        ("degenview_list_paper_accounts", json!({})),
+        (
+            "degenview_get_paper_account",
+            json!({"account_id": account.to_string()}),
+        ),
+        (
+            "degenview_list_paper_trades",
+            json!({"account_id": account.to_string()}),
+        ),
+    ] {
+        let answer = call(&harness.url(), "tok", tool, arguments);
+        assert_eq!(answer["isError"], json!(false), "{answer}");
+        assert_no_minus_zero(&answer);
+    }
+    // The totals are still there, as zeros.
+    let answer = call(
+        &harness.url(),
+        "tok",
+        "degenview_get_paper_account",
+        json!({"account_id": account.to_string()}),
+    );
+    let totals = &answer["structuredContent"]["account"];
+    assert_eq!(totals["orders_margin"], json!(0.0), "{answer}");
+    assert_eq!(totals["position_margin"], json!(0.0), "{answer}");
+}
 
 /// An account with a live quote for BTCUSDT (bid 99, ask 100) and nothing else.
 fn funded(harness: &Harness) -> u64 {

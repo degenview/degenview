@@ -4,6 +4,32 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.58 (2026-12-21)
+
+### New
+
+- More app themes (Midnight, Dracula, Nord and Solarized), and your own: duplicate one in Settings, Appearance, change its colors, and share it as a file.
+- Doji and connected AI apps can read the economic calendar: upcoming and past releases such as rate decisions and inflation, with their actual, forecast and prior figures.
+- Type a number on a chart to change its timeframe, as on TradingView: 5 for five minutes, then Return. Add a letter for other units, like 2h, 1D or 1W.
+- Pine Studio's preview chart shows the market's logo, name and change like the other charts, and its legend lets you hide the script and change its inputs and style.
+- New charts follow the app's light or dark theme, and charts without colors of their own have the darker background.
+- Doji and connected AI apps can read the pre-market, post-market and overnight prices of US stocks.
+- Pine Studio's preview chart has the crosshair of the other charts, with the date, time and weekday on its time axis.
+
+### Fixed
+
+- Price and script alerts no longer fire late, or not at all, while DegenView is in the background on a Mac.
+- Holding Ctrl or Cmd (or using the Magnet tool) now snaps the hover crosshair onto a candle's OHLC price before clicking while a drawing tool or handle drag is active.
+- The symbol name and its star can be read on a light chart in a dark app, and on a dark chart in a light one.
+- The color picker no longer loses a color when its opacity goes to zero, and changing the opacity no longer moves the chosen point.
+- A strategy's daily risk limits now count the trading day of forex and futures, which starts at 17:00 New York time: Sunday evening is part of Monday, and a day is no longer split in two at midnight UTC.
+- The color picker in chart settings no longer closes when you pick the first color of your own.
+
+### Fixed in release candidates
+
+- The chart's open, high, low and close no longer jump while the pointer is on a button over the chart, such as those of an indicator's legend row, the zoom arrows or the star.
+- Doji and connected AI apps can work with Tiingo forex markets.
+
 ## 0.6.0-rc.57 (2026-12-20)
 
 ### New

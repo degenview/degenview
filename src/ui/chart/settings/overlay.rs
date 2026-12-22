@@ -107,13 +107,11 @@ pub fn body(
                     ui,
                     vec2(26.0, 20.0),
                     &tr!("{name} custom colour", name = overlay.name()),
-                    rgb(overlay.color),
+                    [overlay.color.r, overlay.color.g, overlay.color.b, 255],
                     egui::color_picker::Alpha::Opaque,
                 ) {
-                    send(OverlayCommand::SetColor(
-                        id,
-                        Rgba::new(picked.r(), picked.g(), picked.b(), 255),
-                    ));
+                    let [r, g, b, _] = picked;
+                    send(OverlayCommand::SetColor(id, Rgba::new(r, g, b, 255)));
                 }
                 if custom && density.roomy() {
                     ui.label(kit::text(

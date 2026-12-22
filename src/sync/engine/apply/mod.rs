@@ -172,6 +172,7 @@ pub fn table_of(kind: EntityKind) -> Option<&'static str> {
         EntityKind::Watchlist => Some("watchlist"),
         EntityKind::ChartTemplate => Some("chart_template"),
         EntityKind::EditorTheme => Some("editor_theme"),
+        EntityKind::AppTheme => Some("app_theme"),
         EntityKind::DrawingTemplate => Some("drawing_template"),
         EntityKind::Layout | EntityKind::LayoutDrawing => Some("saved_view"),
         EntityKind::DrawingAsset => Some("drawing_asset"),
@@ -382,6 +383,7 @@ impl<'a> Work<'a> {
             | EntityKind::ChartTemplate
             | EntityKind::DrawingTemplate
             | EntityKind::EditorTheme
+            | EntityKind::AppTheme
             | EntityKind::Portfolio
             | EntityKind::Setting => self.apply_simple(record),
             EntityKind::PortfolioTransaction => self.apply_transaction(record),

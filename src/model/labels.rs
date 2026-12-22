@@ -13,7 +13,7 @@ use degenview_market_core::market::formula::{self, FormulaError};
 use degenview_market_core::market::oanda::OandaEnvironment;
 use degenview_market_core::market::quote::ExtendedSession;
 use degenview_market_core::market::session::SessionMode;
-use degenview_market_core::{DataSource, Listing, TimeUnit, Timeframe};
+use degenview_market_core::{DataSource, Listing, TimeUnit, Timeframe, TimeframeParseError};
 use std::time::Duration;
 
 /// How a message names a listing: `Binance`, `Binance perp`.
@@ -31,6 +31,40 @@ pub fn exchange_market(venue: ExchangeMarket) -> String {
     match venue.market {
         Market::Spot => tr!("{exchange} spot", exchange = exchange),
         Market::Perpetual => tr!("{exchange} perp", exchange = exchange),
+    }
+}
+
+/// A timeframe's length in words, as a list of them says it: "5 minutes", "1 hour".
+pub fn timeframe_length(timeframe: Timeframe) -> String {
+    let count = timeframe.count();
+    match timeframe.unit() {
+        TimeUnit::Second => tr_n!(count, "{count} second", "{count} seconds"),
+        TimeUnit::Minute => tr_n!(count, "{count} minute", "{count} minutes"),
+        TimeUnit::Hour => tr_n!(count, "{count} hour", "{count} hours"),
+        TimeUnit::Day => tr_n!(count, "{count} day", "{count} days"),
+        TimeUnit::Week => tr_n!(count, "{count} week", "{count} weeks"),
+        TimeUnit::Month => tr_n!(count, "{count} month", "{count} months"),
+    }
+}
+
+/// Why some text, or a count and unit, is not a timeframe. The error's own words are English only.
+pub fn timeframe_error(error: TimeframeParseError) -> String {
+    match error {
+        TimeframeParseError::Malformed => {
+            tr!("Type a number and a unit: 30s, 22m, 3h, 2D, 1W, 3M").to_owned()
+        }
+        TimeframeParseError::Zero => tr!("A timeframe can't be zero").to_owned(),
+        TimeframeParseError::OutOfRange { unit, max } => match unit {
+            TimeUnit::Second => tr!("Seconds go from 1 to {max}", max = max),
+            TimeUnit::Minute => tr!("Minutes go from 1 to {max}", max = max),
+            TimeUnit::Hour => tr!("Hours go from 1 to {max}", max = max),
+            TimeUnit::Day => tr!("Days go from 1 to {max}", max = max),
+            TimeUnit::Week => tr!("Weeks go from 1 to {max}", max = max),
+            TimeUnit::Month => tr!("Months go from 1 to {max}", max = max),
+        },
+        TimeframeParseError::YearsUnsupported => {
+            tr!("Only 1Y is a year; use up to 12M for anything shorter").to_owned()
+        }
     }
 }
 
