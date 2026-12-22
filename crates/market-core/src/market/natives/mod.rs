@@ -326,6 +326,19 @@ const ALPACA: [Timeframe; 8] = [
     Timeframe::MONTH_1,
 ];
 
+/// Interactive Brokers' historical bars are asked in the lengths that nest in a stock's session:
+/// minutes to the half hour and days. It also serves 1 hour to 8 hours, a week and a month, but
+/// where those bars start (a week is dated at its end, an hour is cut by the exchange's own clock)
+/// is not what a stock's session grid cuts, so they fold from half hours and days
+/// (`Grid::UsEquities`), as Alpaca's do.
+const IBKR: [Timeframe; 5] = [
+    minutes(1),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    Timeframe::DAY_1,
+];
+
 /// Yahoo Finance's chart API (`interval=`) also serves 2m, 90m, 1h, 5d, 1wk, 1mo and 3mo. Only the
 /// lengths that nest in a stock's session are native here, and the rest fold: its hours and
 /// multi-minute bars fold from the 30 minute ones (so their cut is this app's, not Yahoo's), and
@@ -463,6 +476,7 @@ impl DataSource {
             Self::Hyperliquid => &HYPERLIQUID,
             Self::Alpaca => &ALPACA,
             Self::Yahoo => &YAHOO,
+            Self::Ibkr => &IBKR,
             Self::Vci => &VCI,
             Self::Moex => &MOEX,
             Self::Oanda => &OANDA,
@@ -739,6 +753,7 @@ impl DataSource {
             | Self::DexScreener
             | Self::Alpaca
             | Self::Yahoo
+            | Self::Ibkr
             | Self::Oanda
             | Self::Tiingo
             | Self::Biquote
@@ -761,7 +776,7 @@ impl DataSource {
     /// everything else the UTC day.
     pub(crate) const fn grid(self) -> Grid {
         match self {
-            Self::Alpaca | Self::Yahoo => Grid::UsEquities,
+            Self::Alpaca | Self::Yahoo | Self::Ibkr => Grid::UsEquities,
             Self::Vci => Grid::Zoned(&crate::market::bucket::VIETNAM_ZONE),
             Self::Moex => Grid::Zoned(&crate::market::bucket::MOSCOW_ZONE),
             Self::Tiingo => Grid::Forex,
@@ -773,7 +788,9 @@ impl DataSource {
     /// calculated in the session, and an option trades in it.
     pub fn has_extended_hours(self, symbol: &str) -> bool {
         // A formula keeps a leg's hours, and has no price of its own outside them.
-        !matches!(self, Self::Formula | Self::Custom)
+        // Interactive Brokers' bars are asked for the regular session only, so it has no pre or
+        // post market to show.
+        !matches!(self, Self::Formula | Self::Custom | Self::Ibkr)
             && self.market_grid(symbol) == Grid::UsEquities
             && self.index(symbol).is_none()
             && self.option(symbol).is_none()
@@ -976,6 +993,7 @@ impl DataSource {
             | Self::Hyperliquid
             | Self::Alpaca
             | Self::Yahoo
+            | Self::Ibkr
             | Self::Vci
             | Self::Moex
             | Self::Oanda

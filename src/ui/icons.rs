@@ -105,6 +105,8 @@ pub enum Icon {
     Banknote,
     /// Bitpanda's stand-in mark: a lowercase b.
     BitpandaMark,
+    /// Interactive Brokers' stand-in mark: the letters I and B.
+    IbkrMark,
     /// Tiingo's mark: two leaning bars crossing into a heart-like check.
     TiingoMark,
     ArrowUpRight,
@@ -574,6 +576,25 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 p(12.2, 11.4),
                 p(9.8, 13.6),
                 p(4.4, 13.6),
+            ]);
+        }
+        Icon::IbkrMark => {
+            line(&[p(3.2, 2.6), p(3.2, 13.4)]);
+            line(&[
+                p(6.8, 13.4),
+                p(6.8, 2.6),
+                p(10.4, 2.6),
+                p(12.2, 4.2),
+                p(12.2, 6.0),
+                p(10.4, 7.6),
+                p(6.8, 7.6),
+            ]);
+            line(&[
+                p(10.6, 7.6),
+                p(12.8, 9.4),
+                p(12.8, 11.6),
+                p(10.8, 13.4),
+                p(6.8, 13.4),
             ]);
         }
         Icon::TiingoMark => {
@@ -2765,6 +2786,7 @@ mod tests {
             SecEdgarMark,
             TiingoMark,
             BitpandaMark,
+            IbkrMark,
             RectLeft,
             RectTop,
             RectBottom,
@@ -3062,6 +3084,7 @@ mod tests {
             Icon::OandaMark,
             Icon::TiingoMark,
             Icon::BitpandaMark,
+            Icon::IbkrMark,
             Icon::CoinMarketCapMark,
             Icon::SecEdgarMark,
             Icon::ArrowLeftRight,

@@ -12,8 +12,8 @@ use crate::ports::http::Pace;
 use crate::venues::Venues;
 use DataSource::{
     Alpaca, Binance, Biquote, Bitget, Bitpanda, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap,
-    Coinbase, CryptoCap, Custom, Deriv, DexScreener, Formula, Gate, Hyperliquid, Kalshi, Kraken,
-    KuCoin, Mexc, Moex, Oanda, Okx, Polymarket, Robinhood, Tiingo, Vci, Yahoo,
+    Coinbase, CryptoCap, Custom, Deriv, DexScreener, Formula, Gate, Hyperliquid, Ibkr, Kalshi,
+    Kraken, KuCoin, Mexc, Moex, Oanda, Okx, Polymarket, Robinhood, Tiingo, Vci, Yahoo,
 };
 use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
 use degenview_market_core::{DataSource, Listing, Timeframe};
@@ -63,6 +63,7 @@ fn a_time_range_of_candles_is_asked_of_twenty_three_venues() {
             DexScreener,
             Alpaca,
             Yahoo,
+            Ibkr,
             Oanda,
             Tiingo,
             Biquote,
@@ -207,6 +208,7 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (DexScreener, Some(30)),
         (Alpaca, Some(200)),
         (Yahoo, Some(50)),
+        (Ibkr, Some(50)),
         (Oanda, Some(100)),
         (Tiingo, Some(100)),
         (Biquote, Some(50)),
@@ -299,6 +301,7 @@ fn the_sources_whose_candles_are_held_are_the_ones_that_were_hand_listed() {
         Hyperliquid,
         Alpaca,
         Yahoo,
+        Ibkr,
         Deriv,
     ] {
         assert_eq!(held(source), always(0), "{source:?}");

@@ -27078,3 +27078,67 @@ msgstr "Read-Only 讓 DegenView 讀取餘額和訂單。Read-Write 加 Spot Trad
 
 msgid "Shown on the API page of your account"
 msgstr "顯示在你帳戶的 API 頁面上"
+
+#: src/ui/settings/ibkr.rs
+msgid "Your Interactive Brokers market data subscriptions do not include this data"
+msgstr "你的 Interactive Brokers 行情訂閱不包含這些資料"
+
+#: src/ui/settings/ibkr.rs
+msgid "Start Trader Workstation or IB Gateway and turn on its API to use Interactive Brokers charts"
+msgstr "請啟動 Trader Workstation 或 IB Gateway 並開啟其 API，以使用 Interactive Brokers 圖表"
+
+#: src/ui/settings/ibkr.rs
+msgid "Trader Workstation or IB Gateway is not connected to Interactive Brokers: sign in there"
+msgstr "Trader Workstation 或 IB Gateway 未連線到 Interactive Brokers：請在其中登入"
+
+#: src/ui/settings/ibkr.rs
+msgid "Enter a port number between 1 and 65535, or leave it empty."
+msgstr "請輸入 1 到 65535 之間的連接埠號碼，或留空。"
+
+#: src/ui/settings/ibkr.rs
+msgid "Getting set up"
+msgstr "設定步驟"
+
+#: src/ui/settings/ibkr.rs
+msgid "Start Trader Workstation or IB Gateway and sign in to your Interactive Brokers account."
+msgstr "啟動 Trader Workstation 或 IB Gateway，並登入你的 Interactive Brokers 帳戶。"
+
+#: src/ui/settings/ibkr.rs
+msgid "In its settings, open API ▸ Settings and turn on Enable ActiveX and Socket Clients."
+msgstr "在其設定中開啟 API ▸ Settings，並開啟 Enable ActiveX and Socket Clients。"
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave Read-Only API on: DegenView only reads prices and never places orders."
+msgstr "保持 Read-Only API 開啟：DegenView 只讀取價格，從不下單。"
+
+#: src/ui/settings/ibkr.rs
+msgid "The first time DegenView connects, the program may ask you to accept it."
+msgstr "DegenView 首次連線時，該程式可能會請你接受連線。"
+
+#: src/ui/settings/ibkr.rs
+msgid "Where the program listens"
+msgstr "程式監聽的位置"
+
+#: src/ui/settings/ibkr.rs
+msgid "Computer"
+msgstr "電腦"
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave empty for this computer."
+msgstr "留空代表本機。"
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave empty to look on 7496, 7497, 4001 and 4002, the ports the two programs use."
+msgstr "留空則在 7496、7497、4001 和 4002 上尋找，這是兩個程式使用的連接埠。"
+
+#: src/ui/settings/ibkr.rs
+msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds, regular session. DegenView holds no key or password for Interactive Brokers."
+msgstr "圖表和價格來自該程式的行情資料：你的 Interactive Brokers 帳戶有訂閱的顯示即時資料，否則為延遲資料。美國股票和基金，一般交易時段。DegenView 不儲存 Interactive Brokers 的金鑰或密碼。"
+
+#: src/ui/settings/ibkr.rs
+msgid "Connected to Trader Workstation or IB Gateway."
+msgstr "已連線到 Trader Workstation 或 IB Gateway。"
+
+#: src/ui/settings/ibkr.rs
+msgid "Chart US shares and funds from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
+msgstr "透過 Trader Workstation 或 IB Gateway 查看美國股票和基金的圖表，價格取決於你的 Interactive Brokers 帳戶。"

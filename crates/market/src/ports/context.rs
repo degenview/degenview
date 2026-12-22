@@ -5,6 +5,7 @@ use super::cache::CacheStore;
 use super::clock::Clock;
 use super::credentials::Credentials;
 use super::diagnostics::Diagnostics;
+use super::gateway::Gateway;
 use super::http::Http;
 use super::ledger::RequestLedger;
 use super::legs::Legs;
@@ -18,6 +19,8 @@ pub struct MarketContext {
     pub http: Arc<dyn Http>,
     /// Questions asked over a WebSocket, for a venue with no HTTP address.
     pub socket: Arc<dyn Socket>,
+    /// The program on this computer a venue reads from (Interactive Brokers' TWS or IB Gateway).
+    pub gateway: Arc<dyn Gateway>,
     pub clock: Arc<dyn Clock>,
     pub credentials: Arc<dyn Credentials>,
     pub cache: Arc<dyn CacheStore>,

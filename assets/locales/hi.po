@@ -27239,3 +27239,67 @@ msgstr "Read-Only से DegenView बैलेंस और ऑर्डर प
 
 msgid "Shown on the API page of your account"
 msgstr "आपके खाते के API पेज पर दिखता है"
+
+#: src/ui/settings/ibkr.rs
+msgid "Your Interactive Brokers market data subscriptions do not include this data"
+msgstr "आपकी Interactive Brokers बाज़ार डेटा सदस्यताओं में यह डेटा शामिल नहीं है"
+
+#: src/ui/settings/ibkr.rs
+msgid "Start Trader Workstation or IB Gateway and turn on its API to use Interactive Brokers charts"
+msgstr "Interactive Brokers चार्ट इस्तेमाल करने के लिए Trader Workstation या IB Gateway चलाएँ और उसका API चालू करें"
+
+#: src/ui/settings/ibkr.rs
+msgid "Trader Workstation or IB Gateway is not connected to Interactive Brokers: sign in there"
+msgstr "Trader Workstation या IB Gateway, Interactive Brokers से जुड़ा नहीं है: वहीं साइन इन करें"
+
+#: src/ui/settings/ibkr.rs
+msgid "Enter a port number between 1 and 65535, or leave it empty."
+msgstr "1 से 65535 के बीच कोई पोर्ट नंबर डालें, या खाली छोड़ दें।"
+
+#: src/ui/settings/ibkr.rs
+msgid "Getting set up"
+msgstr "सेटअप"
+
+#: src/ui/settings/ibkr.rs
+msgid "Start Trader Workstation or IB Gateway and sign in to your Interactive Brokers account."
+msgstr "Trader Workstation या IB Gateway चलाएँ और अपने Interactive Brokers खाते में साइन इन करें।"
+
+#: src/ui/settings/ibkr.rs
+msgid "In its settings, open API ▸ Settings and turn on Enable ActiveX and Socket Clients."
+msgstr "उसकी सेटिंग में API ▸ Settings खोलें और Enable ActiveX and Socket Clients चालू करें।"
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave Read-Only API on: DegenView only reads prices and never places orders."
+msgstr "Read-Only API चालू रहने दें: DegenView केवल कीमतें पढ़ता है और कभी ऑर्डर नहीं देता।"
+
+#: src/ui/settings/ibkr.rs
+msgid "The first time DegenView connects, the program may ask you to accept it."
+msgstr "DegenView के पहली बार जुड़ने पर प्रोग्राम आपसे उसे स्वीकार करने को कह सकता है।"
+
+#: src/ui/settings/ibkr.rs
+msgid "Where the program listens"
+msgstr "प्रोग्राम कहाँ सुनता है"
+
+#: src/ui/settings/ibkr.rs
+msgid "Computer"
+msgstr "कंप्यूटर"
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave empty for this computer."
+msgstr "इस कंप्यूटर के लिए खाली छोड़ें।"
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave empty to look on 7496, 7497, 4001 and 4002, the ports the two programs use."
+msgstr "7496, 7497, 4001 और 4002 पर ढूँढने के लिए खाली छोड़ें, जो दोनों प्रोग्राम के पोर्ट हैं।"
+
+#: src/ui/settings/ibkr.rs
+msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds, regular session. DegenView holds no key or password for Interactive Brokers."
+msgstr "चार्ट और कीमतें प्रोग्राम के बाज़ार डेटा से आती हैं: जहाँ आपके Interactive Brokers खाते की सदस्यता है वहाँ रीयल-टाइम, वरना विलंबित। अमेरिकी शेयर और फंड, नियमित सत्र। DegenView, Interactive Brokers के लिए कोई कुंजी या पासवर्ड नहीं रखता।"
+
+#: src/ui/settings/ibkr.rs
+msgid "Connected to Trader Workstation or IB Gateway."
+msgstr "Trader Workstation या IB Gateway से जुड़ गया।"
+
+#: src/ui/settings/ibkr.rs
+msgid "Chart US shares and funds from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
+msgstr "Trader Workstation या IB Gateway से अमेरिकी शेयरों और फंड के चार्ट देखें, उन कीमतों के साथ जो आपके Interactive Brokers खाते में हैं।"

@@ -1,0 +1,72 @@
+# Interactive Brokers (Trader Workstation / IB Gateway)
+
+`DataSource::Ibkr` charts and prices **US shares and funds** from the person's own Trader Workstation
+(TWS) or IB Gateway, through its API socket. The program holds the sign-in to Interactive Brokers, so
+the app keeps **no key, token or password** for it, and it never places an order (market data only;
+live trading is Settings ▸ Brokers). What the person sees is what their market data subscriptions
+allow: real-time where they subscribe, delayed otherwise (the connection asks for
+`DelayedFrozen`, which is real-time when subscribed and delayed when not).
+
+## Shape
+
+| Piece | Where |
+| --- | --- |
+| The source, its natives (1m 5m 15m 30m 1D), grid (`Grid::UsEquities`), grammar (`BRK.B`) | `crates/market-core` (`source.rs`, `natives/mod.rs`, `grammar/ibkr.rs`) |
+| The port: `Gateway { check, bars, search, prices }` and its typed answers | `crates/market/src/ports/gateway.rs`; `FakeGateway` in `ports::fakes` |
+| The venue: candles (paged by `kline_endpoint`), search, quotes, the program's error codes → `ErrorKind` | `crates/market/src/ibkr/` |
+| The real client (`ibapi`, blocking, no async runtime), connection, pacing, kept bars | `src/service/wiring/gateway/` |
+| The one setting, `ibkr.connection` (host, port; this computer only) | `service::ibkr`, Settings ▸ Interactive Brokers (`ui::settings::ibkr`) |
+
+The market crate has no network: a venue test gives it a `FakeGateway`. Only `service::wiring::gateway`
+names `ibapi`.
+
+## What it serves
+
+- **Stocks and ETFs on SMART, in USD, regular session only.** No pre or post market (`has_extended_hours`
+  is false), no non-US listings, forex, futures or options yet.
+- **Natives** 1m, 5m, 15m, 30m, 1D. Hours, weeks and months fold from half hours and days on the
+  session grid. IBKR's own `1 hour`, `1 week` and `1 month` bars are **not** used: how they align with
+  `Grid::UsEquities` was not measured.
+- **Ids.** The program writes a share class with a space (`BRK B`); the id is `BRK.B` (`wire::ticker`,
+  `wire::id`).
+- **Days** are dated by the program as `YYYYMMDD`; the venue puts them on the UTC midnight of their
+  trading date (`Stamp::Day`). Intraday bars are epoch seconds.
+- **Search.** `matching_symbols`, then `contract_details` (once per share, kept) for the company name
+  and whether it is an ETF (`stockType`). Only USD listings on US primary exchanges are kept
+  (`US_EXCHANGES`); OTC and Pink are not.
+- **Prices.** One short market data stream per share (not a snapshot: snapshots can be charged), the
+  last trade and the previous close, read for up to 3 s. The watchlist asks every 15 s.
+
+## Connection
+
+- With no port saved the app tries `127.0.0.1` on **7496** (TWS live), **7497** (TWS paper),
+  **4001** (Gateway live) and **4002** (Gateway paper), in that order. A saved host and port are the
+  only address tried. The connection is direct (no proxy), as it is a program on the same computer.
+- Client ids 4300 to 4309, the first the program does not refuse as in use.
+- A failed connection is believed for 4 s, so a picker search without TWS running does not retry at
+  every key press. Nothing reaches the person unless they asked for Interactive Brokers (the failure
+  of a source with no Settings notice is not shown by the picker); a chart says
+  `ErrorKind::NotListening` ("Start Trader Workstation…") or `SignedOut`.
+- The program asks the person to accept a new API client the first time (unless 127.0.0.1 is a trusted
+  IP). Leave **Read-Only API** on.
+
+## The program's limits (kept by the gateway, not the venue)
+
+- History requests are spaced 450 ms apart (the program refuses identical requests inside 15 s, more
+  than 6 per contract in 2 s, and 60 small-bar requests in 10 minutes).
+- The newest bars of a chart come from **one `keepUpToDate` request per chart and bar size**
+  (`bars::Live`): the first ask sends it and waits for the bars; later asks (the chart refreshes every
+  5 s) are served from what it streamed since. At most 6 are kept, each dropped after 150 s unasked;
+  asking for more bars than it holds replaces it.
+- Older pages are one request each, `ending` where the chart's oldest bar begins.
+- Duration is asked as whole days with two to spare for holidays (`bars::duration`); the venue keeps
+  the newest `count`.
+
+## Not verified against a live program
+
+This was written from `ibapi`'s documented wire facts and its source; no TWS or IB Gateway was
+available when it was built. **Check on first live run:** volume units against TradingView (shares,
+not lots); the open of a daily bar; that the `DelayedFrozen` switch returns delayed prices without a
+subscription; history depth for 1m/5m; whether 1h/1W/1M could be native; the previous close tick
+(`Close`) before the open; the connection prompt wording; pacing under a long paged history.
+Compare candles with TradingView (`NASDAQ:AAPL`) before calling it done, as for any new market.

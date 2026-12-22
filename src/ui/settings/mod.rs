@@ -14,6 +14,7 @@ pub mod connection_test;
 pub mod data_sources;
 pub mod forms;
 pub mod graphics;
+pub mod ibkr;
 pub mod mcp;
 pub mod network;
 pub mod pine_studio;

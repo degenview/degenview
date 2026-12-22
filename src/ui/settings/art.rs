@@ -31,6 +31,7 @@ pub fn paint(ui: &Ui, rect: Rect, section: SettingsSection) {
         SettingsSection::Oanda => art.oanda(),
         SettingsSection::Tiingo => art.tiingo(),
         SettingsSection::Bitpanda => art.bitpanda(),
+        SettingsSection::Ibkr => art.ibkr(),
         SettingsSection::Brokers => art.brokers(),
         SettingsSection::CoinMarketCap => art.coinmarketcap(),
         SettingsSection::SecEdgar => art.sec_edgar(),
@@ -252,6 +253,48 @@ impl Art<'_> {
             chip.left() + 11.0..=chip.right() - 6.0,
             chip.center().y,
             Stroke::new(2.0, Color32::WHITE.gamma_multiply(0.85)),
+        );
+    }
+
+    /// Candles rising beside a plug: the prices come through a program on this computer.
+    fn ibkr(&self) {
+        let card = self.scene();
+        let base = card.bottom() - 8.0;
+        let candles = [
+            (6.0, 12.0, true),
+            (8.0, 16.0, true),
+            (6.0, 14.0, false),
+            (12.0, 22.0, true),
+            (16.0, 26.0, true),
+        ];
+        for (index, (low, high, up)) in candles.into_iter().enumerate() {
+            let x = card.left() + 10.0 + index as f32 * 8.6;
+            let color = if up { kit::GREEN } else { kit::RED };
+            self.painter.vline(
+                x,
+                base - high - 3.0..=base - low + 3.0,
+                Stroke::new(1.1, color),
+            );
+            self.painter.rect_filled(
+                Rect::from_min_max(pos2(x - 2.4, base - high), pos2(x + 2.4, base - low)),
+                1.2,
+                color,
+            );
+        }
+        let plug =
+            Rect::from_min_size(pos2(card.right() - 17.0, card.top() + 9.0), vec2(10.0, 8.0));
+        self.painter.rect_filled(plug, 2.0, self.tint);
+        for dx in [2.5, 7.5] {
+            self.painter.vline(
+                plug.left() + dx,
+                plug.top() - 4.0..=plug.top(),
+                Stroke::new(1.4, self.tint),
+            );
+        }
+        self.painter.vline(
+            plug.center().x,
+            plug.bottom()..=plug.bottom() + 6.0,
+            Stroke::new(1.4, self.tint),
         );
     }
 

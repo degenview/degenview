@@ -42,7 +42,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 25] = [
+pub const PROVIDERS: [DataSource; 26] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -65,6 +65,8 @@ pub const PROVIDERS: [DataSource; 25] = [
     DataSource::CoinGecko,
     DataSource::Alpaca,
     DataSource::Yahoo,
+    // Shares the person's own Trader Workstation or IB Gateway lists; nothing when none runs.
+    DataSource::Ibkr,
     DataSource::Vci,
     DataSource::Moex,
     // Tiingo's free plan serves every country; Oanda only the ones it opens accounts in.
@@ -466,6 +468,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         }
         DataSource::Alpaca
         | DataSource::Yahoo
+        | DataSource::Ibkr
         | DataSource::Vci
         | DataSource::Moex
         | DataSource::Oanda
@@ -983,6 +986,7 @@ mod tests {
             [
                 DataSource::Alpaca,
                 DataSource::Yahoo,
+                DataSource::Ibkr,
                 DataSource::Vci,
                 DataSource::Moex,
                 DataSource::Biquote
@@ -1083,6 +1087,7 @@ mod tests {
             DataSource::DexScreener,
             DataSource::CoinGecko,
             DataSource::Yahoo,
+            DataSource::Ibkr,
             DataSource::Vci,
             DataSource::Moex,
             DataSource::Oanda,
