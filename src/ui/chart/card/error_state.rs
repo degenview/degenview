@@ -93,6 +93,26 @@ pub(super) fn notice(error: &ProviderError) -> Notice {
             tr!("Can't reach {provider}", provider = provider),
             said(),
         ),
+        // The bridge program on this computer: its page in Settings holds the token and the port.
+        ErrorKind::BridgeUnreachable => Notice {
+            settings: page,
+            ..failure(
+                Icon::BoltSlash,
+                tr!("Can't reach {provider}", provider = provider),
+                said(),
+            )
+        },
+        ErrorKind::BridgeOffline => failure(
+            Icon::BoltSlash,
+            tr!("Can't reach {provider}", provider = provider),
+            said(),
+        ),
+        // The sign-in happens in the bridge app, not in Settings.
+        ErrorKind::BridgeSignedOut => failure(
+            Icon::Key,
+            tr!("{provider} isn't set up", provider = provider),
+            said(),
+        ),
         ErrorKind::Refused(_) | ErrorKind::Unisolated => failure(
             Icon::Triangle,
             tr!("{provider} refused the request", provider = provider),
@@ -304,6 +324,18 @@ mod tests {
             let notice = of(DataSource::Bybit, kind);
             assert!(!notice.retry);
             assert_eq!(notice.settings, None);
+        }
+    }
+
+    #[test]
+    fn a_bridge_that_does_not_answer_leads_to_its_settings_and_a_signed_out_one_to_its_app() {
+        let unreachable = of(DataSource::CTrader, ErrorKind::BridgeUnreachable);
+        assert_eq!(unreachable.settings, Some(DataSource::CTrader));
+        assert!(unreachable.retry);
+        for kind in [ErrorKind::BridgeSignedOut, ErrorKind::BridgeOffline] {
+            let notice = of(DataSource::CTrader, kind);
+            assert_eq!(notice.settings, None, "the fix is not in Settings");
+            assert!(notice.retry);
         }
     }
 
