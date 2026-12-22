@@ -1,4 +1,5 @@
 use super::*;
+use serde_json::json;
 
 fn settings(url: &str) -> StreamSettings {
     StreamSettings {
@@ -79,6 +80,41 @@ fn rows_are_taken_from_messages_and_the_rest_is_passed_over() {
     let mut nested = Listener::new(&held, "t");
     assert_eq!(nested.take(r#"{"type":"ping"}"#).count, 0);
     assert_eq!(nested.take(r#"{"data":[[1,5],[2,6]]}"#).count, 2);
+}
+
+#[test]
+fn what_dxlink_takes_back_is_no_row() {
+    let settings = StreamSettings {
+        rows: "/data".into(),
+        ..settings("wss://demo.dxfeed.com/market-data/dxlink-ws")
+    };
+    let message =
+        |kind: &str, flags: &[u32]| {
+            let data: Vec<_> = flags
+            .iter()
+            .map(|flags| {
+                // As the demo server writes them: no price in what is taken back.
+                let close = if flags & 2 == 0 { json!(730.91) } else { json!("NaN") };
+                json!({"eventSymbol": "SPY{=5m}", "eventFlags": flags, "time": 1, "close": close})
+            })
+            .collect();
+            json!({"type": kind, "channel": 1, "data": data}).to_string()
+        };
+    let mut listener = Listener::new(&settings, "time");
+    // Begins a snapshot, more to come, ends it, ends it early, and a plain change: all are bars.
+    assert_eq!(
+        listener
+            .take(&message("FEED_DATA", &[5, 1, 8, 16, 0]))
+            .count,
+        5
+    );
+    let mixed = listener.take(&message("FEED_DATA", &[1, 3, 10, 11, 0]));
+    assert_eq!(mixed.count, 2);
+    assert!(!String::from_utf8(mixed.rows).unwrap().contains("NaN"));
+    // A message of nothing else holds no rows, rather than rows that cannot be read.
+    assert_eq!(listener.take(&message("FEED_DATA", &[2])), Taken::default());
+    // Another protocol's column of that name means what its server says.
+    assert_eq!(listener.take(&message("candles", &[2, 0])).count, 2);
 }
 
 #[test]

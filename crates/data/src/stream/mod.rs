@@ -12,6 +12,8 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fmt;
 
+mod dxlink;
+
 /// Where a message sent to the server takes the secret.
 pub const SECRET: &str = "{secret}";
 
@@ -241,6 +243,7 @@ impl Listener {
     }
 
     /// A message that is no JSON, or holds no rows (a greeting, an acknowledgement), gives none.
+    /// Nor does what a protocol known here sends among its rows for its own sake ([`dxlink`]).
     pub fn take(&mut self, message: &str) -> Taken {
         let mut taken = Taken::default();
         let Ok(value) = serde_json::from_str::<Value>(message) else {
@@ -265,7 +268,9 @@ impl Listener {
                     .is_some_and(|first| first.is_array() || first.is_object()) =>
             {
                 for item in items {
-                    push(&mut taken, item);
+                    if !dxlink::is_removal(&value, item) {
+                        push(&mut taken, item);
+                    }
                 }
             }
             Value::Array(items) if !items.is_empty() => push(&mut taken, found),

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 3,
+    "text": {
+      "en": "A dxFeed source no longer warns about rows that could not be read when dxFeed only takes a bar back to send it again.",
+      "de": "Eine dxFeed-Quelle warnt nicht mehr vor nicht lesbaren Zeilen, wenn dxFeed eine Kerze nur zurücknimmt, um sie erneut zu senden.",
+      "es": "Una fuente de dxFeed ya no avisa de filas que no se pudieron leer cuando dxFeed solo retira una vela para volver a enviarla.",
+      "hi": "जब dxFeed किसी कैंडल को केवल दोबारा भेजने के लिए वापस लेता है, तो dxFeed स्रोत अब न पढ़ी जा सकी पंक्तियों की चेतावनी नहीं देता।",
+      "pl": "Źródło dxFeed nie ostrzega już o wierszach, których nie udało się odczytać, gdy dxFeed tylko wycofuje świecę, aby wysłać ją ponownie.",
+      "ru": "Источник dxFeed больше не предупреждает о строках, которые не удалось прочитать, когда dxFeed лишь отзывает свечу, чтобы прислать её снова.",
+      "zh": "当 dxFeed 只是撤回一根 K 线以便重新发送时，dxFeed 数据源不再警告有无法读取的行。",
+      "zh-Hant": "當 dxFeed 只是撤回一根 K 線以便重新傳送時，dxFeed 資料來源不再警告有無法讀取的列。"
+    }
+  }
+]

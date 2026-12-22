@@ -422,6 +422,76 @@ fn dxfeed(code: &str, heartbeat: bool) -> (SourceDefinition, SymbolDefinition) {
     (source, series)
 }
 
+#[test]
+fn a_bar_dxfeed_takes_back_is_no_row_that_cannot_be_read() {
+    let bar = |flags: u32, time: i64, price: &str| {
+        format!(
+            r#"{{"eventSymbol":"SPY{{=5m}}","eventFlags":{flags},"time":{time},"open":{price},"high":{price},"low":{price},"close":{price},"volume":{price}}}"#
+        )
+    };
+    let message = |bars: &[String]| {
+        format!(
+            r#"{{"type":"FEED_DATA","channel":1,"data":[{}]}}"#,
+            bars.join(",")
+        )
+    };
+    let nan = r#""NaN""#;
+    let sends = [
+        // The first thing that arrives is only taken back; then a bar, that bar taken back and sent
+        // again, and the end of the snapshot at a time that holds no bar.
+        message(&[bar(3, 600_000, nan)]),
+        message(&[bar(1, 600_000, "1"), bar(3, 600_000, nan)]),
+        message(&[bar(1, 600_000, "2"), bar(10, 1, nan)]),
+        message(&[bar(0, 900_000, "3")]),
+    ];
+    let server = serve(vec![script(&sends.each_ref().map(String::as_str), false)]);
+    let (mut source, series) = dxfeed("SOCK_DXLINK", false);
+    let stream = stream_of(&mut source);
+    stream.url = server.url.clone();
+    stream.send = vec!["subscribe".to_owned()];
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
+    wait_for(|| {
+        let imported = supervisor.standing(&source.id).last_import;
+        imported.is_some_and(|imported| imported.report.accepted == 3)
+    });
+    let standing = supervisor.standing(&source.id);
+    let report = standing.last_import.unwrap().report;
+    assert_eq!(
+        (report.rows, report.rejected),
+        (3, 0),
+        "{:?}",
+        report.errors
+    );
+    assert_eq!(standing.status.state, ConnectionState::Connected);
+    assert_eq!(times(&series), [600_000, 900_000]);
+    supervisor.apply(&[], &[]);
+}
+
+#[test]
+fn a_message_of_nothing_but_bars_taken_back_brings_no_rows() {
+    let removal = r#"{"type":"FEED_DATA","channel":1,"data":[{"eventSymbol":"SPY{=5m}","eventFlags":2,"time":600000,"open":"NaN","high":"NaN","low":"NaN","close":"NaN","volume":"NaN"}]}"#;
+    let server = serve(vec![script(&[removal], true)]);
+    let (mut source, series) = dxfeed("SOCK_DXLINK_ONLY", false);
+    let stream = stream_of(&mut source);
+    stream.url = server.url.clone();
+    stream.send = vec!["subscribe".to_owned()];
+    let observations = library().observations().unwrap();
+    let gate = Arc::new(Gate::default());
+    let all = std::slice::from_ref(&series);
+    let mut reception = Reception::new(&source, all, &observations, &gate).unwrap();
+    let mut imports = 0;
+    let ended = reception.connection(None, &mut |heard| {
+        imports += usize::from(matches!(heard, Heard::Data(_)));
+        true
+    });
+    assert!(matches!(ended, ImportError::Closed(_)), "{ended}");
+    assert_eq!(
+        imports, 0,
+        "an import of refused rows alone marks the source as misread"
+    );
+}
+
 /// Watches a dxFeed demo stream for 75 seconds and says how many times it was cut.
 fn dxfeed_gaps(code: &str, heartbeat: bool) -> (usize, u64) {
     let (source, series) = dxfeed(code, heartbeat);
@@ -482,6 +552,11 @@ fn live_the_dxfeed_preset_fills_a_series_for_every_candle_length() {
     let sources: Vec<_> = all.iter().map(|(source, ..)| source.clone()).collect();
     let series: Vec<_> = all.iter().map(|(_, series, _)| series.clone()).collect();
     supervisor.apply(&sources, &series);
+    // What each source says of its rows once the history is in, whatever it takes back included.
+    for (_, series, _) in &all {
+        wait_for(|| supervisor.standing(&series.source).last_import.is_some());
+    }
+    std::thread::sleep(Duration::from_secs(5));
     for (_, series, minutes) in &all {
         wait_for(|| times(series).len() >= 3);
         let held = times(series);
@@ -491,6 +566,9 @@ fn live_the_dxfeed_preset_fills_a_series_for_every_candle_length() {
             "{} candles are at least {minutes} minutes apart: {held:?}",
             series.code
         );
+        let report = supervisor.standing(&series.source).last_import;
+        let report = report.expect("rows were stored").report;
+        assert_eq!(report.rejected, 0, "{}: {:?}", series.code, report.errors);
     }
     supervisor.apply(&[], &[]);
 }

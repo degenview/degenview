@@ -422,7 +422,12 @@ account's address and token; the token goes to the keychain and `{secret}` stand
 message, as for any stream. Up to 50 symbols, one candle length (1m, 5m, 15m, 1h, 1D) and one market
 (which sets the calendar and time zone) per source. A symbol becomes the series `DX_` plus the symbol
 with anything but letters and digits turned to `_` (`BRK.B` is `DX_BRK_B`, `/ES:XCME` is `DX_ES_XCME`),
-named as dxFeed knows it. dxFeed writes a candle's symbol back in its own spelling (`SPY{=5m}`,
+named as dxFeed knows it. dxLink also sends events that take a bar back (`eventFlags` 0x02, no prices),
+to announce that the bar is sent again or that a snapshot ends before the first bar: they are no rows
+(`degenview_data::stream`'s `dxlink`, for any stream that asks dxLink for objects, `FULL`, with their
+`eventFlags`), so they are not counted as
+unreadable. A bar taken back and not sent again would stay as it was; none was seen on the demo.
+dxFeed writes a candle's symbol back in its own spelling (`SPY{=5m}`,
 `SPY{=m}`, `SPY{=h}`, `SPY{=d}`), which is the alias of each series. Nothing is remembered about
 the preset: **Edit** shows the generated source like any other stream, and the history is asked for
 again after every reconnect (candles are corrected by their time, so nothing is stored twice). Not
