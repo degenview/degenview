@@ -26,6 +26,8 @@ pub const MONTH_DAYS: u32 = 30;
 struct Slot {
     /// What the last read found; `None` until the first one ends.
     trend: Option<Trend>,
+    /// When the candles of those closes opened, for a span of days.
+    opens: Vec<i64>,
     /// The volume the last daily read gave; a market may report none.
     volume: Option<DayVolume>,
     /// When that read ended (or began, before it has).
@@ -40,6 +42,8 @@ pub type Fetch = fn(DataSource, &str, Timeframe, u32) -> Result<Vec<Kline>, Prov
 /// What one read of a market gave.
 struct Read {
     closes: Vec<f32>,
+    /// When the candles of `closes` opened; empty where they are not one a day.
+    opens: Vec<i64>,
     /// Only daily candles tell a day's volume.
     volume: Option<DayVolume>,
 }
@@ -149,12 +153,29 @@ impl TrendLoader {
 
     /// What is known so far, by market key. A market still being read for the first time is not in it.
     pub fn snapshot(&self) -> HashMap<String, Trend> {
+        self.collect(|slot| slot.trend.clone())
+    }
+
+    /// Like [`Self::snapshot`], of the newest `days` calendar days alone: a shorter span is a part
+    /// of what has been read, so it is there at once and asks the provider for nothing.
+    pub fn snapshot_of(&self, days: u32) -> HashMap<String, Trend> {
+        self.collect(|slot| {
+            Some(match slot.trend.as_ref()? {
+                Trend::Ready(closes) => {
+                    Trend::Ready(trend::cut_to_days(&slot.opens, closes, days).to_vec())
+                }
+                Trend::Unavailable => Trend::Unavailable,
+            })
+        })
+    }
+
+    fn collect(&self, trend: impl Fn(&Slot) -> Option<Trend>) -> HashMap<String, Trend> {
         let Ok(slots) = self.slots.lock() else {
             return HashMap::new();
         };
         slots
             .iter()
-            .filter_map(|(key, slot)| Some((key.clone(), slot.trend.clone()?)))
+            .filter_map(|(key, slot)| Some((key.clone(), trend(slot)?)))
             .collect()
     }
 
@@ -175,6 +196,7 @@ impl TrendLoader {
         for instrument in wanted {
             let slot = slots.entry(instrument.key()).or_insert_with(|| Slot {
                 trend: None,
+                opens: Vec::new(),
                 volume: None,
                 at: now,
                 reading: false,
@@ -213,7 +235,10 @@ impl TrendLoader {
             slot.volume = read.volume;
         }
         match result {
-            Ok(Read { closes, .. }) if closes.len() >= 2 => slot.trend = Some(Trend::Ready(closes)),
+            Ok(Read { closes, opens, .. }) if closes.len() >= 2 => {
+                slot.trend = Some(Trend::Ready(closes));
+                slot.opens = opens;
+            }
             _ if matches!(slot.trend, Some(Trend::Ready(_))) => {}
             _ => slot.trend = Some(Trend::Unavailable),
         }
@@ -225,12 +250,18 @@ impl TrendLoader {
         match self.span {
             // One more candle than the span has days, so a market that trades every day fills it.
             Span::Days(days) => fetch(Timeframe::DAY_1, days + 1).map(|bars| Read {
-                closes: trend::closes_within(&bars, days),
+                closes: trend::within(&bars, days)
+                    .map(|bar| bar.close as f32)
+                    .collect(),
+                opens: trend::within(&bars, days)
+                    .map(|bar| bar.open_time)
+                    .collect(),
                 volume: trend::day_volume(&bars),
             }),
             Span::LastDay if instrument.source.restates_history(&symbol) => {
                 newest_of_a_series(fetch).map(|closes| Read {
                     closes,
+                    opens: Vec::new(),
                     volume: None,
                 })
             }
@@ -246,6 +277,7 @@ impl TrendLoader {
                 };
                 Read {
                     closes,
+                    opens: Vec::new(),
                     volume: None,
                 }
             }),
@@ -317,6 +349,7 @@ mod tests {
         loader.claim(std::slice::from_ref(&btc), now);
         let read = Read {
             closes: vec![1.0, 2.0, 3.0],
+            opens: Vec::new(),
             volume: None,
         };
         loader.finish(&btc.key(), Ok(read), now);
@@ -400,12 +433,64 @@ mod tests {
         loader.claim(std::slice::from_ref(&market), now);
         let read = Read {
             closes: vec![5.0],
+            opens: Vec::new(),
             volume: None,
         };
         loader.finish(&market.key(), Ok(read), now);
         assert_eq!(
             loader.snapshot().get(&market.key()),
             Some(&Trend::Unavailable)
+        );
+    }
+
+    #[test]
+    fn a_shorter_span_is_a_part_of_the_month_that_was_read() {
+        fn month(
+            _: DataSource,
+            _: &str,
+            _: Timeframe,
+            limit: u32,
+        ) -> Result<Vec<Kline>, ProviderError> {
+            Ok((0..i64::from(limit))
+                .map(|day| Kline {
+                    open_time: day * 86_400_000,
+                    close_time: (day + 1) * 86_400_000 - 1,
+                    open: day as f64,
+                    high: day as f64,
+                    low: day as f64,
+                    close: day as f64,
+                    volume: 1.0,
+                })
+                .collect())
+        }
+        let loader = TrendLoader::new(MONTH_DAYS, month);
+        let (btc, none) = (market("BTCUSDT"), market("NOPEUSDT"));
+        let now = Instant::now();
+        loader.claim(&[btc.clone(), none.clone()], now);
+        loader.finish(&btc.key(), loader.read(&btc), now);
+        assert!(
+            !loader.snapshot_of(3).contains_key(&none.key()),
+            "still read"
+        );
+        loader.finish(
+            &none.key(),
+            Err(ProviderError::refused(DataSource::Binance, "unknown")),
+            now,
+        );
+        let closes = |days| match loader.snapshot_of(days).remove(&btc.key()) {
+            Some(Trend::Ready(closes)) => closes,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(closes(3), [28.0, 29.0, 30.0]);
+        assert_eq!(closes(7).len(), 7);
+        assert_eq!(loader.snapshot_of(MONTH_DAYS), loader.snapshot());
+        assert_eq!(
+            loader.snapshot_of(3).get(&none.key()),
+            Some(&Trend::Unavailable)
+        );
+        assert!(
+            loader.claim(std::slice::from_ref(&btc), now).is_empty(),
+            "no span asks for a read of its own"
         );
     }
 

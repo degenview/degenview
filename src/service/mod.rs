@@ -192,8 +192,8 @@ pub fn traditional_perpetuals() -> std::sync::Arc<discovery::names::Traditional>
     )
 }
 
-/// The month every watchlist sidebar draws. One for the app, so tabs and windows showing the same
-/// markets share their reads.
+/// The month every watchlist sidebar draws, or the newest part of it a list's range takes in. One
+/// for the app, so tabs, windows and ranges showing the same markets share their reads.
 pub fn month_trends() -> &'static discovery::trend::TrendLoader {
     static MONTH: std::sync::LazyLock<discovery::trend::TrendLoader> =
         std::sync::LazyLock::new(|| {

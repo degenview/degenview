@@ -59,7 +59,7 @@ pub(super) fn submenu_width_now(ui: &egui::Ui) -> f32 {
         tr!("Add Section…"),
         tr!("Delete Section"),
         tr!("Show Symbol Subtitle"),
-        tr!("Show 1M Chart"),
+        tr!("Show Chart"),
         tr!("Descending"),
         tr!("No Section"),
         tr!("Clear Flag"),

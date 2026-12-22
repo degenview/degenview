@@ -1261,11 +1261,14 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   coin exchange.
 - Selecting a row focuses or opens its market in that workspace; highlighting mirrors the focused
   chart.
-- Rows chart the market's last month (`WatchlistDisplaySettings::shows_chart`, per list, on by
-  default and for lists saved before it; Columns ▸ Show 1M Chart). Closes come from the app-wide
+- Rows chart the market's last month, or its last 7 or 3 days (`WatchlistDisplaySettings::shows_chart`
+  and `chart_range`, per list, on and the month by default and for lists saved before them; Columns ▸
+  Show Chart, 3D, 7D, 1M). Closes come from the app-wide
   `service::month_trends()` loader (30 calendar days of `1d` candles, fresh for 10 minutes),
   asked only for the rows the sidebar draws (`WatchlistSidebarState::trend_demand`), none when the
-  chart is off. The panel's minimum width (`style::minimum_panel_width`) makes room for it.
+  chart is off. A shorter range is the newest part of that month (`TrendLoader::snapshot_of`), so
+  switching reads nothing and never blanks a row; it takes in at least three closes, a stock's last
+  three sessions on a Monday too (`trend::cut_to_days`). The panel's minimum width (`style::minimum_panel_width`) makes room for it.
 - Rows lead with the company or asset name by default, or only the ticker symbol
   (`WatchlistDisplaySettings::symbol_display`, per list, persisted in the `watchlist.symbolDisplay`
   setting synced under Watchlists so older builds never strip it; Symbol Display ▸ Company Name /

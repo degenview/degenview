@@ -14647,8 +14647,8 @@ msgid "Show"
 msgstr "显示"
 
 #: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
-msgid "Show 1M Chart"
-msgstr "显示 1M 图表"
+msgid "Show Chart"
+msgstr "显示图表"
 
 #: src/native_bridge.rs src/ui/watchlist/sidebar/header.rs
 msgid "Show All"
@@ -22245,10 +22245,20 @@ msgctxt "side"
 msgid "Sell"
 msgstr "卖出"
 
-#: src/ui/watchlist/rows.rs
+#: src/model/watchlist/mod.rs
 msgctxt "sparkline column"
 msgid "1M"
 msgstr "1M"
+
+#: src/model/watchlist/mod.rs
+msgctxt "sparkline column"
+msgid "3D"
+msgstr "3天"
+
+#: src/model/watchlist/mod.rs
+msgctxt "sparkline column"
+msgid "7D"
+msgstr "7天"
 
 #: src/pine_studio/ai/panel.rs
 msgctxt "stop button"

@@ -15606,7 +15606,7 @@ msgid "Show"
 msgstr "Показать"
 
 #: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
-msgid "Show 1M Chart"
+msgid "Show Chart"
 msgstr "Показывать мини-график"
 
 #: src/native_bridge.rs src/ui/watchlist/sidebar/header.rs
@@ -24018,10 +24018,20 @@ msgctxt "side"
 msgid "Sell"
 msgstr "Продать"
 
-#: src/ui/watchlist/rows.rs
+#: src/model/watchlist/mod.rs
 msgctxt "sparkline column"
 msgid "1M"
 msgstr "1М"
+
+#: src/model/watchlist/mod.rs
+msgctxt "sparkline column"
+msgid "3D"
+msgstr "3Д"
+
+#: src/model/watchlist/mod.rs
+msgctxt "sparkline column"
+msgid "7D"
+msgstr "7Д"
 
 #: src/pine_studio/ai/panel.rs
 msgctxt "stop button"

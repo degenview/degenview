@@ -19101,7 +19101,7 @@ msgstr ""
 
 #: src/ui/watchlist/sidebar/header.rs
 #: src/ui/watchlist/sidebar/menus.rs
-msgid "Show 1M Chart"
+msgid "Show Chart"
 msgstr ""
 
 #: src/native_bridge.rs
@@ -29332,9 +29332,19 @@ msgctxt "side"
 msgid "Sell"
 msgstr ""
 
-#: src/ui/watchlist/rows.rs
+#: src/model/watchlist/mod.rs
 msgctxt "sparkline column"
 msgid "1M"
+msgstr ""
+
+#: src/model/watchlist/mod.rs
+msgctxt "sparkline column"
+msgid "3D"
+msgstr ""
+
+#: src/model/watchlist/mod.rs
+msgctxt "sparkline column"
+msgid "7D"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs

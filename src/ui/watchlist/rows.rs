@@ -3,7 +3,7 @@
 //! line up exactly (see `watchlist_style`), and each returns the `Response` the
 //! sidebar uses for clicks, drags and menus.
 
-use crate::i18n::{tr, tr_c, tr_n};
+use crate::i18n::{tr, tr_n};
 use crate::model::PriceFormat;
 use crate::model::watchlist;
 use crate::model::watchlist::layout::Flags;
@@ -319,8 +319,7 @@ pub fn column_header(
         paint_title(
             ui,
             "chart",
-            // The sparkline draws one month: "1M" is how English abbreviates that.
-            tr_c!("sparkline column", "1M"),
+            display.chart_range.title(),
             None,
             Align2::RIGHT_CENTER,
             values_left,
@@ -525,7 +524,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
         );
     }
 
-    // The month's sparkline sits left of the values; a portfolio card has none.
+    // The sparkline sits left of the values; a portfolio card has none.
     let mut name_right = values_left;
     if let Some(chart) = chart_rect(row.display, body, values_left) {
         if item.card.is_none() {
@@ -760,7 +759,7 @@ fn column_edges(
     (edges, x)
 }
 
-/// The month's sparkline in `row`, ending where the value columns leave off; `None` when the
+/// The sparkline in `row`, ending where the value columns leave off; `None` when the
 /// list hides it.
 fn chart_rect(display: &WatchlistDisplaySettings, row: Rect, values_left: f32) -> Option<Rect> {
     display.shows_chart.then(|| {

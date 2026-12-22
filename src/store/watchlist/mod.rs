@@ -5,8 +5,8 @@
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::text::ImportReport;
 use crate::model::watchlist::{
-    EntryId, MAX_LISTS, Watchlist, WatchlistColumn, WatchlistError, WatchlistFlag,
-    WatchlistInstrument, WatchlistSort, WatchlistSymbolDisplay,
+    EntryId, MAX_LISTS, Watchlist, WatchlistChartRange, WatchlistColumn, WatchlistError,
+    WatchlistFlag, WatchlistInstrument, WatchlistSort, WatchlistSymbolDisplay,
 };
 use crate::store::{Document, SharedStore};
 use degenview_market_core::lock::lock;
@@ -663,6 +663,19 @@ impl WatchlistStore {
     pub fn set_shows_chart(&mut self, list: EntryId, shows: bool) -> Result<bool, WatchlistError> {
         self.modify(list, false, |list| {
             list.display.shows_chart = shows;
+            Ok(())
+        })
+    }
+
+    /// Draws the list's small charts over `range`, showing them if they were hidden.
+    pub fn set_chart_range(
+        &mut self,
+        list: EntryId,
+        range: WatchlistChartRange,
+    ) -> Result<bool, WatchlistError> {
+        self.modify(list, false, |list| {
+            list.display.chart_range = range;
+            list.display.shows_chart = true;
             Ok(())
         })
     }

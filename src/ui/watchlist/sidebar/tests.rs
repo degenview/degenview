@@ -55,7 +55,7 @@ fn menu_widths_fit_their_rows() {
                 "Add Section\u{2026}",
                 "Delete Section",
                 "Show Symbol Subtitle",
-                "Show 1M Chart",
+                "Show Chart",
                 "Descending",
                 "Clear Flag",
                 "New Watchlist\u{2026}",

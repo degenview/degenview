@@ -390,6 +390,10 @@ fn a_change_that_changes_nothing_writes_nothing() {
         Ok(false)
     );
     assert_eq!(
+        store.set_chart_range(favorites, store.lists()[0].display.chart_range),
+        Ok(false)
+    );
+    assert_eq!(
         store.set_symbol_display(favorites, store.lists()[0].display.symbol_display),
         Ok(false)
     );
@@ -900,4 +904,31 @@ fn a_preview_names_what_an_edit_takes_away_and_leaves_the_list_alone() {
     assert_eq!(edit.removed, [btc]);
     assert_eq!(edit.headers_deleted.len(), 1);
     assert_eq!(store.lists().iter().find(|l| l.id == id), Some(&list));
+}
+
+#[test]
+fn each_list_keeps_a_chart_range_of_its_own_through_a_restart() {
+    let shared = SharedStore::new(std::sync::Mutex::new(
+        Store::open_in_memory().expect("store"),
+    ));
+    let mut store = WatchlistStore::new(shared.clone());
+    let favorites = store.favorites();
+    let other = store.create_list("Memes", None).unwrap();
+    store.set_shows_chart(other, false).unwrap();
+    assert_eq!(
+        store.set_chart_range(other, WatchlistChartRange::ThreeDays),
+        Ok(true)
+    );
+    let reopened = WatchlistStore::new(shared.clone());
+    let display = |id| {
+        let list = reopened.lists().iter().find(|list| list.id == id);
+        let display = &list.expect("the list").display;
+        (display.shows_chart, display.chart_range)
+    };
+    assert_eq!(display(favorites), (true, WatchlistChartRange::Month));
+    assert_eq!(
+        display(other),
+        (true, WatchlistChartRange::ThreeDays),
+        "choosing a range shows the chart"
+    );
 }

@@ -198,7 +198,13 @@ impl ChartWorkspace {
             let flags = store.flags();
             let (book, now_ms) = (&self.quote_book, crate::clock::now_ms());
             let quote = |id: &InstrumentId| book.get_at_chart(id, now_ms);
-            let trends = crate::service::month_trends().snapshot();
+            // Every range is a part of the month that is read for all of them.
+            let range = self
+                .watchlist_pane
+                .sidebar
+                .shown_list(lists)
+                .map_or_else(Default::default, |list| list.display.chart_range);
+            let trends = crate::service::month_trends().snapshot_of(range.days());
             let focused_market = self
                 .resolved_focused_id()
                 .and_then(|id| self.charts.iter().find(|chart| chart.id == id))
@@ -394,6 +400,10 @@ impl ChartWorkspace {
                     }
                     WatchlistAction::SetShowsChart { list, shows } => {
                         let result = store.set_shows_chart(list, shows).map(|_| ());
+                        report_watchlist(&mut self.watchlist_pane.notice, result);
+                    }
+                    WatchlistAction::SetChartRange { list, range } => {
+                        let result = store.set_chart_range(list, range).map(|_| ());
                         report_watchlist(&mut self.watchlist_pane.notice, result);
                     }
                     WatchlistAction::SetSymbolDisplay { list, display } => {
