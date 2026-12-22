@@ -71,7 +71,7 @@ fn first_of_each_kind(hits: Vec<SearchResult>, n: usize) -> Vec<SearchResult> {
         .filter(|hit| {
             let symbol = &hit.full_symbol;
             let kind = (
-                hit.source.biquote_class(symbol),
+                hit.source.market_class(symbol),
                 hit.source.is_index(symbol),
                 hit.etf,
             );
@@ -182,7 +182,7 @@ impl Key {
 /// markets carry its name. Only the stock sources' own markets are named by their ticker alone;
 /// an index, future or currency pair is named by any of its tickers (`is_index_ticker`).
 fn is_named_stock(result: &SearchResult, needle: &str) -> bool {
-    ((result.source.lists_stocks() && normalize(result.ticker()) == needle)
+    ((result.source.lists_stock(&result.full_symbol) && normalize(result.ticker()) == needle)
         || is_index_ticker(result, needle))
         && !COINS.iter().any(|coin| normalize(coin.ticker) == needle)
 }
@@ -202,6 +202,7 @@ fn is_home_quote(source: DataSource, quote: &str) -> bool {
         DataSource::Bitvavo => "EUR",
         DataSource::Bitstamp => "USD",
         DataSource::Bitpanda => "EUR",
+        DataSource::TwelveData => "USD",
         DataSource::Robinhood => "USD",
         DataSource::Hyperliquid => "USDC",
         _ => return false,
@@ -209,7 +210,7 @@ fn is_home_quote(source: DataSource, quote: &str) -> bool {
     home.eq_ignore_ascii_case(quote)
 }
 
-/// An exchange's main quote first (EUR on Bitvavo and Bitpanda, USDT on Binance, OKX, Bybit, Bitget, KuCoin, Gate.io and MEXC, USD on Coinbase, Kraken, Bitstamp and Robinhood), then the other dollar
+/// An exchange's main quote first (EUR on Bitvavo and Bitpanda, USDT on Binance, OKX, Bybit, Bitget, KuCoin, Gate.io and MEXC, USD on Coinbase, Kraken, Bitstamp, Robinhood and Twelve Data), then the other dollar
 /// quotes in their own order; a hit with no quote (a coin, a share) after the exchange pairs;
 /// other quotes last. A perpetual that names no quote (Hyperliquid's `HYPE`) is its asset's
 /// main market there, not a coin.

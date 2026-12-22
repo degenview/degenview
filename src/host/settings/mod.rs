@@ -193,6 +193,12 @@ impl SettingsHost {
         self.open = true;
     }
 
+    /// Opens Settings on the Twelve Data page (the symbol picker's "Set up Twelve Data" notice).
+    pub fn open_twelvedata(&mut self) {
+        self.state.section = crate::ui::settings::window::SettingsSection::TwelveData;
+        self.open = true;
+    }
+
     /// Opens Settings on the Tiingo page (the symbol picker's "Set up Tiingo" notice).
     pub fn open_tiingo(&mut self) {
         self.state.section = crate::ui::settings::window::SettingsSection::Tiingo;

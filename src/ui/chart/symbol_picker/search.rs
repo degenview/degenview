@@ -42,7 +42,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 25] = [
+pub const PROVIDERS: [DataSource; 26] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -70,6 +70,8 @@ pub const PROVIDERS: [DataSource; 25] = [
     // Tiingo's free plan serves every country; Oanda only the ones it opens accounts in.
     DataSource::Tiingo,
     DataSource::Oanda,
+    // One key for the US markets, pairs and coins, which only exists once it is saved.
+    DataSource::TwelveData,
     // Indicative prices from third parties: listed after the venues markets trade on.
     DataSource::Biquote,
     // Indices Deriv generates itself, a market nowhere else.
@@ -153,6 +155,18 @@ impl Scope {
                 Self::Etfs | Self::Futures | Self::Options | Self::Predictions | Self::Dashboards
             );
         }
+        // Twelve Data lists shares and funds, pairs and coins: everything but indices, futures and
+        // options, which [`Self::shows`] sorts.
+        if source == DataSource::TwelveData {
+            return !matches!(
+                self,
+                Self::Indices
+                    | Self::Futures
+                    | Self::Options
+                    | Self::Predictions
+                    | Self::Dashboards
+            );
+        }
         match self {
             Self::All | Self::Watchlists => opens_as_market(source),
             Self::Stocks => source.lists_stocks(),
@@ -184,18 +198,15 @@ impl Scope {
     /// are listed under Indices, its futures under Futures and its currency pairs under Forex, none
     /// among its stocks, and a forex source's currency pairs are no index.
     pub fn shows(self, result: &SearchResult) -> bool {
-        if let Some(class) = result.source.biquote_class(&result.full_symbol) {
+        if let Some(class) = result.source.market_class(&result.full_symbol) {
             return match self {
                 Self::All | Self::Watchlists => true,
-                Self::Stocks => class == Class::Stock,
+                Self::Stocks => class == Class::Stock && !result.etf,
+                Self::Etfs => class == Class::Stock && result.etf,
                 Self::Indices => class == Class::Index,
                 Self::Crypto => class == Class::Crypto,
                 Self::Forex => class == Class::Forex,
-                Self::Etfs
-                | Self::Futures
-                | Self::Options
-                | Self::Predictions
-                | Self::Dashboards => false,
+                Self::Futures | Self::Options | Self::Predictions | Self::Dashboards => false,
             };
         }
         self.includes(result.source)
@@ -434,7 +445,7 @@ pub fn hit_kind(result: &SearchResult) -> &'static str {
         Market::Spot if is_index(result) => tr!("Index"),
         Market::Spot if result.etf => tr!("ETF"),
         Market::Spot => contract_kind(result).unwrap_or_else(|| {
-            match result.source.biquote_class(&result.full_symbol) {
+            match result.source.market_class(&result.full_symbol) {
                 Some(Class::Stock) => tr!("Stock"),
                 Some(Class::Crypto) => tr!("Crypto"),
                 _ => market_kind(result.source),
@@ -470,6 +481,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         | DataSource::Moex
         | DataSource::Oanda
         | DataSource::Tiingo
+        | DataSource::TwelveData
         | DataSource::Biquote => {
             tr!("Stocks & forex")
         }
@@ -515,8 +527,8 @@ pub fn trading_kind(result: &SearchResult) -> &'static str {
         DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci | DataSource::Moex => {
             tr!("Stock")
         }
-        DataSource::Biquote
-            if result.source.biquote_class(&result.full_symbol) == Some(Class::Stock) =>
+        DataSource::Biquote | DataSource::TwelveData
+            if result.source.market_class(&result.full_symbol) == Some(Class::Stock) =>
         {
             tr!("Stock")
         }
@@ -750,8 +762,10 @@ impl Related {
             false
         });
         // A share's ticker is often also a coin's (`C`, `F`, `T`), whose markets are not its own.
-        let share = of.source.lists_stocks()
-            || of.source.biquote_class(&of.full_symbol) == Some(Class::Stock);
+        let share = match of.source.market_class(&of.full_symbol) {
+            Some(class) => class == Class::Stock,
+            None => of.source.lists_stocks(),
+        };
         if !PROVIDERS.contains(&of.source) || share || has_free_ticker(of) {
             return Some(Vec::new());
         }
@@ -892,6 +906,33 @@ mod tests {
     }
 
     #[test]
+    fn a_twelve_data_market_is_listed_under_the_tab_of_its_class() {
+        let hit = |symbol: &str, etf: bool| {
+            let mut result = SearchResult::new(DataSource::TwelveData, symbol, symbol);
+            result.etf = etf;
+            result
+        };
+        for (result, tabs) in [
+            (hit("AAPL", false), [Scope::Stocks]),
+            (hit("SPY", true), [Scope::Etfs]),
+            (hit("EUR/USD", false), [Scope::Forex]),
+            (hit("XAU/USD", false), [Scope::Forex]),
+            (hit("BTC/USD", false), [Scope::Crypto]),
+        ] {
+            for scope in Scope::TABS {
+                let listed =
+                    matches!(scope, Scope::All | Scope::Watchlists) || tabs.contains(&scope);
+                assert_eq!(
+                    scope.shows(&result) && scope.includes(DataSource::TwelveData),
+                    listed,
+                    "{} {scope:?}",
+                    result.full_symbol
+                );
+            }
+        }
+    }
+
+    #[test]
     fn an_index_is_listed_under_indices_and_not_among_the_stocks() {
         let hit = |source, symbol: &str| SearchResult::new(source, symbol, symbol);
         let index = hit(DataSource::Yahoo, "^GSPC");
@@ -985,6 +1026,7 @@ mod tests {
                 DataSource::Yahoo,
                 DataSource::Vci,
                 DataSource::Moex,
+                DataSource::TwelveData,
                 DataSource::Biquote
             ]
         );
@@ -994,6 +1036,7 @@ mod tests {
                 DataSource::Yahoo,
                 DataSource::Tiingo,
                 DataSource::Oanda,
+                DataSource::TwelveData,
                 DataSource::Biquote,
             ]
         );
@@ -1087,6 +1130,7 @@ mod tests {
             DataSource::Moex,
             DataSource::Oanda,
             DataSource::Tiingo,
+            DataSource::TwelveData,
             DataSource::Biquote,
             DataSource::CryptoCap,
             DataSource::Deriv,

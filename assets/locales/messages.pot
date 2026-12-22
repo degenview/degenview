@@ -1065,6 +1065,12 @@ msgid ""
 "Add a Pine script that calls the log functions and its messages appear here."
 msgstr ""
 
+#: src/ui/chart/symbol_picker/notice.rs
+msgid ""
+"Add a Twelve Data API key to search and chart US stocks and ETFs, forex pairs,"
+" metals and coins. The free plan is enough."
+msgstr ""
+
 #: src/ui/portfolio/empty.rs
 msgid "Add a buy or sell, or import your history."
 msgstr ""
@@ -1383,6 +1389,10 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "Add your Twelve Data API key in Settings to see Twelve Data quotes"
 msgstr ""
 
 #: src/ui/fundamentals/message.rs
@@ -3685,6 +3695,10 @@ msgstr ""
 msgid "Candles from dxFeed, the public demo or your own account."
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Candles with years of history, and prices in watchlists"
+msgstr ""
+
 #: src/ui/chart/settings/mod.rs
 msgid "Canvas"
 msgstr ""
@@ -5093,6 +5107,12 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid ""
+"Connect a Twelve Data API key to search and chart US stocks and ETFs, forex "
+"pairs, metals and coins. The free plan is enough."
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid ""
 "Connect a broker to trade for real from your charts. Paper trading is "
 "separate."
 msgstr ""
@@ -5956,6 +5976,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Create a free Alpaca account."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Create a free Twelve Data account."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -14608,6 +14632,10 @@ msgstr ""
 msgid "Open Tiingo’s API page"
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "Open Twelve Data’s API keys page"
+msgstr ""
+
 #: src/pine_studio/workspace.rs
 msgid "Open a Script"
 msgstr ""
@@ -14658,6 +14686,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Open the API Keys section of the dashboard and generate a key."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Open the API keys page of your dashboard and copy your key."
 msgstr ""
 
 #: src/service/snapshot/providers/imgbb.rs
@@ -17337,7 +17369,6 @@ msgid "Research & development"
 msgstr ""
 
 #: src/ui/calendar/panel.rs
-#: src/ui/chart/settings/canvas.rs
 #: src/ui/chart/settings/style.rs
 #: src/ui/kit/matching.rs
 #: src/ui/settings/mcp/mod.rs
@@ -18405,6 +18436,7 @@ msgstr ""
 msgid "Search stocks and crypto"
 msgstr ""
 
+#: src/ui/chart/card/header.rs
 #: src/ui/workspace/toolbar.rs
 msgid "Search symbol"
 msgstr ""
@@ -18906,6 +18938,10 @@ msgstr ""
 msgid "Set up Tiingo to search forex"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up Twelve Data to search its markets"
+msgstr ""
+
 #: src/service/provider_message.rs
 msgid "Set up this provider's API key in Settings first."
 msgstr ""
@@ -18916,6 +18952,11 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid ""
+"Set up your Twelve Data API key in Settings before using Twelve Data charts."
 msgstr ""
 
 #: src/app/window.rs
@@ -23362,6 +23403,17 @@ msgstr ""
 msgid "Tweet image"
 msgstr ""
 
+#: src/model/watchlist/text.rs
+msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid ""
+"Twelve Data's free plan covers US stocks and ETFs, forex pairs and coins, "
+"within 8 requests a minute and 800 a day. DegenView spreads its requests to "
+"stay within them."
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Two columns are named {name}. Give one another name with AS."
 msgstr ""
@@ -23496,6 +23548,15 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid "US stocks and ETFs"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid ""
+"US stocks and ETFs, forex pairs, metals and coins, found in the symbol search"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "US stocks, forex and coins on one key"
 msgstr ""
 
 #: src/model/session_stats/mod.rs
