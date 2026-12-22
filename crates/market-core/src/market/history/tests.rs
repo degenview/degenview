@@ -281,3 +281,15 @@ fn own_data_that_only_grew_keeps_its_oldest_candle() {
     let rewritten = refreshed(DataSource::Custom, &held, bars(1..11), true);
     assert_eq!(rewritten.candles, bars(1..11));
 }
+
+#[test]
+fn a_terminal_on_this_computer_is_paged_in_bigger_pages_than_a_provider_on_the_web() {
+    assert_eq!(page(DataSource::MetaTrader), LARGEST_PAGE);
+    assert_eq!(page(DataSource::Binance), PAGE);
+    for source in DataSource::ALL {
+        assert!(
+            page(source) <= LARGEST_PAGE,
+            "{source:?}: a page past the largest is cut by the next refresh"
+        );
+    }
+}

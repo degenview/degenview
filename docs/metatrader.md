@@ -24,7 +24,12 @@ this one gains a call that trades, signs in or launches.
 ## Loading
 
 - A chart opens with 5,000 bars of its own timeframe (`DataSource::opening_candles`). Older pages
-  come as it is scrolled back. A refresh reads the newest bars only (the app's candle cache).
+  come as it is scrolled back, 5,000 bars each (`history::page`; web providers keep 1,000: the
+  terminal is on this computer and answers thousands of bars in a few hundred milliseconds).
+  A refresh reads the newest bars only (the app's candle cache), once a second
+  (`TERMINAL_REFRESH_INTERVAL`; a formula reading the terminal too). The watchlist, alerts and
+  compared markets keep their global five seconds: the terminal has no push API, so every
+  update is a read.
 - Timeframes the terminal has are read as they are; other lengths fold from them on the broker's
   clock.
 - The terminal downloads history when it is first asked, before it answers, and answers nothing

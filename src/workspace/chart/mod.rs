@@ -42,6 +42,9 @@ use std::time::{Duration, Instant};
 
 pub(super) use crate::service::chart_series::INITIAL_CANDLES as CANDLE_LIMIT;
 pub(super) const REFRESH_INTERVAL: Duration = Duration::from_secs(5);
+/// How often a market read from a terminal on this computer is asked again: the terminal answers
+/// the newest bars in about a millisecond, and has no feed to push them.
+const TERMINAL_REFRESH_INTERVAL: Duration = Duration::from_secs(1);
 /// How often a rate-limited provider (one request every few seconds) is asked again, and how long
 /// it is left alone after an error rather than spending the limiter on retries.
 const SLOW_REFRESH_INTERVAL: Duration = Duration::from_secs(15);
@@ -648,8 +651,13 @@ impl Chart {
     /// How often the source is asked for candles while it answers.
     fn refresh_cadence(&self) -> Duration {
         let since_push = self.live.map(|mark| mark.age());
-        rationed_poll(self.source, &self.symbol, since_push, SLOW_REFRESH_INTERVAL)
-            .unwrap_or(REFRESH_INTERVAL)
+        rationed_poll(self.source, &self.symbol, since_push, SLOW_REFRESH_INTERVAL).unwrap_or(
+            if self.source.reads_terminal(&self.symbol) {
+                TERMINAL_REFRESH_INTERVAL
+            } else {
+                REFRESH_INTERVAL
+            },
+        )
     }
 
     /// The time the forming bar has left, for a chart of `timeframe` at `now_ms`, or `None` where
@@ -1066,6 +1074,19 @@ mod tests {
         assert_eq!(chart.refresh_after(SATURDAY), REFRESH_INTERVAL);
         let binance = Chart::blank(2, "BTCUSDT", DataSource::Binance);
         assert_eq!(binance.refresh_after(SATURDAY), REFRESH_INTERVAL);
+    }
+
+    #[test]
+    fn a_terminal_on_this_computer_is_asked_every_second() {
+        let mut chart = Chart::blank(1, "EURUSD", DataSource::MetaTrader);
+        assert_eq!(chart.refresh_after(MIDSESSION), TERMINAL_REFRESH_INTERVAL);
+        // A formula reading it is asked as often; one that does not is not.
+        let formula = Chart::blank(2, "MT5:EURUSD/MT5:GBPUSD", DataSource::Formula);
+        assert_eq!(formula.refresh_after(MIDSESSION), TERMINAL_REFRESH_INTERVAL);
+        let web = Chart::blank(3, "BTCUSDT/ETHUSDT", DataSource::Formula);
+        assert_eq!(web.refresh_after(MIDSESSION), REFRESH_INTERVAL);
+        chart.error = Some(ProviderError::refused(DataSource::MetaTrader, "down"));
+        assert_eq!(chart.refresh_after(MIDSESSION), TERMINAL_REFRESH_INTERVAL);
     }
 
     #[test]

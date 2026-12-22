@@ -107,7 +107,7 @@ impl OverlayBackend for ServiceBackend {
             timeframe,
             0,
             end_ms,
-            market::history::PAGE,
+            market::history::page(market.source()),
         ))
     }
 }
