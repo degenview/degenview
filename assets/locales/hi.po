@@ -27218,3 +27218,24 @@ msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} सेकंड"
 msgstr[1] "{count} सेकंड"
+
+msgid "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
+msgstr "bybit.com में साइन इन करें और Account > API खोलें। केवल ग्लोबल bybit.com काम करता है: Bybit की क्षेत्रीय साइटों (जैसे EU, नीदरलैंड, तुर्की या कज़ाख़्स्तान) के खाते दूसरे सर्वर इस्तेमाल करते हैं।"
+
+msgid "Create a System-generated API key (HMAC). Self-generated (RSA) keys are not supported."
+msgstr "System-generated API कुंजी (HMAC) बनाएँ। स्वयं बनाई गई (RSA) कुंजियाँ समर्थित नहीं हैं।"
+
+msgid "Choose Read-Only, or Read-Write and tick Spot Trade if you want to place orders from DegenView."
+msgstr "Read-Only चुनें, या DegenView से ऑर्डर देने के लिए Read-Write चुनें और Spot Trade पर टिक करें।"
+
+msgid "Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView never moves funds and does not need them."
+msgstr "Withdrawal, Account Transfer या Subaccount Transfer पर टिक न करें। DegenView कभी फ़ंड नहीं भेजता और उसे इनकी ज़रूरत नहीं है।"
+
+msgid "Under IP restrictions, link the key to this computer's public IP address. Bybit then refuses the key anywhere else, and expires keys that have no IP address after a while."
+msgstr "IP restrictions में कुंजी को इस कंप्यूटर के सार्वजनिक IP पते से जोड़ें। तब Bybit इस कुंजी को किसी और जगह से स्वीकार नहीं करेगा, और जिन कुंजियों में IP पता नहीं होता, उनकी कुछ समय बाद अवधि समाप्त हो जाती है।"
+
+msgid "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Read-Only से DegenView बैलेंस और ऑर्डर पढ़ सकता है। Spot Trade के साथ Read-Write से वह स्पॉट ऑर्डर दे, बदल और रद्द कर सकता है। निकासी और ट्रांसफ़र की अनुमतियों की कभी ज़रूरत नहीं होती।"
+
+msgid "Shown on the API page of your account"
+msgstr "आपके खाते के API पेज पर दिखता है"
