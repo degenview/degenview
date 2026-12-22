@@ -1045,4 +1045,37 @@ mod bybit_outages {
             window.snapshot().working_orders().count() == 0
         });
     }
+
+    #[test]
+    fn funds_held_for_an_order_come_back_soon_after_it_is_cancelled() {
+        let (exchange, host) = connected();
+        let window = host.runtime(BYBIT).unwrap();
+        let account = super::super::account_of(&window);
+        let held = |window: &degenview_brokers::BrokerRuntime| {
+            window
+                .snapshot()
+                .balances
+                .iter()
+                .filter(|b| b.asset == "USDT")
+                .map(|b| b.held)
+                .sum::<degenview_brokers::Decimal>()
+        };
+        window.submit(limit(), account).wait().expect("placed");
+        wait_for("funds held for the order", || {
+            held(&window) > degenview_brokers::Decimal::ZERO
+        });
+        let id = window
+            .snapshot()
+            .working_orders()
+            .next()
+            .unwrap()
+            .order
+            .id
+            .clone();
+        window.cancel(vec![id]).wait().expect("cancelled");
+        let _ = &exchange;
+        wait_for("the funds to be free again", || {
+            held(&window) == degenview_brokers::Decimal::ZERO
+        });
+    }
 }
