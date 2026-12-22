@@ -49,15 +49,9 @@ fn ask(
     calls: &Cell<u32>,
 ) -> Vec<Kline> {
     let end = end_hour * HOUR;
-    serve(
-        store,
-        Some(&key()),
-        Version::default(),
-        end,
-        cap,
-        NOW,
-        || venue(newest, calls, end),
-    )
+    serve(store, Some(&key()), Version::default, end, cap, NOW, || {
+        venue(newest, calls, end)
+    })
     .0
     .unwrap()
 }
@@ -128,7 +122,7 @@ fn errors_and_short_pages_do_not_say_where_history_starts() {
     let failed = serve(
         &store,
         Some(&key()),
-        Version::default(),
+        Version::default,
         100 * HOUR,
         10,
         NOW,
@@ -141,7 +135,7 @@ fn errors_and_short_pages_do_not_say_where_history_starts() {
         serve(
             &store,
             Some(&key()),
-            Version::default(),
+            Version::default,
             100 * HOUR,
             10,
             NOW,
@@ -159,7 +153,7 @@ fn errors_and_short_pages_do_not_say_where_history_starts() {
         serve(
             &store,
             Some(&key()),
-            Version::default(),
+            Version::default,
             end * HOUR,
             10,
             NOW,
@@ -210,7 +204,7 @@ fn markets_that_must_not_be_kept_bypass_the_store() {
         serve(
             &store,
             None,
-            Version::default(),
+            Version::default,
             3_000 * HOUR,
             10,
             NOW,
@@ -312,4 +306,87 @@ fn refreshing_the_newest_candles_replaces_only_the_tail() {
     assert_eq!(candles[4_990].close, 9.0);
     assert_eq!(store.series[&key()].ranges.len(), 1);
     assert_eq!(store.held, 5_010);
+}
+
+#[test]
+fn an_answer_of_candles_all_past_the_end_does_not_claim_the_start_of_history() {
+    let mut store = Store::default();
+    store.record_page(&key(), Version::default(), 100 * HOUR, hours(100, 110), NOW);
+    assert!(store.series.is_empty());
+    // The venue's own empty answer still does.
+    store.record_page(&key(), Version::default(), 100 * HOUR, Vec::new(), NOW);
+    assert_eq!(store.series[&key()].ranges[0].lo, i64::MIN);
+}
+
+#[test]
+fn a_partial_monthly_candle_is_not_kept_until_the_longest_month_is_over() {
+    const DAY: i64 = 24 * HOUR;
+    let key = (key().0, Timeframe::MONTH_1);
+    let month = candle(0);
+    let mut store = Store::default();
+    // Day 30 of a 31-day month: a 30-day nominal month would call it closed.
+    store.record_newest(&key, Version::default(), vec![month.clone()], 30 * DAY);
+    assert!(store.series.is_empty());
+    store.record_newest(&key, Version::default(), vec![month.clone()], 31 * DAY);
+    assert_eq!(store.held, 1);
+}
+
+#[test]
+fn a_page_ending_in_the_future_keeps_neither_the_forming_candle_nor_a_claim_past_it() {
+    let mut store = Store::default();
+    let now = 2_000 * HOUR + HOUR / 2;
+    store.record_page(
+        &key(),
+        Version::default(),
+        3_000 * HOUR,
+        hours(1_000, 2_001),
+        now,
+    );
+    let series = &store.series[&key()];
+    assert_eq!(series.candles.len(), 1_000);
+    assert_eq!(
+        series.candles.last().map(|c| c.open_time),
+        Some(1_999 * HOUR)
+    );
+    let range = series.ranges[0];
+    assert!(range.hi <= 2_000 * HOUR, "{}", range.hi);
+    assert!(
+        store
+            .page(&key(), Version::default(), 3_000 * HOUR, 10, now)
+            .is_none()
+    );
+}
+
+#[test]
+fn an_answer_fetched_while_the_data_changed_is_not_kept_and_the_newer_series_survives() {
+    let store: Mutex<Store> = Mutex::default();
+    let newer = Version {
+        any: 1,
+        restated: 0,
+    };
+    let changed = Cell::new(false);
+    let (result, asked) = serve(
+        &store,
+        Some(&key()),
+        || {
+            if changed.get() {
+                newer
+            } else {
+                Version::default()
+            }
+        },
+        3_000 * HOUR,
+        10,
+        NOW,
+        || {
+            changed.set(true);
+            // Another chart already recorded under the new version while this one waited.
+            lock(&store).record_newest(&key(), newer, hours(0, 5), NOW);
+            Ok(hours(2_000, 3_000))
+        },
+    );
+    assert!(asked && result.is_ok());
+    let held = lock(&store);
+    assert_eq!(held.series[&key()].version, newer);
+    assert_eq!(held.held, 5);
 }

@@ -212,7 +212,10 @@ pub(super) fn fetch(
         return answer.result.clone();
     }
     let result = make();
-    if let (Some(key), Ok(answer)) = (storable(market, timeframe), &result) {
+    // Nothing is kept when the data changed during the request: the answer may be of either version.
+    if let (Some(key), Ok(answer)) = (storable(market, timeframe), &result)
+        && changes::version_of(market.source(), market.as_str()) == version
+    {
         lock(&STORE).record_newest(
             &key,
             version,
@@ -267,7 +270,8 @@ pub(crate) fn page(
     {
         return answer.result.clone();
     }
-    let (result, asked) = store::serve(&STORE, key.as_ref(), version, end, cap, now_ms, || {
+    let current = || changes::version_of(market.source(), market.as_str());
+    let (result, asked) = store::serve(&STORE, key.as_ref(), current, end, cap, now_ms, || {
         super::fetch_candles(&CandleRequest::between(
             market,
             timeframe,

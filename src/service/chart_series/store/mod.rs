@@ -101,10 +101,17 @@ impl Store {
         mut answer: Vec<Kline>,
         now_ms: i64,
     ) {
-        answer.retain(|candle| candle.open_time < end);
+        // Only the venue's own empty answer says history starts here: what the filters below leave
+        // of a non-empty one proves nothing.
+        let venue_empty = answer.is_empty();
+        let hi = end.min(closed_before(key.1, now_ms));
+        answer.retain(|candle| candle.open_time < hi);
         normalize(&mut answer);
+        if answer.is_empty() && !venue_empty {
+            return;
+        }
         let lo = answer.first().map_or(i64::MIN, |first| first.open_time);
-        self.record(key, version, lo, end, answer, now_ms);
+        self.record(key, version, lo, hi, answer, now_ms);
     }
 
     /// An answer to "the newest candles".
@@ -116,18 +123,16 @@ impl Store {
         now_ms: i64,
     ) {
         normalize(&mut answer);
-        let length = key.1.nominal_ms();
-        let mut hi = None;
-        while let Some(last) = answer.last()
-            && last.open_time + length > now_ms
-        {
-            hi = Some(last.open_time);
-            answer.pop();
-        }
+        let cutoff = closed_before(key.1, now_ms);
+        let forming = answer
+            .iter()
+            .find(|c| c.open_time >= cutoff)
+            .map(|c| c.open_time);
+        answer.retain(|candle| candle.open_time < cutoff);
         let (Some(first), Some(last)) = (answer.first(), answer.last()) else {
             return;
         };
-        let (lo, hi) = (first.open_time, hi.unwrap_or(last.open_time + 1));
+        let (lo, hi) = (first.open_time, forming.unwrap_or(last.open_time + 1));
         self.record(key, version, lo, hi, answer, now_ms);
     }
 
@@ -221,24 +226,35 @@ impl Store {
 }
 
 /// What is kept for `end` if it is, else what `fetch` answers, kept in turn; and whether `fetch`
-/// ran. The lock is never held while it does. `key` is `None` for a market that is not kept.
+/// ran. The lock is never held while it does. `current` reads the data's version again after
+/// `fetch`. `key` is `None` for a market that is not kept.
 pub(super) fn serve(
     store: &Mutex<Store>,
     key: Option<&Key>,
-    version: Version,
+    current: impl Fn() -> Version,
     end: i64,
     cap: usize,
     now_ms: i64,
     fetch: impl FnOnce() -> Result<Vec<Kline>, ProviderError>,
 ) -> (Result<Vec<Kline>, ProviderError>, bool) {
+    let version = current();
     if let Some(kept) = key.and_then(|key| lock(store).page(key, version, end, cap, now_ms)) {
         return (Ok(kept), false);
     }
     let result = fetch();
-    if let (Some(key), Ok(answer)) = (key, &result) {
+    // An answer fetched while the user's data changed may be of either version: keep nothing.
+    if let (Some(key), Ok(answer)) = (key, &result)
+        && current() == version
+    {
         lock(store).record_page(key, version, end, answer.clone(), now_ms);
     }
     (result, true)
+}
+
+/// A candle that opens before this is surely closed at `now_ms`, whatever the calendar (a 31-day
+/// month, a 25-hour day): later ones may still be forming.
+fn closed_before(timeframe: Timeframe, now_ms: i64) -> i64 {
+    now_ms - timeframe.longest_ms() + 1
 }
 
 fn normalize(candles: &mut Vec<Kline>) {
