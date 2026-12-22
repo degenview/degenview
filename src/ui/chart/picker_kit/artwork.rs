@@ -33,6 +33,7 @@ fn supports_ticker_icon_lookup(source: DataSource) -> bool {
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
@@ -120,6 +121,7 @@ fn shares_a_coins_artwork(source: DataSource, symbol: &str) -> bool {
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo

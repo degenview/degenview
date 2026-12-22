@@ -77,6 +77,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         DataSource::Coinbase
         | DataSource::Okx
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Bitvavo
         | DataSource::Bitpanda
         | DataSource::Robinhood => symbol.split('-').next().unwrap_or(symbol).to_uppercase(),

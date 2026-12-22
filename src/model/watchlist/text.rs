@@ -307,7 +307,7 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             let name = deriv::find(&rest).map_or(rest.as_str(), |index| index.name);
             Ok(item(source, &rest, name, &rest))
         }
-        DataSource::Binance | DataSource::Bybit | DataSource::Bitget => {
+        DataSource::Binance | DataSource::Bybit | DataSource::Bitget | DataSource::BingX => {
             let symbol = rest.to_uppercase();
             let pair = split_market(&symbol).0;
             if !(3..=20).contains(&pair.len()) || !pair.chars().all(is_upper_alphanumeric) {

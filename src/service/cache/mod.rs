@@ -488,6 +488,7 @@ mod tests {
             (DataSource::Bybit, None),
             (DataSource::Bitget, None),
             (DataSource::KuCoin, None),
+            (DataSource::BingX, None),
             (DataSource::Gate, None),
             (DataSource::Mexc, None),
             (DataSource::Bitvavo, None),

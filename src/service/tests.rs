@@ -5,7 +5,7 @@ use crate::service::{
     candle_stream_listings, fetch_candles, pages_back, streams_candles, supports_trending, trending,
 };
 use DataSource::{
-    Alpaca, Binance, Bitget, Bitpanda, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap,
+    Alpaca, Binance, BingX, Bitget, Bitpanda, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap,
     Coinbase, Custom, Deriv, DexScreener, Formula, Gate, Hyperliquid, Kalshi, Kraken, KuCoin, Mexc,
     Moex, Oanda, Okx, Polymarket, Robinhood, Tiingo, Vci, Yahoo,
 };
@@ -54,6 +54,7 @@ fn older_candles_can_be_had_where_they_could_when_the_sources_were_listed_by_han
         Bybit,
         Bitget,
         KuCoin,
+        BingX,
         Gate,
         Mexc,
         Bitvavo,
