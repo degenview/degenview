@@ -882,6 +882,26 @@ mod tests {
                 .collect()
         }
 
+        /// How many of the Ruler's measurements each chart holds.
+        fn rulers(&self) -> Vec<usize> {
+            let charts = self.workspace.charts.iter();
+            charts
+                .map(|chart| chart.drawings.iter().filter(|d| d.is_ruler()).count())
+                .collect()
+        }
+
+        /// Measures on chart `index` with the Ruler in hand.
+        fn rule_on(&mut self, index: usize) {
+            self.click(self.plot(index, -60.0), egui::Modifiers::NONE);
+            self.click(self.plot(index, 60.0), egui::Modifiers::NONE);
+        }
+
+        /// A point of chart `index`'s price axis.
+        fn axis(&self, index: usize) -> egui::Pos2 {
+            let card = self.workspace.charts[index].chart.snapshot_frame();
+            egui::pos2(card.right() - 10.0, card.center().y)
+        }
+
         fn measure_on(&mut self, index: usize) {
             self.click(self.plot(index, -60.0), egui::Modifiers::SHIFT);
             self.click(self.plot(index, 60.0), egui::Modifiers::NONE);
@@ -904,18 +924,50 @@ mod tests {
     }
 
     #[test]
+    fn one_ruler_at_a_time_across_charts_with_keep_drawing_on() {
+        let mut grid = Grid::new();
+        grid.workspace.tools.prefs.keep_drawing = true;
+        grid.workspace.arm_tool(crate::model::Tool::Ruler);
+        grid.rule_on(0);
+        assert_eq!(grid.rulers(), [1, 0]);
+        grid.rule_on(0);
+        assert_eq!(grid.rulers(), [1, 0], "the next one replaces it");
+        grid.rule_on(1);
+        assert_eq!(grid.rulers(), [0, 1], "on another chart too");
+        assert_eq!(
+            grid.workspace.tools.active_tool(),
+            crate::model::Tool::Ruler
+        );
+        assert_eq!(grid.workspace.history.steps(), 0);
+    }
+
+    #[test]
+    fn with_keep_drawing_off_a_ruler_stays_until_the_press_that_puts_the_tool_down() {
+        let mut grid = Grid::new();
+        grid.workspace.tools.prefs.keep_drawing = false;
+        grid.workspace.arm_tool(crate::model::Tool::Ruler);
+        grid.rule_on(0);
+        // The other chart's axis neither takes the measurement off nor leaves the Ruler in hand
+        // without one, which would start another at the next press.
+        grid.click(grid.axis(1), egui::Modifiers::NONE);
+        assert_eq!(grid.rulers(), [1, 0]);
+        grid.click(grid.plot(0, 0.0), egui::Modifiers::NONE);
+        assert_eq!(grid.rulers(), [0, 0]);
+        assert_eq!(
+            grid.workspace.tools.active_tool(),
+            crate::model::Tool::Cursor
+        );
+    }
+
+    #[test]
     fn any_press_on_another_chart_takes_the_measurement_off() {
         let mut grid = Grid::new();
-        let axis = |grid: &Grid, index: usize| {
-            let card = grid.workspace.charts[index].chart.snapshot_frame();
-            egui::pos2(card.right() - 10.0, card.center().y)
-        };
         // Its own price axis leaves it.
         grid.measure_on(0);
-        grid.click(axis(&grid, 0), egui::Modifiers::NONE);
+        grid.click(grid.axis(0), egui::Modifiers::NONE);
         assert_eq!(grid.measured(), [true, false]);
         // The other chart's price axis takes it off.
-        grid.click(axis(&grid, 1), egui::Modifiers::NONE);
+        grid.click(grid.axis(1), egui::Modifiers::NONE);
         assert_eq!(grid.measured(), [false, false]);
         // So does a right-click there.
         grid.measure_on(0);

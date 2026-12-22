@@ -452,8 +452,11 @@ and was saved with any other option, so it is not read, and everyone started fro
 
 The ruler is read after it is placed, so with Keep drawing off it stays armed and on screen until
 the next click or drag, which puts the tool down and takes the measurement with it (`ends_measurement`
-in the layer, `ChartWorkspace::put_down_tool`). On, that click starts another measurement. The report
-asked for this; it was not observed on TradingView.
+in the layer, `ChartWorkspace::put_down_tool`). The report asked for this; it was not observed on
+TradingView. On, that click takes the measurement off and starts another (`replace_measurement`), so
+one finished measurement is on screen at a time: seen on TradingView (web, 2026-12-22), where the
+last one goes at the first point of the next. A press on another card of the tab takes it off too,
+as it does one made with Shift (not checked on TradingView).
 
 The cursor menu on the strip's first tile has an Eraser that removes drawings by clicking or
 sweeping over them; see [Chart cursors](chart-cursors.md).

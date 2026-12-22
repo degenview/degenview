@@ -1301,13 +1301,34 @@ fn keep_drawing_off_ends_a_ruler_at_the_next_press() {
 }
 
 #[test]
-fn keep_drawing_on_starts_another_ruler_at_the_next_press() {
-    let mut rig = Rig::with_tool(Tool::Ruler);
-    rig.click(POINTS[0]);
-    rig.click(POINTS[1]);
-    rig.click(POINTS[2]);
-    assert_eq!(rig.tool, Tool::Ruler);
-    assert!(rig.drafting(), "the click began a measurement");
+fn keep_drawing_on_replaces_the_ruler_at_the_next_press() {
+    for by_drag in [false, true] {
+        let mut rig = Rig::with_tool(Tool::TrendLine);
+        rig.click(POINTS[0]);
+        rig.click(POINTS[3]);
+        let line = rig.last().id();
+        let steps = rig.undo_steps;
+        rig.tool = Tool::Ruler;
+        rig.click(POINTS[0]);
+        rig.click(POINTS[1]);
+        let first = rig.last().id();
+        assert_eq!(rig.drawings.len(), 2, "by_drag: {by_drag}");
+        if by_drag {
+            rig.drag(POINTS[2], POINTS[3]);
+        } else {
+            rig.click(POINTS[2]);
+            assert!(rig.drafting(), "the click began a measurement");
+            assert_eq!(rig.drawings.len(), 1, "and took the last one off");
+            rig.click(POINTS[3]);
+        }
+        // The new measurement stands alone; what is a drawing stays, and nothing is undoable.
+        assert_eq!(rig.tool, Tool::Ruler, "by_drag: {by_drag}");
+        let ids: Vec<u64> = rig.drawings.iter().map(Drawing::id).collect();
+        assert_eq!(ids.len(), 2, "by_drag: {by_drag}");
+        assert!(ids.contains(&line) && !ids.contains(&first), "{ids:?}");
+        assert!(rig.last().is_ruler());
+        assert_eq!(rig.undo_steps, steps);
+    }
 }
 
 #[test]
