@@ -21,6 +21,8 @@ struct Fake {
     server: String,
     /// How often the history the clock is told from was read.
     clock_reads: usize,
+    /// How often the terminal was asked whether it is connected to its broker.
+    online_asked: usize,
 }
 
 thread_local! {
@@ -53,7 +55,10 @@ impl Raw for Wire {
 
     fn online(&mut self) -> Result<bool, Fault> {
         asked_with_the_state_free();
-        Ok(!fake(|fake| fake.offline))
+        Ok(fake(|fake| {
+            fake.online_asked += 1;
+            !fake.offline
+        }))
     }
 
     fn symbols(&mut self) -> Result<Vec<RawSymbol>, Fault> {
@@ -553,6 +558,8 @@ fn a_terminal_cut_off_from_its_broker_is_not_read_as_a_market_that_stopped() {
         2
     );
     fake(|fake| fake.offline = true);
+    // Connected a moment ago is taken as still so; the next look after the hold finds it cut off.
+    past_the_online_hold(&bridge);
     // What the market does now is not in it; what it held of the past is.
     assert_eq!(
         bridge.newest("US500", Timeframe::HOUR_1, 10),
@@ -570,4 +577,34 @@ fn a_terminal_cut_off_from_its_broker_is_not_read_as_a_market_that_stopped() {
     );
     assert_eq!(bridge.status().fault, None);
     assert!(bridge.status().online);
+}
+
+/// Moves the last look at the connection back, as if `ONLINE_HOLDS` had passed.
+fn past_the_online_hold(bridge: &Bridge) {
+    let mut state = lock(&bridge.state);
+    state.online_at = state
+        .online_at
+        .map(|at| at.checked_sub(ONLINE_HOLDS).unwrap_or(at));
+}
+
+#[test]
+fn a_connection_found_good_is_not_asked_about_again_for_a_few_seconds() {
+    running();
+    let bridge = bridge(cache(), on());
+    bridge.newest("US500", Timeframe::HOUR_1, 10).unwrap();
+    let asked = fake(|fake| fake.online_asked);
+    for _ in 0..5 {
+        bridge.newest("US500", Timeframe::HOUR_1, 10).unwrap();
+        bridge.tick("US500").unwrap();
+    }
+    assert_eq!(fake(|fake| fake.online_asked), asked);
+    past_the_online_hold(&bridge);
+    bridge.tick("US500").unwrap();
+    assert_eq!(fake(|fake| fake.online_asked), asked + 1);
+    // Cut off, it is asked every time, so that signing in again shows at once.
+    fake(|fake| fake.offline = true);
+    past_the_online_hold(&bridge);
+    assert_eq!(bridge.tick("US500"), Err(Error::Closed));
+    fake(|fake| fake.offline = false);
+    assert!(bridge.tick("US500").is_ok());
 }

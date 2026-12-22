@@ -146,6 +146,9 @@ const FIRST_LOOK: u32 = 500;
 const KEEP_EVERY: Duration = Duration::from_secs(60);
 /// How long a symbol's newest candles may be answered empty before the broker is taken to have none.
 const NO_HISTORY_AFTER: Duration = Duration::from_secs(30);
+/// How long a terminal found connected to its broker is taken to still be: asking costs more than
+/// reading the bars, and charts read every second. A terminal found cut off is asked every time.
+const ONLINE_HOLDS: Duration = Duration::from_secs(5);
 /// How many of a read's newest bars tell whether a symbol has traded volume.
 const TRADED_LOOK: usize = 100;
 /// The fewest bars a read needs to settle it.
@@ -190,6 +193,8 @@ struct State {
     /// Each symbol's last tick time, to tell a ticking market from a shut one.
     ticked: HashMap<String, i64>,
     status: Status,
+    /// When the terminal was last found connected to its broker.
+    online_at: Option<Instant>,
     /// When a connect last failed, and why.
     failed: Option<(Instant, Fault)>,
     /// The choice of terminal changed while the connection was in use.
@@ -373,6 +378,7 @@ impl Bridge {
         let online = self.ask(|_, raw| raw.online());
         let mut state = lock(&self.state);
         state.status.online = online.unwrap_or(false);
+        state.online_at = state.status.online.then(Instant::now);
         state.status.clone()
     }
 
@@ -479,6 +485,7 @@ impl Bridge {
                 state.traded.clear();
             }
             state.status.online = online;
+            state.online_at = online.then(Instant::now);
             state.failed = None;
             // A terminal still loading lists nothing: what was known stands.
             if !symbols.is_empty() {
@@ -536,8 +543,16 @@ impl Bridge {
     /// market does now: a terminal cut off from its broker still answers, from what it held when
     /// it was cut off, and that would be taken for a market that stopped moving.
     fn live(&self, raw: &mut dyn Raw) -> Result<(), Fault> {
+        if lock(&self.state)
+            .online_at
+            .is_some_and(|at| at.elapsed() < ONLINE_HOLDS)
+        {
+            return Ok(());
+        }
         let online = raw.online()?;
-        lock(&self.state).status.online = online;
+        let mut state = lock(&self.state);
+        state.status.online = online;
+        state.online_at = online.then(Instant::now);
         if online { Ok(()) } else { Err(Fault::Offline) }
     }
 

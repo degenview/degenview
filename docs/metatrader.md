@@ -29,7 +29,9 @@ this one gains a call that trades, signs in or launches.
   A refresh reads the newest bars only (the app's candle cache), once a second
   (`TERMINAL_REFRESH_INTERVAL`; a formula reading the terminal too). The watchlist, alerts and
   compared markets keep their global five seconds: the terminal has no push API, so every
-  update is a read.
+  update is a read. Whether the terminal is connected to its broker is asked at most every five
+  seconds while it was found connected (`ONLINE_HOLDS`), every time once it was found cut off: the
+  question costs more than the bars.
 - Timeframes the terminal has are read as they are; other lengths fold from them on the broker's
   clock.
 - The terminal downloads history when it is first asked, before it answers, and answers nothing
