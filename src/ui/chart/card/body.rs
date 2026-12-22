@@ -723,7 +723,7 @@ impl ChartCard {
             &outputs,
         );
         self.refresh_script_extent(&outputs, line, (bars, chart_type));
-        let hidden_panes = self.hidden_pane_scales(&self.instances);
+        let held_panes = self.held_pane_scales(&outputs);
         let data = frame::FrameData {
             symbol,
             source,
@@ -735,7 +735,7 @@ impl ChartCard {
             bars,
             constructed: constructed.as_deref(),
             outputs: &outputs,
-            hidden_panes: &hidden_panes,
+            held_panes: &held_panes,
             indicators,
             scripts: None,
             frozen_declared: None,

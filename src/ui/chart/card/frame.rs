@@ -57,9 +57,9 @@ pub(super) struct FrameData<'a> {
     pub bars: &'a [Kline],
     pub constructed: Option<&'a ConstructedSeries>,
     pub outputs: &'a [Placed],
-    /// What the hidden scripts' panes drew while they were shown, by instance id: a hidden script
-    /// has no output, and its pane's drawings are laid on the scale of this one.
-    pub hidden_panes: &'a HashMap<u64, Arc<VisualOutput>>,
+    /// What the panes that have no output drew while their scripts had one, by instance id: a
+    /// hidden or failed script has none, and its pane's drawings are laid on the scale of this.
+    pub held_panes: &'a HashMap<u64, Arc<VisualOutput>>,
     pub indicators: &'a IndicatorConfig,
     /// The scripts the legend names when not the card's own: a picture's, frozen or left out.
     /// A picture has none still being set up.
@@ -267,12 +267,12 @@ impl ChartCard {
             },
             framing.eased,
         );
-        // A hidden script's pane keeps the output it drew last, for the scale its drawings stand on.
+        // A pane without an output keeps the one it drew last, for the scale its drawings stand on.
         let pane_outputs: Vec<(u64, &Arc<VisualOutput>)> = data
             .outputs
             .iter()
             .filter(|(output, _, _)| !output.overlay && !line)
-            .map(|(output, _, id)| (*id, data.hidden_panes.get(id).unwrap_or(output)))
+            .map(|(output, _, id)| (*id, data.held_panes.get(id).unwrap_or(output)))
             .collect();
         let overlay_outputs: Vec<(&Arc<VisualOutput>, VisualOrder, u64)> = data
             .outputs
@@ -384,8 +384,8 @@ impl ChartCard {
                     widest = widest.max(measure(&text));
                 }
                 for (pane_rect, (id, pine)) in pane_rects.iter().zip(&pane_outputs) {
-                    // A hidden script's pane writes no axis labels.
-                    if data.hidden_panes.contains_key(id) {
+                    // A pane without an output writes no axis labels.
+                    if data.held_panes.contains_key(id) {
                         continue;
                     }
                     let height = (pane_rect.height() - 16.0).max(0.0);
@@ -883,6 +883,9 @@ impl ChartCard {
                 .iter()
                 .any(|script| script.id == *id && !script.visible);
             let waiting = data.scripts.is_none() && self.pending_script(*id).is_some();
+            // Shown but with no output (it failed, or has not answered since it was edited): the
+            // pane stands on the scale it last had.
+            let held = data.held_panes.contains_key(id);
             // The pane's drawings, which a script shown or not keeps: they are the user's.
             let mut pane_drawings =
                 |pass: Pass, painter: &egui::Painter, area: Rect, scale: &PriceScale| {
@@ -904,7 +907,7 @@ impl ChartCard {
                     }
                 };
             if shows_values(*pane_rect)
-                && (hidden || waiting)
+                && (hidden || waiting || held)
                 && *id != PREVIEW_INSTANCE
                 && let Some(scale) =
                     readable_pane_scale(pine, view.visible, shown, plot, *pane_rect, slot_width)
@@ -913,7 +916,7 @@ impl ChartCard {
                 pane_drawings(Pass::Under, painter, area, &scale);
                 pane_drawings(Pass::Over, painter, area, &scale);
             }
-            if shows_values(*pane_rect) && !hidden && !waiting {
+            if shows_values(*pane_rect) && !hidden && !waiting && !held {
                 let drawn = draw_script_pane(
                     painter,
                     *pane_rect,
@@ -1030,11 +1033,11 @@ impl ChartCard {
             grid,
             indicators: &series,
             indicator_config: &drawn_indicators,
-            // What a hidden script's pane remembers is a scale, not values to read.
+            // What a pane without an output remembers is a scale, not values to read.
             pane_pine: layout
                 .pane_outputs
                 .iter()
-                .filter(|(id, _)| !data.hidden_panes.contains_key(id))
+                .filter(|(id, _)| !data.held_panes.contains_key(id))
                 .map(|(_, output)| &***output)
                 .collect(),
         };

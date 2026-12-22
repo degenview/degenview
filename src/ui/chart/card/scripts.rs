@@ -337,11 +337,11 @@ impl ChartCard {
     }
 
     /// Keeps what each script pane drew this frame, for its drawings to stay on while the script
-    /// is hidden. A pane that drew nothing yet (a script still waiting for its inputs) keeps what
+    /// has no output (hidden, failed, or running again after an edit). A pane that drew nothing yet (a script still waiting for its inputs) keeps what
     /// it had.
     fn remember_pane_scales(&mut self, outputs: &[frame::Placed]) {
         for (output, _, id) in outputs {
-            if !output.overlay && output.bar_count > 0 {
+            if !output.overlay && output.bar_count > 0 && *id != PREVIEW_INSTANCE {
                 self.pane_scales.insert(*id, Arc::clone(output));
             }
         }
@@ -354,16 +354,19 @@ impl ChartCard {
         }
     }
 
-    /// The remembered output of every hidden script pane: what its scale is read from. A shown
-    /// script draws its own.
-    pub(super) fn hidden_pane_scales(
+    /// The remembered output of every script pane that has none this frame (its script is hidden,
+    /// failed, or has not answered since it was edited): what its scale is read from, so the
+    /// pane's drawings stay where they were. A pane with an output of its own draws that.
+    pub(super) fn held_pane_scales(
         &self,
-        scripts: &[PineInstance],
+        outputs: &[frame::Placed],
     ) -> HashMap<u64, Arc<VisualOutput>> {
-        scripts
+        outputs
             .iter()
-            .filter(|script| !script.visible)
-            .filter_map(|script| Some((script.id, Arc::clone(self.pane_scales.get(&script.id)?))))
+            .filter(|(output, _, id)| {
+                !output.overlay && output.bar_count == 0 && *id != PREVIEW_INSTANCE
+            })
+            .filter_map(|(_, _, id)| Some((*id, Arc::clone(self.pane_scales.get(id)?))))
             .collect()
     }
 

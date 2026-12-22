@@ -701,12 +701,14 @@ Drawings can sit on a script's pane (RSI, MACD, your own Pine), as on TradingVie
   `follow_shared_drawings`, sets them aside under the script's id (`buried`, in memory, never saved,
   64 at most) and gives them back when a script of that id returns, which is what undoing the
   removal does (ids are never reused within a session). Hiding the script keeps
-  them and keeps drawing them, as TradingView does: a hidden script does not run, so the card
-  remembers the output its pane drew last (`ChartCard::pane_scales`, in memory; a removed
-  script's stays for the undo, until more than 16 are kept) and `FrameData::hidden_panes` hands it to the frame as the pane's output. That output
-  is only a scale: nothing of the script is drawn from it, it adds no label width to the axis and
-  the values tooltip ignores it. A chart opened with the script already hidden has no remembered
-  scale yet, so its pane draws nothing until the script is shown once. A folded pane hides the
+  them and keeps drawing them, as TradingView does. A hidden script does not run, and one that
+  failed, or has not answered since it was edited, has no output either, so the card remembers the
+  output each pane drew last (`ChartCard::pane_scales`, in memory; a removed script's stays for the
+  undo, until more than 16 are kept). `ChartCard::held_pane_scales` hands it to the frame as
+  `FrameData::held_panes` for every pane with no output of its own. That output is only a scale:
+  nothing of the script is drawn from it, it adds no label width to the axis and the values
+  tooltip ignores it. A chart opened with the script already hidden has no remembered scale yet,
+  so its pane draws nothing until the script is shown once. A folded pane hides the
   drawings; moving the pane moves them.
 - **Saving.** A pane drawing is stored `"since": 4` (`PANE_FORMAT`): an older build keeps it whole as
   `Unreadable` instead of showing 36.95 as a price. Drawings off panes stay as they were.
