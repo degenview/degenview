@@ -27306,6 +27306,54 @@ msgstr "Read-Only permite a DegenView leer saldos y órdenes. Read-Write con Spo
 msgid "Shown on the API page of your account"
 msgstr "Aparece en la página de API de tu cuenta"
 
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} isn't set up"
+msgstr "{provider} no está configurado"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Add your credentials in Settings to chart its markets."
+msgstr "Añade tus credenciales en Ajustes para ver sus mercados en gráficos."
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} refused your credentials"
+msgstr "{provider} ha rechazado tus credenciales"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Check them in Settings, then try again."
+msgstr "Revísalas en Ajustes y vuelve a intentarlo."
+
+#: src/ui/chart/card/error_state.rs
+msgid "Not included in your plan"
+msgstr "No incluido en tu plan"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Too many requests"
+msgstr "Demasiadas solicitudes"
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} turned this request away"
+msgstr "{provider} ha rechazado esta solicitud"
+
+#: src/ui/chart/card/error_state.rs
+msgid "It is not available in every country, and it refuses a client that asks too often."
+msgstr "No está disponible en todos los países y rechaza a un cliente que consulta con demasiada frecuencia."
+
+#: src/ui/chart/card/error_state.rs
+msgid "Can't reach {provider}"
+msgstr "No se puede conectar con {provider}"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Couldn't load this chart"
+msgstr "No se pudo cargar este gráfico"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Market not found"
+msgstr "Mercado no encontrado"
+
+#: src/ui/chart/card/error_state.rs
+msgid "No data available"
+msgstr "No hay datos disponibles"
+
 msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
 msgstr "Los mercados de Twelve Data se escriben como AAPL, EUR/USD o BTC/USD"
 

@@ -9,7 +9,6 @@ use crate::i18n::tr;
 use crate::model::MagnetMode;
 use crate::model::chart::session_choice;
 use crate::model::chart::sync::BarPeriod;
-use crate::service::provider_message;
 use crate::ui::chart::time_tag;
 use crate::ui::kit::{click, loading};
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
@@ -106,16 +105,17 @@ impl ChartCard {
     /// frame ends there.
     pub(super) fn paint_placeholder(
         &self,
-        ui: &egui::Ui,
+        ui: &mut egui::Ui,
         response: &Response,
         painter: &egui::Painter,
         args: &BodyArgs,
+        pointer: &mut ChartPointer,
     ) -> bool {
         let rect = response.rect;
         if let Some(error) = args.error
             && args.candles.is_empty()
         {
-            // Waiting for the terminal is not a failure: it shows the busy indicator, not red words.
+            // Waiting for the terminal is not a failure: it shows the busy indicator, not an error.
             if matches!(error.kind, degenview_market::error::ErrorKind::Downloading) {
                 loading::message(
                     ui,
@@ -124,13 +124,11 @@ impl ChartCard {
                 );
                 return true;
             }
-            painter.text(
-                rect.center(),
-                Align2::CENTER_CENTER,
-                provider_message::message(error),
-                FontId::proportional(13.0),
-                theme::down(),
-            );
+            let retrying = args.waited.is_some();
+            let notice = error_state::notice(error);
+            pointer.error_action =
+                self.paint_error_state(ui, rect, &notice, retrying, args.chart_id);
+            pointer.on_control |= ui.rect_contains_pointer(rect);
             return true;
         }
         if args.candles.is_empty() {
@@ -650,7 +648,7 @@ impl ChartCard {
         let full_rect = rect;
         canvas::paint_background(&painter, rect, style.fill);
 
-        if self.paint_placeholder(ui, &response, &painter, args) {
+        if self.paint_placeholder(ui, &response, &painter, args, &mut pointer) {
             return pointer;
         }
 
