@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Clicking anywhere in the Amount and Limit price boxes of the trading panel now lets you type; before, only a click on the number itself did.",
+      "de": "Ein Klick irgendwo in die Felder Menge und Limitpreis des Handelsfensters erlaubt jetzt die Eingabe; vorher funktionierte nur ein Klick auf die Zahl selbst.",
+      "es": "Hacer clic en cualquier parte de los cuadros Cantidad y Precio límite del panel de trading ya permite escribir; antes solo funcionaba hacer clic sobre el propio número.",
+      "hi": "ट्रेडिंग पैनल के Amount और Limit price बॉक्स में कहीं भी क्लिक करने पर अब टाइप किया जा सकता है; पहले केवल संख्या पर क्लिक करने से ऐसा होता था।",
+      "pl": "Kliknięcie w dowolnym miejscu pól Ilość i Cena limitu w panelu handlu pozwala teraz wpisywać; wcześniej działało tylko kliknięcie samej liczby.",
+      "ru": "Клик в любом месте полей «Количество» и «Лимитная цена» торговой панели теперь позволяет вводить текст; раньше это работало только при клике на само число.",
+      "zh": "现在点击交易面板中数量和限价输入框的任意位置都可以输入；以前只有点击数字本身才有效。",
+      "zh-Hant": "現在點擊交易面板中數量和限價輸入框的任意位置都可以輸入；以前只有點擊數字本身才有效。"
+    }
+  }
+]

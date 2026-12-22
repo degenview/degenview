@@ -522,7 +522,7 @@ impl WatchlistInstrument {
             (symbol.to_owned(), String::new(), Some(symbol.to_owned()))
         } else {
             match source {
-                source if source.lists_stocks() => {
+                source if source.lists_stock(full_symbol) => {
                     let name = match symbol.split_once(" — ") {
                         Some((_, company)) => company.to_owned(),
                         None => symbol.to_owned(),
@@ -586,7 +586,7 @@ impl WatchlistInstrument {
     /// A stock whose name is only its ticker: it was saved before anything said the company.
     pub fn is_named_by_ticker(&self) -> bool {
         self.card.is_none()
-            && self.instrument.source.lists_stocks()
+            && self.instrument.source.lists_stock(&self.instrument.symbol)
             && self
                 .name
                 .trim()
