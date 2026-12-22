@@ -159,7 +159,7 @@ impl<N: Fn() -> Instant, S: Fn(Duration), B: Fn(), U: Fn(usize)> Turn for HostTu
 pub(super) fn is_held(pace: Pace, may_wait: bool) -> bool {
     match pace {
         Pace::Alpaca { waits } => waits && may_wait,
-        Pace::Binance { .. } => may_wait,
+        Pace::Binance { .. } | Pace::TwelveData { .. } => may_wait,
         _ => true,
     }
 }
@@ -176,6 +176,7 @@ pub(super) fn limiter(pace: Pace) -> &'static RateLimiter {
         Pace::DerivHistory => rate_limit::deriv_history(),
         Pace::Alpaca { .. } => rate_limit::alpaca(),
         Pace::Binance { futures, .. } => rate_limit::binance(futures),
+        Pace::TwelveData { per_minute } => rate_limit::twelvedata(per_minute),
     }
 }
 
