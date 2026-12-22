@@ -34,6 +34,9 @@ pub enum DataSource {
     Bybit,
     Bitget,
     KuCoin,
+    /// BingX: spot and USDT-margined perpetual swaps. Saved as `bingx`, not serde's `bing_x`.
+    #[serde(rename = "bingx")]
+    BingX,
     Gate,
     Mexc,
     Bitvavo,
@@ -83,6 +86,7 @@ impl DataSource {
             Self::Bybit => "Bybit",
             Self::Bitget => "Bitget",
             Self::KuCoin => "KuCoin",
+            Self::BingX => "BingX",
             Self::Gate => "Gate.io",
             Self::Mexc => "MEXC",
             Self::Bitvavo => "Bitvavo",
@@ -121,6 +125,7 @@ impl DataSource {
             Self::Bybit => "BYBIT",
             Self::Bitget => "BITGET",
             Self::KuCoin => "KUCOIN",
+            Self::BingX => "BINGX",
             Self::Gate => "GATEIO",
             Self::Mexc => "MEXC",
             Self::Bitvavo => "BITVAVO",
@@ -150,7 +155,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 32] = [
+    pub const ALL: [DataSource; 33] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -158,6 +163,7 @@ impl DataSource {
         DataSource::Bybit,
         DataSource::Bitget,
         DataSource::KuCoin,
+        DataSource::BingX,
         DataSource::Gate,
         DataSource::Mexc,
         DataSource::Bitvavo,
@@ -213,6 +219,7 @@ impl DataSource {
             | Self::Bybit
             | Self::Bitget
             | Self::KuCoin
+            | Self::BingX
             | Self::Gate
             | Self::Mexc
             | Self::Bitvavo
@@ -511,6 +518,7 @@ impl DataSource {
                 | Self::Bybit
                 | Self::Bitget
                 | Self::KuCoin
+                | Self::BingX
                 | Self::Gate
                 | Self::Mexc
                 | Self::Bitvavo
@@ -683,6 +691,7 @@ impl DataSource {
             | Self::Bybit
             | Self::Bitget
             | Self::KuCoin
+            | Self::BingX
             | Self::Gate
             | Self::Mexc
             | Self::Bitvavo

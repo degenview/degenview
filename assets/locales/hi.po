@@ -27342,3 +27342,24 @@ msgstr "Twelve Data के भाव देखने के लिए सेट�
 
 msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
 msgstr "Twelve Data चार्ट इस्तेमाल करने से पहले सेटिंग्स में अपनी Twelve Data API कुंजी सेट करें।"
+
+msgid "Sign in to bingx.com and open the API management page of your account (Account > API management)."
+msgstr "bingx.com पर साइन इन करें और अपने खाते का API मैनेजमेंट पेज खोलें (Account > API management)।"
+
+msgid "Create a new API key. BingX makes a new key read-only: it can read balances and orders and nothing else."
+msgstr "एक नई API कुंजी बनाएँ। BingX नई कुंजी को केवल पढ़ने वाली बनाता है: वह बैलेंस और ऑर्डर पढ़ सकती है, इसके अलावा कुछ नहीं।"
+
+msgid "To place orders from DegenView, also enable spot trading for the key. Leave futures trading off: DegenView trades spot only."
+msgstr "DegenView से ऑर्डर देने के लिए कुंजी पर स्पॉट ट्रेडिंग भी चालू करें। फ्यूचर्स ट्रेडिंग बंद रखें: DegenView केवल स्पॉट में ट्रेड करता है।"
+
+msgid "Do not enable withdrawals, universal (account-to-account) transfers or internal transfers. DegenView never moves funds and does not need them."
+msgstr "निकासी, यूनिवर्सल (खातों के बीच) ट्रांसफर या इंटरनल ट्रांसफर चालू न करें। DegenView कभी पैसे नहीं हिलाता और इनकी ज़रूरत नहीं है।"
+
+msgid "Restrict the key to this computer's public IP address. BingX then refuses the key from anywhere else."
+msgstr "कुंजी को इस कंप्यूटर के सार्वजनिक IP पते तक सीमित करें। तब BingX इसे कहीं और से स्वीकार नहीं करेगा।"
+
+msgid "Read-only lets DegenView read balances and orders. Enabling spot trading lets it place and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "केवल पढ़ने की अनुमति से DegenView बैलेंस और ऑर्डर पढ़ सकता है। स्पॉट ट्रेडिंग चालू करने पर वह स्पॉट ऑर्डर दे और रद्द कर सकता है। निकासी और ट्रांसफर की अनुमतियाँ कभी ज़रूरी नहीं हैं।"
+
+msgid "Shown on the API management page of your account"
+msgstr "आपके खाते के API मैनेजमेंट पेज पर दिखता है"

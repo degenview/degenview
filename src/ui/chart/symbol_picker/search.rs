@@ -42,7 +42,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 27] = [
+pub const PROVIDERS: [DataSource; 28] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -50,6 +50,7 @@ pub const PROVIDERS: [DataSource; 27] = [
     DataSource::Bybit,
     DataSource::Bitget,
     DataSource::KuCoin,
+    DataSource::BingX,
     DataSource::Gate,
     DataSource::Mexc,
     DataSource::Bitvavo,
@@ -467,6 +468,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
@@ -519,6 +521,7 @@ pub fn trading_kind(result: &SearchResult) -> &'static str {
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
@@ -817,6 +820,7 @@ fn related_markets(asset: &str) -> Vec<SearchResult> {
         DataSource::Bybit,
         DataSource::Bitget,
         DataSource::KuCoin,
+        DataSource::BingX,
         DataSource::Gate,
         DataSource::Mexc,
         DataSource::Bitvavo,
@@ -1122,6 +1126,7 @@ mod tests {
             DataSource::Bybit,
             DataSource::Bitget,
             DataSource::KuCoin,
+            DataSource::BingX,
             DataSource::Gate,
             DataSource::Mexc,
             DataSource::Bitvavo,

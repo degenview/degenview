@@ -380,6 +380,7 @@ mod tests {
                 "Bybit",
                 "Bitget",
                 "KuCoin",
+                "BingX",
                 "Gate.io",
                 "MEXC",
                 "Bitvavo",

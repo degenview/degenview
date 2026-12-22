@@ -227,9 +227,8 @@ impl Overlays for LiveOverlays<'_> {
             .card
             .live
             .show_markers(self.ui, self.card.below_header(plot), scale);
-        // The foot of the lowest pane, as the DegenView mark's: above the event markers when it
-        // is the price chart's.
-        let foot = layout.foot(events::strip_height(markers));
+        // The foot of the lowest pane, as the DegenView mark's. Event markers never lift it.
+        let foot = layout.foot(0.0);
         // What the frame wrote in the plot's corners: the scripts' tables and the DegenView mark,
         // which the navigation group keeps clear of.
         let taken: Vec<Rect> = written
@@ -271,6 +270,7 @@ impl Overlays for LiveOverlays<'_> {
                 self.ui,
                 self.chart_id,
                 plot,
+                &self.controls,
                 markers,
                 &self.card.known_events(data.symbol, &releases),
                 &release_popover::Known {

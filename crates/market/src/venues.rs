@@ -2,6 +2,7 @@
 
 use super::alpaca::Alpaca;
 use super::binance::Binance;
+use super::bingx::BingX;
 use super::biquote::Biquote;
 use super::bitget::Bitget;
 use super::bitpanda::Bitpanda;
@@ -41,6 +42,7 @@ use degenview_market_core::exchange::Exchange;
 pub struct Venues {
     pub alpaca: Alpaca,
     pub binance: Binance,
+    pub bingx: BingX,
     pub biquote: Biquote,
     pub bitget: Bitget,
     pub bitstamp: Bitstamp,
@@ -80,6 +82,7 @@ impl Venues {
         Self {
             alpaca: Alpaca::new(context),
             binance: Binance::new(context),
+            bingx: BingX::new(context),
             biquote: Biquote::new(context),
             bitget: Bitget::new(context),
             bitstamp: Bitstamp::new(context),
@@ -132,6 +135,7 @@ impl Venues {
         match id {
             DataSource::Alpaca => &self.alpaca,
             DataSource::Binance => &self.binance,
+            DataSource::BingX => &self.bingx,
             DataSource::Biquote => &self.biquote,
             DataSource::Bitget => &self.bitget,
             DataSource::Bitstamp => &self.bitstamp,

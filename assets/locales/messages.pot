@@ -6032,6 +6032,12 @@ msgstr ""
 
 #: src/ui/settings/broker_words.rs
 msgid ""
+"Create a new API key. BingX makes a new key read-only: it can read balances "
+"and orders and nothing else."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
 "Create a new API key. Tick View and Trade digital assets. Do not tick Withdraw"
 " digital assets: DegenView never moves funds, and a key that cannot withdraw "
 "cannot be used to empty the account."
@@ -7212,6 +7218,12 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Dividends per share"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Do not enable withdrawals, universal (account-to-account) transfers or "
+"internal transfers. DegenView never moves funds and does not need them."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -16664,6 +16676,13 @@ msgid ""
 "permissions are never needed."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Read-only lets DegenView read balances and orders. Enabling spot trading lets "
+"it place and cancel spot orders. Withdrawal and transfer permissions are never"
+" needed."
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Reading"
 msgstr ""
@@ -17667,6 +17686,12 @@ msgstr[1] ""
 
 #: src/pine_studio/editor/diff_view.rs
 msgid "Restoring puts these lines back where they were deleted."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Restrict the key to this computer's public IP address. BingX then refuses the "
+"key from anywhere else."
 msgstr ""
 
 #: src/trading/confirm.rs
@@ -19386,6 +19411,10 @@ msgid "Showing the newest {shown} of {total}"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid "Shown on the API management page of your account"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid "Shown on the API page of your account"
 msgstr ""
 
@@ -19503,6 +19532,12 @@ msgstr ""
 
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to binance.com and open Account > API Management."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to bingx.com and open the API management page of your account (Account"
+" > API management)."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -23073,6 +23108,12 @@ msgid ""
 "close orders, and under WebSocket interface choose On. Without WebSocket "
 "interface DegenView cannot follow an order live, so it does not trade with the"
 " key."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"To place orders from DegenView, also enable spot trading for the key. Leave "
+"futures trading off: DegenView trades spot only."
 msgstr ""
 
 #: src/workspace/chart/snapshot/mod.rs

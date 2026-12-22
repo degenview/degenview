@@ -29834,3 +29834,24 @@ msgstr "Dodaj w Ustawieniach swój klucz API Twelve Data, aby zobaczyć notowani
 
 msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
 msgstr "Skonfiguruj w Ustawieniach swój klucz API Twelve Data, zanim użyjesz wykresów Twelve Data."
+
+msgid "Sign in to bingx.com and open the API management page of your account (Account > API management)."
+msgstr "Zaloguj się na bingx.com i otwórz stronę zarządzania API swojego konta (Account > API management)."
+
+msgid "Create a new API key. BingX makes a new key read-only: it can read balances and orders and nothing else."
+msgstr "Utwórz nowy klucz API. BingX tworzy nowe klucze tylko do odczytu: mogą czytać salda i zlecenia, nic więcej."
+
+msgid "To place orders from DegenView, also enable spot trading for the key. Leave futures trading off: DegenView trades spot only."
+msgstr "Aby składać zlecenia z DegenView, włącz dla klucza także handel spot. Zostaw wyłączony handel kontraktami futures: DegenView handluje tylko na rynku spot."
+
+msgid "Do not enable withdrawals, universal (account-to-account) transfers or internal transfers. DegenView never moves funds and does not need them."
+msgstr "Nie włączaj wypłat, uniwersalnych transferów (między kontami) ani transferów wewnętrznych. DegenView nigdy nie przenosi środków i ich nie potrzebuje."
+
+msgid "Restrict the key to this computer's public IP address. BingX then refuses the key from anywhere else."
+msgstr "Ogranicz klucz do publicznego adresu IP tego komputera. BingX odrzuci wtedy klucz z każdego innego miejsca."
+
+msgid "Read-only lets DegenView read balances and orders. Enabling spot trading lets it place and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Tylko odczyt pozwala DegenView czytać salda i zlecenia. Włączony handel spot pozwala składać i anulować zlecenia spot. Uprawnienia do wypłat i transferów nigdy nie są potrzebne."
+
+msgid "Shown on the API management page of your account"
+msgstr "Widoczny na stronie zarządzania API Twojego konta"

@@ -38,6 +38,7 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataS
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo

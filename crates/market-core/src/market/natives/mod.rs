@@ -134,6 +134,23 @@ const MEXC: [Timeframe; 10] = [
     Timeframe::MONTH_1,
 ];
 
+/// BingX's candle lengths, those both of its markets cut where this app cuts: 1, 3, 5, 15 and 30
+/// minutes, and 1, 2, 4 and 8 hours. From six hours up its spot candles are cut at UTC+8 midnight
+/// (a spot day opens at 16:00 UTC; measured 2026-12-22) while its perpetuals' are cut at UTC, so
+/// those lengths, the day, the week and the month, fold from hours in both markets, and a spot day
+/// is the UTC one as on every other source.
+const BINGX: [Timeframe; 9] = [
+    minutes(1),
+    minutes(3),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(2),
+    hours(4),
+    hours(8),
+];
+
 /// KuCoin's candle `type`s: 1, 3, 5, 15 and 30 minutes, 1, 2, 4, 6, 8 and 12 hours, `1day` and
 /// `1month`, which is the calendar month. Left out: its `1week` starts on a Thursday (weeks counted
 /// from 1970-01-01), so weeks fold from days.
@@ -486,6 +503,7 @@ impl DataSource {
             Self::Bybit => &BYBIT,
             Self::Bitget => &BITGET,
             Self::KuCoin => &KUCOIN,
+            Self::BingX => &BINGX,
             Self::Gate => &GATE,
             Self::Mexc => &MEXC,
             Self::Bitvavo => &BITVAVO,
@@ -768,6 +786,7 @@ impl DataSource {
             | Self::Bybit
             | Self::Bitget
             | Self::KuCoin
+            | Self::BingX
             | Self::Gate
             | Self::Mexc
             | Self::Bitvavo
@@ -1023,6 +1042,7 @@ impl DataSource {
             | Self::Bybit
             | Self::Bitget
             | Self::KuCoin
+            | Self::BingX
             | Self::Gate
             | Self::Mexc
             | Self::Bitvavo
