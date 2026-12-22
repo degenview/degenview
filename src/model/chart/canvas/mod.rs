@@ -323,8 +323,15 @@ pub struct ChartCanvas {
     /// Whether the last price's tag on the axis also tells how long the forming bar has left.
     /// A row with the setting on is written without the key, so a build that predates it
     /// reads and writes the same row back.
-    #[serde(skip_serializing_if = "is_default_countdown")]
+    #[serde(skip_serializing_if = "is_on")]
     pub bar_countdown: bool,
+    /// Whether the last price has its tag on the price axis, and with it the countdown. Written
+    /// only when off, for the same reason.
+    #[serde(skip_serializing_if = "is_on")]
+    pub last_price_label: bool,
+    /// Whether the last price has its line across the plot. Written only when off, too.
+    #[serde(skip_serializing_if = "is_on")]
+    pub last_price_line: bool,
     /// TradingView's "Scale price chart only": the automatic price range fits the main series
     /// (and the markets compared with it) and no indicator or script, which are drawn off the
     /// scale where they fall outside it. Written only when set, so a build that predates it
@@ -393,6 +400,12 @@ impl StatusItem {
 }
 
 impl ChartCanvas {
+    /// Whether the countdown to the bar's close is shown: it is a row of the last price's tag, so
+    /// a chart without the tag has none.
+    pub fn counts_down(&self) -> bool {
+        self.bar_countdown && self.last_price_label
+    }
+
     /// Whether `item` can have an effect: a nested switch needs the one above it on.
     pub fn applies(&self, item: StatusItem) -> bool {
         item.parent().is_none_or(|parent| self.writes(parent))
@@ -434,8 +447,9 @@ fn is_off(on: &bool) -> bool {
     !*on
 }
 
-fn is_default_countdown(on: &bool) -> bool {
-    *on == ChartCanvas::default().bar_countdown
+/// For a switch that is on unless turned off.
+fn is_on(on: &bool) -> bool {
+    *on
 }
 
 impl Default for ChartCanvas {
@@ -453,6 +467,8 @@ impl Default for ChartCanvas {
             margins: ChartMargins::default(),
             ohlc_readout: true,
             bar_countdown: true,
+            last_price_label: true,
+            last_price_line: true,
             scale_chart_only: false,
             events: EventMarkers::default(),
             status_line: StatusLine::default(),

@@ -11347,6 +11347,16 @@ msgstr ""
 msgid "Last price"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/canvas.rs
+msgid "Last price label"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/canvas.rs
+msgid "Last price line"
+msgstr ""
+
 #: src/ui/settings/data_sources/detail.rs
 msgid "Last reading"
 msgstr ""
@@ -21849,6 +21859,18 @@ msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag shows the price alone."
+msgstr ""
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The dotted line across the chart at the last price."
+msgstr ""
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The last price's tag on the price axis."
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "The last price label is hidden"
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs

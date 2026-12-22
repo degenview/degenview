@@ -134,6 +134,38 @@ fn switched_off_the_tag_shows_the_price_alone() {
     assert!(drawn.texts.iter().all(|(_, text, _)| text != "02:05"));
 }
 
+#[test]
+fn the_last_prices_label_and_line_are_hidden_apart() {
+    // What a chart draws for its last price: its line, and the texts and the filled tag on the axis.
+    let drawn = |label: bool, line: bool| {
+        let mut harness = harness_with(Some(countdown(125_000)));
+        let canvas = &mut harness.card.appearance_mut().canvas;
+        canvas.last_price_label = label;
+        canvas.last_price_line = line;
+        let (drawn, _) = harness.draw();
+        let counts = drawn.texts.iter().any(|(_, text, _)| text == "02:05");
+        (drawn.segments.len(), drawn.texts.len(), counts)
+    };
+    let (segments, texts, counts) = drawn(true, true);
+    assert!(counts);
+    let (without_line, texts_without_line, counts) = drawn(true, false);
+    assert!(without_line < segments, "the line's dots are gone");
+    assert_eq!(texts_without_line, texts);
+    assert!(counts, "and the tag is all there");
+    let (without_label, texts_without_label, counts) = drawn(false, true);
+    assert_eq!(without_label, segments, "the line is all there");
+    assert_eq!(
+        texts_without_label,
+        texts - 2,
+        "the price and the countdown are gone"
+    );
+    assert!(!counts);
+    assert_eq!(
+        drawn(false, false),
+        (without_line, texts_without_label, false)
+    );
+}
+
 /// How far in from the card's edge the plot ends: the price axis' width.
 fn plot_right_of(harness: &mut Harness) -> f32 {
     super::overlay_tests::plot_right(&harness.draw().0)

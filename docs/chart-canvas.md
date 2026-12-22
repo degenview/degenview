@@ -133,6 +133,14 @@ those colours writes.
   price being drawn off the scale (`scale_chart_only`; [what the range fits](price-scale.md#what-the-automatic-range-fits)).
   Per chart, in the Scales section of this page and in the price axis' right-click menu. Off by
   default; written only when set.
+- **Last price label / Last price line.** On/off for the last price's tag on the price axis and for
+  its dotted line across the plot (`last_price_label`, `last_price_line`), apart from each other, as
+  TradingView's *Symbol last price label* and line. A price-based chart's own last close, the dashed
+  line and outlined tag, goes with them. The countdown is a row of the tag, so it goes with the
+  label (`ChartCanvas::counts_down`), and so does the "D" of a late market. Hiding the label does not
+  change the axis's width, and an extended-hours price keeps its own tag and line. Per chart, in the
+  Scales section of this page and in the price axis' right-click menu. On by default; written only
+  when off.
 - **Countdown to bar close.** On/off for the time the forming bar has left, a second row inside the
   main series' last-price tag on the price axis ([the countdown](#countdown-to-bar-close) below).
   Per chart, in the Scales section of this page and in the price axis' right-click menu. On by
@@ -512,8 +520,6 @@ market, not the look.
 - The watermark has no separate symbol/description/interval toggles or custom text.
 - Only solid/dashed/dotted line styles (TradingView's library has more).
 - Charts are per-chart settings only; there is no document-wide "apply to every window".
-- No toggles for the last-price label or line (TradingView has *Symbol last price label* and a
-  line one); only the countdown can be turned off.
 - The crosshair's price pill and a drawing's price tag paint over the last-price tag, countdown
   row included, as they do over the price alone.
 - No countdown for the stocks of other exchanges (European, Saudi, Vietnamese, Russian), options,

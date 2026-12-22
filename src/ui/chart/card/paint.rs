@@ -392,8 +392,8 @@ impl ChartCard {
     }
 
     /// The last price: a dotted line across the plot and a tag on the axis, which carries the
-    /// time the forming bar has left on a second row when there is a `countdown`. Returns where
-    /// the tag stands, so what else sits on the axis keeps clear of it.
+    /// time the forming bar has left on a second row when there is a `countdown`. The canvas can hide
+    /// either. Returns where the tag stands, so what else sits on the axis keeps clear of it.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_last_price(
         &self,
@@ -414,25 +414,29 @@ impl ChartCard {
             let y = scale.y(bar.close);
             if plot.y_range().contains(y) {
                 let tint = theme::text_secondary();
-                painter.extend(Shape::dashed_line(
-                    &[Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
-                    Stroke::new(1.0, tint.gamma_multiply(0.7)),
-                    3.0,
-                    3.0,
-                ));
-                let tag = Rect::from_min_max(
-                    Pos2::new(plot.right() + 3.0, y - half),
-                    Pos2::new(rect.right() - 3.0, y + half),
-                );
-                painter.rect_stroke(tag, 3.0, Stroke::new(1.0, tint), StrokeKind::Inside);
-                price_text::paint(
-                    painter,
-                    tag.center(),
-                    Align2::CENTER_CENTER,
-                    &scale.tag_label(self.price_format(), bar.close),
-                    style.price_font(),
-                    tint,
-                );
+                if style.last_price_line {
+                    painter.extend(Shape::dashed_line(
+                        &[Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
+                        Stroke::new(1.0, tint.gamma_multiply(0.7)),
+                        3.0,
+                        3.0,
+                    ));
+                }
+                if style.last_price_label {
+                    let tag = Rect::from_min_max(
+                        Pos2::new(plot.right() + 3.0, y - half),
+                        Pos2::new(rect.right() - 3.0, y + half),
+                    );
+                    painter.rect_stroke(tag, 3.0, Stroke::new(1.0, tint), StrokeKind::Inside);
+                    price_text::paint(
+                        painter,
+                        tag.center(),
+                        Align2::CENTER_CENTER,
+                        &scale.tag_label(self.price_format(), bar.close),
+                        style.price_font(),
+                        tint,
+                    );
+                }
             }
         }
         let last = candles.last()?;
@@ -446,15 +450,20 @@ impl ChartCard {
             .map(|before| candles[before].close);
         let color = colors.of(last, previous_close);
         // Dotted, so the line that follows the price reads apart from the grid and the drawings.
-        canvas::horizontal(
-            painter,
-            (plot.left(), plot.right()),
-            y,
-            canvas::LineStyle {
-                stroke: Stroke::new(1.0, color.gamma_multiply(0.65)),
-                dash: crate::model::chart::kind::LineDash::Dotted,
-            },
-        );
+        if style.last_price_line {
+            canvas::horizontal(
+                painter,
+                (plot.left(), plot.right()),
+                y,
+                canvas::LineStyle {
+                    stroke: Stroke::new(1.0, color.gamma_multiply(0.65)),
+                    dash: crate::model::chart::kind::LineDash::Dotted,
+                },
+            );
+        }
+        if !style.last_price_label {
+            return None;
+        }
         // The price stays on the line it is the price of; the countdown hangs under it, or over
         // it where the plot ends too soon for a second row. Both rows start at the same left edge,
         // the widest of the two centred in the tag.

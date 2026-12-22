@@ -8535,6 +8535,14 @@ msgstr "Último minuto: sin observar, los sockets no estaban conectados"
 msgid "Last price"
 msgstr "Último precio"
 
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price label"
+msgstr "Etiqueta del último precio"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price line"
+msgstr "Línea del último precio"
+
 #: src/ui/settings/data_sources/detail.rs
 msgid "Last reading"
 msgstr "Última lectura"
@@ -16631,6 +16639,18 @@ msgstr "No se ha podido escribir el último autoguardado. Elige Guardar diseño.
 #: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag shows the price alone."
 msgstr "La etiqueta del último precio muestra solo el precio."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The dotted line across the chart at the last price."
+msgstr "La línea punteada que cruza el gráfico en el último precio."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The last price's tag on the price axis."
+msgstr "La etiqueta del último precio en el eje de precios."
+
+#: src/model/chart/context/mod.rs
+msgid "The last price label is hidden"
+msgstr "La etiqueta del último precio está oculta"
 
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."

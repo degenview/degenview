@@ -21,7 +21,7 @@ impl ChartWorkspace {
             chart.said_open = false;
             if !chart.is_market()
                 || !chart.source.counts_down_only_while_said_open()
-                || !chart.chart.appearance().canvas.bar_countdown
+                || !chart.chart.appearance().canvas.counts_down()
             {
                 continue;
             }

@@ -615,6 +615,14 @@ impl ChartWorkspace {
                 let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
                 canvas.bar_countdown = !canvas.bar_countdown;
             }
+            Command::ToggleLastPriceLabel => {
+                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
+                canvas.last_price_label = !canvas.last_price_label;
+            }
+            Command::ToggleLastPriceLine => {
+                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
+                canvas.last_price_line = !canvas.last_price_line;
+            }
             Command::OpenFinancials => {
                 let chart = &self.charts[index];
                 let instrument = InstrumentId::new(chart.source, &chart.symbol);

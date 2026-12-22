@@ -10189,6 +10189,14 @@ msgstr "Ostatnia data płatności"
 msgid "Last price"
 msgstr "Ostatnia cena"
 
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price label"
+msgstr "Etykieta ostatniej ceny"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price line"
+msgstr "Linia ostatniej ceny"
+
 #: src/ui/settings/data_sources/detail.rs
 msgid "Last reading"
 msgstr "Ostatnie odczytanie"
@@ -19672,6 +19680,18 @@ msgstr ""
 #: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag shows the price alone."
 msgstr "Etykieta ostatniej ceny pokazuje tylko cenę."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The dotted line across the chart at the last price."
+msgstr "Kropkowana linia przez wykres na poziomie ostatniej ceny."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The last price's tag on the price axis."
+msgstr "Etykieta ostatniej ceny na osi ceny."
+
+#: src/model/chart/context/mod.rs
+msgid "The last price label is hidden"
+msgstr "Etykieta ostatniej ceny jest ukryta"
 
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."

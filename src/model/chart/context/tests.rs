@@ -428,6 +428,8 @@ fn axes_get_their_own_menus_not_the_background_one() {
             "Percent",
             "Indexed to 100",
             "Logarithmic",
+            "Last price label",
+            "Last price line",
             "Countdown to bar close"
         ]
     );
@@ -483,12 +485,38 @@ fn the_price_axis_menu_marks_the_countdown_and_greys_it_out_where_there_is_none(
     facts.bar_countdown = false;
     assert!(!countdown(&facts).checked);
 
+    facts.status.last_price_label = false;
+    assert_eq!(
+        countdown(&facts).disabled,
+        Some(super::last_price_label_hidden()),
+        "a row of a tag that is not there"
+    );
+
     facts.bar_countdown_eligible = false;
     let entry = countdown(&facts);
     assert!(
         entry.disabled.is_some(),
         "a Renko chart has no bars on a clock"
     );
+}
+
+#[test]
+fn the_price_axis_menu_marks_the_parts_of_the_last_price_that_are_shown() {
+    let mut price = context(None);
+    price.target = Target::PriceAxis;
+    let marked = |facts: &Facts| {
+        [Command::ToggleLastPriceLabel, Command::ToggleLastPriceLine].map(|command| {
+            find(&super::menu(&price, facts), &command)
+                .expect("the entry is always offered")
+                .checked
+        })
+    };
+    let mut facts = facts();
+    assert_eq!(marked(&facts), [true, true], "both by default");
+    facts.status.last_price_label = false;
+    assert_eq!(marked(&facts), [false, true]);
+    facts.status.last_price_line = false;
+    assert_eq!(marked(&facts), [false, false]);
 }
 
 #[test]

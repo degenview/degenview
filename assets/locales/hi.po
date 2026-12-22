@@ -9123,6 +9123,14 @@ msgstr "पिछली भुगतान तारीख"
 msgid "Last price"
 msgstr "अंतिम कीमत"
 
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price label"
+msgstr "आखिरी कीमत का टैग"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price line"
+msgstr "आखिरी कीमत की लाइन"
+
 #: src/ui/settings/data_sources/detail.rs
 msgid "Last reading"
 msgstr "पिछली रीडिंग"
@@ -17951,6 +17959,18 @@ msgstr "पिछला ऑटोसेव लिखा नहीं जा स�
 #: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag shows the price alone."
 msgstr "आखिरी कीमत के टैग में केवल कीमत दिखती है।"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The dotted line across the chart at the last price."
+msgstr "आखिरी कीमत पर चार्ट के आर-पार बिंदीदार लाइन।"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The last price's tag on the price axis."
+msgstr "कीमत अक्ष पर आखिरी कीमत का टैग।"
+
+#: src/model/chart/context/mod.rs
+msgid "The last price label is hidden"
+msgstr "आखिरी कीमत का टैग छिपा हुआ है"
 
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."

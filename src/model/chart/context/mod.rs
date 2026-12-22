@@ -296,6 +296,9 @@ pub enum Command {
     ToggleInvertedScale,
     SetSession(SessionMode),
     ToggleBarCountdown,
+    /// Show or hide the last price's tag on the axis, and its line across the plot.
+    ToggleLastPriceLabel,
+    ToggleLastPriceLine,
     /// Show the stock's financials window.
     OpenFinancials,
     ResetChartView,
@@ -441,6 +444,11 @@ pub fn titles_off() -> &'static str {
 
 pub fn in_replay() -> &'static str {
     tr!("Not available during replay")
+}
+
+/// Why the countdown to the bar's close cannot be switched: the tag it is a row of is hidden.
+pub fn last_price_label_hidden() -> &'static str {
+    tr!("The last price label is hidden")
 }
 
 fn no_bar_countdown() -> &'static str {
@@ -1068,8 +1076,13 @@ fn price_axis(facts: &Facts) -> Vec<Entry> {
             })
             .collect(),
         vec![
+            Item::new(Command::ToggleLastPriceLabel, tr!("Last price label"))
+                .checked(facts.status.last_price_label),
+            Item::new(Command::ToggleLastPriceLine, tr!("Last price line"))
+                .checked(facts.status.last_price_line),
             Item::new(Command::ToggleBarCountdown, tr!("Countdown to bar close"))
                 .checked(facts.bar_countdown)
+                .disabled_unless(facts.status.last_price_label, last_price_label_hidden())
                 .disabled_unless(facts.bar_countdown_eligible, no_bar_countdown()),
         ],
     ])

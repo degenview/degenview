@@ -699,7 +699,7 @@ impl Chart {
         now_ms: i64,
     ) -> Option<Countdown> {
         let appearance = self.chart.appearance();
-        if !appearance.canvas.bar_countdown || self.data_timeframe != Some(timeframe) {
+        if !appearance.canvas.counts_down() || self.data_timeframe != Some(timeframe) {
             return None;
         }
         Countdown::resolve(&CountdownInput {
