@@ -15185,6 +15185,10 @@ msgstr "Algo salió mal al sincronizar"
 msgid "Sort By"
 msgstr "Ordenar por"
 
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Sort Watchlists by Name"
+msgstr "Ordenar las listas de seguimiento por nombre"
+
 #: src/ui/settings/window.rs
 msgid "Sound"
 msgstr "Sonido"

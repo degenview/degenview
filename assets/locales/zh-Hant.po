@@ -17000,6 +17000,10 @@ msgstr "同步出錯"
 msgid "Sort By"
 msgstr "排序方式"
 
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Sort Watchlists by Name"
+msgstr "依名稱排序自選清單"
+
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs src/ui/settings/window.rs
 msgid "Sound"
 msgstr "聲音"

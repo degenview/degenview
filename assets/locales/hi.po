@@ -16363,6 +16363,10 @@ msgstr "सिंक करते समय कुछ गड़बड़ हु�
 msgid "Sort By"
 msgstr "क्रम लगाएँ"
 
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Sort Watchlists by Name"
+msgstr "वॉचलिस्ट को नाम से क्रम में लगाएँ"
+
 #: src/ui/settings/window.rs
 msgid "Sound"
 msgstr "ध्वनि"

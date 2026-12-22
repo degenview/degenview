@@ -1178,7 +1178,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 
 - `WatchlistStore` is authoritative: one ordered document row per list, flat instrument and section
   entries. Validate, persist in one transaction, then publish. Never overwrite a list that failed to
-  decode. Favorites is the `isFavorites` list; Swift favorite rows import once.
+  decode. Favorites is the `isFavorites` list; Swift favorite rows import once. The order of the rows
+  is the order of the lists (`move_list`, `sort_lists`), and is not synced.
 - Identity is `InstrumentId::key()` (source + `canonical_symbol()`): Binance
   `BTC`/`btcusdt`/`BTC/USDT` are one market, as are Coinbase `ETH`/`ETH/USD`/`eth-usd`. Use the key,
   not the struct's derived `Eq`/`Hash`, for membership, flags, quote lookup and sync merging. Older

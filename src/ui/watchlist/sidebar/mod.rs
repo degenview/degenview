@@ -11,8 +11,8 @@ use crate::model::watchlist::layout::{Filter, Flags, Row};
 use crate::model::watchlist::quote::WatchlistQuote;
 use crate::model::watchlist::text::ImportReport;
 use crate::model::watchlist::{
-    EntryId, Watchlist, WatchlistColumn, WatchlistDisplaySettings, WatchlistError, WatchlistFlag,
-    WatchlistInstrument, WatchlistNotice, WatchlistSort, WatchlistSymbolDisplay,
+    EntryId, ListStep, Watchlist, WatchlistColumn, WatchlistDisplaySettings, WatchlistError,
+    WatchlistFlag, WatchlistInstrument, WatchlistNotice, WatchlistSort, WatchlistSymbolDisplay,
 };
 use crate::service::work_queue::Pending;
 use crate::ui::fundamentals::financials::Place;
@@ -70,6 +70,12 @@ pub enum WatchlistAction {
         name: String,
     },
     DeleteList(EntryId),
+    MoveList {
+        id: EntryId,
+        step: ListStep,
+    },
+    /// Put the lists in the order of their names.
+    SortLists,
     // Contents.
     AddToList {
         list: EntryId,

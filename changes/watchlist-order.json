@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Put your watchlists in the order you want: the list menu moves the open list up or down, or sorts all of them by name.",
+      "de": "Bring deine Watchlists in die gewünschte Reihenfolge: Das Listenmenü verschiebt die geöffnete Liste nach oben oder unten oder sortiert alle nach Name.",
+      "es": "Pon tus listas de seguimiento en el orden que quieras: el menú de listas mueve la lista abierta arriba o abajo, o las ordena todas por nombre.",
+      "hi": "अपनी वॉचलिस्ट को मनचाहे क्रम में रखें: सूची मेन्यू खुली वॉचलिस्ट को ऊपर या नीचे ले जाता है, या सभी को नाम से क्रम में लगाता है।",
+      "pl": "Ułóż listy obserwowanych w dowolnej kolejności: menu list przesuwa otwartą listę w górę lub w dół albo sortuje wszystkie według nazwy.",
+      "ru": "Расположите списки наблюдения в нужном порядке: меню списков перемещает открытый список вверх или вниз либо сортирует все по названию.",
+      "zh": "按你想要的顺序排列自选列表：列表菜单可将打开的列表上移或下移，或按名称排序全部列表。",
+      "zh-Hant": "依你想要的順序排列自選清單：清單選單可將開啟的清單上移或下移，或依名稱排序全部清單。"
+    }
+  }
+]

@@ -15185,6 +15185,10 @@ msgstr "Beim Synchronisieren ist ein Fehler aufgetreten"
 msgid "Sort By"
 msgstr "Sortieren nach"
 
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Sort Watchlists by Name"
+msgstr "Watchlists nach Name sortieren"
+
 #: src/ui/settings/window.rs
 msgid "Sound"
 msgstr "Ton"

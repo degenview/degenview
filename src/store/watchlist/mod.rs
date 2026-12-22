@@ -2,10 +2,10 @@
 //! document table; per-market flags live in `watchlist.flags` and per-list symbol display choices
 //! live in `watchlist.symbolDisplay`.
 
-use crate::model::watchlist::layout::Flags;
+use crate::model::watchlist::layout::{Flags, natural_cmp};
 use crate::model::watchlist::text::ImportReport;
 use crate::model::watchlist::{
-    EntryId, MAX_LISTS, Watchlist, WatchlistColumn, WatchlistError, WatchlistFlag,
+    EntryId, ListStep, MAX_LISTS, Watchlist, WatchlistColumn, WatchlistError, WatchlistFlag,
     WatchlistInstrument, WatchlistSort, WatchlistSymbolDisplay,
 };
 use crate::store::{Document, SharedStore};
@@ -516,6 +516,54 @@ impl WatchlistStore {
             if self.symbol_displays.remove(&id.to_string()).is_some() {
                 let _ = self.persist_symbol_displays();
             }
+            Ok(true)
+        } else {
+            Err(WatchlistError::SaveFailed)
+        }
+    }
+
+    /// Moves a list one place up or down among the others. `Ok(false)` where it is already at that
+    /// end.
+    pub fn move_list(&mut self, id: EntryId, step: ListStep) -> Result<bool, WatchlistError> {
+        let from = self
+            .lists
+            .iter()
+            .position(|list| list.id == id)
+            .ok_or(WatchlistError::NotFound)?;
+        let to = match step {
+            ListStep::Up => from.checked_sub(1),
+            ListStep::Down => Some(from + 1).filter(|to| *to < self.lists.len()),
+        };
+        let Some(to) = to else {
+            return Ok(false);
+        };
+        self.reorder(|lists| lists.swap(from, to))
+    }
+
+    /// Puts the lists in the order of their names, as symbols are sorted; Favorites leads them.
+    pub fn sort_lists(&mut self) -> Result<bool, WatchlistError> {
+        self.reorder(|lists| {
+            lists.sort_by(|a, b| {
+                b.is_favorites
+                    .cmp(&a.is_favorites)
+                    .then_with(|| natural_cmp(&a.name, &b.name))
+            });
+        })
+    }
+
+    /// Applies `change`, which only puts the lists in another order, and saves. The order is the
+    /// rows' own on this device: no list is edited by it. Returns whether anything moved.
+    fn reorder(&mut self, change: impl FnOnce(&mut [Watchlist])) -> Result<bool, WatchlistError> {
+        if self.load_failed {
+            return Err(WatchlistError::PersistenceUnavailable);
+        }
+        let ids = |lists: &[Watchlist]| lists.iter().map(|list| list.id).collect::<Vec<_>>();
+        let before = ids(&self.lists);
+        change(&mut self.lists);
+        if ids(&self.lists) == before {
+            return Ok(false);
+        }
+        if self.persist() {
             Ok(true)
         } else {
             Err(WatchlistError::SaveFailed)

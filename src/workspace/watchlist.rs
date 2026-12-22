@@ -320,6 +320,14 @@ impl ChartWorkspace {
                         let result = store.delete_list(id).map(|_| ());
                         report_watchlist(&mut self.watchlist_pane.notice, result);
                     }
+                    WatchlistAction::MoveList { id, step } => {
+                        let result = store.move_list(id, step).map(|_| ());
+                        report_watchlist(&mut self.watchlist_pane.notice, result);
+                    }
+                    WatchlistAction::SortLists => {
+                        let result = store.sort_lists().map(|_| ());
+                        report_watchlist(&mut self.watchlist_pane.notice, result);
+                    }
                     WatchlistAction::AddToList { list, item } => {
                         let result = store.add_to_list(list, item).map(|_| ());
                         report_watchlist(&mut self.watchlist_pane.notice, result);

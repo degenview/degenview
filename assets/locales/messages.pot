@@ -19712,6 +19712,10 @@ msgstr ""
 msgid "Sort By"
 msgstr ""
 
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Sort Watchlists by Name"
+msgstr ""
+
 #: src/ui/alert/editor.rs
 #: src/ui/alert/pine_editor.rs
 #: src/ui/settings/window.rs
