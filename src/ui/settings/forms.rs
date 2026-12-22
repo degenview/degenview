@@ -28,6 +28,8 @@ pub enum FormAction {
     SetSecContact(String),
     /// Where Trader Workstation or IB Gateway listens.
     SetIbkrConnection(crate::service::ibkr::Connection),
+    /// MetaTrader was turned on or off.
+    SetMetaTrader(bool),
 }
 
 /// What the forms show that they do not keep themselves: the saved values. Read once per frame by
@@ -39,4 +41,5 @@ pub struct FormInputs {
     pub sec_contact: String,
     /// The saved connection to Trader Workstation or IB Gateway.
     pub ibkr: crate::service::ibkr::Connection,
+    pub metatrader: crate::model::metatrader::Settings,
 }

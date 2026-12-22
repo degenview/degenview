@@ -1275,6 +1275,7 @@ dependencies = [
  "image",
  "jiff",
  "libc",
+ "metatrader5",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
@@ -3295,6 +3296,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a"
 dependencies = [
  "autocfg",
+]
+
+[[package]]
+name = "metatrader5"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "84a186e688486e3b084204efb8f06bc31a4c229d4e65217deac8c35e14dc86fa"
+dependencies = [
+ "sha2 0.10.9",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

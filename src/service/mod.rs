@@ -18,6 +18,7 @@ pub mod keychain;
 pub mod liquidation;
 pub mod live;
 pub mod llm;
+pub mod metatrader;
 pub mod net;
 pub mod notify;
 pub mod portfolio;
@@ -276,6 +277,13 @@ pub fn glance_klines(
         limit as usize,
     ))
     .map(normalize)
+}
+
+/// Whether a glance may ask for this market's price (`QuoteSource::glances`).
+pub fn glances_quote(source: DataSource, symbol: &str) -> bool {
+    for_source(source)
+        .quotes()
+        .is_none_or(|quotes| quotes.glances(symbol))
 }
 
 /// A chart's candles and, for a streamed source that folds its candles, the base candles the

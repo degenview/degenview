@@ -231,6 +231,9 @@ tar.workspace = true
 # The system's own open and save panels (`service::system::file_dialog`).
 rfd = { version = "0.18", default-features = false }
 zip.workspace = true
+# Reads a MetaTrader 5 terminal over its local pipe (`service::metatrader`). Pinned, and read
+# before pinning: it can also sign in and trade, which `layout_tests.rs` forbids here.
+metatrader5 = "=0.1.0"
 windows-sys = { version = "0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_System_Registry", "Win32_System_Time", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(windows)'.build-dependencies]

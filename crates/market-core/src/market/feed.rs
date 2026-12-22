@@ -179,19 +179,21 @@ impl DataSource {
     }
 
     /// Whether a quote of this source is only as new as the tick it carries: Tiingo's kept prices,
-    /// and biquote, which answers a request with a tick that may be minutes old. Paper trading
+    /// biquote, which answers a request with a tick that may be minutes old, and a terminal, whose
+    /// last tick stands while its market is shut. Paper trading
     /// ages such a quote from its tick, not from when it was read.
     pub fn prices_age_from_their_tick(self) -> bool {
-        self.answers_with_kept_readings() || matches!(self, Self::Biquote | Self::Custom)
+        self.answers_with_kept_readings()
+            || matches!(self, Self::Biquote | Self::MetaTrader | Self::Custom)
     }
 
     /// Whether the last close of a chart of `symbol` at `timeframe` is the newest price there is
     /// for it on every account (a market published late is as late as its quote). False for a
     /// share's Alpaca bars from SIP, which a Basic account gets 15 minutes late (an option's bars
     /// are as new as its quotes, whatever their length), for bars read from what is kept, which
-    /// may end long ago, for biquote, whose shut markets answer with their last bars and say so
-    /// only beside a quote, and for the days of a Yahoo future, which around a roll stay on the
-    /// expiring month while its quote has moved to the next.
+    /// may end long ago, for biquote and a terminal, whose shut markets answer with their last
+    /// bars and say so only beside a quote, and for the days of a Yahoo future, which around a roll
+    /// stay on the expiring month while its quote has moved to the next.
     pub fn bars_are_real_time(
         self,
         symbol: &str,
@@ -211,7 +213,7 @@ impl DataSource {
                 .contract(symbol)
                 .is_some_and(|contract| contract.kind == ContractKind::Future);
         !(self.answers_with_kept_readings()
-            || matches!(self, Self::Biquote | Self::Custom)
+            || matches!(self, Self::Biquote | Self::MetaTrader | Self::Custom)
             || self == Self::Alpaca
                 && self.option(symbol).is_none()
                 && AlpacaFeed::for_bars(timeframe, session).is_delayed()

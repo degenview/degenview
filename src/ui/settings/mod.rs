@@ -16,6 +16,7 @@ pub mod forms;
 pub mod graphics;
 pub mod ibkr;
 pub mod mcp;
+pub mod metatrader;
 pub mod network;
 pub mod pine_studio;
 pub mod provider_card;

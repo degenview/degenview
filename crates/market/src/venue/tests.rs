@@ -13,8 +13,8 @@ use crate::venues::Venues;
 use DataSource::{
     Alpaca, Binance, BingX, Biquote, Bitget, Bitpanda, Bitstamp, Bitvavo, Bybit, CoinGecko,
     CoinMarketCap, Coinbase, CryptoCap, Custom, Deriv, DexScreener, Formula, Gate, Hyperliquid,
-    Ibkr, Kalshi, Kraken, KuCoin, Mexc, Moex, Oanda, Okx, Polymarket, Robinhood, Tiingo,
-    TwelveData, Vci, Yahoo,
+    Ibkr, Kalshi, Kraken, KuCoin, MetaTrader, Mexc, Moex, Oanda, Okx, Polymarket, Robinhood,
+    Tiingo, TwelveData, Vci, Yahoo,
 };
 use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
 use degenview_market_core::{DataSource, Listing, Timeframe};
@@ -70,6 +70,7 @@ fn a_time_range_of_candles_is_asked_of_twenty_four_venues() {
             Tiingo,
             TwelveData,
             Biquote,
+            MetaTrader,
             Deriv,
             Vci,
             Moex,
@@ -178,8 +179,11 @@ fn watchlist_prices_come_from_a_ticker_socket_on_fifteen_venues() {
 }
 
 #[test]
-fn tiingo_and_the_users_series_answer_a_glance_from_what_is_kept() {
-    assert_eq!(having(|venue| venue.kept().is_some()), [Tiingo, Custom]);
+fn tiingo_metatrader_and_the_users_series_answer_a_glance_from_what_is_kept() {
+    assert_eq!(
+        having(|venue| venue.kept().is_some()),
+        [Tiingo, MetaTrader, Custom]
+    );
 }
 
 #[test]
@@ -221,6 +225,7 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (Tiingo, Some(100)),
         (TwelveData, Some(30)),
         (Biquote, Some(50)),
+        (MetaTrader, Some(50)),
         (Deriv, Some(50)),
         (Vci, Some(500)),
         (Moex, Some(100)),

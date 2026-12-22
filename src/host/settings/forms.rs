@@ -63,6 +63,7 @@ impl SharedForms {
             ai_prefs,
             sec_contact: sec_contact.to_string(),
             ibkr: (*ibkr).clone(),
+            metatrader: crate::service::metatrader::bridge().settings(),
         }
     }
 
@@ -100,6 +101,16 @@ impl SharedForms {
                             error = error
                         ))),
                     };
+            }
+            FormAction::SetMetaTrader(enabled) => {
+                let bridge = crate::service::metatrader::bridge();
+                let settings = crate::model::metatrader::Settings {
+                    enabled,
+                    ..bridge.settings()
+                };
+                // Applied even when the save fails, like the time zone.
+                let _ = store.set_metatrader(&settings);
+                bridge.configure(settings);
             }
             FormAction::Ai(AiAction::SavePrefs(prefs)) => {
                 if let Err(error) = prefs.save(store) {

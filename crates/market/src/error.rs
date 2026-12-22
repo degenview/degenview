@@ -51,6 +51,12 @@ pub enum ErrorKind {
     UnknownSymbol,
     /// No candle of the venue reaches this timeframe: it is never answered with a nearby one.
     Unsupported { timeframe: Timeframe },
+    /// MetaTrader is not turned on in Settings.
+    TerminalOff,
+    /// No MetaTrader terminal is running and signed in.
+    TerminalClosed,
+    /// The terminal is still downloading the history asked for.
+    Downloading,
     /// The venue serves candles by length only, not by a time range.
     NoTimeRange,
     /// The provider has nothing for this market, or nothing in the range asked. Requests for the
