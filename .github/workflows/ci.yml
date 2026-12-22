@@ -229,17 +229,17 @@ jobs:
   # Two runners: x64, and native ARM64, which is where `ring`, the bundled SQLite and the windowing
   # stack first have to build for `aarch64-pc-windows-msvc`.
   test-windows:
-    name: ${{ matrix.name }}
+    name: Test ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: Test windows (updater)
+          - name: windows (updater)
             os: windows-latest
             key: windows
-          - name: Test windows arm64 (updater)
+          - name: windows arm64 (updater)
             os: windows-11-arm
             key: windows-arm64
     steps:
@@ -283,7 +283,7 @@ jobs:
   # logged when a screenshot of the first frame comes back, so a hang in rendering is not a pass. `startup.log` (see
   # `crash_report`) is what the job reads, and prints when it fails.
   smoke-windows:
-    name: ${{ matrix.name }}
+    name: Launch ${{ matrix.name }}
     needs: changes
     if: needs.changes.outputs.smoke == 'true'
     runs-on: ${{ matrix.os }}
@@ -292,10 +292,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Launch windows
+          - name: windows
             os: windows-latest
             key: windows-smoke
-          - name: Launch windows arm64
+          - name: windows arm64
             os: windows-11-arm
             key: windows-arm64-smoke
     steps:
