@@ -527,6 +527,43 @@ fn the_dxfeed_sheet_scrolls_in_a_short_window_and_keeps_its_title_and_buttons_in
     }
 }
 
+/// The refusal used to be the last line of the scrolling form, out of sight at most heights.
+#[test]
+fn why_a_dxfeed_source_was_refused_is_seen_above_the_buttons_without_scrolling() {
+    let long = "A series with this name already exists. ".repeat(6);
+    for account in [false, true] {
+        for refusal in ["Refused.", long.trim()] {
+            for height in [520.0, 700.0, 1100.0] {
+                let open = |problem: Option<&str>| {
+                    let mut state = State {
+                        dxfeed: Some(DxFeedSheet {
+                            form: DxFeedForm {
+                                account,
+                                symbols: "SPY".to_owned(),
+                                ..DxFeedForm::default()
+                            },
+                            problem: problem.map(str::to_owned),
+                        }),
+                        ..State::default()
+                    };
+                    let mut screen = Screen::new(egui::vec2(616.0, height));
+                    draw(&mut screen, &mut state, &Input::default()).1
+                };
+                let case = format!("account {account}, {height}, {refusal}");
+                let output = open(Some(refusal));
+                let said = Screen::rect_of(&output, refusal).expect("the refusal is drawn");
+                let buttons = Screen::rect_of(&output, "Cancel").expect("the buttons");
+                assert!(said.top() > 0.0, "{case}: {said:?}");
+                assert!(
+                    said.bottom() < buttons.top(),
+                    "{case}: {said:?} {buttons:?}"
+                );
+                assert!(buttons.bottom() <= height, "{case}: {buttons:?}");
+            }
+        }
+    }
+}
+
 #[test]
 fn typing_a_symbol_and_pressing_add_asks_for_that_dxfeed_source() {
     use crate::ui::render_tests::Clicker;

@@ -428,7 +428,7 @@ the preset: **Edit** shows the generated source like any other stream, and the h
 again after every reconnect (candles are corrected by their time, so nothing is stored twice). Not
 checked: an account's endpoint and token (only the public demo was reachable), futures roots such as
 `/ES:XCME` and which candle lengths an account's subscription allows. A symbol dxFeed does not know
-simply sends nothing.
+simply sends nothing. Why an Add was refused is said between the scrolling form and the buttons.
 
 Each source shows its state, symbols, file, how much it holds and which days, and rows refused.
 It can be switched off, read now, edited, duplicated, cleared or removed. Removing takes its

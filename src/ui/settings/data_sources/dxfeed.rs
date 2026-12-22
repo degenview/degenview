@@ -6,12 +6,14 @@ use super::{Action, State};
 use crate::i18n::tr;
 use crate::model::custom::{DxFeedForm, DxFeedLength, DxFeedMarket};
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};
-use crate::ui::settings::window::status_message;
+use crate::ui::settings::window::{status_message, status_message_height};
 use crate::ui::theme;
 use eframe::egui::{self, Id, Vec2};
 
 const WIDTH: f32 = 560.0;
 const HEIGHT: f32 = 640.0;
+/// Above and below the refusal.
+const PROBLEM_GAP: f32 = 8.0;
 
 /// The sheet while it is open.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -78,7 +80,7 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
     let screen = ctx.content_rect().size();
     let width = WIDTH.min(screen.x - 40.0);
     // The form is taller than a small window: it scrolls, under a title and above the buttons that
-    // stay where they are.
+    // stay where they are, with what is wrong right above them.
     let height = HEIGHT.min(screen.y - 150.0).max(240.0);
     let (close, escaped) = sheet::show_escapable(ctx, Id::unique("dxfeed-sheet"), width, |ui| {
         ui.add_space(18.0);
@@ -91,6 +93,8 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
             ));
         });
         ui.add_space(8.0);
+        // What the message takes comes off the form, so the sheet is no taller with one.
+        let height = height - problem_height(ui, open);
         egui::ScrollArea::vertical()
             .id_salt("dxfeed-form")
             .max_height(height)
@@ -100,17 +104,35 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
                 sheet::inset(ui, |ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
                     form(ui, open);
-                    if let Some(problem) = &open.problem {
-                        status_message(ui, problem, true);
-                    }
                     ui.add_space(8.0);
                 });
             });
+        problem(ui, open);
         footer(ui, open, actions)
     });
     if close || escaped {
         state.dxfeed = None;
     }
+}
+
+/// Why the last Add did not work, where there is something to say.
+fn problem(ui: &mut egui::Ui, open: &DxFeedSheet) {
+    if let Some(problem) = &open.problem {
+        sheet::inset(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.add_space(PROBLEM_GAP);
+            status_message(ui, problem, true);
+            ui.add_space(PROBLEM_GAP);
+        });
+    }
+}
+
+/// How tall `problem` is at this width: it wraps, and more so in a longer language.
+fn problem_height(ui: &egui::Ui, open: &DxFeedSheet) -> f32 {
+    open.problem.as_ref().map_or(0.0, |problem| {
+        let width = ui.available_width() - 2.0 * f32::from(sheet::INSET);
+        2.0 * PROBLEM_GAP + status_message_height(ui, problem, width)
+    })
 }
 
 fn form(ui: &mut egui::Ui, open: &mut DxFeedSheet) {

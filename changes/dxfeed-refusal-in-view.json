@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 3,
+    "text": {
+      "en": "The Add dxFeed sheet says why it refused a source right above its buttons, where it is seen without scrolling.",
+      "de": "Das Fenster „dxFeed hinzufügen“ zeigt direkt über den Schaltflächen, warum eine Quelle abgelehnt wurde, sichtbar ohne zu scrollen.",
+      "es": "La ventana para añadir dxFeed indica justo encima de los botones por qué rechazó una fuente, visible sin desplazarse.",
+      "hi": "dxFeed जोड़ने की शीट अब बटनों के ठीक ऊपर बताती है कि स्रोत क्यों अस्वीकार हुआ, जो बिना स्क्रॉल किए दिखता है।",
+      "pl": "Okno dodawania dxFeed pokazuje tuż nad przyciskami, dlaczego odrzuciło źródło, bez potrzeby przewijania.",
+      "ru": "Окно добавления dxFeed показывает причину отказа прямо над кнопками, её видно без прокрутки.",
+      "zh": "“添加 dxFeed”窗口会在按钮正上方说明拒绝数据源的原因，无需滚动即可看到。",
+      "zh-Hant": "「新增 dxFeed」視窗會在按鈕正上方說明拒絕資料來源的原因，無需捲動即可看到。"
+    }
+  }
+]
