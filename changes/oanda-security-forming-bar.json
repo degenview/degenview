@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "Pine: request.security() reads other OANDA markets while the chart's last bar is still forming, instead of giving na.",
+      "de": "Pine: request.security() liest andere OANDA-Märkte auch, während sich der letzte Balken des Charts noch bildet, statt na zu liefern.",
+      "es": "Pine: request.security() lee otros mercados de OANDA también mientras se forma la última barra del gráfico, en lugar de devolver na.",
+      "hi": "Pine: चार्ट का आखिरी बार बनते समय भी request.security() अब na देने के बजाय OANDA के दूसरे बाज़ार पढ़ता है।",
+      "pl": "Pine: request.security() odczytuje inne rynki OANDA także wtedy, gdy ostatni słupek wykresu wciąż się tworzy, zamiast zwracać na.",
+      "ru": "Pine: request.security() читает другие рынки OANDA и тогда, когда последний бар графика ещё формируется, а не возвращает na.",
+      "zh": "Pine：图表最后一根 K 线尚未收盘时，request.security() 现在也能读取其他 OANDA 市场，而不再返回 na。",
+      "zh-Hant": "Pine：圖表最後一根 K 線尚未收盤時，request.security() 現在也能讀取其他 OANDA 市場，而不再傳回 na。"
+    }
+  }
+]

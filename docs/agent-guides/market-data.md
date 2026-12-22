@@ -642,7 +642,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   own: the other answers 401. The choice is saved with the account id and token (items without it are
   live), `DEGENVIEW_OANDA_ENVIRONMENT=practice` goes with the other environment variables, and every
   request is built by `api_request` in `crates/market/src/oanda/`, which takes the host from the login that
-  signs it. Do not build an Oanda URL anywhere else. One answer uses one login: it is looked up once
+  signs it. Its candles refuse a `to` still to come, as the end of a chart's forming bar is, so the page
+  leaves it out. Do not build an Oanda URL anywhere else. One answer uses one login: it is looked up once
   and passed down (`klines_range`), never per page, and what is kept between answers (the watchlist's
   day-ago references) is kept per environment.
 - **Oanda's `/accounts/{id}/instruments` is what the account may trade**, not what it can be
