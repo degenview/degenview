@@ -99,8 +99,10 @@ pub(super) fn show_tab(
             workspace.set_card_env(&env.card_env);
             workspace.set_trading_hub(&env.trading_hub);
             workspace.set_snapshots(&env.snapshots);
+            workspace.set_doji(env.doji.host());
             workspace.set_market_flow(&env.liquidations, &env.taker_flow, &env.depth);
             workspace.set_fundamentals(env.fundamentals.as_ref());
+            workspace.set_calendar(&env.calendar);
             workspace.set_link_host(env.tabs.links());
             let actions = workspace.ui(ui, &env.paper_host);
             if workspace.has_link_signals() {
@@ -131,6 +133,7 @@ pub(super) fn show_tab(
                     WorkspaceAction::OpenSecSettings => AppAction::OpenSecSettings,
                     WorkspaceAction::OpenOandaSettings => AppAction::OpenOandaSettings,
                     WorkspaceAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
+                    WorkspaceAction::OpenBitpandaSettings => AppAction::OpenBitpandaSettings,
                     WorkspaceAction::OpenBrokerSettings => AppAction::OpenBrokerSettings,
                     WorkspaceAction::OpenSnapshotSettings => AppAction::OpenSnapshotSettings,
                     WorkspaceAction::SetAlertState { id, state } => {
@@ -182,6 +185,7 @@ pub(super) fn show_tab(
                     PineStudioAction::SavePineAlert(alert) => AppAction::SavePineAlert(alert),
                     PineStudioAction::OpenOandaSettings => AppAction::OpenOandaSettings,
                     PineStudioAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
+                    PineStudioAction::OpenBitpandaSettings => AppAction::OpenBitpandaSettings,
                     PineStudioAction::OpenAlpacaSettings => AppAction::OpenAlpacaSettings,
                     PineStudioAction::OpenWebhookSettings => AppAction::OpenWebhookSettings,
                     PineStudioAction::OpenAiSettings => AppAction::OpenAiSettings,
@@ -364,6 +368,10 @@ impl TabState {
 
     pub(super) fn focused_tab(&self) -> u64 {
         self.shared.focused_tab()
+    }
+
+    pub(super) fn content(&self, tab: u64) -> Option<Arc<Mutex<TabContent>>> {
+        self.shared.content(tab)
     }
 
     /// Every open tab, in the order they were opened.

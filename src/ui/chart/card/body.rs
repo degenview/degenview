@@ -8,7 +8,7 @@ use super::*;
 use crate::i18n::tr;
 use crate::model::MagnetMode;
 use crate::model::chart::session_choice;
-use crate::model::chart::sync::TimeAxis;
+use crate::model::chart::sync::BarPeriod;
 use crate::service::provider_message;
 use crate::ui::chart::time_tag;
 use crate::ui::kit::{click, loading};
@@ -120,7 +120,7 @@ impl ChartCard {
                 Align2::CENTER_CENTER,
                 provider_message::message(error),
                 FontId::proportional(13.0),
-                theme::DOWN,
+                theme::down(),
             );
             return true;
         }
@@ -452,6 +452,11 @@ impl ChartCard {
         self.event_pin = events.pinned;
         self.event_hits = events.hits;
         self.financials_requested = events.financials.or(self.financials_requested);
+        self.events_settings_requested |= events.settings;
+        self.calendar_requested = events.calendar.or(self.calendar_requested);
+        if let Some(shown) = events.shown {
+            self.appearance_mut().canvas.events = shown;
+        }
         for (id, action) in pane_actions {
             self.apply_pane_action(id, action);
         }
@@ -483,14 +488,15 @@ impl ChartCard {
 /// Where the pointer is on the chart, for the workspace's crosshair and the other charts'. The
 /// price plot and the script panes under it share the time axis, so either gives a column; each
 /// gives a level on its own scale. The time shared is the period of the bar under the pointer.
-/// `time` is the chart's time scale, given only when its slots are time (see [`ChartCard::takes_part_in_sync`]): the other charts find the pointer's column by it.
+/// `period_at` names the time of a slot (see [`ChartCard::shared_period`]): the other charts find the pointer's column by it.
 pub(super) fn report_hover(
     pointer: &mut ChartPointer,
     response: &Response,
     layout: &FrameLayout,
     view: &View,
     projection: &Projection,
-    time: Option<TimeAxis>,
+    period_at: &dyn Fn(f64) -> Option<BarPeriod>,
+    magnet: MagnetMode,
 ) {
     let Some(position) = response.hover_pos() else {
         return;
@@ -506,15 +512,19 @@ pub(super) fn report_hover(
         return;
     }
     pointer.hover_x_fraction = Some(((position.x - plot.left()) / plot.width()) as f64);
-    pointer.hover_time = time.and_then(|axis| {
-        let slots = view.geometry(plot, axis.len()).slots();
-        // The slot the column stands on, which at an edge of the plot is not always the pointer's.
-        let column = slots.middle_under(position.x, (plot.left(), plot.right()));
-        axis.bar_period(slots.at(column))
-    });
+    let slots = view.geometry(plot, layout.bars.len()).slots();
+    // The slot the column stands on, which at an edge of the plot is not always the pointer's.
+    let column = slots.middle_under(position.x, (plot.left(), plot.right()));
+    pointer.hover_time = period_at(slots.at(column));
     if on_plot {
-        pointer.hover_level = Some(HoverLevel::Price(view.scale.price(position.y)));
-        pointer.hover_anchor = Some(projection.bar_anchor(position, MagnetMode::Off).0);
+        let (anchor, snapped) = projection.bar_anchor(position, magnet);
+        let price = if snapped {
+            anchor.price
+        } else {
+            view.scale.price(position.y)
+        };
+        pointer.hover_level = Some(HoverLevel::Price(price));
+        pointer.hover_anchor = Some(anchor);
     } else if let Some((pane, (id, pine))) = on_pane {
         let shown = &layout.bars[view.start..view.end];
         pointer.hover_level =
@@ -755,6 +765,7 @@ impl ChartCard {
             indicator_clicked: None,
             raised: None,
             on_overlay_card: false,
+            controls: Vec::new(),
             events: Default::default(),
             markers_enabled,
             legend: Default::default(),
@@ -789,13 +800,15 @@ impl ChartCard {
             indicator_clicked,
             raised,
             on_overlay_card,
+            controls,
             events,
             legend,
             ..
         } = overlays;
         self.raised = raised;
         pointer.overlay_action = overlay_action.or(indicator_clicked);
-        pointer.on_overlay_card = on_overlay_card;
+        self.plot_controls = controls;
+        pointer.on_control = on_overlay_card || self.control_has_pointer(ui.ctx());
         self.apply_legend(ui.ctx(), legend, &mut pointer);
         self.layer = layer;
         let hovered = self.crosshair_bar(crosshair, chart_id, (symbol, source), plot, &view, bars);
@@ -825,7 +838,8 @@ impl ChartCard {
         let taken = replay.selecting
             || self.pointer_is_held(layout.main_visible, replay.selecting)
             || self.zoom_is_live(layout.main_visible, replay.selecting);
-        if self.picking_point(drawing.tool, taken) {
+        let picking = self.picking_point(drawing.tool, taken);
+        if picking {
             self.handle_point_pick(
                 ui,
                 &response,
@@ -838,10 +852,29 @@ impl ChartCard {
             );
         }
         self.paint_markers(&painter, &layout, &view, &projection);
-        let time = self
-            .takes_part_in_sync(source)
-            .then(|| self.sync_axis((symbol, source), bars));
-        body::report_hover(&mut pointer, &response, &layout, &view, &projection, time);
+        // The chart under a control sees no pointer. The plot's response alone does not say so:
+        // over a button that takes only clicks it still counts as hovered, for its drags.
+        if !pointer.on_control {
+            let modifiers = ui.input(|input| input.modifiers);
+            // A script's point, asked for or dragged, comes before any drawing.
+            let hover_magnet = match response.hover_pos() {
+                _ if taken => MagnetMode::Off,
+                _ if picking || self.dragging_price_point(&layout) => {
+                    drawing.magnet.inverted(modifiers.command)
+                }
+                Some(at) => self.layer.hover_magnet(drawing, at, modifiers, &projection),
+                None => MagnetMode::Off,
+            };
+            body::report_hover(
+                &mut pointer,
+                &response,
+                &layout,
+                &view,
+                &projection,
+                &|at| self.shared_period((symbol, source), bars, at),
+                hover_magnet,
+            );
+        }
 
         pointer.clicked = response.clicked() && !self.marker_claims_drag();
         pointer

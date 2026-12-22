@@ -9,7 +9,9 @@
 
 use crate::i18n::tr;
 use degenview_brokers::{CredentialField, Descriptor, FieldChoice};
-use degenview_brokers::{alpaca, binance, bitvavo, coinbase, kraken, okx};
+use degenview_brokers::{
+    alpaca, binance, bitpanda, bitvavo, bybit, coinbase, kraken, okx, robinhood,
+};
 
 /// How to create a credential, one entry per step.
 pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
@@ -36,6 +38,25 @@ pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
             ),
             tr!(
                 "Under IP access restrictions, restrict the key to this computer's public IP address. Binance then refuses the key anywhere else."
+            ),
+            tr!("Copy the API key and the secret key (shown once) into the fields below."),
+        ]
+    } else if descriptor.id == bybit::ID {
+        vec![
+            tr!(
+                "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
+            ),
+            tr!(
+                "Create a System-generated API key (HMAC). Self-generated (RSA) keys are not supported."
+            ),
+            tr!(
+                "Choose Read-Only, or Read-Write and tick Spot Trade if you want to place orders from DegenView."
+            ),
+            tr!(
+                "Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView never moves funds and does not need them."
+            ),
+            tr!(
+                "Under IP restrictions, link the key to this computer's public IP address. Bybit then refuses the key anywhere else, and expires keys that have no IP address after a while."
             ),
             tr!("Copy the API key and the secret key (shown once) into the fields below."),
         ]
@@ -89,6 +110,35 @@ pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
             tr!("Copy the API key and the API secret now. Bitvavo shows the secret only once."),
             tr!("Paste both into the fields below."),
         ]
+    } else if descriptor.id == bitpanda::ID {
+        vec![
+            tr!(
+                "Sign in to Bitpanda in a web browser and open API Keys in your account settings (app.bitpanda.com/my-account/apikey)."
+            ),
+            tr!(
+                "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
+            ),
+            tr!(
+                "Create a key with the Read scope. Add the Trade scope only if you want to trade from DegenView. Leave Transfer off."
+            ),
+            tr!("Copy the key Bitpanda shows you, once, and paste it below."),
+        ]
+    } else if descriptor.id == robinhood::ID {
+        vec![
+            tr!(
+                "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
+            ),
+            tr!(
+                "Sign in to robinhood.com in a web browser, open your crypto account settings (robinhood.com/account/crypto) and select Add key."
+            ),
+            tr!(
+                "Paste the public key, and enable the actions to read accounts, holdings, orders, products and quotes. Enable placing and cancelling orders only if you want to trade from DegenView, and tell DegenView below which placing action you enabled: with fee tiers or without."
+            ),
+            tr!("Copy the API key Robinhood shows you."),
+            tr!(
+                "Paste the API key and your private key into the fields below. The private key never leaves this computer."
+            ),
+        ]
     } else if descriptor.id == alpaca::ID {
         vec![
             tr!(
@@ -140,6 +190,10 @@ pub fn permission_note(descriptor: &Descriptor) -> &'static str {
         tr!(
             "Reading lets DegenView read balances and orders. Spot & Margin Trading lets it place and cancel spot orders. Withdrawals and transfers are never needed."
         )
+    } else if descriptor.id == bybit::ID {
+        tr!(
+            "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+        )
     } else if descriptor.id == kraken::ID {
         tr!(
             "Query Funds, Query open orders & trades and Query closed orders & trades let DegenView read balances, orders and fills. Create & modify orders and Cancel & close orders let it place, change and cancel spot orders, and WebSocket interface lets it follow them live. Deposit, Withdraw and Earn are never needed."
@@ -151,6 +205,14 @@ pub fn permission_note(descriptor: &Descriptor) -> &'static str {
     } else if descriptor.id == bitvavo::ID {
         tr!(
             "View and Trade digital assets are needed (Bitvavo shows orders and trades only to a key that can trade). Never tick Withdraw digital assets: DegenView does not use it."
+        )
+    } else if descriptor.id == bitpanda::ID {
+        tr!(
+            "Read lets DegenView read balances, orders and prices. Trade lets it place and cancel orders. Leave Transfer off: DegenView never moves money. A key lasts a year at most."
+        )
+    } else if descriptor.id == robinhood::ID {
+        tr!(
+            "Reading lets DegenView read balances and orders. Placing and cancelling orders lets it trade. The Crypto Trading API cannot move money or crypto out of the account."
         )
     } else if descriptor.id == alpaca::ID {
         tr!(
@@ -181,6 +243,13 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
             _ => {}
         }
     }
+    if descriptor.id == bybit::ID {
+        match field.key {
+            bybit::FIELD_API_KEY => return tr!("API key"),
+            bybit::FIELD_SECRET_KEY => return tr!("Secret key"),
+            _ => {}
+        }
+    }
     if descriptor.id == kraken::ID {
         match field.key {
             kraken::FIELD_API_KEY => return tr!("API key"),
@@ -201,6 +270,17 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
         match field.key {
             bitvavo::FIELD_API_KEY => return tr!("API key"),
             bitvavo::FIELD_API_SECRET => return tr!("API secret"),
+            _ => {}
+        }
+    }
+    if descriptor.id == bitpanda::ID && field.key == bitpanda::FIELD_API_KEY {
+        return tr!("API key");
+    }
+    if descriptor.id == robinhood::ID {
+        match field.key {
+            robinhood::FIELD_API_KEY => return tr!("API key"),
+            robinhood::FIELD_PRIVATE_KEY => return tr!("Private key"),
+            robinhood::FIELD_ORDERS => return tr!("Orders the key may place"),
             _ => {}
         }
     }
@@ -227,6 +307,13 @@ pub fn field_hint(descriptor: &Descriptor, field: &CredentialField) -> &'static 
             _ => {}
         }
     }
+    if descriptor.id == bybit::ID {
+        match field.key {
+            bybit::FIELD_API_KEY => return tr!("Shown on the API page of your account"),
+            bybit::FIELD_SECRET_KEY => return tr!("Shown once, when the key is created"),
+            _ => {}
+        }
+    }
     if descriptor.id == kraken::ID {
         match field.key {
             kraken::FIELD_API_KEY => return tr!("56 characters, ending in a letter or digit"),
@@ -249,6 +336,23 @@ pub fn field_hint(descriptor: &Descriptor, field: &CredentialField) -> &'static 
         match field.key {
             bitvavo::FIELD_API_KEY => return tr!("64 characters, from Bitvavo's API settings"),
             bitvavo::FIELD_API_SECRET => return tr!("Shown once, when the key is created"),
+            _ => {}
+        }
+    }
+    if descriptor.id == bitpanda::ID && field.key == bitpanda::FIELD_API_KEY {
+        return tr!("A key created on the Fusion tab; shown once");
+    }
+    if descriptor.id == robinhood::ID {
+        match field.key {
+            robinhood::FIELD_API_KEY => {
+                return tr!("rh-api-…, shown by Robinhood after you add a key");
+            }
+            robinhood::FIELD_PRIVATE_KEY => {
+                return tr!("The base64 private key of the pair you generated");
+            }
+            robinhood::FIELD_ORDERS => {
+                return tr!("The order action you enabled for this key in Robinhood");
+            }
             _ => {}
         }
     }
@@ -279,6 +383,13 @@ pub fn choice_label(
             _ => {}
         }
     }
+    if descriptor.id == robinhood::ID && field.key == robinhood::FIELD_ORDERS {
+        match choice.value {
+            "fee_tiers" => return tr!("With fee tiers, where the account has them"),
+            robinhood::ORDERS_WITHOUT_FEE_TIERS => return tr!("Without fee tiers"),
+            _ => {}
+        }
+    }
     choice.label
 }
 
@@ -288,9 +399,10 @@ mod tests {
     use crate::i18n::{Locale, with_locale};
     use degenview_brokers::FieldKind;
 
-    fn known() -> [&'static Descriptor; 8] {
+    fn known() -> [&'static Descriptor; 11] {
         [
             &coinbase::DESCRIPTOR,
+            &bitpanda::DESCRIPTOR,
             &coinbase::SANDBOX_DESCRIPTOR,
             &binance::DESCRIPTOR,
             &kraken::DESCRIPTOR,
@@ -298,6 +410,8 @@ mod tests {
             &alpaca::DESCRIPTOR,
             &alpaca::PAPER_DESCRIPTOR,
             &bitvavo::DESCRIPTOR,
+            &robinhood::DESCRIPTOR,
+            &bybit::DESCRIPTOR,
         ]
     }
 

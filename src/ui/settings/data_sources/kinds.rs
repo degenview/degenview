@@ -1,7 +1,7 @@
 //! The kinds of data source one can add, as cards on the page and as rows of the "Add a source" menu.
 //! Both come from [`Kind::ALL`], so a new kind is added once and cannot be missing from either.
 
-use super::{Action, Sheet, State};
+use super::{Action, DxFeedSheet, Sheet, State};
 use crate::i18n::tr;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, CARD_RADIUS, REGULAR, SEMIBOLD, size};
@@ -17,17 +17,19 @@ pub(super) enum Kind {
     Database,
     Push,
     MetaTrader,
+    DxFeed,
 }
 
 impl Kind {
     /// In the order the page and the menu list them: the sources one reads, then the ones that send.
-    pub(super) const ALL: [Kind; 6] = [
+    pub(super) const ALL: [Kind; 7] = [
         Kind::File,
         Kind::WebApi,
         Kind::Stream,
         Kind::Database,
         Kind::Push,
         Kind::MetaTrader,
+        Kind::DxFeed,
     ];
 
     pub(super) fn icon(self) -> Icon {
@@ -38,6 +40,7 @@ impl Kind {
             Kind::Database => Icon::TableTool,
             Kind::Push => Icon::Download,
             Kind::MetaTrader => Icon::BarChart,
+            Kind::DxFeed => Icon::ChartUptrend,
         }
     }
 
@@ -50,6 +53,7 @@ impl Kind {
             Kind::Database => tr!("Add a database…"),
             Kind::Push => tr!("Add a push source…"),
             Kind::MetaTrader => tr!("Add MetaTrader 5…"),
+            Kind::DxFeed => tr!("Add dxFeed…"),
         }
     }
 
@@ -61,6 +65,7 @@ impl Kind {
             Kind::Database => tr!("Database"),
             Kind::Push => tr!("Push source"),
             Kind::MetaTrader => tr!("MetaTrader 5"),
+            Kind::DxFeed => tr!("dxFeed"),
         }
     }
 
@@ -76,6 +81,7 @@ impl Kind {
             Kind::MetaTrader => {
                 tr!("Live prices from your MetaTrader 5 account, through a small bridge app.")
             }
+            Kind::DxFeed => tr!("Candles from dxFeed, the public demo or your own account."),
         }
     }
 
@@ -88,6 +94,7 @@ impl Kind {
             Kind::Database => state.sheet = Some(Sheet::database()),
             Kind::Push => actions.push(Action::AddPush),
             Kind::MetaTrader => actions.push(Action::AddMetaTrader),
+            Kind::DxFeed => state.dxfeed = Some(DxFeedSheet::default()),
         }
     }
 }

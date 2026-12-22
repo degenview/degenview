@@ -303,8 +303,13 @@ fn draw_text(
     }
     let color = series::color(style.color);
     match place {
-        TextPlace::Inside(rect) => {
-            let galley = text_galley(painter, text, style, rect.width() - TEXT_PAD * 2.0);
+        TextPlace::Inside(rect) | TextPlace::Label(rect) => {
+            let mut wrap = rect.width() - TEXT_PAD * 2.0;
+            if matches!(place, TextPlace::Label(_)) {
+                wrap =
+                    wrap.max(super::text::TextMeasure::new(painter.ctx()).widest_word(text, style));
+            }
+            let galley = text_galley(painter, text, style, wrap);
             let size = galley.size();
             let x = match style.align {
                 HorizontalAlign::Left => rect.left() + TEXT_PAD,

@@ -1,21 +1,22 @@
 //! The exchanges' public trade streams for one asset, added up into one [`Flow`] while somebody is
 //! looking: the `{ASSET}USDT` spot and perpetual markets of Binance and Bybit, and Bitvavo's
-//! `{ASSET}-EUR`. One thread per market (`service::stream`), on the lease the viewer renews each
+//! `{ASSET}-EUR`, leaving out a market whose ticker names something else. One thread per market (`service::stream`), on the lease the viewer renews each
 //! frame it draws. The flow is in dollars: a euro market's trades are converted as they come in,
 //! at the day's reference rate.
 
 use crate::clock::now_ms;
 use crate::model::portfolio::PortfolioCurrency;
-use crate::service::for_exchange;
 use crate::service::fx::FxRateService;
 use crate::service::notify::Notify;
 pub use crate::service::stream::Lease;
 use crate::service::stream::{Stream, Worker};
+use crate::service::{for_exchange, for_source};
 use degenview_market::venue::flows::{Heard, TradeParser};
 use degenview_market::venue::socket::Session;
-use degenview_market_core::exchange::{ExchangeMarket, FlowCurrency};
+use degenview_market_core::exchange::{Exchange, ExchangeMarket, FlowCurrency, Market};
 use degenview_market_core::lock::lock;
-use degenview_market_core::taker_flow::{Flow, Trade};
+use degenview_market_core::market::grammar::perpetual::join_market;
+use degenview_market_core::taker_flow::{Flow, FlowAsset, Trade};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -30,6 +31,17 @@ pub type EuroRate = Arc<dyn Fn() -> Option<f64> + Send + Sync>;
 /// The app's rate: the one portfolios and alerts convert by.
 pub fn euro_rate(fx: Arc<FxRateService>) -> EuroRate {
     Arc::new(move || fx.rate(PortfolioCurrency::Eur, PortfolioCurrency::Usd))
+}
+
+/// Whether `exchange` lists `ticker`'s perpetual as something other than a coin; `None` when its
+/// list cannot be had now. May block on the network.
+pub fn lists_traditional(exchange: Exchange, ticker: &str) -> Option<bool> {
+    let Some(listings) = for_source(exchange.source()).traditional() else {
+        return Some(false);
+    };
+    let perpetual = join_market(&format!("{ticker}USDT"), Market::Perpetual);
+    let listing = listings.traditional_listing(&perpetual);
+    listing.ok().map(|listing| listing.is_some())
 }
 
 /// What a socket's trades are multiplied by to be dollars.
@@ -77,11 +89,12 @@ pub struct TakerFlowFeed {
 }
 
 impl TakerFlowFeed {
-    /// Starts every venue's trade stream for `asset` (its upper case letters and digits: `BTC`),
-    /// adding what it trades, in dollars, to `flow`. A euro market's socket opens once `euro`
-    /// gives a rate; until then it counts as not connected.
+    /// Starts every venue's trade stream for `asset`, adding what it trades, in dollars, to
+    /// `flow`. A euro market's socket opens once `euro` gives a rate, and a perpetual's once the
+    /// exchange's list says what its ticker names; until then it counts as not connected. A market
+    /// whose ticker names something else is noted as not listing the asset.
     pub fn start(
-        asset: &str,
+        asset: &FlowAsset,
         flow: Arc<Mutex<Flow>>,
         euro: EuroRate,
         lease: Lease,
@@ -93,14 +106,31 @@ impl TakerFlowFeed {
                 continue;
             };
             let flow = Arc::clone(&flow);
-            let asset = asset.to_owned();
+            let asset = asset.clone();
             let euro = Arc::clone(&euro);
             stream.spawn(move |worker| {
+                let listed = asset.listed_on(venue);
+                let traditional = match venue.market {
+                    Market::Spot => Some(false),
+                    Market::Perpetual => {
+                        worker.retry(RETRY_AFTER, || lists_traditional(venue.exchange, listed))
+                    }
+                };
+                let Some(traditional) = traditional else {
+                    return;
+                };
+                if !asset.is_on(venue, traditional) {
+                    lock(&flow).unlisted(venue);
+                    worker.wake();
+                    // Parked until shutdown: a thread that ended would count the feed as broken.
+                    worker.retry(RETRY_AFTER, || None::<()>);
+                    return;
+                }
                 let Some(mut dollars) = worker.retry(RETRY_AFTER, || Dollars::of(venue, &euro))
                 else {
                     return;
                 };
-                let (session, parse) = trades.open(venue.market, &asset);
+                let (session, parse) = trades.open(venue.market, listed);
                 let socket = Socket {
                     venue,
                     parse,
@@ -186,6 +216,7 @@ fn add(flow: &Mutex<Flow>, trades: Vec<Trade>, rate: f64) -> bool {
 mod tests {
     use super::*;
     use crate::model::labels;
+    use degenview_market_core::DataSource;
     use degenview_market_core::taker_flow::Taker;
     use std::time::Duration;
 
@@ -265,8 +296,8 @@ mod tests {
         let lease = Lease::default();
         lease.renew(Duration::from_secs(60));
         let euro: EuroRate = Arc::new(|| Some(1.1));
-        let feed =
-            TakerFlowFeed::start("NOPEXX", Arc::clone(&flow), euro, lease, Notify::new(|| {}));
+        let asset = FlowAsset::of_chart(DataSource::Binance, "NOPEXXUSDT", false).expect("crypto");
+        let feed = TakerFlowFeed::start(&asset, Arc::clone(&flow), euro, lease, Notify::new(|| {}));
         std::thread::sleep(Duration::from_secs(8));
         let unlisted: Vec<String> = lock(&flow)
             .snapshot(now_ms())
@@ -278,6 +309,28 @@ mod tests {
         assert!(feed.is_running());
         // Binance's stream answers nothing, so it cannot say.
         assert_eq!(unlisted, ["Bybit spot", "Bybit perp", "Bitvavo spot"]);
+    }
+
+    /// Asks the real lists what tickers that stocks and coins share name. Run with
+    /// `cargo test --lib taker_flow::tests::live_lists -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn live_lists_say_which_perpetuals_are_not_coins() {
+        for (exchange, ticker, traditional) in [
+            (Exchange::Binance, "CAT", true),
+            (Exchange::Binance, "BTC", false),
+            (Exchange::Binance, "1000CAT", false),
+            (Exchange::Binance, "ON", false),
+            (Exchange::Bybit, "ON", true),
+            (Exchange::Bybit, "BTC", false),
+            (Exchange::Bybit, "1000CAT", false),
+        ] {
+            assert_eq!(
+                lists_traditional(exchange, ticker),
+                Some(traditional),
+                "{exchange:?} {ticker}"
+            );
+        }
     }
 
     /// Listens to the real sockets for BTC until every venue has traded, and prints one trade of
@@ -292,7 +345,8 @@ mod tests {
         let fx = Arc::new(FxRateService::live(None));
         let euro = euro_rate(fx);
         println!("a euro is {:?} dollars", euro());
-        let feed = TakerFlowFeed::start("BTC", Arc::clone(&flow), euro, lease, Notify::new(|| {}));
+        let asset = FlowAsset::of_chart(DataSource::Binance, "BTCUSDT", false).expect("crypto");
+        let feed = TakerFlowFeed::start(&asset, Arc::clone(&flow), euro, lease, Notify::new(|| {}));
         let deadline = std::time::Instant::now() + Duration::from_secs(120);
         let mut heard = [false; ExchangeMarket::TAKER_FLOW.len()];
         while std::time::Instant::now() < deadline && heard.iter().any(|seen| !seen) {

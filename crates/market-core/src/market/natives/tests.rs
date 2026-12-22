@@ -11,7 +11,7 @@ const TABLE: [&str; 24] = [
     "3D", "5D", "1W", "2W", "1M", "2M", "3M", "6M", "1Y",
 ];
 
-const CANDLE_SOURCES: [DataSource; 11] = [
+const CANDLE_SOURCES: [DataSource; 12] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -23,6 +23,7 @@ const CANDLE_SOURCES: [DataSource; 11] = [
     DataSource::DexScreener,
     DataSource::Oanda,
     DataSource::Tiingo,
+    DataSource::Deriv,
 ];
 
 #[test]
@@ -503,4 +504,23 @@ fn every_other_hour_still_folds_from_half_hours() {
     // An option contract has no hour either.
     let option = VenueSymbol::new(DataSource::Yahoo, "AAPL261218C00200000");
     assert_eq!(option.plan(tf("4h")).unwrap().base(), tf("1m"));
+}
+
+#[test]
+fn a_deriv_basket_shuts_at_weekends_and_every_other_synthetic_index_never_does() {
+    let deriv = DataSource::Deriv;
+    for market in crate::market::deriv::SYNTHETIC_INDICES {
+        let basket = market.code.starts_with("WLD");
+        assert_eq!(market.shuts_weekends, basket, "{}", market.code);
+        assert_eq!(
+            deriv.counts_down_bars_of(market.code),
+            !basket,
+            "{}",
+            market.code
+        );
+        assert_eq!(deriv.bar_clock(market.code).is_none(), basket);
+    }
+    let formula = DataSource::Formula;
+    assert!(formula.counts_down_bars_of("DERIV:R_75*DERIV:R_10"));
+    assert!(!formula.counts_down_bars_of("DERIV:R_75*DERIV:WLDAUD"));
 }

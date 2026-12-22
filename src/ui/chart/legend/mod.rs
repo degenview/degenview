@@ -314,7 +314,9 @@ fn buttons(row: &Row) -> Vec<Button> {
     let mut buttons = vec![Button::Eye];
     buttons.extend(row.has_settings.then_some(Button::Settings));
     buttons.extend(row.has_source.then_some(Button::Source));
-    buttons.extend([Button::Remove, Button::More]);
+    if row.removable {
+        buttons.extend([Button::Remove, Button::More]);
+    }
     buttons
 }
 

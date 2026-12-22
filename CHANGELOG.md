@@ -4,6 +4,108 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.58 (2026-12-21)
+
+### New
+
+- More app themes (Midnight, Dracula, Nord and Solarized), and your own: duplicate one in Settings, Appearance, change its colors, and share it as a file.
+- Doji and connected AI apps can read the economic calendar: upcoming and past releases such as rate decisions and inflation, with their actual, forecast and prior figures.
+- Type a number on a chart to change its timeframe, as on TradingView: 5 for five minutes, then Return. Add a letter for other units, like 2h, 1D or 1W.
+- Pine Studio's preview chart shows the market's logo, name and change like the other charts, and its legend lets you hide the script and change its inputs and style.
+- New charts follow the app's light or dark theme, and charts without colors of their own have the darker background.
+- Doji and connected AI apps can read the pre-market, post-market and overnight prices of US stocks.
+- Pine Studio's preview chart has the crosshair of the other charts, with the date, time and weekday on its time axis.
+
+### Fixed
+
+- Price and script alerts no longer fire late, or not at all, while DegenView is in the background on a Mac.
+- Holding Ctrl or Cmd (or using the Magnet tool) now snaps the hover crosshair onto a candle's OHLC price before clicking while a drawing tool or handle drag is active.
+- The symbol name and its star can be read on a light chart in a dark app, and on a dark chart in a light one.
+- The color picker no longer loses a color when its opacity goes to zero, and changing the opacity no longer moves the chosen point.
+- A strategy's daily risk limits now count the trading day of forex and futures, which starts at 17:00 New York time: Sunday evening is part of Monday, and a day is no longer split in two at midnight UTC.
+- The color picker in chart settings no longer closes when you pick the first color of your own.
+
+### Fixed in release candidates
+
+- The chart's open, high, low and close no longer jump while the pointer is on a button over the chart, such as those of an indicator's legend row, the zoom arrows or the star.
+- Doji and connected AI apps can work with Tiingo forex markets.
+
+## 0.6.0-rc.57 (2026-12-20)
+
+### New
+
+- Live trading on Bitpanda Fusion (experimental): market, limit and stop-limit orders, with your own Fusion API key.
+- Charts can mark important economic releases, such as inflation figures and rate decisions, with their actual, forecast and prior values. Turn them off or show past ones too in the chart settings under Events. Stock and stock index charts can switch them on there too. A release's popup opens a calendar listing the week's releases, filtered by importance, category and country.
+- Robinhood can be connected for live trading of its crypto markets in Settings ▸ Brokers. Robinhood offers this to US customers only. It is marked experimental: it has not been tried with a real key yet.
+- Bitpanda Fusion crypto markets: search, charts and watchlists. It needs a Bitpanda Fusion API key with the Read scope (Settings ▸ Bitpanda).
+- Settings ▸ AI Assistant and Doji can now connect to OpenCode's Go gateway, with the model list loaded from your API key.
+- Pine Studio tests scripts on any market a chart takes, such as a spread of two markets or a forex pair.
+- Robinhood crypto markets: search, charts and watchlists, with no API key. Robinhood states no volume, and charts reach back about a month in 1-minute bars, a year in hourly ones and to 2018 in daily ones.
+- Arrow keys move selected drawings: Left and Right by one candle, Up and Down by one price tick. Holding a key is one undo step.
+- The AI assistant can use an OpenAI-compatible server on your local network over plain http://, at its IP address or .local name.
+- AI tools connected over MCP can change the symbol of the selected chart, or of any chart they name.
+- Searching for gold, XAU or XAUUSD now finds Hyperliquid's gold perpetuals, xyz:GOLD and PAXG.
+
+### Fixed
+
+- Fixed a crash when deleting a word in a text field that holds Hindi, Arabic, Persian or Hebrew text.
+- Text in Arabic, Hebrew, Thai, Tamil, Bengali and many other writing systems now displays instead of empty boxes. In Arabic and Hebrew each word reads correctly, but the order of several words is still reversed.
+- Drawing templates now also save the drawing's text, such as “Resistance” on a rectangle. Applying a template sets the text together with the style.
+- The text of an arrow mark keeps the color you gave it when you open the drawing's settings or apply a template.
+- DegenView keeps its Binance requests within Binance's limits, so a long history or many charts no longer get this computer refused. If Binance limits requests anyway, DegenView waits as long as Binance asks and says how long, instead of a vague error.
+- In a chart grid, the crosshair's horizontal line now appears on the other charts too, at the shared price on each chart's own scale. Renko, Kagi and the other price-based charts share the vertical line too.
+- Renko and Line Break bars now carry the date of the candle that completed them, as on TradingView. Drawings made on these charts may appear one bar earlier.
+- Each tab remembers its selected watchlist when you restart DegenView, even if the sidebar is hidden.
+- Daily charts of Yahoo indices now scroll back past 1970 instead of stopping there, for example the S&P 500 from 1927.
+- Kraken's Luna Classic market, which Kraken lists as LUNA, now shows that coin's name and logo instead of Terra's, and searching Kraken for LUNC finds it.
+- Pine scripts calling math.random now get a random number between its bounds instead of na, the same series every run when a seed is given.
+- Pine scripts that use once as the name of a variable, parameter or function now compile, as they do on TradingView.
+- Charts of markets without volume data no longer show a volume of 0 in the indicator legend.
+- Undo pressed while dragging a drawing is no longer overwritten when you let go.
+
+### Fixed in release candidates
+
+- Attaching several files to a message in Doji no longer pushes the Send button out of the panel.
+- Taker flow no longer mixes a stock with a coin of the same ticker, such as Caterpillar and Simon's Cat (CAT), or one coin with another of the same name (EDGE).
+- Perpetuals of stocks and commodities no longer borrow the logo or name of a coin with the same ticker: Caterpillar's CAT no longer shows Simon's Cat.
+- In the symbol search you can keep typing after pressing Tab or clicking a tab or a button, without clicking the search box again.
+- Long messages from Doji, such as why a provider refused a request, now wrap instead of being cut off at the panel's edge.
+- Taker flow adds up the right coin where exchanges name it differently: Nano, Luna Classic and the new Terra (Luna) no longer miss markets or take in each other's trades.
+- Taker flow includes the markets of cheap coins such as PEPE, SHIB and Luna Classic that an exchange counts in thousands (1000PEPE).
+- An unconfirmed order that turns out never to have reached the broker now says so instead of just disappearing.
+- The order ticket now offers a stop-limit order only the time-in-force options the broker takes for it. It could offer ones the broker refuses, or leave out one it accepts.
+- In a narrow Doji window or sidebar, the Ask and Act switch is no longer cut off in languages with longer words.
+- A market buy placed as an amount to spend now shows that amount in the trading sheet's open orders, not a dash.
+- Messages in the trading sheet no longer run under their button, and the button that checks an unconfirmed order is no longer cut off.
+
+## 0.6.0-rc.56 (2026-12-18)
+
+### New
+
+- Meet Doji, an AI assistant that floats over your charts. Ask about any open chart, have it draw levels, set alerts and write Pine scripts; it edits scripts in Pine Studio too. It uses your AI key from Settings ▸ AI or your Claude subscription through Claude Code, and asks before deleting anything. Open it from the toolbar or with ⌘J (Ctrl+J).
+- Deriv's synthetic indices (Volatility, Boom, Crash, Jump, Step and more) can now be charted, with search, history, live prices and watchlists, and no API key.
+- Pick more AI providers for Doji in Settings ▸ AI: DeepSeek, Google Gemini, xAI Grok, Mistral, Groq and OpenRouter now come with their address and a suggested model, so you only paste your key.
+- Settings ▸ Data Sources has a dxFeed card: type symbols, pick a candle length and chart dxFeed's candles from the public demo or your own account.
+- "Countdown to bar close" now works on US and Toronto stocks, ETFs and indices. It follows the hours the chart shows (regular, extended, 24 or 23 hours), ends the last bar of a session at the close, and stays off on holidays and while the market is shut.
+- In Settings ▸ AI Assistant you pick a provider, enter its API key, then choose from the models that key can use, with no model name to type.
+- Colombian shares and ETFs on the Bolsa de Valores de Colombia, such as ECOPETROL.CL, can be searched, charted and watched through Yahoo Finance, priced in Colombian pesos. Type ECOPETROL.CL or BVC:ECOPETROL.
+- Connected AI programs can now create a new Pine script in your library, not only edit the ones you have.
+- A stream data source can send a message of your choice every few seconds, so servers that close a silent connection, such as dxFeed's, stay connected.
+
+### Fixed
+
+- Doji, the AI assistant, works again with OpenAI's GPT-5 models. It used to fail with "Function tools with reasoning_effort are not supported".
+- The AI assistant now uses GPT-6.2 Sol for OpenAI. OpenAI shut down GPT-5, the old suggestion, and a saved GPT-5 moves to the new model by itself.
+- The default webhook message of a price alert now contains the price that triggered it instead of the text {{close}}, and the alert's editor offers only the placeholders a price alert can fill.
+- The labels of the left toolbar's buttons now always appear when you rest the pointer on them, even after another menu was opened or left open elsewhere.
+- Text in a narrow rectangle, circle or ellipse keeps its words whole instead of stacking them letter by letter.
+
+### Fixed in release candidates
+
+- Pine Studio's market picker now has an Indices tab, so a script can be run on a crypto market cap, a dominance figure or a synthetic index.
+- Formula charts now take their trading hours from the market in them that is open the fewest hours a week, whichever side of the formula it is written on.
+- Moscow Exchange quotes, which arrive 15 minutes late, no longer read Market closed while the last prices of a session are still coming in.
+
 ## 0.6.0-rc.55 (2026-12-16)
 
 ### New

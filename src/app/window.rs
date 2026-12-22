@@ -38,6 +38,11 @@ use eframe::egui;
 use std::sync::{Arc, Mutex};
 
 /// The Settings window's viewport (the same id `sync_settings_viewport` opens it under).
+/// The viewport of the assistant's own window.
+pub(super) fn doji_viewport_id() -> egui::ViewportId {
+    egui::ViewportId::from_hash_of("degenview-doji")
+}
+
 pub(super) fn settings_viewport_id() -> egui::ViewportId {
     egui::ViewportId::from_hash_of("degenview-settings")
 }
@@ -79,9 +84,12 @@ pub(super) struct WindowEnv {
     pub(super) snapshots: SnapshotHost,
     pub(super) liquidations: crate::host::liquidation::LiquidationHost,
     pub(super) fundamentals: Option<crate::host::fundamentals::FundamentalsHost>,
+    pub(super) calendar: crate::host::calendar::CalendarHost,
     pub(super) taker_flow: crate::host::taker_flow::TakerFlowHost,
     pub(super) depth: crate::host::depth::DepthHost,
     pub(super) mcp_questions: McpQuestions,
+    /// Doji, the built-in assistant, whose window floats over the focused window.
+    pub(super) doji: super::mcp::DojiWindow,
     /// The alert banner: every window paints it, wherever the user is looking.
     pub(super) alert_banner: SharedAlertBanner,
     /// The shared quotes the tab strip reads its prices from.
@@ -115,6 +123,28 @@ fn show_window(
     let focused = ui.input(|input| input.viewport().focused == Some(true));
     if focused {
         env.tabs.windows().note_focused(window_id);
+    }
+    env.doji.take_up_dock();
+    // The floating card belongs to the window of the app that was in front last, and stays in it
+    // while another program has the focus: it is not drawn by every window, but not by a window
+    // only while that window is focused either.
+    let doji_open = if env.tabs.windows().focused_window() == Some(window_id) {
+        let chart_tab = env.tabs.content(window.active).is_some_and(|content| {
+            content
+                .lock()
+                .is_ok_and(|content| matches!(&*content, TabContent::Chart(_)))
+        });
+        let doji = env.doji.show(&ctx, chart_tab);
+        if doji.open_settings
+            && let Ok(mut pending) = env.app_actions.lock()
+        {
+            pending.push(AppAction::OpenAiSettings);
+        }
+        doji.open
+    } else {
+        false
+    };
+    if focused {
         // A tab change reaches the root's frame, which publishes the Edit menu's state.
         if env.tabs.note_focused_tab(window.active) {
             ctx.request_repaint_of(egui::ViewportId::ROOT);
@@ -235,7 +265,8 @@ fn show_window(
         }
         show_restart_prompt(&ctx, env, &update);
         show_session_save_error(&ctx, &env.session_save_error);
-        env.mcp_questions.show(&ctx);
+        env.mcp_questions.show(&ctx, doji_open);
+        let mut toggle_doji = false;
         let cycle = ui.input_mut(|input| {
             // macOS reaches these two through File ▸ New Tab / Close Tab.
             if !shortcut::is_mac() && shortcut::NEW_TAB.consume(input) {
@@ -248,6 +279,10 @@ fn show_window(
             if !shortcut::is_mac() && shortcut::OPEN_SETTINGS.consume(input) {
                 events.push(tab_bar::TabBarEvent::OpenSettings);
             }
+            // The assistant's window over whichever tab is in front; macOS has View ▸ Doji.
+            if !shortcut::is_mac() && shortcut::TOGGLE_DOJI.consume(input) {
+                toggle_doji = true;
+            }
             if shortcut::NEXT_TAB.consume(input) {
                 Some(true)
             } else if shortcut::PREVIOUS_TAB.consume(input) {
@@ -258,6 +293,9 @@ fn show_window(
         });
         if let Some(forward) = cycle {
             env.tabs.windows().cycle_window(window_id, forward);
+        }
+        if toggle_doji {
+            env.doji.toggle(env.tabs.content(window.active).as_deref());
         }
     }
     if !events.is_empty() {
@@ -274,6 +312,13 @@ fn show_window(
     };
     if let Some(view) = env.tabs.view(window.active) {
         set_window_title(&ctx, view.title);
+    }
+    // Beside the watchlist, below the tab bar: the assistant, when it is docked as a sidebar.
+    let sidebar = env.doji.show_sidebar(ui);
+    if sidebar.open_settings
+        && let Ok(mut pending) = env.app_actions.lock()
+    {
+        pending.push(AppAction::OpenAiSettings);
     }
     ui.push_id(window.active, |ui| {
         show_tab(ui, env, window.active, &content, chart_info);
@@ -389,9 +434,11 @@ impl DegenViewApp {
             snapshots: self.snapshots.clone(),
             liquidations: self.liquidations.clone(),
             fundamentals: self.fundamentals.clone(),
+            calendar: self.calendar.clone(),
             taker_flow: self.taker_flow.clone(),
             depth: self.depth.clone(),
             mcp_questions: self.mcp.questions().clone(),
+            doji: self.mcp.doji().clone(),
             alert_banner: self.alerts.banner().clone(),
             quote_book: self.quote_book.clone(),
         };
@@ -404,9 +451,10 @@ impl DegenViewApp {
                     Some((content.title(), matches!(&*content, TabContent::Pine(_))))
                 })
                 .unwrap_or_default();
-            // The Pine Studio shrinks to what its panes' minimums allow.
+            // The Pine Studio shrinks to what its panes' minimums allow, and no further than
+            // its market picker fits.
             let min = if is_scripts {
-                [620.0, 420.0]
+                [620.0, crate::ui::chart::symbol_picker::MIN_HOST_SIZE[1]]
             } else {
                 [960.0, 620.0]
             };
@@ -438,6 +486,36 @@ impl DegenViewApp {
         }));
     }
 
+    /// The assistant's own window, while it is open and set to sit in one. Closing it with its
+    /// title bar closes the assistant.
+    pub(super) fn sync_doji_viewport(&self, ctx: &egui::Context) {
+        let doji = self.mcp.doji().clone();
+        if !doji.wants_window() {
+            return;
+        }
+        let app_actions = Arc::clone(&self.actions);
+        let builder = crate::ui::window::chrome::branded(
+            egui::ViewportBuilder::default()
+                .with_title(tr!("Doji"))
+                .with_inner_size([420.0, 640.0])
+                .with_min_inner_size(crate::ui::doji::MIN_WINDOW),
+        );
+        ctx.show_viewport_deferred(doji_viewport_id(), builder, move |ui, _class| {
+            if ui.input(|input| input.viewport().close_requested()) {
+                doji.close();
+                ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
+                return;
+            }
+            let shown = doji.show_window(ui);
+            if shown.open_settings
+                && let Ok(mut pending) = app_actions.lock()
+            {
+                pending.push(AppAction::OpenAiSettings);
+                ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
+            }
+        });
+    }
+
     pub(super) fn sync_settings_viewport(&self, ctx: &egui::Context) {
         if !self
             .settings_host
@@ -457,6 +535,7 @@ impl DegenViewApp {
         let updates = self.updates.clone();
         let sync = self.sync.clone();
         let mcp_questions = self.mcp.questions().clone();
+        let doji = self.mcp.doji().clone();
         let trading_hub = Arc::clone(&self.trading_hub);
         let builder = crate::ui::window::chrome::branded(
             egui::ViewportBuilder::default()
@@ -473,6 +552,9 @@ impl DegenViewApp {
                 updates.close_review_in(settings_viewport_id());
                 return;
             }
+            // Read before the store is locked, and told of a switch after it is let go: the
+            // assistant keeps its source in the store.
+            let engine = doji.engine();
             if let Ok(mut host) = host.lock() {
                 let store = lock(&store);
                 let (notifications, health, alerts) = {
@@ -543,6 +625,7 @@ impl DegenViewApp {
                     &notifications,
                     &health,
                     mcp_input,
+                    engine,
                     &updates,
                     &sync,
                     &trading_hub,
@@ -551,7 +634,7 @@ impl DegenViewApp {
                 );
                 // A question from an MCP client is answered where the user is looking.
                 if ui.input(|input| input.viewport().focused == Some(true)) {
-                    mcp_questions.show(ui.ctx());
+                    mcp_questions.show(ui.ctx(), false);
                 }
                 for action in actions {
                     match action {

@@ -90,9 +90,11 @@ account cannot show and this does not do: intraday highs and lows can differ fro
   legs is refreshed and retried as seldom as their requests together are earned.
 - A leg's error is the formula's. A leg with no time range (`CRYPTOCAP`) has nothing older.
 - No stream: charts poll.
-- Hours are the legs' (`DataSource::hours_market`: the leg that trades least), so a formula with a
-  share reads as closed with it and its session statistics use New York days. It is as late as its
-  latest leg, and counts down a bar only where every leg's bars close on the UTC clock and none is
+- Hours are the legs' (`DataSource::hours_market`: the leg open the fewest hours of its week,
+  `DataSource::open_week`, whether a session grid or a `Schedule` says them), so a formula with a
+  share reads as closed with it and, where that share is a US one, its session statistics use New
+  York days. Holidays are not counted: of two markets open equally long, such as a New York and a
+  Toronto share, the last written gives the hours. It is as late as its latest leg, and counts down a bar only where every leg's bars close on the UTC clock and none is
   biquote's. Its volume is shown only where a leg has one.
 - The watchlist price is the newest joined daily close against the one before it, for a coin too.
   It is asked outside the quote round (`Engine::claim_formulas`), which waits for every source it

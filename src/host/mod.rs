@@ -1,7 +1,10 @@
 pub mod alert;
+pub mod app_theme;
 pub mod broker;
+pub mod calendar;
 pub mod custom;
 pub mod depth;
+pub mod doji;
 pub mod editor_theme;
 pub mod fundamentals;
 pub mod language;

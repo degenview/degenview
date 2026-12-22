@@ -1,7 +1,9 @@
 pub mod accessibility;
 pub mod alert;
 pub mod broker;
+pub mod calendar;
 pub mod chart;
+pub mod doji;
 pub mod drawing;
 pub mod editor_appearance;
 pub mod fundamentals;
@@ -29,18 +31,22 @@ pub mod window;
 pub mod workspace;
 
 pub use alert::lines::AlertMove;
+#[cfg(test)]
+pub use chart::card::ChartPointer;
 pub use chart::card::ContextRequest;
 #[cfg(test)]
 pub use chart::card::HoverLevel;
 pub use chart::card::PREVIEW_INSTANCE;
 pub use chart::card::PlotMap;
+#[cfg(test)]
+pub(crate) use chart::card::mark_table_cell_selected;
 pub use chart::card::supports_alerts;
-pub use chart::card::take_table_cell_selected;
 pub use chart::card::{
     ChartCard, ChartCardAction, CrosshairInfo, ReplayGap, Scrolled, SeriesLine, WatchlistMembership,
 };
 pub use chart::card::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 pub use chart::card::{SnapshotError, SnapshotFrame};
 pub use chart::card::{ViewMove, ViewStep};
+pub use chart::card::{table_cell_selected, take_table_cell_selected};
 pub use drawing::layer::{DrawingFrame, LinkRequest};
 pub use replay::overlay::{PickKind, ReplayChartFrame};

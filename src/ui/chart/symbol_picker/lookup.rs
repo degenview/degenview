@@ -384,6 +384,8 @@ mod tests {
                 "MEXC",
                 "Bitvavo",
                 "Bitstamp",
+                "Bitpanda",
+                "Robinhood",
                 "Hyperliquid",
                 "CRYPTOCAP",
                 "DEXScreener",
@@ -394,7 +396,8 @@ mod tests {
                 "Moscow Exchange",
                 "Tiingo",
                 "Oanda",
-                "biquote"
+                "biquote",
+                "Deriv"
             ]
         );
         assert_eq!(

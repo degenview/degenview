@@ -6,7 +6,7 @@ use degenview_market_core::{Listing, Timeframe};
 
 /// "CoinGecko can't chart 1m", naming up to two sources and counting more; `None` when every
 /// source can.
-pub(super) fn cannot_chart(sources: &[Listing], timeframe: Timeframe) -> Option<String> {
+pub(crate) fn cannot_chart(sources: &[Listing], timeframe: Timeframe) -> Option<String> {
     let mut refusing: Vec<Listing> = Vec::new();
     for source in sources {
         if !source.serves(timeframe) && !refusing.contains(source) {

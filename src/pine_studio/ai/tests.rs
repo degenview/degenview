@@ -826,7 +826,7 @@ fn auto_holds_what_is_not_clean_and_says_why() {
     );
     assert_eq!(
         auto_apply_check(&proposal_for_check(0, 0, None), "typed since"),
-        Err("the script changed while the assistant worked.".to_owned())
+        Err("the script changed while Doji worked.".to_owned())
     );
 }
 

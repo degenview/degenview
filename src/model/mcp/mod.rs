@@ -39,6 +39,8 @@ pub enum Permission {
     PineScriptsList,
     PineScriptsRead,
     PineScriptsWrite,
+    /// A new file in the library: apart from drafts, so a grant made to edit them stays that.
+    PineScriptsCreate,
     PineScriptsSave,
     PineDiagnosticsRead,
     PineInputsRead,
@@ -91,7 +93,7 @@ impl Permission {
         }
     }
 
-    pub const ALL: [Permission; 39] = [
+    pub const ALL: [Permission; 40] = [
         Permission::ChartsRead,
         Permission::ChartsCreate,
         Permission::ChartsIndicatorsWrite,
@@ -112,6 +114,7 @@ impl Permission {
         Permission::PineScriptsList,
         Permission::PineScriptsRead,
         Permission::PineScriptsWrite,
+        Permission::PineScriptsCreate,
         Permission::PineScriptsSave,
         Permission::PineDiagnosticsRead,
         Permission::PineInputsRead,
@@ -156,6 +159,7 @@ impl Permission {
             Self::PineScriptsList => "pine.scripts.list",
             Self::PineScriptsRead => "pine.scripts.read",
             Self::PineScriptsWrite => "pine.scripts.write",
+            Self::PineScriptsCreate => "pine.scripts.create",
             Self::PineScriptsSave => "pine.scripts.save",
             Self::PineDiagnosticsRead => "pine.diagnostics.read",
             Self::PineInputsRead => "pine.inputs.read",
@@ -191,7 +195,7 @@ impl Permission {
             Self::ChartsIndicatorsWrite => "Add and configure indicators",
             Self::ChartsPineInstancesWrite => "Apply and configure scripts on charts",
             Self::ChartsCandlesRead => "Read chart candles",
-            Self::ChartsViewWrite => "Change timeframe and chart type",
+            Self::ChartsViewWrite => "Change symbol, timeframe and chart type",
             Self::ChartsDelete => "Remove charts",
             Self::ChartsReplayWrite => "Control chart replay",
             Self::ChartsSnapshotRead => "Take chart pictures",
@@ -206,6 +210,7 @@ impl Permission {
             Self::PineScriptsList => "List scripts and chart-applied scripts",
             Self::PineScriptsRead => "Read script source",
             Self::PineScriptsWrite => "Edit script drafts",
+            Self::PineScriptsCreate => "Create new scripts",
             Self::PineScriptsSave => "Save scripts over their saved source",
             Self::PineDiagnosticsRead => "Compile scripts and read diagnostics",
             Self::PineInputsRead => "Read script inputs",
@@ -237,7 +242,7 @@ impl Permission {
             Self::ChartsIndicatorsWrite => tr!("Add and configure indicators"),
             Self::ChartsPineInstancesWrite => tr!("Apply and configure scripts on charts"),
             Self::ChartsCandlesRead => tr!("Read chart candles"),
-            Self::ChartsViewWrite => tr!("Change timeframe and chart type"),
+            Self::ChartsViewWrite => tr!("Change symbol, timeframe and chart type"),
             Self::ChartsDelete => tr!("Remove charts"),
             Self::ChartsReplayWrite => tr!("Control chart replay"),
             Self::ChartsSnapshotRead => tr!("Take chart pictures"),
@@ -252,6 +257,7 @@ impl Permission {
             Self::PineScriptsList => tr!("List scripts and chart-applied scripts"),
             Self::PineScriptsRead => tr!("Read script source"),
             Self::PineScriptsWrite => tr!("Edit script drafts"),
+            Self::PineScriptsCreate => tr!("Create new scripts"),
             Self::PineScriptsSave => tr!("Save scripts over their saved source"),
             Self::PineDiagnosticsRead => tr!("Compile scripts and read diagnostics"),
             Self::PineInputsRead => tr!("Read script inputs"),
@@ -289,7 +295,9 @@ impl Permission {
                 tr!("Read the price candles a chart has loaded: open, high, low, close and volume.")
             }
             Self::ChartsViewWrite => {
-                tr!("Switch a workspace to another timeframe and a chart to another chart type.")
+                tr!(
+                    "Switch a chart to another market or chart type, and a workspace to another timeframe."
+                )
             }
             Self::ChartsDelete => {
                 tr!("Remove a chart from a workspace, together with the drawings on it.")
@@ -317,6 +325,7 @@ impl Permission {
             Self::PineScriptsList => tr!("List scripts and the scripts applied to charts."),
             Self::PineScriptsRead => tr!("Read script source code."),
             Self::PineScriptsWrite => tr!("Change a script's unsaved draft."),
+            Self::PineScriptsCreate => tr!("Add a new saved script to your library."),
             Self::PineScriptsSave => tr!("Overwrite a script's saved source with its draft."),
             Self::PineDiagnosticsRead => tr!("Compile scripts and read errors and warnings."),
             Self::PineInputsRead => tr!("Read input definitions and applied-script settings."),
@@ -324,7 +333,7 @@ impl Permission {
             Self::PineReportsRead => tr!("Read strategy backtest reports."),
             Self::PineAlertsRead => tr!("List script alert subscriptions."),
             Self::MarketsRead => tr!(
-                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the economic calendar, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
             ),
             Self::WatchlistsRead => tr!("List watchlists and the markets in them."),
             Self::WatchlistsWrite => {
@@ -376,7 +385,7 @@ impl Permission {
                 "Read the price candles a chart has loaded: open, high, low, close and volume."
             }
             Self::ChartsViewWrite => {
-                "Switch a workspace to another timeframe and a chart to another chart type."
+                "Switch a chart to another market or chart type, and a workspace to another timeframe."
             }
             Self::ChartsDelete => {
                 "Remove a chart from a workspace, together with the drawings on it."
@@ -400,6 +409,7 @@ impl Permission {
             Self::PineScriptsList => "List scripts and the scripts applied to charts.",
             Self::PineScriptsRead => "Read script source code.",
             Self::PineScriptsWrite => "Change a script's unsaved draft.",
+            Self::PineScriptsCreate => "Add a new saved script to your library.",
             Self::PineScriptsSave => "Overwrite a script's saved source with its draft.",
             Self::PineDiagnosticsRead => "Compile scripts and read errors and warnings.",
             Self::PineInputsRead => "Read input definitions and applied-script settings.",
@@ -407,7 +417,7 @@ impl Permission {
             Self::PineReportsRead => "Read strategy backtest reports.",
             Self::PineAlertsRead => "List script alert subscriptions.",
             Self::MarketsRead => {
-                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the Crypto Fear & Greed Index, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the Crypto Fear & Greed Index and the economic calendar, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
             }
             Self::WatchlistsRead => "List watchlists and the markets in them.",
             Self::WatchlistsWrite => "Create watchlists, rename them, and add or remove markets.",
@@ -463,6 +473,7 @@ impl Permission {
             Self::PineScriptsList
             | Self::PineScriptsRead
             | Self::PineScriptsWrite
+            | Self::PineScriptsCreate
             | Self::PineScriptsSave
             | Self::PineDiagnosticsRead
             | Self::PineInputsRead
@@ -518,6 +529,7 @@ impl Permission {
             | Self::AlertsEdit
             | Self::AlertsPause
             | Self::PineScriptsWrite
+            | Self::PineScriptsCreate
             | Self::PineScriptsSave
             | Self::WatchlistsWrite
             | Self::WatchlistsDelete
@@ -669,6 +681,11 @@ pub enum McpAction {
     ClearActivity,
     /// Whether high-impact calls wait for the user's approval in the app.
     SetRequireConfirmation(bool),
+    /// Replaces what the assistant built into the app may do.
+    #[cfg_attr(not(test), allow(dead_code))]
+    SetInAppPermissions(PermissionSet),
+    /// Whether the assistant built into the app acts without asking (`McpSettings::in_app_always_allow`).
+    SetInAppAlwaysAllow(bool),
 }
 
 /// Which network interface the server listens on.
@@ -991,6 +1008,22 @@ pub struct McpSettings {
     /// Deletes, saved scripts and paper orders wait for the user's approval in the app. On
     /// unless the user turns it off, including for settings saved before this existed.
     pub require_confirmation: bool,
+    /// What the assistant built into the app may do (see [`is_in_app_client`]). Its own list, not
+    /// capped by the global one above: that cap is for credentials handed to other programs.
+    /// Left out of the stored form while it is the default, so settings saved before this existed
+    /// (and their seal) read back unchanged.
+    #[serde(skip_serializing_if = "is_default_in_app")]
+    pub in_app: PermissionSet,
+    /// The assistant built into the app does what it was granted without asking about deletes,
+    /// saved scripts and paper orders. Off (it asks) unless the user turns it on; left out of the
+    /// stored form while off, so settings saved before this existed (and their seal) read back
+    /// unchanged. Sealed like the rest of what widens what the assistant may do.
+    #[serde(skip_serializing_if = "is_false")]
+    pub in_app_always_allow: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 impl Default for McpSettings {
@@ -1001,12 +1034,61 @@ impl Default for McpSettings {
             bind: BindMode::Loopback,
             remote_ceiling: default_remote_ceiling(),
             require_confirmation: true,
+            in_app: default_in_app_permissions(),
+            in_app_always_allow: false,
         }
     }
 }
 
 fn is_default_remote_ceiling(ceiling: &PermissionSet) -> bool {
     *ceiling == default_remote_ceiling()
+}
+
+fn is_default_in_app(permissions: &PermissionSet) -> bool {
+    *permissions == default_in_app_permissions()
+}
+
+/// The id every session of the assistant built into the app starts with. Such a caller is never
+/// authenticated by a token: `mcp::inapp` makes it, over a pipe inside the process, and its
+/// permissions come from [`McpSettings::in_app`], not from a stored credential.
+pub const IN_APP_ID_PREFIX: &str = "in-app:doji:";
+
+/// Whether `client_id` names a session of the built-in assistant.
+pub fn is_in_app_client(client_id: &str) -> bool {
+    client_id.starts_with(IN_APP_ID_PREFIX)
+}
+
+/// What the built-in assistant may do until the user changes it: look at everything on the charts
+/// and in the user's scripts, and change the chart, drawings, indicators, scripts, alerts and
+/// watchlists (deleting, taking out of a watchlist and saving over a script ask first). Not the portfolio, the
+/// user's own data, replay or paper trading; live trading is out of reach of MCP altogether.
+pub fn default_in_app_permissions() -> PermissionSet {
+    PermissionSet::of(Permission::ALL.into_iter().filter(|permission| {
+        !matches!(
+            permission,
+            Permission::ChartsReplayWrite
+                | Permission::PaperRead
+                | Permission::PaperOrdersPlace
+                | Permission::PaperOrdersCancel
+                | Permission::PaperPositionsClose
+                | Permission::PortfolioRead
+                | Permission::DataSourcesRead
+                | Permission::DataSourcesSymbolsWrite
+                | Permission::DataSourcesIngest
+                | Permission::DataSourcesSync
+        )
+    }))
+}
+
+/// What a session of the built-in assistant is allowed to do: look only, or look and change.
+/// `Ask` is enforced where permissions are decided, so a model that calls a tool that changes
+/// something is refused whatever it was told.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum InAppMode {
+    #[default]
+    Ask,
+    #[cfg_attr(not(test), allow(dead_code))]
+    Act,
 }
 
 impl McpSettings {

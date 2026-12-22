@@ -72,9 +72,11 @@ over, which is best done once the rest is ready.
 old string in someone's `setup.seen` would mark a new step as seen. `StepKey::parse` reads them
 back; a string it does not know was written by a newer build and is kept.
 
-**Retired keys:** `ai`, the AI Assistant step, which was removed before release. Lists written by
-development builds may still hold it; it reads as unknown, never counts as a step seen and is kept
-like any other name. Pine Studio and Settings ▸ AI Assistant carry their own setup.
+**Retired keys:** `ai`, the AI Assistant step, and `bitpanda`, the Bitpanda data key step. Both were
+removed before release. Lists written by development builds may still hold them; they read as
+unknown, never count as a step seen and are kept like any other name. Pine Studio and Settings ▸ AI
+Assistant carry their own setup. Bitpanda's key is set up in Settings ▸ Bitpanda only, by choice:
+do not add a step for it again.
 
 ## What is done: the survey and the live probes
 
@@ -136,7 +138,7 @@ Settings window.
 
 Settings and the assistant edit **one** `SharedForms` (`host::settings::forms`), built in
 `app/mod.rs` and cloned into `SettingsHost` and `SetupAssistant`. It holds `KeyForms`
-(`ui::settings::forms`: the Alpaca, Oanda, CoinMarketCap and Tiingo key forms, the AI form, which
+(`ui::settings::forms`: the Alpaca, Oanda, CoinMarketCap, Tiingo and Bitpanda key forms, the AI form, which
 only Settings draws, and the SEC EDGAR form) and the saved values the forms show (`FormInputs`: the
 AI prefs and the contact address). A key half-typed in one view is still there in the other.
 

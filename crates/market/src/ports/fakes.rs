@@ -11,6 +11,7 @@ use super::http::{Answer, Error, Http, Pace, Request, Retry};
 use super::ledger::RequestLedger;
 use super::legs::Legs;
 use super::series::SeriesLibrary;
+use super::socket::{Question, Socket};
 use crate::catalog::registry::Registry;
 use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, Span};
@@ -50,6 +51,8 @@ struct Route {
 pub struct FakeHttp {
     routes: Mutex<Vec<Route>>,
     sent: Mutex<Vec<Sent>>,
+    /// How many threads ran what [`Http::inherit`] gave them.
+    inherited: Arc<AtomicUsize>,
 }
 
 impl FakeHttp {
@@ -99,6 +102,10 @@ impl FakeHttp {
     pub fn urls(&self) -> Vec<String> {
         self.sent().into_iter().map(|sent| sent.url).collect()
     }
+
+    pub fn inherited(&self) -> usize {
+        self.inherited.load(Ordering::SeqCst)
+    }
 }
 
 impl FakeHttp {
@@ -144,6 +151,13 @@ impl Http for FakeHttp {
     fn post_json(&self, request: &Request<'_>, body: &str) -> Result<Answer, Error> {
         self.answer(request, Some(body))
     }
+
+    fn inherit(&self) -> Box<dyn Fn() + Send + Sync> {
+        let inherited = Arc::clone(&self.inherited);
+        Box::new(move || {
+            inherited.fetch_add(1, Ordering::SeqCst);
+        })
+    }
 }
 
 /// A clock that stands where it was put.
@@ -172,6 +186,7 @@ pub struct FakeCredentials {
     oanda: Mutex<Option<OandaCredentials>>,
     cmc: Mutex<Option<String>>,
     tiingo: Mutex<Option<String>>,
+    bitpanda: Mutex<Option<String>>,
     alpaca_lookups: AtomicUsize,
     alpaca_changes: AtomicUsize,
     oanda_lookups: AtomicUsize,
@@ -198,6 +213,10 @@ impl FakeCredentials {
 
     pub fn save_oanda(&self, login: OandaCredentials) {
         *lock(&self.oanda) = Some(login);
+    }
+
+    pub fn save_bitpanda(&self, key: &str) {
+        *lock(&self.bitpanda) = Some(key.to_owned());
     }
 
     pub fn save_tiingo(&self, token: &str) {
@@ -244,6 +263,10 @@ impl Credentials for FakeCredentials {
     fn cmc(&self) -> Option<String> {
         self.cmc_lookups.fetch_add(1, Ordering::SeqCst);
         lock(&self.cmc).clone()
+    }
+
+    fn bitpanda(&self) -> Option<String> {
+        lock(&self.bitpanda).clone()
     }
 
     fn tiingo(&self) -> Option<String> {
@@ -294,9 +317,57 @@ impl CacheStore for MemoryCache {
     }
 }
 
+/// A question as the venue put it to a socket.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Asked {
+    pub url: String,
+    pub message: Value,
+    pub pace: Option<Pace>,
+}
+
+/// Answers questions in the order the answers were given. A question nothing is left for fails
+/// like a dropped connection.
+#[derive(Default)]
+pub struct FakeSocket {
+    replies: Mutex<VecDeque<Result<String, Error>>>,
+    asked: Mutex<Vec<Asked>>,
+}
+
+impl FakeSocket {
+    /// The next question is answered `body`.
+    pub fn answer(&self, body: &str) -> &Self {
+        lock(&self.replies).push_back(Ok(body.to_owned()));
+        self
+    }
+
+    /// The next question fails with `error`.
+    pub fn fail(&self, error: Error) -> &Self {
+        lock(&self.replies).push_back(Err(error));
+        self
+    }
+
+    pub fn asked(&self) -> Vec<Asked> {
+        lock(&self.asked).clone()
+    }
+}
+
+impl Socket for FakeSocket {
+    fn ask(&self, question: &Question<'_>) -> Result<String, Error> {
+        lock(&self.asked).push(Asked {
+            url: question.url.to_owned(),
+            message: serde_json::from_str(question.message).unwrap_or(Value::Null),
+            pace: question.pace,
+        });
+        lock(&self.replies)
+            .pop_front()
+            .unwrap_or_else(|| Err(Error::Network("no answer left".to_owned())))
+    }
+}
+
 /// The four ports as fakes, and the context a venue is built from.
 pub struct Rig {
     pub http: Arc<FakeHttp>,
+    pub socket: Arc<FakeSocket>,
     pub clock: Arc<FixedClock>,
     pub credentials: Arc<FakeCredentials>,
     pub cache: Arc<MemoryCache>,
@@ -313,6 +384,7 @@ impl Default for Rig {
         let clock = Arc::new(FixedClock::at(Self::NOON));
         Self {
             http: Arc::default(),
+            socket: Arc::default(),
             cache: Arc::new(MemoryCache::new(Arc::clone(&clock))),
             clock,
             credentials: Arc::default(),
@@ -337,6 +409,7 @@ impl Rig {
     pub fn context(&self) -> MarketContext {
         MarketContext {
             http: self.http.clone(),
+            socket: self.socket.clone(),
             clock: self.clock.clone(),
             credentials: self.credentials.clone(),
             cache: self.cache.clone(),

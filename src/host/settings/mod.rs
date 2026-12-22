@@ -48,6 +48,7 @@ pub enum SettingsHostAction {
     EndpointDeleted(EndpointId),
     /// The MCP Server page asked for a change; the app queues it on the MCP host.
     Mcp(crate::model::mcp::McpAction),
+    /// Doji's source was switched; the app tells the assistant.
     /// The About page installed an update; quit so the helper can reopen the app.
     QuitForUpdate,
     /// The About page's Setup Assistant row: the app opens the assistant over a tab window.
@@ -93,6 +94,8 @@ impl Default for StorageEvents {
 pub struct SettingsHost {
     /// The snapshot choices the Snapshots page edits.
     snapshots: crate::host::snapshot::SnapshotHost,
+    /// The app's themes and appearance, which the Appearance page edits.
+    app_themes: crate::host::app_theme::AppThemeHost,
     /// The editor's themes and typography, which the Pine Studio page edits.
     editor_themes: crate::host::editor_theme::EditorThemeHost,
     /// How chart tabs name themselves, which the Appearance page edits.
@@ -132,12 +135,14 @@ impl SettingsHost {
         forms: SharedForms,
         snapshots: crate::host::snapshot::SnapshotHost,
         editor_themes: crate::host::editor_theme::EditorThemeHost,
+        app_themes: crate::host::app_theme::AppThemeHost,
         tab_titles: crate::host::tab::title::TabTitleHost,
     ) -> Self {
         Self {
             forms,
             snapshots,
             editor_themes,
+            app_themes,
             tab_titles,
             ..Self::default()
         }
@@ -179,6 +184,12 @@ impl SettingsHost {
     /// Opens Settings on the Oanda page (the symbol picker's "Set up Oanda" notice).
     pub fn open_oanda(&mut self) {
         self.state.section = crate::ui::settings::window::SettingsSection::Oanda;
+        self.open = true;
+    }
+
+    /// Opens Settings on the Bitpanda page (the symbol picker's "Set up Bitpanda" notice).
+    pub fn open_bitpanda(&mut self) {
+        self.state.section = crate::ui::settings::window::SettingsSection::Bitpanda;
         self.open = true;
     }
 
@@ -237,6 +248,7 @@ impl SettingsHost {
         notifications: &AlertNotificationSettings,
         health: &AlertRuntimeHealth,
         mcp: crate::ui::settings::mcp::McpSettingsInput,
+        doji: Option<crate::ui::settings::ai::DojiEngine>,
         updates: &crate::host::update::UpdateHost,
         sync: &crate::host::sync::SyncHost,
         trading_hub: &std::sync::Arc<crate::host::trading::TradingHub>,
@@ -296,6 +308,7 @@ impl SettingsHost {
                 load_failed: false,
             },
             mcp,
+            doji,
             snapshots: crate::ui::settings::snapshots::SnapshotsInput {
                 prefs: &snapshot_prefs,
                 secrets: self.snapshots.secrets(),
@@ -317,6 +330,7 @@ impl SettingsHost {
             trading_hub,
             data_sources,
             editor_themes: &self.editor_themes,
+            app_themes: &self.app_themes,
             tab_title_style: self.tab_titles.style(),
             language: self.language.unwrap_or_else(crate::i18n::preference),
             now_ms,
@@ -340,10 +354,6 @@ impl SettingsHost {
                 SettingsAction::Network(action) => self.apply_network(action, store, ctx),
                 SettingsAction::Graphics(action) => self.apply_graphics(action, store, &mut out),
                 SettingsAction::Form(action) => self.forms.apply(store, action),
-                SettingsAction::SetTheme(theme) => {
-                    let _ = store.set_setting(crate::ui::theme::THEME_KEY, &theme);
-                    crate::ui::theme::apply(ctx, theme);
-                }
                 SettingsAction::SetTabTitleStyle(style) => {
                     // The page draws under the store's lock, so it is written through it.
                     let _ = self.tab_titles.set(Some(store), style);

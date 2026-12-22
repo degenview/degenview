@@ -12,10 +12,13 @@
 pub mod alert;
 pub mod audit;
 pub mod bridge;
+pub mod calendar;
 pub mod chart;
 pub mod confirm;
 pub mod data;
+pub mod doji_tools;
 pub mod fundamentals;
+pub mod inapp;
 pub mod indicator;
 pub mod market;
 pub mod paper;
@@ -25,9 +28,11 @@ pub mod replay;
 pub mod session_stats;
 pub mod snapshot;
 pub mod state;
+pub mod tool_proxy;
 pub mod tools;
 pub mod transport;
 pub mod types;
+mod zero;
 
 #[cfg(test)]
 mod tests;

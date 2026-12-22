@@ -52,7 +52,7 @@ impl TabBar<'_> {
                 kit::menu_frame().show(ui, |ui| {
                     ui.set_width(240.0);
                     let edit = ui.add(
-                        egui::TextEdit::singleline(&mut state.text)
+                        crate::ui::kit::TextEdit::singleline(&mut state.text)
                             .hint_text(tr!("Tab title"))
                             .char_limit(crate::model::tab::title::MAX_CUSTOM_TITLE_CHARS)
                             .desired_width(f32::INFINITY),

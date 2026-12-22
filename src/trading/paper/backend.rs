@@ -350,6 +350,7 @@ impl TradingBackend for PaperBackend {
                     OrderClass::StopLimit,
                 ],
                 time_in_force: vec![TimeInForce::GoodTilCancelled, TimeInForce::Day],
+                stop_limit_time_in_force: vec![TimeInForce::GoodTilCancelled, TimeInForce::Day],
                 post_only: false,
                 reduce_only: false,
                 brackets: true,

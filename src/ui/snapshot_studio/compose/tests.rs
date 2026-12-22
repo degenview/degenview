@@ -516,7 +516,7 @@ fn a_layout_paints_each_chart_in_its_rectangle_with_a_hairline_between() {
 
     let image = image(&capture, &cards, &plain());
     assert_eq!(image.size, [1520, 520]);
-    let [r, g, b] = left.card().appearance().bullish;
+    let ([r, g, b], _) = crate::ui::theme::candle_colors(&left.card().appearance());
     let up = Color32::from_rgb(r, g, b);
     let candles = |from: usize, to: usize| {
         (0..520)

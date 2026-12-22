@@ -545,7 +545,21 @@ impl ChartWorkspace {
     /// One press of Undo (or Redo): the newest step moves from one stack to the other. A view of
     /// bars the chart no longer shows cannot be put back, so it is dropped and the step beneath it
     /// is the one this press takes: a press that did nothing would be worse than skipping.
+    /// A drawing on its way (a held arrow, a drag) is settled before history moves, or it
+    /// would be stored afterwards as a new edit and empty Redo.
+    fn end_drawing_moves(&mut self) {
+        let moves: Vec<(u64, DrawingCommand)> = self
+            .charts
+            .iter_mut()
+            .filter_map(|chart| Some((chart.id, chart.chart.end_drawing_move()?)))
+            .collect();
+        for (chart_id, command) in moves {
+            self.apply_drawing_commands(chart_id, vec![command]);
+        }
+    }
+
     fn step_through(&mut self, undoing: bool, ctx: &egui::Context) {
+        self.end_drawing_moves();
         self.follow_shared_drawings();
         loop {
             let Some(entry) = self.history.pop(undoing) else {

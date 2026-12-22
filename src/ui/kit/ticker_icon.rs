@@ -29,6 +29,8 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataS
         DataSource::Hyperliquid if source.is_builder_market(market) => {
             Some((source, market.to_owned()))
         }
+        // It may be a stock under a coin's ticker: the cache asks its listing.
+        _ if source.may_be_traditional(market) => Some((source, market.to_owned())),
         DataSource::Binance
         | DataSource::Coinbase
         | DataSource::Okx
@@ -40,6 +42,8 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataS
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Bitpanda
+        | DataSource::Robinhood
         | DataSource::Hyperliquid
         | DataSource::CoinGecko => {
             let coin = source.multiple_of(market).unwrap_or_else(|| base.clone());

@@ -27,6 +27,10 @@ impl ChartWorkspace {
             ctx,
             &InstrumentId::new(chart.source, &chart.symbol),
         );
+        let calendar_failed = self
+            .calendar
+            .as_ref()
+            .is_some_and(|calendar| calendar.known().error.is_some());
         let before = chart.indicators;
         let outcome = settings::show(
             ctx,
@@ -41,6 +45,7 @@ impl ChartWorkspace {
                 scale_inverted: chart.scale_inverted,
                 store: &self.store,
                 events_errors: &events_errors,
+                calendar_failed,
             },
         );
         // The sheet switches built-in indicators on in place.
@@ -188,7 +193,7 @@ mod tests {
         workspace.mark_clean();
 
         let mut look = crate::model::ChartAppearance::default();
-        look.bullish = [9, 8, 7];
+        look.bullish = Some([9, 8, 7]);
         look.canvas.background.mode = BackgroundMode::Gradient;
         look.canvas.margins.right = 21;
         look.canvas.bar_countdown = false;
@@ -197,7 +202,7 @@ mod tests {
         assert_eq!(message, "Applied the appearance to 2 charts.");
         for chart in &workspace.charts[1..] {
             let appearance = chart.chart.appearance();
-            assert_eq!(appearance.bullish, [9, 8, 7]);
+            assert_eq!(appearance.bullish, Some([9, 8, 7]));
             assert_eq!(appearance.canvas, look.canvas);
         }
         // Colours and canvas only: each chart keeps the type it had.

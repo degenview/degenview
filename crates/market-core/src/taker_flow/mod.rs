@@ -2,8 +2,8 @@
 //! volume the buyers took minus the volume the sellers took says which way the aggression leaned.
 //! Pure: the trade sockets that fill it are in `service::taker_flow`.
 
-use crate::DataSource;
-use crate::exchange::ExchangeMarket;
+use crate::exchange::{Exchange, ExchangeMarket, Market};
+use crate::{DataSource, InstrumentId};
 use std::collections::VecDeque;
 
 #[cfg(test)]
@@ -34,6 +34,99 @@ pub struct Trade {
     pub time_ms: i64,
 }
 
+/// Which of the things one ticker names a flow is of. Exchanges share tickers between unrelated
+/// things, so the ticker alone does not say what to add up.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub enum AssetKind {
+    /// The coin.
+    #[default]
+    Coin,
+    /// The other coin of a ticker two coins share ([`NAMESAKES`]).
+    Namesake,
+    /// A stock, fund, commodity or currency: `CAT` as Caterpillar, not Simon's Cat. The
+    /// exchanges' lists say which of their perpetuals are.
+    Traditional,
+}
+
+/// Where a ticker names another coin than on the rest, as (ticker, the sources that list the other
+/// one). `EDGE` is Definitive on these and edgeX on Binance and Bybit (checked by the exchanges'
+/// names for both on 2026-12-20).
+const NAMESAKES: [(&str, &[DataSource]); 1] = [(
+    "EDGE",
+    &[
+        DataSource::Bitvavo,
+        DataSource::Coinbase,
+        DataSource::Gate,
+        DataSource::Kraken,
+    ],
+)];
+
+fn namesake(ticker: &str, listed_by: impl Fn(DataSource) -> bool) -> bool {
+    NAMESAKES
+        .iter()
+        .any(|(name, sources)| *name == ticker && sources.iter().any(|&source| listed_by(source)))
+}
+
+/// What one flow is of.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct FlowAsset {
+    pub ticker: String,
+    pub kind: AssetKind,
+}
+
+impl FlowAsset {
+    /// What a chart of `symbol` on `source` shows the flow of; `None` where [`asset_of`] has none.
+    /// `traditional` is what the exchange's list says of the chart's own perpetual
+    /// ([`perpetual_of`]), and false for every other market.
+    pub fn of_chart(source: DataSource, symbol: &str, traditional: bool) -> Option<Self> {
+        let coin = asset_of(source, symbol)?;
+        // A stock's ticker is what its market says: the other names are for coins.
+        if traditional {
+            return Some(Self {
+                ticker: source.base_asset(symbol),
+                kind: AssetKind::Traditional,
+            });
+        }
+        let kind = if namesake(&coin, |other| other == source) {
+            AssetKind::Namesake
+        } else {
+            AssetKind::Coin
+        };
+        Some(Self { ticker: coin, kind })
+    }
+
+    /// The name `venue`'s market is asked for it under.
+    pub fn listed_on(&self, venue: ExchangeMarket) -> &str {
+        match self.kind {
+            AssetKind::Traditional => &self.ticker,
+            AssetKind::Coin | AssetKind::Namesake => venue.listed_asset(&self.ticker),
+        }
+    }
+
+    /// Whether `venue`'s market of that name is this asset. `traditional` is what the exchange's
+    /// list says of it, and false for a spot market.
+    pub fn is_on(&self, venue: ExchangeMarket, traditional: bool) -> bool {
+        let there = if traditional {
+            AssetKind::Traditional
+        } else if namesake(&self.ticker, |source| {
+            Exchange::of(source) == Some(venue.exchange)
+        }) {
+            AssetKind::Namesake
+        } else {
+            AssetKind::Coin
+        };
+        there == self.kind
+    }
+}
+
+/// The exchange and the name of the perpetual `symbol` on `source` is, when it is one whose trades
+/// are followed: the market whose listing says whether a chart of it is of a coin.
+pub fn perpetual_of(source: DataSource, symbol: &str) -> Option<(Exchange, String)> {
+    let exchange = Exchange::of(source)?;
+    (InstrumentId::new(source, symbol).market() == Market::Perpetual)
+        .then(|| (exchange, source.base_asset(symbol)))
+}
+
 /// The asset whose flow `symbol` on `source` is a market of (`BTC` for Binance's `BTCUSDT` or
 /// Coinbase's `BTC-USD`), when `source` is a crypto exchange and the name is one a venue could
 /// list: letters and digits only. `None` for stocks, prediction markets and aggregators.
@@ -45,7 +138,15 @@ pub fn asset_of(source: DataSource, symbol: &str) -> Option<String> {
     ) {
         return None;
     }
-    let base = source.base_asset(symbol);
+    // The coin, however `source` lists it: Kraken's `NANO` is `XNO`, its `LUNA` is `LUNC`, a
+    // `1000PEPE` contract is `PEPE`. `ExchangeMarket::listed_asset` names it for each venue.
+    let base = source.multiple_of(symbol).unwrap_or_else(|| {
+        let base = source.base_asset(symbol);
+        match Exchange::of(source) {
+            Some(exchange) => exchange.coin_of(&base).to_owned(),
+            None => base,
+        }
+    });
     // Kraken's names for Bitcoin and Dogecoin.
     let asset = match base.as_str() {
         "XBT" => "BTC".to_owned(),

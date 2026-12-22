@@ -9,15 +9,19 @@
 //! the only part that touches the network.
 
 pub mod anthropic;
+pub mod models;
 pub mod openai;
 pub mod prefs;
 pub mod report;
+pub mod responses;
 #[cfg(test)]
 pub mod sample;
 pub mod sse;
 
 use crate::i18n::tr;
 use crate::service::net::agent::FollowingAgent;
+use crate::service::net::proxy::is_local;
+pub use degenview_doji::chat::ProviderData;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sse::{Event, Flow};
@@ -36,16 +40,43 @@ pub enum ProviderKind {
     Anthropic,
     /// Any host that copies OpenAI's chat completions API, at a base URL the user gives.
     Compatible,
+    /// Hosted services that copy OpenAI's chat completions API, with their address and a suggested
+    /// model built in: only the key is needed.
+    DeepSeek,
+    Gemini,
+    Xai,
+    Mistral,
+    Groq,
+    OpenRouter,
+    OpenCode,
 }
 
 impl ProviderKind {
-    pub const ALL: [Self; 3] = [Self::OpenAi, Self::Anthropic, Self::Compatible];
+    pub const ALL: [Self; 10] = [
+        Self::OpenAi,
+        Self::Anthropic,
+        Self::Gemini,
+        Self::DeepSeek,
+        Self::Xai,
+        Self::Mistral,
+        Self::Groq,
+        Self::OpenRouter,
+        Self::OpenCode,
+        Self::Compatible,
+    ];
 
     pub fn title(self) -> &'static str {
         match self {
             Self::OpenAi => "OpenAI",
             Self::Anthropic => "Anthropic",
             Self::Compatible => tr!("OpenAI-compatible"),
+            Self::DeepSeek => "DeepSeek",
+            Self::Gemini => "Google Gemini",
+            Self::Xai => "xAI Grok",
+            Self::Mistral => "Mistral",
+            Self::Groq => "Groq",
+            Self::OpenRouter => "OpenRouter",
+            Self::OpenCode => "OpenCode",
         }
     }
 
@@ -55,6 +86,13 @@ impl ProviderKind {
             Self::OpenAi => "openai",
             Self::Anthropic => "anthropic",
             Self::Compatible => "compatible",
+            Self::DeepSeek => "deepseek",
+            Self::Gemini => "gemini",
+            Self::Xai => "xai",
+            Self::Mistral => "mistral",
+            Self::Groq => "groq",
+            Self::OpenRouter => "openrouter",
+            Self::OpenCode => "opencode",
         }
     }
 
@@ -64,13 +102,21 @@ impl ProviderKind {
             Self::OpenAi => "DEGENVIEW_OPENAI_KEY",
             Self::Anthropic => "DEGENVIEW_ANTHROPIC_KEY",
             Self::Compatible => "DEGENVIEW_LLM_KEY",
+            Self::DeepSeek => "DEGENVIEW_DEEPSEEK_KEY",
+            Self::Gemini => "DEGENVIEW_GEMINI_KEY",
+            Self::Xai => "DEGENVIEW_XAI_KEY",
+            Self::Mistral => "DEGENVIEW_MISTRAL_KEY",
+            Self::Groq => "DEGENVIEW_GROQ_KEY",
+            Self::OpenRouter => "DEGENVIEW_OPENROUTER_KEY",
+            Self::OpenCode => "DEGENVIEW_OPENCODE_KEY",
         }
     }
 
     /// Whether `env_var` holds a key. Read once per process: the app never changes its own
     /// environment, and the Settings page and the assistant ask every frame.
     pub fn env_key_present(self) -> bool {
-        static PRESENT: std::sync::OnceLock<[bool; 3]> = std::sync::OnceLock::new();
+        static PRESENT: std::sync::OnceLock<[bool; ProviderKind::ALL.len()]> =
+            std::sync::OnceLock::new();
         let present = PRESENT.get_or_init(|| {
             Self::ALL.map(|kind| {
                 std::env::var(kind.env_var()).is_ok_and(|value| !value.trim().is_empty())
@@ -88,21 +134,73 @@ impl ProviderKind {
             Self::OpenAi => "https://api.openai.com/v1",
             Self::Anthropic => "https://api.anthropic.com",
             Self::Compatible => "",
+            Self::DeepSeek => "https://api.deepseek.com/v1",
+            Self::Gemini => "https://generativelanguage.googleapis.com/v1beta/openai",
+            Self::Xai => "https://api.x.ai/v1",
+            Self::Mistral => "https://api.mistral.ai/v1",
+            Self::Groq => "https://api.groq.com/openai/v1",
+            Self::OpenRouter => "https://openrouter.ai/api/v1",
+            Self::OpenCode => "https://opencode.ai/inference/go/openai/v1",
         }
     }
 
     /// A starting model name. Names change often, so the field stays editable.
     pub fn default_model(self) -> &'static str {
         match self {
-            Self::OpenAi => "gpt-5",
+            Self::OpenAi => "gpt-6.2-sol",
             Self::Anthropic => "claude-sonnet-5-5",
             Self::Compatible => "",
+            Self::DeepSeek => "deepseek-flash",
+            Self::Gemini => "gemini-3.8-flash",
+            Self::Xai => "grok-4.7",
+            Self::Mistral => "mistral-large-latest",
+            Self::Groq => "openai/gpt-oss-120b",
+            Self::OpenRouter => "openrouter/auto",
+            Self::OpenCode => "deepseek-v4.1-flash",
         }
     }
 
     /// A local server needs no key, so the compatible provider may go without one.
     pub fn needs_key(self) -> bool {
         self != Self::Compatible
+    }
+
+    /// Whether a model of this provider reads pictures sent with a tool result.
+    pub fn reads_pictures(self) -> bool {
+        matches!(
+            self,
+            Self::OpenAi | Self::Anthropic | Self::Gemini | Self::Xai
+        )
+    }
+
+    /// Whether the provider takes what it sent with a turn (`ProviderData`, here `data`) only
+    /// during the tool loop it was made in. Claude's signed thinking is bound to everything sent
+    /// before it, which changes between questions (the mode's tools, dropped pictures); a router
+    /// may hand a chat to Claude, and a server of the user's own may refuse old reasoning.
+    /// OpenCode's gateway serves models of many makers: reasoning that is only text goes back for
+    /// the whole chat, as DeepSeek's and Kimi's require, and anything that may be signed does not.
+    fn replays_this_turn_only(self, data: &Value) -> bool {
+        match self {
+            Self::Anthropic | Self::OpenRouter | Self::Compatible => true,
+            Self::OpenCode => !openai::is_plain_reasoning(data),
+            _ => false,
+        }
+    }
+
+    /// Where a person makes a key for this provider.
+    pub fn key_page(self) -> Option<&'static str> {
+        match self {
+            Self::OpenAi => Some("https://platform.openai.com/api-keys"),
+            Self::Anthropic => Some("https://console.anthropic.com/settings/keys"),
+            Self::Compatible => None,
+            Self::DeepSeek => Some("https://platform.deepseek.com/api_keys"),
+            Self::Gemini => Some("https://aistudio.google.com/apikey"),
+            Self::Xai => Some("https://console.x.ai"),
+            Self::Mistral => Some("https://console.mistral.ai/api-keys"),
+            Self::Groq => Some("https://console.groq.com/keys"),
+            Self::OpenRouter => Some("https://openrouter.ai/keys"),
+            Self::OpenCode => Some("https://opencode.ai/console"),
+        }
     }
 }
 
@@ -132,13 +230,22 @@ pub struct ToolCall {
     pub malformed: Option<String>,
 }
 
-/// What a call came to, sent back so the model can go on.
+/// A picture a tool returned, as base64 (a chart snapshot).
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ToolImage {
+    pub media_type: String,
+    pub data: String,
+}
+
+/// What a call came to, sent back so the model can go on.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ToolResult {
     /// The id of the call this answers.
     pub id: String,
     pub content: String,
     pub is_error: bool,
+    /// Pictures the tool returned, which the model sees beside the text.
+    pub images: Vec<ToolImage>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -149,6 +256,8 @@ pub struct ChatMessage {
     pub tool_calls: Vec<ToolCall>,
     /// The answers a user message carries to the calls before it (before its text).
     pub tool_results: Vec<ToolResult>,
+    /// What the provider sent with an assistant turn beside its words and calls, to be sent back.
+    pub provider: Option<ProviderData>,
 }
 
 impl ChatMessage {
@@ -158,16 +267,21 @@ impl ChatMessage {
             content: content.into(),
             tool_calls: Vec::new(),
             tool_results: Vec::new(),
+            provider: None,
         }
     }
 
     pub fn assistant(content: impl Into<String>) -> Self {
         Self {
             role: Role::Assistant,
-            content: content.into(),
-            tool_calls: Vec::new(),
-            tool_results: Vec::new(),
+            ..Self::user(content)
         }
+    }
+
+    /// The same message with what the provider sent beside it.
+    pub fn with_provider(mut self, provider: Option<ProviderData>) -> Self {
+        self.provider = provider;
+        self
     }
 
     /// An assistant message that called tools, with whatever it said before calling them.
@@ -228,6 +342,11 @@ pub enum LlmError {
     },
     #[error("Network error: {0}")]
     Network(String),
+    /// The model or the provider's filter declined the request. What it had written is not a
+    /// reply to build on, and the same request would be declined again. Holds the provider's
+    /// reason, which may be empty.
+    #[error("The request was declined: {0}")]
+    Refused(String),
     /// The server answered, but not in the format expected.
     #[error("{0}")]
     Protocol(String),
@@ -344,6 +463,17 @@ pub trait LlmProvider: Send + Sync {
         })
     }
 
+    /// [`LlmProvider::stream_turn`] with what the provider wants back with the turn. A provider
+    /// with nothing of the kind leaves this as it is.
+    fn stream_turn_keeping(
+        &self,
+        request: &ChatRequest,
+        cancel: &AtomicBool,
+        on_text: &mut dyn FnMut(&str),
+    ) -> Result<(TurnReply, Option<ProviderData>), LlmError> {
+        Ok((self.stream_turn(request, cancel, on_text)?, None))
+    }
+
     /// The model ids the key can use. Doubles as a cheap "does this key work" check, since it
     /// spends no tokens.
     fn list_models(&self) -> Result<Vec<String>, LlmError>;
@@ -374,6 +504,10 @@ pub(crate) trait Decoder {
     /// The calls streamed so far, in the order the model made them. Taken once, at the end.
     fn take_calls(&mut self) -> Vec<ToolCall> {
         Vec::new()
+    }
+    /// What the provider wants back with this turn. Taken once, after the calls.
+    fn take_data(&mut self) -> Option<Value> {
+        None
     }
 }
 
@@ -439,7 +573,7 @@ pub(crate) fn run_turn<R: std::io::BufRead>(
     mut decoder: impl Decoder,
     cancel: &AtomicBool,
     on_text: &mut dyn FnMut(&str),
-) -> Result<TurnReply, LlmError> {
+) -> Result<(TurnReply, Option<Value>), LlmError> {
     let mut text = String::new();
     let (_, truncated) = drive(reader, &mut decoder, cancel, &mut |piece| {
         text.push_str(piece);
@@ -461,13 +595,16 @@ pub(crate) fn run_turn<R: std::io::BufRead>(
     } else {
         Stop::ToolUse
     };
-    Ok(TurnReply { text, calls, stop })
+    let data = decoder.take_data();
+    Ok((TurnReply { text, calls, stop }, data))
 }
 
 // MARK: Base URL
 
 /// A base URL the key may be sent to: HTTPS, or plain HTTP to this machine (a local model server).
 /// Anything else would put the key on the network in the clear, or hand it to the wrong host.
+/// Plain HTTP is taken only for a host that never goes through a proxy (`is_local`: this
+/// computer and its local network), so the key is never sent unencrypted beyond that network.
 pub fn validate_base_url(text: &str) -> Result<String, String> {
     let text = text.trim();
     let (scheme, rest) = text
@@ -477,14 +614,13 @@ pub fn validate_base_url(text: &str) -> Result<String, String> {
     if authority.is_empty() || authority.contains('@') || authority.contains(char::is_whitespace) {
         return Err("The URL needs a host and no user name.".to_owned());
     }
-    let host = match authority.strip_prefix('[') {
-        Some(v6) => v6.split(']').next().unwrap_or(""),
-        None => authority.split(':').next().unwrap_or(""),
-    };
-    let local = matches!(host, "localhost" | "127.0.0.1" | "::1");
+    // Judged by the host the request will connect to, so read with the HTTP client's own parser.
+    let uri = text
+        .parse::<ureq::http::Uri>()
+        .map_err(|_| "Enter a full URL such as https://openrouter.ai/api/v1.")?;
     match scheme {
         "https" => {}
-        "http" if local => {}
+        "http" if uri.host().is_some_and(is_local) => {}
         "http" => return Err(crate::platform::ai_plain_http_refused().to_owned()),
         _ => return Err("The URL must start with https://.".to_owned()),
     }
@@ -504,8 +640,37 @@ pub struct HttpProvider {
     kind: ProviderKind,
     base_url: String,
     api_key: Option<String>,
+    /// The OpenCode Go gateway needs `x-opencode-session` on every request, the same one for a
+    /// whole conversation: it routes and caches by it. Set by [`HttpProvider::in_conversation`];
+    /// until then it is this instance's own.
+    opencode_session: Option<String>,
     /// Follows the proxy setting; asked for the agent per request, on the request's worker.
     agent: FollowingAgent,
+}
+
+/// The OpenCode session id of a conversation. Hashed, so the header holds nothing of the app's own
+/// ids and is always a legal value.
+fn conversation_session(conversation: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let hex: String = Sha256::digest(conversation.as_bytes())
+        .iter()
+        .take(16)
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    format!("ses_degenview_{hex}")
+}
+
+/// A session id for requests of no conversation (the model list), in the same `ses_…` form.
+fn opencode_session() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |time| time.as_nanos());
+    format!(
+        "ses_degenview_{stamp:x}_{:x}",
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    )
 }
 
 impl HttpProvider {
@@ -552,33 +717,71 @@ impl HttpProvider {
             kind,
             base_url,
             api_key,
+            opencode_session: (kind == ProviderKind::OpenCode).then(opencode_session),
             agent,
         })
     }
 
+    /// Names the conversation this provider's requests belong to, by an id that stays the same
+    /// from one message to the next. Only OpenCode Go is told of it.
+    pub fn in_conversation(mut self, id: &str) -> Self {
+        if let Some(session) = &mut self.opencode_session {
+            *session = conversation_session(id);
+        }
+        self
+    }
+
+    /// The headers OpenCode Go asks a client to send: its own user agent and the session id.
+    fn add_opencode_headers(&self, headers: &mut Vec<(String, String)>) {
+        if let Some(session) = &self.opencode_session {
+            headers.push((
+                "user-agent".to_owned(),
+                format!("DegenView/{}", env!("CARGO_PKG_VERSION")),
+            ));
+            headers.push(("x-opencode-session".to_owned(), session.clone()));
+        }
+    }
+
+    /// Who a turn's provider data came from, and so the only one it goes back to.
+    fn source(&self, model: &str) -> String {
+        format!("{} {} {model}", self.kind.key(), self.base_url)
+    }
+
+    /// The request with the provider data of other sources taken out.
+    fn own(&self, request: &ChatRequest) -> ChatRequest {
+        let source = self.source(&request.model);
+        let mut request = request.clone();
+        for message in &mut request.messages {
+            message.provider.take_if(|data| data.source != source);
+        }
+        request
+    }
+
+    /// `request` is what [`HttpProvider::own`] made.
     fn chat_request(&self, request: &ChatRequest) -> WireRequest {
         let key = self.api_key.as_deref();
-        match self.kind {
-            ProviderKind::OpenAi => {
-                openai::build(openai::Flavor::OpenAi, &self.base_url, key, request)
-            }
-            ProviderKind::Compatible => {
-                openai::build(openai::Flavor::Compatible, &self.base_url, key, request)
-            }
+        let mut wire = match self.kind {
+            // OpenAI's reasoning models take function tools only on the Responses API.
+            ProviderKind::OpenAi => responses::build(&self.base_url, key, request),
             ProviderKind::Anthropic => {
                 anthropic::build(&self.base_url, key.unwrap_or_default(), request)
             }
-        }
+            _ => openai::build(self.kind, &self.base_url, key, request),
+        };
+        self.add_opencode_headers(&mut wire.headers);
+        wire
     }
 
     fn models_request(&self) -> WireRequest {
         let key = self.api_key.as_deref();
-        match self.kind {
+        let mut wire = match self.kind {
             ProviderKind::Anthropic => {
                 anthropic::models_request(&self.base_url, key.unwrap_or_default())
             }
             _ => openai::models_request(&self.base_url, key),
-        }
+        };
+        self.add_opencode_headers(&mut wire.headers);
+        wire
     }
 
     /// Sends the request; a non-2xx answer becomes the error, a 2xx one the open body.
@@ -646,6 +849,7 @@ impl HttpProvider {
                 request_id,
             },
             LlmError::Network(m) => LlmError::Network(self.scrub(&m)),
+            LlmError::Refused(m) => LlmError::Refused(self.scrub(&m)),
             LlmError::Protocol(m) => LlmError::Protocol(self.scrub(&m)),
             other => other,
         }
@@ -671,11 +875,21 @@ impl LlmProvider for HttpProvider {
         cancel: &AtomicBool,
         on_text: &mut dyn FnMut(&str),
     ) -> Result<TurnReply, LlmError> {
+        Ok(self.stream_turn_keeping(request, cancel, on_text)?.0)
+    }
+
+    fn stream_turn_keeping(
+        &self,
+        request: &ChatRequest,
+        cancel: &AtomicBool,
+        on_text: &mut dyn FnMut(&str),
+    ) -> Result<(TurnReply, Option<ProviderData>), LlmError> {
         if request.model.trim().is_empty() {
             return Err(LlmError::Config(
                 "Choose a model in Settings ▸ AI.".to_owned(),
             ));
         }
+        let request = &self.own(request);
         let wire = self.chat_request(request);
         let mut body = self.send(&wire)?;
         let reader = BufReader::new(body.with_config().limit(MAX_STREAM_BYTES).reader());
@@ -686,9 +900,25 @@ impl LlmProvider for HttpProvider {
                 cancel,
                 on_text,
             ),
+            ProviderKind::OpenAi => run_turn(
+                reader,
+                responses::ResponsesDecoder::default(),
+                cancel,
+                on_text,
+            ),
             _ => run_turn(reader, openai::OpenAiDecoder::default(), cancel, on_text),
         };
-        result.map_err(|error| self.scrub_error(error))
+        let (reply, data) = result.map_err(|error| self.scrub_error(error))?;
+        let data = match self.kind {
+            ProviderKind::Anthropic | ProviderKind::OpenAi => data,
+            kind => openai::kept(kind, request, data),
+        };
+        let data = data.map(|data| ProviderData {
+            source: self.source(&request.model),
+            this_turn_only: self.kind.replays_this_turn_only(&data),
+            data,
+        });
+        Ok((reply, data))
     }
 
     fn list_models(&self) -> Result<Vec<String>, LlmError> {
@@ -700,7 +930,11 @@ impl LlmProvider for HttpProvider {
             .lossy_utf8(true)
             .read_to_string()
             .map_err(|error| LlmError::Network(self.scrub(&error.to_string())))?;
-        parse_models(&text)
+        let ids = parse_models(&text)?;
+        Ok(match self.kind {
+            ProviderKind::OpenCode => chat_models(&text, ids),
+            _ => ids,
+        })
     }
 }
 
@@ -719,6 +953,28 @@ pub(crate) fn parse_models(text: &str) -> Result<Vec<String>, LlmError> {
         .collect();
     ids.sort();
     Ok(ids)
+}
+
+/// OpenCode's list also holds embedding and decision models, which cannot chat: each entry names
+/// its `type`. Not a rule of the shared list format, where Anthropic's `type` is always `model`.
+fn chat_models(text: &str, ids: Vec<String>) -> Vec<String> {
+    let value: Value = serde_json::from_str(text).unwrap_or_default();
+    let other: std::collections::HashSet<&str> = value
+        .get("data")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|model| {
+            model
+                .get("type")
+                .and_then(Value::as_str)
+                .is_some_and(|kind| kind != "chat")
+        })
+        .filter_map(|model| model.get("id").and_then(Value::as_str))
+        .collect();
+    ids.into_iter()
+        .filter(|id| !other.contains(id.as_str()))
+        .collect()
 }
 
 /// Maps a failed HTTP answer to an error, using the provider's own message when the body has one
@@ -776,6 +1032,7 @@ pub mod mock {
         pub pieces: Vec<String>,
         pub calls: Vec<ToolCall>,
         pub truncated: bool,
+        pub data: Option<ProviderData>,
     }
 
     impl Scripted {
@@ -856,6 +1113,15 @@ pub mod mock {
             cancel: &AtomicBool,
             on_text: &mut dyn FnMut(&str),
         ) -> Result<TurnReply, LlmError> {
+            Ok(self.stream_turn_keeping(request, cancel, on_text)?.0)
+        }
+
+        fn stream_turn_keeping(
+            &self,
+            request: &ChatRequest,
+            cancel: &AtomicBool,
+            on_text: &mut dyn FnMut(&str),
+        ) -> Result<(TurnReply, Option<ProviderData>), LlmError> {
             self.requests.lock().unwrap().push(request.clone());
             let turn = self
                 .replies
@@ -878,11 +1144,12 @@ pub mod mock {
             } else {
                 Stop::ToolUse
             };
-            Ok(TurnReply {
+            let reply = TurnReply {
                 text,
                 calls: turn.calls,
                 stop,
-            })
+            };
+            Ok((reply, turn.data))
         }
 
         fn list_models(&self) -> Result<Vec<String>, LlmError> {
@@ -897,7 +1164,7 @@ mod tests {
     use std::sync::atomic::Ordering;
 
     #[test]
-    fn base_urls_must_be_https_or_this_machine() {
+    fn base_urls_must_be_https_or_on_the_local_network() {
         assert_eq!(
             validate_base_url(" https://openrouter.ai/api/v1/ ").as_deref(),
             Ok("https://openrouter.ai/api/v1")
@@ -905,7 +1172,26 @@ mod tests {
         assert!(validate_base_url("http://localhost:11434/v1").is_ok());
         assert!(validate_base_url("http://127.0.0.1:1234/v1").is_ok());
         assert!(validate_base_url("http://[::1]:8080").is_ok());
-        assert!(validate_base_url("http://example.com/v1").is_err());
+        for local in [
+            "http://192.168.1.6:8080/v1",
+            "http://10.0.0.5/v1",
+            "http://172.16.0.2:1234/v1",
+            "http://169.254.3.4/v1",
+            "http://[fd12:3456::1]:8080/v1",
+            "http://gpu.local:8000/v1",
+        ] {
+            assert!(validate_base_url(local).is_ok(), "{local}");
+        }
+        for public in [
+            "http://example.com/v1",
+            "http://8.8.8.8/v1",
+            "http://172.32.0.1/v1",
+            "http://192.168.example.com/v1",
+            "http://10.0.0.1%.example.com/v1",
+            "http://example.com\\.local/v1",
+        ] {
+            assert!(validate_base_url(public).is_err(), "{public}");
+        }
         assert!(validate_base_url("ftp://example.com").is_err());
         assert!(validate_base_url("example.com/v1").is_err());
         assert!(validate_base_url("https://").is_err());
@@ -977,7 +1263,7 @@ mod tests {
             &cancel,
             &mut |piece| text.push_str(piece),
         );
-        (result, text)
+        (result.map(|turn| turn.0), text)
     }
 
     #[test]
@@ -1014,7 +1300,7 @@ mod tests {
             &cancel,
             &mut |piece| text.push_str(piece),
         );
-        assert_eq!(result.unwrap().stop, Stop::MaxTokens);
+        assert_eq!(result.unwrap().0.stop, Stop::MaxTokens);
         assert_eq!(text, "Hi");
     }
 
@@ -1044,6 +1330,7 @@ mod tests {
             &AtomicBool::new(false),
             &mut |_| {},
         )
+        .map(|turn| turn.0)
     }
 
     const ONLY_A_CALL: &str = "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"compile\",\"arguments\":\"\"}}]}}]}\n\n\
@@ -1116,7 +1403,8 @@ mod tests {
             &AtomicBool::new(false),
             &mut |_| {},
         )
-        .unwrap();
+        .unwrap()
+        .0;
         assert_eq!(reply.stop, Stop::ToolUse);
         assert_eq!(reply.calls[0].id, "t1");
         assert_eq!(reply.calls[0].input, serde_json::json!({}));
@@ -1321,5 +1609,213 @@ mod tests {
         let keys: std::collections::HashSet<_> =
             ProviderKind::ALL.iter().map(|kind| kind.key()).collect();
         assert_eq!(keys.len(), ProviderKind::ALL.len());
+        // Each provider has its own variable, its own address (a safe one) and a suggested model,
+        // except the compatible one, whose address and model the user gives.
+        let vars: std::collections::HashSet<_> = ProviderKind::ALL
+            .iter()
+            .map(|kind| kind.env_var())
+            .collect();
+        assert_eq!(vars.len(), ProviderKind::ALL.len());
+        for kind in ProviderKind::ALL {
+            if kind == ProviderKind::Compatible {
+                assert!(kind.default_base_url().is_empty() && kind.default_model().is_empty());
+                continue;
+            }
+            assert!(
+                validate_base_url(kind.default_base_url()).is_ok(),
+                "{kind:?}"
+            );
+            assert!(kind.default_base_url().starts_with("https://"), "{kind:?}");
+            assert!(!kind.default_model().is_empty(), "{kind:?}");
+            assert!(
+                kind.key_page()
+                    .is_some_and(|url| url.starts_with("https://"))
+            );
+            assert!(
+                HttpProvider::new(kind, "", Some("k".to_owned())).is_ok(),
+                "{kind:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_suggested_models_are_ones_the_providers_still_serve() {
+        let suggested = [
+            (ProviderKind::OpenAi, "gpt-6.2-sol"),
+            (ProviderKind::Anthropic, "claude-sonnet-5-5"),
+            (ProviderKind::DeepSeek, "deepseek-flash"),
+            (ProviderKind::Gemini, "gemini-3.8-flash"),
+            (ProviderKind::Xai, "grok-4.7"),
+            (ProviderKind::OpenCode, "deepseek-v4.1-flash"),
+        ];
+        for (kind, model) in suggested {
+            assert_eq!(kind.default_model(), model, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn anthropics_model_list_is_asked_for_in_one_page() {
+        let provider =
+            HttpProvider::new(ProviderKind::Anthropic, "", Some("k".to_owned())).unwrap();
+        assert_eq!(
+            provider.models_request().url,
+            "https://api.anthropic.com/v1/models?limit=1000"
+        );
+    }
+
+    #[test]
+    fn opencode_uses_its_go_gateway_with_session_and_user_agent() {
+        assert_eq!(ProviderKind::OpenCode.key(), "opencode");
+        assert_eq!(ProviderKind::OpenCode.env_var(), "DEGENVIEW_OPENCODE_KEY");
+        let provider =
+            HttpProvider::new(ProviderKind::OpenCode, "", Some("oc-key".to_owned())).unwrap();
+        fn header<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
+            headers
+                .iter()
+                .find(|(header, _)| header == name)
+                .map(|(_, value)| value.as_str())
+        }
+        let wire = provider.chat_request(&hello_request());
+        assert_eq!(
+            wire.url,
+            "https://opencode.ai/inference/go/openai/v1/chat/completions"
+        );
+        assert_eq!(
+            header(&wire.headers, "authorization"),
+            Some("Bearer oc-key")
+        );
+        let session = header(&wire.headers, "x-opencode-session").expect("session header");
+        assert!(session.starts_with("ses_degenview_"), "{session}");
+        let agent = header(&wire.headers, "user-agent").expect("user agent");
+        assert!(agent.starts_with("DegenView/"), "{agent}");
+        let models = provider.models_request();
+        assert_eq!(
+            models.url,
+            "https://opencode.ai/inference/go/openai/v1/models"
+        );
+        assert_eq!(header(&models.headers, "x-opencode-session"), Some(session));
+        assert_eq!(header(&models.headers, "user-agent"), Some(agent));
+        // One provider instance keeps one session for all its requests; a new instance of no
+        // named conversation gets a new one.
+        assert_eq!(
+            header(
+                &provider.chat_request(&hello_request()).headers,
+                "x-opencode-session"
+            ),
+            Some(session)
+        );
+        let another =
+            HttpProvider::new(ProviderKind::OpenCode, "", Some("oc-key".to_owned())).unwrap();
+        assert_ne!(
+            header(
+                &another.chat_request(&hello_request()).headers,
+                "x-opencode-session"
+            ),
+            Some(session)
+        );
+        // Every message builds its own provider: the conversation's id is what they share.
+        let of = |conversation: &str| {
+            let provider = HttpProvider::new(ProviderKind::OpenCode, "", Some("oc-key".to_owned()))
+                .unwrap()
+                .in_conversation(conversation);
+            let wire = provider.chat_request(&hello_request());
+            header(&wire.headers, "x-opencode-session").map(str::to_owned)
+        };
+        assert_eq!(of("chat-1"), of("chat-1"));
+        assert_ne!(of("chat-1"), of("chat-2"));
+    }
+
+    #[test]
+    fn opencode_replays_plain_reasoning_for_the_whole_chat() {
+        let this_turn = |data| ProviderKind::OpenCode.replays_this_turn_only(&data);
+        assert!(!this_turn(serde_json::json!({"reasoning_content": "r"})));
+        // What may be signed is bound to what preceded it.
+        assert!(this_turn(serde_json::json!({
+            "reasoning_content": "r",
+            "reasoning_details": [{"type": "reasoning.encrypted", "data": "x"}],
+        })));
+    }
+
+    #[test]
+    fn opencodes_model_list_leaves_out_what_cannot_chat() {
+        let list = r#"{"data":[{"id":"talk","type":"chat"},{"id":"embed","type":"embedding"},
+            {"id":"judge","type":"decision"},{"id":"plain"}]}"#;
+        let ids = parse_models(list).unwrap();
+        assert_eq!(chat_models(list, ids), vec!["plain", "talk"]);
+    }
+
+    #[test]
+    fn other_providers_get_no_opencode_headers() {
+        for kind in ProviderKind::ALL {
+            if kind == ProviderKind::OpenCode {
+                continue;
+            }
+            let base = if kind == ProviderKind::Compatible {
+                "http://localhost:11434/v1"
+            } else {
+                ""
+            };
+            let provider = HttpProvider::new(kind, base, Some("k".to_owned())).unwrap();
+            for wire in [
+                provider.chat_request(&hello_request()),
+                provider.models_request(),
+            ] {
+                for name in ["x-opencode-session", "user-agent"] {
+                    assert!(
+                        !wire
+                            .headers
+                            .iter()
+                            .any(|(header, _)| header.eq_ignore_ascii_case(name)),
+                        "{kind:?} sent {name}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn provider_data_goes_back_only_to_who_sent_it() {
+        let provider = HttpProvider::new(ProviderKind::DeepSeek, "", Some("k".to_owned())).unwrap();
+        let data = |source: String| {
+            Some(ProviderData {
+                source,
+                this_turn_only: false,
+                data: serde_json::json!({"reasoning_content": "thought"}),
+            })
+        };
+        let mut request = hello_request();
+        request.messages = vec![
+            ChatMessage::assistant("a").with_provider(data(provider.source("local-model"))),
+            ChatMessage::assistant("b").with_provider(data(provider.source("another-model"))),
+        ];
+        let sent = provider.own(&request);
+        assert!(sent.messages[0].provider.is_some());
+        assert_eq!(sent.messages[1].provider, None);
+        let elsewhere = HttpProvider::new(ProviderKind::Gemini, "", Some("k".to_owned())).unwrap();
+        assert!(
+            elsewhere
+                .own(&request)
+                .messages
+                .iter()
+                .all(|m| m.provider.is_none())
+        );
+    }
+
+    #[test]
+    fn a_turn_comes_back_with_the_data_its_provider_wants_again() {
+        let sse = "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"hm\",\"content\":\"Hi\"},\"finish_reason\":\"stop\"}]}\n\n\
+                   data: [DONE]\n\n";
+        let (base, server) = serve_once("200 OK", "text/event-stream", sse);
+        let provider = HttpProvider::new(ProviderKind::Compatible, &base, None).unwrap();
+        let request = hello_request();
+        let (reply, data) = provider
+            .stream_turn_keeping(&request, &AtomicBool::new(false), &mut |_| {})
+            .unwrap();
+        server.join().unwrap();
+        assert_eq!(reply.text, "Hi");
+        let data = data.unwrap();
+        assert_eq!(data.source, provider.source("local-model"));
+        assert!(data.this_turn_only);
+        assert_eq!(data.data, serde_json::json!({"reasoning_content": "hm"}));
     }
 }

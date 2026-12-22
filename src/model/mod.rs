@@ -1,10 +1,12 @@
 pub mod alert;
 pub mod annotation;
+pub mod app_theme;
 pub mod broker;
 pub mod changelog;
 pub mod chart;
 pub mod cursor;
 pub mod custom;
+pub mod doji;
 pub mod drawings;
 pub mod editor_theme;
 pub mod encoding;

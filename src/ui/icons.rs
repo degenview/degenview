@@ -84,6 +84,8 @@ pub enum Icon {
     GaugeHigh,
     GraphicsCard,
     Sparkles,
+    /// Doji, the assistant: a doji candle, a wick through a small body.
+    Doji,
     ClockArrow,
     Flame,
     Diamond,
@@ -101,6 +103,8 @@ pub enum Icon {
     FolderPlus,
     Exchange,
     Banknote,
+    /// Bitpanda's stand-in mark: a lowercase b.
+    BitpandaMark,
     /// Tiingo's mark: two leaning bars crossing into a heart-like check.
     TiingoMark,
     ArrowUpRight,
@@ -148,12 +152,13 @@ pub enum Icon {
     Paintbrush,
     SunMaxFill,
     MoonFill,
-    CircleLeftHalfFill,
     Ruler,
     ArrowLeftRight,
     ArrowUpDown,
     SpeakerWave,
     MacWindow,
+    /// A window with a panel along its right edge: a sidebar.
+    SidebarRight,
     InfoCircle,
     /// A ring around a dot: where a take-profit sits.
     Target,
@@ -186,6 +191,8 @@ pub enum Icon {
     SecEdgarMark,
     ChainLinked,
     DocText,
+    /// A paperclip: attach a file.
+    Paperclip,
     ShareUp,
     Minus,
     RectFill,
@@ -557,6 +564,18 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
         // The two leaning bars of `assets/source_logos/tiingo.svg` as one outline, with the edge
         // where the long bar lies over the short one. Drawn each whole, their lower edges sit
         // closer than a stroke and fill in.
+        Icon::BitpandaMark => {
+            line(&[p(4.4, 2.2), p(4.4, 13.6)]);
+            closed(&[
+                p(4.4, 7.6),
+                p(7.0, 6.2),
+                p(9.8, 6.2),
+                p(12.2, 8.4),
+                p(12.2, 11.4),
+                p(9.8, 13.6),
+                p(4.4, 13.6),
+            ]);
+        }
         Icon::TiingoMark => {
             closed(&[
                 p(1.6, 6.6),
@@ -1107,6 +1126,13 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             sparkle(12.6, 3.6, 2.8);
             sparkle(12.8, 12.6, 1.9);
         }
+        Icon::Doji => {
+            line(&[p(8.0, 1.4), p(8.0, 5.2)]);
+            line(&[p(8.0, 10.8), p(8.0, 14.6)]);
+            closed(&[p(4.2, 5.2), p(11.8, 5.2), p(11.8, 10.8), p(4.2, 10.8)]);
+            circle(p(6.4, 8.0), 0.75, true);
+            circle(p(9.6, 8.0), 0.75, true);
+        }
         Icon::ClockArrow => {
             line(&arc(8.5, 8.0, 5.9, 200.0, 515.0));
             line(&[p(1.3, 4.6), p(3.0, 6.0), p(4.8, 4.5)]);
@@ -1577,10 +1603,6 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             let strip = (1..=24_u32)
                 .flat_map(|k| [[k - 1, across(k - 1), k], [across(k - 1), k, across(k)]]);
             fill_outline(painter, &outline, None, strip, color);
-        }
-        Icon::CircleLeftHalfFill => {
-            circle(p(8.0, 8.0), 6.6, false);
-            fill_poly(arc(8.0, 8.0, 6.6, 90.0, 270.0));
         }
         Icon::Highlighter => {
             closed(&[p(9.6, 1.8), p(14.2, 6.4), p(8.6, 12.0), p(4.0, 7.4)]);
@@ -2404,6 +2426,15 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 circle(p(x, 4.05), 0.55, true);
             }
         }
+        Icon::SidebarRight => {
+            painter.rect_stroke(
+                rect_of(p(1.5, 2.5), p(14.5, 13.5)),
+                round(2.0),
+                stroke,
+                StrokeKind::Middle,
+            );
+            line(&[p(10.2, 2.8), p(10.2, 13.2)]);
+        }
         Icon::InfoCircle => {
             circle(p(8.0, 8.0), 7.0, true);
             let knock = Stroke::new((1.6 * scale).max(1.0), Color32::from_black_alpha(200));
@@ -2599,6 +2630,35 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 line(&[p(5.4, y), p(10.6, y)]);
             }
         }
+        Icon::Paperclip => line(&[
+            p(14.3, 7.4),
+            p(8.2, 13.5),
+            p(6.9, 14.4),
+            p(5.3, 14.7),
+            p(3.8, 14.4),
+            p(2.5, 13.5),
+            p(1.6, 12.2),
+            p(1.3, 10.7),
+            p(1.6, 9.1),
+            p(2.5, 7.8),
+            p(8.6, 1.7),
+            p(9.5, 1.1),
+            p(10.5, 0.9),
+            p(11.5, 1.1),
+            p(12.4, 1.7),
+            p(13.0, 2.6),
+            p(13.2, 3.6),
+            p(13.0, 4.6),
+            p(12.4, 5.5),
+            p(6.3, 11.6),
+            p(5.7, 12.0),
+            p(5.0, 12.0),
+            p(4.4, 11.6),
+            p(4.0, 11.0),
+            p(4.0, 10.3),
+            p(4.4, 9.7),
+            p(10.0, 4.1),
+        ]),
         Icon::ShareUp => {
             line(&[
                 p(5.6, 6.0),
@@ -2704,6 +2764,7 @@ mod tests {
             CoinMarketCapMark,
             SecEdgarMark,
             TiingoMark,
+            BitpandaMark,
             RectLeft,
             RectTop,
             RectBottom,
@@ -2765,6 +2826,7 @@ mod tests {
             GaugeHigh,
             GraphicsCard,
             Sparkles,
+            Doji,
             ClockArrow,
             Flame,
             Diamond,
@@ -2813,12 +2875,12 @@ mod tests {
             Paintbrush,
             SunMaxFill,
             MoonFill,
-            CircleLeftHalfFill,
             Ruler,
             ArrowLeftRight,
             ArrowUpDown,
             SpeakerWave,
             MacWindow,
+            SidebarRight,
             InfoCircle,
             Target,
             Shield,
@@ -2835,6 +2897,7 @@ mod tests {
             XLogo,
             ChainLinked,
             DocText,
+            Paperclip,
             ShareUp,
             Minus,
             RectFill,
@@ -2998,6 +3061,7 @@ mod tests {
             Icon::AlpacaMark,
             Icon::OandaMark,
             Icon::TiingoMark,
+            Icon::BitpandaMark,
             Icon::CoinMarketCapMark,
             Icon::SecEdgarMark,
             Icon::ArrowLeftRight,

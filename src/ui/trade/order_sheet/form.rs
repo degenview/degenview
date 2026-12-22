@@ -90,8 +90,8 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     }
     ui.add_space(12.0);
     let side_tint = match state.draft.side {
-        Side::Buy => theme::UP,
-        Side::Sell => theme::DOWN,
+        Side::Buy => theme::up(),
+        Side::Sell => theme::down(),
     };
     let classes: Vec<(OrderClass, &str)> = rules
         .caps
@@ -100,6 +100,8 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
         .map(|class| (*class, class.label()))
         .collect();
     fields::class_tiles(ui, &classes, &mut state.draft.class, side_tint);
+    // The type just picked may not last as long as the one before.
+    state.draft.fit_to(&rules.caps);
 
     let check = backend.check(market, &state.draft);
     ui.add_space(14.0);
@@ -276,8 +278,8 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
         Side::Sell => tr!("Sell {asset}", asset = rules.base_asset),
     };
     let tint = match side {
-        Side::Buy => theme::UP,
-        Side::Sell => theme::DOWN,
+        Side::Buy => theme::up(),
+        Side::Sell => theme::down(),
     };
     let sending = matches!(state.stage, Stage::Sending(_));
     let can_send = check.is_complete()
@@ -444,15 +446,11 @@ fn summary(
 /// force: only what this venue can do.
 fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check: &DraftCheck) {
     let caps = &rules.caps;
-    if caps.time_in_force.len() > 1 && state.draft.uses_limit_price() {
+    let lasting = caps.time_in_force_for(state.draft.class);
+    if lasting.len() > 1 && state.draft.uses_limit_price() {
         fields::label_row(ui, tr!("Time in force"), None);
-        let labels: Vec<String> = caps
-            .time_in_force
-            .iter()
-            .map(|tif| tif.label().to_owned())
-            .collect();
-        let selected = caps
-            .time_in_force
+        let labels: Vec<String> = lasting.iter().map(|tif| tif.label().to_owned()).collect();
+        let selected = lasting
             .iter()
             .position(|tif| *tif == state.draft.tif)
             .unwrap_or(0);
@@ -462,7 +460,7 @@ fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check
             chevron: Icon::ChevronDown,
         };
         if let Some(index) = paper::form::dropdown_field_with(ui, &labels, selected, true, look) {
-            state.draft.tif = caps.time_in_force[index];
+            state.draft.tif = lasting[index];
         }
         ui.add_space(14.0);
     }
@@ -495,7 +493,12 @@ fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
             ui.columns(2, |columns| {
-                fields::labelled_icon(&mut columns[0], Icon::Target, theme::UP, tr!("Take profit"));
+                fields::labelled_icon(
+                    &mut columns[0],
+                    Icon::Target,
+                    theme::up(),
+                    tr!("Take profit"),
+                );
                 number(
                     &mut columns[0],
                     &mut state.draft.take_profit_text,
@@ -509,7 +512,12 @@ fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check
                     check,
                     DraftField::TakeProfit,
                 );
-                fields::labelled_icon(&mut columns[1], Icon::Shield, theme::DOWN, tr!("Stop loss"));
+                fields::labelled_icon(
+                    &mut columns[1],
+                    Icon::Shield,
+                    theme::down(),
+                    tr!("Stop loss"),
+                );
                 number(
                     &mut columns[1],
                     &mut state.draft.stop_loss_text,

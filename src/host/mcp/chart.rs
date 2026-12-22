@@ -13,6 +13,7 @@ use crate::mcp::types::{
     IndicatorsInfo, PineInstanceInfo, WorkspaceInfo,
 };
 use crate::model::pine::bundled;
+use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{ChartType, Drawing, DrawingCommand, IndicatorConfig};
 use crate::workspace::{
     ChartSummary, ChartTypeError, ChartWorkspace, IndicatorError, IndicatorOutcome, RemoveOutcome,
@@ -123,6 +124,20 @@ pub fn run(
                 workspace, timeframe, ctx,
             )))
         }),
+        C::SetSymbol {
+            workspace_id,
+            chart_id,
+            item,
+        } => {
+            let workspace_id = match workspace_id {
+                Some(id) => id,
+                None => active_workspace(tabs)?,
+            };
+            tabs.with_workspace(workspace_id, |workspace| {
+                set_symbol(workspace, chart_id, &item, ctx)
+                    .map(|result| McpReply::ChartChanged(Box::new(result)))
+            })
+        }
         C::SetChartType {
             workspace_id,
             chart_id,
@@ -173,6 +188,8 @@ pub fn source_slug(source: DataSource) -> &'static str {
         DataSource::Mexc => "mexc",
         DataSource::Bitvavo => "bitvavo",
         DataSource::Bitstamp => "bitstamp",
+        DataSource::Bitpanda => "bitpanda",
+        DataSource::Robinhood => "robinhood",
         DataSource::Hyperliquid => "hyperliquid",
         DataSource::CoinGecko => "coingecko",
         DataSource::DexScreener => "dexscreener",
@@ -181,6 +198,7 @@ pub fn source_slug(source: DataSource) -> &'static str {
         DataSource::Oanda => "oanda",
         DataSource::Tiingo => "tiingo",
         DataSource::Biquote => "biquote",
+        DataSource::Deriv => "deriv",
         DataSource::Vci => "vci",
         DataSource::Moex => "moex",
         DataSource::CryptoCap => "cryptocap",
@@ -608,6 +626,52 @@ fn chart_now(workspace: &ChartWorkspace, chart_id: u64) -> Option<ChartInfo> {
         .into_iter()
         .find(|chart| chart.id == chart_id)?;
     Some(chart_info(summary))
+}
+
+/// The chart workspace whose window last had focus.
+fn active_workspace(tabs: &impl McpTabs) -> Result<u64, McpError> {
+    let mut active = None;
+    tabs.each_workspace(|workspace, focused| {
+        if focused {
+            active = Some(workspace.id());
+        }
+    });
+    active.ok_or_else(|| {
+        McpError::NotFound(
+            "No chart workspace is in front; pass a workspace_id from degenview_list_workspaces"
+                .into(),
+        )
+    })
+}
+
+/// Puts another market on a chart (the focused one when none is named) through the workspace's
+/// own path.
+pub fn set_symbol(
+    workspace: &mut ChartWorkspace,
+    chart_id: Option<u64>,
+    item: &WatchlistInstrument,
+    ctx: &eframe::egui::Context,
+) -> Result<ChartChangeResult, McpError> {
+    let chart_id = match chart_id {
+        Some(id) => id,
+        None => workspace.focused_market_chart_id().ok_or_else(|| {
+            McpError::NotFound(format!(
+                "Workspace {} has no market chart in focus; pass a chart_id from \
+                 degenview_list_charts",
+                workspace.id()
+            ))
+        })?,
+    };
+    let changed = workspace
+        .set_symbol_for_mcp(chart_id, item, ctx)
+        .ok_or_else(|| no_chart(workspace, chart_id))?;
+    Ok(ChartChangeResult {
+        workspace_id: workspace.id().to_string(),
+        chart_id: chart_id.to_string(),
+        status: if changed { "changed" } else { "unchanged" }.to_owned(),
+        chart: chart_now(workspace, chart_id),
+        charts_in_workspace: workspace.chart_count(),
+    })
 }
 
 /// Switches a market chart's type through the chart's own method.

@@ -4,6 +4,7 @@
 //! docs/agent-guides/market-data.md.
 
 pub mod calendar;
+pub mod decimal;
 pub mod depth;
 pub mod exchange;
 pub mod liquidation;

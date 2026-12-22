@@ -26,7 +26,7 @@ pub enum ContractKind {
 }
 
 /// One market, as Yahoo names it.
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Debug, PartialEq)]
 pub struct Contract {
     /// Yahoo's id: `GC=F`.
     pub symbol: &'static str,
@@ -44,6 +44,10 @@ pub struct Contract {
     /// Whether its daily volume is the day's. Yahoo's is not for the grains: a day holds a few
     /// thousand contracts, where its half hours add up to more than a hundred thousand.
     pub has_daily_volume: bool,
+    /// The smallest step between two of its prices: the exchange's tick, a pair's last quoted
+    /// place. As TradingView's `syminfo.mintick`, read 2026-12-19, except Kansas wheat, which
+    /// is the exchange's quarter cent where TradingView says an eighth.
+    pub tick: f64,
     /// How many price steps make a point, where the step is a binary fraction (a Treasury's). Yahoo
     /// cuts such a quote short (`105.859` for a candle's `105.859375`): [`Self::on_step`] puts it
     /// back.
@@ -62,6 +66,7 @@ const fn future(
     name: &'static str,
     aliases: &'static [&'static str],
     decimals: u8,
+    tick: f64,
 ) -> Contract {
     Contract {
         symbol,
@@ -70,6 +75,7 @@ const fn future(
         kind: ContractKind::Future,
         currency: "USD",
         decimals,
+        tick,
         grid: Grid::Globex,
         has_daily_volume: true,
         delay: DELAYED,
@@ -87,7 +93,7 @@ const fn treasury(
 ) -> Contract {
     Contract {
         steps_per_point: Some(steps_per_point),
-        ..future(symbol, name, aliases, 5)
+        ..future(symbol, name, aliases, 5, 1.0 / steps_per_point as f64)
     }
 }
 
@@ -99,6 +105,7 @@ const fn grain(
     aliases: &'static [&'static str],
     currency: &'static str,
     decimals: u8,
+    tick: f64,
 ) -> Contract {
     Contract {
         symbol,
@@ -107,6 +114,7 @@ const fn grain(
         kind: ContractKind::Future,
         currency,
         decimals,
+        tick,
         grid: Grid::Grains,
         has_daily_volume: false,
         delay: DELAYED,
@@ -133,6 +141,11 @@ const fn pair(
         } else {
             5
         },
+        tick: if matches!(currency.as_bytes(), b"JPY") {
+            0.001
+        } else {
+            0.000_01
+        },
         grid: Grid::Forex,
         has_daily_volume: false,
         delay: None,
@@ -144,28 +157,41 @@ const fn pair(
 /// bars of 1 minute to a day from Sunday 18:00 New York to Friday 17:00 (futures send an empty row
 /// for the hour of the break, which no bar is made of), and a quote.
 pub const CONTRACTS: [Contract; 50] = [
-    future("GC=F", "Gold", &["GC", "GOLD"], 2),
-    future("SI=F", "Silver", &["SI", "SILVER"], 3),
-    future("CL=F", "WTI Crude Oil", &["CL", "WTI", "USOIL"], 2),
-    future("BZ=F", "Brent Crude Oil", &["BZ", "BRENT", "UKOIL"], 2),
-    future("NG=F", "Natural Gas", &["NG", "NATGAS"], 3),
-    future("HG=F", "Copper", &["HG", "COPPER"], 4),
-    future("PL=F", "Platinum", &["PL", "PLATINUM"], 2),
-    future("PA=F", "Palladium", &["PA", "PALLADIUM"], 2),
-    future("ES=F", "E-mini S&P 500", &["ES"], 2),
-    future("NQ=F", "E-mini Nasdaq 100", &["NQ"], 2),
-    future("YM=F", "E-mini Dow", &["YM"], 0),
-    future("RTY=F", "E-mini Russell 2000", &["RTY"], 1),
+    future("GC=F", "Gold", &["GC", "GOLD"], 2, 0.1),
+    future("SI=F", "Silver", &["SI", "SILVER"], 3, 0.005),
+    future("CL=F", "WTI Crude Oil", &["CL", "WTI", "USOIL"], 2, 0.01),
+    future(
+        "BZ=F",
+        "Brent Crude Oil",
+        &["BZ", "BRENT", "UKOIL"],
+        2,
+        0.01,
+    ),
+    future("NG=F", "Natural Gas", &["NG", "NATGAS"], 3, 0.001),
+    future("HG=F", "Copper", &["HG", "COPPER"], 4, 0.0005),
+    future("PL=F", "Platinum", &["PL", "PLATINUM"], 2, 0.1),
+    future("PA=F", "Palladium", &["PA", "PALLADIUM"], 2, 0.5),
+    future("ES=F", "E-mini S&P 500", &["ES"], 2, 0.25),
+    future("NQ=F", "E-mini Nasdaq 100", &["NQ"], 2, 0.25),
+    future("YM=F", "E-mini Dow", &["YM"], 0, 1.0),
+    future("RTY=F", "E-mini Russell 2000", &["RTY"], 1, 0.1),
     treasury("ZT=F", "2-Year Treasury Note", &["ZT"], 256),
     treasury("ZF=F", "5-Year Treasury Note", &["ZF"], 128),
     treasury("ZN=F", "10-Year Treasury Note", &["ZN"], 64),
     treasury("ZB=F", "30-Year Treasury Bond", &["ZB"], 32),
-    grain("ZC=F", "Corn", &["ZC", "CORN"], "USX", 2),
-    grain("ZW=F", "Chicago Wheat", &["ZW", "WHEAT"], "USX", 2),
-    grain("KE=F", "KC Hard Red Wheat", &["KE", "KCWHEAT"], "USX", 2),
-    grain("ZS=F", "Soybeans", &["ZS", "SOYBEANS"], "USX", 2),
-    grain("ZM=F", "Soybean Meal", &["ZM", "SOYMEAL"], "USD", 1),
-    grain("ZL=F", "Soybean Oil", &["ZL", "SOYOIL"], "USX", 2),
+    grain("ZC=F", "Corn", &["ZC", "CORN"], "USX", 2, 0.25),
+    grain("ZW=F", "Chicago Wheat", &["ZW", "WHEAT"], "USX", 2, 0.25),
+    grain(
+        "KE=F",
+        "KC Hard Red Wheat",
+        &["KE", "KCWHEAT"],
+        "USX",
+        2,
+        0.25,
+    ),
+    grain("ZS=F", "Soybeans", &["ZS", "SOYBEANS"], "USX", 2, 0.25),
+    grain("ZM=F", "Soybean Meal", &["ZM", "SOYMEAL"], "USD", 1, 0.1),
+    grain("ZL=F", "Soybean Oil", &["ZL", "SOYOIL"], "USX", 2, 0.01),
     pair("EURUSD=X", "Euro / US Dollar", &["EURUSD"], "USD"),
     pair("GBPUSD=X", "British Pound / US Dollar", &["GBPUSD"], "USD"),
     pair(

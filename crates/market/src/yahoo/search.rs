@@ -356,6 +356,28 @@ mod tests {
         assert!(confirmed.contains("2222.SR") && !confirmed.contains("2223.SR"));
     }
 
+    /// As Yahoo answered `ECOPETROL.CL` and its quote on 2026-12-17: exchange `BVC`, equity, pesos.
+    #[test]
+    fn colombian_shares_are_hits_with_their_exchange_when_their_currency_agrees() {
+        let body = r#"{"quotes":[
+            {"symbol":"ECOPETROL.CL","shortname":"ECOPETROL SA","longname":"Ecopetrol S.A.","quoteType":"EQUITY","exchange":"BVC"},
+            {"symbol":"BVC.CL","shortname":"BOLSA DE VALORES DE COLOMBIA SA","quoteType":"EQUITY","exchange":"BVC"},
+            {"symbol":"ECOPETROL.CL.X","shortname":"Not a listing","quoteType":"EQUITY","exchange":"BVC"}]}"#;
+        let hits = parse_hits(body).expect("hits");
+        let symbols: Vec<_> = hits.iter().map(|hit| hit.full_symbol.as_str()).collect();
+        assert_eq!(symbols, ["ECOPETROL.CL", "BVC.CL"]);
+        let listing = parse_listing(body, "ECOPETROL.CL")
+            .expect("answer")
+            .expect("listed");
+        assert_eq!(listing.exchange.as_deref(), Some("BVC"));
+        assert!(is_foreign_listing("ECOPETROL.CL"));
+        let quotes = r#"{"quoteResponse":{"result":[
+            {"symbol":"ECOPETROL.CL","exchange":"BVC","quoteType":"EQUITY","currency":"COP"},
+            {"symbol":"BVC.CL","exchange":"BVC","quoteType":"EQUITY","currency":"USD"}]}}"#;
+        let confirmed = confirmed_symbols(quotes).expect("quotes");
+        assert!(confirmed.contains("ECOPETROL.CL") && !confirmed.contains("BVC.CL"));
+    }
+
     #[test]
     fn a_stock_is_a_hit_whichever_code_yahoo_gives_its_exchange() {
         // As some of Yahoo's servers answer: Nasdaq as `NAS`, the NYSE as `NYSE`.

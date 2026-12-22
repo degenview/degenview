@@ -206,6 +206,132 @@ fn a_crypto_markets_asset_is_its_base_and_nothing_else_has_one() {
 }
 
 #[test]
+fn an_asset_kraken_lists_under_a_name_of_its_own_has_the_flow_of_its_coin() {
+    use crate::DataSource;
+    // Kraken's `NANO` is Nano, `XNOUSDT` on Binance; its `LUNA` is Luna Classic, whose `LUNAUSDT`
+    // elsewhere is the new Terra.
+    assert_eq!(
+        asset_of(DataSource::Kraken, "NANO/USD").as_deref(),
+        Some("XNO")
+    );
+    assert_eq!(
+        asset_of(DataSource::Kraken, "LUNA/EUR").as_deref(),
+        Some("LUNC")
+    );
+    for (source, symbol, coin) in [
+        (DataSource::Binance, "LUNAUSDT", "LUNA"),
+        (DataSource::Binance, "LUNA2USDT.P", "LUNA"),
+        (DataSource::Binance, "1000LUNCUSDT.P", "LUNC"),
+        (DataSource::Bybit, "SHIB1000USDT.P", "SHIB"),
+        (DataSource::Bitvavo, "LUNA-EUR", "LUNC"),
+        (DataSource::Bitvavo, "LUNA2-EUR", "LUNA"),
+        (DataSource::Kraken, "LUNA2/USD", "LUNA"),
+        (DataSource::Gate, "NANO_USDT", "XNO"),
+    ] {
+        assert_eq!(asset_of(source, symbol).as_deref(), Some(coin), "{symbol}");
+    }
+}
+
+/// The venues `asset` is followed on, by the name asked for, where `traditional` names the
+/// (exchange, listed name) pairs the exchanges list as something other than a coin.
+fn followed(
+    asset: &super::FlowAsset,
+    traditional: &[(crate::exchange::Exchange, &str)],
+) -> Vec<String> {
+    use crate::exchange::{ExchangeMarket, Market};
+    ExchangeMarket::TAKER_FLOW
+        .iter()
+        .filter_map(|&venue| {
+            let listed = asset.listed_on(venue);
+            let other = venue.market == Market::Perpetual
+                && traditional.contains(&(venue.exchange, listed));
+            asset
+                .is_on(venue, other)
+                .then(|| format!("{:?} {:?} {listed}", venue.exchange, venue.market))
+        })
+        .collect()
+}
+
+#[test]
+fn a_stock_and_a_coin_of_one_ticker_do_not_share_a_flow() {
+    use super::{AssetKind, FlowAsset, perpetual_of};
+    use crate::DataSource;
+    use crate::exchange::Exchange;
+    // Binance's `CAT` contract is Caterpillar; Simon's Cat is `CAT` or `1000CAT` elsewhere.
+    let stocks = [(Exchange::Binance, "CAT")];
+    assert_eq!(
+        perpetual_of(DataSource::Binance, "CATUSDT.P"),
+        Some((Exchange::Binance, "CAT".to_owned()))
+    );
+    assert_eq!(perpetual_of(DataSource::Binance, "CATUSDT"), None);
+    assert_eq!(perpetual_of(DataSource::Kraken, "CAT/USD"), None);
+    let caterpillar = FlowAsset::of_chart(DataSource::Binance, "CATUSDT.P", true).unwrap();
+    assert_eq!(caterpillar.kind, AssetKind::Traditional);
+    assert_eq!(followed(&caterpillar, &stocks), ["Binance Perpetual CAT"]);
+    let coin = FlowAsset::of_chart(DataSource::Binance, "1000CATUSDT", false).unwrap();
+    assert_eq!(
+        coin,
+        FlowAsset::of_chart(DataSource::Bybit, "CATUSDT", false).unwrap()
+    );
+    assert_eq!(
+        followed(&coin, &stocks),
+        [
+            "Binance Spot 1000CAT",
+            "Binance Perpetual 1000CAT",
+            "Bybit Spot CAT",
+            "Bybit Perpetual 1000CAT",
+            "Bitvavo Spot CAT"
+        ]
+    );
+    // A coin without a contract under its own name leaves the stock's out.
+    let orochi = FlowAsset::of_chart(DataSource::Binance, "ONUSDT.P", false).unwrap();
+    let stocks = [(Exchange::Bybit, "ON")];
+    assert!(
+        !followed(&orochi, &stocks)
+            .iter()
+            .any(|venue| venue.starts_with("Bybit Perp"))
+    );
+}
+
+#[test]
+fn two_coins_of_one_ticker_do_not_share_a_flow() {
+    use super::FlowAsset;
+    use crate::DataSource;
+    let definitive = FlowAsset::of_chart(DataSource::Bitvavo, "EDGE-EUR", false).unwrap();
+    assert_eq!(
+        definitive,
+        FlowAsset::of_chart(DataSource::Kraken, "EDGE/USD", false).unwrap()
+    );
+    assert_eq!(followed(&definitive, &[]), ["Bitvavo Spot EDGE"]);
+    let edgex = FlowAsset::of_chart(DataSource::Bybit, "EDGEUSDT", false).unwrap();
+    assert_eq!(
+        followed(&edgex, &[]),
+        [
+            "Binance Spot EDGE",
+            "Binance Perpetual EDGE",
+            "Bybit Spot EDGE",
+            "Bybit Perpetual EDGE"
+        ]
+    );
+}
+
+#[test]
+fn each_venue_is_asked_for_a_coin_by_the_name_it_lists_it_under() {
+    use crate::exchange::ExchangeMarket;
+    // Binance spot and perpetual, Bybit spot and perpetual, Bitvavo.
+    for (coin, listed) in [
+        ("BTC", ["BTC", "BTC", "BTC", "BTC", "BTC"]),
+        ("LUNC", ["LUNC", "1000LUNC", "LUNC", "1000LUNC", "LUNA"]),
+        ("LUNA", ["LUNA", "LUNA2", "LUNA", "LUNA2", "LUNA2"]),
+        ("SHIB", ["SHIB", "1000SHIB", "SHIB", "SHIB1000", "SHIB"]),
+        ("CAT", ["1000CAT", "1000CAT", "CAT", "1000CAT", "CAT"]),
+    ] {
+        let asked = ExchangeMarket::TAKER_FLOW.map(|venue| venue.listed_asset(coin));
+        assert_eq!(asked, listed, "{coin}");
+    }
+}
+
+#[test]
 fn a_one_letter_asset_has_flow_however_its_exchange_spells_the_pair() {
     use crate::DataSource;
     for (source, symbol) in [

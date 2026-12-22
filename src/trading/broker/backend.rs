@@ -246,11 +246,7 @@ fn statuses_of(choice: HistoryChoice) -> Vec<OrderStatus> {
 
 /// A finished order as the History tab shows it: its price is what it filled at, if it did.
 fn history_row(order: &LiveOrder, source: Option<degenview_market_core::DataSource>) -> OrderRow {
-    let (size, spend) = match order.size {
-        Some(OrderSize::Base(size)) => (Some(size), None),
-        Some(OrderSize::Quote(amount)) => (None, Some(amount)),
-        None => (None, None),
-    };
+    let (size, spend) = rules::base_and_spend(order.size);
     let (label, status_tone) = rules::status_label(order.status);
     OrderRow {
         id: order.id.as_str().to_owned(),
@@ -350,6 +346,21 @@ fn unavailable(reason: broker::chart::Unavailable) -> Unavailable {
     }
 }
 
+/// The broker's times in force as the sheet names them. Good-til-date needs a date the sheet does
+/// not ask for, so it is not offered.
+fn times_in_force(kinds: &[TifKind]) -> Vec<TimeInForce> {
+    kinds
+        .iter()
+        .filter_map(|tif| match tif {
+            TifKind::Day => Some(TimeInForce::Day),
+            TifKind::GoodTilCancelled => Some(TimeInForce::GoodTilCancelled),
+            TifKind::ImmediateOrCancel => Some(TimeInForce::ImmediateOrCancel),
+            TifKind::FillOrKill => Some(TimeInForce::FillOrKill),
+            TifKind::GoodTilDate => None,
+        })
+        .collect()
+}
+
 fn caps_of(caps: &Capabilities) -> TicketCaps {
     TicketCaps {
         order_classes: caps
@@ -362,17 +373,8 @@ fn caps_of(caps: &Capabilities) -> TicketCaps {
                 OrderType::Other => None,
             })
             .collect(),
-        time_in_force: caps
-            .tif
-            .iter()
-            .filter_map(|tif| match tif {
-                TifKind::Day => Some(TimeInForce::Day),
-                TifKind::GoodTilCancelled => Some(TimeInForce::GoodTilCancelled),
-                TifKind::ImmediateOrCancel => Some(TimeInForce::ImmediateOrCancel),
-                TifKind::FillOrKill => Some(TimeInForce::FillOrKill),
-                TifKind::GoodTilDate => None,
-            })
-            .collect(),
+        time_in_force: times_in_force(&caps.tif),
+        stop_limit_time_in_force: times_in_force(&caps.stop_limit_tif),
         post_only: caps.post_only,
         reduce_only: false,
         brackets: caps.brackets,
@@ -403,11 +405,7 @@ fn order_row(view: &OrderView, snapshot: &BrokerSnapshot) -> OrderRow {
         _ => rules::status_label(order.status),
     };
     let caps = snapshot.capabilities_of(&order.product);
-    let (size, spend) = match order.size {
-        Some(OrderSize::Base(size)) => (Some(size), None),
-        Some(OrderSize::Quote(amount)) => (None, Some(amount)),
-        None => (None, None),
-    };
+    let (size, spend) = rules::base_and_spend(order.size);
     OrderRow {
         id: order.id.as_str().to_owned(),
         market: order.product.as_str().to_owned(),
@@ -1213,6 +1211,7 @@ mod tests {
                 TifKind::GoodTilCancelled,
                 TifKind::ImmediateOrCancel,
             ],
+            stop_limit_tif: vec![TifKind::GoodTilCancelled, TifKind::GoodTilDate],
             ..Capabilities::blocked("")
         };
         assert_eq!(
@@ -1222,6 +1221,11 @@ mod tests {
                 TimeInForce::GoodTilCancelled,
                 TimeInForce::ImmediateOrCancel
             ]
+        );
+        // A stop-limit's list is its own, not the limit order's.
+        assert_eq!(
+            caps_of(&caps).stop_limit_time_in_force,
+            vec![TimeInForce::GoodTilCancelled]
         );
     }
 }

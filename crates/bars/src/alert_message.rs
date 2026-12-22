@@ -6,6 +6,7 @@
 //! template that only becomes JSON once its values are in still goes out as JSON.
 
 use degenview_market_core::calendar::civil_from_days;
+use degenview_market_core::decimal::without_float_noise;
 
 /// What a price alert with a webhook but no message of its own posts.
 pub const DEFAULT_PRICE_ALERT_TEMPLATE: &str = "{{ticker}} alert: {{close}}";
@@ -72,12 +73,14 @@ fn value(name: &str, context: &AlertMessageContext) -> Option<String> {
     }
 }
 
-/// Plain decimal digits, no grouping, no exponent: `100000.5`, `0.00000278`. Up to twelve
-/// fraction digits, trailing zeros trimmed; a non-finite value renders as nothing.
+/// Plain decimal digits, no grouping, no exponent: `100000.5`, `0.00000278`. Up to 15
+/// significant digits and twelve fraction digits, trailing zeros trimmed; a non-finite value
+/// renders as nothing.
 pub fn number(value: f64) -> String {
     if !value.is_finite() {
         return String::new();
     }
+    let value = without_float_noise(value);
     // The shortest digits that read back as `value` (`121480.37`, not the
     // `121480.369999999995` a fixed twelve places would expose), unless that needs more
     // than twelve fraction digits.
@@ -248,6 +251,11 @@ mod tests {
             "no float noise from fixed places"
         );
         assert_eq!(number(83_356.01), "83356.01");
+        assert_eq!(
+            number(151.37 * 3.0),
+            "454.11",
+            "no float noise from arithmetic"
+        );
         assert_eq!(number(f64::NAN), "");
         assert_eq!(number(f64::INFINITY), "");
         let infinite = AlertMessageContext {

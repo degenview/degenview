@@ -24,6 +24,7 @@ use crate::app::tabs::TabState;
 use crate::app::window::settings_viewport_id;
 use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
+use crate::host::app_theme::AppThemeHost;
 use crate::host::editor_theme::EditorThemeHost;
 use crate::host::paper::PaperHost;
 use crate::host::pine::subscription::PineSubscriptionHost;
@@ -90,6 +91,8 @@ enum AppAction {
     OpenOandaSettings,
     /// Open Settings on the Tiingo page.
     OpenTiingoSettings,
+    /// Open Settings on the Bitpanda page.
+    OpenBitpandaSettings,
     OpenBrokerSettings,
     /// Open Settings on the AI Assistant page.
     OpenAiSettings,
@@ -163,11 +166,14 @@ pub struct DegenViewApp {
     financials: financials::FinancialsWindow,
     /// Corporate events for every window's stock charts; absent without a cache folder.
     fundamentals: Option<crate::host::fundamentals::FundamentalsHost>,
+    /// Economic releases for every window's charts.
+    calendar: crate::host::calendar::CalendarHost,
     /// The taker-flow feed every window's panel reads.
     taker_flow: crate::host::taker_flow::TakerFlowHost,
     /// The order-book feeds, one per market a panel is looking at.
     depth: crate::host::depth::DepthHost,
     /// The editor's themes and typography, shared by every window and Settings.
+    app_themes: AppThemeHost,
     editor_themes: EditorThemeHost,
     /// The MCP server, the questions its clients raise, and what the app remembers between
     /// their requests.
@@ -201,12 +207,12 @@ impl DegenViewApp {
         store: SharedStore,
         sync_factory: Option<Arc<dyn crate::sync::transport::TransportFactory>>,
     ) -> Self {
-        let app_theme = store
-            .lock()
-            .ok()
-            .and_then(|store| store.setting(crate::ui::theme::THEME_KEY))
-            .unwrap_or_default();
-        crate::ui::theme::install(&creation.egui_ctx, app_theme);
+        // The saved theme is worn before anything is drawn.
+        let loaded_themes = lock(&store).load_app_themes();
+        let mode = loaded_themes.mode;
+        let app_themes = AppThemeHost::new(loaded_themes);
+        crate::ui::theme::install(&creation.egui_ctx, mode);
+        app_themes.attach(&creation.egui_ctx);
         crate::ui::kit::window_text::install(&creation.egui_ctx);
         egui_extras::install_image_loaders(&creation.egui_ctx);
         crate::service::annotation::asset_host::install(
@@ -294,6 +300,7 @@ impl DegenViewApp {
             forms.clone(),
             snapshots.clone(),
             editor_themes.clone(),
+            app_themes.clone(),
             tab_title_host.clone(),
         )));
         if let Some(state) = creation.wgpu_render_state.as_ref() {
@@ -474,11 +481,13 @@ impl DegenViewApp {
             snapshots,
             liquidations: crate::host::liquidation::LiquidationHost::default(),
             fundamentals,
+            calendar: Default::default(),
             financials: Default::default(),
             taker_flow: crate::host::taker_flow::TakerFlowHost::new(
                 crate::service::taker_flow::euro_rate(fx_rates),
             ),
             depth: crate::host::depth::DepthHost::default(),
+            app_themes,
             editor_themes,
             mcp,
             alerts,
@@ -514,6 +523,7 @@ impl eframe::App for DegenViewApp {
         crate::graphics::apply_surface(frame, self.graphics_prefs);
         self.sync_viewports(ctx);
         self.sync_settings_viewport(ctx);
+        self.sync_doji_viewport(ctx);
         self.sync_alerts_viewport(ctx);
         self.financials.sync_viewport(
             ctx,
@@ -535,7 +545,7 @@ impl eframe::App for DegenViewApp {
             self.tabs.repaint_windows(ctx);
         }
         self.tick_sync(ctx);
-        self.tick_editor_themes();
+        self.tick_themes();
         // Drawings shared between charts change from any tab, window or Mac.
         self.tabs
             .each_chart(|workspace| workspace.follow_shared_drawings());
@@ -566,6 +576,7 @@ impl eframe::App for DegenViewApp {
         self.process_commands(&ctx);
         self.sync_viewports(&ctx);
         self.sync_settings_viewport(&ctx);
+        self.sync_doji_viewport(&ctx);
         self.sync_alerts_viewport(&ctx);
         self.tick_alerts(&ctx);
     }
@@ -590,6 +601,7 @@ impl eframe::App for DegenViewApp {
     fn save(&mut self, _storage: &mut dyn eframe::Storage) {
         if let Ok(store) = self.store.lock() {
             self.editor_themes.flush(&store);
+            self.app_themes.flush(&store);
         }
         // A layout with Autosave on is written before the session goes, even mid-debounce.
         self.tabs.each_chart(|workspace| {

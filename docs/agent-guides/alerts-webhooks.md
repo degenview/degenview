@@ -5,6 +5,19 @@
 - `AlertHost` owns in-app price alerts: loads persistence, drains `alert_command`, exposes the
   evaluated snapshot. The embedded login-item alert agent (`host/alert/runtime.rs`) runs the same
   host while the app is closed; exactly one process owns evaluation (a file lock).
+- **App Nap.** A macOS app whose windows are all hidden or covered is "napped": the system stretches
+  its timers and its threads' network traffic, so a half-minute quote round came a quarter of an
+  hour apart and an alert was judged that late (measured 2026-12-08: CoinMarketCap read every 16
+  minutes; every 4 to 5 with `NSAppSleepDisabled`). The window is not what stops: the `degenview-eframe`
+  fork keeps running a hidden or occluded viewport's `logic`, so `AlertCoordinator::tick` still runs
+  and needs no other driver. What is wrong is the nap, so whatever judges alerts holds a
+  `host::alert::activity::AlertActivity` (`service::system::activity`, `NSProcessInfo.beginActivity`
+  with `UserInitiatedAllowingIdleSystemSleep`: the Mac may still sleep, so it never keeps a laptop
+  awake) while it has work, and none otherwise. Price alerts: the active ones that are not muted, in
+  the process that owns the price runtime (`AlertCoordinator::tick` in the app, `run_alert_agent` in
+  the login item). Script alerts: the scripts `PineWorker` runs, in the process that holds the Pine
+  lease. A new alert engine on a thread of its own holds one the same way. Windows and Linux have
+  nothing to hold (`Activity::begin` does nothing).
 - Alerts on the user's own data behave differently (what counts as current, corrections, negative
   levels, reading while the app is closed): [Custom data](../custom-data.md#alerts).
 - **The agent outlives an update.** It is a separate login-item process: replacing the bundle
@@ -95,6 +108,11 @@
 - Endpoints are global `store::webhook` documents. URLs and headers are plaintext templates with a
   `{{secret}}` placeholder, never the secret. Settings ▸ Webhooks shows the address in full, as
   typed. Logs and any text not the user's own configuration go through `webhook_policy::redact`.
+- A price alert's message fills `{{ticker}}`, `{{exchange}}`, `{{close}}` (the price that crossed the
+  target, in the alert's unit) and `{{timenow}}`, and its editor offers those four
+  (`alert::message::PRICE_ALERT_PLACEHOLDERS`). It is judged from a quote and has no bar, so the bar's
+  placeholders, which script alerts fill, stay as written: never invent a value. The message and the
+  editor's example take their values from the one `price_alert_context`.
 - The single Keychain secret enters only at `{{secret}}`: percent-encoded in URLs, raw in headers,
   never in hostnames or bodies. Never log or persist resolved URLs or headers.
 - `service::webhook::delivery` is the only transport (currently osascript-backed). Claim the delivery

@@ -150,6 +150,8 @@ pub enum RestError {
     SecretInBody(String),
     #[error("a secret in a message is only for streams")]
     MessageAuth,
+    #[error("a heartbeat needs a message without the secret, and from 1 to 3600 seconds")]
+    Heartbeat,
     #[error("the server points to another server ({0}); nothing was sent there")]
     OtherOrigin(String),
     #[error("too many redirects")]

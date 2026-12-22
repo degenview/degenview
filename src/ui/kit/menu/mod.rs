@@ -1,6 +1,7 @@
 //! Menus: rows, headings and separators, the frame and pop-ups they open in, and submenus.
 
 mod fit;
+mod model;
 mod picker;
 #[cfg(test)]
 mod tests;
@@ -10,7 +11,10 @@ pub use fit::{
     fitted_context_menu, fitted_context_menu_min, fitted_menu, fitted_menu_rows, menu_fit,
     menu_fit_rows,
 };
-pub use picker::{menu_picker, menu_picker_field, menu_picker_fitted, menu_picker_hinted};
+pub use model::{ModelMenuEvent, model_menu};
+pub use picker::{
+    menu_picker, menu_picker_field, menu_picker_fitted, menu_picker_hinted, picker_trigger,
+};
 
 use super::{RED, REGULAR, SEMIBOLD, galley, hairline, primary, size};
 use crate::ui::icons::{self, Icon};
@@ -293,10 +297,7 @@ pub fn menu_separator(ui: &mut Ui) {
 
 /// What menus and popovers are filled with.
 pub fn menu_fill() -> Color32 {
-    theme::pick(
-        Color32::from_rgb(28, 34, 38),
-        Color32::from_rgb(250, 250, 251),
-    )
+    theme::menu()
 }
 
 const MENU_RADIUS: u8 = 9;

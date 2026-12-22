@@ -1,40 +1,130 @@
 //! Yahoo Finance listings outside the US, named by suffix: ETFs on supported central-European
-//! exchanges, shares and ETFs on the Toronto exchanges (`.TO` the TSX, `.V` TSX Venture) and shares
-//! and funds on the Saudi Exchange (`.SR`, Tadawul).
+//! exchanges, shares and ETFs on the Toronto exchanges (`.TO` the TSX, `.V` TSX Venture), shares
+//! and funds on the Saudi Exchange (`.SR`, Tadawul) and shares and funds on the Bolsa de Valores
+//! de Colombia (`.CL`, `BVC`).
 //!
-//! The Saudi Exchange trades Sunday to Thursday on the Riyadh clock ([`saudi_hours`]) and cuts its
-//! buckets there (`Grid::Zoned`). The Toronto exchanges keep New York's hours on their own calendar
-//! (`Grid::Toronto`). The
+//! Each is one row of [`LISTINGS`]: what its prices are in, where its candles are cut and when its
+//! exchange trades ([`schedule`]). A new market is a new row.
+//!
+//! The Saudi Exchange cuts its buckets on the Riyadh clock (`Grid::Zoned`), the Colombian one on
+//! Bogotá's, though its hours are New York's ([`schedule::BVC`]). The Toronto exchanges
+//! keep New York's hours on their own calendar (`Grid::Toronto`), which says when they trade. The
 //! European ones do not use the New York session: we normalize Yahoo's local-midnight daily stamps
-//! to UTC dates and use a weekday UTC grid. All of these trade 09:00 to 17:30 in Central European
-//! time ([`is_open`]), which says when a quote is current; intraday candles are still cut on UTC,
-//! and their holidays are not modeled.
+//! to UTC dates and use a weekday UTC grid, and their intraday candles are cut on UTC.
 
-/// Where a supported listing outside the US trades.
+use crate::market::bucket::{BOGOTA_ZONE, Grid, RIYADH_ZONE};
+use crate::market::schedule::{self, Clock, Schedule};
+
+/// Which days a listing's session statistics count, and so what a screen says of them. Every
+/// row names one, so a new market cannot take another's words by default.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Region {
-    Europe,
-    Canada,
-    /// The Saudi Exchange, Tadawul: trades Sunday to Thursday on the Riyadh clock.
-    Saudi,
+pub enum SessionDays {
+    /// The exchange's trading date, on Central European hours.
+    CentralEurope,
+    /// The regular session in Toronto.
+    Toronto,
+    /// The Saudi Exchange's trading date.
+    Riyadh,
+    /// The Colombian exchange's trading date.
+    Bogota,
 }
 
 /// A supported listing outside the US, read from its symbol.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Listing {
-    pub region: Region,
     /// What its prices are in.
     pub currency: &'static str,
     /// The exchange as TradingView names it, where the app knows it.
     pub exchange: Option<&'static str>,
+    /// Where its days, weeks and intraday buckets are cut.
+    pub grid: Grid,
+    /// When its exchange trades; `None` where the grid's session says that.
+    pub schedule: Option<&'static Schedule>,
+    /// Whether its shares are charted, and not its ETFs alone.
+    pub shares: bool,
+    /// Whether Yahoo stamps one more price at the moment a session shuts, with no volume.
+    pub closing_print: bool,
+    /// What a day of it is in session statistics.
+    pub days: SessionDays,
 }
+
+const EUROPE: Listing = Listing {
+    currency: "EUR",
+    exchange: None,
+    grid: Grid::WeekdayUtc,
+    schedule: Some(&schedule::CENTRAL_EUROPE),
+    shares: false,
+    closing_print: false,
+    days: SessionDays::CentralEurope,
+};
+
+const SWITZERLAND: Listing = Listing {
+    currency: "CHF",
+    ..EUROPE
+};
+
+const TSX: Listing = Listing {
+    currency: "CAD",
+    exchange: Some("TSX"),
+    grid: Grid::Toronto,
+    schedule: None,
+    shares: true,
+    closing_print: false,
+    days: SessionDays::Toronto,
+};
+
+const TSX_VENTURE: Listing = Listing {
+    exchange: Some("TSXV"),
+    ..TSX
+};
+
+const TADAWUL: Listing = Listing {
+    currency: "SAR",
+    exchange: Some("TADAWUL"),
+    grid: Grid::Zoned(&RIYADH_ZONE),
+    schedule: Some(&schedule::TADAWUL),
+    shares: true,
+    closing_print: true,
+    days: SessionDays::Riyadh,
+};
+
+const BVC: Listing = Listing {
+    currency: "COP",
+    exchange: Some("BVC"),
+    grid: Grid::Zoned(&BOGOTA_ZONE),
+    schedule: Some(&schedule::BVC),
+    shares: true,
+    closing_print: false,
+    days: SessionDays::Bogota,
+};
+
+/// The supported suffixes and what each says of its market.
+const LISTINGS: [(&str, Listing); 12] = [
+    ("PA", EUROPE),
+    ("DE", EUROPE),
+    ("AS", EUROPE),
+    ("MI", EUROPE),
+    ("MC", EUROPE),
+    ("BR", EUROPE),
+    ("VI", EUROPE),
+    ("SW", SWITZERLAND),
+    ("TO", TSX),
+    ("V", TSX_VENTURE),
+    ("SR", TADAWUL),
+    ("CL", BVC),
+];
 
 /// The suffix Yahoo writes after a ticker of `exchange`, an exchange as TradingView names it.
 pub fn suffix_of(exchange: &str) -> Option<&'static str> {
-    [("TSX", "TO"), ("TSXV", "V"), ("TADAWUL", "SR")]
-        .into_iter()
-        .find(|(name, _)| name.eq_ignore_ascii_case(exchange.trim()))
-        .map(|(_, suffix)| suffix)
+    let exchange = exchange.trim();
+    LISTINGS
+        .iter()
+        .find(|(_, listing)| {
+            listing
+                .exchange
+                .is_some_and(|name| name.eq_ignore_ascii_case(exchange))
+        })
+        .map(|(suffix, _)| *suffix)
 }
 
 /// The listing `symbol`'s suffix names; `None` for a US symbol, an unsupported suffix and no
@@ -44,33 +134,14 @@ pub fn find(symbol: &str) -> Option<Listing> {
     if !is_ticker(ticker) {
         return None;
     }
-    let europe = |currency| Listing {
-        region: Region::Europe,
-        currency,
-        exchange: None,
-    };
+    let (_, mut listing) = *LISTINGS
+        .iter()
+        .find(|(known, _)| known.eq_ignore_ascii_case(suffix))?;
     // A Toronto listing is in Canadian dollars, except the US dollar units, `DLR-U.TO`.
-    let canada = |exchange| Listing {
-        region: Region::Canada,
-        currency: if ticker.to_ascii_uppercase().ends_with("-U") {
-            "USD"
-        } else {
-            "CAD"
-        },
-        exchange: Some(exchange),
-    };
-    Some(match suffix.to_ascii_uppercase().as_str() {
-        "PA" | "DE" | "AS" | "MI" | "MC" | "BR" | "VI" => europe("EUR"),
-        "SW" => europe("CHF"),
-        "TO" => canada("TSX"),
-        "V" => canada("TSXV"),
-        "SR" => Listing {
-            region: Region::Saudi,
-            currency: "SAR",
-            exchange: Some("TADAWUL"),
-        },
-        _ => return None,
-    })
+    if listing.grid == Grid::Toronto && ticker.to_ascii_uppercase().ends_with("-U") {
+        listing.currency = "USD";
+    }
+    Some(listing)
 }
 
 /// Whether `text` is shaped like a ticker of these exchanges: letters and digits (`3USL`), with a
@@ -87,86 +158,30 @@ pub fn currency(symbol: &str) -> Option<&'static str> {
     find(symbol).map(|listing| listing.currency)
 }
 
-/// Whether `symbol` is a supported European ETF listing.
-pub fn is_european(symbol: &str) -> bool {
-    find(symbol).is_some_and(|listing| listing.region == Region::Europe)
-}
-
-/// The UTC midnight of the local trading date to which a European listing's daily candle belongs.
+/// The UTC midnight of the local trading date to which a European listing's daily candle belongs:
+/// Yahoo stamps it at its local midnight. `None` for any other symbol.
 pub fn day_open_ms(symbol: &str, stamp_ms: i64) -> Option<i64> {
-    if !is_european(symbol) {
-        return None;
-    }
-    Some((stamp_ms + offset_ms(stamp_ms)).div_euclid(DAY_MS) * DAY_MS)
-}
-
-/// Whether `symbol` is a supported Saudi listing.
-pub fn is_saudi(symbol: &str) -> bool {
-    find(symbol).is_some_and(|listing| listing.region == Region::Saudi)
-}
-
-/// Whether the exchange of `symbol` has hours of its own that say when a quote is current: the
-/// European listings' and the Saudi Exchange's. Toronto keeps New York's, a session grid.
-pub fn keeps_hours(symbol: &str) -> bool {
-    is_european(symbol) || is_saudi(symbol)
-}
-
-/// Whether the exchange `symbol` is listed on trades at `t_ms`: for a European listing a weekday
-/// from 09:00 to 17:30 Central European time (the continuous session of Paris, Amsterdam, Brussels,
-/// Frankfurt's Xetra, Milan, Madrid, Vienna and Zurich), for a Saudi one Sunday to Thursday from
-/// 10:00 to 15:00 in Riyadh ([`saudi_hours`]). Holidays count as ordinary days. `false` for any
-/// other symbol.
-pub fn is_open(symbol: &str, t_ms: i64) -> bool {
-    if is_saudi(symbol) {
-        return crate::market::saudi_hours::is_open(t_ms);
-    }
-    if !is_european(symbol) {
-        return false;
-    }
-    let local = t_ms + offset_ms(t_ms);
-    let into_day = local.rem_euclid(DAY_MS);
-    crate::market::session::is_weekday(local.div_euclid(DAY_MS))
-        && (9 * HOUR_MS..17 * HOUR_MS + HOUR_MS / 2).contains(&into_day)
-}
-
-/// Central European time's offset from UTC at `t_ms`: one hour, two in summer time.
-fn offset_ms(t_ms: i64) -> i64 {
-    let (year, _, _) = crate::calendar::civil_from_days(t_ms.div_euclid(DAY_MS));
-    let daylight = eu_dst_start_ms(year) <= t_ms && t_ms < eu_dst_end_ms(year);
-    if daylight { 2 * HOUR_MS } else { HOUR_MS }
+    find(symbol).filter(|listing| listing.grid == Grid::WeekdayUtc)?;
+    Some(Clock::CentralEurope.local_ms(stamp_ms).div_euclid(DAY_MS) * DAY_MS)
 }
 
 const DAY_MS: i64 = 86_400_000;
-const HOUR_MS: i64 = 3_600_000;
-
-fn eu_dst_start_ms(year: i64) -> i64 {
-    last_sunday(year, 3) * DAY_MS + HOUR_MS
-}
-
-fn eu_dst_end_ms(year: i64) -> i64 {
-    last_sunday(year, 10) * DAY_MS + HOUR_MS
-}
-
-fn last_sunday(year: i64, month: i64) -> i64 {
-    let next_month = if month == 12 {
-        crate::calendar::days_from_civil(year + 1, 1, 1)
-    } else {
-        crate::calendar::days_from_civil(year, month + 1, 1)
-    };
-    let last = next_month - 1;
-    last - (last + 4).rem_euclid(7)
-}
 
 #[cfg(test)]
 mod tests {
-    use super::currency;
+    use super::{BOGOTA_ZONE, Grid, RIYADH_ZONE, currency, schedule};
 
     const DAY_MS: i64 = 86_400_000;
     const HOUR_MS: i64 = 3_600_000;
 
     #[test]
     fn maps_yahoo_exchange_suffixes_to_quote_currencies() {
-        for (symbol, expected) in [("DCAM.PA", "EUR"), ("VUSA.AS", "EUR"), ("SPY.SW", "CHF")] {
+        for (symbol, expected) in [
+            ("DCAM.PA", "EUR"),
+            ("VUSA.AS", "EUR"),
+            ("SPY.SW", "CHF"),
+            ("ECOPETROL.CL", "COP"),
+        ] {
             assert_eq!(currency(symbol), Some(expected), "{symbol}");
         }
         assert_eq!(currency("SPY"), None);
@@ -174,8 +189,21 @@ mod tests {
     }
 
     #[test]
+    fn a_colombian_suffix_names_the_exchange_its_currency_and_hours() {
+        use super::{find, suffix_of};
+        let listing = find("ECOPETROL.CL").expect("Ecopetrol");
+        assert_eq!(listing.exchange, Some("BVC"));
+        assert_eq!(listing.currency, "COP");
+        assert_eq!(listing.grid, Grid::Zoned(&BOGOTA_ZONE));
+        assert_eq!(listing.schedule, Some(&schedule::BVC));
+        assert!(listing.shares);
+        assert_eq!(currency("ecopetrol.cl"), Some("COP"));
+        assert_eq!(suffix_of("bvc"), Some("CL"));
+    }
+
+    #[test]
     fn a_toronto_suffix_names_its_exchange_and_currency() {
-        use super::{Region, find, is_european, suffix_of};
+        use super::{find, suffix_of};
         for (symbol, exchange, currency) in [
             ("RY.TO", "TSX", "CAD"),
             ("ry.to", "TSX", "CAD"),
@@ -184,10 +212,10 @@ mod tests {
             ("DLR-U.TO", "TSX", "USD"),
         ] {
             let listing = find(symbol).expect(symbol);
-            assert_eq!(listing.region, Region::Canada, "{symbol}");
+            assert_eq!(listing.grid, Grid::Toronto, "{symbol}");
+            assert_eq!(listing.schedule, None, "{symbol}");
             assert_eq!(listing.exchange, Some(exchange), "{symbol}");
             assert_eq!(listing.currency, currency, "{symbol}");
-            assert!(!is_european(symbol));
         }
         assert_eq!(suffix_of("tsx"), Some("TO"));
         assert_eq!(suffix_of("TSXV"), Some("V"));
@@ -195,23 +223,29 @@ mod tests {
     }
 
     #[test]
-    fn a_saudi_suffix_names_the_exchange_and_riyadh_hours() {
-        use super::{Region, find, is_open, is_saudi, keeps_hours, suffix_of};
+    fn a_saudi_suffix_names_the_exchange_its_clock_and_its_hours() {
+        use super::{find, suffix_of};
         let listing = find("2222.SR").expect("Aramco");
-        assert_eq!(listing.region, Region::Saudi);
         assert_eq!(listing.exchange, Some("TADAWUL"));
         assert_eq!(listing.currency, "SAR");
+        assert_eq!(listing.grid, Grid::Zoned(&RIYADH_ZONE));
+        assert_eq!(listing.schedule, Some(&schedule::TADAWUL));
+        assert!(listing.shares && listing.closing_print);
         assert_eq!(currency("1120.sr"), Some("SAR"));
         assert_eq!(suffix_of("tadawul"), Some("SR"));
-        assert!(is_saudi("2010.SR") && !is_saudi("2222") && !is_saudi("DCAM.PA"));
-        assert!(keeps_hours("2222.SR") && keeps_hours("DCAM.PA") && !keeps_hours("RY.TO"));
-        // Sunday 2026-12-13, 11:00 in Riyadh, is 08:00 UTC; Friday the 11th trades nothing.
-        let sunday = 1_797_206_400_000 - DAY_MS + 8 * HOUR_MS;
-        assert!(is_open("2222.SR", sunday));
-        assert!(!is_open("2222.SR", sunday - 2 * DAY_MS));
-        assert!(!is_open("2222.SR", sunday - DAY_MS));
-        assert!(is_open("2222.SR", sunday + 4 * DAY_MS));
-        assert!(!is_open("2222", sunday));
+        assert_eq!(find("2222"), None);
+    }
+
+    /// A row with no schedule of its own has its hours from its grid, which only a US or
+    /// Toronto session grid has: on any other it would never read as shut.
+    #[test]
+    fn a_listing_without_a_schedule_is_on_a_session_grid() {
+        for (suffix, listing) in super::LISTINGS {
+            assert!(
+                listing.schedule.is_some() || listing.grid.is_us_session(),
+                "{suffix}"
+            );
+        }
     }
 
     #[test]
@@ -248,27 +282,6 @@ mod tests {
             super::day_open_ms("DCAM.PA", day(2026, 10, 26) * DAY_MS - HOUR_MS),
             Some(day(2026, 10, 26) * DAY_MS)
         );
-    }
-
-    #[test]
-    fn the_exchanges_trade_from_nine_to_half_past_five_central_european_time() {
-        let day = crate::calendar::days_from_civil;
-        let at =
-            |date: i64, hour: i64, minute: i64| date * DAY_MS + hour * HOUR_MS + minute * 60_000;
-        // Wednesday 2 December 2026, winter time: 09:00 local is 08:00 UTC.
-        let winter = day(2026, 12, 2);
-        assert!(!super::is_open("DCAM.PA", at(winter, 7, 59)));
-        assert!(super::is_open("DCAM.PA", at(winter, 8, 0)));
-        assert!(super::is_open("DCAM.PA", at(winter, 16, 29)));
-        assert!(!super::is_open("DCAM.PA", at(winter, 16, 30)));
-        // Wednesday 1 July 2026, summer time: 09:00 local is 07:00 UTC.
-        let summer = day(2026, 7, 1);
-        assert!(!super::is_open("DCAM.PA", at(summer, 6, 59)));
-        assert!(super::is_open("DCAM.PA", at(summer, 7, 0)));
-        assert!(!super::is_open("DCAM.PA", at(summer, 15, 30)));
-        // Not at the weekend, and not for a symbol that is no European listing.
-        assert!(!super::is_open("DCAM.PA", at(day(2026, 12, 5), 12, 0)));
-        assert!(!super::is_open("AAPL", at(winter, 12, 0)));
     }
 
     #[test]

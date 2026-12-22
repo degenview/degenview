@@ -18,25 +18,25 @@ use eframe::egui::{self, Color32};
 
 pub fn pnl_color(tone: PnlTone, flat: Color32) -> Color32 {
     match tone {
-        PnlTone::Profit => theme::UP,
-        PnlTone::Loss => theme::DOWN,
+        PnlTone::Profit => theme::up(),
+        PnlTone::Loss => theme::down(),
         PnlTone::Flat => flat,
     }
 }
 
 pub fn side_tint(side: PaperOrderSide) -> Color32 {
     if side.is_buy() {
-        theme::UP
+        theme::up()
     } else {
-        theme::DOWN
+        theme::down()
     }
 }
 
 pub fn position_tint(side: PaperPositionSide) -> Color32 {
     if side.is_long() {
-        theme::UP
+        theme::up()
     } else {
-        theme::DOWN
+        theme::down()
     }
 }
 
@@ -325,7 +325,7 @@ pub fn positions_table(
         // The "more" button, the gap and Close, which grows with its translation.
         col(
             "",
-            (24.0 + 4.0 + small_button_width(ui, tr!("Close")) + 2.0 * grid::CELL_PAD).max(104.0),
+            grid::last_column_width(24.0 + 4.0 + small_button_width(ui, tr!("Close"))).max(104.0),
             0.0,
             true,
         ),

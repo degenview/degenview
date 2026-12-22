@@ -32,11 +32,14 @@ fn keys_are_stable() {
 
 #[test]
 fn a_retired_key_is_unknown_and_never_counts_as_seen() {
-    // The AI Assistant step was removed before release, but `setup.seen` lists written by
-    // development builds still hold its key. It must stay unreadable, and no step may reuse it.
-    assert_eq!(StepKey::parse("ai"), None);
-    assert!(StepKey::ORDER.iter().all(|step| step.key() != "ai"));
-    let old: Seen = serde_json::from_str(r#"["ai"]"#).unwrap();
+    // The AI Assistant and Bitpanda steps were removed before release, but `setup.seen` lists
+    // written by development builds still hold their keys. They must stay unreadable, and no step
+    // may reuse them.
+    for retired in ["ai", "bitpanda"] {
+        assert_eq!(StepKey::parse(retired), None);
+        assert!(StepKey::ORDER.iter().all(|step| step.key() != retired));
+    }
+    let old: Seen = serde_json::from_str(r#"["ai","bitpanda"]"#).unwrap();
     assert!(
         old.knows_none(),
         "a retired name does not count as a step seen"
@@ -45,7 +48,10 @@ fn a_retired_key_is_unknown_and_never_counts_as_seen() {
         assert!(!old.contains(step));
     }
     let kept = old.with([Oanda]);
-    assert_eq!(serde_json::to_string(&kept).unwrap(), r#"["ai","oanda"]"#);
+    assert_eq!(
+        serde_json::to_string(&kept).unwrap(),
+        r#"["ai","bitpanda","oanda"]"#
+    );
 }
 
 #[test]
@@ -111,7 +117,7 @@ fn first_launch_opens_with_every_step() {
 
 #[test]
 fn first_launch_with_everything_set_up_opens_nothing() {
-    let done = set(&StepKey::ORDER[..6]);
+    let done = set(&StepKey::ORDER[..StepKey::ORDER.len() - 1]);
     // TradingView is an action and never done, so it alone still opens the assistant.
     let plan = on_launch(&Seen::default(), &all(), &done).unwrap();
     assert_eq!(plan.occasion(), Occasion::First);
@@ -126,7 +132,7 @@ fn everything_seen_opens_nothing() {
 
 #[test]
 fn one_new_step_opens_alone() {
-    let known = seen(&StepKey::ORDER[..6]);
+    let known = seen(&StepKey::ORDER[..StepKey::ORDER.len() - 1]);
     let plan = on_launch(&known, &all(), &StepSet::new()).unwrap();
     assert_eq!(plan.occasion(), Occasion::New);
     assert_eq!(plan.steps().collect::<Vec<_>>(), [TradingView]);
