@@ -104,6 +104,22 @@ pub const MEMBERS: [&str; 49] = [
 /// The functions that take two matrices (or a matrix and a number or vector) as `id1` and `id2`.
 const BINARY: [&str; 5] = ["sum", "diff", "mult", "kron", "concat"];
 
+/// The functions that change the matrix they are given.
+const WRITES: [&str; 12] = [
+    "set",
+    "add_row",
+    "add_col",
+    "remove_row",
+    "remove_col",
+    "fill",
+    "reverse",
+    "swap_rows",
+    "swap_columns",
+    "sort",
+    "reshape",
+    "concat",
+];
+
 /// Whether `name` is a `matrix.*` function this module handles.
 pub fn handles(name: &str) -> bool {
     name.strip_prefix("matrix.")
@@ -259,6 +275,13 @@ pub fn call(
         return Err(not_a_matrix());
     };
     let id = *id;
+    if !state.may_run(RefKind::Matrix, id, || WRITES.contains(&member)) {
+        return Err(runtime_error(
+            "PINE4046",
+            "Cannot modify the elements of a historical matrix.".to_owned(),
+            range,
+        ));
+    }
     let operand = if binary {
         Some(match bound.get("id2") {
             Some(RuntimeValue::Ref(RefKind::Matrix, other)) => Operand::Matrix(
@@ -1074,7 +1097,7 @@ mod tests {
         let array_id = state.next_reference;
         state
             .arrays
-            .insert(array_id, Array::Own(vec![Int(7), Int(8), Int(9)]));
+            .insert(array_id, Array::from(vec![Int(7), Int(8), Int(9)]));
         let array = RuntimeValue::Ref(RefKind::Array, array_id);
         ok(
             &mut state,
@@ -1763,5 +1786,48 @@ mod tests {
             ok(&mut state, "matrix.is_square", &[empty]),
             RuntimeValue::Bool(true)
         );
+    }
+
+    /// `WRITES` is what a historical matrix refuses: every function that changes its matrix, no other.
+    #[test]
+    fn the_writes_are_the_functions_that_change_their_matrix() {
+        for member in MEMBERS {
+            if member == "new" {
+                continue;
+            }
+            let mut state = RuntimeState::default();
+            // Symmetric, as the eigenvalues ask, and changed by turning it round.
+            let held = Matrix::from_elements(2, 2, vec![Int(4), Int(2), Int(2), Int(3)]);
+            let matrix = new_matrix(&mut state, held.clone());
+            let other = new_matrix(&mut state, held.clone());
+            let row = array::new_array(&mut state, vec![Int(8), Int(9)]);
+            let name = format!("matrix.{member}");
+            let bound: Bound = parameters(&name)
+                .iter()
+                .filter_map(|parameter| {
+                    let value = match *parameter {
+                        "id" | "id1" => matrix.clone(),
+                        "id2" => other.clone(),
+                        "array_id" => row.clone(),
+                        "row" | "column" | "row1" | "column1" | "from_row" | "from_column" => {
+                            Int(0)
+                        }
+                        "row2" | "column2" | "to_row" | "to_column" | "rows" => Int(1),
+                        "columns" => Int(4),
+                        "power" => Int(2),
+                        "value" => Int(7),
+                        _ => return None,
+                    };
+                    Some((*parameter, value))
+                })
+                .collect();
+            call(&name, &bound, &mut state, 0.01, SourceRange::ZERO)
+                .unwrap_or_else(|e| panic!("{name}: {}", e.message));
+            let RuntimeValue::Ref(RefKind::Matrix, id) = matrix else {
+                panic!("not a matrix");
+            };
+            let changed = state.matrices.get(&id) != Some(&held);
+            assert_eq!(changed, WRITES.contains(&member), "{member}");
+        }
     }
 }

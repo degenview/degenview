@@ -1,0 +1,455 @@
+//! `a[n]` of an array, a map or a matrix is what it held as that bar ended. The rules were measured
+//! on TradingView (BINANCE:BTCUSDT 1W, 2026-12-02); `runtime::collection_history` states them.
+
+use std::collections::HashMap;
+
+use degenview_market_core::Kline;
+
+use crate::compiler::program::{BarEvent, BarPhase, SymbolInfo};
+use crate::compiler::{self, NoLibraries};
+use crate::fixtures::{MINUTE_MS, bars, run_script};
+use crate::runtime::collection_history::LONGEST;
+use crate::runtime::session::{RunError, Session};
+use crate::runtime::value::RuntimeValue;
+use crate::syntax::token::Limits;
+
+/// `va` holds the last three of 0, 1, 2 and so on, one more on each bar.
+const ROLLING: &str = "s(array<int> a) => \"[\" + array.join(a, \" \") + \"]\"
+var va = array.new_int()
+va.push(bar_index)
+if va.size() > 3
+    va.shift()
+var out = \"\"
+";
+
+fn source(body: &str) -> String {
+    format!("//@version=6\nindicator(\"T\")\n{ROLLING}{body}\n")
+}
+
+fn run(body: &str, history: &[Kline]) -> Result<Session, String> {
+    let program = compiler::compile(&source(body), Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{body}: {:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    match session.evaluate(history) {
+        Ok(_) => Ok(session),
+        Err(RunError::Script(error)) => Err(error.message),
+        Err(other) => panic!("{body}: {other:?}"),
+    }
+}
+
+fn text(session: &Session) -> String {
+    match session.working.variables.get("out") {
+        Some(RuntimeValue::String(text)) => text.clone(),
+        other => panic!("out is {other:?}"),
+    }
+}
+
+/// What `body` leaves in `out` after six bars: `va` ends the last at `[3 4 5]`.
+fn out(body: &str) -> Result<String, String> {
+    run(body, &bars(6, MINUTE_MS)).map(|session| text(&session))
+}
+
+fn check(cases: &[(&str, &str)]) {
+    let wrong: Vec<String> = cases
+        .iter()
+        .filter_map(|(body, expected)| {
+            let got = out(body);
+            (got.as_deref() != Ok(*expected))
+                .then(|| format!("{body}\n  gives {got:?}, not {expected:?}"))
+        })
+        .collect();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn a_past_value_is_what_the_collection_held_as_that_bar_ended() {
+    check(&[
+        (
+            "if barstate.islast\n    out := \"prev=\" + s(va[1]) + \" now=\" + s(va)",
+            "prev=[2 3 4] now=[3 4 5]",
+        ),
+        (
+            "if barstate.islast\n    out := s(va[2]) + s(va[3]) + s(va[4]) + s(va[5])",
+            "[1 2 3][0 1 2][0 1][0]",
+        ),
+        // Before the first bar there is nothing.
+        (
+            "if barstate.islast\n    out := str.tostring(na(va[6]))",
+            "true",
+        ),
+        // `[0]` is the collection itself.
+        (
+            "if barstate.islast\n    va[0].push(9)\n    out := s(va)",
+            "[3 4 5 9]",
+        ),
+        // Written after the read, on the same bar.
+        (
+            "if barstate.islast\n    p = va[1]\n    va.push(9)\n    va.set(0, 7)\n    out := s(p) + s(va)",
+            "[2 3 4][7 4 5 9]",
+        ),
+        (
+            "var m = map.new<string, int>()\nm.put(\"n\", bar_index)\nif bar_index == 5\n    m.put(\"new\", 1)\n\
+             if barstate.islast\n    out := str.tostring(m[1].get(\"n\")) + \" \" + str.tostring(m[1].size()) + \" \" + str.tostring(m.size())",
+            "4 1 2",
+        ),
+        (
+            "var g = matrix.new<int>(1, 1, 0)\ng.set(0, 0, bar_index)\nif bar_index == 5\n    g.add_col(1)\n\
+             if barstate.islast\n    out := str.tostring(g[1].get(0, 0)) + \" \" + str.tostring(g[1].columns()) + \" \" + str.tostring(g.columns())",
+            "4 1 2",
+        ),
+    ]);
+}
+
+/// A parameter, a second name, a function's own `var`, a condition's result, a slice.
+#[test]
+fn it_holds_whatever_names_the_collection() {
+    check(&[
+        (
+            "f(array<int> a) => a[1]\np = f(va)\nif barstate.islast\n    out := s(p)",
+            "[2 3 4]",
+        ),
+        (
+            "same = va\nif barstate.islast\n    out := s(same[1])",
+            "[2 3 4]",
+        ),
+        (
+            "g() =>\n    var own = array.new_int()\n    own.push(bar_index)\n    own[1]\n\
+             p = g()\nif barstate.islast\n    out := s(p)",
+            "[0 1 2 3 4]",
+        ),
+        (
+            "back(array<int> a, int n) => a[n]\np = back(va, 1 + bar_index % 2)\nif barstate.islast\n    out := s(p)",
+            "[1 2 3]",
+        ),
+        (
+            "p = (bar_index > 100 ? array.new_int() : va)[2]\nif barstate.islast\n    out := s(p)",
+            "[1 2 3]",
+        ),
+        (
+            "part = va.slice(0, 1)\nif barstate.islast\n    out := s(part[1]) + s(part)",
+            "[2][3]",
+        ),
+    ]);
+}
+
+#[test]
+fn a_function_changes_its_array_after_the_call_and_the_history_has_it() {
+    // What a call leaves in the history is only settled as the bar ends.
+    check(&[(
+        "keep(array<int> a) =>\n    b = a\n    b[1]\np = keep(va)\nva.push(100 + bar_index)\nif va.size() > 3\n    va.shift()\n\
+         if barstate.islast\n    out := s(p)",
+        "[103 4 104]",
+    )]);
+}
+
+#[test]
+fn a_past_value_is_read_like_any_other() {
+    check(&[
+        (
+            "if barstate.islast\n    out := str.tostring(va[1].sum()) + \" \" + s(va[1].slice(1, 3)) + \" \" + s(va[1].sort_indices(order.descending))",
+            "9 [3 4] [2 1 0]",
+        ),
+        (
+            "if barstate.islast\n    int sum = 0\n    for v in va[1]\n        sum += v\n    out := str.tostring(sum)",
+            "9",
+        ),
+        (
+            "if barstate.islast\n    out := s(array.from(7).concat(va[1]))",
+            "[7 2 3 4]",
+        ),
+        // A copy is written to like any array, and nothing else changes.
+        (
+            "if barstate.islast\n    c = va[1].copy()\n    c.push(9)\n    out := s(c) + s(va[1]) + s(va)",
+            "[2 3 4 9][2 3 4][3 4 5]",
+        ),
+    ]);
+}
+
+#[test]
+fn a_past_value_cannot_be_written_to_on_the_bar_that_read_it() {
+    const ARRAY: &str =
+        "Cannot modify the elements of a historical array or any slices of that array.";
+    const MAP: &str = "Historical values of the map cannot be changed.";
+    const MATRIX: &str = "Cannot modify the elements of a historical matrix.";
+    let setup = "var m = map.new<int, int>()\nm.put(bar_index, 1)\nvar g = matrix.new<int>(2, 2, 0)\nvar kept = array.new_int()\n";
+    for (write, expected) in [
+        ("va[1].push(9)", ARRAY),
+        ("va[1].unshift(9)", ARRAY),
+        ("va[1].set(0, 9)", ARRAY),
+        ("va[1].insert(0, 9)", ARRAY),
+        ("va[1].remove(0)", ARRAY),
+        ("va[1].shift()", ARRAY),
+        ("va[1].pop()", ARRAY),
+        ("va[1].clear()", ARRAY),
+        ("va[1].fill(9)", ARRAY),
+        ("va[1].reverse()", ARRAY),
+        ("va[1].sort(order.descending)", ARRAY),
+        ("va[1].concat(va)", ARRAY),
+        ("va[1].slice(0, 2).set(0, 9)", ARRAY),
+        ("va[1].slice(0, 2).slice(0, 1).push(9)", ARRAY),
+        ("kept := va[1]\n    kept.push(9)", ARRAY),
+        ("m[1].put(1, 9)", MAP),
+        ("m[1].remove(1)", MAP),
+        ("m[1].clear()", MAP),
+        ("m[1].put_all(m)", MAP),
+        ("g[1].set(0, 0, 9)", MATRIX),
+        ("g[1].add_row()", MATRIX),
+        ("g[1].fill(9)", MATRIX),
+    ] {
+        let body = format!("{setup}if barstate.islast\n    {write}");
+        assert_eq!(out(&body).err().as_deref(), Some(expected), "{write}");
+    }
+}
+
+/// From the next bar on it is the variable's own, and the history stays as it was.
+#[test]
+fn a_past_value_a_variable_kept_is_written_to_on_a_later_bar() {
+    check(&[
+        (
+            "var array<int> kept = na\nif bar_index == 3\n    kept := va[1]\nif bar_index == 4\n    kept.push(9)\n\
+             if barstate.islast\n    kept.push(10)\n    out := s(kept) + s(kept[1]) + s(va[3]) + s(va)",
+            "[0 1 2 9 10][0 1 2 9][0 1 2][3 4 5]",
+        ),
+        (
+            "type Bag\n    array<int> items\nvar bag = Bag.new()\nif bar_index == 3\n    bag.items := va[1]\n\
+             if bar_index == 4\n    bag.items.push(9)\nif barstate.islast\n    out := s(bag.items) + s(va[3])",
+            "[0 1 2 9][0 1 2]",
+        ),
+        // Reading the same bar's entry again does not make the kept one a past value.
+        (
+            "var array<int> kept = na\nif bar_index == 4\n    kept := va[1]\nif bar_index == 5\n    q = va[2]\n    kept.push(9)\n    out := s(q) + s(kept)",
+            "[1 2 3][1 2 3 9]",
+        ),
+        (
+            "var array<int> part = na\nif bar_index == 3\n    part := va[1].slice(0, 2)\nif bar_index == 4\n    part.push(9)\n\
+             if barstate.islast\n    out := s(part) + s(va[3])",
+            "[0 1 9][0 1 2]",
+        ),
+    ]);
+}
+
+/// A list that does not change is stored once for all its bars. To the script each bar's is an array
+/// of its own.
+#[test]
+fn the_same_list_of_two_bars_is_two_arrays() {
+    check(&[(
+        "var fixed = array.from(1, 2)\nvar array<int> x = na\nvar array<int> y = na\n\
+         if bar_index == 4\n    x := fixed[1]\n    y := fixed[2]\nif bar_index == 5\n    x.push(9)\n\
+         if barstate.islast\n    out := s(x) + s(y) + s(fixed) + s(fixed[1])",
+        "[1 2 9][1 2][1 2][1 2]",
+    )]);
+}
+
+/// Every run of a call on one bar reads the bar before, not what the run before it left.
+#[test]
+fn a_function_called_again_on_a_bar_reads_the_same_past() {
+    check(&[
+        (
+            "back(array<int> a) => a[1]\nfor i = 0 to 2\n    p = back(va)\n    if barstate.islast\n        out += s(p)",
+            "[2 3 4][2 3 4][2 3 4]",
+        ),
+        (
+            "back(array<int> a) => a[2]\nfor i = 0 to 1\n    p = back(va)\n    if barstate.islast\n        out += s(p)",
+            "[1 2 3][1 2 3]",
+        ),
+        // The first run does not reach `b`, the second does.
+        (
+            "f(bool on) =>\n    string told = \"\"\n    if on\n        b = va\n        p = b[1]\n        told := na(p) ? \"-\" : s(p)\n    told\n\
+             for i = 0 to 1\n    told = f(i == 1)\n    if barstate.islast\n        out += told\n\
+             if barstate.islast\n    out += s(va[1])",
+            "[2 3 4][2 3 4]",
+        ),
+        // On the first bar there is no bar before.
+        (
+            "back(array<int> a) => a[1]\nfor i = 0 to 1\n    p = back(va)\n    if bar_index == 0\n        out += str.tostring(na(p))",
+            "truetrue",
+        ),
+    ]);
+    let write = "f(bool on) =>\n    if on\n        b = va\n        p = b[1]\n        if not na(p)\n            p.push(-1)\n    0\n\
+                 for i = 0 to 1\n    f(i == 1)";
+    assert_eq!(
+        out(write).err().as_deref(),
+        Some("Cannot modify the elements of a historical array or any slices of that array.")
+    );
+}
+
+#[test]
+fn an_object_is_not_kept_as_it_was() {
+    check(&[(
+        "type P\n    int n = 0\nvar o = P.new()\no.n := bar_index\nvar list = array.new<P>()\n\
+         if bar_index == 0\n    list.push(o)\nif bar_index == 5\n    list.push(P.new(50))\n\
+         if barstate.islast\n    was = o[1]\n    first = list[1].get(0)\n    first.n += 100\n\
+         \x20   out := str.tostring(was.n) + \" \" + str.tostring(list[1].size()) + \" \" + str.tostring(o.n)",
+        "105 1 105",
+    )]);
+}
+
+fn execute(session: &mut Session, candle: &Kline, phase: BarPhase) {
+    session
+        .execute(
+            BarEvent {
+                candle: candle.clone(),
+                phase,
+            },
+            true,
+            None,
+        )
+        .unwrap_or_else(|error| panic!("{error:?}"));
+}
+
+/// The past of a forming bar is that of the closed ones, on every tick of it.
+#[test]
+fn a_live_tick_reads_the_closed_bars() {
+    let body = "p = bar_index > 1 ? va[1] : na\nvar array<int> kept = na\nif bar_index == 5\n    kept := va[1]\n\
+                if bar_index == 6\n    kept.push(9)\n\
+                if bar_index > 4\n    out := s(p) + s(va[2]) + s(va) + (na(kept) ? \"\" : s(kept))";
+    let all = bars(8, MINUTE_MS);
+    let (history, live) = all.split_at(5);
+    let mut session = run_script(&source(body), history, false, |_| {});
+    let expected = [
+        "[2 3 4][1 2 3][3 4 5][2 3 4]",
+        "[3 4 5][2 3 4][4 5 6][2 3 4 9]",
+        "[4 5 6][3 4 5][5 6 7][2 3 4 9]",
+    ];
+    for (bar, expected) in live.iter().zip(expected) {
+        for is_new in [true, false, false] {
+            execute(&mut session, bar, BarPhase::RealtimeTick { is_new });
+            assert_eq!(text(&session), expected);
+        }
+        execute(&mut session, bar, BarPhase::RealtimeClose { is_new: false });
+        assert_eq!(text(&session), expected);
+    }
+}
+
+#[test]
+fn a_request_reads_its_own_past() {
+    let body = "last3() =>\n    var own = array.new_int()\n    own.push(bar_index)\n    if own.size() > 3\n        own.shift()\n\
+                \x20   bar_index > 0 ? own[1].sum() : 0\n\
+                plot(last3())\nplot(request.security(syminfo.tickerid, \"1\", last3()))";
+    let session = run_script(&source(body), &bars(40, MINUTE_MS), true, |_| {});
+    let plots = session.output().plots;
+    assert_eq!(plots[0].values, plots[1].values);
+    assert_eq!(plots[0].values.last(), Some(&Some(111.0)), "36 + 37 + 38");
+}
+
+/// What a script only reads the last bar of does not pile up, and a list that never changes is
+/// stored once however far back it is read.
+#[test]
+fn snapshots_are_freed_and_shared() {
+    let count = |body: &str| {
+        let session = run(body, &bars(2_000, MINUTE_MS)).expect("runs");
+        session.working.arrays.len()
+    };
+    let one_back = count("p = va[1]\nplot(na(p) ? 0 : p.size())");
+    assert!(one_back < 10, "{one_back} arrays for one bar back");
+    let fixed = count(
+        "var fixed = array.from(1, 2, 3)\nn = input.int(500)\np = fixed[n]\nplot(na(p) ? 0 : p.size())",
+    );
+    assert!(fixed < 10, "{fixed} arrays for a list that never changes");
+}
+
+/// A history of large lists keeps the newest ones, as many as fit.
+#[test]
+fn the_oldest_snapshots_of_a_large_history_are_forgotten() {
+    let body = "p = va[1 + bar_index % 2]\nif bar_index > 1000\n    out := s(p)";
+    let mut session = run(body, &bars(100, MINUTE_MS)).expect("runs");
+    let state = &mut session.working;
+    let sizes = |state: &crate::runtime::state::RuntimeState| -> Vec<Option<usize>> {
+        state.histories["va"]
+            .iter()
+            .map(|value| match value {
+                RuntimeValue::Ref(_, id) => state.arrays.get(id).map(|array| array.own().len()),
+                _ => None,
+            })
+            .collect()
+    };
+    let before = sizes(state);
+    // Three elements a bar: they fit.
+    state.forget_oldest_snapshots("va", usize::MAX, 3 * LONGEST);
+    assert_eq!(sizes(state), before);
+    // Only what the program can read counts.
+    state.forget_oldest_snapshots("va", 10, 30);
+    assert_eq!(sizes(state), before);
+    state.forget_oldest_snapshots("va", usize::MAX, 30);
+    let after = sizes(state);
+    assert_eq!(after[90..], before[90..]);
+    assert!(after[..90].iter().all(Option::is_none), "{after:?}");
+    // The newest stays however large it is.
+    state.forget_oldest_snapshots("va", usize::MAX, 1);
+    assert_eq!(sizes(state)[99], Some(3));
+    assert!(sizes(state)[..99].iter().all(Option::is_none));
+}
+
+/// Every bar forgets what no longer fits, and a script that asks for it is told.
+#[test]
+fn a_script_cannot_take_a_forgotten_list_for_none() {
+    let read = |list: &str, back: usize| {
+        let program = compiler::compile(
+            &source(&format!(
+                "var ma = map.new<int, int>()\nma.put(bar_index, 1)\n\
+                 if ma.size() > 3\n    ma.remove(bar_index - 3)\n\
+                 p = {list}[bar_index < 50 ? 1 : {back}]"
+            )),
+            Limits::default(),
+            &NoLibraries,
+        );
+        let mut error = None;
+        let mut session = Session::new(
+            program,
+            HashMap::new(),
+            Limits::default(),
+            None,
+            SymbolInfo::default(),
+            None,
+            None,
+        );
+        // Ten lists of three elements.
+        session.reclaim.most_elements = 30;
+        if let Err(RunError::Script(stopped)) = session.evaluate(&bars(100, MINUTE_MS)) {
+            error = Some(stopped.message);
+        }
+        error
+    };
+    // An entry of a map takes the room of four elements.
+    for (list, kept) in [("va", 10), ("ma", 2)] {
+        assert_eq!(read(list, kept), None, "{list}");
+        let told = read(list, kept + 1).expect("stops");
+        let start = format!("What the collection held {} bars ago", kept + 1);
+        assert!(told.starts_with(&start), "{told}");
+    }
+    // An element is as large as the limit takes it to be.
+    assert!(std::mem::size_of::<RuntimeValue>() <= 32);
+}
+
+/// TradingView's longest history buffer. A computed offset would otherwise keep every bar's list.
+#[test]
+fn a_collection_is_kept_for_the_longest_history_buffer() {
+    let count = 2 * LONGEST;
+    let read = |back: usize| {
+        let body = format!(
+            "p = va[bar_index == {} ? {back} : 1]\nif barstate.islast\n    out := s(p)",
+            count - 1
+        );
+        run(&body, &bars(count, MINUTE_MS))
+    };
+    let session = read(LONGEST).expect("runs");
+    assert_eq!(text(&session), "[4997 4998 4999]");
+    // The list, a snapshot for each bar kept, the last bar's own and the copy that was read.
+    assert_eq!(session.working.arrays.len(), LONGEST + 3);
+    let told = read(LONGEST + 1).err().expect("stops");
+    assert!(
+        told.starts_with("The requested historical offset (5001)"),
+        "{told}"
+    );
+    // Before there are so many bars it is `na`, as any history is.
+    let early = "p = va[5001]\nout := str.tostring(na(p))";
+    assert_eq!(out(early).as_deref(), Ok("true"));
+}

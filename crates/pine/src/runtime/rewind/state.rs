@@ -11,6 +11,7 @@ use crate::outputs::{
     ArrowOutput, BoxOutput, CandleOutput, ColorOutput, FillOutput, HorizontalLine, LabelOutput,
     LineOutput, LinefillOutput, MarkerOutput, PlotOutput, PolylineOutput,
 };
+use crate::runtime::collection_history::HistoricalReads;
 use crate::runtime::fast_hash::FastMap;
 use crate::runtime::reclaim::Schedule;
 use crate::runtime::site_value::SiteValue;
@@ -29,6 +30,7 @@ pub struct StateMark {
     expression_values: FastMap<String, RuntimeValue>,
     once_finished: Vec<usize>,
     detached_copies: Vec<usize>,
+    historical: HistoricalReads,
     plots: Marked<PlotOutput>,
     hlines: FastMap<usize, HorizontalLine>,
     markers: Marked<MarkerOutput>,
@@ -95,6 +97,7 @@ impl RuntimeState {
             broker,
             next_reference,
             detached_copies,
+            historical,
             sweep,
             bar_index,
             instructions,
@@ -131,6 +134,7 @@ impl RuntimeState {
             broker: broker.checkpoint(),
             next_reference: *next_reference,
             detached_copies: detached_copies.clone(),
+            historical: historical.clone(),
             sweep: *sweep,
             bar_index: *bar_index,
             instructions: *instructions,
@@ -181,6 +185,7 @@ impl RuntimeState {
             broker,
             next_reference,
             detached_copies,
+            historical,
             sweep,
             bar_index,
             instructions,
@@ -215,6 +220,7 @@ impl RuntimeState {
         self.broker.rewind(broker);
         self.next_reference = next_reference;
         self.detached_copies = detached_copies;
+        self.historical = historical;
         self.sweep = sweep;
         self.bar_index = bar_index;
         self.instructions = instructions;

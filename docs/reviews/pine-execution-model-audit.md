@@ -238,6 +238,7 @@ therefore an `expr:` key, so the trails overwrite each other.
 (`ta.rs:101-104`), so `for i = 0 to 4: ta.sma(close, 3)` averages repeated entries of one bar. A user function
 called twice per bar from one site: the second call reads the first call's pushed value
 (`session.rs:2905-2918`). TradingView warns about the loop case; the exact rule for the second is unknown.
+A collection is read as the bar before left it in every call (#960).
 
 **19. No execution-model warnings.** TradingView warns when a history-reading call (`ta.*`, `[]` on a local)
 sits in a local scope or an operand of `and`/`or`/`?:`. The only warning producers are
@@ -249,7 +250,9 @@ memory error. The `max_bars_back(series, n)` builtin is a no-op (`misc_builtins.
 declaration argument is stored (`program.rs:105`, `compiler.rs:358`) and never read, with no warning
 (`ignored_features.rs:88-110`). This is a superset of TradingView's behaviour: no script that runs on
 TradingView can read less history here, so a warning would only be noise. Only a script that TradingView
-stops with a buffer error runs here. Not fixing.
+stops with a buffer error runs here. Not fixing. Arrays, maps and matrices are the exception since 2026-12: they
+are kept for 5,000 bars and 8 million elements a history (`runtime::collection_history`), and an offset past
+either stops the script.
 
 **28. Offset type.** `type_checker.rs:583-589` infers the offset but does not require an int. `close[1.5]`
 returns `na` at runtime (`session.rs:1224-1231`); TradingView rejects it at compile time. `close[-1]` is a

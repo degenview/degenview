@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine: the history of an array, a map or a matrix, such as prices[1], is what it held as that bar ended. It showed the current contents. As on TradingView, a past value cannot be changed; copy() gives one that can.",
+      "de": "Pine: Der Verlauf eines Arrays, einer Map oder einer Matrix, etwa prices[1], zeigt den Inhalt am Ende jenes Balkens. Bisher zeigte er den aktuellen Inhalt. Wie bei TradingView lässt sich ein vergangener Wert nicht ändern; copy() liefert einen änderbaren.",
+      "es": "Pine: el historial de un array, un mapa o una matriz, como prices[1], es lo que contenía al terminar esa barra. Antes mostraba el contenido actual. Como en TradingView, un valor pasado no se puede modificar; copy() da uno que sí.",
+      "hi": "Pine: किसी array, map या matrix का इतिहास, जैसे prices[1], अब वही देता है जो उस बार के अंत में उसमें था। पहले यह मौजूदा सामग्री दिखाता था। TradingView की तरह, पिछला मान बदला नहीं जा सकता; copy() से बदलने योग्य प्रति मिलती है।",
+      "pl": "Pine: historia tablicy, mapy lub macierzy, np. prices[1], to jej zawartość na koniec danej świecy. Dotąd pokazywała bieżącą zawartość. Jak w TradingView, przeszłej wartości nie można zmienić; copy() daje taką, którą można.",
+      "ru": "Pine: история массива, словаря или матрицы, например prices[1], показывает то, что в них было в конце того бара. Раньше там было текущее содержимое. Как и в TradingView, прошлое значение нельзя изменить; copy() даёт копию, которую можно.",
+      "zh": "Pine：数组、映射或矩阵的历史（如 prices[1]）现在是该K线结束时的内容。以前显示的是当前内容。与 TradingView 一样，历史值不能修改；用 copy() 可得到能修改的副本。",
+      "zh-Hant": "Pine：陣列、映射或矩陣的歷史（如 prices[1]）現在是該K線結束時的內容。以前顯示的是目前內容。與 TradingView 一樣，歷史值不能修改；用 copy() 可得到能修改的副本。"
+    }
+  }
+]

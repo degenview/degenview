@@ -895,11 +895,83 @@ plot(array.size(arr))
     assert_eq!(results[1], "array.size(arr) => 2 (int)");
 }
 
+#[test]
+fn a_watch_shows_what_a_collection_held_on_an_earlier_bar() {
+    // Line 9 is the first `plot`.
+    let body = "var va = array.new_int(0)
+va.push(bar_index)
+var unread = array.new_int(0)
+unread.push(bar_index)
+own = array.from(bar_index)
+past = va[1]
+plot(va.size())
+";
+    let results = watches(
+        body,
+        4,
+        9,
+        0,
+        &[
+            "va[1]",
+            "va[1].last()",
+            "va[2].size()",
+            "va[9]",
+            "own[1].get(0)",
+            "unread[1]",
+            "unread",
+        ],
+    );
+    assert_eq!(results[0], "va[1] => size 3 (array<int>)");
+    assert_eq!(results[1], "va[1].last() => 2 (int)");
+    assert_eq!(results[2], "va[2].size() => 2 (int)");
+    assert_eq!(results[3], "va[9] => na (na)");
+    // An array made anew on each bar is not the one of the bar before.
+    assert_eq!(results[4], "own[1].get(0) => 2 (int)");
+    assert!(
+        results[5].contains("reads no earlier value of unread"),
+        "{}",
+        results[5]
+    );
+    assert_eq!(results[6], "unread => size 4 (array<int>)");
+}
+
 // MARK: Debugging changes nothing
 
 fn observed(session: &crate::runtime::session::Session) -> String {
     format!("{:?}", session.output())
 }
+
+/// Reads what collections held, makes new ones after each read, and writes to what it kept.
+const PAST_COLLECTIONS: &str = "//@version=6
+indicator(\"T\")
+var va = array.new_int()
+va.push(bar_index)
+if va.size() > 5
+    va.shift()
+var m = map.new<int, int>()
+m.put(bar_index % 7, bar_index)
+var g = matrix.new<int>(1, 2, 0)
+g.set(0, 0, bar_index)
+var unread = array.new_int()
+unread.push(bar_index)
+back(array<int> a) =>
+    a[1]
+fresh = array.new_int()
+fresh.push(1)
+p = va[1]
+other = array.new_int()
+other.push(2)
+var array<int> kept = na
+if bar_index > 2
+    kept.push(9)
+if bar_index > 1
+    kept := va[2]
+q = p
+for i = 0 to 1
+    q := back(va)
+plot(bar_index > 0 ? p.sum() + 100 * q.sum() + fresh.sum() + other.sum() : 0)
+plot(bar_index > 1 ? kept.sum() + m[1].size() + g[1].get(0, 0) : 0)
+";
 
 /// One script of the "inspecting changes no output" check. Each script is its own test so the
 /// suite runs them in parallel instead of one long serial loop.
@@ -912,6 +984,7 @@ fn inspecting_and_evaluating_changes_no_output(which: usize) {
         ("strategy", bench::STRATEGY.to_owned(), false),
         ("history", bench::LONG_HISTORY.to_owned(), false),
         ("straight", bench::straight_line(30), false),
+        ("past collections", PAST_COLLECTIONS.to_owned(), false),
     ];
     let texts = [
         "close - open",
@@ -932,6 +1005,11 @@ fn inspecting_and_evaluating_changes_no_output(which: usize) {
         "total",
         "ta.sma(close, 3)",
         "undefined_thing",
+        "va[1].size()",
+        "va[2]",
+        "m[1].get(1)",
+        "g[1].rows()",
+        "unread[1]",
     ];
     {
         let (name, source, security) = scripts.into_iter().nth(which).unwrap();
@@ -985,12 +1063,13 @@ inspection_changes_no_output! {
     inspecting_a_strategy_changes_no_output => 3,
     inspecting_a_long_history_changes_no_output => 4,
     inspecting_straight_line_code_changes_no_output => 5,
+    inspecting_past_collections_changes_no_output => 6,
 }
 
 #[test]
 fn evaluating_a_watch_leaves_the_interpreters_state_exactly_as_it_was() {
     let source = with_header(
-        "var arr = array.new_float(0)\narray.push(arr, close)\nx = close[1]\nplot(x + array.size(arr))\n",
+        "var arr = array.new_float(0)\narray.push(arr, close)\nx = close[1]\npast = arr[1]\nplot(x + array.size(arr))\n",
     );
     let mut session = run_script(&source, &bars(10), false, |_| {});
     let before = format!("{:?}", session.working);
@@ -1003,6 +1082,8 @@ fn evaluating_a_watch_leaves_the_interpreters_state_exactly_as_it_was() {
         "arr.get(0)",
         "array.size(arr) * 2",
         "nz(x[3])",
+        "arr[1]",
+        "arr[2].size()",
         "undefined + 1",
     ] {
         let expression = parse_expression(text).unwrap();

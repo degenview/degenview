@@ -27,7 +27,8 @@
 //! leaves one out evaluates), only compute with total calls, and a loop in it has a trip count that
 //! is known and cannot fail (its bounds and step are literals and the step is not zero: a zero step
 //! raises). A history is total only at a literal non-negative offset (`close[lag]` fails for a
-//! negative `lag`, which a guard may be keeping out). Anything that could fail, change state or draw
+//! negative `lag`, which a guard may be keeping out; that of an array, a map or a matrix can also fail
+//! further back than one is kept, `runtime::collection_history`). Anything that could fail, change state or draw
 //! (`array.get`, `array.push`, `plot`, `runtime.error`, `time`, a method, a field read, `request.*`)
 //! stays where it is, as does a call whose arguments read a name the statement itself declares or
 //! assigns.
@@ -293,7 +294,8 @@ impl<'c> Calls<'c> {
                 ..
             } => self.call(name, *site) && arguments.iter().all(|argument| total(&argument.value)),
             // A history fails for a negative offset (PINE4006): only one written as a number that
-            // reaches back is known not to, whatever a guard around it says.
+            // reaches back is known not to, whatever a guard around it says. A collection's fails
+            // further back than it is kept too, thousands of bars, which is let be.
             Expression::History { base, offset, .. } => {
                 matches!(&**offset, Expression::Literal(value, _)
                     if value.history_bars().is_some_and(|bars| bars >= 0))
