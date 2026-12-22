@@ -3205,3 +3205,101 @@ fn live_twelve_data_serves_a_share_a_pair_and_a_coin() {
     let hits = search(twelvedata, "apple").expect("search");
     assert!(hits.iter().any(|hit| hit.full_symbol == "AAPL"));
 }
+
+/// What a chart holds after loading the newest window and paging back, as `Chart::request_older`
+/// does, until the oldest candle opens before `until_ms` or a page comes empty; with the rounds.
+/// `fresh` asks the venue itself for each page, leaving the kept pages out.
+fn page_back(
+    market: &VenueSymbol,
+    timeframe: Timeframe,
+    until_ms: i64,
+    fresh: bool,
+) -> (Vec<Kline>, usize) {
+    use degenview_market_core::market::history;
+    let mut held = crate::service::fetch_klines_live(market, timeframe, 500)
+        .expect("newest window")
+        .candles;
+    let mut rounds = 0;
+    while let Some(end) = history::page_end(&held)
+        && end >= until_ms
+        && rounds < 200
+    {
+        let room = history::FULL_CANDLES.saturating_sub(held.len());
+        let page = if fresh {
+            fetch_candles(&CandleRequest::between(
+                market,
+                timeframe,
+                0,
+                end,
+                history::PAGE,
+            ))
+        } else {
+            crate::service::chart_series::page(market, timeframe, end, room)
+        }
+        .expect("older page");
+        rounds += 1;
+        if history::prepend(&mut held, page) == 0 {
+            break;
+        }
+    }
+    (held, rounds)
+}
+
+#[test]
+#[ignore = "needs the network and an Oanda login in DEGENVIEW_OANDA_ACCOUNT_ID and DEGENVIEW_OANDA_ACCESS_TOKEN"]
+fn live_oanda_older_pages_kept_across_a_timeframe_round_trip_equal_a_fresh_fetch() {
+    use crate::service::keychain::api_keys::{OANDA_ACCESS_TOKEN_ENV, OANDA_ACCOUNT_ID_ENV};
+    use std::time::Instant;
+    if std::env::var(OANDA_ACCOUNT_ID_ENV).is_err()
+        || std::env::var(OANDA_ACCESS_TOKEN_ENV).is_err()
+    {
+        eprintln!("skipped: no Oanda login in the environment");
+        return;
+    }
+    // 2017-02-01 00:00 UTC.
+    const UNTIL_MS: i64 = 1_485_907_200_000;
+    let market = symbol(DataSource::Oanda, "EUR_USD");
+    for timeframe in [Timeframe::HOUR_4, Timeframe::DAY_1] {
+        crate::service::chart_series::clear_stored();
+        let start = Instant::now();
+        let (_, rounds_cold) = page_back(&market, timeframe, UNTIL_MS, false);
+        let cold = start.elapsed();
+        // The user leaves the timeframe and comes back: the chart holds nothing, the store may.
+        let start = Instant::now();
+        let (again, rounds_warm) = page_back(&market, timeframe, UNTIL_MS, false);
+        let warm = start.elapsed();
+        let (fresh, rounds_fresh) = page_back(&market, timeframe, UNTIL_MS, true);
+        println!(
+            "{timeframe}: cold {cold:?} in {rounds_cold} rounds, again {warm:?} in {rounds_warm} \
+             rounds, fresh {rounds_fresh} rounds; {} vs {} candles",
+            again.len(),
+            fresh.len()
+        );
+        assert!(again.first().is_some_and(|c| c.open_time < UNTIL_MS));
+        // Settled candles only: the forming one moves between fetches.
+        let settled = |candles: &[Kline], from: i64| -> Vec<Kline> {
+            let closed = crate::clock::now_ms() - timeframe.nominal_ms();
+            candles
+                .iter()
+                .filter(|c| c.open_time >= from && c.open_time <= closed)
+                .cloned()
+                .collect()
+        };
+        let from = again[0].open_time.max(fresh[0].open_time);
+        let (kept, venue) = (settled(&again, from), settled(&fresh, from));
+        let first_difference = kept.iter().zip(&venue).find(|(a, b)| {
+            a.open_time != b.open_time
+                || (a.open, a.high, a.low, a.close) != (b.open, b.high, b.low, b.close)
+        });
+        assert!(
+            kept.len() == venue.len() && first_difference.is_none(),
+            "{timeframe}: {} kept vs {} fresh; first difference {first_difference:?}",
+            kept.len(),
+            venue.len()
+        );
+        assert!(
+            warm <= cold,
+            "{timeframe}: again {warm:?} slower than cold {cold:?}"
+        );
+    }
+}
