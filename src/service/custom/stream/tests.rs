@@ -782,7 +782,8 @@ fn the_same_server_refuses_what_the_old_one_burst_sent() {
         account: true,
         address: url,
         token: Secret("tasty-token".to_owned()),
-        symbols: "/NQH27:XCME".to_owned(),
+        // Its own series: every test of the process shares one store.
+        symbols: "/ESH27:XCME".to_owned(),
         length: DxFeedLength::Minute,
         market: DxFeedMarket::Futures,
         ..DxFeedForm::default()
