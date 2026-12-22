@@ -240,7 +240,7 @@ impl ChartCard {
         let mut view = self.live_view(data, layout);
         let regions = navigation::Regions {
             plot,
-            main: layout.rect,
+            time_axis: layout.time_axis,
             chart: layout.full_rect,
         };
         // A long touch is egui's right-click. Only a press the values tooltip has taken (the

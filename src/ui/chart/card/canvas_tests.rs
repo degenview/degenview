@@ -767,6 +767,19 @@ fn the_vertical_grid_stands_on_the_time_labels() {
     }
 }
 
+#[test]
+fn the_time_labels_stay_below_every_script_pane() {
+    let mut harness = with_panes(ChartCanvas::default());
+    let (labels, _) = time_axis_xs(&mut harness);
+    assert!(labels.len() >= 3, "at the chart's foot: {labels:?}");
+    let plot = harness.card.probe.expect("a frame was drawn").plot;
+    let (_, line) = pane_heights(&harness);
+    assert!(
+        (plot.bottom() - line).abs() < 0.5,
+        "the panes start at the plot's foot"
+    );
+}
+
 /// The x of the newest bar's slot on the last frame.
 fn newest_bar_x(harness: &Harness) -> f32 {
     let probe = harness.card.probe.expect("a frame was drawn");
@@ -1397,7 +1410,9 @@ fn the_navigation_group_follows_the_degenview_mark_into_the_lowest_pane() {
         panic!("one mark");
     };
     let (heights, _) = pane_heights(&harness);
-    let last_top = harness.card.body_rect.bottom() - heights.panes.last().copied().expect("panes");
+    let foot = harness.card.body_rect.bottom()
+        - CanvasStyle::resolve(&ChartCanvas::default()).time_axis_height();
+    let last_top = foot - heights.panes.last().copied().expect("panes");
     let pill = drawn
         .rects
         .iter()
@@ -1424,9 +1439,11 @@ fn the_degenview_mark_moves_to_the_lowest_pane_when_scripts_have_panes() {
     assert_eq!(marks.len(), 1, "one mark, not one per pane");
     let (heights, _) = pane_heights(&harness);
     let last = heights.panes.last().copied().expect("two panes");
-    let last_top = harness.card.body_rect.bottom() - last;
+    let foot = harness.card.body_rect.bottom()
+        - CanvasStyle::resolve(&ChartCanvas::default()).time_axis_height();
+    let last_top = foot - last;
     assert!(
-        marks[0].y > last_top && marks[0].y < harness.card.body_rect.bottom(),
+        marks[0].y > last_top && marks[0].y < foot,
         "{:?} not in the last pane from {last_top}",
         marks[0]
     );
@@ -2796,7 +2813,9 @@ fn pane_heights(harness: &Harness) -> (chart::canvas::PaneHeights, f32) {
         .collect();
     let area = harness.card.body_rect;
     let heights = chart::canvas::split_panes(area.height(), &specs, None, 0.0);
-    let line = area.top() + heights.main;
+    // The main area's height includes the time axis, which lies below every pane.
+    let axis = CanvasStyle::resolve(&ChartCanvas::default()).time_axis_height();
+    let line = area.top() + heights.main - axis;
     (heights, line)
 }
 
@@ -2954,15 +2973,16 @@ fn a_drag_ends_when_the_panes_change_under_it() {
 fn a_pane_squeezed_beside_a_maximized_one_shows_only_its_legend_row() {
     let mut harness = with_panes(ChartCanvas::default());
     let ids = harness.card.pane_ids.clone();
-    // The first maximized leaves the second a strip at the bottom of the chart.
+    // The first maximized leaves the second a strip above the time axis.
     harness.pane_button(ids[0], PaneAction::ToggleMaximize);
     let (drawn, pointer) = harness.draw();
-    let bottom = pointer.rect.expect("chart").bottom();
+    let axis = CanvasStyle::resolve(&ChartCanvas::default()).time_axis_height();
+    let bottom = pointer.rect.expect("chart").bottom() - axis;
     let strip = bottom - COLLAPSED_PANE_HEIGHT;
     let names: Vec<&str> = drawn
         .texts
         .iter()
-        .filter(|(at, ..)| at.y > strip)
+        .filter(|(at, ..)| at.y > strip && at.y < bottom)
         .map(|(_, text, _)| text.as_str())
         .collect();
     // The row's values follow the name once the run is in.
@@ -2974,7 +2994,7 @@ fn a_pane_squeezed_beside_a_maximized_one_shows_only_its_legend_row() {
     let lines = drawn
         .paths
         .iter()
-        .filter(|path| path.iter().all(|point| point.y > strip))
+        .filter(|path| path.iter().all(|point| point.y > strip && point.y < bottom))
         .count();
     assert_eq!(lines, 0, "no series in the strip");
 }
@@ -2987,10 +3007,11 @@ fn a_maximized_pane_leaves_the_time_axis_and_a_vanished_one_restores_the_chart()
     let (drawn, pointer) = harness.draw();
     let rect = pointer.rect.expect("chart");
     assert!(
-        drawn.texts.iter().any(|(pos, text, _)| pos.y > rect.top()
-            && pos.y < rect.top() + 40.0
-            && is_time_label(text)),
-        "the time axis stays, at the top"
+        drawn
+            .texts
+            .iter()
+            .any(|(pos, text, _)| pos.y > rect.bottom() - 30.0 && is_time_label(text)),
+        "the time axis stays, at the bottom"
     );
     assert!(
         price_labels(&drawn)

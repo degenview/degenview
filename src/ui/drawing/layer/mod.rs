@@ -2123,14 +2123,14 @@ impl DrawingLayer {
     pub(in crate::ui) fn paint_tags(
         &self,
         painter: &Painter,
-        rect: Rect,
+        time_axis: Rect,
         plot: Rect,
         proj: &Projection,
         style: &crate::ui::chart::canvas::CanvasStyle,
         time_text: &dyn Fn(i64) -> String,
     ) {
         for tag in &self.tags {
-            draw::paint_tag(painter, *tag, rect, plot, proj, style, time_text);
+            draw::paint_tag(painter, *tag, time_axis, plot, proj, style, time_text);
         }
     }
 

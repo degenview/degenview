@@ -62,7 +62,7 @@ impl ChartCard {
             self.paint_time_tag(
                 painter,
                 layout.plot,
-                layout.rect,
+                layout.time_axis,
                 x,
                 time_ms,
                 &layout.style,
@@ -73,7 +73,7 @@ impl ChartCard {
             && rect.y_range().contains(y)
         {
             let label = surface.scale.tag_label(self.price_format(), price);
-            let axis = (layout.plot.right(), layout.rect.right());
+            let axis = (layout.plot.right(), layout.full_rect.right());
             paint_value_tag(painter, axis, y, &label, &layout.style);
         }
     }

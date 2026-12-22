@@ -574,13 +574,17 @@ impl ChartCard {
     pub(super) fn draw_time_axis(
         &self,
         painter: &egui::Painter,
-        rect: Rect,
+        time_axis: Rect,
         labels: &[TimeLabel],
         x_for: &dyn Fn(usize) -> f32,
         plot_right: f32,
         style: &CanvasStyle,
     ) {
-        let y = rect.bottom() - style.time_axis_height() / 2.0;
+        // An axis that yielded to the panes has no height to write its labels in.
+        if time_axis.height() < style.time_axis_height() - 0.5 {
+            return;
+        }
+        let y = time_axis.center().y;
         for label in labels {
             let x = x_for(label.index);
             // A label that would hang over the plot's right edge waits for the chart to move, as a
@@ -594,7 +598,7 @@ impl ChartCard {
                 label.bold,
             );
             let half = text.size().x / 2.0;
-            if x + half > plot_right || x - half < rect.left() {
+            if x + half > plot_right || x - half < time_axis.left() {
                 continue;
             }
             text.paint(painter, Align2::CENTER_CENTER, Pos2::new(x, y));

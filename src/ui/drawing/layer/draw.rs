@@ -1326,11 +1326,12 @@ fn draw_angle(
 }
 
 /// Paints a line's tag on the axis it belongs to: its price on the price axis, its time on the
-/// time axis. `rect` is the chart with its axes, `plot` the part inside them.
+/// time axis. `time_axis` is as wide as the chart, so its right edge is the price axis' too; `plot`
+/// is the part inside the axes.
 pub(super) fn paint_tag(
     painter: &Painter,
     tag: Tag,
-    rect: Rect,
+    time_axis: Rect,
     plot: Rect,
     proj: &Projection,
     style: &CanvasStyle,
@@ -1344,7 +1345,7 @@ pub(super) fn paint_tag(
             let label = proj.scale.tag_label(proj.format, price);
             let area = price_text::axis_tag(
                 painter,
-                (plot.right(), rect.right()),
+                (plot.right(), time_axis.right()),
                 (y - half, y + half),
                 &[&label],
                 &style.price_font(),
@@ -1362,7 +1363,7 @@ pub(super) fn paint_tag(
         Tag::Time { x, time_ms, color } => time_tag::paint(
             painter,
             plot,
-            rect,
+            time_axis,
             x,
             time_text(time_ms),
             series::color(color).to_opaque(),

@@ -84,7 +84,7 @@ impl ChartCard {
         painter: &Painter,
         projection: &Projection,
         plot: Rect,
-        rect: Rect,
+        time_axis: Rect,
         pane_rects: &[Rect],
         style: &CanvasStyle,
         main_visible: bool,
@@ -118,7 +118,7 @@ impl ChartCard {
             }
         }
         let label = self.time_text(time_ms, grid);
-        time_tag::paint(painter, plot, rect, x, label, accent, style);
+        time_tag::paint(painter, plot, time_axis, x, label, accent, style);
     }
 }
 

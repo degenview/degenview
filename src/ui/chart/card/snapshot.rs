@@ -398,7 +398,7 @@ impl ChartCard {
         self.with_snapshot_frame(painter, rect, input, |data, layout, view| {
             SnapshotGeometry {
                 view: view.geometry(layout.plot, data.bars.len()),
-                axis_width: layout.rect.right() - layout.plot.right(),
+                axis_width: layout.full_rect.right() - layout.plot.right(),
                 time_axis_height: layout.style.time_axis_height(),
             }
         })

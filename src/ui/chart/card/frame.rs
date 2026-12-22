@@ -85,8 +85,8 @@ pub(super) struct FrameLayout<'a> {
     pub style: CanvasStyle,
     /// The whole card.
     pub full_rect: Rect,
-    /// The card above its script panes.
-    pub rect: Rect,
+    /// The time axis: a strip at the card's foot, below every pane and as wide as the card.
+    pub time_axis: Rect,
     pub plot: Rect,
     /// What the header covers of the plot's top (see `ChartCard::set_top_inset`).
     pub top_inset: f32,
@@ -288,8 +288,8 @@ impl ChartCard {
             .maximized_pane
             .filter(|id| pane_specs.iter().any(|pane| pane.id == *id));
         let time_axis_height = style.time_axis_height();
-        // What stays above a maximized pane: the header, drawn over the card's top, and the time
-        // axis under it.
+        // What stays beside a maximized pane: the header, drawn over the card's top, and the time
+        // axis at its foot.
         let heights = chart::canvas::split_panes(
             rect.height(),
             &pane_specs,
@@ -297,9 +297,11 @@ impl ChartCard {
             top_inset + time_axis_height,
         );
         let pane_total: f32 = heights.panes.iter().sum();
-        let pane_area_top = rect.max.y - pane_total;
-        let rect = Rect::from_min_max(rect.min, Pos2::new(rect.max.x, pane_area_top));
-        let mut pane_top = pane_area_top;
+        // A card its panes fill leaves the time axis less than its height: it yields, so that no
+        // pane passes the card's top.
+        let time_axis = rect.with_min_y(rect.max.y - time_axis_height.min(heights.main));
+        let plot_bottom = time_axis.top() - pane_total;
+        let mut pane_top = plot_bottom;
         let pane_rects: Vec<Rect> = heights
             .panes
             .iter()
@@ -312,9 +314,8 @@ impl ChartCard {
                 pane
             })
             .collect();
-        let plot_bottom = (rect.max.y - time_axis_height).max(rect.min.y);
-        // Under a maximized pane the price chart has no height: what is above its time axis is
-        // the header's, and takes none of the price chart's input.
+        // Above a maximized pane the price chart has no height: what is there is the header's, and
+        // takes none of the price chart's input.
         let plot_top = if heights.main_collapsed {
             plot_bottom
         } else {
@@ -404,14 +405,13 @@ impl ChartCard {
         );
         // A pane maximized over the chart, a card too short to plot in, or one narrower than
         // its price axis (the plot is then inside out, and clamping into it panics) leaves the
-        // price chart nothing to draw or to take input: only its time axis (under the header,
-        // for a maximized pane) stays.
+        // price chart nothing to draw or to take input: only the time axis stays.
         let main_visible = plot.height() >= MIN_PLOT_HEIGHT && plot.width() > 0.0;
         FrameLayout {
             bars,
             style: *style,
             full_rect,
-            rect,
+            time_axis,
             plot,
             top_inset,
             heights,
@@ -441,8 +441,12 @@ impl ChartCard {
     ) {
         let (line, bars, candles, chart_type) =
             (data.line, data.bars, data.candles, data.chart_type);
-        let (style, plot, rect, full_rect) =
-            (&layout.style, layout.plot, layout.rect, layout.full_rect);
+        let (style, plot, rect, time_axis) = (
+            &layout.style,
+            layout.plot,
+            layout.full_rect,
+            layout.time_axis,
+        );
         let main_visible = layout.main_visible;
         let colors = self.bar_colors(chart_type);
         let main_painter = if main_visible {
@@ -542,13 +546,7 @@ impl ChartCard {
         };
         self.paint_session_shade(painter, &areas, shown, &column);
         self.draw_grid(&main_painter, plot, rect, scale, style, &tick_xs);
-        canvas::paint_scale_lines(
-            painter,
-            plot,
-            rect.right(),
-            full_rect.bottom(),
-            style.scale_line,
-        );
+        canvas::paint_scale_lines(painter, plot, time_axis, style.scale_line);
         if self
             .appearance
             .canvas
@@ -793,13 +791,27 @@ impl ChartCard {
             session_tag,
             delayed_tag,
         );
-        self.draw_time_axis(painter, rect, &time_labels, &x_for, plot.right(), style);
+        self.draw_time_axis(
+            painter,
+            time_axis,
+            &time_labels,
+            &x_for,
+            plot.right(),
+            style,
+        );
         // The tags of the lines at a price or a time sit on the axes, which the drawings'
         // clipped painter cannot reach.
         if main_visible {
             let format = moment_format::active();
             let time_text = |time_ms| time_tag::text(time_ms, self.timeframe, grid, format);
-            layer.paint_tags(&main_painter, rect, plot, &projection, style, &time_text);
+            layer.paint_tags(
+                &main_painter,
+                time_axis,
+                plot,
+                &projection,
+                style,
+                &time_text,
+            );
         }
         // The bar under the crosshair, or else the last one: what the values line and the legend
         // name.
@@ -841,7 +853,7 @@ impl ChartCard {
         {
             let collapsed = layout.pane_specs[index].collapsed;
             let maximized = layout.maximized == Some(*id);
-            if index > 0 || !layout.heights.main_collapsed || pane_rect.top() > rect.bottom() {
+            if index > 0 || !layout.heights.main_collapsed {
                 // The line between this pane and what lies above it.
                 if let Some(separator) = style.separator {
                     canvas::horizontal(
@@ -930,7 +942,7 @@ impl ChartCard {
                 painter,
                 &projection,
                 plot,
-                rect,
+                time_axis,
                 &layout.pane_rects,
                 style,
                 main_visible,
@@ -952,7 +964,7 @@ impl ChartCard {
                 painter,
                 &projection,
                 plot,
-                rect,
+                time_axis,
                 &layout.pane_rects,
                 style,
                 main_visible,
@@ -994,7 +1006,7 @@ impl ChartCard {
             self.draw_crosshair(
                 painter,
                 plot,
-                rect,
+                time_axis,
                 &layout.pane_rects,
                 &layout.pane_outputs,
                 view.visible,

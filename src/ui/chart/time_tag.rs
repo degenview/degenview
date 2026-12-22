@@ -79,12 +79,12 @@ fn clock(of_day: u32, timeframe: Option<Timeframe>, format: MomentFormat) -> Str
     format.time_text(of_day / 3_600, of_day % 3_600 / 60, second)
 }
 
-/// Paints `text` as the tag at `x`, centred in the axis below `plot`. Near either end it moves in
-/// so that the words stay whole. `rect` is the chart with its axes.
+/// Paints `text` as the tag at `x`, centred in `time_axis`. Near either end it moves in so that
+/// the words stay whole.
 pub(in crate::ui) fn paint(
     painter: &Painter,
     plot: Rect,
-    rect: Rect,
+    time_axis: Rect,
     x: f32,
     text: String,
     fill: Color32,
@@ -94,7 +94,7 @@ pub(in crate::ui) fn paint(
     let width = words.size().x + 2.0 * PADDING;
     let x = keep_within(x, plot.left() + width / 2.0, plot.right() - width / 2.0);
     let tag = Rect::from_center_size(
-        Pos2::new(x, rect.bottom() - style.time_axis_height() / 2.0),
+        Pos2::new(x, time_axis.center().y),
         Vec2::new(width, style.time_axis_height() - 6.0),
     );
     painter.rect_filled(tag, 3.0, fill);

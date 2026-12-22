@@ -166,8 +166,8 @@ here the row stays enabled and a pinned range survives a mode change, as the sec
 
 ## The corner button
 
-A small button sits where the price axis meets the time axis (`ui::chart::scale_menu`): the cell right of
-the plot and under it, centred, 20 pt (smaller in a tight cell, absent when the cell cannot hold it,
+A small button sits where the price axis meets the time axis (`ui::chart::scale_menu`): the right end
+of the time axis, below any script panes, centred, 20 pt (smaller in a tight cell, absent when the cell cannot hold it,
 the chart has no plot, or the card is a script preview). It is drawn in the primary text ink instead of the muted one when the
 mode is not Regular (a control, so no accent colour). It opens a menu in the shared kit style (`kit::menu_popup`, `menu_scope`,
 `menu_row` with the check and shortcut slots): one row checked, Percent `⌥P` and Logarithmic `⌥L`
