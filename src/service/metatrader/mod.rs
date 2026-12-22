@@ -36,6 +36,9 @@ pub enum Fault {
     NotRunning,
     /// Running, but still loading.
     NotReady,
+    /// Running, but not signed in to its broker or cut off from it: it answers from what it holds,
+    /// which does not move.
+    Offline,
     /// No answer in time: it is downloading history, and answers nothing else until it is done.
     Busy,
     /// Several are running and none is chosen: their paths.
@@ -441,7 +444,9 @@ impl Bridge {
             state.status.fault = Some(fault.clone());
             return Err(match fault {
                 Fault::Unsupported => Error::Off,
-                Fault::NotRunning | Fault::NotReady | Fault::Several(_) => Error::Closed,
+                Fault::NotRunning | Fault::NotReady | Fault::Offline | Fault::Several(_) => {
+                    Error::Closed
+                }
                 Fault::Busy => Error::Busy,
                 Fault::Failed(words) => Error::Failed(words),
             });
@@ -527,6 +532,15 @@ impl Bridge {
         Ok(())
     }
 
+    /// Fails unless the terminal is connected to its broker. Asked before a read of what the
+    /// market does now: a terminal cut off from its broker still answers, from what it held when
+    /// it was cut off, and that would be taken for a market that stopped moving.
+    fn live(&self, raw: &mut dyn Raw) -> Result<(), Fault> {
+        let online = raw.online()?;
+        lock(&self.state).status.online = online;
+        if online { Ok(()) } else { Err(Fault::Offline) }
+    }
+
     /// The symbol, put in Market Watch so that it has data.
     fn select(&self, raw: &mut dyn Raw, name: &str) -> Result<bool, Fault> {
         if lock(&self.state).watched.contains(name) {
@@ -549,6 +563,9 @@ impl Bridge {
         let answered = self.ask(|bridge, raw| {
             if !bridge.select(raw, symbol)? {
                 return Ok(None);
+            }
+            if reads_newest {
+                bridge.live(raw)?;
             }
             // A statement of its own: the lock must not last as long as the terminal takes.
             let clock = lock(&bridge.state).clock();
@@ -740,6 +757,7 @@ impl Terminal for Bridge {
             if !bridge.select(raw, symbol)? {
                 return Ok(None);
             }
+            bridge.live(raw)?;
             raw.tick(symbol).map(Some)
         })?;
         let Some(tick) = answered.ok_or(Error::UnknownSymbol)? else {

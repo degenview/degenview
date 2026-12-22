@@ -74,6 +74,10 @@ fn state_of(settings: &Settings, status: &Status) -> (String, Tone) {
             tr!("MetaTrader 5 is still starting").to_owned(),
             Tone::Waiting,
         ),
+        Some(Fault::Offline) => (
+            tr!("Connected, but the terminal is not signed in to its broker").to_owned(),
+            Tone::Problem,
+        ),
         Some(Fault::Busy) => (
             tr!("MetaTrader 5 is busy downloading history").to_owned(),
             Tone::Waiting,

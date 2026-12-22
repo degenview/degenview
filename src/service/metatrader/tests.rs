@@ -9,6 +9,8 @@ const HOUR_S: i64 = 3_600;
 #[derive(Default)]
 struct Fake {
     running: bool,
+    /// Running, but not connected to its broker: it answers from what it holds.
+    offline: bool,
     /// The next request for bars is not answered in time.
     busy: bool,
     symbols: Vec<RawSymbol>,
@@ -51,7 +53,7 @@ impl Raw for Wire {
 
     fn online(&mut self) -> Result<bool, Fault> {
         asked_with_the_state_free();
-        Ok(true)
+        Ok(!fake(|fake| fake.offline))
     }
 
     fn symbols(&mut self) -> Result<Vec<RawSymbol>, Fault> {
@@ -531,4 +533,41 @@ fn a_chart_with_no_candles_is_shown_its_newest_few_before_the_rest() {
     });
     assert_eq!(open(&bridge, true), None);
     assert_eq!(asked.into_inner(), [FIRST_LOOK, 5_000, 5_000]);
+}
+
+#[test]
+fn a_terminal_cut_off_from_its_broker_is_not_read_as_a_market_that_stopped() {
+    running();
+    let bridge = bridge(cache(), on());
+    let older = || {
+        bridge.before(
+            "US500",
+            Timeframe::HOUR_1,
+            utc("2026-07-15T10:00:00Z") * 1_000,
+            10,
+        )
+    };
+    bridge.tick("US500").unwrap();
+    assert_eq!(
+        bridge.newest("US500", Timeframe::HOUR_1, 10).unwrap().len(),
+        2
+    );
+    fake(|fake| fake.offline = true);
+    // What the market does now is not in it; what it held of the past is.
+    assert_eq!(
+        bridge.newest("US500", Timeframe::HOUR_1, 10),
+        Err(Error::Closed)
+    );
+    assert_eq!(bridge.tick("US500"), Err(Error::Closed));
+    assert_eq!(bridge.status().fault, Some(Fault::Offline));
+    assert!(!bridge.status().online);
+    assert_eq!(older().unwrap().len(), 1);
+    // Signed in again: it reads as before, without anything to clear by hand.
+    fake(|fake| fake.offline = false);
+    assert_eq!(
+        bridge.newest("US500", Timeframe::HOUR_1, 10).unwrap().len(),
+        2
+    );
+    assert_eq!(bridge.status().fault, None);
+    assert!(bridge.status().online);
 }
