@@ -14,6 +14,8 @@ use crate::ui::replay::overlay::PickTag;
 use crate::ui::{kit, theme};
 
 pub(super) struct LiveOverlays<'a> {
+    /// A drawing or a measurement is being placed.
+    pub placing: bool,
     pub ui: &'a mut egui::Ui,
     pub response: &'a Response,
     pub card: &'a ChartCard,
@@ -166,8 +168,10 @@ impl Overlays for LiveOverlays<'_> {
     }
 
     fn legend(&mut self, painter: &egui::Painter, plan: &legend_ui::Plan, look: legend_ui::Look) {
-        // A click that means something else, or a drag begun on the plot, passes the rows by.
+        // A click that means something else, a drag begun on the plot, or a drawing that waits for
+        // its next point passes the rows by.
         let interactive = !self.replay.selecting
+            && !self.placing
             && !self.card.snapshot_select
             && self.card.setup.pick.is_none()
             && !self.response.dragged();

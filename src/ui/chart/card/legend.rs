@@ -213,7 +213,7 @@ impl ChartCard {
         {
             self.legend_toggle = outcome.toggle;
         }
-        pointer.on_control |= self.legend_has_pointer(ctx);
+        pointer.on_control |= self.legend_takes_pointer(ctx);
         if let Some(action) = outcome.action {
             pointer.overlay_action = Some(action);
         }
@@ -235,6 +235,12 @@ impl ChartCard {
             self.indicator_menu = Some(menu);
             ctx.request_repaint();
         }
+    }
+
+    /// Whether the pointer is the legend's and not the chart's under it: resting on a row, or held
+    /// down since a press on one. A drag begun on the plot stays the chart's as it crosses a row.
+    pub(super) fn legend_takes_pointer(&mut self, ctx: &egui::Context) -> bool {
+        self.legend_press.holds(ctx, &self.legend_covered)
     }
 
     /// Whether the pointer was last frame on a row, its pill or the legend's toggle.

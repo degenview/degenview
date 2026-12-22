@@ -271,7 +271,7 @@ impl ChartCard {
         let on_plus = self.plus_has_pointer(ui.ctx());
         let held = on_marker
             || on_plus
-            || self.legend_has_pointer(ui.ctx())
+            || self.legend_takes_pointer(ui.ctx())
             || self.pointer_is_held(layout.main_visible, replay.selecting);
         let zooming = self.zoom_is_live(layout.main_visible, replay.selecting);
         // A script's point being picked takes the clicks: nothing is drawn or selected.
@@ -839,6 +839,7 @@ impl ChartCard {
         let markers_enabled =
             self.markers_take_pointer(drawing.tool, layout.main_visible, replay.selecting);
         let mut overlays = LiveOverlays {
+            placing: layer.is_placing(),
             ui,
             response: &response,
             card: self,

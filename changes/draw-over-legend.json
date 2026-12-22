@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 5,
+    "text": {
+      "en": "A drawing no longer disappears when you drag it across the indicator legend.",
+      "de": "Eine Zeichnung verschwindet nicht mehr, wenn du sie über die Indikatorlegende ziehst.",
+      "es": "Un dibujo ya no desaparece al arrastrarlo sobre la leyenda de indicadores.",
+      "hi": "इंडिकेटर लेजेंड के ऊपर से खींचने पर ड्रॉइंग अब गायब नहीं होती।",
+      "pl": "Rysunek nie znika już podczas przeciągania go nad legendą wskaźników.",
+      "ru": "Рисунок больше не пропадает, когда вы проводите его над легендой индикаторов.",
+      "zh": "将绘图拖过指标图例时，绘图不再消失。",
+      "zh-Hant": "將繪圖拖過指標圖例時，繪圖不再消失。"
+    }
+  }
+]

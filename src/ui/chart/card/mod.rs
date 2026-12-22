@@ -171,6 +171,7 @@ use paint::VolumeBars;
 pub use plot_map::PlotMap;
 pub use plus_button::{PlusButton, PlusSpot};
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
+use press_claim::PressClaim;
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
 use scripts::{
@@ -424,8 +425,7 @@ pub struct ChartCard {
     /// Where the event markers were at the last frame: a press there is a marker's, not the
     /// chart's.
     event_hits: Vec<Rect>,
-    /// Whether the press being held was made on an event marker.
-    marker_press: Option<bool>,
+    marker_press: PressClaim,
     /// What an event popover's button asked the Financials window for, until the workspace takes
     /// it.
     financials_requested: Option<crate::ui::fundamentals::financials::Place>,
@@ -570,6 +570,7 @@ pub struct ChartCard {
     /// indicator menu it asked for, and the script whose settings are up.
     legend_collapsed: bool,
     legend_covered: Vec<Rect>,
+    legend_press: PressClaim,
     #[cfg(test)]
     legend_toggle: Option<Rect>,
     /// The menu a row asked for: an indicator's, or the status line's.
@@ -648,7 +649,7 @@ impl Default for ChartCard {
             events_settings_requested: false,
             calendar_requested: None,
             event_hits: Vec::new(),
-            marker_press: None,
+            marker_press: PressClaim::default(),
             financials_requested: None,
             overlay: overlays::OverlayState::default(),
             viewport: ChartViewport::default(),
@@ -712,6 +713,7 @@ impl Default for ChartCard {
             declarations: Declarations::default(),
             legend_collapsed: false,
             legend_covered: Vec::new(),
+            legend_press: PressClaim::default(),
             #[cfg(test)]
             legend_toggle: None,
             indicator_menu: None,
@@ -1259,6 +1261,7 @@ mod pane_divider;
 mod plot_map;
 mod plus_button;
 mod points;
+mod press_claim;
 mod price_scale;
 mod scripts;
 mod session_shade;
