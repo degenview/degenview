@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "With linked charts, the empty space after a prediction market's newest point now lines up with the dates on the other charts.",
+      "de": "Bei verknüpften Charts stimmt der leere Bereich nach dem neuesten Punkt eines Prognosemarkts jetzt mit den Daten auf den anderen Charts überein.",
+      "es": "Con gráficos vinculados, el espacio vacío tras el último punto de un mercado de predicción ahora coincide con las fechas de los demás gráficos.",
+      "hi": "लिंक किए गए चार्ट में प्रेडिक्शन मार्केट के नवीनतम बिंदु के बाद की खाली जगह अब दूसरे चार्ट की तारीखों से मेल खाती है।",
+      "pl": "Na połączonych wykresach puste miejsce za najnowszym punktem rynku prognoz odpowiada teraz datom na pozostałych wykresach.",
+      "ru": "На связанных графиках пустое место после последней точки рынка предсказаний теперь совпадает с датами на других графиках.",
+      "zh": "在联动图表中，预测市场最新数据点之后的空白区域现在与其他图表的日期对齐。",
+      "zh-Hant": "在連動圖表中，預測市場最新資料點之後的空白區域現在與其他圖表的日期對齊。"
+    }
+  }
+]
