@@ -135,6 +135,8 @@ pub enum Action {
         enabled: bool,
     },
     ReadNow(String),
+    /// Read every non-push source once, in the background.
+    ReadAll,
     ClearData(String),
     Remove(String),
 }
@@ -169,12 +171,17 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
     } else if input.rows.is_empty() {
         kinds::choices(ui, state, actions);
     } else {
+        // Top toolbar: read-all + add source, both reachable without scrolling to the bottom.
+        ui.horizontal(|ui| {
+            read_all_button(ui, input, actions);
+            ui.add_space(8.0);
+            add_button(ui, state, actions);
+        });
+        ui.add_space(10.0);
         for row in &input.rows {
             source_card(ui, state, row, input.now_ms, actions);
             ui.add_space(10.0);
         }
-        ui.add_space(2.0);
-        add_button(ui, state, actions);
     }
     if let Some(message) = &state.message {
         ui.add_space(10.0);
@@ -184,6 +191,19 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
     sheet::show(ui.ctx(), state, actions);
     push::show(ui.ctx(), state, input, actions);
     dxfeed::show(ui.ctx(), state, actions);
+}
+
+/// Read every non-push source once, in the background. Disabled when nothing can be read.
+fn read_all_button(ui: &mut egui::Ui, input: &Input, actions: &mut Vec<Action>) -> f32 {
+    let any_readable = input
+        .rows
+        .iter()
+        .any(|row| !matches!(row.source.connector, Connector::Push { .. }));
+    let button = kit::push_button(ui, None, tr!("Read all"), any_readable);
+    if button.clicked() {
+        actions.push(Action::ReadAll);
+    }
+    button.rect.width()
 }
 
 fn add_button(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) -> f32 {

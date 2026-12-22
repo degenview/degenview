@@ -12683,6 +12683,10 @@ msgid "Read lines {start}–{end}"
 msgstr "已读取第 {start}–{end} 行"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr "读取所有"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Read now"
 msgstr "立即读取"
 
