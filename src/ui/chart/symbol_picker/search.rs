@@ -448,6 +448,7 @@ pub fn hit_kind(result: &SearchResult) -> &'static str {
             match result.source.market_class(&result.full_symbol) {
                 Some(Class::Stock) => tr!("Stock"),
                 Some(Class::Crypto) => tr!("Crypto"),
+                Some(Class::Forex) => tr!("Forex"),
                 _ => market_kind(result.source),
             }
         }),
@@ -912,13 +913,14 @@ mod tests {
             result.etf = etf;
             result
         };
-        for (result, tabs) in [
-            (hit("AAPL", false), [Scope::Stocks]),
-            (hit("SPY", true), [Scope::Etfs]),
-            (hit("EUR/USD", false), [Scope::Forex]),
-            (hit("XAU/USD", false), [Scope::Forex]),
-            (hit("BTC/USD", false), [Scope::Crypto]),
+        for (result, tabs, kind) in [
+            (hit("AAPL", false), [Scope::Stocks], tr!("Stock")),
+            (hit("SPY", true), [Scope::Etfs], tr!("ETF")),
+            (hit("EUR/USD", false), [Scope::Forex], tr!("Forex")),
+            (hit("XAU/USD", false), [Scope::Forex], tr!("Forex")),
+            (hit("BTC/USD", false), [Scope::Crypto], tr!("Crypto")),
         ] {
+            assert_eq!(hit_kind(&result), kind, "{}", result.full_symbol);
             for scope in Scope::TABS {
                 let listed =
                     matches!(scope, Scope::All | Scope::Watchlists) || tabs.contains(&scope);
