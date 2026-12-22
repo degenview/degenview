@@ -13,6 +13,7 @@ use super::samples;
 use super::source::DataSource;
 use crate::market::formula;
 use crate::market::index::IndexHours;
+use crate::market::metatrader;
 use crate::market::option;
 use crate::market::schedule::{self, OpenWeek, Schedule};
 use crate::market::session::SessionMode;
@@ -243,6 +244,32 @@ const BITVAVO: [Timeframe; 11] = [
     hours(8),
     hours(12),
     Timeframe::DAY_1,
+];
+
+/// MetaTrader 5's periods: the minutes and hours that fill an hour and a day evenly, a day, a week
+/// and a month.
+const METATRADER: [Timeframe; 21] = [
+    minutes(1),
+    minutes(2),
+    minutes(3),
+    minutes(4),
+    minutes(5),
+    minutes(6),
+    minutes(10),
+    minutes(12),
+    minutes(15),
+    minutes(20),
+    minutes(30),
+    hours(1),
+    hours(2),
+    hours(3),
+    hours(4),
+    hours(6),
+    hours(8),
+    hours(12),
+    Timeframe::DAY_1,
+    Timeframe::WEEK_1,
+    Timeframe::MONTH_1,
 ];
 
 /// Deriv's `granularity` steps: 1, 2, 3, 5, 10, 15 and 30 minutes, 1, 2, 4 and 8 hours and a day,
@@ -507,6 +534,7 @@ impl DataSource {
             Self::Tiingo => &TIINGO,
             Self::TwelveData => &TWELVE_DATA,
             Self::Biquote => &BIQUOTE,
+            Self::MetaTrader => &METATRADER,
             Self::DexScreener => &GECKOTERMINAL,
             Self::CoinGecko
             | Self::CryptoCap
@@ -654,6 +682,10 @@ impl DataSource {
         if self == Self::Custom {
             return custom::find(symbol).map_or(Grid::Utc, |market| market.grid);
         }
+        // One terminal, one clock for all its symbols.
+        if self == Self::MetaTrader {
+            return metatrader::grid();
+        }
         let (held, name) = self.hours_market(symbol);
         if held != self {
             return held.market_grid(&name);
@@ -701,6 +733,14 @@ impl DataSource {
         }
         if let Some(schedule) = self.schedule(symbol) {
             return schedule.open_week();
+        }
+        if self == Self::MetaTrader
+            && metatrader::find(symbol).is_some_and(|market| market.kind.shuts_at_weekends())
+        {
+            return OpenWeek {
+                ms: Grid::WeekdayUtc.open_week_ms(),
+                days: Grid::WeekdayUtc.open_days(),
+            };
         }
         // A currency market quoted on the UTC grid still rests at the weekend.
         let resting = grid == Grid::Utc
@@ -788,6 +828,7 @@ impl DataSource {
             | Self::Tiingo
             | Self::TwelveData
             | Self::Biquote
+            | Self::MetaTrader
             | Self::Deriv
             | Self::Vci
             | Self::CryptoCap
@@ -999,11 +1040,11 @@ impl DataSource {
         }
     }
 
-    /// Whether a countdown needs the provider to answer that the market is trading: biquote
-    /// publishes no hours, and shuts its currencies, indices, shares and some of its tokens at
-    /// times neither the clock nor its candles tell (a bar's bucket outlasts the shut).
+    /// Whether a countdown needs the provider to answer that the market is trading: biquote and
+    /// a broker's terminal publish no hours, and shut markets at times neither the clock nor
+    /// their candles tell (a bar's bucket outlasts the shut).
     pub fn counts_down_only_while_said_open(self) -> bool {
-        self == Self::Biquote
+        matches!(self, Self::Biquote | Self::MetaTrader)
     }
 
     /// How `timeframe` is made from the source's own candles; `None` for a source that has none
@@ -1039,6 +1080,7 @@ impl DataSource {
             | Self::Tiingo
             | Self::TwelveData
             | Self::Biquote
+            | Self::MetaTrader
             | Self::Deriv
             | Self::DexScreener => self.plan(timeframe).is_some(),
             Self::CoinGecko => samples::chart_days(timeframe, 1).is_some(),

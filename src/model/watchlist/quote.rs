@@ -42,6 +42,7 @@ impl ChangeBasis {
             | DataSource::CoinGecko
             | DataSource::DexScreener
             | DataSource::Oanda
+            | DataSource::MetaTrader
             | DataSource::Tiingo
             | DataSource::Deriv
             | DataSource::CryptoCap => Self::Rolling24h,
@@ -339,6 +340,7 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Oanda
         | DataSource::Tiingo
         | DataSource::Biquote
+        | DataSource::MetaTrader
         | DataSource::Vci
         // Read from this computer.
         | DataSource::Custom => 5,
@@ -414,6 +416,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Oanda
         | DataSource::Tiingo
         | DataSource::Biquote
+        | DataSource::MetaTrader
         | DataSource::Vci
         | DataSource::Moex => 45,
         DataSource::DexScreener | DataSource::Hyperliquid | DataSource::Formula => 60,

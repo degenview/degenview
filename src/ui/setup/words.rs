@@ -16,6 +16,7 @@ pub fn section(step: StepKey) -> Option<SettingsSection> {
         StepKey::Tiingo => Some(SettingsSection::Tiingo),
         StepKey::TwelveData => Some(SettingsSection::TwelveData),
         StepKey::CoinMarketCap => Some(SettingsSection::CoinMarketCap),
+        StepKey::MetaTrader => Some(SettingsSection::MetaTrader),
         StepKey::SecEdgar => Some(SettingsSection::SecEdgar),
         StepKey::Sync => Some(SettingsSection::Sync),
         StepKey::TradingView => None,
@@ -44,7 +45,7 @@ pub fn mark(step: StepKey) -> Option<Icon> {
         | StepKey::TwelveData
         | StepKey::CoinMarketCap
         | StepKey::SecEdgar => Some(icon(step)),
-        StepKey::Sync | StepKey::TradingView => None,
+        StepKey::MetaTrader | StepKey::Sync | StepKey::TradingView => None,
     }
 }
 
@@ -67,6 +68,7 @@ pub fn subtitle(step: StepKey) -> &'static str {
         StepKey::Tiingo => tr!("Forex history kept on this computer"),
         StepKey::TwelveData => tr!("US stocks, forex and coins on one key"),
         StepKey::CoinMarketCap => tr!("Market sentiment charts"),
+        StepKey::MetaTrader => tr!("Your broker's markets"),
         StepKey::SecEdgar => tr!("Earnings dates and filings"),
         StepKey::Sync => tr!("The same setup on every Mac"),
         StepKey::TradingView => tr!("Bring layouts, drawings, watchlists and scripts over"),
@@ -81,6 +83,7 @@ pub fn chips(step: StepKey) -> Vec<&'static str> {
         StepKey::Tiingo => vec![tr!("Free plan")],
         StepKey::TwelveData => vec![tr!("Free plan")],
         StepKey::CoinMarketCap => vec![tr!("Free Basic plan"), tr!("Optional")],
+        StepKey::MetaTrader => vec![tr!("Free, no account"), tr!("Optional")],
         StepKey::SecEdgar => vec![tr!("Free, no account")],
         StepKey::Sync => vec![tr!("Free with your Apple Account")],
         StepKey::TradingView => vec![tr!("Preview first")],
@@ -104,6 +107,9 @@ pub fn why(step: StepKey) -> &'static str {
         ),
         StepKey::CoinMarketCap => tr!(
             "Sentiment charts such as Fear and Greed and Altcoin Season come from CoinMarketCap. They work without a key; a free one raises the request limits."
+        ),
+        StepKey::MetaTrader => tr!(
+            "MetaTrader 5 is running on this computer. DegenView can chart your broker's symbols from it. It only reads: it never signs in or places orders."
         ),
         StepKey::SecEdgar => tr!(
             "The SEC asks automated requests to say who to write to. It doesn't check the address, so a made-up one such as name@example.com works too."
@@ -141,6 +147,10 @@ pub fn benefits(step: StepKey) -> Vec<&'static str> {
         StepKey::CoinMarketCap => vec![
             tr!("Fear and Greed and Altcoin Season charts"),
             tr!("Higher request limits with a free Basic plan key"),
+        ],
+        StepKey::MetaTrader => vec![
+            tr!("Your broker's prices and history, under its own symbol names"),
+            tr!("Candles load as you open and scroll a chart"),
         ],
         StepKey::SecEdgar => vec![
             tr!("Earnings dates for US stocks, marked on the chart"),

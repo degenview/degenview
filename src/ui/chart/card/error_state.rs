@@ -103,6 +103,26 @@ pub(super) fn notice(error: &ProviderError) -> Notice {
             tr!("Couldn't load this chart").to_owned(),
             said(),
         ),
+        // A MetaTrader 5 terminal that is off in Settings or not running: its own message says
+        // which. Waiting for it to download is drawn as the busy indicator before this card is
+        // asked for, so it only gets a card if that ever changes.
+        ErrorKind::TerminalOff => Notice {
+            icon: Icon::Triangle,
+            title: tr!("{provider} isn't set up", provider = provider),
+            detail: said(),
+            settings: None,
+            retry: false,
+        },
+        ErrorKind::TerminalClosed => failure(
+            Icon::BoltSlash,
+            tr!("Can't reach {provider}", provider = provider),
+            said(),
+        ),
+        ErrorKind::Downloading => failure(
+            Icon::Clock,
+            tr!("Couldn't load this chart").to_owned(),
+            said(),
+        ),
         ErrorKind::UnknownSymbol => gap(tr!("Market not found")),
         ErrorKind::Unsupported { .. }
         | ErrorKind::NoTimeRange

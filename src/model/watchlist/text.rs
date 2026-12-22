@@ -286,6 +286,13 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
     };
 
     match source {
+        // A broker's name, in its own case: `EURUSD.r`, `#AAPL`, `Volatility 75 Index`.
+        DataSource::MetaTrader => {
+            if rest.chars().count() > 64 || rest.chars().any(char::is_control) {
+                return Err(tr!("Not a MetaTrader 5 symbol like EURUSD").to_owned());
+            }
+            Ok(item(source, &rest, &rest, &rest))
+        }
         DataSource::Custom => {
             let Ok(name) = SeriesRef::parse(&rest) else {
                 return Err(

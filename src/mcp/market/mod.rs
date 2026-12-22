@@ -114,6 +114,7 @@ pub fn source_id(source: DataSource) -> &'static str {
         DataSource::Tiingo => "tiingo",
         DataSource::TwelveData => "twelvedata",
         DataSource::Biquote => "biquote",
+        DataSource::MetaTrader => "metatrader",
         DataSource::Deriv => "deriv",
         DataSource::Vci => "vci",
         DataSource::Moex => "moex",
