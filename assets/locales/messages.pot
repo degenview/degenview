@@ -1395,6 +1395,10 @@ msgstr ""
 msgid "Add your Twelve Data API key in Settings to see Twelve Data quotes"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Add your credentials in Settings to chart its markets."
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid ""
 "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
@@ -3472,6 +3476,10 @@ msgstr ""
 msgid "Can't be negative."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Can't reach {provider}"
+msgstr ""
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Can't trade this market here"
 msgstr ""
@@ -4116,6 +4124,10 @@ msgstr ""
 #: src/ui/portfolio/asset_picker.rs
 #: src/ui/portfolio/holdings.rs
 msgid "Check the spelling or try a new search."
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "Check them in Settings, then try again."
 msgstr ""
 
 #: src/ui/settings/about.rs
@@ -5869,6 +5881,10 @@ msgstr ""
 
 #: src/service/watchlist_quotes/engine.rs
 msgid "Couldn't find this pair's network"
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "Couldn't load this chart"
 msgstr ""
 
 #: src/ui/chart/settings/compare.rs
@@ -10792,6 +10808,12 @@ msgstr ""
 msgid "It filled before the cancel arrived."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid ""
+"It is not available in every country, and it refuses a client that asks too "
+"often."
+msgstr ""
+
 #: src/ui/settings/app_themes/editor.rs
 msgid ""
 "It is too close to what it is written on, so another color is used until you "
@@ -12334,6 +12356,10 @@ msgid ""
 "chart sharing and live trading."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Market not found"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Market open"
 msgstr ""
@@ -13422,6 +13448,10 @@ msgstr ""
 msgid "No data arrived. The server's last message: {message}"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "No data available"
+msgstr ""
+
 #: src/service/provider_message.rs
 msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
 msgstr ""
@@ -13917,6 +13947,10 @@ msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Not in any line"
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "Not included in your plan"
 msgstr ""
 
 #: src/ui/settings/ai.rs
@@ -14703,6 +14737,7 @@ msgstr ""
 #: src/pine_studio/preview/chart.rs
 #: src/ui/alert/center.rs
 #: src/ui/broker/panel.rs
+#: src/ui/chart/card/error_state.rs
 #: src/ui/chart/symbol_picker/notice.rs
 #: src/ui/doji/transcript.rs
 #: src/ui/trade/order_sheet/mod.rs
@@ -23155,6 +23190,10 @@ msgstr ""
 msgid "Too many closed trades to reshuffle here"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Too many requests"
+msgstr ""
+
 #: src/model/chart/snapshot/mod.rs
 msgid "Too many uploads. Try again in a moment."
 msgstr ""
@@ -23467,6 +23506,7 @@ msgstr ""
 #: src/pine_studio/ai/panel.rs
 #: src/pine_studio/profiler/ui.rs
 #: src/ui/broker/panel.rs
+#: src/ui/chart/card/error_state.rs
 #: src/ui/kit/menu/model.rs
 #: src/ui/settings/ai.rs
 #: src/ui/trade/order_sheet/status.rs
@@ -27733,7 +27773,12 @@ msgstr ""
 msgid "{provider} is limiting requests. Trying again shortly."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} isn't set up"
+msgstr ""
+
 #: src/service/provider_message.rs
+#: src/ui/chart/card/error_state.rs
 msgid "{provider} refused the request"
 msgstr ""
 
@@ -27753,12 +27798,20 @@ msgstr ""
 msgid "{provider} refused your API key. Check it in Settings"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} refused your credentials"
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid "{provider} sent an answer DegenView cannot read."
 msgstr ""
 
 #: src/service/provider_message.rs
 msgid "{provider} sent an answer DegenView could not read"
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} turned this request away"
 msgstr ""
 
 #: src/ui/portfolio/empty.rs

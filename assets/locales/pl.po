@@ -29796,6 +29796,54 @@ msgstr "Połączono z Trader Workstation lub IB Gateway."
 msgid "Chart US shares and funds from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
 msgstr "Twórz wykresy akcji i funduszy z USA z Trader Workstation lub IB Gateway, z cenami, które ma Twoje konto Interactive Brokers."
 
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} isn't set up"
+msgstr "{provider} nie jest skonfigurowany"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Add your credentials in Settings to chart its markets."
+msgstr "Dodaj swoje dane logowania w Ustawieniach, aby wyświetlać jego rynki na wykresach."
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} refused your credentials"
+msgstr "{provider} odrzucił Twoje dane logowania"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Check them in Settings, then try again."
+msgstr "Sprawdź je w Ustawieniach i spróbuj ponownie."
+
+#: src/ui/chart/card/error_state.rs
+msgid "Not included in your plan"
+msgstr "Niedostępne w Twoim planie"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Too many requests"
+msgstr "Zbyt wiele żądań"
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} turned this request away"
+msgstr "{provider} odrzucił to żądanie"
+
+#: src/ui/chart/card/error_state.rs
+msgid "It is not available in every country, and it refuses a client that asks too often."
+msgstr "Usługa nie jest dostępna w każdym kraju i odrzuca klienta, który pyta zbyt często."
+
+#: src/ui/chart/card/error_state.rs
+msgid "Can't reach {provider}"
+msgstr "Nie można połączyć się z {provider}"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Couldn't load this chart"
+msgstr "Nie udało się wczytać tego wykresu"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Market not found"
+msgstr "Nie znaleziono rynku"
+
+#: src/ui/chart/card/error_state.rs
+msgid "No data available"
+msgstr "Brak dostępnych danych"
+
 msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
 msgstr "Rynki Twelve Data zapisuje się jak AAPL, EUR/USD lub BTC/USD"
 
