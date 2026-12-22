@@ -11,7 +11,7 @@ use std::time::Duration;
 
 /// Who failed, as a message names it: the service that answered in the venue's place, or the
 /// venue (`Binance perp` for its perpetuals).
-fn provider(error: &ProviderError) -> String {
+pub fn provider(error: &ProviderError) -> String {
     error
         .via
         .map_or_else(|| labels::listing(error.venue), str::to_owned)
