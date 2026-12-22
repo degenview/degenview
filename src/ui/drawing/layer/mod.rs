@@ -2119,18 +2119,46 @@ impl DrawingLayer {
         self.textures.end();
     }
 
-    /// Paints the tags the drawings painted this frame asked for on the price and time axes.
-    pub(in crate::ui) fn paint_tags(
+    /// The price-axis tags of the drawings painted this frame, each at its line's height. The
+    /// chart places them with the axis' other tags.
+    pub(in crate::ui) fn price_tags(
+        &self,
+        proj: &Projection,
+    ) -> impl Iterator<Item = (f32, Color32, String)> {
+        self.tags.iter().filter_map(|tag| match *tag {
+            shape::Tag::Price { y, price, color } => Some((
+                y,
+                crate::ui::chart::series::color(color).to_opaque(),
+                // On the axis it reads as the axis does (a change in Percent), while the line
+                // stays anchored to the real price.
+                proj.scale.tag_label(proj.format, price),
+            )),
+            shape::Tag::Time { .. } => None,
+        })
+    }
+
+    /// Paints the time-axis tags of the drawings painted this frame.
+    pub(in crate::ui) fn paint_time_tags(
         &self,
         painter: &Painter,
         rect: Rect,
         plot: Rect,
-        proj: &Projection,
         style: &crate::ui::chart::canvas::CanvasStyle,
         time_text: &dyn Fn(i64) -> String,
     ) {
         for tag in &self.tags {
-            draw::paint_tag(painter, *tag, rect, plot, proj, style, time_text);
+            if let shape::Tag::Time { x, time_ms, color } = *tag {
+                let fill = crate::ui::chart::series::color(color).to_opaque();
+                crate::ui::chart::time_tag::paint(
+                    painter,
+                    plot,
+                    rect,
+                    x,
+                    time_text(time_ms),
+                    fill,
+                    style,
+                );
+            }
         }
     }
 

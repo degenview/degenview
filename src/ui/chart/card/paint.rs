@@ -1,7 +1,6 @@
 //! The live chart's layers under the crosshair: the grid, the series, volume, the built-in
 //! indicators, trend-flip markers, the last price and the time axis.
 
-use super::overlays::SessionTag;
 use super::*;
 use crate::model::IndicatorConfig;
 use crate::model::VOLUME_FOLLOW_ALPHA;
@@ -392,9 +391,38 @@ impl ChartCard {
         }
     }
 
+    /// A price-based chart's own last close is not what the market last traded at: it gets its
+    /// own dashed line and the outlined tag returned here, and the solid tag stays the market's.
+    pub(super) fn draw_constructed_close(
+        &self,
+        painter: &egui::Painter,
+        plot: Rect,
+        scale: &PriceScale,
+        bar: Option<&Kline>,
+    ) -> Option<(f32, AxisTag)> {
+        let bar = bar?;
+        let y = scale.y(bar.close);
+        if !plot.y_range().contains(y) {
+            return None;
+        }
+        let tint = theme::text_secondary();
+        painter.extend(Shape::dashed_line(
+            &[Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
+            Stroke::new(1.0, tint.gamma_multiply(0.7)),
+            3.0,
+            3.0,
+        ));
+        let text = scale.tag_label(self.price_format(), bar.close);
+        let tag = AxisTag {
+            outlined: true,
+            ..AxisTag::filled(tint, text)
+        };
+        Some((y, tag))
+    }
+
     /// The last price: a dotted line across the plot and a tag on the axis, which carries the
-    /// time the forming bar has left on a second row when there is a `countdown`. Returns where
-    /// the tag stands, so what else sits on the axis keeps clear of it.
+    /// time the forming bar has left on a second row when there is a `countdown`. The tag is
+    /// returned to be painted with the axis' other tags ([`Self::paint_axis_tags`]).
     #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_last_price(
         &self,
@@ -403,39 +431,11 @@ impl ChartCard {
         rect: Rect,
         scale: &PriceScale,
         candles: &[Kline],
-        constructed_last: Option<&Kline>,
         countdown: Option<Countdown>,
         style: &CanvasStyle,
         colors: BarColors,
-    ) -> Option<TagBand> {
+    ) -> Option<LastPriceTag> {
         let half = style.tag_half_height();
-        // A price-based chart's own last close is not what the market last traded at: it gets its
-        // own dashed line and an outlined tag, and the solid tag stays the market's.
-        if let Some(bar) = constructed_last {
-            let y = scale.y(bar.close);
-            if plot.y_range().contains(y) {
-                let tint = theme::text_secondary();
-                painter.extend(Shape::dashed_line(
-                    &[Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
-                    Stroke::new(1.0, tint.gamma_multiply(0.7)),
-                    3.0,
-                    3.0,
-                ));
-                let tag = Rect::from_min_max(
-                    Pos2::new(plot.right() + 3.0, y - half),
-                    Pos2::new(rect.right() - 3.0, y + half),
-                );
-                painter.rect_stroke(tag, 3.0, Stroke::new(1.0, tint), StrokeKind::Inside);
-                price_text::paint(
-                    painter,
-                    tag.center(),
-                    Align2::CENTER_CENTER,
-                    &scale.tag_label(self.price_format(), bar.close),
-                    style.price_font(),
-                    tint,
-                );
-            }
-        }
         let last = candles.last()?;
         let y = scale.y(last.close);
         if !plot.y_range().contains(y) {
@@ -484,29 +484,35 @@ impl ChartCard {
             })
             .collect();
         let lines: Vec<&str> = laid_out.iter().map(|(_, _, line)| line.as_str()).collect();
-        let tag = price_text::axis_tag(
+        let area = price_text::axis_tag(
             painter,
             (plot.right(), rect.right()),
             (top, bottom),
             &lines,
             &style.price_font(),
         );
-        painter.rect_filled(tag, 3.0, color);
         let shown = laid_out
             .iter()
             .fold(0.0f32, |widest, (text, _, _)| widest.max(text.size().x));
-        let left = tag.center().x - shown / 2.0;
-        for (text, row_y, _) in &laid_out {
-            text.paint(painter, Align2::LEFT_CENTER, Pos2::new(left, *row_y));
-        }
-        Some(TagBand {
-            top,
-            bottom,
-            left: tag.left(),
+        Some(LastPriceTag {
+            band: TagBand {
+                top,
+                bottom,
+                left: area.left(),
+                line: y,
+            },
+            area,
+            color,
+            text_left: area.center().x - shown / 2.0,
+            rows: laid_out
+                .into_iter()
+                .map(|(text, row_y, _)| (text, row_y))
+                .collect(),
         })
     }
 
-    /// The "D" beside the last price's `tag`, on the line at `y`: the price is published late.
+    /// The "D" beside the last price's `tag`, level with its price row at `y`: the price is
+    /// published late.
     pub(super) fn paint_delay_chip(
         painter: &egui::Painter,
         tag: TagBand,
@@ -529,14 +535,14 @@ impl ChartCard {
     }
 
     /// The dotted line of an extended-hours price, in the session's colour. Returns the tag
-    /// it wants on the axis, which is placed with the others ([`Self::paint_overlay_tags`]).
+    /// it wants on the axis, which is placed with the others ([`Self::paint_axis_tags`]).
     pub(super) fn draw_extended_line(
         &self,
         painter: &egui::Painter,
         plot: Rect,
         scale: &PriceScale,
         extended: Option<ExtendedQuote>,
-    ) -> Option<SessionTag> {
+    ) -> Option<(f32, AxisTag)> {
         let extended = extended?;
         let y = scale.y(extended.price);
         if !plot.y_range().contains(y) {
@@ -552,12 +558,12 @@ impl ChartCard {
                 dash: crate::model::chart::kind::LineDash::Dotted,
             },
         );
-        Some(SessionTag {
-            y,
-            color,
-            price: scale.tag_label(self.price_format(), extended.price),
-            name: crate::model::labels::extended_tag(extended.session),
-        })
+        let text = scale.tag_label(self.price_format(), extended.price);
+        let tag = AxisTag {
+            name: Some(crate::model::labels::extended_tag(extended.session)),
+            ..AxisTag::filled(color, text)
+        };
+        Some((y, tag))
     }
 
     /// A bar's time as the chart writes it in its readouts and on its marker: the words of the
