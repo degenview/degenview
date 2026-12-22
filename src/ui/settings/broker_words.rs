@@ -9,7 +9,9 @@
 
 use crate::i18n::tr;
 use degenview_brokers::{CredentialField, Descriptor, FieldChoice};
-use degenview_brokers::{alpaca, binance, bitpanda, bitvavo, coinbase, kraken, okx, robinhood};
+use degenview_brokers::{
+    alpaca, binance, bitpanda, bitvavo, bybit, coinbase, kraken, okx, robinhood,
+};
 
 /// How to create a credential, one entry per step.
 pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
@@ -36,6 +38,25 @@ pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
             ),
             tr!(
                 "Under IP access restrictions, restrict the key to this computer's public IP address. Binance then refuses the key anywhere else."
+            ),
+            tr!("Copy the API key and the secret key (shown once) into the fields below."),
+        ]
+    } else if descriptor.id == bybit::ID {
+        vec![
+            tr!(
+                "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
+            ),
+            tr!(
+                "Create a System-generated API key (HMAC). Self-generated (RSA) keys are not supported."
+            ),
+            tr!(
+                "Choose Read-Only, or Read-Write and tick Spot Trade if you want to place orders from DegenView."
+            ),
+            tr!(
+                "Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView never moves funds and does not need them."
+            ),
+            tr!(
+                "Under IP restrictions, link the key to this computer's public IP address. Bybit then refuses the key anywhere else, and expires keys that have no IP address after a while."
             ),
             tr!("Copy the API key and the secret key (shown once) into the fields below."),
         ]
@@ -169,6 +190,10 @@ pub fn permission_note(descriptor: &Descriptor) -> &'static str {
         tr!(
             "Reading lets DegenView read balances and orders. Spot & Margin Trading lets it place and cancel spot orders. Withdrawals and transfers are never needed."
         )
+    } else if descriptor.id == bybit::ID {
+        tr!(
+            "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+        )
     } else if descriptor.id == kraken::ID {
         tr!(
             "Query Funds, Query open orders & trades and Query closed orders & trades let DegenView read balances, orders and fills. Create & modify orders and Cancel & close orders let it place, change and cancel spot orders, and WebSocket interface lets it follow them live. Deposit, Withdraw and Earn are never needed."
@@ -215,6 +240,13 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
         match field.key {
             binance::FIELD_API_KEY => return tr!("API key"),
             binance::FIELD_SECRET_KEY => return tr!("Secret key"),
+            _ => {}
+        }
+    }
+    if descriptor.id == bybit::ID {
+        match field.key {
+            bybit::FIELD_API_KEY => return tr!("API key"),
+            bybit::FIELD_SECRET_KEY => return tr!("Secret key"),
             _ => {}
         }
     }
@@ -272,6 +304,13 @@ pub fn field_hint(descriptor: &Descriptor, field: &CredentialField) -> &'static 
         match field.key {
             binance::FIELD_API_KEY => return tr!("64 letters and digits"),
             binance::FIELD_SECRET_KEY => return tr!("Shown once, when the key is created"),
+            _ => {}
+        }
+    }
+    if descriptor.id == bybit::ID {
+        match field.key {
+            bybit::FIELD_API_KEY => return tr!("Shown on the API page of your account"),
+            bybit::FIELD_SECRET_KEY => return tr!("Shown once, when the key is created"),
             _ => {}
         }
     }
@@ -360,7 +399,7 @@ mod tests {
     use crate::i18n::{Locale, with_locale};
     use degenview_brokers::FieldKind;
 
-    fn known() -> [&'static Descriptor; 10] {
+    fn known() -> [&'static Descriptor; 11] {
         [
             &coinbase::DESCRIPTOR,
             &bitpanda::DESCRIPTOR,
@@ -372,6 +411,7 @@ mod tests {
             &alpaca::PAPER_DESCRIPTOR,
             &bitvavo::DESCRIPTOR,
             &robinhood::DESCRIPTOR,
+            &bybit::DESCRIPTOR,
         ]
     }
 

@@ -228,6 +228,7 @@ mod tests {
             ("ALPACA", DataSource::Alpaca),
             ("OANDA", DataSource::Oanda),
             ("TIINGO", DataSource::Tiingo),
+            ("TWELVEDATA", DataSource::TwelveData),
             ("POLYMARKET", DataSource::Polymarket),
             ("KALSHI", DataSource::Kalshi),
             ("CMC", DataSource::CoinMarketCap),

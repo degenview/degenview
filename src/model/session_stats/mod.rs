@@ -409,6 +409,12 @@ impl MarketHours {
                 SessionDays::Riyadh => Self::SaudiDays,
                 SessionDays::Bogota => Self::ColombianDays,
             }
+        } else if source == degenview_market_core::DataSource::TwelveData
+            && source.market_class(symbol)
+                == Some(degenview_market_core::market::grammar::biquote::Class::Stock)
+        {
+            // Its shares are the US session's; its pairs and coins keep the UTC days.
+            Self::UsStock
         } else {
             Self::for_source(source)
         }

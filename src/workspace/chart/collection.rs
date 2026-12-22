@@ -601,8 +601,9 @@ impl ChartWorkspace {
         // A stock's chart is titled by its ticker; its row carries the company as a search hit does.
         let title =
             match crate::service::discovery::names::stock_company(chart.source, &chart.symbol)
-                .filter(|_| chart.source.lists_stocks() && chart.chart.title().is_none())
-            {
+                .filter(|_| {
+                    chart.source.lists_stock(&chart.symbol) && chart.chart.title().is_none()
+                }) {
                 Some(company) => format!(
                     "{title}{}{company}",
                     degenview_market::venue::search::NAME_SEPARATOR
