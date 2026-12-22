@@ -843,7 +843,7 @@ impl ChartCard {
     /// market's own symbol.
     fn header_name(&self, symbol: &str, source: DataSource) -> String {
         match (&self.title, &self.listing) {
-            (None, Some(listing)) if source.lists_stocks() => listing.company.clone(),
+            (None, Some(listing)) if source.lists_stock(symbol) => listing.company.clone(),
             _ => self.display_title(symbol, source),
         }
     }
@@ -862,7 +862,8 @@ impl ChartCard {
             .listing
             .as_ref()
             .and_then(|listing| listing.exchange.as_deref())
-            .filter(|_| source.trades_us_session());
+            // Only a share has a listing; Twelve Data's pairs and coins have none.
+            .filter(|_| source.trades_us_session() || source == DataSource::TwelveData);
         let mut contexts = Vec::new();
         if let Some(exchange) = exchange {
             contexts.push(tr!(

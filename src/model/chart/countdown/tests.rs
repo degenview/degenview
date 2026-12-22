@@ -322,6 +322,7 @@ fn only_sources_with_utc_candles_count_down() {
             DataSource::Hyperliquid,
             DataSource::DexScreener,
             DataSource::Oanda,
+            DataSource::TwelveData,
             DataSource::Biquote,
             DataSource::Deriv,
         ]

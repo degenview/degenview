@@ -622,7 +622,7 @@ impl ChartWorkspace {
         let title = chart.display_title();
         // A stock's chart is titled by its ticker; its row carries the company as a search hit does.
         let title = match crate::service::discovery::names::stock_company(&chart.symbol)
-            .filter(|_| chart.source.lists_stocks() && chart.chart.title().is_none())
+            .filter(|_| chart.source.lists_stock(&chart.symbol) && chart.chart.title().is_none())
         {
             Some(company) => format!(
                 "{title}{}{company}",
@@ -643,6 +643,7 @@ fn settings_action(source: DataSource) -> Option<WorkspaceAction> {
         DataSource::Oanda => Some(WorkspaceAction::OpenOandaSettings),
         DataSource::Tiingo => Some(WorkspaceAction::OpenTiingoSettings),
         DataSource::Bitpanda => Some(WorkspaceAction::OpenBitpandaSettings),
+        DataSource::TwelveData => Some(WorkspaceAction::OpenTwelveDataSettings),
         _ => None,
     }
 }
