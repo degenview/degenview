@@ -194,8 +194,8 @@ fn row(ui: &mut Ui, script: &UnsavedScript) {
         right -= 8.0;
     }
     let counts = [
-        (script.removed, "−", theme::DOWN),
-        (script.added, "+", theme::UP),
+        (script.removed, "−", theme::down()),
+        (script.added, "+", theme::up()),
     ];
     for (count, sign, color) in counts {
         if count == 0 {

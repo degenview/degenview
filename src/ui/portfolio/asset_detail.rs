@@ -411,9 +411,9 @@ fn transaction_row(
     let quantity_color = if f.privacy {
         primary
     } else if transaction.kind.adds_quantity() {
-        theme::UP
+        theme::up()
     } else if transaction.kind.removes_quantity() {
-        theme::DOWN
+        theme::down()
     } else {
         primary
     };

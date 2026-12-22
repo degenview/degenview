@@ -42,10 +42,8 @@ impl ChartCard {
         let mut style = self.appearance.style;
         style.chart_type = chart_type;
         let opaque = |[r, g, b]: [u8; 3]| [r, g, b, 255];
-        let (up, down) = style.up_down((
-            opaque(self.appearance.bullish),
-            opaque(self.appearance.bearish),
-        ));
+        let (bullish, bearish) = theme::candle_colors(&self.appearance);
+        let (up, down) = style.up_down((opaque(bullish), opaque(bearish)));
         BarColors {
             up: series::color(up),
             down: series::color(down),

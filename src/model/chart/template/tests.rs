@@ -6,8 +6,8 @@ use crate::model::chart::synthetic::Construction;
 
 fn styled() -> ChartAppearance {
     let mut appearance = ChartAppearance::default();
-    appearance.bullish = [1, 2, 3];
-    appearance.bearish = [4, 5, 6];
+    appearance.bullish = Some([1, 2, 3]);
+    appearance.bearish = Some([4, 5, 6]);
     appearance.axis_decimals = Some(6);
     appearance.axis_small_prices = SmallPrices::Decimals;
     appearance.canvas.background.mode = BackgroundMode::Gradient;
@@ -126,11 +126,11 @@ fn a_template_is_a_frozen_copy_of_the_appearance_it_was_saved_from() {
         .expect("saved");
     let frozen = book.saved()[0].appearance;
     chart.canvas.margins.right = 99;
-    chart.bullish = [200, 0, 0];
+    chart.bullish = Some([200, 0, 0]);
     assert_ne!(chart, frozen);
     assert_eq!(book.saved()[0].appearance, frozen);
     assert_eq!(book.saved()[0].appearance.canvas.margins.right, 33);
-    assert_eq!(book.saved()[0].appearance.bullish, [1, 2, 3]);
+    assert_eq!(book.saved()[0].appearance.bullish, Some([1, 2, 3]));
 }
 
 #[test]
@@ -351,7 +351,10 @@ fn appearance_and_canvas_takes_the_template_whole_but_the_axis_decimals() {
     let merged = ApplyScope::AppearanceAndCanvas.merge(&target, &styled());
     assert_eq!(merged.style, styled().style);
     assert_eq!(merged.canvas, styled().canvas);
-    assert_eq!((merged.bullish, merged.bearish), ([1, 2, 3], [4, 5, 6]));
+    assert_eq!(
+        (merged.bullish, merged.bearish),
+        (Some([1, 2, 3]), Some([4, 5, 6]))
+    );
     assert_eq!(
         merged.axis_decimals,
         Some(2),

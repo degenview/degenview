@@ -459,7 +459,7 @@ impl PaperPanel {
                 .request_repaint_after(PanelNotice::LINGER.saturating_sub(notice.since.elapsed()));
         }
         let (tint, icon) = if notice.is_error {
-            (crate::ui::theme::DOWN, Icon::TriangleFill)
+            (crate::ui::theme::down(), Icon::TriangleFill)
         } else {
             (crate::ui::theme::text_secondary(), Icon::InfoCircle)
         };
@@ -729,13 +729,13 @@ fn bulk_failure_text<T>(
 
 fn error_banner(ui: &mut egui::Ui, message: &str) {
     egui::Frame::new()
-        .fill(crate::ui::theme::DOWN.gamma_multiply(0.14))
+        .fill(crate::ui::theme::down().gamma_multiply(0.14))
         .inner_margin(egui::Margin::symmetric(12, 8))
         .show(ui, |ui| {
             ui.label(
                 egui::RichText::new(message)
                     .small()
-                    .color(crate::ui::theme::DOWN),
+                    .color(crate::ui::theme::down()),
             );
         });
 }

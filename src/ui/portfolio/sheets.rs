@@ -602,7 +602,7 @@ fn manage_row(
     let secondary = theme::text_secondary();
     let current = input.current == Some(portfolio.id);
     let moving = state.dragging == Some(index);
-    card_background(ui, rect, current.then(|| theme::UP.gamma_multiply(0.45)));
+    card_background(ui, rect, current.then(|| theme::up().gamma_multiply(0.45)));
 
     // The grip: two columns of dots, the drag handle.
     let grip = egui::Rect::from_min_size(rect.min, Vec2::new(GRIP_WIDTH, MANAGE_ROW));
@@ -688,7 +688,7 @@ fn manage_row(
         portfolio
             .is_archived
             .then_some((tr!("Archived"), theme::text_tertiary())),
-        current.then_some((tr!("Viewing"), theme::UP)),
+        current.then_some((tr!("Viewing"), theme::up())),
     ]
     .into_iter()
     .flatten()
@@ -722,7 +722,7 @@ fn manage_row(
             Stroke::new(
                 if focused { 1.5 } else { 1.0 },
                 if clashes {
-                    theme::DOWN
+                    theme::down()
                 } else if focused {
                     secondary
                 } else {
@@ -770,7 +770,7 @@ fn manage_row(
     let (caption, caption_color) = if clashes {
         (
             tr!("Another portfolio already has this name").to_owned(),
-            theme::DOWN,
+            theme::down(),
         )
     } else {
         (holdings_line(row.transactions, row.assets), secondary)

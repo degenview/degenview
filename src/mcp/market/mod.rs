@@ -15,7 +15,7 @@ use crate::model::watchlist::{Watchlist, WatchlistEntry, WatchlistInstrument};
 use crate::store::watchlist::ListChanges;
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::market::cmc::{Classification, LatestReading};
-use degenview_market_core::market::quote::VolumeKind;
+use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession, VolumeKind};
 use degenview_market_core::{DataSource, InstrumentId};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -318,7 +318,8 @@ pub struct QuoteInfo {
     pub instrument: String,
     pub source: String,
     pub symbol: String,
-    /// The last price, in the market's own quote currency. Null when none is known.
+    /// The last price, in the market's own quote currency. Null when none is known. Beside
+    /// `extended_hours` it is the regular session's close, and the changes are that session's.
     pub last: Option<f64>,
     /// The price change over `change_basis`, and as a percentage.
     pub change: Option<f64>,
@@ -337,8 +338,41 @@ pub struct QuoteInfo {
     /// published as it trades. `status` stays `live` while such a price arrives.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub delay_minutes: Option<u64>,
+    /// A US stock's price outside its regular session. Absent while that session is open, and for
+    /// markets and providers that have no such price.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub extended_hours: Option<ExtendedHours>,
     /// Why there is no price, when the provider said.
     pub note: Option<String>,
+}
+
+/// A price traded while the regular session is shut.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct ExtendedHours {
+    /// `pre_market`, `post_market` or `overnight` (20:00 to 04:00 New York).
+    pub session: String,
+    pub price: f64,
+    /// The move from the regular close (the quote's `last`), and as a percentage.
+    pub change: Option<f64>,
+    pub change_percent: Option<f64>,
+    /// When it was traded, ISO-8601 UTC.
+    pub as_of: String,
+}
+
+fn extended_hours(extended: &ExtendedQuote) -> ExtendedHours {
+    let (change, percent) = extended.change();
+    ExtendedHours {
+        session: match extended.session {
+            ExtendedSession::Pre => "pre_market",
+            ExtendedSession::Post => "post_market",
+            ExtendedSession::Overnight => "overnight",
+        }
+        .to_owned(),
+        price: extended.price,
+        change: Some(change).filter(|change| change.is_finite()),
+        change_percent: Some(percent).filter(|percent| percent.is_finite()),
+        as_of: iso(extended.timestamp_ms),
+    }
 }
 
 fn change_basis(basis: ChangeBasis) -> &'static str {
@@ -373,24 +407,49 @@ pub fn quote_info(instrument: &InstrumentId, quote: Option<&WatchlistQuote>) -> 
     let finite = |value: Option<f64>| value.filter(|value| value.is_finite());
     let missing = WatchlistQuote::default();
     let quote = quote.unwrap_or(&missing);
+    // A price kept from a break that is over is yesterday's: no chart shows it either.
+    let now_ms = crate::clock::now_ms();
+    let extended = quote
+        .extended
+        .filter(|extended| extended.price.is_finite() && extended.holds_at(now_ms));
+    // Beside an extended-hours price the market's own figures are the regular session's, as a
+    // watchlist row shows them: a source's latest trade may be the extended one.
+    let (last, change, change_percent, last_ms) = match &extended {
+        Some(extended) => {
+            let shown = quote.shown();
+            (
+                shown.last,
+                shown.change,
+                shown.change_percent,
+                Some(extended.regular_close_ms),
+            )
+        }
+        None => (
+            quote.last,
+            quote.change,
+            quote.change_percent,
+            quote.timestamp_ms,
+        ),
+    };
     QuoteInfo {
         instrument: instrument.key(),
         source: source_id(instrument.source).to_owned(),
         symbol: instrument.symbol.clone(),
-        last: finite(quote.last),
-        change: finite(quote.change),
-        change_percent: finite(quote.change_percent),
+        last: finite(last),
+        change: finite(change),
+        change_percent: finite(change_percent),
         change_basis: quote
             .change_basis
             .map(|basis| change_basis(basis).to_owned()),
         volume: finite(quote.volume),
         volume_unit: quote.volume_kind.map(|kind| volume_unit(kind).to_owned()),
-        as_of: quote.timestamp_ms.map(iso),
+        as_of: last_ms.map(iso),
         status: status(quote.freshness).to_owned(),
         delay_minutes: instrument
             .source
             .data_delay(&instrument.symbol)
             .map(|delay| delay.as_secs().div_ceil(60)),
+        extended_hours: extended.as_ref().map(extended_hours),
         note: quote.note.clone(),
     }
 }
@@ -650,6 +709,35 @@ mod tests {
         assert_eq!(info.change_basis.as_deref(), Some("previous_close"));
         assert_eq!(info.volume_unit.as_deref(), Some("shares"));
         assert_eq!(info.as_of.as_deref(), Some("2025-10-20T00:00:00Z"));
+    }
+
+    #[test]
+    fn an_extended_price_stands_beside_the_regular_session_until_the_next_open() {
+        let id = InstrumentId::new(DataSource::Alpaca, "AAPL");
+        let quote_closed_at = |regular_close_ms: i64| WatchlistQuote {
+            // The source's latest trade, made after the close.
+            last: Some(204.0),
+            change: Some(16.0),
+            extended: Some(ExtendedQuote {
+                session: ExtendedSession::Post,
+                price: 204.0,
+                timestamp_ms: regular_close_ms,
+                regular_close: 200.0,
+                previous_close: Some(188.0),
+                regular_close_ms,
+            }),
+            ..WatchlistQuote::default()
+        };
+        let info = quote_info(&id, Some(&quote_closed_at(crate::clock::now_ms())));
+        assert_eq!((info.last, info.change), (Some(200.0), Some(12.0)));
+        let extended = info.extended_hours.expect("extended");
+        assert_eq!(extended.session, "post_market");
+        assert_eq!((extended.price, extended.change), (204.0, Some(4.0)));
+        assert_eq!(extended.change_percent, Some(2.0));
+
+        let old = quote_info(&id, Some(&quote_closed_at(0)));
+        assert_eq!(old.extended_hours, None);
+        assert_eq!(old.last, Some(204.0));
     }
 
     #[test]

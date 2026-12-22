@@ -28,6 +28,8 @@ pub struct Key {
     pub max_px: (u32, u32),
     /// Drawn at half the pixels each way, for as long as a drag goes on.
     pub coarse: bool,
+    /// The app theme it is drawn in.
+    pub theme: crate::ui::theme::Colors,
 }
 
 impl Key {
