@@ -149,17 +149,20 @@ fn bars_that_close_as_they_open_last_as_long_as_their_spacing() {
 }
 
 #[test]
-fn the_first_point_takes_the_spacing_to_the_next_and_the_last_the_one_before() {
-    let data = [T0, T0 + 5 * MINUTE, T0 + 20 * MINUTE].map(|open_time| Kline {
-        close_time: open_time,
-        ..bar(open_time, 1)
-    });
+fn a_line_runs_on_past_either_end_at_its_usual_spacing() {
+    // A gap after the oldest point, and a newest one stamped when it was taken.
+    let data = [0, 15, 20, 25, 30, 38]
+        .map(|minute| T0 + minute * MINUTE)
+        .map(|open_time| Kline {
+            close_time: open_time,
+            ..bar(open_time, 1)
+        });
     let axis = TimeAxis::new(&data);
     assert_eq!(axis.time_at(-1.0), Some((T0 - 5 * MINUTE) as f64));
-    assert_eq!(axis.time_at(3.0), Some((T0 + 35 * MINUTE) as f64));
-    assert_eq!(axis.time_at(4.0), Some((T0 + 50 * MINUTE) as f64));
+    assert_eq!(axis.time_at(6.0), Some((T0 + 43 * MINUTE) as f64));
+    assert_eq!(axis.time_at(7.0), Some((T0 + 48 * MINUTE) as f64));
     let mut last = f64::NEG_INFINITY;
-    for step in -8..24 {
+    for step in -8..30 {
         let time = axis.time_at(f64::from(step) * 0.5).expect("time");
         assert!(time > last, "time stalled or reversed");
         last = time;
@@ -1123,6 +1126,28 @@ fn a_line_stamped_after_the_boundary_is_matched_to_its_own_point() {
     assert_eq!(marked(&late, 1.5, &hours), 1.0);
     assert_eq!(marked(&late, 1.5, &other), 1.0);
     assert_eq!(marked(&other, 1.5, &late), 1.0);
+}
+
+/// A daily Polymarket line's newest point is stamped when it was fetched, 35 hours after the one
+/// before it. A date weeks ahead is still marked that many days ahead.
+#[test]
+fn a_date_ahead_of_a_line_is_not_moved_by_when_its_newest_point_was_taken() {
+    let newest = date(3) + 11 * HOUR + 2 * MINUTE + 23_000;
+    let stamps = (-20..=2)
+        .map(|day| date(day) + 38_000)
+        .chain([newest])
+        .map(|open| points(open, 0, 1).remove(0));
+    let bars: Vec<Kline> = stamps.collect();
+    let last = bars.len() as f64 - 1.0;
+    let line = TimeAxis::new(Box::leak(bars.into_boxed_slice())).of_points(Some(Timeframe::DAY_1));
+    let session = |day: i64| BarPeriod {
+        from: date(day),
+        until: date(day + 1),
+        dated: true,
+        opens: date(day) + 14 * HOUR + HOUR / 2,
+    };
+    // 54 days from 4 December to 27 January.
+    assert_eq!(line.slot_of(session(3 + 54)), Some(last + 54.0));
 }
 
 /// As Polymarket and Kalshi answer: gaps of hours in an hourly line, and daily points seconds

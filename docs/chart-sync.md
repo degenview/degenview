@@ -118,9 +118,11 @@ empty space is a position in time, never an invented bar.
 A bar's length is `close_time - open_time + 1`. Several providers (Polymarket, Kalshi,
 CoinMarketCap, raw GeckoTerminal trades) close a bar as it opens, which would make the empty space
 past either end run at a millisecond per slot: a follower whose data ends before the leader's time
-would jump to its widest margin, and with both switches on the span of a zoom would explode. Such a
-bar lasts as long as the spacing to its neighbour instead: the next bar's open (the first bar
-included), for the last bar the spacing before it, for a lone bar a millisecond. Provider-shaped
+would jump to its widest margin, and with both switches on the span of a zoom would explode. Past
+either end such a line runs on at its usual spacing there instead: the median of up to 32 spacings
+between its points at that end (the shorter of the middle two for an even number), for a lone point
+a millisecond. One spacing alone does not tell: the newest point is stamped when it was fetched, and
+the oldest may have a gap beside it. Provider-shaped
 bars are covered by tests; nothing was checked against a live prediction-market feed.
 
 | Position | Zoom | A pan | A zoom |
