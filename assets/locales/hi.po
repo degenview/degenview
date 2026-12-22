@@ -27239,3 +27239,42 @@ msgstr "Read-Only से DegenView बैलेंस और ऑर्डर प
 
 msgid "Shown on the API page of your account"
 msgstr "आपके खाते के API पेज पर दिखता है"
+
+msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
+msgstr "Twelve Data के मार्केट AAPL, EUR/USD या BTC/USD की तरह लिखे जाते हैं"
+
+msgid "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "US स्टॉक और ETF, फ़ॉरेक्स पेयर, धातुएँ और कॉइन खोजने और चार्ट करने के लिए Twelve Data की API कुंजी जोड़ें। मुफ़्त प्लान काफ़ी है।"
+
+msgid "Create a free Twelve Data account."
+msgstr "Twelve Data का मुफ़्त खाता बनाएँ।"
+
+msgid "Open the API keys page of your dashboard and copy your key."
+msgstr "अपने डैशबोर्ड का API कुंजी पेज खोलें और अपनी कुंजी कॉपी करें।"
+
+msgid "Open Twelve Data’s API keys page"
+msgstr "Twelve Data का API कुंजी पेज खोलें"
+
+msgid "US stocks, forex and coins on one key"
+msgstr "US स्टॉक, फ़ॉरेक्स और कॉइन, एक ही कुंजी से"
+
+msgid "Twelve Data's free plan covers US stocks and ETFs, forex pairs and coins, within 8 requests a minute and 800 a day. DegenView spreads its requests to stay within them."
+msgstr "Twelve Data का मुफ़्त प्लान US स्टॉक और ETF, फ़ॉरेक्स पेयर और कॉइन को कवर करता है, प्रति मिनट 8 और प्रति दिन 800 अनुरोधों की सीमा के साथ। DegenView अपने अनुरोध इस तरह फैलाता है कि वे इन सीमाओं के भीतर रहें।"
+
+msgid "US stocks and ETFs, forex pairs, metals and coins, found in the symbol search"
+msgstr "US स्टॉक और ETF, फ़ॉरेक्स पेयर, धातुएँ और कॉइन, सिंबल खोज में मिलते हैं"
+
+msgid "Candles with years of history, and prices in watchlists"
+msgstr "वर्षों के इतिहास वाली कैंडल और वॉचलिस्ट में कीमतें"
+
+msgid "Set up Twelve Data to search its markets"
+msgstr "Twelve Data के मार्केट खोजने के लिए इसे सेट अप करें"
+
+msgid "Add a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "US स्टॉक और ETF, फ़ॉरेक्स पेयर, धातुएँ और कॉइन खोजने और चार्ट करने के लिए Twelve Data की API कुंजी जोड़ें। मुफ़्त प्लान काफ़ी है।"
+
+msgid "Add your Twelve Data API key in Settings to see Twelve Data quotes"
+msgstr "Twelve Data के भाव देखने के लिए सेटिंग्स में अपनी Twelve Data API कुंजी जोड़ें"
+
+msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
+msgstr "Twelve Data चार्ट इस्तेमाल करने से पहले सेटिंग्स में अपनी Twelve Data API कुंजी सेट करें।"
