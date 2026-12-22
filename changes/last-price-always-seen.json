@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "The last price's line and tag stay visible when candle bodies have the colour of the chart background: they take the colour of the border or wick.",
+      "de": "Linie und Schild des letzten Kurses bleiben sichtbar, wenn die Kerzenkörper die Farbe des Charthintergrunds haben: Sie nehmen die Farbe von Rand oder Docht an.",
+      "es": "La línea y la etiqueta del último precio siguen visibles cuando el cuerpo de las velas tiene el color del fondo del gráfico: toman el color del borde o de la mecha.",
+      "hi": "जब कैंडल की बॉडी का रंग चार्ट की पृष्ठभूमि जैसा हो, तब भी अंतिम कीमत की रेखा और टैग दिखते रहते हैं: वे बॉर्डर या विक का रंग लेते हैं।",
+      "pl": "Linia i etykieta ostatniej ceny pozostają widoczne, gdy korpusy świec mają kolor tła wykresu: przyjmują kolor obramowania lub knota.",
+      "ru": "Линия и метка последней цены видны и тогда, когда тела свечей того же цвета, что и фон графика: они берут цвет границы или тени.",
+      "zh": "当K线实体与图表背景颜色相同时，最新价线和标签仍然可见：它们会采用边框或影线的颜色。",
+      "zh-Hant": "當K線實體與圖表背景顏色相同時，最新價線和標籤仍然可見：它們會採用邊框或影線的顏色。"
+    }
+  }
+]

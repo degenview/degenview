@@ -1153,6 +1153,68 @@ fn the_last_price_follows_the_charts_reference_for_up_and_down() {
     }
 }
 
+/// White candles with a black outline on a white chart, and black ones on a black chart: the last
+/// price's line and tag were drawn in the body's colour.
+#[test]
+fn the_last_price_is_seen_whatever_the_candles_are_filled_with() {
+    let white = [255, 255, 255, 255];
+    let black = [0, 0, 0, 255];
+    let (blue, orange) = ([30, 90, 220, 255], [230, 120, 20, 255]);
+    let opaque = |[r, g, b, _]: [u8; 4]| Color32::from_rgb(r, g, b);
+    for (background, ink) in [(white, black), (black, white)] {
+        for rising in [true, false] {
+            let tag = |change: &dyn Fn(&mut crate::model::chart::kind::CandleSettings)| {
+                let mut canvas = ChartCanvas::default();
+                canvas.background.solid = Some(background);
+                canvas.scales.text_color = Some(ink);
+                let mut harness = Harness::new(canvas);
+                let last = harness.candles.last_mut().expect("a bar");
+                last.close = last.open + if rising { 1.0 } else { -1.0 };
+                let candles = &mut harness.card.chart_style_mut().candles;
+                candles.up_body = Some(background);
+                candles.down_body = Some(background);
+                change(candles);
+                let (drawn, _) = harness.draw();
+                drawn
+                    .rects
+                    .iter()
+                    .filter(|(rect, _)| rect.min.x > SIZE.x - 90.0 && rect.height() < 60.0)
+                    .map(|(_, fill)| *fill)
+                    .collect::<Vec<_>>()
+            };
+            let side = if rising { blue } else { orange };
+            let outlined = tag(&|candles| {
+                candles.up_border = Some(blue);
+                candles.down_border = Some(orange);
+            });
+            assert!(outlined.contains(&opaque(side)), "border: {outlined:?}");
+            assert!(!outlined.contains(&opaque(background)), "{outlined:?}");
+            let wicks = tag(&|candles| {
+                candles.border = false;
+                candles.up_border = Some(ink);
+                candles.down_border = Some(ink);
+                candles.up_wick = Some(blue);
+                candles.down_wick = Some(orange);
+            });
+            assert!(wicks.contains(&opaque(side)), "wick: {wicks:?}");
+            let unseen = tag(&|candles| {
+                candles.up_border = Some(background);
+                candles.down_border = Some(background);
+                candles.up_wick = Some(background);
+                candles.down_wick = Some(background);
+            });
+            assert!(unseen.contains(&opaque(ink)), "text: {unseen:?}");
+            let chosen = tag(&|candles| {
+                candles.up_body = Some(blue);
+                candles.down_body = Some(orange);
+                candles.up_border = Some(ink);
+                candles.down_border = Some(ink);
+            });
+            assert!(chosen.contains(&opaque(side)), "body: {chosen:?}");
+        }
+    }
+}
+
 #[test]
 fn margins_never_change_what_is_drawn_or_scanned() {
     // The prices the scale spans differ; the candles do not.

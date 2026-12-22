@@ -40,7 +40,10 @@ charts saved with custom colours look the same and the wells show them. What the
 its bars (volume bars, the last-price tag, trend-flip markers) follows the up/down colours of the
 type being painted (`ChartStyle::up_down`), falling back to the saved palette. That type is the
 frame's, passed to `ChartCard::bar_colors`, never one kept from a frame on screen: a snapshot may be
-of a chart that was never shown. The last-price tag and
+of a chart that was never shown. What is drawn in a bar's colour alone (the last-price line and tag,
+the crosshair readouts, the legend, the header's change) cannot be the colour of what is behind it, as
+bodies outlined on a backdrop of their own colour have it: it then takes the bar's border or wick
+colour, else the text's (`ChartCard::readable_bar_color`). The last-price tag and
 the crosshair readout pick the side the way the candle itself does (`BarColors::of`: the
 close against the previous close or the open, per `ChartStyle::colors_by_previous_close`); volume
 bars stay green when the close is at or above the open, TradingView's volume default. A market drawn as a line
