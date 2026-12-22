@@ -374,7 +374,9 @@ bar over the window: a grip of dots, then one button per favorite.
 - **Stored.** `drawing.favorites` is a list of tool names (the variant names `drawing.prefs` uses; a cursor is `cursor:` and its name) and syncs;
   `drawing.favoritesBar` is the place and a hidden flag and stays on the device (`store::drawing_favorites`,
   `model::drawings::favorites`). A name this build does not know is kept when the list is written and
-  left out of the bar. Starring a tool shows a hidden bar again.
+  left out of the bar. The star at the foot of the tool strip
+  hides the bar and shows it again (`ToolSidebarAction::ToggleFavoritesBar`), as TradingView's does; it is
+  disabled until something is starred. Starring a tool shows a hidden bar again.
 - **Place.** The bar starts centred near the top of the charts' area and can be dragged anywhere in the
   window below the tab strip: over the toolbar, the replay bar, the tool rail or a side panel, not only the
   charts. The place is the share of the room the bar has to move in (0 top-left, 1 bottom-right) of that

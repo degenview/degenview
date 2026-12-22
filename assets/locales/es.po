@@ -27120,3 +27120,11 @@ msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} segundo"
 msgstr[1] "{count} segundos"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Show favorites toolbar"
+msgstr "Mostrar barra de favoritos"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Favorites toolbar: star a tool in its menu to add it"
+msgstr "Barra de favoritos: marca una herramienta con una estrella en su menú para añadirla"

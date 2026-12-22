@@ -28824,3 +28824,11 @@ msgid_plural "{count} seconds"
 msgstr[0] "{count} секунда"
 msgstr[1] "{count} секунды"
 msgstr[2] "{count} секунд"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Show favorites toolbar"
+msgstr "Показать панель избранного"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Favorites toolbar: star a tool in its menu to add it"
+msgstr "Панель избранного: отметьте инструмент звёздочкой в его меню, чтобы добавить"

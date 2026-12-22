@@ -8660,6 +8660,10 @@ msgstr ""
 msgid "Favorites can be renamed but not deleted"
 msgstr ""
 
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Favorites toolbar: star a tool in its menu to add it"
+msgstr ""
+
 #: src/ui/chart/cmc_gauge.rs
 msgid "Fear"
 msgstr ""
@@ -9813,6 +9817,7 @@ msgid "Hide events on chart"
 msgstr ""
 
 #: src/ui/workspace/favorites_bar.rs
+#: src/ui/workspace/tool_sidebar.rs
 msgid "Hide favorites toolbar"
 msgstr ""
 
@@ -17337,7 +17342,6 @@ msgid "Research & development"
 msgstr ""
 
 #: src/ui/calendar/panel.rs
-#: src/ui/chart/settings/canvas.rs
 #: src/ui/chart/settings/style.rs
 #: src/ui/kit/matching.rs
 #: src/ui/settings/mcp/mod.rs
@@ -18405,6 +18409,7 @@ msgstr ""
 msgid "Search stocks and crypto"
 msgstr ""
 
+#: src/ui/chart/card/header.rs
 #: src/ui/workspace/toolbar.rs
 msgid "Search symbol"
 msgstr ""
@@ -19139,6 +19144,10 @@ msgstr ""
 
 #: src/ui/workspace/empty_state/tiles.rs
 msgid "Show every favorite in the watchlist"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Show favorites toolbar"
 msgstr ""
 
 #: src/platform.rs

@@ -26890,3 +26890,11 @@ msgstr "只有 1Y 表示一年；更短的周期最多用 12M"
 msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} 秒"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Show favorites toolbar"
+msgstr "显示收藏工具栏"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Favorites toolbar: star a tool in its menu to add it"
+msgstr "收藏工具栏：在工具菜单里点星标即可加入"

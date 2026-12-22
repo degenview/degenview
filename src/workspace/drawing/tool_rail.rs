@@ -44,6 +44,7 @@ impl ChartWorkspace {
                 .any(|chart| chart.is_market() && chart.source != DataSource::CoinMarketCap),
             unseen_alerts: self.alerts.unseen(),
             favorites,
+            favorites_bar_hidden: self.favorites_bar_hidden(),
         };
         let mut actions = Vec::new();
         for action in tool_sidebar::show(ui, &input) {
@@ -71,6 +72,7 @@ impl ChartWorkspace {
                 }
                 ToolSidebarAction::OpenAlerts => actions.push(WorkspaceAction::OpenAlerts),
                 ToolSidebarAction::ToggleFavorite(item) => self.toggle_favorite(item),
+                ToolSidebarAction::ToggleFavoritesBar => self.toggle_favorites_bar(),
             }
         }
         self.sync_drawing_prefs();
