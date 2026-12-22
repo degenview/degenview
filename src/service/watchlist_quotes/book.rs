@@ -2,7 +2,7 @@ use crate::model::watchlist::chart_price::ChartObservation;
 use crate::model::watchlist::quote::WatchlistQuote;
 use degenview_market_core::InstrumentId;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 
 /// Latest quotes by `InstrumentId::key()`. Nothing here is persisted. A cheap handle:
@@ -12,12 +12,24 @@ pub struct WatchlistQuoteBook {
     inner: Arc<Inner>,
 }
 
+/// How long a workspace's charts count after it last said what they hold. A tab that is not on
+/// screen stops updating (unless a script alert watches it) and so stops saying: what its charts
+/// held then is no longer the market's price, however fresh it would still read by its own age,
+/// and the row's own quote is newer.
+const CHART_SEEN_MS: i64 = 3_000;
+
+/// What one workspace's charts hold, by instrument key, and when it last said so.
+struct Published {
+    seen_ms: AtomicI64,
+    held: HashMap<String, ChartObservation>,
+}
+
 #[derive(Default)]
 struct Inner {
     quotes: RwLock<HashMap<String, WatchlistQuote>>,
-    /// What each workspace's charts hold, by workspace and instrument key: a row reads it from
-    /// whichever window it is drawn in.
-    charted: RwLock<HashMap<u64, HashMap<String, ChartObservation>>>,
+    /// What each workspace's charts hold, by workspace: a row reads it from whichever window it
+    /// is drawn in.
+    charted: RwLock<HashMap<u64, Published>>,
     revision: AtomicU64,
 }
 
@@ -44,7 +56,8 @@ impl WatchlistQuoteBook {
         // Of several charts of one market, the one answered last.
         let newest = charted
             .values()
-            .filter_map(|held| held.get(&key))
+            .filter(|published| now_ms - published.seen_ms.load(Ordering::Relaxed) <= CHART_SEEN_MS)
+            .filter_map(|published| published.held.get(&key))
             .filter(|observed| observed.is_present(market, now_ms))
             .max_by_key(|observed| observed.provided_ms);
         Some(match newest {
@@ -53,14 +66,22 @@ impl WatchlistQuoteBook {
         })
     }
 
-    /// Replaces what the charts of `workspace` hold. Called every frame, so it takes the write
-    /// lock only when something changed.
-    pub fn observe_charts(&self, workspace: u64, observed: HashMap<String, ChartObservation>) {
+    /// Says what the charts of `workspace` hold at `now_ms`. Called every frame the workspace
+    /// updates, so a reading unchanged takes no write lock.
+    pub fn observe_charts(
+        &self,
+        workspace: u64,
+        observed: HashMap<String, ChartObservation>,
+        now_ms: i64,
+    ) {
         if let Ok(charted) = self.inner.charted.read()
             && charted
                 .get(&workspace)
-                .map_or(observed.is_empty(), |held| *held == observed)
+                .map_or(observed.is_empty(), |published| published.held == observed)
         {
+            if let Some(published) = charted.get(&workspace) {
+                published.seen_ms.store(now_ms, Ordering::Relaxed);
+            }
             return;
         }
         let Ok(mut charted) = self.inner.charted.write() else {
@@ -69,7 +90,13 @@ impl WatchlistQuoteBook {
         if observed.is_empty() {
             charted.remove(&workspace);
         } else {
-            charted.insert(workspace, observed);
+            charted.insert(
+                workspace,
+                Published {
+                    seen_ms: AtomicI64::new(now_ms),
+                    held: observed,
+                },
+            );
         }
         // A row or a tab showing a chart's price changed with it: sorted lists re-sort and every
         // window repaints, as for a new quote.
@@ -169,15 +196,15 @@ mod tests {
                 },
             )])
         };
-        book.observe_charts(1, reading(10.0));
+        book.observe_charts(1, reading(10.0), 0);
         let revision = book.revision();
-        book.observe_charts(1, reading(10.0));
+        book.observe_charts(1, reading(10.0), 0);
         assert_eq!(book.revision(), revision);
-        book.observe_charts(1, reading(11.0));
+        book.observe_charts(1, reading(11.0), 0);
         assert_eq!(book.revision(), revision + 1);
-        book.observe_charts(1, HashMap::new());
+        book.observe_charts(1, HashMap::new(), 0);
         assert_eq!(book.revision(), revision + 2);
-        book.observe_charts(1, HashMap::new());
+        book.observe_charts(1, HashMap::new(), 0);
         assert_eq!(book.revision(), revision + 2);
     }
 

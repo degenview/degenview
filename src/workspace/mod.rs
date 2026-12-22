@@ -871,7 +871,7 @@ impl Drop for ChartWorkspace {
             .release(chart::market_state::market_state_owner(self.id));
         // The rows of other windows stop reading this workspace's charts.
         self.quote_book
-            .observe_charts(self.id, std::collections::HashMap::new());
+            .observe_charts(self.id, std::collections::HashMap::new(), 0);
     }
 }
 

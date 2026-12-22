@@ -1208,7 +1208,11 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   nothing after it (its newest bar may be the last session's). A prediction line's last point is
   stamped with when its ask was read (`replace_last_price`), so a line whose ask failed ends at its
   sample and prices nothing. The price's time on the row is the market time the answer reached
-  (`market_time_ms`). A workspace that is dropped withdraws its readings. A cached quote's open/shut
+  (`market_time_ms`). A workspace that is dropped withdraws its readings, and one that has not published for
+  `CHART_SEEN_MS` (a tab that is not on screen stops updating, so its last reading is old however
+  fresh its own age reads) is not read: the row's quote is newer. Tabs read the same price
+  (`TabBar`, through `get_at_chart`), and a changed reading bumps the book's revision so every
+  window repaints. A cached quote's open/shut
   label is of its arrival: a chart price overrides a "closed" one, and paper trading asks
   `watchlist::quote::is_shut` again when it reads a snapshot. Only the sidebar: alerts and MCP quotes
   stay on the book's `last`, since they must work with no chart open. Read a chart's price through

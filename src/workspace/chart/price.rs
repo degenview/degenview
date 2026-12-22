@@ -59,6 +59,10 @@ impl ChartWorkspace {
     /// Publishes what the charts hold, by instrument key, to the quote book every window's
     /// watchlist reads. Of several charts of one market, the one answered last.
     pub(in crate::workspace) fn publish_chart_prices(&self) {
+        self.publish_chart_prices_at(crate::clock::now_ms());
+    }
+
+    fn publish_chart_prices_at(&self, now_ms: i64) {
         let mut observed: HashMap<String, ChartObservation> = HashMap::new();
         for chart in &self.charts {
             let Some(observation) = chart.observation() else {
@@ -71,7 +75,7 @@ impl ChartWorkspace {
                 *held = observation;
             }
         }
-        self.quote_book.observe_charts(self.id, observed);
+        self.quote_book.observe_charts(self.id, observed, now_ms);
     }
 }
 
@@ -107,7 +111,7 @@ mod tests {
     fn a_market_is_priced_by_the_chart_answered_last() {
         let mut workspace = empty_workspace(1);
         workspace.charts = vec![chart(1, 361.0, NOW - 4_000), chart(2, 359.6, NOW - 1_000)];
-        workspace.publish_chart_prices();
+        workspace.publish_chart_prices_at(NOW);
         let tsla = InstrumentId::new(DataSource::Yahoo, "TSLA");
         workspace
             .quote_book
@@ -132,6 +136,24 @@ mod tests {
         }
     }
 
+    /// A tab that is not on screen stops updating and so stops saying what its charts hold: its
+    /// last reading is not the price any more, and the row's own quote is newer. A tab that says
+    /// so again is read again.
+    #[test]
+    fn a_workspace_that_stopped_publishing_prices_nothing() {
+        let mut workspace = empty_workspace(1);
+        workspace.charts = vec![chart(1, 359.6, NOW - 1_000)];
+        let tsla = InstrumentId::new(DataSource::Yahoo, "TSLA");
+        let book = workspace.quote_book.clone();
+        book.apply([(tsla.key(), tsla_quote(361.42))].into_iter().collect());
+        workspace.publish_chart_prices_at(NOW);
+        let last = |at| book.get_at_chart(&tsla, at).expect("quote").last;
+        assert_eq!(last(NOW + 2_000), Some(359.6));
+        assert_eq!(last(NOW + 4_000), Some(361.42), "not seen for 4 s");
+        workspace.publish_chart_prices_at(NOW + 4_000);
+        assert_eq!(last(NOW + 4_000), Some(359.6));
+    }
+
     /// A row in one window reads the chart of another: the charts publish to the book every
     /// window's watchlist reads, and a window whose chart is gone takes its price back.
     #[test]
@@ -153,13 +175,13 @@ mod tests {
         );
         let mut charting = charting;
         charting.quote_book = book.clone();
-        charting.publish_chart_prices();
+        charting.publish_chart_prices_at(NOW);
         assert_eq!(
             book.get_at_chart(&tsla, NOW).expect("quote").last,
             Some(359.6)
         );
         charting.charts.clear();
-        charting.publish_chart_prices();
+        charting.publish_chart_prices_at(NOW);
         assert_eq!(
             book.get_at_chart(&tsla, NOW).expect("quote").last,
             Some(361.42)
@@ -170,7 +192,7 @@ mod tests {
     fn a_row_reads_its_charts_price_and_the_book_keeps_the_quote() {
         let mut workspace = empty_workspace(1);
         workspace.charts = vec![chart(1, 359.6, NOW - 1_000)];
-        workspace.publish_chart_prices();
+        workspace.publish_chart_prices_at(NOW);
         let tsla = InstrumentId::new(DataSource::Yahoo, "TSLA");
         let other = InstrumentId::new(DataSource::Yahoo, "AAPL");
         let book = workspace.quote_book.clone();
