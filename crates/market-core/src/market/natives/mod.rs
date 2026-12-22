@@ -9,6 +9,7 @@ use super::bucket::{FoldPlan, Grid};
 use super::crypto_cap;
 use super::custom;
 use super::grammar;
+use super::grammar::biquote::Class;
 use super::samples;
 use super::source::DataSource;
 use crate::market::formula;
@@ -429,6 +430,25 @@ const CTRADER: [Timeframe; 10] = [
     Timeframe::DAY_1,
 ];
 
+/// Twelve Data's `interval`s for a currency pair, a metal and a coin: 1, 5, 15 and 30 minutes,
+/// 1 and 4 hours, `1day`, `1week` and `1month`, all cut on the UTC clock (read 2026-12-22 on
+/// `EUR/USD`, `XAU/USD` and `BTC/USD`: hours on the hour, `4h` at 00, 04, 08…, days at midnight,
+/// weeks from Monday, months from the 1st). Its `2h` and `45min` are left out: not measured. A
+/// share's hours are cut from 09:30 (`AAPL`: `1h` at 14:30 UTC in winter, `4h` at 14:30 and 18:30),
+/// which this grid folds the same from its half hours: on the session grid the clock-cut `1h` and
+/// `4h` are not a base, as Alpaca's are not.
+const TWELVE_DATA: [Timeframe; 9] = [
+    minutes(1),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(4),
+    Timeframe::DAY_1,
+    Timeframe::WEEK_1,
+    Timeframe::MONTH_1,
+];
+
 /// biquote's `interval`s. Its bars are cut on the UTC clock; longer lengths fold from days, and it
 /// keeps only a few hundred bars of each.
 const BIQUOTE: [Timeframe; 7] = [
@@ -485,6 +505,7 @@ impl DataSource {
             Self::Oanda => &OANDA,
             Self::Tiingo => &TIINGO,
             Self::CTrader => &CTRADER,
+            Self::TwelveData => &TWELVE_DATA,
             Self::Biquote => &BIQUOTE,
             Self::DexScreener => &GECKOTERMINAL,
             Self::CoinGecko
@@ -650,6 +671,10 @@ impl DataSource {
         if self == Self::CTrader && !grammar::ctrader::shuts_at_weekends(symbol) {
             return Grid::Zoned(&crate::market::bucket::NEW_YORK_CLOSE_ZONE);
         }
+        // Its shares follow the New York session; its pairs and coins the UTC clock.
+        if self.is_twelvedata_share(symbol) {
+            return Grid::UsEquities;
+        }
         match self.index(symbol).map(|index| index.hours) {
             Some(IndexHours::CboeFull) => Grid::CboeFull,
             Some(IndexHours::Stocks) | None => self.grid(),
@@ -686,6 +711,7 @@ impl DataSource {
         let resting = grid == Grid::Utc
             && (self.is_forex()
                 || self.is_shutting_biquote_market(symbol)
+                || self.is_shutting_twelvedata_market(symbol)
                 || self.is_shutting_synthetic(symbol));
         let grid = if resting { Grid::WeekdayUtc } else { grid };
         OpenWeek {
@@ -765,6 +791,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::CTrader
+            | Self::TwelveData
             | Self::Biquote
             | Self::Deriv
             | Self::Vci
@@ -797,7 +824,7 @@ impl DataSource {
     /// calculated in the session, and an option trades in it.
     pub fn has_extended_hours(self, symbol: &str) -> bool {
         // A formula keeps a leg's hours, and has no price of its own outside them.
-        !matches!(self, Self::Formula | Self::Custom)
+        !matches!(self, Self::Formula | Self::Custom | Self::TwelveData)
             && self.market_grid(symbol) == Grid::UsEquities
             && self.index(symbol).is_none()
             && self.option(symbol).is_none()
@@ -889,6 +916,7 @@ impl DataSource {
         }
         let shuts = self == Self::Oanda
             || self.is_shutting_biquote_market(symbol)
+            || self.is_shutting_twelvedata_market(symbol)
             || self.is_shutting_synthetic(symbol);
         (!self.is_line_chart() && !shuts).then(|| self.market_grid(symbol))
     }
@@ -918,10 +946,19 @@ impl DataSource {
                     && !leg.source.is_shutting_synthetic(&leg.symbol)
             });
         }
-        (self.counts_down_bars() && !self.is_shutting_synthetic(symbol))
+        // A Twelve Data share follows its exchange's session, which `keeps_session` reads.
+        (self.counts_down_bars()
+            && !self.is_shutting_synthetic(symbol)
+            && !self.is_twelvedata_share(symbol))
             || self.contract(symbol).is_some()
             || self.keeps_session(symbol)
             || self == Self::CTrader
+    }
+
+    /// Whether `symbol` is a share or fund of Twelve Data, whose other markets are cut on the UTC
+    /// clock.
+    fn is_twelvedata_share(self, symbol: &str) -> bool {
+        self == Self::TwelveData && self.market_class(symbol) == Some(Class::Stock)
     }
 
     /// Whether the market `symbol` names has candles of its own on a session of the New York clock
@@ -1010,6 +1047,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::CTrader
+            | Self::TwelveData
             | Self::Biquote
             | Self::Deriv
             | Self::DexScreener => self.plan(timeframe).is_some(),

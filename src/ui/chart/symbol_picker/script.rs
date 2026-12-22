@@ -44,6 +44,7 @@ impl SymbolPicker {
             Output::OpenCTraderSettings => Some(ScriptPick::Settings(DataSource::CTrader)),
             Output::OpenTiingoSettings => Some(ScriptPick::Settings(DataSource::Tiingo)),
             Output::OpenBitpandaSettings => Some(ScriptPick::Settings(DataSource::Bitpanda)),
+            Output::OpenTwelveDataSettings => Some(ScriptPick::Settings(DataSource::TwelveData)),
             // A script's market is only ever replaced.
             Output::Add(_)
             | Output::Overlay(_)

@@ -560,6 +560,12 @@ impl Grid {
         }
     }
 
+    /// The trading day of the bar that opens at `t_ms`, in days since the epoch: the date
+    /// [`Self::dated_ms`] writes it as. The one answer to which day a bar belongs to.
+    pub fn trading_day(self, t_ms: i64) -> i64 {
+        self.dated_ms(t_ms).div_euclid(DAY_MS)
+    }
+
     /// `candles` without the ones that open outside the session, on the session and forex grids,
     /// for a series that is already of `timeframe`.
     pub fn retain_traded(self, mut candles: Vec<Kline>, timeframe: Timeframe) -> Vec<Kline> {

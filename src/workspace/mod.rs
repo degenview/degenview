@@ -76,6 +76,7 @@ mod undo;
 mod watchlist;
 
 pub use chart::collection::{ChartSummary, ChartTypeError};
+pub(crate) use chart::listing::StockListings;
 pub use chart::snapshot::CaptureError;
 pub use pine::{
     IndicatorError, IndicatorOutcome, PineChartTarget, PineInstanceView, RemoveOutcome,
@@ -120,6 +121,8 @@ pub enum WorkspaceAction {
     OpenBitpandaSettings,
     /// Open Settings on the cTrader page (the symbol picker's "Set up cTrader to search forex" notice).
     OpenCTraderSettings,
+    /// Open Settings on the Twelve Data page.
+    OpenTwelveDataSettings,
     /// Open Settings on the Brokers page (the live trading panel).
     OpenBrokerSettings,
     /// Open Settings on the Snapshots page (the camera menu's "Configure Snapshots…").

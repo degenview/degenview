@@ -99,6 +99,9 @@ pub trait Credentials: Send + Sync {
     /// Tiingo's API token.
     fn tiingo(&self) -> Option<String>;
 
+    /// Twelve Data's API key.
+    fn twelvedata(&self) -> Option<String>;
+
     /// Bitpanda Fusion's API key.
     fn bitpanda(&self) -> Option<String>;
 }

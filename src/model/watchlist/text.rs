@@ -406,6 +406,18 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             }
             Ok(item(source, &symbol, &symbol, &symbol))
         }
+        DataSource::TwelveData => {
+            let symbol = source.display_symbol(&rest);
+            if !symbol
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '-'))
+            {
+                return Err(
+                    tr!("Twelve Data markets are written like AAPL, EUR/USD or BTC/USD").to_owned(),
+                );
+            }
+            Ok(item(source, &symbol, &symbol, &symbol))
+        }
         DataSource::Biquote => {
             let symbol = source.display_symbol(&rest);
             if !symbol

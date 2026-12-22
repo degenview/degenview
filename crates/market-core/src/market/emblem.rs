@@ -68,9 +68,10 @@ const METALS: [(&str, &str); 9] = [
     ("XZN", "Zn"),
 ];
 
-/// Oil and gas, by the names biquote (`USOIL`, `XNG`), Oanda (`WTICO`) and cTrader (`XTI`, `XBR`).
-const ENERGIES: [&str; 10] = [
-    "BCO", "NATGAS", "UKO", "UKOIL", "USO", "USOIL", "WTICO", "XBR", "XNG", "XTI",
+/// Oil and gas, by the names biquote (`USOIL`, `XNG`), Oanda (`WTICO`), cTrader (`XTI`, `XBR`) and
+/// Twelve Data (`WTI`, `XBR`) give them.
+const ENERGIES: [&str; 11] = [
+    "BCO", "NATGAS", "UKO", "UKOIL", "USO", "USOIL", "WTI", "WTICO", "XBR", "XNG", "XTI",
 ];
 
 /// The indices the sources quote: the name each gives it, its short text and its country.
@@ -157,7 +158,10 @@ pub fn of(source: DataSource, symbol: &str) -> Option<Emblem> {
             _ => source.base_asset(symbol).to_ascii_uppercase(),
         });
     }
-    if !source.is_forex() && source.biquote_class(symbol) != Some(biquote::Class::Forex) {
+    if !source.is_forex()
+        && source.market_class(symbol) != Some(biquote::Class::Forex)
+        && !source.is_shutting_twelvedata_market(symbol)
+    {
         return None;
     }
     let front = side(&source.base_asset(symbol))?;

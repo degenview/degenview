@@ -135,6 +135,7 @@ pub(super) fn show_tab(
                     WorkspaceAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
                     WorkspaceAction::OpenBitpandaSettings => AppAction::OpenBitpandaSettings,
                     WorkspaceAction::OpenCTraderSettings => AppAction::OpenCTraderSettings,
+                    WorkspaceAction::OpenTwelveDataSettings => AppAction::OpenTwelveDataSettings,
                     WorkspaceAction::OpenBrokerSettings => AppAction::OpenBrokerSettings,
                     WorkspaceAction::OpenSnapshotSettings => AppAction::OpenSnapshotSettings,
                     WorkspaceAction::SetAlertState { id, state } => {
@@ -187,6 +188,7 @@ pub(super) fn show_tab(
                     PineStudioAction::OpenOandaSettings => AppAction::OpenOandaSettings,
                     PineStudioAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
                     PineStudioAction::OpenBitpandaSettings => AppAction::OpenBitpandaSettings,
+                    PineStudioAction::OpenTwelveDataSettings => AppAction::OpenTwelveDataSettings,
                     PineStudioAction::OpenAlpacaSettings => AppAction::OpenAlpacaSettings,
                     PineStudioAction::OpenWebhookSettings => AppAction::OpenWebhookSettings,
                     PineStudioAction::OpenAiSettings => AppAction::OpenAiSettings,

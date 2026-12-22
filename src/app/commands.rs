@@ -149,6 +149,9 @@ impl DegenViewApp {
                 AppAction::OpenBitpandaSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_bitpanda);
                 }
+                AppAction::OpenTwelveDataSettings => {
+                    self.open_settings_page(ctx, SettingsHost::open_twelvedata);
+                }
                 AppAction::OpenTiingoSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_tiingo);
                 }

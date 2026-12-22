@@ -121,7 +121,14 @@ mod tests {
         {
             for text in ["AAPL", "^GSPC", "BTCUSDT", "EUR_USD"] {
                 let symbol = VenueSymbol::new(source, text);
-                assert_eq!(source.market_grid(symbol.as_str()), source.grid());
+                // Its shares (any id that is not a pair) follow the New York session, the one
+                // market of a source whose others are cut on the UTC clock.
+                let grid = if source == DataSource::TwelveData {
+                    Grid::UsEquities
+                } else {
+                    source.grid()
+                };
+                assert_eq!(source.market_grid(symbol.as_str()), grid);
                 for timeframe in lengths {
                     // A share's hour on Yahoo is its own, cut from the open (`own_natives`): any
                     // name that is not a listed index or contract is a share until Yahoo says not.
@@ -130,6 +137,20 @@ mod tests {
                         && timeframe == Timeframe::HOUR_1
                     {
                         assert_eq!(symbol.plan(timeframe).unwrap().base(), Timeframe::HOUR_1);
+                        continue;
+                    }
+                    // Its share's hours fold from the half hour the session grid cuts from.
+                    if grid == Grid::UsEquities && timeframe == Timeframe::HOUR_1 {
+                        assert_eq!(symbol.plan(timeframe).unwrap().base(), Timeframe::MINUTE_30);
+                        continue;
+                    }
+                    // Its share is on the session grid, not the listing's UTC one.
+                    if source == DataSource::TwelveData {
+                        assert!(
+                            symbol
+                                .plan(timeframe)
+                                .is_none_or(|plan| plan.grid() == Grid::UsEquities)
+                        );
                         continue;
                     }
                     assert_eq!(

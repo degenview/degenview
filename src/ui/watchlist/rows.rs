@@ -86,6 +86,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         }
         source @ (DataSource::Tiingo
         | DataSource::CTrader
+        | DataSource::TwelveData
         | DataSource::Biquote
         | DataSource::Deriv) => source.base_asset(symbol),
         source @ DataSource::Hyperliquid if !source.is_opaque(symbol) => source.base_asset(symbol),

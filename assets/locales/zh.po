@@ -26974,3 +26974,63 @@ msgstr "只有 1Y 表示一年；更短的周期最多用 12M"
 msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} 秒"
+
+msgid "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
+msgstr "登录 bybit.com，打开 Account > API。只有全球站 bybit.com 可用：Bybit 各地区站点（如欧盟、荷兰、土耳其或哈萨克斯坦站）的账户使用其他服务器。"
+
+msgid "Create a System-generated API key (HMAC). Self-generated (RSA) keys are not supported."
+msgstr "创建系统生成的 (System-generated) API 密钥 (HMAC)。不支持自行生成的 (RSA) 密钥。"
+
+msgid "Choose Read-Only, or Read-Write and tick Spot Trade if you want to place orders from DegenView."
+msgstr "选择 Read-Only；如果要从 DegenView 下单，则选择 Read-Write 并勾选 Spot Trade。"
+
+msgid "Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView never moves funds and does not need them."
+msgstr "不要勾选 Withdrawal、Account Transfer 或 Subaccount Transfer。DegenView 从不转移资金，也不需要这些权限。"
+
+msgid "Under IP restrictions, link the key to this computer's public IP address. Bybit then refuses the key anywhere else, and expires keys that have no IP address after a while."
+msgstr "在 IP restrictions 中，把密钥绑定到这台电脑的公网 IP 地址。这样 Bybit 会拒绝其他任何地方使用该密钥，未绑定 IP 地址的密钥过一段时间会失效。"
+
+msgid "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Read-Only 让 DegenView 读取余额和订单。Read-Write 加 Spot Trade 让它下达、修改和撤销现货订单。从不需要提现和划转权限。"
+
+msgid "Shown on the API page of your account"
+msgstr "显示在你账户的 API 页面上"
+
+msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
+msgstr "Twelve Data 市场写作 AAPL、EUR/USD 或 BTC/USD"
+
+msgid "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "连接 Twelve Data 的 API 密钥，即可搜索美股和 ETF、外汇货币对、金属与加密币并查看图表。免费套餐就够用。"
+
+msgid "Create a free Twelve Data account."
+msgstr "创建免费的 Twelve Data 账户。"
+
+msgid "Open the API keys page of your dashboard and copy your key."
+msgstr "在控制台中打开 API 密钥页面，复制你的密钥。"
+
+msgid "Open Twelve Data’s API keys page"
+msgstr "打开 Twelve Data 的 API 密钥页面"
+
+msgid "US stocks, forex and coins on one key"
+msgstr "一个密钥，美股、外汇和加密币"
+
+msgid "Twelve Data's free plan covers US stocks and ETFs, forex pairs and coins, within 8 requests a minute and 800 a day. DegenView spreads its requests to stay within them."
+msgstr "Twelve Data 的免费套餐涵盖美股和 ETF、外汇货币对与加密币，每分钟 8 次请求、每天 800 次。DegenView 会分散自己的请求，以保持在限额之内。"
+
+msgid "US stocks and ETFs, forex pairs, metals and coins, found in the symbol search"
+msgstr "美股和 ETF、外汇货币对、金属与加密币，可在代码搜索中找到"
+
+msgid "Candles with years of history, and prices in watchlists"
+msgstr "拥有多年历史的 K 线，以及自选列表中的价格"
+
+msgid "Set up Twelve Data to search its markets"
+msgstr "配置 Twelve Data 以搜索其市场"
+
+msgid "Add a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "添加 Twelve Data 的 API 密钥，即可搜索美股和 ETF、外汇货币对、金属与加密币并查看图表。免费套餐就够用。"
+
+msgid "Add your Twelve Data API key in Settings to see Twelve Data quotes"
+msgstr "在设置中添加你的 Twelve Data API 密钥，即可查看 Twelve Data 的行情"
+
+msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
+msgstr "使用 Twelve Data 图表之前，请先在设置中配置你的 Twelve Data API 密钥。"

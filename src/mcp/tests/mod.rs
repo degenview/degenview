@@ -1401,6 +1401,49 @@ fn tool_names(url: &str, token: &str) -> Vec<String> {
     names
 }
 
+/// Fails when a tool's answer holds a minus zero, in its structured content or in the text that
+/// repeats it (a client that reads and writes the answer again refuses it; see `mcp::zero`).
+fn assert_no_minus_zero(answer: &Value) {
+    fn minus_zeros(value: &Value, found: &mut Vec<String>, at: String) {
+        match value {
+            Value::Number(number) => {
+                if number
+                    .as_f64()
+                    .is_some_and(|n| n == 0.0 && n.is_sign_negative())
+                {
+                    found.push(at);
+                }
+            }
+            Value::Array(items) => items
+                .iter()
+                .enumerate()
+                .for_each(|(i, item)| minus_zeros(item, found, format!("{at}[{i}]"))),
+            Value::Object(fields) => fields
+                .iter()
+                .for_each(|(key, field)| minus_zeros(field, found, format!("{at}.{key}"))),
+            Value::Null | Value::Bool(_) | Value::String(_) => {}
+        }
+    }
+    let mut found = Vec::new();
+    minus_zeros(
+        &answer["structuredContent"],
+        &mut found,
+        "structured".into(),
+    );
+    for (i, block) in answer["content"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        let text = block["text"].as_str().unwrap_or_default();
+        if let Ok(value) = serde_json::from_str::<Value>(text) {
+            minus_zeros(&value, &mut found, format!("text{i}"));
+        }
+    }
+    assert!(found.is_empty(), "minus zero at {found:?} in {answer}");
+}
+
 fn error_code(result: &Value) -> String {
     assert_eq!(result["isError"], json!(true), "{result}");
     result["structuredContent"]["error"]

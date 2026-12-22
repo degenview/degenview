@@ -188,6 +188,7 @@ pub struct FakeCredentials {
     ctrader: Mutex<Option<CTraderCredentials>>,
     cmc: Mutex<Option<String>>,
     tiingo: Mutex<Option<String>>,
+    twelvedata: Mutex<Option<String>>,
     bitpanda: Mutex<Option<String>>,
     alpaca_lookups: AtomicUsize,
     alpaca_changes: AtomicUsize,
@@ -223,6 +224,10 @@ impl FakeCredentials {
 
     pub fn save_bitpanda(&self, key: &str) {
         *lock(&self.bitpanda) = Some(key.to_owned());
+    }
+
+    pub fn save_twelvedata(&self, key: &str) {
+        *lock(&self.twelvedata) = Some(key.to_owned());
     }
 
     pub fn save_tiingo(&self, token: &str) {
@@ -281,6 +286,10 @@ impl Credentials for FakeCredentials {
 
     fn tiingo(&self) -> Option<String> {
         lock(&self.tiingo).clone()
+    }
+
+    fn twelvedata(&self) -> Option<String> {
+        lock(&self.twelvedata).clone()
     }
 }
 

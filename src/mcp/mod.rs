@@ -32,6 +32,7 @@ pub mod tool_proxy;
 pub mod tools;
 pub mod transport;
 pub mod types;
+mod zero;
 
 #[cfg(test)]
 mod tests;

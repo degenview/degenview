@@ -114,6 +114,8 @@ pub enum Output {
     OpenBitpandaSettings,
     /// Open Settings on the cTrader page; the picker stays open.
     OpenCTraderSettings,
+    /// Open Settings on the Twelve Data page; the picker stays open.
+    OpenTwelveDataSettings,
 }
 
 /// What the picker was opened for.
@@ -544,6 +546,7 @@ impl SymbolPicker {
                 SettingsPage::CTrader => Output::OpenCTraderSettings,
                 SettingsPage::Tiingo => Output::OpenTiingoSettings,
                 SettingsPage::Bitpanda => Output::OpenBitpandaSettings,
+                SettingsPage::TwelveData => Output::OpenTwelveDataSettings,
             });
         }
         if keys.back {

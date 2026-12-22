@@ -320,6 +320,7 @@ impl Chart {
             | DataSource::Oanda
             | DataSource::Tiingo
             | DataSource::CTrader
+            | DataSource::TwelveData
             | DataSource::Biquote
             | DataSource::Deriv
             | DataSource::Vci

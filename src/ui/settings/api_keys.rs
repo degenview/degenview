@@ -54,6 +54,8 @@ pub enum KeyOwner {
     Tiingo,
     /// Required: every Bitpanda Fusion endpoint needs one.
     Bitpanda,
+    /// Required: Twelve Data answers nothing without one, and has no public key in this app.
+    TwelveData,
 }
 
 /// The form of a provider's one API key (CoinMarketCap, Tiingo, Bitpanda).
@@ -77,6 +79,7 @@ pub struct ApiKeysState {
     pub cmc: KeyForm,
     pub tiingo: KeyForm,
     pub bitpanda: KeyForm,
+    pub twelvedata: KeyForm,
 }
 
 impl Default for ApiKeysState {
@@ -89,6 +92,7 @@ impl Default for ApiKeysState {
             cmc: KeyForm::new(KeyOwner::CoinMarketCap),
             tiingo: KeyForm::new(KeyOwner::Tiingo),
             bitpanda: KeyForm::new(KeyOwner::Bitpanda),
+            twelvedata: KeyForm::new(KeyOwner::TwelveData),
         }
     }
 }
@@ -280,7 +284,7 @@ impl KeyForm {
         match (self.configured, self.owner) {
             (true, _) => (tr!("API key configured"), Tone::Good),
             (false, KeyOwner::CoinMarketCap) => (tr!("Public API mode"), Tone::Neutral),
-            (false, KeyOwner::Tiingo | KeyOwner::Bitpanda) => {
+            (false, KeyOwner::Tiingo | KeyOwner::Bitpanda | KeyOwner::TwelveData) => {
                 (tr!("Not configured"), Tone::Neutral)
             }
         }
@@ -322,7 +326,9 @@ impl KeyForm {
                 self.configured = false;
                 StatusMessage::ok(match self.owner {
                     KeyOwner::CoinMarketCap => tr!("Key removed. Public API mode is active."),
-                    KeyOwner::Tiingo | KeyOwner::Bitpanda => tr!("Key removed."),
+                    KeyOwner::Tiingo | KeyOwner::Bitpanda | KeyOwner::TwelveData => {
+                        tr!("Key removed.")
+                    }
                 })
             }
             Err(error) => {
@@ -379,6 +385,7 @@ pub(in crate::ui) enum KeyPage {
     CoinMarketCap,
     Tiingo,
     Bitpanda,
+    TwelveData,
 }
 
 /// What the page's badge says. It loads the form first, as `credentials` would later in the frame:
@@ -412,6 +419,10 @@ pub(in crate::ui) fn badge(keys: &mut ApiKeysState, page: KeyPage) -> (&'static 
         KeyPage::Bitpanda => {
             keys.bitpanda.load(ApiKeyStore::bitpanda());
             keys.bitpanda.badge()
+        }
+        KeyPage::TwelveData => {
+            keys.twelvedata.load(ApiKeyStore::twelvedata());
+            keys.twelvedata.badge()
         }
     }
 }
@@ -447,6 +458,12 @@ pub(in crate::ui) fn credentials(ui: &mut egui::Ui, keys: &mut ApiKeysState, pag
             &mut keys.bitpanda,
             ApiKeyStore::bitpanda(),
             crate::service::bitpanda_test_connection,
+        ),
+        KeyPage::TwelveData => key_credentials(
+            ui,
+            &mut keys.twelvedata,
+            ApiKeyStore::twelvedata(),
+            crate::service::twelvedata_test_connection,
         ),
     }
 }
@@ -537,6 +554,22 @@ fn how_to_steps(ui: &mut egui::Ui, page: KeyPage) {
                 Some(Opens {
                     label: tr!("Open Tiingo\u{2019}s API page"),
                     url: TIINGO_KEY_URL,
+                }),
+            );
+        }),
+        KeyPage::TwelveData => section(ui, tr!("Getting your key"), None, |ui| {
+            kit::steps(
+                ui,
+                &[
+                    Step::new(tr!("Create a free Twelve Data account.")),
+                    Step::new(tr!(
+                        "Open the API keys page of your dashboard and copy your key."
+                    )),
+                    Step::new(tr!("Paste it here.")),
+                ],
+                Some(Opens {
+                    label: tr!("Open Twelve Data\u{2019}s API keys page"),
+                    url: TWELVEDATA_KEY_URL,
                 }),
             );
         }),
@@ -902,6 +935,11 @@ const CTRADER_BRIDGE_URL: &str = "https://github.com/degenview/ctrader-bridge";
 const CMC_KEY_URL: &str = "https://pro.coinmarketcap.com/signup/";
 const TIINGO_KEY_URL: &str = "https://www.tiingo.com/account/api/token";
 const BITPANDA_KEY_URL: &str = "https://app.bitpanda.com/my-account/apikey?tab=Fusion";
+const TWELVEDATA_KEY_URL: &str = "https://twelvedata.com/account/api-keys";
+
+pub fn twelvedata_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
+    page_body(ui, keys, KeyPage::TwelveData);
+}
 
 pub fn bitpanda_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
     page_body(ui, keys, KeyPage::Bitpanda);
@@ -935,6 +973,7 @@ fn key_credentials(
                         KeyOwner::CoinMarketCap => "cmc-key",
                         KeyOwner::Tiingo => "tiingo-key",
                         KeyOwner::Bitpanda => "bitpanda-key",
+                        KeyOwner::TwelveData => "twelvedata-key",
                     },
                     title,
                     Some(hint),
@@ -970,7 +1009,9 @@ fn key_credentials(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::keychain::api_keys::{BITPANDA_KEY, CMC_KEY, MemoryBackend, TIINGO_KEY};
+    use crate::service::keychain::api_keys::{
+        BITPANDA_KEY, CMC_KEY, MemoryBackend, TIINGO_KEY, TWELVEDATA_KEY,
+    };
     use crate::service::work_queue::wait_until;
 
     fn alpaca_store() -> AlpacaCredentialsStore {
@@ -1249,6 +1290,11 @@ mod tests {
                 ("tiingo", SettingsSection::Tiingo, KeyPage::Tiingo),
                 ("bitpanda", SettingsSection::Bitpanda, KeyPage::Bitpanda),
                 (
+                    "twelvedata",
+                    SettingsSection::TwelveData,
+                    KeyPage::TwelveData,
+                ),
+                (
                     "coinmarketcap",
                     SettingsSection::CoinMarketCap,
                     KeyPage::CoinMarketCap,
@@ -1267,6 +1313,8 @@ mod tests {
                     ApiKeyStore::with_backend(TIINGO_KEY, Box::new(MemoryBackend::default()));
                 let bitpanda =
                     ApiKeyStore::with_backend(BITPANDA_KEY, Box::new(MemoryBackend::default()));
+                let twelvedata =
+                    ApiKeyStore::with_backend(TWELVEDATA_KEY, Box::new(MemoryBackend::default()));
                 let mut keys = ApiKeysState::default();
                 let mut last = None;
                 for _ in 0..3 {
@@ -1299,6 +1347,12 @@ mod tests {
                                     &mut keys.bitpanda,
                                     &bitpanda,
                                     crate::service::bitpanda_test_connection,
+                                ),
+                                KeyPage::TwelveData => key_credentials(
+                                    ui,
+                                    &mut keys.twelvedata,
+                                    &twelvedata,
+                                    crate::service::twelvedata_test_connection,
                                 ),
                             }
                             how_to(ui, page);

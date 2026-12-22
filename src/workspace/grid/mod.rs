@@ -37,18 +37,6 @@ enum ChartCommand {
     NewColumn(u64),
 }
 
-/// The crosshair as it stays while the pointer is on `chart_id`'s overlay card, which takes the
-/// pointer from the plot: where it was, drawn as readouts only. Only the chart that owned the
-/// crosshair keeps it.
-fn freeze(previous: Option<CrosshairInfo>, chart_id: u64) -> Option<CrosshairInfo> {
-    previous
-        .filter(|crosshair| crosshair.owner_id == chart_id)
-        .map(|crosshair| CrosshairInfo {
-            frozen: true,
-            ..crosshair
-        })
-}
-
 /// What a star or membership toggle has to report: finding the market already in (or already out
 /// of) the list is no failure; anything else says why it was refused.
 fn star_result(result: Result<bool, WatchlistError>) -> Result<(), WatchlistError> {
@@ -581,9 +569,8 @@ impl ChartWorkspace {
                                 && asking_chart != Some(chart_id)
                                 && !self.over_charts.press_spent;
                         }
-                        if pointer.on_overlay_card && crosshair_update.is_none() {
-                            crosshair_update = freeze(crosshair, chart_id);
-                        }
+                        crosshair_update = crosshair_update
+                            .or_else(|| pointer.held_crosshair(crosshair, chart_id));
                         if let Some(overlay_action) = pointer.overlay_action.take() {
                             commands.push(ChartCommand::Indicator(chart_id, overlay_action));
                         }
@@ -718,7 +705,11 @@ impl ChartWorkspace {
             }
         }
 
+        let previous_crosshair = self.crosshair;
         self.crosshair = crosshair_update;
+        if self.crosshair != previous_crosshair {
+            ctx.request_repaint();
+        }
         if let Some((chart_id, anchor)) = hover_update {
             self.note_hover(chart_id, Some(anchor));
         }
@@ -965,7 +956,7 @@ mod favorite_tests {
 #[cfg(test)]
 mod freeze_tests {
     use super::*;
-    use crate::ui::HoverLevel;
+    use crate::ui::{ChartPointer, HoverLevel};
 
     fn crosshair(owner_id: u64) -> CrosshairInfo {
         CrosshairInfo {
@@ -984,6 +975,17 @@ mod freeze_tests {
 
     #[test]
     fn a_frozen_crosshair_stays_where_it_was_and_only_for_its_own_chart() {
+        let on_card = ChartPointer {
+            on_control: true,
+            ..Default::default()
+        };
+        let freeze = |previous, chart_id| on_card.held_crosshair(previous, chart_id);
+        assert!(
+            ChartPointer::default()
+                .held_crosshair(Some(crosshair(3)), 3)
+                .is_none(),
+            "a pointer that is not on the card holds nothing"
+        );
         let frozen = freeze(Some(crosshair(3)), 3).expect("kept");
         assert!(frozen.frozen);
         assert_eq!(
