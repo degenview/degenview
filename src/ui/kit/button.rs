@@ -501,10 +501,7 @@ pub fn neutral_button(
     min_width: f32,
 ) -> egui::Response {
     let (tint, label_color) = if prominent {
-        (
-            theme::text_primary(),
-            theme::pick(Color32::from_gray(22), Color32::WHITE),
-        )
+        (theme::text_primary(), theme::on_primary())
     } else {
         (primary(0.12), theme::text_primary())
     };

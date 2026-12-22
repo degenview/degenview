@@ -1168,7 +1168,7 @@ checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
 name = "degenview"
-version = "0.6.0-rc.57"
+version = "0.6.0-rc.58"
 dependencies = [
  "axum",
  "block2 0.6.2",
@@ -1350,9 +1350,9 @@ dependencies = [
 
 [[package]]
 name = "degenview-eframe"
-version = "0.37.4"
+version = "0.37.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "051865a738081ceb9f66988811acbe4a8a16889aca20966dbe0bd2cf739bc7ca"
+checksum = "bccac87ae2823e1a25ea99a2bbc4fd9e74dd853ebc632a5bc12c2f50de3d19e6"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -1869,9 +1869,9 @@ checksum = "b97b65636e5b9ef369943878ac74335ba1c55c1cb6adbf1e2c293c624248d693"
 
 [[package]]
 name = "ferrocat-po"
-version = "3.6.0"
+version = "4.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a9f385c5bcf9eb8deecd2b74f777b6daea7cb575be106ce89c5398c0b113631b"
+checksum = "4e141f26c220911eb7915900a54002f6d579c85e2de7649ec87406081a95e08a"
 dependencies = [
  "memchr",
  "rustc-hash 2.1.3",

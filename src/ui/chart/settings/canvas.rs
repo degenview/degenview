@@ -6,7 +6,7 @@
 //! A colour left unset follows the app theme (the swatch shows what it follows); once picked it
 //! stays through theme changes until "Reset" hands it back.
 
-use super::style::{color_control, int_row, number_field};
+use super::style::{color_control, int_row, number_field, reset_once_set};
 use crate::i18n::tr;
 use crate::model::ChartCanvas;
 use crate::model::chart::canvas::{
@@ -181,7 +181,7 @@ fn background_row(ui: &mut Ui, canvas: &mut ChartCanvas, defaults: &CanvasStyle)
                 BackgroundMode::Solid => background.solid.is_some(),
                 BackgroundMode::Gradient => background.top.is_some() || background.bottom.is_some(),
             };
-            if custom && kit::push_button(ui, None, tr!("Reset"), true).clicked() {
+            if reset_once_set(ui, custom) {
                 match background.mode {
                     BackgroundMode::Solid => background.solid = None,
                     BackgroundMode::Gradient => {
@@ -241,15 +241,14 @@ fn fill_preview(ui: &mut Ui, fill: Fill) {
 /// A colour well that follows `default` until picked. A colour without a reset button of its
 /// own: the card's one "Reset" covers it.
 fn well(ui: &mut Ui, name: &str, slot: &mut Option<Rgba>, default: Rgba) {
-    let shown = crate::ui::chart::series::color(slot.unwrap_or(default));
     if let Some(picked) = kit::color_well(
         ui,
         vec2(44.0, 24.0),
         name,
-        shown,
+        slot.unwrap_or(default),
         egui::color_picker::Alpha::OnlyBlend,
     ) {
-        *slot = Some(picked.to_srgba_unmultiplied());
+        *slot = Some(picked);
     }
 }
 
@@ -575,6 +574,7 @@ fn margin_rows(ui: &mut Ui, id: Id, margins: &mut ChartMargins) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::render_tests::Clicker;
 
     fn draw(card: &mut ChartCard) -> f32 {
         let ctx = egui::Context::default();
@@ -616,6 +616,38 @@ mod tests {
         let mut card = ChartCard::default();
         draw(&mut card);
         assert_eq!(card.appearance().canvas, ChartCanvas::default());
+    }
+
+    #[test]
+    fn picking_the_first_background_colour_keeps_the_picker_open() {
+        fn page(canvas: &mut ChartCanvas) -> impl FnMut(&mut Ui) + '_ {
+            move |ui| background_row(ui, canvas, &CanvasStyle::resolve(&ChartCanvas::default()))
+        }
+        for (mode, name) in [
+            (BackgroundMode::Solid, "Background color"),
+            (BackgroundMode::Gradient, "Gradient top color"),
+            (BackgroundMode::Gradient, "Gradient bottom color"),
+        ] {
+            let mut screen = Clicker::new(vec2(900.0, 700.0));
+            let mut canvas = ChartCanvas::default();
+            canvas.background.mode = mode;
+            // The first frame is drawn before the screen has its size.
+            screen.frame(Vec::new(), &mut page(&mut canvas));
+            screen.frame(Vec::new(), &mut page(&mut canvas));
+            screen.click(name, &mut page(&mut canvas));
+            // "Reset" appears beside the boxes with the first pick.
+            for _ in 0..2 {
+                let square = screen.rect_of("Saturation and brightness");
+                screen.click_at(square.lerp_inside(vec2(0.3, 0.3)), &mut page(&mut canvas));
+                screen.frame(Vec::new(), &mut page(&mut canvas));
+                assert!(screen.popup_open(), "{name}: {:?}", canvas.background);
+            }
+            assert_ne!(canvas, {
+                let mut plain = ChartCanvas::default();
+                plain.background.mode = mode;
+                plain
+            });
+        }
     }
 
     #[test]
