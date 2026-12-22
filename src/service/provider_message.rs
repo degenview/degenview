@@ -11,7 +11,7 @@ use std::time::Duration;
 
 /// Who failed, as a message names it: the service that answered in the venue's place, or the
 /// venue (`Binance perp` for its perpetuals).
-fn provider(error: &ProviderError) -> String {
+pub fn provider(error: &ProviderError) -> String {
     error
         .via
         .map_or_else(|| labels::listing(error.venue), str::to_owned)
@@ -73,6 +73,10 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
             }
             DataSource::Tiingo => {
                 tr!("Set up your Tiingo API key in Settings before using Tiingo charts.").to_owned()
+            }
+            DataSource::TwelveData => {
+                tr!("Set up your Twelve Data API key in Settings before using Twelve Data charts.")
+                    .to_owned()
             }
             _ => tr!("Set up this provider's API key in Settings first.").to_owned(),
         },
@@ -146,6 +150,9 @@ pub fn quote_message(error: &ProviderError) -> String {
         }
         (ErrorKind::MissingKey, DataSource::Tiingo) => {
             tr!("Add your Tiingo API key in Settings to see Tiingo quotes").to_owned()
+        }
+        (ErrorKind::MissingKey, DataSource::TwelveData) => {
+            tr!("Add your Twelve Data API key in Settings to see Twelve Data quotes").to_owned()
         }
         (ErrorKind::MissingKey, _) => {
             tr!("Add this provider's API key in Settings to see its quotes").to_owned()

@@ -385,7 +385,7 @@ fn body(
         notice(
             ui,
             Icon::TriangleFill,
-            theme::DOWN,
+            theme::down(),
             &csv_error_title(preview.errors.len()),
             &preview.errors,
         );
@@ -584,7 +584,7 @@ fn fee_section(ui: &mut Ui, state: &mut CmcImportState, preview: &CmcPreview) {
                 ui.painter().rect_filled(bar, 3.0, theme::quaternary(1.0));
                 let mut fill = bar;
                 fill.set_width((bar.width() * state.fee_fx_progress.clamp(0.0, 1.0)).max(6.0));
-                ui.painter().rect_filled(fill, 3.0, theme::UP);
+                ui.painter().rect_filled(fill, 3.0, theme::up());
             } else if failed.is_empty() {
                 let (row, _) =
                     ui.allocate_exact_size(vec2(ui.available_width(), 18.0), Sense::hover());
@@ -595,14 +595,14 @@ fn fee_section(ui: &mut Ui, state: &mut CmcImportState, preview: &CmcPreview) {
                         Vec2::splat(13.0),
                     ),
                     Icon::Check,
-                    theme::UP,
+                    theme::up(),
                 );
                 let label = kit::galley(
                     ui,
                     tr!("Historical exchange rates loaded"),
                     kit::size::SUBHEADLINE + 1.0,
                     kit::MEDIUM,
-                    theme::UP,
+                    theme::up(),
                     row.width() - 24.0,
                 );
                 ui.painter().galley(
@@ -644,7 +644,7 @@ fn fee_section(ui: &mut Ui, state: &mut CmcImportState, preview: &CmcPreview) {
                     &error,
                     kit::size::CAPTION + 0.5,
                     kit::REGULAR,
-                    theme::DOWN,
+                    theme::down(),
                     width,
                 );
                 let top = middle - (title.size().y + 2.0 + error.size().y) / 2.0;
@@ -666,7 +666,7 @@ fn summary(ui: &mut Ui, state: &CmcImportState, preview: &CmcPreview) {
     status_dot(
         ui,
         if mapped > 0 {
-            theme::UP
+            theme::up()
         } else {
             theme::text_tertiary()
         },

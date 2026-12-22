@@ -9,7 +9,6 @@
 use crate::i18n::tr;
 use crate::model::ChartAppearance;
 use crate::model::chart::kind::{ChartType, SizeMethod, SizeRule};
-use crate::model::chart::look::Palette;
 use crate::model::chart::synthetic::{Construction, SyntheticSeries, build_with};
 use crate::ui::chart::card::PriceScale;
 use crate::ui::chart::series::{self, SeriesFrame};
@@ -132,7 +131,7 @@ fn paint(ui: &Ui, plot: Rect, appearance: &ChartAppearance, chart_type: ChartTyp
         width_for: &|_| slot,
         x_for: &x_for,
         scale: &scale,
-        palette: Palette::new(appearance.bullish, appearance.bearish),
+        palette: theme::candle_palette(appearance),
         style: &appearance.style,
         chart_type,
         recolor: None,

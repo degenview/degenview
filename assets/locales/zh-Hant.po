@@ -26896,6 +26896,129 @@ msgstr "在網頁瀏覽器中登入 Bitpanda，在帳號設定中開啟 API 金�
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "切換到 Fusion 分頁。Bitpanda Public API 的金鑰在這裡無法使用。"
 
+msgid "\"{key}\" is not a colour this version has."
+msgstr "「{key}」不是此版本中的顏色。"
+
+msgid "A saved theme could not be read ({error}), so changes to themes are not saved."
+msgstr "無法讀取某個已儲存的主題（{error}），因此主題的變更不會儲存。"
+
+msgid "Accent"
+msgstr "強調色"
+
+msgid "Banners and flyouts"
+msgstr "橫幅和彈出面板"
+
+msgid "Buttons and steppers"
+msgstr "按鈕和步進器"
+
+msgid "Candle down"
+msgstr "下跌 K 線"
+
+msgid "Candle up"
+msgstr "上漲 K 線"
+
+msgid "Chart background"
+msgstr "圖表背景"
+
+msgid "Chart grid lines"
+msgstr "圖表格線"
+
+msgid "Controls"
+msgstr "控制項"
+
+msgid "Controls under the pointer"
+msgstr "指標停留的控制項"
+
+msgid "Crosshair labels"
+msgstr "十字游標標籤"
+
+msgid "Dark appearance"
+msgstr "深色外觀"
+
+msgid "Down and sell"
+msgstr "下跌與賣出"
+
+msgid "Every color of “{name}” goes back to the theme it started from. Reset Changes will bring them back until you leave the editor."
+msgstr "「{name}」的所有顏色將恢復為其起始主題的顏色。在離開編輯器之前，可以用「重設變更」找回。"
+
+msgid "Faint text"
+msgstr "淡色文字"
+
+msgid "Gradient tint"
+msgstr "漸層色調"
+
+msgid "Idle tab text"
+msgstr "未選取分頁文字"
+
+msgid "It is too close to what it is written on, so another color is used until you change it."
+msgstr "它與背景過於接近，因此在你變更之前會使用另一種顏色。"
+
+msgid "Light appearance"
+msgstr "淺色外觀"
+
+msgid "Line series"
+msgstr "折線序列"
+
+msgid "Lines and controls"
+msgstr "線條和控制項"
+
+msgid "Menus"
+msgstr "選單"
+
+msgid "Neutral line"
+msgstr "中性線"
+
+msgid "Pressed controls"
+msgstr "按下的控制項"
+
+msgid "Raised selection"
+msgstr "凸起選取區塊"
+
+msgid "Raised surfaces"
+msgstr "凸起表面"
+
+msgid "Secondary text"
+msgstr "次要文字"
+
+msgid "Selected row"
+msgstr "選取列"
+
+msgid "Selected segment"
+msgstr "選取分段"
+
+msgid "Separators"
+msgstr "分隔線"
+
+msgid "Sheets and dialogs"
+msgstr "面板和對話框"
+
+msgid "Surfaces"
+msgstr "表面"
+
+msgid "Tab bar"
+msgstr "分頁列"
+
+msgid "Table grid lines"
+msgstr "表格格線"
+
+msgid "Text fields"
+msgstr "文字欄位"
+
+msgid "That file is not a DegenView app theme."
+msgstr "該檔案不是 DegenView 應用程式主題。"
+
+msgid "The text color cannot be read"
+msgstr "文字顏色無法辨識"
+
+msgid "Tints and hairlines"
+msgstr "底色和細線"
+
+msgid "Up and buy"
+msgstr "上漲與買進"
+
+msgid "“{name}” will be deleted. The built-in theme takes its place."
+msgstr "「{name}」將被刪除，由內建主題取代。"
+
 #: src/ui/workspace/interval_jump.rs
 msgid "Change interval"
 msgstr "切換週期"
@@ -26934,3 +27057,132 @@ msgstr "只有 1Y 代表一年；更短的週期最多用 12M"
 msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} 秒"
+
+msgid "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
+msgstr "登入 bybit.com，開啟 Account > API。只有全球站 bybit.com 可用：Bybit 各地區站點（如歐盟、荷蘭、土耳其或哈薩克斯坦站）的帳戶使用其他伺服器。"
+
+msgid "Create a System-generated API key (HMAC). Self-generated (RSA) keys are not supported."
+msgstr "建立系統產生的 (System-generated) API 金鑰 (HMAC)。不支援自行產生的 (RSA) 金鑰。"
+
+msgid "Choose Read-Only, or Read-Write and tick Spot Trade if you want to place orders from DegenView."
+msgstr "選擇 Read-Only；如果要從 DegenView 下單，則選擇 Read-Write 並勾選 Spot Trade。"
+
+msgid "Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView never moves funds and does not need them."
+msgstr "不要勾選 Withdrawal、Account Transfer 或 Subaccount Transfer。DegenView 絕不會轉移資金，也不需要這些權限。"
+
+msgid "Under IP restrictions, link the key to this computer's public IP address. Bybit then refuses the key anywhere else, and expires keys that have no IP address after a while."
+msgstr "在 IP restrictions 中，把金鑰綁定到這台電腦的公開 IP 位址。這樣 Bybit 就會拒絕在其他任何地方使用該金鑰，未綁定 IP 位址的金鑰過一段時間會失效。"
+
+msgid "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Read-Only 讓 DegenView 讀取餘額和訂單。Read-Write 加 Spot Trade 讓它下達、修改和取消現貨訂單。從不需要提現和轉帳權限。"
+
+msgid "Shown on the API page of your account"
+msgstr "顯示在你帳戶的 API 頁面上"
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} isn't set up"
+msgstr "{provider} 尚未設定"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Add your credentials in Settings to chart its markets."
+msgstr "在設定中新增你的憑證，即可查看它的市場圖表。"
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} refused your credentials"
+msgstr "{provider} 拒絕了你的憑證"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Check them in Settings, then try again."
+msgstr "請到設定中檢查，然後重試。"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Not included in your plan"
+msgstr "你的方案不包含此項"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Too many requests"
+msgstr "請求過多"
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} turned this request away"
+msgstr "{provider} 拒絕了此請求"
+
+#: src/ui/chart/card/error_state.rs
+msgid "It is not available in every country, and it refuses a client that asks too often."
+msgstr "它並非在所有國家和地區都可使用，並且會拒絕請求過於頻繁的用戶端。"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Can't reach {provider}"
+msgstr "無法連線到 {provider}"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Couldn't load this chart"
+msgstr "無法載入此圖表"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Market not found"
+msgstr "找不到該市場"
+
+#: src/ui/chart/card/error_state.rs
+msgid "No data available"
+msgstr "沒有可用資料"
+
+msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
+msgstr "Twelve Data 市場寫作 AAPL、EUR/USD 或 BTC/USD"
+
+msgid "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "連接 Twelve Data 的 API 金鑰，即可搜尋美股和 ETF、外匯貨幣對、金屬與加密幣並檢視圖表。免費方案就夠用。"
+
+msgid "Create a free Twelve Data account."
+msgstr "建立免費的 Twelve Data 帳戶。"
+
+msgid "Open the API keys page of your dashboard and copy your key."
+msgstr "在控制台中開啟 API 金鑰頁面，複製你的金鑰。"
+
+msgid "Open Twelve Data’s API keys page"
+msgstr "開啟 Twelve Data 的 API 金鑰頁面"
+
+msgid "US stocks, forex and coins on one key"
+msgstr "一把金鑰，美股、外匯和加密幣"
+
+msgid "Twelve Data's free plan covers US stocks and ETFs, forex pairs and coins, within 8 requests a minute and 800 a day. DegenView spreads its requests to stay within them."
+msgstr "Twelve Data 的免費方案涵蓋美股和 ETF、外匯貨幣對與加密幣，每分鐘 8 次請求、每天 800 次。DegenView 會分散自己的請求，以維持在限額之內。"
+
+msgid "US stocks and ETFs, forex pairs, metals and coins, found in the symbol search"
+msgstr "美股和 ETF、外匯貨幣對、金屬與加密幣，可在代號搜尋中找到"
+
+msgid "Candles with years of history, and prices in watchlists"
+msgstr "擁有多年歷史的 K 線，以及自選清單中的價格"
+
+msgid "Set up Twelve Data to search its markets"
+msgstr "設定 Twelve Data 以搜尋其市場"
+
+msgid "Add a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "新增 Twelve Data 的 API 金鑰，即可搜尋美股和 ETF、外匯貨幣對、金屬與加密幣並檢視圖表。免費方案就夠用。"
+
+msgid "Add your Twelve Data API key in Settings to see Twelve Data quotes"
+msgstr "在設定中新增你的 Twelve Data API 金鑰，即可檢視 Twelve Data 的報價"
+
+msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
+msgstr "使用 Twelve Data 圖表之前，請先在設定中設定你的 Twelve Data API 金鑰。"
+
+msgid "Sign in to bingx.com and open the API management page of your account (Account > API management)."
+msgstr "登入 bingx.com，開啟帳戶的 API 管理頁面（Account > API management）。"
+
+msgid "Create a new API key. BingX makes a new key read-only: it can read balances and orders and nothing else."
+msgstr "建立新的 API 金鑰。BingX 新建的金鑰是唯讀的：只能讀取餘額和訂單，不能做其他事。"
+
+msgid "To place orders from DegenView, also enable spot trading for the key. Leave futures trading off: DegenView trades spot only."
+msgstr "若要從 DegenView 下單，請再為該金鑰開啟現貨交易。保持合約交易關閉：DegenView 只交易現貨。"
+
+msgid "Do not enable withdrawals, universal (account-to-account) transfers or internal transfers. DegenView never moves funds and does not need them."
+msgstr "不要開啟提領、通用（帳戶間）劃轉或內部劃轉。DegenView 從不轉移資金，也不需要這些權限。"
+
+msgid "Restrict the key to this computer's public IP address. BingX then refuses the key from anywhere else."
+msgstr "將金鑰限制在這台電腦的公開 IP 位址上。之後 BingX 會拒絕從其他任何地方使用該金鑰。"
+
+msgid "Read-only lets DegenView read balances and orders. Enabling spot trading lets it place and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "唯讀權限讓 DegenView 讀取餘額和訂單。開啟現貨交易後，它可以下現貨訂單和取消訂單。提領和劃轉權限永遠不需要。"
+
+msgid "Shown on the API management page of your account"
+msgstr "顯示在你帳戶的 API 管理頁面上"

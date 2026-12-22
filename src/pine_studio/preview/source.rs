@@ -89,6 +89,8 @@ impl PreviewState {
         if self.applied_source.as_deref() != Some(input.source.as_str()) {
             // The script's declared inputs, with the user's overrides kept where they still fit.
             let program = compiler::compile(&input.source, Limits::default(), &LibraryRegistry);
+            // Settings left up would edit the inputs the script had before.
+            self.settings = None;
             self.input_values = values::prune_values(&self.input_values, &program.input_schema);
             self.input_schema = program.input_schema;
             self.card.set_pine_inputs(self.input_values.clone());

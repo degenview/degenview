@@ -307,7 +307,7 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             let name = deriv::find(&rest).map_or(rest.as_str(), |index| index.name);
             Ok(item(source, &rest, name, &rest))
         }
-        DataSource::Binance | DataSource::Bybit | DataSource::Bitget => {
+        DataSource::Binance | DataSource::Bybit | DataSource::Bitget | DataSource::BingX => {
             let symbol = rest.to_uppercase();
             let pair = split_market(&symbol).0;
             if !(3..=20).contains(&pair.len()) || !pair.chars().all(is_upper_alphanumeric) {
@@ -393,6 +393,18 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             let symbol = source.display_symbol(&rest);
             if source.quote_asset(&rest).is_none() {
                 return Err(tr!("Tiingo instruments are written like EURUSD or XAUUSD").to_owned());
+            }
+            Ok(item(source, &symbol, &symbol, &symbol))
+        }
+        DataSource::TwelveData => {
+            let symbol = source.display_symbol(&rest);
+            if !symbol
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '-'))
+            {
+                return Err(
+                    tr!("Twelve Data markets are written like AAPL, EUR/USD or BTC/USD").to_owned(),
+                );
             }
             Ok(item(source, &symbol, &symbol, &symbol))
         }

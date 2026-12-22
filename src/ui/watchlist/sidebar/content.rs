@@ -232,9 +232,9 @@ fn paint_insertion_line(ui: &egui::Ui, rects: &[Rect], destination: usize) {
     let (left, right) = (first.left() + LEADING_INSET, first.right() - TRAILING_INSET);
     painter.line_segment(
         [Pos2::new(left, y), Pos2::new(right, y)],
-        Stroke::new(2.0, theme::ACCENT),
+        Stroke::new(2.0, theme::accent()),
     );
-    painter.circle_filled(Pos2::new(left, y), 3.0, theme::ACCENT);
+    painter.circle_filled(Pos2::new(left, y), 3.0, theme::accent());
 }
 
 fn empty_state(

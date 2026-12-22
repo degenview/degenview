@@ -779,9 +779,9 @@ fn paint_cell(ui: &Ui, cell: &Cell, column: Column, side: Right, span: (f32, f32
             }
         };
         let colour = if side == Right::Call {
-            theme::UP
+            theme::up()
         } else {
-            theme::DOWN
+            theme::down()
         };
         ui.painter()
             .rect_filled(track, BAR_THICKNESS / 2.0, theme::ink(10));

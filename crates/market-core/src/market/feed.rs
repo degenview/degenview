@@ -9,6 +9,7 @@
 //! ([`SessionMode`]) takes all of its bars from SIP, which has the exchanges' night too. The
 //! off-exchange night (Blue Ocean) is a feed of its own, which the 24 hour session adds.
 
+use super::contract::ContractKind;
 use crate::market::session::SessionMode;
 use crate::{DataSource, Timeframe};
 use std::time::Duration;
@@ -146,13 +147,18 @@ impl DataSource {
     /// Whether a watchlist polls this source's quotes although its socket carries its prices:
     /// Tiingo's poll is what downloads the history it keeps, biquote's socket says neither
     /// whether a market is open nor what its day's change is measured from, Bitstamp's,
-    /// Deriv's and KuCoin's carry the last price alone, and Alpaca's trades say nothing of the previous close,
+    /// Deriv's, KuCoin's and BingX's carry the last price alone, and Alpaca's trades say nothing of the previous close,
     /// the volume or the extended hours' price.
     pub fn polls_beside_its_stream(self) -> bool {
         self.answers_from_kept_prices()
             || matches!(
                 self,
-                Self::Biquote | Self::Bitstamp | Self::Deriv | Self::KuCoin | Self::Alpaca
+                Self::Biquote
+                    | Self::Bitstamp
+                    | Self::Deriv
+                    | Self::KuCoin
+                    | Self::BingX
+                    | Self::Alpaca
             )
     }
 
@@ -162,7 +168,7 @@ impl DataSource {
     pub fn ticks_are_bare_trades(self) -> bool {
         matches!(
             self,
-            Self::Bitstamp | Self::Deriv | Self::KuCoin | Self::Alpaca
+            Self::Bitstamp | Self::Deriv | Self::KuCoin | Self::BingX | Self::Alpaca
         )
     }
 
@@ -180,10 +186,12 @@ impl DataSource {
     }
 
     /// Whether the last close of a chart of `symbol` at `timeframe` is the newest price there is
-    /// for it on every account. False for a share's Alpaca bars from SIP, which a Basic account
-    /// gets 15 minutes late (an option's bars are as new as its quotes, whatever their length),
-    /// for bars read from what is kept, which may end long ago, and for biquote, whose shut markets
-    /// answer with their last bars and say so only beside a quote.
+    /// for it on every account (a market published late is as late as its quote). False for a
+    /// share's Alpaca bars from SIP, which a Basic account gets 15 minutes late (an option's bars
+    /// are as new as its quotes, whatever their length), for bars read from what is kept, which
+    /// may end long ago, for biquote, whose shut markets answer with their last bars and say so
+    /// only beside a quote, and for the days of a Yahoo future, which around a roll stay on the
+    /// expiring month while its quote has moved to the next.
     pub fn bars_are_real_time(
         self,
         symbol: &str,
@@ -198,11 +206,16 @@ impl DataSource {
                     .bars_are_real_time(&leg.symbol, timeframe, session)
             });
         }
+        let rolls_late = !timeframe.is_intraday()
+            && self
+                .contract(symbol)
+                .is_some_and(|contract| contract.kind == ContractKind::Future);
         !(self.answers_with_kept_readings()
             || matches!(self, Self::Biquote | Self::Custom)
             || self == Self::Alpaca
                 && self.option(symbol).is_none()
-                && AlpacaFeed::for_bars(timeframe, session).is_delayed())
+                && AlpacaFeed::for_bars(timeframe, session).is_delayed()
+            || rolls_late)
     }
 }
 
@@ -426,13 +439,13 @@ mod tests {
                 source.polls_beside_its_stream(),
                 matches!(
                     source,
-                    Tiingo | Biquote | Bitstamp | Deriv | KuCoin | Alpaca
+                    Tiingo | Biquote | Bitstamp | Deriv | KuCoin | BingX | Alpaca
                 ),
                 "{source:?}"
             );
             assert_eq!(
                 source.ticks_are_bare_trades(),
-                matches!(source, Bitstamp | Deriv | KuCoin | Alpaca),
+                matches!(source, Bitstamp | Deriv | KuCoin | BingX | Alpaca),
                 "{source:?}"
             );
         }
@@ -445,32 +458,20 @@ mod tests {
 
     #[test]
     fn only_alpaca_sip_bars_may_be_late() {
-        assert!(DataSource::Alpaca.bars_are_real_time(
-            "AAPL",
-            Timeframe::HOUR_1,
-            SessionMode::Regular
-        ));
-        assert!(!DataSource::Alpaca.bars_are_real_time(
-            "AAPL",
-            Timeframe::DAY_1,
-            SessionMode::Regular
-        ));
-        assert!(DataSource::Binance.bars_are_real_time(
-            "AAPL",
-            Timeframe::DAY_1,
-            SessionMode::Regular
-        ));
-        assert!(!DataSource::Tiingo.bars_are_real_time(
-            "AAPL",
-            Timeframe::HOUR_1,
-            SessionMode::Regular
-        ));
+        let real = |source: DataSource, symbol, timeframe| {
+            source.bars_are_real_time(symbol, timeframe, SessionMode::Regular)
+        };
+        assert!(real(DataSource::Alpaca, "AAPL", Timeframe::HOUR_1));
+        assert!(!real(DataSource::Alpaca, "AAPL", Timeframe::DAY_1));
+        assert!(real(DataSource::Binance, "BTCUSDT", Timeframe::DAY_1));
+        assert!(!real(DataSource::Tiingo, "AAPL", Timeframe::HOUR_1));
+        assert!(real(DataSource::Yahoo, "ZC=F", Timeframe::HOUR_1));
+        assert!(!real(DataSource::Yahoo, "ZC=F", Timeframe::DAY_1));
+        assert!(!real(DataSource::Yahoo, "ZC=F", Timeframe::WEEK_1));
+        assert!(real(DataSource::Yahoo, "EURUSD=X", Timeframe::DAY_1));
+        assert!(real(DataSource::Yahoo, "AAPL", Timeframe::DAY_1));
         // A cap's windows are kept too.
-        assert!(!DataSource::CryptoCap.bars_are_real_time(
-            "TOTAL",
-            Timeframe::HOUR_1,
-            SessionMode::Regular
-        ));
+        assert!(!real(DataSource::CryptoCap, "TOTAL", Timeframe::HOUR_1));
     }
 
     /// At 06:00 New York `^VIX` is being calculated and a stock is not; its candles settle twenty

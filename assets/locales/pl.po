@@ -29547,6 +29547,129 @@ msgstr "Zaloguj się do Bitpanda w przeglądarce i otwórz klucze API w ustawien
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Przejdź na kartę Fusion. Klucz Bitpanda Public API tutaj nie działa."
 
+msgid "\"{key}\" is not a colour this version has."
+msgstr "„{key}” nie jest kolorem dostępnym w tej wersji."
+
+msgid "A saved theme could not be read ({error}), so changes to themes are not saved."
+msgstr "Nie udało się odczytać zapisanego motywu ({error}), więc zmiany w motywach nie są zapisywane."
+
+msgid "Accent"
+msgstr "Akcent"
+
+msgid "Banners and flyouts"
+msgstr "Banery i panele wysuwane"
+
+msgid "Buttons and steppers"
+msgstr "Przyciski i pola skokowe"
+
+msgid "Candle down"
+msgstr "Świeca spadkowa"
+
+msgid "Candle up"
+msgstr "Świeca wzrostowa"
+
+msgid "Chart background"
+msgstr "Tło wykresu"
+
+msgid "Chart grid lines"
+msgstr "Linie siatki wykresu"
+
+msgid "Controls"
+msgstr "Kontrolki"
+
+msgid "Controls under the pointer"
+msgstr "Kontrolki pod wskaźnikiem"
+
+msgid "Crosshair labels"
+msgstr "Etykiety celownika"
+
+msgid "Dark appearance"
+msgstr "Ciemny wygląd"
+
+msgid "Down and sell"
+msgstr "Spadek i sprzedaż"
+
+msgid "Every color of “{name}” goes back to the theme it started from. Reset Changes will bring them back until you leave the editor."
+msgstr "Wszystkie kolory motywu „{name}” wrócą do motywu wyjściowego. „Przywróć zmiany” odzyska je, dopóki nie zamkniesz edytora."
+
+msgid "Faint text"
+msgstr "Blady tekst"
+
+msgid "Gradient tint"
+msgstr "Odcień gradientu"
+
+msgid "Idle tab text"
+msgstr "Tekst nieaktywnych kart"
+
+msgid "It is too close to what it is written on, so another color is used until you change it."
+msgstr "Jest zbyt zbliżony do tła, więc do czasu zmiany używany jest inny kolor."
+
+msgid "Light appearance"
+msgstr "Jasny wygląd"
+
+msgid "Line series"
+msgstr "Seria liniowa"
+
+msgid "Lines and controls"
+msgstr "Linie i kontrolki"
+
+msgid "Menus"
+msgstr "Menu"
+
+msgid "Neutral line"
+msgstr "Linia neutralna"
+
+msgid "Pressed controls"
+msgstr "Wciśnięte kontrolki"
+
+msgid "Raised selection"
+msgstr "Uniesione zaznaczenie"
+
+msgid "Raised surfaces"
+msgstr "Uniesione powierzchnie"
+
+msgid "Secondary text"
+msgstr "Tekst drugorzędny"
+
+msgid "Selected row"
+msgstr "Zaznaczony wiersz"
+
+msgid "Selected segment"
+msgstr "Wybrany segment"
+
+msgid "Separators"
+msgstr "Separatory"
+
+msgid "Sheets and dialogs"
+msgstr "Arkusze i okna dialogowe"
+
+msgid "Surfaces"
+msgstr "Powierzchnie"
+
+msgid "Tab bar"
+msgstr "Pasek kart"
+
+msgid "Table grid lines"
+msgstr "Linie siatki tabel"
+
+msgid "Text fields"
+msgstr "Pola tekstowe"
+
+msgid "That file is not a DegenView app theme."
+msgstr "Ten plik nie jest motywem aplikacji DegenView."
+
+msgid "The text color cannot be read"
+msgstr "Koloru tekstu nie da się odczytać"
+
+msgid "Tints and hairlines"
+msgstr "Odcienie i cienkie linie"
+
+msgid "Up and buy"
+msgstr "Wzrost i kupno"
+
+msgid "“{name}” will be deleted. The built-in theme takes its place."
+msgstr "Motyw „{name}” zostanie usunięty. Zastąpi go motyw wbudowany."
+
 #: src/ui/workspace/interval_jump.rs
 msgid "Change interval"
 msgstr "Zmień interwał"
@@ -29587,3 +29710,132 @@ msgid_plural "{count} seconds"
 msgstr[0] "{count} sekunda"
 msgstr[1] "{count} sekundy"
 msgstr[2] "{count} sekund"
+
+msgid "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
+msgstr "Zaloguj się na bybit.com i otwórz Account > API. Działa tylko globalne bybit.com: konta regionalnych serwisów Bybit (np. dla UE, Holandii, Turcji lub Kazachstanu) korzystają z innych serwerów."
+
+msgid "Create a System-generated API key (HMAC). Self-generated (RSA) keys are not supported."
+msgstr "Utwórz klucz API typu System-generated (HMAC). Klucze generowane samodzielnie (RSA) nie są obsługiwane."
+
+msgid "Choose Read-Only, or Read-Write and tick Spot Trade if you want to place orders from DegenView."
+msgstr "Wybierz Read-Only albo Read-Write i zaznacz Spot Trade, jeśli chcesz składać zlecenia z DegenView."
+
+msgid "Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView never moves funds and does not need them."
+msgstr "Nie zaznaczaj Withdrawal, Account Transfer ani Subaccount Transfer. DegenView nigdy nie przenosi środków i ich nie potrzebuje."
+
+msgid "Under IP restrictions, link the key to this computer's public IP address. Bybit then refuses the key anywhere else, and expires keys that have no IP address after a while."
+msgstr "W sekcji IP restrictions powiąż klucz z publicznym adresem IP tego komputera. Bybit odrzuci wtedy ten klucz z każdego innego miejsca, a klucze bez adresu IP po pewnym czasie wygasają."
+
+msgid "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Read-Only pozwala DegenView czytać salda i zlecenia. Read-Write ze Spot Trade pozwala składać, zmieniać i anulować zlecenia spot. Uprawnienia do wypłat i przelewów nigdy nie są potrzebne."
+
+msgid "Shown on the API page of your account"
+msgstr "Widoczny na stronie API Twojego konta"
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} isn't set up"
+msgstr "{provider} nie jest skonfigurowany"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Add your credentials in Settings to chart its markets."
+msgstr "Dodaj swoje dane logowania w Ustawieniach, aby wyświetlać jego rynki na wykresach."
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} refused your credentials"
+msgstr "{provider} odrzucił Twoje dane logowania"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Check them in Settings, then try again."
+msgstr "Sprawdź je w Ustawieniach i spróbuj ponownie."
+
+#: src/ui/chart/card/error_state.rs
+msgid "Not included in your plan"
+msgstr "Niedostępne w Twoim planie"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Too many requests"
+msgstr "Zbyt wiele żądań"
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} turned this request away"
+msgstr "{provider} odrzucił to żądanie"
+
+#: src/ui/chart/card/error_state.rs
+msgid "It is not available in every country, and it refuses a client that asks too often."
+msgstr "Usługa nie jest dostępna w każdym kraju i odrzuca klienta, który pyta zbyt często."
+
+#: src/ui/chart/card/error_state.rs
+msgid "Can't reach {provider}"
+msgstr "Nie można połączyć się z {provider}"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Couldn't load this chart"
+msgstr "Nie udało się wczytać tego wykresu"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Market not found"
+msgstr "Nie znaleziono rynku"
+
+#: src/ui/chart/card/error_state.rs
+msgid "No data available"
+msgstr "Brak dostępnych danych"
+
+msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
+msgstr "Rynki Twelve Data zapisuje się jak AAPL, EUR/USD lub BTC/USD"
+
+msgid "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "Połącz klucz API Twelve Data, aby wyszukiwać i wyświetlać wykresy akcji i ETF-ów z USA, par walutowych, metali i kryptowalut. Wystarczy darmowy plan."
+
+msgid "Create a free Twelve Data account."
+msgstr "Załóż darmowe konto Twelve Data."
+
+msgid "Open the API keys page of your dashboard and copy your key."
+msgstr "Otwórz w panelu stronę kluczy API i skopiuj swój klucz."
+
+msgid "Open Twelve Data’s API keys page"
+msgstr "Otwórz stronę kluczy API Twelve Data"
+
+msgid "US stocks, forex and coins on one key"
+msgstr "Akcje z USA, forex i kryptowaluty na jednym kluczu"
+
+msgid "Twelve Data's free plan covers US stocks and ETFs, forex pairs and coins, within 8 requests a minute and 800 a day. DegenView spreads its requests to stay within them."
+msgstr "Darmowy plan Twelve Data obejmuje akcje i ETF-y z USA, pary walutowe i kryptowaluty, w limicie 8 zapytań na minutę i 800 dziennie. DegenView rozkłada swoje zapytania tak, by się w nim mieścić."
+
+msgid "US stocks and ETFs, forex pairs, metals and coins, found in the symbol search"
+msgstr "Akcje i ETF-y z USA, pary walutowe, metale i kryptowaluty w wyszukiwarce symboli"
+
+msgid "Candles with years of history, and prices in watchlists"
+msgstr "Świece z wieloletnią historią i ceny na listach obserwowanych"
+
+msgid "Set up Twelve Data to search its markets"
+msgstr "Skonfiguruj Twelve Data, aby wyszukiwać jego rynki"
+
+msgid "Add a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "Dodaj klucz API Twelve Data, aby wyszukiwać i wyświetlać wykresy akcji i ETF-ów z USA, par walutowych, metali i kryptowalut. Wystarczy darmowy plan."
+
+msgid "Add your Twelve Data API key in Settings to see Twelve Data quotes"
+msgstr "Dodaj w Ustawieniach swój klucz API Twelve Data, aby zobaczyć notowania Twelve Data"
+
+msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
+msgstr "Skonfiguruj w Ustawieniach swój klucz API Twelve Data, zanim użyjesz wykresów Twelve Data."
+
+msgid "Sign in to bingx.com and open the API management page of your account (Account > API management)."
+msgstr "Zaloguj się na bingx.com i otwórz stronę zarządzania API swojego konta (Account > API management)."
+
+msgid "Create a new API key. BingX makes a new key read-only: it can read balances and orders and nothing else."
+msgstr "Utwórz nowy klucz API. BingX tworzy nowe klucze tylko do odczytu: mogą czytać salda i zlecenia, nic więcej."
+
+msgid "To place orders from DegenView, also enable spot trading for the key. Leave futures trading off: DegenView trades spot only."
+msgstr "Aby składać zlecenia z DegenView, włącz dla klucza także handel spot. Zostaw wyłączony handel kontraktami futures: DegenView handluje tylko na rynku spot."
+
+msgid "Do not enable withdrawals, universal (account-to-account) transfers or internal transfers. DegenView never moves funds and does not need them."
+msgstr "Nie włączaj wypłat, uniwersalnych transferów (między kontami) ani transferów wewnętrznych. DegenView nigdy nie przenosi środków i ich nie potrzebuje."
+
+msgid "Restrict the key to this computer's public IP address. BingX then refuses the key from anywhere else."
+msgstr "Ogranicz klucz do publicznego adresu IP tego komputera. BingX odrzuci wtedy klucz z każdego innego miejsca."
+
+msgid "Read-only lets DegenView read balances and orders. Enabling spot trading lets it place and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Tylko odczyt pozwala DegenView czytać salda i zlecenia. Włączony handel spot pozwala składać i anulować zlecenia spot. Uprawnienia do wypłat i transferów nigdy nie są potrzebne."
+
+msgid "Shown on the API management page of your account"
+msgstr "Widoczny na stronie zarządzania API Twojego konta"

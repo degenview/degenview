@@ -31,16 +31,21 @@ pub mod window;
 pub mod workspace;
 
 pub use alert::lines::AlertMove;
+#[cfg(test)]
+pub use chart::card::ChartPointer;
 pub use chart::card::ContextRequest;
 #[cfg(test)]
 pub use chart::card::HoverLevel;
 pub use chart::card::PREVIEW_INSTANCE;
 pub use chart::card::PlotMap;
 #[cfg(test)]
+pub use chart::card::has_settings_page;
+#[cfg(test)]
 pub(crate) use chart::card::mark_table_cell_selected;
 pub use chart::card::supports_alerts;
 pub use chart::card::{
-    ChartCard, ChartCardAction, CrosshairInfo, ReplayGap, Scrolled, SeriesLine, WatchlistMembership,
+    ChartCard, ChartCardAction, CrosshairInfo, ErrorAction, ReplayGap, Scrolled, SeriesLine,
+    WatchlistMembership,
 };
 pub use chart::card::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 pub use chart::card::{SnapshotError, SnapshotFrame};

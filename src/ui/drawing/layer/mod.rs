@@ -1205,9 +1205,45 @@ impl DrawingLayer {
         self.claims_drag()
     }
 
+    /// The magnet the next point placed or dragged at `point` takes, for the crosshair to show
+    /// where it lands. Off where a click or drag there would snap nothing, so that ⌘/Ctrl never
+    /// jerks a resting crosshair.
+    pub(in crate::ui) fn hover_magnet(
+        &mut self,
+        frame: &DrawingFrame,
+        point: Pos2,
+        modifiers: egui::Modifiers,
+        proj: &Projection,
+    ) -> MagnetMode {
+        if frame.erases() || frame.is_inert() {
+            return MagnetMode::Off;
+        }
+        if self.is_measuring()
+            || (self.gesture.is_none() && self.shift_measures(point, modifiers, frame, proj))
+        {
+            return Self::measure_magnet(modifiers, frame);
+        }
+        match &self.gesture {
+            Some(Gesture::Edit(edit)) if edit.part != Part::Body => {
+                Self::point_magnet(Tool::Cursor, modifiers, frame)
+            }
+            _ if frame.tool == Tool::Cursor => MagnetMode::Off,
+            _ => Self::point_magnet(frame.tool, modifiers, frame),
+        }
+    }
+
+    /// The magnet a drawing's point takes: inverted while the invert key is held; Shift holds it
+    /// off, and a freehand stroke never takes it.
+    fn point_magnet(tool: Tool, modifiers: egui::Modifiers, frame: &DrawingFrame) -> MagnetMode {
+        if tool.spec().placement == Placement::Freehand || modifiers.shift {
+            MagnetMode::Off
+        } else {
+            frame.magnet.inverted(modifiers.command)
+        }
+    }
+
     /// The anchor a placed or dragged point lands on: on the bar under the pointer, its price
-    /// snapped by the magnet (inverted while the invert key is held; Shift holds it off, and a
-    /// freehand stroke never takes it).
+    /// snapped by [`Self::point_magnet`].
     fn anchor_for(
         tool: Tool,
         point: Pos2,
@@ -1215,13 +1251,8 @@ impl DrawingLayer {
         frame: &DrawingFrame,
         proj: &Projection,
     ) -> Anchor {
-        let freehand = tool.spec().placement == Placement::Freehand;
-        let magnet = if freehand || modifiers.shift {
-            MagnetMode::Off
-        } else {
-            frame.magnet.inverted(modifiers.command)
-        };
-        proj.bar_anchor(point, magnet).0
+        proj.bar_anchor(point, Self::point_magnet(tool, modifiers, frame))
+            .0
     }
 
     fn handle_keys(

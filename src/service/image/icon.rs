@@ -229,6 +229,7 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
@@ -236,7 +237,8 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
         | DataSource::Bitpanda
         | DataSource::Robinhood
         | DataSource::Hyperliquid
-        | DataSource::Biquote => source.base_asset(symbol).to_lowercase(),
+        | DataSource::Biquote
+        | DataSource::TwelveData => source.base_asset(symbol).to_lowercase(),
         _ => symbol.to_lowercase(),
     }
 }
@@ -294,7 +296,7 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
     if source.trades_us_session() {
         return stock_icon(&company_ticker(source, ticker));
     }
-    match source.biquote_class(ticker) {
+    match source.market_class(ticker) {
         Some(Class::Stock) => return stock_icon(ticker),
         // No coin and no company stands behind a currency pair or an index.
         Some(Class::Forex | Class::Index) => return (None, false),
