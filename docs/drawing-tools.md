@@ -700,8 +700,10 @@ Drawings can sit on a script's pane (RSI, MACD, your own Pine), as on TradingVie
   the same), in every market the chart holds. `ChartDrawings::follow_panes`, run each frame by
   `follow_shared_drawings`, sets them aside under the script's id (`buried`, in memory, never saved,
   64 at most) and gives them back when a script of that id returns, which is what undoing the
-  removal does (ids are never reused within a session). Hiding the script keeps them, as TradingView
-  does; a folded pane hides them; moving the pane moves them.
+  removal does (ids are never reused within a session). Hiding the script keeps them but does not
+  draw them: a hidden script has no values, so its pane has no scale to read them on, and they come
+  back when it is shown (TradingView keeps drawing them; a remembered scale would do the same). A
+  folded pane hides them; moving the pane moves them.
 - **Saving.** A pane drawing is stored `"since": 4` (`PANE_FORMAT`): an older build keeps it whole as
   `Unreadable` instead of showing 36.95 as a price. Drawings off panes stay as they were.
 - **Paste.** A copy of a pane drawing goes back to its pane, in its values, only on the chart it was

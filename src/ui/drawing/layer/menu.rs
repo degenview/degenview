@@ -145,6 +145,14 @@ impl DrawingLayer {
     /// The pane whose projection [`Self::overlay`] runs on: where the drawing the menu, the text
     /// editor, a waiting copy or the selection is about stands. `None` is the price plot.
     pub(in crate::ui) fn overlay_pane(&self, frame: &DrawingFrame) -> Option<u64> {
+        // A text that is not on the chart yet is a draft the editor holds.
+        if let Some(pane) = self
+            .text_edit
+            .as_ref()
+            .and_then(super::text_edit::TextEditing::draft_pane)
+        {
+            return pane;
+        }
         let id = self
             .menu
             .as_ref()

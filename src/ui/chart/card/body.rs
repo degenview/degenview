@@ -581,7 +581,10 @@ impl ChartCard {
                 let step = drawing.price_step.replace(pane.step());
                 self.layer.update(ui, response, &projection, drawing);
                 drawing.price_step = step;
-                // The chart's own menu for a plot click reads the price plot's prices.
+                // The chart's own menu for a plot click reads the price plot's prices. A click no
+                // drawing took is the pane's, the indicator's menu.
+                drawing.pane_drawing_menu =
+                    drawing.is_menu_click(response) && drawing.background_click.is_none();
                 drawing.background_click = None;
             }
             None => self.layer.clear_hover(),

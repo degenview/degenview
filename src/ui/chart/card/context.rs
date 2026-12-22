@@ -142,6 +142,8 @@ impl ChartCard {
         match spot {
             // A plot click is the layer's to classify.
             Spot::Plot => None,
+            // So is a pane click that landed on one of its drawings.
+            Spot::Pane(_) if drawing.pane_drawing_menu => None,
             other => Some(request(at, other, projection, scale, &self.pane_ids)),
         }
     }

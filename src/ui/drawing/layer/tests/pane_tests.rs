@@ -244,3 +244,13 @@ fn a_gesture_stays_on_the_pane_it_began_on() {
     assert_eq!(rig.layer.engaged_pane(), None, "nothing is held any more");
     assert_eq!(rig.last().pane(), Some(PANE));
 }
+
+#[test]
+fn the_editor_of_a_text_not_yet_added_floats_over_its_own_pane() {
+    let mut rig = on_pane();
+    rig.tool = Tool::Text;
+    rig.click(POINTS[0]);
+    assert!(rig.layer.is_editing_text());
+    let frame = DrawingFrame::new(&rig.drawings, rig.tool, None, rig.next_id);
+    assert_eq!(rig.layer.overlay_pane(&frame), Some(PANE));
+}

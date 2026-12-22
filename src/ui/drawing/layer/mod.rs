@@ -146,6 +146,9 @@ pub struct DrawingFrame<'a> {
     /// A right-click on empty chart (no drawing under it, nothing else claiming it): the chart's
     /// own menu opens there.
     pub background_click: Option<Pos2>,
+    /// A right-click on a script pane landed on one of its drawings: the drawing's menu opens, and
+    /// the pane's own (the indicator's) does not.
+    pub pane_drawing_menu: bool,
     /// A drawing was placed while every drawing was hidden: show them again, or it would vanish.
     pub reveal_all: bool,
     /// What was chosen and waits for a click to place it (a picture), while its tool is armed.
@@ -229,6 +232,7 @@ impl<'a> DrawingFrame<'a> {
             share_requested: None,
             remove_requested: None,
             background_click: None,
+            pane_drawing_menu: false,
             reveal_all: false,
             pending_content: None,
             content_used: false,
