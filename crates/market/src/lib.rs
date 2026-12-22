@@ -9,6 +9,7 @@
 
 mod alpaca;
 mod binance;
+mod bingx;
 mod biquote;
 mod bitget;
 mod bitpanda;

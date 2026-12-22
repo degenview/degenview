@@ -27242,3 +27242,24 @@ msgstr "Hinterlege deinen Twelve-Data-API-Schlüssel in den Einstellungen, um Tw
 
 msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
 msgstr "Richte in den Einstellungen deinen Twelve-Data-API-Schlüssel ein, bevor du Twelve-Data-Charts verwendest."
+
+msgid "Sign in to bingx.com and open the API management page of your account (Account > API management)."
+msgstr "Melde dich auf bingx.com an und öffne die API-Verwaltung deines Kontos (Account > API management)."
+
+msgid "Create a new API key. BingX makes a new key read-only: it can read balances and orders and nothing else."
+msgstr "Erstelle einen neuen API-Schlüssel. BingX legt neue Schlüssel nur lesend an: Er kann Guthaben und Orders lesen und sonst nichts."
+
+msgid "To place orders from DegenView, also enable spot trading for the key. Leave futures trading off: DegenView trades spot only."
+msgstr "Um aus DegenView Orders aufzugeben, aktiviere für den Schlüssel zusätzlich den Spot-Handel. Lass den Futures-Handel aus: DegenView handelt nur Spot."
+
+msgid "Do not enable withdrawals, universal (account-to-account) transfers or internal transfers. DegenView never moves funds and does not need them."
+msgstr "Aktiviere keine Auszahlungen, universellen Transfers (zwischen Konten) oder internen Transfers. DegenView bewegt niemals Geld und braucht sie nicht."
+
+msgid "Restrict the key to this computer's public IP address. BingX then refuses the key from anywhere else."
+msgstr "Beschränke den Schlüssel auf die öffentliche IP-Adresse dieses Computers. BingX lehnt den Schlüssel dann überall sonst ab."
+
+msgid "Read-only lets DegenView read balances and orders. Enabling spot trading lets it place and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Mit nur Lesezugriff kann DegenView Guthaben und Orders lesen. Mit aktiviertem Spot-Handel kann es Spot-Orders aufgeben und stornieren. Berechtigungen für Auszahlungen und Transfers werden nie gebraucht."
+
+msgid "Shown on the API management page of your account"
+msgstr "Steht auf der API-Verwaltungsseite deines Kontos"
