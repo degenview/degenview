@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 5,
+    "text": {
+      "en": "Futures from Yahoo Finance count in the exchange's own price step in scripts (syminfo.mintick), price alerts and paper trading, for example 0.25 for ES instead of 0.01.",
+      "de": "Futures von Yahoo Finance rechnen in Skripten (syminfo.mintick), Preisalarmen und im Paper-Trading mit dem Preisschritt der Börse, zum Beispiel 0,25 für ES statt 0,01.",
+      "es": "Los futuros de Yahoo Finance usan el paso de precio de la bolsa en scripts (syminfo.mintick), alertas de precio y trading simulado, por ejemplo 0,25 para ES en lugar de 0,01.",
+      "hi": "Yahoo Finance के फ़्यूचर्स अब स्क्रिप्ट (syminfo.mintick), मूल्य अलर्ट और पेपर ट्रेडिंग में एक्सचेंज का अपना मूल्य चरण लेते हैं, जैसे ES के लिए 0.01 की जगह 0.25।",
+      "pl": "Kontrakty terminowe z Yahoo Finance używają kroku ceny giełdy w skryptach (syminfo.mintick), alertach cenowych i handlu symulowanym, np. 0,25 dla ES zamiast 0,01.",
+      "ru": "Фьючерсы Yahoo Finance считаются шагом цены самой биржи в скриптах (syminfo.mintick), ценовых алертах и демо-торговле, например 0,25 для ES вместо 0,01.",
+      "zh": "Yahoo Finance 的期货在脚本（syminfo.mintick）、价格提醒和模拟交易中使用交易所自己的最小变动价位，例如 ES 为 0.25 而不是 0.01。",
+      "zh-Hant": "Yahoo Finance 的期貨在腳本（syminfo.mintick）、價格提醒和模擬交易中使用交易所自己的最小變動價位，例如 ES 為 0.25 而不是 0.01。"
+    }
+  }
+]

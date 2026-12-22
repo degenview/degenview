@@ -52,7 +52,7 @@ pub fn lines(
                 |value| {
                     format!(
                         "{} {}",
-                        price_at(value, rules.price_increment),
+                        price_at(value, rules.price_precision),
                         rules.quote_asset
                     )
                 },
@@ -113,6 +113,7 @@ mod tests {
             base_asset: "BTC".to_owned(),
             quote_asset: "USD".to_owned(),
             price_increment: "0.01".parse().unwrap(),
+            price_precision: "0.01".parse().unwrap(),
             size_increment: "0.00000001".parse().unwrap(),
             min_size: "0.00000001".parse().unwrap(),
             min_notional: Decimal::ZERO,
