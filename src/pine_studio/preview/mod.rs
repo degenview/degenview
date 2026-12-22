@@ -16,7 +16,7 @@ use crate::workspace::StockListings;
 use degenview_market::error::ProviderError;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe};
-use degenview_pine::compiler::program::{InputSchema, InputValue};
+use degenview_pine::compiler::program::{ChartTheme, InputSchema, InputValue};
 use degenview_pine::inputs::values::InputValues;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -77,7 +77,7 @@ pub struct RunIdentity {
     candles: u64,
     last_is_closed: bool,
     market: u64,
-    light: bool,
+    theme: ChartTheme,
     inputs: u64,
     visible_range: Option<(i64, i64)>,
 }
@@ -90,7 +90,7 @@ impl RunIdentity {
             candles: 0,
             last_is_closed: true,
             market: 0,
-            light: false,
+            theme: ChartTheme::DARK,
             inputs: 0,
             visible_range: None,
         }

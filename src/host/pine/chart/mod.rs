@@ -31,6 +31,14 @@ pub(crate) fn reads_visible_range(source: &str) -> bool {
     source.contains("visible_bar_time")
 }
 
+/// Whether a script may ask what colours the chart is drawn in (`chart.bg_color`,
+/// `chart.fg_color`): it names one, or imports a library, whose text is not here to look in.
+fn reads_chart_colors(source: &str) -> bool {
+    ["bg_color", "fg_color", "import"]
+        .iter()
+        .any(|name| source.contains(name))
+}
+
 /// A hash of every field of every candle: two series with equal fingerprints run a script the same
 /// way. The chart's run revision and the Pine Studio's profiler both identify their data by it.
 pub(crate) fn candles_fingerprint(candles: &[Kline]) -> u64 {
@@ -175,7 +183,8 @@ struct Run {
     inputs: HashMap<String, StoredInput>,
     /// The series the run was started for: its output is of these bars.
     series: Series,
-    /// The chart colours the script ran against; a change of app theme runs it again.
+    /// The chart colours the script ran against; a script that reads them runs again when they
+    /// change.
     theme: ChartTheme,
     worker: PineWorker,
     /// The `request.*` series the worker's run reads, and until it has replayed those of the run
@@ -475,7 +484,8 @@ impl ChartRuns {
         for instance in instances.iter().filter(|i| i.visible) {
             let configured = self.runs.get(&instance.id).is_some_and(|run| {
                 run.is_of(instance, &chart.series)
-                    && run.theme == chart.theme
+                    // Another background is a reason to run again only for a script that reads it.
+                    && (run.theme == chart.theme || !reads_chart_colors(&instance.source))
                     // A series it requested was rewritten: its earlier bars are computed again.
                     && !run.held_series.restated()
             });

@@ -238,7 +238,7 @@ impl PreviewState {
 
     /// What a profile of `source` has to be of, besides the text, to be current now. The visible
     /// range is part of it only for a script that reads it, as for the chart's own runs.
-    pub fn run_identity(&self, source: &str, now_ms: i64, light: bool) -> RunIdentity {
+    pub fn run_identity(&self, source: &str, now_ms: i64) -> RunIdentity {
         use std::hash::{Hash, Hasher};
         let mut market = std::collections::hash_map::DefaultHasher::new();
         self.market.ticker.hash(&mut market);
@@ -255,7 +255,7 @@ impl PreviewState {
                 ),
             ),
             market: market.finish(),
-            light,
+            theme: self.card.script_theme(),
             inputs: inputs_fingerprint(&self.input_values),
             visible_range: crate::host::pine::chart::reads_visible_range(source)
                 .then(|| self.card.visible_open_range(&self.candles))
@@ -270,11 +270,7 @@ impl PreviewState {
 
     /// The bars the preview chart shows, as a debugging session receives them: frozen, with the
     /// symbol and inputs the script runs on now. `None` until the chart has candles.
-    pub fn debug_feed(
-        &self,
-        now_ms: i64,
-        light: bool,
-    ) -> Option<crate::pine_studio::debug::DebugFeed> {
+    pub fn debug_feed(&self, now_ms: i64) -> Option<crate::pine_studio::debug::DebugFeed> {
         if self.candles.is_empty() {
             return None;
         }
@@ -284,11 +280,7 @@ impl PreviewState {
             inputs: self.input_values.clone(),
             now_ms,
             visible_range: self.card.visible_open_range(&self.candles),
-            theme: if light {
-                degenview_pine::compiler::program::ChartTheme::LIGHT
-            } else {
-                degenview_pine::compiler::program::ChartTheme::DARK
-            },
+            theme: self.card.script_theme(),
             timeframe: Some(self.timeframe),
             label: format!("{} · {}", self.market.ticker, self.timeframe.label()),
         })
