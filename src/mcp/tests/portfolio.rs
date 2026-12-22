@@ -2,7 +2,7 @@
 //! (in-memory database) and a recorded quote provider.
 
 use super::market::feed;
-use super::{Harness, call, error_code, rpc, tool_names};
+use super::{Harness, assert_no_minus_zero, call, error_code, rpc, tool_names};
 use crate::model::mcp::Permission;
 use crate::model::portfolio::{
     PortfolioAsset, PortfolioCurrency, PortfolioTransaction, PortfolioTransactionType,
@@ -280,4 +280,39 @@ fn unknown_portfolios_and_bad_arguments_are_refused() {
         "degenview_get_portfolio_holdings",
         json!({"wait_seconds": 16})
     ));
+}
+
+/// Nothing was sold down to nothing, so that profit is the sum of nothing, which is minus zero.
+#[test]
+fn a_portfolio_with_no_closed_positions_answers_with_plain_zeros() {
+    let harness = Harness::start(&[("p", "tok", PORTFOLIO)]);
+    let id = harness
+        .portfolio()
+        .create_portfolio("Main", PortfolioCurrency::Usd)
+        .unwrap();
+    let answer = call(
+        &harness.url(),
+        "tok",
+        "degenview_get_portfolio_holdings",
+        json!({"portfolio_id": id.to_string(), "include_prices": false}),
+    );
+    assert_eq!(answer["isError"], json!(false), "{answer}");
+    assert_no_minus_zero(&answer);
+    assert_eq!(
+        answer["structuredContent"]["closed_positions_realized_pnl"],
+        json!(0.0),
+        "{answer}"
+    );
+}
+
+#[test]
+fn no_portfolio_at_all_answers_without_a_minus_zero() {
+    let harness = Harness::start(&[("p", "tok", PORTFOLIO)]);
+    let answer = call(
+        &harness.url(),
+        "tok",
+        "degenview_get_portfolio_holdings",
+        json!({"include_prices": false}),
+    );
+    assert_no_minus_zero(&answer);
 }

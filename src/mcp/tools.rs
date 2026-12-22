@@ -32,6 +32,7 @@ use crate::mcp::replay::{CONTROL_REPLAY, GET_REPLAY};
 use crate::mcp::session_stats::tools::GET_SESSION_STATS;
 use crate::mcp::snapshot::GET_CHART_SNAPSHOT;
 use crate::mcp::state::{ClientIdentity, McpShared};
+use crate::mcp::zero::unsign_zeros;
 use crate::model::BuiltIn;
 use crate::model::mcp::{McpAuditOutcome, Missing, Permission, is_in_app_client};
 use crate::model::pine::bundled;
@@ -688,7 +689,10 @@ impl ServerHandler for DegenViewMcp {
                 request.arguments.as_ref(),
             )
         });
-        let result = self.run_tool(request, context, client.as_ref()).await;
+        let mut result = self.run_tool(request, context, client.as_ref()).await;
+        if let Ok(CallToolResponse::Complete(result)) = &mut result {
+            unsign_zeros(result);
+        }
         if let Some(audit) = audit {
             match &result {
                 Ok(CallToolResponse::Complete(result)) => {

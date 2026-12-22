@@ -43,6 +43,8 @@ In its domain (`chart`, `alert`, `pine`, `paper`, `portfolio`, `market` for watc
 4. The app-thread work: its arm in `host::mcp::<domain>::run`; reuse an `McpReply` variant or add one.
 5. Results: a field that takes a closed set of words (a status, a kind) is an enum
    (`wire_words!` in `mcp::types`, snake_case), never a `String` set from a literal.
+   `call_tool` takes the sign off every minus zero (`mcp::zero`; the sum of no numbers is one):
+   some clients refuse an answer that has one.
 
 Both matches are exhaustive, so a missing step does not compile. So is `McpCommand::shown_chart`:
 say whether the answer can carry a chart's values (see below). `app/mcp.rs` and

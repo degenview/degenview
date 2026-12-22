@@ -27183,6 +27183,27 @@ msgid_plural "{count} seconds"
 msgstr[0] "{count} Sekunde"
 msgstr[1] "{count} Sekunden"
 
+msgid "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
+msgstr "Melde dich auf bybit.com an und öffne Account > API. Nur das globale bybit.com funktioniert: Konten der regionalen Bybit-Seiten (etwa für die EU, die Niederlande, die Türkei oder Kasachstan) nutzen andere Server."
+
+msgid "Create a System-generated API key (HMAC). Self-generated (RSA) keys are not supported."
+msgstr "Erstelle einen System-generated API-Schlüssel (HMAC). Selbst erzeugte Schlüssel (RSA) werden nicht unterstützt."
+
+msgid "Choose Read-Only, or Read-Write and tick Spot Trade if you want to place orders from DegenView."
+msgstr "Wähle „Read-Only“ oder „Read-Write“ und setze „Spot Trade“, wenn du aus DegenView Orders aufgeben möchtest."
+
+msgid "Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView never moves funds and does not need them."
+msgstr "Setze keinen Haken bei „Withdrawal“, „Account Transfer“ oder „Subaccount Transfer“. DegenView bewegt niemals Geld und braucht sie nicht."
+
+msgid "Under IP restrictions, link the key to this computer's public IP address. Bybit then refuses the key anywhere else, and expires keys that have no IP address after a while."
+msgstr "Verknüpfe den Schlüssel unter „IP restrictions“ mit der öffentlichen IP-Adresse dieses Computers. Bybit lehnt den Schlüssel dann überall sonst ab und lässt Schlüssel ohne IP-Adresse nach einer Weile ablaufen."
+
+msgid "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Mit „Read-Only“ kann DegenView Guthaben und Orders lesen. Mit „Read-Write“ und „Spot Trade“ kann es Spot-Orders aufgeben, ändern und stornieren. Berechtigungen für Auszahlungen und Transfers werden nie gebraucht."
+
+msgid "Shown on the API page of your account"
+msgstr "Steht auf der API-Seite deines Kontos"
+
 msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
 msgstr "Twelve-Data-Märkte werden wie AAPL, EUR/USD oder BTC/USD geschrieben"
 

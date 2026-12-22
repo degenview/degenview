@@ -4176,6 +4176,12 @@ msgstr ""
 msgid "Choose Folder…"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Choose Read-Only, or Read-Write and tick Spot Trade if you want to place "
+"orders from DegenView."
+msgstr ""
+
 #: src/host/tradingview/mod.rs
 msgid "Choose TradingView’s data folder"
 msgstr ""
@@ -5974,6 +5980,12 @@ msgstr ""
 msgid "Create Your First Script"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create a System-generated API key (HMAC). Self-generated (RSA) keys are not "
+"supported."
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Create a free Alpaca account."
 msgstr ""
@@ -7199,6 +7211,12 @@ msgstr ""
 
 #: src/ui/settings/broker_words.rs
 msgid "Do not tick Withdraw. DegenView never moves funds and does not need it."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView "
+"never moves funds and does not need them."
 msgstr ""
 
 #: src/ui/pine/settings_popover.rs
@@ -16587,6 +16605,13 @@ msgstr ""
 msgid "Read {name}'s instructions"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade "
+"lets it place, change and cancel spot orders. Withdrawal and transfer "
+"permissions are never needed."
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Reading"
 msgstr ""
@@ -19308,6 +19333,10 @@ msgstr ""
 msgid "Showing the newest {shown} of {total}"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "Shown on the API page of your account"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Shown once the bars say whether the price reached the target in time."
 msgstr ""
@@ -19428,6 +19457,13 @@ msgstr ""
 msgid ""
 "Sign in to bitvavo.com and open Settings, then API "
 "(account.bitvavo.com/user/api)."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to bybit.com and open Account > API. Only the global bybit.com works: "
+"accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or "
+"Kazakhstan sites) use other servers."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -23593,6 +23629,13 @@ msgstr ""
 msgid ""
 "Under IP address restriction, enter this computer's public IP address. Kraken "
 "then refuses the key anywhere else. Give the key an expiry date if you can."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Under IP restrictions, link the key to this computer's public IP address. "
+"Bybit then refuses the key anywhere else, and expires keys that have no IP "
+"address after a while."
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
