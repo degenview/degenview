@@ -68,13 +68,22 @@ pub enum Pace {
         futures: bool,
         weight: u16,
     },
+    /// Twelve Data's credits a minute, which the plan of the key sets (8 on the free one): a
+    /// request takes one while there is room, and waits where its thread may be held. `per_minute`
+    /// is what the venue may spend of them, which is set by what the key's plan says.
+    TwelveData {
+        per_minute: u16,
+    },
 }
 
 impl Pace {
     /// Whether the host takes one request at a time with a gap between, so that it is asked less
     /// often and from one worker. A budget a minute is neither.
     pub fn spaces_requests(self) -> bool {
-        !matches!(self, Self::Alpaca { .. } | Self::Binance { .. })
+        !matches!(
+            self,
+            Self::Alpaca { .. } | Self::Binance { .. } | Self::TwelveData { .. }
+        )
     }
 }
 
