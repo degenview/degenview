@@ -105,7 +105,8 @@ impl Binance {
         let requested = plan.base_count(max);
         let step = plan.base().nominal_ms();
         let page_ms = step * PAGE as i64;
-        let first = (end_ms - step * requested as i64).max(start_ms);
+        // Binance refuses a time before 1970, and lists nothing that old.
+        let first = (end_ms - step * requested as i64).max(start_ms).max(0);
         let starts: Vec<i64> = (0..)
             .map(|index| first + index * page_ms)
             .take_while(|start| *start < end_ms)
@@ -314,6 +315,36 @@ mod tests {
         assert_eq!(candles.len(), 1_500);
         assert_eq!(candles[0].open_time, first);
         assert_eq!(candles[1_499].open_time, end - MINUTE);
+    }
+
+    #[test]
+    fn a_range_that_starts_before_1970_is_asked_from_1970() {
+        const DAY: i64 = 24 * 60 * MINUTE;
+        let rig = Rig::new();
+        rig.http.on("/klines?", "[]");
+        rig.http.on("/klines?", "[]");
+        // The weeks of an index that go back to 1927, read by a script that asks for days.
+        let candles = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("BTCUSDT"),
+                Timeframe::DAY_1,
+                -15_000 * DAY,
+                1_500 * DAY,
+                60_000,
+            ))
+            .expect("Binance is asked for times it takes");
+        assert!(candles.is_empty());
+        let mut starts: Vec<i64> = rig
+            .http
+            .urls()
+            .iter()
+            .map(|url| {
+                let (_, rest) = url.split_once("startTime=").expect("a start");
+                rest.split('&').next().unwrap().parse().expect("a time")
+            })
+            .collect();
+        starts.sort_unstable();
+        assert_eq!(starts, [0, 1_000 * DAY]);
     }
 
     #[test]

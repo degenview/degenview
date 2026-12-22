@@ -45,7 +45,9 @@
    - Declare native intervals and use `DataSource::plan` for all candles. For fixed-size backward
      pages implement `KlineEndpoint` with `Paging`, a page reader (`before: None` for newest,
      `Some(ms)` for older opens), and any history `reach`. `kline_endpoint::candles` owns spans
-     (`Latest`, `Between`, older history starting at 0), caps, paging and folding. Set
+     (`Latest`, `Between`, older history starting at 0), caps, paging and folding. A range may start
+     before 1970 (an index's chart does), so an endpoint sent the start clamps it to what its API
+     takes. Set
      `Paging::history_start` from what the endpoint does, measured with gaps and old history: a page
      of fewer rows than asked is the start of the market's history (`ShortPage`), or says nothing
      (`EmptyPage`, Bitvavo; every request then goes through the pager). Return
