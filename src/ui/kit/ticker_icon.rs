@@ -50,7 +50,7 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataS
             Some((DataSource::Binance, format!("{coin}USDT")))
         }
         DataSource::Alpaca | DataSource::Yahoo => Some((source, base.clone())),
-        DataSource::Biquote => match source.biquote_class(market) {
+        DataSource::Biquote | DataSource::TwelveData => match source.market_class(market) {
             Some(Class::Crypto) => Some((DataSource::Binance, format!("{base}USDT"))),
             Some(Class::Stock) => Some((source, base.clone())),
             _ => None,

@@ -43,6 +43,7 @@ pub mod ports;
 pub mod retry;
 mod robinhood;
 pub mod tiingo;
+mod twelvedata;
 pub mod url;
 mod vci;
 pub mod venue;

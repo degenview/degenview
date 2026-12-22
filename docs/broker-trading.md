@@ -275,6 +275,18 @@ request descriptions for the checklist.
   book and the account's fee tier; no account stream (orders are polled every 5 seconds); no
   sandbox. Nothing that needs a key has run against Bitpanda; the crate's `docs/bitpanda.md` lists
   what is inferred. Its words are translated in `ui/settings/broker_words.rs`.
+* **Bybit** (the crate's `bybit` feature; the `bybit` source's spot markets such as `BTCUSDT`, never
+  its perpetuals) is experimental: same chip, same wording. A key is an API key and its secret
+  (System-generated HMAC; Read-Only, or Read-Write with Spot Trade; never Withdrawal or a transfer
+  permission). Only the global `api.bybit.com` works: the accounts of Bybit's regional sites live on
+  other servers, and the setup steps say so. Limit orders (good til cancelled, immediate or cancel,
+  fill or kill, post only) on every account; market orders only on a unified account (classic
+  accounts get limit orders only). Changing an order is Bybit's own in-place amend. Bybit has no
+  order-test endpoint, so the preview is an estimate from the book, the market's rules and the fee
+  rate. Finished orders and fills are read for the newest 7 days only; a fee paid in a third coin
+  shows as 0. Nothing that needs a key has run against Bybit; the crate's `docs/bybit.md` lists what
+  is verified (only the public market endpoints) and what is inferred. Its words are translated in
+  `ui/settings/broker_words.rs`. The first run with a real key should be Read-Only.
 * **Robinhood** (the crate's `robinhood` feature; US dollar crypto markets such as `BTC-USD`, the
   `robinhood` source's charts) is experimental: same chip, same wording. A key is the API key
   Robinhood shows and the private half of an Ed25519 pair the user generates, plus which order action

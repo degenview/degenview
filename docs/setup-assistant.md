@@ -1,7 +1,7 @@
 # Setup Assistant
 
 A sheet that walks a person through the keys, accounts and permissions that unlock more of the app:
-Alpaca, Oanda, Tiingo, CoinMarketCap, SEC EDGAR, iCloud Sync and the TradingView import. Each page says why the thing is asked for, what it gives and whether it is free, and takes
+Alpaca, Oanda, Tiingo, Twelve Data, CoinMarketCap, SEC EDGAR, iCloud Sync and the TradingView import. Each page says why the thing is asked for, what it gives and whether it is free, and takes
 the key right there. Nothing is required: every step can be skipped and every page can be reached
 again.
 
@@ -63,6 +63,7 @@ over, which is best done once the rest is ready.
 | Alpaca | `alpaca` | Alpaca | Everywhere | A key is saved, or Alpaca's environment variables are set |
 | Oanda | `oanda` | Oanda | Everywhere | Same, for Oanda |
 | Tiingo | `tiingo` | Tiingo | Everywhere | Same, for Tiingo |
+| Twelve Data | `twelvedata` | Twelve Data | Everywhere | Same, for Twelve Data |
 | CoinMarketCap | `coinmarketcap` | CoinMarketCap | Everywhere | Same, for CoinMarketCap |
 | SEC EDGAR | `sec-edgar` | SEC EDGAR | Everywhere | A contact address is saved, or the environment gives one |
 | iCloud Sync | `icloud-sync` | iCloud Sync | Only builds with iCloud Sync (`platform::has_icloud_sync`) | The switch is on and no consent prompt waits |
@@ -95,7 +96,7 @@ on screen turns its progress capsule green on the next frame.
 
 | Step | Survey (worker) | `done_now` (frame) | Environment fallback |
 | --- | --- | --- | --- |
-| Alpaca, Oanda, Tiingo, CoinMarketCap | `api_keys::sample_key(source)`, which may ask the Keychain | `api_keys::key_stamp(source)`, an atomic | `api_keys::from_environment(source)`; the step is in `from_env` and stays done |
+| Alpaca, Oanda, Tiingo, Twelve Data, CoinMarketCap | `api_keys::sample_key(source)`, which may ask the Keychain | `api_keys::key_stamp(source)`, an atomic | `api_keys::from_environment(source)`; the step is in `from_env` and stays done |
 | SEC EDGAR | The `sec.contact` setting | `FormInputs::sec_contact`, the saved address as the forms read it | `fundamentals::contact_in_environment()` |
 | iCloud Sync | `store.sync_enabled()` and no pending prompt | `store.sync_enabled()` kept in a `ChangeCached` until the database changes, and `SyncView::prompt` | none |
 | TradingView | `tradingview::installed()`: the data folder exists, nothing read (decides availability, not done) | never done | none |
@@ -138,7 +139,7 @@ Settings window.
 
 Settings and the assistant edit **one** `SharedForms` (`host::settings::forms`), built in
 `app/mod.rs` and cloned into `SettingsHost` and `SetupAssistant`. It holds `KeyForms`
-(`ui::settings::forms`: the Alpaca, Oanda, CoinMarketCap, Tiingo and Bitpanda key forms, the AI form, which
+(`ui::settings::forms`: the Alpaca, Oanda, CoinMarketCap, Tiingo, Twelve Data and Bitpanda key forms, the AI form, which
 only Settings draws, and the SEC EDGAR form) and the saved values the forms show (`FormInputs`: the
 AI prefs and the contact address). A key half-typed in one view is still there in the other.
 
