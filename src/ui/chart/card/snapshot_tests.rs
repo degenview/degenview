@@ -430,6 +430,7 @@ fn hidden_drawings_stay_hidden_and_visible_ones_are_drawn() {
 /// the chart, live or frozen as the Studio does, on the scale the pane last had.
 #[test]
 fn drawings_on_a_hidden_scripts_pane_are_in_the_picture() {
+    use crate::model::chart::viewport::{ChartViewport, HorizontalViewport};
     let mut harness = with_panes(ChartCanvas::default());
     for id in harness.card.pane_ids.clone() {
         wait_for_run(&mut harness, id);
@@ -439,7 +440,8 @@ fn drawings_on_a_hidden_scripts_pane_are_in_the_picture() {
     harness.card.set_pine_visible(hidden, false);
     settled(&mut harness);
     let rect = Rect::from_min_size(Pos2::ZERO, SIZE);
-    let sorted = |harness: &Harness, frozen: bool| {
+    // Live or frozen as the Studio does, of the view the chart shows or of an earlier part of it.
+    let sorted = |harness: &Harness, frozen: bool, earlier: bool| {
         let ctx = egui::Context::default();
         let raw = egui::RawInput {
             screen_rect: Some(rect),
@@ -449,6 +451,15 @@ fn drawings_on_a_hidden_scripts_pane_are_in_the_picture() {
         let mut input = input(harness, false);
         if frozen {
             input.frame.outputs = Some(&kept);
+        }
+        if earlier {
+            input.frame.viewport = Some(ChartViewport {
+                horizontal: HorizontalViewport {
+                    visible: 40,
+                    right_offset: 60.0,
+                },
+                ..ChartViewport::default()
+            });
         }
         let mut out = ctx.run_ui(raw, |ui| {
             harness
@@ -461,12 +472,31 @@ fn drawings_on_a_hidden_scripts_pane_are_in_the_picture() {
         shapes.sort();
         shapes
     };
-    let (live_none, frozen_none) = (sorted(&harness, false), sorted(&harness, true));
-    let mut line = trend_line();
-    line.set_pane(Some(hidden));
-    harness.drawings = vec![line];
-    assert_ne!(live_none, sorted(&harness, false), "in a live picture");
-    assert_ne!(frozen_none, sorted(&harness, true), "in a frozen one");
+    let cases = [(false, false), (true, false), (false, true), (true, true)];
+    let none: Vec<_> = cases
+        .iter()
+        .map(|&(frozen, earlier)| sorted(&harness, frozen, earlier))
+        .collect();
+    // A level crosses the whole pane, whichever part of the chart the picture shows.
+    let mut level = Drawing::build(
+        Tool::HorizontalLine,
+        1,
+        &[crate::model::Anchor {
+            time_ms: 250 * HOUR,
+            price: 230.0,
+        }],
+        Tool::HorizontalLine.default_style(),
+    )
+    .expect("builds");
+    level.set_pane(Some(hidden));
+    harness.drawings = vec![level];
+    for (&(frozen, earlier), none) in cases.iter().zip(&none) {
+        assert_ne!(
+            *none,
+            sorted(&harness, frozen, earlier),
+            "frozen: {frozen}, an earlier part: {earlier}"
+        );
+    }
 }
 
 const OVERLAY_VISUALS: &str = "//@version=6
