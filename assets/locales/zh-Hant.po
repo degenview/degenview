@@ -27057,3 +27057,11 @@ msgstr "只有 1Y 代表一年；更短的週期最多用 12M"
 msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} 秒"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Show favorites toolbar"
+msgstr "顯示我的最愛工具列"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Favorites toolbar: star a tool in its menu to add it"
+msgstr "我的最愛工具列：在工具選單中點星標即可加入"

@@ -62,6 +62,8 @@ pub struct ToolSidebarInput {
     pub unseen_alerts: usize,
     /// The tools and cursors starred in the menus, in the user's order.
     pub favorites: Arc<Vec<Favorite>>,
+    /// The user hid the floating favorites bar.
+    pub favorites_bar_hidden: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -82,6 +84,8 @@ pub enum ToolSidebarAction {
     OpenAlerts,
     /// Star `item`, or take its star away. The menu stays open.
     ToggleFavorite(Favorite),
+    /// Hide the floating favorites bar, or show it again.
+    ToggleFavoritesBar,
     /// Put the pointer on this cursor (and put any armed tool or Zoom In down).
     SetCursor(CursorMode),
     /// Turn the values tooltip on long press on or off. The menu stays open.
@@ -643,6 +647,34 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
     .clicked()
     {
         actions.push(ToolSidebarAction::TogglePaper);
+    }
+    y -= SPACING + BUTTON;
+
+    // The star of the favorites bar, at the foot of the drawing tools as on TradingView. Without a
+    // favorite there is no bar to show, and the label says how to get one.
+    let starred = !input.favorites.is_empty();
+    let shown = starred && !input.favorites_bar_hidden;
+    let label = if !starred {
+        tr!("Favorites toolbar: star a tool in its menu to add it")
+    } else if shown {
+        tr!("Hide favorites toolbar")
+    } else {
+        tr!("Show favorites toolbar")
+    };
+    let favorites = Tile {
+        icon: if shown { Icon::StarFill } else { Icon::Star },
+        label,
+        tooltip: label,
+        active: if shown { Active::Tinted } else { Active::Off },
+        tint: None,
+        enabled: starred,
+        badge: 0,
+        key: "favorites-bar",
+        mark: None,
+    };
+    let rect = Rect::from_min_size(pos2(x, y), Vec2::splat(BUTTON));
+    if tile_button(ui, rect, &favorites, strip.right()).clicked() {
+        actions.push(ToolSidebarAction::ToggleFavoritesBar);
     }
 
     actions
@@ -1279,6 +1311,7 @@ mod tests {
                 has_market: market,
                 unseen_alerts: unseen,
                 favorites: Arc::default(),
+                favorites_bar_hidden: false,
             };
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
                 assert!(show(ui, &state).is_empty(), "nothing was clicked");
@@ -1315,6 +1348,7 @@ mod tests {
             has_market: true,
             unseen_alerts: 0,
             favorites: Arc::default(),
+            favorites_bar_hidden: false,
         }
     }
 
@@ -1372,6 +1406,35 @@ mod tests {
         frame(ctx, time, size, vec![egui::Event::PointerMoved(at)], input);
         frame(ctx, time, size, vec![button(true)], input);
         frame(ctx, time, size, vec![button(false)], input).0
+    }
+
+    #[test]
+    fn the_favorites_star_toggles_the_bar_once_a_tool_is_starred() {
+        let size = vec2(300.0, 640.0);
+        let star = pos2(22.0, size.y - 118.0);
+        for (favorites, favorites_bar_hidden, expected) in [
+            (favs(&[]), false, vec![]),
+            (
+                favs(&[Tool::Ray]),
+                false,
+                vec![ToolSidebarAction::ToggleFavoritesBar],
+            ),
+            (
+                favs(&[Tool::Ray]),
+                true,
+                vec![ToolSidebarAction::ToggleFavoritesBar],
+            ),
+        ] {
+            let input = ToolSidebarInput {
+                favorites,
+                favorites_bar_hidden,
+                ..state()
+            };
+            let ctx = egui::Context::default();
+            let mut time = 0.0;
+            frame(&ctx, &mut time, size, Vec::new(), &input);
+            assert_eq!(click(&ctx, &mut time, size, star, &input), expected);
+        }
     }
 
     /// The grouped tile's arrow, where its menu opens from.
@@ -2626,6 +2689,43 @@ mod tests {
                 last = Some(run(&mut screen, Vec::new()));
             }
             screen.save(name, last.expect("a frame"));
+        }
+    }
+
+    /// `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib gallery_of_the_favorites_star -- --ignored`
+    #[test]
+    #[ignore = "writes images for a person to look at"]
+    fn gallery_of_the_favorites_star() {
+        use crate::ui::render_tests::{Screen, gallery_dir};
+        if gallery_dir().is_none() {
+            return;
+        }
+        let _restore = theme::RestoreDefaultTheme;
+        let size = vec2(420.0, 860.0);
+        for (name, starred, hidden) in [
+            ("shown", true, false),
+            ("hidden", true, true),
+            ("none", false, false),
+        ] {
+            let mut screen = Screen::new(size);
+            theme::apply(&screen.ctx, theme::AppTheme::Dark);
+            let input = ToolSidebarInput {
+                favorites: favs(if starred { &[Tool::Ray] } else { &[] }),
+                favorites_bar_hidden: hidden,
+                ..state()
+            };
+            let mut last = None;
+            for _ in 0..5 {
+                theme::sync(&screen.ctx);
+                let hover = vec![egui::Event::PointerMoved(pos2(22.0, size.y - 118.0))];
+                last = Some(screen.run(hover, |ui| {
+                    let strip = Rect::from_min_size(Pos2::ZERO, vec2(WIDTH, size.y));
+                    ui.scope_builder(egui::UiBuilder::new().max_rect(strip), |ui| {
+                        show(ui, &input);
+                    });
+                }));
+            }
+            screen.save(&format!("favorites-star-{name}"), last.expect("a frame"));
         }
     }
 }

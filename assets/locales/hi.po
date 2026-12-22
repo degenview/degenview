@@ -27218,3 +27218,11 @@ msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} सेकंड"
 msgstr[1] "{count} सेकंड"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Show favorites toolbar"
+msgstr "पसंदीदा टूलबार दिखाएँ"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Favorites toolbar: star a tool in its menu to add it"
+msgstr "पसंदीदा टूलबार: किसी टूल को जोड़ने के लिए उसके मेनू में स्टार लगाएँ"

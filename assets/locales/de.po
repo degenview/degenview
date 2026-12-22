@@ -27182,3 +27182,11 @@ msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} Sekunde"
 msgstr[1] "{count} Sekunden"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Show favorites toolbar"
+msgstr "Favoritenleiste einblenden"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Favorites toolbar: star a tool in its menu to add it"
+msgstr "Favoritenleiste: Werkzeug in seinem Menü mit Stern markieren, um es hinzuzufügen"

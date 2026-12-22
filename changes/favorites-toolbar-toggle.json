@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "A star at the bottom of the left toolbar hides the floating favorites toolbar and shows it again.",
+      "de": "Ein Stern unten in der linken Werkzeugleiste blendet die schwebende Favoritenleiste aus und wieder ein.",
+      "es": "Una estrella en la parte inferior de la barra izquierda oculta y vuelve a mostrar la barra flotante de favoritos.",
+      "hi": "बाएँ टूलबार के नीचे का स्टार फ़्लोटिंग पसंदीदा टूलबार को छिपाता है और फिर से दिखाता है।",
+      "pl": "Gwiazdka na dole lewego paska narzędzi ukrywa pływający pasek ulubionych i pokazuje go ponownie.",
+      "ru": "Звёздочка внизу левой панели скрывает плавающую панель избранного и снова показывает её.",
+      "zh-Hant": "左側工具列底部新增星標按鈕，可隱藏或重新顯示浮動的我的最愛工具列。",
+      "zh": "左侧工具栏底部新增星标按钮，可隐藏或重新显示悬浮的收藏工具栏。"
+    }
+  }
+]

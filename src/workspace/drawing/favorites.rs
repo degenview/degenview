@@ -103,6 +103,16 @@ impl ChartWorkspace {
         }
     }
 
+    /// Whether the user hid the bar.
+    pub(in crate::workspace) fn favorites_bar_hidden(&self) -> bool {
+        lock(&self.store).favorites_bar_cached().hidden
+    }
+
+    /// Hides the bar, or shows it again where it was.
+    pub(in crate::workspace) fn toggle_favorites_bar(&mut self) {
+        self.change_favorites_bar(|bar| bar.hidden = !bar.hidden);
+    }
+
     /// Saves the bar's place or hidden flag, read from the store again first so one setting does
     /// not undo the other.
     fn change_favorites_bar(
@@ -135,6 +145,23 @@ mod tests {
         );
         // Starring leaves the armed tool as it was.
         assert_eq!(workspace.tools.active_tool(), Tool::Rectangle);
+    }
+
+    #[test]
+    fn hiding_the_bar_and_showing_it_again_keeps_its_place_and_the_favorites() {
+        use crate::model::drawings::favorites::BarPlacement;
+        use degenview_market_core::lock::lock;
+        let mut workspace = empty_workspace(1);
+        workspace.toggle_favorite(Tool::Brush.into());
+        let place = Some(BarPlacement { x: 0.25, y: 0.5 });
+        workspace.change_favorites_bar(|bar| bar.placement = place);
+        for hidden in [true, false] {
+            workspace.toggle_favorites_bar();
+            assert_eq!(workspace.favorites_bar_hidden(), hidden);
+            assert_eq!(workspace.favorites().len(), 1);
+        }
+        let kept = lock(&workspace.store).favorites_bar();
+        assert_eq!(kept.placement, place);
     }
 
     #[test]
