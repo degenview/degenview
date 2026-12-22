@@ -11,7 +11,7 @@ use crate::model::chart::price_scale::{PriceScaleMode, ScalePick};
 use crate::ui::icons::{self, Icon};
 use crate::ui::{accessibility, kit, shortcut, theme};
 use eframe::egui::{
-    self, Color32, CursorIcon, Id, Key, Modifiers, Pos2, Rect, RectAlign, Sense, Ui, Vec2,
+    self, Color32, CursorIcon, Id, Key, Modifiers, Rect, RectAlign, Sense, Ui, Vec2,
 };
 
 /// The rows of the menu: the modes, then the switch that turns the scale over.
@@ -49,9 +49,9 @@ pub fn close_on_escape(ctx: &egui::Context, chart_id: u64) {
     }
 }
 
-/// The corner cell: right of the plot and under it, `main` being the chart above its panes.
-pub fn corner(plot: Rect, main: Rect) -> Option<Rect> {
-    let cell = Rect::from_min_max(Pos2::new(plot.right(), plot.bottom()), main.max);
+/// The corner cell: the part of the time axis right of the plot.
+pub fn corner(plot: Rect, time_axis: Rect) -> Option<Rect> {
+    let cell = time_axis.with_min_x(plot.right());
     (cell.width() >= MIN_CELL && cell.height() >= MIN_CELL && plot.width() > 0.0).then_some(cell)
 }
 
@@ -236,24 +236,24 @@ fn step(from: Option<usize>, count: usize, down: bool, up: bool) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use eframe::egui::vec2;
+    use eframe::egui::{Pos2, vec2};
 
     fn plot() -> Rect {
         Rect::from_min_size(Pos2::new(0.0, 0.0), vec2(700.0, 400.0))
     }
 
-    fn main() -> Rect {
-        Rect::from_min_max(Pos2::ZERO, Pos2::new(760.0, 428.0))
+    fn time_axis() -> Rect {
+        Rect::from_min_max(Pos2::new(0.0, 400.0), Pos2::new(760.0, 428.0))
     }
 
     #[test]
     fn a_corner_too_small_for_the_button_is_left_empty_or_shrinks_it() {
         // A hairline of axis, a chart without a plot, a time axis squeezed to nothing.
-        let narrow = Rect::from_min_max(Pos2::ZERO, Pos2::new(708.0, 428.0));
+        let narrow = Rect::from_min_max(Pos2::new(0.0, 400.0), Pos2::new(708.0, 428.0));
         assert!(corner(plot(), narrow).is_none());
-        let flat = Rect::from_min_max(Pos2::ZERO, Pos2::new(760.0, 404.0));
+        let flat = Rect::from_min_max(Pos2::new(0.0, 400.0), Pos2::new(760.0, 404.0));
         assert!(corner(plot(), flat).is_none());
-        assert!(corner(Rect::from_min_size(Pos2::ZERO, Vec2::ZERO), main()).is_none());
+        assert!(corner(Rect::from_min_size(Pos2::ZERO, Vec2::ZERO), time_axis()).is_none());
         // Just fitting: the button shrinks with the cell, never past it.
         let tight = Rect::from_min_max(Pos2::new(700.0, 400.0), Pos2::new(730.0, 420.0));
         let button = button_rect(tight);
@@ -320,7 +320,7 @@ mod tests {
                 ..Default::default()
             };
             let mut picked = None;
-            let cell = corner(plot(), main()).unwrap();
+            let cell = corner(plot(), time_axis()).unwrap();
             let mut output = self.ctx.run_ui(input, |ui| {
                 picked = picked.or(show(ui, Id::unique("scale"), cell, state));
             });
@@ -360,7 +360,7 @@ mod tests {
     }
 
     fn button_center() -> Pos2 {
-        button_rect(corner(plot(), main()).unwrap()).center()
+        button_rect(corner(plot(), time_axis()).unwrap()).center()
     }
 
     #[test]

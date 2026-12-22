@@ -34,7 +34,7 @@ pub(super) enum Region {
     Plot,
     /// The price labels right of the plot.
     PriceAxis,
-    /// The time labels under the plot.
+    /// The time labels at the chart's foot.
     TimeAxis,
     /// A script pane under the main chart: it shares the time axis, not the price scale.
     Pane,
@@ -46,8 +46,8 @@ pub(super) enum Region {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Regions {
     pub plot: Rect,
-    /// The main chart down to the bottom of its time axis.
-    pub main: Rect,
+    /// The time axis at the chart's foot, below every pane.
+    pub time_axis: Rect,
     /// The whole chart, panes included.
     pub chart: Rect,
 }
@@ -58,12 +58,16 @@ impl Regions {
             Region::Plot
         } else if !self.chart.contains(point) {
             Region::Elsewhere
-        } else if point.y >= self.main.bottom() {
-            Region::Pane
         } else if point.x > self.plot.right() && point.y <= self.plot.bottom() {
             Region::PriceAxis
-        } else if point.y > self.plot.bottom() && point.x <= self.plot.right() {
-            Region::TimeAxis
+        } else if self.time_axis.contains(point) {
+            if point.x <= self.plot.right() {
+                Region::TimeAxis
+            } else {
+                Region::Elsewhere
+            }
+        } else if point.y > self.plot.bottom() {
+            Region::Pane
         } else {
             Region::Elsewhere
         }

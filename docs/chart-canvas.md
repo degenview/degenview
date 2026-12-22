@@ -274,7 +274,8 @@ not saved. Remove is the same removal as Scripts ▸ Remove from Chart. Layout i
 (`PaneLayout::share`, a fraction of the chart's height), or else its
 part of the default 30 % of the height divided by the number of expanded panes; a collapsed one is a 24 pt strip, and a
 maximized pane takes everything but the strips and what the main area keeps: the header, drawn over
-the card's top, and the time axis under it. The price chart then has no height, so it draws nothing
+the card's top, and the time axis at the card's foot (`FrameLayout::time_axis`), which every pane
+stays above. The price chart then has no height, so it draws nothing
 but that time axis and takes no input. A pane with room only for its strip, folded or squeezed
 beside a maximized one, draws its name and nothing of its chart (`scripts::shows_values`). The main chart takes what the panes leave and keeps at least 90 pt (60 % of a
 very short chart). Every expanded pane, dragged or not, keeps at least 48 pt, enough for its plot

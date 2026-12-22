@@ -120,7 +120,7 @@ fn on_the_plot_a_price_pick_drops_only_the_plots_own_vertical_line() {
     let (vertical, horizontal) = crosshair_lines(&drawn);
     assert_eq!(horizontal.len(), 1);
     assert_eq!(vertical.len(), 1, "{vertical:?}");
-    assert!(vertical[0][0].y.min(vertical[0][1].y) > plot.bottom());
+    assert!(vertical[0][0].y.min(vertical[0][1].y) >= plot.bottom());
 }
 
 #[test]

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "The time axis stays at the bottom of the chart, below every indicator pane, instead of sitting between the price chart and the panes.",
+      "de": "Die Zeitachse bleibt am unteren Rand des Charts, unter allen Indikatorfenstern, statt zwischen dem Preischart und den Fenstern zu liegen.",
+      "es": "El eje de tiempo permanece en la parte inferior del gráfico, debajo de todos los paneles de indicadores, en lugar de quedar entre el gráfico de precios y los paneles.",
+      "hi": "समय अक्ष अब चार्ट के सबसे नीचे, सभी इंडिकेटर पैन के नीचे रहता है, प्राइस चार्ट और पैन के बीच नहीं।",
+      "pl": "Oś czasu pozostaje na dole wykresu, pod wszystkimi panelami wskaźników, zamiast znajdować się między wykresem cen a panelami.",
+      "ru": "Ось времени остаётся внизу графика, под всеми панелями индикаторов, а не между графиком цены и панелями.",
+      "zh": "时间轴始终位于图表最下方，在所有指标窗格之下，不再夹在价格图表和窗格之间。",
+      "zh-Hant": "時間軸始終位於圖表最下方，在所有指標窗格之下，不再夾在價格圖表與窗格之間。"
+    }
+  }
+]

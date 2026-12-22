@@ -422,8 +422,9 @@ impl Live {
     }
 
     fn corner(&self) -> Pos2 {
-        let size = self.screen.size;
-        scale_menu::corner(self.plot(), Rect::from_min_size(Pos2::ZERO, size))
+        let plot = self.plot();
+        let chart = Rect::from_min_size(Pos2::ZERO, self.screen.size);
+        scale_menu::corner(plot, chart.with_min_y(plot.bottom()))
             .expect("a corner")
             .center()
     }
@@ -606,8 +607,8 @@ fn gallery_of_the_scale_modes() {
         if mode == PriceScaleMode::Percent {
             // The corner button under the axis, then its menu open.
             let plot = card.probe.expect("a frame was drawn").plot;
-            let cell =
-                scale_menu::corner(plot, Rect::from_min_size(Pos2::ZERO, size)).expect("a corner");
+            let chart = Rect::from_min_size(Pos2::ZERO, size);
+            let cell = scale_menu::corner(plot, chart.with_min_y(plot.bottom())).expect("a corner");
             let at = cell.center();
             frame(
                 &mut screen,

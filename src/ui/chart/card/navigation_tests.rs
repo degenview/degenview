@@ -3026,9 +3026,9 @@ mod right_click {
         wait_for_script(&mut rig, id);
         rig.frames(&[]);
         assert_eq!(rig.card.pane_count(), 1, "the script has a pane of its own");
-        // The panes sit below the time axis. Away from the middle, where the navigation buttons
+        // The panes sit above the time axis. Away from the middle, where the navigation buttons
         // stand at the lowest pane's foot.
-        let pane = Pos2::new(rig.rect.center().x + 200.0, rig.rect.bottom() - 20.0);
+        let pane = Pos2::new(rig.rect.center().x + 200.0, rig.rect.bottom() - 50.0);
         (rig, pane)
     }
 
@@ -3066,6 +3066,18 @@ mod right_click {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_time_axis_answers_at_the_foot_of_the_chart_below_a_pane() {
+        let (mut rig, pane) = with_pane();
+        let axis = rig.on_time_axis();
+        assert_eq!(answer(&mut rig, axis), Some(Target::TimeAxis));
+        assert!(matches!(answer(&mut rig, pane), Some(Target::Pane { .. })));
+        let mut rig = with_pane().0;
+        let width = rig.slot_width();
+        rig.drag(axis, Vec2::new(80.0, 0.0));
+        assert_ne!(rig.slot_width(), width, "the bars stretched");
     }
 
     #[test]

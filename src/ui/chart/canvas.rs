@@ -484,12 +484,22 @@ pub fn paint_background(painter: &Painter, rect: Rect, fill: Fill) {
     }
 }
 
-/// The lines that bound the scales: the price axis' left edge, down to `bottom`, and the time
-/// axis' top edge, out to `right`.
-pub fn paint_scale_lines(painter: &Painter, plot: Rect, right: f32, bottom: f32, color: Color32) {
+/// The lines that bound the scales: the price axis' left edge, down to the chart's foot, and
+/// the top edge of `time_axis`.
+pub fn paint_scale_lines(painter: &Painter, plot: Rect, time_axis: Rect, color: Color32) {
     let style = solid(color);
-    vertical(painter, plot.right(), (plot.top(), bottom), style);
-    horizontal(painter, (plot.left(), right), plot.bottom(), style);
+    vertical(
+        painter,
+        plot.right(),
+        (plot.top(), time_axis.bottom()),
+        style,
+    );
+    horizontal(
+        painter,
+        (plot.left(), time_axis.right()),
+        time_axis.top(),
+        style,
+    );
 }
 
 /// The most space a watermark may take of the plot, as a share of its width and height.

@@ -46,7 +46,7 @@ impl ChartCard {
         &self,
         painter: &egui::Painter,
         plot: Rect,
-        rect: Rect,
+        time_axis: Rect,
         pane_rects: &[Rect],
         pane_outputs: &[(u64, &Arc<VisualOutput>)],
         visible: VisibleBars,
@@ -145,7 +145,7 @@ impl ChartCard {
                 canvas::horizontal(painter, (plot.left(), plot.right()), y, line);
             }
             if caps.axis_tags {
-                paint_value_tag(painter, (plot.right(), rect.right()), y, &label, style);
+                paint_value_tag(painter, (plot.right(), time_axis.right()), y, &label, style);
             }
         }
 
@@ -169,7 +169,7 @@ impl ChartCard {
             && asked.is_none_or(|pick| pick.axes.time().is_some())
             && !crosshair.frozen
         {
-            self.paint_time_tag(painter, plot, rect, x, time_ms, style, info.grid);
+            self.paint_time_tag(painter, plot, time_axis, x, time_ms, style, info.grid);
         }
         let (index, candle) = bar?;
 
@@ -199,13 +199,13 @@ impl ChartCard {
         Some(index)
     }
 
-    /// The time `time_ms` on the time axis, at `x`. `rect` is the chart above its script panes.
+    /// The time `time_ms` on the time axis, at `x`.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn paint_time_tag(
         &self,
         painter: &egui::Painter,
         plot: Rect,
-        rect: Rect,
+        time_axis: Rect,
         x: f32,
         time_ms: i64,
         style: &CanvasStyle,
@@ -214,7 +214,7 @@ impl ChartCard {
         time_tag::paint(
             painter,
             plot,
-            rect,
+            time_axis,
             x,
             time_tag::text(time_ms, self.timeframe, grid, moment_format::active()),
             theme::color(AppColor::ChartCrosshairTag),
