@@ -112,6 +112,7 @@ pub fn source_id(source: DataSource) -> &'static str {
         DataSource::Ibkr => "ibkr",
         DataSource::Oanda => "oanda",
         DataSource::Tiingo => "tiingo",
+        DataSource::TwelveData => "twelvedata",
         DataSource::Biquote => "biquote",
         DataSource::Deriv => "deriv",
         DataSource::Vci => "vci",

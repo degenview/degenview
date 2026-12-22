@@ -107,6 +107,8 @@ pub enum Icon {
     BitpandaMark,
     /// Interactive Brokers' stand-in mark: the letters I and B.
     IbkrMark,
+    /// Twelve Data's stand-in mark: a 1 and a 2.
+    TwelveDataMark,
     /// Tiingo's mark: two leaning bars crossing into a heart-like check.
     TiingoMark,
     ArrowUpRight,
@@ -566,6 +568,18 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
         // The two leaning bars of `assets/source_logos/tiingo.svg` as one outline, with the edge
         // where the long bar lies over the short one. Drawn each whole, their lower edges sit
         // closer than a stroke and fill in.
+        Icon::TwelveDataMark => {
+            line(&[p(2.2, 5.8), p(4.4, 4.0), p(4.4, 12.0)]);
+            line(&[
+                p(7.4, 5.6),
+                p(8.6, 4.2),
+                p(11.2, 4.2),
+                p(12.6, 5.6),
+                p(12.6, 7.4),
+                p(7.4, 12.0),
+                p(12.6, 12.0),
+            ]);
+        }
         Icon::BitpandaMark => {
             line(&[p(4.4, 2.2), p(4.4, 13.6)]);
             closed(&[
@@ -2787,6 +2801,7 @@ mod tests {
             TiingoMark,
             BitpandaMark,
             IbkrMark,
+            TwelveDataMark,
             RectLeft,
             RectTop,
             RectBottom,
@@ -3085,6 +3100,7 @@ mod tests {
             Icon::TiingoMark,
             Icon::BitpandaMark,
             Icon::IbkrMark,
+            Icon::TwelveDataMark,
             Icon::CoinMarketCapMark,
             Icon::SecEdgarMark,
             Icon::ArrowLeftRight,

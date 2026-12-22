@@ -119,6 +119,8 @@ pub enum WorkspaceAction {
     OpenTiingoSettings,
     /// Open Settings on the Bitpanda page.
     OpenBitpandaSettings,
+    /// Open Settings on the Twelve Data page.
+    OpenTwelveDataSettings,
     /// Open Settings on the Brokers page (the live trading panel).
     OpenBrokerSettings,
     /// Open Settings on the Snapshots page (the camera menu's "Configure Snapshots…").
@@ -869,6 +871,9 @@ impl Drop for ChartWorkspace {
             .release(chart::extended::extended_quote_owner(self.id));
         self.quote_coordinator
             .release(chart::market_state::market_state_owner(self.id));
+        // The rows of other windows stop reading this workspace's charts.
+        self.quote_book
+            .observe_charts(self.id, std::collections::HashMap::new(), 0);
     }
 }
 

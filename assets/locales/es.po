@@ -27205,3 +27205,42 @@ msgstr "Conectado a Trader Workstation o IB Gateway."
 #: src/ui/settings/ibkr.rs
 msgid "Chart US shares and funds from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
 msgstr "Grafica acciones y fondos de EE. UU. desde Trader Workstation o IB Gateway, con los precios que tiene tu cuenta de Interactive Brokers."
+
+msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
+msgstr "Los mercados de Twelve Data se escriben como AAPL, EUR/USD o BTC/USD"
+
+msgid "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "Conecta una clave de API de Twelve Data para buscar y ver en gráfico acciones y ETF de EE. UU., pares de divisas, metales y monedas cripto. El plan gratuito basta."
+
+msgid "Create a free Twelve Data account."
+msgstr "Crea una cuenta gratuita de Twelve Data."
+
+msgid "Open the API keys page of your dashboard and copy your key."
+msgstr "Abre la página de claves de API de tu panel y copia tu clave."
+
+msgid "Open Twelve Data’s API keys page"
+msgstr "Abrir la página de claves de API de Twelve Data"
+
+msgid "US stocks, forex and coins on one key"
+msgstr "Acciones de EE. UU., divisas y monedas cripto con una sola clave"
+
+msgid "Twelve Data's free plan covers US stocks and ETFs, forex pairs and coins, within 8 requests a minute and 800 a day. DegenView spreads its requests to stay within them."
+msgstr "El plan gratuito de Twelve Data cubre acciones y ETF de EE. UU., pares de divisas y monedas cripto, con 8 solicitudes por minuto y 800 al día. DegenView reparte sus solicitudes para no pasarse."
+
+msgid "US stocks and ETFs, forex pairs, metals and coins, found in the symbol search"
+msgstr "Acciones y ETF de EE. UU., pares de divisas, metales y monedas cripto, en el buscador de símbolos"
+
+msgid "Candles with years of history, and prices in watchlists"
+msgstr "Velas con años de historial y precios en las listas de seguimiento"
+
+msgid "Set up Twelve Data to search its markets"
+msgstr "Configura Twelve Data para buscar en sus mercados"
+
+msgid "Add a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "Añade una clave de API de Twelve Data para buscar y ver en gráfico acciones y ETF de EE. UU., pares de divisas, metales y monedas cripto. El plan gratuito basta."
+
+msgid "Add your Twelve Data API key in Settings to see Twelve Data quotes"
+msgstr "Añade tu clave de API de Twelve Data en Ajustes para ver las cotizaciones de Twelve Data"
+
+msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
+msgstr "Configura tu clave de API de Twelve Data en Ajustes antes de usar los gráficos de Twelve Data."

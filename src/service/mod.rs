@@ -47,6 +47,7 @@ use degenview_market_core::exchange::Exchange;
 use degenview_market_core::market::cmc::LatestReading;
 use degenview_market_core::market::oanda::OandaCredentials;
 use degenview_market_core::{DataSource, Kline, Listing, PmSeries, Timeframe, VenueSymbol};
+use std::time::Duration;
 
 /// The venue behind `source`.
 pub fn for_source(source: DataSource) -> &'static dyn Venue {
@@ -147,6 +148,11 @@ pub fn bitpanda_test_connection() -> Result<(), ProviderError> {
 /// answers where the saved connection says it listens.
 pub fn ibkr_test_connection() -> Result<(), ProviderError> {
     wiring::venues().ibkr.test_connection()
+}
+
+/// Settings ▸ Twelve Data ▸ Test Connection, with the saved key.
+pub fn twelvedata_test_connection() -> Result<(), ProviderError> {
+    wiring::venues().twelvedata.test_connection()
 }
 
 pub fn tiingo_test_connection() -> Result<(), ProviderError> {
@@ -281,6 +287,8 @@ pub struct LiveCandles {
     /// length merge with bar by bar. Empty when the candles are native, the source has no feed or
     /// the request for them failed.
     pub bars: Vec<Kline>,
+    /// How long before this answer the provider gave the candles: zero unless they were held.
+    pub age: Duration,
 }
 
 impl From<Vec<Kline>> for LiveCandles {
@@ -288,6 +296,7 @@ impl From<Vec<Kline>> for LiveCandles {
         Self {
             candles,
             bars: Vec::new(),
+            age: Duration::ZERO,
         }
     }
 }
@@ -303,6 +312,7 @@ pub fn fetch_klines_live(
 ) -> Result<LiveCandles, ProviderError> {
     chart_series::fetch(symbol, timeframe, limit, || {
         let candles = fetch_candles(&CandleRequest::latest(symbol, timeframe, limit as usize))?;
+        let age = cache::age(symbol, timeframe).unwrap_or_default();
         let bars = symbol
             .plan(timeframe)
             .filter(|plan| !plan.is_native() && streams_candles(symbol.listing()))
@@ -316,7 +326,7 @@ pub fn fetch_klines_live(
                 Some(plan.newest_bucket(&base))
             })
             .unwrap_or_default();
-        Ok(LiveCandles { candles, bars })
+        Ok(LiveCandles { candles, bars, age })
     })
 }
 
@@ -365,7 +375,7 @@ pub fn known_matches(source: DataSource, query: &str) -> Vec<SearchResult> {
 }
 
 /// What a stock source lists a stock as, company and exchange, for a chart's header. Alpaca's
-/// reads the asset list searches use, so it may download it; Yahoo's is a search and Vietcap's
+/// reads the asset list searches use, so it may download it, as Twelve Data's does; Yahoo's is a search and Vietcap's
 /// and the Moscow Exchange's read the list their search uses. Never from a frame.
 pub fn stock_listing(
     source: DataSource,
@@ -376,6 +386,7 @@ pub fn stock_listing(
         DataSource::Yahoo => wiring::venues().yahoo.stock_listing(ticker),
         DataSource::Vci => wiring::venues().vci.stock_listing(ticker),
         DataSource::Moex => wiring::venues().moex.stock_listing(ticker),
+        DataSource::TwelveData => wiring::venues().twelvedata.stock_listing(ticker),
         // No other source lists stocks: nothing is listed under its tickers.
         _ => Ok(None),
     }
