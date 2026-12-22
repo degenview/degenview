@@ -25076,8 +25076,6 @@ msgstr "अमेरिकी स्टॉक डेटा Alpaca से आत�
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} ने सहेजा गया लॉगिन स्वीकार नहीं किया।"
 
-
-
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "kraken.com में साइन इन करें और अपने खाते की API सेटिंग खोलें (Settings, फिर API)।"
@@ -27057,3 +27055,166 @@ msgstr "वेब ब्राउज़र में Bitpanda में सा�
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Fusion टैब पर जाएँ। Bitpanda Public API की कुंजी यहाँ काम नहीं करती।"
+
+msgid "\"{key}\" is not a colour this version has."
+msgstr "\"{key}\" ऐसा रंग नहीं है जो इस संस्करण में हो।"
+
+msgid "A saved theme could not be read ({error}), so changes to themes are not saved."
+msgstr "एक सहेजी गई थीम पढ़ी नहीं जा सकी ({error}), इसलिए थीम के बदलाव सहेजे नहीं जाते।"
+
+msgid "Accent"
+msgstr "एक्सेंट"
+
+msgid "Banners and flyouts"
+msgstr "बैनर और फ़्लाईआउट"
+
+msgid "Buttons and steppers"
+msgstr "बटन और स्टेपर"
+
+msgid "Candle down"
+msgstr "गिरती कैंडल"
+
+msgid "Candle up"
+msgstr "चढ़ती कैंडल"
+
+msgid "Chart background"
+msgstr "चार्ट पृष्ठभूमि"
+
+msgid "Chart grid lines"
+msgstr "चार्ट ग्रिड लाइनें"
+
+msgid "Controls"
+msgstr "कंट्रोल"
+
+msgid "Controls under the pointer"
+msgstr "पॉइंटर के नीचे के कंट्रोल"
+
+msgid "Crosshair labels"
+msgstr "क्रॉसहेयर लेबल"
+
+msgid "Dark appearance"
+msgstr "डार्क रूप"
+
+msgid "Down and sell"
+msgstr "गिरावट और बिक्री"
+
+msgid "Every color of “{name}” goes back to the theme it started from. Reset Changes will bring them back until you leave the editor."
+msgstr "“{name}” का हर रंग उसी थीम जैसा हो जाएगा जिससे वह बनी थी। एडिटर छोड़ने तक \"बदलाव रीसेट करें\" से वे वापस आ सकते हैं।"
+
+msgid "Faint text"
+msgstr "हल्का टेक्स्ट"
+
+msgid "Gradient tint"
+msgstr "ग्रेडिएंट टिंट"
+
+msgid "Idle tab text"
+msgstr "निष्क्रिय टैब का टेक्स्ट"
+
+msgid "It is too close to what it is written on, so another color is used until you change it."
+msgstr "यह अपनी पृष्ठभूमि के बहुत करीब है, इसलिए बदलने तक दूसरा रंग इस्तेमाल होता है।"
+
+msgid "Light appearance"
+msgstr "लाइट रूप"
+
+msgid "Line series"
+msgstr "लाइन सीरीज़"
+
+msgid "Lines and controls"
+msgstr "लाइनें और कंट्रोल"
+
+msgid "Menus"
+msgstr "मेनू"
+
+msgid "Neutral line"
+msgstr "तटस्थ लाइन"
+
+msgid "Pressed controls"
+msgstr "दबाए गए कंट्रोल"
+
+msgid "Raised selection"
+msgstr "उभरा हुआ चयन"
+
+msgid "Raised surfaces"
+msgstr "उभरी सतहें"
+
+msgid "Secondary text"
+msgstr "द्वितीयक टेक्स्ट"
+
+msgid "Selected row"
+msgstr "चयनित पंक्ति"
+
+msgid "Selected segment"
+msgstr "चयनित खंड"
+
+msgid "Separators"
+msgstr "विभाजक"
+
+msgid "Sheets and dialogs"
+msgstr "शीट और डायलॉग"
+
+msgid "Surfaces"
+msgstr "सतहें"
+
+msgid "Tab bar"
+msgstr "टैब बार"
+
+msgid "Table grid lines"
+msgstr "तालिका ग्रिड लाइनें"
+
+msgid "Text fields"
+msgstr "टेक्स्ट फ़ील्ड"
+
+msgid "That file is not a DegenView app theme."
+msgstr "वह फ़ाइल DegenView ऐप थीम नहीं है।"
+
+msgid "The text color cannot be read"
+msgstr "टेक्स्ट का रंग पढ़ा नहीं जा सकता"
+
+msgid "Tints and hairlines"
+msgstr "टिंट और बारीक लाइनें"
+
+msgid "Up and buy"
+msgstr "बढ़त और खरीद"
+
+msgid "“{name}” will be deleted. The built-in theme takes its place."
+msgstr "“{name}” हटा दी जाएगी। उसकी जगह बिल्ट-इन थीम ले लेगी।"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "Change interval"
+msgstr "इंटरवल बदलें"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "22m, 3h, 2D"
+msgstr "22m, 3h, 2D"
+
+msgid "Type a number and a unit: 30s, 22m, 3h, 2D, 1W, 3M"
+msgstr "संख्या और इकाई लिखें: 30s, 22m, 3h, 2D, 1W, 3M"
+
+msgid "A timeframe can't be zero"
+msgstr "टाइमफ़्रेम शून्य नहीं हो सकता"
+
+msgid "Seconds go from 1 to {max}"
+msgstr "सेकंड 1 से {max} तक होते हैं"
+
+msgid "Minutes go from 1 to {max}"
+msgstr "मिनट 1 से {max} तक होते हैं"
+
+msgid "Hours go from 1 to {max}"
+msgstr "घंटे 1 से {max} तक होते हैं"
+
+msgid "Days go from 1 to {max}"
+msgstr "दिन 1 से {max} तक होते हैं"
+
+msgid "Weeks go from 1 to {max}"
+msgstr "सप्ताह 1 से {max} तक होते हैं"
+
+msgid "Months go from 1 to {max}"
+msgstr "महीने 1 से {max} तक होते हैं"
+
+msgid "Only 1Y is a year; use up to 12M for anything shorter"
+msgstr "केवल 1Y एक साल है; इससे कम के लिए 12M तक लिखें"
+
+msgid "{count} second"
+msgid_plural "{count} seconds"
+msgstr[0] "{count} सेकंड"
+msgstr[1] "{count} सेकंड"

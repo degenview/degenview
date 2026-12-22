@@ -427,9 +427,9 @@ fn value_color(feed: &TableFeed, bar: usize, column: Field) -> Color32 {
     match column {
         Field::Close => {
             if feed.bars.get(bar).is_some_and(|kline| kline.is_up()) {
-                theme::UP
+                theme::up()
             } else {
-                theme::DOWN
+                theme::down()
             }
         }
         Field::Volume => theme::text_secondary(),
@@ -439,8 +439,8 @@ fn value_color(feed: &TableFeed, bar: usize, column: Field) -> Color32 {
             };
             match extra.values.get(bar).copied().flatten() {
                 None => theme::text_tertiary(),
-                Some(value) if extra.kind == ValueKind::Flip && value > 0.0 => theme::UP,
-                Some(_) if extra.kind == ValueKind::Flip => theme::DOWN,
+                Some(value) if extra.kind == ValueKind::Flip && value > 0.0 => theme::up(),
+                Some(_) if extra.kind == ValueKind::Flip => theme::down(),
                 Some(_) => theme::text_primary(),
             }
         }

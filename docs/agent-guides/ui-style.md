@@ -16,6 +16,9 @@ Limit restyling to the requested screens.
   apart by one hairline seam; no gaps, radius or margin (`ui::workspace::grid::card`). Only focus and
   replay outline a card. An edge between two cards shows a gray line only under the pointer
   (`ui::workspace::grid::splitter`).
+- **Colours come from the theme.** Read them through `theme::` (`theme::color(AppColor::…)` for a
+  token without its own accessor), never a literal: people recolour the app
+  ([App themes](../app-themes.md)).
 - **Icons stand alone.** Bare, in `theme::text_secondary()` (`text_primary()` when the row is
   selected): no tile, disc, circle, rounded square or colour behind. Cards use `kit::paint_card_badge`
   (18px, no tile); sidebars 16px icons. Exception: a brand logo (broker, data source) keeps its own

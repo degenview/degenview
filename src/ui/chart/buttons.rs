@@ -355,7 +355,8 @@ fn paint_button(ui: &Ui, rect: Rect, icon: Icon, hovered: bool, enabled: bool, o
 }
 
 /// The navigation group over `plot`, clear of the script `tables` drawn there. `hovered` is
-/// whether the pointer is over the chart. Returns the button clicked this frame.
+/// whether the pointer is over the chart. Adds the group's pill to `covered` when it is drawn.
+/// Returns the button clicked this frame.
 pub fn navigation(
     ui: &mut Ui,
     id: Id,
@@ -363,6 +364,7 @@ pub fn navigation(
     tables: &[Rect],
     style: &CanvasStyle,
     hovered: bool,
+    covered: &mut Vec<Rect>,
 ) -> Option<NavAction> {
     if !navigation_fits(plot) {
         return None;
@@ -376,6 +378,7 @@ pub fn navigation(
         return None;
     }
     paint_group(ui, pill, opacity);
+    covered.push(pill);
     let mut clicked = None;
     for (action, rect) in NavAction::ALL.into_iter().zip(rects) {
         let response = ui
@@ -409,6 +412,7 @@ pub fn latest(
     tables: &[Rect],
     style: &CanvasStyle,
     away: bool,
+    covered: &mut Vec<Rect>,
 ) -> Option<NavAction> {
     if !latest_fits(plot) {
         return None;
@@ -420,6 +424,7 @@ pub fn latest(
         return None;
     }
     paint_group(ui, plate, opacity);
+    covered.push(plate);
     let action = NavAction::ScrollToLatest;
     let rect = plate.shrink(PADDING);
     let response = ui
@@ -445,6 +450,7 @@ pub fn pane(
     style: &CanvasStyle,
     state: PaneState,
     hovered: bool,
+    covered: &mut Vec<Rect>,
 ) -> Option<PaneAction> {
     if !pane_fits(pane, right) {
         return None;
@@ -462,6 +468,7 @@ pub fn pane(
         return None;
     }
     paint_group(ui, pill, opacity);
+    covered.push(pill);
     let mut clicked = None;
     for ((action, icon, label, enabled), rect) in state.buttons().into_iter().zip(rects) {
         let response = ui.interact(
@@ -710,7 +717,15 @@ mod tests {
             let mut clicked = None;
             click_at(&ctx, buttons[1].center(), |ui| {
                 // The pointer is over the chart, as it is when it reaches a button.
-                if let Some(action) = navigation(ui, Id::unique("nav"), plot(), &[], &style, true) {
+                if let Some(action) = navigation(
+                    ui,
+                    Id::unique("nav"),
+                    plot(),
+                    &[],
+                    &style,
+                    true,
+                    &mut Vec::new(),
+                ) {
                     clicked = Some(action);
                 }
             });
@@ -766,7 +781,15 @@ mod tests {
         let ctx = egui::Context::default();
         let mut clicked = None;
         click_at(&ctx, buttons[0].center(), |ui| {
-            if let Some(action) = navigation(ui, Id::unique("nav"), plot(), &[], &style, false) {
+            if let Some(action) = navigation(
+                ui,
+                Id::unique("nav"),
+                plot(),
+                &[],
+                &style,
+                false,
+                &mut Vec::new(),
+            ) {
                 clicked = Some(action);
             }
         });
@@ -851,7 +874,15 @@ mod tests {
             let ctx = egui::Context::default();
             let mut clicked = None;
             click_at(&ctx, latest_rect(plot(), &[]).center(), |ui| {
-                if let Some(action) = latest(ui, Id::unique("latest"), plot(), &[], &style, away) {
+                if let Some(action) = latest(
+                    ui,
+                    Id::unique("latest"),
+                    plot(),
+                    &[],
+                    &style,
+                    away,
+                    &mut Vec::new(),
+                ) {
                     clicked = Some(action);
                 }
             });

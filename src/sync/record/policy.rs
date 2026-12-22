@@ -80,6 +80,7 @@ pub enum EntityKind {
     DrawingTemplate,
     /// A custom editor theme.
     EditorTheme,
+    AppTheme,
     Script,
     Alert,
     Portfolio,
@@ -90,7 +91,7 @@ pub enum EntityKind {
 }
 
 impl EntityKind {
-    pub const ALL: [EntityKind; 14] = [
+    pub const ALL: [EntityKind; 15] = [
         Self::Layout,
         Self::LayoutDrawing,
         Self::SyncedDrawing,
@@ -99,6 +100,7 @@ impl EntityKind {
         Self::ChartTemplate,
         Self::DrawingTemplate,
         Self::EditorTheme,
+        Self::AppTheme,
         Self::Script,
         Self::Alert,
         Self::Portfolio,
@@ -117,6 +119,7 @@ impl EntityKind {
             Self::ChartTemplate => "chart_template",
             Self::DrawingTemplate => "drawing_template",
             Self::EditorTheme => "editor_theme",
+            Self::AppTheme => "app_theme",
             Self::Script => "script",
             Self::Alert => "alert",
             Self::Portfolio => "portfolio",
@@ -136,7 +139,9 @@ impl EntityKind {
                 Category::Layouts
             }
             Self::Watchlist => Category::Watchlists,
-            Self::ChartTemplate | Self::DrawingTemplate | Self::EditorTheme => Category::Templates,
+            Self::ChartTemplate | Self::DrawingTemplate | Self::EditorTheme | Self::AppTheme => {
+                Category::Templates
+            }
             Self::Script => Category::Scripts,
             Self::Alert => Category::Alerts,
             Self::Portfolio | Self::PortfolioTransaction => Category::Portfolios,
@@ -155,6 +160,7 @@ impl EntityKind {
             | Self::ChartTemplate
             | Self::DrawingTemplate
             | Self::EditorTheme
+            | Self::AppTheme
             | Self::Alert
             | Self::Portfolio
             | Self::PortfolioTransaction
@@ -197,6 +203,7 @@ pub fn table_policy(table: &str) -> TablePolicy {
         "chart_template" => TablePolicy::Synced(EntityKind::ChartTemplate),
         "drawing_template" => TablePolicy::Synced(EntityKind::DrawingTemplate),
         "editor_theme" => TablePolicy::Synced(EntityKind::EditorTheme),
+        "app_theme" => TablePolicy::Synced(EntityKind::AppTheme),
         "price_alert" => TablePolicy::Synced(EntityKind::Alert),
         "tab" => {
             TablePolicy::Local("per-device session; tab and chart ids are sequential counters")
@@ -270,6 +277,7 @@ pub fn setting_is_portable(key: &str) -> bool {
 pub fn setting_policy(key: &str) -> SettingPolicy {
     match key {
         "appTheme"
+        | "app.themeSlots"
         | "drawing.defaults"
         | "drawing.prefs"
         | "drawing.favorites"
@@ -314,6 +322,7 @@ mod tests {
                 "chart_template",
                 "drawing_template",
                 "editor_theme",
+                "app_theme",
                 "watchlist",
                 "portfolio",
                 "price_alert",

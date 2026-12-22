@@ -205,6 +205,7 @@ impl Store {
             EntityKind::EditorTheme => {
                 pick("editor_theme", sync_id, by_id("editor_theme", sync_id)?)
             }
+            EntityKind::AppTheme => pick("app_theme", sync_id, by_id("app_theme", sync_id)?),
             EntityKind::Alert => pick("price_alert", sync_id, by_id("price_alert", sync_id)?),
             EntityKind::Setting => {
                 let value: Option<String> = self

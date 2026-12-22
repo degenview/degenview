@@ -272,8 +272,6 @@ impl Session {
                 .clone()
                 .unwrap_or_default(),
         );
-        // The trading days the risk rules count are the exchange's.
-        broker.zone = Some(crate::time::trading_session::MarketSessions::of(&self.symbol).zone());
         broker.grid = self.symbol.grid;
         RuntimeState {
             broker,

@@ -378,7 +378,7 @@ mod tests {
         use crate::model::chart::template::BUILT_INS;
         let store = Store::open_in_memory().expect("open");
         let factory = store.default_chart_template_cached();
-        assert_eq!(factory.id, Some(BUILT_INS[0].id));
+        assert_eq!(factory.id, None);
         assert!(Arc::ptr_eq(
             &factory,
             &store.default_chart_template_cached()

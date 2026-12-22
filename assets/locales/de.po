@@ -25040,8 +25040,6 @@ msgstr "US-Aktiendaten kommen von Alpaca. Ein kostenloses Konto genügt: Verbind
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} hat die gespeicherte Anmeldung nicht akzeptiert."
 
-
-
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "Melde dich auf kraken.com an und öffne die API-Einstellungen deines Kontos (Einstellungen, dann API)."
@@ -27021,3 +27019,166 @@ msgstr "Melde dich im Browser bei Bitpanda an und öffne in den Kontoeinstellung
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Wechsle zum Tab „Fusion“. Ein Schlüssel für die Bitpanda Public API funktioniert hier nicht."
+
+msgid "\"{key}\" is not a colour this version has."
+msgstr "„{key}“ ist keine Farbe, die diese Version hat."
+
+msgid "A saved theme could not be read ({error}), so changes to themes are not saved."
+msgstr "Ein gespeichertes Theme konnte nicht gelesen werden ({error}), daher werden Änderungen an Themes nicht gespeichert."
+
+msgid "Accent"
+msgstr "Akzent"
+
+msgid "Banners and flyouts"
+msgstr "Banner und Ausklappmenüs"
+
+msgid "Buttons and steppers"
+msgstr "Schaltflächen und Stepper"
+
+msgid "Candle down"
+msgstr "Kerze abwärts"
+
+msgid "Candle up"
+msgstr "Kerze aufwärts"
+
+msgid "Chart background"
+msgstr "Chart-Hintergrund"
+
+msgid "Chart grid lines"
+msgstr "Chart-Gitterlinien"
+
+msgid "Controls"
+msgstr "Bedienelemente"
+
+msgid "Controls under the pointer"
+msgstr "Bedienelemente unter dem Zeiger"
+
+msgid "Crosshair labels"
+msgstr "Fadenkreuz-Beschriftungen"
+
+msgid "Dark appearance"
+msgstr "Dunkles Erscheinungsbild"
+
+msgid "Down and sell"
+msgstr "Abwärts und Verkauf"
+
+msgid "Every color of “{name}” goes back to the theme it started from. Reset Changes will bring them back until you leave the editor."
+msgstr "Jede Farbe von „{name}“ wird auf das Ausgangs-Theme zurückgesetzt. „Änderungen zurücksetzen“ holt sie zurück, bis Sie den Editor verlassen."
+
+msgid "Faint text"
+msgstr "Blasser Text"
+
+msgid "Gradient tint"
+msgstr "Verlaufstönung"
+
+msgid "Idle tab text"
+msgstr "Text inaktiver Tabs"
+
+msgid "It is too close to what it is written on, so another color is used until you change it."
+msgstr "Sie ist dem Hintergrund zu ähnlich, daher wird eine andere Farbe verwendet, bis Sie sie ändern."
+
+msgid "Light appearance"
+msgstr "Helles Erscheinungsbild"
+
+msgid "Line series"
+msgstr "Linienreihe"
+
+msgid "Lines and controls"
+msgstr "Linien und Bedienelemente"
+
+msgid "Menus"
+msgstr "Menüs"
+
+msgid "Neutral line"
+msgstr "Neutrale Linie"
+
+msgid "Pressed controls"
+msgstr "Gedrückte Bedienelemente"
+
+msgid "Raised selection"
+msgstr "Erhöhte Auswahl"
+
+msgid "Raised surfaces"
+msgstr "Erhöhte Flächen"
+
+msgid "Secondary text"
+msgstr "Sekundärtext"
+
+msgid "Selected row"
+msgstr "Ausgewählte Zeile"
+
+msgid "Selected segment"
+msgstr "Ausgewähltes Segment"
+
+msgid "Separators"
+msgstr "Trennlinien"
+
+msgid "Sheets and dialogs"
+msgstr "Blätter und Dialoge"
+
+msgid "Surfaces"
+msgstr "Flächen"
+
+msgid "Tab bar"
+msgstr "Tableiste"
+
+msgid "Table grid lines"
+msgstr "Tabellengitterlinien"
+
+msgid "Text fields"
+msgstr "Textfelder"
+
+msgid "That file is not a DegenView app theme."
+msgstr "Diese Datei ist kein DegenView-App-Theme."
+
+msgid "The text color cannot be read"
+msgstr "Die Textfarbe ist nicht lesbar"
+
+msgid "Tints and hairlines"
+msgstr "Tönungen und Haarlinien"
+
+msgid "Up and buy"
+msgstr "Aufwärts und Kauf"
+
+msgid "“{name}” will be deleted. The built-in theme takes its place."
+msgstr "„{name}“ wird gelöscht. Das integrierte Theme tritt an seine Stelle."
+
+#: src/ui/workspace/interval_jump.rs
+msgid "Change interval"
+msgstr "Intervall ändern"
+
+#: src/ui/workspace/interval_jump.rs
+msgid "22m, 3h, 2D"
+msgstr "22m, 3h, 2D"
+
+msgid "Type a number and a unit: 30s, 22m, 3h, 2D, 1W, 3M"
+msgstr "Gib eine Zahl und eine Einheit ein: 30s, 22m, 3h, 2D, 1W, 3M"
+
+msgid "A timeframe can't be zero"
+msgstr "Eine Zeiteinheit kann nicht null sein"
+
+msgid "Seconds go from 1 to {max}"
+msgstr "Sekunden gehen von 1 bis {max}"
+
+msgid "Minutes go from 1 to {max}"
+msgstr "Minuten gehen von 1 bis {max}"
+
+msgid "Hours go from 1 to {max}"
+msgstr "Stunden gehen von 1 bis {max}"
+
+msgid "Days go from 1 to {max}"
+msgstr "Tage gehen von 1 bis {max}"
+
+msgid "Weeks go from 1 to {max}"
+msgstr "Wochen gehen von 1 bis {max}"
+
+msgid "Months go from 1 to {max}"
+msgstr "Monate gehen von 1 bis {max}"
+
+msgid "Only 1Y is a year; use up to 12M for anything shorter"
+msgstr "Nur 1Y ist ein Jahr; für kürzere Zeiträume höchstens 12M"
+
+msgid "{count} second"
+msgid_plural "{count} seconds"
+msgstr[0] "{count} Sekunde"
+msgstr[1] "{count} Sekunden"

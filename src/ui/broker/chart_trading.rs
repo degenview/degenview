@@ -223,7 +223,7 @@ pub fn quick_trade_width(ui: &egui::Ui, bid: Option<&str>, ask: Option<&str>) ->
             .layout_no_wrap(
                 quick_trade_text(word, price),
                 FontId::proportional(11.5),
-                theme::DOWN,
+                theme::down(),
             )
             .size()
             .x
@@ -250,8 +250,8 @@ pub fn quick_trade_buttons(
         let mut pressed = None;
         ui.spacing_mut().item_spacing.x = QUICK_TRADE_GAP;
         for (side, price, tint) in [
-            (Side::Sell, bid, theme::DOWN),
-            (Side::Buy, ask, theme::UP),
+            (Side::Sell, bid, theme::down()),
+            (Side::Buy, ask, theme::up()),
         ] {
             let word = side_tag(side);
             let text = quick_trade_text(word, price);
@@ -334,7 +334,7 @@ mod tests {
             price: 100.0,
             price_text: "100.00".to_owned(),
             remaining_text: "0.5".to_owned(),
-            tint: theme::UP,
+            tint: theme::up(),
             note: None,
             can_edit: true,
             can_cancel: true,
@@ -572,7 +572,7 @@ mod tests {
                 OrderLine {
                     id: "o2".to_owned(),
                     side: Side::Sell,
-                    tint: theme::DOWN,
+                    tint: theme::down(),
                     price: 60.0,
                     price_text: "60.00".into(),
                     note: Some("cancel requested"),

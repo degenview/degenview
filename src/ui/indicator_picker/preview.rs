@@ -125,7 +125,7 @@ pub fn native(kind: BuiltIn) -> Preview {
                     flip.map(|up| Mark {
                         bar,
                         above: !up,
-                        color: if up { theme::UP } else { theme::DOWN },
+                        color: if up { theme::up() } else { theme::down() },
                     })
                 })
                 .collect(),
@@ -135,7 +135,7 @@ pub fn native(kind: BuiltIn) -> Preview {
             overlay: false,
             lines: vec![Line {
                 values: bars.iter().map(|bar| Some(bar.volume)).collect(),
-                color: theme::UP.gamma_multiply(0.6),
+                color: theme::up().gamma_multiply(0.6),
                 columns: true,
             }],
             ..Preview::default()
@@ -289,9 +289,9 @@ pub fn paint(painter: &Painter, rect: Rect, preview: Option<&Preview>) {
     let step = inset.width() / bars.len() as f32;
     for (i, bar) in bars.iter().enumerate() {
         let color = if bar.close >= bar.open {
-            theme::UP
+            theme::up()
         } else {
-            theme::DOWN
+            theme::down()
         }
         .gamma_multiply(if preview.is_some() { 0.45 } else { 0.8 });
         let x = x_of(i);
