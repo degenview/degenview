@@ -168,6 +168,7 @@ pub enum McpSource {
     Yahoo,
     Oanda,
     Tiingo,
+    TwelveData,
     Biquote,
     Deriv,
     Vci,
@@ -201,6 +202,7 @@ impl McpSource {
             Self::Yahoo => DataSource::Yahoo,
             Self::Oanda => DataSource::Oanda,
             Self::Tiingo => DataSource::Tiingo,
+            Self::TwelveData => DataSource::TwelveData,
             Self::Biquote => DataSource::Biquote,
             Self::Deriv => DataSource::Deriv,
             Self::Vci => DataSource::Vci,
@@ -551,6 +553,13 @@ pub(super) fn unless_abandoned<T: Send + 'static>(
 /// server's thread: the first answer reads the Keychain.
 pub(super) async fn tiingo_configured() -> bool {
     tokio::task::spawn_blocking(crate::service::keychain::api_keys::tiingo_configured)
+        .await
+        .unwrap_or(false)
+}
+
+/// [`api_keys::twelvedata_configured`](crate::service::keychain::api_keys::twelvedata_configured), likewise.
+pub(super) async fn twelvedata_configured() -> bool {
+    tokio::task::spawn_blocking(crate::service::keychain::api_keys::twelvedata_configured)
         .await
         .unwrap_or(false)
 }

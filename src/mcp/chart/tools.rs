@@ -10,7 +10,8 @@ use crate::mcp::chart::drawings::{
 };
 use crate::mcp::tools::{
     Caller, DegenViewMcp, McpIndicator, McpSource, alpaca_configured, failure, invalid,
-    oanda_configured, parse_chart_id, parse_workspace_id, tiingo_configured, unexpected,
+    oanda_configured, parse_chart_id, parse_workspace_id, tiingo_configured, twelvedata_configured,
+    unexpected,
 };
 use crate::mcp::types::{
     AddChartResult, AddIndicatorResult, CandlesResult, ChartsResult, DrawingsChangeResult,
@@ -171,6 +172,11 @@ pub(in crate::mcp) async fn require_login(source: DataSource) -> Result<(), Call
     if source == DataSource::Tiingo && !tiingo_configured().await {
         return Err(failure(&McpError::Unsupported(
             "Tiingo needs a token: add it in DegenView Settings > Tiingo".into(),
+        )));
+    }
+    if source == DataSource::TwelveData && !twelvedata_configured().await {
+        return Err(failure(&McpError::Unsupported(
+            "Twelve Data needs an API key: add it in DegenView Settings > Twelve Data".into(),
         )));
     }
     Ok(())
