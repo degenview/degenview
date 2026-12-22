@@ -1,6 +1,6 @@
 //! Twelve Data's market lists and the search over them. It has a search of its own (`/symbol_search`,
 //! a credit a keystroke, across every exchange in the world), which a plan of 8 credits a minute
-//! cannot spend; the lists are asked for once a day instead, the US exchanges' shares and funds,
+//! cannot spend; the lists are asked for once a day instead, the US shares and funds,
 //! the currency pairs, the metals and energies, the coins, and searched here.
 
 use super::TwelveData;
@@ -45,8 +45,7 @@ pub(super) struct Listed {
 
 impl Listed {
     fn matches(&self, needle: &str, upper: &str) -> bool {
-        normalize(&self.id).contains(needle)
-            || (self.kind != Kind::Pair && self.name.to_uppercase().contains(upper))
+        normalize(&self.id).contains(needle) || self.name.to_uppercase().contains(upper)
     }
 
     fn hit(&self) -> SearchResult {
@@ -133,9 +132,11 @@ impl TwelveData {
             }))
     }
 
-    /// Every list, as one: shares on the two US exchanges that hold them (Nasdaq, and NYSE with its
-    /// Arca and American boards), the funds of both, then pairs, metals and energies, and coins.
-    /// One that cannot be had leaves the rest in place, unless it is the key that is refused.
+    /// Every list, as one: US shares, US funds, pairs, metals and energies, and coins: five
+    /// requests, so that with the plan's own read the first search fits the minute's budget of
+    /// the free plan (8 credits, three quarters kept). The two US lists also hold the over the
+    /// counter and the Blue Ocean boards, which [`is_listed`] leaves out. One that cannot be had
+    /// leaves the rest in place, unless it is the key that is refused.
     fn download(&self, key: &str) -> Result<Vec<Listed>, ProviderError> {
         let mut markets = Vec::new();
         let mut seen = HashSet::new();
@@ -150,10 +151,8 @@ impl TwelveData {
             }
             Err(error) => failure = failure.take().or(Some(error)),
         };
-        add(self.list(key, "/stocks?exchange=NASDAQ", Kind::Stock));
-        add(self.list(key, "/stocks?exchange=NYSE", Kind::Stock));
-        add(self.list(key, "/etfs?exchange=NYSE", Kind::Fund));
-        add(self.list(key, "/etfs?exchange=NASDAQ", Kind::Fund));
+        add(self.list(key, "/stocks?country=United%20States", Kind::Stock));
+        add(self.list(key, "/etfs?country=United%20States", Kind::Fund));
         add(self.list(key, "/forex_pairs", Kind::Pair));
         add(self.list(key, "/commodities", Kind::Pair));
         add(self.list(key, "/cryptocurrencies", Kind::Pair));
@@ -178,6 +177,12 @@ fn text(row: &Value, field: &str) -> Option<String> {
         .and_then(Value::as_str)
         .filter(|text| !text.is_empty())
         .map(str::to_owned)
+}
+
+/// Whether a US listing is on an exchange this app charts: Nasdaq, NYSE with its Arca and American
+/// boards, and Cboe. Not the over the counter markets, nor Blue Ocean's night session, nor IEX.
+fn is_listed(exchange: &str) -> bool {
+    matches!(exchange, "NASDAQ" | "NYSE" | "CBOE")
 }
 
 /// How TradingView names the exchange behind Twelve Data's `mic_code`, which tells the boards of
@@ -217,13 +222,13 @@ fn rows(body: &str, kind: Kind) -> Result<Vec<Listed>, ProviderError> {
                     if row.get("country").and_then(Value::as_str) != Some("United States") {
                         return None;
                     }
-                    let exchange = text(row, "exchange")
-                        .map(|exchange| exchange_name(&exchange, text(row, "mic_code").as_deref()));
+                    let exchange = text(row, "exchange").filter(|exchange| is_listed(exchange))?;
+                    let exchange = exchange_name(&exchange, text(row, "mic_code").as_deref());
                     Some(Listed {
                         kind,
                         name: text(row, "name")?,
                         quote_name: None,
-                        exchange,
+                        exchange: Some(exchange),
                         id,
                     })
                 }
@@ -240,14 +245,15 @@ mod tests {
 
     fn answer(rig: &Rig, forex: &str) {
         rig.http
-            .on("/stocks?exchange=NASDAQ", r#"{"data":[
+            .on("/stocks?country=United%20States", r#"{"data":[
                 {"symbol":"AAPL","name":"Apple Inc.","exchange":"NASDAQ","mic_code":"XNGS","country":"United States"},
                 {"symbol":"AAPL","name":"Apple Inc.","exchange":"NASDAQ","mic_code":"XNGS","country":"United States"},
+                {"symbol":"AAPL","name":"Apple Inc.","exchange":"BLUE OCEAN","mic_code":"OCEA","country":"United States"},
+                {"symbol":"APPL","name":"Apple Penny Stock","exchange":"OTC","mic_code":"PINX","country":"United States"},
                 {"symbol":"APLE","name":"Apple Hospitality","exchange":"NASDAQ","country":"Germany"}],"status":"ok"}"#)
-            .on("/stocks?exchange=NYSE", r#"{"data":[],"status":"ok"}"#)
-            .on("/etfs?exchange=NYSE", r#"{"data":[
-                {"symbol":"SPY","name":"SPDR S&P 500 ETF Trust","exchange":"NYSE","mic_code":"ARCX","country":"United States"}],"status":"ok"}"#)
-            .on("/etfs?exchange=NASDAQ", r#"{"data":[],"status":"ok"}"#)
+            .on("/etfs?country=United%20States", r#"{"data":[
+                {"symbol":"SPY","name":"SPDR S&P 500 ETF Trust","exchange":"NYSE","mic_code":"ARCX","country":"United States"},
+                {"symbol":"IVV","name":"iShares Core S&P 500 ETF","exchange":"CBOE","mic_code":"BATS","country":"United States"}],"status":"ok"}"#)
             .on("/forex_pairs", forex)
             .on("/commodities", r#"{"data":[
                 {"symbol":"XAU/USD","name":"Gold Spot","category":"Precious Metal"}],"status":"ok"}"#)
@@ -273,10 +279,17 @@ mod tests {
                 .map(|hit| hit.full_symbol)
                 .collect()
         };
-        assert_eq!(symbols("apple"), ["AAPL"], "listed once, abroad left out");
+        assert_eq!(
+            symbols("apple"),
+            ["AAPL"],
+            "listed once; abroad, over the counter and Blue Ocean left out"
+        );
+        assert_eq!(symbols("ivv"), ["IVV"], "Cboe's funds are listed");
         assert_eq!(symbols("eurusd"), ["EUR/USD"]);
         assert_eq!(symbols("btc/usd"), ["BTC/USD"]);
         assert_eq!(symbols("xau"), ["XAU/USD"]);
+        assert_eq!(symbols("gold"), ["XAU/USD"], "a metal by its name");
+        assert_eq!(symbols("bitcoin"), ["BTC/USD"], "a coin by its name");
         let fund = venue.search_tickers("spy").expect("hits").hits;
         assert!(fund[0].etf);
         let stock = venue.stock_listing("aapl").expect("list").expect("listed");
@@ -286,7 +299,7 @@ mod tests {
         assert_eq!(fund.exchange.as_deref(), Some("AMEX"));
         assert_eq!(
             rig.http.urls().len(),
-            8,
+            6,
             "the plan once, every list once a day"
         );
     }
