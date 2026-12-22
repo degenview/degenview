@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Settings: the sizes on the Storage page appear at once, without a click in the window.",
+      "de": "Einstellungen: Die Größen auf der Seite „Speicher“ erscheinen sofort, ohne Klick ins Fenster.",
+      "es": "Ajustes: los tamaños de la página de almacenamiento aparecen al momento, sin hacer clic en la ventana.",
+      "hi": "सेटिंग्स: स्टोरेज पेज पर आकार विंडो में क्लिक किए बिना तुरंत दिखते हैं।",
+      "pl": "Ustawienia: rozmiary na stronie pamięci pojawiają się od razu, bez klikania w oknie.",
+      "ru": "Настройки: размеры на странице хранилища появляются сразу, без щелчка в окне.",
+      "zh": "设置：存储页面上的大小会立即显示，无需点击窗口。",
+      "zh-Hant": "設定：儲存空間頁面上的大小會立即顯示，無需點擊視窗。"
+    }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "Settings: the result of a proxy or DNS check appears at once, without a click in the window.",
+      "de": "Einstellungen: Das Ergebnis einer Proxy- oder DNS-Prüfung erscheint sofort, ohne Klick ins Fenster.",
+      "es": "Ajustes: el resultado de comprobar el proxy o el DNS aparece al momento, sin hacer clic en la ventana.",
+      "hi": "सेटिंग्स: प्रॉक्सी या DNS जाँच का परिणाम विंडो में क्लिक किए बिना तुरंत दिखता है।",
+      "pl": "Ustawienia: wynik sprawdzania proxy lub DNS pojawia się od razu, bez klikania w oknie.",
+      "ru": "Настройки: результат проверки прокси или DNS появляется сразу, без щелчка в окне.",
+      "zh": "设置：代理或 DNS 的检查结果会立即显示，无需点击窗口。",
+      "zh-Hant": "設定：代理或 DNS 的檢查結果會立即顯示，無需點擊視窗。"
+    }
+  }
+]

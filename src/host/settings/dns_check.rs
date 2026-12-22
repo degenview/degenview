@@ -16,9 +16,10 @@ impl DnsChecker {
     /// Asks the server of `config`; a check still running is forgotten.
     pub(super) fn start(&mut self, config: DohConfig, ctx: &egui::Context) {
         let asked = config.clone();
-        self.pending = Some(work_queue::start(Some(ctx.into()), move || {
-            dns::probe(&asked)
-        }));
+        self.pending = Some(work_queue::start(
+            Some(super::viewport::notify(ctx)),
+            move || dns::probe(&asked),
+        ));
         self.shown = Some(DnsCheck {
             config,
             outcome: None,

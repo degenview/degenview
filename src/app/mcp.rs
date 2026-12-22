@@ -1,6 +1,6 @@
 use super::DegenViewApp;
 use super::tabs::{TabContent, TabState};
-use super::window::{doji_viewport_id, settings_viewport_id};
+use super::window::doji_viewport_id;
 use crate::host::mcp;
 use crate::host::mcp::alert::AlertAccess;
 use crate::host::mcp::confirmation::{self, ConfirmationHost};
@@ -411,8 +411,7 @@ impl DegenViewApp {
     /// A new question is up: wake every window so the focused one draws it, and tell the user
     /// outside the app too, if they have notifications on.
     fn announce_questions(&self, ctx: &egui::Context, fresh: &[crate::mcp::confirm::PendingView]) {
-        ctx.request_repaint_of(egui::ViewportId::ROOT);
-        ctx.request_repaint_of(settings_viewport_id());
+        crate::host::settings::viewport::wake(ctx);
         ctx.request_repaint_of(doji_viewport_id());
         self.tabs.repaint_windows(ctx);
         let enabled = self.alerts.host().lock().is_ok_and(|host| {

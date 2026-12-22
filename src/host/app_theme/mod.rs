@@ -7,6 +7,7 @@
 
 use crate::clock::now_ms;
 use crate::host::editor_theme::{SAVE_DELAY, file_stem};
+use crate::host::settings::viewport;
 use crate::i18n::tr;
 use crate::model::app_theme::codec;
 use crate::model::app_theme::{
@@ -433,7 +434,7 @@ impl AppThemeHost {
     /// Asks for a theme file and reads it, on a worker that may wait as long as the person does.
     pub fn choose_file(&self) -> FileRead {
         let ctx = self.lock().ctx.clone();
-        work_queue::SNAPSHOTS.start(ctx.as_ref().map(Into::into), || {
+        work_queue::SNAPSHOTS.start(ctx.as_ref().map(viewport::notify), || {
             files::choose_and_read(codec::MAX_FILE_BYTES)
         })
     }
@@ -444,7 +445,7 @@ impl AppThemeHost {
         let (stem, text) = self.export(source)?;
         let ctx = self.lock().ctx.clone();
         let name = stem.clone();
-        let job = work_queue::SNAPSHOTS.start(ctx.as_ref().map(Into::into), move || {
+        let job = work_queue::SNAPSHOTS.start(ctx.as_ref().map(viewport::notify), move || {
             files::save(&name, files::APP_KIND, &text)
         });
         Ok((stem, job))

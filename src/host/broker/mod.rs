@@ -106,7 +106,7 @@ impl Waker for AppWaker {
     fn wake(&self) {
         self.wakes.fetch_add(1, Ordering::AcqRel);
         if let Some(context) = self.context.get() {
-            context.request_repaint();
+            crate::host::settings::viewport::wake(context);
         }
     }
 }
