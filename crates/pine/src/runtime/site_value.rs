@@ -114,7 +114,7 @@ impl<'a> ReferenceExport<'a> {
                 };
                 let handle = self.register(kind, id, target);
                 self.export_values(&mut items, target);
-                target.arrays.insert(handle, Array::Own(items));
+                target.arrays.insert(handle, Array::from(items));
                 handle
             }
             RefKind::Object => {
@@ -167,7 +167,7 @@ mod tests {
         let mut state = RuntimeState::default();
         state.next_reference += 1;
         let id = state.next_reference;
-        state.arrays.insert(id, Array::Own(items));
+        state.arrays.insert(id, Array::from(items));
         (state, RuntimeValue::Ref(RefKind::Array, id))
     }
 
@@ -284,7 +284,7 @@ mod tests {
         source.next_reference += 1;
         source
             .arrays
-            .insert(1, Array::Own(vec![RuntimeValue::Int(5)]));
+            .insert(1, Array::from(vec![RuntimeValue::Int(5)]));
         let mut exporter = ReferenceExport::new(&source);
 
         let mut target = RuntimeState::default();
@@ -302,7 +302,7 @@ mod tests {
         let array_id = source.next_reference;
         source
             .arrays
-            .insert(array_id, Array::Own(vec![RuntimeValue::Int(7)]));
+            .insert(array_id, Array::from(vec![RuntimeValue::Int(7)]));
         source.next_reference += 1;
         let object_id = source.next_reference;
         source.instances.insert(
@@ -325,7 +325,7 @@ mod tests {
         let cycle_id = source.next_reference;
         source.arrays.insert(
             cycle_id,
-            Array::Own(vec![RuntimeValue::Ref(RefKind::Array, cycle_id)]),
+            Array::from(vec![RuntimeValue::Ref(RefKind::Array, cycle_id)]),
         );
 
         let mut exporter = ReferenceExport::new(&source);

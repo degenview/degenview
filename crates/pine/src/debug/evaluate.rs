@@ -6,6 +6,7 @@
 //! interpreter its own copy of the bar context, and gives back the instruction budget and any
 //! handle the evaluation allocated, so the script goes on exactly as if nothing had been asked.
 
+use crate::runtime::collection_history::HistoricalReads;
 use crate::runtime::session::Session;
 use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::RuntimeValue;
@@ -70,7 +71,12 @@ pub(crate) fn evaluate(
         .and_then(|f| f.location)
         .map_or(0, |l| l.offset);
     let resolved = expression.in_scope(map, offset);
+    let reads = std::mem::replace(
+        &mut session.working.historical,
+        HistoricalReads::inspecting(),
+    );
     let outcome = session.eval(&resolved, &mut scratch);
+    session.working.historical = reads;
 
     session.working.instructions = instructions;
     let allocated = session.working.next_reference != next_reference;

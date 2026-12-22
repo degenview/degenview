@@ -10,6 +10,7 @@
 //! TradingView refuses to nest slices past [`MAX_SLICE_DEPTH`], so a chain of windows is short.
 
 use crate::runtime::rewind::Table;
+use crate::runtime::shared::Shared;
 use crate::runtime::value::RuntimeValue;
 
 /// The most windows a slice may look through, itself included. A script that slices its slice bar
@@ -19,7 +20,7 @@ pub const MAX_SLICE_DEPTH: usize = 11;
 /// What an array handle holds.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Array {
-    Own(Vec<RuntimeValue>),
+    Own(Shared<Vec<RuntimeValue>>),
     Window(Window),
 }
 
@@ -77,6 +78,12 @@ pub enum Removal {
 pub struct OutOfBounds {
     pub index: usize,
     pub size: usize,
+}
+
+impl From<Vec<RuntimeValue>> for Array {
+    fn from(items: Vec<RuntimeValue>) -> Self {
+        Self::Own(items.into())
+    }
 }
 
 impl Array {

@@ -209,7 +209,7 @@ impl Env<'_> {
 
     fn has_history(&self, name: &str) -> bool {
         // An input is the same on every bar: there is no series to look back through.
-        if self.session.input_variables.contains(name) {
+        if self.session.input_variables.contains_key(name) {
             return false;
         }
         self.session

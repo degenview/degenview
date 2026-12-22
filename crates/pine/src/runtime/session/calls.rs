@@ -1,7 +1,7 @@
 //! Calls: dispatch by route and name, argument binding, collection and method calls, field
 //! access, and invoking the script's own functions.
 
-use super::{INTERNAL_PREFIX, SavedNames, Session, Step};
+use super::{INTERNAL_PREFIX, LOCAL_PREFIX, SavedNames, Session, Step};
 use crate::builtins::array::Bound;
 use crate::compiler::program::InputValue;
 use crate::compiler::registry;
@@ -780,7 +780,7 @@ impl Session {
         if result.is_ok() {
             let bar = self.working.bar_index;
             for local in function.history_locals.iter() {
-                let key = format!("fn:{prefix}:{local}");
+                let key = format!("{LOCAL_PREFIX}{prefix}:{local}");
                 let series = self.working.histories.entry(key.clone()).or_default();
                 let value = self
                     .working

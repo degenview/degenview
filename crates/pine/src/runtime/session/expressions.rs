@@ -1,9 +1,10 @@
 //! Evaluating expressions: literals, identifiers and the builtin variables they name, market
 //! and symbol values, operators and `[]` history.
 
-use super::{INTERNAL_PREFIX, Session, VARIABLE_NAMESPACES};
+use super::{INTERNAL_PREFIX, LOCAL_PREFIX, Session, VARIABLE_NAMESPACES};
 use crate::check::builtin_overloads;
 use crate::compiler::registry;
+use crate::runtime::collection_history::is_collection;
 use crate::runtime::fast_hash::FastMap;
 use crate::runtime::operators;
 use crate::runtime::types::{Flow, RuntimeContext};
@@ -526,7 +527,7 @@ impl Session {
                     .as_ref()
                     .is_some_and(|locals| locals.contains(name)) =>
             {
-                format!("fn:{}:{name}", context.site_prefix)
+                format!("{LOCAL_PREFIX}{}:{name}", context.site_prefix)
             }
             Expression::Identifier(name, _) => name.clone(),
             _ => {
@@ -545,6 +546,25 @@ impl Session {
             Some(history) if i <= history.len() => history[history.len() - i].clone(),
             _ => RuntimeValue::Na,
         };
+        if let Some(past) = self.past_collection(&key, i, &past) {
+            return if self.working.historical.is_inspecting()
+                && !self.reclaim.is_read_back(&key)
+                && self.working.variables.get(&key) == Some(&past)
+            {
+                Err(Diagnostic::error(
+                    "PINE4006",
+                    DiagnosticCategory::Runtime,
+                    format!(
+                        "The script reads no earlier value of {key}, so what it held then was not kept."
+                    ),
+                    range,
+                ))
+            } else {
+                self.working.read_snapshot(&past, i).map_err(|message| {
+                    Diagnostic::error("PINE4006", DiagnosticCategory::Runtime, message, range)
+                })
+            };
+        }
         if past != RuntimeValue::Na {
             return Ok(past);
         }
@@ -569,5 +589,31 @@ impl Session {
             RuntimeValue::Bool(_) => RuntimeValue::Bool(false),
             _ => RuntimeValue::Na,
         })
+    }
+
+    /// The collection the series `key` held `back` bars ago, `entry` being what is that far from the
+    /// end of its history; None for a series of anything else.
+    ///
+    /// A function called again on one bar, as in a loop, finds what its last call left already added.
+    /// That is this bar's, and may be the live collection: the bar before is one entry further.
+    fn past_collection(
+        &self,
+        key: &str,
+        back: usize,
+        entry: &RuntimeValue,
+    ) -> Option<RuntimeValue> {
+        if !is_collection(entry) && *entry != RuntimeValue::Na {
+            return None;
+        }
+        let working = &self.working;
+        if working.local_history_bar.get(key) != Some(&working.bar_index) {
+            return is_collection(entry).then(|| entry.clone());
+        }
+        let history = working.histories.get(key)?;
+        let before = history
+            .len()
+            .checked_sub(back + 1)
+            .map_or(&RuntimeValue::Na, |index| &history[index]);
+        (is_collection(entry) || is_collection(before)).then(|| before.clone())
     }
 }

@@ -22,6 +22,7 @@ use crate::alloc_count;
 use crate::compiler::NoLibraries;
 use crate::compiler::program::{BarEvent, BarPhase, VisualOutput};
 use crate::fixtures::{MINUTE_MS, START_MS, bars, compile, limits, run_script, symbol};
+use crate::runtime::collection_history::LONGEST;
 use crate::runtime::execution::ExecutionController;
 use crate::runtime::session::Session;
 use degenview_market_core::Kline;
@@ -71,6 +72,28 @@ before = seen[1]
 plot(na(before) ? close : map.get(before, \"now\").price + array.sum(level.samples))
 ";
 
+/// A list that changes on every bar, read a fixed and any number of bars back.
+const PAST_COLLECTIONS: &str = "//@version=6
+indicator(\"Past collections\")
+var recent = array.new_float()
+recent.push(close)
+if recent.size() > 100
+    recent.shift()
+before = recent[1]
+earlier = recent[1 + bar_index % 20]
+plot(na(before) or na(earlier) ? 0 : before.last() - earlier.first())
+";
+
+/// A list that grows for the whole chart and is read a bar back: what the bar before held is
+/// copied on every bar.
+const GROWING_COLLECTION: &str = "//@version=6
+indicator(\"Growing collection\")
+var all = array.new_float()
+all.push(close)
+before = all[1]
+plot(na(before) ? 0 : before.size())
+";
+
 /// A request that returns a collection, made anew for every candle of the requested series.
 const SECURITY_ARRAY: &str = "//@version=6
 indicator(\"Security array\")
@@ -84,7 +107,8 @@ fn aliased_history() -> String {
     let mut source =
         "//@version=6\nindicator(\"Aliased history\")\nvar held = array.from(1.0)\n".to_owned();
     for i in 0..16 {
-        source += &format!("alias{i} = held\nfirst{i} = alias{i}[bar_index]\n");
+        source +=
+            &format!("alias{i} = held\nfirst{i} = alias{i}[math.min(bar_index, {LONGEST})]\n");
     }
     source + "made = array.new_float(100, close)\nplot(array.get(made, 0))\n"
 }
@@ -957,6 +981,8 @@ fn workloads() -> Vec<Workload> {
         ("dropped_arrays", DROPPED_ARRAYS, false),
         ("dropped_objects", DROPPED_OBJECTS, false),
         ("security_array", SECURITY_ARRAY, true),
+        ("past_collections", PAST_COLLECTIONS, false),
+        ("growing_collection", GROWING_COLLECTION, false),
     ] {
         let data = long.clone();
         add(name, Box::new(move || evaluate(script, &data, security)));

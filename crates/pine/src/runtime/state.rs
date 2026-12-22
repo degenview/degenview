@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use super::arrays::Array;
+use super::collection_history::HistoricalReads;
 use super::fast_hash::FastMap;
 use super::rewind::{Log, SiteMark, StateMark, Table};
 
@@ -183,6 +184,8 @@ pub struct RuntimeState {
     /// The copies slices came apart onto (`array::detach_slices`). No name holds one, and an
     /// unconfirmed tick does not roll one back: its elements, or for a slice of a slice its end.
     pub(crate) detached_copies: Vec<usize>,
+    /// The collections the running bar has read from a history (`runtime::collection_history`).
+    pub(crate) historical: HistoricalReads,
     /// When the unreachable collections are next looked for (`runtime::reclaim`).
     pub(crate) sweep: Schedule,
     pub bar_index: i64,

@@ -25,7 +25,7 @@
 //! commits, and swept when due (`Schedule`): once it has made as much as the last sweep walked, so
 //! sweeping costs a constant amount per element made; after a number of bars in any case, since
 //! dropping a reference makes nothing; and all of it when a history has been loaded. A debugging
-//! session keeps everything, since the debugger can look at any earlier bar.
+//! session keeps what any history names, since the debugger can look at any earlier bar.
 //!
 //! Drawings are not collections: they have limits and `*.delete()` of their own. Of a deleted table
 //! only what its handle can still ask is kept (`DeletedTable`), and only while a handle is left.
@@ -38,6 +38,7 @@ mod tests;
 use history_reads::HistoryReads;
 
 use super::arrays::Array;
+use super::collection_history::{self, is_collection};
 use super::containers::{Map, Matrix, Object};
 use super::fast_hash::{FastMap, FastSet};
 use super::rewind::{Log, Table};
@@ -68,8 +69,24 @@ pub(crate) struct Schedule {
     made: usize,
     /// What the last sweep walked, in elements: as much may be made before the next.
     walked: usize,
+    /// The elements of the collections made since the state was last weighed that are another's too:
+    /// a history's snapshots and the copies its reads give out share their storage.
+    lent: usize,
     /// The bar from which the state is swept whatever it made.
     due_bar: i64,
+}
+
+impl Schedule {
+    /// Tells that a collection was made whose `elements` are stored with another's.
+    pub(crate) fn lend(&mut self, elements: usize) {
+        self.lent += elements;
+    }
+
+    /// Tells that a collection is about to be written to and gets `elements` of its own for it, which
+    /// it had shared until now.
+    pub(crate) fn copied(&mut self, elements: usize) {
+        self.made += elements;
+    }
 }
 
 pub(crate) struct Reclaimer {
@@ -77,8 +94,14 @@ pub(crate) struct Reclaimer {
     /// The series (history keys) that have held a handle, so a history of plain numbers is never
     /// walked. It only grows: a name a rolled-back bar added costs a walk, nothing else.
     referencing: FastSet<String>,
-    /// Off in a debugging session.
-    enabled: bool,
+    /// Set in a debugging session: every history is kept from its first bar on, read by the program
+    /// or not.
+    all_histories: bool,
+    /// The most elements one history keeps in its snapshots of collections.
+    pub(crate) most_elements: usize,
+    /// Tests only: nothing is freed.
+    #[cfg(test)]
+    keeps_everything: bool,
     /// Tests only: look after every bar, however little there is to free, so a place that was not
     /// traced shows up on the first bar that reads it.
     #[cfg(test)]
@@ -93,11 +116,15 @@ pub(crate) struct Reclaimer {
 
 impl Reclaimer {
     /// For `program` as the session runs it: after its locals are renamed and its calls bound.
-    pub(crate) fn new(program: &CompiledProgram) -> Self {
+    /// `inputs` are the whole numbers its input variables are set to.
+    pub(crate) fn new(program: &CompiledProgram, inputs: FastMap<String, i64>) -> Self {
         Self {
-            reads: HistoryReads::of(program),
+            reads: HistoryReads::of(program, inputs),
             referencing: FastSet::default(),
-            enabled: true,
+            all_histories: false,
+            most_elements: collection_history::MOST_ELEMENTS,
+            #[cfg(test)]
+            keeps_everything: false,
             #[cfg(test)]
             eager: false,
             #[cfg(test)]
@@ -107,8 +134,32 @@ impl Reclaimer {
         }
     }
 
+    /// The inputs of `program` were set to something else.
+    pub(crate) fn inputs_changed(
+        &mut self,
+        program: &CompiledProgram,
+        inputs: FastMap<String, i64>,
+    ) {
+        self.reads = HistoryReads::of(program, inputs);
+    }
+
+    pub(crate) fn keep_all_histories(&mut self) {
+        self.all_histories = true;
+    }
+
+    #[cfg(test)]
     pub(crate) fn keep_everything(&mut self) {
-        self.enabled = false;
+        self.keeps_everything = true;
+    }
+
+    #[cfg(test)]
+    fn frees(&self) -> bool {
+        !self.keeps_everything
+    }
+
+    #[cfg(not(test))]
+    fn frees(&self) -> bool {
+        true
     }
 
     #[cfg(test)]
@@ -119,6 +170,27 @@ impl Reclaimer {
     /// Tells that the history `key` is of the `expression[n]` written at `offset`.
     pub(crate) fn name_expression(&mut self, key: &str, offset: usize) {
         self.reads.name_expression(key, offset);
+    }
+
+    /// The series that have held a handle and that the program reads a past value of, with how many
+    /// bars back it can be read.
+    pub(crate) fn read_back(&self) -> impl Iterator<Item = (&String, usize)> {
+        self.referencing.iter().filter_map(|series| {
+            let depth = self.reads.depth(series).filter(|depth| *depth > 0)?;
+            Some((
+                series,
+                if self.all_histories {
+                    usize::MAX
+                } else {
+                    depth
+                },
+            ))
+        })
+    }
+
+    /// Whether the program reads a past value of `series`.
+    pub(crate) fn is_read_back(&self, series: &str) -> bool {
+        self.reads.depth(series).is_some_and(|depth| depth > 0)
     }
 
     /// Tells that `value` was appended to the history `series`.
@@ -136,7 +208,7 @@ impl Reclaimer {
     /// of the state that owns the site is skipped, so the owner looks again once it has no
     /// checkpoint.
     pub(crate) fn collect(&mut self, state: &mut RuntimeState) {
-        if !self.enabled {
+        if !self.frees() {
             return;
         }
         if !state.marks.is_empty() {
@@ -158,7 +230,7 @@ impl Reclaimer {
     /// Frees all that `state` and the states of its requests can no longer reach: what a loaded
     /// history leaves behind, which may be all the script ever runs.
     pub(crate) fn collect_all(&mut self, state: &mut RuntimeState) {
-        if !self.enabled || !state.marks.is_empty() {
+        if !self.frees() || !state.marks.is_empty() {
             return;
         }
         weigh_new(state);
@@ -208,6 +280,8 @@ impl Reclaimer {
             next_reference: _,
             // Holds nothing alive: what is freed leaves it below.
             detached_copies,
+            // Of the bar that ran: a confirmed one has left it empty.
+            historical: _,
             sweep,
             bar_index,
             instructions: _,
@@ -263,19 +337,32 @@ impl Reclaimer {
             let Some(history) = histories.get(series) else {
                 continue;
             };
-            let Some(depth) = self.reads.depth(series) else {
-                continue;
+            let depth = match self.reads.depth(series) {
+                Some(_) if self.all_histories => usize::MAX,
+                Some(depth) => depth,
+                // No snapshots: what the debugger shows of it is the collections themselves.
+                None if self.all_histories => {
+                    marks.add_all(history);
+                    continue;
+                }
+                None => continue,
             };
             // `series[depth]` is `depth` entries back from the end, which may already hold the
             // running bar's.
-            let first = history.len().saturating_sub(depth.saturating_add(1));
-            marks.add_all(&history[first..]);
+            let since = |depth: usize| history.len().saturating_sub(depth.saturating_add(1));
+            let (first, kept) = (since(depth), since(depth.min(collection_history::LONGEST)));
+            // Further back than `kept` no collection is read any more.
+            for value in history[first..kept].iter().filter(|v| !is_collection(v)) {
+                marks.add(value);
+            }
+            marks.add_all(&history[kept..]);
         }
     }
 }
 
 /// Adds what the collections made since the last look weigh, as they stand now.
 fn weigh_new(state: &mut RuntimeState) {
+    let mut made = 0;
     // Handles are numbered in order, drawings and alerts among them.
     for id in state.sweep.weighed_to + 1..=state.next_reference {
         let elements = state
@@ -286,10 +373,12 @@ fn weigh_new(state: &mut RuntimeState) {
             .or_else(|| state.matrices.get(&id).map(Matrix::count))
             .or_else(|| state.instances.get(&id).map(|o| o.fields.len()));
         if let Some(elements) = elements {
-            state.sweep.made += elements + CONTAINER_WEIGHT;
+            made += elements + CONTAINER_WEIGHT;
         }
     }
-    state.sweep.weighed_to = state.next_reference;
+    let sweep = &mut state.sweep;
+    sweep.made += made.saturating_sub(std::mem::take(&mut sweep.lent));
+    sweep.weighed_to = state.next_reference;
 }
 
 /// The collections of one state.

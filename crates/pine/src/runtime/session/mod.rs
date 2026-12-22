@@ -53,6 +53,9 @@ const VARIABLE_NAMESPACES: [&str; 8] = [
 ];
 
 pub(crate) const INTERNAL_PREFIX: &str = "\u{0}";
+
+/// Marks the history of a function's local, `fn:<call site>:<name>`: one value per bar that calls it.
+pub(crate) const LOCAL_PREFIX: &str = "fn:";
 const DEFAULT_MINTICK: f64 = 0.01;
 
 /// What a hooked session carries: a debugger or a profiler, never both. A session without either
@@ -78,8 +81,8 @@ pub struct Session {
     pub enums: FastMap<String, Vec<crate::syntax::ast::EnumMember>>,
     /// Call site of each `input.*` call to the id of its input, which values are kept under.
     pub input_ids: HashMap<usize, String>,
-    /// The variables those calls declare: the same on every bar.
-    pub input_variables: HashSet<String>,
+    /// The variables those calls declare, the same on every bar, each with its call's site.
+    pub input_variables: HashMap<String, usize>,
     pub linkage: LibraryLinkage,
     pub security_data: Option<Box<dyn SecurityDataProvider>>,
     pub security_series: HashMap<super::support::SecurityKey, SeriesAnswer>,
@@ -323,6 +326,7 @@ impl Session {
     pub fn reset(&mut self, inputs: Option<HashMap<String, InputValue>>) {
         if let Some(inputs) = inputs {
             self.inputs = inputs;
+            self.inputs_changed();
         }
         self.restart_state();
         self.security_series.clear();
