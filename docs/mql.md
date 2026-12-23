@@ -94,7 +94,7 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
   (`degenview/mql`, 109 tests); this workspace consumes the published `degenview-mql 0.1.0`
   crate and exercises it through the app's chart/Store/Studio/MCP integration tests. The engine
   repository release is tagged `v0.1.0` and was published to crates.io on 2026-12-23.
-- `cargo test -p degenview --lib` passes the full app library suite (9781 passed, 247 ignored), including
+- `cargo test -p degenview --lib` passes the full app library suite (9782 passed, 247 ignored), including
   `host::mql::chart::tests` (indicator run, mapped plots/objects, input overrides, style overrides
   and a live-tick update keeping history), Store `.mq5` compile/import/rescan/include tests,
   Studio MQL5 preview/editor tests, MCP `language` tests and iCloud script sync tests.
