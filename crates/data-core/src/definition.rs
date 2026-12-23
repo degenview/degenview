@@ -250,6 +250,7 @@ impl SymbolDefinition {
     pub fn market(&self) -> CustomMarket {
         CustomMarket {
             grid: self.grid(),
+            candles: self.resolution.filter(|_| self.kind == DataKind::Candles),
             decimals: self.decimals,
             currency: self
                 .currency

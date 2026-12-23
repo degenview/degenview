@@ -3,7 +3,7 @@ use crate::service::custom::{HistoryFailure, Supervisor, library, tests::wait_fo
 use degenview_data::decode::Format;
 use degenview_data::mapping::{Mapping, ValueColumns};
 use degenview_data::rest::{Auth, RestSettings};
-use degenview_data::stream::{Backfill, Heartbeat};
+use degenview_data::stream::{Backfill, Heartbeat, Reply};
 use degenview_data::time::TimeFormat;
 use degenview_data_core::{ConnectionState, DataKind, Range};
 use degenview_market::ports::series::SeriesLibrary;
@@ -17,6 +17,9 @@ struct Script {
     sends: Vec<String>,
     /// Whether the server then hangs up, rather than waiting for the client to.
     closes: bool,
+    /// What it sends once the client has said one thing more, which it has been left a while to say
+    /// too early: a server that wants the client to wait for its word.
+    after: Vec<String>,
 }
 
 struct Server {
@@ -52,8 +55,24 @@ fn serve(scripts: Vec<Script>) -> Server {
                 let said = socket.read().unwrap().into_text().unwrap().to_string();
                 seen.lock().unwrap().push(said);
             }
+            if !script.after.is_empty() {
+                // Nothing may come before the server has spoken.
+                socket
+                    .get_mut()
+                    .set_read_timeout(Some(Duration::from_millis(400)))
+                    .unwrap();
+                assert!(matches!(socket.read(), Err(tungstenite::Error::Io(_))));
+                socket.get_mut().set_read_timeout(None).unwrap();
+            }
             for message in script.sends {
                 socket.send(Message::text(message)).unwrap();
+            }
+            if !script.after.is_empty() {
+                let said = socket.read().unwrap().into_text().unwrap().to_string();
+                seen.lock().unwrap().push(said);
+                for message in script.after {
+                    socket.send(Message::text(message)).unwrap();
+                }
             }
             if script.closes {
                 let _ = socket.close(None);
@@ -79,6 +98,7 @@ fn script(sends: &[&str], closes: bool) -> Script {
         reads: 1,
         sends: sends.iter().map(|&text| text.to_owned()).collect(),
         closes,
+        after: Vec::new(),
     }
 }
 
@@ -313,6 +333,65 @@ fn a_first_look_gives_the_rows_and_says_what_came_when_there_were_none() {
     ));
 }
 
+/// Settings that sign in with `subscribe` and subscribe with `feed` once the server says so.
+fn waits_for_authorized(source: &mut SourceDefinition) {
+    let stream = stream_of(source);
+    stream.then = vec!["feed".to_owned()];
+    stream.after = Some(Reply {
+        pointer: "/state".to_owned(),
+        equals: "AUTHORIZED".to_owned(),
+    });
+}
+
+fn after_authorized(rows: &[&str]) -> Script {
+    Script {
+        after: rows.iter().map(|&row| row.to_owned()).collect(),
+        ..script(&[r#"{"type":"AUTH_STATE","state":"AUTHORIZED"}"#], false)
+    }
+}
+
+#[test]
+fn a_first_look_waits_for_the_reply_before_it_subscribes() {
+    // The test connection a person presses before saving must go through the same sign-in, or a
+    // server that wants the wait never answers it.
+    let rows = [
+        r#"{"p":1,"t":100}"#,
+        r#"{"p":2,"t":200}"#,
+        r#"{"p":3,"t":300}"#,
+    ];
+    let server = serve(vec![after_authorized(&rows)]);
+    let (mut source, _) = source("SOCK_LOOK_WAIT", &server.url);
+    waits_for_authorized(&mut source);
+    let settings = stream_of(&mut source).clone();
+    assert_eq!(
+        sample(&settings, None).unwrap(),
+        b"{\"p\":1,\"t\":100}\n{\"p\":2,\"t\":200}\n{\"p\":3,\"t\":300}\n"
+    );
+    assert_eq!(*server.heard.lock().unwrap(), ["subscribe", "feed"]);
+}
+
+#[test]
+fn a_connection_made_again_waits_for_the_reply_again() {
+    // What was waited for once is not remembered: each connection signs in before it subscribes.
+    let server = serve(vec![
+        Script {
+            closes: true,
+            ..after_authorized(&[r#"{"t":100,"p":1}"#])
+        },
+        after_authorized(&[r#"{"t":200,"p":2}"#]),
+    ]);
+    let (mut source, series) = source("SOCK_WAIT_AGAIN", &server.url);
+    waits_for_authorized(&mut source);
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
+    wait_for(|| times(&series) == [100_000, 200_000]);
+    assert_eq!(
+        *server.heard.lock().unwrap(),
+        ["subscribe", "feed", "subscribe", "feed"]
+    );
+    supervisor.apply(&[], &[]);
+}
+
 #[test]
 fn a_history_answered_in_parts_is_asked_for_until_it_arrives() {
     let part = |inserted| Imported {
@@ -496,6 +575,39 @@ fn live_the_dxfeed_preset_fills_a_series_for_every_candle_length() {
 }
 
 #[test]
+#[ignore = "needs the network: dxFeed's public demo"]
+fn live_the_dxfeed_preset_reads_every_row_dxfeed_sends_including_the_snapshot_markers() {
+    use crate::model::custom::{DxFeedForm, DxFeedLength};
+    let form = DxFeedForm {
+        symbols: "SPY, AAPL".to_owned(),
+        length: DxFeedLength::Minute,
+        days: "2".to_owned(),
+        ..DxFeedForm::default()
+    };
+    let (source, series) = form
+        .build("stream-markers", crate::clock::now_ms())
+        .unwrap();
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), &series);
+    for each in &series {
+        wait_for(|| times(each).len() >= 100);
+    }
+    // Long enough for each symbol's snapshot to end and its marker to arrive.
+    std::thread::sleep(Duration::from_secs(10));
+    let report = supervisor
+        .standing(&source.id)
+        .last_import
+        .expect("rows were written")
+        .report;
+    eprintln!(
+        "rows {} accepted {} empty {} rejected {} skipped {} errors {:?}",
+        report.rows, report.accepted, report.empty, report.rejected, report.skipped, report.errors
+    );
+    assert_eq!(report.rejected, 0, "{:?}", report.errors);
+    supervisor.apply(&[], &[]);
+}
+
+#[test]
 fn what_a_server_said_before_hanging_up_without_rows_is_why_it_closed() {
     // As a server that takes its sign-in in messages refuses one.
     let refusal = r#"{"type":"ERROR","error":"UNAUTHORIZED","message":"Token is not valid"}"#;
@@ -521,5 +633,235 @@ fn a_server_that_hangs_up_after_rows_is_not_blamed_on_what_it_said_first() {
     wait_for(|| supervisor.standing(&source.id).status.state == ConnectionState::Reconnecting);
     let detail = supervisor.standing(&source.id).status.detail.unwrap();
     assert!(!detail.contains("hello"), "{detail}");
+    supervisor.apply(&[], &[]);
+}
+
+#[test]
+fn what_waits_for_the_servers_reply_is_sent_after_it_and_not_before() {
+    // As a server that takes no subscription before it has accepted the sign-in.
+    let server = serve(vec![Script {
+        after: vec![r#"{"t":100,"p":1}"#.to_owned()],
+        ..script(&[r#"{"type":"AUTH_STATE","state":"AUTHORIZED"}"#], false)
+    }]);
+    let (mut source, series) = source("SOCK_WAIT", &server.url);
+    let stream = stream_of(&mut source);
+    stream.then = vec!["feed".to_owned()];
+    stream.after = Some(Reply {
+        pointer: "/state".to_owned(),
+        equals: "AUTHORIZED".to_owned(),
+    });
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
+    wait_for(|| times(&series) == [100_000]);
+    assert_eq!(*server.heard.lock().unwrap(), ["subscribe", "feed"]);
+    supervisor.apply(&[], &[]);
+}
+
+/// A server that behaves as Tastytrade's dxLink does: it takes a channel only after it has accepted
+/// the token, answers one asked for early with "AUTH step missing" and hangs up, ends a snapshot
+/// with an event whose prices are all "NaN", and answers FEED_SETUP only for what it was asked.
+fn serve_tastytrade(token: &'static str, candles: Vec<i64>) -> (String, Arc<Mutex<Vec<String>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let seen = log.clone();
+    std::thread::spawn(move || {
+        let Ok((stream, _)) = listener.accept() else {
+            return;
+        };
+        let mut socket = tungstenite::accept(stream).unwrap();
+        let mut authorized = false;
+        let say = |socket: &mut tungstenite::WebSocket<std::net::TcpStream>, text: String| {
+            socket.send(Message::text(text)).unwrap();
+        };
+        // The token is checked while the client goes on talking: it is accepted a moment after AUTH.
+        socket
+            .get_mut()
+            .set_read_timeout(Some(Duration::from_millis(20)))
+            .unwrap();
+        let mut accepting: Option<Instant> = None;
+        loop {
+            if accepting.is_some_and(|at| Instant::now() >= at) {
+                accepting = None;
+                authorized = true;
+                say(
+                    &mut socket,
+                    r#"{"type":"AUTH_STATE","channel":0,"state":"AUTHORIZED","userId":"u"}"#.into(),
+                );
+            }
+            let message = match socket.read() {
+                Ok(message) => message,
+                Err(tungstenite::Error::Io(error))
+                    if matches!(
+                        error.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) =>
+                {
+                    continue;
+                }
+                Err(_) => break,
+            };
+            // A close or a ping from the client is not for it to answer.
+            let Message::Text(text) = message else {
+                continue;
+            };
+            let value: serde_json::Value = serde_json::from_str(text.as_str()).unwrap();
+            let kind = value["type"].as_str().unwrap_or_default().to_owned();
+            seen.lock().unwrap().push(kind.clone());
+            match kind.as_str() {
+                "SETUP" => {
+                    say(
+                        &mut socket,
+                        r#"{"type":"SETUP","channel":0,"version":"0.1"}"#.into(),
+                    );
+                    say(
+                        &mut socket,
+                        r#"{"type":"AUTH_STATE","channel":0,"state":"UNAUTHORIZED"}"#.into(),
+                    );
+                }
+                "AUTH" if value["token"] == token => {
+                    accepting = Some(Instant::now() + Duration::from_millis(150));
+                }
+                "AUTH" => {
+                    say(
+                        &mut socket,
+                        r#"{"type":"ERROR","channel":0,"error":"UNAUTHORIZED","message":"Token is not valid"}"#
+                            .into(),
+                    );
+                    break;
+                }
+                "CHANNEL_REQUEST" if !authorized => {
+                    say(
+                        &mut socket,
+                        r#"{"type":"ERROR","channel":0,"error":"UNAUTHORIZED","message":"AUTH step missing"}"#
+                            .into(),
+                    );
+                    let _ = socket.close(None);
+                    break;
+                }
+                "CHANNEL_REQUEST" => say(
+                    &mut socket,
+                    r#"{"type":"CHANNEL_OPENED","channel":1,"service":"FEED"}"#.into(),
+                ),
+                "FEED_SETUP" => {
+                    seen.lock()
+                        .unwrap()
+                        .push(format!("aggregation {}", value["acceptAggregationPeriod"]));
+                    say(
+                        &mut socket,
+                        r#"{"type":"FEED_CONFIG","channel":1,"dataFormat":"FULL"}"#.into(),
+                    );
+                }
+                "FEED_SUBSCRIPTION" => {
+                    let symbol = value["add"][0]["symbol"].as_str().unwrap().to_owned();
+                    let candle = |time: i64, price: f64| {
+                        format!(
+                            r#"{{"eventType":"Candle","eventSymbol":"{symbol}","eventFlags":0,"time":{time},"open":{price},"high":{price},"low":{price},"close":{price},"volume":5.0}}"#
+                        )
+                    };
+                    let mut data: Vec<String> = candles
+                        .iter()
+                        .map(|time| candle(*time, 28_000.25))
+                        .collect();
+                    // The marker that ends the snapshot: flags 10, every price NaN.
+                    data.push(format!(
+                        r#"{{"eventType":"Candle","eventSymbol":"{symbol}","eventFlags":10,"time":{},"open":"NaN","high":"NaN","low":"NaN","close":"NaN","volume":"NaN"}}"#,
+                        candles[0] - 60_000
+                    ));
+                    say(
+                        &mut socket,
+                        format!(
+                            r#"{{"type":"FEED_DATA","channel":1,"data":[{}]}}"#,
+                            data.join(",")
+                        ),
+                    );
+                }
+                _ => {}
+            }
+        }
+        while socket.read().is_ok() {}
+    });
+    (url, log)
+}
+
+#[test]
+fn the_dxfeed_preset_connects_to_a_server_that_wants_the_sign_in_accepted_first() {
+    use crate::model::custom::{DxFeedForm, DxFeedLength, DxFeedMarket, Secret};
+    use crate::service::keychain::data_secrets::DataSecrets;
+    let now = crate::clock::now_ms() / 60_000 * 60_000;
+    let candles: Vec<i64> = (1..=5).map(|back| now - back * 60_000).collect();
+    let (url, log) = serve_tastytrade("tasty-token", candles);
+    let form = DxFeedForm {
+        account: true,
+        address: url,
+        token: Secret("tasty-token".to_owned()),
+        symbols: "/NQH27:XCME".to_owned(),
+        length: DxFeedLength::Minute,
+        market: DxFeedMarket::Futures,
+        ..DxFeedForm::default()
+    };
+    let (source, series) = form.build("stream-tasty", now).unwrap();
+    let Connector::Stream { stream, .. } = &source.connector else {
+        unreachable!();
+    };
+    DataSecrets::shared()
+        .save(&source.id, &stream.origin().unwrap(), "tasty-token")
+        .unwrap();
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), &series);
+    wait_for(|| times(&series[0]).len() == 5);
+    std::thread::sleep(Duration::from_millis(500));
+    // In order, nothing early, and the quick aggregation asked for.
+    assert_eq!(
+        *log.lock().unwrap(),
+        [
+            "SETUP",
+            "AUTH",
+            "CHANNEL_REQUEST",
+            "FEED_SETUP",
+            "aggregation 0.1",
+            "FEED_SUBSCRIPTION"
+        ]
+    );
+    // The marker that ends the snapshot is a gap, not a row that could not be read.
+    let report = supervisor.standing(&source.id).last_import.unwrap().report;
+    assert_eq!((report.accepted, report.empty, report.rejected), (5, 1, 0));
+    supervisor.apply(&[], &[]);
+}
+
+#[test]
+fn the_same_server_refuses_what_the_old_one_burst_sent() {
+    // The fake server must be as strict as Tastytrade's, or the test above proves nothing: sent as
+    // one burst, as the stream did before it could wait, nothing arrives and it says why.
+    use crate::model::custom::{DxFeedForm, DxFeedLength, DxFeedMarket, Secret};
+    use crate::service::keychain::data_secrets::DataSecrets;
+    let now = crate::clock::now_ms() / 60_000 * 60_000;
+    let (url, log) = serve_tastytrade("tasty-token", vec![now - 60_000]);
+    let form = DxFeedForm {
+        account: true,
+        address: url,
+        token: Secret("tasty-token".to_owned()),
+        // Its own series: every test of the process shares one store.
+        symbols: "/ESH27:XCME".to_owned(),
+        length: DxFeedLength::Minute,
+        market: DxFeedMarket::Futures,
+        ..DxFeedForm::default()
+    };
+    let (mut source, series) = form.build("stream-tasty-burst", now).unwrap();
+    let stream = stream_of(&mut source);
+    let later = std::mem::take(&mut stream.then);
+    stream.send.extend(later);
+    stream.after = None;
+    let origin = stream.origin().unwrap();
+    DataSecrets::shared()
+        .save(&source.id, &origin, "tasty-token")
+        .unwrap();
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), &series);
+    wait_for(|| supervisor.standing(&source.id).status.state == ConnectionState::Reconnecting);
+    let detail = supervisor.standing(&source.id).status.detail.unwrap();
+    assert!(detail.contains("AUTH step missing"), "{detail}");
+    assert!(times(&series[0]).is_empty());
+    assert!(log.lock().unwrap().contains(&"CHANNEL_REQUEST".to_owned()));
     supervisor.apply(&[], &[]);
 }

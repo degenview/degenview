@@ -273,7 +273,7 @@ fn hero(
     rules: Option<&MarketRules>,
     backend: &dyn TradingBackend,
 ) {
-    let increment = rules.map(|rules| rules.price_increment);
+    let precision = rules.map(|rules| rules.price_precision);
     let last = face
         .and_then(|face| face.last)
         .and_then(|last| Decimal::try_from(last).ok())
@@ -284,10 +284,10 @@ fn hero(
             symbol: &market.symbol,
             source: face.map(|face| face.source),
             subtitle: rules.map(|rules| format!("{} / {}", rules.base_asset, rules.price_unit)),
-            price: last.map(|last| figures::price_label(last, increment)),
+            price: last.map(|last| figures::price_label(last, precision)),
             change: face.and_then(|face| face.change).map(|(delta, percent)| {
                 (
-                    figures::price_move_text(delta, percent, increment),
+                    figures::price_move_text(delta, percent, precision),
                     delta >= 0.0,
                 )
             }),

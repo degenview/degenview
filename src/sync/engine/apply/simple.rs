@@ -81,6 +81,7 @@ impl Work<'_> {
             local_id,
             synced_hash: remote_hash,
             system_fields: record.system_fields.clone(),
+            server_modified_ms: record.record.server_modified_ms,
             base_payload: (merge_of(kind, id) == Merge::ThreeWay).then_some(remote_payload),
             revision: record.record.revision as i64,
             origin_device: record.record.origin_device.clone(),
