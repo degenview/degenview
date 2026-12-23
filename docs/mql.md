@@ -11,8 +11,10 @@ receives neutral outputs (indicator buffers, plots, chart objects, diagnostics, 
 
 - `degenview/mql` — engine source, design (`docs/design.md`), measured differences
   (`docs/known-differences.md`), oracle probes/fixtures (`oracle/`), corpus (`corpus/`) and tests.
-- `crates/mql` in this workspace — workspace copy of that crate; `layout_tests.rs` checks its
-  dependency and source-layout rules.
+- `crates/mql` in this workspace — only the library crate source (`src`, `Cargo.toml`, `README.md`,
+  `LICENSE`) needed as a temporary path dependency until `degenview-mql` is published. The engine's
+  integration tests, oracle fixtures, corpus, conformance data and workflows stay in
+  `degenview/mql`; `layout_tests.rs` checks this copy's dependency and source-layout rules.
 - `src/model/pine/script.rs` — `ScriptLanguage` (`Pine` default / `Mql5`), stored with each
   `LocalScript` and serialised backward compatibly.
 - `src/store/scripts/mod.rs` — `.pine`/`.mq5` files, templates, import/export, duplicate/rename,
@@ -86,8 +88,9 @@ receives neutral outputs (indicator buffers, plots, chart objects, diagnostics, 
 
 ## Verification
 
-- `cargo test -p degenview-mql` runs the synced engine crate (109 tests in the engine repo):
-  parser, checker, runtime, indicator fixtures, chart objects, corpus and hardening.
+- The engine's own repository runs its integration tests, oracle fixtures, corpus and hardening
+  (`degenview/mql`, 109 tests); this workspace compiles the library copy as `degenview-mql` and
+  exercises it through the app's chart/Store/Studio/MCP integration tests.
 - `cargo test -p degenview --lib` passes the full app library suite (9780 passed, 247 ignored), including
   `host::mql::chart::tests` (indicator run, mapped plots/objects, input overrides, style overrides
   and a live-tick update keeping history), Store `.mq5` compile/import/rescan/include tests,
