@@ -469,7 +469,7 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
         }
         DataSource::Yahoo if rest.starts_with('^') => stock_index(&rest),
         DataSource::Yahoo if rest.contains('=') => yahoo_contract(&rest),
-        DataSource::Alpaca | DataSource::Yahoo => stock(source, &rest),
+        DataSource::Alpaca | DataSource::Yahoo | DataSource::Ibkr => stock(source, &rest),
         DataSource::CoinGecko => {
             let id = rest.to_lowercase();
             let name = id
@@ -554,7 +554,12 @@ fn capitalized(word: &str) -> String {
 /// A US stock ticker, or on Yahoo Finance a listing outside the US that it charts (`RY.TO`,
 /// `DCAM.PA`), which Alpaca does not list.
 fn stock(source: DataSource, symbol: &str) -> Result<WatchlistInstrument, String> {
-    let upper = symbol.to_uppercase();
+    // Interactive Brokers writes a share class with a dot, as Alpaca does.
+    let upper = if source == DataSource::Ibkr {
+        symbol.to_uppercase().replace('-', ".")
+    } else {
+        symbol.to_uppercase()
+    };
     let abroad = source == DataSource::Yahoo && yahoo_listing::find(&upper).is_some();
     if !abroad && !is_us_ticker(&upper) {
         return Err("Not a US stock ticker".to_owned());

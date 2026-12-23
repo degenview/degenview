@@ -224,6 +224,9 @@ impl DegenViewApp {
                 .unwrap_or(false),
         );
         crate::service::archive::launch();
+        if let Ok(store) = store.lock() {
+            crate::service::ibkr::load(&store);
+        }
         background::adopt_script_favorites(&store);
         native_bridge::install(&creation.egui_ctx);
         if crate::ui::window::chrome::rounded_corners()

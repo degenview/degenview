@@ -43,7 +43,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 28] = [
+pub const PROVIDERS: [DataSource; 29] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -67,6 +67,8 @@ pub const PROVIDERS: [DataSource; 28] = [
     DataSource::CoinGecko,
     DataSource::Alpaca,
     DataSource::Yahoo,
+    // Shares the person's own Trader Workstation or IB Gateway lists; nothing when none runs.
+    DataSource::Ibkr,
     DataSource::Vci,
     DataSource::Moex,
     // Tiingo's free plan serves every country; Oanda only the ones it opens accounts in.
@@ -424,7 +426,11 @@ pub fn popular() -> Vec<SearchResult> {
 /// What kind of market a provider lists, as the list's right-hand column says it.
 pub fn market_kind(source: DataSource) -> &'static str {
     match source {
-        DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci | DataSource::Moex => {
+        DataSource::Alpaca
+        | DataSource::Yahoo
+        | DataSource::Ibkr
+        | DataSource::Vci
+        | DataSource::Moex => {
             tr!("Stock")
         }
         DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote => tr!("Forex"),
@@ -522,6 +528,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         }
         DataSource::Alpaca
         | DataSource::Yahoo
+        | DataSource::Ibkr
         | DataSource::Vci
         | DataSource::Moex
         | DataSource::Oanda
@@ -571,7 +578,11 @@ pub fn trading_kind(result: &SearchResult) -> &'static str {
         | DataSource::Hyperliquid => tr!("Spot"),
         DataSource::DexScreener => tr!("DEX"),
         DataSource::CoinGecko => tr!("Aggregate"),
-        DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci | DataSource::Moex => {
+        DataSource::Alpaca
+        | DataSource::Yahoo
+        | DataSource::Ibkr
+        | DataSource::Vci
+        | DataSource::Moex => {
             tr!("Stock")
         }
         DataSource::Biquote | DataSource::TwelveData
@@ -991,6 +1002,17 @@ mod tests {
     }
 
     #[test]
+    fn an_interactive_brokers_share_is_a_stock_and_its_fund_an_etf() {
+        let hit =
+            |symbol: &str, etf: bool| SearchResult::new(DataSource::Ibkr, symbol, symbol).fund(etf);
+        let (share, fund) = (hit("AAPL", false), hit("SPY", true));
+        assert_eq!(hit_kind(&share), tr!("Stock"));
+        assert_eq!(hit_kind(&fund), tr!("ETF"));
+        assert!(Scope::Stocks.shows(&share) && !Scope::Etfs.shows(&share));
+        assert!(Scope::Etfs.shows(&fund));
+    }
+
+    #[test]
     fn an_index_is_listed_under_indices_and_not_among_the_stocks() {
         let hit = |source, symbol: &str| SearchResult::new(source, symbol, symbol);
         let index = hit(DataSource::Yahoo, "^GSPC");
@@ -1082,6 +1104,7 @@ mod tests {
             [
                 DataSource::Alpaca,
                 DataSource::Yahoo,
+                DataSource::Ibkr,
                 DataSource::Vci,
                 DataSource::Moex,
                 DataSource::TwelveData,
@@ -1212,6 +1235,7 @@ mod tests {
             DataSource::DexScreener,
             DataSource::CoinGecko,
             DataSource::Yahoo,
+            DataSource::Ibkr,
             DataSource::Vci,
             DataSource::Moex,
             DataSource::Oanda,
