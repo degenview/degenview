@@ -64,7 +64,14 @@ pub(in crate::workspace) struct ChartDrawings {
     next_shared: u64,
     /// What the shared drawings on screen were last read from, to read them only when it changes.
     pub(in crate::workspace) fed: Option<(u64, String, Option<u64>)>,
+    /// The drawings of script panes whose script is off the chart now, by the script's instance
+    /// id, oldest first. A drawing goes with its script, as on TradingView, but an undo that
+    /// brings the script back (the same instance id) brings them back too. Never saved.
+    buried: Vec<(u64, Vec<(String, Drawing)>)>,
 }
+
+/// How many removed scripts' drawings are kept for an undo: as many as the undo history holds.
+const BURIED_LIMIT: usize = 64;
 
 impl std::ops::Deref for ChartDrawings {
     type Target = [Drawing];
@@ -85,6 +92,7 @@ impl Default for ChartDrawings {
             new_reach: None,
             next_shared: SyncedDrawing::new_id(),
             fed: None,
+            buried: Vec::new(),
         }
     }
 }
@@ -280,6 +288,64 @@ impl ChartDrawings {
         self.shown.extend(rulers);
     }
 
+    /// Makes the drawings on script panes agree with the scripts on the chart (`live`, their
+    /// instance ids). The drawings of a script that is gone leave with it: a ruler is dropped,
+    /// the rest are set aside under the script's id. A script that is back (an undo brought it)
+    /// gets its drawings back. `market` is the one on screen. Cheap when nothing changed.
+    pub(in crate::workspace) fn follow_panes(&mut self, market: &str, live: &[u64]) {
+        let gone = |drawing: &Drawing| drawing.pane().is_some_and(|pane| !live.contains(&pane));
+        if self.shown.iter().any(gone) || self.parked.all().any(gone) {
+            let mut taken: Vec<(String, Drawing)> = Vec::new();
+            self.shown.retain(|drawing| {
+                if !gone(drawing) {
+                    return true;
+                }
+                if !is_ruler(drawing) {
+                    taken.push((market.to_owned(), drawing.clone()));
+                }
+                false
+            });
+            for key in self.parked.markets() {
+                let mut set = self.parked.take(&key);
+                set.retain(|drawing| {
+                    if !gone(drawing) {
+                        return true;
+                    }
+                    taken.push((key.clone(), drawing.clone()));
+                    false
+                });
+                self.parked.put(&key, set);
+            }
+            for (key, drawing) in taken {
+                let Some(pane) = drawing.pane() else { continue };
+                match self.buried.iter_mut().find(|(id, _)| *id == pane) {
+                    Some((_, held)) => held.push((key, drawing)),
+                    None => self.buried.push((pane, vec![(key, drawing)])),
+                }
+            }
+            if self.buried.len() > BURIED_LIMIT {
+                self.buried.remove(0);
+            }
+        }
+        if self.buried.iter().any(|(pane, _)| live.contains(pane)) {
+            let (back, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.buried)
+                .into_iter()
+                .partition(|(pane, _)| live.contains(pane));
+            self.buried = kept;
+            for (_, drawings) in back {
+                for (key, drawing) in drawings {
+                    if key == market {
+                        self.shown.push(drawing);
+                    } else {
+                        let mut set = self.parked.take(&key);
+                        set.push(drawing);
+                        self.parked.put(&key, set);
+                    }
+                }
+            }
+        }
+    }
+
     /// The drawings on screen that are kept: all but the rulers.
     pub(in crate::workspace) fn without_rulers(&self) -> Vec<Drawing> {
         self.shown
@@ -427,6 +493,7 @@ impl Chart {
 
 #[cfg(test)]
 mod tests {
+    use super::ChartDrawings;
     use crate::model::Drawing;
     use crate::model::watchlist::WatchlistInstrument;
     use crate::workspace::test_support::{
@@ -448,6 +515,50 @@ mod tests {
             .shown_mut()
             .push(rectangle(id, id as i64 * 100));
         chart.drawings.reserve_ids(id + 1);
+    }
+
+    fn on_pane(mut drawing: Drawing, pane: u64) -> Drawing {
+        drawing.set_pane(Some(pane));
+        drawing
+    }
+
+    #[test]
+    fn the_drawings_of_a_script_pane_leave_with_the_script_and_come_back_with_it() {
+        let mut set = ChartDrawings::default();
+        set.shown_mut().push(rectangle(1, 100));
+        set.shown_mut().push(on_pane(rectangle(2, 200), 9));
+        set.parked
+            .put("OTHER:MARKET", vec![on_pane(rectangle(3, 300), 9)]);
+        let ids = |set: &ChartDrawings| -> Vec<u64> { set.iter().map(Drawing::id).collect() };
+
+        set.follow_panes("BTC", &[9]);
+        assert_eq!(ids(&set), [1, 2], "the script is there");
+
+        // The script goes, here and in the market parked: the price drawing stays.
+        set.follow_panes("BTC", &[]);
+        assert_eq!(ids(&set), [1]);
+        assert!(set.parked.get("OTHER:MARKET").is_empty());
+        assert!(
+            set.stored("BTC")
+                .all()
+                .all(|drawing| drawing.pane().is_none()),
+            "nothing of it is saved"
+        );
+
+        // Undoing the script's removal brings it back with its drawings, each to its market.
+        set.follow_panes("BTC", &[9]);
+        assert_eq!(ids(&set), [1, 2]);
+        assert_eq!(set.parked.get("OTHER:MARKET").len(), 1);
+    }
+
+    #[test]
+    fn a_script_that_never_comes_back_leaves_its_drawings_to_nobody() {
+        let mut set = ChartDrawings::default();
+        set.shown_mut().push(on_pane(rectangle(2, 200), 9));
+        set.follow_panes("BTC", &[]);
+        // Another script takes the id of a different one: the buried drawings are not its.
+        set.follow_panes("BTC", &[10]);
+        assert!(set.iter().next().is_none());
     }
 
     #[test]
@@ -519,6 +630,7 @@ mod tests {
                     time_ms: 10,
                     price: 2.0,
                 },
+                pane: None,
             });
         show(&mut workspace, chart, DataSource::Binance, "ETHUSDT");
         show(&mut workspace, chart, DataSource::Binance, "BTCUSDT");

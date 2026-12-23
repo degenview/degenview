@@ -1,5 +1,5 @@
 //! A source and which of its markets: what decides the candle lengths, the stream and the request
-//! a market is served by. Binance, Bybit, Bitget and Hyperliquid list perpetuals; every other source is spot.
+//! a market is served by. Binance, Bybit, Bitget, BingX and Hyperliquid list perpetuals; every other source is spot.
 
 use crate::exchange::Market;
 use crate::market::bucket::FoldPlan;
@@ -25,6 +25,8 @@ impl Listing {
     pub const BYBIT_PERPETUAL: Self = Self::new(DataSource::Bybit, Market::Perpetual);
 
     pub const BITGET_PERPETUAL: Self = Self::new(DataSource::Bitget, Market::Perpetual);
+
+    pub const BINGX_PERPETUAL: Self = Self::new(DataSource::BingX, Market::Perpetual);
 
     pub const fn new(source: DataSource, market: Market) -> Self {
         Self { source, market }
@@ -79,7 +81,10 @@ mod tests {
         for source in DataSource::ALL {
             let listing = InstrumentId::new(source, "BTCUSDT.P").listing();
             let expected = match source {
-                DataSource::Binance | DataSource::Bybit | DataSource::Bitget => Market::Perpetual,
+                DataSource::Binance
+                | DataSource::Bybit
+                | DataSource::Bitget
+                | DataSource::BingX => Market::Perpetual,
                 // Hyperliquid reads no suffix: any name that is not a spot pair's is a perpetual.
                 DataSource::Hyperliquid => Market::Perpetual,
                 _ => Market::Spot,

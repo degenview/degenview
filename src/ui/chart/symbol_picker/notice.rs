@@ -106,7 +106,7 @@ const NOTICE_CLOSE_GAP: f32 = 8.0;
 
 /// Which Settings page a notice's button opens.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum SettingsPage {
+pub(in crate::ui::chart) enum SettingsPage {
     Alpaca,
     Oanda,
     Tiingo,
@@ -115,7 +115,7 @@ pub(super) enum SettingsPage {
 }
 
 impl SettingsPage {
-    pub(super) fn for_source(source: DataSource) -> Option<Self> {
+    pub(in crate::ui::chart) fn for_source(source: DataSource) -> Option<Self> {
         match source {
             DataSource::Alpaca => Some(Self::Alpaca),
             DataSource::Oanda => Some(Self::Oanda),

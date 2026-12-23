@@ -958,3 +958,13 @@ fn a_formula_answers_for_the_users_data_in_it() {
     assert_eq!(source.market_grid(beside_a_coin), Grid::Utc);
     assert_eq!(source.market_grid(beside_candles), Grid::UsEquities);
 }
+
+#[test]
+fn a_formula_over_a_terminals_history_reads_the_terminal() {
+    let source = DataSource::Formula;
+    assert!(source.reads_terminal("MT5:EURUSD/MT5:GBPUSD"));
+    assert!(source.reads_terminal("BINANCE:BTCUSDT/MT5:EURUSD"));
+    assert!(!source.reads_terminal("BINANCE:ETHUSDT/BINANCE:BTCUSDT"));
+    assert!(DataSource::MetaTrader.reads_terminal("EURUSD"));
+    assert!(!DataSource::Binance.reads_terminal("BTCUSDT"));
+}

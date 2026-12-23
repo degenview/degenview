@@ -814,6 +814,7 @@ fn facts_count_what_the_menu_will_remove() {
                     time_ms: 1,
                     price: 2.0,
                 },
+                pane: None,
             },
         ];
         BuiltIn::Ema.set_applied(&mut chart.indicators, true);
