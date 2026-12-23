@@ -325,7 +325,7 @@ pub struct ChartCanvas {
     /// reads and writes the same row back.
     #[serde(skip_serializing_if = "is_on")]
     pub bar_countdown: bool,
-    /// Whether the last price has its tag on the price axis, and with it the countdown. Written
+    /// Whether the last price is written on the price axis; the countdown is its own switch. Written
     /// only when off, for the same reason.
     #[serde(skip_serializing_if = "is_on")]
     pub last_price_label: bool,
@@ -400,12 +400,6 @@ impl StatusItem {
 }
 
 impl ChartCanvas {
-    /// Whether the countdown to the bar's close is shown: it is a row of the last price's tag, so
-    /// a chart without the tag has none.
-    pub fn counts_down(&self) -> bool {
-        self.bar_countdown && self.last_price_label
-    }
-
     /// Whether `item` can have an effect: a nested switch needs the one above it on.
     pub fn applies(&self, item: StatusItem) -> bool {
         item.parent().is_none_or(|parent| self.writes(parent))

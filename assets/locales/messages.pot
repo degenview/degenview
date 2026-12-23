@@ -11248,7 +11248,7 @@ msgstr ""
 msgid "Label position"
 msgstr ""
 
-#: src/ui/chart/settings/style.rs
+#: src/model/chart/context/mod.rs src/ui/chart/settings/style.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/fib_pages.rs
 #: src/ui/drawing/properties/levels.rs
@@ -11816,7 +11816,7 @@ msgstr ""
 msgid "Linear Regression Bands"
 msgstr ""
 
-#: src/model/drawings/tool.rs
+#: src/model/chart/context/mod.rs src/model/drawings/tool.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Lines"
 msgstr ""
@@ -21867,10 +21867,6 @@ msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag on the price axis."
-msgstr ""
-
-#: src/model/chart/context/mod.rs
-msgid "The last price label is hidden"
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs

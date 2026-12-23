@@ -443,11 +443,6 @@ pub fn in_replay() -> &'static str {
     tr!("Not available during replay")
 }
 
-/// Why the countdown to the bar's close cannot be switched: the tag it is a row of is hidden.
-pub fn last_price_label_hidden() -> &'static str {
-    tr!("The last price label is hidden")
-}
-
 fn no_bar_countdown() -> &'static str {
     tr!("This chart has no bars that close on a clock")
 }
@@ -1072,15 +1067,29 @@ fn price_axis(facts: &Facts) -> Vec<Entry> {
                     .checked(facts.scale_mode == mode)
             })
             .collect(),
+        // TradingView files the price's parts under these two.
         vec![
-            Item::new(Command::ToggleLastPriceLabel, tr!("Last price label"))
-                .checked(facts.canvas.last_price_label),
-            Item::new(Command::ToggleLastPriceLine, tr!("Last price line"))
-                .checked(facts.canvas.last_price_line),
-            Item::new(Command::ToggleBarCountdown, tr!("Countdown to bar close"))
-                .checked(facts.canvas.bar_countdown)
-                .disabled_unless(facts.canvas.last_price_label, last_price_label_hidden())
-                .disabled_unless(facts.bar_countdown_eligible, no_bar_countdown()),
+            Item::submenu(
+                tr!("Labels"),
+                vec![
+                    Entry::Item(
+                        Item::new(Command::ToggleLastPriceLabel, tr!("Last price label"))
+                            .checked(facts.canvas.last_price_label),
+                    ),
+                    Entry::Item(
+                        Item::new(Command::ToggleBarCountdown, tr!("Countdown to bar close"))
+                            .checked(facts.canvas.bar_countdown)
+                            .disabled_unless(facts.bar_countdown_eligible, no_bar_countdown()),
+                    ),
+                ],
+            ),
+            Item::submenu(
+                tr!("Lines"),
+                vec![Entry::Item(
+                    Item::new(Command::ToggleLastPriceLine, tr!("Last price line"))
+                        .checked(facts.canvas.last_price_line),
+                )],
+            ),
         ],
     ])
 }

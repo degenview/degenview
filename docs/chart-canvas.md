@@ -136,13 +136,13 @@ those colours writes.
 - **Last price label / Last price line.** On/off for the last price's tag on the price axis and for
   its dotted line across the plot (`last_price_label`, `last_price_line`), apart from each other, as
   TradingView's *Symbol last price label* and line. A price-based chart's own last close, the dashed
-  line and outlined tag, goes with them. The countdown is a row of the tag, so it goes with the
-  label (`ChartCanvas::counts_down`), and so does the "D" of a late market. Hiding the label does not
-  change the axis's width, and an extended-hours price keeps its own tag and line. Per chart, in the
-  Scales section of this page and in the price axis' right-click menu. On by default; written only
-  when off.
+  line and outlined tag, goes with them. The countdown stays without the label, alone in the tag, and
+  the "D" of a late market stays beside whatever the tag holds. Hiding the label does not change the
+  axis's width, and an extended-hours price keeps its own tag and line. Per chart, in the Scales
+  section of this page and in the price axis' right-click menu, under *Labels* and *Lines* as in
+  TradingView. On by default; written only when off.
 - **Countdown to bar close.** On/off for the time the forming bar has left, a second row inside the
-  main series' last-price tag on the price axis ([the countdown](#countdown-to-bar-close) below).
+  main series' last-price tag (the only row where the label is off) on the price axis ([the countdown](#countdown-to-bar-close) below).
   Per chart, in the Scales section of this page and in the price axis' right-click menu. On by
   default (TradingView's Supercharts default could not be established: its charting library's is
   off, the chart the page was checked on had it on). Persisted in the canvas, so templates and

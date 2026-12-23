@@ -12,6 +12,15 @@ fn context(price: Option<f64>) -> ChartContext {
     }
 }
 
+/// The entry of `command`, in the menu or in one of its submenus.
+fn find_nested<'a>(entries: &'a [Entry], command: &Command) -> Option<&'a Item> {
+    find(entries, command).or_else(|| {
+        items(entries)
+            .into_iter()
+            .find_map(|item| find_nested(&item.children, command))
+    })
+}
+
 fn items(entries: &[Entry]) -> Vec<&Item> {
     entries
         .iter()
@@ -473,7 +482,7 @@ fn the_price_axis_menu_marks_the_countdown_and_greys_it_out_where_there_is_none(
     let mut price = context(None);
     price.target = Target::PriceAxis;
     let countdown = |facts: &Facts| {
-        find(&super::menu(&price, facts), &Command::ToggleBarCountdown)
+        find_nested(&super::menu(&price, facts), &Command::ToggleBarCountdown)
             .expect("the entry is always offered")
             .clone()
     };
@@ -488,8 +497,8 @@ fn the_price_axis_menu_marks_the_countdown_and_greys_it_out_where_there_is_none(
     facts.canvas.last_price_label = false;
     assert_eq!(
         countdown(&facts).disabled,
-        Some(super::last_price_label_hidden()),
-        "a row of a tag that is not there"
+        None,
+        "it stands without the price"
     );
 
     facts.bar_countdown_eligible = false;
@@ -506,7 +515,7 @@ fn the_price_axis_menu_marks_the_parts_of_the_last_price_that_are_shown() {
     price.target = Target::PriceAxis;
     let marked = |facts: &Facts| {
         [Command::ToggleLastPriceLabel, Command::ToggleLastPriceLine].map(|command| {
-            find(&super::menu(&price, facts), &command)
+            find_nested(&super::menu(&price, facts), &command)
                 .expect("the entry is always offered")
                 .checked
         })

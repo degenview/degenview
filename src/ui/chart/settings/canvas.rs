@@ -13,7 +13,6 @@ use crate::model::chart::canvas::{
     BackgroundMode, ButtonVisibility, ChartMargins, LINE_WIDTHS, LineAppearance, ScaleTextSize,
     WatermarkMode,
 };
-use crate::model::chart::context::last_price_label_hidden;
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::ui::chart::canvas::{self, CanvasStyle, Fill};
 use crate::ui::chart::card::ChartCard;
@@ -432,7 +431,7 @@ fn scales_rows(ui: &mut Ui, canvas: &mut ChartCanvas, defaults: &CanvasStyle) {
     );
     scale_chart_only_row(ui, &mut canvas.scale_chart_only);
     last_price_rows(ui, canvas);
-    countdown_row(ui, &mut canvas.bar_countdown, canvas.last_price_label);
+    countdown_row(ui, &mut canvas.bar_countdown);
 }
 
 /// What the automatic price range fits. Off, it takes in every indicator and script that is
@@ -483,10 +482,8 @@ fn last_price_rows(ui: &mut Ui, canvas: &mut ChartCanvas) {
 
 /// The time the forming bar has left, under the last price's tag on the axis. Set per chart, and
 /// kept when the chart changes to a type or market that has no such bar.
-fn countdown_row(ui: &mut Ui, on: &mut bool, has_tag: bool) {
-    let hint = if !has_tag {
-        last_price_label_hidden()
-    } else if *on {
+fn countdown_row(ui: &mut Ui, on: &mut bool) {
+    let hint = if *on {
         tr!(
             "The time left in the forming bar, under the last price. Not shown on Renko, Kagi, Line Break, Point & Figure and Range charts, in a replay, or for markets without clock-cut bars."
         )
@@ -499,7 +496,7 @@ fn countdown_row(ui: &mut Ui, on: &mut bool, has_tag: bool) {
         tr!("Countdown to bar close"),
         Some(hint),
         |ui| {
-            card::switch_enabled(ui, on, has_tag);
+            card::switch(ui, on);
         },
     );
 }

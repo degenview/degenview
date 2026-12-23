@@ -118,10 +118,9 @@ fn the_last_price_is_written_only_when_a_part_of_it_is_hidden() {
 
     canvas.last_price_line = false;
     assert_eq!(keys(canvas), [None, off.clone()]);
-    assert!(canvas.counts_down(), "the line is not the tag");
     canvas.last_price_label = false;
     assert_eq!(keys(canvas), [off.clone(), off]);
-    assert!(canvas.bar_countdown && !canvas.counts_down());
+    assert!(canvas.bar_countdown, "the countdown is its own switch");
 }
 
 #[test]

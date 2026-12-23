@@ -8466,7 +8466,7 @@ msgstr "Ubicación de etiquetas"
 msgid "Label position"
 msgstr "Posición de la etiqueta"
 
-#: src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
+#: src/model/chart/context/mod.rs src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/levels.rs
 msgid "Labels"
 msgstr "Etiquetas"
@@ -8923,7 +8923,7 @@ msgstr "Línea {line}: {snippet}"
 msgid "Linear Regression Bands"
 msgstr "Bandas de regresión lineal"
 
-#: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
+#: src/model/chart/context/mod.rs src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Lines"
 msgstr "Líneas"
 
@@ -16647,10 +16647,6 @@ msgstr "La línea punteada que cruza el gráfico en el último precio."
 #: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag on the price axis."
 msgstr "La etiqueta del último precio en el eje de precios."
-
-#: src/model/chart/context/mod.rs
-msgid "The last price label is hidden"
-msgstr "La etiqueta del último precio está oculta"
 
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."

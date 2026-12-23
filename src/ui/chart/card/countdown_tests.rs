@@ -139,7 +139,7 @@ fn switched_off_the_tag_shows_the_price_alone() {
 #[test]
 fn the_last_prices_label_and_line_are_hidden_apart() {
     // A price-based chart draws its own last close too: a dashed line and an outlined tag.
-    for (chart_type, tagged) in [(ChartType::Candles, 2), (ChartType::Renko, 3)] {
+    for (chart_type, tagged) in [(ChartType::Candles, 1), (ChartType::Renko, 2)] {
         // What a chart draws for its last price: its lines, and the texts on the axis.
         let drawn = |label: bool, line: bool| {
             let mut harness = harness_with(Some(countdown(125_000)));
@@ -168,15 +168,11 @@ fn the_last_prices_label_and_line_are_hidden_apart() {
         let (without_label, texts_without_label, counts, dashed) = drawn(false, true);
         assert_eq!(without_label, segments, "the lines are all there");
         assert_eq!(dashed, constructed);
-        assert_eq!(
-            texts_without_label,
-            texts - tagged,
-            "the prices and the countdown are gone"
-        );
-        assert!(!counts);
+        assert_eq!(texts_without_label, texts - tagged, "the prices are gone");
+        assert!(counts, "and the countdown stays");
         assert_eq!(
             drawn(false, false),
-            (without_line, texts_without_label, false, false)
+            (without_line, texts_without_label, true, false)
         );
     }
 }

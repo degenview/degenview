@@ -8430,7 +8430,7 @@ msgstr "标签位置"
 msgid "Label position"
 msgstr "标签位置"
 
-#: src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
+#: src/model/chart/context/mod.rs src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/levels.rs
 msgid "Labels"
 msgstr "标签"
@@ -8887,7 +8887,7 @@ msgstr "第 {line} 行：{snippet}"
 msgid "Linear Regression Bands"
 msgstr "线性回归带"
 
-#: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
+#: src/model/chart/context/mod.rs src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Lines"
 msgstr "线条"
 
@@ -16594,10 +16594,6 @@ msgstr "图表上最新价位置的横向点线。"
 #: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag on the price axis."
 msgstr "价格轴上的最新价标签。"
-
-#: src/model/chart/context/mod.rs
-msgid "The last price label is hidden"
-msgstr "最新价标签已隐藏"
 
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
