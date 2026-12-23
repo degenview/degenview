@@ -29,6 +29,8 @@ enum ChartCommand {
     Settings(u64),
     Remove(u64),
     Indicator(u64, crate::ui::chart::indicator_action::Action),
+    /// A button of a chart's error card.
+    Recover(u64, ui::ErrorAction),
     Move {
         chart_id: u64,
         to_column: u64,
@@ -574,6 +576,9 @@ impl ChartWorkspace {
                         if let Some(overlay_action) = pointer.overlay_action.take() {
                             commands.push(ChartCommand::Indicator(chart_id, overlay_action));
                         }
+                        if let Some(recovery) = pointer.error_action.take() {
+                            commands.push(ChartCommand::Recover(chart_id, recovery));
+                        }
                         if let Some(anchor) = pointer.hover_anchor {
                             hover_update = Some((chart_id, anchor));
                         }
@@ -693,6 +698,9 @@ impl ChartWorkspace {
                 }
                 ChartCommand::Indicator(chart_id, action) => {
                     self.apply_indicator_action(chart_id, &action);
+                }
+                ChartCommand::Recover(chart_id, action) => {
+                    self.recover_chart(chart_id, action, &ctx);
                 }
                 ChartCommand::Move {
                     chart_id,

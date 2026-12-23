@@ -1209,6 +1209,7 @@ dependencies = [
  "image",
  "jiff",
  "libc",
+ "metatrader5",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
@@ -1269,11 +1270,12 @@ dependencies = [
 
 [[package]]
 name = "degenview-brokers"
-version = "0.12.0"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "83a400862ef6905baa36da5b2e55924d7f43b57a2e3c9b717702a181b7ac7047"
+checksum = "042cd6441bc16237621036f2f77765e435486080d24b6944430fa5fdc6e34f38"
 dependencies = [
  "base64 0.22.1",
+ "flate2",
  "getrandom 0.4.3",
  "ring",
  "rust_decimal",
@@ -3207,6 +3209,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a"
 dependencies = [
  "autocfg",
+]
+
+[[package]]
+name = "metatrader5"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "84a186e688486e3b084204efb8f06bc31a4c229d4e65217deac8c35e14dc86fa"
+dependencies = [
+ "sha2 0.10.9",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

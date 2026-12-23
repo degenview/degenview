@@ -1730,6 +1730,7 @@ fn demonstration_leaves_the_drawings_alone_and_the_axes_working() {
             time_ms: 390 * HOUR,
             price: 140.0,
         },
+        pane: None,
     });
     let axis = rig.on_price_axis();
     rig.drag(axis, Vec2::new(-40.0, -60.0));
