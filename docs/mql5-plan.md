@@ -551,7 +551,18 @@ Series access (`CopyRates`, `CopyTime`, `CopyHigh…`, `iHigh`, `iClose`, `iBars
 equal to MT5 within MT5's own printed float tolerance for an own-original corpus of indicators on
 several symbols and timeframes.
 
-**Stage 5 — chart objects and app integration.**
+**Stage 5 — chart objects and app integration. — CRATE CORE IN PROGRESS 2026-12-23, draft PR #5 (`stage-5-chart-objects`).**
+`runtime::chart` (`ChartObject`/`ChartState`) and `Interpreter::chart_objects()`/`chart_state()`
+implement the neutral object model; builtins cover `ObjectCreate/Delete/Find/Name/ObjectsTotal/
+ObjectsDeleteAll/Move/Set*/Get*`, `ObjectGetTimeByValue`/`ObjectGetValueByTime`, `ChartID`,
+`ChartRedraw`, `ChartWindowFind`, `ChartGet/SetInteger/Double/String`; `RuntimeOutput` adds
+`ChartRedraw`, `ChartObjectChanged`, `ChartObjectDeleted`. `tests/chart_objects.rs` covers
+lifecycle, duplicates/invalid names, property modifiers, anchor/interpolation, deletion filters
+and chart properties; 102 tests green, draft PR CI green. **Still pending for Stage 5 exit:**
+mapping objects to DegenView drawings, unmapped-object/property warnings, and the app/store/
+Studio/editor/MCP/iCloud UI integration and paired screenshots below.
+
+**Stage 5 (remaining app scope):**
 `ObjectCreate`/`Object*` family for mapped `ENUM_OBJECT`s and `OBJPROP_*`; unmapped are named
 `MQL7xxx` warnings. App integration as in section 7: `.mq5` scripts in store + Studio (language,
 editor highlighting/completion from symbol table, Problems, inputs via `pine_studio::inputs`,
