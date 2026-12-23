@@ -1,6 +1,572 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.59",
+      "date": "2026-12-24",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Live trading on BingX spot (experimental): limit and market orders and cancels, with your own BingX API key.",
+            "de": "Live-Handel auf BingX Spot (experimentell): Limit- und Market-Orders und Stornierungen mit deinem eigenen BingX-API-Schlüssel.",
+            "es": "Operaciones reales en BingX spot (experimental): órdenes limitadas y de mercado y cancelaciones, con tu propia clave de API de BingX.",
+            "hi": "BingX स्पॉट पर लाइव ट्रेडिंग (प्रायोगिक): आपकी अपनी BingX API कुंजी से लिमिट और मार्केट ऑर्डर और रद्द करना।",
+            "pl": "Handel na żywo na BingX spot (eksperymentalnie): zlecenia z limitem i rynkowe oraz anulowanie, z własnym kluczem API BingX.",
+            "ru": "Реальная торговля на споте BingX (экспериментально): лимитные и рыночные ордера и отмена с вашим API-ключом BingX.",
+            "zh": "支持在 BingX 现货上实盘交易（实验性）：使用你自己的 BingX API 密钥下限价单和市价单并撤单。",
+            "zh-Hant": "支援在 BingX 現貨上實盤交易（實驗性）：使用你自己的 BingX API 金鑰下限價單和市價單並取消訂單。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Live trading on Bybit spot (experimental): limit and market orders, edits in place and cancels, with your own Bybit API key.",
+            "de": "Live-Handel auf Bybit Spot (experimentell): Limit- und Market-Orders, Änderungen direkt an der Order und Stornierungen mit deinem eigenen Bybit-API-Schlüssel.",
+            "es": "Operaciones reales en Bybit spot (experimental): órdenes limitadas y de mercado, edición en el sitio y cancelaciones, con tu propia clave de API de Bybit.",
+            "hi": "Bybit स्पॉट पर लाइव ट्रेडिंग (प्रायोगिक): आपकी अपनी Bybit API कुंजी से लिमिट और मार्केट ऑर्डर, ऑर्डर में सीधे बदलाव और रद्द करना।",
+            "pl": "Handel na żywo na Bybit spot (eksperymentalnie): zlecenia z limitem i rynkowe, zmiana zleceń w miejscu i anulowanie, z własnym kluczem API Bybit.",
+            "ru": "Реальная торговля на споте Bybit (экспериментально): лимитные и рыночные ордера, изменение ордеров на месте и отмена с вашим API-ключом Bybit.",
+            "zh": "支持在 Bybit 现货上实盘交易（实验性）：使用你自己的 Bybit API 密钥下限价单和市价单，原地修改订单并撤单。",
+            "zh-Hant": "支援在 Bybit 現貨上實盤交易（實驗性）：使用你自己的 Bybit API 金鑰下限價單和市價單，原地修改訂單並取消訂單。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "You can now draw on indicator panes (RSI, MACD and your own scripts): trend lines, horizontal lines, rectangles, text and the other drawing tools work in the pane's own values, follow the indicator when it moves, and go when you remove it.",
+            "de": "Du kannst jetzt in Indikator-Fenstern zeichnen (RSI, MACD und eigene Skripte): Trendlinien, horizontale Linien, Rechtecke, Text und die übrigen Zeichenwerkzeuge arbeiten mit den eigenen Werten des Fensters, folgen dem Indikator beim Verschieben und verschwinden mit ihm.",
+            "es": "Ahora puedes dibujar en los paneles de indicadores (RSI, MACD y tus propios scripts): las líneas de tendencia, las líneas horizontales, los rectángulos, el texto y las demás herramientas de dibujo trabajan con los valores propios del panel, siguen al indicador cuando se mueve y desaparecen al quitarlo.",
+            "hi": "अब आप इंडिकेटर पैनल (RSI, MACD और आपकी अपनी स्क्रिप्ट) पर ड्रॉ कर सकते हैं: ट्रेंड लाइन, हॉरिजॉन्टल लाइन, आयत, टेक्स्ट और बाकी ड्रॉइंग टूल पैनल के अपने मानों में काम करते हैं, इंडिकेटर के हिलने पर उसके साथ चलते हैं और उसे हटाने पर चले जाते हैं।",
+            "pl": "Możesz teraz rysować na panelach wskaźników (RSI, MACD i własne skrypty): linie trendu, linie poziome, prostokąty, tekst i pozostałe narzędzia rysowania działają na własnych wartościach panelu, podążają za wskaźnikiem przy jego przesuwaniu i znikają razem z nim.",
+            "ru": "Теперь можно рисовать на панелях индикаторов (RSI, MACD и ваши скрипты): линии тренда, горизонтальные линии, прямоугольники, текст и другие инструменты работают в собственных значениях панели, следуют за индикатором при его перемещении и исчезают вместе с ним.",
+            "zh": "现在可以在指标窗格（RSI、MACD 和你自己的脚本）中绘图：趋势线、水平线、矩形、文字等绘图工具使用窗格自己的数值，随指标一起移动，并在删除指标时一同消失。",
+            "zh-Hant": "現在可以在指標窗格（RSI、MACD 和你自己的腳本）中繪圖：趨勢線、水平線、矩形、文字等繪圖工具使用窗格自己的數值，隨指標一起移動，並在移除指標時一併消失。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 7,
+          "text": {
+            "en": "iCloud Sync: when a deleted layout or portfolio comes back, its drawings and transactions no longer go missing, and transactions you deleted after that stay deleted.",
+            "de": "iCloud-Synchronisation: Kommt ein gelöschtes Layout oder Portfolio zurück, fehlen seine Zeichnungen und Transaktionen nicht mehr, und danach gelöschte Transaktionen bleiben gelöscht.",
+            "es": "Sincronización con iCloud: cuando vuelve un diseño o una cartera eliminados, ya no faltan sus dibujos ni sus transacciones, y las transacciones que elimines después siguen eliminadas.",
+            "hi": "iCloud सिंक: हटाया गया लेआउट या पोर्टफ़ोलियो वापस आने पर उसकी ड्रॉइंग और लेन-देन अब गायब नहीं होते, और उसके बाद हटाए गए लेन-देन हटे ही रहते हैं।",
+            "pl": "Sync iCloud: gdy usunięty układ lub portfel wraca, nie brakuje już jego rysunków ani transakcji, a transakcje usunięte później pozostają usunięte.",
+            "ru": "iCloud Синхронизация: когда удалённый макет или портфель возвращается, его рисунки и сделки больше не пропадают, а сделки, удалённые после этого, остаются удалёнными.",
+            "zh": "iCloud 同步：已删除的布局或投资组合恢复后，其中的绘图和交易记录不再丢失，之后删除的交易记录也会保持删除状态。",
+            "zh-Hant": "iCloud 同步：已刪除的版面配置或投資組合復原後，其中的繪圖和交易紀錄不再遺失，之後刪除的交易紀錄也會維持刪除狀態。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Chart and watch US shares and funds through Interactive Brokers: run Trader Workstation or IB Gateway with its API on, and DegenView draws the prices your account has. No key or password is stored; see Settings ▸ Interactive Brokers.",
+            "de": "US-Aktien und -Fonds über Interactive Brokers charten und beobachten: Trader Workstation oder IB Gateway mit eingeschalteter API starten, und DegenView zeigt die Kurse Ihres Kontos. Es wird kein Schlüssel und kein Passwort gespeichert; siehe Einstellungen ▸ Interactive Brokers.",
+            "es": "Grafica y sigue acciones y fondos de EE. UU. con Interactive Brokers: abre Trader Workstation o IB Gateway con su API activada y DegenView muestra los precios de tu cuenta. No se guarda ninguna clave ni contraseña; mira Ajustes ▸ Interactive Brokers.",
+            "hi": "Interactive Brokers के ज़रिए अमेरिकी शेयरों और फंड के चार्ट बनाएँ और उन्हें देखते रहें: Trader Workstation या IB Gateway को API चालू करके चलाएँ, और DegenView आपके खाते की कीमतें दिखाता है। कोई कुंजी या पासवर्ड सहेजा नहीं जाता; सेटिंग ▸ Interactive Brokers देखें।",
+            "pl": "Twórz wykresy i obserwuj akcje oraz fundusze z USA przez Interactive Brokers: uruchom Trader Workstation lub IB Gateway z włączonym API, a DegenView pokaże ceny dostępne na Twoim koncie. Nie jest zapisywany żaden klucz ani hasło; zobacz Ustawienia ▸ Interactive Brokers.",
+            "ru": "Стройте графики и следите за акциями и фондами США через Interactive Brokers: запустите Trader Workstation или IB Gateway с включённым API, и DegenView покажет цены, доступные вашей учётной записи. Ключ и пароль не сохраняются; см. Настройки ▸ Interactive Brokers.",
+            "zh": "通过 Interactive Brokers 查看并关注美国股票和基金的图表：运行已开启 API 的 Trader Workstation 或 IB Gateway，DegenView 就会显示你账户拥有的价格。不会保存任何密钥或密码；见设置 ▸ Interactive Brokers。",
+            "zh-Hant": "透過 Interactive Brokers 查看並關注美國股票和基金的圖表：執行已開啟 API 的 Trader Workstation 或 IB Gateway，DegenView 就會顯示你帳戶擁有的價格。不會儲存任何金鑰或密碼；見設定 ▸ Interactive Brokers。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 7,
+          "text": {
+            "en": "The Strategy Tester now trades as TradingView does: whole shares and contracts, no entry the account can't afford, and margin calls. margin_long and margin_short work, so results of existing strategies can change.",
+            "de": "Der Strategietester handelt jetzt wie TradingView: ganze Aktien und Kontrakte, kein Einstieg, den das Konto nicht tragen kann, und Margin Calls. margin_long und margin_short wirken, daher können sich Ergebnisse bestehender Strategien ändern.",
+            "es": "El Probador de estrategias opera ahora como TradingView: acciones y contratos enteros, ninguna entrada que la cuenta no pueda pagar y llamadas de margen. margin_long y margin_short funcionan, así que los resultados de estrategias existentes pueden cambiar.",
+            "hi": "स्ट्रैटेजी टेस्टर अब TradingView की तरह ट्रेड करता है: पूरे शेयर और कॉन्ट्रैक्ट, ऐसी कोई एंट्री नहीं जिसे खाता वहन न कर सके, और मार्जिन कॉल। margin_long और margin_short काम करते हैं, इसलिए मौजूदा स्ट्रैटेजी के नतीजे बदल सकते हैं।",
+            "pl": "Tester strategii handluje teraz tak jak TradingView: całe akcje i kontrakty, żadnego wejścia, na które konta nie stać, oraz wezwania do uzupełnienia depozytu. margin_long i margin_short działają, więc wyniki istniejących strategii mogą się zmienić.",
+            "ru": "Тестер стратегий теперь торгует как TradingView: целые акции и контракты, никаких входов, на которые не хватает средств, и маржин-коллы. margin_long и margin_short работают, поэтому результаты существующих стратегий могут измениться.",
+            "zh": "策略测试器现在按 TradingView 的方式交易：整股和整手合约，账户负担不起的入场不会成交，并会触发追加保证金强平。margin_long 和 margin_short 已生效，因此现有策略的结果可能会改变。",
+            "zh-Hant": "策略測試器現在按 TradingView 的方式交易：整股和整口合約，帳戶負擔不起的進場不會成交，並會觸發追繳保證金平倉。margin_long 和 margin_short 已生效，因此現有策略的結果可能會改變。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "BingX is a new market source: spot pairs and perpetual futures (written BTCUSDT.P), with history, live candles and prices, and stock, forex and commodity perpetuals too.",
+            "de": "BingX ist eine neue Marktquelle: Spot-Paare und Perpetual Futures (geschrieben BTCUSDT.P) mit Verlauf, Live-Kerzen und Kursen, dazu Perpetuals auf Aktien, Devisen und Rohstoffe.",
+            "es": "BingX es una nueva fuente de mercado: pares spot y futuros perpetuos (escritos BTCUSDT.P), con historial, velas en vivo y precios, además de perpetuos de acciones, divisas y materias primas.",
+            "hi": "BingX एक नया मार्केट स्रोत है: स्पॉट जोड़े और परपेचुअल फ्यूचर्स (BTCUSDT.P के रूप में लिखे), इतिहास, लाइव कैंडल और कीमतों के साथ, और शेयर, फॉरेक्स और कमोडिटी के परपेचुअल भी।",
+            "pl": "BingX to nowe źródło rynku: pary spot i kontrakty perpetual (zapisywane jako BTCUSDT.P) z historią, świecami na żywo i cenami, a także kontrakty perpetual na akcje, forex i surowce.",
+            "ru": "BingX — новый источник рынка: спотовые пары и бессрочные фьючерсы (в виде BTCUSDT.P) с историей, живыми свечами и ценами, а также бессрочные контракты на акции, форекс и сырьё.",
+            "zh": "新增 BingX 行情源：现货交易对和永续合约（写作 BTCUSDT.P），支持历史数据、实时 K 线和价格，还包括股票、外汇和大宗商品永续合约。",
+            "zh-Hant": "新增 BingX 行情來源：現貨交易對和永續合約（寫作 BTCUSDT.P），支援歷史資料、即時 K 線和價格，還包括股票、外匯和大宗商品永續合約。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "On Windows, DegenView reads MetaTrader 5 itself: turn it on in Settings and your broker's symbols appear in the symbol picker, under their own names. Candles load as you open and scroll a chart, with no bridge app or token.",
+            "de": "Unter Windows liest DegenView MetaTrader 5 jetzt selbst: Schalte es in den Einstellungen ein, und die Symbole deines Brokers erscheinen unter ihren eigenen Namen in der Symbolauswahl. Kerzen werden geladen, wenn du einen Chart öffnest und scrollst, ohne Bridge-App und ohne Token.",
+            "es": "En Windows, DegenView lee MetaTrader 5 por sí mismo: actívalo en Ajustes y los símbolos de tu bróker aparecen en el selector de símbolos con sus propios nombres. Las velas se cargan al abrir y desplazar un gráfico, sin aplicación puente ni token.",
+            "hi": "Windows पर DegenView अब MetaTrader 5 को खुद पढ़ता है: इसे सेटिंग्स में चालू करें और आपके ब्रोकर के सिंबल उनके अपने नामों से सिंबल पिकर में दिखते हैं। चार्ट खोलने और स्क्रॉल करने पर कैंडल लोड होती हैं, बिना किसी ब्रिज ऐप या टोकन के।",
+            "pl": "W systemie Windows DegenView sam odczytuje MetaTrader 5: włącz to w ustawieniach, a symbole Twojego brokera pojawią się w wyborze symboli pod własnymi nazwami. Świece wczytują się, gdy otwierasz i przewijasz wykres, bez aplikacji mostu i bez tokena.",
+            "ru": "В Windows DegenView теперь сам читает MetaTrader 5: включите это в настройках, и инструменты вашего брокера появятся в выборе символов под своими названиями. Свечи загружаются, когда вы открываете и прокручиваете график, без приложения-моста и токена.",
+            "zh": "在 Windows 上，DegenView 现在可直接读取 MetaTrader 5：在设置中开启后，经纪商的品种会以原名称出现在品种选择器中。打开和滚动图表时才加载 K 线，无需桥接程序或令牌。",
+            "zh-Hant": "在 Windows 上，DegenView 現在可直接讀取 MetaTrader 5：在設定中開啟後，經紀商的商品會以原名稱出現在商品選擇器中。開啟和捲動圖表時才載入 K 線，無需橋接程式或權杖。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "Paper trading values futures at their contract size (one E-mini S&P 500 is 50 dollars a point, not 1), and grain futures can now be traded. Paper positions and orders in futures booked the old way are removed with no profit or loss.",
+            "de": "Paper-Trading bewertet Futures mit ihrer Kontraktgröße (ein E-mini S&P 500 sind 50 Dollar je Punkt, nicht 1), und Getreide-Futures lassen sich jetzt handeln. Auf die alte Art gebuchte Paper-Positionen und -Orders in Futures werden ohne Gewinn oder Verlust entfernt.",
+            "es": "El trading simulado valora los futuros por el tamaño de su contrato (un E-mini S&P 500 son 50 dólares por punto, no 1), y ya se pueden operar los futuros de cereales. Las posiciones y órdenes simuladas de futuros registradas a la antigua se eliminan sin ganancias ni pérdidas.",
+            "hi": "पेपर ट्रेडिंग अब फ़्यूचर्स का मूल्य उनके कॉन्ट्रैक्ट आकार से आँकती है (एक E-mini S&P 500 में एक पॉइंट 50 डॉलर का है, 1 का नहीं), और अनाज के फ़्यूचर्स में अब ट्रेड किया जा सकता है। पुराने तरीके से दर्ज फ़्यूचर्स की पेपर पोज़िशन और ऑर्डर बिना मुनाफ़े या घाटे के हटा दिए जाते हैं।",
+            "pl": "Paper trading wycenia kontrakty futures według ich wielkości (jeden E-mini S&P 500 to 50 dolarów za punkt, nie 1), a futures na zboża można już handlować. Pozycje i zlecenia PAPER na futures zapisane po staremu są usuwane bez zysku i straty.",
+            "ru": "Бумажная торговля оценивает фьючерсы по размеру контракта (один E-mini S&P 500 — это 50 долларов за пункт, а не 1), а зерновыми фьючерсами теперь можно торговать. Бумажные позиции и ордера по фьючерсам, записанные по-старому, удаляются без прибыли и убытка.",
+            "zh": "模拟交易现在按合约规模计算期货价值（一手 E-mini 标普 500 每点 50 美元，而不是 1 美元），谷物期货现在也可以交易。按旧方式记录的期货模拟持仓和订单会被移除，不计盈亏。",
+            "zh-Hant": "模擬交易現在按合約規模計算期貨價值（一口 E-mini 標普 500 每點 50 美元，而不是 1 美元），穀物期貨現在也可以交易。按舊方式記錄的期貨模擬部位和委託單會被移除，不計損益。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "A plus button beside the crosshair's price on a chart opens a menu to add an alert, place an order or draw a horizontal line at that price.",
+            "de": "Ein Plus-Knopf neben dem Preis des Fadenkreuzes im Chart öffnet ein Menü, um bei diesem Preis einen Alarm anzulegen, eine Order aufzugeben oder eine horizontale Linie zu zeichnen.",
+            "es": "Un botón más junto al precio del cursor en el gráfico abre un menú para crear una alerta, lanzar una orden o dibujar una línea horizontal a ese precio.",
+            "hi": "चार्ट में क्रॉसहेयर के भाव के पास एक प्लस बटन से मेन्यू खुलता है, जहाँ उस भाव पर अलर्ट जोड़ें, ऑर्डर लगाएँ या हॉरिज़ॉन्टल लाइन बनाएँ।",
+            "pl": "Przycisk plusa obok ceny kursora na wykresie otwiera menu, w którym przy tej cenie można dodać alert, złożyć zlecenie lub narysować poziomą linię.",
+            "ru": "Кнопка «плюс» рядом с ценой перекрестия на графике открывает меню: добавить оповещение, выставить ордер или нарисовать горизонтальную линию на этой цене.",
+            "zh": "图表十字光标价格旁的加号按钮可打开菜单，在该价格添加提醒、下单或绘制水平线。",
+            "zh-Hant": "圖表十字游標價格旁的加號按鈕可開啟選單，在該價格新增警示、下單或繪製水平線。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "The Strategy Tester now closes the oldest trades first, as TradingView does, and close_entries_rule=\"ANY\" works, so results of existing strategies can change.",
+            "de": "Der Strategietester schließt jetzt wie TradingView die ältesten Trades zuerst, und close_entries_rule=\"ANY\" wirkt. Ergebnisse bestehender Strategien können sich ändern.",
+            "es": "El Probador de estrategias cierra ahora primero las operaciones más antiguas, como TradingView, y close_entries_rule=\"ANY\" funciona, así que los resultados de estrategias existentes pueden cambiar.",
+            "hi": "स्ट्रैटेजी टेस्टर अब TradingView की तरह सबसे पुराने ट्रेड पहले बंद करता है, और close_entries_rule=\"ANY\" काम करता है, इसलिए मौजूदा रणनीतियों के नतीजे बदल सकते हैं।",
+            "pl": "Tester strategii zamyka teraz najpierw najstarsze transakcje, tak jak TradingView, a close_entries_rule=\"ANY\" działa, więc wyniki istniejących strategii mogą się zmienić.",
+            "ru": "Тестер стратегий теперь, как TradingView, первыми закрывает самые старые сделки, а close_entries_rule=\"ANY\" работает, поэтому результаты существующих стратегий могут измениться.",
+            "zh": "策略测试器现在像 TradingView 一样先平最早的交易，close_entries_rule=\"ANY\" 也已生效，因此现有策略的结果可能改变。",
+            "zh-Hant": "策略測試器現在像 TradingView 一樣先平最早的交易，close_entries_rule=\"ANY\" 也已生效，因此現有策略的結果可能改變。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "A filled partial strategy.exit no longer fills again, and several exits now share the position as on TradingView, so results of existing strategies can change.",
+            "de": "Ein ausgeführter Teilausstieg mit strategy.exit wird nicht mehr erneut ausgeführt, und mehrere Ausstiege teilen sich die Position wie bei TradingView. Ergebnisse bestehender Strategien können sich ändern.",
+            "es": "Un strategy.exit parcial ya ejecutado no vuelve a ejecutarse, y varias salidas se reparten la posición como en TradingView, así que los resultados de estrategias existentes pueden cambiar.",
+            "hi": "पूरा हो चुका आंशिक strategy.exit अब दोबारा नहीं चलता, और कई निकास TradingView की तरह पोज़िशन को बाँटते हैं, इसलिए मौजूदा रणनीतियों के नतीजे बदल सकते हैं।",
+            "pl": "Zrealizowany częściowy strategy.exit nie realizuje się już ponownie, a kilka wyjść dzieli pozycję tak jak w TradingView, więc wyniki istniejących strategii mogą się zmienić.",
+            "ru": "Исполненный частичный strategy.exit больше не срабатывает повторно, а несколько выходов делят позицию как в TradingView, поэтому результаты существующих стратегий могут измениться.",
+            "zh": "已成交的部分 strategy.exit 不再重复成交，多个离场单按 TradingView 的方式分配持仓，因此现有策略的结果可能改变。",
+            "zh-Hant": "已成交的部分 strategy.exit 不再重複成交，多個出場單依 TradingView 的方式分配部位，因此現有策略的結果可能改變。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Twelve Data is a market: add its API key in Settings and search, chart and watch US stocks and ETFs, forex pairs, metals and coins from one free key.",
+            "de": "Twelve Data ist ein Markt: Hinterlege den API-Schlüssel in den Einstellungen und suche, zeige im Chart und beobachte US-Aktien und ETFs, Devisenpaare, Metalle und Coins mit einem kostenlosen Schlüssel.",
+            "es": "Twelve Data es un mercado: añade su clave de API en Ajustes y busca, grafica y sigue acciones y ETF de EE. UU., pares de divisas, metales y monedas cripto con una sola clave gratuita.",
+            "hi": "Twelve Data अब एक मार्केट है: सेटिंग्स में इसकी API कुंजी जोड़ें और एक मुफ़्त कुंजी से US स्टॉक और ETF, फ़ॉरेक्स पेयर, धातुएँ और कॉइन खोजें, चार्ट करें और देखें।",
+            "pl": "Twelve Data to rynek: dodaj jego klucz API w Ustawieniach i wyszukuj, wyświetlaj na wykresach i obserwuj akcje i ETF-y z USA, pary walutowe, metale i kryptowaluty z jednym darmowym kluczem.",
+            "ru": "Twelve Data теперь рынок: добавьте его API-ключ в настройках и ищите, стройте графики и следите за акциями и ETF США, валютными парами, металлами и монетами по одному бесплатному ключу.",
+            "zh": "Twelve Data 现在是一个市场：在设置中添加其 API 密钥，用一个免费密钥即可搜索、查看图表并关注美股和 ETF、外汇货币对、金属与加密币。",
+            "zh-Hant": "Twelve Data 現在是一個市場：在設定中新增其 API 金鑰，用一把免費金鑰即可搜尋、檢視圖表並關注美股和 ETF、外匯貨幣對、金屬與加密幣。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "On Windows, alerts, order updates and AI permission questions now show as Windows notifications, and script alerts set to notify and play a sound are no longer silent. Turn alert notifications off under Settings ▸ Notifications ▸ Windows Notifications.",
+            "de": "Unter Windows erscheinen Alarme, Order-Meldungen und KI-Berechtigungsanfragen jetzt als Windows-Benachrichtigungen, und Skript-Alarme mit Benachrichtigung und Ton bleiben nicht mehr stumm. Alarm-Benachrichtigungen lassen sich unter Einstellungen ▸ Benachrichtigungen ▸ Windows-Benachrichtigungen ausschalten.",
+            "es": "En Windows, las alertas, los avisos de órdenes y las solicitudes de permiso de la IA aparecen ahora como notificaciones de Windows, y las alertas de script configuradas para notificar y sonar ya no quedan en silencio. Desactiva las notificaciones de alertas en Ajustes ▸ Notificaciones ▸ Notificaciones de Windows.",
+            "hi": "Windows पर अलर्ट, ऑर्डर अपडेट और AI के अनुमति अनुरोध अब Windows सूचनाओं के रूप में दिखते हैं, और सूचना और ध्वनि के लिए सेट स्क्रिप्ट अलर्ट अब चुप नहीं रहते। अलर्ट सूचनाएँ सेटिंग्स ▸ सूचनाएँ ▸ Windows सूचनाएँ में बंद करें।",
+            "pl": "W systemie Windows alerty, informacje o zleceniach i prośby AI o zgodę pojawiają się teraz jako powiadomienia Windows, a alerty skryptów ustawione na powiadomienie i dźwięk nie są już nieme. Powiadomienia o alertach wyłączysz w Ustawienia ▸ Powiadomienia ▸ Powiadomienia Windows.",
+            "ru": "В Windows оповещения, сообщения о заявках и запросы разрешений от ИИ теперь показываются как уведомления Windows, а оповещения скриптов с уведомлением и звуком больше не остаются беззвучными. Отключить уведомления об оповещениях можно в Настройки ▸ Уведомления ▸ Уведомления Windows.",
+            "zh": "Windows 上的提醒、订单动态和 AI 权限请求现在以系统通知弹出，设置了通知和声音的脚本提醒不再无声无息。提醒通知可在「设置 ▸ 通知 ▸ Windows 通知」中关闭。",
+            "zh-Hant": "Windows 上的提醒、訂單動態和 AI 權限請求現在以系統通知彈出，設定了通知和聲音的腳本提醒不再無聲無息。提醒通知可在「設定 ▸ 通知 ▸ Windows 通知」中關閉。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 5,
+          "text": {
+            "en": "A dxFeed account that wants the sign-in accepted first, such as Tastytrade's, now connects and receives candles.",
+            "de": "Ein dxFeed-Konto, das zuerst die Anmeldung annehmen muss, etwa bei Tastytrade, verbindet sich jetzt und empfängt Kerzen.",
+            "es": "Una cuenta de dxFeed que necesita que el inicio de sesión se acepte primero, como la de Tastytrade, ahora se conecta y recibe velas.",
+            "hi": "जिस dxFeed खाते में पहले साइन-इन स्वीकार होना ज़रूरी है, जैसे Tastytrade का, वह अब कनेक्ट होकर कैंडल प्राप्त करता है।",
+            "pl": "Konto dxFeed, które najpierw musi przyjąć logowanie, na przykład w Tastytrade, teraz łączy się i odbiera świece.",
+            "ru": "Счёт dxFeed, которому сначала нужно принять вход, например в Tastytrade, теперь подключается и получает свечи.",
+            "zh": "需要先接受登录的 dxFeed 账户（例如 Tastytrade）现在可以连接并接收 K 线。",
+            "zh-Hant": "需要先接受登入的 dxFeed 帳戶（例如 Tastytrade）現在可以連線並接收 K 線。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 5,
+          "text": {
+            "en": "Futures from Yahoo Finance count in the exchange's own price step in scripts (syminfo.mintick), price alerts and paper trading, for example 0.25 for ES instead of 0.01. A tick of paper slippage is now that step too.",
+            "de": "Futures von Yahoo Finance rechnen in Skripten (syminfo.mintick), Preisalarmen und im Paper-Trading mit dem Preisschritt der Börse, zum Beispiel 0,25 für ES statt 0,01. Auch ein Tick Slippage im Paper-Trading ist jetzt dieser Preisschritt.",
+            "es": "Los futuros de Yahoo Finance usan el paso de precio de la bolsa en scripts (syminfo.mintick), alertas de precio y trading simulado, por ejemplo 0,25 para ES en lugar de 0,01. Un tick de deslizamiento en el trading simulado también es ahora ese paso.",
+            "hi": "Yahoo Finance के फ़्यूचर्स अब स्क्रिप्ट (syminfo.mintick), मूल्य अलर्ट और पेपर ट्रेडिंग में एक्सचेंज का अपना मूल्य चरण लेते हैं, जैसे ES के लिए 0.01 की जगह 0.25। पेपर ट्रेडिंग में स्लिपेज का एक टिक भी अब वही चरण है।",
+            "pl": "Kontrakty terminowe z Yahoo Finance używają kroku ceny giełdy w skryptach (syminfo.mintick), alertach cenowych i handlu symulowanym, np. 0,25 dla ES zamiast 0,01. Jeden tik poślizgu w handlu symulowanym to teraz również ten krok.",
+            "ru": "Фьючерсы Yahoo Finance считаются шагом цены самой биржи в скриптах (syminfo.mintick), ценовых алертах и демо-торговле, например 0,25 для ES вместо 0,01. Один тик проскальзывания в демо-торговле теперь тоже равен этому шагу.",
+            "zh": "Yahoo Finance 的期货在脚本（syminfo.mintick）、价格提醒和模拟交易中使用交易所自己的最小变动价位，例如 ES 为 0.25 而不是 0.01。模拟交易中的一跳滑点现在也按此价位计算。",
+            "zh-Hant": "Yahoo Finance 的期貨在腳本（syminfo.mintick）、價格提醒和模擬交易中使用交易所自己的最小變動價位，例如 ES 為 0.25 而不是 0.01。模擬交易中的一檔滑價現在也按此價位計算。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "On futures and option contracts, the Long and Short position tools, Pine's syminfo.pointvalue and the Strategy Tester now count a point of the price at the contract's size (50 dollars for one E-mini S&P 500, not 1).",
+            "de": "Bei Futures und Optionskontrakten rechnen die Werkzeuge Long- und Short-Position, Pines syminfo.pointvalue und der Strategietester einen Kurspunkt jetzt mit der Kontraktgröße (50 Dollar für einen E-mini S&P 500, nicht 1).",
+            "es": "En futuros y contratos de opciones, las herramientas de posición larga y corta, syminfo.pointvalue de Pine y el Probador de estrategias cuentan ahora un punto de precio según el tamaño del contrato (50 dólares en un E-mini S&P 500, no 1).",
+            "hi": "फ़्यूचर्स और ऑप्शन कॉन्ट्रैक्ट पर लॉन्ग और शॉर्ट पोज़िशन टूल, Pine का syminfo.pointvalue और स्ट्रैटेजी टेस्टर अब कीमत के एक पॉइंट को कॉन्ट्रैक्ट के आकार से गिनते हैं (एक E-mini S&P 500 के लिए 50 डॉलर, 1 नहीं)।",
+            "pl": "Na kontraktach futures i opcjach narzędzia pozycji długiej i krótkiej, syminfo.pointvalue w Pine i Tester strategii liczą teraz punkt ceny według wielkości kontraktu (50 dolarów dla jednego E-mini S&P 500, nie 1).",
+            "ru": "Для фьючерсов и опционных контрактов инструменты длинной и короткой позиции, syminfo.pointvalue в Pine и Тестер стратегий теперь считают пункт цены по размеру контракта (50 долларов для одного E-mini S&P 500, а не 1).",
+            "zh": "在期货和期权合约上，多头和空头头寸工具、Pine 的 syminfo.pointvalue 以及策略测试器现在按合约规模计算价格的一点（一手 E-mini 标普 500 为 50 美元，而不是 1 美元）。",
+            "zh-Hant": "在期貨和選擇權合約上，多頭和空頭部位工具、Pine 的 syminfo.pointvalue 以及策略測試器現在按合約規模計算價格的一點（一口 E-mini 標普 500 為 50 美元，而不是 1 美元）。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "A chart of your own data now scrolls back to history that arrived after the chart was opened.",
+            "de": "Ein Chart deiner eigenen Daten lässt sich jetzt auch zu Verlauf zurückscrollen, der erst nach dem Öffnen des Charts eingetroffen ist.",
+            "es": "Un gráfico de tus propios datos ahora permite retroceder hasta el historial que llegó después de abrir el gráfico.",
+            "hi": "आपके अपने डेटा का चार्ट अब उस इतिहास तक भी पीछे स्क्रॉल होता है जो चार्ट खुलने के बाद आया।",
+            "pl": "Wykres własnych danych można teraz przewinąć wstecz także do historii, która dotarła po otwarciu wykresu.",
+            "ru": "График ваших собственных данных теперь прокручивается назад и к истории, поступившей после открытия графика.",
+            "zh": "自有数据的图表现在可以向后滚动到图表打开之后才到达的历史数据。",
+            "zh-Hant": "自有資料的圖表現在可以向後捲動到圖表開啟之後才抵達的歷史資料。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 5,
+          "text": {
+            "en": "iCloud Sync: drawings made on two Macs no longer end up sharing one identity, so deleting one can no longer remove the other.",
+            "de": "iCloud-Synchronisation: Zeichnungen, die auf zwei Macs entstehen, erhalten nicht mehr dieselbe Kennung, sodass das Löschen der einen nicht mehr die andere entfernen kann.",
+            "es": "Sincronización con iCloud: los dibujos hechos en dos Mac ya no acaban con el mismo identificador, así que eliminar uno ya no puede quitar el otro.",
+            "hi": "iCloud सिंक: दो Mac पर बनाई गई ड्रॉइंग को अब एक ही पहचान नहीं मिलती, इसलिए एक को हटाने से दूसरी नहीं हट सकती।",
+            "pl": "Sync iCloud: rysunki utworzone na dwóch Macach nie dostają już tego samego identyfikatora, więc usunięcie jednego nie może usunąć drugiego.",
+            "ru": "iCloud Синхронизация: рисунки, сделанные на двух Mac, больше не получают один и тот же идентификатор, поэтому удаление одного уже не может убрать другой.",
+            "zh": "iCloud 同步：在两台 Mac 上创建的绘图不再使用相同的标识，删除其中一个不会再移除另一个。",
+            "zh-Hant": "iCloud 同步：在兩台 Mac 上建立的繪圖不再使用相同的識別碼，刪除其中一個不會再移除另一個。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 5,
+          "text": {
+            "en": "iCloud Sync: an item that was deleted and saved again no longer stays at its old version on a Mac that missed the deletion.",
+            "de": "iCloud-Synchronisation: Ein gelöschtes und erneut gespeichertes Element bleibt auf einem Mac, der das Löschen verpasst hat, nicht mehr auf dem alten Stand.",
+            "es": "Sincronización con iCloud: un elemento eliminado y guardado de nuevo ya no se queda en su versión anterior en un Mac que no llegó a ver la eliminación.",
+            "hi": "iCloud सिंक: हटाकर दोबारा सहेजी गई चीज़ अब उस Mac पर पुराने रूप में नहीं रहती जिसे हटाए जाने का पता नहीं चला था।",
+            "pl": "Synchronizacja iCloud: element usunięty i zapisany ponownie nie pozostaje już w starej wersji na Macu, który przeoczył usunięcie.",
+            "ru": "Синхронизация iCloud: удалённый и заново сохранённый объект больше не остаётся в старой версии на Mac, который пропустил удаление.",
+            "zh": "iCloud 同步：被删除后又重新保存的项目，在错过该删除操作的 Mac 上不再停留在旧版本。",
+            "zh-Hant": "iCloud 同步：被刪除後又重新儲存的項目，在錯過該刪除操作的 Mac 上不再停留在舊版本。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "The last price's label on the price axis and its dotted line across the chart can each be hidden: right-click the price axis, or open the chart's canvas settings.",
+            "de": "Das Label des letzten Preises an der Preisachse und seine gepunktete Linie im Chart lassen sich einzeln ausblenden: per Rechtsklick auf die Preisachse oder in den Leinwand-Einstellungen des Charts.",
+            "es": "La etiqueta del último precio en el eje de precios y su línea punteada en el gráfico se pueden ocultar por separado: haz clic derecho en el eje de precios o abre los ajustes del lienzo del gráfico.",
+            "hi": "कीमत अक्ष पर आखिरी कीमत का टैग और चार्ट पर उसकी बिंदीदार लाइन अब अलग-अलग छिपाई जा सकती हैं: कीमत अक्ष पर राइट-क्लिक करें या चार्ट की कैनवास सेटिंग खोलें।",
+            "pl": "Etykietę ostatniej ceny na osi ceny i jej kropkowaną linię na wykresie można ukryć osobno: kliknij oś ceny prawym przyciskiem albo otwórz ustawienia płótna wykresu.",
+            "ru": "Метку последней цены на шкале цен и её точечную линию на графике можно скрыть по отдельности: правый клик по шкале цен или настройки холста графика.",
+            "zh": "价格轴上的最新价标签和图表上的最新价点线可以分别隐藏：右键点击价格轴，或打开图表的画布设置。",
+            "zh-Hant": "價格軸上的最新價標籤和圖表上的最新價點線可以分別隱藏：右鍵點擊價格軸，或開啟圖表的畫布設定。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Pine scripts that read chart.bg_color and chart.fg_color get the background your chart is really drawn with, its own or the app theme's, and a text colour that reads well on it.",
+            "de": "Pine-Skripte, die chart.bg_color und chart.fg_color lesen, erhalten den Hintergrund, mit dem dein Chart wirklich gezeichnet wird (den eigenen oder den des App-Designs), und eine darauf gut lesbare Textfarbe.",
+            "es": "Los scripts de Pine que leen chart.bg_color y chart.fg_color reciben el fondo con el que se dibuja realmente tu gráfico, el suyo propio o el del tema de la app, y un color de texto que se lee bien sobre él.",
+            "hi": "chart.bg_color और chart.fg_color पढ़ने वाली Pine स्क्रिप्ट को अब वही बैकग्राउंड मिलता है जिस पर आपका चार्ट सच में बनता है (चार्ट का अपना या ऐप थीम का), और उस पर साफ़ पढ़ा जाने वाला टेक्स्ट रंग।",
+            "pl": "Skrypty Pine odczytujące chart.bg_color i chart.fg_color dostają tło, na którym naprawdę rysowany jest wykres (jego własne lub z motywu aplikacji), oraz dobrze czytelny na nim kolor tekstu.",
+            "ru": "Скрипты Pine, читающие chart.bg_color и chart.fg_color, получают фон, на котором график действительно нарисован (его собственный или из темы приложения), и хорошо читаемый на нём цвет текста.",
+            "zh": "读取 chart.bg_color 和 chart.fg_color 的 Pine 脚本现在会得到图表实际使用的背景色（图表自己的或应用主题的），以及在其上清晰可读的文字颜色。",
+            "zh-Hant": "讀取 chart.bg_color 和 chart.fg_color 的 Pine 腳本現在會得到圖表實際使用的背景色（圖表自己的或應用程式主題的），以及在其上清晰可讀的文字顏色。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "In the Strategy Tester, strategy.close and strategy.exit called with nothing to close are ignored, as on TradingView, instead of closing a later position.",
+            "de": "Im Strategietester werden strategy.close und strategy.exit ohne etwas zum Schließen wie bei TradingView ignoriert, statt eine spätere Position zu schließen.",
+            "es": "En el Probador de estrategias, strategy.close y strategy.exit sin nada que cerrar se ignoran, como en TradingView, en lugar de cerrar una posición posterior.",
+            "hi": "स्ट्रैटेजी टेस्टर में बंद करने को कुछ न होने पर strategy.close और strategy.exit अब TradingView की तरह अनदेखे किए जाते हैं, बाद की पोज़िशन बंद करने के बजाय।",
+            "pl": "W testerze strategii strategy.close i strategy.exit wywołane, gdy nie ma czego zamknąć, są ignorowane jak w TradingView, zamiast zamykać późniejszą pozycję.",
+            "ru": "В тестере стратегий strategy.close и strategy.exit, когда закрывать нечего, теперь игнорируются, как в TradingView, а не закрывают более позднюю позицию.",
+            "zh": "在策略测试器中，当没有可平仓位时，strategy.close 和 strategy.exit 会像 TradingView 一样被忽略，而不会平掉之后开的仓位。",
+            "zh-Hant": "在策略測試器中，沒有可平倉位時，strategy.close 和 strategy.exit 會像 TradingView 一樣被忽略，而不會平掉之後開的倉位。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "In the Strategy Tester, orders fill on the market's price steps, a reversing order keeps the size it had when placed, and a fee per order is charged once per order, all as on TradingView. A limit or stop entry is checked against pyramiding when it is placed. Orders that fill at the same price fill in TradingView's order: market buys before sells, stops before limits. Some backtest results change.",
+            "de": "Im Strategietester werden Orders auf den Preisschritten des Marktes ausgeführt, eine Umkehrorder behält die Größe, die sie bei der Aufgabe hatte, und eine Gebühr pro Order wird einmal je Order berechnet, alles wie bei TradingView. Ein Limit- oder Stop-Einstieg wird bei der Aufgabe gegen pyramiding geprüft. Orders zum selben Preis werden in der Reihenfolge von TradingView ausgeführt: Market-Käufe vor Verkäufen, Stops vor Limits. Einige Backtest-Ergebnisse ändern sich.",
+            "es": "En el Probador de estrategias, las órdenes se ejecutan en los pasos de precio del mercado, una orden de inversión conserva el tamaño que tenía al colocarse y la comisión por orden se cobra una vez por orden, todo como en TradingView. Una entrada limit o stop se comprueba contra pyramiding al colocarse. Las órdenes al mismo precio se ejecutan en el orden de TradingView: compras a mercado antes que ventas, stop antes que limit. Algunos resultados de backtest cambian.",
+            "hi": "स्ट्रैटेजी टेस्टर में ऑर्डर बाज़ार के प्राइस स्टेप पर भरते हैं, पोज़िशन पलटने वाला ऑर्डर वही साइज़ रखता है जो लगाते समय था, और प्रति-ऑर्डर शुल्क हर ऑर्डर पर एक बार लगता है, सब TradingView की तरह। limit या stop एंट्री की pyramiding जाँच ऑर्डर लगाते समय होती है। एक ही कीमत पर भरने वाले ऑर्डर TradingView के क्रम में भरते हैं: market ख़रीद बिक्री से पहले, stop limit से पहले। कुछ बैकटेस्ट नतीजे बदलते हैं।",
+            "pl": "W testerze strategii zlecenia są realizowane na krokach cenowych rynku, zlecenie odwracające zachowuje wielkość z chwili złożenia, a opłata za zlecenie jest pobierana raz za każde zlecenie, wszystko jak w TradingView. Wejście limit lub stop jest sprawdzane względem pyramiding w chwili złożenia. Zlecenia po tej samej cenie są wykonywane w kolejności z TradingView: rynkowe kupna przed sprzedażami, stop przed limit. Część wyników backtestów się zmienia.",
+            "ru": "В тестере стратегий заявки исполняются по шагам цены рынка, разворотная заявка сохраняет размер, заданный при выставлении, а комиссия за заявку берётся один раз с заявки, всё как в TradingView. Лимитный или стоп-вход проверяется на pyramiding при выставлении. Заявки по одной цене исполняются в порядке TradingView: рыночные покупки раньше продаж, стоп раньше лимита. Часть результатов бэктестов изменится.",
+            "zh": "在策略测试器中，订单按市场的最小价格变动成交，反手订单保持下单时的数量，按单收取的费用每个订单只收一次，均与 TradingView 一致。限价或止损入场在下单时检查 pyramiding。同一价格成交的订单按 TradingView 的顺序执行：市价买单先于卖单，止损单先于限价单。部分回测结果会有变化。",
+            "zh-Hant": "在策略測試器中，訂單按市場的最小價格變動成交，反手訂單保持下單時的數量，按單收取的費用每張訂單只收一次，均與 TradingView 一致。限價或停損進場在下單時檢查 pyramiding。同一價格成交的訂單按 TradingView 的順序執行：市價買單先於賣單，停損單先於限價單。部分回測結果會有變化。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Vietnam's VN30 and VN100 index futures (such as VN30F1M) can be searched, charted and watched from Vietcap (VCI).",
+            "de": "Die vietnamesischen Index-Futures VN30 und VN100 (etwa VN30F1M) lassen sich über Vietcap (VCI) suchen, im Chart anzeigen und beobachten.",
+            "es": "Los futuros de los índices VN30 y VN100 de Vietnam (como VN30F1M) se pueden buscar, graficar y seguir con Vietcap (VCI).",
+            "hi": "वियतनाम के VN30 और VN100 इंडेक्स फ़्यूचर्स (जैसे VN30F1M) अब Vietcap (VCI) से खोजे, चार्ट पर देखे और वॉच किए जा सकते हैं।",
+            "pl": "Wietnamskie kontrakty terminowe na indeksy VN30 i VN100 (np. VN30F1M) można wyszukiwać, wyświetlać na wykresie i obserwować przez Vietcap (VCI).",
+            "ru": "Фьючерсы на вьетнамские индексы VN30 и VN100 (например, VN30F1M) теперь можно искать, смотреть на графике и отслеживать через Vietcap (VCI).",
+            "zh": "现在可以通过 Vietcap (VCI) 搜索、查看图表并关注越南 VN30 和 VN100 指数期货（如 VN30F1M）。",
+            "zh-Hant": "現在可以透過 Vietcap (VCI) 搜尋、查看圖表並關注越南 VN30 和 VN100 指數期貨（如 VN30F1M）。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "A watchlist now shows the same price as the market's chart beside it.",
+            "de": "Eine Watchlist zeigt jetzt denselben Preis wie der Chart des Marktes daneben.",
+            "es": "Una lista de seguimiento muestra ahora el mismo precio que el gráfico del mercado a su lado.",
+            "hi": "वॉचलिस्ट अब वही भाव दिखाती है जो उसके बगल में उस बाज़ार का चार्ट दिखाता है।",
+            "ru": "Список наблюдения теперь показывает ту же цену, что и график этого рынка рядом.",
+            "zh": "自选列表现在显示与旁边该市场图表相同的价格。",
+            "pl": "Lista obserwowanych pokazuje teraz tę samą cenę co wykres tego rynku obok.",
+            "zh-Hant": "自選清單現在顯示與旁邊該市場圖表相同的價格。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "dxFeed candles now follow the market within a tenth of a second instead of up to a second, and the empty marker after each history load is no longer reported as unreadable rows.",
+            "de": "dxFeed-Kerzen folgen dem Markt jetzt auf eine Zehntelsekunde genau statt mit bis zu einer Sekunde Verzögerung, und die leere Markierung nach jedem Laden der Historie wird nicht mehr als nicht lesbare Zeilen gemeldet.",
+            "es": "Las velas de dxFeed ahora siguen al mercado con una décima de segundo en vez de hasta un segundo, y la marca vacía que llega tras cargar el historial ya no se cuenta como filas ilegibles.",
+            "hi": "dxFeed की कैंडल अब बाज़ार का एक सेकंड तक पीछे रहने के बजाय एक सेकंड के दसवें हिस्से में साथ चलती हैं, और हर हिस्ट्री लोड के बाद आने वाले खाली मार्कर को अब न पढ़ी जा सकने वाली पंक्तियाँ नहीं गिना जाता।",
+            "pl": "Świece dxFeed nadążają teraz za rynkiem z dokładnością do jednej dziesiątej sekundy zamiast do sekundy, a pusty znacznik po każdym wczytaniu historii nie jest już zgłaszany jako nieczytelne wiersze.",
+            "ru": "Свечи dxFeed теперь следуют за рынком с задержкой в десятую долю секунды вместо секунды, а пустой маркер после каждой загрузки истории больше не считается нечитаемыми строками.",
+            "zh": "dxFeed 的 K 线现在与市场的差距在十分之一秒内，而不是最多一秒，每次加载历史数据后的空标记也不再被报告为无法读取的行。",
+            "zh-Hant": "dxFeed 的 K 線現在與市場的差距在十分之一秒內，而不是最多一秒，每次載入歷史資料後的空標記也不再被回報為無法讀取的列。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "Intraday charts of a formula pair the same span of time from each market. YAHOO:AAPL/BINANCE:BTCUSDT at 1h divided the share's 09:30 hour by Bitcoin's hour from 10:00, and showed a bar after the close.",
+            "de": "Intraday-Charts einer Formel verbinden von jedem Markt denselben Zeitraum. YAHOO:AAPL/BINANCE:BTCUSDT in 1h teilte die Stunde der Aktie ab 09:30 durch Bitcoins Stunde ab 10:00 und zeigte einen Balken nach Börsenschluss.",
+            "es": "Los gráficos intradía de una fórmula combinan el mismo intervalo de tiempo de cada mercado. YAHOO:AAPL/BINANCE:BTCUSDT en 1h dividía la hora de la acción desde las 09:30 entre la de Bitcoin desde las 10:00 y mostraba una barra después del cierre.",
+            "hi": "फ़ॉर्मूला के इंट्राडे चार्ट अब हर बाज़ार से समय का एक ही हिस्सा लेते हैं। 1h पर YAHOO:AAPL/BINANCE:BTCUSDT शेयर के 09:30 वाले घंटे को Bitcoin के 10:00 वाले घंटे से भाग देता था और बाज़ार बंद होने के बाद भी एक बार दिखाता था।",
+            "pl": "Wykresy śróddzienne formuły łączą z każdego rynku ten sam odcinek czasu. YAHOO:AAPL/BINANCE:BTCUSDT na 1h dzielił godzinę akcji od 09:30 przez godzinę Bitcoina od 10:00 i pokazywał świecę po zamknięciu sesji.",
+            "ru": "Внутридневные графики формулы берут от каждого рынка один и тот же отрезок времени. YAHOO:AAPL/BINANCE:BTCUSDT на 1h делил час акции с 09:30 на час биткоина с 10:00 и показывал бар после закрытия биржи.",
+            "zh": "公式的日内图表现在对每个市场取同一段时间。此前 1h 的 YAHOO:AAPL/BINANCE:BTCUSDT 用股票 09:30 起的一小时除以比特币 10:00 起的一小时，并在收盘后多出一根K线。",
+            "zh-Hant": "公式的日內圖表現在對每個市場取同一段時間。先前 1h 的 YAHOO:AAPL/BINANCE:BTCUSDT 用股票 09:30 起的一小時除以比特幣 10:00 起的一小時，並在收盤後多出一根K線。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "iCloud Sync: something deleted on two Macs is no longer removed again after another Mac has put it back.",
+            "de": "iCloud-Synchronisation: Was auf zwei Macs gelöscht wurde, wird nicht mehr erneut entfernt, nachdem ein anderer Mac es wiederhergestellt hat.",
+            "es": "Sincronización con iCloud: algo eliminado en dos Mac ya no vuelve a eliminarse después de que otro Mac lo haya recuperado.",
+            "hi": "iCloud सिंक: दो Mac पर हटाई गई चीज़, किसी और Mac द्वारा उसे वापस लाने के बाद अब दोबारा नहीं हटती।",
+            "pl": "Synchronizacja iCloud: coś usuniętego na dwóch Macach nie jest już usuwane ponownie po tym, jak inny Mac to przywrócił.",
+            "ru": "Синхронизация iCloud: то, что удалили на двух Mac, больше не удаляется снова после того, как другой Mac это вернул.",
+            "zh": "iCloud 同步：在两台 Mac 上删除的内容，被另一台 Mac 恢复后不会再次被删除。",
+            "zh-Hant": "iCloud 同步：在兩台 Mac 上刪除的內容，被另一台 Mac 復原後不會再次被刪除。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "MCP: clients no longer refuse the answer about a paper account with no working orders, or about a portfolio with no closed positions.",
+            "de": "MCP: Clients lehnen die Antwort zu einem Paper-Konto ohne offene Orders oder einem Portfolio ohne geschlossene Positionen nicht mehr ab.",
+            "es": "MCP: los clientes ya no rechazan la respuesta sobre una cuenta simulada sin órdenes activas o una cartera sin posiciones cerradas.",
+            "hi": "MCP: बिना सक्रिय ऑर्डर वाले पेपर खाते या बिना बंद पोज़िशन वाले पोर्टफ़ोलियो का उत्तर अब क्लाइंट अस्वीकार नहीं करते।",
+            "pl": "MCP: klienci nie odrzucają już odpowiedzi o koncie symulowanym bez aktywnych zleceń ani o portfelu bez zamkniętych pozycji.",
+            "ru": "MCP: клиенты больше не отвергают ответ о демо-счёте без активных ордеров или о портфеле без закрытых позиций.",
+            "zh": "MCP：客户端不再拒绝没有挂单的模拟账户或没有已平仓头寸的投资组合的回复。",
+            "zh-Hant": "MCP：用戶端不再拒絕沒有掛單的模擬帳戶或沒有已平倉部位的投資組合的回覆。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "strategy.close() and strategy.close_all() with immediately=true now close at the bar's own close, as on TradingView, instead of at the next bar's open.",
+            "de": "strategy.close() und strategy.close_all() mit immediately=true schließen jetzt wie bei TradingView zum Schlusskurs des eigenen Balkens statt zur Eröffnung des nächsten.",
+            "es": "strategy.close() y strategy.close_all() con immediately=true cierran ahora al cierre de la propia barra, como en TradingView, en lugar de en la apertura de la siguiente.",
+            "hi": "immediately=true के साथ strategy.close() और strategy.close_all() अब अगली बार के ओपन के बजाय TradingView की तरह उसी बार के क्लोज़ पर पोज़िशन बंद करते हैं।",
+            "pl": "strategy.close() i strategy.close_all() z immediately=true zamykają teraz pozycję po cenie zamknięcia bieżącej świecy, tak jak w TradingView, a nie na otwarciu następnej.",
+            "ru": "strategy.close() и strategy.close_all() с immediately=true теперь, как в TradingView, закрывают позицию по закрытию того же бара, а не по открытию следующего.",
+            "zh": "带 immediately=true 的 strategy.close() 和 strategy.close_all() 现在像 TradingView 一样按本根K线的收盘价平仓，而不是在下一根K线开盘时平仓。",
+            "zh-Hant": "帶 immediately=true 的 strategy.close() 和 strategy.close_all() 現在像 TradingView 一樣按本根K線的收盤價平倉，而不是在下一根K線開盤時平倉。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Clicking anywhere in the Amount and Limit price boxes of the trading panel now lets you type; before, only a click on the number itself did.",
+            "de": "Ein Klick irgendwo in die Felder Menge und Limitpreis des Handelsfensters erlaubt jetzt die Eingabe; vorher funktionierte nur ein Klick auf die Zahl selbst.",
+            "es": "Hacer clic en cualquier parte de los cuadros Cantidad y Precio límite del panel de trading ya permite escribir; antes solo funcionaba hacer clic sobre el propio número.",
+            "hi": "ट्रेडिंग पैनल के Amount और Limit price बॉक्स में कहीं भी क्लिक करने पर अब टाइप किया जा सकता है; पहले केवल संख्या पर क्लिक करने से ऐसा होता था।",
+            "pl": "Kliknięcie w dowolnym miejscu pól Ilość i Cena limitu w panelu handlu pozwala teraz wpisywać; wcześniej działało tylko kliknięcie samej liczby.",
+            "ru": "Клик в любом месте полей «Количество» и «Лимитная цена» торговой панели теперь позволяет вводить текст; раньше это работало только при клике на само число.",
+            "zh": "现在点击交易面板中数量和限价输入框的任意位置都可以输入；以前只有点击数字本身才有效。",
+            "zh-Hant": "現在點擊交易面板中數量和限價輸入框的任意位置都可以輸入；以前只有點擊數字本身才有效。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "A chart that cannot load now explains what went wrong and offers Open Settings (for a missing or refused key) or Try again, right on the chart.",
+            "de": "Ein Chart, der nicht geladen werden kann, erklärt jetzt, was schiefgelaufen ist, und bietet direkt im Chart Einstellungen öffnen (bei fehlendem oder abgelehntem Schlüssel) oder Erneut versuchen an.",
+            "es": "Un gráfico que no puede cargarse ahora explica qué ha fallado y ofrece Abrir Ajustes (si falta la clave o se rechaza) o Volver a intentar, directamente en el gráfico.",
+            "hi": "जो चार्ट लोड नहीं हो पाता, वह अब बताता है कि क्या गड़बड़ हुई और चार्ट पर ही सेटिंग खोलें (कुंजी न होने या अस्वीकार होने पर) या फिर कोशिश करें का विकल्प देता है।",
+            "pl": "Wykres, którego nie da się wczytać, wyjaśnia teraz, co poszło nie tak, i od razu na wykresie oferuje Otwórz ustawienia (przy braku lub odrzuceniu klucza) albo Spróbuj ponownie.",
+            "ru": "График, который не удалось загрузить, теперь объясняет, что пошло не так, и прямо на графике предлагает «Открыть настройки» (если ключ не задан или отклонён) или «Повторить».",
+            "zh": "无法加载的图表现在会说明出了什么问题，并直接在图表上提供“打开设置”（密钥缺失或被拒绝时）或“重试”。",
+            "zh-Hant": "無法載入的圖表現在會說明出了什麼問題，並直接在圖表上提供「開啟設定」（金鑰缺失或被拒絕時）或「重試」。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "Pine: request.security() reads Binance and Hyperliquid markets on charts that begin before 1970, such as the S&P 500 by week.",
+            "de": "Pine: request.security() liest Märkte von Binance und Hyperliquid auch auf Charts, die vor 1970 beginnen, etwa dem S&P 500 in Wochen.",
+            "es": "Pine: request.security() lee mercados de Binance e Hyperliquid también en gráficos que empiezan antes de 1970, como el S&P 500 semanal.",
+            "hi": "Pine: 1970 से पहले शुरू होने वाले चार्ट, जैसे साप्ताहिक S&P 500, पर भी request.security() अब Binance और Hyperliquid के बाज़ार पढ़ता है।",
+            "pl": "Pine: request.security() odczytuje rynki Binance i Hyperliquid także na wykresach zaczynających się przed 1970 rokiem, np. tygodniowym S&P 500.",
+            "ru": "Pine: request.security() читает рынки Binance и Hyperliquid и на графиках, которые начинаются до 1970 года, например на недельном S&P 500.",
+            "zh": "Pine：在始于 1970 年之前的图表（例如标普 500 周线）上，request.security() 现在也能读取 Binance 和 Hyperliquid 的市场。",
+            "zh-Hant": "Pine：在始於 1970 年之前的圖表（例如標普 500 週線）上，request.security() 現在也能讀取 Binance 和 Hyperliquid 的市場。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "The sheets that add a data source say why they refused it right above their buttons, where it is seen without scrolling, and drop the message once you change what was refused.",
+            "de": "Die Fenster zum Hinzufügen einer Datenquelle zeigen direkt über den Schaltflächen, warum sie abgelehnt wurde, sichtbar ohne zu scrollen, und entfernen die Meldung, sobald du das Abgelehnte änderst.",
+            "es": "Las ventanas para añadir una fuente de datos indican justo encima de los botones por qué la rechazaron, visible sin desplazarse, y quitan el mensaje en cuanto cambias lo rechazado.",
+            "hi": "डेटा स्रोत जोड़ने वाली शीट अब बटनों के ठीक ऊपर बताती हैं कि उसे क्यों अस्वीकार किया गया, जो बिना स्क्रॉल किए दिखता है, और अस्वीकृत चीज़ बदलते ही संदेश हटा देती हैं।",
+            "pl": "Okna dodawania źródła danych pokazują tuż nad przyciskami, dlaczego je odrzuciły, bez potrzeby przewijania, i usuwają komunikat, gdy tylko zmienisz to, co odrzucono.",
+            "ru": "Окна добавления источника данных показывают причину отказа прямо над кнопками, её видно без прокрутки, и убирают сообщение, как только вы измените то, что было отклонено.",
+            "zh": "添加数据源的窗口会在按钮正上方说明拒绝原因，无需滚动即可看到；修改被拒绝的内容后，该提示会消失。",
+            "zh-Hant": "新增資料來源的視窗會在按鈕正上方說明拒絕原因，無需捲動即可看到；修改被拒絕的內容後，該訊息便會消失。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "Prices of your own data sources use the decimal places of the smallest price step when no decimal places are set, so a future at 28,000 shows its quarters.",
+            "de": "Preise eigener Datenquellen verwenden die Nachkommastellen des kleinsten Preisschritts, wenn keine Nachkommastellen festgelegt sind, sodass ein Future bei 28.000 seine Viertel zeigt.",
+            "es": "Los precios de tus propias fuentes de datos usan los decimales del paso mínimo de precio cuando no hay decimales fijados, así un futuro en 28.000 muestra sus cuartos.",
+            "hi": "जब दशमलव स्थान तय न हों, तो आपके अपने डेटा स्रोतों की कीमतें सबसे छोटे मूल्य चरण के दशमलव स्थान इस्तेमाल करती हैं, इसलिए 28,000 पर चल रहा फ्यूचर अपने चौथाई हिस्से दिखाता है।",
+            "pl": "Ceny z własnych źródeł danych używają miejsc po przecinku najmniejszego kroku cenowego, gdy nie ustawiono miejsc po przecinku, więc kontrakt futures przy 28 000 pokazuje ćwiartki.",
+            "ru": "Цены из ваших источников данных используют знаки после запятой минимального шага цены, если знаки не заданы, поэтому фьючерс около 28 000 показывает четверти.",
+            "zh": "未设置小数位数时，自有数据源的价格会采用最小价格变动的小数位数，因此 28,000 点的期货会显示四分之一点。",
+            "zh-Hant": "未設定小數位數時，自有資料來源的價格會採用最小價格變動的小數位數，因此 28,000 點的期貨會顯示四分之一點。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "The DegenView menu in the Mac menu bar now has Check for Updates….",
+            "de": "Das Menü „DegenView“ in der Mac-Menüleiste bietet jetzt „Nach Updates suchen …“.",
+            "es": "El menú DegenView de la barra de menús del Mac ahora incluye «Buscar actualizaciones…».",
+            "hi": "Mac के मेनू बार के DegenView मेनू में अब “अपडेट जाँचें…” है।",
+            "pl": "W menu DegenView na pasku menu Maca jest teraz pozycja „Sprawdź aktualizacje…”.",
+            "ru": "В меню DegenView в строке меню Mac появился пункт «Проверить обновления…».",
+            "zh": "Mac 菜单栏的 DegenView 菜单中新增了“检查更新…”。",
+            "zh-Hant": "Mac 選單列的 DegenView 選單新增了「檢查更新…」。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "With the pointer on a chart, Alt+H draws a horizontal line at its price right away, and Alt+A, Alt+Shift+B, Alt+Shift+S and Shift+T act there too (Option on a Mac).",
+            "de": "Mit dem Zeiger auf einem Chart zeichnet Alt+H sofort eine horizontale Linie bei diesem Preis; Alt+A, Alt+Shift+B, Alt+Shift+S und Shift+T wirken ebenfalls dort (am Mac Option).",
+            "es": "Con el puntero sobre un gráfico, Alt+H dibuja al instante una línea horizontal en su precio, y Alt+A, Alt+Mayús+B, Alt+Mayús+S y Mayús+T también actúan ahí (Opción en Mac).",
+            "hi": "पॉइंटर चार्ट पर हो तो Alt+H उसी भाव पर तुरंत हॉरिज़ॉन्टल लाइन बनाता है; Alt+A, Alt+Shift+B, Alt+Shift+S और Shift+T भी वहीं काम करते हैं (Mac पर Option)।",
+            "pl": "Gdy wskaźnik jest nad wykresem, Alt+H od razu rysuje poziomą linię przy tej cenie, a Alt+A, Alt+Shift+B, Alt+Shift+S i Shift+T też działają w tym miejscu (na Macu Option).",
+            "ru": "Когда указатель на графике, Alt+H сразу рисует горизонтальную линию на этой цене; Alt+A, Alt+Shift+B, Alt+Shift+S и Shift+T тоже действуют там (на Mac — Option).",
+            "zh": "指针位于图表上时，Alt+H 会立即在该价格绘制水平线，Alt+A、Alt+Shift+B、Alt+Shift+S 和 Shift+T 也在该处生效（Mac 上为 Option）。",
+            "zh-Hant": "指標位於圖表上時，Alt+H 會立即在該價格繪製水平線，Alt+A、Alt+Shift+B、Alt+Shift+S 和 Shift+T 也在該處生效（Mac 上為 Option）。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "In strategy scripts that process orders on close, a stop or limit order the closing price has already passed now fills at that close, as on TradingView, instead of at the next bar's open.",
+            "de": "In Strategieskripten, die Orders beim Schlusskurs ausführen, wird eine Stop- oder Limit-Order, die der Schlusskurs bereits überschritten hat, jetzt wie bei TradingView zu diesem Schlusskurs ausgeführt statt zur Eröffnung des nächsten Balkens.",
+            "es": "En los scripts de estrategia que procesan las órdenes al cierre, una orden stop o límite que el precio de cierre ya ha rebasado se ejecuta ahora en ese cierre, como en TradingView, en lugar de en la apertura de la barra siguiente.",
+            "hi": "जो रणनीति स्क्रिप्ट क्लोज़ पर ऑर्डर संसाधित करती हैं, उनमें क्लोज़िंग कीमत जिस स्टॉप या लिमिट ऑर्डर को पार कर चुकी है, वह अब अगली बार के ओपन के बजाय TradingView की तरह उसी क्लोज़ पर भरता है।",
+            "pl": "W skryptach strategii przetwarzających zlecenia na zamknięciu zlecenie stop lub limit, którego poziom cena zamknięcia już przekroczyła, jest teraz realizowane po tym zamknięciu, tak jak w TradingView, a nie na otwarciu następnej świecy.",
+            "ru": "В скриптах стратегий, исполняющих ордера по закрытию, стоп- или лимитный ордер, уровень которого цена закрытия уже прошла, теперь, как в TradingView, исполняется по этому закрытию, а не по открытию следующего бара.",
+            "zh": "在设置为收盘时处理订单的策略脚本中，收盘价已经越过的止损或限价订单现在会像 TradingView 一样按该收盘价成交，而不是在下一根K线开盘时成交。",
+            "zh-Hant": "在設為收盤時處理訂單的策略腳本中，收盤價已越過的停損或限價訂單現在會像 TradingView 一樣以該收盤價成交，而不是在下一根K線開盤時成交。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "In strategy scripts, a trade whose order had no comment now reports the order's ID from the entry_comment and exit_comment functions, as on TradingView, instead of an empty text.",
+            "de": "In Strategieskripten liefern die Funktionen entry_comment und exit_comment bei einem Trade, dessen Order keinen Kommentar hatte, jetzt wie bei TradingView die ID der Order statt eines leeren Texts.",
+            "es": "En los scripts de estrategia, si la orden de una operación no tenía comentario, las funciones entry_comment y exit_comment devuelven ahora el ID de la orden, como en TradingView, en lugar de un texto vacío.",
+            "hi": "रणनीति स्क्रिप्ट में, जिस ट्रेड के ऑर्डर में कोई टिप्पणी नहीं थी, उसके लिए entry_comment और exit_comment फ़ंक्शन अब खाली पाठ के बजाय TradingView की तरह ऑर्डर की ID लौटाते हैं।",
+            "pl": "W skryptach strategii, gdy zlecenie transakcji nie miało komentarza, funkcje entry_comment i exit_comment zwracają teraz, tak jak w TradingView, ID zlecenia zamiast pustego tekstu.",
+            "ru": "В скриптах стратегий для сделки, у ордера которой не было комментария, функции entry_comment и exit_comment теперь, как в TradingView, возвращают ID ордера, а не пустую строку.",
+            "zh": "在策略脚本中，如果某笔交易的订单没有备注，entry_comment 和 exit_comment 函数现在会像 TradingView 一样返回订单 ID，而不是空文本。",
+            "zh-Hant": "在策略腳本中，若某筆交易的訂單沒有備註，entry_comment 與 exit_comment 函式現在會像 TradingView 一樣傳回訂單 ID，而不是空字串。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.58",
       "date": "2026-12-21",
       "changes": [
