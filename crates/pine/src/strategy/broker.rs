@@ -13,10 +13,13 @@ const MARGIN_CALL: &str = "Margin call";
 /// The exit id of every close the script did not name: `close_all`, a risk rule, a margin call.
 pub(crate) const CLOSE_POSITION: &str = "Close position order";
 
-/// Open trades on one side, oldest first, as `(entry id, quantity)`.
+/// The position on one side, oldest first, as `(entry id, quantity)`: the open `trades`, and the
+/// entries with contracts left for their own `close` and `exit`. A close naming one entry takes
+/// the oldest trades but that entry's contracts, so the two can differ in number.
 struct Book<'a> {
     is_long: bool,
     trades: Vec<(&'a str, f64)>,
+    entries: Vec<(&'a str, f64)>,
 }
 
 impl<'a> Book<'a> {
@@ -41,38 +44,60 @@ impl<'a> Book<'a> {
         }
     }
 
+    /// How many entries `pyramiding` counts on one side.
     fn count(&self, is_long: bool) -> usize {
         if self.is_long == is_long {
-            self.trades.len()
+            self.entries.len()
         } else {
             0
         }
     }
 
-    /// Takes `quantity` off the trades, the oldest first, or only those of `entry`. Returns
-    /// what there was nothing to take from.
-    fn take(&mut self, mut quantity: f64, entry: Option<&str>) -> f64 {
-        for (id, held) in &mut self.trades {
-            if entry.is_none_or(|entry| entry == *id) {
-                let taken = held.min(quantity);
-                *held -= taken;
-                quantity -= taken;
-            }
+    /// Takes `quantity` off the oldest trades, or only those of `entry`, and off the contracts of
+    /// the entry `closed` names, then of the oldest. Returns what no trade was there for.
+    fn take(&mut self, quantity: f64, entry: Option<&str>, closed: Option<&str>) -> f64 {
+        let left = take_from(&mut self.trades, entry, quantity);
+        let beyond = match closed {
+            Some(closed) => take_from(&mut self.entries, Some(closed), quantity),
+            None => quantity,
+        };
+        take_from(&mut self.entries, None, beyond);
+        if self.trades.is_empty() {
+            self.entries.clear();
         }
-        self.trades.retain(|(_, held)| *held > EPSILON);
-        quantity
+        left
+    }
+
+    fn clear(&mut self) {
+        self.trades.clear();
+        self.entries.clear();
     }
 
     /// Fills an order: the other side first, and what is left opens a trade.
     fn trade(&mut self, is_long: bool, entry: &'a str, mut quantity: f64) {
         if self.is_long != is_long {
-            quantity = self.take(quantity, None);
+            quantity = self.take(quantity, None, None);
         }
         if quantity > EPSILON {
             self.is_long = is_long;
             self.trades.push((entry, quantity));
+            self.entries.push((entry, quantity));
         }
     }
+}
+
+/// Takes `quantity` off `list`, the oldest first, or only off what `entry` holds. Returns what
+/// there was nothing to take from.
+fn take_from(list: &mut Vec<(&str, f64)>, entry: Option<&str>, mut quantity: f64) -> f64 {
+    for (id, held) in list.iter_mut() {
+        if entry.is_none_or(|entry| entry == *id) {
+            let taken = held.min(quantity);
+            *held -= taken;
+            quantity -= taken;
+        }
+    }
+    list.retain(|(_, held)| *held > EPSILON);
+    quantity
 }
 
 /// What an order that closes trades fills with.
@@ -659,6 +684,11 @@ impl Broker {
                 .iter()
                 .map(|trade| (trade.entry_id.as_str(), trade.quantity))
                 .collect(),
+            entries: self
+                .lots
+                .iter()
+                .map(|lot| (lot.entry_id.as_str(), lot.quantity))
+                .collect(),
         };
         let mut pending: Vec<&Order> = self.orders.iter().filter(|o| o.is_market()).collect();
         pending.sort_by_key(|order| order.sequence);
@@ -672,7 +702,7 @@ impl Broker {
                         .is_some_and(|long| long != order.is_long);
                     if forbidden {
                         if book.opposite(order.is_long) > EPSILON {
-                            book.trades.clear();
+                            book.clear();
                         }
                     } else if !self.full(&book, order.is_long) {
                         let traded = self.will_trade(order, book.position(), quantity);
@@ -685,8 +715,9 @@ impl Broker {
                 }
                 OrderKind::Close | OrderKind::CloseAll => {
                     if order.covered_side == Some(book.is_long) {
-                        let named = order.kind == OrderKind::Close && self.settings.close_any_entry;
-                        book.take(quantity, named.then_some(order.id.as_str()));
+                        let closed = (order.kind == OrderKind::Close).then_some(order.id.as_str());
+                        let entry = closed.filter(|_| self.settings.close_any_entry);
+                        book.take(quantity, entry, closed);
                     }
                 }
                 OrderKind::Exit => {}
@@ -1275,9 +1306,9 @@ impl Broker {
                     .is_some_and(|long| long != order.is_long);
                 if order.is_market() && !opposes_position && !forbidden {
                     let same_side = self
-                        .open_trades
+                        .lots
                         .iter()
-                        .filter(|trade| trade.is_long == order.is_long)
+                        .filter(|lot| lot.is_long == order.is_long)
                         .count();
                     if same_side >= self.settings.pyramiding.max(1) {
                         return;
