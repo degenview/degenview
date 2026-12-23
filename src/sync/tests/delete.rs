@@ -903,44 +903,6 @@ fn an_upload_that_goes_through_settles_that_the_zone_is_there() {
     assert_eq!(a.phase(), Phase::UpToDate);
 }
 
-/// A delete and a new upload of the same record can number it lower than before. A Mac that only ever
-/// sees the last of the two holds a higher number than iCloud does; it keeps its version, and has
-/// to put it back, or it differs from every other Mac for good.
-#[test]
-fn a_version_kept_over_a_record_uploaded_again_after_a_delete_reaches_the_others() {
-    let (cloud, mut a, mut b) = pair();
-    let mut c = mac(&cloud, "Mac C", "acct", Some("acct"));
-    c.apply = true;
-    a.core.start();
-    b.core.start();
-    put(&a, &[watchlist(10, "v1", &[], false)]);
-    settle(&mut a, &mut b);
-    c.core.start();
-    c.run();
-
-    // Mac C changes the list while Mac A changes it twice.
-    put(&c, &[watchlist(10, "from C", &[], false)]);
-    put(&a, &[watchlist(10, "v2", &[], false)]);
-    settle(&mut a, &mut b);
-    put(&a, &[watchlist(10, "v3", &[], false)]);
-    settle(&mut a, &mut b);
-    put(&a, &[watchlist(10, "v4", &[], false)]);
-    settle(&mut a, &mut b);
-    // The record is deleted, and Mac C's change uploads it anew before Mac A fetches again.
-    cloud.delete_from_elsewhere("watchlist.10", "Mac B");
-    c.core.request_sync();
-    c.run();
-    assert_eq!(names(&c, "watchlist"), ["from C"]);
-
-    for _ in 0..3 {
-        settle(&mut a, &mut b);
-        c.core.request_sync();
-        c.run();
-    }
-    assert_eq!(names(&a, "watchlist"), names(&c, "watchlist"));
-    assert_eq!(names(&b, "watchlist"), names(&c, "watchlist"));
-}
-
 /// As for a portfolio's transactions: a drawing the deleting Mac did not yet have stays in
 /// iCloud, and a Mac that dropped its copy with the layout must get it back with the layout.
 #[test]
@@ -970,7 +932,7 @@ fn a_drawing_dropped_with_a_deleted_layout_returns_with_it() {
     }
     for mac in [&a, &b, &c] {
         assert_eq!(names(mac, "saved_view"), ["Renamed"]);
-        assert_eq!(drawing_count(mac), drawing_count(&a));
+        assert_eq!(drawing_count(mac), 2);
     }
 }
 
@@ -1071,4 +1033,109 @@ fn a_deletion_met_by_the_same_delete_here_does_not_take_a_later_upload() {
     assert_eq!(names(&a, "watchlist"), ["Tech"]);
     assert_eq!(names(&b, "watchlist"), ["Tech"]);
     assert_eq!(outbox_len(&b), 0);
+}
+
+fn drawing_record(cloud: &MockCloud) -> String {
+    cloud
+        .names()
+        .into_iter()
+        .find(|name| name.starts_with("layoutdrawing."))
+        .unwrap()
+}
+
+/// The upload may be answered only after the layout is back here, with nothing more to fetch.
+#[test]
+fn a_drawing_that_lands_after_its_layout_returned_is_applied_at_once() {
+    let (cloud, mut a, mut b) = with_a_layout();
+    let mut c = mac(&cloud, "Mac C", "acct", Some("acct"));
+    c.apply = true;
+    c.core.start();
+    c.run();
+    put_layouts(&a, &[layout_of(10, "Renamed", &[trend(1)])]);
+    put_layouts(&c, &[]);
+    c.core.request_sync();
+    c.run();
+
+    put_layouts(&b, &[layout_of(10, "Main", &[trend(1), trend(2)])]);
+    b.core.transport_mut().manual = true;
+    let mut answers = Vec::new();
+    let mut fetch = |b: &mut Mac| {
+        b.core.request_sync();
+        loop {
+            while b.core.transport_mut().run_command() {}
+            let mut events = Vec::new();
+            while let Some(event) = b.core.transport_mut().take_event() {
+                events.push(event);
+            }
+            if events.is_empty() {
+                break;
+            }
+            for event in events {
+                if matches!(event, TransportEvent::Sent { .. }) {
+                    answers.push(event);
+                } else {
+                    b.deliver(event);
+                }
+            }
+        }
+    };
+    fetch(&mut b);
+    assert!(names(&b, "saved_view").is_empty());
+    // Mac A's rename wins over the deletion, and reaches Mac B first.
+    for _ in 0..2 {
+        a.core.request_sync();
+        a.run();
+    }
+    fetch(&mut b);
+    assert_eq!(names(&b, "saved_view"), ["Renamed"]);
+
+    b.core.transport_mut().manual = false;
+    for answer in answers {
+        b.deliver(answer);
+    }
+    assert_eq!(drawing_count(&b), 2);
+}
+
+/// What iCloud sent and this Mac cannot read yet is newer than its own copy of that drawing, and
+/// keeps its place when the layout is deleted.
+#[test]
+fn a_dropped_drawing_does_not_replace_a_newer_copy_already_waiting() {
+    let (cloud, _a, mut b) = with_a_layout();
+    let mut newer = cloud.record(&drawing_record(&cloud)).unwrap();
+    newer.schema_version = 99;
+    cloud.put_from_elsewhere(newer, "Mac C");
+    b.core.request_sync();
+    b.run();
+    cloud.delete_from_elsewhere("layout.10", "Mac C");
+    b.core.request_sync();
+    b.run();
+    assert!(names(&b, "saved_view").is_empty());
+    let waiting = b.store.lock().unwrap().inbox().unwrap();
+    assert_eq!(waiting.len(), 1);
+    assert_eq!(waiting[0].reason, "newer_schema");
+}
+
+/// A copy set aside is for a record iCloud still holds. A Mac catching up from the start is told
+/// of no deletions, so a copy of what is no longer listed is dropped then.
+#[test]
+fn a_dropped_drawing_deleted_while_this_mac_was_away_does_not_return() {
+    let (cloud, _a, mut b) = with_a_layout();
+    let drawing = drawing_record(&cloud);
+    let layout = cloud.record("layout.10").unwrap();
+    cloud.delete_from_elsewhere("layout.10", "Mac C");
+    b.core.request_sync();
+    b.run();
+    assert!(names(&b, "saved_view").is_empty());
+
+    b.advance(61 * 24 * 60 * 60 * 1_000);
+    cloud.delete_from_elsewhere(&drawing, "Mac A");
+    cloud.compact_deletions();
+    b.relaunch(&cloud, "Mac B");
+    b.start();
+    // The layout comes back after the catch-up has ended.
+    cloud.put_from_elsewhere(layout, "Mac A");
+    b.core.request_sync();
+    b.run();
+    assert_eq!(names(&b, "saved_view"), ["Main"]);
+    assert_eq!(drawing_count(&b), 0);
 }

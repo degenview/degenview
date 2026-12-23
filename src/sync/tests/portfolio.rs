@@ -950,6 +950,42 @@ fn a_transaction_dropped_with_a_deleted_portfolio_returns_with_it() {
     }
 }
 
+/// A delete still unanswered when its portfolio comes back is given a new place in the queue. It
+/// is still one of those the return takes back.
+#[test]
+fn a_transaction_delete_sent_again_is_still_taken_back_with_its_portfolio() {
+    let (source, portfolio, buy, sell) = source();
+    let renamed = syncing_store();
+    let mut record = cloud_record(&source, EntityKind::Portfolio, &portfolio, 1);
+    let original = record.clone();
+    record.value["name"] = "Renamed".into();
+    record.record.payload = serde_json::to_vec(&record.value).unwrap();
+    record.record.revision = 2;
+    let buy_record = cloud_record(&source, EntityKind::PortfolioTransaction, &buy, 1);
+    let sell_record = cloud_record(&source, EntityKind::PortfolioTransaction, &sell, 1);
+    apply(
+        &renamed,
+        vec![original, buy_record.clone(), sell_record.clone()],
+        vec![],
+    );
+    renamed
+        .save_portfolio_ledger(&PortfolioLedgerSnapshot::default())
+        .unwrap();
+    apply(&renamed, vec![record], vec![]);
+
+    let unanswered: Vec<i64> = renamed
+        .outbox()
+        .unwrap()
+        .iter()
+        .filter(|row| row.kind == EntityKind::PortfolioTransaction)
+        .map(|row| row.seq)
+        .collect();
+    assert_eq!(unanswered.len(), 2);
+    renamed.renumber_outbox(&unanswered).unwrap();
+    apply(&renamed, vec![buy_record, sell_record], vec![]);
+    assert_eq!(renamed.portfolio_ledger().unwrap().transactions.len(), 2);
+}
+
 /// A portfolio brought back takes back the deletes of its transactions that were queued with it,
 /// not one the user makes afterwards, while the fetch from the start is still owed.
 #[test]

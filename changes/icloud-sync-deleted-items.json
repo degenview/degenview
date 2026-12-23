@@ -3,20 +3,6 @@
     "kind": "fixed",
     "rank": 7,
     "text": {
-      "en": "iCloud Sync: Macs no longer stay on different versions of something that was deleted and then uploaded again.",
-      "de": "iCloud-Synchronisation: Macs behalten nicht mehr dauerhaft verschiedene Versionen von etwas, das gelöscht und danach erneut hochgeladen wurde.",
-      "es": "Sincronización con iCloud: los Mac ya no se quedan con versiones distintas de algo que se eliminó y luego se volvió a subir.",
-      "hi": "iCloud सिंक: जिस चीज़ को हटाकर दोबारा अपलोड किया गया हो, उसके अलग-अलग संस्करण अब अलग-अलग Mac पर नहीं रह जाते।",
-      "pl": "Sync iCloud: Maki nie zostają już z różnymi wersjami czegoś, co usunięto, a potem przesłano ponownie.",
-      "ru": "iCloud Синхронизация: на разных Mac больше не остаются разные версии того, что было удалено, а затем загружено снова.",
-      "zh": "iCloud 同步：某项内容删除后又重新上传时，各台 Mac 不会再一直保留不同的版本。",
-      "zh-Hant": "iCloud 同步：某項內容刪除後又重新上傳時，各台 Mac 不會再一直保留不同的版本。"
-    }
-  },
-  {
-    "kind": "fixed",
-    "rank": 7,
-    "text": {
       "en": "iCloud Sync: when a deleted layout or portfolio comes back, its drawings and transactions no longer go missing, and transactions you deleted after that stay deleted.",
       "de": "iCloud-Synchronisation: Kommt ein gelöschtes Layout oder Portfolio zurück, fehlen seine Zeichnungen und Transaktionen nicht mehr, und danach gelöschte Transaktionen bleiben gelöscht.",
       "es": "Sincronización con iCloud: cuando vuelve un diseño o una cartera eliminados, ya no faltan sus dibujos ni sus transacciones, y las transacciones que elimines después siguen eliminadas.",

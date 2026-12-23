@@ -274,19 +274,25 @@ impl World {
         put(&self.macs[who], &lists);
     }
 
-    /// An id no Mac has a drawing under. Applying a conflict gives its copy the next free id, so
-    /// a counter of this test's own could hand that one out again, which the app never does.
-    fn new_drawing_id(&mut self) -> u64 {
-        for mac in &self.macs {
-            for row in rows(mac, "saved_view") {
-                for list in row["charts"].as_array().into_iter().flatten() {
-                    for drawing in list["drawings"].as_array().into_iter().flatten() {
-                        self.next_id = self.next_id.max(drawing_id(drawing));
-                    }
-                }
-            }
-        }
-        self.next_id += 1;
+    /// An id no Mac has a drawing under. The app gives the next one above what a Mac holds, so
+    /// two Macs can draw under one id and an id can come back; `SYNC_FUZZ_REUSE_IDS` does the
+    /// same here, where it still finds ways for the Macs to differ or lose a drawing.
+    fn new_drawing_id(&mut self, who: usize) -> u64 {
+        let reuse = std::env::var_os("SYNC_FUZZ_REUSE_IDS").is_some();
+        let macs = if reuse { who..who + 1 } else { 0..3 };
+        let highest = self.macs[macs]
+            .iter()
+            .flat_map(|mac| rows(mac, "saved_view"))
+            .flat_map(|row| row["charts"].as_array().cloned().unwrap_or_default())
+            .flat_map(|chart| chart["drawings"].as_array().cloned().unwrap_or_default())
+            .map(|drawing| drawing_id(&drawing))
+            .max()
+            .unwrap_or(0);
+        self.next_id = if reuse {
+            highest
+        } else {
+            self.next_id.max(highest)
+        } + 1;
         self.next_id
     }
 
@@ -323,7 +329,7 @@ impl World {
                 self.trace.push(format!("{who} deletes drawing {drawn}"));
             }
             5 => {
-                let drawn = self.new_drawing_id();
+                let drawn = self.new_drawing_id(who);
                 let value = serde_json::to_value(trend(drawn, price)).unwrap();
                 match layouts[at]["charts"][0]["drawings"].as_array_mut() {
                     Some(list) => list.push(value),
@@ -733,6 +739,7 @@ fn three_macs_doing_random_things_to_portfolios_agree_and_lose_nothing_unseen() 
 /// Far longer, by hand. `SYNC_FUZZ_FROM` and `SYNC_FUZZ_SEEDS` choose which seeds,
 /// `SYNC_FUZZ_KIND` is `lists`, `portfolios` or (by default) layouts, and `SYNC_FUZZ_TRACE` is how
 /// much of a failing seed's history to print:
+/// `SYNC_FUZZ_REUSE_IDS=1` numbers drawings as the app does.
 /// `cargo test -p degenview --lib long_random_sync -- --ignored`
 #[test]
 #[ignore]

@@ -423,7 +423,7 @@ impl<'a> Work<'a> {
             if self.store.delete_queued(kind, &id)? {
                 return Ok(true);
             }
-            if kind == EntityKind::Portfolio && self.store.revival_covers(&id, &name.id)? {
+            if kind == EntityKind::Portfolio && self.store.revival_covers(&id, &name.id) {
                 self.store.withdraw_delete(name.kind, &name.id)?;
                 return Ok(false);
             }
@@ -437,26 +437,6 @@ impl<'a> Work<'a> {
         }
         self.store.withdraw_delete(name.kind, &name.id)?;
         Ok(false)
-    }
-
-    /// Whether this Mac's version, unchanged since it was agreed with iCloud, is numbered above
-    /// the one fetched, and so is kept. iCloud can really hold the lower one: the record was
-    /// deleted, then uploaded again by a Mac that never saw the higher number. So what is kept
-    /// goes back up, or this Mac would differ from every other for good.
-    fn keeps_newer(
-        &mut self,
-        record: &RemoteRecord,
-        meta: Option<&EntityMeta>,
-    ) -> Result<bool, SyncError> {
-        let revision = record.record.revision;
-        if meta.is_none_or(|meta| meta.revision as u64 <= revision) {
-            return Ok(false);
-        }
-        let name = &record.record.name;
-        self.store
-            .send_over(name.kind, &name.id, &record.system_fields, revision)?;
-        self.report.kept_local += 1;
-        Ok(true)
     }
 
     /// What an entity should become when the cloud's version meets this Mac's, in the shared
@@ -478,7 +458,9 @@ impl<'a> Work<'a> {
                     !m.deleted && m.synced_hash.as_deref() == Some(local.hash.as_str())
                 });
                 if unchanged {
-                    if self.keeps_newer(record, meta)? {
+                    // We already hold something newer than this record: ignore the stale one.
+                    if meta.is_some_and(|m| m.revision as u64 > record.record.revision) {
+                        self.report.kept_local += 1;
                         return Ok(None);
                     }
                     record.value.clone()
@@ -535,7 +517,7 @@ impl<'a> Work<'a> {
         let Some(name) = RecordName::new(child.kind, child.sync_id.clone()) else {
             return Ok(());
         };
-        self.store.put_inbox(
+        self.store.put_inbox_copy(
             &InboxRecord {
                 record_name: name.render(),
                 entity_type: child.kind.prefix().to_string(),

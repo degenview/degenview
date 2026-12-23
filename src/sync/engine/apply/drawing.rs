@@ -91,7 +91,11 @@ impl Work<'_> {
                     .as_ref()
                     .is_none_or(|m| m.synced_hash.is_none() && !m.deleted);
                 if unchanged {
-                    if self.keeps_newer(record, meta.as_ref())? {
+                    if meta
+                        .as_ref()
+                        .is_some_and(|m| m.revision as u64 > record.record.revision)
+                    {
+                        self.report.kept_local += 1;
                         return Ok(());
                     }
                 } else if never_synced {

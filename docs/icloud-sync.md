@@ -116,9 +116,9 @@ entity's identity, so repeated uploads and downloads hit the same record. Plain 
 `schemaVersion`, `entityType`, `revision`, `originDevice`, `payloadSize`. Encrypted
 (`encryptedValues`): `payload` (JSON), `modifiedAtMs`. A Mac that saves over a cloud
 version it conflicted with numbers its save above that version's `revision`, because a Mac holding
-the higher number does not take a lower one. It keeps its own version and uploads it over the
-fetched one: a record deleted and uploaded again starts from a lower number than some Mac may
-hold. A record this build cannot read when it
+the higher number discards a lower one as stale. That also holds for a record deleted and uploaded
+again, which starts from a lower number than a Mac that missed the delete may hold: that Mac keeps
+its own version until it next changes the item. A record this build cannot read when it
 arrives (a kind it does not know, `unknown_type`, or a schema above its own, `newer_schema`) is kept
 untouched in the inbox. An update that teaches it to read the record applies it: `apply_batch` looks at
 those entries again on every apply, and a launch with any waiting (after the first sync) asks for one
@@ -301,7 +301,8 @@ keeps its ledger). Older transactions go with the portfolio. A transaction whose
 arrived waits in the inbox as `orphan`. A transaction or layout drawing that goes with its deleted
 portfolio or layout here while iCloud still holds it (the Mac that deleted the parent did not have
 it, or its upload was still on the way) is kept there the same way: the parent's return brings it
-back, and the record's own deletion drops the copy.
+back, and the record's own deletion drops the copy. So does a catch-up from scratch that no longer
+lists the record.
 
 A merged ledger can be impossible: a sale whose purchase has not arrived, or a purchase deleted
 elsewhere that a sale needs. Each batch is checked once per portfolio with the portfolio screen's
@@ -381,7 +382,7 @@ The rule holds for a delete still queued on this Mac too:
   start. That fetch stays owed (`sync.refetch`, with `sync.revived_portfolios` naming the
   portfolios) until it has been applied, across quits, and no delete is sent meanwhile. A drawing
   or transaction deleted on its own just before its layout or portfolio comes back with it; a
-  transaction deleted after the portfolio is back stays deleted (`sync.revived_upto`). A
+  transaction deleted after the portfolio is back stays deleted (`sync.revived_deletes`). A
   drawing or transaction edit alone does not bring back a deleted layout or portfolio.
 * If a delete that was already on its way is confirmed for something that is back, it is uploaded
   again.
