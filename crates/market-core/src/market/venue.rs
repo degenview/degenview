@@ -215,6 +215,7 @@ mod tests {
             ("BYBIT", DataSource::Bybit),
             ("BITGET", DataSource::Bitget),
             ("KUCOIN", DataSource::KuCoin),
+            ("BINGX", DataSource::BingX),
             ("GATEIO", DataSource::Gate),
             ("MEXC", DataSource::Mexc),
             ("MOEX", DataSource::Moex),
