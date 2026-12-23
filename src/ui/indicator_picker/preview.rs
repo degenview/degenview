@@ -7,11 +7,13 @@ use crate::host::pine::batch::{BatchRun, Finished};
 use crate::model::indicators::catalog::{CatalogEntry, EntryKey};
 use crate::model::pine::bundled;
 use crate::model::{BuiltIn, bollinger, ema, supertrend_flips};
-use crate::ui::pine::geometry::rgba;
+use crate::ui::pine::geometry::{extended_box, extended_line, is_visible, rgba};
 use crate::ui::theme;
 use degenview_market_core::Kline;
 use degenview_pine::compiler::program::{SymbolInfo, VisualOutput};
-use degenview_pine::outputs::{DISPLAY_PANE, MarkerLocation, PlotStyle};
+use degenview_pine::outputs::{
+    BoxOutput, CandleBar, CandleOutput, DISPLAY_PANE, LineOutput, MarkerLocation, PlotStyle,
+};
 use degenview_pine::syntax::token::Diagnostic;
 use eframe::egui::{self, Color32, Painter, Pos2, Rect, Shape, Stroke, pos2};
 use std::collections::HashMap;
@@ -44,6 +46,10 @@ pub struct Preview {
     pub lines: Vec<Line>,
     pub levels: Vec<f64>,
     pub marks: Vec<Mark>,
+    /// Pine drawing objects use bar indexes in a run's output, even for time-anchored drawings.
+    pub boxes: Vec<BoxOutput>,
+    pub segments: Vec<LineOutput>,
+    pub candles: Vec<CandleOutput>,
 }
 
 /// The series every preview is drawn over: a rise, a pull-back and a second leg with wicks and
@@ -160,7 +166,7 @@ fn pine(output: &VisualOutput, failure: Option<&Diagnostic>) -> Option<Preview> 
         ..Preview::default()
     };
     for plot in &output.plots {
-        if plot.force_overlay || !crate::ui::pine::geometry::is_visible(plot.color) {
+        if plot.force_overlay || plot.display & DISPLAY_PANE == 0 || !is_visible(plot.color) {
             continue;
         }
         let mut values = plot.values.clone();
@@ -189,7 +195,43 @@ fn pine(output: &VisualOutput, failure: Option<&Diagnostic>) -> Option<Preview> 
             }
         }
     }
-    (!preview.lines.is_empty() || !preview.marks.is_empty()).then_some(preview)
+    preview.candles = output
+        .candles
+        .iter()
+        .filter(|item| item.display & DISPLAY_PANE != 0)
+        .cloned()
+        .map(CandleOutput::finished)
+        .filter(|item| {
+            item.bars
+                .iter()
+                .flatten()
+                .any(|bar| visible_candle(item.bar_style, bar))
+        })
+        .collect();
+    if output.overlay {
+        preview.boxes = output
+            .boxes
+            .iter()
+            .filter(|item| {
+                item.is_complete()
+                    && (item.background_color.is_some_and(is_visible)
+                        || (item.border_width > 0 && item.border_color.is_some_and(is_visible)))
+            })
+            .cloned()
+            .collect();
+        preview.segments = output
+            .lines
+            .iter()
+            .filter(|item| item.is_complete() && is_visible(item.color))
+            .cloned()
+            .collect();
+    }
+    (!preview.lines.is_empty()
+        || !preview.marks.is_empty()
+        || !preview.boxes.is_empty()
+        || !preview.segments.is_empty()
+        || !preview.candles.is_empty())
+    .then_some(preview)
 }
 
 /// The cache the picker draws from.
@@ -265,6 +307,23 @@ pub fn paint(painter: &Painter, rect: Rect, preview: Option<&Preview>) {
             pos2(rect.right(), rect.top() + rect.height() * 0.58),
         )
     };
+    // A profile may be drawn to the right of the newest candle. Reserve real future slots,
+    // capped at the candle count so a remote anchor cannot shrink the chart to nothing.
+    let last = bars.len() as i64 - 1;
+    let reach = preview
+        .filter(|preview| preview.overlay)
+        .into_iter()
+        .flat_map(|preview| {
+            preview
+                .boxes
+                .iter()
+                .flat_map(|item| [item.left, item.right])
+                .chain(preview.segments.iter().flat_map(|item| [item.x1, item.x2]))
+        })
+        .max()
+        .unwrap_or(last);
+    let last = reach.clamp(last, last + bars.len() as i64);
+    let slots = (last + 1) as f32;
     let (mut low, mut high) = bars.iter().fold((f64::MAX, f64::MIN), |(low, high), bar| {
         (low.min(bar.low), high.max(bar.high))
     });
@@ -280,13 +339,50 @@ pub fn paint(painter: &Painter, rect: Rect, preview: Option<&Preview>) {
             low = low.min(*value);
             high = high.max(*value);
         }
+        for item in &preview.boxes {
+            if item.left.min(item.right) <= last && item.left.max(item.right) >= 0
+                || item.extend.extends_left()
+                || item.extend.extends_right()
+            {
+                low = low.min(item.top.min(item.bottom));
+                high = high.max(item.top.max(item.bottom));
+            }
+        }
+        for item in &preview.segments {
+            if item.x1.min(item.x2) <= last && item.x1.max(item.x2) >= 0
+                || item.extend.extends_left()
+                || item.extend.extends_right()
+            {
+                low = low.min(item.y1.min(item.y2));
+                high = high.max(item.y1.max(item.y2));
+            }
+        }
+    }
+    if let Some(preview) = preview {
+        for item in preview
+            .candles
+            .iter()
+            .filter(|item| overlay || item.force_overlay)
+        {
+            for bar in item
+                .bars
+                .iter()
+                .take(bars.len())
+                .flatten()
+                .filter(|bar| visible_candle(item.bar_style, bar))
+            {
+                low = low.min(bar.low.min(bar.open).min(bar.close).min(bar.high));
+                high = high.max(bar.high.max(bar.open).max(bar.close).max(bar.low));
+            }
+        }
     }
     let inset = price.shrink2(egui::vec2(4.0, 6.0));
-    let x_of = |i: usize| inset.left() + inset.width() * (i as f32 + 0.5) / bars.len() as f32;
+    let x_index = |i: i64| inset.left() + inset.width() * (i as f32 + 0.5) / slots;
+    let x_of = |i: usize| x_index(i as i64);
     let y_of = |value: f64| {
         inset.bottom() - inset.height() * ((value - low) / (high - low).max(1e-9)) as f32
     };
-    let step = inset.width() / bars.len() as f32;
+    let step = inset.width() / slots;
     for (i, bar) in bars.iter().enumerate() {
         let color = if bar.close >= bar.open {
             theme::up()
@@ -310,8 +406,52 @@ pub fn paint(painter: &Painter, rect: Rect, preview: Option<&Preview>) {
         );
     }
     let Some(preview) = preview else { return };
+    draw_candles(
+        &painter.with_clip_rect(inset),
+        preview
+            .candles
+            .iter()
+            .filter(|item| overlay || item.force_overlay),
+        &x_of,
+        &y_of,
+        step,
+    );
 
     if overlay {
+        let drawings = painter.with_clip_rect(inset);
+        for item in &preview.boxes {
+            let anchored = Rect::from_two_pos(
+                pos2(x_index(item.left), y_of(item.top)),
+                pos2(x_index(item.right), y_of(item.bottom)),
+            );
+            let width = item.border_width.min(2) as f32;
+            let drawn = extended_box(anchored, item.extend, inset, width);
+            if !drawn.intersects(inset) {
+                continue;
+            }
+            if let Some(fill) = item.background_color.filter(|color| is_visible(*color)) {
+                drawings.rect_filled(drawn.intersect(inset), 0.0, rgba(fill));
+            }
+            if let Some(border) = item.border_color.filter(|color| is_visible(*color))
+                && width > 0.0
+            {
+                drawings.rect_stroke(
+                    drawn,
+                    0.0,
+                    Stroke::new(width, rgba(border)),
+                    egui::StrokeKind::Inside,
+                );
+            }
+        }
+        for item in &preview.segments {
+            let a = pos2(x_index(item.x1), y_of(item.y1));
+            let b = pos2(x_index(item.x2), y_of(item.y2));
+            let (a, b) = extended_line(a, b, item.extend, inset);
+            drawings.line_segment(
+                [a, b],
+                Stroke::new(item.width.clamp(1, 2) as f32, rgba(item.color)),
+            );
+        }
         draw_lines(&painter, preview, inset, &x_of, &|value| y_of(value), step);
         for mark in &preview.marks {
             let Some(bar) = bars.get(mark.bar) else {
@@ -338,9 +478,23 @@ pub fn paint(painter: &Painter, rect: Rect, preview: Option<&Preview>) {
             values.push(0.0);
         }
     }
-    let (low, high) = values.iter().fold((f64::MAX, f64::MIN), |(low, high), v| {
-        (low.min(*v), high.max(*v))
-    });
+    for item in preview.candles.iter().filter(|item| !item.force_overlay) {
+        for bar in item
+            .bars
+            .iter()
+            .take(bars.len())
+            .flatten()
+            .filter(|bar| visible_candle(item.bar_style, bar))
+        {
+            values.extend([bar.open, bar.high, bar.low, bar.close]);
+        }
+    }
+    let (low, high) = values
+        .iter()
+        .filter(|value| value.is_finite())
+        .fold((f64::MAX, f64::MIN), |(low, high), v| {
+            (low.min(*v), high.max(*v))
+        });
     if low > high {
         return;
     }
@@ -353,7 +507,78 @@ pub fn paint(painter: &Painter, rect: Rect, preview: Option<&Preview>) {
             Stroke::new(0.8, theme::ink(30)),
         );
     }
+    draw_candles(
+        &painter.with_clip_rect(inner),
+        preview.candles.iter().filter(|item| !item.force_overlay),
+        &x_of,
+        &y_pane,
+        step,
+    );
     draw_lines(&painter, preview, inner, &x_of, &y_pane, step);
+}
+
+fn visible_candle(bar_style: bool, bar: &CandleBar) -> bool {
+    [bar.open, bar.high, bar.low, bar.close]
+        .iter()
+        .all(|v| v.is_finite())
+        && (bar.color.is_some_and(is_visible)
+            || (!bar_style
+                && (bar.wick_color.is_some_and(is_visible)
+                    || bar.border_color.is_some_and(is_visible))))
+}
+
+fn draw_candles<'a>(
+    painter: &Painter,
+    candles: impl Iterator<Item = &'a CandleOutput>,
+    x_of: &dyn Fn(usize) -> f32,
+    y_of: &dyn Fn(f64) -> f32,
+    step: f32,
+) {
+    for item in candles {
+        for (i, bar) in item.bars.iter().take(BARS).enumerate() {
+            let Some(bar) = bar
+                .as_ref()
+                .filter(|bar| visible_candle(item.bar_style, bar))
+            else {
+                continue;
+            };
+            let x = x_of(i);
+            let high = bar.high.max(bar.low).max(bar.open).max(bar.close);
+            let low = bar.low.min(bar.high).min(bar.open).min(bar.close);
+            let open = y_of(bar.open);
+            let close = y_of(bar.close);
+            if item.bar_style {
+                if let Some(color) = bar.color.filter(|color| is_visible(*color)) {
+                    let stroke = Stroke::new(0.8, rgba(color));
+                    painter.line_segment([pos2(x, y_of(high)), pos2(x, y_of(low))], stroke);
+                    painter.line_segment([pos2(x - step * 0.32, open), pos2(x, open)], stroke);
+                    painter.line_segment([pos2(x, close), pos2(x + step * 0.32, close)], stroke);
+                }
+                continue;
+            }
+            if let Some(wick) = bar.wick_color.filter(|color| is_visible(*color)) {
+                painter.line_segment(
+                    [pos2(x, y_of(high)), pos2(x, y_of(low))],
+                    Stroke::new(0.8, rgba(wick)),
+                );
+            }
+            let body = Rect::from_min_max(
+                pos2(x - step * 0.32, open.min(close)),
+                pos2(x + step * 0.32, open.max(close).max(open.min(close) + 0.8)),
+            );
+            if let Some(fill) = bar.color.filter(|color| is_visible(*color)) {
+                painter.rect_filled(body, 0.0, rgba(fill));
+            }
+            if let Some(border) = bar.border_color.filter(|color| is_visible(*color)) {
+                painter.rect_stroke(
+                    body,
+                    0.0,
+                    Stroke::new(0.6, rgba(border)),
+                    egui::StrokeKind::Inside,
+                );
+            }
+        }
+    }
 }
 
 fn draw_lines(
@@ -447,6 +672,24 @@ mod tests {
             );
             if indicator.id == "williams-fractals" {
                 assert!(!preview.marks.is_empty(), "fractals are marks");
+            } else if indicator.id == "slexo-cvd-pro" {
+                assert!(
+                    preview
+                        .candles
+                        .iter()
+                        .any(|item| item.bars.iter().flatten().count() > 10),
+                    "CVD draws real candles"
+                );
+                assert!(
+                    preview
+                        .lines
+                        .iter()
+                        .any(|line| line.values.iter().flatten().count() > 10),
+                    "CVD draws EMA lines"
+                );
+            } else if indicator.id == "slexo-hybrid-svp" {
+                assert!(!preview.boxes.is_empty(), "SVP draws profile boxes");
+                assert!(!preview.segments.is_empty(), "SVP draws profile levels");
             } else {
                 assert!(
                     preview
@@ -458,6 +701,77 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_drawing_only_overlay_has_a_visible_preview() {
+        let source = r#"//@version=6
+indicator("Drawing preview", overlay=true)
+if barstate.islast
+    box.new(bar_index - 10, high, bar_index + 5, low, bgcolor=color.aqua, border_width=0)
+    line.new(bar_index - 10, close, bar_index + 5, close, color=color.fuchsia)
+"#;
+        let (output, failure) =
+            crate::host::pine::run_script_checked(source, bars(), &symbol(), &HashMap::new());
+        let preview = pine(&output, failure.as_ref()).expect("drawing-only preview");
+        assert!(preview.lines.is_empty() && preview.marks.is_empty());
+        assert_eq!(preview.boxes.len(), 1);
+        assert_eq!(preview.segments.len(), 1);
+        let ctx = egui::Context::default();
+        let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(200.0, 100.0));
+        let mut frame = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(rect),
+                ..Default::default()
+            },
+            |ui| {
+                paint(ui.painter(), rect, Some(&preview));
+            },
+        );
+        frame.textures_delta.clear();
+        let box_color = rgba(preview.boxes[0].background_color.unwrap());
+        let line_color = rgba(preview.segments[0].color);
+        assert!(frame.shapes.iter().any(|shape| matches!(&shape.shape, Shape::Rect(r) if r.fill == box_color && r.rect.is_positive())));
+        assert!(frame.shapes.iter().any(|shape| matches!(&shape.shape, Shape::LineSegment { points, stroke } if stroke.color == line_color && points[0] != points[1])));
+    }
+
+    #[test]
+    fn a_pane_of_pine_candles_draws_its_own_candle_colors() {
+        let source = r#"//@version=6
+indicator("Candle preview")
+plotcandle(open*1000, high*1000, low*1000, close*1000, color=color.aqua, wickcolor=color.fuchsia, bordercolor=color.aqua)
+plotcandle(open, high, low, close, color=color.red, display=display.none)
+plot(close, display=display.data_window)
+"#;
+        let (output, failure) =
+            crate::host::pine::run_script_checked(source, bars(), &symbol(), &HashMap::new());
+        let preview = pine(&output, failure.as_ref()).expect("candle preview");
+        assert!(!preview.overlay);
+        assert!(preview.lines.is_empty());
+        assert_eq!(preview.candles.len(), 1);
+        let ctx = egui::Context::default();
+        let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(200.0, 100.0));
+        let mut frame = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(rect),
+                ..Default::default()
+            },
+            |ui| {
+                paint(ui.painter(), rect, Some(&preview));
+            },
+        );
+        frame.textures_delta.clear();
+        let fill = rgba(
+            preview.candles[0]
+                .bars
+                .iter()
+                .flatten()
+                .next()
+                .unwrap()
+                .color
+                .unwrap(),
+        );
+        assert!(frame.shapes.iter().any(|shape| matches!(&shape.shape, Shape::Rect(r) if r.fill == fill && r.rect.top() >= rect.height()*0.58 && r.rect.bottom() <= rect.bottom())));
     }
 
     #[test]

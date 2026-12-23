@@ -2779,6 +2779,10 @@ msgstr "CSV, {delimiter} से अलग"
 msgid "CURRENT"
 msgstr "मौजूदा"
 
+#: src/model/pine/bundled/mod.rs
+msgid "CVD PRO v4 by Slexo"
+msgstr "CVD PRO v4 by Slexo"
+
 #: src/ui/portfolio/tab/mod.rs
 msgid "Cached market value"
 msgstr "कैश की गई मार्केट वैल्यू"
@@ -5113,6 +5117,10 @@ msgstr "DEX और एग्रीगेटर"
 msgid "DRAWINGS"
 msgstr "ड्रॉइंग"
 
+#: src/model/pine/bundled/mod.rs
+msgid "Daily and weekly volume profiles with point of control and value area."
+msgstr "पॉइंट ऑफ कंट्रोल और वैल्यू एरिया के साथ दैनिक और साप्ताहिक वॉल्यूम प्रोफाइल।"
+
 #: src/model/drawings/style.rs src/model/labels.rs
 msgid "Daily candles"
 msgstr "दैनिक कैंडल"
@@ -5726,6 +5734,10 @@ msgstr "दूरी"
 #: src/model/pine/bundled/mod.rs
 msgid "Distance of the close below the recent high, 0 to -100."
 msgstr "हाल के हाई से क्लोज़ कितना नीचे है, 0 से -100 तक।"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Distributes candle volume across price rows to show daily and weekly profiles, point of control, value area and liquidity levels. Uses chart volume rather than exchange order flow."
+msgstr "दैनिक और साप्ताहिक प्रोफाइल, पॉइंट ऑफ कंट्रोल, वैल्यू एरिया और लिक्विडिटी स्तर दिखाने के लिए कैंडल का वॉल्यूम मूल्य स्तरों में बांटता है। एक्सचेंज के ऑर्डर फ्लो के बजाय चार्ट वॉल्यूम का उपयोग करता है।"
 
 #: src/ui/chart/card/events.rs src/ui/fundamentals/event_popover.rs
 msgid "Dividend"
@@ -6597,6 +6609,14 @@ msgstr "गड़बड़ियाँ और चेतावनियाँ य
 #: src/model/editor_theme/roles.rs
 msgid "Escape sequences"
 msgstr "एस्केप सीक्वेंस"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Estimated cumulative volume delta with confidence weighting and daily reset."
+msgstr "विश्वास के आधार पर भारांकन और दैनिक रीसेट के साथ अनुमानित संचयी वॉल्यूम डेल्टा।"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Estimates directional volume from candle OHLCV, optionally weights it by candle confidence and resets on the chosen daily boundary. Includes moving averages, confirmed divergences and a dashboard. This is an estimate, not exchange-reported buy and sell volume."
+msgstr "कैंडल के OHLCV डेटा से दिशात्मक वॉल्यूम का अनुमान लगाता है, वैकल्पिक रूप से कैंडल के विश्वास स्तर के अनुसार भार देता है और चुनी गई दैनिक सीमा पर रीसेट करता है। इसमें मूविंग एवरेज, पुष्ट डाइवर्जेंस और एक डैशबोर्ड शामिल हैं। यह एक अनुमान है, एक्सचेंज द्वारा रिपोर्ट किया गया खरीद और बिक्री वॉल्यूम नहीं।"
 
 #: src/ui/chart/picker_kit/suggestions.rs
 msgid "Ethereum price"
@@ -8327,6 +8347,10 @@ msgstr "आपके पोर्टफ़ोलियो का प्रदर
 #: src/ui/kit/color_picker/inline.rs src/ui/kit/color_picker/mod.rs
 msgid "Hue"
 msgstr "ह्यू"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Hybrid SVP by Slexo"
+msgstr "Hybrid SVP by Slexo"
 
 #: src/model/watchlist/text.rs
 msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"

@@ -2885,6 +2885,10 @@ msgstr "CSV, getrennt durch {delimiter}"
 msgid "CURRENT"
 msgstr "AKTUELL"
 
+#: src/model/pine/bundled/mod.rs
+msgid "CVD PRO v4 by Slexo"
+msgstr "CVD PRO v4 by Slexo"
+
 #: src/ui/portfolio/tab/mod.rs
 msgid "Cached market value"
 msgstr "Marktwert aus dem Cache"
@@ -5065,6 +5069,10 @@ msgstr "DEX & Aggregatoren"
 msgid "DRAWINGS"
 msgstr "ZEICHNUNGEN"
 
+#: src/model/pine/bundled/mod.rs
+msgid "Daily and weekly volume profiles with point of control and value area."
+msgstr "Tägliche und wöchentliche Volumenprofile mit Point of Control und Value Area."
+
 #: src/model/drawings/style.rs src/model/market/timeframe/mod.rs
 msgid "Daily candles"
 msgstr "Tageskerzen"
@@ -5615,6 +5623,10 @@ msgstr "Abstand"
 #: src/model/pine/bundled/mod.rs
 msgid "Distance of the close below the recent high, 0 to -100."
 msgstr "Abstand des Schlusskurses unter dem jüngsten Hoch, 0 bis -100."
+
+#: src/model/pine/bundled/mod.rs
+msgid "Distributes candle volume across price rows to show daily and weekly profiles, point of control, value area and liquidity levels. Uses chart volume rather than exchange order flow."
+msgstr "Verteilt das Kerzenvolumen auf Preisstufen, um tägliche und wöchentliche Profile, den Point of Control, die Value Area und Liquiditätsniveaus anzuzeigen. Verwendet Chartvolumen statt Orderflow der Börse."
 
 #: src/ui/settings/broker_words.rs
 msgid "Do not tick Transfer. DegenView never moves funds and does not need it."
@@ -6360,6 +6372,14 @@ msgstr "Hier werden Fehler und Warnungen aufgelistet, Fehler zuerst."
 #: src/model/editor_theme/roles.rs
 msgid "Escape sequences"
 msgstr "Escape-Sequenzen"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Estimated cumulative volume delta with confidence weighting and daily reset."
+msgstr "Geschätztes kumulatives Volumendelta mit Konfidenzgewichtung und täglicher Rücksetzung."
+
+#: src/model/pine/bundled/mod.rs
+msgid "Estimates directional volume from candle OHLCV, optionally weights it by candle confidence and resets on the chosen daily boundary. Includes moving averages, confirmed divergences and a dashboard. This is an estimate, not exchange-reported buy and sell volume."
+msgstr "Schätzt das richtungsbezogene Volumen aus den OHLCV-Daten der Kerzen, gewichtet es optional nach der Konfidenz der Kerzen und setzt es an der gewählten Tagesgrenze zurück. Enthält gleitende Durchschnitte, bestätigte Divergenzen und ein Dashboard. Dies ist eine Schätzung, kein von der Börse gemeldetes Kauf- und Verkaufsvolumen."
 
 #: src/ui/chart/picker_kit/suggestions.rs
 msgid "Ethereum price"
@@ -7848,6 +7868,10 @@ msgstr "So hat sich dein Portfolio entwickelt"
 #: src/ui/kit/color_picker/inline.rs src/ui/kit/color_picker/mod.rs
 msgid "Hue"
 msgstr "Farbton"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Hybrid SVP by Slexo"
+msgstr "Hybrid SVP by Slexo"
 
 #: src/ui/chart/object_tree/mod.rs
 msgid "INDICATORS"

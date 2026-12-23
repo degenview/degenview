@@ -3079,6 +3079,10 @@ msgstr "CSV с разделителем {delimiter}"
 msgid "CURRENT"
 msgstr "ТЕКУЩИЙ"
 
+#: src/model/pine/bundled/mod.rs
+msgid "CVD PRO v4 by Slexo"
+msgstr "CVD PRO v4 by Slexo"
+
 #: src/ui/portfolio/tab/mod.rs
 msgid "Cached market value"
 msgstr "Рыночная стоимость из кэша"
@@ -5372,6 +5376,10 @@ msgstr "DEX и агрегаторы"
 msgid "DRAWINGS"
 msgstr "РИСУНКИ"
 
+#: src/model/pine/bundled/mod.rs
+msgid "Daily and weekly volume profiles with point of control and value area."
+msgstr "Дневные и недельные профили объёма с точкой контроля и зоной стоимости."
+
 #: src/model/drawings/style.rs src/model/market/timeframe/mod.rs
 msgid "Daily candles"
 msgstr "Дневные свечи"
@@ -5958,6 +5966,10 @@ msgstr "Расстояние"
 #: src/model/pine/bundled/mod.rs
 msgid "Distance of the close below the recent high, 0 to -100."
 msgstr "Расстояние цены закрытия ниже недавнего максимума, от 0 до -100."
+
+#: src/model/pine/bundled/mod.rs
+msgid "Distributes candle volume across price rows to show daily and weekly profiles, point of control, value area and liquidity levels. Uses chart volume rather than exchange order flow."
+msgstr "Распределяет объём свечей по ценовым уровням, чтобы показать дневные и недельные профили, точку контроля, зону стоимости и уровни ликвидности. Использует объём графика, а не поток биржевых ордеров."
 
 #: src/ui/settings/broker_words.rs
 msgid "Do not tick Transfer. DegenView never moves funds and does not need it."
@@ -6751,6 +6763,14 @@ msgstr "Ошибки и предупреждения перечислены зд
 #: src/model/editor_theme/roles.rs
 msgid "Escape sequences"
 msgstr "Escape-последовательности"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Estimated cumulative volume delta with confidence weighting and daily reset."
+msgstr "Оценочная кумулятивная дельта объёма с взвешиванием по достоверности и ежедневным сбросом."
+
+#: src/model/pine/bundled/mod.rs
+msgid "Estimates directional volume from candle OHLCV, optionally weights it by candle confidence and resets on the chosen daily boundary. Includes moving averages, confirmed divergences and a dashboard. This is an estimate, not exchange-reported buy and sell volume."
+msgstr "Оценивает направленный объём по данным OHLCV свечей, при необходимости взвешивает его по достоверности свечи и сбрасывает на выбранной границе суток. Включает скользящие средние, подтверждённые дивергенции и информационную панель. Это оценка, а не объём покупок и продаж, сообщаемый биржей."
 
 #: src/ui/chart/picker_kit/suggestions.rs
 msgid "Ethereum price"
@@ -8342,6 +8362,10 @@ msgstr "Динамика вашего портфеля"
 #: src/ui/kit/color_picker/inline.rs src/ui/kit/color_picker/mod.rs
 msgid "Hue"
 msgstr "Оттенок"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Hybrid SVP by Slexo"
+msgstr "Hybrid SVP by Slexo"
 
 #: src/ui/chart/object_tree/mod.rs
 msgid "INDICATORS"
