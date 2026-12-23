@@ -40,6 +40,11 @@ pub fn run_gui_with(
     sync: Option<std::sync::Arc<dyn TransportFactory>>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     crash_report::begin_startup_log();
+    // A clicked notification starts the program again: show the running one and leave.
+    #[cfg(windows)]
+    if service::system::window_activation::answered_by_running_app() {
+        return Ok(());
+    }
     // Started by an update on Windows or Linux: let the process it replaces exit before the database
     // opens, and do not open it at all if that process never does (two instances on one store).
     service::update::install::wait_for_predecessor()?;
