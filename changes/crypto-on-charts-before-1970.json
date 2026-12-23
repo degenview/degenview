@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 3,
+    "text": {
+      "en": "Pine: request.security() reads Binance and Hyperliquid markets on charts that begin before 1970, such as the S&P 500 by week.",
+      "de": "Pine: request.security() liest Märkte von Binance und Hyperliquid auch auf Charts, die vor 1970 beginnen, etwa dem S&P 500 in Wochen.",
+      "es": "Pine: request.security() lee mercados de Binance e Hyperliquid también en gráficos que empiezan antes de 1970, como el S&P 500 semanal.",
+      "hi": "Pine: 1970 से पहले शुरू होने वाले चार्ट, जैसे साप्ताहिक S&P 500, पर भी request.security() अब Binance और Hyperliquid के बाज़ार पढ़ता है।",
+      "pl": "Pine: request.security() odczytuje rynki Binance i Hyperliquid także na wykresach zaczynających się przed 1970 rokiem, np. tygodniowym S&P 500.",
+      "ru": "Pine: request.security() читает рынки Binance и Hyperliquid и на графиках, которые начинаются до 1970 года, например на недельном S&P 500.",
+      "zh": "Pine：在始于 1970 年之前的图表（例如标普 500 周线）上，request.security() 现在也能读取 Binance 和 Hyperliquid 的市场。",
+      "zh-Hant": "Pine：在始於 1970 年之前的圖表（例如標普 500 週線）上，request.security() 現在也能讀取 Binance 和 Hyperliquid 的市場。"
+    }
+  }
+]
