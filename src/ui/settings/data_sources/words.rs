@@ -175,6 +175,10 @@ pub fn rest(error: &RestError) -> String {
             placeholder = "{secret}"
         ),
         RestError::MessageAuth => tr!("A key in a message is only for streams.").to_owned(),
+        RestError::Reply => tr!(
+            "Write the reply to wait for as a JSON Pointer, =, and a value, such as {example}, and the messages to send after it.",
+            example = "/state=AUTHORIZED"
+        ),
         RestError::Heartbeat => tr!(
             "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
         )
