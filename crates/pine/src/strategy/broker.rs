@@ -825,8 +825,10 @@ impl Broker {
     /// is open as it is placed counts, not what pending orders will open or close.
     ///
     /// A `strategy.order` has to afford what it would open past the other side, or it does not
-    /// even close that. A `strategy.entry` with another side to close is placed whatever it can
-    /// afford. With none open, a market one has to afford its own quantity or have a pending
+    /// even close that. A market `strategy.entry` that can afford its own quantity has to afford
+    /// with it what it reverses of entries still waiting to fill; reversing what is open is free.
+    /// Past that, one with another side to close is placed whatever it can afford. With none
+    /// open, a market one has to afford its own quantity or have a pending
     /// side to close; a price one that can afford its own quantity has to afford its reversal
     /// with it.
     fn payable(&self, order: &Order) -> bool {
@@ -839,8 +841,19 @@ impl Broker {
             .filter(|trade| trade.is_long != order.is_long)
             .map(|trade| trade.quantity)
             .sum();
+        // What its reversal takes from orders still waiting, not from what is open.
+        let waiting = order.reversal - opposite;
         let needed = match order.kind {
             OrderKind::Order => own - opposite,
+            // One whose own quantity is too much is placed to close only, and a price order
+            // from flat is held to this below.
+            _ if order.is_market()
+                && waiting > EPSILON
+                && self.affords(order, own, self.mark)
+                && !self.affords(order, own + waiting, self.mark) =>
+            {
+                return false;
+            }
             _ if order.is_market() => {
                 if self.projected(None).opposite(order.is_long) > EPSILON {
                     return true;

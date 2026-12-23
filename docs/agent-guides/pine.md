@@ -685,7 +685,9 @@ workers that fetch candles.
   what is worth placing is judged on what is open as the order is placed, never on pending orders
   (`Broker::payable`): a `strategy.order`, market or price, has to afford what it opens past the
   other side or it is not placed; a price `strategy.entry` from flat that can afford its own
-  quantity has to afford its reversal with it; a market one with no side open or pending has to
+  quantity has to afford its reversal with it; a market one that can afford its own
+  quantity has to afford with it what it reverses of entries still waiting to fill (reversing what is open is free), and one
+  with no side open or pending has to
   afford its quantity. One never placed gives what fills before it no margin and nothing to close.
   `margin_call` runs at the open, after every fill there (price orders the gap passed included), and
   at high, low and close. Each fill at one price that leaves a shortfall sizes the call
