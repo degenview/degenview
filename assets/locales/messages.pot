@@ -29717,3 +29717,34 @@ msgstr ""
 msgctxt "window button"
 msgid "Minimize"
 msgstr ""
+
+#: src/pine_studio/rail.rs:133
+#: src/pine_studio/workspace.rs:417
+msgid "The profiler is not available for MQL5 scripts."
+msgstr ""
+
+#: src/pine_studio/rail.rs:138
+#: src/pine_studio/workspace.rs:356
+msgid "The debugger is not available for MQL5 scripts."
+msgstr ""
+
+#: src/pine_studio/workspace.rs:359
+#: src/pine_studio/workspace.rs:420
+msgid "MQL5 scripts show their compiler and runtime diagnostics in Problems."
+msgstr ""
+
+#: src/ui/indicator_picker/card.rs:35
+msgid "MQL5 · Your indicator"
+msgstr ""
+
+#: src/pine_studio/commands.rs:249
+msgid "Saved alerts are not available for MQL5 scripts yet. Alert() messages appear in Logs."
+msgstr ""
+
+#: src/pine_studio/sheets.rs:341
+msgid "Pine"
+msgstr ""
+
+#: src/pine_studio/sheets.rs:341
+msgid "MQL5"
+msgstr ""

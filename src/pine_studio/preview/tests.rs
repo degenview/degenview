@@ -18,8 +18,10 @@ fn input(source: &str, errors: bool) -> PreviewInput {
     PreviewInput {
         name: "Demo".into(),
         script_type: ScriptType::Indicator,
+        language: ScriptLanguage::Pine,
         source: source.into(),
         problems: Vec::new(),
+        scripts_dir: None,
         diagnostics: if errors {
             vec![Diagnostic {
                 code: "PINE1".into(),
@@ -38,7 +40,7 @@ fn input(source: &str, errors: bool) -> PreviewInput {
 #[test]
 fn an_edit_waits_for_its_compile_before_it_applies() {
     let mut preview = state();
-    preview.script_changed("s1");
+    preview.script_changed("s1", ScriptLanguage::Pine);
     let good = input("//@version=6\nindicator(\"x\")\nplot(close)\n", false);
     preview.source_changed(&good);
     preview.maybe_apply(&good);
@@ -115,7 +117,7 @@ fn a_formula_of_markets_is_kept_as_the_preview_market() {
 #[test]
 fn the_first_source_applies_at_once_then_edits_wait_for_a_pause() {
     let mut preview = state();
-    preview.script_changed("s1");
+    preview.script_changed("s1", ScriptLanguage::Pine);
     let good = input("//@version=6\nindicator(\"x\")\nplot(close)\n", false);
     preview.source_changed(&good);
     preview.maybe_apply(&good);
@@ -144,7 +146,7 @@ fn the_first_source_applies_at_once_then_edits_wait_for_a_pause() {
 fn the_status_bar_is_busy_exactly_while_it_reads_evaluating() {
     let mut preview = state();
     assert!(!preview.is_busy(), "nothing applied is not busy");
-    preview.script_changed("s1");
+    preview.script_changed("s1", ScriptLanguage::Pine);
     let good = input("plot(close)", false);
     preview.source_changed(&good);
     preview.maybe_apply(&good);
@@ -164,7 +166,7 @@ fn the_status_bar_is_busy_exactly_while_it_reads_evaluating() {
 #[test]
 fn broken_source_keeps_the_last_output_and_goes_stale() {
     let mut preview = state();
-    preview.script_changed("s1");
+    preview.script_changed("s1", ScriptLanguage::Pine);
     let good = input("plot(close)", false);
     preview.source_changed(&good);
     preview.maybe_apply(&good);
@@ -486,7 +488,7 @@ fn the_report_covers_the_bars_of_the_run_it_shows() {
     let mut preview = state();
     let mut screen = Screen::new(egui::vec2(800.0, 600.0));
     let strategy = input(STRATEGY, false);
-    preview.script_changed("s1");
+    preview.script_changed("s1", ScriptLanguage::Pine);
     preview.take_newest(days(10_000, 300));
     run_script(&mut preview, &mut screen, &strategy);
     assert_eq!(preview.coverage().map(|c| c.bars), Some(300));
@@ -508,7 +510,7 @@ fn a_script_that_stopped_covers_only_the_bars_it_got_through() {
         "//@version=6\nstrategy(\"s\")\nif bar_index == 100\n    runtime.error(\"no\")\n",
         false,
     );
-    preview.script_changed("s1");
+    preview.script_changed("s1", ScriptLanguage::Pine);
     preview.take_newest(days(10_000, 300));
     run_script(&mut preview, &mut screen, &failing);
     let coverage = preview.coverage().expect("what ran is shown");
@@ -587,7 +589,7 @@ fn the_scripts_legend_row_hides_it_and_sets_its_inputs() {
     let mut screen = Screen::new(egui::vec2(800.0, 600.0));
     let source = "//@version=6\nindicator(\"Offset\", overlay = true)\nn = input.int(1, \"n\")\nplot(close + n)\n";
     let script = input(source, false);
-    preview.script_changed("s1");
+    preview.script_changed("s1", ScriptLanguage::Pine);
     preview.take_newest(days(10_000, 200));
     let cmds = RefCell::new(Vec::new());
     let shown = |preview: &PreviewState| preview.card.pine_instances()[0].visible;
@@ -632,7 +634,7 @@ fn the_scripts_legend_row_hides_it_and_sets_its_inputs() {
     preview.apply_settings(Some(edited.clone()), None);
     assert_eq!(preview.input_values, edited, "what the Inputs tab shows");
     assert_eq!(preview.card.pine_instances()[0].input_values(), edited);
-    preview.script_changed("s2");
+    preview.script_changed("s2", ScriptLanguage::Pine);
     assert!(preview.settings.is_none());
 }
 
@@ -646,7 +648,7 @@ fn the_crosshair_is_held_while_the_pointer_is_on_the_legend() {
         "//@version=6\nindicator(\"Avg\", overlay = true)\nplot(close)\n",
         false,
     );
-    preview.script_changed("s1");
+    preview.script_changed("s1", ScriptLanguage::Pine);
     preview.take_newest(days(10_000, 200));
     let cmds = RefCell::new(Vec::new());
     let mut to = |preview: &mut PreviewState, at| {
@@ -669,4 +671,42 @@ fn the_crosshair_is_held_while_the_pointer_is_on_the_legend() {
     to(&mut preview, egui::pos2(300.0, 300.0));
     let held = to(&mut preview, icon).expect("held on the header");
     assert!(held.frozen);
+}
+
+#[test]
+fn an_mql5_preview_uses_the_engine_input_schema_and_chart_language() {
+    let mut preview = state();
+    preview.script_changed("mql", ScriptLanguage::Mql5);
+    let source = r#"#property indicator_chart_window
+#property indicator_buffers 1
+#property indicator_plots 1
+input int Period = 5;
+input string Label = "x";
+double Out[];
+int OnInit() { SetIndexBuffer(0, Out, INDICATOR_DATA); return INIT_SUCCEEDED; }
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    Out[0] = Period;
+    return rates_total;
+}
+"#;
+    let mut mql = input(source, false);
+    mql.language = ScriptLanguage::Mql5;
+    preview.source_changed(&mql);
+    preview.maybe_apply(&mql);
+    assert_eq!(preview.language, ScriptLanguage::Mql5);
+    assert_eq!(preview.input_schema.inputs.len(), 2);
+    assert_eq!(preview.input_schema.inputs[0].id, "Period");
+    assert_eq!(preview.input_schema.inputs[0].title, None);
+    assert_eq!(
+        preview.input_schema.inputs[0].default_value,
+        degenview_pine::compiler::program::InputValue::Int(5)
+    );
+    assert!(
+        preview
+            .card
+            .pine_instances()
+            .iter()
+            .all(|instance| instance.language == ScriptLanguage::Mql5)
+    );
 }

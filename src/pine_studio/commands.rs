@@ -133,6 +133,7 @@ impl PineStudio {
             Cmd::NewScript => {
                 self.sheet = Some(Sheet::New {
                     name: String::new(),
+                    language: crate::model::pine::script::ScriptLanguage::Pine,
                     error: None,
                     needs_focus: true,
                 });
@@ -147,6 +148,7 @@ impl PineStudio {
                         script_id: script.id.clone(),
                         name: script.name.clone(),
                         source: script.source.clone(),
+                        language: script.language,
                     });
                 }
             }
@@ -230,6 +232,13 @@ impl PineStudio {
         let Some(script) = self.script_named(id) else {
             return;
         };
+        if script.language == crate::model::pine::script::ScriptLanguage::Mql5 {
+            self.error = Some(
+                tr!("Saved alerts are not available for MQL5 scripts yet. Alert() messages appear in Logs.")
+                    .to_owned(),
+            );
+            return;
+        }
         let source = self
             .open
             .as_ref()
@@ -325,11 +334,15 @@ impl PineStudio {
         self.refresh();
     }
 
-    pub(crate) fn create_script(&mut self, name: &str) -> Result<(), String> {
+    pub(crate) fn create_script(
+        &mut self,
+        name: &str,
+        language: crate::model::pine::script::ScriptLanguage,
+    ) -> Result<(), String> {
         let Some(store) = self.script_store.as_mut() else {
             return Err(tr!("The scripts folder isn't available.").to_owned());
         };
-        match store.create(name, ScriptType::Indicator, None, false) {
+        match store.create_with_language(name, ScriptType::Indicator, language, None, false) {
             Ok(script) => {
                 self.refresh();
                 self.cmds.push(Cmd::Select(script.id));
@@ -345,7 +358,7 @@ impl PineStudio {
         let Some(script) = self.script_named(id) else {
             return;
         };
-        let default = format!("{}.pine", script.name);
+        let default = format!("{}.{}", script.name, script.language.extension());
         let id = id.to_owned();
         let prompt = tr!("Export Script");
         self.export = Some(work_queue::SNAPSHOTS.start(Some(ctx.into()), move || {

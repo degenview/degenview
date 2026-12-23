@@ -39,8 +39,11 @@ pub(super) fn entries(state: &ViewState) -> Vec<Entry> {
                 Cmd::ProfilerToggle,
             )
             .shortcut(&shortcut::PROFILER_TOGGLE)
+            .enabled(!panels.mql5)
             .into(),
-            toggle(tr!("Debugger"), panels.debugger_open, Cmd::ToggleDebugPanel).into(),
+            toggle(tr!("Debugger"), panels.debugger_open, Cmd::ToggleDebugPanel)
+                .enabled(!panels.mql5)
+                .into(),
         ],
         vec![
             Submenu::new(

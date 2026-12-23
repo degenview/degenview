@@ -2,11 +2,11 @@
 //! Both are checked against the revision the caller read, and a save never overwrites an outside
 //! edit.
 
-use super::{compile_source, count, find_script, real_draft, store_error};
+use super::{compile_text, count, find_script, real_draft, store_error};
 use crate::mcp::bridge::McpError;
 use crate::mcp::types::{EditAction, EditStatus, PineEditResult};
-use crate::model::pine::script::{LocalScript, ScriptDraft, ScriptType};
-use crate::store::scripts::{ScriptStore, ScriptStoreError, declared_type, hash_source};
+use crate::model::pine::script::{LocalScript, ScriptDraft, ScriptLanguage, ScriptType};
+use crate::store::scripts::{ScriptStore, ScriptStoreError, declared_type_for, hash_source};
 use degenview_pine::syntax::token::DiagnosticSeverity;
 
 fn changed_on_disk() -> McpError {
@@ -115,14 +115,15 @@ pub fn create_script(
     store: &mut ScriptStore,
     name: &str,
     kind: ScriptType,
+    language: ScriptLanguage,
     source: Option<&str>,
 ) -> Result<PineEditResult, McpError> {
     if let Some(source) = source {
         check_edit_source(source)?;
     }
-    let script_type = source.map_or(kind, declared_type);
+    let script_type = source.map_or(kind, |source| declared_type_for(source, language));
     let script = store
-        .create(name, script_type, source, false)
+        .create_with_language(name, script_type, language, source, false)
         .map_err(|error| match error {
             ScriptStoreError::NameConflict => McpError::Conflict(
                 "A script with that name already exists. Choose another name, or change that script with degenview_update_pine_script".into(),
@@ -228,7 +229,7 @@ pub fn save_script(
             "A script save is limited to {MAX_EDIT_CHARS} characters"
         )));
     }
-    let program = compile_source(&working.text);
+    let program = compile_text(&working.text, script.language);
     let errors = count(&program.diagnostics, DiagnosticSeverity::Error);
     if errors > 0 {
         let first = program

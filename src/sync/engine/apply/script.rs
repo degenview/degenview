@@ -5,9 +5,9 @@ use super::{
     ConflictRecord, EntityKind, EntityLink, InboxRecord, OutboxOp, Outcome, RecordName,
     RemoteRecord, Side, Stamp, Work, canonical_json, conflict_copy_name, merge, sha256_hex,
 };
+use crate::model::pine::script::ScriptLanguage;
 use crate::model::pine::script_name;
 use crate::sync::engine::SyncError;
-use crate::model::pine::script::ScriptLanguage;
 use crate::sync::record::project::{ScriptSnapshot, project_script};
 use serde_json::Value;
 
@@ -225,9 +225,13 @@ impl Work<'_> {
             .to_string();
         let exists = matches!(self.scripts.get(&copy_id), Ok(Some(_)));
         if !exists
-            && let Err(message) =
-                self.scripts
-                    .adopt(&copy_id, &copy_name, &loser.source, loser.is_favorite, loser.language)
+            && let Err(message) = self.scripts.adopt(
+                &copy_id,
+                &copy_name,
+                &loser.source,
+                loser.is_favorite,
+                loser.language,
+            )
         {
             return Err(SyncError::ConflictCopy(message.to_string()));
         }

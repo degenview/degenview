@@ -131,6 +131,11 @@ pub struct ScriptStore {
 }
 
 impl ScriptStore {
+    /// The folder scripts and their `.mqh` include files live in.
+    pub fn scripts_dir(&self) -> &Path {
+        &self.scripts_dir
+    }
+
     pub fn new(scripts_dir: PathBuf, meta_root: PathBuf) -> Self {
         Self {
             scripts_dir,
@@ -278,13 +283,7 @@ impl ScriptStore {
         source: &str,
         favorite: bool,
     ) -> Result<()> {
-        self.update_from_remote_with_language(
-            id,
-            requested,
-            source,
-            favorite,
-            ScriptLanguage::Pine,
-        )
+        self.update_from_remote_with_language(id, requested, source, favorite, ScriptLanguage::Pine)
     }
 
     pub fn update_from_remote_with_language(
@@ -302,11 +301,10 @@ impl ScriptStore {
             .cloned()
             .ok_or(ScriptStoreError::MissingScript)?;
         if current.language != language {
-            let old_name = self
-                .file_names
-                .get(id)
-                .cloned()
-                .unwrap_or_else(|| format!("{}.{}", current.name, current.language.extension()));
+            let old_name =
+                self.file_names.get(id).cloned().unwrap_or_else(|| {
+                    format!("{}.{}", current.name, current.language.extension())
+                });
             current.language = language;
             let new_name = format!("{}.{}", current.name, language.extension());
             if old_name != new_name {
@@ -445,7 +443,7 @@ impl ScriptStore {
             .ok_or(ScriptStoreError::MissingScript)?;
         // Invalid source saves too; its errors are recorded in the compile record.
         let (diagnostics, script_type, pine_version, compiler_version) =
-            compile_source(source, script.language);
+            compile_source(source, script.language, Some(&self.scripts_dir));
         let status = CompileStatus::of(&diagnostics);
         let now = now_ms();
         if source != script.source || script.latest_revision_id.is_none() {
@@ -754,7 +752,13 @@ impl ScriptStore {
         }
     }
 
-    fn write_file(&mut self, id: &str, name: &str, language: ScriptLanguage, source: &str) -> Result<()> {
+    fn write_file(
+        &mut self,
+        id: &str,
+        name: &str,
+        language: ScriptLanguage,
+        source: &str,
+    ) -> Result<()> {
         let path = self.file_for_name(name, language);
         self.assert_inside_library(&path)?;
         atomic_write(&path, source.as_bytes())?;
@@ -807,9 +811,10 @@ impl ScriptStore {
         language: ScriptLanguage,
         source: &str,
     ) -> Result<()> {
-        self.write_file(id, name, language, source).inspect_err(|_| {
-            let _ = fs::remove_file(self.file_for_name(name, language));
-        })
+        self.write_file(id, name, language, source)
+            .inspect_err(|_| {
+                let _ = fs::remove_file(self.file_for_name(name, language));
+            })
     }
 
     fn rename_file(&mut self, id: &str, name: &str, language: ScriptLanguage) -> Result<()> {
@@ -917,22 +922,33 @@ fn language_of_path(path: &Path) -> ScriptLanguage {
     }
 }
 
-fn declared_type_for(source: &str, language: ScriptLanguage) -> ScriptType {
+pub(crate) fn declared_type_for(source: &str, language: ScriptLanguage) -> ScriptType {
     match language {
         ScriptLanguage::Pine => declared_type(source),
         ScriptLanguage::Mql5 => ScriptType::Indicator,
     }
 }
 
-fn mql_diagnostic(diagnostic: &degenview_mql::Diagnostic) -> Diagnostic {
-    let start = diagnostic.span.start as usize;
-    let end = diagnostic.span.end as usize;
+fn mql_position(source: &str, byte: usize) -> SourcePosition {
+    let byte = byte.min(source.len());
+    let prefix = source.get(..byte).unwrap_or("");
+    let line = 1 + prefix.bytes().filter(|b| *b == b'\n').count();
+    let column = prefix
+        .rsplit('\n')
+        .next()
+        .map_or(1, |line| line.chars().count() + 1);
+    SourcePosition::new(line, column, prefix.encode_utf16().count())
+}
+
+fn mql_diagnostic(diagnostic: &degenview_mql::Diagnostic, source: &str) -> Diagnostic {
     let severity = match diagnostic.severity {
         degenview_mql::Severity::Error => DiagnosticSeverity::Error,
         degenview_mql::Severity::Warning => DiagnosticSeverity::Warning,
-        degenview_mql::Severity::Info | degenview_mql::Severity::Hint => DiagnosticSeverity::Warning,
+        degenview_mql::Severity::Info | degenview_mql::Severity::Hint => {
+            DiagnosticSeverity::Warning
+        }
     };
-    let category = match diagnostic.code.id().as_bytes().get(2) {
+    let category = match diagnostic.code.id().as_bytes().get(3) {
         Some(b'1' | b'2') => DiagnosticCategory::Syntax,
         Some(b'3') => DiagnosticCategory::Semantic,
         Some(b'4') => DiagnosticCategory::Runtime,
@@ -945,8 +961,8 @@ fn mql_diagnostic(diagnostic: &degenview_mql::Diagnostic) -> Diagnostic {
         category,
         message: diagnostic.message.clone(),
         range: SourceRange::new(
-            SourcePosition::new(1, start.saturating_add(1), start),
-            SourcePosition::new(1, end.saturating_add(1), end),
+            mql_position(source, diagnostic.span.start as usize),
+            mql_position(source, diagnostic.span.end as usize),
         ),
     }
 }
@@ -954,6 +970,7 @@ fn mql_diagnostic(diagnostic: &degenview_mql::Diagnostic) -> Diagnostic {
 fn compile_source(
     source: &str,
     language: ScriptLanguage,
+    scripts_dir: Option<&Path>,
 ) -> (Vec<Diagnostic>, Option<ScriptType>, Option<i64>, String) {
     match language {
         ScriptLanguage::Pine => {
@@ -971,11 +988,30 @@ fn compile_source(
             )
         }
         ScriptLanguage::Mql5 => {
-            let parsed = degenview_mql::parse(source, &degenview_mql::ParseOptions::default());
+            let resolver = |path: &str, _including: &str| -> Option<String> {
+                let dir = scripts_dir?;
+                let name = Path::new(path).file_name()?.to_str()?;
+                let candidate = dir.join(name);
+                std::fs::read_to_string(candidate).ok()
+            };
+            let options = degenview_mql::ParseOptions {
+                files: &resolver,
+                root_name: "indicator.mq5",
+                ..degenview_mql::ParseOptions::default()
+            };
+            let parsed = degenview_mql::parse(source, &options);
             let checked = parsed.check();
-            let mut diagnostics: Vec<Diagnostic> =
-                parsed.diagnostics.iter().map(mql_diagnostic).collect();
-            diagnostics.extend(checked.diagnostics.iter().map(mql_diagnostic));
+            let mut diagnostics: Vec<Diagnostic> = parsed
+                .diagnostics
+                .iter()
+                .map(|diagnostic| mql_diagnostic(diagnostic, source))
+                .collect();
+            diagnostics.extend(
+                checked
+                    .diagnostics
+                    .iter()
+                    .map(|diagnostic| mql_diagnostic(diagnostic, source)),
+            );
             (
                 diagnostics,
                 Some(ScriptType::Indicator),

@@ -168,6 +168,7 @@ fn an_instance_is_checked_against_the_source_it_was_applied_with() {
     let current = HashMap::from([("len".to_owned(), InputValue::Int(50))]);
     let updated = instance_inputs(
         SHAPED_INPUTS,
+        crate::model::pine::script::ScriptLanguage::Pine,
         current.clone(),
         &args(serde_json::json!({"mult": 4.0})),
     )
@@ -175,7 +176,12 @@ fn an_instance_is_checked_against_the_source_it_was_applied_with() {
     assert_eq!(updated["len"], InputValue::Int(50));
     assert_eq!(updated["mult"], InputValue::Float(4.0));
     assert!(matches!(
-        instance_inputs("plot(", current, &args(serde_json::json!({"len": 3}))),
+        instance_inputs(
+            "plot(",
+            crate::model::pine::script::ScriptLanguage::Pine,
+            current,
+            &args(serde_json::json!({"len": 3}))
+        ),
         Err(McpError::CompilationFailed(_))
     ));
 }
@@ -752,5 +758,80 @@ fn an_open_editor_that_has_seen_the_file_can_save() {
     .unwrap();
     assert_eq!(saved.status, EditStatus::Saved);
     assert_eq!(store.script(&script.id).unwrap().unwrap().source, V2);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn mql5_scripts_compile_validate_inputs_and_apply_with_their_language() {
+    let (mut store, root) = temp_store("mql5");
+    let source = r#"#property indicator_chart_window
+#property indicator_buffers 1
+#property indicator_plots 1
+#property indicator_type1 DRAW_LINE
+input int Period = 3;
+double Out[];
+int OnInit() { SetIndexBuffer(0, Out, INDICATOR_DATA); return INIT_SUCCEEDED; }
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    for(int i = (prev_calculated > 0 ? prev_calculated - 1 : 0); i < rates_total; i++)
+        Out[i] = close[i];
+    return rates_total;
+}
+"#;
+    let script = create_script(
+        &mut store,
+        "Average MQL",
+        ScriptType::Indicator,
+        crate::model::pine::script::ScriptLanguage::Mql5,
+        Some(source),
+    )
+    .unwrap();
+    let listed = list_scripts(&mut store, None).unwrap();
+    let info = listed
+        .scripts
+        .iter()
+        .find(|info| info.script_id == script.script_id)
+        .unwrap();
+    assert_eq!(info.language, crate::mcp::types::ScriptLanguageKind::Mql5);
+    let read = get_script(&mut store, &script.script_id, Version::Saved).unwrap();
+    assert_eq!(read.language, crate::mcp::types::ScriptLanguageKind::Mql5);
+    let compiled = compile_script(
+        &mut store,
+        Target::Script(script.script_id.clone(), Version::Saved),
+    )
+    .unwrap();
+    assert!(compiled.success, "{:?}", compiled.diagnostics);
+    assert_eq!(
+        compiled.language,
+        crate::mcp::types::ScriptLanguageKind::Mql5
+    );
+    assert_eq!(compiled.script_type, Some(ScriptKind::Indicator));
+    let inputs = script_inputs(&mut store, &script.script_id, Version::Saved).unwrap();
+    assert!(inputs.compiled);
+    assert_eq!(inputs.inputs.len(), 1);
+    assert_eq!(inputs.inputs[0].id, "Period");
+    assert_eq!(inputs.inputs[0].default, 3);
+    let applied = script_to_apply(
+        &mut store,
+        &script.script_id,
+        &args(serde_json::json!({"Period": 7})),
+    )
+    .unwrap();
+    assert_eq!(
+        applied.language,
+        crate::model::pine::script::ScriptLanguage::Mql5
+    );
+    assert_eq!(applied.inputs["Period"], InputValue::Int(7));
+    let inline = compile_script(
+        &mut store,
+        Target::InlineIn(
+            "int Broken( {".into(),
+            crate::model::pine::script::ScriptLanguage::Mql5,
+        ),
+    )
+    .unwrap();
+    assert!(!inline.success);
+    assert_eq!(inline.language, crate::mcp::types::ScriptLanguageKind::Mql5);
+    assert!(inline.diagnostics[0].code.starts_with("MQL"));
     let _ = std::fs::remove_dir_all(root);
 }

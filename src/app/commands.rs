@@ -220,13 +220,15 @@ impl DegenViewApp {
                     script_id,
                     name,
                     source,
+                    language,
                 } => {
                     let mut waiting = None;
                     for tab in self.tabs.slots() {
                         if let Ok(mut content) = tab.content.lock()
                             && let TabContent::Chart(workspace) = &mut *content
                         {
-                            let script = NewScript::new(script_id.clone(), &name, &source);
+                            let script =
+                                NewScript::new_in(script_id.clone(), &name, &source, language);
                             let outcome = workspace.add_script_on_focused(script);
                             waiting =
                                 matches!(outcome, AddOutcome::AwaitingInputs(_)).then(|| tab.id());

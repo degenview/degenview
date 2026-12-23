@@ -28,12 +28,17 @@ pub(super) fn meta_line(entry: &CatalogEntry) -> String {
     match (entry.family, entry.overlay) {
         (Some(family), true) => tr!("{family} · Overlay", family = family.title()),
         (Some(family), false) => tr!("{family} · Separate pane", family = family.title()),
-        (None, _) => match entry.script.as_ref().map(|script| script.script_type) {
-            Some(ScriptType::Strategy) => tr!("Your strategy"),
-            Some(ScriptType::Library) => tr!("Your library"),
-            _ => tr!("Your script"),
-        }
-        .to_owned(),
+        (None, _) => match entry.script.as_ref() {
+            Some(script) if script.language == crate::model::pine::script::ScriptLanguage::Mql5 => {
+                tr!("MQL5 · Your indicator").to_owned()
+            }
+            Some(script) => match script.script_type {
+                ScriptType::Strategy => tr!("Your strategy").to_owned(),
+                ScriptType::Library => tr!("Your library").to_owned(),
+                _ => tr!("Your script").to_owned(),
+            },
+            None => tr!("Your script").to_owned(),
+        },
     }
 }
 

@@ -341,7 +341,9 @@ fn claiming_a_name_never_takes_a_file_that_is_there() {
         Err(ScriptStoreError::NameConflict)
     ));
     assert_eq!(
-        store.claim("Mine", Default::default(), true, ScriptLanguage::Pine).unwrap(),
+        store
+            .claim("Mine", Default::default(), true, ScriptLanguage::Pine)
+            .unwrap(),
         "Mine 2"
     );
     assert_eq!(
@@ -372,7 +374,6 @@ fn a_store_that_has_not_rescanned_keeps_a_star_set_elsewhere() {
     assert!(!studio.script(&script.id).unwrap().unwrap().is_favorite);
     let _ = std::fs::remove_dir_all(root);
 }
-
 
 #[test]
 fn mql_script_saves_as_mq5_compiles_and_rescans() {
@@ -432,5 +433,75 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
     let listed = reopened.all_scripts().unwrap();
     assert_eq!(listed.len(), 2);
     assert!(listed.iter().all(|s| s.language == ScriptLanguage::Mql5));
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn mql_templates_compile_and_diagnostics_keep_their_lines() {
+    let (mut store, root) = temp_store("mql-template");
+    let script = store
+        .create_with_language(
+            "Template",
+            ScriptType::Indicator,
+            ScriptLanguage::Mql5,
+            None,
+            true,
+        )
+        .unwrap();
+    let saved = store.save(&script.id, &script.source).unwrap();
+    assert_eq!(
+        saved.compile_record.as_ref().unwrap().status,
+        CompileStatus::Valid
+    );
+    let bad = store
+        .save(
+            &script.id,
+            "#property indicator_chart_window\nint OnInit() {\n  int x = ;\n}\n",
+        )
+        .unwrap();
+    let diagnostic = bad
+        .compile_record
+        .as_ref()
+        .unwrap()
+        .diagnostics
+        .iter()
+        .find(|d| d.severity == DiagnosticSeverity::Error)
+        .unwrap();
+    assert!(diagnostic.code.starts_with("MQL2"), "{}", diagnostic.code);
+    assert!(
+        diagnostic.range.start.line >= 3,
+        "{:?}",
+        diagnostic.range.start
+    );
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn mql_includes_resolve_from_the_library_folder() {
+    let (mut store, root) = temp_store("mql-include");
+    fs::create_dir_all(store.scripts_dir()).unwrap();
+    fs::write(
+        store.scripts_dir().join("helpers.mqh"),
+        "double DoubleValue(int x) { return x * 2.0; }\n",
+    )
+    .unwrap();
+    let script = store
+        .create_with_language(
+            "Include use",
+            ScriptType::Indicator,
+            ScriptLanguage::Mql5,
+            None,
+            true,
+        )
+        .unwrap();
+    let included = store
+        .save(&script.id, "#property indicator_chart_window\n#include \"helpers.mqh\"\nint OnInit() { double v = DoubleValue(2); return v == 4.0 ? INIT_SUCCEEDED : INIT_FAILED; }\nint OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])\n{\n  return rates_total;\n}\n")
+        .unwrap();
+    assert_eq!(
+        included.compile_record.as_ref().unwrap().status,
+        CompileStatus::Valid,
+        "{:?}",
+        included.compile_record.as_ref().unwrap().diagnostics
+    );
     let _ = fs::remove_dir_all(root);
 }

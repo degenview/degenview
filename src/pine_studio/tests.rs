@@ -280,6 +280,7 @@ fn new_script_asks_for_a_name_unless_a_sheet_is_already_up() {
     manager.cmds.clear();
     manager.sheet = Some(Sheet::New {
         name: "kept".into(),
+        language: crate::model::pine::script::ScriptLanguage::Pine,
         error: None,
         needs_focus: false,
     });
@@ -432,7 +433,9 @@ fn first_load_seeds_examples_once_and_never_for_existing_libraries() {
 fn create_select_rename_delete_flow() {
     let (mut manager, root) = manager("flow");
     manager.first_load();
-    manager.create_script("Mine").unwrap();
+    manager
+        .create_script("Mine", crate::model::pine::script::ScriptLanguage::Pine)
+        .unwrap();
     let cmds = std::mem::take(&mut manager.cmds);
     assert_eq!(cmds.len(), 1);
     for cmd in cmds {
@@ -452,7 +455,9 @@ fn create_select_rename_delete_flow() {
     assert_eq!(manager.title(), "Mine");
 
     assert!(
-        manager.create_script("mine").is_err(),
+        manager
+            .create_script("mine", crate::model::pine::script::ScriptLanguage::Pine)
+            .is_err(),
         "case-insensitive conflict"
     );
     assert_eq!(
@@ -472,8 +477,12 @@ fn create_select_rename_delete_flow() {
 fn with_two_named(tag: &str) -> (PineStudio, PathBuf, ScriptId) {
     let (mut manager, root) = manager(tag);
     manager.first_load();
-    manager.create_script("Mine").unwrap();
-    manager.create_script("Other").unwrap();
+    manager
+        .create_script("Mine", crate::model::pine::script::ScriptLanguage::Pine)
+        .unwrap();
+    manager
+        .create_script("Other", crate::model::pine::script::ScriptLanguage::Pine)
+        .unwrap();
     manager.refresh();
     let id = manager
         .scripts
@@ -1325,7 +1334,9 @@ fn create_alert_opens_for_a_library_script_without_an_applied_chart() {
 #[test]
 fn an_outside_edit_reaches_the_open_editor_without_losing_or_duplicating_a_draft() {
     let (mut manager, root) = manager("external");
-    manager.create_script("Ext").unwrap();
+    manager
+        .create_script("Ext", crate::model::pine::script::ScriptLanguage::Pine)
+        .unwrap();
     for cmd in std::mem::take(&mut manager.cmds) {
         manager.run(cmd, &egui::Context::default());
     }

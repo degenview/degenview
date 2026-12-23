@@ -129,6 +129,7 @@ enum AppAction {
         script_id: Option<String>,
         name: String,
         source: String,
+        language: crate::model::pine::script::ScriptLanguage,
     },
     SavePineAlert(Box<crate::model::alert::pine::PineAlertSubscription>),
     OpenPineAlertChart {

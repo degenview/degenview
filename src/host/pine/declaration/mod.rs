@@ -3,6 +3,8 @@
 //! compiled once and kept until the instance goes, its source changes or the script libraries it
 //! compiles against do.
 
+use crate::host::mql::inputs as mql_inputs;
+use crate::model::pine::script::ScriptLanguage;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_pine::compiler;
 use degenview_pine::compiler::program::InputSchema;
@@ -29,21 +31,51 @@ pub struct ScriptDeclaration {
 }
 
 impl ScriptDeclaration {
-    pub fn of(source: &str) -> Self {
-        let program = compiler::compile(source, Limits::default(), &LibraryRegistry);
-        let valid = program.is_valid();
-        let named = |title: &str| Some(title.trim().to_owned()).filter(|title| !title.is_empty());
-        let declared = &program.declaration;
-        Self {
-            title: named(&declared.title),
-            short_title: declared.short_title.as_deref().and_then(named),
-            format: declared.format.clone(),
-            precision: declared.precision,
-            overlay: declared.overlay,
-            points: points::points(&program.input_schema),
-            schema: program.input_schema,
-            valid,
+    pub fn of(source: &str, language: ScriptLanguage) -> Self {
+        match language {
+            ScriptLanguage::Pine => pine_declaration(source),
+            ScriptLanguage::Mql5 => mql_declaration(source),
         }
+    }
+}
+
+fn pine_declaration(source: &str) -> ScriptDeclaration {
+    let program = compiler::compile(source, Limits::default(), &LibraryRegistry);
+    let valid = program.is_valid();
+    let named = |title: &str| Some(title.trim().to_owned()).filter(|title| !title.is_empty());
+    let declared = &program.declaration;
+    ScriptDeclaration {
+        title: named(&declared.title),
+        short_title: declared.short_title.as_deref().and_then(named),
+        format: declared.format.clone(),
+        precision: declared.precision,
+        overlay: declared.overlay,
+        points: points::points(&program.input_schema),
+        schema: program.input_schema,
+        valid,
+    }
+}
+
+fn mql_declaration(source: &str) -> ScriptDeclaration {
+    let parsed = degenview_mql::parse(source, &degenview_mql::ParseOptions::default());
+    let checked = parsed.check();
+    let valid = !parsed
+        .diagnostics
+        .iter()
+        .chain(checked.diagnostics.iter())
+        .any(|diagnostic| diagnostic.severity == degenview_mql::Severity::Error);
+    let lowered = degenview_mql::lower(checked.program);
+    let metadata = &lowered.indicator;
+    let named = |title: &str| Some(title.trim().to_owned()).filter(|title| !title.is_empty());
+    ScriptDeclaration {
+        title: named(&metadata.short_name),
+        short_title: None,
+        format: None,
+        precision: metadata.digits.map(i64::from),
+        overlay: metadata.chart_window && !metadata.separate_window,
+        points: Vec::new(),
+        schema: mql_inputs::schema(metadata),
+        valid,
     }
 }
 
@@ -55,28 +87,34 @@ pub struct Declarations(RefCell<Compiled>);
 struct Compiled {
     libraries: u64,
     /// What each instance was last found to declare, with the text it was found in.
-    by_instance: HashMap<u64, (String, Arc<ScriptDeclaration>)>,
+    by_instance: HashMap<u64, (String, ScriptLanguage, Arc<ScriptDeclaration>)>,
 }
 
 impl Declarations {
     /// What the script of instance `id` declares. The legend asks every frame, so the text is
     /// compared with the last one of the instance, which costs far less than hashing it.
-    pub fn of_instance(&self, id: u64, source: &str) -> Arc<ScriptDeclaration> {
+    pub fn of_instance(
+        &self,
+        id: u64,
+        source: &str,
+        language: ScriptLanguage,
+    ) -> Arc<ScriptDeclaration> {
         let libraries = LibraryRegistry::revision();
         let mut compiled = self.0.borrow_mut();
         if compiled.libraries != libraries {
             compiled.libraries = libraries;
             compiled.by_instance.clear();
         }
-        if let Some((text, declared)) = compiled.by_instance.get(&id)
+        if let Some((text, cached_language, declared)) = compiled.by_instance.get(&id)
             && text == source
+            && *cached_language == language
         {
             return Arc::clone(declared);
         }
-        let declared = Arc::new(ScriptDeclaration::of(source));
+        let declared = Arc::new(ScriptDeclaration::of(source, language));
         compiled
             .by_instance
-            .insert(id, (source.to_owned(), Arc::clone(&declared)));
+            .insert(id, (source.to_owned(), language, Arc::clone(&declared)));
         declared
     }
 
@@ -102,7 +140,7 @@ mod tests {
         let declarations = Declarations::default();
         let source = "//@version=6\nindicator(\"T\")\nimport me/DeclarationCacheLib/1 as lib\n\
                       plot(lib.one())";
-        let before = declarations.of_instance(1, source);
+        let before = declarations.of_instance(1, source, ScriptLanguage::Pine);
         assert!(!before.valid, "the library is not there yet");
         LibraryRegistry::publish(&[LocalScript {
             id: "declaration-cache-lib".into(),
@@ -117,7 +155,10 @@ mod tests {
             is_favorite: false,
             compile_record: None,
         }]);
-        assert!(!Arc::ptr_eq(&before, &declarations.of_instance(1, source)));
+        assert!(!Arc::ptr_eq(
+            &before,
+            &declarations.of_instance(1, source, ScriptLanguage::Pine)
+        ));
     }
 
     #[test]
@@ -126,14 +167,17 @@ mod tests {
         let one = "//@version=6\nindicator(\"One\")\nplot(close)";
         let two = "//@version=6\nindicator(\"Two\")\nplot(close)";
         let libraries = LibraryRegistry::revision();
-        let first = declarations.of_instance(1, one);
-        let again = declarations.of_instance(1, one);
+        let first = declarations.of_instance(1, one, ScriptLanguage::Pine);
+        let again = declarations.of_instance(1, one, ScriptLanguage::Pine);
         // Another test publishing a library in between compiles everything again, rightly.
         if LibraryRegistry::revision() == libraries {
             assert!(Arc::ptr_eq(&first, &again));
         }
         assert_eq!(
-            declarations.of_instance(1, two).title.as_deref(),
+            declarations
+                .of_instance(1, two, ScriptLanguage::Pine)
+                .title
+                .as_deref(),
             Some("Two")
         );
         assert_eq!(first.title.as_deref(), Some("One"));
@@ -144,9 +188,9 @@ mod tests {
         let declarations = Declarations::default();
         let one = "//@version=6\nindicator(\"One\")\nplot(close)";
         let two = "//@version=6\nindicator(\"Two\")\nplot(close)";
-        let replaced = Arc::downgrade(&declarations.of_instance(1, one));
-        let removed = Arc::downgrade(&declarations.of_instance(2, one));
-        let kept = declarations.of_instance(1, two);
+        let replaced = Arc::downgrade(&declarations.of_instance(1, one, ScriptLanguage::Pine));
+        let removed = Arc::downgrade(&declarations.of_instance(2, one, ScriptLanguage::Pine));
+        let kept = declarations.of_instance(1, two, ScriptLanguage::Pine);
         assert!(replaced.upgrade().is_none());
         declarations.retain(|id| id == 1);
         assert!(removed.upgrade().is_none());

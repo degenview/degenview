@@ -13,10 +13,10 @@ use crate::mcp::tools::{
 use crate::mcp::types::{
     AppliedPineDetail, AppliedPineList, PineAlertsResult, PineCompileResult, PineEditResult,
     PineInputsResult, PineInstanceChangeResult, PineReportResult, PineScriptSource,
-    PineScriptsResult, PineStylesResult, ScriptStatus, SourceVersion,
+    PineScriptsResult, PineStylesResult, ScriptLanguageKind, ScriptStatus, SourceVersion,
 };
 use crate::model::mcp::Permission;
-use crate::model::pine::script::ScriptType;
+use crate::model::pine::script::{ScriptLanguage, ScriptType};
 use crate::store::scripts::ScriptStore;
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::model::CallToolResult;
@@ -92,6 +92,8 @@ pub struct CompilePineParams {
     /// Source to check without saving it anywhere; give this or `script_id`.
     #[schemars(length(max = 200000))]
     pub source: Option<String>,
+    /// `pine` (default) or `mql5`, only for inline `source`; a saved script uses its own language.
+    pub language: Option<ScriptLanguageKind>,
 }
 
 /// What kind of script to start from when there is no source.
@@ -126,6 +128,8 @@ pub struct CreatePineParams {
     /// `indicator` (default), `strategy` or `library`. Only used when `source` is left out: a
     /// script with source is whatever its own declaration says.
     pub kind: Option<McpNewScriptKind>,
+    /// `pine` (default) or `mql5`; MQL5 scripts are saved as `.mq5` indicators.
+    pub language: Option<ScriptLanguageKind>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -368,7 +372,12 @@ impl DegenViewMcp {
         let script_id = id.clone();
         let compiled = self
             .pine_job(&client, Permission::PineScriptsWrite, move |store| {
-                let mut compiled = pine::compile_script(store, Target::Inline(source))?;
+                let language = store
+                    .script(&script_id)
+                    .ok()
+                    .flatten()
+                    .map_or(ScriptLanguage::Pine, |script| script.language);
+                let mut compiled = pine::compile_script(store, Target::InlineIn(source, language))?;
                 compiled.script_id = Some(script_id);
                 compiled.version = SourceVersion::Draft;
                 Ok(compiled)
@@ -380,7 +389,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_create_pine_script",
-        description = "Create a new Pine script in the user's library, saved as a new file. Nothing existing is changed: a name already in use is refused with CONFLICT (change that script with degenview_update_pine_script instead). Give the full source, written in Pine Script version 6 (the first line is //@version=6; DegenView runs no other version), or leave it out to start from a template of kind indicator, strategy or library. A script may be saved with errors; the result lists the compile diagnostics, so fix them with degenview_update_pine_script and the returned revision. Returns the new script_id and revision. It is not applied to any chart: use degenview_add_pine_script_to_chart for that.",
+        description = "Create a new Pine or MQL5 script in the user's library, saved as a new file (.pine by default, .mq5 when language is mql5). Nothing existing is changed: a name already in use is refused with CONFLICT (change that script with degenview_update_pine_script instead). Give the full source, written in Pine Script version 6 (first line //@version=6) or MQL5 for an indicator, or leave it out to start from a template of kind indicator, strategy or library. A script may be saved with errors; the result lists the compile diagnostics, so fix them with degenview_update_pine_script and the returned revision. Returns the new script_id and revision. It is not applied to any chart: use degenview_add_pine_script_to_chart for that.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -420,6 +429,9 @@ impl DegenViewMcp {
                     kind: params
                         .kind
                         .map_or(ScriptType::Indicator, McpNewScriptKind::script_type),
+                    language: params
+                        .language
+                        .map_or(ScriptLanguage::Pine, ScriptLanguageKind::model),
                     source: params.source,
                 },
                 REQUEST_TIMEOUT,
@@ -490,7 +502,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_compile_pine_script",
-        description = "Compile a Pine script (saved or draft) or a source string with DegenView's own compiler and return its errors and warnings with codes and line/column positions. Compiling does not run the script: no trades, alerts, webhooks, saves or chart changes. A name nothing defines is reported as an error (PINE3050 variable, PINE3051 function). The check is lenient (a name declared anywhere counts, and members of builtin namespaces such as ta.* are judged only at run time), so a clean compile does not prove the script runs; apply it to a chart (degenview_add_pine_script_to_chart) and read its last-run error with degenview_get_pine_instance.",
+        description = "Compile a Pine or MQL5 script (saved or draft) or a source string with DegenView's own compiler and return its errors and warnings with codes and line/column positions. Pass language mql5 for inline MQL5 source; a saved script uses its own language. Compiling does not run the script: no trades, alerts, webhooks, saves or chart changes. A name nothing defines is reported as an error (PINE3050 variable, PINE3051 function). The check is lenient (a name declared anywhere counts, and members of builtin namespaces such as ta.* are judged only at run time), so a clean compile does not prove the script runs; apply it to a chart (degenview_add_pine_script_to_chart) and read its last-run error with degenview_get_pine_instance.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -516,7 +528,11 @@ impl DegenViewMcp {
                         "source is over {MAX_INLINE_SOURCE_CHARS} characters"
                     ))));
                 }
-                Target::Inline(source)
+                if params.language == Some(ScriptLanguageKind::Mql5) {
+                    Target::InlineIn(source, ScriptLanguage::Mql5)
+                } else {
+                    Target::Inline(source)
+                }
             }
             (None, Some(_)) => {
                 return Err(invalid("version applies to a script_id, not to source"));

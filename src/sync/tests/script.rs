@@ -1,8 +1,8 @@
 //! Script sync: two Macs with their own script libraries, plus the real `ScriptStore`.
 
-use crate::model::pine::script::ScriptLanguage;
 use super::core::{Mac, mac};
 use crate::host::sync::scripts::StoreScriptSink;
+use crate::model::pine::script::ScriptLanguage;
 use crate::store::scripts::ScriptStore;
 use crate::sync::record::scripts::ScriptSink;
 use crate::sync::transport::mock::MockCloud;
@@ -310,7 +310,8 @@ fn the_real_store_adopts_a_script_with_the_given_id_and_compiles_it() {
         store: &mut store,
         unsaved: HashSet::new(),
     };
-    sink.adopt(&id, "From Elsewhere", V1, true, ScriptLanguage::Pine).unwrap();
+    sink.adopt(&id, "From Elsewhere", V1, true, ScriptLanguage::Pine)
+        .unwrap();
     let got = sink.get(&id).unwrap().unwrap();
     assert_eq!(got.name, "From Elsewhere");
     assert_eq!(got.source, V1);
@@ -334,17 +335,21 @@ fn the_real_store_updates_renames_and_disambiguates() {
             store: &mut store,
             unsaved: HashSet::new(),
         };
-        sink.adopt(&first, "One", V1, false, ScriptLanguage::Pine).unwrap();
-        sink.adopt(&second, "One", V2, false, ScriptLanguage::Pine).unwrap();
+        sink.adopt(&first, "One", V1, false, ScriptLanguage::Pine)
+            .unwrap();
+        sink.adopt(&second, "One", V2, false, ScriptLanguage::Pine)
+            .unwrap();
         assert_eq!(sink.get(&second).unwrap().unwrap().name, "One 2");
-        sink.update(&first, "Renamed", V3, true, ScriptLanguage::Pine).unwrap();
+        sink.update(&first, "Renamed", V3, true, ScriptLanguage::Pine)
+            .unwrap();
         let got = sink.get(&first).unwrap().unwrap();
         assert_eq!(
             (got.name.as_str(), got.source.as_str(), got.is_favorite),
             ("Renamed", V3, true)
         );
         // Renaming onto another script's name suffixes rather than failing.
-        sink.update(&first, "One 2", V3, true, ScriptLanguage::Pine).unwrap();
+        sink.update(&first, "One 2", V3, true, ScriptLanguage::Pine)
+            .unwrap();
         assert_eq!(sink.get(&first).unwrap().unwrap().name, "One 2 2");
         sink.delete(&second).unwrap();
         assert!(sink.get(&second).unwrap().is_none());
@@ -361,7 +366,8 @@ fn the_real_sink_hides_unmodified_examples_and_knows_about_drafts() {
         store: &mut store,
         unsaved: HashSet::new(),
     };
-    sink.adopt(&own, "Mine", V1, false, ScriptLanguage::Pine).unwrap();
+    sink.adopt(&own, "Mine", V1, false, ScriptLanguage::Pine)
+        .unwrap();
     let synced: Vec<_> = sink.all().unwrap().into_iter().map(|s| s.name).collect();
     assert_eq!(synced, ["Mine"], "the nine examples are not uploaded");
     let found = sink.find_by_name("ema cross").unwrap().unwrap();

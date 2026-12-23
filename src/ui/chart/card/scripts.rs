@@ -7,6 +7,7 @@ use crate::model::SmallPrices;
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::value_format::ValueFormat;
 use crate::model::pine::command::ScriptCommand;
+use crate::model::pine::script::ScriptLanguage;
 use degenview_pine::outputs::{MarkerLocation, YLocation};
 
 impl ChartCard {
@@ -44,12 +45,13 @@ impl ChartCard {
     /// outputs and its logs: only those that go, or come back with another source, start over.
     pub fn set_pine_instances(&mut self, instances: Vec<PineInstance>) {
         let stays = |old: &PineInstance| {
-            instances
-                .iter()
-                .any(|new| new.id == old.id && new.source == old.source)
+            instances.iter().any(|new| {
+                new.id == old.id && new.source == old.source && new.language == old.language
+            })
         };
         for old in self.instances.iter().filter(|old| !stays(old)) {
             self.pine.remove(old.id);
+            self.mql.remove(old.id);
         }
         self.instances = instances;
         self.forget_absent_declarations();
@@ -68,14 +70,27 @@ impl ChartCard {
         name: &str,
         source: &str,
     ) -> u64 {
+        self.add_pine_instance_in(script_id, name, source, ScriptLanguage::Pine)
+    }
+
+    pub fn add_pine_instance_in(
+        &mut self,
+        script_id: Option<String>,
+        name: &str,
+        source: &str,
+        language: ScriptLanguage,
+    ) -> u64 {
         let id = self.reserve_instance_id();
-        self.insert_pine_instance(PineInstance::new(id, script_id, name, source));
+        self.insert_pine_instance(PineInstance::new_with_language(
+            id, script_id, name, source, language,
+        ));
         id
     }
 
     pub fn remove_pine_instance(&mut self, id: u64) {
         self.instances.retain(|instance| instance.id != id);
         self.pine.remove(id);
+        self.mql.remove(id);
         self.forget_absent_declarations();
     }
 
@@ -154,13 +169,24 @@ impl ChartCard {
 
     /// Whether a script on this card reads the user's own data.
     pub fn pine_reads_own_data(&self) -> bool {
-        self.pine.read_own_data()
+        self.pine.read_own_data() || self.mql.read_own_data()
     }
 
     /// What the user can restyle in an instance's output, as the script itself draws it. `None`
     /// until the script has run.
     pub fn pine_style_rows(&self, id: u64) -> Option<Vec<StyleRow>> {
-        self.pine.style_rows(id)
+        if self.is_mql(id) {
+            self.mql.style_rows(id)
+        } else {
+            self.pine.style_rows(id)
+        }
+    }
+
+    fn is_mql(&self, id: u64) -> bool {
+        self.instances
+            .iter()
+            .find(|instance| instance.id == id)
+            .is_some_and(|instance| instance.language == ScriptLanguage::Mql5)
     }
 
     /// Sets an instance's input overrides; its next run uses them.
@@ -172,22 +198,38 @@ impl ChartCard {
 
     /// The messages an instance's script wrote with `log.*()` in its current run.
     pub fn pine_logs(&self, id: u64) -> Option<PineLogs<'_>> {
-        self.pine.logs(id)
+        if self.is_mql(id) {
+            self.mql.logs(id)
+        } else {
+            self.pine.logs(id)
+        }
     }
 
     /// Forgets the messages kept for an instance's run. The run goes on and writes more.
     pub fn clear_pine_logs(&mut self, id: u64) {
-        self.pine.clear_logs(id);
+        if self.is_mql(id) {
+            self.mql.clear_logs(id);
+        } else {
+            self.pine.clear_logs(id);
+        }
     }
 
     /// Whether an instance keeps the messages it writes in realtime.
     pub fn pine_logging(&self, id: u64) -> bool {
-        self.pine.logging(id)
+        if self.is_mql(id) {
+            self.mql.logging(id)
+        } else {
+            self.pine.logging(id)
+        }
     }
 
     /// Turns the keeping of an instance's realtime messages on or off. Messages already kept stay.
     pub fn set_pine_logging(&mut self, id: u64, enabled: bool) {
-        self.pine.set_logging(id, enabled);
+        if self.is_mql(id) {
+            self.mql.set_logging(id, enabled);
+        } else {
+            self.pine.set_logging(id, enabled);
+        }
     }
 
     /// Whether a script on this chart is visible, so it runs: the chart is asked for the history
@@ -197,7 +239,11 @@ impl ChartCard {
     }
 
     pub fn pine_status(&self, id: u64) -> Option<InstanceStatus<'_>> {
-        self.pine.status(id)
+        if self.is_mql(id) {
+            self.mql.status(id)
+        } else {
+            self.pine.status(id)
+        }
     }
 
     /// [`Self::pine_status`] of `instance` as it is applied now, on the chart of `symbol` from
@@ -212,13 +258,21 @@ impl ChartCard {
         candles: &[Kline],
     ) -> Option<InstanceStatus<'_>> {
         let series = self.pine_series(symbol, source, Some(timeframe), candles);
-        self.pine.status_of(instance, &series)
+        if instance.language == ScriptLanguage::Mql5 {
+            self.mql.status_of(instance, &series)
+        } else {
+            self.pine.status_of(instance, &series)
+        }
     }
 
     /// Whether the instance's latest run has been going on long enough to show a busy state. A
     /// hidden instance has no run, so it is never busy.
     pub fn pine_busy(&self, id: u64, now: Instant) -> bool {
-        self.pine.busy(id, now)
+        if self.is_mql(id) {
+            self.mql.busy(id, now)
+        } else {
+            self.pine.busy(id, now)
+        }
     }
 
     // The single-script preview (Pine Studio): one instance, id 0, that keeps its last good
@@ -237,24 +291,41 @@ impl ChartCard {
 
     /// Sets (or clears) the one script the preview chart runs.
     pub fn set_pine_source(&mut self, source: Option<String>) {
+        self.set_pine_source_with_language(source, ScriptLanguage::Pine);
+    }
+
+    pub fn set_pine_source_with_language(
+        &mut self,
+        source: Option<String>,
+        language: ScriptLanguage,
+    ) {
         match source {
             Some(source) => match self.instances.first_mut() {
-                Some(instance) if instance.id == PREVIEW_INSTANCE => {
+                Some(instance)
+                    if instance.id == PREVIEW_INSTANCE && instance.language == language =>
+                {
                     instance.source = source.into()
                 }
                 _ => {
-                    let mut instance =
-                        PineInstance::new(PREVIEW_INSTANCE, None, "Preview", &source);
+                    let mut instance = PineInstance::new_with_language(
+                        PREVIEW_INSTANCE,
+                        None,
+                        "Preview",
+                        &source,
+                        language,
+                    );
                     instance.set_input_values(&self.preview_inputs);
                     self.instances = vec![instance];
                     self.forget_absent_declarations();
                     self.pine.stop_all();
+                    self.mql.stop_all();
                 }
             },
             None => {
                 self.instances.clear();
                 self.forget_absent_declarations();
                 self.pine.stop_all();
+                self.mql.stop_all();
             }
         }
     }
@@ -267,22 +338,38 @@ impl ChartCard {
 
     /// The preview run's runtime failure, if it stopped early.
     pub fn pine_error(&self) -> Option<&Diagnostic> {
-        self.pine.error(PREVIEW_INSTANCE)
+        if self.is_mql(PREVIEW_INSTANCE) {
+            self.mql.error(PREVIEW_INSTANCE)
+        } else {
+            self.pine.error(PREVIEW_INSTANCE)
+        }
     }
 
     /// Whether a preview run has finished cleanly, so a later failure leaves real output up.
     pub fn has_valid_pine_output(&self) -> bool {
-        self.pine.has_valid_output(PREVIEW_INSTANCE)
+        if self.is_mql(PREVIEW_INSTANCE) {
+            self.mql.has_valid_output(PREVIEW_INSTANCE)
+        } else {
+            self.pine.has_valid_output(PREVIEW_INSTANCE)
+        }
     }
 
     /// The preview run's output (strategy report, alerts), for the Report tab.
     pub fn pine_visual(&self) -> Option<&VisualOutput> {
-        self.pine.output(PREVIEW_INSTANCE)
+        if self.is_mql(PREVIEW_INSTANCE) {
+            self.mql.output(PREVIEW_INSTANCE)
+        } else {
+            self.pine.output(PREVIEW_INSTANCE)
+        }
     }
 
     /// [`Self::pine_visual`] with the bars it was computed over.
     pub fn pine_computed(&self) -> Option<(&VisualOutput, &[Kline])> {
-        self.pine.computed(PREVIEW_INSTANCE)
+        if self.is_mql(PREVIEW_INSTANCE) {
+            self.mql.computed(PREVIEW_INSTANCE)
+        } else {
+            self.pine.computed(PREVIEW_INSTANCE)
+        }
     }
 
     /// What the scripts run over when the chart draws `symbol` from `candles` on `timeframe`.
@@ -322,7 +409,14 @@ impl ChartCard {
             },
             visible_range: self.visible_open_range(bars),
         };
-        let outputs = self.pine.update(ctx, &chart, &self.instances);
+        let mut outputs = self.pine.update(ctx, &chart, &self.instances);
+        outputs.extend(self.mql.update(ctx, &chart, &self.instances));
+        outputs.sort_by_key(|(_, _, id)| {
+            self.instances
+                .iter()
+                .position(|instance| instance.id == *id)
+                .unwrap_or(usize::MAX)
+        });
         self.remember_pane_scales(&outputs);
         let mut outputs = self.with_empty_panes(outputs);
         // A script waiting for its inputs that draws under the chart has its pane already, empty.
@@ -384,7 +478,9 @@ impl ChartCard {
             if placed.len() > before || instance.id == PREVIEW_INSTANCE {
                 continue;
             }
-            let declared = self.declarations.of_instance(instance.id, &instance.source);
+            let declared =
+                self.declarations
+                    .of_instance(instance.id, &instance.source, instance.language);
             if declared.valid && !declared.overlay {
                 placed.push((Arc::default(), VisualOrder::Script, instance.id));
             }

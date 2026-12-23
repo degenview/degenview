@@ -743,6 +743,7 @@ mod tests {
                     script_id: None,
                     name: "a".into(),
                     source: "plot(close)".into(),
+                    language: crate::model::pine::script::ScriptLanguage::Pine,
                     inputs: Default::default(),
                     visible: true,
                 },

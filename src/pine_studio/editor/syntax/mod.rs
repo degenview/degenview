@@ -688,3 +688,228 @@ pub fn layout_job_with_gaps(
 
 #[cfg(test)]
 mod tests;
+
+// MARK: MQL5 classification
+
+/// Classifies MQL5 source for the editor using the engine's lexer and symbol tables. Never parses
+/// or compiles on the keystroke path.
+pub fn classify_mql(source: &str) -> Vec<Span> {
+    use degenview_mql::syntax::token::{Punct as MqlPunct, TokenKind as MqlTokenKind};
+    let mut interner = degenview_mql::Interner::new();
+    let mut diagnostics = Vec::new();
+    let tokens = degenview_mql::syntax::lexer::lex(
+        source,
+        degenview_mql::FileId::ROOT,
+        &mut interner,
+        &mut diagnostics,
+        &degenview_mql::Limits::DEFAULT,
+    );
+    let mut spans = Vec::new();
+    let comments = mql_comments(source);
+    for range in &comments {
+        spans.push(Span {
+            range: range.clone(),
+            role: SyntaxRole::Comment,
+        });
+    }
+    let is_builtin_function =
+        |name: &str| degenview_mql::symbols::BUILTIN_FUNCTIONS.contains(&name);
+    let is_builtin_constant =
+        |name: &str| degenview_mql::symbols::BUILTIN_CONSTANTS.contains(&name);
+    let in_comment = |range: &Range<usize>| {
+        comments
+            .iter()
+            .any(|comment| range.start < comment.end && comment.start < range.end)
+    };
+    for (index, token) in tokens.iter().enumerate() {
+        if matches!(token.kind, MqlTokenKind::Newline | MqlTokenKind::Eof) {
+            continue;
+        }
+        let range = token.span.start as usize..token.span.end as usize;
+        if range.start >= source.len() || range.end > source.len() || in_comment(&range) {
+            continue;
+        }
+        let role = match token.kind {
+            MqlTokenKind::Keyword(keyword) => {
+                use degenview_mql::Keyword as K;
+                match keyword {
+                    K::If
+                    | K::Else
+                    | K::For
+                    | K::While
+                    | K::Do
+                    | K::Switch
+                    | K::Case
+                    | K::Default
+                    | K::Break
+                    | K::Continue
+                    | K::Return => Some(SyntaxRole::ControlKeyword),
+                    K::True | K::False | K::Null => Some(SyntaxRole::Literal),
+                    keyword if keyword.is_primitive_type() => Some(SyntaxRole::Type),
+                    K::Class | K::Struct | K::Enum | K::Namespace | K::Typedef => {
+                        Some(SyntaxRole::Keyword)
+                    }
+                    _ => Some(SyntaxRole::Keyword),
+                }
+            }
+            MqlTokenKind::Ident(symbol) => {
+                let name = interner.resolve(symbol);
+                let next_call = tokens
+                    .get(index + 1)
+                    .is_some_and(|next| matches!(next.kind, MqlTokenKind::Punct(MqlPunct::LParen)));
+                if is_builtin_function(name) {
+                    Some(SyntaxRole::BuiltinFunction)
+                } else if is_builtin_constant(name) {
+                    Some(SyntaxRole::BuiltinConstant)
+                } else if next_call {
+                    Some(SyntaxRole::UserFunction)
+                } else {
+                    Some(SyntaxRole::UserVariable)
+                }
+            }
+            MqlTokenKind::IntLit(_) | MqlTokenKind::FloatLit(_) | MqlTokenKind::DateLit(_) => {
+                Some(SyntaxRole::Number)
+            }
+            MqlTokenKind::StringLit(_) | MqlTokenKind::CharLit(_) => Some(SyntaxRole::String),
+            MqlTokenKind::ColorLit(_) => Some(SyntaxRole::ColorLiteral),
+            MqlTokenKind::Punct(punct) => {
+                let role = match punct {
+                    MqlPunct::LParen
+                    | MqlPunct::RParen
+                    | MqlPunct::LBracket
+                    | MqlPunct::RBracket
+                    | MqlPunct::LBrace
+                    | MqlPunct::RBrace
+                    | MqlPunct::Comma
+                    | MqlPunct::Dot
+                    | MqlPunct::Semicolon
+                    | MqlPunct::Colon
+                    | MqlPunct::ColonColon
+                    | MqlPunct::Hash => SyntaxRole::Punctuation,
+                    _ => SyntaxRole::Operator,
+                };
+                Some(role)
+            }
+            MqlTokenKind::Newline | MqlTokenKind::Eof => None,
+        };
+        if let Some(role) = role {
+            spans.push(Span { range, role });
+        }
+    }
+    spans.sort_by_key(|span| (span.range.start, std::cmp::Reverse(span.range.end)));
+    let mut kept: Vec<Span> = Vec::with_capacity(spans.len());
+    for span in spans {
+        if let Some(last) = kept.last()
+            && span.range.start < last.range.end
+        {
+            continue;
+        }
+        if span.range.end > span.range.start {
+            kept.push(span);
+        }
+    }
+    kept
+}
+
+/// `//` and `/* ... */` comments, skipping quoted strings and character literals.
+fn mql_comments(source: &str) -> Vec<Range<usize>> {
+    let bytes = source.as_bytes();
+    let mut comments = Vec::new();
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'"' | b'\'' => {
+                let quote = bytes[index];
+                index += 1;
+                while index < bytes.len() {
+                    if bytes[index] == b'\\' {
+                        index = (index + 2).min(bytes.len());
+                    } else if bytes[index] == quote {
+                        index += 1;
+                        break;
+                    } else {
+                        index += 1;
+                    }
+                }
+            }
+            b'/' if bytes.get(index + 1) == Some(&b'/') => {
+                let start = index;
+                while index < bytes.len() && bytes[index] != b'\n' {
+                    index += 1;
+                }
+                comments.push(start..index);
+            }
+            b'/' if bytes.get(index + 1) == Some(&b'*') => {
+                let start = index;
+                index += 2;
+                while index + 1 < bytes.len() && !(bytes[index] == b'*' && bytes[index + 1] == b'/')
+                {
+                    index += 1;
+                }
+                index = (index + 2).min(bytes.len());
+                comments.push(start..index);
+            }
+            _ => index += 1,
+        }
+    }
+    comments
+}
+
+/// The identifiers MQL source declares (token scan, no parser), for completion.
+pub fn declared_symbols_mql(source: &str) -> HashSet<String> {
+    use degenview_mql::syntax::token::TokenKind as MqlTokenKind;
+    let mut interner = degenview_mql::Interner::new();
+    let mut diagnostics = Vec::new();
+    let tokens = degenview_mql::syntax::lexer::lex(
+        source,
+        degenview_mql::FileId::ROOT,
+        &mut interner,
+        &mut diagnostics,
+        &degenview_mql::Limits::DEFAULT,
+    );
+    let mut declared = HashSet::new();
+    for (index, token) in tokens.iter().enumerate() {
+        let MqlTokenKind::Ident(symbol) = token.kind else {
+            continue;
+        };
+        let name = interner.resolve(symbol);
+        let previous_type = index
+            .checked_sub(1)
+            .and_then(|i| tokens.get(i))
+            .is_some_and(|previous| {
+                matches!(previous.kind, MqlTokenKind::Keyword(keyword) if keyword.is_primitive_type() || matches!(keyword, degenview_mql::Keyword::Struct | degenview_mql::Keyword::Class))
+            });
+        let after_input = tokens[..index]
+            .iter()
+            .rev()
+            .take_while(|t| {
+                !matches!(
+                    t.kind,
+                    MqlTokenKind::Punct(
+                        degenview_mql::Punct::Semicolon
+                            | degenview_mql::Punct::LBrace
+                            | degenview_mql::Punct::RBrace
+                    )
+                )
+            })
+            .any(|t| {
+                matches!(
+                    t.kind,
+                    MqlTokenKind::Keyword(
+                        degenview_mql::Keyword::Input | degenview_mql::Keyword::Sinput
+                    )
+                )
+            });
+        let next_paren = tokens.get(index + 1).is_some_and(|next| {
+            matches!(next.kind, MqlTokenKind::Punct(degenview_mql::Punct::LParen))
+        });
+        let next_assign = tokens
+            .get(index + 1)
+            .is_some_and(|next| matches!(next.kind, MqlTokenKind::Punct(degenview_mql::Punct::Eq)));
+        let declaration = previous_type || after_input || (next_paren && previous_type);
+        if declaration || next_assign {
+            declared.insert(name.to_owned());
+        }
+    }
+    declared
+}

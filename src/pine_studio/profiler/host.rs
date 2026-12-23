@@ -32,6 +32,9 @@ impl PineStudio {
     /// What a profile of the open script would have to be of to be current, now.
     fn profiler_key(&self) -> Option<ProfileKey> {
         let open = self.open.as_ref()?;
+        if open.language == crate::model::pine::script::ScriptLanguage::Mql5 {
+            return None;
+        }
         let run = self.preview.run_identity(
             &open.editor.source,
             crate::clock::now_ms(),
@@ -70,6 +73,13 @@ impl PineStudio {
     }
 
     pub(in crate::pine_studio) fn profiler_toggle(&mut self) {
+        if self
+            .open
+            .as_ref()
+            .is_some_and(|open| open.language == crate::model::pine::script::ScriptLanguage::Mql5)
+        {
+            return;
+        }
         if self.profiler.is_on() {
             self.profiler.disable();
             self.profiler_now = None;

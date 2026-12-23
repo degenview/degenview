@@ -369,7 +369,6 @@ fn snapshot_prefs_carry_the_studios_look_like_the_scale_and_never_before_one_was
     assert!(body.get("studio").is_none());
 }
 
-
 #[test]
 fn an_mql5_script_projects_its_language_without_changing_pine_hashes() {
     let pine = ScriptSnapshot {

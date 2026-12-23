@@ -745,3 +745,30 @@ fn an_empty_column_says_why_and_hovers_nothing() {
     move_to(&ctx, &mut state, 30.0, 40.0, 5.0);
     assert_eq!(state.profile_hover, None);
 }
+
+#[test]
+fn mql5_highlighting_and_completion_use_the_engine_tables_without_pine_parsing() {
+    let source = "#property indicator_chart_window\ninput int Period = 14;\nint OnInit() {\n    Print(\"x\");\n    return INIT_SUCCEEDED;\n}\n";
+    let spans = crate::pine_studio::editor::syntax::classify_mql(source);
+    assert!(
+        spans
+            .iter()
+            .any(|s| s.role == crate::model::editor_theme::SyntaxRole::Keyword)
+    );
+    assert!(
+        spans
+            .iter()
+            .any(|s| s.role == crate::model::editor_theme::SyntaxRole::BuiltinFunction)
+    );
+    let caret = source.find("Pri").unwrap() + 3;
+    let completion = completion::complete_mql(source, caret, true).expect("MQL suggestions");
+    assert!(
+        completion
+            .items
+            .iter()
+            .any(|item| item.label == "Print" && item.callable)
+    );
+    let caret = source.find("Period").unwrap() + 3;
+    let completion = completion::complete_mql(source, caret, true).expect("declared suggestion");
+    assert!(completion.items.iter().any(|item| item.label == "Period"));
+}

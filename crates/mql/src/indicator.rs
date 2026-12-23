@@ -48,6 +48,36 @@ impl Default for PlotSpec {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum InputKind {
+    Bool,
+    Int,
+    Float,
+    String,
+    Color,
+    Datetime,
+    Enum,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum InputDefault {
+    Bool(bool),
+    Int(i64),
+    Float(f64),
+    String(String),
+    Color(u32),
+    Datetime(i64),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct InputDefinition {
+    pub id: String,
+    pub kind: InputKind,
+    pub default: InputDefault,
+    pub title: Option<String>,
+    pub group: Option<String>,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CalculateKind {
     Full,
@@ -73,6 +103,7 @@ pub struct IndicatorMetadata {
     pub short_name: String,
     pub descriptions: Vec<String>,
     pub inputs: Vec<String>,
+    pub input_definitions: Vec<InputDefinition>,
     pub on_init: Option<FunctionId>,
     pub on_calculate: Option<FunctionId>,
     pub calculate_kind: CalculateKind,
@@ -101,6 +132,7 @@ impl Default for IndicatorMetadata {
             short_name: String::new(),
             descriptions: Vec::new(),
             inputs: Vec::new(),
+            input_definitions: Vec::new(),
             on_init: None,
             on_calculate: None,
             calculate_kind: CalculateKind::Full,
@@ -187,6 +219,37 @@ fn property_suffix(name: &str, prefix: &str) -> Option<usize> {
         .filter(|n| *n > 0)
 }
 
+fn input_kind(type_: &crate::check::types::Type) -> InputKind {
+    use crate::check::types::Type;
+    match type_ {
+        Type::Bool => InputKind::Bool,
+        Type::Float | Type::Double => InputKind::Float,
+        Type::String => InputKind::String,
+        Type::Color => InputKind::Color,
+        Type::Datetime => InputKind::Datetime,
+        Type::Enum(_) => InputKind::Enum,
+        _ => InputKind::Int,
+    }
+}
+
+fn input_option_title(
+    options: &[crate::syntax::ast::InputOption],
+    interner: &Interner,
+) -> Option<String> {
+    options.iter().find_map(|option| {
+        if interner.resolve(option.key).eq_ignore_ascii_case("name") {
+            match option.value {
+                crate::syntax::ast::InputOptionValue::String(symbol) => {
+                    Some(interner.resolve(symbol).to_owned())
+                }
+                _ => None,
+            }
+        } else {
+            None
+        }
+    })
+}
+
 impl IndicatorMetadata {
     /// Extracts indicator metadata from checked properties and entry functions.
     #[must_use]
@@ -197,6 +260,68 @@ impl IndicatorMetadata {
             let name = program.interner.resolve(global.name).to_owned();
             if global.modifiers.is_input || global.modifiers.is_sinput {
                 metadata.inputs.push(name);
+            }
+        }
+        let mut current_group: Option<String> = None;
+        for item in &program.tree.items {
+            match &item.kind {
+                crate::syntax::ast::ItemKind::InputGroup { title } => {
+                    current_group = Some(program.interner.resolve(*title).to_owned());
+                }
+                crate::syntax::ast::ItemKind::Variables(var)
+                    if var.modifiers.is_input || var.modifiers.is_sinput =>
+                {
+                    let title = input_option_title(&var.input_options, &program.interner);
+                    for decl in &var.decls {
+                        let Some(global) = program
+                            .table
+                            .globals
+                            .iter()
+                            .find(|global| global.span == decl.span)
+                        else {
+                            continue;
+                        };
+                        let id = program.interner.resolve(global.name).to_owned();
+                        let kind = input_kind(&global.type_);
+                        let value = global
+                            .init
+                            .and_then(|expr| program.info.const_values.get(&expr));
+                        let default = match (kind, value) {
+                            (InputKind::Bool, Some(v)) => InputDefault::Bool(v.truthy()),
+                            (InputKind::Float, Some(v)) => {
+                                InputDefault::Float(v.as_float().unwrap_or(0.0))
+                            }
+                            (InputKind::Float, None) => InputDefault::Float(0.0),
+                            (
+                                InputKind::String,
+                                Some(crate::check::const_eval::ConstValue::String(sym)),
+                            ) => InputDefault::String(program.interner.resolve(*sym).to_owned()),
+                            (InputKind::String, _) => InputDefault::String(String::new()),
+                            (InputKind::Color, Some(v)) => InputDefault::Color(match v {
+                                crate::check::const_eval::ConstValue::Color(c) => *c,
+                                other => other.as_int().unwrap_or(0) as u32,
+                            }),
+                            (InputKind::Color, None) => InputDefault::Color(0),
+                            (InputKind::Datetime, Some(v)) => InputDefault::Datetime(
+                                i64::try_from(v.as_int().unwrap_or(0)).unwrap_or(0),
+                            ),
+                            (InputKind::Datetime, None) => InputDefault::Datetime(0),
+                            (InputKind::Bool, None) => InputDefault::Bool(false),
+                            (_, Some(v)) => InputDefault::Int(
+                                i64::try_from(v.as_int().unwrap_or(0)).unwrap_or(0),
+                            ),
+                            (_, None) => InputDefault::Int(0),
+                        };
+                        metadata.input_definitions.push(InputDefinition {
+                            id,
+                            kind,
+                            default,
+                            title: title.clone(),
+                            group: current_group.clone(),
+                        });
+                    }
+                }
+                _ => {}
             }
         }
         for function in &program.table.functions {

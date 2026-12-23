@@ -31,11 +31,11 @@ use crate::mcp::tools::{
     UPDATE_PINE_INSTANCE, UPDATE_PINE_SCRIPT,
 };
 use crate::mcp::types::SourceVersion;
-use crate::model::pine::script::{LocalScript, ScriptDraft};
+use crate::model::pine::script::{LocalScript, ScriptDraft, ScriptLanguage, ScriptType};
 use crate::store::scripts::ScriptStore;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_pine::compiler;
-use degenview_pine::compiler::program::CompiledProgram;
+use degenview_pine::compiler::program::{CompiledProgram, InputSchema};
 use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
 
 /// What the Pine tools hand the app thread, run in `host::mcp::pine`: what a chart's scripts
@@ -98,6 +98,7 @@ pub enum PineCommand {
     CreateScript {
         name: String,
         kind: crate::model::pine::script::ScriptType,
+        language: ScriptLanguage,
         source: Option<String>,
     },
 }
@@ -207,6 +208,7 @@ impl Version {
 pub enum Target {
     Script(String, Version),
     Inline(String),
+    InlineIn(String, ScriptLanguage),
 }
 
 fn store_error<E>(_: E) -> McpError {
@@ -261,6 +263,57 @@ fn text_of(
 
 fn compile_source(source: &str) -> CompiledProgram {
     compiler::compile(source, Limits::default(), &LibraryRegistry)
+}
+
+/// What one compiler run means to the MCP tools, whichever language the script is in.
+pub(super) struct Compiled {
+    pub diagnostics: Vec<Diagnostic>,
+    pub schema: InputSchema,
+    pub script_type: ScriptType,
+    pub pine_version: Option<i64>,
+    pub title: Option<String>,
+}
+
+impl Compiled {
+    pub fn is_valid(&self) -> bool {
+        !self
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.severity == DiagnosticSeverity::Error)
+    }
+}
+
+/// Compiles text in `language` for the MCP checks. MQL compiles through the engine's own parser,
+/// checker and lowering, and maps its diagnostics to the Studio's shape.
+pub(super) fn compile_text(source: &str, language: ScriptLanguage) -> Compiled {
+    match language {
+        ScriptLanguage::Pine => {
+            let program = compile_source(source);
+            let script_type = match program.declaration.script_type {
+                degenview_pine::compiler::program::ScriptType::Indicator => ScriptType::Indicator,
+                degenview_pine::compiler::program::ScriptType::Strategy => ScriptType::Strategy,
+                degenview_pine::compiler::program::ScriptType::Library => ScriptType::Library,
+            };
+            Compiled {
+                diagnostics: program.diagnostics,
+                schema: program.input_schema,
+                script_type,
+                pine_version: program.declaration.pine_version,
+                title: Some(program.declaration.title),
+            }
+        }
+        ScriptLanguage::Mql5 => {
+            let (diagnostics, metadata) = crate::host::mql::compile::compile(source);
+            Compiled {
+                diagnostics,
+                schema: crate::host::mql::inputs::schema(&metadata),
+                script_type: ScriptType::Indicator,
+                pine_version: None,
+                title: (!metadata.short_name.trim().is_empty())
+                    .then(|| metadata.short_name.clone()),
+            }
+        }
+    }
 }
 
 fn count(diagnostics: &[Diagnostic], severity: DiagnosticSeverity) -> usize {

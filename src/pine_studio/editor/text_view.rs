@@ -76,6 +76,7 @@ pub(super) fn text_view(
     let spans = state.spans();
     let colors = state.colors();
     let current = text_hash(&state.source);
+    let language = state.language;
     let char_width = ui.fonts_mut(|fonts| fonts.glyph_width(&font, ' '));
     let metrics = swatches::Metrics::new(font.size, char_width);
     state.swatches.gap = metrics.gap;
@@ -126,8 +127,18 @@ pub(super) fn text_view(
         } else if let Some(done) = typed.as_ref().filter(|done| done.key == key) {
             (Arc::clone(&done.spans), Arc::clone(&done.colors))
         } else {
-            let table = Arc::new(symbols::analyze(text.as_str()));
-            let spans = Arc::new(syntax::classify(text.as_str(), Some(&table)));
+            let (table, spans) = match language {
+                crate::model::pine::script::ScriptLanguage::Pine => {
+                    let table = Arc::new(symbols::analyze(text.as_str()));
+                    let spans = Arc::new(syntax::classify(text.as_str(), Some(&table)));
+                    (table, spans)
+                }
+                crate::model::pine::script::ScriptLanguage::Mql5 => {
+                    let table = Arc::new(SymbolTable::default());
+                    let spans = Arc::new(syntax::classify_mql(text.as_str()));
+                    (table, spans)
+                }
+            };
             let found = Arc::new(color_sites::map(text.as_str()));
             *typed = Some(Classified {
                 key,

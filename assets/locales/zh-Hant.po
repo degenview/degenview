@@ -27346,3 +27346,24 @@ msgstr "DegenView 開啟時，以 Windows 通知傳送提醒。"
 
 msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
 msgstr "提醒仍會觸發並記錄在這裡，但 Windows 不會顯示它們。請在 Windows「設定」中為 DegenView 開啟通知。"
+
+msgid "The profiler is not available for MQL5 scripts."
+msgstr "MQL5 腳本無法使用效能分析器。"
+
+msgid "The debugger is not available for MQL5 scripts."
+msgstr "MQL5 腳本無法使用偵錯工具。"
+
+msgid "MQL5 scripts show their compiler and runtime diagnostics in Problems."
+msgstr "MQL5 腳本在「問題」中顯示編譯器與執行階段診斷。"
+
+msgid "MQL5 · Your indicator"
+msgstr "MQL5 · 你的指標"
+
+msgid "Saved alerts are not available for MQL5 scripts yet. Alert() messages appear in Logs."
+msgstr "MQL5 腳本尚不支援儲存的提醒。Alert() 訊息會顯示在記錄中。"
+
+msgid "Pine"
+msgstr "Pine"
+
+msgid "MQL5"
+msgstr "MQL5"

@@ -2,7 +2,7 @@
 //! script's saved or draft text, and a compile's diagnostics.
 
 use super::{
-    MAX_SOURCE_CHARS, Target, Version, compile_source, count, real_draft, store_error, text_of,
+    MAX_SOURCE_CHARS, Target, Version, compile_text, count, real_draft, store_error, text_of,
 };
 use crate::mcp::bridge::McpError;
 use crate::mcp::types::{
@@ -10,10 +10,9 @@ use crate::mcp::types::{
     PineScriptInfo, PineScriptSource, PineScriptsResult, ScriptKind, ScriptStatus, Severity,
     SourceVersion,
 };
-use crate::model::pine::script::{CompileStatus, ScriptId, ScriptType};
-use crate::store::scripts::{COMPILER_VERSION, ScriptStore, hash_source};
+use crate::model::pine::script::{CompileStatus, ScriptId, ScriptLanguage, ScriptType};
+use crate::store::scripts::{COMPILER_VERSION, MQL_COMPILER_VERSION, ScriptStore, hash_source};
 use degenview_market_core::calendar::iso8601;
-use degenview_pine::compiler::program::ScriptType as DeclaredType;
 use degenview_pine::syntax::token::{Diagnostic, DiagnosticCategory, DiagnosticSeverity};
 
 /// Diagnostics returned per compile.
@@ -26,14 +25,6 @@ fn script_kind(script_type: ScriptType) -> ScriptKind {
         ScriptType::Indicator => ScriptKind::Indicator,
         ScriptType::Strategy => ScriptKind::Strategy,
         ScriptType::Library => ScriptKind::Library,
-    }
-}
-
-fn declared_kind(script_type: DeclaredType) -> ScriptKind {
-    match script_type {
-        DeclaredType::Indicator => ScriptKind::Indicator,
-        DeclaredType::Strategy => ScriptKind::Strategy,
-        DeclaredType::Library => ScriptKind::Library,
     }
 }
 
@@ -71,6 +62,7 @@ pub fn list_scripts(
                 script_id: script.id.clone(),
                 name: script.name.clone(),
                 script_type: script_kind(script.script_type),
+                language: script.language.into(),
                 has_draft,
                 is_favorite: script.is_favorite,
                 modified_at: iso8601(script.modified_at_ms),
@@ -80,7 +72,11 @@ pub fn list_scripts(
                     .map(|record| PineCompileSummary {
                         status: compile_state(record.status),
                         current: record.source_hash == hash
-                            && record.compiler_version == COMPILER_VERSION,
+                            && record.compiler_version
+                                == match script.language {
+                                    ScriptLanguage::Pine => COMPILER_VERSION,
+                                    ScriptLanguage::Mql5 => MQL_COMPILER_VERSION,
+                                },
                         compiled_at: iso8601(record.compiled_at_ms),
                     }),
                 source_hash: hash,
@@ -103,6 +99,7 @@ pub fn get_script(
         script_id: script.id,
         name: script.name,
         script_type: script_kind(script.script_type),
+        language: script.language.into(),
         version: version.wire(),
         size_chars: source.chars().count(),
         source_hash: hash_source(&source),
@@ -166,10 +163,15 @@ pub fn compile_script(
     store: &mut ScriptStore,
     target: Target,
 ) -> Result<PineCompileResult, McpError> {
-    let (script_id, version, source): (Option<ScriptId>, SourceVersion, String) = match target {
+    let (script_id, version, language, source): (
+        Option<ScriptId>,
+        SourceVersion,
+        ScriptLanguage,
+        String,
+    ) = match target {
         Target::Script(id, version) => {
             let (script, source, _) = text_of(store, &id, version)?;
-            (Some(script.id), version.wire(), source)
+            (Some(script.id), version.wire(), script.language, source)
         }
         Target::Inline(source) => {
             if source.chars().count() > MAX_SOURCE_CHARS {
@@ -179,10 +181,19 @@ pub fn compile_script(
             }
             // Warm the library catalog so `import` lines resolve against the user's libraries.
             let _ = store.all_scripts();
-            (None, SourceVersion::Inline, source)
+            (None, SourceVersion::Inline, ScriptLanguage::Pine, source)
+        }
+        Target::InlineIn(source, language) => {
+            if source.chars().count() > MAX_SOURCE_CHARS {
+                return Err(McpError::ResourceLimit(format!(
+                    "The source is over {MAX_SOURCE_CHARS} characters"
+                )));
+            }
+            let _ = store.all_scripts();
+            (None, SourceVersion::Inline, language, source)
         }
     };
-    let program = compile_source(&source);
+    let program = compile_text(&source, language);
     let errors = count(&program.diagnostics, DiagnosticSeverity::Error);
     let warnings = count(&program.diagnostics, DiagnosticSeverity::Warning);
     Ok(PineCompileResult {
@@ -190,9 +201,10 @@ pub fn compile_script(
         script_id,
         version,
         source_hash: hash_source(&source),
-        script_type: (errors == 0).then(|| declared_kind(program.declaration.script_type)),
-        pine_version: program.declaration.pine_version,
-        title: (errors == 0).then(|| program.declaration.title.clone()),
+        language: language.into(),
+        script_type: (errors == 0).then(|| script_kind(program.script_type)),
+        pine_version: program.pine_version,
+        title: (errors == 0).then(|| program.title.clone()).flatten(),
         error_count: errors,
         warning_count: warnings,
         diagnostics_truncated: program.diagnostics.len() > MAX_DIAGNOSTICS,

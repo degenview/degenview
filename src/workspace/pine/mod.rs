@@ -360,7 +360,12 @@ impl ChartWorkspace {
             }
             Action::AddScript(_) | Action::AddBundled(_) if !takes_indicators => false,
             Action::AddScript(script) => {
-                let script = NewScript::new(Some(script.id.clone()), &script.name, &script.source);
+                let script = NewScript::new_in(
+                    Some(script.id.clone()),
+                    &script.name,
+                    &script.source,
+                    script.language,
+                );
                 self.add_script(chart_id, script) != AddOutcome::Refused
             }
             Action::AddBundled(indicator) => {

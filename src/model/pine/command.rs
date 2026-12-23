@@ -1,6 +1,7 @@
 //! A script a chart is given, and the changes made to the scripts already on it.
 
 use crate::model::pine::instance::{PineInstance, VisualOrder};
+use crate::model::pine::script::ScriptLanguage;
 use degenview_pine::inputs::values::InputValues;
 use std::collections::HashMap;
 
@@ -11,6 +12,7 @@ pub struct NewScript {
     pub script_id: Option<String>,
     pub name: String,
     pub source: String,
+    pub language: ScriptLanguage,
     pub inputs: InputValues,
     pub visible: bool,
 }
@@ -18,10 +20,20 @@ pub struct NewScript {
 impl NewScript {
     /// The script as a person adds it: shown, at its default inputs.
     pub fn new(script_id: Option<String>, name: &str, source: &str) -> Self {
+        Self::new_in(script_id, name, source, ScriptLanguage::Pine)
+    }
+
+    pub fn new_in(
+        script_id: Option<String>,
+        name: &str,
+        source: &str,
+        language: ScriptLanguage,
+    ) -> Self {
         Self {
             script_id,
             name: name.to_owned(),
             source: source.to_owned(),
+            language,
             inputs: InputValues::new(),
             visible: true,
         }
@@ -29,7 +41,12 @@ impl NewScript {
 
     /// Another copy of an applied script, at its default inputs.
     pub fn another(instance: &PineInstance) -> Self {
-        Self::new(instance.script_id.clone(), &instance.name, &instance.source)
+        Self::new_in(
+            instance.script_id.clone(),
+            &instance.name,
+            &instance.source,
+            instance.language,
+        )
     }
 }
 

@@ -1106,7 +1106,7 @@ pub(crate) fn invoke(
                 return Ok(Value::Int(-1));
             };
             let bars = interp
-                .host
+                .host_ref()
                 .bars(&handle_data.symbol, handle_data.period)
                 .map(|bars| bars.to_vec());
             let values = select_handle_values(buffer, bars.as_deref(), &start, count);
@@ -1131,10 +1131,13 @@ pub(crate) fn invoke(
             let (symbol, period) = if args.len() >= 2 {
                 (string(args, 0, span)?, integer(args, 1, span)? as i32)
             } else {
-                (interp.host.symbol().to_owned(), interp.host.period())
+                (
+                    interp.host_ref().symbol().to_owned(),
+                    interp.host_ref().period(),
+                )
             };
             let count = interp
-                .host
+                .host_ref()
                 .bars(&symbol, period)
                 .map_or(0, |bars| bars.len() as i64);
             Ok(Value::Int(count))
@@ -1143,7 +1146,10 @@ pub(crate) fn invoke(
             let symbol = string(args, 0, span)?;
             let period = integer(args, 1, span)? as i32;
             let property = integer(args, 2, span)?;
-            let bars = interp.host.bars(&symbol, period).map(|bars| bars.to_vec());
+            let bars = interp
+                .host_ref()
+                .bars(&symbol, period)
+                .map(|bars| bars.to_vec());
             let value = match (property, bars.as_deref()) {
                 (0, Some(bars)) => bars.len() as i64,
                 (4, Some(_)) => 1,
@@ -1159,7 +1165,11 @@ pub(crate) fn invoke(
             let period = integer(args, 1, span)? as i32;
             let start_value = value_at(args, 2, span)?;
             let count = integer(args, 3, span)?;
-            let Some(bars) = interp.host.bars(&symbol, period).map(|bars| bars.to_vec()) else {
+            let Some(bars) = interp
+                .host_ref()
+                .bars(&symbol, period)
+                .map(|bars| bars.to_vec())
+            else {
                 return Ok(Value::Int(-1));
             };
             let selected = select_bars(&bars, start_value, count);
@@ -1206,7 +1216,7 @@ pub(crate) fn invoke(
             let symbol = string(args, 0, span)?;
             let period = integer(args, 1, span)? as i32;
             let shift = integer(args, 2, span)?;
-            let Some(bars) = interp.host.bars(&symbol, period) else {
+            let Some(bars) = interp.host_ref().bars(&symbol, period) else {
                 return Ok(Value::Int(0));
             };
             if shift < 0 || shift as usize >= bars.len() {
@@ -1232,7 +1242,11 @@ pub(crate) fn invoke(
             let period = integer(args, 1, span)? as i32;
             let target = integer(args, 2, span)?;
             let exact = args.len() > 3 && value_at(args, 3, span)?.truthy();
-            let Some(bars) = interp.host.bars(&symbol, period).map(|bars| bars.to_vec()) else {
+            let Some(bars) = interp
+                .host_ref()
+                .bars(&symbol, period)
+                .map(|bars| bars.to_vec())
+            else {
                 return Ok(Value::Int(-1));
             };
             let mut found: Option<usize> = None;
@@ -1257,7 +1271,11 @@ pub(crate) fn invoke(
             let mode = integer(args, 2, span)?;
             let count = optional_integer(args, 3, -1, span)?;
             let start = optional_integer(args, 4, 0, span)?;
-            let Some(bars) = interp.host.bars(&symbol, period).map(|bars| bars.to_vec()) else {
+            let Some(bars) = interp
+                .host_ref()
+                .bars(&symbol, period)
+                .map(|bars| bars.to_vec())
+            else {
                 return Ok(Value::Int(-1));
             };
             if bars.is_empty() || start < 0 || start as usize >= bars.len() {
@@ -1303,20 +1321,20 @@ pub(crate) fn invoke(
             }
             Ok(Value::Int((bars.len() - 1 - best_index) as i64))
         }
-        Symbol => Ok(Value::String(interp.host.symbol().to_owned())),
-        Period => Ok(Value::Int(i64::from(interp.host.period()))),
-        Digits => Ok(Value::Int(i64::from(interp.host.digits()))),
-        Point => Ok(Value::Float(interp.host.point())),
+        Symbol => Ok(Value::String(interp.host_ref().symbol().to_owned())),
+        Period => Ok(Value::Int(i64::from(interp.host_ref().period()))),
+        Digits => Ok(Value::Int(i64::from(interp.host_ref().digits()))),
+        Point => Ok(Value::Float(interp.host_ref().point())),
         SymbolInfoDouble => {
             let symbol = string(args, 0, span)?;
             let property = integer(args, 1, span)?.max(0) as i32;
             let value = interp
-                .host
+                .host_ref()
                 .symbol_info_double(&symbol, property)
                 .unwrap_or_else(|| {
-                    if symbol == interp.host.symbol() {
+                    if symbol == interp.host_ref().symbol() {
                         match property {
-                            16 => interp.host.point(),
+                            16 => interp.host_ref().point(),
                             _ => 0.0,
                         }
                     } else {
@@ -1329,20 +1347,20 @@ pub(crate) fn invoke(
             let symbol = string(args, 0, span)?;
             let property = integer(args, 1, span)?.max(0) as i32;
             let value = interp
-                .host
+                .host_ref()
                 .symbol_info_integer(&symbol, property)
                 .unwrap_or_else(|| {
-                    if symbol == interp.host.symbol() {
+                    if symbol == interp.host_ref().symbol() {
                         match property {
-                            17 => i64::from(interp.host.digits()),
+                            17 => i64::from(interp.host_ref().digits()),
                             15 => interp
-                                .host
-                                .bars(interp.host.symbol(), interp.host.period())
+                                .host_ref()
+                                .bars(interp.host_ref().symbol(), interp.host_ref().period())
                                 .and_then(|bars| bars.last())
                                 .map_or(0, |bar| bar.time),
                             18 => interp
-                                .host
-                                .bars(interp.host.symbol(), interp.host.period())
+                                .host_ref()
+                                .bars(interp.host_ref().symbol(), interp.host_ref().period())
                                 .and_then(|bars| bars.last())
                                 .map_or(0, |bar| i64::from(bar.spread)),
                             0 | 76 | 88 => 1,
@@ -1358,7 +1376,7 @@ pub(crate) fn invoke(
             let symbol = string(args, 0, span)?;
             let property = integer(args, 1, span)?.max(0) as i32;
             let value = interp
-                .host
+                .host_ref()
                 .symbol_info_string(&symbol, property)
                 .unwrap_or_default();
             Ok(Value::String(value))
@@ -1366,8 +1384,8 @@ pub(crate) fn invoke(
         SymbolInfoTick => {
             let symbol = string(args, 0, span)?;
             let last = interp
-                .host
-                .bars(&symbol, interp.host.period())
+                .host_ref()
+                .bars(&symbol, interp.host_ref().period())
                 .and_then(|bars| bars.last())
                 .copied();
             let fields = if let Some(bar) = last {
@@ -1718,7 +1736,7 @@ pub(crate) fn invoke(
             let period = integer(args, 1, span)? as i32;
             let name = string(args, 2, span)?;
             let Some(source) = interp
-                .host
+                .host_ref()
                 .custom_indicator_source(&name)
                 .map(str::to_owned)
             else {
@@ -1736,7 +1754,7 @@ pub(crate) fn invoke(
                 return Ok(Value::Int(-1));
             }
             let lowered = crate::lower::lower(checked.program);
-            let host = interp.host;
+            let host = interp.host_ref();
             let limits = interp.limits.clone();
             let scoped = ScopedHost {
                 inner: host,
@@ -1880,7 +1898,7 @@ pub(crate) fn invoke(
                     integer(args, 1, span)?,
                 )
             } else {
-                (interp.host.chart_id(), integer(args, 0, span)?)
+                (interp.host_ref().chart_id(), integer(args, 0, span)?)
             };
             if position < 0 {
                 return Ok(Value::String(String::new()));
@@ -1910,7 +1928,7 @@ pub(crate) fn invoke(
             Ok(Value::Int(count))
         }
         ObjectsDeleteAll => {
-            let mut chart_id = interp.host.chart_id();
+            let mut chart_id = interp.host_ref().chart_id();
             let mut prefix: Option<String> = None;
             let mut type_filter: Option<i32> = None;
             let mut idx = 0usize;
@@ -2025,7 +2043,7 @@ pub(crate) fn invoke(
             };
             Ok(Value::Float(object_value_for_time(object, time)))
         }
-        ChartID => Ok(Value::Int(interp.host.chart_id())),
+        ChartID => Ok(Value::Int(interp.host_ref().chart_id())),
         ChartRedraw => {
             interp.chart.redraws = interp.chart.redraws.saturating_add(1);
             interp.push_output(RuntimeOutput::ChartRedraw);
@@ -2963,7 +2981,10 @@ fn select_bars(bars: &[Bar], start_value: &Value, count: i64) -> Vec<Bar> {
 }
 
 fn bars_for(interp: &Interpreter<'_>, symbol: &str, period: i32) -> Option<Vec<Bar>> {
-    interp.host.bars(symbol, period).map(|bars| bars.to_vec())
+    interp
+        .host_ref()
+        .bars(symbol, period)
+        .map(|bars| bars.to_vec())
 }
 
 fn make_indicator_handle(
@@ -3458,7 +3479,7 @@ enum PropertyKind {
 
 fn normalize_chart_id(interp: &Interpreter<'_>, chart_id: i64) -> i64 {
     if chart_id == 0 {
-        interp.host.chart_id()
+        interp.host_ref().chart_id()
     } else {
         chart_id
     }
@@ -3471,7 +3492,7 @@ fn parse_chart_and_name(
 ) -> Result<(i64, String, usize), Diagnostic> {
     if matches!(args.first().map(|arg| &arg.value), Some(Value::String(_))) {
         Ok((
-            normalize_chart_id(interp, interp.host.chart_id()),
+            normalize_chart_id(interp, interp.host_ref().chart_id()),
             string(args, 0, span)?,
             1,
         ))
@@ -3496,7 +3517,7 @@ fn parse_chart_filter(
     span: Span,
 ) -> Result<(i64, i32), Diagnostic> {
     if args.is_empty() {
-        return Ok((interp.host.chart_id(), -1));
+        return Ok((interp.host_ref().chart_id(), -1));
     }
     if args.len() >= 2 {
         let chart_id = normalize_chart_id(interp, integer(args, 0, span)?);
@@ -3505,7 +3526,7 @@ fn parse_chart_filter(
     }
     let first = integer(args, 0, span)?;
     if first < 0 {
-        Ok((interp.host.chart_id(), first as i32))
+        Ok((interp.host_ref().chart_id(), first as i32))
     } else {
         Ok((normalize_chart_id(interp, first), -1))
     }

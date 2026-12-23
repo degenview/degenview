@@ -53,6 +53,10 @@ impl PineStudio {
         let Some(open) = self.open.as_ref() else {
             return;
         };
+        if open.language == crate::model::pine::script::ScriptLanguage::Mql5 {
+            self.debug.set_map(None);
+            return;
+        }
         let program = compiler::compile(&open.editor.source, Limits::default(), &LibraryRegistry);
         self.debug.set_map(
             program
@@ -79,7 +83,11 @@ impl PineStudio {
             .map(|(_, command)| command)
             .collect::<Vec<_>>()
         });
-        if self.open.is_none() {
+        if self.open.is_none()
+            || self.open.as_ref().is_some_and(|open| {
+                open.language == crate::model::pine::script::ScriptLanguage::Mql5
+            })
+        {
             return;
         }
         for command in pressed {
@@ -99,6 +107,13 @@ impl PineStudio {
         command: DebugCommand,
         ctx: &egui::Context,
     ) {
+        if self
+            .open
+            .as_ref()
+            .is_some_and(|open| open.language == crate::model::pine::script::ScriptLanguage::Mql5)
+        {
+            return;
+        }
         match command {
             DebugCommand::Restart => self.debug_start(StartMode::Run, ctx),
             DebugCommand::Continue if self.debug.would_start() => {
@@ -184,6 +199,13 @@ impl PineStudio {
     }
 
     pub(in crate::pine_studio) fn debug_gutter(&mut self, event: GutterEvent) {
+        if self
+            .open
+            .as_ref()
+            .is_some_and(|open| open.language == crate::model::pine::script::ScriptLanguage::Mql5)
+        {
+            return;
+        }
         if self.debug.map().is_none() {
             self.refresh_debug_map();
         }

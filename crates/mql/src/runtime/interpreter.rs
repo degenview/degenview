@@ -51,9 +51,14 @@ struct Frame {
     return_type: Type,
 }
 
+enum HostRef<'a> {
+    Borrowed(&'a dyn Host),
+    Owned(Box<dyn Host>),
+}
+
 pub struct Interpreter<'a> {
     pub(crate) lowered: LoweredProgram,
-    pub(crate) host: &'a dyn Host,
+    host: HostRef<'a>,
     pub(crate) limits: crate::Limits,
     pub(crate) steps: u64,
     pub(crate) globals: Vec<Rc<RefCell<Value>>>,
@@ -73,6 +78,27 @@ pub fn runtime_error(code: Code, span: Span, message: impl Into<String>) -> Diag
 
 impl<'a> Interpreter<'a> {
     pub fn new(lowered: LoweredProgram, host: &'a dyn Host, limits: crate::Limits) -> Self {
+        Self::with_host(lowered, HostRef::Borrowed(host), limits)
+    }
+
+    /// Interpreter that owns its host, for embedding hosts that keep no separate borrow across
+    /// calls (the host can be replaced with [`Self::set_host`] between calls).
+    pub fn new_owned(lowered: LoweredProgram, host: Box<dyn Host>, limits: crate::Limits) -> Self {
+        Self::with_host(lowered, HostRef::Owned(host), limits)
+    }
+
+    /// Replaces an owned host (the bars/clock/cancellation of the next call).
+    pub fn set_host(&mut self, host: Box<dyn Host>) -> bool {
+        match &mut self.host {
+            HostRef::Owned(slot) => {
+                *slot = host;
+                true
+            }
+            HostRef::Borrowed(_) => false,
+        }
+    }
+
+    fn with_host(lowered: LoweredProgram, host: HostRef<'a>, limits: crate::Limits) -> Self {
         let count = lowered.program.table.globals.len();
         let indicator_metadata = lowered.indicator.clone();
         let mut globals = Vec::with_capacity(count);
@@ -105,6 +131,13 @@ impl<'a> Interpreter<'a> {
         }
         default_interp.globals = globals;
         default_interp
+    }
+
+    pub(crate) fn host_ref(&self) -> &dyn Host {
+        match &self.host {
+            HostRef::Borrowed(host) => *host,
+            HostRef::Owned(host) => host.as_ref(),
+        }
     }
 
     pub fn outputs(&self) -> &[RuntimeOutput] {
@@ -216,7 +249,7 @@ impl<'a> Interpreter<'a> {
                 ),
             ));
         }
-        if self.steps.is_multiple_of(1024) && self.host.is_stopped() {
+        if self.steps.is_multiple_of(1024) && self.host_ref().is_stopped() {
             return Err(runtime_error(
                 Code::RuntimeStopped,
                 span,
@@ -807,21 +840,21 @@ impl<'a> Interpreter<'a> {
                             return Ok(Value::Int(i64::from(self.last_error)));
                         }
                         if name == "_Symbol" {
-                            return Ok(Value::String(self.host.symbol().to_owned()));
+                            return Ok(Value::String(self.host_ref().symbol().to_owned()));
                         }
                         if name == "_Digits" {
-                            return Ok(Value::Int(i64::from(self.host.digits())));
+                            return Ok(Value::Int(i64::from(self.host_ref().digits())));
                         }
                         if name == "_Point" {
-                            return Ok(Value::Float(self.host.point()));
+                            return Ok(Value::Float(self.host_ref().point()));
                         }
                         if name == "_Period" {
-                            return Ok(Value::Int(i64::from(self.host.period())));
+                            return Ok(Value::Int(i64::from(self.host_ref().period())));
                         }
                         if name == "_Bars" {
                             let len = self
-                                .host
-                                .bars(self.host.symbol(), self.host.period())
+                                .host_ref()
+                                .bars(self.host_ref().symbol(), self.host_ref().period())
                                 .map_or(0, |bars| bars.len() as i64);
                             return Ok(Value::Int(len));
                         }
@@ -829,7 +862,7 @@ impl<'a> Interpreter<'a> {
                             return Ok(Value::Int(self.rng as i64));
                         }
                         if name == "_StopFlag" {
-                            return Ok(Value::Bool(self.host.is_stopped()));
+                            return Ok(Value::Bool(self.host_ref().is_stopped()));
                         }
                         if name == "_UninitReason" {
                             return Ok(Value::Int(self.indicator.uninit_reason));
@@ -2455,8 +2488,8 @@ impl<'a> Interpreter<'a> {
     // ------------------------------------------------------------------ indicator lifecycle
 
     fn host_bars(&self) -> Vec<Bar> {
-        self.host
-            .bars(self.host.symbol(), self.host.period())
+        self.host_ref()
+            .bars(self.host_ref().symbol(), self.host_ref().period())
             .map(|bars| bars.to_vec())
             .unwrap_or_default()
     }
@@ -2465,15 +2498,27 @@ impl<'a> Interpreter<'a> {
         Value::array_with_default(values, true, default)
     }
 
-    fn prepare_indicator_buffers(&mut self, rates_total: usize) -> Result<(), Diagnostic> {
-        let bindings: Vec<BufferBinding> = self
+    fn prepare_indicator_buffers(
+        &mut self,
+        rates_total: usize,
+        previous: &[IndicatorBuffer],
+    ) -> Result<(), Diagnostic> {
+        let bindings: Vec<(usize, BufferBinding)> = self
             .indicator
             .buffers
             .iter()
-            .filter_map(|binding| binding.clone())
+            .enumerate()
+            .filter_map(|(index, binding)| binding.clone().map(|binding| (index, binding)))
             .collect();
-        for binding in bindings {
-            let elements = vec![Value::Float(0.0); rates_total];
+        for (buffer_index, binding) in bindings {
+            let old = previous
+                .iter()
+                .find(|buffer| buffer.index == buffer_index)
+                .map(|buffer| buffer.values.as_slice())
+                .unwrap_or(&[]);
+            let elements: Vec<Value> = (0..rates_total)
+                .map(|index| Value::Float(old.get(index).copied().unwrap_or(0.0)))
+                .collect();
             let array = Value::Array(super::value::ArrayValue {
                 elements,
                 as_series: false,
@@ -2652,7 +2697,8 @@ impl<'a> Interpreter<'a> {
         };
         let bars = self.host_bars();
         let rates_total = bars.len() as i64;
-        self.prepare_indicator_buffers(bars.len())?;
+        let previous = self.read_indicator_buffers().unwrap_or_default();
+        self.prepare_indicator_buffers(bars.len(), &previous)?;
         let kind = self.lowered.indicator.calculate_kind;
         let args: Vec<CallArg> = match kind {
             CalculateKind::SingleSeries => {
@@ -2753,19 +2799,19 @@ impl<'a> Interpreter<'a> {
     }
 
     pub(crate) fn host_now_ms(&self) -> i64 {
-        self.host.now_ms()
+        self.host_ref().now_ms()
     }
 
     pub(crate) fn host_tick_ms(&self) -> i64 {
-        self.host.tick_ms()
+        self.host_ref().tick_ms()
     }
 
     pub(crate) fn host_microseconds(&self) -> u64 {
-        self.host.microsecond_count()
+        self.host_ref().microsecond_count()
     }
 
     pub(crate) fn host_stopped(&self) -> bool {
-        self.host.is_stopped()
+        self.host_ref().is_stopped()
     }
 
     pub(crate) fn next_random(&mut self) -> u64 {

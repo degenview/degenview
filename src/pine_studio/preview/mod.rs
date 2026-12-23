@@ -6,7 +6,7 @@
 //! the script for drawing, never the alert path.
 
 use super::inputs::InputsStore;
-use crate::model::pine::script::ScriptType;
+use crate::model::pine::script::{ScriptLanguage, ScriptType};
 use crate::service::work_queue::Pending;
 use crate::store::SharedStore;
 use crate::ui::chart::symbol_picker::SymbolPicker;
@@ -146,10 +146,13 @@ pub struct PreviewState {
         Option<std::sync::Arc<crate::store::chart::template::default_look::DefaultTemplate>>,
     script_id: Option<String>,
     script_type: Option<ScriptType>,
+    language: ScriptLanguage,
+    latest_language: Option<ScriptLanguage>,
     /// The editor text last seen, and when it last changed.
     latest_source: Option<String>,
     changed_at: Option<Instant>,
     applied_source: Option<String>,
+    applied_language: Option<ScriptLanguage>,
     stale: bool,
     compile_failed: bool,
     drawn_this_frame: bool,

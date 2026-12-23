@@ -27410,3 +27410,24 @@ msgstr "Enviar las alertas como notificaciones de Windows mientras DegenView est
 
 msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
 msgstr "Las alertas se siguen activando y se registran aquí, pero Windows no las mostrará. Activa las notificaciones de DegenView en la Configuración de Windows."
+
+msgid "The profiler is not available for MQL5 scripts."
+msgstr "El generador de perfiles no está disponible para scripts MQL5."
+
+msgid "The debugger is not available for MQL5 scripts."
+msgstr "El depurador no está disponible para scripts MQL5."
+
+msgid "MQL5 scripts show their compiler and runtime diagnostics in Problems."
+msgstr "Los scripts MQL5 muestran sus diagnósticos del compilador y de ejecución en «Problemas»."
+
+msgid "MQL5 · Your indicator"
+msgstr "MQL5 · Tu indicador"
+
+msgid "Saved alerts are not available for MQL5 scripts yet. Alert() messages appear in Logs."
+msgstr "Los alertas guardadas aún no están disponibles para scripts MQL5. Los mensajes de Alert() aparecen en Registros."
+
+msgid "Pine"
+msgstr "Pine"
+
+msgid "MQL5"
+msgstr "MQL5"

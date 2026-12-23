@@ -921,6 +921,7 @@ mod tests {
             McpCommand::Pine(PineCommand::CreateScript {
                 name: "Mine".into(),
                 kind: crate::model::pine::script::ScriptType::Indicator,
+                language: crate::model::pine::script::ScriptLanguage::Pine,
                 source: None,
             }),
             McpCommand::Alert(AlertCommand::SetPaused {

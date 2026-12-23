@@ -29,7 +29,9 @@ use crate::i18n::tr;
 use crate::model::alert::pine::{ChartKey, PineAlertSubscription};
 use crate::model::indicators::catalog::EntryKey;
 use crate::model::pine::instance::PineInstance;
-use crate::model::pine::script::{CompileStatus, LocalScript, ScriptDraft, ScriptId, ScriptType};
+use crate::model::pine::script::{
+    CompileStatus, LocalScript, ScriptDraft, ScriptId, ScriptLanguage, ScriptType,
+};
 use crate::service::work_queue::Pending;
 use crate::store::SharedStore;
 use crate::store::scripts::ScriptStore;
@@ -57,6 +59,7 @@ pub enum PineStudioAction {
         script_id: String,
         name: String,
         source: String,
+        language: crate::model::pine::script::ScriptLanguage,
     },
     /// Save a Pine alert from the selected script.
     SavePineAlert(Box<PineAlertSubscription>),
@@ -106,6 +109,7 @@ pub(crate) struct OpenScript {
     pub id: ScriptId,
     pub name: String,
     pub script_type: ScriptType,
+    pub language: ScriptLanguage,
     pub editor: EditorState,
     pub has_alerts: bool,
     /// Whether the file is being edited outside the app, and the question that raises.
@@ -115,6 +119,7 @@ pub(crate) struct OpenScript {
 pub(crate) enum Sheet {
     New {
         name: String,
+        language: ScriptLanguage,
         error: Option<String>,
         needs_focus: bool,
     },
@@ -654,6 +659,15 @@ impl PineStudio {
         {
             open.name = script.name.clone();
             open.script_type = script.script_type;
+            if open.language != script.language {
+                open.language = script.language;
+                open.editor.set_language(script.language);
+                if script.language == ScriptLanguage::Mql5 {
+                    self.profiler.disable();
+                    self.profiler_now = None;
+                    self.debug.set_map(None);
+                }
+            }
         }
     }
 
@@ -663,10 +677,26 @@ impl PineStudio {
 }
 
 /// Compiles the editor's text and stores the diagnostics and status the chip and Problems read.
+#[cfg(test)]
 fn compile_into(editor: &mut EditorState) {
-    let program = compiler::compile(&editor.source, Limits::default(), &LibraryRegistry);
-    editor.status = CompileStatus::of(&program.diagnostics);
-    editor.diagnostics = program.diagnostics;
+    compile_into_language(editor, ScriptLanguage::Pine, None);
+}
+
+fn compile_into_language(
+    editor: &mut EditorState,
+    language: ScriptLanguage,
+    scripts_dir: Option<&std::path::Path>,
+) {
+    let diagnostics = match language {
+        ScriptLanguage::Pine => {
+            compiler::compile(&editor.source, Limits::default(), &LibraryRegistry).diagnostics
+        }
+        ScriptLanguage::Mql5 => {
+            crate::host::mql::compile::compile_with_dir(&editor.source, scripts_dir).0
+        }
+    };
+    editor.status = CompileStatus::of(&diagnostics);
+    editor.diagnostics = diagnostics;
     editor.compiled();
 }
 

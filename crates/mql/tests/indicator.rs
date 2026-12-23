@@ -128,6 +128,24 @@ fn indicator_average_metadata_and_buffers_match_expected_values() {
         metadata.inputs,
         vec!["Period", "Shift", "LineColor", "StartTime"]
     );
+    assert_eq!(metadata.input_definitions.len(), 4);
+    assert_eq!(metadata.input_definitions[0].id, "Period");
+    assert_eq!(
+        metadata.input_definitions[0].kind,
+        degenview_mql::indicator::InputKind::Int
+    );
+    assert_eq!(
+        metadata.input_definitions[0].default,
+        degenview_mql::indicator::InputDefault::Int(14)
+    );
+    assert_eq!(
+        metadata.input_definitions[2].kind,
+        degenview_mql::indicator::InputKind::Color
+    );
+    assert_eq!(
+        metadata.input_definitions[3].kind,
+        degenview_mql::indicator::InputKind::Datetime
+    );
     assert!(metadata.on_init.is_some());
     assert!(metadata.on_calculate.is_some());
 
@@ -671,4 +689,38 @@ fn oracle_builtin_indicators_match_mt5_on_fixture() {
             "OBV delta bar {index}: ours {ours_delta} mt5 {mt5_delta}"
         );
     }
+}
+
+#[test]
+fn second_calculation_keeps_earlier_buffer_values() {
+    let source = r#"
+#property indicator_chart_window
+#property indicator_buffers 1
+#property indicator_plots 1
+double Out[];
+int OnInit() { SetIndexBuffer(0, Out, INDICATOR_DATA); return 0; }
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    for(int i = prev_calculated > 0 ? prev_calculated - 1 : 0; i < rates_total; i++)
+        Out[i] = close[i];
+    return rates_total;
+}
+"#;
+    let parsed = parse(source, &ParseOptions::default());
+    assert!(
+        parsed.diagnostics.is_empty(),
+        "{}",
+        parsed.render_diagnostics()
+    );
+    let checked = parsed.check();
+    assert!(checked.is_ok());
+    let lowered = lower(checked.program);
+    let host = TestHost::new(make_bars(3));
+    let mut interp = Interpreter::new(lowered, &host, Limits::default());
+    assert_eq!(interp.run_on_init().unwrap(), 0);
+    let first = interp.run_on_calculate(0).unwrap();
+    assert_eq!(first.buffers[0].values, vec![1.0, 2.0, 3.0]);
+    let second = interp.run_on_calculate(first.return_value).unwrap();
+    assert_eq!(second.buffers[0].values, vec![1.0, 2.0, 3.0]);
+    assert_eq!(second.return_value, 3);
 }

@@ -2,7 +2,9 @@
 //! what the run left (its runtime error, logs and output).
 
 use super::{APPLY_DELAY, PreviewState};
-use crate::model::pine::script::ScriptType;
+use crate::host::mql::compile as mql_compile;
+use crate::host::mql::inputs as mql_inputs;
+use crate::model::pine::script::{ScriptLanguage, ScriptType};
 use crate::pine_studio::workspace::PreviewInput;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::PREVIEW_INSTANCE;
@@ -45,12 +47,16 @@ impl PreviewState {
 
     pub(super) fn source_changed(&mut self, input: &PreviewInput) {
         self.script_type = Some(input.script_type);
+        self.language = input.language;
         self.script_title = Some(input.name.clone());
-        if self.latest_source.as_deref() == Some(input.source.as_str()) {
+        if self.latest_source.as_deref() == Some(input.source.as_str())
+            && self.latest_language == Some(input.language)
+        {
             return;
         }
         let first = self.latest_source.is_none();
         self.latest_source = Some(input.source.clone());
+        self.latest_language = Some(input.language);
         self.changed_at = Some(if first {
             // The first source after opening a script applies at once.
             Instant::now() - APPLY_DELAY
@@ -86,16 +92,28 @@ impl PreviewState {
         }
         self.compile_failed = false;
         self.stale = false;
-        if self.applied_source.as_deref() != Some(input.source.as_str()) {
+        if self.applied_source.as_deref() != Some(input.source.as_str())
+            || self.applied_language != Some(input.language)
+        {
             // The script's declared inputs, with the user's overrides kept where they still fit.
-            let program = compiler::compile(&input.source, Limits::default(), &LibraryRegistry);
+            let schema = match input.language {
+                ScriptLanguage::Pine => {
+                    compiler::compile(&input.source, Limits::default(), &LibraryRegistry)
+                        .input_schema
+                }
+                ScriptLanguage::Mql5 => mql_inputs::schema(
+                    &mql_compile::compile_with_dir(&input.source, input.scripts_dir.as_deref()).1,
+                ),
+            };
             // Settings left up would edit the inputs the script had before.
             self.settings = None;
-            self.input_values = values::prune_values(&self.input_values, &program.input_schema);
-            self.input_schema = program.input_schema;
+            self.input_values = values::prune_values(&self.input_values, &schema);
+            self.input_schema = schema;
             self.card.set_pine_inputs(self.input_values.clone());
-            self.card.set_pine_source(Some(input.source.clone()));
+            self.card
+                .set_pine_source_with_language(Some(input.source.clone()), input.language);
             self.applied_source = Some(input.source.clone());
+            self.applied_language = Some(input.language);
         }
     }
 

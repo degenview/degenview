@@ -3,6 +3,7 @@
 //! `ChartScriptInstance`; the source is stored with the instance (as `PineAlertSubscription` does),
 //! so a restored chart needs no script store to run it.
 
+use crate::model::pine::script::ScriptLanguage;
 use degenview_pine::compiler::program::InputValue;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -83,6 +84,9 @@ pub struct PineInstance {
     pub script_id: Option<String>,
     /// The script's name at the time it was added.
     pub name: String,
+    /// The language the source is written in. Older saved charts and instances default to Pine.
+    #[serde(default)]
+    pub language: ScriptLanguage,
     /// Shared by every copy of the instance: undo steps and saved states must not each hold their
     /// own, however much their settings differ.
     pub source: Arc<str>,
@@ -118,10 +122,21 @@ pub struct PaneLayout {
 
 impl PineInstance {
     pub fn new(id: u64, script_id: Option<String>, name: &str, source: &str) -> Self {
+        Self::new_with_language(id, script_id, name, source, ScriptLanguage::Pine)
+    }
+
+    pub fn new_with_language(
+        id: u64,
+        script_id: Option<String>,
+        name: &str,
+        source: &str,
+        language: ScriptLanguage,
+    ) -> Self {
         Self {
             id,
             script_id,
             name: name.to_owned(),
+            language,
             source: source.into(),
             inputs: HashMap::new(),
             visible: true,
@@ -186,6 +201,7 @@ mod tests {
             serde_json::from_str(r#"{"id":1,"name":"x","source":"plot(close)"}"#).unwrap();
         assert!(minimal.visible && minimal.inputs.is_empty() && minimal.script_id.is_none());
         assert!(minimal.style_overrides.is_empty());
+        assert_eq!(minimal.language, ScriptLanguage::Pine);
 
         instance
             .style_overrides

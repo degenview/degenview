@@ -4,6 +4,7 @@
 //! its readout (`crosshair`), the price scale (`price_scale`), what a frame shows (`view`) and the
 //! Pine scripts on the chart (`scripts`).
 
+use crate::host::mql::chart::ChartRuns as MqlChartRuns;
 use crate::host::pine::chart::{
     ChartFrame, ChartRuns, InstanceStatus, PineLogs, RunRevision, Series,
 };
@@ -459,6 +460,7 @@ pub struct ChartCard {
     preview_inputs: HashMap<String, InputValue>,
     /// The instances' runs: the latest output, failure and logs of each, run in the background.
     pine: ChartRuns,
+    mql: MqlChartRuns,
     /// The last output each script pane drew while its script was shown, by instance id. A hidden
     /// script does not run, but its pane keeps the scale its drawings are laid on, so they stay
     /// where they were drawn (TradingView keeps drawing them).
@@ -656,6 +658,7 @@ impl Default for ChartCard {
             instances: Vec::new(),
             preview_inputs: HashMap::new(),
             pine: ChartRuns::default(),
+            mql: MqlChartRuns::default(),
             pane_scales: HashMap::new(),
             pick_kind: overlay::PickKind::default(),
             constructed: None,

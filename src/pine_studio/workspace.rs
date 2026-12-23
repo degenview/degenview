@@ -35,8 +35,11 @@ pub use super::preview::PreviewState;
 pub(crate) struct PreviewInput {
     pub name: String,
     pub script_type: crate::model::pine::script::ScriptType,
+    pub language: crate::model::pine::script::ScriptLanguage,
     pub source: String,
     pub diagnostics: Vec<Diagnostic>,
+    /// The script library folder, where `.mqh` includes are resolved.
+    pub scripts_dir: Option<std::path::PathBuf>,
     /// `diagnostics` and the script's runtime failures: what the Problems tab lists and counts.
     pub problems: Vec<Diagnostic>,
     /// The source changed after `diagnostics` were made; the preview waits for them to catch up.
@@ -94,11 +97,16 @@ impl PineStudio {
                 dirty: open.editor.is_dirty(),
             },
             view: ViewState {
-                panels: RailState::new(
-                    &self.prefs,
-                    profile_status.clone(),
-                    (open.script_type != ScriptType::Library).then(|| open.id.clone()),
-                ),
+                panels: RailState {
+                    mql5: open.language == crate::model::pine::script::ScriptLanguage::Mql5,
+                    ..RailState::new(
+                        &self.prefs,
+                        profile_status.clone(),
+                        (open.script_type != ScriptType::Library
+                            && open.language == crate::model::pine::script::ScriptLanguage::Pine)
+                            .then(|| open.id.clone()),
+                    )
+                },
                 drawer_open: self.prefs.drawer_open,
                 drawer_tab: self.prefs.drawer_tab,
             },
@@ -144,8 +152,13 @@ impl PineStudio {
         let input = self.open.as_ref().map(|open| PreviewInput {
             name: open.name.clone(),
             script_type: open.script_type,
+            language: open.language,
             source: open.editor.source.clone(),
             diagnostics: open.editor.diagnostics.clone(),
+            scripts_dir: self
+                .script_store
+                .as_ref()
+                .map(|store| store.scripts_dir().to_path_buf()),
             problems: Vec::new(),
             compile_pending: open.editor.compile_pending(),
         });
@@ -372,6 +385,25 @@ fn editor_and_debug(
         &mut state,
         draw_editor,
         |ui| {
+            if open.borrow().language == crate::model::pine::script::ScriptLanguage::Mql5 {
+                crate::ui::pine::logs_view::centered(ui, |ui| {
+                    ui.label(kit::text(
+                        tr!("The debugger is not available for MQL5 scripts."),
+                        kit::size::HEADLINE,
+                        kit::SEMIBOLD,
+                        theme::text_primary(),
+                    ));
+                    ui.label(kit::text(
+                        tr!(
+                            "MQL5 scripts show their compiler and runtime diagnostics in Problems."
+                        ),
+                        kit::size::BODY,
+                        kit::REGULAR,
+                        theme::text_secondary(),
+                    ));
+                });
+                return;
+            }
             let source = open.borrow().editor.source.clone();
             let mut guard = shared.borrow_mut();
             let (prefs, debug) = &mut *guard;
@@ -462,13 +494,30 @@ fn preview_pane(
                     super::drawer::logs::tab(ui, &preview, guard.1, logs, &input.name, cmds);
                 }
                 DrawerTab::Profile => {
-                    let view = TabView {
-                        status: &profile.status,
-                        profile: profile.profile,
-                        lines_match: profile.lines_match,
-                    };
-                    for action in ui::tab(ui, &view) {
-                        cmds.borrow_mut().push(Cmd::from(action));
+                    if input.language == crate::model::pine::script::ScriptLanguage::Mql5 {
+                        crate::ui::pine::logs_view::centered(ui, |ui| {
+                            ui.label(kit::text(
+                                tr!("The profiler is not available for MQL5 scripts."),
+                                kit::size::HEADLINE,
+                                kit::SEMIBOLD,
+                                theme::text_primary(),
+                            ));
+                            ui.label(kit::text(
+                                tr!("MQL5 scripts show their compiler and runtime diagnostics in Problems."),
+                                kit::size::BODY,
+                                kit::REGULAR,
+                                theme::text_secondary(),
+                            ));
+                        });
+                    } else {
+                        let view = TabView {
+                            status: &profile.status,
+                            profile: profile.profile,
+                            lines_match: profile.lines_match,
+                        };
+                        for action in ui::tab(ui, &view) {
+                            cmds.borrow_mut().push(Cmd::from(action));
+                        }
                     }
                 }
             }

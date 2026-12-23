@@ -16,9 +16,12 @@ impl ChartWorkspace {
             .iter_mut()
             .find(|chart| chart.id == chart_id && Chart::takes_indicators(chart))?;
         let before = Snapshot::scripts_of(chart);
-        let id = chart
-            .chart
-            .add_pine_instance(script.script_id, &script.name, &script.source);
+        let id = chart.chart.add_pine_instance_in(
+            script.script_id,
+            &script.name,
+            &script.source,
+            script.language,
+        );
         chart.chart.set_pine_instance_inputs(id, &script.inputs);
         chart.chart.set_pine_visible(id, script.visible);
         self.history.record(chart_id, before);

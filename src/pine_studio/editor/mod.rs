@@ -19,7 +19,7 @@ pub mod syntax;
 
 use super::debug::marks::{DebugMarks, GutterEvent};
 use super::profiler::marks::ProfileColumn;
-use crate::model::pine::script::CompileStatus;
+use crate::model::pine::script::{CompileStatus, ScriptLanguage};
 use completion::Completion;
 use diff::{DiffHunk, DiffSnapshot};
 use edit_ops::Edit;
@@ -130,6 +130,8 @@ impl Flash {
 
 pub struct EditorState {
     id: Id,
+    /// The language the script is written in; highlighting and completion follow it.
+    pub(in crate::pine_studio) language: ScriptLanguage,
     pub source: String,
     saved_source: String,
     saved_key: u64,

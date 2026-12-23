@@ -11,6 +11,7 @@ mod worker;
 use super::SeriesHold;
 use crate::model::chart::synthetic::Construction;
 use crate::model::pine::instance::{PineInstance, StoredInput, VisualOrder};
+use crate::model::pine::script::ScriptLanguage;
 use crate::ui::kit::loading::SHOWN_AFTER;
 use degenview_market_core::{Kline, Timeframe};
 use degenview_pine::compiler::program::{ChartTheme, SymbolInfo, VisualOutput};
@@ -423,7 +424,7 @@ impl ChartRuns {
     ) -> Vec<(Arc<VisualOutput>, VisualOrder, u64)> {
         instances
             .iter()
-            .filter(|instance| instance.visible)
+            .filter(|instance| instance.visible && instance.language == ScriptLanguage::Pine)
             .filter_map(|instance| {
                 let run = self.runs.get(&instance.id)?;
                 let declared = run.declared.as_ref()?;
@@ -449,7 +450,11 @@ impl ChartRuns {
         chart: &ChartFrame<'_>,
         instances: &[PineInstance],
     ) -> Vec<(Arc<VisualOutput>, VisualOrder, u64)> {
-        if instances.iter().all(|instance| !instance.visible) {
+        let pine: Vec<&PineInstance> = instances
+            .iter()
+            .filter(|instance| instance.language == ScriptLanguage::Pine)
+            .collect();
+        if pine.iter().all(|instance| !instance.visible) {
             self.runs.clear();
             self.handed = None;
             return Vec::new();
@@ -465,14 +470,14 @@ impl ChartRuns {
             ),
         };
         let bars = Arc::clone(&bars.bars);
-        let visible_ids: HashSet<u64> = instances
+        let visible_ids: HashSet<u64> = pine
             .iter()
             .filter(|instance| instance.visible)
             .map(|instance| instance.id)
             .collect();
         self.runs.retain(|id, _| visible_ids.contains(id));
         let mut outputs = Vec::new();
-        for instance in instances.iter().filter(|i| i.visible) {
+        for instance in pine.iter().copied().filter(|i| i.visible) {
             let configured = self.runs.get(&instance.id).is_some_and(|run| {
                 run.is_of(instance, &chart.series)
                     && run.theme == chart.theme

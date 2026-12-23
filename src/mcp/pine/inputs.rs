@@ -1,7 +1,7 @@
 //! A script's inputs: the schema the compiler found, and the overrides a client sends, checked
 //! against it.
 
-use super::{Version, compile_source, text_of};
+use super::{Version, compile_text, text_of};
 use crate::mcp::bridge::McpError;
 use crate::mcp::types::{PineInputInfo, PineInputOption, PineInputsResult, parse_color};
 use crate::store::scripts::{ScriptStore, hash_source};
@@ -66,13 +66,13 @@ pub fn script_inputs(
     version: Version,
 ) -> Result<PineInputsResult, McpError> {
     let (script, source, _) = text_of(store, id, version)?;
-    let program = compile_source(&source);
+    let program = compile_text(&source, script.language);
     Ok(PineInputsResult {
         script_id: script.id,
         version: version.wire(),
         source_hash: hash_source(&source),
         compiled: program.is_valid(),
-        inputs: program.input_schema.inputs.iter().map(input_info).collect(),
+        inputs: program.schema.inputs.iter().map(input_info).collect(),
     })
 }
 
