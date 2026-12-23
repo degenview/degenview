@@ -310,11 +310,24 @@ impl ChartRuns {
             .collect()
     }
 
+    #[allow(dead_code)]
     pub fn update(
         &mut self,
         repaint: &egui::Context,
         chart: &ChartFrame<'_>,
         instances: &[PineInstance],
+    ) -> Vec<(Arc<VisualOutput>, VisualOrder, u64)> {
+        self.update_with_sources(repaint, chart, instances, &HashMap::new())
+    }
+
+    /// Like [`Self::update`], supplying the saved MQL indicator sources that `iCustom` may run in
+    /// a snapshot, keyed by the indicator name MQL5 passes.
+    pub fn update_with_sources(
+        &mut self,
+        repaint: &egui::Context,
+        chart: &ChartFrame<'_>,
+        instances: &[PineInstance],
+        custom_sources: &HashMap<String, String>,
     ) -> Vec<(Arc<VisualOutput>, VisualOrder, u64)> {
         let mql: Vec<&PineInstance> = instances
             .iter()
@@ -342,7 +355,7 @@ impl ChartRuns {
                 .get(&instance.id)
                 .is_some_and(|run| run.is_of(instance, &chart.series) && run.theme == chart.theme);
             if !configured {
-                self.start(repaint, chart, instance);
+                self.start(repaint, chart, instance, custom_sources);
             }
             let Some(run) = self.runs.get_mut(&instance.id) else {
                 continue;
@@ -399,7 +412,13 @@ impl ChartRuns {
         outputs
     }
 
-    fn start(&mut self, repaint: &egui::Context, chart: &ChartFrame<'_>, instance: &PineInstance) {
+    fn start(
+        &mut self,
+        repaint: &egui::Context,
+        chart: &ChartFrame<'_>,
+        instance: &PineInstance,
+        custom_sources: &HashMap<String, String>,
+    ) {
         self.epochs += 1;
         let previous = self.runs.remove(&instance.id);
         let last_valid = previous
@@ -415,6 +434,7 @@ impl ChartRuns {
                 timeframe: chart.series.timeframe,
                 bar_seconds: chart.series.bar_seconds,
                 theme: chart.theme,
+                custom_sources: Arc::new(custom_sources.clone()),
             },
             repaint.clone(),
         );
@@ -485,6 +505,7 @@ struct WorkerConfig {
     timeframe: Option<Timeframe>,
     bar_seconds: Option<f64>,
     theme: ChartTheme,
+    custom_sources: Arc<HashMap<String, String>>,
 }
 
 struct ReadyEngine {
@@ -792,6 +813,7 @@ struct MqlHost {
     now_ms: i64,
     cancelled: Arc<AtomicBool>,
     info: SymbolInfo,
+    custom_sources: Arc<HashMap<String, String>>,
 }
 
 impl MqlHost {
@@ -825,6 +847,7 @@ impl MqlHost {
             now_ms: request.now_ms,
             cancelled: Arc::clone(cancellation),
             info: config.symbol.clone(),
+            custom_sources: Arc::clone(&config.custom_sources),
         }
     }
 
@@ -939,6 +962,10 @@ impl Host for MqlHost {
             20 => Some(self.info.ticker.len() as i64),
             _ => None,
         }
+    }
+
+    fn custom_indicator_source(&self, name: &str) -> Option<&str> {
+        self.custom_sources.get(name).map(String::as_str)
     }
 
     fn symbol_info_string(&self, symbol: &str, property: i32) -> Option<String> {
@@ -1839,6 +1866,70 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
             styled.plots[0].display & degenview_pine::outputs::DISPLAY_PANE,
             0
         );
+    }
+
+    #[test]
+    fn icustom_runs_a_saved_indicator_snapshot_supplied_by_the_chart() {
+        let helper = r#"
+#property indicator_chart_window
+#property indicator_buffers 1
+#property indicator_plots 1
+double Out[];
+int OnInit() { SetIndexBuffer(0, Out, INDICATOR_DATA); return INIT_SUCCEEDED; }
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    for(int i = 0; i < rates_total; i++) Out[i] = close[i] * 2.0;
+    return rates_total;
+}
+"#;
+        let main = r#"
+#property indicator_chart_window
+#property indicator_buffers 1
+#property indicator_plots 1
+double Out[];
+int OnInit() { SetIndexBuffer(0, Out, INDICATOR_DATA); return INIT_SUCCEEDED; }
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    int handle = iCustom("TEST", PERIOD_H1, "Helper");
+    if(handle == INVALID_HANDLE) { Out[0] = -1.0; return rates_total; }
+    double vals[];
+    int n = CopyBuffer(handle, 0, 0, 5, vals);
+    Out[0] = n > 0 ? vals[0] : -2.0;
+    return rates_total;
+}
+"#;
+        let bars = hourly(10);
+        let series = Series {
+            symbol: SymbolInfo {
+                ticker: "TEST".into(),
+                min_tick: Some(0.0001),
+                ..SymbolInfo::default()
+            },
+            timeframe: Some(Timeframe::HOUR_1),
+            construction: None,
+            bar_seconds: None,
+        };
+        let chart = ChartFrame {
+            bars: &bars,
+            series,
+            theme: ChartTheme::DARK,
+            visible_range: None,
+        };
+        let instance =
+            PineInstance::new_with_language(1, None, "Custom", main, ScriptLanguage::Mql5);
+        let sources = HashMap::from([("Helper".to_owned(), helper.to_owned())]);
+        let mut runs = ChartRuns::default();
+        let ctx = egui::Context::default();
+        crate::service::work_queue::wait_until("MQL iCustom run", || {
+            let outputs =
+                runs.update_with_sources(&ctx, &chart, std::slice::from_ref(&instance), &sources);
+            outputs.last().is_some_and(|(output, _, _)| {
+                output
+                    .plots
+                    .first()
+                    .is_some_and(|plot| plot.values.first().copied().flatten() == Some(2.0 * 105.0))
+            })
+        });
     }
 
     #[test]

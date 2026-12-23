@@ -413,7 +413,22 @@ impl ChartCard {
             visible_range: self.visible_open_range(bars),
         };
         let mut outputs = self.pine.update(ctx, &chart, &self.instances);
-        outputs.extend(self.mql.update(ctx, &chart, &self.instances));
+        let custom_sources = if self.instances.iter().any(|instance| {
+            instance.visible
+                && instance.language == ScriptLanguage::Mql5
+                && instance.source.contains("iCustom")
+        }) {
+            crate::ui::pine::script_catalog::scripts(ctx)
+                .iter()
+                .map(|script| (script.name.clone(), script.source.clone()))
+                .collect::<HashMap<_, _>>()
+        } else {
+            HashMap::new()
+        };
+        outputs.extend(
+            self.mql
+                .update_with_sources(ctx, &chart, &self.instances, &custom_sources),
+        );
         outputs.sort_by_key(|(_, _, id)| {
             self.instances
                 .iter()

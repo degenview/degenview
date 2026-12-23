@@ -72,8 +72,9 @@ receives neutral outputs (indicator buffers, plots, chart objects, diagnostics, 
 - MQL5 indicator `iSAR` parity, `CopySeries` and `SeriesInfoInteger` optional output overloads,
   history-dependent warm-up offsets, and other measured differences are listed in
   `degenview/mql/docs/known-differences.md`.
-- Saved MQL5 `Alert()` subscriptions and MQL5 `iCustom` library lookup from the app's script store
-  are not wired yet; engine-level `iCustom` works when a host supplies source.
+- Saved MQL5 `Alert()` subscriptions are not wired yet. `iCustom` runs a snapshot of a saved
+  MQL5 indicator with a matching name from the script catalog; its includes are not resolved
+  inside the snapshot.
 - `.mqh` include files are resolved by file name from the script library folder (`ScriptStore`,
   Studio and preview compiles); they are not yet scanned, synced or managed as saved library
   scripts, and diagnostics inside an included file point only at the root source position.
