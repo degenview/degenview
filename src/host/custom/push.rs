@@ -97,11 +97,11 @@ pub(super) fn save(store: &Store, mut sheet: PushSheet) -> Option<PushSheet> {
         Ok(kept) => kept.token.map(|token| PushSheet {
             token: Some(token),
             created: Some(kept.id),
-            problem: None,
+            refused: None,
             ..sheet
         }),
         Err(problem) => {
-            sheet.problem = Some(problem);
+            sheet.fail(problem);
             Some(sheet)
         }
     }

@@ -21,7 +21,7 @@ use crate::model::custom::{Draft, DxFeedForm};
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, size, time_text};
 use crate::ui::settings::card::StatusMessage;
-use crate::ui::settings::window::{card, status_message};
+use crate::ui::settings::window::{card, status_message, status_message_height};
 use crate::ui::theme;
 use degenview_data::mapping::RowError;
 use degenview_data::source::{Connector, SourceDefinition};
@@ -87,6 +87,58 @@ pub struct DetailInput {
     /// The first lines of the file or of the last answer.
     pub start: Vec<String>,
     pub now_ms: i64,
+}
+
+/// Above and below [`pinned`] messages, and between them.
+const PINNED_GAP: f32 = 8.0;
+
+/// Why a sheet's last attempt was refused, with what was asked: once that is changed, nothing has
+/// been refused yet.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Refused<T> {
+    asked: T,
+    said: String,
+}
+
+impl<T: PartialEq> Refused<T> {
+    pub fn new(asked: T, said: String) -> Self {
+        Self { asked, said }
+    }
+
+    /// What was said, while `now` is still what was asked.
+    pub fn of(&self, now: &T) -> Option<&str> {
+        (self.asked == *now).then_some(self.said.as_str())
+    }
+}
+
+/// What is wrong, between a sheet's scrolling form and its buttons, where it is seen without
+/// scrolling.
+fn pinned(ui: &mut egui::Ui, messages: &[String]) {
+    if messages.is_empty() {
+        return;
+    }
+    kit::sheet::inset(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = PINNED_GAP;
+        ui.add_space(PINNED_GAP);
+        for message in messages {
+            status_message(ui, message, true);
+        }
+        ui.add_space(PINNED_GAP);
+    });
+}
+
+/// How tall [`pinned`] is at this width, for a form to give up: messages wrap, and more so in a
+/// longer language.
+fn pinned_height(ui: &egui::Ui, messages: &[String]) -> f32 {
+    if messages.is_empty() {
+        return 0.0;
+    }
+    let width = ui.available_width() - 2.0 * f32::from(kit::sheet::INSET);
+    let said: f32 = messages
+        .iter()
+        .map(|message| status_message_height(ui, message, width))
+        .sum();
+    said + PINNED_GAP * (messages.len() + 1) as f32
 }
 
 /// Which source is being looked into, and which of its series.
