@@ -634,6 +634,18 @@ fn a_close_all_leaves_later_buys_and_is_dropped_when_nothing_is_left() {
              strategy.close_all()\n    strategy.order(\"o\", strategy.long, qty=7)",
             3.0,
         ),
+        // Called again after the buy, `close_all` sells it.
+        (
+            "strategy.order(\"s\", strategy.short, qty=4)\n    strategy.close_all()\n    \
+             strategy.order(\"o\", strategy.long, qty=2)\n    strategy.close_all()",
+            0.0,
+        ),
+        // A reversal bought back before the call: `close_all` still sells the position's size.
+        (
+            "strategy.entry(\"r\", strategy.short, qty=1)\n    \
+             strategy.entry(\"c\", strategy.long, qty=5)\n    strategy.close_all()",
+            1.0,
+        ),
         // Both entries go by their own `close`, so the order's contract is not sold.
         (
             "strategy.close(\"a\")\n    strategy.close(\"b\")\n    \
