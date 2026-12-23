@@ -40,7 +40,7 @@ The call site is the compiler's range of the call, never a search of the source 
 | Realtime | any tick, confirmed or not; time = system time; **not rolled back** | same |
 | Rollback | messages survive, variables roll back | the sink is a `Session` field, not part of `RuntimeState` (like emitted alerts) |
 | Limits | last 10,000 historical messages; realtime appended after | same; display order is historical block then realtime block |
-| Restart | history kept "until the script restarts" | any rebuild starts the history over: new source, inputs, symbol or app theme, and any change of the bars that is not a plain append or a live tick. On a live chart that includes loading older history (the bars are prepended) and a tail refresh, so realtime messages written before either are lost; a replay step back or seek too |
+| Restart | history kept "until the script restarts" | any rebuild starts the history over: new source, inputs or symbol, another chart background (its own or the app theme's) for a script that can read it (`chart.bg_color`, `chart.fg_color`, or an import), and any change of the bars that is not a plain append or a live tick. On a live chart that includes loading older history (the bars are prepended) and a tail refresh, so realtime messages written before either are lost; a replay step back or seek too |
 | Strategies | | a message exists only if the script executed: unconfirmed ticks write nothing unless `calc_on_every_tick` |
 
 Limits that are **ours**, not TradingView's: 50,000 realtime messages (the oldest tenth goes when it
@@ -71,7 +71,8 @@ run. Messages belong to the run, not to an output generation, so a result whose 
 still delivers its messages.
 
 `ChartCard` keeps one `LogHistory` and an epoch per run (`ChartCard::pine_logs`). Hiding or removing
-a script drops its run and with it its history; changing the app theme starts a new run too.
+a script drops its run and with it its history; another chart background starts a new run
+too, for a script that can read it.
 
 ## The pane
 

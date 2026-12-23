@@ -767,6 +767,31 @@ fn the_vertical_grid_stands_on_the_time_labels() {
     }
 }
 
+#[test]
+fn a_script_reads_the_background_the_chart_is_drawn_with() {
+    let _theme = theme::RestoreDefaultTheme;
+    let ctx = egui::Context::default();
+    for app_theme in [theme::AppTheme::Dark, theme::AppTheme::Light] {
+        theme::apply(&ctx, app_theme);
+        let mut harness = Harness::new(ChartCanvas::default());
+        // The theme's own surface while the chart sets none of its own.
+        let [r, g, b, _] = theme::chart_surface().to_array();
+        let read = harness.card.script_theme();
+        assert_eq!(read.background, u32::from_be_bytes([r, g, b, 255]));
+        // Then the chart's, whatever the theme.
+        harness.card.appearance_mut().canvas.background.solid = Some([0xfd, 0xf6, 0xe3, 255]);
+        let read = harness.card.script_theme();
+        assert_eq!(read.background, 0xfdf6_e3ff);
+        assert_eq!(read.foreground, 0x1317_22ff);
+        // A see-through one shows what lies under the chart: the window, not the theme's
+        // chart background.
+        harness.card.appearance_mut().canvas.background.solid = Some([0, 0, 0, 0]);
+        let [r, g, b, _] = theme::background().to_array();
+        let read = harness.card.script_theme();
+        assert_eq!(read.background, u32::from_be_bytes([r, g, b, 255]));
+    }
+}
+
 /// The x of the newest bar's slot on the last frame.
 fn newest_bar_x(harness: &Harness) -> f32 {
     let probe = harness.card.probe.expect("a frame was drawn");

@@ -5,6 +5,7 @@
 //! they read the tables of indices and futures. A code not published reads as a plain series: UTC
 //! days, no volume, no currency, never stale.
 
+use crate::Timeframe;
 use crate::market::bucket::Grid;
 use std::collections::BTreeMap;
 use std::sync::{Arc, PoisonError, RwLock};
@@ -14,6 +15,9 @@ use std::sync::{Arc, PoisonError, RwLock};
 pub struct CustomMarket {
     /// Where its bars are cut.
     pub grid: Grid,
+    /// The length of the candles it is made of; `None` for single points, which make candles of
+    /// any length.
+    pub candles: Option<Timeframe>,
     /// Decimal places to write; by the size of the value when absent.
     pub decimals: Option<u8>,
     /// The currency its values are money in; `None` where they are bare numbers.
@@ -39,6 +43,7 @@ impl Default for CustomMarket {
     fn default() -> Self {
         Self {
             grid: Grid::Utc,
+            candles: None,
             decimals: None,
             currency: None,
             syminfo_kind: "custom",
@@ -50,6 +55,35 @@ impl Default for CustomMarket {
             min_tick: None,
         }
     }
+}
+
+/// The most decimal places a tick is read to.
+const MAX_TICK_PLACES: u8 = 12;
+
+impl CustomMarket {
+    /// The decimal places to write: the ones declared, else those the smallest price step needs
+    /// (0.25 is written with two), else none, and the price is written by its size. Without this a
+    /// future priced at 28,000 with a step of 0.25 was written as whole numbers.
+    pub fn quoted_decimals(&self) -> Option<u8> {
+        self.decimals.or_else(|| places_of_step(self.min_tick?))
+    }
+
+    /// Whether it has candles of `timeframe`: they are only ever joined into longer ones.
+    pub fn serves(&self, timeframe: Timeframe) -> bool {
+        self.candles
+            .is_none_or(|base| Grid::Utc.fold_base(timeframe, &[base]).is_some())
+    }
+}
+
+/// The least places that write `step` exactly: `0.25` is two, `5` none.
+fn places_of_step(step: f64) -> Option<u8> {
+    if !step.is_finite() || step <= 0.0 {
+        return None;
+    }
+    (0..=MAX_TICK_PLACES).find(|places| {
+        let scaled = step * 10f64.powi(i32::from(*places));
+        (scaled - scaled.round()).abs() < 1e-6 * scaled.max(1.0)
+    })
 }
 
 static MARKETS: RwLock<BTreeMap<String, Arc<CustomMarket>>> = RwLock::new(BTreeMap::new());
@@ -92,7 +126,51 @@ pub fn find(symbol: &str) -> Option<Arc<CustomMarket>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{DataSource, Timeframe};
+    use crate::{DataSource, InstrumentId};
+
+    #[test]
+    fn candles_make_only_lengths_that_are_multiples_of_their_own() {
+        set(
+            "CORE_HOURS",
+            CustomMarket {
+                candles: Some(Timeframe::HOUR_1),
+                ..CustomMarket::default()
+            },
+        );
+        set("CORE_POINTS", CustomMarket::default());
+        let served = |code: &str| {
+            let market = InstrumentId::new(DataSource::Custom, code);
+            ["1m", "30m", "1h", "90m", "4h", "1D"]
+                .into_iter()
+                .filter(|text| market.serves(Timeframe::parse(text).unwrap()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(served("core_hours"), ["1h", "4h", "1D"]);
+        assert_eq!(served("CORE_POINTS").len(), 6);
+        // Its venue will say.
+        assert_eq!(served("CORE_UNPUBLISHED").len(), 6);
+    }
+
+    #[test]
+    fn a_price_step_says_the_places_where_none_are_declared() {
+        let with = |decimals, min_tick| CustomMarket {
+            decimals,
+            min_tick,
+            ..CustomMarket::default()
+        };
+        assert_eq!(with(None, None).quoted_decimals(), None);
+        assert_eq!(with(None, Some(0.25)).quoted_decimals(), Some(2));
+        assert_eq!(with(None, Some(0.5)).quoted_decimals(), Some(1));
+        assert_eq!(with(None, Some(0.0001)).quoted_decimals(), Some(4));
+        assert_eq!(with(None, Some(5.0)).quoted_decimals(), Some(0));
+        // Not a step at all.
+        assert_eq!(with(None, Some(0.0)).quoted_decimals(), None);
+        assert_eq!(with(None, Some(f64::NAN)).quoted_decimals(), None);
+        // What was declared wins.
+        assert_eq!(with(Some(3), Some(0.25)).quoted_decimals(), Some(3));
+        set("core_stepped", with(None, Some(0.25)));
+        assert_eq!(DataSource::Custom.quoted_decimals("CORE_STEPPED"), Some(2));
+    }
 
     #[test]
     fn a_series_answers_as_a_market_with_what_was_published_of_it() {

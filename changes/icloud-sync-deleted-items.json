@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 7,
+    "text": {
+      "en": "iCloud Sync: when a deleted layout or portfolio comes back, its drawings and transactions no longer go missing, and transactions you deleted after that stay deleted.",
+      "de": "iCloud-Synchronisation: Kommt ein gelöschtes Layout oder Portfolio zurück, fehlen seine Zeichnungen und Transaktionen nicht mehr, und danach gelöschte Transaktionen bleiben gelöscht.",
+      "es": "Sincronización con iCloud: cuando vuelve un diseño o una cartera eliminados, ya no faltan sus dibujos ni sus transacciones, y las transacciones que elimines después siguen eliminadas.",
+      "hi": "iCloud सिंक: हटाया गया लेआउट या पोर्टफ़ोलियो वापस आने पर उसकी ड्रॉइंग और लेन-देन अब गायब नहीं होते, और उसके बाद हटाए गए लेन-देन हटे ही रहते हैं।",
+      "pl": "Sync iCloud: gdy usunięty układ lub portfel wraca, nie brakuje już jego rysunków ani transakcji, a transakcje usunięte później pozostają usunięte.",
+      "ru": "iCloud Синхронизация: когда удалённый макет или портфель возвращается, его рисунки и сделки больше не пропадают, а сделки, удалённые после этого, остаются удалёнными.",
+      "zh": "iCloud 同步：已删除的布局或投资组合恢复后，其中的绘图和交易记录不再丢失，之后删除的交易记录也会保持删除状态。",
+      "zh-Hant": "iCloud 同步：已刪除的版面配置或投資組合復原後，其中的繪圖和交易紀錄不再遺失，之後刪除的交易紀錄也會維持刪除狀態。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "iCloud Sync: something deleted on two Macs is no longer removed again after another Mac has put it back.",
+      "de": "iCloud-Synchronisation: Was auf zwei Macs gelöscht wurde, wird nicht mehr erneut entfernt, nachdem ein anderer Mac es wiederhergestellt hat.",
+      "es": "Sincronización con iCloud: algo eliminado en dos Mac ya no vuelve a eliminarse después de que otro Mac lo haya recuperado.",
+      "hi": "iCloud सिंक: दो Mac पर हटाई गई चीज़, किसी और Mac द्वारा उसे वापस लाने के बाद अब दोबारा नहीं हटती।",
+      "pl": "Synchronizacja iCloud: coś usuniętego na dwóch Macach nie jest już usuwane ponownie po tym, jak inny Mac to przywrócił.",
+      "ru": "Синхронизация iCloud: то, что удалили на двух Mac, больше не удаляется снова после того, как другой Mac это вернул.",
+      "zh": "iCloud 同步：在两台 Mac 上删除的内容，被另一台 Mac 恢复后不会再次被删除。",
+      "zh-Hant": "iCloud 同步：在兩台 Mac 上刪除的內容，被另一台 Mac 復原後不會再次被刪除。"
+    }
+  }
+]

@@ -158,6 +158,9 @@ pub struct MarketRules {
     /// What a price is written in: [`Self::quote_asset`], but for a market quoted in cents.
     pub price_unit: String,
     pub price_increment: Decimal,
+    /// One in the last place prices are written in: the increment itself for most, but gold steps
+    /// by 0.1 and is written `2,650.10`, and a Treasury steps by 1/64 and is written to five.
+    pub price_precision: Decimal,
     pub size_increment: Decimal,
     pub min_size: Decimal,
     /// The smallest order value in the quote asset, where the venue has one.

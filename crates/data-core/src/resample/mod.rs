@@ -37,9 +37,8 @@ pub enum ReadError {
 /// length; candles make only lengths that are whole multiples of their own.
 pub fn serves(definition: &SymbolDefinition, timeframe: Timeframe) -> bool {
     match (definition.kind, definition.resolution) {
-        (DataKind::Candles, Some(base)) => Grid::Utc.fold_base(timeframe, &[base]).is_some(),
         (DataKind::Candles, None) => false,
-        _ => true,
+        _ => definition.market().serves(timeframe),
     }
 }
 

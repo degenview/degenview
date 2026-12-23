@@ -60,7 +60,6 @@ Preferences on and Templates off, a slot can name a theme that never arrives, an
 ## Limits
 
 - Secondary windows' native title bars are only light or dark.
-- Pine's `chart.bg_color` and `chart.fg_color` stay TradingView's fixed light and dark values.
 - Brand logos, picture headers, snapshot backgrounds and status colours do not follow a theme.
 
 ## Looking at it
