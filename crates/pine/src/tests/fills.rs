@@ -566,3 +566,21 @@ fn a_short_close_opens_long_what_it_can_no_longer_close() {
         assert_eq!(position(&session), held, "{second} {close}");
     }
 }
+
+/// At an open a buy stop it has passed fills before a market sell, a passed buy limit after it.
+#[test]
+fn a_passed_buy_stop_fills_before_a_market_sell() {
+    // `a` sells short and `b` buys: the one filled first is the trade the other closes.
+    for (level, first) in [("stop=1", "b"), ("limit=1000", "a")] {
+        let session = run_with(
+            "pyramiding=2",
+            &format!(
+                "if bar_index == 0\n    strategy.entry(\"a\", strategy.short, qty=3)\n    \
+                 strategy.order(\"b\", strategy.long, qty=2, {level})"
+            ),
+            &[[300.0; 4]; 3],
+        );
+        let closed = &session.working.broker.closed_trades[0];
+        assert_eq!(closed.entry_id, first, "{level}");
+    }
+}
