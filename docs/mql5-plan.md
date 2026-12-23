@@ -563,6 +563,12 @@ types/properties; 103 tests green, draft PR CI green. **Still pending for Stage 
 mapping objects to DegenView drawings, unmapped-object/property warnings, and the app/store/
 Studio/editor/MCP/iCloud UI integration and paired screenshots below.
 
+**Stage 5 app integration slice (2026-12-23):** `crates/mql` workspace path crate included and
+synced from `degenview/mql`; root `Cargo.toml` members/default-members/workspace dependency
+updated; `crates/mql/src` listed in `layout_tests.rs` and `MARKET_CRATE_DEPENDENCIES`; app `cargo
+check` and layout tests pass; `docs/mql.md` and `AGENTS.md` row added (commits `771151b70`,
+`368867d05`). Remaining: language storage/Studio/host/MCP/iCloud/UI wiring.
+
 **Stage 5 (remaining app scope):**
 `ObjectCreate`/`Object*` family for mapped `ENUM_OBJECT`s and `OBJPROP_*`; unmapped are named
 `MQL7xxx` warnings. App integration as in section 7: `.mq5` scripts in store + Studio (language,
