@@ -317,17 +317,19 @@ impl ChartRuns {
         chart: &ChartFrame<'_>,
         instances: &[PineInstance],
     ) -> Vec<(Arc<VisualOutput>, VisualOrder, u64)> {
-        self.update_with_sources(repaint, chart, instances, &HashMap::new())
+        self.update_with_sources(repaint, chart, instances, &HashMap::new(), &HashMap::new())
     }
 
     /// Like [`Self::update`], supplying the saved MQL indicator sources that `iCustom` may run in
-    /// a snapshot, keyed by the indicator name MQL5 passes.
+    /// a snapshot (keyed by the indicator name MQL5 passes) and saved `.mqh` include files (keyed
+    /// by file name).
     pub fn update_with_sources(
         &mut self,
         repaint: &egui::Context,
         chart: &ChartFrame<'_>,
         instances: &[PineInstance],
         custom_sources: &HashMap<String, String>,
+        custom_files: &HashMap<String, String>,
     ) -> Vec<(Arc<VisualOutput>, VisualOrder, u64)> {
         let mql: Vec<&PineInstance> = instances
             .iter()
@@ -355,7 +357,7 @@ impl ChartRuns {
                 .get(&instance.id)
                 .is_some_and(|run| run.is_of(instance, &chart.series) && run.theme == chart.theme);
             if !configured {
-                self.start(repaint, chart, instance, custom_sources);
+                self.start(repaint, chart, instance, custom_sources, custom_files);
             }
             let Some(run) = self.runs.get_mut(&instance.id) else {
                 continue;
@@ -418,6 +420,7 @@ impl ChartRuns {
         chart: &ChartFrame<'_>,
         instance: &PineInstance,
         custom_sources: &HashMap<String, String>,
+        custom_files: &HashMap<String, String>,
     ) {
         self.epochs += 1;
         let previous = self.runs.remove(&instance.id);
@@ -435,6 +438,7 @@ impl ChartRuns {
                 bar_seconds: chart.series.bar_seconds,
                 theme: chart.theme,
                 custom_sources: Arc::new(custom_sources.clone()),
+                custom_files: Arc::new(custom_files.clone()),
             },
             repaint.clone(),
         );
@@ -506,6 +510,7 @@ struct WorkerConfig {
     bar_seconds: Option<f64>,
     theme: ChartTheme,
     custom_sources: Arc<HashMap<String, String>>,
+    custom_files: Arc<HashMap<String, String>>,
 }
 
 struct ReadyEngine {
@@ -620,13 +625,17 @@ fn run_one(
             },
         ),
         WorkerEngine::Uninitialized(config) => {
-            let parsed = parse(
-                &config.source,
-                &ParseOptions {
-                    root_name: "indicator.mq5",
-                    ..ParseOptions::default()
-                },
-            );
+            let parsed = {
+                let files = |path: &str, _including: &str| include_file(&config.custom_files, path);
+                parse(
+                    &config.source,
+                    &ParseOptions {
+                        files: &files,
+                        root_name: "indicator.mq5",
+                        ..ParseOptions::default()
+                    },
+                )
+            };
             let mut errors: Vec<MqlDiagnostic> = parsed
                 .diagnostics
                 .iter()
@@ -804,6 +813,19 @@ fn collect_logs(ready: &mut ReadyEngine, now_ms: i64, bars: &[Kline]) -> Vec<Log
 
 // MARK: Host
 
+fn include_file(files: &HashMap<String, String>, path: &str) -> Option<String> {
+    let name = path
+        .rsplit(['/', '\\'])
+        .next()
+        .filter(|name| !name.is_empty())?;
+    files.get(name).cloned().or_else(|| {
+        files
+            .iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case(name))
+            .map(|(_, source)| source.clone())
+    })
+}
+
 struct MqlHost {
     bars: Vec<Bar>,
     symbol: String,
@@ -814,6 +836,7 @@ struct MqlHost {
     cancelled: Arc<AtomicBool>,
     info: SymbolInfo,
     custom_sources: Arc<HashMap<String, String>>,
+    custom_files: Arc<HashMap<String, String>>,
 }
 
 impl MqlHost {
@@ -848,6 +871,7 @@ impl MqlHost {
             cancelled: Arc::clone(cancellation),
             info: config.symbol.clone(),
             custom_sources: Arc::clone(&config.custom_sources),
+            custom_files: Arc::clone(&config.custom_files),
         }
     }
 
@@ -966,6 +990,10 @@ impl Host for MqlHost {
 
     fn custom_indicator_source(&self, name: &str) -> Option<&str> {
         self.custom_sources.get(name).map(String::as_str)
+    }
+
+    fn custom_indicator_file(&self, path: &str) -> Option<String> {
+        include_file(&self.custom_files, path)
     }
 
     fn symbol_info_string(&self, symbol: &str, property: i32) -> Option<String> {
@@ -1944,6 +1972,7 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
     #[test]
     fn icustom_runs_a_saved_indicator_snapshot_supplied_by_the_chart() {
         let helper = r#"
+#include "HelperMath.mqh"
 #property indicator_chart_window
 #property indicator_buffers 1
 #property indicator_plots 1
@@ -1951,10 +1980,11 @@ double Out[];
 int OnInit() { SetIndexBuffer(0, Out, INDICATOR_DATA); return INIT_SUCCEEDED; }
 int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
 {
-    for(int i = 0; i < rates_total; i++) Out[i] = close[i] * 2.0;
+    for(int i = 0; i < rates_total; i++) Out[i] = TimesTwo(close[i]);
     return rates_total;
 }
 "#;
+        let helper_math = "double TimesTwo(double value) { return value * 2.0; }\n";
         let main = r#"
 #property indicator_chart_window
 #property indicator_buffers 1
@@ -1991,16 +2021,78 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
         let instance =
             PineInstance::new_with_language(1, None, "Custom", main, ScriptLanguage::Mql5);
         let sources = HashMap::from([("Helper".to_owned(), helper.to_owned())]);
+        let files = HashMap::from([("HelperMath.mqh".to_owned(), helper_math.to_owned())]);
         let mut runs = ChartRuns::default();
         let ctx = egui::Context::default();
         crate::service::work_queue::wait_until("MQL iCustom run", || {
-            let outputs =
-                runs.update_with_sources(&ctx, &chart, std::slice::from_ref(&instance), &sources);
+            let outputs = runs.update_with_sources(
+                &ctx,
+                &chart,
+                std::slice::from_ref(&instance),
+                &sources,
+                &files,
+            );
             outputs.last().is_some_and(|(output, _, _)| {
                 output
                     .plots
                     .first()
                     .is_some_and(|plot| plot.values.first().copied().flatten() == Some(2.0 * 105.0))
+            })
+        });
+    }
+
+    #[test]
+    fn top_level_includes_resolve_saved_library_files() {
+        let source = r#"
+#include "ChartMath.mqh"
+#property indicator_chart_window
+#property indicator_buffers 1
+#property indicator_plots 1
+double Out[];
+int OnInit() { SetIndexBuffer(0, Out, INDICATOR_DATA); return INIT_SUCCEEDED; }
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    for(int i = 0; i < rates_total; i++) Out[i] = TimesThree(close[i]);
+    return rates_total;
+}
+"#;
+        let bars = hourly(10);
+        let series = Series {
+            symbol: SymbolInfo {
+                ticker: "TEST".into(),
+                min_tick: Some(0.0001),
+                ..SymbolInfo::default()
+            },
+            timeframe: Some(Timeframe::HOUR_1),
+            construction: None,
+            bar_seconds: None,
+        };
+        let chart = ChartFrame {
+            bars: &bars,
+            series,
+            theme: ChartTheme::DARK,
+            visible_range: None,
+        };
+        let instance =
+            PineInstance::new_with_language(1, None, "Included", source, ScriptLanguage::Mql5);
+        let files = HashMap::from([(
+            "ChartMath.mqh".to_owned(),
+            "double TimesThree(double value) { return value * 3.0; }\n".to_owned(),
+        )]);
+        let mut runs = ChartRuns::default();
+        let ctx = egui::Context::default();
+        crate::service::work_queue::wait_until("MQL include run", || {
+            let outputs = runs.update_with_sources(
+                &ctx,
+                &chart,
+                std::slice::from_ref(&instance),
+                &HashMap::new(),
+                &files,
+            );
+            outputs.last().is_some_and(|(output, _, _)| {
+                let values = &output.plots.first().expect("plot").values;
+                values.first().copied().flatten() == Some(300.0)
+                    && values.last().copied().flatten() == Some(327.0)
             })
         });
     }

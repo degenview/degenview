@@ -20,7 +20,10 @@ pub fn compile_with_dir(
 ) -> (Vec<Diagnostic>, IndicatorMetadata) {
     let resolver = |path: &str, _including: &str| -> Option<String> {
         let dir = scripts_dir?;
-        let name = std::path::Path::new(path).file_name()?.to_str()?;
+        let name = path
+            .rsplit(['/', '\\'])
+            .next()
+            .filter(|name| !name.is_empty())?;
         std::fs::read_to_string(dir.join(name)).ok()
     };
     let options = ParseOptions {

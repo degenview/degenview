@@ -358,7 +358,11 @@ impl PineStudio {
         let Some(script) = self.script_named(id) else {
             return;
         };
-        let default = format!("{}.{}", script.name, script.language.extension());
+        let default = format!(
+            "{}.{}",
+            script.name,
+            script.language.extension_for(script.script_type)
+        );
         let id = id.to_owned();
         let prompt = tr!("Export Script");
         self.export = Some(work_queue::SNAPSHOTS.start(Some(ctx.into()), move || {

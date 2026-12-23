@@ -413,11 +413,16 @@ impl ChartCard {
             visible_range: self.visible_open_range(bars),
         };
         let mut outputs = self.pine.update(ctx, &chart, &self.instances);
-        let custom_sources = if self.instances.iter().any(|instance| {
-            instance.visible
-                && instance.language == ScriptLanguage::Mql5
-                && instance.source.contains("iCustom")
-        }) {
+        let mql_visible = self
+            .instances
+            .iter()
+            .any(|instance| instance.visible && instance.language == ScriptLanguage::Mql5);
+        let custom_sources = if mql_visible
+            && self.instances.iter().any(|instance| {
+                instance.visible
+                    && instance.language == ScriptLanguage::Mql5
+                    && instance.source.contains("iCustom")
+            }) {
             crate::ui::pine::script_catalog::scripts(ctx)
                 .iter()
                 .map(|script| (script.name.clone(), script.source.clone()))
@@ -425,10 +430,18 @@ impl ChartCard {
         } else {
             HashMap::new()
         };
-        outputs.extend(
-            self.mql
-                .update_with_sources(ctx, &chart, &self.instances, &custom_sources),
-        );
+        let custom_files = if mql_visible {
+            crate::ui::pine::script_catalog::include_files(ctx)
+        } else {
+            Default::default()
+        };
+        outputs.extend(self.mql.update_with_sources(
+            ctx,
+            &chart,
+            &self.instances,
+            &custom_sources,
+            &custom_files,
+        ));
         outputs.sort_by_key(|(_, _, id)| {
             self.instances
                 .iter()
