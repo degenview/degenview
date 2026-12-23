@@ -519,7 +519,22 @@ extreme `NormalizeDouble` digits, `StringBufferLen` allocator capacity, odd part
 unmeasured array ops/terminal runtime error codes, literal-receiver lvalue gap for three methods, stage 4/5
 timezones). Confidence 90%.
 
-**Stage 4 — indicator host.**
+**Stage 4 — indicator host. — CORE IN PROGRESS 2026-12-23, draft stacked PR #4 (`stage-4-indicator-host`).**
+`src/indicator.rs` extracts `#property indicator_*` metadata; `runtime::host` exposes `Bar`/symbol
+data; `runtime::indicator` holds mutable metadata, buffer bindings and handles; `Interpreter`
+implements `run_on_init`/`run_on_calculate` (10-array full and 4-arg single-series `OnCalculate`,
+buffer resize/zero-fill and oldest-first snapshots)/`run_on_deinit`, dynamic predefined
+variables, buffers/plots/indicator property builtins, series/symbol/copy access and initial
+built-in handles (`iMA`/`iRSI`/`iATR`/`iMACD`/`iBands`/`iStochastic`/`iADX`/`iCCI`/`iStdDev`/
+`iMomentum`/`iOBV`/`iVolumes`/`iSAR`, `CopyBuffer`, `BarsCalculated`, `IndicatorRelease`).
+Oracle Stage 4 constants/modes probe corrected period/INDICATOR/PLOT/DRAW/INIT/MODE values and
+removed nonexistent constants. `tests/indicator.rs` covers `corpus/valid/indicator_average.mq5`
+metadata/buffer values, series/symbol builtins and MA/RSI handles; 94 tests green, draft PR CI
+green. **Still pending for Stage 4 exit:** MT5 buffer comparison on own-original indicators,
+`iCustom`, `OnTimer`/`OnChartEvent` dispatch, `CopySeries`/date-range `CopyBuffer`, oracle-pinned
+built-in formulas and remaining series overloads.
+
+**Stage 4 (remaining original scope):**
 `#property indicator_*` metadata, `input`/`input group`, `SetIndexBuffer` with every
 `ENUM_INDEXBUFFER_TYPE`, `PlotIndexSet*/PlotIndexGet*`, `IndicatorSet*`, `DRAW_*` types with buffer
 counts, `PLOT_*` properties, `EMPTY_VALUE`, `OnCalculate` both forms, incremental recalculation,
