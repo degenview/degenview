@@ -513,7 +513,7 @@ string built-ins and real string methods, full 140 named colours/`ColorToString`
 dynamic array semantics (`ArrayResize` 4007/4011, `ArraySetAsSeries`, `ArrayCopy`, `ArrayBsearch`, `.Size()`),
 `TimeToString` flag semantics/`StringToTime` common forms, `StringCompare` ordering, `MathSqrt(-1)` `-nan`, and
 removed nonexistent builtins (`TimeDay*`/`TimeYear*`, `PlotIndexGet*`). New `tests/oracle_runtime.rs` pins
-measured values; `tests/checker.rs` guards removed names/methods; 96 tests total green, clippy clean. Remaining
+measured values; `tests/checker.rs` guards removed names/methods; 91 tests total green, clippy clean. Remaining
 approximations are documented in `docs/known-differences.md` (16-decimal `DoubleToString` CRT last digit,
 extreme `NormalizeDouble` digits, `StringBufferLen` allocator capacity, odd partial `StringToTime`/`StringToColor`,
 unmeasured array ops/terminal runtime error codes, literal-receiver lvalue gap for three methods, stage 4/5
