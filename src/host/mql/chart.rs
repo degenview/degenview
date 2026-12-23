@@ -13,7 +13,7 @@ use degenview_mql::runtime::IndicatorResult;
 use degenview_mql::runtime::{Bar, ChartObject, Host};
 use degenview_mql::{
     Diagnostic as MqlDiagnostic, Interpreter, Limits, LoweredProgram, ParseOptions, RuntimeOutput,
-    Severity, lower, parse,
+    Severity, SourceMap, lower, parse,
 };
 use degenview_pine::compiler::program::{ChartTheme, InputValue, SymbolInfo, VisualOutput};
 use degenview_pine::logs::{LogBatch, LogEvent, LogHistory, LogLevel};
@@ -25,9 +25,9 @@ use degenview_pine::outputs::{
     MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, PolylineOutput,
     PolylinePoint, Size, TextAlign, YLocation,
 };
-use degenview_pine::syntax::token::{
-    Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourcePosition, SourceRange,
-};
+#[cfg(test)]
+use degenview_pine::syntax::token::SourcePosition;
+use degenview_pine::syntax::token::{Diagnostic, SourceRange};
 use eframe::egui;
 use std::collections::{HashMap, HashSet};
 use std::sync::{
@@ -516,6 +516,7 @@ struct WorkerConfig {
 struct ReadyEngine {
     interp: Box<Interpreter<'static>>,
     config: WorkerConfig,
+    source_map: SourceMap,
     last_return: i64,
     last_len: usize,
     first_open: Option<i64>,
@@ -643,6 +644,7 @@ fn run_one(
                 .cloned()
                 .collect();
             let checked = parsed.check();
+            let source_map = parsed.source_map;
             errors.extend(
                 checked
                     .diagnostics
@@ -651,7 +653,7 @@ fn run_one(
                     .cloned(),
             );
             if let Some(first) = errors.first() {
-                let error = app_diagnostic(first, &config.source);
+                let error = super::compile::map_diagnostic(first, &source_map, &config.source);
                 return (
                     WorkerEngine::Failed(error.clone()),
                     WorkerResult {
@@ -687,7 +689,7 @@ fn run_one(
                 Err(error) => init_error = Some(error),
             }
             if let Some(error) = init_error {
-                let error = app_diagnostic(&error, &config.source);
+                let error = super::compile::map_diagnostic(&error, &source_map, &config.source);
                 return (
                     WorkerEngine::Failed(error.clone()),
                     WorkerResult {
@@ -702,6 +704,7 @@ fn run_one(
             let ready = ReadyEngine {
                 interp,
                 config,
+                source_map,
                 last_return: 0,
                 last_len: 0,
                 first_open: None,
@@ -756,7 +759,9 @@ fn run_ready(
         .as_ref()
         .map(|result| map_output(&ready.interp, result, &metadata, &request.bars, &symbol))
         .unwrap_or_default();
-    let mapped_error = error.as_ref().map(|error| app_diagnostic(error, &source));
+    let mapped_error = error
+        .as_ref()
+        .map(|error| super::compile::map_diagnostic(error, &ready.source_map, &source));
     let _ = ready.config.theme;
     (
         WorkerEngine::Ready(ready),
@@ -1619,29 +1624,7 @@ fn map_chart_objects(objects: &[ChartObject], bars: &[Kline], output: &mut Visua
     }
 }
 
-fn app_diagnostic(diagnostic: &MqlDiagnostic, source: &str) -> Diagnostic {
-    let category = match diagnostic.code.id().as_bytes().get(3) {
-        Some(b'1' | b'2') => DiagnosticCategory::Syntax,
-        Some(b'3') => DiagnosticCategory::Semantic,
-        Some(b'4') => DiagnosticCategory::Runtime,
-        Some(b'7') => DiagnosticCategory::Unsupported,
-        _ => DiagnosticCategory::Semantic,
-    };
-    let severity = match diagnostic.severity {
-        Severity::Error => DiagnosticSeverity::Error,
-        Severity::Warning | Severity::Info | Severity::Hint => DiagnosticSeverity::Warning,
-    };
-    let start = byte_position(source, diagnostic.span.start as usize);
-    let end = byte_position(source, diagnostic.span.end as usize);
-    Diagnostic {
-        code: diagnostic.code.id().to_owned(),
-        severity,
-        category,
-        message: diagnostic.message.clone(),
-        range: SourceRange::new(start, end),
-    }
-}
-
+#[cfg(test)]
 fn byte_position(source: &str, byte: usize) -> SourcePosition {
     let byte = byte.min(source.len());
     let prefix = source.get(..byte).unwrap_or("");
@@ -2095,6 +2078,65 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
                     && values.last().copied().flatten() == Some(327.0)
             })
         });
+    }
+
+    #[test]
+    fn included_runtime_errors_point_at_the_include_line() {
+        let source = r#"
+#include "Runtime.mqh"
+#property indicator_chart_window
+#property indicator_buffers 1
+#property indicator_plots 1
+double Out[];
+int OnInit() { SetIndexBuffer(0, Out, INDICATOR_DATA); return INIT_SUCCEEDED; }
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    Out[0] = Faulty(rates_total);
+    return rates_total;
+}
+"#;
+        let bars = hourly(10);
+        let series = Series {
+            symbol: SymbolInfo {
+                ticker: "TEST".into(),
+                min_tick: Some(0.0001),
+                ..SymbolInfo::default()
+            },
+            timeframe: Some(Timeframe::HOUR_1),
+            construction: None,
+            bar_seconds: None,
+        };
+        let chart = ChartFrame {
+            bars: &bars,
+            series,
+            theme: ChartTheme::DARK,
+            visible_range: None,
+        };
+        let instance =
+            PineInstance::new_with_language(1, None, "Broken", source, ScriptLanguage::Mql5);
+        let files = HashMap::from([(
+            "Runtime.mqh".to_owned(),
+            "int Faulty(int value) { return value / 0; }\n".to_owned(),
+        )]);
+        let mut runs = ChartRuns::default();
+        let ctx = egui::Context::default();
+        crate::service::work_queue::wait_until("MQL include error", || {
+            runs.update_with_sources(
+                &ctx,
+                &chart,
+                std::slice::from_ref(&instance),
+                &HashMap::new(),
+                &files,
+            );
+            runs.error(1).is_some()
+        });
+        let error = runs.error(1).expect("runtime error");
+        assert!(
+            error.message.starts_with("Runtime.mqh:1:"),
+            "{}",
+            error.message
+        );
+        assert_eq!(error.range.start.line, 2);
     }
 
     #[test]

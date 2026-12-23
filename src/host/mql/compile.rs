@@ -2,7 +2,9 @@
 //! editor's diagnostic shape, plus the declared metadata when parsing succeeded enough to read it.
 
 use degenview_mql::indicator::IndicatorMetadata;
-use degenview_mql::{Diagnostic as MqlDiagnostic, ParseOptions, Severity, lower, parse};
+use degenview_mql::{
+    Diagnostic as MqlDiagnostic, FileId, ParseOptions, Severity, SourceMap, lower, parse,
+};
 use degenview_pine::syntax::token::{
     Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourcePosition, SourceRange,
 };
@@ -37,13 +39,17 @@ pub fn compile_with_dir(
         .diagnostics
         .iter()
         .chain(checked.diagnostics.iter())
-        .map(|diagnostic| map_diagnostic(diagnostic, source))
+        .map(|diagnostic| map_diagnostic(diagnostic, &parsed.source_map, source))
         .collect();
     let lowered = lower(checked.program);
     (diagnostics, lowered.indicator)
 }
 
-pub fn map_diagnostic(diagnostic: &MqlDiagnostic, source: &str) -> Diagnostic {
+pub fn map_diagnostic(
+    diagnostic: &MqlDiagnostic,
+    source_map: &SourceMap,
+    source: &str,
+) -> Diagnostic {
     let category = match diagnostic.code.id().as_bytes().get(3) {
         Some(b'1' | b'2') => DiagnosticCategory::Syntax,
         Some(b'3') => DiagnosticCategory::Semantic,
@@ -55,15 +61,70 @@ pub fn map_diagnostic(diagnostic: &MqlDiagnostic, source: &str) -> Diagnostic {
         Severity::Error => DiagnosticSeverity::Error,
         Severity::Warning | Severity::Info | Severity::Hint => DiagnosticSeverity::Warning,
     };
-    let start = byte_position(source, diagnostic.span.start as usize);
-    let end = byte_position(source, diagnostic.span.end as usize);
+    if diagnostic.span.file == FileId::ROOT {
+        let start = byte_position(source, diagnostic.span.start as usize);
+        let end = byte_position(source, diagnostic.span.end as usize);
+        return Diagnostic {
+            code: diagnostic.code.id().to_owned(),
+            severity,
+            category,
+            message: diagnostic.message.clone(),
+            range: SourceRange::new(start, end),
+        };
+    }
+    let file_name = source_map.name(diagnostic.span.file);
+    let location = source_map
+        .file(diagnostic.span.file)
+        .map(|file| file.line_col(diagnostic.span.start));
+    let message = match location {
+        Some((line, column)) => format!("{file_name}:{line}:{column}: {}", diagnostic.message),
+        None => format!("{file_name}: {}", diagnostic.message),
+    };
+    let range = include_line_range(source, file_name).unwrap_or_else(|| {
+        SourceRange::new(SourcePosition::new(1, 1, 0), SourcePosition::new(1, 1, 0))
+    });
     Diagnostic {
         code: diagnostic.code.id().to_owned(),
         severity,
         category,
-        message: diagnostic.message.clone(),
-        range: SourceRange::new(start, end),
+        message,
+        range,
     }
+}
+
+fn include_line_range(source: &str, included: &str) -> Option<SourceRange> {
+    let target = include_basename(included);
+    let mut offset = 0usize;
+    for segment in source.split_inclusive('\n') {
+        let line = segment
+            .strip_suffix('\n')
+            .unwrap_or(segment)
+            .trim_end_matches('\r');
+        let leading = line.len() - line.trim_start().len();
+        let directive = &line[leading..];
+        if let Some(rest) = directive.strip_prefix("#include")
+            && let Some(path) = include_path(rest.trim_start())
+            && include_basename(path) == target
+        {
+            let start = byte_position(source, offset + leading);
+            let end = byte_position(source, offset + segment.len());
+            return Some(SourceRange::new(start, end));
+        }
+        offset += segment.len();
+    }
+    None
+}
+
+fn include_path(rest: &str) -> Option<&str> {
+    if let Some(rest) = rest.strip_prefix('"') {
+        rest.split('"').next()
+    } else {
+        rest.strip_prefix('<')?.split('>').next()
+    }
+}
+
+fn include_basename(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
 }
 
 fn byte_position(source: &str, byte: usize) -> SourcePosition {
@@ -75,4 +136,36 @@ fn byte_position(source: &str, byte: usize) -> SourcePosition {
         .next()
         .map_or(1, |line| line.chars().count() + 1);
     SourcePosition::new(line, column, prefix.encode_utf16().count())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn included_file_diagnostics_point_at_the_include_line() {
+        let dir = std::env::temp_dir().join(format!(
+            "degenview-mql-compile-{}",
+            crate::model::watchlist::new_id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("Broken.mqh"),
+            "int Helper() { return MissingName; }\n",
+        )
+        .unwrap();
+        let source = "// header\n#include \"Broken.mqh\"\nint OnInit() { return Helper(); }\n";
+        let (diagnostics, _) = compile_with_dir(source, Some(&dir));
+        let error = diagnostics
+            .iter()
+            .find(|diagnostic| diagnostic.severity == DiagnosticSeverity::Error)
+            .expect("diagnostic from included file");
+        assert!(
+            error.message.starts_with("Broken.mqh:1:"),
+            "{}",
+            error.message
+        );
+        assert_eq!(error.range.start.line, 2);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

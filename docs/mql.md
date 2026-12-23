@@ -82,7 +82,8 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
   from saved libraries.
 - `.mqh` include files are scanned, saved, synced and resolved by file name from the script
   library folder (`ScriptStore`, Studio/preview, chart runner and `iCustom` snapshots);
-  diagnostics inside an included file point only at the root source position.
+  diagnostics inside an included file point at the root `#include` line and prefix their message
+  with `file:line:column` from the included file.
 - Paired MT5-vs-DegenView screenshot comparison for an original MQL5 indicator is not recorded in
   this repository yet; engine buffer fixtures and deterministic chart output tests are checked in
   under `degenview/mql/tests` and `src/host/mql/chart.rs`.
@@ -97,9 +98,10 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
   crate and exercises it through the app's chart/Store/Studio/MCP integration tests. The engine
   repository release is tagged `v0.1.3` and was published to crates.io on 2026-12-23 (`v0.1.0`
   was the first release).
-- `cargo test -p degenview --lib` passes the full app library suite (9783 passed, 247 ignored), including
+- `cargo test -p degenview --lib` passes the full app library suite (9785 passed, 247 ignored), including
   `host::mql::chart::tests` (indicator run, mapped plots/objects, input overrides, style overrides,
-  a live-tick update keeping history, top-level `.mqh` includes and `iCustom` include snapshots),
+  a live-tick update keeping history, top-level and `iCustom` `.mqh` includes, and included-file
+  diagnostic locations),
   Store `.mq5`/`.mqh` compile/import/rescan/sync/include tests, Studio MQL5 preview/editor tests,
   MCP `language` tests and iCloud script sync tests.
 - `layout_tests` pass for the workspace layout; `cargo clippy` is clean for the root crate and the
