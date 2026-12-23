@@ -413,6 +413,8 @@ struct Lot {
     quantity: f64,
     /// The `strategy.exit` ids that have filled on it. Each closes an entry once.
     exits_filled: Vec<String>,
+    /// The exits an ignored `close_all` took from it, until the script calls one again.
+    exits_cancelled: Vec<String>,
 }
 
 /// Whose quantity a close spends.
@@ -910,7 +912,11 @@ impl Broker {
             .orders
             .iter()
             .any(|other| other.kind == OrderKind::CloseAll);
-        if position.abs() <= EPSILON || waiting || self.uses_up_an_entry(position > 0.0) {
+        if position.abs() <= EPSILON || waiting {
+            return;
+        }
+        if let Some(untouched) = self.uses_up_an_entry(position > 0.0) {
+            self.cancel_exits(&untouched);
             return;
         }
         order.quantity = Some(position.abs());
@@ -918,9 +924,25 @@ impl Broker {
         self.orders.push(order);
     }
 
+    /// Takes the pending exits from the `lots` numbered. TradingView does this with an ignored
+    /// `close_all`, to the entries the orders beside it leave whole.
+    fn cancel_exits(&mut self, lots: &[usize]) {
+        for lot in &mut self.lots {
+            if !lots.contains(&lot.number) {
+                continue;
+            }
+            for order in &self.orders {
+                if order.kind == OrderKind::Exit && order.covers(lot) {
+                    lot.exits_cancelled.push(order.id.clone());
+                }
+            }
+        }
+    }
+
     /// Whether the market orders waiting to fill close all that some entry order bought, none of
-    /// them adding to the position. TradingView places no `close_all` then.
-    fn uses_up_an_entry(&self, is_long: bool) -> bool {
+    /// them adding to the position: TradingView places no `close_all` then. The entries they
+    /// leave whole, by number.
+    fn uses_up_an_entry(&self, is_long: bool) -> Option<Vec<usize>> {
         let waiting = self.market_orders();
         // An entry cut to no whole contract adds none.
         let adds = |order: &&Order| {
@@ -929,7 +951,7 @@ impl Broker {
                 && order.quantity.unwrap_or(0.0) > EPSILON
         };
         if waiting.iter().any(adds) {
-            return false;
+            return None;
         }
         let mut lots = self.lots.clone();
         for order in waiting {
@@ -943,7 +965,16 @@ impl Broker {
             };
             spend_lots(&mut lots, closing, order.quantity.unwrap_or(0.0));
         }
-        lots.iter().any(|lot| lot.quantity <= EPSILON)
+        if !lots.iter().any(|lot| lot.quantity <= EPSILON) {
+            return None;
+        }
+        Some(
+            lots.iter()
+                .zip(&self.lots)
+                .filter(|(after, before)| after.quantity >= before.quantity - EPSILON)
+                .map(|(after, _)| after.number)
+                .collect(),
+        )
     }
 
     /// Places or changes an exit. A call with nothing open or waiting for it to close is ignored,
@@ -967,6 +998,12 @@ impl Broker {
                 .any(|other| other.kind.is_entry_like() && order.protects(&other.id));
         if !has_target {
             return;
+        }
+        // Called again, an exit covers what an ignored `close_all` had taken it from.
+        for lot in &mut self.lots {
+            if order.protects(&lot.entry_id) {
+                lot.exits_cancelled.retain(|id| *id != order.id);
+            }
         }
         order.covered_side = self
             .orders
@@ -1563,6 +1600,7 @@ impl Broker {
             opened_quantity: quantity,
             quantity,
             exits_filled: Vec::new(),
+            exits_cancelled: Vec::new(),
         });
         self.open_trades.push(OpenTrade {
             number: order.sequence,
@@ -1873,7 +1911,11 @@ impl Broker {
     /// the earlier ones left. One that has filled on an entry is done with it. `qty_percent` is of
     /// the size the entry opened with.
     fn exit_quantity(&self, exit: &Order, lot: &Lot) -> f64 {
-        let claims = |order: &Order| order.covers(lot) && !lot.exits_filled.contains(&order.id);
+        let claims = |order: &Order| {
+            order.covers(lot)
+                && !lot.exits_filled.contains(&order.id)
+                && !lot.exits_cancelled.contains(&order.id)
+        };
         if !claims(exit) {
             return 0.0;
         }

@@ -735,6 +735,9 @@ workers that fetch candles.
   `close_entries_rule="ANY"` it instead takes all that is held as it fills, a same-bar buy too. Not
   matched there: beside a `close` on one bar, TradingView closes less than the position, by rules
   not worked out, and can leave contracts that no later `close_all` sells.
+  An ignored `close_all` still cancels the pending exits of every entry the waiting orders leave
+  whole (`Lot::exits_cancelled`); one they partly spend keeps them, and a later `exit` call
+  covers any again.
 - A trade's comment read by a script is the order's ID where the order gave none or an empty one,
   entry and exit side; the stored comment stays empty, so the report shows no comment line. An
   empty `comment_profit` or `comment_loss` leaves `comment`. Not matched: a risk rule's closing
