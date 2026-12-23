@@ -473,27 +473,28 @@ covers language subset matrix, execution model, series/buffer rules, output mode
 model, limits, builtin glossary by stage, sandbox refusals and the measured-gap list.
 `Cargo.toml` has `publish = false`; nothing published to crates.io.
 
-**Stage 1 — front end.**
-Preprocessor (#define object/function/##/continuation, #ifdef/#ifndef/#else/#endif, #include with
-virtual resolver + source maps, #property, #import/#resource/#pragma refusals), hand-written
-lexer, recursive-descent/Pratt parser with spans on every node, arena/id AST, string interning,
-error recovery (multiple diagnostics per file + usable partial tree), pretty printer, diagnostics
-catalogue. Symbol catalogue exported for editor use. Exit: parses every in-language construct in
-the matrix; golden tests per construct; parse–print–parse; fuzz/proptest no panic in lexer,
-preprocessor, parser; MetaEditor `/compile /s` agrees on accept/reject for the syntax-error
-conformance corpus. At the end of stage 1: **ask the user the crates.io-vs-workspace-path
-question** (section 3.4).
+**Stage 1 — front end. — DONE 2026-12-23, merged (degenview/mql PR #1, merged `19bfb06`).**
+Implemented in `/Users/nico/Developer/degenview-mql`: preprocessor (`#define` object/function/`##`,
+`#undef`, `#ifdef`/`#ifndef`/`#else`/`#endif`, `#include` via resolver + source maps, `#property`,
+refusals for `#import`/`#resource`/`#pragma` and measured `#if` rejection), lexer, parser with
+arena AST/spans/recovery, pretty printer, symbol catalogue, 22 preprocessor + 10 lexer + 9 parser
++ 3 round-trip + 5 fuzz tests; MetaEditor 5.0.0.6416 harness (`oracle/metaeditor-conformance.sh`)
+with 23/23 syntax accept/reject agreement. PR CI runs Linux only for now (macOS/Windows removed
+per user; to add back at the end). Auto-fix tool not available in this session. Packaging decision
+recorded: no crates.io publish until the end.
 
-**Stage 2 — scopes and types.**
-Separate span-keyed scope resolution (lexical block scopes, function params, locals shadowing
-globals/outer locals, class members/this, namespaces, static locals, enum/struct/class type
-namespaces; bindings keyed by source spans; interpreter-ready slots); shadowing warnings matching
-MetaEditor where measured. Type checker: implicit conversions, promotion, overload resolution,
-function templates, references/const, class/struct layout, inheritance/virtual dispatch resolution,
-enums, typedef function pointers, arrays, dynamic/fixed and series types, constant folding,
-unresolved/unknown diagnostics. Exit: every MetaEditor diagnostic on the conformance corpus matched
-in kind and location (or documented known difference); no false errors on the compile-clean
-corpus.
+**Stage 2 — scopes and types. — DONE 2026-12-23 (degenview/mql PR #2 open, stacked on main).**
+Implemented `src/scope/mod.rs` (span-keyed bindings, local slots, lexical scopes, class/this,
+namespaces, enum members, measured shadowing warnings), `src/check/{table,types,builtins,const_eval,checker}.rs`
+(declaration collection, overload resolution incl. templates with explicit/deduced args, string↔number
+implicit conversions with warnings, const/references, class access/operators, function pointers,
+arrays/initializers, enum constants, constant folding, struct layouts), 17 checker + updated fuzz
+tests; semantic conformance corpus (6 semantic-valid, 19 semantic-invalid) and MetaEditor
+5.0.0.6416 48/48 accept/reject agreement, first-error line agreement on semantic errors and
+warning-line agreement on semantic-valid scripts. Measured findings (`#if`, `0x` warning 36,
+class templates accepted despite docs, `Point` collides with built-in, warnings 62/64/93/94, error
+198/203/246/256/etc.) recorded in `docs/design.md` §12 and `docs/known-differences.md`. PR CI
+Linux-only. Exit criteria met; not merged yet (user said no merge instruction for #2).
 
 **Stage 3 — interpreter core and common builtins.**
 Lowering to compact IR (slots, no name lookup at run time), runtime values (all numeric types with
