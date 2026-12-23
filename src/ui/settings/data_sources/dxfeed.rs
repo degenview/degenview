@@ -2,25 +2,22 @@
 //! public demo or an account. What it comes to is a stream source, built by
 //! [`crate::model::custom::DxFeedForm`]; the source then lives and is changed like any other.
 
-use super::{Action, State};
+use super::{Action, Refused, State, pinned, pinned_height};
 use crate::i18n::tr;
 use crate::model::custom::{DxFeedForm, DxFeedLength, DxFeedMarket};
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};
-use crate::ui::settings::window::{status_message, status_message_height};
 use crate::ui::theme;
 use eframe::egui::{self, Id, Vec2};
 
 const WIDTH: f32 = 560.0;
 const HEIGHT: f32 = 640.0;
-/// Above and below the refusal.
-const PROBLEM_GAP: f32 = 8.0;
 
 /// The sheet while it is open.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DxFeedSheet {
     pub form: DxFeedForm,
-    /// What the last Add was refused for, in the user's language, and the form it was asked with.
-    refused: Option<(DxFeedForm, String)>,
+    /// What the last Add was refused for, in the user's language.
+    refused: Option<Refused<DxFeedForm>>,
 }
 
 impl DxFeedSheet {
@@ -35,16 +32,13 @@ impl DxFeedSheet {
 
     /// Says why Add did not work with what the form holds now.
     pub fn fail(&mut self, said: String) {
-        self.refused = Some((self.form.clone(), said));
+        self.refused = Some(Refused::new(self.form.clone(), said));
     }
 
     /// Why the last Add did not work, for as long as the form still asks the same: a changed one
     /// has not been refused yet.
     pub fn problem(&self) -> Option<&str> {
-        self.refused
-            .as_ref()
-            .filter(|(asked, _)| *asked == self.form)
-            .map(|(_, said)| said.as_str())
+        self.refused.as_ref()?.of(&self.form)
     }
 
     /// Whether there is enough typed to try.
@@ -117,7 +111,8 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
         });
         ui.add_space(8.0);
         // A form that scrolls gives up what the message takes, so the sheet stays in the window.
-        let height = height - problem_height(ui, open);
+        let wrong: Vec<String> = open.problem().map(str::to_owned).into_iter().collect();
+        let height = height - pinned_height(ui, &wrong);
         egui::ScrollArea::vertical()
             .id_salt("dxfeed-form")
             .max_height(height)
@@ -130,32 +125,12 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
                     ui.add_space(8.0);
                 });
             });
-        problem(ui, open);
+        pinned(ui, &wrong);
         footer(ui, open, actions)
     });
     if close || escaped {
         state.dxfeed = None;
     }
-}
-
-/// Why the last Add did not work, where there is something to say.
-fn problem(ui: &mut egui::Ui, open: &DxFeedSheet) {
-    if let Some(problem) = open.problem() {
-        sheet::inset(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
-            ui.add_space(PROBLEM_GAP);
-            status_message(ui, problem, true);
-            ui.add_space(PROBLEM_GAP);
-        });
-    }
-}
-
-/// How tall `problem` is at this width: it wraps, and more so in a longer language.
-fn problem_height(ui: &egui::Ui, open: &DxFeedSheet) -> f32 {
-    open.problem().map_or(0.0, |problem| {
-        let width = ui.available_width() - 2.0 * f32::from(sheet::INSET);
-        2.0 * PROBLEM_GAP + status_message_height(ui, problem, width)
-    })
 }
 
 fn form(ui: &mut egui::Ui, open: &mut DxFeedSheet) {

@@ -313,6 +313,41 @@ fn detail_input() -> Input {
     }
 }
 
+/// The refusals of the last step used to end its scrolling form.
+#[test]
+fn why_a_source_was_not_added_is_seen_above_the_buttons_until_it_is_changed() {
+    for height in [520.0, 700.0, 1100.0] {
+        let mut open = sheet(Step::Series);
+        let draft = Box::new(open.draft.clone().expect("a draft"));
+        open.fail_add(draft, "Refused.".to_owned());
+        let mut state = State {
+            sheet: Some(open),
+            ..State::default()
+        };
+        let mut screen = Screen::new(egui::vec2(616.0, height));
+        let output = draw(&mut screen, &mut state, &Input::default()).1;
+        let said = Screen::rect_of(&output, "Refused.").expect("the refusal is drawn");
+        let buttons = Screen::rect_of(&output, "Cancel").expect("the buttons");
+        assert!(said.bottom() < buttons.top(), "{height}: {said:?}");
+        assert!(buttons.bottom() <= height, "{height}: {buttons:?}");
+
+        let open = state.sheet.as_mut().expect("the sheet");
+        let draft = open.draft.as_mut().expect("a draft");
+        draft.series[0].name.push('2');
+        let output = draw(&mut screen, &mut state, &Input::default()).1;
+        assert_eq!(Screen::rect_of(&output, "Refused."), None, "{height}");
+    }
+}
+
+#[test]
+fn a_push_source_refusal_goes_once_the_sheet_asks_something_else() {
+    let mut open = PushSheet::default();
+    open.fail("Refused.".to_owned());
+    assert_eq!(open.problem(), Some("Refused."));
+    open.port = "9000".to_owned();
+    assert_eq!(open.problem(), None);
+}
+
 /// An account's sheet with every field typed and an Add refused.
 fn refused_dxfeed() -> DxFeedSheet {
     let mut sheet = DxFeedSheet::filled(DxFeedForm {

@@ -213,7 +213,7 @@ impl DataSourcesHost {
                 if let Err(problem) = save(store, &draft, from, &secret)
                     && let Some(sheet) = state.sheet.as_mut()
                 {
-                    sheet.fail(problem);
+                    sheet.fail_add(draft, problem);
                 } else {
                     state.sheet = None;
                 }
