@@ -468,3 +468,44 @@ fn a_close_all_opens_nothing_for_an_entry_called_after_it() {
     );
     assert_eq!(position(&session), -4.0);
 }
+
+/// With `process_orders_on_close`, a stop or limit the close has already passed fills at it.
+#[test]
+fn a_passed_price_order_fills_at_the_close() {
+    for (order, held) in [
+        (
+            "strategy.entry(\"a\", strategy.long, qty=2, limit=close + 1)",
+            2.0,
+        ),
+        (
+            "strategy.entry(\"a\", strategy.long, qty=2, stop=close - 1)",
+            2.0,
+        ),
+        (
+            "strategy.order(\"a\", strategy.short, qty=2, limit=close - 1)",
+            -2.0,
+        ),
+        (
+            "strategy.entry(\"a\", strategy.long, qty=2, stop=close - 1, limit=close + 1)",
+            2.0,
+        ),
+        // Not passed: it waits.
+        (
+            "strategy.entry(\"a\", strategy.long, qty=2, limit=close - 1)",
+            0.0,
+        ),
+        // The exit of an entry filling on the same close.
+        (
+            "strategy.entry(\"a\", strategy.long, qty=2)\n    \
+             strategy.exit(\"x\", \"a\", stop=close + 1)",
+            0.0,
+        ),
+    ] {
+        let session = run_with(
+            "process_orders_on_close=true",
+            &format!("if bar_index == 1\n    {order}"),
+            &[[300.0; 4], [300.0; 4]],
+        );
+        assert_eq!(position(&session), held, "{order}");
+    }
+}
