@@ -1766,20 +1766,93 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
             })
         });
         let mut changed = bars.clone();
-        changed[29].close = 140.0;
-        changed[29].high = 141.0;
-        crate::service::work_queue::wait_until("live tick redraw", || {
-            draw(&mut runs, &changed).is_some_and(|output| {
-                output
-                    .plots
-                    .first()
-                    .is_some_and(|p| p.values[29] == Some(140.0))
-            })
-        });
+        for tick in 0..25 {
+            let price = 140.0 + tick as f64;
+            changed[29].close = price;
+            changed[29].high = price + 1.0;
+            crate::service::work_queue::wait_until("live tick redraw", || {
+                draw(&mut runs, &changed).is_some_and(|output| {
+                    output
+                        .plots
+                        .first()
+                        .is_some_and(|p| p.values[29] == Some(price))
+                })
+            });
+        }
         let output = draw(&mut runs, &changed).expect("output");
         assert_eq!(output.plots[0].values.len(), 30);
         assert_eq!(output.plots[0].values[0], Some(100.0));
         assert_eq!(output.plots[0].values[28], Some(128.0));
+        assert_eq!(output.plots[0].values[29], Some(164.0));
+    }
+
+    #[test]
+    fn pine_and_mql5_sma_agree_on_five_hundred_bars() {
+        use crate::host::pine::chart::ChartRuns as PineChartRuns;
+
+        let bars = hourly(500);
+        let series = Series {
+            symbol: SymbolInfo {
+                ticker: "TEST".into(),
+                min_tick: Some(0.0001),
+                ..SymbolInfo::default()
+            },
+            timeframe: Some(Timeframe::HOUR_1),
+            construction: None,
+            bar_seconds: None,
+        };
+        let chart = ChartFrame {
+            bars: &bars,
+            series,
+            theme: ChartTheme::DARK,
+            visible_range: None,
+        };
+        let mql_source = r#"
+#property indicator_chart_window
+#property indicator_buffers 1
+#property indicator_plots 1
+input int Period = 14;
+double Out[];
+int OnInit() { SetIndexBuffer(0, Out, INDICATOR_DATA); return INIT_SUCCEEDED; }
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    if(rates_total < Period) return(0);
+    int start = prev_calculated > 0 ? prev_calculated - 1 : Period - 1;
+    for(int i = start; i < rates_total; i++)
+    {
+        double sum = 0.0;
+        for(int k = 0; k < Period; k++) sum += close[i - k];
+        Out[i] = sum / Period;
+    }
+    return(rates_total);
+}
+"#;
+        let mql_instance =
+            PineInstance::new_with_language(1, None, "MQL SMA", mql_source, ScriptLanguage::Mql5);
+        let pine_instance = PineInstance::new(
+            2,
+            None,
+            "Pine SMA",
+            "//@version=6\nindicator(\"Pine SMA\", overlay=true)\nlength = input.int(14, \"Length\")\nplot(ta.sma(close, length))\n",
+        );
+        let mut mql = ChartRuns::default();
+        let mut pine = PineChartRuns::default();
+        let ctx = egui::Context::default();
+        crate::service::work_queue::wait_until("Pine and MQL5 parity", || {
+            let mql = mql
+                .update(&ctx, &chart, std::slice::from_ref(&mql_instance))
+                .pop()
+                .and_then(|(output, ..)| output.plots.first()?.values.last().copied().flatten());
+            let pine = pine
+                .update(&ctx, &chart, std::slice::from_ref(&pine_instance))
+                .pop()
+                .and_then(|(output, ..)| output.plots.first()?.values.last().copied().flatten());
+            if let (Some(mql), Some(pine)) = (mql, pine) {
+                assert!((mql - pine).abs() < 1e-9, "MQL5 {mql} vs Pine {pine}");
+                return true;
+            }
+            false
+        });
     }
 
     #[test]

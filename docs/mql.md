@@ -1,20 +1,18 @@
 # MQL5 scripts and indicators
 
-DegenView's clean-room MQL5 engine lives in the public repository `degenview/mql` (crate
-`degenview-mql`) and is synced into this workspace as `crates/mql` (`publish = false`) until
-publication is approved. The engine is pure: preprocessing, parsing, type checking, lowering and
-a bounded interpreter; it never reads files, the clock or the network. The app supplies bars,
-symbols, time handlers, a clock and cancellation through the engine's `runtime::Host` trait and
-receives neutral outputs (indicator buffers, plots, chart objects, diagnostics, print/alert lines).
+DegenView's clean-room MQL5 engine lives in its own repository and crate, `degenview/mql`, and
+is consumed from crates.io as the pinned dependency `degenview-mql = "=0.1.0"`. The engine is
+pure: preprocessing, parsing, type checking, lowering and a bounded interpreter; it never reads
+files, the clock or the network. The app supplies bars, symbols, time handlers, a clock and
+cancellation through the engine's `runtime::Host` trait and receives neutral outputs (indicator
+buffers, plots, chart objects, diagnostics, print/alert lines).
 
 ## Where things live
 
 - `degenview/mql` — engine source, design (`docs/design.md`), measured differences
   (`docs/known-differences.md`), oracle probes/fixtures (`oracle/`), corpus (`corpus/`) and tests.
-- `crates/mql` in this workspace — only the library crate source (`src`, `Cargo.toml`, `README.md`,
-  `LICENSE`) needed as a temporary path dependency until `degenview-mql` is published. The engine's
-  integration tests, oracle fixtures, corpus, conformance data and workflows stay in
-  `degenview/mql`; `layout_tests.rs` checks this copy's dependency and source-layout rules.
+- `Cargo.toml` — pins `degenview-mql` to the published crates.io version (`0.1.0`); no engine
+  source, tests, oracle fixtures, corpus, conformance data or workflows live in this workspace.
 - `src/model/pine/script.rs` — `ScriptLanguage` (`Pine` default / `Mql5`), stored with each
   `LocalScript` and serialised backward compatibly.
 - `src/store/scripts/mod.rs` — `.pine`/`.mq5` files, templates, import/export, duplicate/rename,
@@ -82,22 +80,23 @@ receives neutral outputs (indicator buffers, plots, chart objects, diagnostics, 
   scripts, and diagnostics inside an included file point only at the root source position.
 - Paired MT5-vs-DegenView screenshot comparison for an original MQL5 indicator is not recorded in
   this repository yet; engine buffer fixtures and deterministic chart output tests are checked in
-  under `crates/mql/tests` and `src/host/mql/chart.rs`.
+  under `degenview/mql/tests` and `src/host/mql/chart.rs`.
 - `degenview/docs` user documentation PR/screenshots are pending because the docs repository is
   separate from this workspace.
 
 ## Verification
 
 - The engine's own repository runs its integration tests, oracle fixtures, corpus and hardening
-  (`degenview/mql`, 109 tests); this workspace compiles the library copy as `degenview-mql` and
-  exercises it through the app's chart/Store/Studio/MCP integration tests.
-- `cargo test -p degenview --lib` passes the full app library suite (9780 passed, 247 ignored), including
+  (`degenview/mql`, 109 tests); this workspace consumes the published `degenview-mql 0.1.0`
+  crate and exercises it through the app's chart/Store/Studio/MCP integration tests. The engine
+  repository release is tagged `v0.1.0` and was published to crates.io on 2026-12-23.
+- `cargo test -p degenview --lib` passes the full app library suite (9781 passed, 247 ignored), including
   `host::mql::chart::tests` (indicator run, mapped plots/objects, input overrides, style overrides
   and a live-tick update keeping history), Store `.mq5` compile/import/rescan/include tests,
   Studio MQL5 preview/editor tests, MCP `language` tests and iCloud script sync tests.
-- `layout_tests` pass for `crates/mql` and the workspace layout; `cargo clippy` is clean for the
-  root crate and `degenview-mql`; all `assets/locales/*.po` catalogs and the template pass the
-  i18n tests and `tools/changelog.sh check` accepts `changes/mql5-indicators.json`.
+- `layout_tests` pass for the workspace layout; `cargo clippy` is clean for the root crate and the
+  engine repository; all `assets/locales/*.po` catalogs and the template pass the i18n tests and
+  `tools/changelog.sh check` accepts `changes/mql5-indicators.json`.
 - User documentation lives on branch `feat/mql5-indicators` in `degenview/docs`
   (`docs/pine/mql5.md`, sidebar link and `docs/public/images/pine/mql5-studio.png` captured from
   the app gallery), pushed from the docs checkout.
