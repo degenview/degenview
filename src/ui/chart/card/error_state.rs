@@ -88,7 +88,9 @@ pub(super) fn notice(error: &ProviderError) -> Notice {
             )
             .to_owned(),
         ),
-        ErrorKind::Transport(_) => failure(
+        // A program on this computer (Trader Workstation, IB Gateway) that is not running or not
+        // signed in: its message says which, and what to start.
+        ErrorKind::Transport(_) | ErrorKind::NotListening | ErrorKind::SignedOut => failure(
             Icon::BoltSlash,
             tr!("Can't reach {provider}", provider = provider),
             said(),

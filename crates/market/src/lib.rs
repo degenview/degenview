@@ -30,6 +30,7 @@ mod formula;
 mod gateio;
 mod geckoterminal;
 mod hyperliquid;
+mod ibkr;
 mod kalshi;
 mod kline_endpoint;
 mod kraken;

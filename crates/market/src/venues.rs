@@ -19,6 +19,7 @@ use super::dexscreener::DexScreener;
 use super::formula::Formula;
 use super::gateio::Gate;
 use super::hyperliquid::Hyperliquid;
+use super::ibkr::Ibkr;
 use super::kalshi::Kalshi;
 use super::kraken::Kraken;
 use super::kucoin::KuCoin;
@@ -60,6 +61,7 @@ pub struct Venues {
     pub formula: Formula,
     pub gate: Gate,
     pub hyperliquid: Hyperliquid,
+    pub ibkr: Ibkr,
     pub kalshi: Kalshi,
     pub kraken: Kraken,
     pub kucoin: KuCoin,
@@ -100,6 +102,7 @@ impl Venues {
             formula: Formula::new(context),
             gate: Gate::new(context),
             hyperliquid: Hyperliquid::new(context),
+            ibkr: Ibkr::new(context),
             kalshi: Kalshi::new(context),
             kraken: Kraken::new(context),
             kucoin: KuCoin::new(context),
@@ -154,6 +157,7 @@ impl Venues {
             DataSource::Formula => &self.formula,
             DataSource::Gate => &self.gate,
             DataSource::Hyperliquid => &self.hyperliquid,
+            DataSource::Ibkr => &self.ibkr,
             DataSource::Kalshi => &self.kalshi,
             DataSource::Kraken => &self.kraken,
             DataSource::KuCoin => &self.kucoin,
