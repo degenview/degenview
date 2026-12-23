@@ -60,9 +60,10 @@ pub fn notify_async(
     });
 }
 
-/// Windows refuses a toast whose tag is longer.
+/// The longest tag that works. Windows refuses more than 64 characters, and takes exactly 64 but
+/// then fails to read the tag back.
 #[cfg(any(windows, test))]
-const TOAST_TAG_CHARS: usize = 64;
+const TOAST_TAG_CHARS: usize = 63;
 
 /// A toast's tag: the identifier, or a digest of one too long for Windows (a broker's partial
 /// fill), so a resend still replaces its toast and two events stay two toasts.
@@ -72,8 +73,8 @@ fn toast_tag(identifier: &str) -> String {
     if identifier.encode_utf16().count() <= TOAST_TAG_CHARS {
         return identifier.to_owned();
     }
-    // 32 bytes as hex: exactly the limit.
-    Sha256::digest(identifier.as_bytes())
+    // 16 bytes as hex: 32 characters.
+    Sha256::digest(identifier.as_bytes())[..16]
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect()

@@ -92,7 +92,7 @@ them; Windows uses toast notifications and registers the app's name and icon und
 `HKCU\Software\Classes\AppUserModelId\<APP_ID>` at start, so an unpackaged build shows them too,
 and the installer's uninstaller removes the key; other platforms send none. Windows takes a toast
 it will not show without complaint, so delivery reports failure while notifications are turned
-off. It also refuses a tag over 64 characters, a control character or about 12 KB of text: the
+off. It also fails on a tag of 64 characters or more, a control character or about 12 KB of text: the
 notifier digests long identifiers and cuts long lines. A script alert's sound is the notification's own chime, so where no
 notification goes out a script alert is silent too. Pine history records the notification
 outcome and associates webhook attempts by event ID. A successful OS request does not guarantee
