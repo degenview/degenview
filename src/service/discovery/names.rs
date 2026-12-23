@@ -75,6 +75,11 @@ impl Directory {
                 base: own.base.or_else(|| result.company().and_then(sanitize)),
                 quote: own.quote,
             },
+            // Only the broker's description names its symbol.
+            DataSource::MetaTrader => AssetNames {
+                base: own.base.or_else(|| result.company().and_then(sanitize)),
+                quote: own.quote,
+            },
             // A third party's market may carry a coin's ticker without being that coin: only
             // what its dex calls it names it.
             DataSource::Hyperliquid if result.source.is_builder_market(&result.full_symbol) => {
@@ -112,6 +117,7 @@ impl Directory {
             | DataSource::Bybit
             | DataSource::Bitget
             | DataSource::KuCoin
+            | DataSource::BingX
             | DataSource::Gate
             | DataSource::Mexc
             | DataSource::Bitvavo

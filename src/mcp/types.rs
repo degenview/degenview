@@ -887,8 +887,12 @@ pub struct DrawingInfo {
     /// `global` (every chart of the market, in every layout). A change or removal of a synced
     /// drawing reaches all of them.
     pub sync: DrawingSync,
-    /// Whether this server can change it: a tool `degenview_add_drawings` draws, not locked.
+    /// Whether this server can change it: a tool `degenview_add_drawings` draws, not locked, and
+    /// on the price chart.
     pub editable: bool,
+    /// The script (its instance id) whose pane the drawing is on; null on the price chart. A
+    /// pane's drawings are in that pane's own values, not prices, and this server only lists them.
+    pub pane: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]

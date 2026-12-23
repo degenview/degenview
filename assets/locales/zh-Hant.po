@@ -5840,8 +5840,8 @@ msgid "Deleted “{name}”."
 msgstr "已刪除「{name}」。"
 
 #: src/ui/settings/storage.rs
-msgid "Deletes downloaded logos and saved lookups. Your charts, watchlists, portfolios, alerts and scripts are not affected. Logos and lookups download again as needed."
-msgstr "刪除已下載的標誌和已儲存的查詢結果。你的圖表、自選清單、投資組合、提醒和腳本不受影響。標誌和查詢結果會在需要時重新下載。"
+msgid "Deletes downloaded logos, saved lookups and kept candles. Your charts, watchlists, portfolios, alerts and scripts are not affected. They download again as needed."
+msgstr "刪除已下載的標誌、已儲存的查詢結果和已保存的 K 線。你的圖表、自選清單、投資組合、提醒和腳本不受影響。它們會在需要時重新下載。"
 
 #: src/pine_studio/library/script_actions.rs src/ui/alert/center.rs
 #: src/ui/alert/script_list.rs src/ui/settings/pine_studio/mod.rs
@@ -27066,6 +27066,169 @@ msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} 秒"
 
+#: src/ui/settings/metatrader.rs
+msgid "Automatic: {clock}"
+msgstr "自動：{clock}"
+
+#: src/ui/settings/metatrader.rs
+msgid "Broker clock"
+msgstr "券商時鐘"
+
+#: src/ui/setup/words.rs
+msgid "Candles load as you open and scroll a chart"
+msgstr "開啟和捲動圖表時載入 K 線"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Charts and prices of your broker's symbols, from the terminal running on this "
+"computer. DegenView only reads: it never signs in, starts the terminal or "
+"places orders."
+msgstr "來自本機執行中終端機的券商標的圖表和價格。DegenView 只讀取：絕不登入、不啟動終端機，也不下單。"
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected, but the terminal is not signed in to its broker"
+msgstr "已連線，但終端機未登入券商"
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected: {count} symbol"
+msgid_plural "Connected: {count} symbols"
+msgstr[0] "已連線：{count} 個標的"
+
+#: src/ui/settings/metatrader.rs
+msgid "Data"
+msgstr "資料"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, EU summer"
+msgstr "GMT+2/+3，歐洲夏令時間"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, US summer"
+msgstr "GMT+2/+3，美國夏令時間"
+
+#: src/ui/settings/window.rs
+msgid "Live prices and history from MetaTrader 5 on this computer."
+msgstr "來自本機 MetaTrader 5 的即時價格和歷史資料。"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 did not answer: {error}"
+msgstr "MetaTrader 5 未回應：{error}"
+
+#: src/service/provider_message.rs
+msgid "MetaTrader 5 is downloading this history. It shows in a moment"
+msgstr "MetaTrader 5 正在下載這段歷史資料，稍後即會顯示"
+
+#: src/ui/setup/words.rs
+msgid ""
+"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
+"symbols from it. It only reads: it never signs in or places orders."
+msgstr "本機正在執行 MetaTrader 5。DegenView 可以用它顯示券商標的圖表。它只讀取：絕不登入，也不下單。"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is still starting"
+msgstr "MetaTrader 5 仍在啟動"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 runs on Windows only"
+msgstr "MetaTrader 5 僅支援 Windows"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"MetaTrader stamps its bars with the broker's own time. Change it only if "
+"candles show at the wrong hour."
+msgstr "MetaTrader 使用券商時間標記 K 線。僅當 K 線顯示在錯誤的時間時才需要變更。"
+
+#: src/model/watchlist/text.rs
+msgid "Not a MetaTrader 5 symbol like EURUSD"
+msgstr "不是 EURUSD 這樣的 MetaTrader 5 標的"
+
+#: src/service/provider_message.rs
+#: src/ui/settings/metatrader.rs
+msgid "Open MetaTrader 5 and sign in to see its prices"
+msgstr "開啟 MetaTrader 5 並登入即可查看價格"
+
+#: src/ui/settings/metatrader.rs
+msgid "Read MetaTrader 5"
+msgstr "讀取 MetaTrader 5"
+
+#: src/ui/settings/metatrader.rs
+msgid "Several terminals are running: choose one"
+msgstr "有多個終端機正在執行：請選擇一個"
+
+#: src/ui/settings/metatrader.rs
+msgid "Terminal"
+msgstr "終端機"
+
+#: src/ui/settings/metatrader.rs
+msgid "The broker's clock could not be found yet, so candle times may be off"
+msgstr "尚未確定券商時鐘，K 線時間可能有偏差"
+
+#: src/ui/settings/metatrader.rs
+msgid "The one running"
+msgstr "目前執行中的終端機"
+
+#: src/ui/settings/metatrader.rs
+msgid "Traded volume"
+msgstr "實際成交量"
+
+#: src/service/provider_message.rs
+msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
+msgstr "在設定中開啟 MetaTrader 5 即可查看其標的圖表"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Where the broker reports it. Otherwise, and for currencies, volume is the "
+"number of price changes."
+msgstr "僅在券商提供時使用。否則（以及外匯標的）成交量為價格變動次數。"
+
+#: src/ui/settings/metatrader.rs
+msgid "Which terminal"
+msgstr "使用哪個終端機"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's markets"
+msgstr "券商的市場"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's prices and history, under its own symbol names"
+msgstr "券商的價格和歷史資料，沿用其標的名稱"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Broker"
+msgstr "券商"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "CFD"
+msgstr "差價合約"
+
+#: src/workspace/chart/symbol_picker.rs
+msgid "Add it to see its price"
+msgstr "加入後即可看到價格"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is busy downloading history"
+msgstr "MetaTrader 5 正在忙於下載歷史資料"
+
+#: src/ui/settings/metatrader.rs
+msgid "Advanced"
+msgstr "進階"
+
+#: src/ui/settings/metatrader.rs
+msgid "Show recent candles first"
+msgstr "優先顯示最近的 K 線"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart shows its newest candles at once, then loads the rest. MetaTrader may answer nothing else while it downloads them."
+msgstr "圖表會立即顯示最新的 K 線，再載入其餘部分。下載期間，MetaTrader 可能無法回應其他要求。"
+
+#: src/ui/settings/metatrader.rs
+msgid "Keep candles on this computer"
+msgstr "在這台電腦上保存 K 線"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart you opened before shows at once, also while MetaTrader is busy or closed. Settings ▸ Storage removes them."
+msgstr "之前開啟過的圖表會立即顯示，即使 MetaTrader 正忙或已關閉。可在「設定 ▸ 儲存空間」中刪除。"
+
 msgid "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
 msgstr "登入 bybit.com，開啟 Account > API。只有全球站 bybit.com 可用：Bybit 各地區站點（如歐盟、荷蘭、土耳其或哈薩克斯坦站）的帳戶使用其他伺服器。"
 
@@ -27087,6 +27250,54 @@ msgstr "Read-Only 讓 DegenView 讀取餘額和訂單。Read-Write 加 Spot Trad
 msgid "Shown on the API page of your account"
 msgstr "顯示在你帳戶的 API 頁面上"
 
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} isn't set up"
+msgstr "{provider} 尚未設定"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Add your credentials in Settings to chart its markets."
+msgstr "在設定中新增你的憑證，即可查看它的市場圖表。"
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} refused your credentials"
+msgstr "{provider} 拒絕了你的憑證"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Check them in Settings, then try again."
+msgstr "請到設定中檢查，然後重試。"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Not included in your plan"
+msgstr "你的方案不包含此項"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Too many requests"
+msgstr "請求過多"
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} turned this request away"
+msgstr "{provider} 拒絕了此請求"
+
+#: src/ui/chart/card/error_state.rs
+msgid "It is not available in every country, and it refuses a client that asks too often."
+msgstr "它並非在所有國家和地區都可使用，並且會拒絕請求過於頻繁的用戶端。"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Can't reach {provider}"
+msgstr "無法連線到 {provider}"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Couldn't load this chart"
+msgstr "無法載入此圖表"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Market not found"
+msgstr "找不到該市場"
+
+#: src/ui/chart/card/error_state.rs
+msgid "No data available"
+msgstr "沒有可用資料"
+
 msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
 msgstr "Twelve Data 市場寫作 AAPL、EUR/USD 或 BTC/USD"
 
@@ -27102,18 +27313,6 @@ msgstr "在控制台中開啟 API 金鑰頁面，複製你的金鑰。"
 msgid "Open Twelve Data’s API keys page"
 msgstr "開啟 Twelve Data 的 API 金鑰頁面"
 
-msgid "US stocks, forex and coins on one key"
-msgstr "一把金鑰，美股、外匯和加密幣"
-
-msgid "Twelve Data's free plan covers US stocks and ETFs, forex pairs and coins, within 8 requests a minute and 800 a day. DegenView spreads its requests to stay within them."
-msgstr "Twelve Data 的免費方案涵蓋美股和 ETF、外匯貨幣對與加密幣，每分鐘 8 次請求、每天 800 次。DegenView 會分散自己的請求，以維持在限額之內。"
-
-msgid "US stocks and ETFs, forex pairs, metals and coins, found in the symbol search"
-msgstr "美股和 ETF、外匯貨幣對、金屬與加密幣，可在代號搜尋中找到"
-
-msgid "Candles with years of history, and prices in watchlists"
-msgstr "擁有多年歷史的 K 線，以及自選清單中的價格"
-
 msgid "Set up Twelve Data to search its markets"
 msgstr "設定 Twelve Data 以搜尋其市場"
 
@@ -27125,3 +27324,24 @@ msgstr "在設定中新增你的 Twelve Data API 金鑰，即可檢視 Twelve Da
 
 msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
 msgstr "使用 Twelve Data 圖表之前，請先在設定中設定你的 Twelve Data API 金鑰。"
+
+msgid "Sign in to bingx.com and open the API management page of your account (Account > API management)."
+msgstr "登入 bingx.com，開啟帳戶的 API 管理頁面（Account > API management）。"
+
+msgid "Create a new API key. BingX makes a new key read-only: it can read balances and orders and nothing else."
+msgstr "建立新的 API 金鑰。BingX 新建的金鑰是唯讀的：只能讀取餘額和訂單，不能做其他事。"
+
+msgid "To place orders from DegenView, also enable spot trading for the key. Leave futures trading off: DegenView trades spot only."
+msgstr "若要從 DegenView 下單，請再為該金鑰開啟現貨交易。保持合約交易關閉：DegenView 只交易現貨。"
+
+msgid "Do not enable withdrawals, universal (account-to-account) transfers or internal transfers. DegenView never moves funds and does not need them."
+msgstr "不要開啟提領、通用（帳戶間）劃轉或內部劃轉。DegenView 從不轉移資金，也不需要這些權限。"
+
+msgid "Restrict the key to this computer's public IP address. BingX then refuses the key from anywhere else."
+msgstr "將金鑰限制在這台電腦的公開 IP 位址上。之後 BingX 會拒絕從其他任何地方使用該金鑰。"
+
+msgid "Read-only lets DegenView read balances and orders. Enabling spot trading lets it place and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "唯讀權限讓 DegenView 讀取餘額和訂單。開啟現貨交易後，它可以下現貨訂單和取消訂單。提領和劃轉權限永遠不需要。"
+
+msgid "Shown on the API management page of your account"
+msgstr "顯示在你帳戶的 API 管理頁面上"
