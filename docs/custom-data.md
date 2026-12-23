@@ -294,8 +294,9 @@ a script and its alerts go on through them.
 
 - A chart or overlay reads its series again as soon as the count moves, and wakes an idle window.
   As much is asked for as is on screen, so a correction far back shows too
-  (`DataSource::restates_history`). After a rewrite the answer replaces what is held; otherwise the
-  oldest candle stays, as on a venue's chart.
+  (`DataSource::restates_history`). After a rewrite the answer replaces what is held, and what was
+  said to be the series' start is asked again (`OlderHistory::rewritten`): a history filled in
+  backwards is paged to. Otherwise the oldest candle stays, as on a venue's chart.
 - The cache behind `request.security` asks from its newest candle on after an append, and for the
   whole series after a rewrite. A script that read a rewritten series is run again from the start.
 - A script on the chart of the series needs nothing of its own: changed bars rerun it.

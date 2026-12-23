@@ -5518,8 +5518,8 @@ msgid "Deleted “{name}”."
 msgstr "“{name}” डिलीट किया गया।"
 
 #: src/ui/settings/storage.rs
-msgid "Deletes downloaded logos and saved lookups. Your charts, watchlists, portfolios, alerts and scripts are not affected. Logos and lookups download again as needed."
-msgstr "डाउनलोड किए गए लोगो और सहेजे गए लुकअप डिलीट करता है। आपके चार्ट, वॉचलिस्ट, पोर्टफ़ोलियो, अलर्ट और स्क्रिप्ट पर कोई असर नहीं पड़ता। ज़रूरत पड़ने पर लोगो और लुकअप फिर डाउनलोड हो जाते हैं।"
+msgid "Deletes downloaded logos, saved lookups and kept candles. Your charts, watchlists, portfolios, alerts and scripts are not affected. They download again as needed."
+msgstr "डाउनलोड किए गए लोगो, सहेजे गए लुकअप और रखी गई कैंडल डिलीट करता है। आपके चार्ट, वॉचलिस्ट, पोर्टफ़ोलियो, अलर्ट और स्क्रिप्ट पर कोई असर नहीं पड़ता। ज़रूरत पड़ने पर वे फिर डाउनलोड हो जाते हैं।"
 
 #: src/pine_studio/library/script_actions.rs src/ui/alert/center.rs
 #: src/ui/settings/pine_studio/mod.rs src/ui/settings/sync.rs
@@ -27227,6 +27227,170 @@ msgid_plural "{count} seconds"
 msgstr[0] "{count} सेकंड"
 msgstr[1] "{count} सेकंड"
 
+#: src/ui/settings/metatrader.rs
+msgid "Automatic: {clock}"
+msgstr "स्वचालित: {clock}"
+
+#: src/ui/settings/metatrader.rs
+msgid "Broker clock"
+msgstr "ब्रोकर की घड़ी"
+
+#: src/ui/setup/words.rs
+msgid "Candles load as you open and scroll a chart"
+msgstr "चार्ट खोलने और स्क्रॉल करने पर कैंडल लोड होती हैं"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Charts and prices of your broker's symbols, from the terminal running on this "
+"computer. DegenView only reads: it never signs in, starts the terminal or "
+"places orders."
+msgstr "इस कंप्यूटर पर चल रहे टर्मिनल से आपके ब्रोकर के सिंबल के चार्ट और भाव। DegenView केवल पढ़ता है: यह कभी साइन इन नहीं करता, टर्मिनल शुरू नहीं करता और ऑर्डर नहीं देता।"
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected, but the terminal is not signed in to its broker"
+msgstr "कनेक्ट है, लेकिन टर्मिनल अपने ब्रोकर में साइन इन नहीं है"
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected: {count} symbol"
+msgid_plural "Connected: {count} symbols"
+msgstr[0] "कनेक्ट है: {count} सिंबल"
+msgstr[1] "कनेक्ट है: {count} सिंबल"
+
+#: src/ui/settings/metatrader.rs
+msgid "Data"
+msgstr "डेटा"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, EU summer"
+msgstr "GMT+2/+3, यूरोपीय गर्मी"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, US summer"
+msgstr "GMT+2/+3, अमेरिकी गर्मी"
+
+#: src/ui/settings/window.rs
+msgid "Live prices and history from MetaTrader 5 on this computer."
+msgstr "इस कंप्यूटर पर MetaTrader 5 से लाइव भाव और इतिहास।"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 did not answer: {error}"
+msgstr "MetaTrader 5 ने जवाब नहीं दिया: {error}"
+
+#: src/service/provider_message.rs
+msgid "MetaTrader 5 is downloading this history. It shows in a moment"
+msgstr "MetaTrader 5 यह इतिहास डाउनलोड कर रहा है। यह थोड़ी देर में दिखेगा"
+
+#: src/ui/setup/words.rs
+msgid ""
+"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
+"symbols from it. It only reads: it never signs in or places orders."
+msgstr "इस कंप्यूटर पर MetaTrader 5 चल रहा है। DegenView उससे आपके ब्रोकर के सिंबल के चार्ट दिखा सकता है। यह केवल पढ़ता है: कभी साइन इन नहीं करता और ऑर्डर नहीं देता।"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is still starting"
+msgstr "MetaTrader 5 अभी शुरू हो रहा है"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 runs on Windows only"
+msgstr "MetaTrader 5 केवल Windows पर चलता है"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"MetaTrader stamps its bars with the broker's own time. Change it only if "
+"candles show at the wrong hour."
+msgstr "MetaTrader अपनी कैंडल पर ब्रोकर का समय लगाता है। इसे तभी बदलें जब कैंडल गलत घंटे पर दिखें।"
+
+#: src/model/watchlist/text.rs
+msgid "Not a MetaTrader 5 symbol like EURUSD"
+msgstr "यह EURUSD जैसा MetaTrader 5 सिंबल नहीं है"
+
+#: src/service/provider_message.rs
+#: src/ui/settings/metatrader.rs
+msgid "Open MetaTrader 5 and sign in to see its prices"
+msgstr "भाव देखने के लिए MetaTrader 5 खोलें और साइन इन करें"
+
+#: src/ui/settings/metatrader.rs
+msgid "Read MetaTrader 5"
+msgstr "MetaTrader 5 पढ़ें"
+
+#: src/ui/settings/metatrader.rs
+msgid "Several terminals are running: choose one"
+msgstr "कई टर्मिनल चल रहे हैं: एक चुनें"
+
+#: src/ui/settings/metatrader.rs
+msgid "Terminal"
+msgstr "टर्मिनल"
+
+#: src/ui/settings/metatrader.rs
+msgid "The broker's clock could not be found yet, so candle times may be off"
+msgstr "ब्रोकर की घड़ी अभी पता नहीं चल सकी, इसलिए कैंडल का समय गलत हो सकता है"
+
+#: src/ui/settings/metatrader.rs
+msgid "The one running"
+msgstr "जो चल रहा है"
+
+#: src/ui/settings/metatrader.rs
+msgid "Traded volume"
+msgstr "ट्रेड किया गया वॉल्यूम"
+
+#: src/service/provider_message.rs
+msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
+msgstr "इसके सिंबल के चार्ट देखने के लिए सेटिंग में MetaTrader 5 चालू करें"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Where the broker reports it. Otherwise, and for currencies, volume is the "
+"number of price changes."
+msgstr "जहाँ ब्रोकर यह बताता है। वरना, और मुद्राओं के लिए, वॉल्यूम भाव में बदलावों की संख्या होता है।"
+
+#: src/ui/settings/metatrader.rs
+msgid "Which terminal"
+msgstr "कौन-सा टर्मिनल"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's markets"
+msgstr "आपके ब्रोकर के बाज़ार"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's prices and history, under its own symbol names"
+msgstr "आपके ब्रोकर के भाव और इतिहास, उसके अपने सिंबल नामों से"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Broker"
+msgstr "ब्रोकर"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "CFD"
+msgstr "CFD"
+
+#: src/workspace/chart/symbol_picker.rs
+msgid "Add it to see its price"
+msgstr "भाव देखने के लिए इसे जोड़ें"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is busy downloading history"
+msgstr "MetaTrader 5 इतिहास डाउनलोड करने में व्यस्त है"
+
+#: src/ui/settings/metatrader.rs
+msgid "Advanced"
+msgstr "उन्नत"
+
+#: src/ui/settings/metatrader.rs
+msgid "Show recent candles first"
+msgstr "हाल की कैंडल पहले दिखाएँ"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart shows its newest candles at once, then loads the rest. MetaTrader may answer nothing else while it downloads them."
+msgstr "चार्ट अपनी सबसे नई कैंडल तुरंत दिखाता है, फिर बाकी लोड करता है। उन्हें डाउनलोड करते समय MetaTrader शायद किसी और बात का जवाब न दे।"
+
+#: src/ui/settings/metatrader.rs
+msgid "Keep candles on this computer"
+msgstr "कैंडल इस कंप्यूटर पर रखें"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart you opened before shows at once, also while MetaTrader is busy or closed. Settings ▸ Storage removes them."
+msgstr "पहले खोला गया चार्ट तुरंत दिखता है, तब भी जब MetaTrader व्यस्त या बंद हो। सेटिंग ▸ स्टोरेज से इन्हें हटाया जा सकता है।"
+
 msgid "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
 msgstr "bybit.com में साइन इन करें और Account > API खोलें। केवल ग्लोबल bybit.com काम करता है: Bybit की क्षेत्रीय साइटों (जैसे EU, नीदरलैंड, तुर्की या कज़ाख़्स्तान) के खाते दूसरे सर्वर इस्तेमाल करते हैं।"
 
@@ -27248,6 +27412,54 @@ msgstr "Read-Only से DegenView बैलेंस और ऑर्डर प
 msgid "Shown on the API page of your account"
 msgstr "आपके खाते के API पेज पर दिखता है"
 
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} isn't set up"
+msgstr "{provider} सेट अप नहीं है"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Add your credentials in Settings to chart its markets."
+msgstr "इसके मार्केट चार्ट पर देखने के लिए सेटिंग में अपनी क्रेडेंशियल जोड़ें।"
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} refused your credentials"
+msgstr "{provider} ने आपकी क्रेडेंशियल अस्वीकार कर दीं"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Check them in Settings, then try again."
+msgstr "उन्हें सेटिंग में जाँचें, फिर दोबारा कोशिश करें।"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Not included in your plan"
+msgstr "आपके प्लान में शामिल नहीं है"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Too many requests"
+msgstr "बहुत ज़्यादा अनुरोध"
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} turned this request away"
+msgstr "{provider} ने इस अनुरोध को लौटा दिया"
+
+#: src/ui/chart/card/error_state.rs
+msgid "It is not available in every country, and it refuses a client that asks too often."
+msgstr "यह हर देश में उपलब्ध नहीं है, और बहुत बार अनुरोध करने वाले क्लाइंट को यह अस्वीकार कर देता है।"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Can't reach {provider}"
+msgstr "{provider} तक नहीं पहुँचा जा सकता"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Couldn't load this chart"
+msgstr "यह चार्ट लोड नहीं हो सका"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Market not found"
+msgstr "मार्केट नहीं मिला"
+
+#: src/ui/chart/card/error_state.rs
+msgid "No data available"
+msgstr "कोई डेटा उपलब्ध नहीं है"
+
 msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
 msgstr "Twelve Data के मार्केट AAPL, EUR/USD या BTC/USD की तरह लिखे जाते हैं"
 
@@ -27263,18 +27475,6 @@ msgstr "अपने डैशबोर्ड का API कुंजी पे�
 msgid "Open Twelve Data’s API keys page"
 msgstr "Twelve Data का API कुंजी पेज खोलें"
 
-msgid "US stocks, forex and coins on one key"
-msgstr "US स्टॉक, फ़ॉरेक्स और कॉइन, एक ही कुंजी से"
-
-msgid "Twelve Data's free plan covers US stocks and ETFs, forex pairs and coins, within 8 requests a minute and 800 a day. DegenView spreads its requests to stay within them."
-msgstr "Twelve Data का मुफ़्त प्लान US स्टॉक और ETF, फ़ॉरेक्स पेयर और कॉइन को कवर करता है, प्रति मिनट 8 और प्रति दिन 800 अनुरोधों की सीमा के साथ। DegenView अपने अनुरोध इस तरह फैलाता है कि वे इन सीमाओं के भीतर रहें।"
-
-msgid "US stocks and ETFs, forex pairs, metals and coins, found in the symbol search"
-msgstr "US स्टॉक और ETF, फ़ॉरेक्स पेयर, धातुएँ और कॉइन, सिंबल खोज में मिलते हैं"
-
-msgid "Candles with years of history, and prices in watchlists"
-msgstr "वर्षों के इतिहास वाली कैंडल और वॉचलिस्ट में कीमतें"
-
 msgid "Set up Twelve Data to search its markets"
 msgstr "Twelve Data के मार्केट खोजने के लिए इसे सेट अप करें"
 
@@ -27286,3 +27486,24 @@ msgstr "Twelve Data के भाव देखने के लिए सेट�
 
 msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
 msgstr "Twelve Data चार्ट इस्तेमाल करने से पहले सेटिंग्स में अपनी Twelve Data API कुंजी सेट करें।"
+
+msgid "Sign in to bingx.com and open the API management page of your account (Account > API management)."
+msgstr "bingx.com पर साइन इन करें और अपने खाते का API मैनेजमेंट पेज खोलें (Account > API management)।"
+
+msgid "Create a new API key. BingX makes a new key read-only: it can read balances and orders and nothing else."
+msgstr "एक नई API कुंजी बनाएँ। BingX नई कुंजी को केवल पढ़ने वाली बनाता है: वह बैलेंस और ऑर्डर पढ़ सकती है, इसके अलावा कुछ नहीं।"
+
+msgid "To place orders from DegenView, also enable spot trading for the key. Leave futures trading off: DegenView trades spot only."
+msgstr "DegenView से ऑर्डर देने के लिए कुंजी पर स्पॉट ट्रेडिंग भी चालू करें। फ्यूचर्स ट्रेडिंग बंद रखें: DegenView केवल स्पॉट में ट्रेड करता है।"
+
+msgid "Do not enable withdrawals, universal (account-to-account) transfers or internal transfers. DegenView never moves funds and does not need them."
+msgstr "निकासी, यूनिवर्सल (खातों के बीच) ट्रांसफर या इंटरनल ट्रांसफर चालू न करें। DegenView कभी पैसे नहीं हिलाता और इनकी ज़रूरत नहीं है।"
+
+msgid "Restrict the key to this computer's public IP address. BingX then refuses the key from anywhere else."
+msgstr "कुंजी को इस कंप्यूटर के सार्वजनिक IP पते तक सीमित करें। तब BingX इसे कहीं और से स्वीकार नहीं करेगा।"
+
+msgid "Read-only lets DegenView read balances and orders. Enabling spot trading lets it place and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "केवल पढ़ने की अनुमति से DegenView बैलेंस और ऑर्डर पढ़ सकता है। स्पॉट ट्रेडिंग चालू करने पर वह स्पॉट ऑर्डर दे और रद्द कर सकता है। निकासी और ट्रांसफर की अनुमतियाँ कभी ज़रूरी नहीं हैं।"
+
+msgid "Shown on the API management page of your account"
+msgstr "आपके खाते के API मैनेजमेंट पेज पर दिखता है"

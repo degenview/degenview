@@ -433,6 +433,7 @@ fn rulers_and_rows_that_are_not_drawings_are_not_objects() {
             time_ms: 1,
             price: 2.0,
         },
+        pane: None,
     };
     // No id: not a drawing a newer version made, just something stored.
     let junk = Drawing::Unreadable(serde_json::json!("garbage"));
@@ -570,4 +571,22 @@ fn listing_many_drawings_cost() {
             started.elapsed() / 50
         );
     }
+}
+
+#[test]
+fn a_drawing_on_an_indicators_pane_says_whose_pane() {
+    let config = IndicatorConfig::default();
+    let scripts = [PineInstance::new(3, None, "My RSI", "//@version=6")];
+    let mut on_pane = named(2, "level");
+    on_pane.set_pane(Some(3));
+    let drawings = [named(1, "price"), on_pane];
+    let rows = rows(&inputs(&config, &scripts, &drawings), "");
+    let detail = |label: &str| {
+        rows.iter()
+            .find(|row| row.label == label)
+            .map(|row| row.detail.clone())
+            .unwrap()
+    };
+    assert!(detail("level").ends_with("My RSI"), "{}", detail("level"));
+    assert!(!detail("price").contains("My RSI"));
 }
