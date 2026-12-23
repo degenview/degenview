@@ -19,7 +19,7 @@ use std::cell::RefCell;
 
 /// The panel's width with the separator egui draws on its inner edge, which leaves 4 pt either
 /// side of a 32 pt icon button.
-pub(super) const WIDTH: f32 = 41.0;
+pub(super) const WIDTH: f32 = bar::COLUMN_WIDTH;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum RailAction {

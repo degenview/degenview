@@ -1,16 +1,16 @@
 //! The vertical tool strip down the left edge of a chart window (Swift `ToolSidebar`): the
-//! drawing tools at the top; Paper Trading and the alerts bell at the bottom.
+//! drawing tools at the top; Paper Trading at the bottom.
 
 use super::cursor_menu::{self, CursorMenuAction};
-use crate::i18n::{tr, tr_n};
+use crate::i18n::tr;
 use crate::model::drawings::favorites::Favorite;
 use crate::model::drawings::synced::Reach;
 use crate::model::{CursorMode, MagnetMode, Tool, ToolGroup};
 use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, shortcut, theme};
 use eframe::egui::{
-    self, Color32, Id, Pos2, Rect, RectAlign, Sense, SetOpenCommand, Stroke, StrokeKind, Ui, Vec2,
-    pos2, vec2,
+    self, Color32, Id, Rect, RectAlign, Sense, SetOpenCommand, Stroke, StrokeKind, Ui, Vec2, pos2,
+    vec2,
 };
 use std::sync::Arc;
 use std::time::Duration;
@@ -58,8 +58,6 @@ pub struct ToolSidebarInput {
     pub paper_open: bool,
     /// Zoom In needs a market chart to zoom.
     pub has_market: bool,
-    /// Alerts fired since the Alerts window was last looked at.
-    pub unseen_alerts: usize,
     /// The tools and cursors starred in the menus, in the user's order.
     pub favorites: Arc<Vec<Favorite>>,
 }
@@ -79,7 +77,6 @@ pub enum ToolSidebarAction {
     ToggleLockAll,
     ToggleHideAll,
     TogglePaper,
-    OpenAlerts,
     /// Star `item`, or take its star away. The menu stays open.
     ToggleFavorite(Favorite),
     /// Put the pointer on this cursor (and put any armed tool or Zoom In down).
@@ -105,7 +102,6 @@ struct Tile<'a> {
     /// The colour of a lit tile; `None` is the neutral grey of every other selected surface.
     tint: Option<Color32>,
     enabled: bool,
-    badge: usize,
     /// Identity of the tile when its tooltip changes with its state; empty uses the tooltip.
     key: &'a str,
     /// A one-letter caption in the corner (the magnet's strength).
@@ -379,7 +375,6 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
                     },
                     tint: None,
                     enabled: true,
-                    badge: 0,
                     key: "",
                     mark: None,
                 };
@@ -402,12 +397,11 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
         active,
         tint: None,
         enabled: input.has_market,
-        badge: 0,
         key: "",
         mark: None,
     };
     // Like the options below, they give way to the bottom group on a short window.
-    let limit = strip.bottom() - 135.0 - 10.0;
+    let limit = strip.bottom() - 84.0 - 10.0;
     let rect = Rect::from_min_size(pos2(x, y), Vec2::splat(BUTTON));
     let lit = if input.zoom_armed {
         Active::Filled
@@ -456,7 +450,6 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
         },
         tint: None,
         enabled,
-        badge: 0,
         key,
         mark,
     };
@@ -569,48 +562,8 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
         y += BUTTON + SPACING;
     }
 
-    // The bottom group, laid out upwards from the strip's foot.
-    let mut y = strip.bottom() - 10.0 - BUTTON;
-    let bell = Rect::from_min_size(pos2(x, y), Vec2::splat(BUTTON));
-    let bell_label = if input.unseen_alerts > 0 {
-        tr_n!(
-            input.unseen_alerts,
-            "View Price Alerts, {count} new",
-            "View Price Alerts, {count} new"
-        )
-    } else {
-        tr!("View Price Alerts").to_owned()
-    };
-    if tile_button(
-        ui,
-        bell,
-        &Tile {
-            icon: Icon::Bell,
-            label: &bell_label,
-            tooltip: tr!("View Price Alerts"),
-            active: Active::Off,
-            tint: None,
-            enabled: true,
-            badge: input.unseen_alerts,
-            key: "",
-            mark: None,
-        },
-        strip.right(),
-    )
-    .clicked()
-    {
-        actions.push(ToolSidebarAction::OpenAlerts);
-    }
-
-    // A short inset rule between the groups.
-    y -= SPACING + 1.0 + 2.0;
-    ui.painter().rect_filled(
-        Rect::from_center_size(pos2(strip.center().x, y + 0.5), vec2(22.0, 1.0)),
-        0.5,
-        theme::separator(),
-    );
-    y -= 2.0 + SPACING + BUTTON;
-
+    // Paper Trading, at the strip's foot.
+    let y = strip.bottom() - 10.0 - BUTTON;
     let paper = Rect::from_min_size(pos2(x, y), Vec2::splat(BUTTON));
     if tile_button(
         ui,
@@ -634,7 +587,6 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
             },
             tint: None,
             enabled: true,
-            badge: 0,
             key: "",
             mark: None,
         },
@@ -777,7 +729,6 @@ fn cursor_tile(
         active: if held { Active::Filled } else { Active::Off },
         tint: None,
         enabled: true,
-        badge: 0,
         key: CURSOR_KEY,
         mark: None,
     };
@@ -829,7 +780,6 @@ fn menu_tile(
         active: if held { Active::Filled } else { Active::Off },
         tint: None,
         enabled: true,
-        badge: 0,
         key: menu.key(),
         mark: None,
     };
@@ -1021,7 +971,7 @@ pub(super) fn row_star_target(rect: Rect) -> Rect {
 }
 
 /// The tile every strip control shares: glyph, hover wash, press feedback, active styles, the
-/// red count badge and the label that slides out beside the strip.
+/// label that slides out beside the strip.
 fn tile_button(ui: &mut Ui, rect: Rect, tile: &Tile, strip_right: f32) -> egui::Response {
     let id = Id::unique((
         "tool-sidebar",
@@ -1142,43 +1092,9 @@ fn tile_button(ui: &mut Ui, rect: Rect, tile: &Tile, strip_right: f32) -> egui::
             glyph,
         );
     }
-    if tile.badge > 0 {
-        badge(
-            &child,
-            rect.right_top() + vec2(5.0 - 8.0, -5.0 + 8.0),
-            tile.badge,
-        );
-    }
 
     tooltip(ui, id, &response, rect, strip_right, tile.tooltip);
     response
-}
-
-/// The red count bubble, centred on `at` (the tile's top-right corner, nudged outwards).
-fn badge(ui: &Ui, at: Pos2, count: usize) {
-    let text = if count > 99 {
-        "99+".to_owned()
-    } else {
-        count.to_string()
-    };
-    let galley = kit::digits(
-        ui,
-        &text,
-        10.0,
-        kit::SEMIBOLD,
-        Color32::WHITE,
-        f32::INFINITY,
-    );
-    let size = vec2((galley.size().x + 8.0).max(16.0), 16.0);
-    let bubble = Rect::from_center_size(at, size);
-    let painter = ui.painter();
-    painter.rect_filled(bubble.expand(1.5), 9.5, theme::chrome());
-    painter.rect_filled(bubble, 8.0, kit::RED);
-    painter.galley(
-        bubble.center() - galley.size() / 2.0,
-        galley,
-        Color32::WHITE,
-    );
 }
 
 /// The label that appears beside the strip once the pointer has rested on a tile.
@@ -1248,14 +1164,15 @@ fn tooltip(ui: &Ui, id: Id, response: &egui::Response, tile: Rect, strip_right: 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use eframe::egui::Pos2;
 
     #[test]
     fn the_strip_draws_headlessly_in_every_state() {
         let ctx = egui::Context::default();
-        for (tool, paper, market, unseen) in [
-            (Tool::Cursor, false, true, 0),
-            (Tool::FibRetracement, true, true, 3),
-            (Tool::Ruler, false, false, 120),
+        for (tool, paper, market) in [
+            (Tool::Cursor, false, true),
+            (Tool::FibRetracement, true, true),
+            (Tool::Ruler, false, false),
         ] {
             let state = ToolSidebarInput {
                 cursor: CursorMode::Cross,
@@ -1277,7 +1194,6 @@ mod tests {
                 has_drawings: true,
                 paper_open: paper,
                 has_market: market,
-                unseen_alerts: unseen,
                 favorites: Arc::default(),
             };
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -1313,7 +1229,6 @@ mod tests {
             has_drawings: true,
             paper_open: false,
             has_market: true,
-            unseen_alerts: 0,
             favorites: Arc::default(),
         }
     }
@@ -1615,20 +1530,15 @@ mod tests {
 
     #[test]
     fn a_menu_of_the_strip_leaves_the_labels_of_tiles_away_from_it() {
-        // The cursor menu hangs from the top; the bell is at the foot of the strip.
+        // The cursor menu hangs from the top; Paper Trading is at the foot of the strip.
         let ctx = egui::Context::default();
         let open = |ctx: &egui::Context| {
             if !egui::Popup::is_any_open(ctx) {
                 egui::Popup::open_id(ctx, tile_id(CURSOR_KEY).with("popup"));
             }
         };
-        let bell = pos2(WIDTH / 2.0, 900.0 - 10.0 - BUTTON / 2.0);
-        assert!(label_after_resting_on(
-            &ctx,
-            bell,
-            "View Price Alerts",
-            open
-        ));
+        let paper = pos2(WIDTH / 2.0, 900.0 - 10.0 - BUTTON / 2.0);
+        assert!(label_after_resting_on(&ctx, paper, "Paper Trading", open));
         assert!(egui::Popup::is_id_open(
             &ctx,
             tile_id(CURSOR_KEY).with("popup")
@@ -2223,7 +2133,7 @@ mod tests {
     #[test]
     fn on_a_short_window_zoom_out_gives_way_to_the_bottom_group() {
         let ctx = egui::Context::default();
-        let (mut time, size) = (0.0, vec2(900.0, 520.0));
+        let (mut time, size) = (0.0, vec2(900.0, 480.0));
         let mut input = state();
         input.has_market = true;
         input.can_zoom_out = true;

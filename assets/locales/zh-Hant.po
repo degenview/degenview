@@ -8365,7 +8365,7 @@ msgstr "隱藏"
 msgid "Hide Drawer"
 msgstr "隱藏底部面板"
 
-#: src/ui/workspace/toolbar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "Hide Market Flow"
 msgstr "隱藏市場流向"
 
@@ -8425,7 +8425,7 @@ msgstr "隱藏我的最愛工具列"
 msgid "Hide indicators legend"
 msgstr "隱藏指標圖例"
 
-#: src/ui/workspace/toolbar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "Hide object tree ({shortcut})"
 msgstr "隱藏物件樹（{shortcut}）"
 
@@ -16552,7 +16552,7 @@ msgstr "顯示詳細資料"
 msgid "Show Drawer"
 msgstr "顯示底部面板"
 
-#: src/ui/workspace/toolbar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "Show Market Flow"
 msgstr "顯示市場流向"
 
@@ -16652,7 +16652,7 @@ msgstr "顯示更多（已顯示 {total} 項中的 {loaded} 項）"
 msgid "Show more themes"
 msgstr "顯示更多主題"
 
-#: src/ui/workspace/toolbar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "Show object tree ({shortcut})"
 msgstr "顯示物件樹（{shortcut}）"
 
@@ -21022,11 +21022,11 @@ msgstr "查看全部"
 msgid "View All Activity…"
 msgstr "檢視全部活動…"
 
-#: src/ui/workspace/tool_sidebar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "View Price Alerts"
 msgstr "檢視價格提醒"
 
-#: src/ui/workspace/tool_sidebar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "View Price Alerts, {count} new"
 msgid_plural "View Price Alerts, {count} new"
 msgstr[0] "檢視價格提醒，{count} 則新提醒"

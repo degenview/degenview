@@ -65,6 +65,7 @@ mod market_flow;
 mod overlay;
 mod pine;
 mod replay;
+mod side_rail;
 mod tab_link;
 #[cfg(test)]
 mod test_support;
@@ -735,13 +736,13 @@ impl ChartWorkspace {
                 .show(ui, |ui| self.show_replay_bar(ui));
         }
 
-        let rail_actions = egui::Panel::left("tool_rail")
+        egui::Panel::left("tool_rail")
             .exact_size(tool_sidebar::WIDTH)
             .resizable(false)
             .frame(egui::Frame::new().fill(ui::theme::chrome()))
-            .show(ui, |ui| self.show_tool_rail(ui))
-            .inner;
-        actions.extend(rail_actions);
+            .show(ui, |ui| self.show_tool_rail(ui));
+        // Outermost on the right, so before every panel that docks there.
+        actions.extend(self.show_side_rail(ui));
 
         self.show_watchlist_panel(ui, &ctx);
         self.show_calendar_panel(ui);
