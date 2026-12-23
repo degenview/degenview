@@ -19,11 +19,34 @@ const PROBLEM_GAP: f32 = 8.0;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DxFeedSheet {
     pub form: DxFeedForm,
-    /// Why the last Add did not work, in the user's language.
-    pub problem: Option<String>,
+    /// What the last Add was refused for, in the user's language, and the form it was asked with.
+    refused: Option<(DxFeedForm, String)>,
 }
 
 impl DxFeedSheet {
+    /// A sheet filled with `form`, with nothing refused yet.
+    #[cfg(test)]
+    pub fn filled(form: DxFeedForm) -> Self {
+        Self {
+            form,
+            refused: None,
+        }
+    }
+
+    /// Says why Add did not work with what the form holds now.
+    pub fn fail(&mut self, said: String) {
+        self.refused = Some((self.form.clone(), said));
+    }
+
+    /// Why the last Add did not work, for as long as the form still asks the same: a changed one
+    /// has not been refused yet.
+    pub fn problem(&self) -> Option<&str> {
+        self.refused
+            .as_ref()
+            .filter(|(asked, _)| *asked == self.form)
+            .map(|(_, said)| said.as_str())
+    }
+
     /// Whether there is enough typed to try.
     fn ready(&self) -> bool {
         let form = &self.form;
@@ -93,7 +116,7 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
             ));
         });
         ui.add_space(8.0);
-        // What the message takes comes off the form, so the sheet is no taller with one.
+        // A form that scrolls gives up what the message takes, so the sheet stays in the window.
         let height = height - problem_height(ui, open);
         egui::ScrollArea::vertical()
             .id_salt("dxfeed-form")
@@ -117,7 +140,7 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
 
 /// Why the last Add did not work, where there is something to say.
 fn problem(ui: &mut egui::Ui, open: &DxFeedSheet) {
-    if let Some(problem) = &open.problem {
+    if let Some(problem) = open.problem() {
         sheet::inset(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.add_space(PROBLEM_GAP);
@@ -129,7 +152,7 @@ fn problem(ui: &mut egui::Ui, open: &DxFeedSheet) {
 
 /// How tall `problem` is at this width: it wraps, and more so in a longer language.
 fn problem_height(ui: &egui::Ui, open: &DxFeedSheet) -> f32 {
-    open.problem.as_ref().map_or(0.0, |problem| {
+    open.problem().map_or(0.0, |problem| {
         let width = ui.available_width() - 2.0 * f32::from(sheet::INSET);
         2.0 * PROBLEM_GAP + status_message_height(ui, problem, width)
     })

@@ -419,7 +419,8 @@ symbol from now minus the days of history) and a 20-second KEEPALIVE heartbeat, 
 and takes the series from `eventSymbol`. The sheet asks for the public demo
 (`wss://demo.dxfeed.com/market-data/dxlink-ws`, US stocks and ETFs about 15 minutes late) or for an
 account's address and token; the token goes to the keychain and `{secret}` stands for it in the AUTH
-message, as for any stream. Up to 50 symbols, one candle length (1m, 5m, 15m, 1h, 1D) and one market
+message, as for any stream. Why an Add was refused is said between the scrolling form and the
+buttons, until the form is changed. Up to 50 symbols, one candle length (1m, 5m, 15m, 1h, 1D) and one market
 (which sets the calendar and time zone) per source. A symbol becomes the series `DX_` plus the symbol
 with anything but letters and digits turned to `_` (`BRK.B` is `DX_BRK_B`, `/ES:XCME` is `DX_ES_XCME`),
 named as dxFeed knows it. dxFeed writes a candle's symbol back in its own spelling (`SPY{=5m}`,
@@ -428,7 +429,7 @@ the preset: **Edit** shows the generated source like any other stream, and the h
 again after every reconnect (candles are corrected by their time, so nothing is stored twice). Not
 checked: an account's endpoint and token (only the public demo was reachable), futures roots such as
 `/ES:XCME` and which candle lengths an account's subscription allows. A symbol dxFeed does not know
-simply sends nothing. Why an Add was refused is said between the scrolling form and the buttons.
+simply sends nothing.
 
 Each source shows its state, symbols, file, how much it holds and which days, and rows refused.
 It can be switched off, read now, edited, duplicated, cleared or removed. Removing takes its

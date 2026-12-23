@@ -313,6 +313,21 @@ fn detail_input() -> Input {
     }
 }
 
+/// An account's sheet with every field typed and an Add refused.
+fn refused_dxfeed() -> DxFeedSheet {
+    let mut sheet = DxFeedSheet::filled(DxFeedForm {
+        account: true,
+        address: "wss://feed.example.com/dxlink-ws".to_owned(),
+        token: Secret("not-a-real-token".to_owned()),
+        symbols: "/ES:XCME".to_owned(),
+        length: DxFeedLength::Hour,
+        market: DxFeedMarket::Futures,
+        days: "30".to_owned(),
+    });
+    sheet.fail("Type the days of history as a whole number from 1 to 3650.".to_owned());
+    sheet
+}
+
 fn views() -> Vec<(&'static str, State, Input)> {
     let input = |rows| Input {
         rows,
@@ -362,13 +377,10 @@ fn views() -> Vec<(&'static str, State, Input)> {
         (
             "dxfeed",
             State {
-                dxfeed: Some(DxFeedSheet {
-                    form: DxFeedForm {
-                        symbols: "SPY, AAPL".to_owned(),
-                        ..DxFeedForm::default()
-                    },
-                    problem: None,
-                }),
+                dxfeed: Some(DxFeedSheet::filled(DxFeedForm {
+                    symbols: "SPY, AAPL".to_owned(),
+                    ..DxFeedForm::default()
+                })),
                 ..State::default()
             },
             input(Vec::new()),
@@ -376,20 +388,7 @@ fn views() -> Vec<(&'static str, State, Input)> {
         (
             "dxfeed-account",
             State {
-                dxfeed: Some(DxFeedSheet {
-                    form: DxFeedForm {
-                        account: true,
-                        address: "wss://feed.example.com/dxlink-ws".to_owned(),
-                        token: Secret("not-a-real-token".to_owned()),
-                        symbols: "/ES:XCME".to_owned(),
-                        length: DxFeedLength::Hour,
-                        market: DxFeedMarket::Futures,
-                        days: "30".to_owned(),
-                    },
-                    problem: Some(
-                        "Type the days of history as a whole number from 1 to 3650.".to_owned(),
-                    ),
-                }),
+                dxfeed: Some(refused_dxfeed()),
                 ..State::default()
             },
             input(Vec::new()),
@@ -534,23 +533,19 @@ fn why_a_dxfeed_source_was_refused_is_seen_above_the_buttons_without_scrolling()
     for account in [false, true] {
         for refusal in ["Refused.", long.trim()] {
             for height in [520.0, 700.0, 1100.0] {
-                let open = |problem: Option<&str>| {
-                    let mut state = State {
-                        dxfeed: Some(DxFeedSheet {
-                            form: DxFeedForm {
-                                account,
-                                symbols: "SPY".to_owned(),
-                                ..DxFeedForm::default()
-                            },
-                            problem: problem.map(str::to_owned),
-                        }),
-                        ..State::default()
-                    };
-                    let mut screen = Screen::new(egui::vec2(616.0, height));
-                    draw(&mut screen, &mut state, &Input::default()).1
+                let mut sheet = DxFeedSheet::filled(DxFeedForm {
+                    account,
+                    symbols: "SPY".to_owned(),
+                    ..DxFeedForm::default()
+                });
+                sheet.fail(refusal.to_owned());
+                let mut state = State {
+                    dxfeed: Some(sheet),
+                    ..State::default()
                 };
+                let mut screen = Screen::new(egui::vec2(616.0, height));
                 let case = format!("account {account}, {height}, {refusal}");
-                let output = open(Some(refusal));
+                let output = draw(&mut screen, &mut state, &Input::default()).1;
                 let said = Screen::rect_of(&output, refusal).expect("the refusal is drawn");
                 let buttons = Screen::rect_of(&output, "Cancel").expect("the buttons");
                 assert!(said.top() > 0.0, "{case}: {said:?}");
@@ -559,6 +554,12 @@ fn why_a_dxfeed_source_was_refused_is_seen_above_the_buttons_without_scrolling()
                     "{case}: {said:?} {buttons:?}"
                 );
                 assert!(buttons.bottom() <= height, "{case}: {buttons:?}");
+
+                // Other symbols have not been refused.
+                let sheet = state.dxfeed.as_mut().expect("the sheet");
+                sheet.form.symbols = "AAPL".to_owned();
+                let output = draw(&mut screen, &mut state, &Input::default()).1;
+                assert_eq!(Screen::rect_of(&output, refusal), None, "{case}");
             }
         }
     }
