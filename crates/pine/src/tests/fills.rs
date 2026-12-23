@@ -430,3 +430,25 @@ fn an_order_the_account_cannot_pay_for_is_not_revived_by_a_buy_filling_first() {
     );
     assert_eq!(position(&session), 100.0);
 }
+
+/// `pyramiding` counts the entries with contracts left for their own `close`, not the open trades:
+/// closing `b` takes the trade of `a`, the older one, and leaves `a` its contracts.
+#[test]
+fn pyramiding_counts_entries_with_contracts_left_not_open_trades() {
+    let held = |first: u32, second: u32, close: &str| {
+        position(&run_with(
+            "pyramiding=2",
+            &format!(
+                "if bar_index == 0\n    strategy.entry(\"a\", strategy.long, qty={first})\n    \
+                 strategy.entry(\"b\", strategy.long, qty={second})\n\
+                 if bar_index == 1\n    {close}\n\
+                 if bar_index == 2\n    strategy.entry(\"c\", strategy.long, qty=1)"
+            ),
+            &FLAT,
+        ))
+    };
+    // One trade is left, but both entries still have contracts: no room for `c`.
+    assert_eq!(held(2, 4, r#"strategy.close("b", qty=2)"#), 4.0);
+    // Two trades are left, one entry: `c` is let in.
+    assert_eq!(held(4, 2, r#"strategy.close("b")"#), 5.0);
+}
