@@ -21,7 +21,6 @@ fn keys_are_stable() {
         "alpaca",
         "oanda",
         "tiingo",
-        "twelvedata",
         "coinmarketcap",
         "metatrader",
         "sec-edgar",
@@ -34,14 +33,14 @@ fn keys_are_stable() {
 
 #[test]
 fn a_retired_key_is_unknown_and_never_counts_as_seen() {
-    // The AI Assistant and Bitpanda steps were removed before release, but `setup.seen` lists
+    // The AI Assistant, Bitpanda and Twelve Data steps were removed before release, but `setup.seen` lists
     // written by development builds still hold their keys. They must stay unreadable, and no step
     // may reuse them.
-    for retired in ["ai", "bitpanda"] {
+    for retired in ["ai", "bitpanda", "twelvedata"] {
         assert_eq!(StepKey::parse(retired), None);
         assert!(StepKey::ORDER.iter().all(|step| step.key() != retired));
     }
-    let old: Seen = serde_json::from_str(r#"["ai","bitpanda"]"#).unwrap();
+    let old: Seen = serde_json::from_str(r#"["ai","bitpanda","twelvedata"]"#).unwrap();
     assert!(
         old.knows_none(),
         "a retired name does not count as a step seen"
@@ -52,7 +51,7 @@ fn a_retired_key_is_unknown_and_never_counts_as_seen() {
     let kept = old.with([Oanda]);
     assert_eq!(
         serde_json::to_string(&kept).unwrap(),
-        r#"["ai","bitpanda","oanda"]"#
+        r#"["ai","bitpanda","oanda","twelvedata"]"#
     );
 }
 
@@ -191,7 +190,7 @@ fn opened_lists_every_available_step_in_order() {
 #[test]
 fn advance_skips_done_steps() {
     let mut plan = opened(&all());
-    let done = set(&[Alpaca, Tiingo, TwelveData, CoinMarketCap, MetaTrader]);
+    let done = set(&[Alpaca, Tiingo, CoinMarketCap, MetaTrader]);
     assert!(plan.advance(&done));
     assert_eq!(plan.page(), Page::Step(Oanda));
     assert!(plan.advance(&done));
@@ -264,9 +263,9 @@ fn position_counts_steps_only() {
     let mut plan = opened(&all());
     assert_eq!(plan.position(), None);
     plan.show(Tiingo);
-    assert_eq!(plan.position(), Some((3, 9)));
+    assert_eq!(plan.position(), Some((3, 8)));
     assert_eq!(plan.index_of(Tiingo), Some(2));
-    assert_eq!(plan.index_of(Sync), Some(7));
+    assert_eq!(plan.index_of(Sync), Some(6));
     while plan.advance(&StepSet::new()) {}
     assert_eq!(plan.page(), Page::Finish);
     assert_eq!(plan.position(), None);
