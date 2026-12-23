@@ -739,8 +739,7 @@ workers that fetch candles.
   reversal, or `close` calls on a position of several entries, already take everything, whatever
   also waits to buy. Where it is placed, its size is what the waiting sells leave of the position
   plus what waits to be bought, at most the position (`Broker::close_all_size`; where only a
-  `strategy.order` finishes it, the whole position). Under the default close rule, neither `close`
-  nor `close_all` sells what a call made after it bought (`close_trade`). A `close` or `close_all`
+  `strategy.order` finishes it, the whole position). Under the default close rule, where calls made before it already sell all but what a call made after it bought, neither `close` nor `close_all` sells it (`close_trade`) (an order placed again under its id counts from its first placing). A `close` or `close_all`
   that what fills before it has left short of its size opens the other way instead, as far as the
   entry orders called before it and still to fill will take it back (`close_trade`, the same for the
   fill and for the projection later entries are sized with). With its own side gone altogether, a

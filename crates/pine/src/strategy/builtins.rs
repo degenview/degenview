@@ -481,6 +481,7 @@ fn order(kind: OrderKind, id: String) -> Order {
         profit_ticks: None,
         loss_ticks: None,
         sequence: 0,
+        first: 0,
         comment: String::new(),
         comment_profit: None,
         comment_loss: None,

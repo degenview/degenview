@@ -134,18 +134,25 @@ fn close_trade(
         return (0.0, 0.0);
     };
     let asked = order.quantity.unwrap_or(held);
-    // What was bought by calls made after it, and filled ahead of it, is not its to sell, but
-    // under `ANY`.
+    // Where calls made before it have left only what calls made after it bought, it sells
+    // nothing, but under `ANY`.
     let bought_later: f64 = earlier
         .iter()
         .filter(|earlier| earlier.kind.is_entry_like() && earlier.is_long == is_long)
-        .filter(|earlier| earlier.sequence > order.sequence)
+        .filter(|earlier| earlier.first > order.sequence)
         .map(|earlier| earlier.quantity.unwrap_or(0.0) + earlier.reversal)
         .sum();
-    let held = if any {
-        held
+    let sold_before = earlier.iter().any(|earlier| {
+        earlier.sequence < order.sequence
+            && match earlier.kind {
+                OrderKind::Close | OrderKind::CloseAll => earlier.covered_side == Some(is_long),
+                _ => earlier.kind.is_entry_like() && earlier.is_long != is_long,
+            }
+    });
+    let held = if !any && sold_before && bought_later > 0.0 && held <= bought_later + EPSILON {
+        0.0
     } else {
-        (held - bought_later).max(0.0)
+        held
     };
     // Under `ANY` a `close_all` takes all that is held as it fills, what was bought after the
     // call too.
@@ -356,6 +363,8 @@ pub struct Order {
     pub profit_ticks: Option<f64>,
     pub loss_ticks: Option<f64>,
     pub sequence: usize,
+    /// The `sequence` of the first of the pending entries or orders it replaced, itself if none.
+    pub first: usize,
     /// `comment`: shown with the order's trade; an exit's `comment_profit` and `comment_loss` take
     /// its place when the profit or the loss level fills it.
     pub comment: String,
@@ -763,8 +772,14 @@ impl Broker {
             return;
         }
         order.sequence = self.next_sequence;
+        order.first = order.sequence;
         self.next_sequence += 1;
         if order.kind.is_entry_like() {
+            order.first = self
+                .orders
+                .iter()
+                .find(|other| other.kind.is_entry_like() && other.id == order.id)
+                .map_or(order.sequence, |other| other.first);
             let mintick = self.mintick;
             order.limit = order
                 .limit
@@ -2287,6 +2302,7 @@ mod tests {
             profit_ticks: None,
             loss_ticks: None,
             sequence: 0,
+            first: 0,
             comment: String::new(),
             comment_profit: None,
             comment_loss: None,
