@@ -272,6 +272,9 @@ impl Session {
                 .clone()
                 .unwrap_or_default(),
         );
+        broker.point_value = broker
+            .settings
+            .account_point_value(self.symbol.point_value, &self.symbol.currency);
         broker.grid = self.symbol.grid;
         RuntimeState {
             broker,
