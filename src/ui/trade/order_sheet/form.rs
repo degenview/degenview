@@ -112,14 +112,14 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     let start = quote.as_ref().and_then(|quote| quote.reference(side));
     // The first price row says where the market is: the last price, else what an order meets.
     let mut price_hint = quote.as_ref().and_then(|quote| {
-        let increment = Some(rules.price_increment);
+        let precision = Some(rules.price_precision);
         match (quote.last, quote.reference(side)) {
             (Some(last), _) => Some(tr!(
                 "Last {price}",
-                price = figures::price_label(last, increment)
+                price = figures::price_label(last, precision)
             )),
             (None, Some(reference)) => {
-                let price = figures::price_label(reference, increment);
+                let price = figures::price_label(reference, precision);
                 Some(if side == Side::Buy {
                     tr!("Ask {price}", price = price)
                 } else {

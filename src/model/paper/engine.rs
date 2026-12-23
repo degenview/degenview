@@ -1541,6 +1541,34 @@ mod tests {
         (engine, id)
     }
 
+    /// Its limit was allowed before futures had the exchange's tick, and it says which step it was
+    /// placed on.
+    #[test]
+    fn a_future_is_priced_in_the_exchanges_tick_and_an_order_kept_from_before_in_its_own() {
+        let (mut engine, account) = engine_with_account();
+        let mut order = request(account, PaperOrderType::Limit, 1.0);
+        order.instrument =
+            PaperInstrument::chart("ES=F", "ES", degenview_market_core::DataSource::Yahoo);
+        order.limit_price = Some(50.01);
+        assert!(matches!(
+            engine.submit(order.clone()),
+            Err(PaperTradingError::InvalidPrice(_))
+        ));
+        order.limit_price = Some(50.25);
+        assert!(engine.submit(order.clone()).is_ok());
+
+        order.instrument.tick_size = 0.01;
+        order.limit_price = Some(50.01);
+        let kept = engine.submit(order).expect("the old step");
+        let mut engine = PaperTradingEngine::new(engine.snapshot().clone());
+        let change = |price| PaperOrderChanges {
+            limit_price: Some(price),
+            ..PaperOrderChanges::default()
+        };
+        assert!(engine.modify(kept, change(50.02)).is_ok());
+        assert!(engine.modify(kept, change(50.25)).is_ok());
+    }
+
     #[test]
     fn what_the_account_says_of_a_market_writes_its_name_not_its_id() {
         let (mut engine, account) = engine_with_account();

@@ -284,8 +284,8 @@ impl PaperInstrument {
             None if source.is_prediction_market() => PaperAssetClass::Prediction,
             None => PaperAssetClass::Crypto,
         };
-        // A market whose quoted places are known is counted in them; any other has no tick of its
-        // own here, and is counted finely enough for any price.
+        // A future or a pair is counted in its tick, and a market whose quoted places are known in
+        // them; any other has no tick of its own here, and is counted finely enough for any price.
         // A premium is quoted for one share of the hundred a contract is on, and the contract ends
         // with the session of its expiry date.
         let option = source.option(&symbol);
@@ -299,8 +299,14 @@ impl PaperInstrument {
             DataSource::Polymarket => 0.001,
             DataSource::Kalshi => 0.01,
             _ => source
-                .quoted_decimals(&symbol)
-                .map_or(0.000_000_01, |places| 1.0 / 10f64.powi(i32::from(places))),
+                .contract(&symbol)
+                .map(|contract| contract.tick)
+                .or_else(|| {
+                    source
+                        .quoted_decimals(&symbol)
+                        .map(|places| 1.0 / 10f64.powi(i32::from(places)))
+                })
+                .unwrap_or(0.000_000_01),
         };
         let (minimum_quantity, quantity_increment) = if whole_units {
             (1.0, 1.0)
@@ -796,7 +802,9 @@ mod tests {
         let chart = |symbol| PaperInstrument::chart(symbol, symbol, DataSource::Yahoo);
         let gold = chart("GC=F");
         assert_eq!(gold.asset_class, PaperAssetClass::Futures);
-        assert_eq!((gold.tick_size, gold.minimum_quantity), (0.01, 1.0));
+        assert_eq!((gold.tick_size, gold.minimum_quantity), (0.1, 1.0));
+        assert_eq!(chart("ES=F").tick_size, 0.25);
+        assert_eq!(chart("ZN=F").tick_size, 1.0 / 64.0);
         let euro = chart("EURUSD=X");
         assert_eq!(euro.asset_class, PaperAssetClass::Forex);
         assert_eq!(

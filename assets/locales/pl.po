@@ -10269,8 +10269,8 @@ msgstr ""
 "załadowała."
 
 #: src/ui/settings/data_sources/sheet/mod.rs
-msgid "Leave empty to decide by the size of each value."
-msgstr "Pozostaw puste, aby zdecydować na podstawie rozmiaru każdej wartości."
+msgid "Leave empty to follow the smallest price step, or the size of each value without one."
+msgstr "Pozostaw puste, aby użyć najmniejszego kroku cenowego, a bez niego — rozmiaru każdej wartości."
 
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -15221,6 +15221,22 @@ msgstr "Ponowne połączenie"
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Reconnect after seconds of silence"
 msgstr "Ponowne połączenie po sekundach ciszy"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Reply to wait for"
+msgstr "Odpowiedź, na którą czekać"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that must accept the sign-in before it takes a subscription, such as {example}. Empty sends every message at once."
+msgstr "Dla serwera, który musi przyjąć logowanie, zanim przyjmie subskrypcję, na przykład {example}. Puste wysyła wszystkie wiadomości naraz."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Messages to send after that reply, one a line"
+msgstr "Wiadomości do wysłania po tej odpowiedzi, jedna w linii"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write the reply to wait for as a JSON Pointer, =, and a value, such as {example}, and the messages to send after it."
+msgstr "Wpisz odpowiedź, na którą czekać, jako wskaźnik JSON, =, i wartość, na przykład {example}, oraz wiadomości do wysłania po niej."
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Message to send now and then"

@@ -128,6 +128,7 @@ impl Connector {
                 // What is sent says what is subscribed to.
                 stream.url != other_stream.url
                     || stream.send != other_stream.send
+                    || stream.then != other_stream.then
                     || stream.rows != other_stream.rows
             }
             (
