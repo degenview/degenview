@@ -337,12 +337,24 @@ fn claiming_a_name_never_takes_a_file_that_is_there() {
     std::fs::write(folder.join("Mine.pine"), "// mine\n").unwrap();
     // Even when the list of names in use does not know of it.
     assert!(matches!(
-        store.claim("Mine", Default::default(), false, ScriptLanguage::Pine),
+        store.claim(
+            "Mine",
+            Default::default(),
+            false,
+            ScriptLanguage::Pine,
+            ScriptType::Indicator,
+        ),
         Err(ScriptStoreError::NameConflict)
     ));
     assert_eq!(
         store
-            .claim("Mine", Default::default(), true, ScriptLanguage::Pine)
+            .claim(
+                "Mine",
+                Default::default(),
+                true,
+                ScriptLanguage::Pine,
+                ScriptType::Indicator,
+            )
             .unwrap(),
         "Mine 2"
     );
@@ -503,5 +515,86 @@ fn mql_includes_resolve_from_the_library_folder() {
         "{:?}",
         included.compile_record.as_ref().unwrap().diagnostics
     );
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn mql_libraries_are_mqh_files_and_resolve_in_includes() {
+    let (mut store, root) = temp_store("mql-library");
+    let library = store
+        .create_with_language(
+            "Helpers",
+            ScriptType::Library,
+            ScriptLanguage::Mql5,
+            Some("double DoubleValue(int x) { return x * 2.0; }\n"),
+            false,
+        )
+        .unwrap();
+    assert_eq!(library.script_type, ScriptType::Library);
+    assert_eq!(library.language, ScriptLanguage::Mql5);
+    let path = store.file_path(&library.id).unwrap().unwrap();
+    assert!(path.extension().is_some_and(|ext| ext == "mqh"), "{path:?}");
+    let saved = store.save(&library.id, &library.source).unwrap();
+    assert_eq!(
+        saved.compile_record.as_ref().unwrap().status,
+        CompileStatus::Valid
+    );
+
+    let indicator = store
+        .create_with_language(
+            "Uses helper",
+            ScriptType::Indicator,
+            ScriptLanguage::Mql5,
+            None,
+            true,
+        )
+        .unwrap();
+    let included = store
+        .save(
+            &indicator.id,
+            "#property indicator_chart_window\n#include \"Helpers.mqh\"\nint OnInit() { double v = DoubleValue(2); return v == 4.0 ? INIT_SUCCEEDED : INIT_FAILED; }\nint OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])\n{\n  return rates_total;\n}\n",
+        )
+        .unwrap();
+    assert_eq!(
+        included.compile_record.as_ref().unwrap().status,
+        CompileStatus::Valid,
+        "{:?}",
+        included.compile_record.as_ref().unwrap().diagnostics
+    );
+
+    let mut reopened = ScriptStore::new(root.join("Scripts"), root.join("ScriptMetadata"));
+    let listed = reopened.all_scripts().unwrap();
+    let found = listed
+        .iter()
+        .find(|script| script.id == library.id)
+        .unwrap();
+    assert_eq!(found.script_type, ScriptType::Library);
+    assert_eq!(found.language, ScriptLanguage::Mql5);
+
+    // Sync can adopt and update a `.mqh` library and convert its extension with its type.
+    let synced = store
+        .adopt_synced(
+            &ScriptStore::fresh_id(),
+            "Remote Helpers",
+            "double Other(int x) { return x; }\n",
+            false,
+            ScriptLanguage::Mql5,
+            ScriptType::Library,
+        )
+        .unwrap();
+    let synced_path = store.file_path(&synced.id).unwrap().unwrap();
+    assert!(synced_path.extension().is_some_and(|ext| ext == "mqh"));
+    store
+        .update_from_remote_synced(
+            &synced.id,
+            "Remote Helpers",
+            "double Other(int x) { return x + 1; }\n",
+            false,
+            ScriptLanguage::Mql5,
+            ScriptType::Indicator,
+        )
+        .unwrap();
+    let updated_path = store.file_path(&synced.id).unwrap().unwrap();
+    assert!(updated_path.extension().is_some_and(|ext| ext == "mq5"));
     let _ = fs::remove_dir_all(root);
 }

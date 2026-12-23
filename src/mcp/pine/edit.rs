@@ -121,13 +121,16 @@ pub fn create_script(
     if let Some(source) = source {
         check_edit_source(source)?;
     }
-    if language == ScriptLanguage::Mql5 && kind != ScriptType::Indicator {
+    if language == ScriptLanguage::Mql5 && kind == ScriptType::Strategy {
         return Err(McpError::InvalidArgument(
-            "MQL5 scripts are indicators; strategies, libraries and MQL4 are not supported yet"
-                .into(),
+            "MQL5 strategies and MQL4 are not supported yet; use indicator or library".into(),
         ));
     }
-    let script_type = source.map_or(kind, |source| declared_type_for(source, language));
+    let script_type = if language == ScriptLanguage::Mql5 {
+        kind
+    } else {
+        source.map_or(kind, |source| declared_type_for(source, language))
+    };
     let script = store
         .create_with_language(name, script_type, language, source, false)
         .map_err(|error| match error {
@@ -235,7 +238,7 @@ pub fn save_script(
             "A script save is limited to {MAX_EDIT_CHARS} characters"
         )));
     }
-    let program = compile_text(&working.text, script.language);
+    let program = compile_text(&working.text, script.language, script.script_type);
     let errors = count(&program.diagnostics, DiagnosticSeverity::Error);
     if errors > 0 {
         let first = program

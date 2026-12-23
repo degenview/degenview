@@ -2,6 +2,7 @@
 //! gating and the status invariant. Each `Mac` is a real in-memory store plus a real `SyncCore`.
 
 use crate::model::encoding::sha256_hex;
+use crate::model::pine::script::ScriptType;
 use crate::store::sync::{OutboxOp, OutboxState};
 use crate::store::{Document, SharedStore, Store};
 use crate::sync::engine::core::{
@@ -75,6 +76,7 @@ impl FakeLibrary {
                 source: source.into(),
                 is_favorite: false,
                 language: crate::model::pine::script::ScriptLanguage::Pine,
+                script_type: ScriptType::Indicator,
             },
         );
         id
@@ -145,6 +147,7 @@ impl crate::sync::record::scripts::ScriptSink for FakeLibrary {
         source: &str,
         favorite: bool,
         language: crate::model::pine::script::ScriptLanguage,
+        script_type: ScriptType,
     ) -> Result<(), String> {
         if self.fail_adopt {
             return Err("disk full".into());
@@ -158,6 +161,7 @@ impl crate::sync::record::scripts::ScriptSink for FakeLibrary {
                 source: source.into(),
                 is_favorite: favorite,
                 language,
+                script_type,
             },
         );
         Ok(())
@@ -169,6 +173,7 @@ impl crate::sync::record::scripts::ScriptSink for FakeLibrary {
         source: &str,
         favorite: bool,
         language: crate::model::pine::script::ScriptLanguage,
+        script_type: ScriptType,
     ) -> Result<(), String> {
         let name = self.unique(name, Some(id));
         let script = self.scripts.get_mut(id).ok_or("missing")?;
@@ -176,6 +181,7 @@ impl crate::sync::record::scripts::ScriptSink for FakeLibrary {
         script.source = source.into();
         script.is_favorite = favorite;
         script.language = language;
+        script.script_type = script_type;
         Ok(())
     }
     fn delete(&mut self, id: &str) -> Result<(), String> {

@@ -15,8 +15,9 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
   source, tests, oracle fixtures, corpus, conformance data or workflows live in this workspace.
 - `src/model/pine/script.rs` — `ScriptLanguage` (`Pine` default / `Mql5`), stored with each
   `LocalScript` and serialised backward compatibly.
-- `src/store/scripts/mod.rs` — `.pine`/`.mq5` files, templates, import/export, duplicate/rename,
-  rescan and compile records (`mql-local-1` for MQL5; diagnostics mapped to the Studio shape).
+- `src/store/scripts/mod.rs` — `.pine`/`.mq5`/`.mqh` files, templates, import/export,
+  duplicate/rename, rescan and compile records (`mql-local-1` for MQL5; diagnostics mapped to the
+  Studio shape). MQL5 libraries are `.mqh` files; includes resolve them from the script folder.
 - `src/host/mql/` — input-schema adapter, compiler diagnostics adapter, and `chart::ChartRuns`,
   the per-instance background runner and neutral-output/chart-object mapper.
 - `src/model/pine/instance.rs` — chart instances carry `language` (older saved instances default
@@ -30,8 +31,9 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
   route MQL5 scripts through the engine compiler/input schema for list/get/create/update/save/
   compile/inputs/apply/chart-instance tools.
 - `src/sync/record/project/mod.rs`, `src/host/sync/scripts.rs` — script snapshots carry
-  `language: "mql5"` only for MQL5 scripts; Pine projections keep their existing hashes, and
-  conflict copies/adopts preserve language. `docs/mql5-plan.md` tracks stages and remaining work.
+  `language: "mql5"` only for MQL5 scripts and `type: "library"` only for MQL5 `.mqh` libraries;
+  Pine projections keep their existing hashes, and conflict copies/adopts preserve language/type.
+  `docs/mql5-plan.md` tracks stages and remaining work.
 
 ## Rules
 
@@ -42,7 +44,8 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
 - MQL source text, symbols, script names and script-generated messages are never translated.
   Interface strings go through `tr!`/`tr_n!`/`tr_c!` and every catalog in `assets/locales/*.po`.
 - Scripts are sandboxed: no files, network, DLL/EX5 imports, resources or blocking UI. MQL5
-  Expert Advisors, trading and MQL4 are a separate stage and are refused.
+  Expert Advisors, trading, strategies and MQL4 are refused; MQL5 scripts are indicators or
+  `.mqh` include libraries.
 - Debugger and profiler are explicitly unsupported for MQL5 in the first release. Saved MQL5
   script alerts are not wired to the alert subscription worker yet; `Alert()` output appears in
   Logs, and creating a saved alert for an `.mq5` script explains that limitation.
@@ -75,9 +78,9 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
 - Saved MQL5 `Alert()` subscriptions are not wired yet. `iCustom` runs a snapshot of a saved
   MQL5 indicator with a matching name from the script catalog; its includes are not resolved
   inside the snapshot.
-- `.mqh` include files are resolved by file name from the script library folder (`ScriptStore`,
-  Studio and preview compiles); they are not yet scanned, synced or managed as saved library
-  scripts, and diagnostics inside an included file point only at the root source position.
+- `.mqh` include files are scanned, saved, synced and resolved by file name from the script
+  library folder (`ScriptStore`, Studio and preview compiles); diagnostics inside an included
+  file point only at the root source position.
 - Paired MT5-vs-DegenView screenshot comparison for an original MQL5 indicator is not recorded in
   this repository yet; engine buffer fixtures and deterministic chart output tests are checked in
   under `degenview/mql/tests` and `src/host/mql/chart.rs`.

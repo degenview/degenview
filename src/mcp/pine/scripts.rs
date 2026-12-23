@@ -163,15 +163,22 @@ pub fn compile_script(
     store: &mut ScriptStore,
     target: Target,
 ) -> Result<PineCompileResult, McpError> {
-    let (script_id, version, language, source): (
+    let (script_id, version, language, script_type, source): (
         Option<ScriptId>,
         SourceVersion,
         ScriptLanguage,
+        ScriptType,
         String,
     ) = match target {
         Target::Script(id, version) => {
             let (script, source, _) = text_of(store, &id, version)?;
-            (Some(script.id), version.wire(), script.language, source)
+            (
+                Some(script.id),
+                version.wire(),
+                script.language,
+                script.script_type,
+                source,
+            )
         }
         Target::Inline(source) => {
             if source.chars().count() > MAX_SOURCE_CHARS {
@@ -181,7 +188,13 @@ pub fn compile_script(
             }
             // Warm the library catalog so `import` lines resolve against the user's libraries.
             let _ = store.all_scripts();
-            (None, SourceVersion::Inline, ScriptLanguage::Pine, source)
+            (
+                None,
+                SourceVersion::Inline,
+                ScriptLanguage::Pine,
+                ScriptType::Indicator,
+                source,
+            )
         }
         Target::InlineIn(source, language) => {
             if source.chars().count() > MAX_SOURCE_CHARS {
@@ -190,10 +203,16 @@ pub fn compile_script(
                 )));
             }
             let _ = store.all_scripts();
-            (None, SourceVersion::Inline, language, source)
+            (
+                None,
+                SourceVersion::Inline,
+                language,
+                ScriptType::Indicator,
+                source,
+            )
         }
     };
-    let program = compile_text(&source, language);
+    let program = compile_text(&source, language, script_type);
     let errors = count(&program.diagnostics, DiagnosticSeverity::Error);
     let warnings = count(&program.diagnostics, DiagnosticSeverity::Warning);
     Ok(PineCompileResult {

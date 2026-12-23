@@ -169,6 +169,7 @@ fn an_instance_is_checked_against_the_source_it_was_applied_with() {
     let updated = instance_inputs(
         SHAPED_INPUTS,
         crate::model::pine::script::ScriptLanguage::Pine,
+        ScriptType::Indicator,
         current.clone(),
         &args(serde_json::json!({"mult": 4.0})),
     )
@@ -179,6 +180,7 @@ fn an_instance_is_checked_against_the_source_it_was_applied_with() {
         instance_inputs(
             "plot(",
             crate::model::pine::script::ScriptLanguage::Pine,
+            ScriptType::Indicator,
             current,
             &args(serde_json::json!({"len": 3}))
         ),
@@ -790,12 +792,42 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
         create_script(
             &mut store,
             "Bad MQL",
-            ScriptType::Library,
+            ScriptType::Strategy,
             crate::model::pine::script::ScriptLanguage::Mql5,
             None,
         ),
         Err(McpError::InvalidArgument(_))
     ));
+    let library = create_script(
+        &mut store,
+        "MQL Helpers",
+        ScriptType::Library,
+        crate::model::pine::script::ScriptLanguage::Mql5,
+        Some("double DoubleValue(int x) { return x * 2.0; }"),
+    )
+    .unwrap();
+    let library_script = store.script(&library.script_id).unwrap().unwrap();
+    assert_eq!(library_script.script_type, ScriptType::Library);
+    assert_eq!(
+        library_script.language,
+        crate::model::pine::script::ScriptLanguage::Mql5
+    );
+    assert_eq!(
+        store
+            .file_path(&library.script_id)
+            .unwrap()
+            .unwrap()
+            .extension()
+            .unwrap(),
+        "mqh"
+    );
+    let library_compiled = compile_script(
+        &mut store,
+        Target::Script(library.script_id.clone(), Version::Saved),
+    )
+    .unwrap();
+    assert!(library_compiled.success);
+    assert_eq!(library_compiled.script_type, Some(ScriptKind::Library));
     let listed = list_scripts(&mut store, None).unwrap();
     let info = listed
         .scripts

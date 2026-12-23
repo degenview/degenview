@@ -202,7 +202,13 @@ impl ScriptStore {
         if !disambiguating && self.is_name_taken(&base, None) {
             return Err(ScriptStoreError::NameConflict);
         }
-        let name = self.claim(&base, self.taken_names(None), disambiguating, language)?;
+        let name = self.claim(
+            &base,
+            self.taken_names(None),
+            disambiguating,
+            language,
+            script_type,
+        )?;
         let now = now_ms();
         let id = new_id();
         let script = LocalScript {
@@ -219,7 +225,7 @@ impl ScriptStore {
             is_favorite: false,
             compile_record: None,
         };
-        self.write_claimed(&id, &script.name, language, &script.source)?;
+        self.write_claimed(&id, &script.name, language, script_type, &script.source)?;
         self.write_record(&Record::of(&script))?;
         self.metadata.insert(id, script.clone());
         self.save_index()?;
@@ -230,6 +236,7 @@ impl ScriptStore {
     /// Adds a script that already has an identity because it came from another Mac. A taken
     /// name becomes "name 2". The source is saved through the normal path, so it is compiled and
     /// gets a revision like any other save.
+    #[allow(dead_code)]
     pub fn adopt(
         &mut self,
         id: &str,
@@ -240,6 +247,7 @@ impl ScriptStore {
         self.adopt_with_language(id, requested, source, favorite, ScriptLanguage::Pine)
     }
 
+    #[allow(dead_code)]
     pub fn adopt_with_language(
         &mut self,
         id: &str,
@@ -248,17 +256,42 @@ impl ScriptStore {
         favorite: bool,
         language: ScriptLanguage,
     ) -> Result<LocalScript> {
+        self.adopt_synced(
+            id,
+            requested,
+            source,
+            favorite,
+            language,
+            declared_type_for(source, language),
+        )
+    }
+
+    /// Adopts a script with the type carried by sync (`.mqh` libraries are MQL5 libraries).
+    pub fn adopt_synced(
+        &mut self,
+        id: &str,
+        requested: &str,
+        source: &str,
+        favorite: bool,
+        language: ScriptLanguage,
+        script_type: ScriptType,
+    ) -> Result<LocalScript> {
         self.load_if_needed()?;
         if self.metadata.contains_key(id) {
             return Err(ScriptStoreError::NameConflict);
         }
         let base = script_name::portable(requested)?;
-        let name = self.claim(&base, self.taken_names(None), true, language)?;
+        let script_type = if language == ScriptLanguage::Pine {
+            declared_type_for(source, language)
+        } else {
+            script_type
+        };
+        let name = self.claim(&base, self.taken_names(None), true, language, script_type)?;
         let now = now_ms();
         let script = LocalScript {
             id: id.to_owned(),
             name,
-            script_type: declared_type_for(source, language),
+            script_type,
             language,
             source: with_trailing_newline(source),
             latest_revision_id: None,
@@ -267,7 +300,7 @@ impl ScriptStore {
             is_favorite: favorite,
             compile_record: None,
         };
-        self.write_claimed(id, &script.name, language, &script.source)?;
+        self.write_claimed(id, &script.name, language, script_type, &script.source)?;
         self.write_record(&Record::of(&script))?;
         self.metadata.insert(id.to_owned(), script);
         self.save_index()?;
@@ -276,6 +309,7 @@ impl ScriptStore {
 
     /// Brings an existing script in line with another Mac's version: name, source, favorite.
     /// A name that is taken here by a different script becomes "name 2" rather than failing.
+    #[allow(dead_code)]
     pub fn update_from_remote(
         &mut self,
         id: &str,
@@ -286,6 +320,7 @@ impl ScriptStore {
         self.update_from_remote_with_language(id, requested, source, favorite, ScriptLanguage::Pine)
     }
 
+    #[allow(dead_code)]
     pub fn update_from_remote_with_language(
         &mut self,
         id: &str,
@@ -294,19 +329,46 @@ impl ScriptStore {
         favorite: bool,
         language: ScriptLanguage,
     ) -> Result<()> {
+        let script_type = self
+            .metadata
+            .get(id)
+            .map_or(ScriptType::Indicator, |script| script.script_type);
+        self.update_from_remote_synced(id, requested, source, favorite, language, script_type)
+    }
+
+    /// Brings an existing script in line with another Mac's version, including its type: a
+    /// synced `.mqh` library keeps its extension and type on the receiving Mac.
+    pub fn update_from_remote_synced(
+        &mut self,
+        id: &str,
+        requested: &str,
+        source: &str,
+        favorite: bool,
+        language: ScriptLanguage,
+        script_type: ScriptType,
+    ) -> Result<()> {
         self.load_if_needed()?;
         let mut current = self
             .metadata
             .get(id)
             .cloned()
             .ok_or(ScriptStoreError::MissingScript)?;
-        if current.language != language {
-            let old_name =
-                self.file_names.get(id).cloned().unwrap_or_else(|| {
-                    format!("{}.{}", current.name, current.language.extension())
-                });
+        let script_type = if language == ScriptLanguage::Pine {
+            declared_type_for(source, language)
+        } else {
+            script_type
+        };
+        if current.language != language || current.script_type != script_type {
+            let old_name = self.file_names.get(id).cloned().unwrap_or_else(|| {
+                format!(
+                    "{}.{}",
+                    current.name,
+                    current.language.extension_for(current.script_type)
+                )
+            });
             current.language = language;
-            let new_name = format!("{}.{}", current.name, language.extension());
+            current.script_type = script_type;
+            let new_name = format!("{}.{}", current.name, language.extension_for(script_type));
             if old_name != new_name {
                 let source_path = self.scripts_dir.join(&old_name);
                 let dest_path = self.scripts_dir.join(&new_name);
@@ -369,7 +431,7 @@ impl ScriptStore {
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_default();
         let language = language_of_path(path);
-        let script_type = declared_type_for(&source, language);
+        let script_type = script_type_for_path(path, &source, language);
         self.create_with_language(&stem, script_type, language, Some(&source), true)
     }
 
@@ -442,8 +504,12 @@ impl ScriptStore {
             .cloned()
             .ok_or(ScriptStoreError::MissingScript)?;
         // Invalid source saves too; its errors are recorded in the compile record.
-        let (diagnostics, script_type, pine_version, compiler_version) =
-            compile_source(source, script.language, Some(&self.scripts_dir));
+        let (diagnostics, script_type, pine_version, compiler_version) = compile_source(
+            source,
+            script.language,
+            script.script_type,
+            Some(&self.scripts_dir),
+        );
         let status = CompileStatus::of(&diagnostics);
         let now = now_ms();
         if source != script.source || script.latest_revision_id.is_none() {
@@ -471,7 +537,13 @@ impl ScriptStore {
             diagnostics,
             compiled_at_ms: now,
         });
-        self.write_file(id, &script.name, script.language, source)?;
+        self.write_file(
+            id,
+            &script.name,
+            script.language,
+            script.script_type,
+            source,
+        )?;
         self.write_record(&Record::of(&script))?;
         let _ = fs::remove_file(self.dir(id).join("draft.json"));
         self.metadata.insert(id.to_owned(), script.clone());
@@ -499,7 +571,7 @@ impl ScriptStore {
         if self.is_name_taken(&clean, Some(id)) {
             return Err(ScriptStoreError::NameConflict);
         }
-        self.rename_file(id, &clean, script.language)?;
+        self.rename_file(id, &clean, script.language, script.script_type)?;
         script.name = clean;
         script.modified_at_ms = now_ms();
         self.keep_stored_favorite(&mut script);
@@ -676,10 +748,11 @@ impl ScriptStore {
                         .and_then(|m| m.created())
                         .map(system_time_ms)
                         .unwrap_or_else(|_| now_ms());
+                    let language = language_of_path(&path);
                     let fresh = Record {
                         id: script_id.clone(),
-                        script_type: declared_type_for(&source, language_of_path(&path)),
-                        language: language_of_path(&path),
+                        script_type: script_type_for_path(&path, &source, language),
+                        language,
                         latest_revision_id: None,
                         created_at_ms: created,
                         modified_at_ms: file_modified,
@@ -691,6 +764,7 @@ impl ScriptStore {
                 }
             };
             record.language = language_of_path(&path);
+            record.script_type = script_type_for_path(&path, &source, record.language);
             // Edited outside the app: the cached diagnostics describe another source.
             if record
                 .compile_record
@@ -738,9 +812,14 @@ impl ScriptStore {
         self.dir(id).join("script.json")
     }
 
-    fn file_for_name(&self, name: &str, language: ScriptLanguage) -> PathBuf {
+    fn file_for_name(
+        &self,
+        name: &str,
+        language: ScriptLanguage,
+        script_type: ScriptType,
+    ) -> PathBuf {
         self.scripts_dir
-            .join(format!("{name}.{}", language.extension()))
+            .join(format!("{name}.{}", language.extension_for(script_type)))
     }
 
     /// Defense in depth behind [`script_name::portable`]: a file must land directly in the library.
@@ -757,9 +836,10 @@ impl ScriptStore {
         id: &str,
         name: &str,
         language: ScriptLanguage,
+        script_type: ScriptType,
         source: &str,
     ) -> Result<()> {
-        let path = self.file_for_name(name, language);
+        let path = self.file_for_name(name, language, script_type);
         self.assert_inside_library(&path)?;
         atomic_write(&path, source.as_bytes())?;
         // An atomic write replaces the file, dropping the previous extended attributes.
@@ -780,6 +860,7 @@ impl ScriptStore {
         mut taken: HashSet<String>,
         disambiguating: bool,
         language: ScriptLanguage,
+        script_type: ScriptType,
     ) -> Result<String> {
         loop {
             let name = if disambiguating {
@@ -787,7 +868,7 @@ impl ScriptStore {
             } else {
                 base.to_owned()
             };
-            let path = self.file_for_name(&name, language);
+            let path = self.file_for_name(&name, language, script_type);
             self.assert_inside_library(&path)?;
             match fs::File::create_new(&path) {
                 Ok(_) => return Ok(name),
@@ -809,20 +890,27 @@ impl ScriptStore {
         id: &str,
         name: &str,
         language: ScriptLanguage,
+        script_type: ScriptType,
         source: &str,
     ) -> Result<()> {
-        self.write_file(id, name, language, source)
+        self.write_file(id, name, language, script_type, source)
             .inspect_err(|_| {
-                let _ = fs::remove_file(self.file_for_name(name, language));
+                let _ = fs::remove_file(self.file_for_name(name, language, script_type));
             })
     }
 
-    fn rename_file(&mut self, id: &str, name: &str, language: ScriptLanguage) -> Result<()> {
+    fn rename_file(
+        &mut self,
+        id: &str,
+        name: &str,
+        language: ScriptLanguage,
+        script_type: ScriptType,
+    ) -> Result<()> {
         let Some(old_name) = self.file_names.get(id).cloned() else {
             return Ok(());
         };
         let source = self.scripts_dir.join(&old_name);
-        let destination = self.file_for_name(name, language);
+        let destination = self.file_for_name(name, language, script_type);
         self.assert_inside_library(&destination)?;
         if !source.exists() {
             return Ok(());
@@ -907,18 +995,31 @@ impl ScriptStore {
 
 fn is_script_extension(extension: Option<&std::ffi::OsStr>) -> bool {
     extension.is_some_and(|ext| {
-        ext.eq_ignore_ascii_case(FILE_EXTENSION) || ext.eq_ignore_ascii_case("mq5")
+        ext.eq_ignore_ascii_case(FILE_EXTENSION)
+            || ext.eq_ignore_ascii_case("mq5")
+            || ext.eq_ignore_ascii_case("mqh")
     })
 }
 
 fn language_of_path(path: &Path) -> ScriptLanguage {
     if path
         .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("mq5"))
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("mq5") || ext.eq_ignore_ascii_case("mqh"))
     {
         ScriptLanguage::Mql5
     } else {
         ScriptLanguage::Pine
+    }
+}
+
+fn script_type_for_path(path: &Path, source: &str, language: ScriptLanguage) -> ScriptType {
+    if path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("mqh"))
+    {
+        ScriptType::Library
+    } else {
+        declared_type_for(source, language)
     }
 }
 
@@ -970,6 +1071,7 @@ fn mql_diagnostic(diagnostic: &degenview_mql::Diagnostic, source: &str) -> Diagn
 fn compile_source(
     source: &str,
     language: ScriptLanguage,
+    script_type: ScriptType,
     scripts_dir: Option<&Path>,
 ) -> (Vec<Diagnostic>, Option<ScriptType>, Option<i64>, String) {
     match language {
@@ -994,9 +1096,14 @@ fn compile_source(
                 let candidate = dir.join(name);
                 std::fs::read_to_string(candidate).ok()
             };
+            let root_name = if script_type == ScriptType::Library {
+                "library.mqh"
+            } else {
+                "indicator.mq5"
+            };
             let options = degenview_mql::ParseOptions {
                 files: &resolver,
-                root_name: "indicator.mq5",
+                root_name,
                 ..degenview_mql::ParseOptions::default()
             };
             let parsed = degenview_mql::parse(source, &options);
@@ -1014,7 +1121,11 @@ fn compile_source(
             );
             (
                 diagnostics,
-                Some(ScriptType::Indicator),
+                Some(if script_type == ScriptType::Library {
+                    ScriptType::Library
+                } else {
+                    ScriptType::Indicator
+                }),
                 None,
                 MQL_COMPILER_VERSION.to_owned(),
             )
@@ -1025,6 +1136,9 @@ fn compile_source(
 fn template_for(language: ScriptLanguage, script_type: ScriptType, title: &str) -> String {
     match language {
         ScriptLanguage::Pine => template(script_type, title),
+        ScriptLanguage::Mql5 if script_type == ScriptType::Library => {
+            "// MQL5 include file\n".to_owned()
+        }
         ScriptLanguage::Mql5 => "// MQL5 indicator\n#property indicator_chart_window\n\nint OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])\n{\n   return(rates_total);\n}\n".to_owned(),
     }
 }

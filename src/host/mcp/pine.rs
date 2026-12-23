@@ -436,6 +436,7 @@ pub fn update_pine_instance(
             crate::mcp::pine::instance_inputs(
                 &view.instance.source,
                 view.instance.language,
+                crate::model::pine::script::ScriptType::Indicator,
                 view.instance.input_values(),
                 args,
             )

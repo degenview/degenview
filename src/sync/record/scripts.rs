@@ -7,7 +7,7 @@
 //! never uploaded either, or every Mac would upload its own copy of the same nine examples.
 
 use super::project::{Projected, ScriptSnapshot};
-use crate::model::pine::script::ScriptLanguage;
+use crate::model::pine::script::{ScriptLanguage, ScriptType};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -34,6 +34,7 @@ pub trait ScriptSink {
         source: &str,
         favorite: bool,
         language: ScriptLanguage,
+        script_type: ScriptType,
     ) -> Result<(), String>;
     fn update(
         &mut self,
@@ -42,6 +43,7 @@ pub trait ScriptSink {
         source: &str,
         favorite: bool,
         language: ScriptLanguage,
+        script_type: ScriptType,
     ) -> Result<(), String>;
     /// Moves the script to the Trash.
     fn delete(&mut self, id: &str) -> Result<(), String>;
@@ -73,6 +75,7 @@ impl ScriptSink for NoScripts {
         _: &str,
         _: bool,
         _: ScriptLanguage,
+        _: ScriptType,
     ) -> Result<(), String> {
         Err("no script library".into())
     }
@@ -83,6 +86,7 @@ impl ScriptSink for NoScripts {
         _: &str,
         _: bool,
         _: ScriptLanguage,
+        _: ScriptType,
     ) -> Result<(), String> {
         Err("no script library".into())
     }

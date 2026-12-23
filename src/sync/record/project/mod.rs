@@ -302,6 +302,7 @@ pub struct ScriptSnapshot {
     pub source: String,
     pub is_favorite: bool,
     pub language: crate::model::pine::script::ScriptLanguage,
+    pub script_type: crate::model::pine::script::ScriptType,
 }
 
 pub fn project_script(script: &ScriptSnapshot) -> Projected {
@@ -318,16 +319,14 @@ pub fn project_script(script: &ScriptSnapshot) -> Projected {
     if script.language != crate::model::pine::script::ScriptLanguage::Pine
         && let Some(object) = body.as_object_mut()
     {
-        object.insert(
-            "language".to_owned(),
-            Value::String(
-                match script.language {
-                    crate::model::pine::script::ScriptLanguage::Pine => "pine",
-                    crate::model::pine::script::ScriptLanguage::Mql5 => "mql5",
-                }
-                .to_owned(),
-            ),
-        );
+        let language = match script.language {
+            crate::model::pine::script::ScriptLanguage::Pine => "pine",
+            crate::model::pine::script::ScriptLanguage::Mql5 => "mql5",
+        };
+        object.insert("language".to_owned(), Value::String(language.to_owned()));
+        if script.script_type == crate::model::pine::script::ScriptType::Library {
+            object.insert("type".to_owned(), Value::String("library".to_owned()));
+        }
     }
     Projected::new(
         EntityKind::Script,

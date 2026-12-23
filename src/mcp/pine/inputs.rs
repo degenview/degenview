@@ -66,7 +66,7 @@ pub fn script_inputs(
     version: Version,
 ) -> Result<PineInputsResult, McpError> {
     let (script, source, _) = text_of(store, id, version)?;
-    let program = compile_text(&source, script.language);
+    let program = compile_text(&source, script.language, script.script_type);
     Ok(PineInputsResult {
         script_id: script.id,
         version: version.wire(),

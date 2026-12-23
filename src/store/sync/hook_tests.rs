@@ -692,6 +692,7 @@ fn script(id: &str, source: &str) -> Projected {
         source: source.into(),
         is_favorite: false,
         language: crate::model::pine::script::ScriptLanguage::Pine,
+        script_type: crate::model::pine::script::ScriptType::Indicator,
     })
 }
 

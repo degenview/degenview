@@ -389,7 +389,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_create_pine_script",
-        description = "Create a new Pine or MQL5 script in the user's library, saved as a new file (.pine by default, .mq5 when language is mql5). Nothing existing is changed: a name already in use is refused with CONFLICT (change that script with degenview_update_pine_script instead). Give the full source, written in Pine Script version 6 (first line //@version=6) or MQL5 for an indicator, or leave it out to start from a template of kind indicator, strategy or library. A script may be saved with errors; the result lists the compile diagnostics, so fix them with degenview_update_pine_script and the returned revision. Returns the new script_id and revision. It is not applied to any chart: use degenview_add_pine_script_to_chart for that.",
+        description = "Create a new Pine or MQL5 script in the user's library, saved as a new file (.pine by default, .mq5 when language is mql5). Nothing existing is changed: a name already in use is refused with CONFLICT (change that script with degenview_update_pine_script instead). Give the full source, written in Pine Script version 6 (first line //@version=6) or MQL5 for an indicator or a library include (.mqh), or leave it out to start from a template of kind indicator, strategy or library. A script may be saved with errors; the result lists the compile diagnostics, so fix them with degenview_update_pine_script and the returned revision. Returns the new script_id and revision. It is not applied to any chart: use degenview_add_pine_script_to_chart for that.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,

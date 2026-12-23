@@ -29,6 +29,14 @@ impl ScriptLanguage {
             Self::Mql5 => "mq5",
         }
     }
+
+    /// The file extension for a script of `script_type`: MQL5 libraries are `.mqh` includes.
+    pub fn extension_for(self, script_type: ScriptType) -> &'static str {
+        match (self, script_type) {
+            (Self::Mql5, ScriptType::Library) => "mqh",
+            _ => self.extension(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]

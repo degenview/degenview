@@ -1,7 +1,7 @@
 //! The sync sink over the app's script files: what `sync::record::scripts` asks of the library,
 //! answered from the `ScriptStore`.
 
-use crate::model::pine::script::{LocalScript, ScriptLanguage};
+use crate::model::pine::script::{LocalScript, ScriptLanguage, ScriptType};
 use crate::model::pine::script_name;
 use crate::pine_studio::library::demo::BUNDLED;
 use crate::store::scripts::{ScriptStore, with_trailing_newline};
@@ -23,6 +23,7 @@ fn snapshot(script: &LocalScript) -> ScriptSnapshot {
         source: script.source.clone(),
         is_favorite: script.is_favorite,
         language: script.language,
+        script_type: script.script_type,
     }
 }
 
@@ -79,14 +80,13 @@ impl ScriptSink for StoreScriptSink<'_> {
         source: &str,
         favorite: bool,
         language: ScriptLanguage,
+        script_type: ScriptType,
     ) -> Result<(), String> {
-        let result = if language == ScriptLanguage::Pine {
-            self.store.adopt(id, name, source, favorite)
-        } else {
-            self.store
-                .adopt_with_language(id, name, source, favorite, language)
-        };
-        result.map(|_| ()).map_err(|e| e.to_string())
+        let _ = language;
+        self.store
+            .adopt_synced(id, name, source, favorite, language, script_type)
+            .map(|_| ())
+            .map_err(|e| e.to_string())
     }
 
     fn update(
@@ -96,16 +96,12 @@ impl ScriptSink for StoreScriptSink<'_> {
         source: &str,
         favorite: bool,
         language: ScriptLanguage,
+        script_type: ScriptType,
     ) -> Result<(), String> {
-        if language == ScriptLanguage::Pine {
-            self.store
-                .update_from_remote(id, name, source, favorite)
-                .map_err(|e| e.to_string())
-        } else {
-            self.store
-                .update_from_remote_with_language(id, name, source, favorite, language)
-                .map_err(|e| e.to_string())
-        }
+        let _ = language;
+        self.store
+            .update_from_remote_synced(id, name, source, favorite, language, script_type)
+            .map_err(|e| e.to_string())
     }
 
     fn delete(&mut self, id: &str) -> Result<(), String> {

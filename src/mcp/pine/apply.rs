@@ -57,7 +57,7 @@ pub fn script_to_apply(
             "The source is over {MAX_SOURCE_CHARS} characters"
         )));
     }
-    let program = compile_text(&script.source, script.language);
+    let program = compile_text(&script.source, script.language, script.script_type);
     if !program.is_valid() {
         return Err(compile_failure(&program, &format!("'{}'", script.name)));
     }
@@ -94,10 +94,11 @@ pub fn script_to_apply(
 pub fn instance_inputs(
     source: &str,
     language: ScriptLanguage,
+    script_type: ScriptType,
     mut current: HashMap<String, InputValue>,
     args: &InputArgs,
 ) -> Result<HashMap<String, InputValue>, McpError> {
-    let program = compile_text(source, language);
+    let program = compile_text(source, language, script_type);
     if !program.is_valid() {
         return Err(compile_failure(&program, "This applied script"));
     }

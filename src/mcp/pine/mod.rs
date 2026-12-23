@@ -285,7 +285,11 @@ impl Compiled {
 
 /// Compiles text in `language` for the MCP checks. MQL compiles through the engine's own parser,
 /// checker and lowering, and maps its diagnostics to the Studio's shape.
-pub(super) fn compile_text(source: &str, language: ScriptLanguage) -> Compiled {
+pub(super) fn compile_text(
+    source: &str,
+    language: ScriptLanguage,
+    script_type: ScriptType,
+) -> Compiled {
     match language {
         ScriptLanguage::Pine => {
             let program = compile_source(source);
@@ -307,7 +311,11 @@ pub(super) fn compile_text(source: &str, language: ScriptLanguage) -> Compiled {
             Compiled {
                 diagnostics,
                 schema: crate::host::mql::inputs::schema(&metadata),
-                script_type: ScriptType::Indicator,
+                script_type: if script_type == ScriptType::Library {
+                    ScriptType::Library
+                } else {
+                    ScriptType::Indicator
+                },
                 pine_version: None,
                 title: (!metadata.short_name.trim().is_empty())
                     .then(|| metadata.short_name.clone()),
