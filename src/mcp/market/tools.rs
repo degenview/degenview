@@ -16,8 +16,8 @@ use crate::mcp::market::{
 };
 use crate::mcp::state::ClientIdentity;
 use crate::mcp::tools::{
-    Caller, DegenViewMcp, McpSource, alpaca_configured, failure, invalid, oanda_configured,
-    parse_id, unexpected, unless_abandoned,
+    Caller, DegenViewMcp, McpSource, alpaca_configured, ctrader_configured, failure, invalid,
+    oanda_configured, parse_id, unexpected, unless_abandoned,
 };
 use crate::model::mcp::Permission;
 use crate::model::watchlist::WatchlistInstrument;
@@ -58,7 +58,7 @@ const QUOTE_POLL: Duration = Duration::from_millis(100);
 const DEFAULT_ENTRY_PAGE: usize = 100;
 
 /// Providers searched when the caller names none: every one a market can be charted from.
-const ALL_SOURCES: [McpSource; 27] = [
+const ALL_SOURCES: [McpSource; 28] = [
     McpSource::Binance,
     McpSource::Coinbase,
     McpSource::Okx,
@@ -79,6 +79,7 @@ const ALL_SOURCES: [McpSource; 27] = [
     McpSource::Alpaca,
     McpSource::Yahoo,
     McpSource::Oanda,
+    McpSource::Ctrader,
     McpSource::Tiingo,
     McpSource::TwelveData,
     McpSource::Biquote,
@@ -473,6 +474,7 @@ fn search_all(
     query: &str,
     alpaca_ready: bool,
     oanda_ready: bool,
+    ctrader_ready: bool,
 ) -> Vec<(
     McpSource,
     Result<Vec<degenview_market::venue::search::SearchResult>, String>,
@@ -496,6 +498,15 @@ fn search_all(
                             source,
                             Err("Oanda needs API credentials: add them in DegenView Settings > Oanda"
                                 .to_owned()),
+                        );
+                    }
+                    if data == DataSource::CTrader && !ctrader_ready {
+                        return (
+                            source,
+                            Err(
+                                "cTrader needs its bridge: add the bridge token in DegenView Settings > cTrader"
+                                    .to_owned(),
+                            ),
                         );
                     }
                     // MCP reports each source's failure as text, next to its own.
@@ -573,12 +584,20 @@ impl DegenViewMcp {
         };
         let alpaca_ready = !sources.contains(&McpSource::Alpaca) || alpaca_configured().await;
         let oanda_ready = !sources.contains(&McpSource::Oanda) || oanda_configured().await;
+        let ctrader_ready = !sources.contains(&McpSource::Ctrader) || ctrader_configured().await;
         let search = self.shared.market_search();
         let worker = {
             let (query, sources) = (query.clone(), sources.clone());
             tokio::task::spawn_blocking(move || {
                 let _permit = permit;
-                search_all(&search, &sources, &query, alpaca_ready, oanda_ready)
+                search_all(
+                    &search,
+                    &sources,
+                    &query,
+                    alpaca_ready,
+                    oanda_ready,
+                    ctrader_ready,
+                )
             })
         };
         let outcomes = match tokio::time::timeout(SEARCH_DEADLINE, worker).await {
@@ -1092,6 +1111,42 @@ mod tests {
         MarketRef {
             source,
             symbol: symbol.into(),
+        }
+    }
+
+    /// A new provider must be searched by default too.
+    #[test]
+    fn a_search_naming_no_source_asks_every_provider() {
+        let schema = serde_json::to_value(schemars::schema_for!(McpSource)).unwrap();
+        let mut ids = Vec::new();
+        let mut pending = vec![&schema];
+        while let Some(node) = pending.pop() {
+            match node {
+                serde_json::Value::Object(map) => {
+                    ids.extend(map.get("const").and_then(|id| id.as_str()));
+                    if let Some(values) = map.get("enum").and_then(|values| values.as_array()) {
+                        ids.extend(values.iter().filter_map(|id| id.as_str()));
+                    }
+                    pending.extend(map.values());
+                }
+                serde_json::Value::Array(items) => pending.extend(items),
+                _ => {}
+            }
+        }
+        assert!(ids.len() >= ALL_SOURCES.len() + 2);
+
+        let searched: Vec<_> = ALL_SOURCES.iter().map(|s| s.data_source()).collect();
+        for id in ids {
+            // A formula is typed, not found; the user's own data needs a permission of its own;
+            // MetaTrader 5 is searched while its bridge is on.
+            if matches!(id, "formula" | "custom" | "metatrader") {
+                continue;
+            }
+            let source: McpSource = serde_json::from_value(id.into()).unwrap();
+            assert!(
+                searched.contains(&source.data_source()),
+                "{id} is not searched"
+            );
         }
     }
 

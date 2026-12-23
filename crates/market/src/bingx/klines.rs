@@ -65,7 +65,6 @@ pub(super) fn spot_channel_interval(timeframe: Timeframe) -> Option<String> {
 }
 
 impl KlineEndpoint for BingX {
-    const SOURCE: DataSource = DataSource::BingX;
     const PAGING: Paging = PAGING;
 
     fn page(

@@ -34,10 +34,12 @@ fn sessions(market: Market, symbols: &[VenueSymbol], base: Timeframe) -> Option<
             url: format!("wss://{HOST}/v5/public/{}", category.name()),
             host: HOST.to_owned(),
             port: 443,
+            headers: Vec::new(),
             subscribe,
             // A thin market's kline is quiet for minutes: the pong says the socket is alive.
             max_data_silence: Duration::from_secs(600),
             keepalive: KEEPALIVE,
+            restart_on: None,
         })
     };
     Some(Category::all(market).iter().filter_map(session).collect())

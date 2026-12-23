@@ -23,9 +23,11 @@ fn session(products: &[VenueSymbol]) -> Session {
         url: format!("wss://{HOST}/v2"),
         host: HOST.to_owned(),
         port: 443,
+        headers: Vec::new(),
         subscribe: vec![subscribe.to_string()],
         max_data_silence: Duration::from_secs(30),
         keepalive: Keepalive::Frame,
+        restart_on: None,
     }
 }
 

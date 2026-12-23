@@ -26729,6 +26729,90 @@ msgstr "在网页浏览器中登录 Bitpanda，在账户设置中打开 API 密�
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "切换到 Fusion 标签页。Bitpanda Public API 的密钥在这里无法使用。"
 
+msgid "A small app of its own that runs beside DegenView. It holds your cTrader keys; DegenView never sees them."
+msgstr "一个与 DegenView 一同运行的独立小程序。你的 cTrader 密钥由它保管，DegenView 从不接触。"
+
+msgid "Any cTrader broker"
+msgstr "任意 cTrader 经纪商"
+
+msgid "Bridge token"
+msgstr "桥接令牌"
+
+msgid "Connect the cTrader bridge to chart your cTrader broker's markets in DegenView."
+msgstr "连接 cTrader 桥接程序，即可在 DegenView 中查看你的 cTrader 经纪商的行情图表。"
+
+msgid "Connect the cTrader bridge to search your broker's forex, metals, crypto and index CFDs."
+msgstr "连接 cTrader 桥接程序，即可搜索经纪商的外汇、贵金属、加密货币和指数差价合约。"
+
+msgid "Connecting cTrader"
+msgstr "连接 cTrader"
+
+msgid "Copy the bridge’s token and paste it here."
+msgstr "复制桥接程序的令牌并粘贴到这里。"
+
+msgid "Get the cTrader bridge and start it."
+msgstr "获取 cTrader 桥接程序并启动它。"
+
+msgid "Live forex, metals, crypto and index CFDs from your own cTrader broker"
+msgstr "来自你自己的 cTrader 经纪商的实时外汇、贵金属、加密货币和指数差价合约"
+
+msgid "Open the cTrader bridge page"
+msgstr "打开 cTrader 桥接程序页面"
+
+msgid "Optional: only if you changed it in the bridge"
+msgstr "可选：仅当你在桥接程序中改过时填写"
+
+msgid "Remove Token"
+msgstr "移除令牌"
+
+msgid "Set up cTrader to search forex"
+msgstr "配置 cTrader 以搜索外汇"
+
+msgid "Set up the cTrader bridge in Settings before using cTrader charts."
+msgstr "使用 cTrader 图表前，请先在设置中配置 cTrader 桥接程序。"
+
+msgid "Set up the cTrader bridge in Settings to see cTrader quotes"
+msgstr "在设置中配置 cTrader 桥接程序以查看 cTrader 报价"
+
+msgid "Sign in to cTrader in the bridge."
+msgstr "在桥接程序中登录 cTrader。"
+
+msgid "Sign in to {provider} in the bridge app"
+msgstr "请在桥接程序中登录 {provider}"
+
+msgid "The bridge cannot reach {provider}"
+msgstr "桥接程序无法连接 {provider}"
+
+msgid "The cTrader bridge refused the token. Check it in Settings"
+msgstr "cTrader 桥接程序拒绝了令牌。请在设置中检查"
+
+msgid "The {provider} bridge does not answer. Is it running?"
+msgstr "{provider} 桥接程序没有响应。它在运行吗？"
+
+msgid "Token removed. cTrader charts need it to load."
+msgstr "令牌已移除。cTrader 图表需要它才能加载。"
+
+msgid "Token saved"
+msgstr "令牌已保存"
+
+msgid "Works with any cTrader broker. The bridge explains how to create your own cTrader application."
+msgstr "适用于任何 cTrader 经纪商。桥接程序会说明如何创建你自己的 cTrader 应用。"
+
+msgid "Works with free demo and live cTrader accounts"
+msgstr "免费模拟账户和真实账户均可使用"
+
+msgid "cTrader bridge"
+msgstr "cTrader 桥接程序"
+
+msgid "cTrader charts come from the cTrader bridge, a small app you run beside DegenView with your own cTrader keys. A free demo account is enough."
+msgstr "cTrader 图表来自 cTrader 桥接程序：一个用你自己的 cTrader 密钥、与 DegenView 一同运行的小程序。一个免费模拟账户就够了。"
+
+msgid "cTrader instruments are written like EURUSD, XAUUSD or US500"
+msgstr "cTrader 品种的写法如 EURUSD、XAUUSD 或 US500"
+
+msgid "Free demo account"
+msgstr "免费模拟账户"
+
 msgid "\"{key}\" is not a colour this version has."
 msgstr "“{key}”不是此版本中的颜色。"
 

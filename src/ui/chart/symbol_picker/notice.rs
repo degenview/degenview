@@ -109,6 +109,7 @@ const NOTICE_CLOSE_GAP: f32 = 8.0;
 pub(in crate::ui::chart) enum SettingsPage {
     Alpaca,
     Oanda,
+    CTrader,
     Tiingo,
     Bitpanda,
     TwelveData,
@@ -119,6 +120,7 @@ impl SettingsPage {
         match source {
             DataSource::Alpaca => Some(Self::Alpaca),
             DataSource::Oanda => Some(Self::Oanda),
+            DataSource::CTrader => Some(Self::CTrader),
             DataSource::Tiingo => Some(Self::Tiingo),
             DataSource::Bitpanda => Some(Self::Bitpanda),
             DataSource::TwelveData => Some(Self::TwelveData),
@@ -131,6 +133,7 @@ impl SettingsPage {
         match self {
             Self::Alpaca => api_keys::alpaca_credentials().is_some(),
             Self::Oanda => api_keys::oanda_credentials().is_some(),
+            Self::CTrader => api_keys::ctrader_credentials().is_some(),
             Self::Tiingo => api_keys::tiingo_api_key().is_some(),
             Self::Bitpanda => api_keys::bitpanda_api_key().is_some(),
             Self::TwelveData => api_keys::twelvedata_api_key().is_some(),
@@ -144,7 +147,7 @@ impl SettingsPage {
     pub(super) fn search_failure_title(self) -> Option<&'static str> {
         match self {
             Self::Alpaca => Some(tr!("Stocks could not be searched")),
-            Self::Oanda | Self::Tiingo | Self::Bitpanda | Self::TwelveData => None,
+            Self::Oanda | Self::CTrader | Self::Tiingo | Self::Bitpanda | Self::TwelveData => None,
         }
     }
 
@@ -163,6 +166,12 @@ impl SettingsPage {
             Self::Oanda => (
                 tr!("Set up Oanda to search forex"),
                 tr!("Add your Oanda credentials to search forex, metals and index CFDs."),
+            ),
+            Self::CTrader => (
+                tr!("Set up cTrader to search forex"),
+                tr!(
+                    "Connect the cTrader bridge to search your broker's forex, metals, crypto and index CFDs."
+                ),
             ),
             Self::Tiingo => (
                 tr!("Set up Tiingo to search forex"),

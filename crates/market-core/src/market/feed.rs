@@ -115,11 +115,12 @@ impl DataSource {
     }
 
     /// How often candles are asked of a source that weighs every request against one small
-    /// allowance per address (Hyperliquid: 1,200 a minute, 20 or more a request): seldom while
+    /// allowance per address (Hyperliquid: 1,200 a minute, 20 or more a request; cTrader, a few
+    /// history requests a second, which its bridge passes on): seldom while
     /// its socket brings the bar, oftener while it does not. `since_push` is how long ago the
     /// socket last delivered one of the series. `None` for a source with no such allowance.
     pub fn metered_poll(self, since_push: Option<Duration>) -> Option<Duration> {
-        (self == Self::Hyperliquid).then(|| {
+        matches!(self, Self::Hyperliquid | Self::CTrader).then(|| {
             if since_push.is_some_and(|age| age < STREAM_FRESH) {
                 METERED_STREAMING_POLL
             } else {

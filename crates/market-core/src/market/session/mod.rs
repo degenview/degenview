@@ -121,7 +121,7 @@ fn last_sunday(year: i64, month: i64) -> i64 {
 }
 
 /// Days since the epoch of the `nth` Sunday of a month.
-fn nth_sunday(year: i64, month: i64, nth: i64) -> i64 {
+pub(crate) fn nth_sunday(year: i64, month: i64, nth: i64) -> i64 {
     nth_weekday(year, month, SUNDAY, nth)
 }
 

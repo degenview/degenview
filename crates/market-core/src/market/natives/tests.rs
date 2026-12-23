@@ -11,7 +11,7 @@ const TABLE: [&str; 24] = [
     "3D", "5D", "1W", "2W", "1M", "2M", "3M", "6M", "1Y",
 ];
 
-const CANDLE_SOURCES: [DataSource; 12] = [
+const CANDLE_SOURCES: [DataSource; 13] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -24,6 +24,7 @@ const CANDLE_SOURCES: [DataSource; 12] = [
     DataSource::Oanda,
     DataSource::Tiingo,
     DataSource::Deriv,
+    DataSource::CTrader,
 ];
 
 #[test]
@@ -249,6 +250,25 @@ fn tiingo_charts_half_hours_and_everything_they_fold_into_on_the_forex_day() {
     for text in ["1m", "5m", "15m", "45m"] {
         assert!(!tiingo.serves(tf(text)), "{text}");
     }
+}
+
+#[test]
+fn ctrader_charts_intraday_and_daily_bars_on_the_forex_day() {
+    let ctrader = DataSource::CTrader;
+    assert_eq!(ctrader.grid(), Grid::Forex);
+    for text in ["1m", "5m", "15m", "30m", "1h", "1D"] {
+        let plan = ctrader.plan(tf(text)).expect(text);
+        assert_eq!(plan.base(), tf(text), "{text}");
+        assert_eq!(plan.grid(), Grid::Forex, "{text}");
+    }
+    assert_eq!(ctrader.plan(tf("4h")).unwrap().base(), tf("1h"));
+    assert_eq!(ctrader.plan(tf("1W")).unwrap().base(), tf("1D"));
+    assert_eq!(ctrader.plan(tf("1M")).unwrap().base(), tf("1D"));
+    assert_eq!(ctrader.plan(tf("1Y")).unwrap().base(), tf("1D"));
+    for text in TABLE {
+        assert!(ctrader.serves(tf(text)), "{text}");
+    }
+    assert!(ctrader.counts_down_bars_of("EURUSD"));
 }
 
 #[test]
@@ -523,4 +543,49 @@ fn a_deriv_basket_shuts_at_weekends_and_every_other_synthetic_index_never_does()
     let formula = DataSource::Formula;
     assert!(formula.counts_down_bars_of("DERIV:R_75*DERIV:R_10"));
     assert!(!formula.counts_down_bars_of("DERIV:R_75*DERIV:WLDAUD"));
+}
+
+#[test]
+fn ctrader_shuts_its_currencies_for_the_weekend_but_not_its_crypto() {
+    use crate::market::session::SessionMode;
+    // Saturday noon UTC, 2026-11-14.
+    let saturday = 1_794_657_600_000;
+    assert!(!DataSource::CTrader.trades_at("EURUSD", SessionMode::Regular, saturday));
+    assert!(!DataSource::CTrader.trades_at("US500", SessionMode::Regular, saturday));
+    assert!(DataSource::CTrader.trades_at("BTCUSD", SessionMode::Regular, saturday));
+}
+
+/// A broker's crypto trades the weekend: its bars must not go the way of its currencies', which
+/// the forex grid drops. Both are cut at 17:00 New York.
+#[test]
+fn ctrader_keeps_the_weekend_of_what_does_not_shut_for_it() {
+    use crate::{Kline, VenueSymbol};
+    const HOUR: i64 = 3_600_000;
+    // Saturday noon UTC, 2026-11-14.
+    let saturday = 1_794_657_600_000;
+    let bar = Kline {
+        open_time: saturday,
+        close_time: saturday + HOUR - 1,
+        open: 1.0,
+        high: 1.0,
+        low: 1.0,
+        close: 1.0,
+        volume: 0.0,
+    };
+    let kept = |name: &str, timeframe: &str| {
+        VenueSymbol::new(DataSource::CTrader, name)
+            .plan(tf(timeframe))
+            .expect(timeframe)
+            .fold(vec![bar.clone()], false)
+    };
+    for name in ["BTCUSD", "US500", "PEPEUSD.a"] {
+        for timeframe in ["1h", "4h", "1D", "1W"] {
+            assert_eq!(kept(name, timeframe).len(), 1, "{name} {timeframe}");
+        }
+        // The 4h bucket counted from 17:00 New York, 22:00 UTC in November.
+        assert_eq!(kept(name, "4h")[0].open_time, saturday - 2 * HOUR, "{name}");
+    }
+    for name in ["EURUSD", "XAUUSD"] {
+        assert!(kept(name, "1h").is_empty(), "{name}");
+    }
 }

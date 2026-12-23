@@ -10,6 +10,8 @@ use std::net::TcpStream;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+use tungstenite::client::IntoClientRequest;
+use tungstenite::http::{HeaderName, HeaderValue};
 use tungstenite::{Message, WebSocket, stream::MaybeTlsStream};
 
 const READ_TIMEOUT: Duration = Duration::from_secs(5);
@@ -37,17 +39,48 @@ impl Route {
     }
 }
 
+/// Why a WebSocket was not opened.
+#[derive(Debug)]
+pub enum ConnectError {
+    /// The server answered the upgrade request with this HTTP status.
+    Refused(u16),
+    Failed(String),
+}
+
+impl std::fmt::Display for ConnectError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Refused(status) => write!(f, "HTTP {status}"),
+            Self::Failed(detail) => f.write_str(detail),
+        }
+    }
+}
+
 /// Bound TCP connect and TLS/WebSocket handshakes before entering the read loop. The connection
-/// goes through the proxy in force, unless it skips `host` (see `net::proxy`).
+/// goes through the proxy in force, unless it skips `host` (see `net::proxy`). `headers` go on the
+/// upgrade request.
 pub fn connect(
     url: &str,
     host: &str,
     port: u16,
-) -> Result<(WebSocket<MaybeTlsStream<TcpStream>>, Route), String> {
-    let (stream, route) = dial(host, port)?;
+    headers: &[(String, String)],
+) -> Result<(WebSocket<MaybeTlsStream<TcpStream>>, Route), ConnectError> {
+    let failed = |error: &dyn std::fmt::Display| ConnectError::Failed(error.to_string());
+    let mut request = url.into_client_request().map_err(|error| failed(&error))?;
+    for (name, value) in headers {
+        let name = HeaderName::from_bytes(name.as_bytes()).map_err(|error| failed(&error))?;
+        let value = HeaderValue::from_str(value).map_err(|error| failed(&error))?;
+        request.headers_mut().insert(name, value);
+    }
+    let (stream, route) = dial(host, port).map_err(ConnectError::Failed)?;
     let (mut socket, _) =
-        tungstenite::client_tls(url, stream).map_err(|error| error.to_string())?;
-    configure(&mut socket).map_err(|error| error.to_string())?;
+        tungstenite::client_tls(request, stream).map_err(|error| match error {
+            tungstenite::HandshakeError::Failure(tungstenite::Error::Http(response)) => {
+                ConnectError::Refused(response.status().as_u16())
+            }
+            error => failed(&error),
+        })?;
+    configure(&mut socket).map_err(|error| failed(&error))?;
     Ok((socket, route))
 }
 
@@ -387,7 +420,9 @@ fn run_session(
 ) {
     let mut backoff = Backoff::new();
     while !shutdown.load(Ordering::Acquire) {
-        if let Ok((mut socket, route)) = connect(&session.url, &session.host, session.port) {
+        if let Ok((mut socket, route)) =
+            connect(&session.url, &session.host, session.port, &session.headers)
+        {
             // Told to stop while the handshake was under way: signing in now would hold a venue's
             // one connection against whoever replaces this socket.
             if shutdown.load(Ordering::Acquire) {
@@ -412,6 +447,13 @@ fn run_session(
                         break;
                     }
                     match health.read(&mut socket) {
+                        Ok(Some(Message::Text(text)))
+                            if session
+                                .restart_on
+                                .is_some_and(|restart| restart(text.as_str())) =>
+                        {
+                            break;
+                        }
                         Ok(Some(Message::Text(text))) => {
                             backoff.reset();
                             listening = on_frame(Frame::Text(text.as_str()));
@@ -514,9 +556,11 @@ mod tests {
             url: format!("ws://127.0.0.1:{port}"),
             host: "127.0.0.1".to_owned(),
             port,
+            headers: Vec::new(),
             subscribe: vec!["one".to_owned(), "two".to_owned(), "three".to_owned()],
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
+            restart_on: None,
         };
         run(&session, &AtomicBool::new(false), |_| false);
         assert_eq!(server.join().unwrap(), ["one", "two", "three"]);
@@ -547,9 +591,11 @@ mod tests {
             url: format!("ws://127.0.0.1:{port}"),
             host: "127.0.0.1".to_owned(),
             port,
+            headers: Vec::new(),
             subscribe: vec!["first".to_owned()],
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
+            restart_on: None,
         };
         let changes = Changes::default();
         run_changing(
@@ -589,9 +635,11 @@ mod tests {
             url: format!("ws://127.0.0.1:{port}"),
             host: "127.0.0.1".to_owned(),
             port,
+            headers: Vec::new(),
             subscribe: vec!["subscribe".to_owned()],
             max_data_silence: Duration::from_millis(100),
             keepalive: Keepalive::Frame,
+            restart_on: None,
         };
         run_changing(
             &session,
@@ -622,9 +670,11 @@ mod tests {
             url: format!("ws://127.0.0.1:{port}"),
             host: "127.0.0.1".to_owned(),
             port,
+            headers: Vec::new(),
             subscribe: Vec::new(),
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
+            restart_on: None,
         };
         let started = Instant::now();
         run(&session, &AtomicBool::new(false), |_| false);
@@ -655,9 +705,11 @@ mod tests {
             url: format!("ws://127.0.0.1:{port}"),
             host: "127.0.0.1".to_owned(),
             port,
+            headers: Vec::new(),
             subscribe: vec!["auth".to_owned()],
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
+            restart_on: None,
         };
         let shutdown = Arc::new(AtomicBool::new(false));
         let worker = {
@@ -690,9 +742,11 @@ mod tests {
             url: format!("ws://127.0.0.1:{port}"),
             host: "127.0.0.1".to_owned(),
             port,
+            headers: Vec::new(),
             subscribe: Vec::new(),
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
+            restart_on: None,
         };
         let mut seen = Vec::new();
         run(&session, &AtomicBool::new(false), |text| {
@@ -710,9 +764,11 @@ mod tests {
             url: format!("ws://127.0.0.1:{port}"),
             host: "127.0.0.1".to_owned(),
             port,
+            headers: Vec::new(),
             subscribe: vec!["subscribe".to_owned()],
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
+            restart_on: None,
         };
         let mut seen = Vec::new();
         run(&session, &AtomicBool::new(false), |text| {
@@ -744,9 +800,11 @@ mod tests {
             url: format!("ws://127.0.0.1:{port}"),
             host: "127.0.0.1".to_owned(),
             port,
+            headers: Vec::new(),
             subscribe: vec!["subscribe".to_owned()],
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
+            restart_on: None,
         };
         let mut seen = Vec::new();
         run_frames(&session, &AtomicBool::new(false), |frame| {
@@ -765,9 +823,11 @@ mod tests {
             url: format!("ws://127.0.0.1:{port}"),
             host: "127.0.0.1".to_owned(),
             port,
+            headers: Vec::new(),
             subscribe: vec!["subscribe".to_owned()],
             max_data_silence: Duration::from_millis(400),
             keepalive: Keepalive::Frame,
+            restart_on: None,
         };
         let shutdown = AtomicBool::new(false);
         let mut texts = 0;
@@ -792,12 +852,14 @@ mod tests {
             url: format!("ws://127.0.0.1:{port}"),
             host: "127.0.0.1".to_owned(),
             port,
+            headers: Vec::new(),
             subscribe: vec!["subscribe".to_owned()],
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Text {
                 ping: "ping",
                 pong: "pong",
             },
+            restart_on: None,
         };
         let mut seen = Vec::new();
         run(&session, &AtomicBool::new(false), |text| {
@@ -819,12 +881,14 @@ mod tests {
             url: format!("ws://127.0.0.1:{port}"),
             host: "127.0.0.1".to_owned(),
             port,
+            headers: Vec::new(),
             subscribe: vec!["subscribe".to_owned()],
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Text {
                 ping: r#"{"op":"ping"}"#,
                 pong: r#"{"success":true,"ret_msg":"pong""#,
             },
+            restart_on: None,
         };
         let mut seen = Vec::new();
         run(&session, &AtomicBool::new(false), |text| {
@@ -865,12 +929,14 @@ mod tests {
             url: format!("ws://127.0.0.1:{port}"),
             host: "127.0.0.1".to_owned(),
             port,
+            headers: Vec::new(),
             subscribe: vec!["subscribe".to_owned()],
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Gzipped {
                 ping: "Ping",
                 pong: "Pong",
             },
+            restart_on: None,
         };
         let mut seen = Vec::new();
         run(&session, &AtomicBool::new(false), |text| {
@@ -918,6 +984,7 @@ mod tests {
             url: format!("ws://127.0.0.1:{port}"),
             host: "127.0.0.1".to_owned(),
             port,
+            headers: Vec::new(),
             subscribe: vec!["subscribe".to_owned()],
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Beat {
@@ -925,6 +992,7 @@ mod tests {
                 pong: "beaten",
                 every: Duration::from_millis(50),
             },
+            restart_on: None,
         };
         let mut seen = Vec::new();
         run(&session, &AtomicBool::new(false), |text| {
@@ -980,7 +1048,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(100));
         });
         let (mut socket, route) =
-            connect(&format!("ws://127.0.0.1:{port}"), "127.0.0.1", port).unwrap();
+            connect(&format!("ws://127.0.0.1:{port}"), "127.0.0.1", port, &[]).unwrap();
         if let MaybeTlsStream::Plain(stream) = socket.get_mut() {
             stream
                 .set_read_timeout(Some(Duration::from_millis(20)))

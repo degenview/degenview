@@ -20,6 +20,7 @@ fn keys_are_stable() {
     let golden = [
         "alpaca",
         "oanda",
+        "ctrader",
         "tiingo",
         "coinmarketcap",
         "metatrader",
@@ -122,7 +123,7 @@ fn first_launch_with_everything_set_up_opens_nothing() {
     // TradingView is an action and never done, so it alone still opens the assistant.
     let plan = on_launch(&Seen::default(), &all(), &done).unwrap();
     assert_eq!(plan.occasion(), Occasion::First);
-    let without_tv = &all()[..6];
+    let without_tv = &all()[..7];
     assert!(on_launch(&Seen::default(), without_tv, &done).is_none());
 }
 
@@ -194,6 +195,8 @@ fn advance_skips_done_steps() {
     assert!(plan.advance(&done));
     assert_eq!(plan.page(), Page::Step(Oanda));
     assert!(plan.advance(&done));
+    assert_eq!(plan.page(), Page::Step(CTrader));
+    assert!(plan.advance(&done));
     assert_eq!(plan.page(), Page::Step(SecEdgar));
 }
 
@@ -237,7 +240,7 @@ fn back_never_skips() {
     let mut plan = opened(&all());
     let done = set(&[Alpaca, Oanda]);
     plan.advance(&done);
-    assert_eq!(plan.page(), Page::Step(Tiingo));
+    assert_eq!(plan.page(), Page::Step(CTrader));
     assert!(plan.back());
     assert_eq!(plan.page(), Page::Step(Oanda));
     assert!(plan.back());
@@ -263,9 +266,9 @@ fn position_counts_steps_only() {
     let mut plan = opened(&all());
     assert_eq!(plan.position(), None);
     plan.show(Tiingo);
-    assert_eq!(plan.position(), Some((3, 8)));
-    assert_eq!(plan.index_of(Tiingo), Some(2));
-    assert_eq!(plan.index_of(Sync), Some(6));
+    assert_eq!(plan.position(), Some((4, 9)));
+    assert_eq!(plan.index_of(Tiingo), Some(3));
+    assert_eq!(plan.index_of(Sync), Some(7));
     while plan.advance(&StepSet::new()) {}
     assert_eq!(plan.page(), Page::Finish);
     assert_eq!(plan.position(), None);

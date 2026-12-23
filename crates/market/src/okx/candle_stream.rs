@@ -22,6 +22,7 @@ fn session(symbols: &[VenueSymbol], base: Timeframe) -> Option<Session> {
         url: format!("wss://{HOST}/ws/v5/business"),
         host: HOST.to_owned(),
         port: 443,
+        headers: Vec::new(),
         subscribe: vec![json!({"op": "subscribe", "args": args}).to_string()],
         // A candle channel pushes every few seconds; the heartbeat answers say the socket is alive.
         max_data_silence: Duration::from_secs(120),
@@ -29,6 +30,7 @@ fn session(symbols: &[VenueSymbol], base: Timeframe) -> Option<Session> {
             ping: "ping",
             pong: "pong",
         },
+        restart_on: None,
     })
 }
 

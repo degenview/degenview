@@ -50,12 +50,14 @@ fn session(symbols: &[VenueSymbol]) -> Session {
         url: "wss://biquote.io/hubs/tick".to_owned(),
         host: "biquote.io".to_owned(),
         port: 443,
+        headers: Vec::new(),
         subscribe: vec![
             record(json!({"protocol": "json", "version": 1})),
             invocation("Subscribe", &ids),
         ],
         max_data_silence: MAX_SILENCE,
         keepalive: Keepalive::Frame,
+        restart_on: None,
     }
 }
 

@@ -27,9 +27,11 @@ fn session(market: Market, symbols: &[VenueSymbol], base: Timeframe) -> Session 
         url: format!("{}?streams={streams}", endpoints.kline_stream_url),
         host: endpoints.stream_host.to_owned(),
         port: 443,
+        headers: Vec::new(),
         subscribe: Vec::new(),
         max_data_silence: Duration::from_secs(60),
         keepalive: Keepalive::Frame,
+        restart_on: None,
     }
 }
 

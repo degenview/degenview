@@ -42,8 +42,10 @@ pub(super) fn session(token: &str, symbols: &[VenueSymbol]) -> Session {
         url: "wss://api.tiingo.com/fx".to_owned(),
         host: "api.tiingo.com".to_owned(),
         port: 443,
+        headers: Vec::new(),
         subscribe: vec![wire::subscription(token, &ids)],
         max_data_silence: MAX_SILENCE,
         keepalive: Keepalive::Frame,
+        restart_on: None,
     }
 }

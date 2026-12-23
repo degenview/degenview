@@ -86,6 +86,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
             symbol.split('_').next().unwrap_or(symbol).to_uppercase()
         }
         source @ (DataSource::Tiingo
+        | DataSource::CTrader
         | DataSource::TwelveData
         | DataSource::Biquote
         | DataSource::MetaTrader

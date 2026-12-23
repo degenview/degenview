@@ -23,6 +23,7 @@ type Connection = WebSocket<MaybeTlsStream<TcpStream>>;
 
 struct Waiting {
     url: String,
+    headers: Vec<(String, String)>,
     connection: Connection,
     route: Route,
     since: Instant,
@@ -34,19 +35,22 @@ pub struct NetSocket {
 }
 
 impl NetSocket {
-    /// A connection to `url` still fit to use.
-    fn take(&self, url: &str) -> Option<Waiting> {
+    /// A connection to `url`, made with `headers`, still fit to use.
+    fn take(&self, url: &str, headers: &[(String, String)]) -> Option<Waiting> {
         let mut waiting = lock(&self.waiting);
         waiting.retain(|held| held.since.elapsed() < KEPT_FOR && held.route.is_current());
-        let index = waiting.iter().position(|held| held.url == url)?;
+        let index = waiting
+            .iter()
+            .position(|held| held.url == url && held.headers == headers)?;
         Some(waiting.swap_remove(index))
     }
 
-    fn keep(&self, url: &str, connection: Connection, route: Route) {
+    fn keep(&self, question: &Question<'_>, connection: Connection, route: Route) {
         let mut waiting = lock(&self.waiting);
         if waiting.len() < KEPT {
             waiting.push(Waiting {
-                url: url.to_owned(),
+                url: question.url.to_owned(),
+                headers: question.headers.to_vec(),
                 connection,
                 route,
                 since: Instant::now(),
@@ -55,8 +59,13 @@ impl NetSocket {
     }
 }
 
-/// Sends `message` and reads the answer to it.
-fn exchange(connection: &mut Connection, message: &str, within: Duration) -> Result<String, Error> {
+/// Sends `message` and reads the answer to it: the first message, or the first that `answers`.
+fn exchange(
+    connection: &mut Connection,
+    message: &str,
+    answers: Option<fn(&str) -> bool>,
+    within: Duration,
+) -> Result<String, Error> {
     let failed = |error: tungstenite::Error| Error::Network(error.to_string());
     connection
         .send(Message::Text(message.into()))
@@ -64,7 +73,9 @@ fn exchange(connection: &mut Connection, message: &str, within: Duration) -> Res
     let asked = Instant::now();
     loop {
         match connection.read() {
-            Ok(Message::Text(text)) => return Ok(text.as_str().to_owned()),
+            Ok(Message::Text(text)) if answers.is_none_or(|answers| answers(text.as_str())) => {
+                return Ok(text.as_str().to_owned());
+            }
             Ok(Message::Close(_)) => {
                 return Err(Error::Network("the connection closed".to_owned()));
             }
@@ -88,17 +99,34 @@ impl Socket for NetSocket {
         if let Some(pace) = question.pace {
             super::http::wait(pace);
         }
-        // A kept connection may have been closed under us: then a new one is asked.
-        if let Some(mut held) = self.take(question.url)
-            && let Ok(answer) = exchange(&mut held.connection, question.message, ANSWER_WITHIN)
+        let ask = |connection: &mut Connection| {
+            exchange(
+                connection,
+                question.message,
+                question.answers,
+                ANSWER_WITHIN,
+            )
+        };
+        // A kept connection may have been closed under us: then a new one is asked. One signed in
+        // under other headers is another login's.
+        if let Some(mut held) = self.take(question.url, question.headers)
+            && let Ok(answer) = ask(&mut held.connection)
         {
-            self.keep(question.url, held.connection, held.route);
+            self.keep(question, held.connection, held.route);
             return Ok(answer);
         }
         let (mut connection, route) =
-            ws::connect(question.url, question.host, question.port).map_err(Error::Network)?;
-        let answer = exchange(&mut connection, question.message, ANSWER_WITHIN)?;
-        self.keep(question.url, connection, route);
+            ws::connect(question.url, question.host, question.port, question.headers).map_err(
+                |error| match error {
+                    ws::ConnectError::Refused(status) => Error::Status(status),
+                    ws::ConnectError::Failed(detail) => Error::Network(detail),
+                },
+            )?;
+        if let Some(greeting) = question.greeting {
+            exchange(&mut connection, greeting, question.answers, ANSWER_WITHIN)?;
+        }
+        let answer = ask(&mut connection)?;
+        self.keep(question, connection, route);
         Ok(answer)
     }
 }
@@ -132,7 +160,10 @@ mod tests {
             url: &format!("ws://127.0.0.1:{port}"),
             host: "127.0.0.1",
             port,
+            headers: &[],
+            greeting: None,
             message,
+            answers: None,
             pace: None,
         })
     }
@@ -159,9 +190,9 @@ mod tests {
             std::thread::sleep(Duration::from_millis(300));
         });
         let (mut connection, _) =
-            ws::connect(&format!("ws://127.0.0.1:{port}"), "127.0.0.1", port).unwrap();
+            ws::connect(&format!("ws://127.0.0.1:{port}"), "127.0.0.1", port, &[]).unwrap();
         ws::set_read_timeout(&mut connection, Duration::from_millis(20)).unwrap();
-        let failed = exchange(&mut connection, "?", Duration::from_millis(100));
+        let failed = exchange(&mut connection, "?", None, Duration::from_millis(100));
         assert!(matches!(failed, Err(Error::Network(_))), "{failed:?}");
         server.join().unwrap();
     }

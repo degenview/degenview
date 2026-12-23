@@ -7,9 +7,10 @@
 
 use super::api_keys::{
     AlpacaCredentials, AlpacaCredentialsStore, AlpacaSignIn, AlpacaSignInStore, ApiKeyStore,
-    OandaCredentialsStore,
+    CTraderCredentialsStore, OandaCredentialsStore,
 };
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::ctrader::CTraderCredentials;
 use degenview_market_core::market::oanda::OandaCredentials;
 use std::sync::{Mutex, MutexGuard};
 
@@ -41,6 +42,10 @@ impl SharedStores {
         OandaCredentialsStore::shared()
     }
 
+    pub fn ctrader(&self) -> &'static CTraderCredentialsStore {
+        CTraderCredentialsStore::shared()
+    }
+
     pub fn coinmarketcap(&self) -> &'static ApiKeyStore {
         ApiKeyStore::cmc()
     }
@@ -62,6 +67,7 @@ impl SharedStores {
         let _ = self.alpaca().save(&AlpacaCredentials::default());
         let _ = self.alpaca_sign_in().save(&AlpacaSignIn::default());
         let _ = self.oanda().save(&OandaCredentials::default());
+        let _ = self.ctrader().save(&CTraderCredentials::default());
         let _ = self.coinmarketcap().remove();
         let _ = self.tiingo().remove();
         let _ = self.bitpanda().remove();

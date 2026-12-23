@@ -27,6 +27,7 @@ use degenview_market_core::lock::lock;
 use degenview_market_core::market::crypto_cap::Art;
 use degenview_market_core::market::emblem::Mark;
 use degenview_market_core::market::grammar::biquote::Class;
+use degenview_market_core::market::grammar::ctrader;
 use degenview_market_core::market::yahoo_listing;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -237,6 +238,7 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
         | DataSource::Bitpanda
         | DataSource::Robinhood
         | DataSource::Hyperliquid
+        | DataSource::CTrader
         | DataSource::Biquote
         | DataSource::TwelveData
         | DataSource::MetaTrader => source.base_asset(symbol).to_lowercase(),
@@ -245,9 +247,12 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
 }
 
 /// A forex source's market that is no coin. A grain or a bond of one would otherwise take the
-/// artwork of a coin that happens to share its name.
+/// artwork of a coin that happens to share its name. A cTrader broker lists coins by more names
+/// than the other forex sources, and its grammar knows them.
 fn has_no_artwork(source: DataSource, ticker: &str) -> bool {
-    source.is_forex() && !FOREX_COINS.contains(&source.base_asset(ticker).to_lowercase().as_str())
+    source.is_forex()
+        && !(source == DataSource::CTrader && ctrader::is_crypto(ticker))
+        && !FOREX_COINS.contains(&source.base_asset(ticker).to_lowercase().as_str())
 }
 
 // MARK: Chain
@@ -778,6 +783,9 @@ mod tests {
         assert_eq!(base_symbol(DataSource::Bybit, "SEIUSDT"), "sei");
         assert_eq!(base_symbol(DataSource::Gate, "SEI_USDT"), "sei");
         assert_eq!(base_symbol(DataSource::Mexc, "SEIUSDT"), "sei");
+        assert_eq!(base_symbol(DataSource::CTrader, "SOLUSD.a"), "sol");
+        assert!(!has_no_artwork(DataSource::CTrader, "SOLUSD.a"));
+        assert!(has_no_artwork(DataSource::CTrader, "XAUUSD"));
     }
 
     #[test]

@@ -50,7 +50,6 @@ struct Klines<'a> {
 }
 
 impl KlineEndpoint for Klines<'_> {
-    const SOURCE: DataSource = DataSource::Gate;
     const PAGING: Paging = PAGING;
 
     fn page(
@@ -290,7 +289,6 @@ mod tests {
     }
 
     impl KlineEndpoint for Fake {
-        const SOURCE: DataSource = DataSource::Gate;
         const PAGING: Paging = PAGING;
 
         fn page(

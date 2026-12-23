@@ -113,10 +113,11 @@ mod tests {
             Timeframe::DAY_1,
             Timeframe::WEEK_1,
         ];
-        // A formula keeps the hours of its legs, not of its source.
+        // A formula keeps the hours of its legs, not of its source, and cTrader those of what each
+        // name is.
         for source in DataSource::ALL
             .into_iter()
-            .filter(|s| *s != DataSource::Formula)
+            .filter(|s| !matches!(s, DataSource::Formula | DataSource::CTrader))
         {
             for text in ["AAPL", "^GSPC", "BTCUSDT", "EUR_USD"] {
                 let symbol = VenueSymbol::new(source, text);

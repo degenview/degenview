@@ -19,6 +19,7 @@ use crate::venue::candles::{CandleRequest, Span};
 use degenview_data_core::{MemoryStore, ObservationStore, StoreError, SymbolDefinition};
 use degenview_market_core::VenueSymbol;
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::ctrader::CTraderCredentials;
 use degenview_market_core::market::oanda::OandaCredentials;
 use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, Kline, Timeframe};
@@ -185,6 +186,7 @@ impl Clock for FixedClock {
 pub struct FakeCredentials {
     alpaca: Mutex<Option<AlpacaAuth>>,
     oanda: Mutex<Option<OandaCredentials>>,
+    ctrader: Mutex<Option<CTraderCredentials>>,
     cmc: Mutex<Option<String>>,
     tiingo: Mutex<Option<String>>,
     twelvedata: Mutex<Option<String>>,
@@ -215,6 +217,10 @@ impl FakeCredentials {
 
     pub fn save_oanda(&self, login: OandaCredentials) {
         *lock(&self.oanda) = Some(login);
+    }
+
+    pub fn save_ctrader(&self, login: CTraderCredentials) {
+        *lock(&self.ctrader) = Some(login);
     }
 
     pub fn save_bitpanda(&self, key: &str) {
@@ -264,6 +270,10 @@ impl Credentials for FakeCredentials {
     fn oanda(&self) -> Option<OandaCredentials> {
         self.oanda_lookups.fetch_add(1, Ordering::SeqCst);
         lock(&self.oanda).clone()
+    }
+
+    fn ctrader(&self) -> Option<CTraderCredentials> {
+        lock(&self.ctrader).clone()
     }
 
     fn cmc(&self) -> Option<String> {
@@ -333,6 +343,8 @@ pub struct Asked {
     pub url: String,
     pub message: Value,
     pub pace: Option<Pace>,
+    pub headers: Vec<(String, String)>,
+    pub greeting: Option<Value>,
 }
 
 /// Answers questions in the order the answers were given. A question nothing is left for fails
@@ -365,6 +377,10 @@ impl Socket for FakeSocket {
     fn ask(&self, question: &Question<'_>) -> Result<String, Error> {
         lock(&self.asked).push(Asked {
             url: question.url.to_owned(),
+            headers: question.headers.to_vec(),
+            greeting: question
+                .greeting
+                .and_then(|greeting| serde_json::from_str(greeting).ok()),
             message: serde_json::from_str(question.message).unwrap_or(Value::Null),
             pace: question.pace,
         });

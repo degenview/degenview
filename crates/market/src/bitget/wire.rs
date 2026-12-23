@@ -101,6 +101,7 @@ pub(crate) fn session(args: &[Value]) -> Session {
         url: format!("wss://{HOST}/v2/ws/public"),
         host: HOST.to_owned(),
         port: 443,
+        headers: Vec::new(),
         subscribe: args
             .chunks(ARGS_PER_MESSAGE)
             .map(|args| json!({"op": "subscribe", "args": args}).to_string())
@@ -111,6 +112,7 @@ pub(crate) fn session(args: &[Value]) -> Session {
             ping: "ping",
             pong: "pong",
         },
+        restart_on: None,
     }
 }
 

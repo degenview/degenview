@@ -59,7 +59,6 @@ fn table(timeframe: Timeframe) -> Option<(&'static str, &'static str)> {
 
 /// MEXC's `/klines` endpoint.
 impl KlineEndpoint for Mexc {
-    const SOURCE: DataSource = DataSource::Mexc;
     const PAGING: Paging = PAGING;
 
     fn page(

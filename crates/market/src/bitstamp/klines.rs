@@ -32,7 +32,6 @@ fn step(timeframe: Timeframe) -> Option<i64> {
 }
 
 impl KlineEndpoint for Bitstamp {
-    const SOURCE: DataSource = DataSource::Bitstamp;
     const PAGING: Paging = PAGING;
 
     fn page(

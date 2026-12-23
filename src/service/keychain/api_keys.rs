@@ -13,6 +13,7 @@ use crate::service::webhook::delivery::SecretStoreError;
 use degenview_market::ports::credentials::AlpacaAuth;
 use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::ctrader::CTraderCredentials;
 use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
 use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, OnceLock};
@@ -22,6 +23,8 @@ const ALPACA_ACCOUNT: &str = "credentials-v1";
 const ALPACA_SIGN_IN_ACCOUNT: &str = "sign-in-v1";
 const OANDA_SERVICE: &str = "es.nico.degenview.oanda";
 const OANDA_ACCOUNT: &str = "credentials-v1";
+const CTRADER_SERVICE: &str = "es.nico.degenview.ctrader";
+const CTRADER_ACCOUNT: &str = "credentials-v1";
 const CMC_SERVICE: &str = "es.nico.degenview.coinmarketcap";
 const TIINGO_SERVICE: &str = "es.nico.degenview.tiingo";
 const BITPANDA_SERVICE: &str = "es.nico.degenview.bitpanda-data";
@@ -302,6 +305,62 @@ impl OandaCredentialsStore {
 
     pub fn shared() -> &'static Self {
         static STORE: OnceLock<OandaCredentialsStore> = OnceLock::new();
+        STORE.get_or_init(|| Self::with_backend(default_backend()))
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct CTraderRecord {
+    token: String,
+    #[serde(default)]
+    port: String,
+}
+
+impl CredentialPair for CTraderCredentials {
+    type Record = CTraderRecord;
+
+    fn record(&self) -> CTraderRecord {
+        CTraderRecord {
+            token: self.token.clone(),
+            port: self.port.clone(),
+        }
+    }
+
+    fn from_record(record: CTraderRecord) -> Self {
+        Self {
+            token: record.token,
+            port: record.port,
+        }
+    }
+
+    fn fields(&self) -> (&str, &str) {
+        (&self.token, &self.port)
+    }
+
+    /// The port may be left empty, for the bridge's usual one.
+    fn is_configured(&self) -> bool {
+        CTraderCredentials::is_configured(self)
+    }
+
+    fn trimmed(&self) -> Self {
+        self.trimmed()
+    }
+}
+
+const CTRADER_SHARED: Scope = Scope {
+    service: CTRADER_SERVICE,
+    shared_group: true,
+};
+
+pub type CTraderCredentialsStore = CredentialsStore<CTraderCredentials>;
+
+impl CTraderCredentialsStore {
+    pub fn with_backend(backend: Box<dyn KeyBackend>) -> Self {
+        Self::new(backend, CTRADER_SHARED, CTRADER_ACCOUNT, None)
+    }
+
+    pub fn shared() -> &'static Self {
+        static STORE: OnceLock<CTraderCredentialsStore> = OnceLock::new();
         STORE.get_or_init(|| Self::with_backend(default_backend()))
     }
 }
@@ -597,6 +656,8 @@ pub const OANDA_ACCOUNT_ID_ENV: &str = "DEGENVIEW_OANDA_ACCOUNT_ID";
 pub const OANDA_ACCESS_TOKEN_ENV: &str = "DEGENVIEW_OANDA_ACCESS_TOKEN";
 /// `live` (the default) or `practice`.
 pub const OANDA_ENVIRONMENT_ENV: &str = "DEGENVIEW_OANDA_ENVIRONMENT";
+pub const CTRADER_BRIDGE_TOKEN_ENV: &str = "DEGENVIEW_CTRADER_BRIDGE_TOKEN";
+pub const CTRADER_BRIDGE_PORT_ENV: &str = "DEGENVIEW_CTRADER_BRIDGE_PORT";
 pub const CMC_API_KEY_ENV: &str = "DEGENVIEW_CMC_API_KEY";
 pub const TIINGO_API_KEY_ENV: &str = "DEGENVIEW_TIINGO_API_KEY";
 pub const BITPANDA_API_KEY_ENV: &str = "DEGENVIEW_BITPANDA_API_KEY";
@@ -677,6 +738,7 @@ fn holder(source: DataSource) -> Option<&'static dyn KeyHolder> {
     match source {
         DataSource::Alpaca => Some(&AlpacaLogin),
         DataSource::Oanda => Some(OandaCredentialsStore::shared()),
+        DataSource::CTrader => Some(CTraderCredentialsStore::shared()),
         DataSource::CoinMarketCap => Some(ApiKeyStore::cmc()),
         DataSource::Tiingo => Some(ApiKeyStore::tiingo()),
         DataSource::Bitpanda => Some(ApiKeyStore::bitpanda()),
@@ -837,6 +899,41 @@ pub fn oanda_credentials() -> Option<OandaCredentials> {
     })
 }
 
+/// Whether cTrader credentials are saved, for anything that only needs to know (a chart picker,
+/// the MCP server). Attributes only, never prompts.
+pub fn ctrader_configured() -> bool {
+    CTraderCredentialsStore::shared().is_configured()
+}
+
+/// The cTrader login to send: what the user saved in Settings, else the environment.
+pub fn ctrader_credentials_with(
+    store: &CTraderCredentialsStore,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Option<CTraderCredentials> {
+    if store.is_configured() {
+        let saved = store.credentials();
+        if saved.is_configured() {
+            return Some(saved);
+        }
+    }
+    ctrader_from_env(env)
+}
+
+/// The bridge the environment names: its token, and its port where that is not the usual one.
+fn ctrader_from_env(env: &dyn Fn(&str) -> Option<String>) -> Option<CTraderCredentials> {
+    let login = CTraderCredentials {
+        token: non_empty(env(CTRADER_BRIDGE_TOKEN_ENV))?,
+        port: non_empty(env(CTRADER_BRIDGE_PORT_ENV)).unwrap_or_default(),
+    };
+    login.is_configured().then_some(login)
+}
+
+pub fn ctrader_credentials() -> Option<CTraderCredentials> {
+    ctrader_credentials_with(CTraderCredentialsStore::shared(), &|name| {
+        std::env::var(name).ok()
+    })
+}
+
 /// The CoinMarketCap key to send: the saved one, else the environment.
 pub fn cmc_api_key_with(
     store: &ApiKeyStore,
@@ -892,6 +989,7 @@ fn from_environment_with(source: DataSource, env: &dyn Fn(&str) -> Option<String
     match source {
         DataSource::Alpaca => alpaca_from_env(env).is_some(),
         DataSource::Oanda => oanda_from_env(env).is_some(),
+        DataSource::CTrader => ctrader_from_env(env).is_some(),
         DataSource::CoinMarketCap => non_empty(env(CMC_API_KEY_ENV)).is_some(),
         DataSource::Tiingo => non_empty(env(TIINGO_API_KEY_ENV)).is_some(),
         DataSource::Bitpanda => non_empty(env(BITPANDA_API_KEY_ENV)).is_some(),
@@ -1662,6 +1760,7 @@ mod tests {
         for source in [
             DataSource::Alpaca,
             DataSource::Oanda,
+            DataSource::CTrader,
             DataSource::CoinMarketCap,
             DataSource::Tiingo,
             DataSource::Bitpanda,
@@ -1678,6 +1777,7 @@ mod tests {
                 source,
                 DataSource::Alpaca
                     | DataSource::Oanda
+                    | DataSource::CTrader
                     | DataSource::CoinMarketCap
                     | DataSource::Tiingo
                     | DataSource::Bitpanda
@@ -1685,5 +1785,33 @@ mod tests {
             );
             assert_eq!(key_stamp(source).is_some(), needs, "{source:?}");
         }
+    }
+
+    #[test]
+    fn the_bridge_login_is_the_saved_one_else_the_environments() {
+        let store = CTraderCredentialsStore::with_backend(Box::new(MemoryBackend::default()));
+        let env = |name: &str| match name {
+            CTRADER_BRIDGE_TOKEN_ENV => Some(" dvbridge_env ".to_owned()),
+            _ => None,
+        };
+        let from_env = ctrader_credentials_with(&store, &env).expect("env login");
+        assert_eq!(from_env.token, "dvbridge_env");
+        assert_eq!(from_env.port, "");
+
+        let saved = CTraderCredentials {
+            token: "dvbridge_saved".into(),
+            port: "9000".into(),
+        };
+        store.save(&saved).unwrap();
+        assert!(store.is_configured());
+        assert_eq!(ctrader_credentials_with(&store, &env), Some(saved));
+
+        // A token on the usual port is a login too.
+        let usual = CTraderCredentials {
+            token: "dvbridge_usual".into(),
+            port: String::new(),
+        };
+        store.save(&usual).unwrap();
+        assert_eq!(store.credentials(), usual);
     }
 }

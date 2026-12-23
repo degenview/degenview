@@ -13,6 +13,7 @@ pub fn section(step: StepKey) -> Option<SettingsSection> {
     match step {
         StepKey::Alpaca => Some(SettingsSection::Alpaca),
         StepKey::Oanda => Some(SettingsSection::Oanda),
+        StepKey::CTrader => Some(SettingsSection::CTrader),
         StepKey::Tiingo => Some(SettingsSection::Tiingo),
         StepKey::CoinMarketCap => Some(SettingsSection::CoinMarketCap),
         StepKey::MetaTrader => Some(SettingsSection::MetaTrader),
@@ -27,6 +28,7 @@ pub fn key_page(step: StepKey) -> Option<KeyPage> {
     match step {
         StepKey::Alpaca => Some(KeyPage::Alpaca),
         StepKey::Oanda => Some(KeyPage::Oanda),
+        StepKey::CTrader => Some(KeyPage::CTrader),
         StepKey::Tiingo => Some(KeyPage::Tiingo),
         StepKey::CoinMarketCap => Some(KeyPage::CoinMarketCap),
         _ => None,
@@ -39,6 +41,7 @@ pub fn mark(step: StepKey) -> Option<Icon> {
     match step {
         StepKey::Alpaca
         | StepKey::Oanda
+        | StepKey::CTrader
         | StepKey::Tiingo
         | StepKey::CoinMarketCap
         | StepKey::SecEdgar => Some(icon(step)),
@@ -62,6 +65,7 @@ pub fn subtitle(step: StepKey) -> &'static str {
     match step {
         StepKey::Alpaca => tr!("US stocks and ETFs"),
         StepKey::Oanda => tr!("Forex, metals and index CFDs"),
+        StepKey::CTrader => tr!("Any cTrader broker"),
         StepKey::Tiingo => tr!("Forex history kept on this computer"),
         StepKey::CoinMarketCap => tr!("Market sentiment charts"),
         StepKey::MetaTrader => tr!("Your broker's markets"),
@@ -76,6 +80,7 @@ pub fn chips(step: StepKey) -> Vec<&'static str> {
     match step {
         StepKey::Alpaca => vec![tr!("Free account")],
         StepKey::Oanda => vec![tr!("Free practice account")],
+        StepKey::CTrader => vec![tr!("Free demo account")],
         StepKey::Tiingo => vec![tr!("Free plan")],
         StepKey::CoinMarketCap => vec![tr!("Free Basic plan"), tr!("Optional")],
         StepKey::MetaTrader => vec![tr!("Free, no account"), tr!("Optional")],
@@ -94,6 +99,9 @@ pub fn why(step: StepKey) -> &'static str {
         StepKey::Oanda => {
             tr!("Oanda's markets need an account ID and an access token. A practice account works.")
         }
+        StepKey::CTrader => tr!(
+            "cTrader charts come from the cTrader bridge, a small app you run beside DegenView with your own cTrader keys. A free demo account is enough."
+        ),
         StepKey::Tiingo => tr!(
             "Tiingo's free plan covers forex pairs, metals and index CFDs. DegenView keeps the history it downloads on this computer, so it stays within the plan's limits."
         ),
@@ -127,6 +135,10 @@ pub fn benefits(step: StepKey) -> Vec<&'static str> {
         StepKey::Oanda => vec![
             tr!("Forex pairs, metals and index CFDs from Oanda"),
             tr!("Works with practice and live accounts"),
+        ],
+        StepKey::CTrader => vec![
+            tr!("Live forex, metals, crypto and index CFDs from your own cTrader broker"),
+            tr!("Works with free demo and live cTrader accounts"),
         ],
         StepKey::Tiingo => vec![
             tr!("Forex pairs, metals and index CFDs, live and with history"),

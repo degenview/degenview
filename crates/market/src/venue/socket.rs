@@ -10,11 +10,16 @@ pub struct Session {
     pub url: String,
     pub host: String,
     pub port: u16,
+    /// Headers of the upgrade request, for a service that signs its connections in there.
+    pub headers: Vec<(String, String)>,
     /// Sent in order, one message each, after every (re)connect; empty for a feed that subscribes
     /// through its URL.
     pub subscribe: Vec<String>,
     pub max_data_silence: Duration,
     pub keepalive: Keepalive,
+    /// Whether a text message says the server no longer holds what was subscribed, or missed
+    /// some of it: the connection is then made again, subscribes again and counts as a break.
+    pub restart_on: Option<fn(&str) -> bool>,
 }
 
 /// One data message of a feed (a heartbeat answer or a close is not one).

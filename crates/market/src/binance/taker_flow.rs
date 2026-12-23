@@ -29,10 +29,12 @@ pub(super) fn trade_socket(market: Market, pair: &str) -> Session {
         url: format!("wss://{host}{path}"),
         host: host.to_owned(),
         port: 443,
+        headers: Vec::new(),
         subscribe: Vec::new(),
         // A thin market can be quiet for a long while: the ping says the socket is alive.
         max_data_silence: Duration::from_secs(600),
         keepalive: Keepalive::Frame,
+        restart_on: None,
     }
 }
 

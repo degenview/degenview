@@ -21,6 +21,7 @@ fn session(products: &[VenueSymbol]) -> Session {
         url: format!("wss://{HOST}/ws/v5/public"),
         host: HOST.to_owned(),
         port: 443,
+        headers: Vec::new(),
         subscribe: vec![json!({"op": "subscribe", "args": args}).to_string()],
         // A thin market's ticker is quiet for minutes: the heartbeat answers say the socket is
         // alive, and REST refreshes a product the socket stays quiet about.
@@ -29,6 +30,7 @@ fn session(products: &[VenueSymbol]) -> Session {
             ping: "ping",
             pong: "pong",
         },
+        restart_on: None,
     }
 }
 

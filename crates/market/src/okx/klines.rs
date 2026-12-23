@@ -40,7 +40,6 @@ pub(crate) fn bar(timeframe: Timeframe) -> Option<String> {
 
 /// OKX's candle endpoints.
 impl KlineEndpoint for Okx {
-    const SOURCE: DataSource = DataSource::Okx;
     const PAGING: Paging = PAGING;
 
     fn page(

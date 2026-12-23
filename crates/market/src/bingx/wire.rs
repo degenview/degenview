@@ -129,6 +129,7 @@ pub(crate) fn session(market: Market, topics: &[String]) -> Session {
         url: format!("wss://{host}/{path}"),
         host: host.to_owned(),
         port: 443,
+        headers: Vec::new(),
         subscribe: topics
             .iter()
             .map(|topic| json!({"id": topic, "reqType": "sub", "dataType": topic}).to_string())
@@ -139,6 +140,7 @@ pub(crate) fn session(market: Market, topics: &[String]) -> Session {
             ping: "Ping",
             pong: "Pong",
         },
+        restart_on: None,
     }
 }
 

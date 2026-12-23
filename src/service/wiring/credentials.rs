@@ -1,7 +1,9 @@
 use crate::service::keychain::api_keys::{
-    self, AlpacaCredentialsStore, AlpacaSignInStore, ApiKeyStore, OandaCredentialsStore,
+    self, AlpacaCredentialsStore, AlpacaSignInStore, ApiKeyStore, CTraderCredentialsStore,
+    OandaCredentialsStore,
 };
 use degenview_market::ports::credentials::{AlpacaAuth, Credentials};
+use degenview_market_core::market::ctrader::CTraderCredentials;
 use degenview_market_core::market::oanda::OandaCredentials;
 
 /// The login saved in Settings (the Keychain, or memory when it is turned off; Alpaca's sign-in
@@ -11,6 +13,7 @@ pub struct KeychainCredentials<'a> {
     alpaca: &'a AlpacaCredentialsStore,
     alpaca_sign_in: &'a AlpacaSignInStore,
     oanda: &'a OandaCredentialsStore,
+    ctrader: &'a CTraderCredentialsStore,
     keys: KeyStores<'a>,
     env: fn(&str) -> Option<String>,
 }
@@ -31,6 +34,7 @@ impl KeychainCredentials<'static> {
             AlpacaCredentialsStore::shared(),
             AlpacaSignInStore::shared(),
             OandaCredentialsStore::shared(),
+            CTraderCredentialsStore::shared(),
             KeyStores {
                 cmc: ApiKeyStore::cmc(),
                 tiingo: ApiKeyStore::tiingo(),
@@ -43,10 +47,12 @@ impl KeychainCredentials<'static> {
 }
 
 impl<'a> KeychainCredentials<'a> {
+    #[allow(clippy::too_many_arguments)]
     pub fn over(
         alpaca: &'a AlpacaCredentialsStore,
         alpaca_sign_in: &'a AlpacaSignInStore,
         oanda: &'a OandaCredentialsStore,
+        ctrader: &'a CTraderCredentialsStore,
         keys: KeyStores<'a>,
         env: fn(&str) -> Option<String>,
     ) -> Self {
@@ -54,10 +60,25 @@ impl<'a> KeychainCredentials<'a> {
             alpaca,
             alpaca_sign_in,
             oanda,
+            ctrader,
             keys,
             env,
         }
     }
+}
+
+/// A number that changes when `source`'s saved login does. Atomics only. `revision` counts saves
+/// and removals; `configured` is what the first look at the Keychain found (it is unknown until
+/// something has looked).
+fn login_stamp(source: degenview_market_core::DataSource) -> u64 {
+    api_keys::key_stamp(source).map_or(0, |stamp| {
+        let looked = match stamp.configured {
+            None => 0,
+            Some(false) => 1,
+            Some(true) => 2,
+        };
+        stamp.revision.wrapping_mul(3).wrapping_add(looked)
+    })
 }
 
 impl Credentials for KeychainCredentials<'_> {
@@ -76,20 +97,28 @@ impl Credentials for KeychainCredentials<'_> {
     }
 
     fn alpaca_login_stamp(&self) -> u64 {
-        // Atomics only. `revision` counts saves and removals; `configured` is what the first look
-        // at the Keychain found (it is unknown until something has looked).
-        api_keys::key_stamp(degenview_market_core::DataSource::Alpaca).map_or(0, |stamp| {
-            let looked = match stamp.configured {
-                None => 0,
-                Some(false) => 1,
-                Some(true) => 2,
-            };
-            stamp.revision.wrapping_mul(3).wrapping_add(looked)
-        })
+        login_stamp(degenview_market_core::DataSource::Alpaca)
     }
 
     fn oanda(&self) -> Option<OandaCredentials> {
         api_keys::oanda_credentials_with(self.oanda, &self.env)
+    }
+
+    fn ctrader(&self) -> Option<CTraderCredentials> {
+        api_keys::ctrader_credentials_with(self.ctrader, &self.env)
+    }
+
+    fn ctrader_configured(&self) -> bool {
+        // An atomic, never the Keychain, as for Alpaca: the quote engine asks this as it starts.
+        let saved = api_keys::key_stamp(degenview_market_core::DataSource::CTrader)
+            .is_some_and(|stamp| stamp.configured == Some(true));
+        saved
+            || (self.env)(api_keys::CTRADER_BRIDGE_TOKEN_ENV)
+                .is_some_and(|token| !token.trim().is_empty())
+    }
+
+    fn ctrader_login_stamp(&self) -> u64 {
+        login_stamp(degenview_market_core::DataSource::CTrader)
     }
 
     fn cmc(&self) -> Option<String> {

@@ -51,9 +51,11 @@ impl QuoteStream for Plan {
             url: "ws://127.0.0.1:1".to_owned(),
             host: "127.0.0.1".to_owned(),
             port: 1,
+            headers: Vec::new(),
             subscribe: Vec::new(),
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
+            restart_on: None,
         };
         (session, |_| Vec::new())
     }
@@ -1203,12 +1205,14 @@ mod fake_alpaca {
                 url: format!("ws://127.0.0.1:{}", self.port),
                 host: "127.0.0.1".to_owned(),
                 port: self.port,
+                headers: Vec::new(),
                 subscribe: vec![
                     r#"{"action":"auth","key":"k","secret":"s"}"#.to_owned(),
                     serde_json::json!({"action": "subscribe", "trades": names}).to_string(),
                 ],
                 max_data_silence: Duration::from_secs(60),
                 keepalive: Keepalive::Frame,
+                restart_on: None,
             };
             (session, parse)
         }

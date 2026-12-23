@@ -44,7 +44,10 @@ impl Deriv {
                 url: URL,
                 host: HOST,
                 port: PORT,
+                headers: &[],
+                greeting: None,
                 message: &message,
+                answers: None,
                 pace,
             })
             .map_err(|error| ProviderError::http(DataSource::Deriv, error))?;
@@ -81,6 +84,7 @@ pub(super) fn session(symbols: &[VenueSymbol], message: impl Fn(&VenueSymbol) ->
         url: URL.to_owned(),
         host: HOST.to_owned(),
         port: PORT,
+        headers: Vec::new(),
         subscribe: symbols
             .iter()
             .map(|symbol| message(symbol).to_string())
@@ -91,6 +95,7 @@ pub(super) fn session(symbols: &[VenueSymbol], message: impl Fn(&VenueSymbol) ->
             MAX_DATA_SILENCE
         },
         keepalive: BEAT,
+        restart_on: None,
     }
 }
 

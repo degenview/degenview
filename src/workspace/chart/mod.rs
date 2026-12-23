@@ -350,6 +350,7 @@ impl Chart {
             | DataSource::Yahoo
             | DataSource::Oanda
             | DataSource::Tiingo
+            | DataSource::CTrader
             | DataSource::TwelveData
             | DataSource::Biquote
             | DataSource::MetaTrader

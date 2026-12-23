@@ -147,6 +147,7 @@ impl ChartWorkspace {
             Some(Output::OpenBitpandaSettings) => {
                 actions.push(WorkspaceAction::OpenBitpandaSettings)
             }
+            Some(Output::OpenCTraderSettings) => actions.push(WorkspaceAction::OpenCTraderSettings),
             Some(Output::OpenTwelveDataSettings) => {
                 actions.push(WorkspaceAction::OpenTwelveDataSettings)
             }

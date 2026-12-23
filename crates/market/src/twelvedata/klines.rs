@@ -91,7 +91,6 @@ struct Klines<'a> {
 }
 
 impl KlineEndpoint for Klines<'_> {
-    const SOURCE: DataSource = DataSource::TwelveData;
     const PAGING: Paging = PAGING;
 
     fn page(

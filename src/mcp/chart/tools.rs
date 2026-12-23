@@ -9,9 +9,9 @@ use crate::mcp::chart::drawings::{
     StylePatch, TimeArg, parse_drawing_id, parse_time,
 };
 use crate::mcp::tools::{
-    Caller, DegenViewMcp, McpIndicator, McpSource, alpaca_configured, failure, invalid,
-    oanda_configured, parse_chart_id, parse_workspace_id, tiingo_configured, twelvedata_configured,
-    unexpected,
+    Caller, DegenViewMcp, McpIndicator, McpSource, alpaca_configured, ctrader_configured, failure,
+    invalid, oanda_configured, parse_chart_id, parse_workspace_id, tiingo_configured,
+    twelvedata_configured, unexpected,
 };
 use crate::mcp::types::{
     AddChartResult, AddIndicatorResult, CandlesResult, ChartsResult, DrawingsChangeResult,
@@ -167,6 +167,11 @@ pub(in crate::mcp) async fn require_login(source: DataSource) -> Result<(), Call
     if source == DataSource::Oanda && !oanda_configured().await {
         return Err(failure(&McpError::Unsupported(
             "Oanda needs API credentials: add them in DegenView Settings > Oanda".into(),
+        )));
+    }
+    if source == DataSource::CTrader && !ctrader_configured().await {
+        return Err(failure(&McpError::Unsupported(
+            "cTrader needs its bridge: add the bridge token in DegenView Settings > cTrader".into(),
         )));
     }
     if source == DataSource::Tiingo && !tiingo_configured().await {

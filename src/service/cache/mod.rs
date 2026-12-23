@@ -515,6 +515,7 @@ mod tests {
             (DataSource::Yahoo, Some(0)),
             (DataSource::Oanda, None),
             (DataSource::Tiingo, Some(1)),
+            (DataSource::CTrader, None),
             (DataSource::TwelveData, Some(30)),
             (DataSource::Biquote, None),
             (DataSource::MetaTrader, Some(0)),

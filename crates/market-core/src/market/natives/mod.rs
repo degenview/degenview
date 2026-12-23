@@ -8,6 +8,7 @@
 use super::bucket::{FoldPlan, Grid};
 use super::crypto_cap;
 use super::custom;
+use super::grammar;
 use super::grammar::biquote::Class;
 use super::samples;
 use super::source::DataSource;
@@ -457,6 +458,22 @@ const OANDA: [Timeframe; 19] = [
 /// 17:00 New York.
 const TIINGO: [Timeframe; 1] = [minutes(30)];
 
+/// cTrader's trendbar periods that align on `Grid::Forex`: 1, 2, 3, 4, 5, 10, 15, 30 minutes,
+/// 1 hour and 1 day. Its `H4`, `H12`, `W1` and `MN1` are folded on `Grid::Forex` from `1h` and
+/// `1D` so 4h/12h/weeks/months follow the 17:00 New York rollover consistently across brokers.
+const CTRADER: [Timeframe; 10] = [
+    minutes(1),
+    minutes(2),
+    minutes(3),
+    minutes(4),
+    minutes(5),
+    minutes(10),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    Timeframe::DAY_1,
+];
+
 /// Twelve Data's `interval`s for a currency pair, a metal and a coin: 1, 5, 15 and 30 minutes,
 /// 1 and 4 hours, `1day`, `1week` and `1month`, all cut on the UTC clock (read 2026-12-22 on
 /// `EUR/USD`, `XAU/USD` and `BTC/USD`: hours on the hour, `4h` at 00, 04, 08…, days at midnight,
@@ -532,6 +549,7 @@ impl DataSource {
             Self::Moex => &MOEX,
             Self::Oanda => &OANDA,
             Self::Tiingo => &TIINGO,
+            Self::CTrader => &CTRADER,
             Self::TwelveData => &TWELVE_DATA,
             Self::Biquote => &BIQUOTE,
             Self::MetaTrader => &METATRADER,
@@ -698,6 +716,11 @@ impl DataSource {
         if let Some(contract) = self.contract(symbol) {
             return contract.grid;
         }
+        // A broker cuts every market's day at 17:00 New York, its crypto's weekends included.
+        // The forex grid drops those, so only what shuts for them goes on it.
+        if self == Self::CTrader && !grammar::ctrader::shuts_at_weekends(symbol) {
+            return Grid::Zoned(&crate::market::bucket::NEW_YORK_CLOSE_ZONE);
+        }
         // Its shares follow the New York session; its pairs and coins the UTC clock.
         if self.is_twelvedata_share(symbol) {
             return Grid::UsEquities;
@@ -826,6 +849,7 @@ impl DataSource {
             | Self::Yahoo
             | Self::Oanda
             | Self::Tiingo
+            | Self::CTrader
             | Self::TwelveData
             | Self::Biquote
             | Self::MetaTrader
@@ -851,7 +875,7 @@ impl DataSource {
             Self::Alpaca | Self::Yahoo => Grid::UsEquities,
             Self::Vci => Grid::Zoned(&crate::market::bucket::VIETNAM_ZONE),
             Self::Moex => Grid::Zoned(&crate::market::bucket::MOSCOW_ZONE),
-            Self::Tiingo => Grid::Forex,
+            Self::Tiingo | Self::CTrader => Grid::Forex,
             _ => Grid::Utc,
         }
     }
@@ -988,6 +1012,7 @@ impl DataSource {
             && !self.is_twelvedata_share(symbol))
             || self.contract(symbol).is_some()
             || self.keeps_session(symbol)
+            || self == Self::CTrader
     }
 
     /// Whether `symbol` is a share or fund of Twelve Data, whose other markets are cut on the UTC
@@ -1011,6 +1036,10 @@ impl DataSource {
     pub fn trades_at(self, symbol: &str, session: SessionMode, t_ms: i64) -> bool {
         if let Some(contract) = self.contract(symbol) {
             return contract.trades_at(t_ms);
+        }
+        // cTrader's crypto CFDs go on over the weekend its currencies shut for.
+        if self == Self::CTrader {
+            return grammar::ctrader::is_crypto(symbol) || Grid::Forex.trades_at(t_ms);
         }
         let grid = self.session_grid(symbol, session);
         !grid.is_us_session() || grid.is_trading(t_ms)
@@ -1078,6 +1107,7 @@ impl DataSource {
             | Self::Moex
             | Self::Oanda
             | Self::Tiingo
+            | Self::CTrader
             | Self::TwelveData
             | Self::Biquote
             | Self::MetaTrader

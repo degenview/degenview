@@ -66,7 +66,6 @@ fn end_ms(base: Timeframe, before_ms: Option<i64>, now_ms: i64) -> i64 {
 }
 
 impl KlineEndpoint for Bitvavo {
-    const SOURCE: DataSource = DataSource::Bitvavo;
     const PAGING: Paging = PAGING;
 
     fn page(

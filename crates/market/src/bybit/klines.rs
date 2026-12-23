@@ -45,7 +45,6 @@ pub(crate) fn interval(timeframe: Timeframe) -> Option<String> {
 
 /// Bybit's `/market/kline` endpoint.
 impl KlineEndpoint for Bybit {
-    const SOURCE: DataSource = DataSource::Bybit;
     const PAGING: Paging = PAGING;
 
     fn page(
