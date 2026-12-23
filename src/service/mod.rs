@@ -12,6 +12,7 @@ pub mod doji;
 pub mod editor_theme;
 pub mod fundamentals;
 pub mod fx;
+pub mod ibkr;
 pub mod image;
 pub mod keychain;
 pub mod liquidation;
@@ -142,6 +143,12 @@ pub fn cmc_test_connection() -> Result<(), ProviderError> {
 /// Settings ▸ Tiingo ▸ Test Connection, with the saved token.
 pub fn bitpanda_test_connection() -> Result<(), ProviderError> {
     wiring::venues().bitpanda.test_connection()
+}
+
+/// Settings ▸ Interactive Brokers ▸ Test Connection: whether Trader Workstation or IB Gateway
+/// answers where the saved connection says it listens.
+pub fn ibkr_test_connection() -> Result<(), ProviderError> {
+    wiring::venues().ibkr.test_connection()
 }
 
 /// Settings ▸ Twelve Data ▸ Test Connection, with the saved key.

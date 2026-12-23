@@ -76,6 +76,11 @@ pub enum ErrorKind {
     Unisolated,
     /// The work ended without an answer (its worker stopped).
     Interrupted,
+    /// The program a venue reads from on this computer (Interactive Brokers' Trader Workstation or
+    /// IB Gateway) is not there: nothing listens on the port it is expected on.
+    NotListening,
+    /// The program is running but is not connected to its broker: signed out, or its link down.
+    SignedOut,
     /// The candles kept on this computer could not be read or written (`ports::archive`).
     Archive(String),
 }
@@ -185,7 +190,8 @@ impl ProviderError {
     /// failure or the provider's own refusal is not.
     pub fn is_transient(&self) -> bool {
         match &self.kind {
-            ErrorKind::RateLimited => true,
+            // The program is started, or signed in to, by the person: a later round finds it.
+            ErrorKind::RateLimited | ErrorKind::NotListening | ErrorKind::SignedOut => true,
             ErrorKind::Transport(error) => error.is_transient(),
             _ => false,
         }
@@ -343,6 +349,8 @@ mod tests {
             ErrorKind::Refused(None),
             ErrorKind::Unisolated,
             ErrorKind::Interrupted,
+            ErrorKind::NotListening,
+            ErrorKind::SignedOut,
         ] {
             assert_eq!(kind.scope(), Scope::Source, "{kind:?}");
         }
