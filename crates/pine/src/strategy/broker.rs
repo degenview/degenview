@@ -134,6 +134,19 @@ fn close_trade(
         return (0.0, 0.0);
     };
     let asked = order.quantity.unwrap_or(held);
+    // What was bought by calls made after it, and filled ahead of it, is not its to sell, but
+    // under `ANY`.
+    let bought_later: f64 = earlier
+        .iter()
+        .filter(|earlier| earlier.kind.is_entry_like() && earlier.is_long == is_long)
+        .filter(|earlier| earlier.sequence > order.sequence)
+        .map(|earlier| earlier.quantity.unwrap_or(0.0) + earlier.reversal)
+        .sum();
+    let held = if any {
+        held
+    } else {
+        (held - bought_later).max(0.0)
+    };
     // Under `ANY` a `close_all` takes all that is held as it fills, what was bought after the
     // call too.
     let closing = if any && order.kind == OrderKind::CloseAll {
@@ -982,7 +995,10 @@ impl Broker {
             self.cancel_exits(&untouched);
             return;
         }
-        order.quantity = Some(position.abs());
+        let Some(size) = self.close_all_size(position) else {
+            return;
+        };
+        order.quantity = Some(size);
         order.covered_side = Some(position > 0.0);
         self.push_close(order, position > 0.0);
     }
@@ -1000,6 +1016,46 @@ impl Broker {
                 }
             }
         }
+    }
+
+    /// The size of a `close_all` placed on `position`, or None where TradingView places none: a
+    /// waiting reversal, or `close` calls taking a position of several entries, already sell all
+    /// of it, whatever else waits to buy it back. A `strategy.order` selling the rest does not
+    /// count towards that; then, as where the one entry's own `close` takes it, the size is the
+    /// whole position. Else it is what the waiting orders leave of the position and buy, at most
+    /// the whole of it.
+    fn close_all_size(&self, position: f64) -> Option<f64> {
+        let is_long = position > 0.0;
+        let (mut bought, mut sold, mut ordered) = (0.0, 0.0, 0.0);
+        let mut reversed = false;
+        for order in self.market_orders() {
+            let own = order.quantity.unwrap_or(0.0);
+            match order.kind {
+                OrderKind::Entry | OrderKind::Order => {
+                    let traded = self.will_trade(order, position, own);
+                    if order.is_long == is_long {
+                        bought += traded;
+                    } else if order.kind == OrderKind::Order {
+                        ordered += traded;
+                    } else {
+                        sold += traded;
+                        reversed |= traded > EPSILON;
+                    }
+                }
+                OrderKind::Close if order.covered_side == Some(is_long) => sold += own,
+                _ => {}
+            }
+        }
+        let whole = position.abs();
+        if whole - sold <= EPSILON && (reversed || self.lots.len() > 1) {
+            return None;
+        }
+        let left = whole - sold - ordered;
+        Some(if left > EPSILON {
+            whole.min(left + bought)
+        } else {
+            whole
+        })
     }
 
     /// Whether the market orders waiting to fill close all that some entry order bought, none of
