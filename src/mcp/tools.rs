@@ -167,6 +167,9 @@ pub enum McpSource {
     Dexscreener,
     Alpaca,
     Yahoo,
+    /// Shares from the user's Trader Workstation or IB Gateway. Not searched unless named: it
+    /// answers only while that program runs.
+    Ibkr,
     Oanda,
     Tiingo,
     TwelveData,
@@ -203,6 +206,7 @@ impl McpSource {
             Self::Dexscreener => DataSource::DexScreener,
             Self::Alpaca => DataSource::Alpaca,
             Self::Yahoo => DataSource::Yahoo,
+            Self::Ibkr => DataSource::Ibkr,
             Self::Oanda => DataSource::Oanda,
             Self::Tiingo => DataSource::Tiingo,
             Self::TwelveData => DataSource::TwelveData,

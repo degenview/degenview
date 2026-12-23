@@ -388,7 +388,8 @@ impl MarketHours {
     pub fn for_source(source: degenview_market_core::DataSource) -> Self {
         match source {
             degenview_market_core::DataSource::Alpaca
-            | degenview_market_core::DataSource::Yahoo => Self::UsStock,
+            | degenview_market_core::DataSource::Yahoo
+            | degenview_market_core::DataSource::Ibkr => Self::UsStock,
             _ => Self::Continuous,
         }
     }
