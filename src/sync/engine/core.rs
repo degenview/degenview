@@ -11,7 +11,9 @@
 
 use super::outbox::{Disposition, classify, is_transient};
 use crate::model::encoding::sha256_hex;
-use crate::store::sync::{InboxRecord, Load, OutboxOp, OutboxRow, OutboxState, SyncState};
+use crate::store::sync::{
+    CloudVersion, InboxRecord, Load, OutboxOp, OutboxRow, OutboxState, SyncState,
+};
 use crate::store::{SharedStore, Store};
 use crate::sync::record::policy::{EntityKind, Merge, merge_of};
 use crate::sync::record::validate::{Verdict, validate};
@@ -317,6 +319,11 @@ impl<T: SyncTransport> SyncCore<T> {
         self.pause = lock(&self.store)
             .cloud_data_deleted()
             .then_some(PauseReason::RemoteDataDeleted);
+        let dated = lock(&self.store)
+            .date_cloud_versions(|system_fields| self.transport.server_modified(system_fields));
+        if let Err(error) = dated {
+            self.note_store_error("read when items were saved to iCloud", &error);
+        }
         // Records an earlier launch had to set aside (a kind, schema or value it did not know)
         // are looked at again, now that this one may.
         let waiting = {
@@ -605,6 +612,7 @@ impl<T: SyncTransport> SyncCore<T> {
                     revision: 1,
                     origin_device: device.to_string(),
                     modified_ms: now,
+                    server_modified_ms: None,
                     payload,
                 },
                 system_fields: None,
@@ -754,6 +762,7 @@ impl<T: SyncTransport> SyncCore<T> {
                                 revision,
                                 origin_device: device.to_string(),
                                 modified_ms: row.queued_ms,
+                                server_modified_ms: None,
                                 payload: wire,
                             },
                             system_fields,
@@ -1203,6 +1212,7 @@ impl<T: SyncTransport> SyncCore<T> {
                         revision: record.record.revision,
                         origin_device: record.record.origin_device.clone(),
                         modified_ms: record.record.modified_ms,
+                        server_modified_ms: record.record.server_modified_ms,
                     },
                     now,
                 );
@@ -1226,8 +1236,20 @@ impl<T: SyncTransport> SyncCore<T> {
         }));
     }
 
-    /// Validates one fetched record. Anything not applied is kept in the inbox, never dropped.
+    /// Whether a newer version than the one saved at `server_modified_ms` is here already.
+    fn is_late(&self, name: &str, server_modified_ms: Option<i64>) -> bool {
+        lock(&self.store)
+            .is_late_copy(name, server_modified_ms)
+            .unwrap_or(false)
+    }
+
+    /// Validates one fetched record. Anything not applied is kept in the inbox, never dropped,
+    /// apart from a late copy of a version already replaced here.
     fn admit(&mut self, raw: RawRecord, now: i64) -> Option<RemoteRecord> {
+        // Before it can replace what waits, or withdraw a queued delete.
+        if self.is_late(&raw.name, raw.server_modified_ms) {
+            return None;
+        }
         let keep = |reason: &str, raw: &RawRecord, this: &Self| -> rusqlite::Result<()> {
             let entity_type = raw.name.split('.').next().unwrap_or_default().to_string();
             lock(&this.store).put_inbox(
@@ -1241,6 +1263,7 @@ impl<T: SyncTransport> SyncCore<T> {
                     revision: raw.revision,
                     origin_device: raw.origin_device.clone(),
                     modified_ms: raw.modified_ms,
+                    server_modified_ms: raw.server_modified_ms,
                 },
                 now,
             )
@@ -1281,6 +1304,13 @@ impl<T: SyncTransport> SyncCore<T> {
                     !meta.deleted
                         && meta.synced_hash.as_deref() == Some(sha256_hex(&record.payload).as_str())
                 }) {
+                    // The same content, perhaps saved again since (changed, then changed back):
+                    // held is this save now, or a copy from in between would pass for newer.
+                    if record.server_modified_ms.is_some()
+                        && let Err(error) = self.hold_version(&record, &system_fields)
+                    {
+                        self.hold_checkpoint(&error);
+                    }
                     return None;
                 }
                 Some(RemoteRecord {
@@ -1290,6 +1320,17 @@ impl<T: SyncTransport> SyncCore<T> {
                 })
             }
         }
+    }
+
+    /// iCloud holds what this Mac does, as `record`.
+    fn hold_version(&self, record: &SyncRecord, system_fields: &[u8]) -> rusqlite::Result<()> {
+        let version = CloudVersion {
+            system_fields,
+            server_modified_ms: record.server_modified_ms,
+        };
+        let store = lock(&self.store);
+        store.set_system_fields(record.name.kind, &record.name.id, version)?;
+        store.adopt_revision(record.name.kind, &record.name.id, record.revision)
     }
 
     /// A catch-up from scratch ran to the end. What iCloud no longer lists was deleted while this
@@ -1460,6 +1501,15 @@ impl<T: SyncTransport> SyncCore<T> {
             let Some(name) = RecordName::parse(&done.name) else {
                 continue;
             };
+            // Answered only after a newer save was fetched: what was sent is not what is held
+            // there now. Whatever still waits goes again, over that one.
+            if self.is_late(&done.name, done.server_modified_ms) {
+                let retried = lock(&self.store).retry_now(done.outbox_seq);
+                if let Err(error) = retried {
+                    self.note_store_error("record an upload", &error);
+                }
+                continue;
+            }
             let store = lock(&self.store);
             let (hash, sent) = entry.map_or((None, None), |entry| (entry.hash, entry.payload));
             // None of this is fatal when it fails: the entry stays queued and is sent again, which
@@ -1474,13 +1524,13 @@ impl<T: SyncTransport> SyncCore<T> {
                                 name.kind,
                                 &name.id,
                                 &hash,
-                                &done.system_fields,
+                                done.version(),
                                 now,
                             )
                             .err(),
                     );
                     if let Some(sent) = sent {
-                        match keep_landed_child(&store, &name, &sent, &done.system_fields, now) {
+                        match keep_landed_child(&store, &name, &sent, done.version(), now) {
                             Ok(kept) => copied |= kept,
                             Err(error) => failed.push(error),
                         }
@@ -1497,7 +1547,7 @@ impl<T: SyncTransport> SyncCore<T> {
                 None => {
                     failed.extend(
                         store
-                            .set_system_fields(name.kind, &name.id, &done.system_fields)
+                            .set_system_fields(name.kind, &name.id, done.version())
                             .err(),
                     );
                 }
@@ -1637,11 +1687,15 @@ impl<T: SyncTransport> SyncCore<T> {
             && sha256_hex(&record.payload) == hash
         {
             let store = lock(&self.store);
-            let _ = store.ack_saved(row.seq, row.kind, &row.sync_id, &hash, &fields, now);
+            let version = CloudVersion {
+                system_fields: &fields,
+                server_modified_ms: record.server_modified_ms,
+            };
+            let _ = store.ack_saved(row.seq, row.kind, &row.sync_id, &hash, version, now);
             let _ = store.adopt_revision(row.kind, &row.sync_id, record.revision);
             let mut copied = false;
             if let Some(name) = RecordName::new(row.kind, row.sync_id.clone()) {
-                copied = keep_landed_child(&store, &name, &record.payload, &fields, now)
+                copied = keep_landed_child(&store, &name, &record.payload, version, now)
                     .unwrap_or(false);
                 let _ = self.outlives_removal(&store, &name);
             }
@@ -1684,13 +1738,21 @@ impl<T: SyncTransport> SyncCore<T> {
                     )
             })
         {
-            let _ = store.save_over(row.kind, &row.sync_id, &fields, record.revision);
+            let version = CloudVersion {
+                system_fields: &fields,
+                server_modified_ms: record.server_modified_ms,
+            };
+            let _ = store.save_over(row.kind, &row.sync_id, version, record.revision);
             let _ = store.retry_now(row.seq);
             return;
         }
         if local_wins {
             // Save over the cloud's version: take its change tag and go again.
-            let _ = store.save_over(row.kind, &row.sync_id, &fields, record.revision);
+            let version = CloudVersion {
+                system_fields: &fields,
+                server_modified_ms: record.server_modified_ms,
+            };
+            let _ = store.save_over(row.kind, &row.sync_id, version, record.revision);
             let _ = store.retry_now(row.seq);
             return;
         }
@@ -1843,7 +1905,8 @@ fn keep_landed_child(
     store: &Store,
     name: &RecordName,
     payload: &[u8],
-    system_fields: &[u8],
+    // The version iCloud took.
+    version: CloudVersion,
     now: i64,
 ) -> rusqlite::Result<bool> {
     let child = matches!(
@@ -1866,10 +1929,11 @@ fn keep_landed_child(
             schema_version: SCHEMA_VERSION,
             reason: super::apply::ORPHAN.to_string(),
             payload: payload.to_vec(),
-            system_fields: Some(system_fields.to_vec()),
+            system_fields: Some(version.system_fields.to_vec()),
             revision: meta.revision.max(1) as u64,
             origin_device: meta.origin_device,
             modified_ms: now,
+            server_modified_ms: version.server_modified_ms,
         },
         now,
     )

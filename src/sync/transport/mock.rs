@@ -160,6 +160,8 @@ impl MockCloud {
         inner.next_tag += 1;
         let tag = inner.next_tag;
         raw.system_fields = tag.to_le_bytes().to_vec();
+        // The server's clock: it only moves forward, and says nothing about any Mac's.
+        raw.server_modified_ms = Some(tag as i64);
         inner
             .log
             .push(Change::Saved(raw.name.clone(), writer.to_string()));
@@ -374,6 +376,7 @@ impl MockTransport {
                         revision: record.revision,
                         origin_device: record.origin_device.clone(),
                         modified_ms: record.modified_ms,
+                        server_modified_ms: Some(tag as i64),
                         payload: record.payload.clone(),
                         system_fields: fields.clone(),
                     };
@@ -385,6 +388,7 @@ impl MockTransport {
                         outbox_seq: change.outbox_seq,
                         name,
                         system_fields: fields,
+                        server_modified_ms: Some(tag as i64),
                     });
                 }
             }
@@ -479,6 +483,12 @@ impl SyncTransport for MockTransport {
         } else {
             self.execute(command);
         }
+    }
+
+    /// The mock's tag is its server time.
+    fn server_modified(&self, system_fields: &[u8]) -> Option<i64> {
+        let tag = u64::from_le_bytes(system_fields.try_into().ok()?);
+        i64::try_from(tag).ok()
     }
 }
 

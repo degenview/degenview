@@ -895,6 +895,7 @@ fn an_upload_that_goes_through_settles_that_the_zone_is_there() {
             outbox_seq: -1,
             name: "watchlist.10".into(),
             system_fields: Vec::new(),
+            server_modified_ms: None,
         }],
         deleted: Vec::new(),
         failed: Vec::new(),

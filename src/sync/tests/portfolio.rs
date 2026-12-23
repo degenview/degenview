@@ -348,6 +348,7 @@ fn cloud_record(store: &Store, kind: EntityKind, sync_id: &str, revision: u64) -
             revision,
             origin_device: "other-mac".into(),
             modified_ms: 5,
+            server_modified_ms: None,
             payload: entity.payload.clone(),
         },
         value: serde_json::from_slice(&entity.payload).unwrap(),
@@ -662,7 +663,17 @@ fn delete_after_upload(uploaded_at: i64, now: i64) -> (usize, usize) {
         .find(|row| row.kind == EntityKind::PortfolioTransaction)
         .expect("the purchase is queued");
     receiver
-        .ack_saved(row.seq, row.kind, &row.sync_id, "sent", &[1], uploaded_at)
+        .ack_saved(
+            row.seq,
+            row.kind,
+            &row.sync_id,
+            "sent",
+            crate::store::sync::CloudVersion {
+                system_fields: &[1],
+                server_modified_ms: None,
+            },
+            uploaded_at,
+        )
         .unwrap();
     apply_at(
         &receiver,

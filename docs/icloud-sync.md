@@ -100,12 +100,12 @@ SettingsPage ← SyncView ← SyncHost (app thread: apply, actions)   ──mpsc
 ### SQLite tables
 
 `sync_state` (singleton: device identity, account binding, engine checkpoint, category switches),
-`sync_entity` (per-entity revision, last-synced hash, CloudKit change tag, tombstone),
+`sync_entity` (per-entity revision, last-synced hash, CloudKit change tag and server time, tombstone),
 `sync_outbox`, `sync_inbox`, `sync_conflict`, `sync_device`, `price_alert_local` (per-Mac
 "watch here" flag), `paper_account_local` (which Mac runs each paper account; absent means this
-one). `sync_state.id_tag` and `sync_entity.local_hash` were added to older development databases
-by a guarded `ALTER`. All are created by one idempotent `create_sync_schema`; older builds ignore
-them, and `reconcile_stored` finds changes an older build (or an older alert agent) made: when
+one). `sync_state.id_tag`, `sync_entity.local_hash` and the `server_modified_ms` of `sync_entity`
+and `sync_inbox` are added to older databases by a guarded `ALTER`. All are created by one
+idempotent `create_sync_schema`; older builds ignore them, and `reconcile_stored` finds changes an older build (or an older alert agent) made: when
 sync starts, every five minutes and on **Sync Now**.
 
 ### Record schema
@@ -334,6 +334,25 @@ applies) and stays on its Mac, and multi-record accounts are future work. A mirr
 
 Every rule is symmetric (merge(a, b) = merge(b, a)), so two Macs resolving the same conflict
 converge. Randomized tests exercise this. Ordering ties break on `(revision, edit time, device id)`.
+
+Which of two versions of a record iCloud saved last is told by the time its server saved each
+(`CKRecord.modificationDate`, passed by the bridge as `server_modified_ms`), not by revision: a
+record deleted and uploaded again counts its revisions from the start, below what a Mac that missed
+the deletion holds. Server times are only ever compared with each other, never with a Mac's clock.
+
+* A record saved before the version this Mac holds, or before one waiting in `sync_inbox`, is a
+  late copy (`Store::is_late_copy`). It is dropped before anything else looks at it: it is no edit
+  that could withdraw a queued delete, nothing to merge a waiting edit with and nothing to replace
+  what waits. An upload's answer that arrives that late is not recorded either; the entry is sent
+  again.
+* A save with the content already held still moves the held change tag and time on (changed, then
+  changed back), or a copy from in between would pass for newer.
+* Otherwise a record meeting a copy nobody has edited here replaces it
+  (`EntityMeta::holds_newer`).
+* Builds before server times were kept stored the change tag only. It carries the time, which is
+  read from it when sync starts (`Store::date_cloud_versions`, `dv_sync_server_modified`).
+
+A conflict between two real edits is still decided as the table below says.
 
 | Entity | Rule |
 | --- | --- |
