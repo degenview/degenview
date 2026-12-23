@@ -135,7 +135,15 @@ impl TwsGateway {
         &self,
         ask: impl FnOnce(&Arc<Client>) -> Result<T, ibapi::Error>,
     ) -> Result<T, Error> {
-        let client = self.client()?;
+        let mut client = self.client()?;
+        // The library reconnects a lost connection by itself, up to twenty times with growing
+        // pauses, and a request made meanwhile waits for it: minutes in which the chart only
+        // spins. A connection that is not up is dropped, which ends that reconnecting, and made
+        // again here: at once if the program is back, else an answer that it is not running.
+        if !client.is_connected() {
+            self.lost(&client);
+            client = self.client()?;
+        }
         ask(&client).map_err(|error| {
             if matches!(
                 error,
@@ -145,6 +153,12 @@ impl TwsGateway {
             }
             wire_error(error, || self.address())
         })
+    }
+
+    /// Whether there is a connection and it is up: what a wait for an answer checks, to stop
+    /// waiting for a program that is gone.
+    fn is_up(&self) -> bool {
+        matches!(lock(&self.link).as_ref(), Some(Link::Up { client, .. }) if client.is_connected())
     }
 
     fn address(&self) -> String {

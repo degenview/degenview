@@ -374,3 +374,46 @@ fn a_connection_closed_by_the_program_after_a_few_requests_fails_cleanly() {
     }
     assert!(saw_error);
 }
+
+#[test]
+fn a_program_that_quit_is_answered_with_an_error_and_not_waited_on() {
+    let (fake, gateway) = rig();
+    // A chart is open: its newest bars are kept live.
+    gateway
+        .bars(&newest("AAPL", Timeframe::MINUTE_5, 10))
+        .expect("bars");
+    fake.stop();
+    std::thread::sleep(Duration::from_secs(8));
+    for ask in 0..3 {
+        let began = Instant::now();
+        let answer = gateway.bars(&newest("AAPL", Timeframe::HOUR_1, 10));
+        assert!(
+            began.elapsed() < Duration::from_secs(15),
+            "ask {ask} waited {:?}",
+            began.elapsed()
+        );
+        assert!(answer.is_err(), "ask {ask} answered with the program gone");
+    }
+}
+
+#[test]
+fn a_program_started_again_is_found_again() {
+    let (fake, gateway) = rig();
+    let port = fake.port();
+    gateway
+        .bars(&newest("AAPL", Timeframe::MINUTE_5, 10))
+        .expect("bars");
+    fake.stop();
+    drop(fake);
+    assert!(gateway.search("AAPL").is_err());
+    let again = FakeTws::start(&format!("127.0.0.1:{port}")).expect("the port is free again");
+    again.set_now(MIDSESSION);
+    // The failure is remembered for a few seconds, so that a busy chart does not knock on a closed
+    // door; after that the next ask finds the program.
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while gateway.search("AAPL").is_err() {
+        assert!(Instant::now() < deadline, "never found the program again");
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    assert_eq!(again.client_ids().len(), 1);
+}

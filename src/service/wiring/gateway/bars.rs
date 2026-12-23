@@ -150,8 +150,10 @@ fn newest(
             .subscribe_with_updates()
     })?;
     let address = gateway.address();
+    let asked = Instant::now();
     let first = loop {
-        match subscription.next_timeout(FIRST_ANSWER_WITHIN) {
+        // In slices, so that a program that quits meanwhile is noticed.
+        match subscription.next_timeout(Duration::from_secs(2)) {
             Some(Ok(SubscriptionItem::Data(HistoricalDataFrame::Bars(bars)))) => break bars,
             Some(Ok(SubscriptionItem::Notice(notice))) if notice.is_error() => {
                 return Err(Error::Refused {
@@ -161,7 +163,9 @@ fn newest(
             }
             Some(Ok(_)) => {}
             Some(Err(error)) => return Err(wire_error(error, || address.clone())),
-            None => return Err(Error::TimedOut),
+            None if !gateway.is_up() => return Err(Error::NotRunning(address)),
+            None if asked.elapsed() >= FIRST_ANSWER_WITHIN => return Err(Error::TimedOut),
+            None => {}
         }
     };
     let live = Arc::new(Live {
