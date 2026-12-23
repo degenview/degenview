@@ -481,6 +481,34 @@ impl DataSource {
                 .is_some_and(|class| class != biquote::Class::Crypto)
     }
 
+    /// Whether `symbol` is one currency priced in another, quoted by a provider of currencies or by
+    /// the broker of a terminal.
+    /// Metals, oil and the CFDs beside them keep shorter hours.
+    pub(crate) fn is_currency_pair(self, symbol: &str) -> bool {
+        self.quotes_in_currency(symbol, |base| CURRENCIES.contains(&base))
+    }
+
+    /// Whether `symbol` is a precious metal priced in a currency, quoted by a provider of currencies.
+    /// A terminal's is not: each broker sets the hours of its own.
+    pub(crate) fn is_spot_metal(self, symbol: &str) -> bool {
+        self != Self::MetaTrader
+            && self.quotes_in_currency(symbol, |base| matches!(base, "XAU" | "XAG" | "XPT" | "XPD"))
+    }
+
+    /// Whether `symbol` is what `asks` names by its base asset, priced in a currency by a provider
+    /// of currencies. A quote of the bazaar's dealers is not: they keep a shop's hours.
+    fn quotes_in_currency(self, symbol: &str, asks: impl Fn(&str) -> bool) -> bool {
+        let quotes = self.is_forex()
+            || self.market_class(symbol) == Some(biquote::Class::Forex)
+            || self.terminal_kind(symbol) == Some(metatrader::Kind::Forex);
+        quotes
+            && !(self == Self::Biquote && biquote::is_bazaar(symbol))
+            && asks(&self.base_asset(symbol))
+            && self
+                .quote_asset(symbol)
+                .is_some_and(|quote| CURRENCIES.contains(&quote.as_str()))
+    }
+
     /// Whether `symbol` is a synthetic index that has hours: Deriv's baskets of currencies and
     /// gold shut at weekends, the rest never do.
     pub fn is_shutting_synthetic(self, symbol: &str) -> bool {
