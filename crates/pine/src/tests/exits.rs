@@ -739,3 +739,207 @@ if j == 6 and n == 4
         "#0=-4 #1=-8 #2=-8 #3=0 #4=4 || 0:A-4-Close entry(s) order A@5 0:B-4-y@7 1:A-4-Close entry(s) order A@5 2:A-4-Close entry(s) order A@5 3:A-4-Close entry(s) order A@5 3:A-4-y@7 4:A4-Close entry(s) order A@5"
     );
 }
+
+/// A `close` waiting to fill that takes all an entry order bought leaves no `close_all` placed
+/// after it, unless an order adding to the position waits too. Taking only a part, even all of
+/// what one trade has left, or an entry's whole share in two calls of it each, is what decides.
+#[test]
+fn a_close_all_is_not_placed_once_an_entry_is_used_up() {
+    let cases = r#"if j == 0 and n >= 0 and n <= 8 and n != 1 and n != 4
+    strategy.entry("A", strategy.long, qty=n == 0 ? 2 : 4)
+    strategy.entry("B", strategy.long, qty=n == 0 ? 6 : 4)
+if j == 0 and n == 1
+    strategy.entry("A", strategy.long, qty=6)
+    strategy.entry("B", strategy.long, qty=2)
+if n == 0 and j == 2
+    strategy.close("A")
+    strategy.close_all()
+if n == 1 and j == 2
+    strategy.close("B", qty=2)
+    strategy.close_all()
+if n == 2 and j == 2
+    strategy.close("A", qty=3)
+    strategy.close_all()
+if n == 3 and j == 2
+    strategy.close("A", qty=2)
+    strategy.close("B", qty=2)
+    strategy.close_all()
+if j == 0 and n == 4
+    strategy.entry("A", strategy.long, qty=4)
+    strategy.entry("B", strategy.long, qty=4)
+if j == 1 and n == 4
+    strategy.entry("A", strategy.long, qty=4)
+if n == 4 and j == 3
+    strategy.close("A", qty=4)
+    strategy.close_all()
+if n == 5 and j == 2
+    strategy.order("s", strategy.short, qty=1)
+    strategy.close("A")
+    strategy.close_all()
+if n == 6 and j == 2
+    strategy.order("s", strategy.short, qty=4)
+    strategy.close_all()
+if n == 7 and j == 2
+    strategy.close("A")
+    strategy.close_all()
+if n == 7 and j == 4
+    strategy.close_all()
+if n == 8 and j == 2
+    strategy.close("A")
+    strategy.close_all()
+    strategy.entry("S", strategy.short, qty=3)"#;
+    assert_eq!(
+        run(cases, 9),
+        "#0=6 #1=6 #2=0 #3=0 #4=8 #5=3 #6=4 #7=0 #8=-3 || 0:A2-Close entry(s) order A@3 1:A2-Close entry(s) order B@3 2:A3-Close entry(s) order A@3 3:A2-Close entry(s) order A@3 3:A2-Close entry(s) order B@3 4:A4-Close entry(s) order A@4 5:A1-s@3 5:A3-Close entry(s) order A@3 5:B1-Close entry(s) order A@3 6:A4-s@3 7:A4-Close entry(s) order A@3 8:A4-Close entry(s) order A@3 8:B4-S@3"
+    );
+}
+
+/// With an order adding to the position waiting, the `close_all` is placed and trades the size the
+/// position had. Sells fill after buys, so on a short it buys what the close before it has already
+/// bought back, and the waiting short closes that.
+#[test]
+fn a_close_all_beside_an_entry_keeps_the_size_it_was_placed_with() {
+    let cases = r#"if j == 0 and n >= 0 and n <= 2
+    strategy.entry("A", strategy.long, qty=4)
+    strategy.entry("B", strategy.long, qty=4)
+if j == 0 and (n == 3 or n == 4)
+    strategy.entry("A", strategy.short, qty=4)
+    strategy.entry("B", strategy.short, qty=4)
+if n == 0 and j == 2
+    strategy.close("A")
+    strategy.entry("D", strategy.long, qty=4)
+    strategy.close_all()
+if n == 1 and j == 2
+    strategy.close("A")
+    strategy.close_all()
+    strategy.entry("D", strategy.long, qty=4)
+if n == 2 and j == 2
+    strategy.close("A")
+    strategy.close_all(comment="p")
+    strategy.entry("D", strategy.long, qty=4)
+    strategy.close_all(comment="q")
+if n == 3 and j == 2
+    strategy.close("A", qty=2)
+    strategy.entry("D", strategy.short, qty=4)
+    strategy.close_all()
+if n == 4 and j == 2
+    strategy.entry("D", strategy.short, qty=4)
+    strategy.close("A")
+    strategy.close_all()"#;
+    assert_eq!(
+        run(cases, 5),
+        "#0=0 #1=8 #2=0 #3=-2 #4=0 || 0:A4-Close entry(s) order A@3 1:A4-Close entry(s) order A@3 2:A4-Close entry(s) order A@3 3:A-2-Close entry(s) order A@3 3:Close position order2-D@3 4:A-4-Close entry(s) order A@3 4:Close position order4-D@3"
+    );
+}
+
+/// An order without a comment, or with an empty one, has its ID where a script reads the comment,
+/// and an empty comment for one level of an exit leaves the general one.
+#[test]
+fn a_trade_without_a_comment_reads_as_its_order_id() {
+    let cases = r#"k2 = bar_index - start
+if k2 == 0
+    strategy.entry("L", strategy.long, qty=4, comment="ec")
+    strategy.entry("M", strategy.long, qty=4, comment="")
+if k2 == 1
+    s += " " + strategy.opentrades.entry_comment(0) + "," + strategy.opentrades.entry_comment(1)
+if k2 == 2
+    strategy.close("L", comment="cc")
+    strategy.close("M")
+if k2 == 4 or k2 == 8 or k2 == 12
+    strategy.entry("L", strategy.long, qty=4)
+if k2 == 6
+    strategy.exit("x", "L", limit=L, comment="xc", comment_profit="")
+if k2 == 10
+    strategy.order("o", strategy.short, qty=4)
+if k2 == 14
+    strategy.close_all()
+if barstate.islast
+    for i = 0 to strategy.closedtrades - 1
+        s += " " + strategy.closedtrades.entry_comment(i) + ">" + strategy.closedtrades.exit_comment(i)"#;
+    assert_eq!(
+        run(cases, 0),
+        "ec,M ec>cc M>Close entry(s) order M L>xc L>o L>Close position order || 0:L4-Close entry(s) order L@3 0:M4-Close entry(s) order M@3 0:L4-x@7 0:L4-o@1"
+    );
+}
+
+/// Of the size it was placed with, what the fills before it have taken it opens the other way, as
+/// far as the entries still to fill will take it back; with its side already gone too. An entry
+/// cut to no contract is none of them.
+#[test]
+fn a_close_all_opens_what_later_entries_close_again() {
+    let cases = r#"if n == 0 and j == 0
+    strategy.entry("a", strategy.long, qty=4)
+    strategy.entry("b", strategy.long, qty=4)
+if n == 0 and j == 2
+    strategy.close("a")
+    strategy.entry("c", strategy.long, qty=0.5)
+    strategy.close_all()
+if n >= 1 and n <= 5 and j == 0
+    strategy.entry("a", strategy.short, qty=4)
+if n == 1 and j == 2
+    strategy.close("a")
+    strategy.entry("c", strategy.short, qty=4)
+    strategy.close_all()
+if n == 2 and j == 2
+    strategy.order("x", strategy.long, qty=8)
+    strategy.entry("c", strategy.short, qty=4)
+    strategy.close_all()
+if n == 3 and j == 2
+    strategy.order("x", strategy.long, qty=4)
+    strategy.entry("c", strategy.short, qty=4)
+    strategy.close_all()
+if n == 4 and j == 2
+    strategy.close("a")
+    strategy.entry("c", strategy.short, qty=2)
+    strategy.close_all()
+if n == 5 and j == 2
+    strategy.close("a")
+    strategy.entry("c", strategy.short, qty=6)
+    strategy.close_all()"#;
+    assert_eq!(
+        run(cases, 6),
+        "#0=4 #1=0 #2=0 #3=0 #4=0 #5=-2 || 0:a4-Close entry(s) order a@3 1:a-4-Close entry(s) order a@3 1:Close position order4-c@3 2:a-4-x@3 2:x4-c@3 2:Close position order4-c@3 3:a-4-x@3 3:Close position order4-c@3 4:a-4-Close entry(s) order a@3 4:Close position order2-c@3 5:a-4-Close entry(s) order a@3 5:Close position order4-c@3"
+    );
+}
+
+/// What is projected for a later entry's size limit is what fills.
+#[test]
+fn an_entry_after_a_close_all_is_sized_for_what_it_will_leave() {
+    let cases = r#"strategy.risk.max_position_size(8)
+if n == 0 and j == 0
+    strategy.entry("a", strategy.short, qty=4)
+    strategy.entry("b", strategy.short, qty=4)
+if n == 0 and j == 2
+    strategy.close("a")
+    strategy.entry("c", strategy.short, qty=4)
+    strategy.close_all()
+    strategy.entry("d", strategy.short, qty=8)"#;
+    assert!(run(cases, 1).starts_with("#0=-8 "));
+}
+
+/// Beside a buy on one bar, in either order, `close_all` sells what was held as it was called; under
+/// `ANY` it takes the buy too.
+#[test]
+fn a_close_all_takes_a_same_bar_buy_only_under_any() {
+    let cases = r#"if n >= 0 and n <= 3 and j == 0
+    strategy.entry("a", strategy.long, qty=3)
+if n == 0 and j == 2
+    strategy.close_all()
+    strategy.order("o", strategy.long, qty=5)
+if n == 1 and j == 2
+    strategy.order("o", strategy.long, qty=5)
+    strategy.close_all()
+if n == 2 and j == 2
+    strategy.entry("b", strategy.long, qty=5)
+    strategy.close_all()
+if n == 3 and j == 2
+    strategy.close_all()
+    strategy.entry("b", strategy.long, qty=5)"#;
+    for (declaration, positions) in [
+        ("", "#0=5 #1=5 #2=5 #3=5 "),
+        (", close_entries_rule=\"ANY\"", "#0=0 #1=0 #2=0 #3=0 "),
+    ] {
+        let result = run_with(declaration, "", cases, 4);
+        assert!(result.starts_with(positions), "{declaration}: {result}");
+    }
+}

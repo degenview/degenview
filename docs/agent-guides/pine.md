@@ -719,6 +719,20 @@ workers that fetch candles.
 - `strategy.close` and `close_all` take what is open as they are called: flat they are ignored. Two
   `close` calls on one bar are two orders, each selling what it was placed with even where the
   first has spent the entry; a second `close_all` waiting beside one is ignored.
+- `close_all` is not placed at all where the market orders waiting before it use up what some entry
+  order bought (`Broker::uses_up_an_entry`; a part of each entry is not enough), unless one adding
+  to the position waits (one cut to no whole contract adds nothing). Where it is placed it trades
+  the size the position had (`close_all_trade`, the same for the fill and for the projection later
+  entries are sized with): what fills before it have taken, it opens the other way, as far as the
+  entry orders called before it and still to fill will take it back (one called after it adds
+  nothing), even with its own side gone. Only sells fill after it, so this shows on a short. Under
+  `close_entries_rule="ANY"` it instead takes all that is held as it fills, a same-bar buy too. Not
+  matched there: beside a `close` on one bar, TradingView closes less than the position, by rules
+  not worked out, and can leave contracts that no later `close_all` sells.
+- A trade's comment read by a script is the order's ID where the order gave none or an empty one,
+  entry and exit side; the stored comment stays empty, so the report shows no comment line. An
+  empty `comment_profit` or `comment_loss` leaves `comment`. Not matched: a risk rule's closing
+  trade, which TradingView names after the rule in both `exit_id` and `exit_comment`.
 - Contracts and quantity are kept apart: `open_trades` is what is held, `Broker::lots` what each
   entry can still be closed for under its id. `strategy.close`/`exit` take the oldest trades
   (FIFO) and spend the named entry; with `close_entries_rule="ANY"` they take that entry's own.
