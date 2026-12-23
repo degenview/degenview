@@ -1284,6 +1284,7 @@ dependencies = [
  "oo7",
  "parquet",
  "proc-macro2",
+ "prost",
  "rcgen",
  "rfd",
  "rmcp",

@@ -90,12 +90,19 @@ pub(super) fn prices(gateway: &TwsGateway, tickers: &[&str]) -> Result<Vec<Price
         let asked = Instant::now();
         while asked.elapsed() < PRICE_WITHIN && !(last.is_some() && close.is_some()) {
             match subscription.next_timeout(PRICE_WITHIN.saturating_sub(asked.elapsed())) {
-                Some(Ok(SubscriptionItem::Data(TickTypes::Price(tick)))) => {
+                Some(Ok(SubscriptionItem::Data(tick))) => {
                     use ibapi::contracts::tick_types::TickType;
-                    if tick.price > 0.0 {
-                        match tick.tick_type {
-                            TickType::Last | TickType::DelayedLast => last = Some(tick.price),
-                            TickType::Close | TickType::DelayedClose => close = Some(tick.price),
+                    // The program sends a last price with the size of the trade, which the
+                    // client hands over as one item; the close comes alone.
+                    let (kind, price) = match tick {
+                        TickTypes::Price(tick) => (tick.tick_type, tick.price),
+                        TickTypes::PriceSize(tick) => (tick.price_tick_type, tick.price),
+                        _ => continue,
+                    };
+                    if price > 0.0 {
+                        match kind {
+                            TickType::Last | TickType::DelayedLast => last = Some(price),
+                            TickType::Close | TickType::DelayedClose => close = Some(price),
                             _ => {}
                         }
                     }

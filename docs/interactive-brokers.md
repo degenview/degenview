@@ -62,11 +62,33 @@ names `ibapi`.
 - Duration is asked as whole days with two to spare for holidays (`bars::duration`); the venue keeps
   the newest `count`.
 
+## Trying it without an account: the fake Trader Workstation
+
+`service::wiring::gateway::fake_tws` is a TCP server that speaks the part of the API protocol the
+gateway uses (`ibapi` 6.2, protobuf frames, server version 228): handshake, client ids, symbol
+search, contract details, history with `keepUpToDate`, market data with delayed and refused cases,
+the program's error codes, a dropped connection. Its prices are a function of time, so every bar
+size is exactly made of the 1 minute bars it holds, in shares. `fake_tests.rs` runs the real
+`TwsGateway` against it on loopback in `cargo test`; `cargo run --example fake_tws -- 7497` runs
+the same server as a program, for a person or a virtual machine to point Settings ▸ Interactive
+Brokers at (`--delayed`, `--refuse-data`, `--pacing=SECONDS`, `--now=UNIX_SECONDS` change what it
+does).
+
+What it proves: the client and the gateway agree on the wire, the pacing and the kept live bars
+work, errors reach the venue typed. What it cannot prove: anything about Interactive Brokers' own
+data or behaviour. Its sessions are New York's with the full holidays but no half days; it was
+written from `ibapi`'s decoders, so a protocol detail the real program does differently would be
+copied into both. The first run it was used on found one real bug (a last price sent with its size
+reaches the client as `TickTypes::PriceSize`, which the price reader ignored).
+
+Volumes are in shares: `ibapi` pins the program's `MARKET_DATA_VOLUMES_IN_SHARES` at server version
+220, and the client asks for 213 to 228, so a current program sends shares (lots only on older ones).
+
 ## Not verified against a live program
 
 This was written from `ibapi`'s documented wire facts and its source; no TWS or IB Gateway was
-available when it was built. **Check on first live run:** volume units against TradingView (shares,
-not lots); the open of a daily bar; that the `DelayedFrozen` switch returns delayed prices without a
+available when it was built (the fake above stands in for the wire). **Check on first live run:** volume units against TradingView (shares,
+not lots, as the server version implies); the open of a daily bar; that the `DelayedFrozen` switch returns delayed prices without a
 subscription; history depth for 1m/5m; whether 1h/1W/1M could be native; the previous close tick
 (`Close`) before the open; the connection prompt wording; pacing under a long paged history.
 Compare candles with TradingView (`NASDAQ:AAPL`) before calling it done, as for any new market.

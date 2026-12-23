@@ -314,6 +314,9 @@ zip.workspace = true
 # The fake ports and venues the app's own tests build the market from (`degenview-market`'s
 # `test-support` feature); no release build has them.
 degenview-market = { workspace = true, features = ["test-support"] }
+# The fake Trader Workstation of `service::wiring::gateway` (`fake_tws.rs`, also `examples/fake_tws.rs`)
+# writes the protobuf messages `ibapi` speaks; the crate is already in the tree through `ibapi`.
+prost = { version = "0.14", default-features = false, features = ["derive"] }
 # `i18n` tests: read the `tr!` calls out of the source (both already in the tree) and check the
 # gettext plural formulas of the catalogs against CLDR (`icu_plurals`). The layout tests read the
 # source as Rust with the same two (`visit`).

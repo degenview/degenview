@@ -12,6 +12,10 @@
 
 mod bars;
 mod config;
+#[cfg(test)]
+mod fake_tests;
+#[cfg(test)]
+mod fake_tws;
 mod lookup;
 
 pub use config::{Connection, KEY as CONNECTION_KEY};
@@ -56,6 +60,8 @@ enum Link {
 
 #[derive(Default)]
 pub struct TwsGateway {
+    /// A connection fixed for this gateway, which the setting does not change (tests).
+    pinned: Option<Connection>,
     link: Mutex<Option<Link>>,
     last_history: Mutex<Option<Instant>>,
     live: Mutex<HashMap<bars::LiveKey, Arc<bars::Live>>>,
@@ -63,9 +69,22 @@ pub struct TwsGateway {
 }
 
 impl TwsGateway {
+    /// A gateway that reaches the program by `connection` whatever the setting says.
+    #[cfg(test)]
+    fn at(connection: Connection) -> Self {
+        Self {
+            pinned: Some(connection),
+            ..Self::default()
+        }
+    }
+
+    fn wanted(&self) -> Connection {
+        self.pinned.clone().unwrap_or_else(config::current)
+    }
+
     /// The connection, made if there is none or the setting changed.
     fn client(&self) -> Result<Arc<Client>, Error> {
-        let wanted = config::current();
+        let wanted = self.wanted();
         let mut link = lock(&self.link);
         match link.as_ref() {
             Some(Link::Up {
@@ -131,7 +150,7 @@ impl TwsGateway {
     fn address(&self) -> String {
         match lock(&self.link).as_ref() {
             Some(Link::Up { address, .. }) => address.clone(),
-            _ => config::current().addresses().join(", "),
+            _ => self.wanted().addresses().join(", "),
         }
     }
 
