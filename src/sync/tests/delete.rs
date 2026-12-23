@@ -895,6 +895,7 @@ fn an_upload_that_goes_through_settles_that_the_zone_is_there() {
             outbox_seq: -1,
             name: "watchlist.10".into(),
             system_fields: Vec::new(),
+            server_modified_ms: None,
         }],
         deleted: Vec::new(),
         failed: Vec::new(),
@@ -1211,53 +1212,15 @@ fn with_a_moved_drawing() -> (MockCloud, Mac, Mac) {
 }
 
 /// Older builds number a chart's drawings by counting, so another Mac can upload a different
-/// drawing under a name this Mac holds. It counts fewer changes and is not applied, but deleting
-/// the drawing shown here must not take it.
+/// drawing under a name this Mac holds. It counts fewer changes but is the later save, so it is
+/// shown: nothing is left in iCloud that a delete here would take unseen.
 #[test]
-fn a_delete_does_not_take_another_drawing_uploaded_under_its_name() {
+fn another_drawing_uploaded_under_a_held_name_is_shown_before_it_can_be_deleted() {
     let (cloud, mut a, mut b) = with_a_moved_drawing();
     let other = serde_json::json!({ "drawing": trend_at(1, 9.0) });
     upload_counted_anew(&cloud, "layoutdrawing.10.1.1", other);
     a.core.request_sync();
-    a.run();
-    assert_eq!(
-        prices(&a),
-        [6.0],
-        "the copy counting fewer changes is not applied"
-    );
-
-    put_layouts(&a, &[layout_of(10, "Main", &[])]);
     settle(&mut a, &mut b);
-    assert_eq!(cloud.delete_attempts(), 0);
-    assert_eq!(
-        prices(&a),
-        [9.0],
-        "the delete was withdrawn and the other one shown"
-    );
-
-    // B counts more changes as well, so it still shows its own. Deleting that one is no
-    // different.
-    assert_eq!(prices(&b), [6.0]);
-    put_layouts(&b, &[layout_of(10, "Main", &[])]);
-    settle(&mut a, &mut b);
-    assert_eq!(cloud.delete_attempts(), 0);
+    assert_eq!(prices(&a), [9.0]);
     assert_eq!(prices(&b), [9.0]);
-    assert_eq!(outbox_len(&a) + outbox_len(&b), 0);
-}
-
-#[test]
-fn a_delete_stands_when_the_copy_not_applied_was_only_an_old_one() {
-    let (cloud, mut a, mut b) = with_a_moved_drawing();
-    let current = cloud.record("layoutdrawing.10.1.1").unwrap();
-    let old = serde_json::json!({ "drawing": trend_at(1, 1.0) });
-    upload_counted_anew(&cloud, "layoutdrawing.10.1.1", old);
-    a.core.request_sync();
-    a.run();
-    cloud.put_from_elsewhere(current, "Mac B");
-
-    put_layouts(&a, &[layout_of(10, "Main", &[])]);
-    settle(&mut a, &mut b);
-    assert!(prices(&a).is_empty() && prices(&b).is_empty());
-    assert_eq!(cloud.names(), ["layout.10"]);
-    assert_eq!(outbox_len(&a) + outbox_len(&b), 0);
 }

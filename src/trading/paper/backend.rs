@@ -339,6 +339,7 @@ impl TradingBackend for PaperBackend {
             base_asset: crate::model::paper::ticket::base_symbol(&instrument),
             quote_asset: instrument.quote_currency(),
             price_increment: dec(instrument.tick_size),
+            price_precision: dec(crate::model::paper::format::price_precision(&instrument)),
             size_increment: dec(instrument.quantity_increment),
             min_size: dec(instrument.minimum_quantity),
             min_notional: Decimal::ZERO,

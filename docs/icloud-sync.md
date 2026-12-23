@@ -100,12 +100,12 @@ SettingsPage ← SyncView ← SyncHost (app thread: apply, actions)   ──mpsc
 ### SQLite tables
 
 `sync_state` (singleton: device identity, account binding, engine checkpoint, category switches),
-`sync_entity` (per-entity revision, last-synced hash, CloudKit change tag, tombstone),
+`sync_entity` (per-entity revision, last-synced hash, CloudKit change tag and server time, tombstone),
 `sync_outbox`, `sync_inbox`, `sync_conflict`, `sync_device`, `price_alert_local` (per-Mac
 "watch here" flag), `paper_account_local` (which Mac runs each paper account; absent means this
-one). `sync_state.id_tag` and `sync_entity.local_hash` were added to older development databases
-by a guarded `ALTER`. All are created by one idempotent `create_sync_schema`; older builds ignore
-them, and `reconcile_stored` finds changes an older build (or an older alert agent) made: when
+one). `sync_state.id_tag`, `sync_entity.local_hash` and the `server_modified_ms` of `sync_entity`
+and `sync_inbox` are added to older databases by a guarded `ALTER`. All are created by one
+idempotent `create_sync_schema`; older builds ignore them, and `reconcile_stored` finds changes an older build (or an older alert agent) made: when
 sync starts, every five minutes and on **Sync Now**.
 
 ### Record schema
@@ -159,9 +159,8 @@ could be used again. Their records and layouts are read as they are. What still 
 * Two Macs that have not synced yet give different drawings one id: the local one is renumbered so
   both survive. So is an unsaved local drawing whose id another arrives with (`separate_ids`, in the
   tab's merge of an adopted layout).
-* A name used again counts its changes from one, so a Mac holding the earlier drawing under it
-  takes the new record for an old copy and keeps its own (see "A copy counting fewer changes"
-  under Deletion). The Macs can show different drawings until one of them changes it.
+* A name used again counts its changes from one. Versions are ordered by the server's time, so a
+  Mac holding the earlier drawing under it takes the new one.
 
 ## Pictures
 
@@ -345,6 +344,25 @@ applies) and stays on its Mac, and multi-record accounts are future work. A mirr
 Every rule is symmetric (merge(a, b) = merge(b, a)), so two Macs resolving the same conflict
 converge. Randomized tests exercise this. Ordering ties break on `(revision, edit time, device id)`.
 
+Which of two versions of a record iCloud saved last is told by the time its server saved each
+(`CKRecord.modificationDate`, passed by the bridge as `server_modified_ms`), not by revision: a
+record deleted and uploaded again counts its revisions from the start, below what a Mac that missed
+the deletion holds. Server times are only ever compared with each other, never with a Mac's clock.
+
+* A record saved before the version this Mac holds, or before one waiting in `sync_inbox`, is a
+  late copy (`Store::is_late_copy`). It is dropped before anything else looks at it: it is no edit
+  that could withdraw a queued delete, nothing to merge a waiting edit with and nothing to replace
+  what waits. An upload's answer that arrives that late is not recorded either; the entry is sent
+  again.
+* A save with the content already held still moves the held change tag and time on (changed, then
+  changed back), or a copy from in between would pass for newer.
+* Otherwise a record meeting a copy nobody has edited here replaces it
+  (`EntityMeta::holds_newer`).
+* Builds before server times were kept stored the change tag only. It carries the time, which is
+  read from it when sync starts (`Store::date_cloud_versions`, `dv_sync_server_modified`).
+
+A conflict between two real edits is still decided as the table below says.
+
 | Entity | Rule |
 | --- | --- |
 | Watchlist | three-way: a market is its `InstrumentId::key` (`BTC` and `btcusdt` on Binance are one market), so the same market added on two Macs is one row; edit beats delete; order follows whichever side reordered; concurrent inserts ordered by key; a list holding a row this build does not know (a newer shape) is rejected into the inbox rather than merged, and a list stays within the shared 5,000-row / 200-character bounds |
@@ -398,11 +416,6 @@ The rule holds for a delete still queued on this Mac too:
   drawing or transaction edit alone does not bring back a deleted layout or portfolio.
 * If a delete that was already on its way is confirmed for something that is back, it is uploaded
   again.
-* **A copy counting fewer changes** than the version held here is not applied. For a layout drawing
-  it can be another drawing that took the name (a counted id), not a late copy of this one, so it is
-  noted (`sync_inbox`, `older_copy`), and a delete of that drawing made here fetches everything
-  again (`sync.refetch`) before it is sent: it stands if iCloud holds what was deleted, and is
-  withdrawn if not.
 
 iCloud does not replay old deletions to a device whose checkpoint is too old. So a Mac whose
 checkpoint expired, or that has not fetched for 60 days, starts from scratch, and once that

@@ -1,6 +1,7 @@
 //! Reading and settling the outbox: what is due, the live entity an entry uploads, the cloud's
 //! acknowledgements, retries, and the held large deletes the user confirms or drops.
 
+use super::CloudVersion;
 use crate::store::Store;
 use crate::sync::record::policy::EntityKind;
 use crate::sync::record::project::{
@@ -233,14 +234,22 @@ impl Store {
         kind: EntityKind,
         sync_id: &str,
         sent_hash: &str,
-        system_fields: &[u8],
+        version: CloudVersion,
         now_ms: i64,
     ) -> rusqlite::Result<()> {
         self.in_transaction(|| {
             self.connection.execute(
-                "UPDATE sync_entity SET synced_hash = ?3, system_fields = ?4, cloud_modified_ms = ?5
+                "UPDATE sync_entity SET synced_hash = ?3, system_fields = ?4, cloud_modified_ms = ?5,
+                    server_modified_ms = ?6
                  WHERE entity_type = ?1 AND sync_id = ?2",
-                params![kind.prefix(), sync_id, sent_hash, system_fields, now_ms],
+                params![
+                    kind.prefix(),
+                    sync_id,
+                    sent_hash,
+                    version.system_fields,
+                    now_ms,
+                    version.server_modified_ms
+                ],
             )?;
             self.connection
                 .execute("DELETE FROM sync_outbox WHERE seq = ?1", [seq])?;
@@ -267,7 +276,8 @@ impl Store {
                 }
                 _ => {
                     self.connection.execute(
-                        "UPDATE sync_entity SET synced_hash = NULL, system_fields = NULL
+                        "UPDATE sync_entity SET synced_hash = NULL, system_fields = NULL,
+                            server_modified_ms = NULL
                          WHERE entity_type = ?1 AND sync_id = ?2",
                         params![kind.prefix(), sync_id],
                     )?;

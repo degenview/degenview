@@ -63,6 +63,7 @@ impl Work<'_> {
             local_id: id.clone(),
             synced_hash: sha256_hex(&canonical_json(&record.value)),
             system_fields: record.system_fields.clone(),
+            server_modified_ms: record.record.server_modified_ms,
             base_payload: None,
             revision: record.record.revision as i64,
             origin_device: record.record.origin_device.clone(),

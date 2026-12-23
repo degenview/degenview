@@ -9348,6 +9348,12 @@ msgid ""
 "Empty sends none."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid ""
+"For a server that must accept the sign-in before it takes a subscription, such"
+" as {example}. Empty sends every message at once."
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "For figures released late. Charts and backtests see them only from then."
 msgstr ""
@@ -11437,7 +11443,9 @@ msgid "Leave empty for this computer."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
-msgid "Leave empty to decide by the size of each value."
+msgid ""
+"Leave empty to follow the smallest price step, or the size of each value "
+"without one."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/database.rs
@@ -12640,6 +12648,10 @@ msgstr ""
 #: src/ui/pine/logs_view/mod.rs
 msgid ""
 "Messages the script writes in realtime are not kept while logging is off."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Messages to send after that reply, one a line"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -17585,6 +17597,10 @@ msgstr ""
 
 #: src/workspace/replay.rs
 msgid "Replay stopped: no {timeframe} history to replay."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Reply to wait for"
 msgstr ""
 
 #: src/pine_studio/drawer/mod.rs
@@ -25295,6 +25311,12 @@ msgstr ""
 
 #: src/model/chart/price_format.rs
 msgid "Write out the zeros"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"Write the reply to wait for as a JSON Pointer, =, and a value, such as "
+"{example}, and the messages to send after it."
 msgstr ""
 
 #: src/pine_studio/library/empty_library.rs

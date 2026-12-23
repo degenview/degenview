@@ -78,6 +78,7 @@ pub fn remote_from_inbox(entry: &InboxRecord) -> Option<RemoteRecord> {
             revision: entry.revision,
             origin_device: entry.origin_device.clone(),
             modified_ms: entry.modified_ms,
+            server_modified_ms: entry.server_modified_ms,
             payload: entry.payload.clone(),
         },
         value,
@@ -347,13 +348,6 @@ impl<'a> Work<'a> {
     // MARK: Inbox
 
     fn keep(&mut self, record: &RemoteRecord, reason: &str) -> Result<(), SyncError> {
-        self.set_aside(record, reason)?;
-        self.report.inboxed += 1;
-        Ok(())
-    }
-
-    /// Puts a record in the inbox without counting it as one that waits to be applied.
-    fn set_aside(&mut self, record: &RemoteRecord, reason: &str) -> Result<(), SyncError> {
         self.store.put_inbox(
             &InboxRecord {
                 record_name: record.record.name.render(),
@@ -365,15 +359,27 @@ impl<'a> Work<'a> {
                 revision: record.record.revision,
                 origin_device: record.record.origin_device.clone(),
                 modified_ms: record.record.modified_ms,
+                server_modified_ms: record.record.server_modified_ms,
             },
             self.ctx.now_ms,
         )?;
+        self.report.inboxed += 1;
         Ok(())
     }
 
     // MARK: Records
 
     fn apply_record(&mut self, record: &RemoteRecord) -> Result<(), SyncError> {
+        // A late copy of a version iCloud has since replaced says nothing: not that another Mac
+        // edited what is queued for deletion here, nor what a waiting edit should be merged with.
+        let name = &record.record.name;
+        if self
+            .store
+            .is_late_copy(&name.render(), record.record.server_modified_ms)?
+        {
+            self.report.kept_local += 1;
+            return Ok(());
+        }
         // What was kept of this record is out of date: this copy replaces it, and is kept in
         // turn if it cannot be applied either. A stale one left behind would be applied by a
         // later update over what came after it.
@@ -465,7 +471,7 @@ impl<'a> Work<'a> {
                 });
                 if unchanged {
                     // We already hold something newer than this record: ignore the stale one.
-                    if meta.is_some_and(|m| m.revision as u64 > record.record.revision) {
+                    if meta.is_some_and(|m| m.holds_newer(&record.record)) {
                         self.report.kept_local += 1;
                         return Ok(None);
                     }
@@ -534,6 +540,7 @@ impl<'a> Work<'a> {
                 revision: meta.revision.max(1) as u64,
                 origin_device: meta.origin_device,
                 modified_ms: meta.cloud_modified_ms.unwrap_or(self.ctx.now_ms),
+                server_modified_ms: meta.server_modified_ms,
             },
             self.ctx.now_ms,
         )?;
@@ -587,6 +594,7 @@ impl<'a> Work<'a> {
                     revision: 0,
                     origin_device: String::new(),
                     modified_ms: self.ctx.now_ms,
+                    server_modified_ms: None,
                 },
                 self.ctx.now_ms,
             )?;

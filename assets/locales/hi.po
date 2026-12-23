@@ -9199,8 +9199,8 @@ msgid "Layouts, drawings, watchlists and scripts the TradingView app has loaded.
 msgstr "TradingView ऐप में लोड हुए लेआउट, ड्रॉइंग, वॉचलिस्ट और स्क्रिप्ट।"
 
 #: src/ui/settings/data_sources/sheet.rs
-msgid "Leave empty to decide by the size of each value."
-msgstr "हर मान के आकार से तय करने के लिए खाली छोड़ें।"
+msgid "Leave empty to follow the smallest price step, or the size of each value without one."
+msgstr "सबसे छोटे मूल्य चरण का उपयोग करने के लिए खाली छोड़ें; वह न हो तो हर मान के आकार से तय होगा।"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Leave empty to keep the stored one."
@@ -13795,6 +13795,22 @@ msgstr "फिर कनेक्ट करें"
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Reconnect after seconds of silence"
 msgstr "इतने सेकंड की खामोशी के बाद फिर कनेक्ट करें"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Reply to wait for"
+msgstr "जिस प्रतिक्रिया की प्रतीक्षा करनी है"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that must accept the sign-in before it takes a subscription, such as {example}. Empty sends every message at once."
+msgstr "ऐसे सर्वर के लिए जो सब्सक्रिप्शन लेने से पहले साइन-इन स्वीकार करता है, जैसे {example}। खाली होने पर सभी संदेश एक साथ भेजे जाते हैं।"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Messages to send after that reply, one a line"
+msgstr "उस प्रतिक्रिया के बाद भेजे जाने वाले संदेश, एक पंक्ति में एक"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write the reply to wait for as a JSON Pointer, =, and a value, such as {example}, and the messages to send after it."
+msgstr "प्रतीक्षा की जाने वाली प्रतिक्रिया को JSON Pointer, =, और मान के रूप में लिखें, जैसे {example}, और उसके बाद भेजे जाने वाले संदेश भी दें।"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Message to send now and then"

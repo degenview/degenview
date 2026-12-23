@@ -594,7 +594,9 @@ fn metadata_fields(ui: &mut egui::Ui, draft: &mut Draft) {
         ui,
         "data-source-decimals",
         tr!("Decimal places"),
-        Some(tr!("Leave empty to decide by the size of each value.")),
+        Some(tr!(
+            "Leave empty to follow the smallest price step, or the size of each value without one."
+        )),
         "",
         &mut draft.decimals,
     );
