@@ -4,13 +4,18 @@
 use crate::store::Store;
 use rusqlite::params;
 
+/// The reason of a layout drawing left unapplied because it counts fewer changes than the version
+/// held. Usually a late copy of an older one; it can also be another drawing an older build gave
+/// the same id, so a delete made here asks iCloud what it holds before it goes.
+pub const OLDER_COPY: &str = "older_copy";
+
 /// A remote record kept in `sync_inbox` instead of being applied.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InboxRecord {
     pub record_name: String,
     pub entity_type: String,
     pub schema_version: u32,
-    /// `newer_schema`, `invalid`, `unknown_type`, `orphan` or `initial_pending`.
+    /// `newer_schema`, `invalid`, `unknown_type`, `orphan`, `initial_pending` or [`OLDER_COPY`].
     pub reason: String,
     pub payload: Vec<u8>,
     pub system_fields: Option<Vec<u8>>,

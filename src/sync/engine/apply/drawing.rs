@@ -5,8 +5,10 @@ use super::{
     EntityKind, EntityLink, InboxRecord, ORPHAN, OutboxOp, Outcome, RecordName, RemoteRecord, Side,
     Stamp, Work, canonical_json, merge, sha256_hex,
 };
+use crate::model::drawings::own;
+use crate::store::sync::OLDER_COPY;
 use crate::sync::engine::SyncError;
-use crate::sync::engine::merge::{next_drawing_id, renumber_drawing};
+use crate::sync::engine::merge::renumber_drawing;
 use crate::sync::record::project::drawing_id;
 use serde_json::Value;
 
@@ -95,14 +97,16 @@ impl Work<'_> {
                         .as_ref()
                         .is_some_and(|m| m.revision as u64 > record.record.revision)
                     {
+                        // Older builds counted drawing ids, so this can be another drawing that
+                        // took the name, and not a late copy of this one.
+                        self.set_aside(record, OLDER_COPY)?;
                         self.report.kept_local += 1;
                         return Ok(());
                     }
                 } else if never_synced {
-                    // Two Macs gave different drawings the same per-chart id. Keep both: the
-                    // local one moves to a fresh id and uploads as a new drawing.
-                    let row = self.rows("saved_view")?[spot.row_index].clone();
-                    let fresh = next_drawing_id(&row, chart, &[drawing_id_number]);
+                    // Two builds that counted their ids gave different drawings the same one.
+                    // Keep both: the local one moves to a fresh id and uploads as a new drawing.
+                    let fresh = own::new_id();
                     let rows = self.rows("saved_view")?;
                     renumber_drawing(&mut rows[spot.row_index], chart, drawing_id_number, fresh);
                     self.dirty.insert("saved_view");

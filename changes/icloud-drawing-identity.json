@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 5,
+    "text": {
+      "en": "iCloud Sync: drawings made on two Macs no longer end up sharing one identity, so deleting one can no longer remove the other.",
+      "de": "iCloud-Synchronisation: Zeichnungen, die auf zwei Macs entstehen, erhalten nicht mehr dieselbe Kennung, sodass das Löschen der einen nicht mehr die andere entfernen kann.",
+      "es": "Sincronización con iCloud: los dibujos hechos en dos Mac ya no acaban con el mismo identificador, así que eliminar uno ya no puede quitar el otro.",
+      "hi": "iCloud सिंक: दो Mac पर बनाई गई ड्रॉइंग को अब एक ही पहचान नहीं मिलती, इसलिए एक को हटाने से दूसरी नहीं हट सकती।",
+      "pl": "Sync iCloud: rysunki utworzone na dwóch Macach nie dostają już tego samego identyfikatora, więc usunięcie jednego nie może usunąć drugiego.",
+      "ru": "iCloud Синхронизация: рисунки, сделанные на двух Mac, больше не получают один и тот же идентификатор, поэтому удаление одного уже не может убрать другой.",
+      "zh": "iCloud 同步：在两台 Mac 上创建的绘图不再使用相同的标识，删除其中一个不会再移除另一个。",
+      "zh-Hant": "iCloud 同步：在兩台 Mac 上建立的繪圖不再使用相同的識別碼，刪除其中一個不會再移除另一個。"
+    }
+  }
+]

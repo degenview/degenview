@@ -30,7 +30,7 @@ use crate::sync::record::policy::{EntityKind, SettingPolicy, setting_policy};
 use crate::sync::record::project::Projected;
 pub use conflicts::{ConflictRecord, ConflictSummary};
 pub use entity::{EntityLink, EntityMeta};
-pub use inbox::InboxRecord;
+pub use inbox::{InboxRecord, OLDER_COPY};
 pub use outbox::{Load, OUTBOX_MERGING, OutboxOp, OutboxRow, OutboxState};
 pub use paper::Elsewhere;
 pub use raw::{RawDataError, row_decodes};
@@ -155,6 +155,16 @@ impl Store {
         op: OutboxOp,
         state: OutboxState,
     ) -> rusqlite::Result<()> {
+        // What iCloud holds under this name may not be what is being deleted. The delete waits for
+        // everything to be fetched again, and is withdrawn if it differs.
+        if op == OutboxOp::Delete
+            && self.connection.execute(
+                "DELETE FROM sync_inbox WHERE record_name = ?1 AND reason = ?2",
+                params![format!("{}.{sync_id}", kind.prefix()), OLDER_COPY],
+            )? > 0
+        {
+            self.owe_refetch()?;
+        }
         self.connection.execute(
             "DELETE FROM sync_outbox WHERE entity_type = ?1 AND sync_id = ?2",
             params![kind.prefix(), sync_id],

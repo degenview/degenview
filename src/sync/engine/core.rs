@@ -443,6 +443,8 @@ impl<T: SyncTransport> SyncCore<T> {
                 }
             }
         }
+        // A delete queued since the last look may have asked for a fetch from the start.
+        self.refetch_if_asked();
         self.pump();
     }
 

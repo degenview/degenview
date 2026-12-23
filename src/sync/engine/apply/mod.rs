@@ -347,6 +347,13 @@ impl<'a> Work<'a> {
     // MARK: Inbox
 
     fn keep(&mut self, record: &RemoteRecord, reason: &str) -> Result<(), SyncError> {
+        self.set_aside(record, reason)?;
+        self.report.inboxed += 1;
+        Ok(())
+    }
+
+    /// Puts a record in the inbox without counting it as one that waits to be applied.
+    fn set_aside(&mut self, record: &RemoteRecord, reason: &str) -> Result<(), SyncError> {
         self.store.put_inbox(
             &InboxRecord {
                 record_name: record.record.name.render(),
@@ -361,7 +368,6 @@ impl<'a> Work<'a> {
             },
             self.ctx.now_ms,
         )?;
-        self.report.inboxed += 1;
         Ok(())
     }
 

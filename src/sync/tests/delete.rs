@@ -1170,3 +1170,94 @@ fn a_delete_of_what_another_mac_deleted_does_not_take_a_later_upload() {
     assert_eq!(names(&b, "watchlist"), ["Tech"]);
     assert_eq!(outbox_len(&b), 0);
 }
+
+fn trend_at(id: u64, price: f64) -> Drawing {
+    let at = |time_ms| Anchor { time_ms, price };
+    let anchors = [at(1), at(2)];
+    Drawing::build(Tool::TrendLine, id, &anchors, DrawingStyle::default()).unwrap()
+}
+
+fn prices(mac: &Mac) -> Vec<f64> {
+    rows(mac, "saved_view")
+        .iter()
+        .flat_map(|row| row["charts"].as_array().unwrap())
+        .filter_map(|chart| chart.get("drawings").and_then(Value::as_array))
+        .flatten()
+        .filter_map(|drawing| {
+            drawing
+                .pointer("/Shape/geometry/trend_line/a/price")?
+                .as_f64()
+        })
+        .collect()
+}
+
+/// Puts `payload` in iCloud under `name` as something uploaded once: fewer changes counted than
+/// what the Macs hold.
+fn upload_counted_anew(cloud: &MockCloud, name: &str, payload: Value) {
+    let mut record = cloud.record(name).unwrap();
+    record.revision = 1;
+    record.payload = serde_json::to_vec(&payload).unwrap();
+    cloud.put_from_elsewhere(record, "Mac C");
+}
+
+/// Two Macs that have both moved one drawing twice, so its record counts three changes.
+fn with_a_moved_drawing() -> (MockCloud, Mac, Mac) {
+    let (cloud, mut a, mut b) = with_a_layout();
+    for price in [5.0, 6.0] {
+        put_layouts(&a, &[layout_of(10, "Main", &[trend_at(1, price)])]);
+        settle(&mut a, &mut b);
+    }
+    (cloud, a, b)
+}
+
+/// Older builds number a chart's drawings by counting, so another Mac can upload a different
+/// drawing under a name this Mac holds. It counts fewer changes and is not applied, but deleting
+/// the drawing shown here must not take it.
+#[test]
+fn a_delete_does_not_take_another_drawing_uploaded_under_its_name() {
+    let (cloud, mut a, mut b) = with_a_moved_drawing();
+    let other = serde_json::json!({ "drawing": trend_at(1, 9.0) });
+    upload_counted_anew(&cloud, "layoutdrawing.10.1.1", other);
+    a.core.request_sync();
+    a.run();
+    assert_eq!(
+        prices(&a),
+        [6.0],
+        "the copy counting fewer changes is not applied"
+    );
+
+    put_layouts(&a, &[layout_of(10, "Main", &[])]);
+    settle(&mut a, &mut b);
+    assert_eq!(cloud.delete_attempts(), 0);
+    assert_eq!(
+        prices(&a),
+        [9.0],
+        "the delete was withdrawn and the other one shown"
+    );
+
+    // B counts more changes as well, so it still shows its own. Deleting that one is no
+    // different.
+    assert_eq!(prices(&b), [6.0]);
+    put_layouts(&b, &[layout_of(10, "Main", &[])]);
+    settle(&mut a, &mut b);
+    assert_eq!(cloud.delete_attempts(), 0);
+    assert_eq!(prices(&b), [9.0]);
+    assert_eq!(outbox_len(&a) + outbox_len(&b), 0);
+}
+
+#[test]
+fn a_delete_stands_when_the_copy_not_applied_was_only_an_old_one() {
+    let (cloud, mut a, mut b) = with_a_moved_drawing();
+    let current = cloud.record("layoutdrawing.10.1.1").unwrap();
+    let old = serde_json::json!({ "drawing": trend_at(1, 1.0) });
+    upload_counted_anew(&cloud, "layoutdrawing.10.1.1", old);
+    a.core.request_sync();
+    a.run();
+    cloud.put_from_elsewhere(current, "Mac B");
+
+    put_layouts(&a, &[layout_of(10, "Main", &[])]);
+    settle(&mut a, &mut b);
+    assert!(prices(&a).is_empty() && prices(&b).is_empty());
+    assert_eq!(cloud.names(), ["layout.10"]);
+    assert_eq!(outbox_len(&a) + outbox_len(&b), 0);
+}
