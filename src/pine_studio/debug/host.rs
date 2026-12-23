@@ -14,7 +14,6 @@ use crate::pine_studio::PineStudio;
 use crate::pine_studio::commands::Cmd;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::shortcut;
-use crate::ui::theme;
 use degenview_pine::compiler;
 use degenview_pine::debug::{DebugCommand, SourceMap};
 use degenview_pine::syntax::token::Limits;
@@ -134,10 +133,7 @@ impl PineStudio {
             return;
         }
         let source = open.editor.source.clone();
-        let Some(feed) = self
-            .preview
-            .debug_feed(crate::clock::now_ms(), theme::is_light())
-        else {
+        let Some(feed) = self.preview.debug_feed(crate::clock::now_ms()) else {
             self.debug.notice = Some(Notice {
                 text: tr!("The preview chart has no bars yet. Wait for it to load.").to_owned(),
                 error: true,

@@ -166,7 +166,8 @@ Read [chart overlays](../chart-overlays.md) first.
 - Pine's `plotcandle`, `plotbar`, `barcolor` stay independent layers ordered by
   `PineInstance::visual_order`.
 - `ChartAppearance::canvas` is presentation-only: never alters candles, rebuilds constructed bars,
-  or reruns indicators/Pine. New colors: `Option<Rgba>` (`None` follows theme).
+  or reruns indicators/Pine (but a script that reads `chart.bg_color` or `chart.fg_color` runs again
+  on another background). New colors: `Option<Rgba>` (`None` follows theme).
 - Resolve canvas/theme once per frame with `CanvasStyle::resolve`; painters never read canvas colors
   from `theme::*`. Grid and axis labels share `degenview_chart_core::axis::{price,time}` (via `PriceScale::axis_ticks` and `ChartCard::time_labels`). Price range,
   visible-window, pane-split geometry stay pure in `model/chart/canvas/mod.rs`.
