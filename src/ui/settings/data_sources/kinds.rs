@@ -1,5 +1,5 @@
 //! The kinds of data source one can add, as cards on the page and as rows of the "Add a source" menu.
-//! Both come from [`Kind::ALL`], so a new kind is added once and cannot be missing from either.
+//! Both come from [`Kind::offered`], so a new kind is added once and cannot be missing from either.
 
 use super::{Action, DxFeedSheet, Sheet, State};
 use crate::i18n::tr;
@@ -31,6 +31,15 @@ impl Kind {
         Kind::MetaTrader,
         Kind::DxFeed,
     ];
+
+    /// The kinds offered on this computer. Where the app reads MetaTrader 5 itself
+    /// (Settings ▸ MetaTrader 5), the bridge that pushes it is not offered.
+    pub(super) fn offered() -> Vec<Kind> {
+        Kind::ALL
+            .into_iter()
+            .filter(|kind| *kind != Kind::MetaTrader || !crate::platform::reads_metatrader())
+            .collect()
+    }
 
     pub(super) fn icon(self) -> Icon {
         match self {
@@ -128,7 +137,8 @@ pub(super) fn choices(ui: &mut Ui, state: &mut State, actions: &mut Vec<Action>)
     let text_width = card_width - 2.0 * PAD;
 
     // Every card is as tall as the tallest, so the rows line up in any language.
-    let heights = Kind::ALL.map(|kind| {
+    let offered = Kind::offered();
+    let heights = offered.iter().map(|&kind| {
         let title = kit::galley_rows(
             ui,
             kind.title(),
@@ -149,15 +159,15 @@ pub(super) fn choices(ui: &mut Ui, state: &mut State, actions: &mut Vec<Action>)
         );
         title.size().y + 4.0 + detail.size().y
     });
-    let text_height = heights.into_iter().fold(0.0_f32, f32::max);
+    let text_height = heights.fold(0.0_f32, f32::max);
     let card_height = PAD + ICON + 10.0 + text_height + PAD;
 
-    let rows = Kind::ALL.len().div_ceil(columns);
+    let rows = offered.len().div_ceil(columns);
     let (area, _) = ui.allocate_exact_size(
         vec2(width, rows as f32 * card_height + (rows as f32 - 1.0) * GAP),
         Sense::hover(),
     );
-    for (index, kind) in Kind::ALL.into_iter().enumerate() {
+    for (index, kind) in offered.into_iter().enumerate() {
         let (column, row) = (index % columns, index / columns);
         let rect = Rect::from_min_size(
             pos2(

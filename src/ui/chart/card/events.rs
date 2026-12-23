@@ -359,15 +359,6 @@ impl ChartCard {
     }
 }
 
-/// How much of the plot's bottom the markers take.
-pub(super) fn strip_height(markers: &[Placed]) -> f32 {
-    markers
-        .iter()
-        .map(|placed| placed.marker.row + 1)
-        .max()
-        .map_or(0.0, |rows| rows as f32 * (SIZE + GAP) + GAP)
-}
-
 pub(super) fn colour(kind: EventKind) -> egui::Color32 {
     match kind {
         EventKind::Earnings => theme::event_earnings(),
@@ -450,12 +441,14 @@ fn paint_marker(painter: &egui::Painter, placed: &Placed, background: egui::Colo
 
 /// The live chart's side of the markers: pointing at one shows its popover and a line down its
 /// date, and a click pins the popover until Escape, a click elsewhere or on it again. Registered
-/// after the plot, so a press on a marker is the marker's.
+/// after the plot, so a press on a marker is the marker's, except under `controls` (the navigation
+/// group and the like), which float over the markers and keep the press.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn pointer(
     ui: &mut egui::Ui,
     chart_id: u64,
     plot: Rect,
+    controls: &[Rect],
     markers: &[Placed],
     known: &event_popover::Known,
     releases: &release_popover::Known,
@@ -470,10 +463,25 @@ pub(super) fn pointer(
         return outcome;
     }
     let mut hovered = None;
+    let under_controls = ui
+        .input(|input| {
+            input
+                .pointer
+                .press_origin()
+                .or_else(|| input.pointer.interact_pos())
+        })
+        .is_some_and(|at| controls.iter().any(|control| control.contains(at)));
     for placed in markers {
         let Some(key) = placed.marker.key() else {
             continue;
         };
+        if under_controls {
+            // The controls stand over the markers: a press there is theirs, so no marker takes it.
+            if pinned == Some(key) {
+                outcome.pinned = Some(key);
+            }
+            continue;
+        }
         let response = ui.interact(
             placed.rect,
             Id::unique(("chart-event", chart_id, key.0, key.1.epoch_days(), key.2)),

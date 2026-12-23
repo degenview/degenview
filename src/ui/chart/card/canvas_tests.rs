@@ -2466,6 +2466,101 @@ fn level_lines(drawn: &Drawn) -> Vec<f32> {
         .collect()
 }
 
+/// What each pane gives at every pointer height under the price chart: the pane and the value.
+fn pane_levels(harness: &mut Harness) -> std::collections::BTreeMap<i32, (u64, f64)> {
+    let plot = harness.card.probe.expect("a plot").plot;
+    let mut levels = std::collections::BTreeMap::new();
+    let mut y = plot.bottom() + 1.0;
+    while y < harness.size.y {
+        let (pointer, _) = hovered_panes(harness, y, 1);
+        if let Some(HoverLevel::Pane { id, value }) = pointer.hover_level {
+            levels.insert(y as i32, (id, value));
+        }
+        y += 5.0;
+    }
+    levels
+}
+
+/// The levels of pane `id`, by pointer height.
+fn levels_of(levels: &std::collections::BTreeMap<i32, (u64, f64)>, id: u64) -> Vec<(i32, f64)> {
+    levels
+        .iter()
+        .filter(|(_, (pane, _))| *pane == id)
+        .map(|(y, (_, value))| (*y, *value))
+        .collect()
+}
+
+/// A hidden script does not run, but its pane keeps the scale it had, so a value can still be read
+/// there and the drawings made on it stay where they were (TradingView keeps drawing them).
+#[test]
+fn a_hidden_scripts_pane_keeps_the_scale_its_drawings_stand_on() {
+    let mut harness = two_panes();
+    let before = pane_levels(&mut harness);
+    let hidden = *harness.card.pane_ids.first().expect("a pane");
+    harness.card.set_pine_visible(hidden, false);
+    harness.draw();
+    let after = pane_levels(&mut harness);
+    assert!(
+        !levels_of(&before, hidden).is_empty(),
+        "the pane answered shown"
+    );
+    assert_eq!(
+        levels_of(&before, hidden),
+        levels_of(&after, hidden),
+        "the hidden pane reads the values it read shown"
+    );
+    // Removing the script and undoing it brings the pane back hidden, on the scale it had.
+    let scripts = harness.card.instances.clone();
+    harness.card.remove_pine_instance(hidden);
+    harness.draw();
+    harness.card.set_pine_instances(scripts);
+    harness.draw();
+    assert_eq!(
+        levels_of(&before, hidden),
+        levels_of(&pane_levels(&mut harness), hidden),
+        "a removed script's pane keeps its scale for the undo"
+    );
+}
+
+/// A pane stands on its remembered scale only while it has no output of its own: a script shown
+/// with one draws it, and the preview of a script being written has no drawings to keep.
+#[test]
+fn a_pane_without_an_output_stands_on_its_remembered_scale_and_one_with_an_output_on_its_own() {
+    let harness = two_panes();
+    let [first, second] = [harness.card.pane_ids[0], harness.card.pane_ids[1]];
+    let none = |id: u64| (Arc::<VisualOutput>::default(), VisualOrder::Script, id);
+    let held = harness
+        .card
+        .held_pane_scales(&[none(first), none(PREVIEW_INSTANCE)]);
+    assert_eq!(held.keys().copied().collect::<Vec<_>>(), vec![first]);
+    assert!(
+        held[&first].bar_count > 0,
+        "what it drew, not a placeholder"
+    );
+    // The scripts' own outputs, as the frame hands them over, are not held.
+    let own: Vec<_> = harness
+        .card
+        .pane_ids
+        .clone()
+        .into_iter()
+        .map(|id| {
+            (
+                Arc::clone(&harness.card.pane_scales[&id]),
+                VisualOrder::Script,
+                id,
+            )
+        })
+        .collect();
+    assert!(harness.card.held_pane_scales(&own).is_empty());
+    // A pane never drawn has nothing to stand on.
+    assert!(
+        harness
+            .card
+            .held_pane_scales(&[none(second + 100)])
+            .is_empty()
+    );
+}
+
 /// Sweeps the whole chart: wherever a pane gives a level, the one line is at the pointer, and the
 /// tag fits the price axis.
 #[test]
@@ -3079,7 +3174,7 @@ fn a_restored_card_heals_a_canvas_with_out_of_range_values() {
 }
 
 #[test]
-fn a_failed_load_with_no_candles_shows_only_the_message() {
+fn a_failed_load_with_no_candles_shows_only_the_error_card() {
     let mut harness = Harness::new(ChartCanvas::default());
     harness.candles.clear();
     harness.error = Some(ProviderError::refused(
@@ -3092,12 +3187,50 @@ fn a_failed_load_with_no_candles_shows_only_the_message() {
         .iter()
         .map(|(_, text, _)| text.as_str())
         .collect();
-    assert_eq!(texts, ["Binance error: down"]);
+    assert!(texts.contains(&"Binance error: down"), "{texts:?}");
     assert!(drawn.segments.is_empty(), "no grid or axis without data");
-    let rect = pointer.rect.expect("the chart still reports its rectangle");
-    let (centre, _, _) = &drawn.texts[0];
-    assert!((centre.x - rect.center().x).abs() < 1.0 && (centre.y - rect.center().y).abs() < 1.0);
+    assert!(
+        pointer.rect.is_some(),
+        "the chart still reports its rectangle"
+    );
     assert!(pointer.hover_level.is_none() && pointer.context.is_none());
+}
+
+#[test]
+fn the_try_again_of_an_error_card_asks_for_the_candles_again() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.candles.clear();
+    harness.error = Some(ProviderError::refused(
+        degenview_market_core::DataSource::Binance,
+        "down",
+    ));
+    let (drawn, pointer) = harness.draw();
+    assert_eq!(pointer.error_action, None, "nothing is asked until a press");
+    let (at, _, _) = drawn
+        .texts
+        .iter()
+        .find(|(_, text, _)| text == "Try again")
+        .expect("a failure that may pass offers a new attempt");
+    // Inside the button whether the text is placed by its corner or its middle.
+    harness.pointer = Some(*at + Vec2::new(8.0, 6.0));
+    harness.draw();
+    harness.tap = true;
+    let (_, pointer) = harness.frame();
+    assert_eq!(pointer.error_action, Some(ErrorAction::Retry));
+}
+
+#[test]
+fn an_error_card_waiting_on_a_new_attempt_offers_no_second_one() {
+    use std::time::Duration;
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.candles.clear();
+    harness.error = Some(ProviderError::refused(
+        degenview_market_core::DataSource::Binance,
+        "down",
+    ));
+    harness.waited = Some(Duration::from_secs(1));
+    let (drawn, _) = harness.draw();
+    assert!(drawn.texts.iter().all(|(_, text, _)| text != "Try again"));
 }
 
 #[test]
@@ -3137,7 +3270,12 @@ fn a_chart_still_waiting_for_its_first_candles_says_so_once_it_takes_long() {
         degenview_market_core::DataSource::Binance,
         "down",
     ));
-    assert_eq!(texts(&mut harness), ["Binance error: down"]);
+    let shown = texts(&mut harness);
+    assert!(
+        shown.contains(&"Binance error: down".to_owned()),
+        "{shown:?}"
+    );
+    assert!(!shown.contains(&"Loading market data…".to_owned()));
     harness.error = None;
     harness.candles = candles;
     assert!(!texts(&mut harness).contains(&"Loading market data…".to_owned()));

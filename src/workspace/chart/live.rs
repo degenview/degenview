@@ -364,6 +364,7 @@ mod tests {
                 candles: vec![candle(0, 5.0)],
                 bars: Vec::new(),
                 series: Vec::new(),
+                opening: None,
                 borrowed: false,
                 provided_ms: crate::clock::now_ms(),
             }))
@@ -774,6 +775,7 @@ mod tests {
                 candles: vec![fetched],
                 bars: Vec::new(),
                 series: Vec::new(),
+                opening: None,
                 borrowed: false,
                 provided_ms: crate::clock::now_ms(),
             }))
@@ -839,6 +841,7 @@ mod tests {
                 }],
                 bars,
                 series: Vec::new(),
+                opening: None,
                 borrowed: false,
                 provided_ms: crate::clock::now_ms(),
             }))

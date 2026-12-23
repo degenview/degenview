@@ -267,7 +267,8 @@ pub fn drawing_info(drawing: &Drawing) -> Option<DrawingInfo> {
             Some(Reach::Layout) => DrawingSync::Layout,
             Some(Reach::Global) => DrawingSync::Global,
         },
-        editable: mcp_tool(Some(tool)).is_some() && !drawing.locked(),
+        editable: mcp_tool(Some(tool)).is_some() && !drawing.locked() && drawing.pane().is_none(),
+        pane: drawing.pane().map(|pane| pane.to_string()),
     })
 }
 
@@ -1055,6 +1056,7 @@ mod tests {
                 time_ms: 2,
                 price: 2.0,
             },
+            pane: None,
         };
         assert_eq!(counted(std::slice::from_ref(&ruler)), 0);
         assert!(drawing_info(&ruler).is_none());
