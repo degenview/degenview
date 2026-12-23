@@ -417,3 +417,37 @@ fn a_program_started_again_is_found_again() {
     }
     assert_eq!(again.client_ids().len(), 1);
 }
+
+#[test]
+fn many_callers_at_once_are_all_answered() {
+    let (_fake, gateway) = rig();
+    let gateway = std::sync::Arc::new(gateway);
+    let began = Instant::now();
+    let callers: Vec<_> = (0..6)
+        .map(|caller| {
+            let gateway = gateway.clone();
+            std::thread::spawn(move || {
+                for round in 0..3 {
+                    let ticker = ["AAPL", "MSFT", "SPY"][(caller + round) % 3];
+                    let length = [
+                        Timeframe::MINUTE_5,
+                        Timeframe::MINUTE_30,
+                        Timeframe::MINUTE_15,
+                    ][(caller + round) % 3];
+                    gateway.bars(&newest(ticker, length, 20)).expect("bars");
+                    gateway.search(ticker).expect("search");
+                    gateway.prices(&[ticker]).expect("prices");
+                }
+            })
+        })
+        .collect();
+    for caller in callers {
+        caller.join().expect("a caller panicked");
+    }
+    // Spaced history requests are shared: 6 callers x 3 rounds of one request each, 0.45 s apart.
+    assert!(
+        began.elapsed() < Duration::from_secs(60),
+        "{:?}",
+        began.elapsed()
+    );
+}
