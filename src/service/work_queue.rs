@@ -364,6 +364,10 @@ struct Lanes {
     /// The user's MetaTrader terminal answers one question at a time, and a first download keeps
     /// it for seconds.
     metatrader: WorkQueue,
+    /// The user's Trader Workstation or IB Gateway keeps one connection and spaces its history
+    /// requests, and a call waits as long as the program takes to answer or to be found: no chart
+    /// of another provider waits behind it.
+    ibkr: WorkQueue,
     /// Alpaca's requests go at once while its budget has room, so as many as the general workers.
     /// The only workers that wait for it: elsewhere its requests are counted and go.
     alpaca: WorkQueue,
@@ -395,6 +399,7 @@ impl Lanes {
             deriv: WorkQueue::new(1),
             deriv_older: WorkQueue::new(1),
             metatrader: WorkQueue::set_aside(2),
+            ibkr: WorkQueue::set_aside(2),
             alpaca: WorkQueue::set_aside(4),
             binance: WorkQueue::set_aside(4),
             binance_futures: WorkQueue::set_aside(4),
@@ -412,6 +417,9 @@ impl Lanes {
         }
         if source == DataSource::MetaTrader {
             return &self.metatrader;
+        }
+        if source == DataSource::Ibkr {
+            return &self.ibkr;
         }
         match crate::service::for_source(source).info().pace {
             Some(Pace::CoinGecko) => &self.coingecko,
@@ -455,6 +463,7 @@ impl Lanes {
         if crate::service::is_paced(source)
             || source == DataSource::TwelveData
             || source == DataSource::MetaTrader
+            || source == DataSource::Ibkr
         {
             self.of(source)
         } else {
@@ -795,6 +804,8 @@ mod tests {
                 DataSource::Deriv,
                 // The terminal answers one question at a time.
                 DataSource::MetaTrader,
+                // So does the program, and a call waits for it to be started.
+                DataSource::Ibkr,
             ];
             let unlimited = !limited.contains(&source);
             assert_eq!(
