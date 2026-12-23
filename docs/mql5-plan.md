@@ -551,7 +551,7 @@ Series access (`CopyRates`, `CopyTime`, `CopyHigh…`, `iHigh`, `iClose`, `iBars
 equal to MT5 within MT5's own printed float tolerance for an own-original corpus of indicators on
 several symbols and timeframes.
 
-**Stage 5 — chart objects and app integration. — CRATE CORE IMPLEMENTED 2026-12-23, merged (degenview/mql PR #5, merge `e31ff20`); app integration remains pending.**
+**Stage 5 — chart objects and app integration. — CRATE CORE IMPLEMENTED 2026-12-23, merged (degenview/mql PR #5, merge `e31ff20`); app integration implemented on `feat/mql5-support` and published engine 0.1.0.**
 `runtime::chart` (`ChartObject`/`ChartState`) and `Interpreter::chart_objects()`/`chart_state()`
 implement the neutral object model; builtins cover `ObjectCreate/Delete/Find/Name/ObjectsTotal/
 ObjectsDeleteAll/Move/Set*/Get*`, `ObjectGetTimeByValue`/`ObjectGetValueByTime`, `ChartID`,
@@ -559,9 +559,10 @@ ObjectsDeleteAll/Move/Set*/Get*`, `ObjectGetTimeByValue`/`ObjectGetValueByTime`,
 `ChartRedraw`, `ChartObjectChanged`, `ChartObjectDeleted`. `tests/chart_objects.rs` covers
 lifecycle, duplicates/invalid names, property modifiers, anchor/interpolation, deletion filters,
 chart properties and named `MQL7xxx` warnings with neutral fallback for unmapped object
-types/properties; 103 tests green, draft PR CI green. **Still pending for Stage 5 exit:**
-mapping objects to DegenView drawings, unmapped-object/property warnings, and the app/store/
-Studio/editor/MCP/iCloud UI integration and paired screenshots below.
+types/properties; 103 tests green, draft PR CI green. **App exit status:** neutral-output mapping,
+app/store/Studio/editor/MCP/iCloud integration, changelog, translations and docs page/screenshot
+are done; saved MQL5 Alerts remain explicitly unsupported, `.mqh` files resolve from the library
+folder but are not synced as library scripts, and paired MT5 screenshots were not recorded.
 
 **Stage 5 app integration verification (2026-12-23):** origin/main merged into `feat/mql5-support` (`ed89f13d4`), app-side `iCustom` added (`9a3ebf6e0`, runs a saved indicator snapshot from the script catalog), MQL5 Studio gallery screenshot test added (`b0377ac6e`); full app library suite passed (`9780 passed, 247 ignored`), root and engine clippy clean, i18n/layout/sync/MCP tests passed, changelog check passed. `degenview-mql` 0.1.0 was published to crates.io from signed tag `v0.1.0` (`85fcbe1`), `cargo deny check` passed for the engine, and the temporary `crates/mql` copy was removed; DegenView now pins `degenview-mql = "=0.1.0"` and the app library suite passed `9781 passed, 247 ignored` with clippy/fmt clean. Engine community corpus automation now writes parse/check/lower/run rates and error-code histograms via `MQL_CORPUS_DIR` + `MQL_CORPUS_REPORT`; app tests cover 25-tick live-tick soak and MQL5-vs-Pine SMA parity on 500 bars. Engine input-metadata/host-state follow-up merged to `degenview/mql` `main` at `4ad88d1`, followed by community corpus report automation and release metadata at `85fcbe1`. User-docs branch `feat/mql5-indicators` pushed to `degenview/docs` with `docs/pine/mql5.md` and `mql5-studio.png` (`90317b9`); main pushes are protected and require a PR.
 
@@ -571,7 +572,7 @@ updated; `crates/mql/src` listed in `layout_tests.rs` and `MARKET_CRATE_DEPENDEN
 check` and layout tests pass; `docs/mql.md` and `AGENTS.md` row added (commits `771151b70`,
 `368867d05`). ScriptStore/model language support added (`ScriptLanguage` `.pine`/`.mq5`, `.mq5` compile via `degenview-mql` with mapped diagnostics, duplicate/import/rescan, tests) and sync snapshots/projections carry MQL5 language without changing Pine hashes (sync script tests pass). **Later Stage 5 slice (2026-12-23):** engine input metadata extraction (`InputDefinition`, `InputKind`, `InputDefault`), indicator buffer persistence across incremental `OnCalculate` calls and owned-host interpreter support were added to `crates/mql`; `host::mql` inputs/compiler/chart runner maps buffers to plots/candles/fills/markers, supports mapped chart objects, logs and runtime diagnostics, and routes MQL instances through `ChartCard`; Studio compiles/opens MQL `.mq5`, converts inputs to the Inputs schema, highlights/completes through the engine lexer/catalog (never compiling on keystroke), disables debugger/profiler with explanatory text, and marks saved alerts unsupported; MCP returns/accepts language and routes MCP compilation/input validation through the engine; iCloud snapshot language support was already added; changelog fragment and all-catalog translations added. Remaining: paired MT5 screenshots/docs PR in `degenview/docs`, `.mqh` script-store resolver, MQL saved alerts, full app benchmark/soak. App-side `iCustom` now runs a saved indicator snapshot from the script catalog.
 
-**Stage 5 (remaining app scope):**
+**Stage 5 original app scope (implemented except noted limitations):**
 `ObjectCreate`/`Object*` family for mapped `ENUM_OBJECT`s and `OBJPROP_*`; unmapped are named
 `MQL7xxx` warnings. App integration as in section 7: `.mq5` scripts in store + Studio (language,
 editor highlighting/completion from symbol table, Problems, inputs via `pine_studio::inputs`,
@@ -583,7 +584,7 @@ drawing in the paired comparison; all above checks pass on scratch HOME; release
 
 **Stage 6 — oracle harness and corpus finish. — IMPLEMENTED 2026-12-23, merged (degenview/mql PR #6, merge `6051bd5`).**
 
-Completed: `tests/corpus_run.rs` runs all original `corpus/valid` scripts/indicators; `tests/community_corpus.rs` scans `MQL_CORPUS_DIR` with small limits without committing community code; `corpus/README.md` holds the corpus/fixture report; stage 3/4 oracle fixtures remain checked in and CI-run without MT5. Remaining non-code items: fetching/indexing community sources and automated compare-tool integration beyond checked-in fixtures.
+Completed: `tests/corpus_run.rs` runs all original `corpus/valid` scripts/indicators; `tests/community_corpus.rs` scans `MQL_CORPUS_DIR` with small limits without committing community code; `corpus/README.md` holds the corpus/fixture report; stage 3/4 oracle fixtures remain checked in and CI-run without MT5. Community report automation (`MQL_CORPUS_DIR` + `MQL_CORPUS_REPORT`) and the report format are implemented; fetching/indexing third-party sources and an automated MT5 compare tool over those sources require external source access and the Windows VM.
 
 **Original Stage 6 scope:**
 Complete helper scripts + compare tool integration, fixtures for every rule/builtin, own corpus
@@ -592,9 +593,9 @@ checks, fuzz/property suites wired into CI (slow tiers behind feature/env), `MQL
 documentation. Exit: corpus report published in repo README (parse/check/run rates, failure
 histograms); fixtures run in CI without MT5.
 
-**Stage 7 — hardening. — IMPLEMENTED 2026-12-23, merged (degenview/mql PR #7, merge `fa9f32f`); full app-host performance benchmarking/soak remains pending.**
+**Stage 7 — hardening. — IMPLEMENTED 2026-12-23, merged (degenview/mql PR #7, merge `fa9f32f`); app tests verify incremental live ticks and 500-bar MQL5/Pine parity, with long external soak still non-CI.**
 
-Completed: `ArrayResize` and `StringFill`/`StringInit` honour `Limits::max_memory_bytes` (`-1`/4004 and `false`); `tests/hardening.rs` covers bounds error `MQL4002`, memory limits, instruction limit `MQL4008` and a deterministic 500-bar `indicator_average` pass (109 tests overall; fmt/clippy clean). Full Pine-vs-MQL5 benchmark and long live-tick soak await the application host integration.
+Completed: `ArrayResize` and `StringFill`/`StringInit` honour `Limits::max_memory_bytes` (`-1`/4004 and `false`); `tests/hardening.rs` covers bounds error `MQL4002`, memory limits, instruction limit `MQL4008` and a deterministic 500-bar `indicator_average` pass (109 tests overall; fmt/clippy clean). App-side tests now cover incremental 25-tick updates preserving history and MQL5-vs-Pine SMA parity over 500 bars; a long multi-hour live-market soak remains an external verification.
 
 **Original Stage 7 scope:**
 Performance: benchmark against equivalent Pine on the same data; no per-bar allocation in hot

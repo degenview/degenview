@@ -81,8 +81,9 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
 - Paired MT5-vs-DegenView screenshot comparison for an original MQL5 indicator is not recorded in
   this repository yet; engine buffer fixtures and deterministic chart output tests are checked in
   under `degenview/mql/tests` and `src/host/mql/chart.rs`.
-- `degenview/docs` user documentation PR/screenshots are pending because the docs repository is
-  separate from this workspace.
+- User documentation is prepared on the `feat/mql5-indicators` branch in `degenview/docs`
+  (`docs/pine/mql5.md` plus `mql5-studio.png` from the app gallery); opening the PR needs the
+  protected `main` branch's PR flow.
 
 ## Verification
 
