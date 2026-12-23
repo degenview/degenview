@@ -356,6 +356,9 @@ pub struct Order {
     /// An entry's: what it trades besides `quantity` to reverse the position it was placed
     /// against. [`Broker::place`] sets it.
     pub reversal: f64,
+    /// What of `reversal` was still waiting to fill as it was placed, where the account has to
+    /// afford it with the order's own quantity.
+    pub waiting: f64,
     pub limit: Option<f64>,
     pub stop: Option<f64>,
     /// `strategy.exit`: the entry this exit protects; None protects every open trade.
@@ -790,6 +793,9 @@ impl Broker {
                 .map(|price| on_tick(price, mintick, Tick::reached_from(order.is_long)));
             self.size(&mut order);
         }
+        if order.kind == OrderKind::Entry && order.is_market() {
+            order.waiting = self.waiting_reversal(&order);
+        }
         let admitted = match order.kind {
             OrderKind::Entry => self.admit(&mut order) && self.payable(&order),
             OrderKind::Order => self.payable(&order),
@@ -836,6 +842,24 @@ impl Broker {
         true
     }
 
+    /// What a market entry's reversal takes from orders still waiting, not from what is open,
+    /// where it has to be affordable with the entry's own quantity. One whose own quantity is
+    /// too much is placed to close only, and a price order from flat is held to its whole
+    /// reversal in [`Self::payable`].
+    fn waiting_reversal(&self, order: &Order) -> f64 {
+        let open: f64 = self
+            .open_trades
+            .iter()
+            .filter(|trade| trade.is_long != order.is_long)
+            .map(|trade| trade.quantity)
+            .sum();
+        let waiting = self.projected(None).opposite(order.is_long) - open;
+        let affordable = order
+            .quantity
+            .is_some_and(|own| self.affords(order, own, self.mark));
+        if affordable { waiting.max(0.0) } else { 0.0 }
+    }
+
     /// Whether an order is worth placing. One that is not is never placed, so that what fills
     /// before it frees it no margin and gives it nothing to close. As on TradingView, only what
     /// is open as it is placed counts, not what pending orders will open or close.
@@ -857,16 +881,10 @@ impl Broker {
             .filter(|trade| trade.is_long != order.is_long)
             .map(|trade| trade.quantity)
             .sum();
-        // What its reversal takes from orders still waiting, not from what is open.
-        let waiting = order.reversal - opposite;
         let needed = match order.kind {
             OrderKind::Order => own - opposite,
-            // One whose own quantity is too much is placed to close only, and a price order
-            // from flat is held to this below.
-            _ if order.is_market()
-                && waiting > EPSILON
-                && self.affords(order, own, self.mark)
-                && !self.affords(order, own + waiting, self.mark) =>
+            _ if order.waiting > EPSILON
+                && !self.affords(order, own + order.waiting, self.mark) =>
             {
                 return false;
             }
@@ -1765,6 +1783,10 @@ impl Broker {
         if closing > EPSILON && self.priced_out(order, opening.min(own), price) {
             return false;
         }
+        // Buys fill first, so the entry it reverses may still be waiting.
+        if order.waiting > EPSILON && !self.affords(order, own + order.waiting, price) {
+            return false;
+        }
         let opening = self.affordable(order, own, opening, price);
         let traded = closing + opening;
         let mut filled = closing > EPSILON
@@ -2311,6 +2333,7 @@ mod tests {
             quantity,
             quantity_percent: None,
             reversal: 0.0,
+            waiting: 0.0,
             limit: None,
             stop: None,
             from_entry: None,

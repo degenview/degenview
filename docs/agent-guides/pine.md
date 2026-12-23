@@ -686,7 +686,7 @@ workers that fetch candles.
   (`Broker::payable`): a `strategy.order`, market or price, has to afford what it opens past the
   other side or it is not placed; a price `strategy.entry` from flat that can afford its own
   quantity has to afford its reversal with it; a market one that can afford its own
-  quantity has to afford with it what it reverses of entries still waiting to fill (reversing what is open is free), and one
+  quantity has to afford with it what it reverses of entries still waiting to fill, both as placed and at the fill price (reversing what is open is free), and one
   with no side open or pending has to
   afford its quantity. One never placed gives what fills before it no margin and nothing to close.
   `margin_call` runs at the open, after every fill there (price orders the gap passed included), and

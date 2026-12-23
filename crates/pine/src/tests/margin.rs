@@ -511,3 +511,18 @@ fn a_reversal_of_a_waiting_entry_needs_margin_for_it() {
         assert_eq!(held, expected, "{short} {later}");
     }
 }
+
+/// The waiting part of a reversal is checked at the fill price too, so a gap can refuse it.
+#[test]
+fn a_gap_refuses_a_reversal_of_a_waiting_entry() {
+    // 1,000,000 buys 3,333 at 300 and 3,225 at 310.
+    for (bar, expected) in [(300.0, -300.0), (310.0, 3000.0)] {
+        let session = run(
+            "",
+            "if bar_index == 0\n    strategy.entry(\"a\", strategy.long, qty=3000)\n    \
+             strategy.entry(\"b\", strategy.short, qty=300)",
+            &[[300.0; 4], [bar; 4], [bar; 4]],
+        );
+        assert_eq!(session.working.broker.position_size(), expected, "{bar}");
+    }
+}

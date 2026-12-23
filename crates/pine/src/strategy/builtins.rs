@@ -475,6 +475,7 @@ fn order(kind: OrderKind, id: String) -> Order {
         quantity: None,
         quantity_percent: None,
         reversal: 0.0,
+        waiting: 0.0,
         limit: None,
         stop: None,
         from_entry: None,
