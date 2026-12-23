@@ -111,6 +111,9 @@ fn hours_that_are_not_known_are_no_other_markets() {
     assert!(!hours("TIINGO:us30usd").same(hours("TIINGO:eurusd")));
     assert!(hours("BINANCE:BTCUSDT").spans(hours("YAHOO:AAPL")));
     assert!(hours("OANDA:EUR_USD").spans(hours("YAHOO:AAPL")));
+    // `^VIX` is shut after New York's half day, when Toronto still trades.
+    assert!(hours("YAHOO:^VIX").spans(hours("YAHOO:AAPL")));
+    assert!(!hours("YAHOO:^VIX").spans(hours("YAHOO:SHOP.TO")));
     assert!(hours("OANDA:EUR_USD").same(hours("OANDA:GBP_USD")));
     assert!(hours("BINANCE:BTCUSDT").same(hours("COINBASE:ETH-USD")));
     assert!(hours("YAHOO:AAPL").same(hours("ALPACA:MSFT")));

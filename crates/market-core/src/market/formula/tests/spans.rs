@@ -83,6 +83,8 @@ fn each_leg_is_asked_for_what_its_bars_can_be_made_of() {
         ("YAHOO:AAPL/BINANCE:BTCUSDT", "24h", ["24h", "30m"]),
         ("YAHOO:AAPL/OANDA:EUR_USD", "1h", ["1h", "30m"]),
         ("YAHOO:AAPL/YAHOO:GC=F", "1h", ["1h", "30m"]),
+        // `^VIX` is calculated all through a share's session, and shuts at a quarter past.
+        ("YAHOO:SPY/YAHOO:^VIX", "1h", ["1h", "15m"]),
         ("BINANCE:BTCUSDT/YAHOO:ZC=F", "1h", ["5m", "1h"]),
         ("VCI:FPT/BINANCE:BTCUSDT", "1h", ["1h", "15m"]),
         ("BINANCE:BTCUSDT/YAHOO:GC=F", "1h", ["1h", "1h"]),

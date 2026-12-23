@@ -95,7 +95,8 @@ impl Hours {
         }
     }
 
-    /// Whether this market trades all through every session of `other`, or not at all in it. A
+    /// Whether this market trades all through every session of `other`, or not at all in it.
+    /// `^VIX` runs from before New York's open to past its close, half days included. A
     /// currency pair shuts from Friday 17:00 to Sunday 17:00 New York and a Globex future for the
     /// hour after 17:00 besides, when no exchange with sessions known here is open.
     pub(super) fn spans(self, other: Self) -> bool {
@@ -104,6 +105,10 @@ impl Hours {
             Open::Sessions => !matches!(other.grid, Grid::Forex | Grid::Globex),
             _ => false,
         };
+        // Not Toronto's sessions or Bogotá's: they go on where New York has a half day.
+        if self.open == Open::Sessions && self.grid == Grid::CboeFull {
+            return other.open == Open::Sessions && other.grid == Grid::UsEquities;
+        }
         if self.keeps_globex_hours() {
             return exchange || other.keeps_globex_hours();
         }

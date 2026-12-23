@@ -79,11 +79,13 @@ market opens or shuts can then hold some minutes more of another leg.
 | Do not (New York and Paris, New York and Toronto, a coin and a currency pair over the weekend), or their hours are not known here (an index CFD) | All of them for the shorter length | The rule above on the shorter candles, rolled up: time in which one leg is shut is left out |
 
 The first keeps the longer history providers have of longer candles: Yahoo has two years of a
-share's hours and 59 days of its half hours. The other legs do need the shorter ones, so a venue that
-keeps few of them gives a shorter chart: Kraken has 720, the crypto market caps (`CRYPTOCAP`) four
-weeks of half hours, and CoinGecko one day of them, in which a share has few candles or none at the
-weekend. Where a leg has none that fit (an hour of the user's own candles beside a share), its error
-says so.
+share's hours and 59 days of its half hours. The other legs do need the shorter ones, so a venue
+that keeps few of them gives a shorter chart: Kraken has 720, the crypto market caps (`CRYPTOCAP`)
+four weeks of half hours, and CoinGecko one day of them, in which a share has few candles or none at
+the weekend. A share beside a Yahoo future or currency pair (`AAPL/GC=F`, `AAPL/EURUSD=X`) is such a
+chart too: Yahoo has two years of their hours, but those start on the whole hour, so their half
+hours are asked for and the chart reaches back about 59 days at 1h and 4h. Where a leg has none that
+fit (an hour of the user's own candles beside a share), its error says so.
 
 What is known of the hours: an exchange's sessions and schedules, with holidays and half days for the
 US and Toronto only. Spot metals keep a Globex future's, resting for an hour after 17:00 New York, and
