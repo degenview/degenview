@@ -4,9 +4,10 @@
 //! This crate knows no time zone database. Whoever has one hands a [`ZoneRules`] in: the zone's
 //! offsets as plain data.
 
-use super::{bucket_start_ms, next_bucket_start_ms};
+use super::{bucket_start_ms, gcd, next_bucket_start_ms};
 use crate::{TimeUnit, Timeframe};
 
+const HOUR_MS: i64 = 3_600_000;
 const DAY_MS: i64 = 86_400_000;
 
 /// A time zone's offsets from UTC over time. Immutable, and held for the life of the program so
@@ -51,6 +52,18 @@ impl ZoneRules {
             (false, true) => later,
             (false, false) => earlier.max(later),
         }
+    }
+
+    /// The longest length, an hour at most, that every offset of the zone since 1970 is a whole
+    /// number of. A zone's rules begin with the sun's time in its city, to the second, which no
+    /// intraday candle is as old as.
+    pub(crate) fn step_ms(&self) -> i64 {
+        self.changes
+            .iter()
+            .filter(|(at, _)| *at > 0)
+            .map(|(_, offset)| *offset)
+            .chain([self.offset_ms(0)])
+            .fold(HOUR_MS, |step, offset| gcd(step, offset.abs()))
     }
 
     /// The open of the bucket of `timeframe` that holds `t_ms`, and the open of the one after it.

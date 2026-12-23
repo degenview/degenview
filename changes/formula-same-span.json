@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "Intraday charts of a formula pair the same span of time from each market. YAHOO:AAPL/BINANCE:BTCUSDT at 1h divided the share's 09:30 hour by Bitcoin's hour from 10:00, and showed a bar after the close.",
+      "de": "Intraday-Charts einer Formel verbinden von jedem Markt denselben Zeitraum. YAHOO:AAPL/BINANCE:BTCUSDT in 1h teilte die Stunde der Aktie ab 09:30 durch Bitcoins Stunde ab 10:00 und zeigte einen Balken nach Börsenschluss.",
+      "es": "Los gráficos intradía de una fórmula combinan el mismo intervalo de tiempo de cada mercado. YAHOO:AAPL/BINANCE:BTCUSDT en 1h dividía la hora de la acción desde las 09:30 entre la de Bitcoin desde las 10:00 y mostraba una barra después del cierre.",
+      "hi": "फ़ॉर्मूला के इंट्राडे चार्ट अब हर बाज़ार से समय का एक ही हिस्सा लेते हैं। 1h पर YAHOO:AAPL/BINANCE:BTCUSDT शेयर के 09:30 वाले घंटे को Bitcoin के 10:00 वाले घंटे से भाग देता था और बाज़ार बंद होने के बाद भी एक बार दिखाता था।",
+      "pl": "Wykresy śróddzienne formuły łączą z każdego rynku ten sam odcinek czasu. YAHOO:AAPL/BINANCE:BTCUSDT na 1h dzielił godzinę akcji od 09:30 przez godzinę Bitcoina od 10:00 i pokazywał świecę po zamknięciu sesji.",
+      "ru": "Внутридневные графики формулы берут от каждого рынка один и тот же отрезок времени. YAHOO:AAPL/BINANCE:BTCUSDT на 1h делил час акции с 09:30 на час биткоина с 10:00 и показывал бар после закрытия биржи.",
+      "zh": "公式的日内图表现在对每个市场取同一段时间。此前 1h 的 YAHOO:AAPL/BINANCE:BTCUSDT 用股票 09:30 起的一小时除以比特币 10:00 起的一小时，并在收盘后多出一根K线。",
+      "zh-Hant": "公式的日內圖表現在對每個市場取同一段時間。先前 1h 的 YAHOO:AAPL/BINANCE:BTCUSDT 用股票 09:30 起的一小時除以比特幣 10:00 起的一小時，並在收盤後多出一根K線。"
+    }
+  }
+]

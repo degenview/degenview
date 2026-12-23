@@ -1,0 +1,44 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 5,
+    "text": {
+      "en": "A dxFeed account that wants the sign-in accepted first, such as Tastytrade's, now connects and receives candles.",
+      "de": "Ein dxFeed-Konto, das zuerst die Anmeldung annehmen muss, etwa bei Tastytrade, verbindet sich jetzt und empfängt Kerzen.",
+      "es": "Una cuenta de dxFeed que necesita que el inicio de sesión se acepte primero, como la de Tastytrade, ahora se conecta y recibe velas.",
+      "hi": "जिस dxFeed खाते में पहले साइन-इन स्वीकार होना ज़रूरी है, जैसे Tastytrade का, वह अब कनेक्ट होकर कैंडल प्राप्त करता है।",
+      "pl": "Konto dxFeed, które najpierw musi przyjąć logowanie, na przykład w Tastytrade, teraz łączy się i odbiera świece.",
+      "ru": "Счёт dxFeed, которому сначала нужно принять вход, например в Tastytrade, теперь подключается и получает свечи.",
+      "zh": "需要先接受登录的 dxFeed 账户（例如 Tastytrade）现在可以连接并接收 K 线。",
+      "zh-Hant": "需要先接受登入的 dxFeed 帳戶（例如 Tastytrade）現在可以連線並接收 K 線。"
+    }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "dxFeed candles now follow the market within a tenth of a second instead of up to a second, and the empty marker after each history load is no longer reported as unreadable rows.",
+      "de": "dxFeed-Kerzen folgen dem Markt jetzt auf eine Zehntelsekunde genau statt mit bis zu einer Sekunde Verzögerung, und die leere Markierung nach jedem Laden der Historie wird nicht mehr als nicht lesbare Zeilen gemeldet.",
+      "es": "Las velas de dxFeed ahora siguen al mercado con una décima de segundo en vez de hasta un segundo, y la marca vacía que llega tras cargar el historial ya no se cuenta como filas ilegibles.",
+      "hi": "dxFeed की कैंडल अब बाज़ार का एक सेकंड तक पीछे रहने के बजाय एक सेकंड के दसवें हिस्से में साथ चलती हैं, और हर हिस्ट्री लोड के बाद आने वाले खाली मार्कर को अब न पढ़ी जा सकने वाली पंक्तियाँ नहीं गिना जाता।",
+      "pl": "Świece dxFeed nadążają teraz za rynkiem z dokładnością do jednej dziesiątej sekundy zamiast do sekundy, a pusty znacznik po każdym wczytaniu historii nie jest już zgłaszany jako nieczytelne wiersze.",
+      "ru": "Свечи dxFeed теперь следуют за рынком с задержкой в десятую долю секунды вместо секунды, а пустой маркер после каждой загрузки истории больше не считается нечитаемыми строками.",
+      "zh": "dxFeed 的 K 线现在与市场的差距在十分之一秒内，而不是最多一秒，每次加载历史数据后的空标记也不再被报告为无法读取的行。",
+      "zh-Hant": "dxFeed 的 K 線現在與市場的差距在十分之一秒內，而不是最多一秒，每次載入歷史資料後的空標記也不再被回報為無法讀取的列。"
+    }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 3,
+    "text": {
+      "en": "Prices of your own data sources use the decimal places of the smallest price step when no decimal places are set, so a future at 28,000 shows its quarters.",
+      "de": "Preise eigener Datenquellen verwenden die Nachkommastellen des kleinsten Preisschritts, wenn keine Nachkommastellen festgelegt sind, sodass ein Future bei 28.000 seine Viertel zeigt.",
+      "es": "Los precios de tus propias fuentes de datos usan los decimales del paso mínimo de precio cuando no hay decimales fijados, así un futuro en 28.000 muestra sus cuartos.",
+      "hi": "जब दशमलव स्थान तय न हों, तो आपके अपने डेटा स्रोतों की कीमतें सबसे छोटे मूल्य चरण के दशमलव स्थान इस्तेमाल करती हैं, इसलिए 28,000 पर चल रहा फ्यूचर अपने चौथाई हिस्से दिखाता है।",
+      "pl": "Ceny z własnych źródeł danych używają miejsc po przecinku najmniejszego kroku cenowego, gdy nie ustawiono miejsc po przecinku, więc kontrakt futures przy 28 000 pokazuje ćwiartki.",
+      "ru": "Цены из ваших источников данных используют знаки после запятой минимального шага цены, если знаки не заданы, поэтому фьючерс около 28 000 показывает четверти.",
+      "zh": "未设置小数位数时，自有数据源的价格会采用最小价格变动的小数位数，因此 28,000 点的期货会显示四分之一点。",
+      "zh-Hant": "未設定小數位數時，自有資料來源的價格會採用最小價格變動的小數位數，因此 28,000 點的期貨會顯示四分之一點。"
+    }
+  }
+]

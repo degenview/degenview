@@ -8596,8 +8596,8 @@ msgid "Layouts"
 msgstr "Layouts"
 
 #: src/ui/settings/data_sources/sheet.rs
-msgid "Leave empty to decide by the size of each value."
-msgstr "Leer lassen, um nach der Größe jedes Werts zu entscheiden."
+msgid "Leave empty to follow the smallest price step, or the size of each value without one."
+msgstr "Leer lassen, um den kleinsten Preisschritt zu verwenden, sonst die Größe jedes Werts."
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Leave empty to keep the stored one."
@@ -12849,6 +12849,22 @@ msgstr "Neu verbinden"
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Reconnect after seconds of silence"
 msgstr "Neu verbinden nach Sekunden ohne Daten"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Reply to wait for"
+msgstr "Antwort, auf die gewartet wird"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that must accept the sign-in before it takes a subscription, such as {example}. Empty sends every message at once."
+msgstr "Für einen Server, der die Anmeldung annehmen muss, bevor er ein Abonnement entgegennimmt, etwa {example}. Leer sendet alle Nachrichten sofort."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Messages to send after that reply, one a line"
+msgstr "Nachrichten nach dieser Antwort, eine pro Zeile"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write the reply to wait for as a JSON Pointer, =, and a value, such as {example}, and the messages to send after it."
+msgstr "Schreibe die Antwort, auf die gewartet wird, als JSON Pointer, =, und Wert, etwa {example}, sowie die Nachrichten, die danach gesendet werden."
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Message to send now and then"
