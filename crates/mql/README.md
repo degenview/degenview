@@ -59,7 +59,9 @@ and its reason, is in [docs/design.md](docs/design.md):
   `#property indicator_*`, host-supplied bars/symbol properties (`Host`), buffers and plots
   (`SetIndexBuffer`, `PlotIndexSet*`/`PlotIndexGetInteger`, `IndicatorSet*`), `OnInit`/
   `OnCalculate` (both signatures)/`OnDeinit` lifecycle (`Interpreter::run_on_init`,
-  `run_on_calculate`, `run_on_deinit`, `IndicatorResult`/`IndicatorBuffer`), series/copy/symbol
+  `run_on_calculate`, `run_on_deinit`, `IndicatorResult`/`IndicatorBuffer`; buffer values persist
+  across incremental calls), declared input metadata (`IndicatorMetadata::input_definitions` with
+  kinds, defaults, titles and groups), owned-host interpreters for worker threads, series/copy/symbol
   builtins (`Bars`, `SeriesInfoInteger`, `Copy*`, `iTime/Open/High/Low/Close`, `iBars`,
   `iBarShift`, `iHighest/iLowest`, `Symbol*`, `Digits`, `Period`, `Point`), and initial built-in
   indicator handles (`iMA`, `iRSI`, `iATR`, `iMACD`, `iBands`, `iStochastic`, `iADX`, `iCCI`,
