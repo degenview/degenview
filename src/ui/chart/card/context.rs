@@ -6,6 +6,7 @@
 //! recomputed later: the request is a plain value the workspace keeps while the menu is open.
 
 use super::navigation::{Region, Regions};
+use super::plus_button::PlusButton;
 use super::{ChartCard, PriceScale};
 use crate::model::chart::context::Target;
 use crate::model::chart::price_scale::ScalePick;
@@ -24,6 +25,8 @@ pub struct ContextRequest {
     pub time_ms: Option<i64>,
     pub price: Option<f64>,
     pub target: Target,
+    /// The plus button that asked, when it was one.
+    pub button: Option<PlusButton>,
 }
 
 /// What a classified click is, before time and price are read: which pane, if any.
@@ -76,6 +79,7 @@ pub(super) fn request(
         time_ms,
         price,
         target,
+        button: None,
     }
 }
 
@@ -107,6 +111,7 @@ impl ChartCard {
                 time_ms: None,
                 price: None,
                 target: marker.target,
+                button: None,
             });
         }
         if let Some((key, at)) = indicator {
@@ -115,6 +120,7 @@ impl ChartCard {
                 time_ms: None,
                 price: None,
                 target: key.map_or(Target::StatusLine, |key| Target::Indicator { key }),
+                button: None,
             });
         }
         if let Some(menu) = alert {
@@ -123,7 +129,11 @@ impl ChartCard {
                 time_ms: None,
                 price: None,
                 target: Target::Alert { id: menu.id },
+                button: None,
             });
+        }
+        if let Some(plus) = self.plus_request(response) {
+            return Some(plus);
         }
         if let Some(at) = background {
             return Some(request(at, Spot::Plot, projection, scale, &self.pane_ids));

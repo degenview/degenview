@@ -1078,6 +1078,10 @@ msgid "Add order on {symbol} at {price}…"
 msgstr "在 {price} 為 {symbol} 新增委託單…"
 
 #: src/model/chart/context/mod.rs
+msgid "Draw horizontal line at {price}"
+msgstr "在 {price} 繪製水平線"
+
+#: src/model/chart/context/mod.rs
 msgid "Add order on {symbol}…"
 msgstr "為 {symbol} 新增委託單…"
 

@@ -268,7 +268,9 @@ impl ChartCard {
         // under it. An armed tool comes first, as it does over everything else on the plot.
         let on_marker = self.marker_has_pointer(ui.ctx())
             && self.markers_take_pointer(drawing.tool, layout.main_visible, replay.selecting);
+        let on_plus = self.plus_has_pointer(ui.ctx());
         let held = on_marker
+            || on_plus
             || self.legend_has_pointer(ui.ctx())
             || self.pointer_is_held(layout.main_visible, replay.selecting);
         let zooming = self.zoom_is_live(layout.main_visible, replay.selecting);
@@ -353,6 +355,7 @@ impl ChartCard {
         // view over from a zoom in motion before anything reads its geometry.
         let drawing_claims = moving
             || on_marker
+            || on_plus
             || self.layer.claims_drag()
             || self.demonstration_claims_drag()
             || self.values_hold_claims_drag()
@@ -894,6 +897,16 @@ impl ChartCard {
             ..
         } = overlays;
         self.raised = raised;
+        let offered = !self.preview
+            && self.cursor.caps().axis_tags
+            && drawing.tool == crate::model::Tool::Cursor
+            && !self.is_zoom_armed()
+            && !self.snapshot_select
+            && !replay.selecting
+            && self.setup.pick.is_none();
+        self.paint_plus_button(
+            ui, &painter, &data, &layout, &view, crosshair, chart_id, offered, &style,
+        );
         pointer.overlay_action = overlay_action.or(indicator_clicked);
         self.plot_controls = controls;
         pointer.on_control = on_overlay_card || self.control_has_pointer(ui.ctx());

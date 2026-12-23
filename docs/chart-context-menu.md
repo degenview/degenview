@@ -34,6 +34,28 @@ Zoom In armed, Stay in drawing mode on and off, mid-measure): plot puts the tool
 opens the menu; both axes open theirs with the tool still armed. Inferred, not seen: script panes
 (treated as the plot), alert and paper tags (they keep their own menu), polylines.
 
+### The plus button
+
+While the pointer is on the price plot or a script pane, a plus button sits on the crosshair's level
+line, against the price axis (`ui::chart::card::plus_button`). A click opens its menu under it,
+right edges level; a second click, Esc or a click elsewhere shuts it. The level stays marked while
+the menu is open. The button is not offered with a drawing tool or Zoom In armed, during a replay or
+script-point pick, during Select portion, under a cursor without axis tags, or in Pine Studio's
+preview, and a snapshot never has it.
+
+| Where | Entries |
+| --- | --- |
+| Price plot | Add alert (⌥A), the order entries of the background menu (limit ⌥⇧B or ⌥⇧S), Add order (⇧T), Draw horizontal line at *p* (⌥H). |
+| Script pane | Draw horizontal line at *v*, on the pane's own scale. |
+
+With the button on screen those keys act at its level (`ChartWorkspace::handle_plus_keys`): each
+runs the menu's own row, so it does nothing where the row is missing or greyed out, and live broker
+orders have no key. Elsewhere ⌥H arms the Horizontal line tool, as before. Verified on
+TradingView (December 2026): where the button shows, hides over the price axis and with a tool
+armed, the menu's rows on the plot and on an RSI pane, the second click closing it, and Alt+H placing
+the line at once. TradingView also offers Add alert on an indicator pane; this app's price alerts
+are on the market's price only, so a pane has none.
+
 ### The background menu
 
 | Entry | Does | Backend it reuses |
