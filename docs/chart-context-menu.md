@@ -45,6 +45,7 @@ opens the menu; both axes open theirs with the tool still armed. Inferred, not s
 | Sell limit / Buy stop / Buy limit / Sell stop @ *p* | Opens the order ticket on that side and type. | `PaperPanel::open_pending_ticket`, `TicketDraft::pending` |
 | Add order on *SYMBOL* at *p*… | Opens the full ticket with the price and the type the price suggests. | `PaperPanel::open_ticket` |
 | Lock / Unlock vertical cursor line by time | Pins a vertical line to the clicked time. | `ChartCard::time_lock` |
+| Add to Watchlist ▸ | Every watchlist, checked where it holds the chart's market; picking one adds the market or takes it out. Not on portfolio cards. | `WatchlistStore::add_to_list`, `remove_from_list` |
 | Duplicate chart | Adds a copy of the chart with its drawings, indicators, scripts and view. Alerts stay with the original. | `duplicate_chart`, `Chart::persisted` / `Chart::restored` |
 | Remove chart | Asks, then removes the chart. Only with another chart in the tab, whose header then has a ✕ for the same. | `confirm_chart_removal` |
 | Table view | Docks the bars and indicator values as a table under the charts. | `model::chart::table`, `ui::chart::table_view` |

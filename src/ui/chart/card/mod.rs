@@ -121,11 +121,7 @@ pub struct ChartCardAction {
     pub watchlist_change: Option<(u64, bool)>,
 }
 
-pub struct WatchlistMembership {
-    pub id: u64,
-    pub name: String,
-    pub contains_market: bool,
-}
+pub use crate::model::watchlist::WatchlistMembership;
 
 /// The shared crosshair a tab draws across all its charts: the owner follows the pointer, every
 /// other chart puts its column at the same instant and its horizontal line at the shared price,

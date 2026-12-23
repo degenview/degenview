@@ -16,6 +16,7 @@ use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::labels;
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::instance::VisualOrder;
+use crate::model::watchlist::{EntryId, WatchlistMembership};
 use crate::model::{BuiltIn, EMA_PERIODS, IndicatorKey};
 use degenview_brokers::model::ticket::TicketKind;
 use degenview_market_core::DataSource;
@@ -204,6 +205,8 @@ pub struct Facts {
     /// entry is offered greyed out where it has none.
     pub bar_countdown_eligible: bool,
     pub templates: Vec<TemplateRow>,
+    /// Every watchlist, in the sidebar's order; empty when the chart has no market to add.
+    pub watchlists: Vec<WatchlistMembership>,
     pub pane: Option<PaneFacts>,
     pub indicator: Option<IndicatorFacts>,
     /// The status line's switches, as the chart's canvas holds them.
@@ -244,6 +247,7 @@ impl Default for Facts {
             bar_countdown: true,
             bar_countdown_eligible: true,
             templates: Vec::new(),
+            watchlists: Vec::new(),
             pane: None,
             indicator: None,
             status: ChartCanvas::default(),
@@ -271,6 +275,8 @@ pub enum Command {
     Paste,
     DuplicateChart,
     RemoveChart,
+    /// Adds the chart's market to this watchlist, or takes it out.
+    ToggleWatchlist(EntryId),
     AddAlert,
     QuickOrder(QuickOrder),
     AddOrder,
@@ -334,6 +340,7 @@ pub enum Glyph {
     Pause,
     Play,
     Hours,
+    Watchlist,
 }
 
 /// One row of a menu.
@@ -964,6 +971,7 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
         .financials
         .then(|| Item::new(Command::OpenFinancials, tr!("Financials…")));
     let mut utilities = Vec::new();
+    utilities.extend(watchlist_submenu(&facts.watchlists));
     if facts.can_duplicate {
         utilities.push(Item::new(Command::DuplicateChart, tr!("Duplicate chart")));
     }
@@ -1004,6 +1012,20 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
         cleanup,
         settings,
     ])
+}
+
+/// Every watchlist, checked where it holds the chart's market, as the sidebar's rows offer it.
+fn watchlist_submenu(lists: &[WatchlistMembership]) -> Option<Item> {
+    let rows: Vec<Entry> = lists
+        .iter()
+        .map(|list| {
+            Entry::Item(
+                Item::new(Command::ToggleWatchlist(list.id), &list.name)
+                    .checked(list.contains_market),
+            )
+        })
+        .collect();
+    (!rows.is_empty()).then(|| Item::submenu(tr!("Add to Watchlist"), rows).glyph(Glyph::Watchlist))
 }
 
 fn template_submenu(facts: &Facts) -> Item {

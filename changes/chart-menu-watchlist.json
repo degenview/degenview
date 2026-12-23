@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Right-click a chart to add its market to a watchlist, or take it out.",
+      "de": "Klicke mit der rechten Maustaste auf einen Chart, um seinen Markt zu einer Watchlist hinzuzufügen oder daraus zu entfernen.",
+      "es": "Haz clic derecho en un gráfico para añadir su mercado a una lista de seguimiento o quitarlo de ella.",
+      "hi": "किसी चार्ट पर राइट-क्लिक करके उसके मार्केट को वॉचलिस्ट में जोड़ें या उससे हटाएँ।",
+      "pl": "Kliknij wykres prawym przyciskiem myszy, aby dodać jego rynek do listy obserwowanych lub go z niej usunąć.",
+      "ru": "Щёлкните по графику правой кнопкой мыши, чтобы добавить его рынок в список наблюдения или убрать из него.",
+      "zh": "在图表上点右键，可以把它的品种加入自选列表，或从中移除。",
+      "zh-Hant": "在圖表上按右鍵，可以把它的商品加入自選清單，或從中移除。"
+    }
+  }
+]

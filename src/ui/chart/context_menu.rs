@@ -171,6 +171,7 @@ fn icon_for(item: &Item) -> Option<Icon> {
             Glyph::Pause => Icon::PauseFill,
             Glyph::Play => Icon::PlayFill,
             Glyph::Hours => Icon::Clock,
+            Glyph::Watchlist => Icon::Star,
         });
     }
     Some(match item.command.as_ref()? {

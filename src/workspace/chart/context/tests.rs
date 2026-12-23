@@ -2129,3 +2129,26 @@ fn a_new_link_waits_for_a_click_and_arms_its_tool() {
     assert!(!rig.workspace.content.place_now, "a click places it");
     assert_eq!(rig.workspace.tools.active_tool(), Tool::Post);
 }
+
+#[test]
+fn the_menu_toggles_the_chart_in_the_picked_watchlist_only() {
+    let mut rig = Rig::new();
+    let chart = rig.chart("BTCUSDT", 100.0);
+    let (favorites, metals) = {
+        let mut store = lock(&rig.workspace.watchlist);
+        let metals = store.create_list("Metals", None).unwrap();
+        (store.favorites(), metals)
+    };
+    let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
+    let holds = |rig: &Rig, id| {
+        let store = lock(&rig.workspace.watchlist);
+        let list = store.lists().iter().find(|list| list.id == id).unwrap();
+        list.contains(&btc)
+    };
+    let context = rig.open(chart, 100.0);
+    rig.run(context, Command::ToggleWatchlist(metals));
+    assert!(holds(&rig, metals) && !holds(&rig, favorites));
+    let context = rig.open(chart, 100.0);
+    rig.run(context, Command::ToggleWatchlist(metals));
+    assert!(!holds(&rig, metals));
+}
