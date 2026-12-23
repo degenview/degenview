@@ -117,27 +117,63 @@ struct CloseFill<'a> {
     exit_comment: &'a str,
 }
 
-/// What a waiting `close_all` of the `is_long` side trades where `held` of that side is open: it
-/// closes what it can of the size it was placed with and, where the fills before it have taken
-/// the rest, opens the other side by as much as the entries in `later` will take back.
-fn close_all_trade<'a>(
+/// What a waiting `close` or `close_all` of the `is_long` side trades where `held` of that side
+/// is open and `opposite` of the other. It closes what it can of the size it was placed with.
+/// Where the fills `earlier` have taken the rest, it opens the other side by as much as the
+/// entries called before it and still to fill (`later`) will take back.
+fn close_trade(
     order: &Order,
     held: f64,
-    later: impl IntoIterator<Item = &'a Order>,
-    is_long: bool,
+    opposite: f64,
+    entries: usize,
+    earlier: &[&Order],
+    later: &[&Order],
     any: bool,
 ) -> (f64, f64) {
-    let adding: f64 = later
-        .into_iter()
-        .filter(|later| later.kind.is_entry_like() && later.is_long == is_long)
-        // Only what was called before it.
-        .filter(|later| later.sequence < order.sequence)
-        .filter_map(|later| later.quantity)
-        .sum();
+    let Some(is_long) = order.covered_side else {
+        return (0.0, 0.0);
+    };
     let asked = order.quantity.unwrap_or(held);
-    // Under `ANY` it takes all that is held as it fills, what was bought after the call too.
-    let closing = if any { held } else { asked.min(held) };
-    (closing, (asked - closing).max(0.0).min(adding))
+    // Under `ANY` a `close_all` takes all that is held as it fills, what was bought after the
+    // call too.
+    let closing = if any && order.kind == OrderKind::CloseAll {
+        held
+    } else {
+        asked.min(held)
+    };
+    let left = (asked - closing).max(0.0);
+    let took = |kind: OrderKind| {
+        earlier
+            .iter()
+            .any(|order| order.kind == kind && order.is_long != is_long)
+    };
+    // With the side already gone, a reversing entry having taken it leaves nothing to open. A
+    // `close_all` opens nothing either once a reversal or an order has taken a position of
+    // several entries, though it does for a position of one.
+    let gone = held <= EPSILON
+        && match order.kind {
+            OrderKind::CloseAll => {
+                entries > 1 && (took(OrderKind::Entry) || took(OrderKind::Order))
+            }
+            _ => took(OrderKind::Entry),
+        };
+    // `ANY` matches a `close` to its own entry's trades and opens nothing.
+    if gone || any && order.kind == OrderKind::Close {
+        return (closing, 0.0);
+    }
+    let adding: f64 = later
+        .iter()
+        .filter(|later| later.kind.is_entry_like() && later.is_long == is_long)
+        .filter(|later| later.sequence < order.sequence)
+        .filter_map(|later| match later.kind {
+            // An order first closes what is open against it.
+            OrderKind::Order => later
+                .quantity
+                .map(|quantity| (quantity - opposite).max(0.0)),
+            _ => later.quantity,
+        })
+        .sum();
+    (closing, left.min(adding))
 }
 
 /// Takes `quantity` out of `lots` as a close does: from the entries `closing` names, and what they
@@ -819,6 +855,7 @@ impl Broker {
         };
         let mut market = self.market_orders();
         market.retain(|order| !(order.kind.is_entry_like() && replaced == Some(order.id.as_str())));
+        let entries = self.lots.len();
         for (index, &order) in market.iter().enumerate() {
             let quantity = order.quantity.unwrap_or(0.0);
             match order.kind {
@@ -840,23 +877,23 @@ impl Broker {
                     let traded = self.will_trade(order, book.position(), quantity);
                     book.trade(order.is_long, &order.id, traded);
                 }
-                OrderKind::Close => {
-                    if order.covered_side == Some(book.is_long) {
-                        let closed = Some(order.id.as_str());
-                        let entry = closed.filter(|_| self.settings.close_any_entry);
-                        book.take(quantity, entry, closed);
-                    }
-                }
-                OrderKind::CloseAll => {
+                OrderKind::Close | OrderKind::CloseAll => {
                     let Some(is_long) = order.covered_side else {
                         continue;
                     };
-                    let later = market[index + 1..].iter().copied();
                     let any = self.settings.close_any_entry;
-                    let (closing, opening) =
-                        close_all_trade(order, book.held(is_long), later, is_long, any);
+                    let (closing, opening) = close_trade(
+                        order,
+                        book.held(is_long),
+                        book.held(!is_long),
+                        entries,
+                        &market[..index],
+                        &market[index + 1..],
+                        any,
+                    );
                     if closing > EPSILON {
-                        book.take(closing, None, None);
+                        let closed = (order.kind == OrderKind::Close).then_some(order.id.as_str());
+                        book.take(closing, closed.filter(|_| any), closed);
                     }
                     if opening > EPSILON {
                         book.trade(!is_long, &order.id, opening);
@@ -1189,15 +1226,17 @@ impl Broker {
             return;
         }
         self.orders.retain(|order| !order.is_market());
-        let mut market = market.into_iter();
-        while let Some(order) = market.next() {
+        let market: Vec<&Order> = market.iter().collect();
+        // What the position was made of before any of them filled.
+        let entries = self.lots.len();
+        for (index, &order) in market.iter().enumerate() {
             match order.kind {
                 OrderKind::Entry | OrderKind::Order => {
-                    self.execute_entry(order, price, true, context);
+                    self.execute_entry(order.clone(), price, true, context);
                 }
-                OrderKind::Close => self.execute_close(order, price, context),
-                OrderKind::CloseAll => {
-                    self.execute_close_all(order, price, market.as_slice(), context);
+                OrderKind::Close | OrderKind::CloseAll => {
+                    let (earlier, later) = (&market[..index], &market[index + 1..]);
+                    self.execute_close(order, price, entries, earlier, later, context);
                 }
                 OrderKind::Exit => {}
             }
@@ -1660,62 +1699,44 @@ impl Broker {
 
     // MARK: Orders that close
 
-    fn execute_close(&mut self, order: Order, price: f64, context: &BarContext) {
-        let position = self.position_size();
-        let Some(is_long) = order.covered_side else {
-            return;
-        };
-        // A reversal filled first leaves nothing of the side it was placed for.
-        if position.abs() <= EPSILON || (position > 0.0) != is_long {
-            return;
-        }
-        // Its size was fixed as it was placed: closing first in, first out, it takes that much
-        // even where a fill before it has spent what its entry had.
-        let closed = self.close(
-            Closing::Entry(&order.id),
-            order.quantity,
-            CloseFill {
-                price: self.slipped(price, !is_long, context.mintick),
-                opening: 0.0,
-                exit_id: &format!("Close entry(s) order {}", order.id),
-                exit_comment: &order.comment,
-            },
-            context,
-        );
-        if closed {
-            self.note_fill();
-        }
-    }
-
-    /// Trades the size the position had as the order was placed, by [`close_all_trade`];
-    /// `later` are the orders still to fill at this price.
-    fn execute_close_all(
+    /// Fills a `close` or `close_all` by [`close_trade`]; `earlier` are the orders filled at
+    /// this price before it, `later` those still to.
+    fn execute_close(
         &mut self,
-        order: Order,
+        order: &Order,
         price: f64,
-        later: &[Order],
+        entries: usize,
+        earlier: &[&Order],
+        later: &[&Order],
         context: &BarContext,
     ) {
         let Some(is_long) = order.covered_side else {
             return;
         };
         let position = self.position_size();
-        let held = if (position > 0.0) == is_long {
-            position.abs()
+        let (held, opposite) = if (position > 0.0) == is_long {
+            (position.abs(), 0.0)
         } else {
-            0.0
+            (0.0, position.abs())
         };
         let any = self.settings.close_any_entry;
-        let (closing, opening) = close_all_trade(&order, held, later, is_long, any);
+        let (closing, opening) = close_trade(order, held, opposite, entries, earlier, later, any);
         let price = self.slipped(price, !is_long, context.mintick);
+        let close_id;
+        let (spent, exit_id) = if order.kind == OrderKind::Close {
+            close_id = format!("Close entry(s) order {}", order.id);
+            (Closing::Entry(&order.id), close_id.as_str())
+        } else {
+            (Closing::Oldest, order.id.as_str())
+        };
         let closed = closing > EPSILON
             && self.close(
-                Closing::Oldest,
+                spent,
                 Some(closing),
                 CloseFill {
                     price,
                     opening,
-                    exit_id: &order.id,
+                    exit_id,
                     exit_comment: &order.comment,
                 },
                 context,
@@ -1723,8 +1744,9 @@ impl Broker {
         let opened = opening > EPSILON;
         if opened {
             let other_side = Order {
+                id: exit_id.to_owned(),
                 is_long: !is_long,
-                ..order
+                ..order.clone()
             };
             self.open(&other_side, opening, closing + opening, price, context);
         }
