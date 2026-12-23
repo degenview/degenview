@@ -29068,18 +29068,6 @@ msgstr "Откройте в личном кабинете страницу API-�
 msgid "Open Twelve Data’s API keys page"
 msgstr "Открыть страницу API-ключей Twelve Data"
 
-msgid "US stocks, forex and coins on one key"
-msgstr "Акции США, форекс и монеты по одному ключу"
-
-msgid "Twelve Data's free plan covers US stocks and ETFs, forex pairs and coins, within 8 requests a minute and 800 a day. DegenView spreads its requests to stay within them."
-msgstr "Бесплатный тариф Twelve Data охватывает акции и ETF США, валютные пары и монеты в пределах 8 запросов в минуту и 800 в день. DegenView распределяет свои запросы так, чтобы не выходить за эти пределы."
-
-msgid "US stocks and ETFs, forex pairs, metals and coins, found in the symbol search"
-msgstr "Акции и ETF США, валютные пары, металлы и монеты в поиске символов"
-
-msgid "Candles with years of history, and prices in watchlists"
-msgstr "Свечи с историей за годы и цены в списках наблюдения"
-
 msgid "Set up Twelve Data to search its markets"
 msgstr "Настройте Twelve Data, чтобы искать на его рынках"
 

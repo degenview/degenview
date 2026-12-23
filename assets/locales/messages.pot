@@ -3744,10 +3744,6 @@ msgstr ""
 msgid "Candles load as you open and scroll a chart"
 msgstr ""
 
-#: src/ui/setup/words.rs
-msgid "Candles with years of history, and prices in watchlists"
-msgstr ""
-
 #: src/ui/chart/settings/mod.rs
 msgid "Canvas"
 msgstr ""
@@ -23678,13 +23674,6 @@ msgstr ""
 msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
 msgstr ""
 
-#: src/ui/setup/words.rs
-msgid ""
-"Twelve Data's free plan covers US stocks and ETFs, forex pairs and coins, "
-"within 8 requests a minute and 800 a day. DegenView spreads its requests to "
-"stay within them."
-msgstr ""
-
 #: src/ui/settings/data_sources/words.rs
 msgid "Two columns are named {name}. Give one another name with AS."
 msgstr ""
@@ -23819,15 +23808,6 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid "US stocks and ETFs"
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid ""
-"US stocks and ETFs, forex pairs, metals and coins, found in the symbol search"
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid "US stocks, forex and coins on one key"
 msgstr ""
 
 #: src/model/session_stats/mod.rs
