@@ -70,6 +70,9 @@ Match `degenview/brokers`/`degenview/mt5-bridge` conventions:
   `persist-credentials: false`, every `uses:` pinned to a commit with a `# vN` comment,
   `RUST_TOOLCHAIN` pinned, matrix macOS/Ubuntu/Windows, `--locked` everywhere, fmt + clippy
   (`-D warnings --all-targets --all-features`), tests, `cargo deny check --all-features`.
+  Status 2026-12-23: repository created at <https://github.com/degenview/mql> (local
+  `/Users/nico/Developer/degenview-mql`), stage 0 commit pushed to `main`, CI and supply-chain
+  workflows pass.
 - `deny.toml`: same crates.io-only policy, six release targets, advisories v2 `yanked = "deny"`,
   wildcard ban, OpenSSL/`native-tls` ban, permissive + GPL-3.0-only allow-list. Dependencies:
   `serde`, `serde_json` (tests/fixtures), `thiserror` only unless a real need is argued; no egui, no
@@ -157,10 +160,12 @@ values; the crate never reads a file, a clock or a network.
 2. **Publish to crates.io** (`degenview-mql = "=x.y.z"` pinned exactly like `degenview-brokers`)
    and remove the workspace copy.
 
-**Ask the user once at the end of stage 1, with a recommendation.** Recommendation: develop stages
-1–4 with a workspace path crate `crates/mql` (fast stacked PRs, no version bumps per change, no
-publish approval needed yet); publish `degenview-mql` to crates.io before the stage 5 app PR that
-ships it, then pin it like `degenview-brokers`. Do not publish without explicit approval.
+**Ask the user once at the end of stage 1, with a recommendation.** User decision 2026-12-23:
+do **not** publish to crates.io until the end (stages 1–7 done); create the local repository
+`degenview/mql` first. Recommendation for integration during development: a workspace path crate
+`crates/mql` (`publish = false`, copied/synced from `degenview/mql`, listed in
+`layout_tests.rs`), then publish `degenview-mql` to crates.io and pin it exactly like
+`degenview-brokers` only at the end. Never run `cargo publish` without explicit approval.
 
 ## 4. Language subset matrix
 
@@ -458,12 +463,15 @@ exit criteria; do not start the next stage until the previous exit holds. Labels
 user, turn on Auto-fix, watch CI (`gh pr checks --watch`), never merge until the user says so, never
 cut releases.
 
-**Stage 0 — research and design (this document's source).**
-Create `degenview/mql` public repo with CI, `deny.toml`, LICENSE, README skeleton and
-`docs/design.md` (language subset matrix, execution model, series/buffer rules, output model,
-error-code model, limits, builtin glossary by stage, sandbox refusals, measured-gap list). Verify
-design against the official docs and the codebase survey. Exit: repo exists with CI green; design
-doc reviewed against docs; known unknowns listed for measurement.
+**Stage 0 — research and design (this document's source). — DONE 2026-12-23**
+Local repo `/Users/nico/Developer/degenview-mql`, pushed to public `degenview/mql` (`main`,
+commits `813f79e` + `2adb94a`): GPL-3.0-only LICENSE, README, AGENTS.md, SECURITY.md,
+`docs/design.md` (the reference design), `docs/known-differences.md`, `oracle/` and `corpus/`
+READMEs, `Cargo.toml`/`src/lib.rs` with the lint gate, `deny.toml`, pinned CI and supply-chain
+workflows (CI matrix green on macOS/Linux/Windows; cargo-deny and zizmor green). `docs/design.md`
+covers language subset matrix, execution model, series/buffer rules, output model, error-code
+model, limits, builtin glossary by stage, sandbox refusals and the measured-gap list.
+`Cargo.toml` has `publish = false`; nothing published to crates.io.
 
 **Stage 1 — front end.**
 Preprocessor (#define object/function/##/continuation, #ifdef/#ifndef/#else/#endif, #include with
