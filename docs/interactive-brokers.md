@@ -47,6 +47,13 @@ names `ibapi`.
   every key press. Nothing reaches the person unless they asked for Interactive Brokers (the failure
   of a source with no Settings notice is not shown by the picker); a chart says
   `ErrorKind::NotListening` ("Start Trader Workstation…") or `SignedOut`.
+- `ibapi` reconnects a lost connection by itself (twenty attempts, up to 30 s apart) and a request made
+  meanwhile waits for that. The gateway therefore drops a connection that is not up
+  (`Client::is_connected`) and connects afresh, which answers "not running" at once or finds the
+  program again; the wait for a first answer is in 2 s slices that check the link. Without this a
+  chart whose program was closed spun for minutes (found with the fake, 2026-12-23). The program's
+  calls run on a lane of their own (`work_queue`, as MetaTrader's), so waiting for it never holds
+  the general workers other providers' charts use.
 - The program asks the person to accept a new API client the first time (unless 127.0.0.1 is a trusted
   IP). Leave **Read-Only API** on.
 
