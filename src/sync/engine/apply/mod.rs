@@ -373,8 +373,10 @@ impl<'a> Work<'a> {
         // A late copy of a version iCloud has since replaced says nothing: not that another Mac
         // edited what is queued for deletion here, nor what a waiting edit should be merged with.
         let name = &record.record.name;
-        let meta = self.store.entity_meta(name.kind, &name.id)?;
-        if meta.is_some_and(|meta| meta.saved_after(&record.record)) {
+        if self
+            .store
+            .is_late_copy(&name.render(), record.record.server_modified_ms)?
+        {
             self.report.kept_local += 1;
             return Ok(());
         }

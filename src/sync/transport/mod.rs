@@ -237,11 +237,17 @@ pub enum TransportEvent {
 /// Implemented by the Swift bridge and by the test cloud. Must not block.
 pub trait SyncTransport {
     fn send(&mut self, command: TransportCommand);
+    /// When iCloud saved the version these system fields tag, by its own clock.
+    fn server_modified(&self, system_fields: &[u8]) -> Option<i64>;
 }
 
 impl SyncTransport for Box<dyn SyncTransport + Send> {
     fn send(&mut self, command: TransportCommand) {
         (**self).send(command);
+    }
+
+    fn server_modified(&self, system_fields: &[u8]) -> Option<i64> {
+        (**self).server_modified(system_fields)
     }
 }
 

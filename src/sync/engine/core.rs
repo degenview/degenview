@@ -319,6 +319,11 @@ impl<T: SyncTransport> SyncCore<T> {
         self.pause = lock(&self.store)
             .cloud_data_deleted()
             .then_some(PauseReason::RemoteDataDeleted);
+        let dated = lock(&self.store)
+            .date_cloud_versions(|system_fields| self.transport.server_modified(system_fields));
+        if let Err(error) = dated {
+            self.note_store_error("read when items were saved to iCloud", &error);
+        }
         // Records an earlier launch had to set aside (a kind, schema or value it did not know)
         // are looked at again, now that this one may.
         let waiting = {
@@ -1231,8 +1236,20 @@ impl<T: SyncTransport> SyncCore<T> {
         }));
     }
 
-    /// Validates one fetched record. Anything not applied is kept in the inbox, never dropped.
+    /// Whether a newer version than the one saved at `server_modified_ms` is here already.
+    fn is_late(&self, name: &str, server_modified_ms: Option<i64>) -> bool {
+        lock(&self.store)
+            .is_late_copy(name, server_modified_ms)
+            .unwrap_or(false)
+    }
+
+    /// Validates one fetched record. Anything not applied is kept in the inbox, never dropped,
+    /// apart from a late copy of a version already replaced here.
     fn admit(&mut self, raw: RawRecord, now: i64) -> Option<RemoteRecord> {
+        // Before it can replace what waits, or withdraw a queued delete.
+        if self.is_late(&raw.name, raw.server_modified_ms) {
+            return None;
+        }
         let keep = |reason: &str, raw: &RawRecord, this: &Self| -> rusqlite::Result<()> {
             let entity_type = raw.name.split('.').next().unwrap_or_default().to_string();
             lock(&this.store).put_inbox(
@@ -1287,6 +1304,13 @@ impl<T: SyncTransport> SyncCore<T> {
                     !meta.deleted
                         && meta.synced_hash.as_deref() == Some(sha256_hex(&record.payload).as_str())
                 }) {
+                    // The same content, perhaps saved again since (changed, then changed back):
+                    // held is this save now, or a copy from in between would pass for newer.
+                    if record.server_modified_ms.is_some()
+                        && let Err(error) = self.hold_version(&record, &system_fields)
+                    {
+                        self.hold_checkpoint(&error);
+                    }
                     return None;
                 }
                 Some(RemoteRecord {
@@ -1296,6 +1320,17 @@ impl<T: SyncTransport> SyncCore<T> {
                 })
             }
         }
+    }
+
+    /// iCloud holds what this Mac does, as `record`.
+    fn hold_version(&self, record: &SyncRecord, system_fields: &[u8]) -> rusqlite::Result<()> {
+        let version = CloudVersion {
+            system_fields,
+            server_modified_ms: record.server_modified_ms,
+        };
+        let store = lock(&self.store);
+        store.set_system_fields(record.name.kind, &record.name.id, version)?;
+        store.adopt_revision(record.name.kind, &record.name.id, record.revision)
     }
 
     /// A catch-up from scratch ran to the end. What iCloud no longer lists was deleted while this
@@ -1466,6 +1501,15 @@ impl<T: SyncTransport> SyncCore<T> {
             let Some(name) = RecordName::parse(&done.name) else {
                 continue;
             };
+            // Answered only after a newer save was fetched: what was sent is not what is held
+            // there now. Whatever still waits goes again, over that one.
+            if self.is_late(&done.name, done.server_modified_ms) {
+                let retried = lock(&self.store).retry_now(done.outbox_seq);
+                if let Err(error) = retried {
+                    self.note_store_error("record an upload", &error);
+                }
+                continue;
+            }
             let store = lock(&self.store);
             let (hash, sent) = entry.map_or((None, None), |entry| (entry.hash, entry.payload));
             // None of this is fatal when it fails: the entry stays queued and is sent again, which

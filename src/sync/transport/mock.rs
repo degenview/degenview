@@ -484,6 +484,12 @@ impl SyncTransport for MockTransport {
             self.execute(command);
         }
     }
+
+    /// The mock's tag is its server time.
+    fn server_modified(&self, system_fields: &[u8]) -> Option<i64> {
+        let tag = u64::from_le_bytes(system_fields.try_into().ok()?);
+        i64::try_from(tag).ok()
+    }
 }
 
 impl MockTransport {

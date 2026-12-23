@@ -58,7 +58,11 @@ enum Codec {
     /// When CloudKit's server saved this version, in milliseconds. A record uploaded again after a
     /// deletion counts its revisions from the start, so only this orders it against what a Mac holds.
     static func serverModified(_ record: CKRecord) -> Any {
-        record.modificationDate.map { Int(($0.timeIntervalSince1970 * 1000).rounded()) } ?? NSNull()
+        record.modificationDate.map { milliseconds($0) } ?? NSNull()
+    }
+
+    static func milliseconds(_ date: Date) -> Int64 {
+        Int64((date.timeIntervalSince1970 * 1000).rounded())
     }
 
     static func record(fromSystemFields data: Data) -> CKRecord? {

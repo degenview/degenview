@@ -2,8 +2,8 @@
 //! revision and agreed base payload), linked after a remote apply and tombstoned after a delete.
 
 use crate::store::Store;
-use crate::sync::record::SyncRecord;
 use crate::sync::record::policy::EntityKind;
+use crate::sync::record::{RecordName, SyncRecord};
 use rusqlite::{OptionalExtension, params};
 
 /// What the cloud holds for an entity after a remote record was applied locally.
@@ -47,24 +47,14 @@ pub struct CloudVersion<'a> {
 }
 
 impl EntityMeta {
-    /// Whether the version this Mac holds was saved to iCloud after `record`, by iCloud's own
-    /// clock: `record` is then a late copy. `false` when either has no server time.
-    pub fn saved_after(&self, record: &SyncRecord) -> bool {
-        matches!(
-            (self.server_modified_ms, record.server_modified_ms),
-            (Some(held), Some(seen)) if held > seen
-        )
-    }
-
     /// Whether what is held here is newer than `record`, for a copy nobody has edited since it was
     /// agreed. Server time says so: revisions cannot across a deletion, as a record uploaded again
     /// counts from the start, below what a Mac that missed the deletion holds.
     pub fn holds_newer(&self, record: &SyncRecord) -> bool {
         match record.server_modified_ms {
-            // Held without one, it was agreed on by a build that kept none: every version with a
-            // time has been handed out by iCloud since, so it is not the older of the two.
-            Some(_) => self.saved_after(record),
-            // Set aside by such a build: the revision is all there is.
+            // Held without one, iCloud's copy of it was forgotten: nothing from there is older.
+            Some(seen) => self.server_modified_ms > Some(seen),
+            // No tag to read a time from: the revision is all there is.
             None => u64::try_from(self.revision).is_ok_and(|held| held > record.revision),
         }
     }
@@ -115,6 +105,62 @@ impl Store {
                 },
             )
             .optional()
+    }
+
+    /// Whether `record_name` is held, or waits in the inbox, as iCloud saved it after
+    /// `server_modified_ms`: what carries that time is then a late copy, and changes nothing.
+    pub fn is_late_copy(
+        &self,
+        record_name: &str,
+        server_modified_ms: Option<i64>,
+    ) -> rusqlite::Result<bool> {
+        let Some(seen) = server_modified_ms else {
+            return Ok(false);
+        };
+        if let Some(name) = RecordName::parse(record_name)
+            && self
+                .entity_meta(name.kind, &name.id)?
+                .is_some_and(|meta| meta.server_modified_ms > Some(seen))
+        {
+            return Ok(true);
+        }
+        self.connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sync_inbox
+             WHERE record_name = ?1 AND server_modified_ms > ?2)",
+            params![record_name, seen],
+            |row| row.get(0),
+        )
+    }
+
+    /// Builds before server times were kept stored only a version's change tag, which carries the
+    /// time: `server_modified` reads it from there.
+    pub fn date_cloud_versions(
+        &self,
+        server_modified: impl Fn(&[u8]) -> Option<i64>,
+    ) -> rusqlite::Result<()> {
+        self.in_transaction(|| {
+            for table in ["sync_entity", "sync_inbox"] {
+                let undated = self
+                    .connection
+                    .prepare(&format!(
+                        "SELECT rowid, system_fields FROM {table}
+                         WHERE server_modified_ms IS NULL AND system_fields IS NOT NULL"
+                    ))?
+                    .query_map([], |row| {
+                        Ok((row.get::<_, i64>(0)?, row.get::<_, Vec<u8>>(1)?))
+                    })?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                for (rowid, system_fields) in undated {
+                    if let Some(ms) = server_modified(&system_fields) {
+                        self.connection.execute(
+                            &format!("UPDATE {table} SET server_modified_ms = ?2 WHERE rowid = ?1"),
+                            params![rowid, ms],
+                        )?;
+                    }
+                }
+            }
+            Ok(())
+        })
     }
 
     /// Records the payload both sides last agreed on, for kinds that merge three ways.

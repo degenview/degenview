@@ -1,6 +1,6 @@
 [
   {
-    "kind": "fixed",
+    "kind": "fixed-rc",
     "rank": 5,
     "text": {
       "en": "iCloud Sync: an item that was deleted and saved again no longer stays at its old version on a Mac that missed the deletion.",

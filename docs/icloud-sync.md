@@ -340,12 +340,17 @@ Which of two versions of a record iCloud saved last is told by the time its serv
 record deleted and uploaded again counts its revisions from the start, below what a Mac that missed
 the deletion holds. Server times are only ever compared with each other, never with a Mac's clock.
 
-* A record saved before the version this Mac last agreed on is a late copy and is dropped before
-  anything else looks at it (`EntityMeta::saved_after`): it is no edit that could withdraw a queued
-  delete, and nothing to merge a waiting edit with.
-* Otherwise a record meeting a copy nobody has edited here replaces it. A version agreed on by a
-  build that kept no server time gives way to any record that has one; a record set aside by such a
-  build is still ordered by revision (`EntityMeta::holds_newer`).
+* A record saved before the version this Mac holds, or before one waiting in `sync_inbox`, is a
+  late copy (`Store::is_late_copy`). It is dropped before anything else looks at it: it is no edit
+  that could withdraw a queued delete, nothing to merge a waiting edit with and nothing to replace
+  what waits. An upload's answer that arrives that late is not recorded either; the entry is sent
+  again.
+* A save with the content already held still moves the held change tag and time on (changed, then
+  changed back), or a copy from in between would pass for newer.
+* Otherwise a record meeting a copy nobody has edited here replaces it
+  (`EntityMeta::holds_newer`).
+* Builds before server times were kept stored the change tag only. It carries the time, which is
+  read from it when sync starts (`Store::date_cloud_versions`, `dv_sync_server_modified`).
 
 A conflict between two real edits is still decided as the table below says.
 

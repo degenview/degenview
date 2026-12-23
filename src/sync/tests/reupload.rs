@@ -2,12 +2,13 @@
 //! again, so only when iCloud saved each version says which is the newer one.
 
 use super::apply::{layout_of, pair, put, put_layouts, rows, settle, symbols, watchlist};
-use super::core::Mac;
+use super::core::{Mac, mac_with};
 use crate::model::{Anchor, Drawing, DrawingStyle, Tool};
 use crate::store::sync::CloudVersion;
+use crate::sync::record::SCHEMA_VERSION;
 use crate::sync::record::policy::EntityKind;
 use crate::sync::transport::mock::MockCloud;
-use crate::sync::transport::{RawRecord, TransportEvent};
+use crate::sync::transport::{RawRecord, SentSaved, TransportEvent};
 use serde_json::{Value, json};
 
 /// Two Macs holding a list, a layout with a drawing and a portfolio, each edited a few times so
@@ -125,22 +126,73 @@ fn a_portfolio_uploaded_again_replaces_the_one_held() {
 }
 
 /// What a Mac agreed on with an older build has no server time.
+fn forget_server_time(mac: &Mac, id: &str) {
+    let store = mac.store.lock().unwrap();
+    let kind = EntityKind::Watchlist;
+    let meta = store.entity_meta(kind, id).unwrap().unwrap();
+    let untimed = CloudVersion {
+        system_fields: &meta.system_fields.unwrap(),
+        server_modified_ms: None,
+    };
+    store.set_system_fields(kind, id, untimed).unwrap();
+}
+
 #[test]
 fn a_mac_that_synced_before_server_times_were_kept_takes_the_new_record() {
     let (cloud, mut a, mut b) = edited();
-    {
-        let store = b.store.lock().unwrap();
-        let kind = EntityKind::Watchlist;
-        let meta = store.entity_meta(kind, "10").unwrap().unwrap();
-        let untimed = CloudVersion {
-            system_fields: &meta.system_fields.unwrap(),
-            server_modified_ms: None,
-        };
-        store.set_system_fields(kind, "10", untimed).unwrap();
-    }
+    forget_server_time(&b, "10");
+    b.relaunch(&cloud, "Mac B");
+    b.start();
     upload_again(&cloud, "watchlist.10", |list| list["name"] = json!("again"));
     settle(&mut a, &mut b);
     assert_eq!(list_name(&b), "again");
+}
+
+#[test]
+fn a_late_copy_does_not_roll_back_what_was_synced_before_server_times_were_kept() {
+    let (cloud, _a, mut b, old) = with_a_late_copy();
+    forget_server_time(&b, "10");
+    b.relaunch(&cloud, "Mac B");
+    b.start();
+    deliver_late(&mut b, old);
+    b.run();
+    assert_eq!(symbols(&rows(&b, "watchlist")[0]), ["AAA", "BBB"]);
+}
+
+/// One Mac uploads what it holds; the others are not looking.
+fn upload(mac: &mut Mac) {
+    for _ in 0..3 {
+        mac.core.request_sync();
+        mac.run();
+    }
+}
+
+#[test]
+fn a_late_copy_does_not_roll_back_a_newer_save_with_the_same_content() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    let first = [watchlist(10, "List", &[(1, "AAA")], false)];
+    put(&a, &first);
+    settle(&mut a, &mut b);
+    let agreed = cloud.record("watchlist.10").unwrap();
+    put(
+        &a,
+        &[watchlist(10, "List", &[(1, "AAA"), (2, "BBB")], false)],
+    );
+    upload(&mut a);
+    let between = cloud.record("watchlist.10").unwrap();
+    put(&a, &first);
+    upload(&mut a);
+    assert_eq!(
+        cloud.record("watchlist.10").unwrap().payload,
+        agreed.payload
+    );
+    // Mac B is told of the latest save only, then of the one before it, late.
+    upload(&mut b);
+    deliver_late(&mut b, between);
+    b.run();
+    assert_eq!(symbols(&rows(&b, "watchlist")[0]), ["AAA"]);
 }
 
 #[test]
@@ -203,4 +255,85 @@ fn a_late_copy_does_not_take_back_what_a_waiting_edit_builds_on() {
     for mac in [&a, &b] {
         assert_eq!(symbols(&rows(mac, "watchlist")[0]), ["AAA", "BBB", "CCC"]);
     }
+}
+
+/// As a newer version of the app would have written it.
+fn newer_schema(mut record: RawRecord) -> RawRecord {
+    record.schema_version = SCHEMA_VERSION + 1;
+    record
+}
+
+#[test]
+fn a_late_copy_of_a_newer_schema_does_not_withdraw_a_queued_delete() {
+    let (cloud, mut a, mut b, old) = with_a_late_copy();
+    put(&b, &[]);
+    deliver_late(&mut b, newer_schema(old));
+    settle(&mut a, &mut b);
+    assert!(!cloud.names().contains(&"watchlist.10".to_string()));
+    for mac in [&a, &b] {
+        assert!(rows(mac, "watchlist").is_empty());
+    }
+}
+
+/// Two versions of a list, the second newer than the first.
+fn two_versions() -> (MockCloud, Mac, Mac, RawRecord) {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "List", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    put(
+        &a,
+        &[watchlist(10, "List", &[(1, "AAA"), (2, "BBB")], false)],
+    );
+    upload(&mut a);
+    let second = cloud.record("watchlist.10").unwrap();
+    (cloud, a, b, second)
+}
+
+#[test]
+fn a_late_copy_does_not_replace_a_newer_record_still_waiting() {
+    let (cloud, _a, mut b, second) = two_versions();
+    cloud.put_from_elsewhere(newer_schema(second.clone()), "Mac C");
+    upload(&mut b);
+    deliver_late(&mut b, second);
+    b.run();
+    let waiting = b.store.lock().unwrap().inbox().unwrap();
+    assert_eq!(waiting.len(), 1, "{waiting:?}");
+    assert_eq!(waiting[0].schema_version, SCHEMA_VERSION + 1);
+    assert_eq!(symbols(&rows(&b, "watchlist")[0]), ["AAA"]);
+}
+
+#[test]
+fn a_late_copy_does_not_replace_a_newer_record_before_the_first_merge() {
+    let (cloud, mut a, _b, old) = with_a_late_copy();
+    let mut c = mac_with(&cloud, "Mac C", "acct", Some("acct"), false);
+    c.start();
+    let newest = cloud.record("watchlist.10").unwrap();
+    deliver_late(&mut c, old);
+    let waiting = c.store.lock().unwrap().inbox().unwrap();
+    let held = waiting
+        .iter()
+        .find(|entry| entry.record_name == "watchlist.10")
+        .unwrap();
+    assert_eq!(held.server_modified_ms, newest.server_modified_ms);
+    upload(&mut a);
+}
+
+#[test]
+fn a_late_acknowledgement_does_not_move_back_what_is_held() {
+    let (_cloud, _a, mut b, old) = with_a_late_copy();
+    b.deliver(TransportEvent::Sent {
+        saved: vec![SentSaved {
+            outbox_seq: 999,
+            name: old.name.clone(),
+            system_fields: old.system_fields.clone(),
+            server_modified_ms: old.server_modified_ms,
+        }],
+        deleted: Vec::new(),
+        failed: Vec::new(),
+    });
+    deliver_late(&mut b, old);
+    b.run();
+    assert_eq!(symbols(&rows(&b, "watchlist")[0]), ["AAA", "BBB"]);
 }
