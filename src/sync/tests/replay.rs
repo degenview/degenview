@@ -43,6 +43,7 @@ fn set_aside(name: &str, reason: &str, schema_version: u32, payload: Vec<u8>) ->
         revision: 1,
         origin_device: "Mac C".into(),
         modified_ms: 5,
+        server_modified_ms: None,
     }
 }
 
