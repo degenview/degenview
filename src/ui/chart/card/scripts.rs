@@ -308,7 +308,7 @@ impl ChartCard {
     pub fn script_theme(&self) -> ChartTheme {
         CanvasStyle::resolve(&self.appearance.canvas)
             .fill
-            .script_theme(theme::chart_surface())
+            .script_theme(theme::background())
     }
 
     /// The visible instances' outputs in order, from the runs the host keeps for them: this frame

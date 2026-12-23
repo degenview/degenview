@@ -730,7 +730,7 @@ mod tests {
             bottom: Color32::from_rgb(100, 200, 0),
         };
         assert_eq!(gradient.script_theme(surface).background, 0x3296_64ff);
-        // A see-through colour is what it shows on the chart's surface, never see-through itself.
+        // A see-through colour is what it shows on what lies under it, never see-through itself.
         assert_eq!(
             Fill::Solid(Color32::TRANSPARENT)
                 .script_theme(surface)

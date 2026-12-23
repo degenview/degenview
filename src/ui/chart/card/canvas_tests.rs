@@ -783,6 +783,12 @@ fn a_script_reads_the_background_the_chart_is_drawn_with() {
         let read = harness.card.script_theme();
         assert_eq!(read.background, 0xfdf6_e3ff);
         assert_eq!(read.foreground, 0x1317_22ff);
+        // A see-through one shows what lies under the chart: the window, not the theme's
+        // chart background.
+        harness.card.appearance_mut().canvas.background.solid = Some([0, 0, 0, 0]);
+        let [r, g, b, _] = theme::background().to_array();
+        let read = harness.card.script_theme();
+        assert_eq!(read.background, u32::from_be_bytes([r, g, b, 255]));
     }
 }
 

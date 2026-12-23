@@ -237,7 +237,8 @@ impl PreviewState {
     }
 
     /// What a profile of `source` has to be of, besides the text, to be current now. The visible
-    /// range is part of it only for a script that reads it, as for the chart's own runs.
+    /// range and the chart's colours are part of it only for a script that reads them, as for the
+    /// chart's own runs.
     pub fn run_identity(&self, source: &str, now_ms: i64) -> RunIdentity {
         use std::hash::{Hash, Hasher};
         let mut market = std::collections::hash_map::DefaultHasher::new();
@@ -255,7 +256,8 @@ impl PreviewState {
                 ),
             ),
             market: market.finish(),
-            theme: self.card.script_theme(),
+            theme: crate::host::pine::chart::reads_chart_colors(source)
+                .then(|| self.card.script_theme()),
             inputs: inputs_fingerprint(&self.input_values),
             visible_range: crate::host::pine::chart::reads_visible_range(source)
                 .then(|| self.card.visible_open_range(&self.candles))

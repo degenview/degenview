@@ -417,12 +417,19 @@ fn the_theme_the_chart_is_drawn_on_is_part_of_what_a_profile_is_of() {
     let rig = Rig::new("profiler-theme");
     let preview = &rig.manager.preview;
     let _restore = crate::ui::theme::RestoreDefaultTheme;
-    let dark = preview.run_identity("", 0);
+    let reads = "plot(color.r(chart.bg_color))";
+    let dark = preview.run_identity(reads, 0);
+    let plain = preview.run_identity("", 0);
     crate::ui::theme::apply(
         &eframe::egui::Context::default(),
         crate::ui::theme::AppTheme::Light,
     );
-    assert_ne!(preview.run_identity("", 0), dark);
+    assert_ne!(preview.run_identity(reads, 0), dark);
+    assert_eq!(
+        preview.run_identity("", 0),
+        plain,
+        "a script that never asks"
+    );
 }
 
 #[test]

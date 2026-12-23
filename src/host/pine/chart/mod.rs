@@ -33,7 +33,7 @@ pub(crate) fn reads_visible_range(source: &str) -> bool {
 
 /// Whether a script may ask what colours the chart is drawn in (`chart.bg_color`,
 /// `chart.fg_color`): it names one, or imports a library, whose text is not here to look in.
-fn reads_chart_colors(source: &str) -> bool {
+pub(crate) fn reads_chart_colors(source: &str) -> bool {
     ["bg_color", "fg_color", "import"]
         .iter()
         .any(|name| source.contains(name))
