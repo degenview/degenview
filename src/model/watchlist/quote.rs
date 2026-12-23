@@ -31,6 +31,7 @@ impl ChangeBasis {
             | DataSource::Bybit
             | DataSource::Bitget
             | DataSource::KuCoin
+            | DataSource::BingX
             | DataSource::Gate
             | DataSource::Mexc
             | DataSource::Bitvavo
@@ -41,6 +42,7 @@ impl ChangeBasis {
             | DataSource::CoinGecko
             | DataSource::DexScreener
             | DataSource::Oanda
+            | DataSource::MetaTrader
             | DataSource::Tiingo
             | DataSource::Deriv
             | DataSource::CryptoCap => Self::Rolling24h,
@@ -338,15 +340,18 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Oanda
         | DataSource::Tiingo
         | DataSource::Biquote
+        | DataSource::MetaTrader
         | DataSource::Vci
         // Read from this computer.
         | DataSource::Custom => 5,
         // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
         // Hyperliquid's quotes are one query per dex, each weighing 20 of 1,200 a minute.
-        // KuCoin's socket brings its prices; the poll beside it is every ticker, half a megabyte.
+        // KuCoin's and BingX's socket bring their prices; the poll beside it is every ticker, half a
+        // megabyte of them.
         // The Moscow Exchange's are a quarter hour late whatever the pace, and its service states no
         // limit.
         DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Moex
         | DataSource::Bitvavo
         | DataSource::Bitstamp
@@ -399,6 +404,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
@@ -410,6 +416,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Oanda
         | DataSource::Tiingo
         | DataSource::Biquote
+        | DataSource::MetaTrader
         | DataSource::Vci
         | DataSource::Moex => 45,
         DataSource::DexScreener | DataSource::Hyperliquid | DataSource::Formula => 60,
