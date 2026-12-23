@@ -100,6 +100,7 @@ fn close_all_trade<'a>(
     held: f64,
     later: impl IntoIterator<Item = &'a Order>,
     is_long: bool,
+    any: bool,
 ) -> (f64, f64) {
     let adding: f64 = later
         .into_iter()
@@ -107,8 +108,9 @@ fn close_all_trade<'a>(
         .filter_map(|later| later.quantity)
         .sum();
     let asked = order.quantity.unwrap_or(held);
-    let closing = asked.min(held);
-    (closing, (asked - closing).min(adding))
+    // Under `ANY` it takes all that is held as it fills, what was bought after the call too.
+    let closing = if any { held } else { asked.min(held) };
+    (closing, (asked - closing).max(0.0).min(adding))
 }
 
 /// Takes `quantity` out of `lots` as a close does: from the entries `closing` names, and what they
@@ -792,8 +794,9 @@ impl Broker {
                         continue;
                     };
                     let later = market[index + 1..].iter().copied();
+                    let any = self.settings.close_any_entry;
                     let (closing, opening) =
-                        close_all_trade(order, book.held(is_long), later, is_long);
+                        close_all_trade(order, book.held(is_long), later, is_long, any);
                     if closing > EPSILON {
                         book.take(closing, None);
                     }
@@ -1604,7 +1607,8 @@ impl Broker {
         } else {
             0.0
         };
-        let (closing, opening) = close_all_trade(&order, held, later, is_long);
+        let any = self.settings.close_any_entry;
+        let (closing, opening) = close_all_trade(&order, held, later, is_long, any);
         let price = self.slipped(price, !is_long, context.mintick);
         let closed = closing > EPSILON
             && self.close(

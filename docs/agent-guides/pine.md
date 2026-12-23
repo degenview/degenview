@@ -723,7 +723,8 @@ workers that fetch candles.
   the size the position had (`close_all_trade`, the same for the fill and for the projection later
   entries are sized with): what fills before it have taken, it opens the other way, as far as the
   entries still to fill will take it back, even with its own side gone. Only sells fill after it,
-  so this shows on a short. Not matched: `close_entries_rule="ANY"`, where TradingView splits a `close_all` beside
+  so this shows on a short. Under `close_entries_rule="ANY"` it instead takes all that is held as it fills, a
+  same-bar buy too. Not matched there: TradingView splits a `close_all` beside
   a `close` by rules not worked out (the position agrees in the plain cases).
 - A trade's comment read by a script is the order's ID where the order gave none or an empty one,
   entry and exit side; the stored comment stays empty, so the report shows no comment line. An

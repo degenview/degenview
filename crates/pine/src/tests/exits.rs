@@ -916,3 +916,30 @@ if n == 0 and j == 2
     strategy.entry("d", strategy.short, qty=8)"#;
     assert!(run(cases, 1).starts_with("#0=-8 "));
 }
+
+/// Beside a buy on one bar, in either order, `close_all` sells what was held as it was called; under
+/// `ANY` it takes the buy too.
+#[test]
+fn a_close_all_takes_a_same_bar_buy_only_under_any() {
+    let cases = r#"if n >= 0 and n <= 3 and j == 0
+    strategy.entry("a", strategy.long, qty=3)
+if n == 0 and j == 2
+    strategy.close_all()
+    strategy.order("o", strategy.long, qty=5)
+if n == 1 and j == 2
+    strategy.order("o", strategy.long, qty=5)
+    strategy.close_all()
+if n == 2 and j == 2
+    strategy.entry("b", strategy.long, qty=5)
+    strategy.close_all()
+if n == 3 and j == 2
+    strategy.close_all()
+    strategy.entry("b", strategy.long, qty=5)"#;
+    for (declaration, positions) in [
+        ("", "#0=5 #1=5 #2=5 #3=5 "),
+        (", close_entries_rule=\"ANY\"", "#0=0 #1=0 #2=0 #3=0 "),
+    ] {
+        let result = run_with(declaration, "", cases, 4);
+        assert!(result.starts_with(positions), "{declaration}: {result}");
+    }
+}
