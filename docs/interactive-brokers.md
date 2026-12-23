@@ -44,9 +44,9 @@ names `ibapi`.
   only address tried. The connection is direct (no proxy), as it is a program on the same computer.
 - Client ids 4300 to 4309, the first the program does not refuse as in use.
 - A failed connection is believed for 4 s, so a picker search without TWS running does not retry at
-  every key press. Nothing reaches the person unless they asked for Interactive Brokers (the failure
-  of a source with no Settings notice is not shown by the picker); a chart says
-  `ErrorKind::NotListening` ("Start Trader Workstation…") or `SignedOut`.
+  every key press. Nothing reaches the person unless they asked for Interactive Brokers: the picker
+  reports `NotListening` and `SignedOut` only for a search naming it (`notice::empty_list_failure`);
+  a chart says `ErrorKind::NotListening` ("Start Trader Workstation…") or `SignedOut`.
 - `ibapi` reconnects a lost connection by itself (twenty attempts, up to 30 s apart) and a request made
   meanwhile waits for that. The gateway therefore drops a connection that is not up
   (`Client::is_connected`) and connects afresh, which answers "not running" at once or finds the
