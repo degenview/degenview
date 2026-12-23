@@ -106,20 +106,22 @@ const NOTICE_CLOSE_GAP: f32 = 8.0;
 
 /// Which Settings page a notice's button opens.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum SettingsPage {
+pub(in crate::ui::chart) enum SettingsPage {
     Alpaca,
     Oanda,
     Tiingo,
     Bitpanda,
+    TwelveData,
 }
 
 impl SettingsPage {
-    pub(super) fn for_source(source: DataSource) -> Option<Self> {
+    pub(in crate::ui::chart) fn for_source(source: DataSource) -> Option<Self> {
         match source {
             DataSource::Alpaca => Some(Self::Alpaca),
             DataSource::Oanda => Some(Self::Oanda),
             DataSource::Tiingo => Some(Self::Tiingo),
             DataSource::Bitpanda => Some(Self::Bitpanda),
+            DataSource::TwelveData => Some(Self::TwelveData),
             _ => None,
         }
     }
@@ -131,6 +133,7 @@ impl SettingsPage {
             Self::Oanda => api_keys::oanda_credentials().is_some(),
             Self::Tiingo => api_keys::tiingo_api_key().is_some(),
             Self::Bitpanda => api_keys::bitpanda_api_key().is_some(),
+            Self::TwelveData => api_keys::twelvedata_api_key().is_some(),
         }
     }
 
@@ -141,7 +144,7 @@ impl SettingsPage {
     pub(super) fn search_failure_title(self) -> Option<&'static str> {
         match self {
             Self::Alpaca => Some(tr!("Stocks could not be searched")),
-            Self::Oanda | Self::Tiingo | Self::Bitpanda => None,
+            Self::Oanda | Self::Tiingo | Self::Bitpanda | Self::TwelveData => None,
         }
     }
 
@@ -165,6 +168,12 @@ impl SettingsPage {
                 tr!("Set up Tiingo to search forex"),
                 tr!(
                     "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
+                ),
+            ),
+            Self::TwelveData => (
+                tr!("Set up Twelve Data to search its markets"),
+                tr!(
+                    "Add a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
                 ),
             ),
             Self::Bitpanda => (

@@ -9,9 +9,10 @@ pub type StepSet = BTreeSet<StepKey>;
 /// [`key`](Self::key) are saved as "seen" and are never renamed or reused, even when a step is
 /// removed: an old string would otherwise mark a new step as seen.
 ///
-/// Retired keys, which no step may ever use again: `"ai"` (the AI Assistant step) and
-/// `"bitpanda"` (the Bitpanda data key, set up in Settings ▸ Bitpanda only). Both were removed
-/// before release; saved `setup.seen` lists may still hold them, and [`StepKey::parse`] reads
+/// Retired keys, which no step may ever use again: `"ai"` (the AI Assistant step),
+/// `"bitpanda"` (the Bitpanda data key, set up in Settings ▸ Bitpanda only) and `"twelvedata"`
+/// (the Twelve Data key, set up in Settings ▸ Twelve Data only). All were removed before
+/// release; saved `setup.seen` lists may still hold them, and [`StepKey::parse`] reads
 /// them as unknown.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum StepKey {
@@ -19,6 +20,7 @@ pub enum StepKey {
     Oanda,
     Tiingo,
     CoinMarketCap,
+    MetaTrader,
     SecEdgar,
     Sync,
     TradingView,
@@ -27,11 +29,12 @@ pub enum StepKey {
 impl StepKey {
     /// Every step, in the order the assistant shows them. TradingView is last: it is not a setting
     /// but an offer to bring a whole account over, which is best done once the rest is ready.
-    pub const ORDER: [Self; 7] = [
+    pub const ORDER: [Self; 8] = [
         Self::Alpaca,
         Self::Oanda,
         Self::Tiingo,
         Self::CoinMarketCap,
+        Self::MetaTrader,
         Self::SecEdgar,
         Self::Sync,
         Self::TradingView,
@@ -44,6 +47,7 @@ impl StepKey {
             Self::Oanda => "oanda",
             Self::Tiingo => "tiingo",
             Self::CoinMarketCap => "coinmarketcap",
+            Self::MetaTrader => "metatrader",
             Self::SecEdgar => "sec-edgar",
             Self::Sync => "icloud-sync",
             Self::TradingView => "tradingview",

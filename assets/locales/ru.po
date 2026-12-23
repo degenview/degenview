@@ -5756,14 +5756,8 @@ msgid "Deleted “{name}”."
 msgstr "Удалено: «{name}»."
 
 #: src/ui/settings/storage.rs
-msgid ""
-"Deletes downloaded logos and saved lookups. Your charts, watchlists, "
-"portfolios, alerts and scripts are not affected. Logos and lookups download "
-"again as needed."
-msgstr ""
-"Удаляет загруженные логотипы и сохранённые результаты поиска. Ваши графики, "
-"списки наблюдения, портфели, оповещения и скрипты не будут затронуты. "
-"Логотипы и справочные данные загрузятся повторно при необходимости."
+msgid "Deletes downloaded logos, saved lookups and kept candles. Your charts, watchlists, portfolios, alerts and scripts are not affected. They download again as needed."
+msgstr "Удаляет загруженные логотипы, сохранённые результаты поиска и сохранённые свечи. Ваши графики, списки наблюдения, портфели, оповещения и скрипты не затрагиваются. При необходимости всё загрузится снова."
 
 #: src/pine_studio/library/script_actions.rs src/ui/alert/center.rs
 #: src/ui/settings/pine_studio/mod.rs src/ui/settings/sync.rs
@@ -28661,6 +28655,129 @@ msgstr "Войдите в Bitpanda в браузере и откройте API-�
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Перейдите на вкладку Fusion. Ключ Bitpanda Public API здесь не подходит."
 
+msgid "\"{key}\" is not a colour this version has."
+msgstr "«{key}» — такого цвета в этой версии нет."
+
+msgid "A saved theme could not be read ({error}), so changes to themes are not saved."
+msgstr "Не удалось прочитать сохранённую тему ({error}), поэтому изменения тем не сохраняются."
+
+msgid "Accent"
+msgstr "Акцент"
+
+msgid "Banners and flyouts"
+msgstr "Баннеры и выносные панели"
+
+msgid "Buttons and steppers"
+msgstr "Кнопки и счётчики"
+
+msgid "Candle down"
+msgstr "Падающая свеча"
+
+msgid "Candle up"
+msgstr "Растущая свеча"
+
+msgid "Chart background"
+msgstr "Фон графика"
+
+msgid "Chart grid lines"
+msgstr "Линии сетки графика"
+
+msgid "Controls"
+msgstr "Элементы управления"
+
+msgid "Controls under the pointer"
+msgstr "Элементы под указателем"
+
+msgid "Crosshair labels"
+msgstr "Подписи перекрестия"
+
+msgid "Dark appearance"
+msgstr "Тёмное оформление"
+
+msgid "Down and sell"
+msgstr "Падение и продажа"
+
+msgid "Every color of “{name}” goes back to the theme it started from. Reset Changes will bring them back until you leave the editor."
+msgstr "Все цвета темы «{name}» вернутся к исходной теме. «Сбросить изменения» вернёт их, пока вы не вышли из редактора."
+
+msgid "Faint text"
+msgstr "Бледный текст"
+
+msgid "Gradient tint"
+msgstr "Оттенок градиента"
+
+msgid "Idle tab text"
+msgstr "Текст неактивных вкладок"
+
+msgid "It is too close to what it is written on, so another color is used until you change it."
+msgstr "Он слишком близок к фону, поэтому, пока вы его не измените, используется другой цвет."
+
+msgid "Light appearance"
+msgstr "Светлое оформление"
+
+msgid "Line series"
+msgstr "Линейный ряд"
+
+msgid "Lines and controls"
+msgstr "Линии и элементы управления"
+
+msgid "Menus"
+msgstr "Меню"
+
+msgid "Neutral line"
+msgstr "Нейтральная линия"
+
+msgid "Pressed controls"
+msgstr "Нажатые элементы"
+
+msgid "Raised selection"
+msgstr "Приподнятое выделение"
+
+msgid "Raised surfaces"
+msgstr "Приподнятые поверхности"
+
+msgid "Secondary text"
+msgstr "Вторичный текст"
+
+msgid "Selected row"
+msgstr "Выбранная строка"
+
+msgid "Selected segment"
+msgstr "Выбранный сегмент"
+
+msgid "Separators"
+msgstr "Разделители"
+
+msgid "Sheets and dialogs"
+msgstr "Листы и диалоги"
+
+msgid "Surfaces"
+msgstr "Поверхности"
+
+msgid "Tab bar"
+msgstr "Панель вкладок"
+
+msgid "Table grid lines"
+msgstr "Линии сетки таблиц"
+
+msgid "Text fields"
+msgstr "Текстовые поля"
+
+msgid "That file is not a DegenView app theme."
+msgstr "Этот файл не является темой приложения DegenView."
+
+msgid "The text color cannot be read"
+msgstr "Цвет текста не читается"
+
+msgid "Tints and hairlines"
+msgstr "Оттенки и тонкие линии"
+
+msgid "Up and buy"
+msgstr "Рост и покупка"
+
+msgid "“{name}” will be deleted. The built-in theme takes its place."
+msgstr "Тема «{name}» будет удалена. Её заменит встроенная."
+
 #: src/ui/workspace/interval_jump.rs
 msgid "Change interval"
 msgstr "Сменить интервал"
@@ -28701,6 +28818,288 @@ msgid_plural "{count} seconds"
 msgstr[0] "{count} секунда"
 msgstr[1] "{count} секунды"
 msgstr[2] "{count} секунд"
+
+#: src/ui/settings/metatrader.rs
+msgid "Automatic: {clock}"
+msgstr "Автоматически: {clock}"
+
+#: src/ui/settings/metatrader.rs
+msgid "Broker clock"
+msgstr "Часы брокера"
+
+#: src/ui/setup/words.rs
+msgid "Candles load as you open and scroll a chart"
+msgstr "Свечи загружаются, когда вы открываете и прокручиваете график"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Charts and prices of your broker's symbols, from the terminal running on this "
+"computer. DegenView only reads: it never signs in, starts the terminal or "
+"places orders."
+msgstr "Графики и цены инструментов вашего брокера из терминала, запущенного на этом компьютере. DegenView только читает: он не входит в аккаунт, не запускает терминал и не выставляет заявки."
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected, but the terminal is not signed in to its broker"
+msgstr "Подключено, но терминал не вошёл в аккаунт у брокера"
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected: {count} symbol"
+msgid_plural "Connected: {count} symbols"
+msgstr[0] "Подключено: {count} инструмент"
+msgstr[1] "Подключено: {count} инструмента"
+msgstr[2] "Подключено: {count} инструментов"
+
+#: src/ui/settings/metatrader.rs
+msgid "Data"
+msgstr "Данные"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, EU summer"
+msgstr "GMT+2/+3, лето ЕС"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, US summer"
+msgstr "GMT+2/+3, лето США"
+
+#: src/ui/settings/window.rs
+msgid "Live prices and history from MetaTrader 5 on this computer."
+msgstr "Текущие цены и история из MetaTrader 5 на этом компьютере."
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 did not answer: {error}"
+msgstr "MetaTrader 5 не ответил: {error}"
+
+#: src/service/provider_message.rs
+msgid "MetaTrader 5 is downloading this history. It shows in a moment"
+msgstr "MetaTrader 5 загружает эту историю. Она появится через мгновение"
+
+#: src/ui/setup/words.rs
+msgid ""
+"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
+"symbols from it. It only reads: it never signs in or places orders."
+msgstr "На этом компьютере запущен MetaTrader 5. DegenView может строить графики инструментов вашего брокера по его данным. Он только читает: не входит в аккаунт и не выставляет заявки."
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is still starting"
+msgstr "MetaTrader 5 ещё запускается"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 runs on Windows only"
+msgstr "MetaTrader 5 работает только в Windows"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"MetaTrader stamps its bars with the broker's own time. Change it only if "
+"candles show at the wrong hour."
+msgstr "MetaTrader помечает свечи временем брокера. Меняйте это, только если свечи отображаются не в тот час."
+
+#: src/model/watchlist/text.rs
+msgid "Not a MetaTrader 5 symbol like EURUSD"
+msgstr "Это не инструмент MetaTrader 5 вида EURUSD"
+
+#: src/service/provider_message.rs
+#: src/ui/settings/metatrader.rs
+msgid "Open MetaTrader 5 and sign in to see its prices"
+msgstr "Откройте MetaTrader 5 и войдите в аккаунт, чтобы увидеть цены"
+
+#: src/ui/settings/metatrader.rs
+msgid "Read MetaTrader 5"
+msgstr "Читать MetaTrader 5"
+
+#: src/ui/settings/metatrader.rs
+msgid "Several terminals are running: choose one"
+msgstr "Запущено несколько терминалов: выберите один"
+
+#: src/ui/settings/metatrader.rs
+msgid "Terminal"
+msgstr "Терминал"
+
+#: src/ui/settings/metatrader.rs
+msgid "The broker's clock could not be found yet, so candle times may be off"
+msgstr "Часы брокера пока не удалось определить, поэтому время свечей может быть смещено"
+
+#: src/ui/settings/metatrader.rs
+msgid "The one running"
+msgstr "Запущенный"
+
+#: src/ui/settings/metatrader.rs
+msgid "Traded volume"
+msgstr "Торговый объём"
+
+#: src/service/provider_message.rs
+msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
+msgstr "Включите MetaTrader 5 в настройках, чтобы строить графики его инструментов"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Where the broker reports it. Otherwise, and for currencies, volume is the "
+"number of price changes."
+msgstr "Там, где брокер его сообщает. Иначе, а также для валют, объём — это число изменений цены."
+
+#: src/ui/settings/metatrader.rs
+msgid "Which terminal"
+msgstr "Какой терминал"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's markets"
+msgstr "Рынки вашего брокера"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's prices and history, under its own symbol names"
+msgstr "Цены и история вашего брокера под его названиями инструментов"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Broker"
+msgstr "Брокер"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "CFD"
+msgstr "CFD"
+
+#: src/workspace/chart/symbol_picker.rs
+msgid "Add it to see its price"
+msgstr "Добавьте, чтобы увидеть цену"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is busy downloading history"
+msgstr "MetaTrader 5 занят загрузкой истории"
+
+#: src/ui/settings/metatrader.rs
+msgid "Advanced"
+msgstr "Дополнительно"
+
+#: src/ui/settings/metatrader.rs
+msgid "Show recent candles first"
+msgstr "Сначала показывать последние свечи"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart shows its newest candles at once, then loads the rest. MetaTrader may answer nothing else while it downloads them."
+msgstr "График сразу показывает самые новые свечи, а затем загружает остальные. Пока MetaTrader их скачивает, он может не отвечать ни на что другое."
+
+#: src/ui/settings/metatrader.rs
+msgid "Keep candles on this computer"
+msgstr "Хранить свечи на этом компьютере"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart you opened before shows at once, also while MetaTrader is busy or closed. Settings ▸ Storage removes them."
+msgstr "График, который вы уже открывали, появляется сразу, даже когда MetaTrader занят или закрыт. Удалить их можно в разделе Настройки ▸ Хранилище."
+
+msgid "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
+msgstr "Войдите на bybit.com и откройте Account > API. Работает только глобальный bybit.com: аккаунты региональных сайтов Bybit (например, для ЕС, Нидерландов, Турции или Казахстана) используют другие серверы."
+
+msgid "Create a System-generated API key (HMAC). Self-generated (RSA) keys are not supported."
+msgstr "Создайте API-ключ System-generated (HMAC). Ключи, созданные самостоятельно (RSA), не поддерживаются."
+
+msgid "Choose Read-Only, or Read-Write and tick Spot Trade if you want to place orders from DegenView."
+msgstr "Выберите Read-Only или Read-Write и отметьте Spot Trade, если хотите выставлять ордера из DegenView."
+
+msgid "Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView never moves funds and does not need them."
+msgstr "Не отмечайте Withdrawal, Account Transfer и Subaccount Transfer. DegenView никогда не перемещает средства, и они ему не нужны."
+
+msgid "Under IP restrictions, link the key to this computer's public IP address. Bybit then refuses the key anywhere else, and expires keys that have no IP address after a while."
+msgstr "В разделе IP restrictions привяжите ключ к публичному IP-адресу этого компьютера. Тогда Bybit будет отклонять ключ с любого другого адреса, а ключи без IP-адреса через некоторое время истекают."
+
+msgid "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Read-Only позволяет DegenView читать балансы и ордера. Read-Write со Spot Trade позволяет выставлять, изменять и отменять спотовые ордера. Разрешения на вывод и переводы никогда не нужны."
+
+msgid "Shown on the API page of your account"
+msgstr "Указан на странице API вашего аккаунта"
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} isn't set up"
+msgstr "{provider} не настроен"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Add your credentials in Settings to chart its markets."
+msgstr "Добавьте учётные данные в Настройках, чтобы открывать его рынки на графиках."
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} refused your credentials"
+msgstr "{provider} отклонил ваши учётные данные"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Check them in Settings, then try again."
+msgstr "Проверьте их в Настройках и повторите попытку."
+
+#: src/ui/chart/card/error_state.rs
+msgid "Not included in your plan"
+msgstr "Не входит в ваш тариф"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Too many requests"
+msgstr "Слишком много запросов"
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} turned this request away"
+msgstr "{provider} отклонил этот запрос"
+
+#: src/ui/chart/card/error_state.rs
+msgid "It is not available in every country, and it refuses a client that asks too often."
+msgstr "Он доступен не во всех странах и отклоняет клиента, который обращается слишком часто."
+
+#: src/ui/chart/card/error_state.rs
+msgid "Can't reach {provider}"
+msgstr "Не удаётся связаться с {provider}"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Couldn't load this chart"
+msgstr "Не удалось загрузить этот график"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Market not found"
+msgstr "Рынок не найден"
+
+#: src/ui/chart/card/error_state.rs
+msgid "No data available"
+msgstr "Нет доступных данных"
+
+msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
+msgstr "Рынки Twelve Data записываются как AAPL, EUR/USD или BTC/USD"
+
+msgid "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "Подключите API-ключ Twelve Data, чтобы искать и строить графики акций и ETF США, валютных пар, металлов и монет. Достаточно бесплатного тарифа."
+
+msgid "Create a free Twelve Data account."
+msgstr "Создайте бесплатный аккаунт Twelve Data."
+
+msgid "Open the API keys page of your dashboard and copy your key."
+msgstr "Откройте в личном кабинете страницу API-ключей и скопируйте свой ключ."
+
+msgid "Open Twelve Data’s API keys page"
+msgstr "Открыть страницу API-ключей Twelve Data"
+
+msgid "Set up Twelve Data to search its markets"
+msgstr "Настройте Twelve Data, чтобы искать на его рынках"
+
+msgid "Add a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "Добавьте API-ключ Twelve Data, чтобы искать и строить графики акций и ETF США, валютных пар, металлов и монет. Достаточно бесплатного тарифа."
+
+msgid "Add your Twelve Data API key in Settings to see Twelve Data quotes"
+msgstr "Добавьте в настройках API-ключ Twelve Data, чтобы видеть котировки Twelve Data"
+
+msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
+msgstr "Настройте в параметрах API-ключ Twelve Data, прежде чем пользоваться графиками Twelve Data."
+
+msgid "Sign in to bingx.com and open the API management page of your account (Account > API management)."
+msgstr "Войдите на bingx.com и откройте страницу управления API своего аккаунта (Account > API management)."
+
+msgid "Create a new API key. BingX makes a new key read-only: it can read balances and orders and nothing else."
+msgstr "Создайте новый API-ключ. BingX делает новый ключ только для чтения: он может читать балансы и ордера и ничего больше."
+
+msgid "To place orders from DegenView, also enable spot trading for the key. Leave futures trading off: DegenView trades spot only."
+msgstr "Чтобы выставлять ордера из DegenView, включите для ключа ещё и спотовую торговлю. Фьючерсную торговлю оставьте выключенной: DegenView торгует только на споте."
+
+msgid "Do not enable withdrawals, universal (account-to-account) transfers or internal transfers. DegenView never moves funds and does not need them."
+msgstr "Не включайте вывод средств, универсальные переводы (между аккаунтами) и внутренние переводы. DegenView никогда не двигает средства и они ему не нужны."
+
+msgid "Restrict the key to this computer's public IP address. BingX then refuses the key from anywhere else."
+msgstr "Ограничьте ключ публичным IP-адресом этого компьютера. Тогда BingX будет отклонять ключ с любого другого адреса."
+
+msgid "Read-only lets DegenView read balances and orders. Enabling spot trading lets it place and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Права только на чтение позволяют DegenView читать балансы и ордера. Включённая спотовая торговля позволяет выставлять и отменять спотовые ордера. Права на вывод и переводы не нужны никогда."
+
+msgid "Shown on the API management page of your account"
+msgstr "Показан на странице управления API вашего аккаунта"
 
 msgid "Windows Notifications"
 msgstr "Уведомления Windows"

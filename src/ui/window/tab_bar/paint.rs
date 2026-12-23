@@ -38,6 +38,8 @@ impl TabBar<'_> {
             chart.layout.hash(&mut hasher);
             chart.custom_title.hash(&mut hasher);
             (self.style as u8, detail as u8, self.quotes.revision()).hash(&mut hasher);
+            // A chart's price lapses with the clock, with no revision to say so.
+            (crate::clock::now_ms() / 1_000).hash(&mut hasher);
             hasher.finish()
         };
         let id = self.id("segments").with(tab.id);
@@ -49,8 +51,10 @@ impl TabBar<'_> {
         let quote = chart
             .wants_quote()
             .then(|| {
-                self.quotes
-                    .get(&InstrumentId::new(chart.source, &chart.symbol))
+                self.quotes.get_at_chart(
+                    &InstrumentId::new(chart.source, &chart.symbol),
+                    crate::clock::now_ms(),
+                )
             })
             .flatten();
         let segments = Arc::new(tab::title::compose(
@@ -311,8 +315,8 @@ impl TabBar<'_> {
     ) -> f32 {
         let dim = if block.stale { 0.55 } else { 1.0 };
         let tone = match block.direction {
-            Direction::Up => theme::UP,
-            Direction::Down => theme::DOWN,
+            Direction::Up => theme::up(),
+            Direction::Down => theme::down(),
             Direction::Flat => theme::text_secondary(),
         }
         .gamma_multiply(opacity * dim);

@@ -749,7 +749,7 @@ impl ChartWorkspace {
             self.say(tr!("There is no price at that point."), true);
             return;
         };
-        let last = chart.candles.last().map(|candle| candle.close);
+        let last = chart.market_close();
         self.alerts.request(AlertRequest {
             asset: Self::alert_asset(chart),
             price: Some(price),
@@ -966,7 +966,18 @@ impl ChartWorkspace {
         };
         let log = chart.scale_mode.is_logarithmic();
         let first_own_id = chart.drawings.own_next_id();
-        let drawings = match clip.placed(log, first_own_id, position) {
+        // A pane's drawings go back to their pane, on the chart they were copied from.
+        let panes: Vec<u64> = if same_chart {
+            chart
+                .chart
+                .pine_instances()
+                .iter()
+                .map(|instance| instance.id)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let drawings = match clip.placed(log, first_own_id, &panes, position) {
             Ok(drawings) => drawings,
             Err(error) => {
                 self.say(error.to_string(), true);

@@ -30,7 +30,7 @@ pub const SIDEBAR_WIDTH: f32 = 224.0;
 /// The Settings window: the sidebar and a 616-point page.
 pub const WINDOW_SIZE: Vec2 = Vec2::new(840.0, 600.0);
 /// The smallest the window can be made: tall enough for every sidebar row.
-pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 590.0);
+pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 620.0);
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum SettingsSection {
@@ -41,7 +41,9 @@ pub enum SettingsSection {
     Alpaca,
     Oanda,
     Tiingo,
+    TwelveData,
     Bitpanda,
+    MetaTrader,
     Brokers,
     CoinMarketCap,
     SecEdgar,
@@ -58,14 +60,16 @@ pub enum SettingsSection {
 }
 
 impl SettingsSection {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 22] = [
         Self::Appearance,
         Self::PineStudio,
         Self::Graphics,
         Self::Alpaca,
         Self::Oanda,
         Self::Tiingo,
+        Self::TwelveData,
         Self::Bitpanda,
+        Self::MetaTrader,
         Self::Brokers,
         Self::CoinMarketCap,
         Self::SecEdgar,
@@ -81,11 +85,14 @@ impl SettingsSection {
         Self::About,
     ];
 
-    /// The sections this build shows. iCloud Sync only exists where it can work.
+    /// The sections this build shows. iCloud Sync and MetaTrader 5 only exist where they can
+    /// work.
     pub fn visible() -> impl Iterator<Item = Self> {
-        Self::ALL
-            .into_iter()
-            .filter(|section| *section != Self::Sync || crate::platform::has_icloud_sync())
+        Self::ALL.into_iter().filter(|section| match section {
+            Self::Sync => crate::platform::has_icloud_sync(),
+            Self::MetaTrader => crate::platform::reads_metatrader(),
+            _ => true,
+        })
     }
 
     pub fn title(self) -> &'static str {
@@ -96,7 +103,9 @@ impl SettingsSection {
             Self::Alpaca => "Alpaca",
             Self::Oanda => "Oanda",
             Self::Tiingo => "Tiingo",
+            Self::TwelveData => "Twelve Data",
             Self::Bitpanda => "Bitpanda",
+            Self::MetaTrader => "MetaTrader 5",
             Self::Brokers => tr!("Brokers"),
             Self::CoinMarketCap => "CoinMarketCap",
             Self::SecEdgar => "SEC EDGAR",
@@ -122,7 +131,9 @@ impl SettingsSection {
             Self::Alpaca => Color32::from_rgb(255, 159, 10),
             Self::Oanda => Color32::from_rgb(0, 166, 81),
             Self::Tiingo => Color32::from_rgb(88, 86, 214),
+            Self::TwelveData => Color32::from_rgb(27, 142, 110),
             Self::Bitpanda => Color32::from_rgb(39, 174, 96),
+            Self::MetaTrader => Color32::from_rgb(212, 175, 55),
             Self::Brokers => Color32::from_rgb(255, 112, 67),
             Self::CoinMarketCap => Color32::from_rgb(10, 132, 255),
             Self::SecEdgar => Color32::from_rgb(125, 150, 185),
@@ -148,7 +159,9 @@ impl SettingsSection {
             Self::Alpaca => "alpaca",
             Self::Oanda => "oanda",
             Self::Tiingo => "tiingo",
+            Self::TwelveData => "twelvedata",
             Self::Bitpanda => "bitpanda",
+            Self::MetaTrader => "metatrader",
             Self::Brokers => "brokers",
             Self::CoinMarketCap => "coinmarketcap",
             Self::SecEdgar => "secedgar",
@@ -173,10 +186,10 @@ pub enum SettingsAction {
     Storage(StorageAction),
     /// A request from the Tiingo page about the history kept on this computer.
     Tiingo(TiingoAction),
+    /// The MetaTrader 5 page changed something.
+    MetaTrader(crate::ui::settings::metatrader::MetaTraderAction),
     /// The Data Sources page asked for something.
     DataSources(crate::ui::settings::data_sources::Action),
-    /// A theme tile on the Appearance page was picked.
-    SetTheme(crate::ui::theme::AppTheme),
     /// A tab title style on the Appearance page was picked (or restored to the default).
     SetTabTitleStyle(crate::model::tab::title::TabTitleStyle),
     /// A language on the Appearance page was picked; it applies at the next start.
@@ -222,12 +235,14 @@ pub struct SettingsInput<'a> {
     pub doji: Option<crate::ui::settings::ai::DojiEngine>,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsInput<'a>,
     pub data_sources: &'a crate::ui::settings::data_sources::Input,
+    pub metatrader: crate::ui::settings::metatrader::MetaTraderInput,
     pub network: crate::ui::settings::network::NetworkInput<'a>,
     pub graphics: crate::ui::settings::graphics::GraphicsInput<'a>,
     pub updates: &'a crate::host::update::UpdateHost,
     pub sync: &'a crate::host::sync::SyncHost,
     pub trading_hub: &'a std::sync::Arc<crate::host::trading::TradingHub>,
     pub editor_themes: &'a crate::host::editor_theme::EditorThemeHost,
+    pub app_themes: &'a crate::host::app_theme::AppThemeHost,
     pub tab_title_style: crate::model::tab::title::TabTitleStyle,
     /// The language the next start uses: the saved choice.
     pub language: crate::i18n::Preference,
@@ -246,6 +261,7 @@ pub struct SettingsState {
     pub data_sources: crate::ui::settings::data_sources::State,
     pub mcp: McpSettingsState,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsState,
+    pub app_themes: crate::ui::settings::app_themes::State,
     pub pine_studio: crate::ui::settings::pine_studio::PineStudioState,
     /// The question "restart to change the language?" is waiting for an answer.
     pub restart_prompt: bool,
@@ -398,7 +414,9 @@ impl SettingsSection {
             Self::Alpaca => Icon::AlpacaMark,
             Self::Oanda => Icon::OandaMark,
             Self::Tiingo => Icon::TiingoMark,
+            Self::TwelveData => Icon::TwelveDataMark,
             Self::Bitpanda => Icon::BitpandaMark,
+            Self::MetaTrader => Icon::BarChart,
             Self::Brokers => Icon::ArrowLeftRight,
             Self::CoinMarketCap => Icon::CoinMarketCapMark,
             Self::SecEdgar => Icon::SecEdgarMark,
@@ -476,23 +494,21 @@ pub fn show(
     if section != SettingsSection::Tiingo {
         state.tiingo.leave();
     }
+    if section != SettingsSection::Appearance {
+        state.app_themes.leave();
+    }
     if section != SettingsSection::PineStudio {
         // Coming back to the page starts at the themes, not in the middle of an edit.
         state.pine_studio.leave();
     }
     match section {
         SettingsSection::Appearance => {
-            page_shell(
+            crate::ui::settings::app_themes::page(
                 &mut page,
                 section,
-                tr!("Choose how DegenView looks across every window and chart."),
+                &mut state.app_themes,
+                input.app_themes,
                 |ui| {
-                    if let Some(theme) =
-                        crate::ui::settings::appearance::body(ui, crate::ui::theme::choice())
-                    {
-                        actions.push(SettingsAction::SetTheme(theme));
-                    }
-                    ui.add_space(22.0);
                     if let Some(style) =
                         crate::ui::settings::appearance::tabs(ui, input.tab_title_style)
                     {
@@ -575,6 +591,16 @@ pub fn show(
                 },
             );
             actions.extend(tiingo_actions.into_iter().map(SettingsAction::Tiingo));
+        }
+        SettingsSection::TwelveData => {
+            page_shell(
+                &mut page,
+                section,
+                tr!(
+                    "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+                ),
+                |ui| api_keys::twelvedata_body(ui, &mut forms.api_keys),
+            );
         }
         SettingsSection::Bitpanda => {
             page_shell(
@@ -673,6 +699,26 @@ pub fn show(
                 },
             );
             actions.extend(data_actions.into_iter().map(SettingsAction::DataSources));
+        }
+        SettingsSection::MetaTrader => {
+            let mut metatrader_actions = Vec::new();
+            page_shell(
+                &mut page,
+                section,
+                tr!("Live prices and history from MetaTrader 5 on this computer."),
+                |ui| {
+                    crate::ui::settings::metatrader::body(
+                        ui,
+                        &input.metatrader,
+                        &mut metatrader_actions,
+                    )
+                },
+            );
+            actions.extend(
+                metatrader_actions
+                    .into_iter()
+                    .map(SettingsAction::MetaTrader),
+            );
         }
         SettingsSection::Network => {
             let mut network_actions = Vec::new();
@@ -1258,13 +1304,12 @@ mod tests {
             for _ in 0..3 {
                 last = Some(screen.run(Vec::new(), |ui| {
                     let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
-                    page_shell(
+                    crate::ui::settings::app_themes::page(
                         &mut page,
                         SettingsSection::Appearance,
-                        "Choose how DegenView looks.",
+                        &mut Default::default(),
+                        &Default::default(),
                         |ui| {
-                            crate::ui::settings::appearance::body(ui, theme::choice());
-                            ui.add_space(22.0);
                             crate::ui::settings::appearance::tabs(
                                 ui,
                                 crate::model::tab::title::TabTitleStyle::SymbolOnly,
@@ -1311,15 +1356,12 @@ mod tests {
             for _ in 0..3 {
                 last = Some(screen.run(Vec::new(), |ui| {
                     let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
-                    page_shell(
+                    crate::ui::settings::app_themes::page(
                         &mut page,
                         SettingsSection::Appearance,
-                        crate::i18n::tr!(
-                            "Choose how DegenView looks across every window and chart."
-                        ),
+                        &mut Default::default(),
+                        &Default::default(),
                         |ui| {
-                            crate::ui::settings::appearance::body(ui, theme::choice());
-                            ui.add_space(22.0);
                             crate::ui::settings::appearance::tabs(
                                 ui,
                                 crate::model::tab::title::TabTitleStyle::Full,

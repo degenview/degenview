@@ -1,3 +1,4 @@
+mod app_theme;
 mod apply;
 mod asset;
 mod core;

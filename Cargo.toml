@@ -57,7 +57,7 @@ tar = { version = "0.4.46", default-features = false }
 
 [package]
 name = "degenview"
-version = "0.6.0-rc.57"
+version = "0.6.0-rc.58"
 edition.workspace = true
 rust-version.workspace = true
 description = "A native macOS market dashboard, rewritten in Rust"
@@ -139,7 +139,7 @@ thiserror.workspace = true
 # system is set to, CLDR locale fallback, and dates and lists written the way a language writes them. ICU4X
 # formatters use their compiled-in data (every language, about 1.5 MB in a release build); no
 # build script and no data files to ship.
-ferrocat-po = { version = "3.6.0", default-features = false }
+ferrocat-po = { version = "4.0.1", default-features = false }
 sys-locale = "0.3.2"
 icu_locale = "2.4.0"
 icu_locale_core = "2.4.0"
@@ -180,7 +180,7 @@ rustls-webpki = { version = "0.103", default-features = false, features = ["ring
 # account in sync, in their own repository (degenview/brokers) and published to crates.io. Pinned to
 # one exact version; no UI, database or async runtime lives in it. DegenView supplies the secret
 # store, the pending-order journal and everything on screen. docs/broker-trading.md.
-degenview-brokers = { version = "=0.11.0", features = ["coinbase", "binance", "kraken", "okx", "alpaca", "bitvavo", "robinhood", "bitpanda"] }
+degenview-brokers = { version = "=0.13.0", features = ["coinbase", "binance", "kraken", "okx", "alpaca", "bitvavo", "robinhood", "bitpanda", "bybit", "bingx"] }
 # The market's own crates: its pure types, and the venues that serve them behind ports the app
 # implements (the network, the clock, the credentials, the cache).
 degenview-data = { workspace = true, features = ["parquet"] }
@@ -226,6 +226,9 @@ tar.workspace = true
 # The system's own open and save panels (`service::system::file_dialog`).
 rfd = { version = "0.18", default-features = false }
 zip.workspace = true
+# Reads a MetaTrader 5 terminal over its local pipe (`service::metatrader`). Pinned, and read
+# before pinning: it can also sign in and trade, which `layout_tests.rs` forbids here.
+metatrader5 = "=0.1.0"
 windows-sys = { version = "0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_System_Registry", "Win32_System_Time", "Win32_UI_WindowsAndMessaging"] }
 # Alerts as Windows notifications (`service::alert::macos_notifications`). Already in the tree
 # (accesskit, fontique).
@@ -263,6 +266,7 @@ objc2-foundation = { version = "0.3.2", features = [
     "NSError",
     "NSNotification",
     "NSObject",
+    "NSProcessInfo",
     "NSRunLoop",
     "NSString",
 ] }
@@ -315,6 +319,6 @@ syn = { version = "3", features = ["full", "visit"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 icu_plurals = "2.4.0"
 # The crate's loopback mock exchange, for tests of the live-trading host.
-degenview-brokers = { version = "=0.11.0", features = ["testing"] }
+degenview-brokers = { version = "=0.13.0", features = ["testing"] }
 degenview-fundamentals = { version = "=0.1.2", default-features = false, features = ["testing"] }
 parquet = { version = "60.2.0", default-features = false }

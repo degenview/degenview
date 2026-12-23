@@ -76,6 +76,7 @@ mod undo;
 mod watchlist;
 
 pub use chart::collection::{ChartSummary, ChartTypeError};
+pub(crate) use chart::listing::StockListings;
 pub use chart::snapshot::CaptureError;
 pub use pine::{
     IndicatorError, IndicatorOutcome, PineChartTarget, PineInstanceView, RemoveOutcome,
@@ -118,6 +119,8 @@ pub enum WorkspaceAction {
     OpenTiingoSettings,
     /// Open Settings on the Bitpanda page.
     OpenBitpandaSettings,
+    /// Open Settings on the Twelve Data page.
+    OpenTwelveDataSettings,
     /// Open Settings on the Brokers page (the live trading panel).
     OpenBrokerSettings,
     /// Open Settings on the Snapshots page (the camera menu's "Configure Snapshots…").
@@ -272,6 +275,8 @@ pub struct ChartWorkspace {
     /// The candles of every overlay market on this workspace's charts, fetched once per market.
     overlay_hub: overlay::OverlayHub,
     settings_chart: Option<u64>,
+    /// Settings pages that a chart's error card asked for, until the app is told.
+    error_outbox: Vec<WorkspaceAction>,
     /// The Inputs and Style popover of an applied script, up beside its chip or settings row.
     script_popover: Option<PineSettingsPopover>,
     /// Scripts being set up by clicking their chart.
@@ -433,6 +438,7 @@ impl ChartWorkspace {
             trade_feeds: HashMap::new(),
             overlay_hub: overlay::OverlayHub::new(),
             settings_chart: None,
+            error_outbox: Vec::new(),
             script_popover: None,
             script_setups: Default::default(),
             selected_indicator: None,
@@ -843,6 +849,7 @@ impl ChartWorkspace {
         self.show_studio(&ctx);
         actions.extend(self.show_context_ui(&ctx, &mut lock(paper)));
         actions.extend(self.take_logs_actions());
+        actions.append(&mut self.error_outbox);
         actions.extend(self.take_financials_requests());
         self.take_event_settings_requests();
         self.take_calendar_requests();
@@ -868,6 +875,9 @@ impl Drop for ChartWorkspace {
             .release(chart::extended::extended_quote_owner(self.id));
         self.quote_coordinator
             .release(chart::market_state::market_state_owner(self.id));
+        // The rows of other windows stop reading this workspace's charts.
+        self.quote_book
+            .observe_charts(self.id, std::collections::HashMap::new(), 0);
     }
 }
 
@@ -1420,8 +1430,8 @@ mod tests {
                         ..IndicatorConfig::default()
                     },
                     appearance: crate::model::ChartAppearance {
-                        bullish: [12, 34, 56],
-                        bearish: [210, 87, 65],
+                        bullish: Some([12, 34, 56]),
+                        bearish: Some([210, 87, 65]),
                         axis_decimals: Some(3),
                         axis_small_prices: crate::model::SmallPrices::Decimals,
                         style: crate::model::ChartStyle {

@@ -5,7 +5,9 @@ use crate::market::custom;
 use crate::market::deriv::{self, SyntheticIndex};
 use crate::market::grammar;
 use crate::market::grammar::biquote;
+use crate::market::grammar::twelvedata;
 use crate::market::index::{self, StockIndex};
+use crate::market::metatrader;
 use crate::market::option::{self, OptionContract};
 use crate::market::timeframe::Timeframe;
 use serde::{Deserialize, Serialize};
@@ -33,6 +35,9 @@ pub enum DataSource {
     Bybit,
     Bitget,
     KuCoin,
+    /// BingX: spot and USDT-margined perpetual swaps. Saved as `bingx`, not serde's `bing_x`.
+    #[serde(rename = "bingx")]
+    BingX,
     Gate,
     Mexc,
     Bitvavo,
@@ -46,7 +51,14 @@ pub enum DataSource {
     Yahoo,
     Oanda,
     Tiingo,
+    /// Twelve Data (Settings ▸ Twelve Data): US shares and funds, currency pairs, metals and
+    /// coins, and listings of other exchanges on a plan that has them, from one key.
+    TwelveData,
     Biquote,
+    /// The user's own MetaTrader 5 terminal ([`crate::market::metatrader`]): its broker's symbols,
+    /// by the broker's names.
+    #[serde(rename = "metatrader")]
+    MetaTrader,
     /// Deriv's synthetic indices ([`crate::market::deriv`]): prices Deriv generates itself, trading
     /// around the clock.
     Deriv,
@@ -76,6 +88,7 @@ impl DataSource {
             Self::Bybit => "Bybit",
             Self::Bitget => "Bitget",
             Self::KuCoin => "KuCoin",
+            Self::BingX => "BingX",
             Self::Gate => "Gate.io",
             Self::Mexc => "MEXC",
             Self::Bitvavo => "Bitvavo",
@@ -89,7 +102,9 @@ impl DataSource {
             Self::Yahoo => "Yahoo Finance",
             Self::Oanda => "Oanda",
             Self::Tiingo => "Tiingo",
+            Self::TwelveData => "Twelve Data",
             Self::Biquote => "biquote",
+            Self::MetaTrader => "MetaTrader 5",
             Self::Deriv => "Deriv",
             Self::Vci => "Vietcap",
             Self::Moex => "Moscow Exchange",
@@ -112,6 +127,7 @@ impl DataSource {
             Self::Bybit => "BYBIT",
             Self::Bitget => "BITGET",
             Self::KuCoin => "KUCOIN",
+            Self::BingX => "BINGX",
             Self::Gate => "GATEIO",
             Self::Mexc => "MEXC",
             Self::Bitvavo => "BITVAVO",
@@ -125,7 +141,9 @@ impl DataSource {
             Self::Yahoo => "YAHOO",
             Self::Oanda => "OANDA",
             Self::Tiingo => "TIINGO",
+            Self::TwelveData => "TWELVEDATA",
             Self::Biquote => "BIQUOTE",
+            Self::MetaTrader => "MT5",
             Self::Deriv => "DERIV",
             Self::Vci => "VCI",
             Self::Moex => "MOEX",
@@ -139,7 +157,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 30] = [
+    pub const ALL: [DataSource; 33] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -147,6 +165,7 @@ impl DataSource {
         DataSource::Bybit,
         DataSource::Bitget,
         DataSource::KuCoin,
+        DataSource::BingX,
         DataSource::Gate,
         DataSource::Mexc,
         DataSource::Bitvavo,
@@ -160,7 +179,9 @@ impl DataSource {
         DataSource::Yahoo,
         DataSource::Oanda,
         DataSource::Tiingo,
+        DataSource::TwelveData,
         DataSource::Biquote,
+        DataSource::MetaTrader,
         DataSource::Deriv,
         DataSource::Vci,
         DataSource::Moex,
@@ -200,6 +221,7 @@ impl DataSource {
             | Self::Bybit
             | Self::Bitget
             | Self::KuCoin
+            | Self::BingX
             | Self::Gate
             | Self::Mexc
             | Self::Bitvavo
@@ -214,7 +236,9 @@ impl DataSource {
             | Self::Moex
             | Self::Oanda
             | Self::Tiingo
+            | Self::TwelveData
             | Self::Biquote
+            | Self::MetaTrader
             | Self::Polymarket
             | Self::Kalshi
             | Self::CoinMarketCap
@@ -228,6 +252,25 @@ impl DataSource {
     /// above zero only.
     pub fn takes_alert_levels_below_zero(self) -> bool {
         self == Self::Custom
+    }
+
+    /// How many of the newest candles a chart opens with, where `usual` is the app's number. A
+    /// terminal's history is read from the computer itself, so its charts open deeper.
+    pub fn opening_candles(self, usual: u32) -> u32 {
+        match self {
+            Self::MetaTrader => usual.max(5_000),
+            _ => usual,
+        }
+    }
+
+    /// Whether what is shown of the market `symbol` names comes from a terminal's history, where
+    /// asking for candles it does not hold keeps everything else waiting.
+    pub fn reads_terminal(self, symbol: &str) -> bool {
+        self == Self::MetaTrader
+            || self
+                .legs(symbol)
+                .iter()
+                .any(|leg| leg.source == Self::MetaTrader)
     }
 
     /// Whether any part of the series `symbol` names may be rewritten at any time, so that an
@@ -290,6 +333,9 @@ impl DataSource {
         if self == Self::Custom {
             return custom::find(symbol).and_then(|market| market.decimals);
         }
+        if self == Self::MetaTrader {
+            return metatrader::find(symbol).map(|market| market.digits);
+        }
         if self.is_vci_index(symbol) {
             return Some(2);
         }
@@ -311,7 +357,7 @@ impl DataSource {
         if self.option(symbol).is_some() {
             return Some(option::DECIMALS);
         }
-        if !self.is_forex() && self.biquote_class(symbol) != Some(biquote::Class::Forex) {
+        if !self.is_forex() && self.market_class(symbol) != Some(biquote::Class::Forex) {
             return None;
         }
         let base = self.base_asset(symbol);
@@ -320,8 +366,10 @@ impl DataSource {
             return Some(1);
         }
         Some(match base.as_str() {
-            "XAU" | "XPT" | "XPD" | "USOIL" | "UKOIL" | "WTICO" | "BCO" => 3,
-            "XAG" | "XCU" | "COPPER" => 5,
+            "XAU" | "GAU" | "XPT" | "XPD" | "USOIL" | "UKOIL" | "WTICO" | "BCO" | "WTI" | "XBR" => {
+                3
+            }
+            "XAG" | "XAGG" | "XCU" | "COPPER" => 5,
             currency if CURRENCIES.contains(&currency) => match (currency, quote.as_str()) {
                 (_, "JPY" | "HUF") => 3,
                 // `0.0064523`, `0.055123`: five places would leave three or four figures.
@@ -392,17 +440,38 @@ impl DataSource {
             .flatten()
     }
 
-    /// What kind of market `symbol` is on biquote, whose markets are not all of one kind; `None`
-    /// for every other source.
-    pub fn biquote_class(self, symbol: &str) -> Option<biquote::Class> {
-        (self == Self::Biquote).then(|| biquote::class(symbol.trim()))
+    /// What kind of market `symbol` is on a MetaTrader 5 terminal, whose markets are not all of one
+    /// kind; `None` for every other source and while the terminal's symbols are not known.
+    pub fn terminal_kind(self, symbol: &str) -> Option<metatrader::Kind> {
+        if self != Self::MetaTrader {
+            return None;
+        }
+        metatrader::find(symbol.trim()).map(|market| market.kind)
+    }
+
+    /// What kind of market `symbol` is on biquote or Twelve Data, whose markets are not all of one
+    /// kind; `None` for every other source.
+    pub fn market_class(self, symbol: &str) -> Option<biquote::Class> {
+        match self {
+            Self::Biquote => Some(biquote::class(symbol.trim())),
+            Self::TwelveData => Some(twelvedata::class(symbol.trim())),
+            _ => None,
+        }
+    }
+
+    /// Whether `symbol` is a Twelve Data market that rests at the weekend: a currency pair, a
+    /// metal or an energy. Its coins and shares have days of their own.
+    pub fn is_shutting_twelvedata_market(self, symbol: &str) -> bool {
+        self == Self::TwelveData && self.market_class(symbol) == Some(biquote::Class::Forex)
     }
 
     /// Whether `symbol` is a biquote market that has hours: its currencies, indices and shares
     /// shut, only its coins never do.
     pub fn is_shutting_biquote_market(self, symbol: &str) -> bool {
-        self.biquote_class(symbol)
-            .is_some_and(|class| class != biquote::Class::Crypto)
+        self == Self::Biquote
+            && self
+                .market_class(symbol)
+                .is_some_and(|class| class != biquote::Class::Crypto)
     }
 
     /// Whether `symbol` is a synthetic index that has hours: Deriv's baskets of currencies and
@@ -425,9 +494,10 @@ impl DataSource {
             || self == Self::Deriv
             || self.is_vci_index(symbol)
             || self.crypto_cap(symbol).is_some()
-            || self.biquote_class(symbol) == Some(biquote::Class::Index)
+            || self.market_class(symbol) == Some(biquote::Class::Index)
             || self.is_index_cfd(symbol)
-            || (self == Self::Custom && self.syminfo_kind(symbol) == "index")
+            || (matches!(self, Self::Custom | Self::MetaTrader)
+                && self.syminfo_kind(symbol) == "index")
     }
 
     /// Index CFDs are named for their index and its number (`US500`, `JPN225`), but for the few
@@ -456,6 +526,9 @@ impl DataSource {
                 .any(|leg| leg.source.provides_volume(&leg.symbol, timeframe));
         }
         self.reports_volume()
+            // Its currency pairs, metals and coins carry no traded amount.
+            && !(self == Self::TwelveData
+                && self.market_class(symbol) != Some(biquote::Class::Stock))
             && (self != Self::Custom
                 || custom::find(symbol).is_some_and(|market| market.has_volume))
             && self
@@ -479,6 +552,7 @@ impl DataSource {
                 | Self::Bybit
                 | Self::Bitget
                 | Self::KuCoin
+                | Self::BingX
                 | Self::Gate
                 | Self::Mexc
                 | Self::Bitvavo
@@ -491,7 +565,9 @@ impl DataSource {
                 | Self::Vci
                 | Self::Moex
                 | Self::Oanda
+                | Self::TwelveData
                 | Self::Biquote
+                | Self::MetaTrader
                 | Self::Formula
                 // Where a series has traded amounts: [`Self::provides_volume`] asks the series.
                 | Self::Custom
@@ -509,14 +585,27 @@ impl DataSource {
     /// session's meaning (options, extended hours, the US listings book), this carries only
     /// the kind of market.
     pub fn lists_stocks(self) -> bool {
-        matches!(self, Self::Alpaca | Self::Yahoo | Self::Vci | Self::Moex)
+        matches!(
+            self,
+            Self::Alpaca | Self::Yahoo | Self::TwelveData | Self::Vci | Self::Moex
+        )
+    }
+
+    /// Whether the market `symbol` names is of a kind this source lists stocks for: a market of
+    /// [`Self::lists_stocks`] that is no pair or coin of a source that lists those beside its
+    /// shares (Twelve Data), which have no company behind them.
+    pub fn lists_stock(self, symbol: &str) -> bool {
+        self.lists_stocks()
+            && self
+                .market_class(symbol)
+                .is_none_or(|class| class == biquote::Class::Stock)
     }
 
     /// Whether `symbol` is a share or fund listing: what has a company behind it, a logo,
     /// corporate events and a pre and post market, and what a portfolio can hold. An index, a
     /// future, a currency pair or an option of the same source is none.
     pub fn is_stock(self, symbol: &str) -> bool {
-        self.lists_stocks()
+        self.lists_stock(symbol)
             && !self.is_index(symbol)
             && self.contract(symbol).is_none()
             && self.option(symbol).is_none()
@@ -532,7 +621,8 @@ impl DataSource {
     /// Whether an order for `symbol` is of whole units: the markets of a stock source, and the
     /// shares biquote lists among its other markets.
     pub fn trades_whole_units(self, symbol: &str) -> bool {
-        self.lists_stocks() || self.biquote_class(symbol) == Some(biquote::Class::Stock)
+        self.market_class(symbol)
+            .map_or(self.lists_stocks(), |class| class == biquote::Class::Stock)
     }
 
     /// What a script's `syminfo.type` reads for `symbol`.
@@ -540,7 +630,10 @@ impl DataSource {
         if self == Self::Custom {
             return custom::find(symbol).map_or("custom", |market| market.syminfo_kind);
         }
-        let class = self.biquote_class(symbol);
+        if self == Self::MetaTrader {
+            return metatrader::find(symbol).map_or("cfd", |market| market.kind.syminfo());
+        }
+        let class = self.market_class(symbol);
         if self.index(symbol).is_some()
             || self == Self::Deriv
             || self.is_vci_index(symbol)
@@ -557,6 +650,8 @@ impl DataSource {
             "option"
         } else if class == Some(biquote::Class::Forex) {
             "forex"
+        } else if class == Some(biquote::Class::Crypto) {
+            "crypto"
         } else if class == Some(biquote::Class::Stock) || self.lists_stocks() {
             "stock"
         } else if self == Self::Formula {
@@ -585,10 +680,11 @@ impl DataSource {
     /// The smallest step between two prices of `symbol`, where the market says one; scripts
     /// otherwise work it out from the bars.
     pub fn min_tick(self, symbol: &str) -> Option<f64> {
-        (self == Self::Custom)
-            .then(|| custom::find(symbol))
-            .flatten()
-            .and_then(|market| market.min_tick)
+        match self {
+            Self::Custom => custom::find(symbol).and_then(|market| market.min_tick),
+            Self::MetaTrader => metatrader::find(symbol).and_then(|market| market.tick_size),
+            _ => None,
+        }
     }
 
     /// The step between two prices of `symbol` around `price`, where it is known without
@@ -633,6 +729,7 @@ impl DataSource {
             | Self::Bybit
             | Self::Bitget
             | Self::KuCoin
+            | Self::BingX
             | Self::Gate
             | Self::Mexc
             | Self::Bitvavo
@@ -648,7 +745,9 @@ impl DataSource {
             | Self::Moex
             | Self::Oanda
             | Self::Tiingo
+            | Self::TwelveData
             | Self::Biquote
+            | Self::MetaTrader
             | Self::Deriv
             | Self::Polymarket
             | Self::Kalshi => true,
@@ -717,6 +816,12 @@ impl DataSource {
         if self == Self::Custom {
             return self.written_currency(symbol).unwrap_or_default();
         }
+        if self == Self::MetaTrader
+            && let Some(market) = metatrader::find(symbol)
+            && !market.currency.is_empty()
+        {
+            return market.currency.clone();
+        }
         if let Some(contract) = self.contract(symbol) {
             return contract.currency.to_owned();
         }
@@ -748,7 +853,8 @@ impl DataSource {
             && self != Self::Deriv
             && !self.is_vci_index(symbol)
             && self != Self::Formula
-            && self.biquote_class(symbol) != Some(biquote::Class::Index)
+            && self.market_class(symbol) != Some(biquote::Class::Index)
+            && !(self == Self::MetaTrader && self.is_index(symbol))
             && !percent)
             .then(|| self.price_currency(symbol))
     }
@@ -756,6 +862,37 @@ impl DataSource {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn twelve_data_reads_each_market_by_its_class() {
+        use crate::market::timeframe::Timeframe;
+        let td = DataSource::TwelveData;
+        // A share, a fund, a pair, a metal and a coin: one source, three kinds of market.
+        for (symbol, kind, whole_units, volume, counts_down) in [
+            ("AAPL", "stock", true, true, true),
+            ("EUR/USD", "forex", false, false, true),
+            ("XAU/USD", "forex", false, false, true),
+            ("BTC/USD", "crypto", false, false, true),
+        ] {
+            assert_eq!(td.syminfo_kind(symbol), kind, "{symbol}");
+            assert_eq!(td.trades_whole_units(symbol), whole_units, "{symbol}");
+            assert_eq!(
+                td.provides_volume(symbol, Timeframe::HOUR_1),
+                volume,
+                "{symbol}"
+            );
+            assert_eq!(td.counts_down_bars_of(symbol), counts_down, "{symbol}");
+            assert!(!td.is_index(symbol), "{symbol}");
+        }
+        // Shares are cut on the New York session; the rest on the UTC clock.
+        assert!(td.market_grid("AAPL").is_us_session());
+        assert!(!td.market_grid("BTC/USD").is_us_session());
+        assert!(td.is_stock("AAPL") && !td.is_stock("EUR/USD") && !td.is_stock("BTC/USD"));
+        // Only the forex-class markets shut over the weekend.
+        assert!(td.is_shutting_twelvedata_market("EUR/USD"));
+        assert!(!td.is_shutting_twelvedata_market("BTC/USD"));
+        assert!(!td.counts_down_only_while_said_open());
+    }
+
     #[test]
     fn forex_markets_say_the_places_they_are_quoted_in() {
         use DataSource::{Binance, Oanda, Tiingo};
@@ -1182,7 +1319,7 @@ mod tests {
     }
 
     #[test]
-    fn the_stock_sources_are_alpaca_and_yahoo() {
+    fn the_us_session_sources_are_alpaca_and_yahoo() {
         let stocks: Vec<_> = DataSource::ALL
             .into_iter()
             .filter(|source| source.trades_us_session())
@@ -1198,16 +1335,21 @@ mod tests {
             [
                 DataSource::Alpaca,
                 DataSource::Yahoo,
+                DataSource::TwelveData,
                 DataSource::Vci,
                 DataSource::Moex
             ]
         );
-        // Their markets share the US session, which is what makes a source a stock's.
+        // Their markets share the US session, which is what makes a source a stock's. Twelve Data
+        // serves the regular session only.
         assert!(
             stocks
                 .iter()
+                .filter(|source| **source != DataSource::TwelveData)
                 .all(|source| source.has_extended_hours("AAPL"))
         );
+        assert!(!DataSource::TwelveData.has_extended_hours("AAPL"));
+        assert_eq!(DataSource::TwelveData.market_grid("AAPL"), Grid::UsEquities);
     }
 
     #[test]

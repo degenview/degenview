@@ -1,5 +1,6 @@
 pub mod alert;
 pub mod annotation;
+pub mod app_theme;
 pub mod broker;
 pub mod changelog;
 pub mod chart;
@@ -16,6 +17,7 @@ pub mod ids;
 pub mod indicators;
 pub mod labels;
 pub mod mcp;
+pub mod metatrader;
 pub mod overlay;
 pub mod paper;
 pub mod pattern;

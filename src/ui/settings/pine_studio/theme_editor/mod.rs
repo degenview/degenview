@@ -11,12 +11,13 @@ use crate::host::editor_theme::{EditorThemeHost, View};
 use crate::i18n::{tr, tr_n};
 use crate::model::editor_theme::contrast::low_contrast;
 use crate::model::editor_theme::{
-    ColorKey, EditorTheme, Palette, Rgba, SYSTEM_FONT, SurfaceColor, SurfaceGroup, SyntaxGroup,
+    ColorKey, EditorTheme, Palette, SYSTEM_FONT, SurfaceColor, SurfaceGroup, SyntaxGroup,
     SyntaxRole, ThemeId, TypographyOverride,
 };
 use crate::pine_studio::theme_preview::ThemePreview;
 use crate::ui::icons::{self, Icon};
 use crate::ui::settings::pine_studio::{Controls, Dialog, TypographyShown, typography_controls};
+use crate::ui::settings::theme_parts::{self, ColorEdit, ColorRow};
 use crate::ui::settings::window::{INSET, card};
 use crate::ui::{kit, theme};
 use eframe::egui::{self, Color32, Id, Rect, Sense, Stroke, Ui, pos2, vec2};
@@ -58,10 +59,6 @@ impl Editing {
             || theme.typography != self.entry.typography
             || theme.name != self.entry.name
     }
-}
-
-fn to_color32(color: Rgba) -> Color32 {
-    Color32::from_rgba_unmultiplied(color.r, color.g, color.b, color.a)
 }
 
 /// The keys of one group, for a reset.
@@ -347,29 +344,7 @@ fn header(
     let changes = theme.override_count();
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
-        let (rect, response) = ui.allocate_exact_size(vec2(84.0, 24.0), Sense::click());
-        let response = crate::ui::accessibility::label(response, tr!("Back to the themes"))
-            .on_hover_cursor(egui::CursorIcon::PointingHand);
-        // Quiet, like the rest of the page's chrome: neutral, a little stronger under the pointer.
-        let ink = if response.hovered() {
-            ui.painter().rect_filled(rect, 6.0, theme::ink(14));
-            theme::text_primary()
-        } else {
-            theme::text_secondary()
-        };
-        icons::paint(
-            ui.painter(),
-            Rect::from_center_size(pos2(rect.left() + 12.0, rect.center().y), vec2(10.0, 12.0)),
-            Icon::ChevronLeft,
-            ink,
-        );
-        let text = kit::galley(ui, tr!("Themes"), kit::size::BODY, kit::REGULAR, ink, 60.0);
-        ui.painter().galley(
-            pos2(rect.left() + 24.0, rect.center().y - text.size().y / 2.0),
-            text,
-            Color32::PLACEHOLDER,
-        );
-        out.back = response.clicked();
+        out.back = theme_parts::back_button(ui);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.label(kit::text(
                 match changes {
@@ -521,36 +496,9 @@ fn group_rows(
         .into_iter()
         .filter(|key| theme.is_overridden(*key))
         .collect();
-    ui.horizontal(|ui| {
-        ui.label(kit::text(
-            group.label().to_uppercase(),
-            kit::size::CAPTION,
-            kit::SEMIBOLD,
-            theme::text_secondary(),
-        ));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let more = icons::button(
-                ui,
-                Icon::Ellipsis,
-                22.0,
-                theme::text_secondary(),
-                tr!("Reset this group"),
-            );
-            kit::menu_popup(&more).show(|ui| {
-                let label = match changed.len() {
-                    0 => tr!("Nothing to reset").to_owned(),
-                    count => tr_n!(count, "Reset {count} color", "Reset {count} colors"),
-                };
-                // As wide as its one row needs, not a guessed width.
-                kit::menu_scope(ui, 0.0);
-                kit::menu_fit(ui, &[&label]);
-                if kit::menu_item(ui, Icon::Undo, &label, !changed.is_empty(), false) {
-                    let _ = host.reset_colors(theme.id, &changed);
-                    ui.close();
-                }
-            });
-        });
-    });
+    if theme_parts::group_heading(ui, group.label(), changed.len()) {
+        let _ = host.reset_colors(theme.id, &changed);
+    }
     ui.add_space(4.0);
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
@@ -565,8 +513,7 @@ fn group_rows(
     true
 }
 
-/// One colour: its swatch (which opens the colour picker), its name, its value, and a reset that
-/// is there only while it differs from the base theme's.
+/// One colour of the theme.
 fn color_row(
     ui: &mut Ui,
     host: &EditorThemeHost,
@@ -574,55 +521,29 @@ fn color_row(
     palette: &Palette,
     key: ColorKey,
 ) {
-    let color = palette.get(key);
-    let overridden = theme.is_overridden(key);
-    let translucent = matches!(key, ColorKey::Surface(surface) if surface.translucent());
-    ui.horizontal(|ui| {
-        ui.set_min_height(24.0);
-        ui.spacing_mut().item_spacing.x = 10.0;
-        let alpha = if translucent {
-            egui::color_picker::Alpha::OnlyBlend
-        } else {
-            egui::color_picker::Alpha::Opaque
-        };
-        if let Some(picked) = kit::color_well(ui, vec2(34.0, 22.0), key.label(), to_color32(color), alpha) {
-            let [r, g, b, a] = picked.to_srgba_unmultiplied();
-            let _ = host.set_color(theme.id, key, Rgba::new(r, g, b, if translucent { a } else { 255 }));
+    let edit = theme_parts::color_row(
+        ui,
+        &ColorRow {
+            id: egui::Id::unique(("editor-theme-color", key)),
+            label: key.label(),
+            hint: Some(key.hint()),
+            color: palette.get(key),
+            translucent: matches!(key, ColorKey::Surface(surface) if surface.translucent()),
+            overridden: theme.is_overridden(key),
+            base_name: theme.base_theme().name(),
+            base_color: theme.base_theme().palette().get(key),
+        },
+    );
+    // Only fails if the theme went away, which the next frame notices.
+    match edit {
+        Some(ColorEdit::Set(color)) => {
+            let _ = host.set_color(theme.id, key, color);
         }
-        let label = ui.label(kit::text(
-            key.label(),
-            kit::size::BODY,
-            if overridden { kit::MEDIUM } else { kit::REGULAR },
-            theme::text_primary(),
-        ));
-        label.on_hover_text(key.hint());
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if overridden {
-                if icons::button(
-                    ui,
-                    Icon::Undo,
-                    22.0,
-                    theme::text_secondary(),
-                    &tr!("Reset to {theme}'s {color}", theme = theme.base_theme().name(), color = color_hex(theme.base_theme().palette().get(key))),
-                )
-                .clicked()
-                {
-                    let _ = host.reset_colors(theme.id, &[key]);
-                }
-            } else {
-                ui.allocate_space(vec2(22.0, 22.0));
-            }
-            ui.label(
-                kit::text(color_hex(color), kit::size::CAPTION + 0.5, kit::REGULAR, theme::text_secondary())
-                    .monospace(),
-            )
-            .on_hover_text(tr!("Click the swatch to change it. The picker takes #RRGGBB, #RRGGBBAA, RGB values and system colors."));
-        });
-    });
-}
-
-fn color_hex(color: Rgba) -> String {
-    color.to_hex()
+        Some(ColorEdit::Reset) => {
+            let _ = host.reset_colors(theme.id, &[key]);
+        }
+        None => {}
+    }
 }
 
 fn typography_tab(

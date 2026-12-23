@@ -21,7 +21,10 @@ static STOCK_COMPANIES: std::sync::LazyLock<std::sync::Mutex<HashMap<String, Str
 /// Keeps the company of every stock among `hits`.
 pub fn remember_stock_companies(hits: &[SearchResult]) {
     let mut held = degenview_market_core::lock::lock(&STOCK_COMPANIES);
-    for hit in hits.iter().filter(|hit| hit.source.lists_stocks()) {
+    for hit in hits
+        .iter()
+        .filter(|hit| hit.source.lists_stock(&hit.full_symbol))
+    {
         if let Some(company) = hit.company() {
             held.insert(hit.ticker().to_uppercase(), company.to_owned());
         }
@@ -68,6 +71,11 @@ impl Directory {
                 base: own.base.or_else(|| result.company().and_then(sanitize)),
                 quote: own.quote,
             },
+            // Only the broker's description names its symbol.
+            DataSource::MetaTrader => AssetNames {
+                base: own.base.or_else(|| result.company().and_then(sanitize)),
+                quote: own.quote,
+            },
             // A third party's market may carry a coin's ticker without being that coin: only
             // what its dex calls it names it.
             DataSource::Hyperliquid if result.source.is_builder_market(&result.full_symbol) => {
@@ -102,6 +110,7 @@ impl Directory {
             | DataSource::Bybit
             | DataSource::Bitget
             | DataSource::KuCoin
+            | DataSource::BingX
             | DataSource::Gate
             | DataSource::Mexc
             | DataSource::Bitvavo
@@ -151,6 +160,19 @@ impl Directory {
                 quote: quote
                     .and_then(|quote| currency_name(&quote))
                     .map(str::to_owned),
+            },
+            // A share is its company; a pair or a coin has the names its list gives each side.
+            DataSource::TwelveData if result.company().is_some() => AssetNames {
+                base: result.company().map(company_name),
+                quote: None,
+            },
+            DataSource::TwelveData => AssetNames {
+                base: own.base.or_else(|| {
+                    currency_name(&base)
+                        .map(str::to_owned)
+                        .or_else(|| self.coin(&base))
+                }),
+                quote: own.quote.or_else(|| self.quote_name(quote.as_deref()?)),
             },
             DataSource::Deriv => AssetNames {
                 base: result

@@ -214,17 +214,22 @@ impl Clicker {
         self.click_at(rect.center(), body);
     }
 
-    /// Clicks the widget a screen reader calls `name`, or the field holding that text.
-    pub(crate) fn click(&mut self, name: &str, body: &mut impl FnMut(&mut egui::Ui)) {
+    /// Where the widget a screen reader calls `name` is.
+    pub(crate) fn rect_of(&self, name: &str) -> egui::Rect {
         let bounds = self
             .nodes
             .find(name)
             .and_then(|node| node.bounds())
             .unwrap_or_else(|| panic!("nothing named {name:?} on screen"));
-        let center = egui::pos2(
-            ((bounds.x0 + bounds.x1) / 2.0) as f32,
-            ((bounds.y0 + bounds.y1) / 2.0) as f32,
-        );
+        egui::Rect::from_min_max(
+            egui::pos2(bounds.x0 as f32, bounds.y0 as f32),
+            egui::pos2(bounds.x1 as f32, bounds.y1 as f32),
+        )
+    }
+
+    /// Clicks the widget a screen reader calls `name`, or the field holding that text.
+    pub(crate) fn click(&mut self, name: &str, body: &mut impl FnMut(&mut egui::Ui)) {
+        let center = self.rect_of(name).center();
         self.click_at(center, body);
     }
 }

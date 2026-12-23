@@ -73,6 +73,8 @@ pub fn run_gui_with(
     model::watchlist::daily_change::set_active(
         degenview_market_core::lock::lock(&store).daily_change(),
     );
+    // Before the first chart loads: whether MetaTrader is read, and its broker's symbols and clock.
+    service::metatrader::bridge().configure(degenview_market_core::lock::lock(&store).metatrader());
     // A database copied from another Mac becomes this Mac's own before anything reads its ids.
     host::sync::adopt_this_mac(&store);
     // A finished update leaves the previous app in a hidden folder until the new one has started.

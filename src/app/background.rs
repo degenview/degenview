@@ -69,9 +69,10 @@ impl DegenViewApp {
     /// always took, so the session is saved first.
     /// Saves the editor's themes a moment after they last changed, and picks up a font that has
     /// been read. The store is held only for the write.
-    pub(super) fn tick_editor_themes(&self) {
+    pub(super) fn tick_themes(&self) {
         if let Ok(store) = self.store.lock() {
             self.editor_themes.tick(&store, Instant::now());
+            self.app_themes.tick(&store, Instant::now());
         }
     }
 
@@ -130,14 +131,12 @@ impl DegenViewApp {
             {
                 self.editor_themes.reload(&store);
             }
-            if report.settings.contains(crate::ui::theme::THEME_KEY) {
-                let theme = self
-                    .store
-                    .lock()
-                    .ok()
-                    .and_then(|store| store.setting(crate::ui::theme::THEME_KEY))
-                    .unwrap_or_default();
-                crate::ui::theme::apply(ctx, theme);
+            if (report.tables.contains("app_theme")
+                || report.settings.contains(crate::ui::theme::THEME_KEY)
+                || report.settings.contains(crate::model::app_theme::SLOTS_KEY))
+                && let Ok(store) = self.store.lock()
+            {
+                self.app_themes.reload(&store);
             }
             ctx.request_repaint();
         }

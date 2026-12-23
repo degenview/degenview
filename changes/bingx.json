@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "BingX is a new market source: spot pairs and perpetual futures (written BTCUSDT.P), with history, live candles and prices, and stock, forex and commodity perpetuals too.",
+      "de": "BingX ist eine neue Marktquelle: Spot-Paare und Perpetual Futures (geschrieben BTCUSDT.P) mit Verlauf, Live-Kerzen und Kursen, dazu Perpetuals auf Aktien, Devisen und Rohstoffe.",
+      "es": "BingX es una nueva fuente de mercado: pares spot y futuros perpetuos (escritos BTCUSDT.P), con historial, velas en vivo y precios, además de perpetuos de acciones, divisas y materias primas.",
+      "hi": "BingX एक नया मार्केट स्रोत है: स्पॉट जोड़े और परपेचुअल फ्यूचर्स (BTCUSDT.P के रूप में लिखे), इतिहास, लाइव कैंडल और कीमतों के साथ, और शेयर, फॉरेक्स और कमोडिटी के परपेचुअल भी।",
+      "pl": "BingX to nowe źródło rynku: pary spot i kontrakty perpetual (zapisywane jako BTCUSDT.P) z historią, świecami na żywo i cenami, a także kontrakty perpetual na akcje, forex i surowce.",
+      "ru": "BingX — новый источник рынка: спотовые пары и бессрочные фьючерсы (в виде BTCUSDT.P) с историей, живыми свечами и ценами, а также бессрочные контракты на акции, форекс и сырьё.",
+      "zh": "新增 BingX 行情源：现货交易对和永续合约（写作 BTCUSDT.P），支持历史数据、实时 K 线和价格，还包括股票、外汇和大宗商品永续合约。",
+      "zh-Hant": "新增 BingX 行情來源：現貨交易對和永續合約（寫作 BTCUSDT.P），支援歷史資料、即時 K 線和價格，還包括股票、外匯和大宗商品永續合約。"
+    }
+  },
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "Live trading on BingX spot (experimental): limit and market orders and cancels, with your own BingX API key.",
+      "de": "Live-Handel auf BingX Spot (experimentell): Limit- und Market-Orders und Stornierungen mit deinem eigenen BingX-API-Schlüssel.",
+      "es": "Operaciones reales en BingX spot (experimental): órdenes limitadas y de mercado y cancelaciones, con tu propia clave de API de BingX.",
+      "hi": "BingX स्पॉट पर लाइव ट्रेडिंग (प्रायोगिक): आपकी अपनी BingX API कुंजी से लिमिट और मार्केट ऑर्डर और रद्द करना।",
+      "pl": "Handel na żywo na BingX spot (eksperymentalnie): zlecenia z limitem i rynkowe oraz anulowanie, z własnym kluczem API BingX.",
+      "ru": "Реальная торговля на споте BingX (экспериментально): лимитные и рыночные ордера и отмена с вашим API-ключом BingX.",
+      "zh": "支持在 BingX 现货上实盘交易（实验性）：使用你自己的 BingX API 密钥下限价单和市价单并撤单。",
+      "zh-Hant": "支援在 BingX 現貨上實盤交易（實驗性）：使用你自己的 BingX API 金鑰下限價單和市價單並取消訂單。"
+    }
+  }
+]

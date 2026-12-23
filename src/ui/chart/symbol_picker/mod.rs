@@ -52,7 +52,8 @@ use footer::Footer;
 use footer::market_label;
 use lookup::Lookup;
 use names::Names;
-use notice::{Notice, SettingsPage};
+use notice::Notice;
+pub(in crate::ui::chart) use notice::SettingsPage;
 use offer::{Offer, Overlay};
 use options::{Options, StrikeRow};
 use predictions::EventHead;
@@ -112,6 +113,8 @@ pub enum Output {
     OpenTiingoSettings,
     /// Open Settings on the Bitpanda page; the picker stays open.
     OpenBitpandaSettings,
+    /// Open Settings on the Twelve Data page; the picker stays open.
+    OpenTwelveDataSettings,
 }
 
 /// What the picker was opened for.
@@ -541,6 +544,7 @@ impl SymbolPicker {
                 SettingsPage::Oanda => Output::OpenOandaSettings,
                 SettingsPage::Tiingo => Output::OpenTiingoSettings,
                 SettingsPage::Bitpanda => Output::OpenBitpandaSettings,
+                SettingsPage::TwelveData => Output::OpenTwelveDataSettings,
             });
         }
         if keys.back {

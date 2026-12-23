@@ -98,8 +98,8 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, backend: &dyn Trad
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             let color = match row.side {
-                Side::Buy => theme::UP,
-                Side::Sell => theme::DOWN,
+                Side::Buy => theme::up(),
+                Side::Sell => theme::down(),
             };
             ui.label(kit::text(
                 match row.side {

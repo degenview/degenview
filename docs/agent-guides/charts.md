@@ -236,7 +236,11 @@ Read [chart overlays](../chart-overlays.md) first.
   `"since": N` in the drawing body and raise `DRAWING_FORMAT` to N (`model/drawings/mod.rs`), or the
   older build strips it and syncs the stripped copy over yours. Table:
   [iCloud Sync](../icloud-sync.md#newer-versions).
-- Main pane only; use the chart's drawn bars (constructed, replay-cut), never index candles directly.
+- Candle-reading tools (`Tool::reads_candles`) are price-plot only; every other tool also works on
+  indicator panes ([Drawing tools](../drawing-tools.md#drawing-on-indicator-panes)): never read a
+  pane drawing's price as a price, and give a new layer path the pane through `Projection::pane`,
+  not a main-plot assumption. Use the chart's drawn bars (constructed, replay-cut), never index
+  candles directly.
   Exception: what says whether the price reached a level (position, forecast) reads
   `Projection::market`, the market's candles; select them by time, as their indexes are not the
   drawn bars'.

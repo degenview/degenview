@@ -10,7 +10,8 @@ use crate::mcp::chart::drawings::{
 };
 use crate::mcp::tools::{
     Caller, DegenViewMcp, McpIndicator, McpSource, alpaca_configured, failure, invalid,
-    oanda_configured, parse_chart_id, parse_workspace_id, tiingo_configured, unexpected,
+    oanda_configured, parse_chart_id, parse_workspace_id, tiingo_configured, twelvedata_configured,
+    unexpected,
 };
 use crate::mcp::types::{
     AddChartResult, AddIndicatorResult, CandlesResult, ChartsResult, DrawingsChangeResult,
@@ -171,6 +172,11 @@ pub(in crate::mcp) async fn require_login(source: DataSource) -> Result<(), Call
     if source == DataSource::Tiingo && !tiingo_configured().await {
         return Err(failure(&McpError::Unsupported(
             "Tiingo needs a token: add it in DegenView Settings > Tiingo".into(),
+        )));
+    }
+    if source == DataSource::TwelveData && !twelvedata_configured().await {
+        return Err(failure(&McpError::Unsupported(
+            "Twelve Data needs an API key: add it in DegenView Settings > Twelve Data".into(),
         )));
     }
     Ok(())
@@ -402,7 +408,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_list_drawings",
-        description = "List the drawings on a chart, for the market it shows (each market has its own, so changing the chart's symbol changes them), in stacking order: id, tool (trend_line, rectangle, fib_retracement, brush, …), points as ISO time + price, style, label, whether it is locked, hidden or editable by this server (the tools degenview_add_drawings can draw, when not locked), and how far it is synced (`sync`: `no_sync`, `layout` = every chart of the market in this layout, `global` = every chart of the market).",
+        description = "List the drawings on a chart, for the market it shows (each market has its own, so changing the chart's symbol changes them), in stacking order: id, tool (trend_line, rectangle, fib_retracement, brush, …), points as ISO time + price, style, label, whether it is locked, hidden or editable by this server (the tools degenview_add_drawings can draw, when not locked and on the price chart), `pane` (the id of the script whose pane holds it, null on the price chart: its points are then that pane's own values, not prices), and how far it is synced (`sync`: `no_sync`, `layout` = every chart of the market in this layout, `global` = every chart of the market).",
         annotations(
             read_only_hint = true,
             destructive_hint = false,

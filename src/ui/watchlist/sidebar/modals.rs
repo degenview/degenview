@@ -56,7 +56,7 @@ pub(super) fn prompt_window(
     sheet::show(ctx, Id::unique("watchlist-prompt"), PROMPT_WIDTH, |ui| {
         ui.add_space(24.0);
         sheet::inset(ui, |ui| {
-            sheet::header(ui, Icon::List, kind.title(), &message, theme::ACCENT);
+            sheet::header(ui, Icon::List, kind.title(), &message, theme::accent());
             ui.add_space(20.0);
             let focused = ui.memory(|memory| memory.has_focus(field_id));
             kit::field_frame(focused).show(ui, |ui| {
@@ -236,13 +236,13 @@ pub(super) fn import_window(
                 Icon::Download,
                 &tr!("Import into {name}", name = list.name),
                 tr!("Paste symbols or open a text file."),
-                theme::ACCENT,
+                theme::accent(),
             );
             ui.add_space(14.0);
             if let Some(report) = input.import_report {
                 ui.label(RichText::new(report.summary()).strong().color(
                     if report.skipped.is_empty() {
-                        theme::UP
+                        theme::up()
                     } else {
                         theme::ORANGE
                     },
@@ -278,7 +278,7 @@ pub(super) fn import_window(
                 ui.add_space(10.0);
                 import_editor(ui, text);
                 if let Some(error) = &state.import_error {
-                    ui.label(RichText::new(error).small().color(theme::DOWN));
+                    ui.label(RichText::new(error).small().color(theme::down()));
                 }
             }
             ui.add_space(14.0);

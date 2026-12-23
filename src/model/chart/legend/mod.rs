@@ -57,6 +57,9 @@ pub struct Row {
     pub has_settings: bool,
     /// Whether its source can be opened in the editor.
     pub has_source: bool,
+    /// Whether it can be taken off the chart, and so has the bin and the menu. Pine Studio's
+    /// preview script cannot.
+    pub removable: bool,
 }
 
 /// A built-in indicator's row, reading the bar at `index` of `series` (which covers every bar).
@@ -107,6 +110,7 @@ pub fn built_in_row(
         mark: None,
         has_settings: kind == BuiltIn::Ema,
         has_source: false,
+        removable: true,
     }
 }
 

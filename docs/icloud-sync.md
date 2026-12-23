@@ -33,12 +33,12 @@ against SQLite, and every sync problem leaves the app fully usable.
 | Drawings | one per drawing, keyed `layout.chart.drawing` | only inside saved layouts, never the tab session |
 | Shared drawings | one per drawing (`syncdrawing`) | shown on every chart of their market, in one layout or in all; see [Shared drawings](#shared-drawings) |
 | Pictures | one per distinct picture, keyed by the hash of its bytes (`drawingasset`) | see [Pictures](#pictures); never deleted |
-| Chart / drawing templates, custom editor themes | one each | built-in presets and themes live in code; editor themes follow the Templates switch ([Editor themes](editor-themes.md)) |
+| Chart / drawing templates, custom editor themes, custom app themes | one each | built-in presets and themes live in code; both kinds of theme follow the Templates switch ([Editor themes](editor-themes.md), [App themes](app-themes.md)) |
 | Pine scripts | one per script, content inline | no drafts, no revisions; unmodified bundled examples are skipped |
 | Price alert definitions | one per alert | arrive **switched off** on other Macs, see below |
 | Portfolios | one per portfolio, and one per transaction | valuation history is not synced; it is rebuilt on each Mac |
 | Paper trading | one record per account holding the account, its orders, fills, positions, events, closed trades and journal, and which Mac runs it | see [Portfolios and paper trading](#portfolios-and-paper-trading) |
-| Preferences | `appTheme`, `drawing.defaults`, `drawing.prefs`, `drawing.favorites` (the starred drawing tools and cursors, in the order starred; an older build keeps the cursors' names it does not know), `snapshot.prefs` (which provider is on, each provider's non-secret settings merged per provider, scale, include-trading only), `editor.prefs` (which editor theme, the editor font, size and line height), `indicatorPicker.favorites`, `timeframePicker.pinned` (the custom timeframes pinned in the picker), `chart.defaultTemplate` (the id of the chart template new charts start from; a Mac that does not have that template yet starts them from the app's look until it arrives) | |
+| Preferences | `appTheme`, `app.themeSlots` (the app theme of a light and of a dark appearance), `drawing.defaults`, `drawing.prefs`, `drawing.favorites` (the starred drawing tools and cursors, in the order starred; an older build keeps the cursors' names it does not know), `snapshot.prefs` (which provider is on, each provider's non-secret settings merged per provider, scale, include-trading only), `editor.prefs` (which editor theme, the editor font, size and line height), `indicatorPicker.favorites`, `timeframePicker.pinned` (the custom timeframes pinned in the picker), `chart.defaultTemplate` (the id of the chart template new charts start from, `0` or nothing for the app's look; a Mac that does not have that template yet starts them from the app's look until it arrives) | |
 
 Never synced: market and icon caches, portfolio valuation history, which paper account or
 portfolio is selected, live paper quotes, webhook endpoints and their Keychain secrets, API keys, **live trading** (broker credentials, orders sent and not yet confirmed, and how to trade: a Mac must never act on another Mac's live orders, and a trading credential never leaves the Mac it was entered on), MCP clients/tokens/port and the MCP activity log, Pine alert subscriptions
@@ -216,6 +216,7 @@ stays safe. (Read from the code; it has not been tried between two real builds.)
 | A new drawing tool (a new `Geometry` variant in the existing drawing record, same schema number) | Accepts the record and stores it. The drawing decodes as `Drawing::Unreadable`: it is not drawn, selected or edited, is listed in the Object tree as "From a newer version" (deletable, nothing else), and is written back and synced byte for byte. |
 | A new field on an existing tool, marked `"since": N` above the older build's `DRAWING_FORMAT` | The same: kept whole as `Unreadable`, never re-saved without the field. |
 | Drawings that name their market (`"market"`, `"since": 2`; every drawing from this version on) | The same: every such drawing is kept whole as `Unreadable`, so the build shows no drawing of this layout until it is updated, and never strips the market. |
+| A drawing on an indicator's pane (`filing.pane`, `"since": 4`) | Kept whole as `Unreadable`: not drawn until the app is updated, so a pane value is never shown as a price. Other drawings are unchanged. |
 | A drawing with a name or in a group (`"filing"`, `"since": 3`) | Kept whole as `Unreadable`: that drawing is not drawn until the app is updated. Drawings never named or grouped stay `"since": 2` and show as before. |
 | A new field on an existing tool **without** the marker | The older build decodes the drawing, ignores the field and re-saves it without it, and the stripped copy syncs back over the newer one. Not allowed: see the rule below. |
 | A new kind of paper journal note (`order_retired`, `position_retired`: [currency checks](architecture/runtime.md)) | The paper account holding it does not decode there, so the record is kept in the inbox as `invalid` and the mirror stays as it was until the app is updated. A downgrade on the same Mac cannot read paper trading at all. |
@@ -336,7 +337,7 @@ converge. Randomized tests exercise this. Ordering ties break on `(revision, edi
 | Pine script | the loser always survives as a conflict-copy script; text being typed is never overwritten (the update waits until it is saved); a name taken here is suffixed and the suffix is not uploaded |
 | Portfolio, transaction | last writer; a change that would make the ledger impossible is held (see above) |
 | Paper account | the changed side wins; both changed: later edit keeps the account, the other becomes a paused copy |
-| Templates, editor themes, alerts, scalar settings | last writer |
+| Templates, editor and app themes, alerts, scalar settings | last writer |
 | Object-valued settings | per key three-way |
 
 ### Deletion

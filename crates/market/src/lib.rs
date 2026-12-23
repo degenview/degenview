@@ -9,6 +9,7 @@
 
 mod alpaca;
 mod binance;
+mod bingx;
 mod biquote;
 mod bitget;
 mod bitpanda;
@@ -33,6 +34,7 @@ mod kalshi;
 mod kline_endpoint;
 mod kraken;
 mod kucoin;
+mod metatrader;
 mod mexc;
 mod moex;
 mod oanda;
@@ -43,6 +45,7 @@ pub mod ports;
 pub mod retry;
 mod robinhood;
 pub mod tiingo;
+mod twelvedata;
 pub mod url;
 mod vci;
 pub mod venue;

@@ -32,6 +32,7 @@ use crate::mcp::replay::{CONTROL_REPLAY, GET_REPLAY};
 use crate::mcp::session_stats::tools::GET_SESSION_STATS;
 use crate::mcp::snapshot::GET_CHART_SNAPSHOT;
 use crate::mcp::state::{ClientIdentity, McpShared};
+use crate::mcp::zero::unsign_zeros;
 use crate::model::BuiltIn;
 use crate::model::mcp::{McpAuditOutcome, Missing, Permission, is_in_app_client};
 use crate::model::pine::bundled;
@@ -154,6 +155,7 @@ pub enum McpSource {
     Bybit,
     Bitget,
     Kucoin,
+    Bingx,
     Gateio,
     Mexc,
     Bitvavo,
@@ -167,7 +169,9 @@ pub enum McpSource {
     Yahoo,
     Oanda,
     Tiingo,
+    TwelveData,
     Biquote,
+    Metatrader,
     Deriv,
     Vci,
     Moex,
@@ -187,6 +191,7 @@ impl McpSource {
             Self::Bybit => DataSource::Bybit,
             Self::Bitget => DataSource::Bitget,
             Self::Kucoin => DataSource::KuCoin,
+            Self::Bingx => DataSource::BingX,
             Self::Gateio => DataSource::Gate,
             Self::Mexc => DataSource::Mexc,
             Self::Bitvavo => DataSource::Bitvavo,
@@ -200,7 +205,9 @@ impl McpSource {
             Self::Yahoo => DataSource::Yahoo,
             Self::Oanda => DataSource::Oanda,
             Self::Tiingo => DataSource::Tiingo,
+            Self::TwelveData => DataSource::TwelveData,
             Self::Biquote => DataSource::Biquote,
+            Self::Metatrader => DataSource::MetaTrader,
             Self::Deriv => DataSource::Deriv,
             Self::Vci => DataSource::Vci,
             Self::Moex => DataSource::Moex,
@@ -554,6 +561,13 @@ pub(super) async fn tiingo_configured() -> bool {
         .unwrap_or(false)
 }
 
+/// [`api_keys::twelvedata_configured`](crate::service::keychain::api_keys::twelvedata_configured), likewise.
+pub(super) async fn twelvedata_configured() -> bool {
+    tokio::task::spawn_blocking(crate::service::keychain::api_keys::twelvedata_configured)
+        .await
+        .unwrap_or(false)
+}
+
 /// [`api_keys::oanda_configured`](crate::service::keychain::api_keys::oanda_configured), likewise.
 pub(super) async fn oanda_configured() -> bool {
     tokio::task::spawn_blocking(crate::service::keychain::api_keys::oanda_configured)
@@ -679,7 +693,10 @@ impl ServerHandler for DegenViewMcp {
                 request.arguments.as_ref(),
             )
         });
-        let result = self.run_tool(request, context, client.as_ref()).await;
+        let mut result = self.run_tool(request, context, client.as_ref()).await;
+        if let Ok(CallToolResponse::Complete(result)) = &mut result {
+            unsign_zeros(result);
+        }
         if let Some(audit) = audit {
             match &result {
                 Ok(CallToolResponse::Complete(result)) => {
