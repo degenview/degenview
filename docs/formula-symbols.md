@@ -48,26 +48,60 @@ alerts, Pine and the MCP tools take it with no case of their own.
 ## Bars
 
 TradingView's rule for a daily bar, measured on `BINANCE:BTCUSDT/BINANCE:ETHUSDT` on 2026-12-09
-(299 of 299 bars exact), used for every candle of a day or shorter:
+(299 of 299 bars exact), used wherever the legs' candles are put together:
 
 - open = the formula of the opens, close = the formula of the closes;
 - `hh` = the formula of every leg's high, `ll` = of every leg's low;
 - high = the largest of open, close, `hh`, `ll`; low = the smallest of them;
 - volume = the sum over the different markets (a number adds none).
 
-Legs are paired by bucket: a day or longer by its open four hours later (a currency's day opens
-the evening before), a shorter candle by the bucket start nearest its open (a share's hour opens on
-the half). Legs that stamp a bar differently give it the bucket's time, and a time range is applied
+Days are paired by the UTC date of their open, four hours on: currency and futures bars are stamped
+the evening before. Legs that stamp a day differently give it 00:00 UTC, and a time range is applied
 to those times.
+
+An intraday bar is the same span of time from each leg (`formula::bars::Plan`). The bars are those
+of the leg that trades the least (`DataSource::hours_market`), so `YAHOO:AAPL/BINANCE:BTCUSDT` at 1h
+opens at 09:30 New York, and its last bar is the half hour before the close. Legs of the same hours
+and grid (two coins, two US shares) are asked for the chart's length. Otherwise the legs are cut
+elsewhere or shut at other times, and shorter candles are asked for: the longest that divide the
+chart's length and lie whole inside every leg's hours (`formula::hours::Hours::step_ms`: 30 minutes
+for a US share, 15 for `^VIX` and Vietnam, 5 for grains and Moscow, an hour for coins, currencies,
+metals, Globex futures and CFDs).
+
+They are longer where a leg has none so short (Tiingo starts at 30 minutes, a series of the user's at
+its own length) or a bar would be made of more than 24 where longer ones fit. They still lie whole inside every bar, up to
+the chart's own length where all legs start their bars at the same moments. Only a bar in which a
+market opens or shuts can then hold some minutes more of another leg.
+
+| The other legs | Asked for | Put together |
+| --- | --- | --- |
+| Trade all through the hours of the leg that trades the least (a coin, a currency pair, gold or a Globex future beside a share) | That leg for the chart's length, the others for the shorter one | The others' candles are made into its bars, then the rule above |
+| Do not (New York and Paris, New York and Toronto, a coin and a currency pair over the weekend), or their hours are not known here (an index CFD) | All of them for the shorter length | The rule above on the shorter candles, rolled up: time in which one leg is shut is left out |
+
+The first keeps the longer history providers have of longer candles: Yahoo has two years of a
+share's hours and 59 days of its half hours. The other legs do need the shorter ones, so a venue
+that keeps few of them gives a shorter chart: Kraken has 720, the crypto market caps (`CRYPTOCAP`)
+four weeks of half hours, and CoinGecko one day of them, in which a share has few candles or none at
+the weekend. A share beside a Yahoo future or currency pair (`AAPL/GC=F`, `AAPL/EURUSD=X`) is such a
+chart too: Yahoo has two years of their hours, but those start on the whole hour, so their half
+hours are asked for and the chart reaches back about 59 days at 1h and 4h. Where a leg has none that
+fit (an hour of the user's own candles beside a share), its error says so.
+
+What is known of the hours: an exchange's sessions and schedules, with holidays and half days for the
+US and Toronto only. Spot metals keep a Globex future's, resting for an hour after 17:00 New York, and
+most CFDs of indices, oils and shares shut on the hour, at times that are not known here (both measured
+on biquote's candles, 2026-12-22). Two CFDs, even of one provider, rest at different times, so their
+longer bars are put together from hours. So is whatever a MetaTrader 5 terminal quotes beside its
+currency pairs and coins, metals too, as each broker sets its own hours and the terminal tells none.
+
+A series of the user's values is asked for candles short enough on its own clock too, so that a value
+is read in no bar that ends before it was published.
 
 A candle longer than a day is the formula's daily candles rolled up, as TradingView's is (measured
 2026-12-10), not the formula of the legs' weekly candles, whose highs and lows come out narrower.
 Each leg is asked for as many days as the wanted candles can hold; a leg that sent only part of the
 first week or month is asked for the rest. A venue that keeps only so many days (Kraken, 720) is
 not asked, and its history ends at the last whole one.
-
-Bars of a day or longer pair by the UTC date of their open, four hours on: currency and futures
-bars are stamped the evening before. Shorter ones pair by their middle.
 
 Only times every leg has a candle for are kept, so `AAPL/BTCUSDT` has the share's sessions. A bar
 whose open or close is not a number (a division by zero) is left out.
@@ -77,7 +111,7 @@ account cannot show and this does not do: intraday highs and lows can differ fro
 
 ## Venue
 
-- Each leg is asked of its own venue for the same length and span, in parallel, through the app's
+- Each leg is asked of its own venue for the length and span its bars need, in parallel, through the app's
   series cache and that venue's pace.
 - Candles are counted, not timed: on a weekend the newest hundred hours of a coin are all later
   than a share's newest. A leg holding under half of the count up to the stalest leg's end is paged
