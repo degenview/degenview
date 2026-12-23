@@ -563,7 +563,7 @@ types/properties; 103 tests green, draft PR CI green. **Still pending for Stage 
 mapping objects to DegenView drawings, unmapped-object/property warnings, and the app/store/
 Studio/editor/MCP/iCloud UI integration and paired screenshots below.
 
-**Stage 5 app integration verification (2026-12-23):** full app library suite passed (`9703 passed, 244 ignored`), synced engine crate tests passed (`cargo test -p degenview-mql`), root and engine clippy clean, i18n/layout/sync/MCP tests passed, changelog check passed. App commits through `6d80e9093`, `bc8629acd`, `33f2ca3d8`; engine input-metadata/host-state follow-up merged to `degenview/mql` `main` at `4ad88d1`. User-docs branch `feat/mql5-indicators` pushed to `degenview/docs`.
+**Stage 5 app integration verification (2026-12-23):** origin/main merged into `feat/mql5-support` (`ed89f13d4`), app-side `iCustom` added (`9a3ebf6e0`, runs a saved indicator snapshot from the script catalog), MQL5 Studio gallery screenshot test added (`b0377ac6e`); full app library suite passed (`9780 passed, 247 ignored`), synced engine crate tests passed (`cargo test -p degenview-mql`), root and engine clippy clean, i18n/layout/sync/MCP tests passed, changelog check passed. App earlier commits through `d8ad52a60`; engine input-metadata/host-state follow-up merged to `degenview/mql` `main` at `4ad88d1`. User-docs branch `feat/mql5-indicators` pushed to `degenview/docs` with `docs/pine/mql5.md` and `mql5-studio.png` (`90317b9`); main pushes are protected and require a PR.
 
 **Stage 5 app integration slice (2026-12-23):** `crates/mql` workspace path crate included and
 synced from `degenview/mql`; root `Cargo.toml` members/default-members/workspace dependency
