@@ -71,6 +71,7 @@ fn a_ruler_and_an_unreadable_row_have_no_properties() {
             time_ms: 1,
             price: 2.0,
         },
+        pane: None,
     };
     assert!(DrawingProperties::new(1, &ruler).is_none());
     assert!(DrawingProperties::new(1, &Drawing::Unreadable(serde_json::Value::Null)).is_none());
