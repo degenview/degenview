@@ -393,6 +393,7 @@ mod tests {
                 "CoinGecko",
                 "Alpaca",
                 "Yahoo Finance",
+                "Interactive Brokers",
                 "Vietcap",
                 "Moscow Exchange",
                 "Tiingo",
@@ -411,6 +412,7 @@ mod tests {
             [
                 "Alpaca",
                 "Yahoo Finance",
+                "Interactive Brokers",
                 "Vietcap",
                 "Moscow Exchange",
                 "Twelve Data",

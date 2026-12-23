@@ -58,12 +58,6 @@ use eframe::egui;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-fn open_system_settings(pane: &str) {
-    let _ = std::process::Command::new("/usr/bin/open")
-        .arg(format!("x-apple.systempreferences:{pane}"))
-        .spawn();
-}
-
 #[derive(Clone, Debug, PartialEq)]
 enum AppAction {
     /// An import added Pine scripts to the library.
@@ -230,6 +224,9 @@ impl DegenViewApp {
                 .unwrap_or(false),
         );
         crate::service::archive::launch();
+        if let Ok(store) = store.lock() {
+            crate::service::ibkr::load(&store);
+        }
         background::adopt_script_favorites(&store);
         native_bridge::install(&creation.egui_ctx);
         if crate::ui::window::chrome::rounded_corners()

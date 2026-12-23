@@ -61,6 +61,10 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
         },
         ErrorKind::NotInPlan => match error.venue.source {
             DataSource::Alpaca => tr!("Your Alpaca plan does not include this data").to_owned(),
+            DataSource::Ibkr => tr!(
+                "Your Interactive Brokers market data subscriptions do not include this data"
+            )
+            .to_owned(),
             _ => tr!(
                 "Your {provider} plan does not include this data",
                 provider = provider
@@ -131,6 +135,14 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
             provider = provider
         ),
         ErrorKind::Interrupted => tr!("The request stopped before it answered").to_owned(),
+        ErrorKind::NotListening => tr!(
+            "Start Trader Workstation or IB Gateway and turn on its API to use Interactive Brokers charts"
+        )
+        .to_owned(),
+        ErrorKind::SignedOut => tr!(
+            "Trader Workstation or IB Gateway is not connected to Interactive Brokers: sign in there"
+        )
+        .to_owned(),
         ErrorKind::TerminalOff => {
             tr!("Turn on MetaTrader 5 in Settings to chart its symbols").to_owned()
         }

@@ -49,6 +49,9 @@ pub enum DataSource {
     DexScreener,
     Alpaca,
     Yahoo,
+    /// Interactive Brokers, read from the TWS or IB Gateway program running on this computer
+    /// (`crates/market/src/ibkr`): US shares and funds on the SMART router, in dollars.
+    Ibkr,
     Oanda,
     Tiingo,
     /// Twelve Data (Settings ▸ Twelve Data): US shares and funds, currency pairs, metals and
@@ -100,6 +103,7 @@ impl DataSource {
             Self::DexScreener => "DEXScreener",
             Self::Alpaca => "Alpaca (IEX)",
             Self::Yahoo => "Yahoo Finance",
+            Self::Ibkr => "Interactive Brokers",
             Self::Oanda => "Oanda",
             Self::Tiingo => "Tiingo",
             Self::TwelveData => "Twelve Data",
@@ -139,6 +143,7 @@ impl DataSource {
             Self::DexScreener => "DEXSCREENER",
             Self::Alpaca => "ALPACA",
             Self::Yahoo => "YAHOO",
+            Self::Ibkr => "IBKR",
             Self::Oanda => "OANDA",
             Self::Tiingo => "TIINGO",
             Self::TwelveData => "TWELVEDATA",
@@ -157,7 +162,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 33] = [
+    pub const ALL: [DataSource; 34] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -177,6 +182,7 @@ impl DataSource {
         DataSource::DexScreener,
         DataSource::Alpaca,
         DataSource::Yahoo,
+        DataSource::Ibkr,
         DataSource::Oanda,
         DataSource::Tiingo,
         DataSource::TwelveData,
@@ -229,6 +235,7 @@ impl DataSource {
             | Self::Bitpanda
             | Self::Robinhood
             | Self::Hyperliquid
+            | Self::Ibkr
             | Self::Deriv => Some(30 * SECOND),
             Self::Alpaca
             | Self::Yahoo
@@ -568,6 +575,7 @@ impl DataSource {
                 | Self::DexScreener
                 | Self::Alpaca
                 | Self::Yahoo
+                | Self::Ibkr
                 | Self::Vci
                 | Self::Moex
                 | Self::Oanda
@@ -583,17 +591,17 @@ impl DataSource {
     /// Whether this source serves US stock listings (Alpaca and Yahoo). A provider may also serve
     /// markets with another schedule, such as Yahoo's European ETF listings.
     pub fn trades_us_session(self) -> bool {
-        matches!(self, Self::Alpaca | Self::Yahoo)
+        matches!(self, Self::Alpaca | Self::Yahoo | Self::Ibkr)
     }
 
-    /// Whether this source lists shares (Alpaca, Yahoo, Vietcap and the Moscow Exchange): what has a company behind
+    /// Whether this source lists shares (Alpaca, Yahoo, Interactive Brokers, Vietcap and the Moscow Exchange): what has a company behind
     /// it, wherever it trades. Unlike [`Self::trades_us_session`], which also carries the US
     /// session's meaning (options, extended hours, the US listings book), this carries only
     /// the kind of market.
     pub fn lists_stocks(self) -> bool {
         matches!(
             self,
-            Self::Alpaca | Self::Yahoo | Self::TwelveData | Self::Vci | Self::Moex
+            Self::Alpaca | Self::Yahoo | Self::Ibkr | Self::TwelveData | Self::Vci | Self::Moex
         )
     }
 
@@ -747,6 +755,7 @@ impl DataSource {
             | Self::DexScreener
             | Self::Alpaca
             | Self::Yahoo
+            | Self::Ibkr
             | Self::Vci
             | Self::Moex
             | Self::Oanda
@@ -1341,6 +1350,34 @@ mod tests {
     }
 
     #[test]
+    fn interactive_brokers_lists_us_shares_in_dollars_on_the_new_york_session() {
+        let ibkr = DataSource::Ibkr;
+        assert_eq!(ibkr.price_currency("AAPL"), "USD");
+        assert_eq!(ibkr.written_currency("AAPL").as_deref(), Some("USD"));
+        assert_eq!(ibkr.syminfo_kind("AAPL"), "stock");
+        assert!(ibkr.is_stock("AAPL") && ibkr.is_us_stock("AAPL"));
+        assert_eq!(ibkr.market_grid("AAPL"), Grid::UsEquities);
+        assert!(ibkr.reports_volume() && ibkr.has_tradable_price());
+        assert_eq!(ibkr.watchlist_slug(), "IBKR");
+        assert_eq!(DataSource::from_watchlist_slug("ibkr"), Some(ibkr));
+        // TWS writes a share class with a space; an id has a dot, as TradingView writes it.
+        assert_eq!(ibkr.display_symbol("brk b"), "BRK.B");
+        assert_eq!(ibkr.display_symbol(" BRK.B "), "BRK.B");
+        assert_eq!(ibkr.base_asset("BRK.B"), "BRK.B");
+        // Minutes to the half hour and days are its own; the rest fold on the session's grid.
+        for timeframe in [
+            Timeframe::MINUTE_1,
+            Timeframe::MINUTE_30,
+            Timeframe::HOUR_1,
+            Timeframe::DAY_1,
+            Timeframe::WEEK_1,
+            Timeframe::MONTH_1,
+        ] {
+            assert!(ibkr.serves(timeframe), "{timeframe:?}");
+        }
+    }
+
+    #[test]
     fn the_moscow_exchange_lists_shares_in_roubles() {
         let moex = DataSource::Moex;
         assert_eq!(moex.price_currency("SBER"), "RUB");
@@ -1352,12 +1389,15 @@ mod tests {
     }
 
     #[test]
-    fn the_us_session_sources_are_alpaca_and_yahoo() {
+    fn the_us_session_sources_are_alpaca_yahoo_and_interactive_brokers() {
         let stocks: Vec<_> = DataSource::ALL
             .into_iter()
             .filter(|source| source.trades_us_session())
             .collect();
-        assert_eq!(stocks, [DataSource::Alpaca, DataSource::Yahoo]);
+        assert_eq!(
+            stocks,
+            [DataSource::Alpaca, DataSource::Yahoo, DataSource::Ibkr]
+        );
         // Vietcap lists shares on its own session, which is not the US one.
         let listed: Vec<_> = DataSource::ALL
             .into_iter()
@@ -1368,19 +1408,34 @@ mod tests {
             [
                 DataSource::Alpaca,
                 DataSource::Yahoo,
+                DataSource::Ibkr,
                 DataSource::TwelveData,
                 DataSource::Vci,
                 DataSource::Moex
             ]
         );
-        // Their markets share the US session, which is what makes a source a stock's. Twelve Data
-        // serves the regular session only.
+        // Their markets share the US session, which is what makes a source a stock's. Interactive
+        // Brokers' bars are the regular session's alone, so it has no pre or post market; nor has
+        // Twelve Data, which is no US-session source.
         assert!(
             stocks
                 .iter()
-                .filter(|source| **source != DataSource::TwelveData)
+                .filter(|source| **source != DataSource::Ibkr)
                 .all(|source| source.has_extended_hours("AAPL"))
         );
+        assert!(!DataSource::Ibkr.has_extended_hours("AAPL"));
+        // Its bars close on the New York session's clock, which a countdown follows.
+        assert!(DataSource::Ibkr.counts_down_bars_of("AAPL"));
+        assert!(DataSource::Ibkr.trades_at(
+            "AAPL",
+            SessionMode::Regular,
+            1_797_953_400_000 // Tuesday 2026-12-22 15:30 UTC, 10:30 in New York
+        ));
+        assert!(!DataSource::Ibkr.trades_at(
+            "AAPL",
+            SessionMode::Regular,
+            1_797_940_800_000 // 12:00 UTC the same day: 07:00 in New York
+        ));
         assert!(!DataSource::TwelveData.has_extended_hours("AAPL"));
         assert_eq!(DataSource::TwelveData.market_grid("AAPL"), Grid::UsEquities);
     }
