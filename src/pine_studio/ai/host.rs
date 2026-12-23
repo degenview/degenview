@@ -22,7 +22,6 @@ use crate::service::llm::prefs::{AiMissing, AiPrefs};
 use crate::service::llm::{ChatRequest, HttpProvider, LlmProvider, ProviderKind};
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::doji::{claude_models, problem_text};
-use crate::ui::theme;
 use degenview_pine::compiler;
 use degenview_pine::syntax::token::{Diagnostic, Limits};
 use eframe::egui;
@@ -370,9 +369,7 @@ impl PineStudio {
         let mode = self.ai.mode;
         // The assistant works on a copy of what is in the editor now; the editor itself is not
         // touched until the user applies a proposal.
-        let feed = self
-            .preview
-            .debug_feed(crate::clock::now_ms(), theme::is_light());
+        let feed = self.preview.debug_feed(crate::clock::now_ms());
         let tools = ToolBox::new(mode, &source, diagnostics_of).with_bars(feed);
         let messages = prompt::build_messages(&self.ai.turns, &source, &typed, &diagnostics);
         let system = prompt::agent_system_prompt(mode);

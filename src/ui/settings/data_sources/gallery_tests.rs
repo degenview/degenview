@@ -160,6 +160,8 @@ fn stream_sheet() -> Sheet {
     fields.send = "{\"op\":\"auth\",\"key\":\"{secret}\"}\n{\"op\":\"subscribe\"}".to_owned();
     fields.history = "https://api.example.com/v1/history?from={since_ms}".to_owned();
     fields.heartbeat = r#"{"type":"KEEPALIVE"}"#.to_owned();
+    fields.after = "/state=AUTHORIZED".to_owned();
+    fields.then = r#"{"channel":1,"type":"CHANNEL_REQUEST","service":"FEED"}"#.to_owned();
     sheet.advanced = true;
     sheet
 }

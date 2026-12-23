@@ -9,6 +9,7 @@ fn record(kind: EntityKind, id: &str, payload: Value) -> SyncRecord {
         revision: 1,
         origin_device: "d".into(),
         modified_ms: 0,
+        server_modified_ms: None,
         payload: serde_json::to_vec(&payload).unwrap(),
     }
 }
