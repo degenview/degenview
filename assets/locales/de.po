@@ -27573,9 +27573,6 @@ msgstr "MQL5-Skripte zeigen ihre Compiler- und Laufzeitdiagnosen in „Probleme�
 msgid "MQL5 · Your indicator"
 msgstr "MQL5 · Ihr Indikator"
 
-msgid "Saved alerts are not available for MQL5 scripts yet. Alert() messages appear in Logs."
-msgstr "Gespeicherte Alarme sind für MQL5-Skripte noch nicht verfügbar. Alert()-Meldungen erscheinen in den Protokollen."
-
 msgid "Pine"
 msgstr "Pine"
 

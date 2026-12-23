@@ -232,13 +232,6 @@ impl PineStudio {
         let Some(script) = self.script_named(id) else {
             return;
         };
-        if script.language == crate::model::pine::script::ScriptLanguage::Mql5 {
-            self.error = Some(
-                tr!("Saved alerts are not available for MQL5 scripts yet. Alert() messages appear in Logs.")
-                    .to_owned(),
-            );
-            return;
-        }
         let source = self
             .open
             .as_ref()
@@ -266,6 +259,7 @@ impl PineStudio {
             self.shared.clone(),
             Some(script.id.clone()),
             script.name.clone(),
+            script.language,
             source,
             inputs,
             Some(market),

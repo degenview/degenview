@@ -27511,9 +27511,6 @@ msgstr "Los scripts MQL5 muestran sus diagnósticos del compilador y de ejecuci�
 msgid "MQL5 · Your indicator"
 msgstr "MQL5 · Tu indicador"
 
-msgid "Saved alerts are not available for MQL5 scripts yet. Alert() messages appear in Logs."
-msgstr "Los alertas guardadas aún no están disponibles para scripts MQL5. Los mensajes de Alert() aparecen en Registros."
-
 msgid "Pine"
 msgstr "Pine"
 

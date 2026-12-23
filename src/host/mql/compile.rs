@@ -8,6 +8,7 @@ use degenview_mql::{
 use degenview_pine::syntax::token::{
     Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourcePosition, SourceRange,
 };
+use std::collections::BTreeMap;
 
 /// Diagnostics and metadata from one compile. Parse and check diagnostics are both mapped; the
 /// metadata is the lowered indicator declaration even when there are errors.
@@ -43,6 +44,98 @@ pub fn compile_with_dir(
         .collect();
     let lowered = lower(checked.program);
     (diagnostics, lowered.indicator)
+}
+
+/// Compile with include files supplied by name (frozen library sources for alerts).
+pub fn compile_with_files(
+    source: &str,
+    files: &BTreeMap<String, String>,
+) -> (Vec<Diagnostic>, IndicatorMetadata) {
+    let resolver = |path: &str, _including: &str| -> Option<String> {
+        let name = path
+            .rsplit(['/', '\\'])
+            .next()
+            .filter(|name| !name.is_empty())?;
+        files.get(name).cloned().or_else(|| {
+            files
+                .iter()
+                .find(|(key, _)| key.eq_ignore_ascii_case(name))
+                .map(|(_, source)| source.clone())
+        })
+    };
+    let options = ParseOptions {
+        files: &resolver,
+        root_name: "indicator.mq5",
+        ..ParseOptions::default()
+    };
+    let parsed = parse(source, &options);
+    let checked = parsed.check();
+    let diagnostics = parsed
+        .diagnostics
+        .iter()
+        .chain(checked.diagnostics.iter())
+        .map(|diagnostic| map_diagnostic(diagnostic, &parsed.source_map, source))
+        .collect();
+    let lowered = lower(checked.program);
+    (diagnostics, lowered.indicator)
+}
+
+/// Whether `source` calls the MQL5 `Alert()` built-in outside comments and strings.
+pub fn has_alert_call(source: &str) -> bool {
+    let bytes = source.as_bytes();
+    let mut index = 0usize;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'/' if bytes.get(index + 1) == Some(&b'/') => {
+                index += 2;
+                while index < bytes.len() && bytes[index] != b'\n' {
+                    index += 1;
+                }
+            }
+            b'/' if bytes.get(index + 1) == Some(&b'*') => {
+                index += 2;
+                while index + 1 < bytes.len() && !(bytes[index] == b'*' && bytes[index + 1] == b'/')
+                {
+                    index += 1;
+                }
+                index = (index + 2).min(bytes.len());
+            }
+            b'"' | b'\'' => {
+                let quote = bytes[index];
+                index += 1;
+                while index < bytes.len() {
+                    if bytes[index] == b'\\' {
+                        index += 2;
+                    } else if bytes[index] == quote {
+                        index += 1;
+                        break;
+                    } else {
+                        index += 1;
+                    }
+                }
+            }
+            byte if byte.is_ascii_alphabetic() || byte == b'_' => {
+                let start = index;
+                index += 1;
+                while index < bytes.len()
+                    && (bytes[index].is_ascii_alphanumeric() || bytes[index] == b'_')
+                {
+                    index += 1;
+                }
+                if &source[start..index] == "Alert" {
+                    let mut look = index;
+                    while look < bytes.len() && bytes[look].is_ascii_whitespace() {
+                        look += 1;
+                    }
+                    if bytes.get(look) == Some(&b'(') {
+                        return true;
+                    }
+                }
+            }
+            _ => index += 1,
+        }
+    }
+    false
 }
 
 pub fn map_diagnostic(
@@ -141,6 +234,16 @@ fn byte_position(source: &str, byte: usize) -> SourcePosition {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn alert_calls_ignore_comments_and_strings() {
+        assert!(has_alert_call("void f() { Alert(\"x\"); }"));
+        assert!(has_alert_call("void f() { Alert (x); }"));
+        assert!(!has_alert_call(
+            "// Alert(x);\n/* Alert(y); */ string s = \"Alert(z)\";"
+        ));
+        assert!(!has_alert_call("int AlertValue = 1;"));
+    }
 
     #[test]
     fn included_file_diagnostics_point_at_the_include_line() {

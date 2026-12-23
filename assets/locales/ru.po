@@ -29210,9 +29210,6 @@ msgstr "Скрипты MQL5 показывают диагностику комп
 msgid "MQL5 · Your indicator"
 msgstr "MQL5 · Ваш индикатор"
 
-msgid "Saved alerts are not available for MQL5 scripts yet. Alert() messages appear in Logs."
-msgstr "Сохранённые оповещения пока недоступны для скриптов MQL5. Сообщения Alert() отображаются в журналах."
-
 msgid "Pine"
 msgstr "Pine"
 

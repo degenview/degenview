@@ -47,8 +47,8 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
   Expert Advisors, trading, strategies and MQL4 are refused; MQL5 scripts are indicators or
   `.mqh` include libraries.
 - Debugger and profiler are explicitly unsupported for MQL5 in the first release. Saved MQL5
-  script alerts are not wired to the alert subscription worker yet; `Alert()` output appears in
-  Logs, and creating a saved alert for an `.mq5` script explains that limitation.
+  `Alert()` subscriptions run through the same alert subscription worker as Pine alerts, with an
+  alert snapshot carrying `language: "mql5"`, frozen `.mqh` libraries, inputs and frequency.
 
 ## Supported surface in the app
 
@@ -72,14 +72,18 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
 - Saved `.mqh` library scripts resolve as `#include` files in Studio/preview compiles, chart runs
   and `iCustom` snapshots (`Host::custom_indicator_file`; `\` and `/` include paths use the file
   name); MQL5 `.mqh` libraries export with the `.mqh` extension.
+- Saved script alerts work for `.mq5` indicators that call `Alert()`. The alert editor compiles
+  MQL5 with frozen `.mqh` libraries, offers the `Alert()` signal and frequency, and the shared
+  subscription worker runs `OnCalculate` on market bars per market/timeframe/input set (silent
+  warm-up and replay), delivering `Alert()` lines with desktop/webhook delivery and history.
 
 ## Not done yet / known limits
 
 - MQL5 history-dependent warm-up offsets (including the first `iSAR` bars) and other measured
   differences are listed in `degenview/mql/docs/known-differences.md`.
-- Saved MQL5 `Alert()` subscriptions are not wired yet. `iCustom` runs a snapshot of a saved
-  MQL5 indicator with a matching name from the script catalog and resolves its `.mqh` includes
-  from saved libraries.
+- `iCustom` runs a snapshot of a saved MQL5 indicator with a matching name from the script
+  catalog and resolves its `.mqh` includes from saved libraries. Saved MQL5 alerts are evaluated
+  on the alert worker from their frozen source and libraries rather than on the chart.
 - `.mqh` include files are scanned, saved, synced and resolved by file name from the script
   library folder (`ScriptStore`, Studio/preview, chart runner and `iCustom` snapshots);
   diagnostics inside an included file point at the root `#include` line and prefix their message

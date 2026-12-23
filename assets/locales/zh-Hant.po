@@ -27447,9 +27447,6 @@ msgstr "MQL5 腳本在「問題」中顯示編譯器與執行階段診斷。"
 msgid "MQL5 · Your indicator"
 msgstr "MQL5 · 你的指標"
 
-msgid "Saved alerts are not available for MQL5 scripts yet. Alert() messages appear in Logs."
-msgstr "MQL5 腳本尚不支援儲存的提醒。Alert() 訊息會顯示在記錄中。"
-
 msgid "Pine"
 msgstr "Pine"
 

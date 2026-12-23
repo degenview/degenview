@@ -27609,9 +27609,6 @@ msgstr "MQL5 स्क्रिप्ट अपने कंपाइलर औ�
 msgid "MQL5 · Your indicator"
 msgstr "MQL5 · आपका इंडिकेटर"
 
-msgid "Saved alerts are not available for MQL5 scripts yet. Alert() messages appear in Logs."
-msgstr "MQL5 स्क्रिप्ट के लिए सहेजे गए अलर्ट अभी उपलब्ध नहीं हैं। Alert() संदेश Logs में दिखते हैं।"
-
 msgid "Pine"
 msgstr "Pine"
 

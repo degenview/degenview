@@ -401,9 +401,9 @@ impl Store {
                 "DELETE FROM pine_alert_event WHERE subscription_id = ?1 AND timestamp < ?2",
                 params![alert_id.to_string(), oldest_claim],
             )?;
-            if matches!(snapshot.selector, PineAlertSelector::Condition(_))
-                && snapshot.frequency == PineAlertFrequency::OnlyOnce
-            {
+            let user_frequency = matches!(snapshot.selector, PineAlertSelector::Condition(_))
+                || snapshot.language == crate::model::pine::script::ScriptLanguage::Mql5;
+            if user_frequency && snapshot.frequency == PineAlertFrequency::OnlyOnce {
                 let revision = next_revision(snapshot.revision)?;
                 subscription.state = PineAlertState::Triggered;
                 set_revision(&mut subscription, revision)?;

@@ -461,3 +461,51 @@ fn a_panicking_script_stops_only_its_own_alerts_until_restarted() {
     tick(&mut data);
     assert_eq!(update(&mut host, &data, NOW + 5).len(), 2);
 }
+
+fn mql_row(id: u64, frequency: PineAlertFrequency) -> PineAlertSubscription {
+    let source = r#"
+#property indicator_chart_window
+#property indicator_buffers 1
+#property indicator_plots 1
+double Out[];
+int OnInit() { SetIndexBuffer(0, Out, INDICATOR_DATA); return INIT_SUCCEEDED; }
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    Out[0] = close[rates_total - 1];
+    Alert("mql ", rates_total);
+    return rates_total;
+}
+"#;
+    let mut row = row(id, source);
+    let snapshot = row.snapshot.as_mut().unwrap();
+    snapshot.language = crate::model::pine::script::ScriptLanguage::Mql5;
+    snapshot.selector = PineAlertSelector::AnyAlertCall;
+    snapshot.frequency = frequency;
+    row
+}
+
+#[test]
+fn mql_alert_warms_up_silently_and_follows_its_frequency() {
+    let (_, mut host) = setup(&[mql_row(1, PineAlertFrequency::OncePerBarClose)]);
+    let mut data = market();
+    assert!(update(&mut host, &data, NOW).is_empty());
+    tick(&mut data);
+    assert!(update(&mut host, &data, NOW + 1_000).is_empty());
+    follow(&mut host, &data, NOW + 2_000, 5 * HOUR);
+    let fired = update(&mut host, &data, 5 * HOUR + 30_000);
+    assert_eq!(fired.len(), 1);
+    assert_eq!(fired[0].1.message, "mql 5");
+    assert!(fired[0].1.is_confirmed);
+}
+
+#[test]
+fn mql_alert_every_update_fires_on_a_live_tick() {
+    let (_, mut host) = setup(&[mql_row(1, PineAlertFrequency::All)]);
+    let mut data = market();
+    assert!(update(&mut host, &data, NOW).is_empty());
+    tick(&mut data);
+    let fired = update(&mut host, &data, NOW + 1_000);
+    assert_eq!(fired.len(), 1);
+    assert_eq!(fired[0].1.message, "mql 5");
+    assert!(!fired[0].1.is_confirmed);
+}

@@ -885,7 +885,7 @@ impl MqlHost {
     }
 }
 
-fn mql_period(timeframe: Option<Timeframe>, bar_seconds: Option<f64>) -> i32 {
+pub(super) fn mql_period(timeframe: Option<Timeframe>, bar_seconds: Option<f64>) -> i32 {
     if let Some(timeframe) = timeframe {
         match timeframe.label().as_str() {
             "1m" => return 1,

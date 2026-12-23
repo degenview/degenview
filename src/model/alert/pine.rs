@@ -6,6 +6,7 @@
 use crate::i18n::tr;
 use crate::model::chart::synthetic::Construction;
 use crate::model::pine::instance::StoredInput;
+use crate::model::pine::script::ScriptLanguage;
 pub use degenview_alert_core::{PineAlertFrequency, PineAlertSelector};
 use degenview_market_core::InstrumentId;
 use degenview_pine::Diagnostic;
@@ -71,6 +72,8 @@ fn symbol_key_now<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct PineAlertSnapshot {
+    #[serde(default)]
+    pub language: ScriptLanguage,
     pub selector: PineAlertSelector,
     /// The condition's title as declared in the frozen script, for display.
     pub condition_title: Option<String>,
@@ -92,6 +95,7 @@ pub struct PineAlertSnapshot {
 impl Default for PineAlertSnapshot {
     fn default() -> Self {
         Self {
+            language: ScriptLanguage::Pine,
             selector: PineAlertSelector::default(),
             condition_title: None,
             frequency: PineAlertFrequency::default(),
@@ -188,6 +192,7 @@ impl PineAlertSubscription {
                 &self.symbol_key,
                 &self.timeframe,
                 inputs,
+                snapshot.language,
                 snapshot.selector,
                 snapshot.frequency,
                 snapshot.construction,
@@ -269,6 +274,7 @@ mod tests {
         let mut alert = subscription();
         let chart = alert.chart().unwrap();
         alert.snapshot = Some(PineAlertSnapshot {
+            language: ScriptLanguage::Pine,
             selector: PineAlertSelector::Condition(42),
             condition_title: Some("Signal name".into()),
             frequency: PineAlertFrequency::OnlyOnce,
