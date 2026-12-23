@@ -31,6 +31,8 @@ The engine stages 0–7 are merged in `degenview/mql` and the crate is included 
 `ScriptStore` now tracks `ScriptLanguage` (`pine`/`mql5`, backward-compatible Pine default),
 stores `.mq5` files for MQL5 scripts, compiles them through `degenview-mql` (mapping diagnostics
 to the Studio compile record with `mql-local-1`) and keeps `.mq5` through duplicate, rename,
-import and rescan. Remaining Stage 5 app work: Studio language/editor highlighting/completion and
+import and rescan; script sync snapshots/projections carry `language: "mql5"` while omitting it for
+Pine (preserving existing Pine hashes), and conflict copies/adopts keep the language. Remaining
+Stage 5 app work: Studio language/editor highlighting/completion and
 Problems/Inputs/Logs wiring, chart host indicator runs/object drawing, MCP/iCloud language
 shapes, pseudo-locale check and screenshots/docs.

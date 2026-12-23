@@ -567,7 +567,7 @@ Studio/editor/MCP/iCloud UI integration and paired screenshots below.
 synced from `degenview/mql`; root `Cargo.toml` members/default-members/workspace dependency
 updated; `crates/mql/src` listed in `layout_tests.rs` and `MARKET_CRATE_DEPENDENCIES`; app `cargo
 check` and layout tests pass; `docs/mql.md` and `AGENTS.md` row added (commits `771151b70`,
-`368867d05`). ScriptStore/model language support added (`ScriptLanguage` `.pine`/`.mq5`, `.mq5` compile via `degenview-mql` with mapped diagnostics, duplicate/import/rescan, tests). Remaining: Studio/host/MCP/iCloud/UI wiring.
+`368867d05`). ScriptStore/model language support added (`ScriptLanguage` `.pine`/`.mq5`, `.mq5` compile via `degenview-mql` with mapped diagnostics, duplicate/import/rescan, tests) and sync snapshots/projections carry MQL5 language without changing Pine hashes (sync script tests pass). Remaining: Studio/host/MCP/iCloud/UI wiring.
 
 **Stage 5 (remaining app scope):**
 `ObjectCreate`/`Object*` family for mapped `ENUM_OBJECT`s and `OBJPROP_*`; unmapped are named

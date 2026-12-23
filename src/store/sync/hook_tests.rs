@@ -691,6 +691,7 @@ fn script(id: &str, source: &str) -> Projected {
         name: format!("Script {id}"),
         source: source.into(),
         is_favorite: false,
+        language: crate::model::pine::script::ScriptLanguage::Pine,
     })
 }
 

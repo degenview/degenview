@@ -7,6 +7,7 @@
 //! never uploaded either, or every Mac would upload its own copy of the same nine examples.
 
 use super::project::{Projected, ScriptSnapshot};
+use crate::model::pine::script::ScriptLanguage;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -26,8 +27,22 @@ pub trait ScriptSink {
     fn find_by_name(&mut self, name: &str) -> Result<Option<NamedScript>, String>;
     /// Text the user has typed but not saved. Sync never overwrites it.
     fn has_unsaved_work(&mut self, id: &str) -> bool;
-    fn adopt(&mut self, id: &str, name: &str, source: &str, favorite: bool) -> Result<(), String>;
-    fn update(&mut self, id: &str, name: &str, source: &str, favorite: bool) -> Result<(), String>;
+    fn adopt(
+        &mut self,
+        id: &str,
+        name: &str,
+        source: &str,
+        favorite: bool,
+        language: ScriptLanguage,
+    ) -> Result<(), String>;
+    fn update(
+        &mut self,
+        id: &str,
+        name: &str,
+        source: &str,
+        favorite: bool,
+        language: ScriptLanguage,
+    ) -> Result<(), String>;
     /// Moves the script to the Trash.
     fn delete(&mut self, id: &str) -> Result<(), String>;
 }
@@ -51,10 +66,24 @@ impl ScriptSink for NoScripts {
     fn has_unsaved_work(&mut self, _: &str) -> bool {
         false
     }
-    fn adopt(&mut self, _: &str, _: &str, _: &str, _: bool) -> Result<(), String> {
+    fn adopt(
+        &mut self,
+        _: &str,
+        _: &str,
+        _: &str,
+        _: bool,
+        _: ScriptLanguage,
+    ) -> Result<(), String> {
         Err("no script library".into())
     }
-    fn update(&mut self, _: &str, _: &str, _: &str, _: bool) -> Result<(), String> {
+    fn update(
+        &mut self,
+        _: &str,
+        _: &str,
+        _: &str,
+        _: bool,
+        _: ScriptLanguage,
+    ) -> Result<(), String> {
         Err("no script library".into())
     }
     fn delete(&mut self, _: &str) -> Result<(), String> {

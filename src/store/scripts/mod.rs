@@ -232,18 +232,29 @@ impl ScriptStore {
         source: &str,
         favorite: bool,
     ) -> Result<LocalScript> {
+        self.adopt_with_language(id, requested, source, favorite, ScriptLanguage::Pine)
+    }
+
+    pub fn adopt_with_language(
+        &mut self,
+        id: &str,
+        requested: &str,
+        source: &str,
+        favorite: bool,
+        language: ScriptLanguage,
+    ) -> Result<LocalScript> {
         self.load_if_needed()?;
         if self.metadata.contains_key(id) {
             return Err(ScriptStoreError::NameConflict);
         }
         let base = script_name::portable(requested)?;
-        let name = self.claim(&base, self.taken_names(None), true, ScriptLanguage::Pine)?;
+        let name = self.claim(&base, self.taken_names(None), true, language)?;
         let now = now_ms();
         let script = LocalScript {
             id: id.to_owned(),
             name,
-            script_type: declared_type(source),
-            language: ScriptLanguage::Pine,
+            script_type: declared_type_for(source, language),
+            language,
             source: with_trailing_newline(source),
             latest_revision_id: None,
             created_at_ms: now,
@@ -251,7 +262,7 @@ impl ScriptStore {
             is_favorite: favorite,
             compile_record: None,
         };
-        self.write_claimed(id, &script.name, ScriptLanguage::Pine, &script.source)?;
+        self.write_claimed(id, &script.name, language, &script.source)?;
         self.write_record(&Record::of(&script))?;
         self.metadata.insert(id.to_owned(), script);
         self.save_index()?;
@@ -267,12 +278,48 @@ impl ScriptStore {
         source: &str,
         favorite: bool,
     ) -> Result<()> {
+        self.update_from_remote_with_language(
+            id,
+            requested,
+            source,
+            favorite,
+            ScriptLanguage::Pine,
+        )
+    }
+
+    pub fn update_from_remote_with_language(
+        &mut self,
+        id: &str,
+        requested: &str,
+        source: &str,
+        favorite: bool,
+        language: ScriptLanguage,
+    ) -> Result<()> {
         self.load_if_needed()?;
-        let current = self
+        let mut current = self
             .metadata
             .get(id)
             .cloned()
             .ok_or(ScriptStoreError::MissingScript)?;
+        if current.language != language {
+            let old_name = self
+                .file_names
+                .get(id)
+                .cloned()
+                .unwrap_or_else(|| format!("{}.{}", current.name, current.language.extension()));
+            current.language = language;
+            let new_name = format!("{}.{}", current.name, language.extension());
+            if old_name != new_name {
+                let source_path = self.scripts_dir.join(&old_name);
+                let dest_path = self.scripts_dir.join(&new_name);
+                if source_path.exists() && !dest_path.exists() {
+                    let _ = fs::rename(&source_path, &dest_path);
+                    self.file_names.insert(id.to_owned(), new_name);
+                }
+            }
+            self.metadata.insert(id.to_owned(), current.clone());
+            self.write_record(&Record::of(&current))?;
+        }
         // A name the script already has is left alone, whatever it holds.
         let target = if requested == current.name {
             current.name.clone()

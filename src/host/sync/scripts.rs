@@ -1,7 +1,7 @@
 //! The sync sink over the app's script files: what `sync::record::scripts` asks of the library,
 //! answered from the `ScriptStore`.
 
-use crate::model::pine::script::LocalScript;
+use crate::model::pine::script::{LocalScript, ScriptLanguage};
 use crate::model::pine::script_name;
 use crate::pine_studio::library::demo::BUNDLED;
 use crate::store::scripts::{ScriptStore, with_trailing_newline};
@@ -22,6 +22,7 @@ fn snapshot(script: &LocalScript) -> ScriptSnapshot {
         name: script.name.clone(),
         source: script.source.clone(),
         is_favorite: script.is_favorite,
+        language: script.language,
     }
 }
 
@@ -71,17 +72,40 @@ impl ScriptSink for StoreScriptSink<'_> {
         self.unsaved.contains(id) || self.store.draft(id).ok().flatten().is_some()
     }
 
-    fn adopt(&mut self, id: &str, name: &str, source: &str, favorite: bool) -> Result<(), String> {
-        self.store
-            .adopt(id, name, source, favorite)
-            .map(|_| ())
-            .map_err(|e| e.to_string())
+    fn adopt(
+        &mut self,
+        id: &str,
+        name: &str,
+        source: &str,
+        favorite: bool,
+        language: ScriptLanguage,
+    ) -> Result<(), String> {
+        let result = if language == ScriptLanguage::Pine {
+            self.store.adopt(id, name, source, favorite)
+        } else {
+            self.store
+                .adopt_with_language(id, name, source, favorite, language)
+        };
+        result.map(|_| ()).map_err(|e| e.to_string())
     }
 
-    fn update(&mut self, id: &str, name: &str, source: &str, favorite: bool) -> Result<(), String> {
-        self.store
-            .update_from_remote(id, name, source, favorite)
-            .map_err(|e| e.to_string())
+    fn update(
+        &mut self,
+        id: &str,
+        name: &str,
+        source: &str,
+        favorite: bool,
+        language: ScriptLanguage,
+    ) -> Result<(), String> {
+        if language == ScriptLanguage::Pine {
+            self.store
+                .update_from_remote(id, name, source, favorite)
+                .map_err(|e| e.to_string())
+        } else {
+            self.store
+                .update_from_remote_with_language(id, name, source, favorite, language)
+                .map_err(|e| e.to_string())
+        }
     }
 
     fn delete(&mut self, id: &str) -> Result<(), String> {

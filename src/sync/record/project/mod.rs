@@ -301,19 +301,34 @@ pub struct ScriptSnapshot {
     pub name: String,
     pub source: String,
     pub is_favorite: bool,
+    pub language: crate::model::pine::script::ScriptLanguage,
 }
 
 pub fn project_script(script: &ScriptSnapshot) -> Projected {
     // Only what makes the script the same script everywhere. Edit times and the declared type are
     // deliberately left out: saving stamps a new time and recomputes the type, so including them
     // would make every apply look like a local edit and bounce between Macs.
-    let body = serde_json::json!({
+    let mut body = serde_json::json!({
         "id": script.id,
         "name": script.name,
         "source": script.source,
         "is_favorite": script.is_favorite,
         "sha256": sha256_hex(script.source.as_bytes()),
     });
+    if script.language != crate::model::pine::script::ScriptLanguage::Pine
+        && let Some(object) = body.as_object_mut()
+    {
+        object.insert(
+            "language".to_owned(),
+            Value::String(
+                match script.language {
+                    crate::model::pine::script::ScriptLanguage::Pine => "pine",
+                    crate::model::pine::script::ScriptLanguage::Mql5 => "mql5",
+                }
+                .to_owned(),
+            ),
+        );
+    }
     Projected::new(
         EntityKind::Script,
         script.id.clone(),

@@ -74,6 +74,7 @@ impl FakeLibrary {
                 name,
                 source: source.into(),
                 is_favorite: false,
+                language: crate::model::pine::script::ScriptLanguage::Pine,
             },
         );
         id
@@ -137,7 +138,14 @@ impl crate::sync::record::scripts::ScriptSink for FakeLibrary {
     fn has_unsaved_work(&mut self, id: &str) -> bool {
         self.unsaved.contains(id)
     }
-    fn adopt(&mut self, id: &str, name: &str, source: &str, favorite: bool) -> Result<(), String> {
+    fn adopt(
+        &mut self,
+        id: &str,
+        name: &str,
+        source: &str,
+        favorite: bool,
+        language: crate::model::pine::script::ScriptLanguage,
+    ) -> Result<(), String> {
         if self.fail_adopt {
             return Err("disk full".into());
         }
@@ -149,16 +157,25 @@ impl crate::sync::record::scripts::ScriptSink for FakeLibrary {
                 name,
                 source: source.into(),
                 is_favorite: favorite,
+                language,
             },
         );
         Ok(())
     }
-    fn update(&mut self, id: &str, name: &str, source: &str, favorite: bool) -> Result<(), String> {
+    fn update(
+        &mut self,
+        id: &str,
+        name: &str,
+        source: &str,
+        favorite: bool,
+        language: crate::model::pine::script::ScriptLanguage,
+    ) -> Result<(), String> {
         let name = self.unique(name, Some(id));
         let script = self.scripts.get_mut(id).ok_or("missing")?;
         script.name = name;
         script.source = source.into();
         script.is_favorite = favorite;
+        script.language = language;
         Ok(())
     }
     fn delete(&mut self, id: &str) -> Result<(), String> {
