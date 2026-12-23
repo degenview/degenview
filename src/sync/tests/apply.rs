@@ -884,6 +884,7 @@ fn a_failed_apply_changes_nothing() {
                 revision: 50,
                 origin_device: "Z".into(),
                 modified_ms: 9,
+                server_modified_ms: None,
                 payload: serde_json::to_vec(&payload).unwrap(),
             },
             value: payload,

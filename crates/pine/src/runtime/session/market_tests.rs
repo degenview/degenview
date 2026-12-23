@@ -86,6 +86,17 @@ fn the_smallest_step_a_series_declares_is_the_one_scripts_read() {
     assert_eq!(plotted(script, symbol)[0], Some(0.5));
 }
 
+/// The bars of these tests are written in whole numbers, which say nothing of the exchange's step.
+#[test]
+fn a_futures_smallest_step_is_the_exchanges() {
+    use degenview_market_core::{DataSource, market::session::SessionMode};
+    let script = "//@version=6\nindicator(\"I\")\nplot(syminfo.mintick)\n";
+    for (market, tick) in [("ES=F", 0.25), ("GC=F", 0.1), ("EURUSD=X", 0.000_01)] {
+        let symbol = SymbolInfo::of_market(DataSource::Yahoo, market, SessionMode::Regular);
+        assert_eq!(plotted(script, symbol)[0], Some(tick), "{market}");
+    }
+}
+
 #[test]
 fn a_look_ahead_at_figures_published_later_is_ignored_and_said_once() {
     let day = |lookahead: &str| {
