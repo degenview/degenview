@@ -1,0 +1,5 @@
+
+
+C:\dv\mql\conformance\semantic_invalid\undeclared_identifier.mq5 : information: compiling C:\dv\mql\conformance\semantic_invalid\undeclared_identifier.mq5
+C:\dv\mql\conformance\semantic_invalid\undeclared_identifier.mq5(3,12) : error 256: undeclared identifier 'missing_value'
+Result: 1 errors, 0 warnings

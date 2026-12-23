@@ -1,0 +1,6 @@
+
+
+C:\dv\mql\conformance\invalid\stray_braces.mq5 : information: compiling C:\dv\mql\conformance\invalid\stray_braces.mq5
+C:\dv\mql\conformance\invalid\stray_braces.mq5(6,1) : error 175: expressions are not allowed on a global scope
+C:\dv\mql\conformance\invalid\stray_braces.mq5(7,1) : error 175: expressions are not allowed on a global scope
+Result: 2 errors, 0 warnings

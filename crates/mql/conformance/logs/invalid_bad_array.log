@@ -1,0 +1,7 @@
+
+
+C:\dv\mql\conformance\invalid\bad_array.mq5 : information: compiling C:\dv\mql\conformance\invalid\bad_array.mq5
+C:\dv\mql\conformance\invalid\bad_array.mq5(4,16) : error 149: ';' - unexpected token
+C:\dv\mql\conformance\invalid\bad_array.mq5(4,14) : error 145: unbalanced left parenthesis
+C:\dv\mql\conformance\invalid\bad_array.mq5(5,4) : error 154: 'Print' - semicolon expected
+Result: 3 errors, 0 warnings

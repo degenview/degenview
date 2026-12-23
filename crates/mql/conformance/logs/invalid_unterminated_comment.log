@@ -1,0 +1,6 @@
+
+
+C:\dv\mql\conformance\invalid\unterminated_comment.mq5 : information: compiling C:\dv\mql\conformance\invalid\unterminated_comment.mq5
+(1,1) : error 161: unexpected end of program
+C:\dv\mql\conformance\invalid\unterminated_comment.mq5(3,1) : error 133: unbalanced parentheses
+Result: 2 errors, 0 warnings

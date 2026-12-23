@@ -1,0 +1,14 @@
+
+
+C:\dv\mql\conformance\semantic_invalid\reserved_type_name.mq5 : information: compiling C:\dv\mql\conformance\semantic_invalid\reserved_type_name.mq5
+C:\dv\mql\conformance\semantic_invalid\reserved_type_name.mq5(1,8) : error 282: idenfitier 'Point' already used
+ : information: info    built-in 'Point'
+C:\dv\mql\conformance\semantic_invalid\reserved_type_name.mq5(8,10) : error 132: open parenthesis expected
+C:\dv\mql\conformance\semantic_invalid\reserved_type_name.mq5(8,10) : error 256: undeclared identifier 'p'
+C:\dv\mql\conformance\semantic_invalid\reserved_type_name.mq5(8,10) : error 152: 'p' - some operator expected
+C:\dv\mql\conformance\semantic_invalid\reserved_type_name.mq5(9,4) : error 256: undeclared identifier 'p'
+C:\dv\mql\conformance\semantic_invalid\reserved_type_name.mq5(10,10) : error 256: undeclared identifier 'p'
+C:\dv\mql\conformance\semantic_invalid\reserved_type_name.mq5(10,18) : error 149: ';' - unexpected token
+C:\dv\mql\conformance\semantic_invalid\reserved_type_name.mq5(10,18) : error 149: ';' - unexpected token
+(0,0) : error 161: unexpected end of program
+Result: 9 errors, 0 warnings

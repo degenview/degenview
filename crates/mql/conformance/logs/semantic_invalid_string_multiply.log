@@ -1,0 +1,7 @@
+
+
+C:\dv\mql\conformance\semantic_invalid\string_multiply.mq5 : information: compiling C:\dv\mql\conformance\semantic_invalid\string_multiply.mq5
+C:\dv\mql\conformance\semantic_invalid\string_multiply.mq5(4,17) : error 150: '*' - illegal operation use
+C:\dv\mql\conformance\semantic_invalid\string_multiply.mq5(4,19) : warning 94: implicit conversion from 'int' to 'string'
+C:\dv\mql\conformance\semantic_invalid\string_multiply.mq5(4,17) : warning 93: implicit conversion from 'string' to 'int'
+Result: 1 errors, 2 warnings

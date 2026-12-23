@@ -1,0 +1,5 @@
+
+
+C:\dv\mql\conformance\semantic_invalid\assignment_to_const.mq5 : information: compiling C:\dv\mql\conformance\semantic_invalid\assignment_to_const.mq5
+C:\dv\mql\conformance\semantic_invalid\assignment_to_const.mq5(4,4) : error 189: 'Limit' - constant cannot be modified
+Result: 1 errors, 0 warnings

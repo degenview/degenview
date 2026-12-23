@@ -1,0 +1,6 @@
+
+
+C:\dv\mql\conformance\semantic_invalid\duplicate_local.mq5 : information: compiling C:\dv\mql\conformance\semantic_invalid\duplicate_local.mq5
+C:\dv\mql\conformance\semantic_invalid\duplicate_local.mq5(4,8) : error 125: variable already defined
+C:\dv\mql\conformance\semantic_invalid\duplicate_local.mq5 : information: info    see declaration of variable '"void OnStart()"::x'
+Result: 1 errors, 0 warnings

@@ -1,0 +1,5 @@
+
+
+C:\dv\mql\conformance\semantic_invalid\delete_non_object.mq5 : information: compiling C:\dv\mql\conformance\semantic_invalid\delete_non_object.mq5
+C:\dv\mql\conformance\semantic_invalid\delete_non_object.mq5(4,11) : error 237: 'x' - object pointer expected
+Result: 1 errors, 0 warnings

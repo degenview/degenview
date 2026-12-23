@@ -1,0 +1,8 @@
+
+
+C:\dv\mql\conformance\semantic_invalid\no_overload.mq5 : information: compiling C:\dv\mql\conformance\semantic_invalid\no_overload.mq5
+C:\dv\mql\conformance\semantic_invalid\no_overload.mq5(5,12) : error 182: ambiguous call to overloaded function
+C:\dv\mql\conformance\semantic_invalid\no_overload.mq5 : information: info could be one of 2 function(s)
+C:\dv\mql\conformance\semantic_invalid\no_overload.mq5 : information: info    int Pick(int)
+C:\dv\mql\conformance\semantic_invalid\no_overload.mq5 : information: info    double Pick(double)
+Result: 1 errors, 0 warnings

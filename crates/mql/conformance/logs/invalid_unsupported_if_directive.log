@@ -1,0 +1,7 @@
+
+
+C:\dv\mql\conformance\invalid\unsupported_if_directive.mq5 : information: compiling C:\dv\mql\conformance\invalid\unsupported_if_directive.mq5
+C:\dv\mql\conformance\invalid\unsupported_if_directive.mq5(3,1) : error 109: invalid preprocessor command
+C:\dv\mql\conformance\invalid\unsupported_if_directive.mq5(5,1) : error 149: unexpected token
+C:\dv\mql\conformance\invalid\unsupported_if_directive.mq5(3,5) : error 149: 'defined' - unexpected token, probably type is missing?
+Result: 3 errors, 0 warnings

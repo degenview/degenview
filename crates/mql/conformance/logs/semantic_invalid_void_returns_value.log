@@ -1,0 +1,5 @@
+
+
+C:\dv\mql\conformance\semantic_invalid\void_returns_value.mq5 : information: compiling C:\dv\mql\conformance\semantic_invalid\void_returns_value.mq5
+C:\dv\mql\conformance\semantic_invalid\void_returns_value.mq5(3,4) : error 167: 'void' function returns a value
+Result: 1 errors, 0 warnings

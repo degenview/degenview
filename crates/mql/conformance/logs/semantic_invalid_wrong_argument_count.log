@@ -1,0 +1,6 @@
+
+
+C:\dv\mql\conformance\semantic_invalid\wrong_argument_count.mq5 : information: compiling C:\dv\mql\conformance\semantic_invalid\wrong_argument_count.mq5
+C:\dv\mql\conformance\semantic_invalid\wrong_argument_count.mq5(7,12) : error 199: wrong parameters count, 0 passed, but 1 requires
+C:\dv\mql\conformance\semantic_invalid\wrong_argument_count.mq5 : information: info    int Helper(int)
+Result: 1 errors, 0 warnings

@@ -1,0 +1,5 @@
+
+
+C:\dv\mql\conformance\semantic_invalid\not_an_array.mq5 : information: compiling C:\dv\mql\conformance\semantic_invalid\not_an_array.mq5
+C:\dv\mql\conformance\semantic_invalid\not_an_array.mq5(4,13) : error 241: '[' - array required
+Result: 1 errors, 0 warnings

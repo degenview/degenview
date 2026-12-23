@@ -1,0 +1,7 @@
+
+
+C:\dv\mql\conformance\invalid\unterminated_string.mq5 : information: compiling C:\dv\mql\conformance\invalid\unterminated_string.mq5
+C:\dv\mql\conformance\invalid\unterminated_string.mq5(4,32) : error 112: closing quote '"' expected
+C:\dv\mql\conformance\invalid\unterminated_string.mq5(5,10) : error 256: undeclared identifier 'text'
+C:\dv\mql\conformance\invalid\unterminated_string.mq5(5,4) : error 152: 'Print' - some operator expected
+Result: 3 errors, 0 warnings

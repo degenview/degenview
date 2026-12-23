@@ -1,0 +1,6 @@
+
+
+C:\dv\mql\conformance\invalid\bad_expression.mq5 : information: compiling C:\dv\mql\conformance\invalid\bad_expression.mq5
+C:\dv\mql\conformance\invalid\bad_expression.mq5(4,12) : error 150: '*' - illegal operation use
+C:\dv\mql\conformance\invalid\bad_expression.mq5(4,14) : error 237: object pointer expected
+Result: 2 errors, 0 warnings

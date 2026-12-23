@@ -22,6 +22,7 @@ fn source_roots() -> Vec<PathBuf> {
         manifest.join("crates/calendar/src"),
         manifest.join("crates/bars/src"),
         manifest.join("crates/pine/src"),
+        manifest.join("crates/mql/src"),
         manifest.join("crates/doji/src"),
     ]
 }
@@ -1042,6 +1043,8 @@ const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
         ],
     ),
     ("market-core", &["serde", "serde_json", "thiserror"]),
+    // Clean-room MQL5 engine: pure parser/checker/interpreter with serde/thiserror and test-only proptest.
+    ("mql", &["serde", "thiserror", "proptest", "serde_json"]),
     // The Pine engine: the market and chart-kind crates, the time zone database, and the saved JSON of
     // its values. No drawing, network or i18n crate.
     (

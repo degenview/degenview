@@ -1,0 +1,29 @@
+[package]
+name = "degenview-mql"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"
+description = "A clean-room MQL5 indicator engine for DegenView: preprocessor, parser, type checker and bounded interpreter"
+license = "GPL-3.0-only"
+repository = "https://github.com/degenview/mql"
+readme = "README.md"
+keywords = ["mql5", "metatrader", "trading", "engine", "degenview"]
+categories = ["parser-implementations", "finance"]
+# Not published yet: the engine stages land here first. Publication happens only when the
+# maintainer says so (README "Status").
+publish = false
+include = ["/src", "/docs", "/README.md", "/LICENSE", "/Cargo.toml"]
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+thiserror = "2.0.21"
+
+[dev-dependencies]
+proptest = "1.12.0"
+serde_json = { version = "1.0.151", features = ["float_roundtrip"] }
+
+[lib]
+doctest = false
+
+[lints.rust]
+unsafe_code = "forbid"

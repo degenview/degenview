@@ -1,0 +1,10 @@
+
+
+C:\dv\mql\conformance\invalid\bad_for.mq5 : information: compiling C:\dv\mql\conformance\invalid\bad_for.mq5
+C:\dv\mql\conformance\invalid\bad_for.mq5(4,18) : error 256: undeclared identifier 'i'
+C:\dv\mql\conformance\invalid\bad_for.mq5(4,18) : error 152: 'i' - some operator expected
+C:\dv\mql\conformance\invalid\bad_for.mq5(4,20) : error 154: semicolon expected
+C:\dv\mql\conformance\invalid\bad_for.mq5(4,18) : error 154: 'i' - semicolon expected
+C:\dv\mql\conformance\invalid\bad_for.mq5(4,29) : error 149: ')' - unexpected token
+C:\dv\mql\conformance\invalid\bad_for.mq5(6,13) : error 256: undeclared identifier 'i'
+Result: 6 errors, 0 warnings

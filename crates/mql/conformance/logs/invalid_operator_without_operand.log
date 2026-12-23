@@ -1,0 +1,5 @@
+
+
+C:\dv\mql\conformance\invalid\operator_without_operand.mq5 : information: compiling C:\dv\mql\conformance\invalid\operator_without_operand.mq5
+C:\dv\mql\conformance\invalid\operator_without_operand.mq5(6,10) : error 223: '+' - operand expected
+Result: 1 errors, 0 warnings

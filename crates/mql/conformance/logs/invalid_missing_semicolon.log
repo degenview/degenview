@@ -1,0 +1,8 @@
+
+
+C:\dv\mql\conformance\invalid\missing_semicolon.mq5 : information: compiling C:\dv\mql\conformance\invalid\missing_semicolon.mq5
+C:\dv\mql\conformance\invalid\missing_semicolon.mq5(5,8) : error 149: 'y' - unexpected token
+C:\dv\mql\conformance\invalid\missing_semicolon.mq5(5,10) : error 149: '=' - unexpected token
+C:\dv\mql\conformance\invalid\missing_semicolon.mq5(5,12) : error 152: '2' - some operator expected
+C:\dv\mql\conformance\invalid\missing_semicolon.mq5(6,14) : error 256: undeclared identifier 'y'
+Result: 4 errors, 0 warnings

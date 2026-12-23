@@ -1,0 +1,6 @@
+
+
+C:\dv\mql\conformance\invalid\bad_class.mq5 : information: compiling C:\dv\mql\conformance\invalid\bad_class.mq5
+C:\dv\mql\conformance\invalid\bad_class.mq5(6,4) : error 154: 'int' - semicolon expected
+C:\dv\mql\conformance\invalid\bad_class.mq5(7,1) : error 228: name expected
+Result: 2 errors, 0 warnings

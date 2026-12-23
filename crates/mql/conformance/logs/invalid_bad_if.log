@@ -1,0 +1,6 @@
+
+
+C:\dv\mql\conformance\invalid\bad_if.mq5 : information: compiling C:\dv\mql\conformance\invalid\bad_if.mq5
+C:\dv\mql\conformance\invalid\bad_if.mq5(4,4) : error 157: 'if' - expression expected
+C:\dv\mql\conformance\invalid\bad_if.mq5(5,19) : warning 69: empty controlled statement found
+Result: 1 errors, 1 warnings

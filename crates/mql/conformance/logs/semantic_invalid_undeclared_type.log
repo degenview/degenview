@@ -1,0 +1,10 @@
+
+
+C:\dv\mql\conformance\semantic_invalid\undeclared_type.mq5 : information: compiling C:\dv\mql\conformance\semantic_invalid\undeclared_type.mq5
+C:\dv\mql\conformance\semantic_invalid\undeclared_type.mq5(1,1) : error 149: 'MissingType' - unexpected token, probably type is missing?
+C:\dv\mql\conformance\semantic_invalid\undeclared_type.mq5(1,13) : error 154: 'g_value' - semicolon expected
+C:\dv\mql\conformance\semantic_invalid\undeclared_type.mq5(4,4) : error 256: undeclared identifier 'MissingType'
+C:\dv\mql\conformance\semantic_invalid\undeclared_type.mq5(4,16) : error 256: undeclared identifier 'local_value'
+C:\dv\mql\conformance\semantic_invalid\undeclared_type.mq5(4,16) : error 152: 'local_value' - some operator expected
+C:\dv\mql\conformance\semantic_invalid\undeclared_type.mq5(5,10) : error 256: undeclared identifier 'g_value'
+Result: 6 errors, 0 warnings

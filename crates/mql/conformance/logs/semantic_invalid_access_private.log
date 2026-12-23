@@ -1,0 +1,6 @@
+
+
+C:\dv\mql\conformance\semantic_invalid\access_private.mq5 : information: compiling C:\dv\mql\conformance\semantic_invalid\access_private.mq5
+C:\dv\mql\conformance\semantic_invalid\access_private.mq5(11,12) : error 211: cannot access to private member 'hidden' declared in class 'Secret'
+C:\dv\mql\conformance\semantic_invalid\access_private.mq5 : information: info    see declaration of variable 'Secret::hidden'
+Result: 1 errors, 0 warnings

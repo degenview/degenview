@@ -1,0 +1,6 @@
+
+
+C:\dv\mql\conformance\semantic_invalid\wrong_argument_type.mq5 : information: compiling C:\dv\mql\conformance\semantic_invalid\wrong_argument_type.mq5
+C:\dv\mql\conformance\semantic_invalid\wrong_argument_type.mq5(13,19) : error 246: cannot convert parameter 'Sample' to 'int'
+C:\dv\mql\conformance\semantic_invalid\wrong_argument_type.mq5 : information: info    int Helper(int)
+Result: 1 errors, 0 warnings
