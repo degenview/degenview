@@ -93,6 +93,37 @@ fn wait(runs: &mut ChartRuns, chart: &ChartFrame<'_>, instances: &[PineInstance]
 }
 
 #[test]
+fn another_background_runs_again_only_a_script_that_reads_it() {
+    let bars = hourly(5);
+    let symbol = symbol();
+    let reads = "//@version=6\nindicator(\"Reads\", overlay = true)\n\
+                 plot(color.r(chart.bg_color))\n";
+    let instances = [
+        PineInstance::new(1, None, "Plain", PLAIN),
+        PineInstance::new(2, None, "Reads", reads),
+    ];
+    let mut runs = ChartRuns::default();
+    let mut chart = frame(&bars, &symbol);
+    wait(&mut runs, &chart, &instances, 1);
+    wait(&mut runs, &chart, &instances, 2);
+    let epochs = |runs: &ChartRuns| [1, 2].map(|id| runs.runs[&id].epoch);
+    let [plain, reading] = epochs(&runs);
+
+    chart.theme.background = 0x2e34_40ff;
+    let ctx = egui::Context::default();
+    runs.update(&ctx, &chart, &instances);
+    let [plain_now, reading_now] = epochs(&runs);
+    assert_eq!(plain_now, plain, "a script that never asks is left alone");
+    assert_ne!(reading_now, reading);
+    wait_until("the new background never reached the script", || {
+        runs.update(&ctx, &chart, &instances);
+        runs.styled_for_tests(2)
+            .and_then(|output| output.plots.first())
+            .is_some_and(|plot| plot.values.contains(&Some(46.0)))
+    });
+}
+
+#[test]
 fn a_run_is_busy_only_once_it_is_slow() {
     let start = Instant::now();
     assert!(!is_slow(None, start + SHOWN_AFTER * 10));
