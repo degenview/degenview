@@ -295,3 +295,131 @@ fn sizes_are_cut_to_the_markets_step() {
     let unknown = run_on("", body, &flat, None, 1.0);
     assert_eq!(number(&unknown, "size"), 2.567);
 }
+
+/// A quote that does not move, then one bar of `next`.
+fn then(next: [f64; 4]) -> [[f64; 4]; 3] {
+    [[100.0; 4], [100.0; 4], next]
+}
+
+/// Ten short, then a reversal all in: affordable at the close, out of reach at the open.
+#[test]
+fn a_reversal_the_gap_priced_out_does_not_close_either() {
+    let body = "if bar_index == 0\n    strategy.entry(\"S\", strategy.short, qty=10)\n\
+                if bar_index == 1\n    strategy.entry(\"L\", strategy.long, qty=10000)";
+    let session = run("", body, &then([102.0; 4]));
+    assert_eq!(number(&session, "size"), -10.0);
+    assert!(closed(&session).is_empty());
+}
+
+/// The same reversal cut to 100 by `max_position_size` is judged at 100, which the gap leaves
+/// affordable.
+#[test]
+fn a_capped_reversal_is_not_priced_out_by_what_it_asked_for() {
+    let body = "strategy.risk.max_position_size(100)\n\
+                if bar_index == 0\n    strategy.entry(\"S\", strategy.short, qty=10)\n\
+                if bar_index == 1\n    strategy.entry(\"L\", strategy.long, qty=10000)";
+    let session = run("", body, &then([102.0; 4]));
+    assert_eq!(number(&session, "size"), 100.0);
+}
+
+/// The long's gain over the same gap would pay for it; TradingView does not count it.
+#[test]
+fn a_reversal_is_checked_against_the_account_it_was_placed_in() {
+    let body = "if bar_index == 0\n    strategy.entry(\"L\", strategy.long, qty=9900)\n\
+                if bar_index == 1\n    strategy.entry(\"S\", strategy.short, qty=10000)";
+    let session = run("", body, &then([102.0; 4]));
+    assert_eq!(number(&session, "size"), 9900.0);
+}
+
+/// Each order is checked without the other, both fill, and the margin call comes at the open, the
+/// stop the open has passed included.
+#[test]
+fn orders_filling_together_are_each_affordable_and_then_called() {
+    for second in ["", ", stop=98"] {
+        let body = format!(
+            "if bar_index == 0\n    strategy.entry(\"a\", strategy.long, qty=6000)\n    \
+             strategy.order(\"b\", strategy.long, qty=6000{second})"
+        );
+        let session = run("", &body, &[[100.0; 4], [100.0, 110.0, 99.0, 105.0]]);
+        assert_calls(&session, &[(1, 6000.0, 100.0), (1, 2000.0, 100.0)]);
+    }
+}
+
+/// TradingView sizes the call as a fill leaves the account short, and makes it after every order
+/// at that price: from what is then open, whichever way round.
+#[test]
+fn a_fill_that_leaves_the_account_short_is_called_even_if_a_later_one_covers_it() {
+    for (sells, left) in [
+        // Covers the shortfall: the call for 8000 stands.
+        (
+            "strategy.order(\"s\", strategy.short, qty=3000, limit=1)",
+            1000.0,
+        ),
+        // Still short: the call is sized again, for 4000.
+        (
+            "strategy.order(\"s\", strategy.short, qty=1000, limit=1)",
+            7000.0,
+        ),
+        // As a market order.
+        ("strategy.order(\"s\", strategy.short, qty=3000)", 1000.0),
+        // Turns the position round: the call takes from the other side.
+        (
+            "strategy.order(\"s\", strategy.short, qty=9000, limit=1)\n    \
+             strategy.order(\"t\", strategy.short, qty=9000, limit=1)",
+            0.0,
+        ),
+    ] {
+        let body = format!(
+            "if bar_index == 0\n    strategy.entry(\"a\", strategy.long, qty=6000)\n    \
+             strategy.entry(\"b\", strategy.long, qty=6000)\n    {sells}"
+        );
+        let session = run(
+            ", pyramiding=2",
+            &body,
+            &[[100.0; 4], [100.0; 4], [100.0; 4]],
+        );
+        assert_eq!(number(&session, "size"), left, "{sells}");
+    }
+}
+
+/// The limit is reached bars after the position it was not checked against.
+#[test]
+fn a_resting_order_is_not_checked_against_later_fills() {
+    let body = "if bar_index == 0\n    strategy.entry(\"a\", strategy.long, qty=9000)\n    \
+                strategy.order(\"P\", strategy.long, qty=9000, limit=99)";
+    let session = run("", body, &[[100.0; 4], [100.0; 4], [99.0; 4]]);
+    assert!(
+        closed(&session)
+            .iter()
+            .any(|trade| trade.3 == "Close position order")
+    );
+    assert!(number(&session, "size") < 9000.0);
+}
+
+#[test]
+fn a_stop_the_gap_passed_fills_before_the_margin_is_checked() {
+    let body = "if bar_index == 0\n    strategy.entry(\"a\", strategy.long, qty=39000)\n\
+                if bar_index == 1\n    strategy.exit(\"x\", \"a\", stop=99)";
+    let session = run(", margin_long=25", body, &then([97.0; 4]));
+    assert_eq!(closed(&session), [(2, 39000.0, 97.0, "x".to_owned())]);
+}
+
+/// A price the market is already past is worth the close; a stop-limit waits for its stop.
+#[test]
+fn a_price_order_is_sized_where_it_can_fill() {
+    // No margin, so that no call shrinks what was filled.
+    let half = ", default_qty_type=strategy.percent_of_equity, default_qty_value=50, \
+                margin_long=0, margin_short=0";
+    let size = |order: &str| {
+        let body = format!("if bar_index == 0\n    strategy.entry(\"P\", strategy.{order})");
+        let session = run(half, &body, &[[100.0; 4], [100.0, 130.0, 70.0, 100.0]]);
+        number(&session, "size")
+    };
+    assert_eq!(size("long, stop=80"), 5000.0);
+    assert_eq!(size("long, limit=125"), 5000.0);
+    assert_eq!(size("short, stop=125"), -5000.0);
+    assert_eq!(size("short, limit=80"), -5000.0);
+    assert_eq!(size("long, stop=125, limit=200"), 4000.0);
+    assert_eq!(size("short, stop=80, limit=50"), -6250.0);
+    assert_eq!(size("long, stop=80, limit=200"), 5000.0);
+}

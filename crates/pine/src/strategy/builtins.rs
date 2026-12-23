@@ -476,7 +476,9 @@ fn order(kind: OrderKind, id: String) -> Order {
         comment_profit: None,
         comment_loss: None,
         oca: None,
-        signal_price: None,
+        placed: None,
+        covered_side: None,
+        overridden: Vec::new(),
     }
 }
 
@@ -699,8 +701,9 @@ mod tests {
     #[test]
     fn close_all_and_cancel() {
         let mut state = RuntimeState::default();
+        // Flat, there is nothing to close and no order.
         run(&mut state, "strategy.close_all", &[], true).unwrap();
-        assert_eq!(state.broker.orders[0].kind, OrderKind::CloseAll);
+        assert!(state.broker.orders.is_empty());
         run(
             &mut state,
             "strategy.entry",

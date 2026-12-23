@@ -13,6 +13,17 @@ const MARGIN_CALL: &str = "Margin call";
 /// The exit id of every close the script did not name: `close_all`, a risk rule, a margin call.
 pub(crate) const CLOSE_POSITION: &str = "Close position order";
 
+/// The account an entry has to be affordable against: the one it was placed in, whatever fills
+/// before it does.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Placement {
+    /// The close of the bar the order was placed on.
+    pub price: f64,
+    pub equity: f64,
+    /// The quantity then open on the order's side.
+    pub held: f64,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OrderKind {
     Entry,
@@ -111,8 +122,16 @@ pub struct Order {
     pub comment_loss: Option<String>,
     /// The OCA group the order belongs to, and how it reacts to a fill of another member.
     pub oca: Option<(String, OcaKind)>,
-    /// An entry's: the close of the bar it was placed on. [`Broker::place`] sets it.
-    pub signal_price: Option<f64>,
+    /// An entry's: the account as it was placed. [`Broker::place`] sets it.
+    pub placed: Option<Placement>,
+    /// The side of the trades it closes, long or not. A close's is the one open as it was placed.
+    /// An exit's is the one it has covered: one that has covered none waits, also for an entry that
+    /// is cancelled and placed again, and one that has ends with the last of them.
+    /// [`Broker::place`] sets it.
+    pub covered_side: Option<bool>,
+    /// An exit for every entry: the entries a later call with its id and their `from_entry` has
+    /// taken from it.
+    pub overridden: Vec<String>,
 }
 
 impl Order {
@@ -127,7 +146,30 @@ impl Order {
 
     /// Whether this exit order covers the trade opened by `entry_id`.
     pub fn protects(&self, entry_id: &str) -> bool {
-        self.from_entry.as_deref().is_none_or(|id| id == entry_id)
+        match &self.from_entry {
+            Some(id) => id == entry_id,
+            None => !self.overridden.iter().any(|id| id == entry_id),
+        }
+    }
+
+    /// Whether this exit order and `other` are one order: a call with the same id for another
+    /// entry is an order of its own.
+    fn same_exit(&self, other: &Order) -> bool {
+        self.id == other.id && self.from_entry == other.from_entry
+    }
+
+    /// Whether this exit order can close the open entry `lot`.
+    fn covers(&self, lot: &Lot) -> bool {
+        self.protects(&lot.entry_id) && self.covered_side.is_none_or(|long| long == lot.is_long)
+    }
+
+    /// Whether the position `lot` is part of still holds something this exit order was for. One
+    /// for every entry outlives the entries taken from it.
+    fn lives_on(&self, lot: &Lot) -> bool {
+        self.from_entry
+            .as_ref()
+            .is_none_or(|id| *id == lot.entry_id)
+            && self.covered_side.is_none_or(|long| long == lot.is_long)
     }
 }
 
@@ -204,6 +246,9 @@ pub struct Broker {
     mark: f64,
     mintick: f64,
     next_sequence: usize,
+    /// The contracts a forced liquidation is to close: set by the last fill that left the account
+    /// short, made once every order filling at that price has filled.
+    called: Option<f64>,
     pub risk: RiskRules,
     halt: Halt,
     day: Option<Day>,
@@ -229,6 +274,7 @@ impl Broker {
             last_close: 0.0,
             mark: 0.0,
             mintick: 0.0,
+            called: None,
             next_sequence: 0,
             risk: RiskRules::default(),
             halt: Halt::Running,
@@ -453,50 +499,151 @@ impl Broker {
         if order.kind.is_entry_like() {
             self.size(&mut order);
         }
-        if order.kind == OrderKind::Exit {
-            let pending = |other: &Order| other.kind == OrderKind::Exit && other.id == order.id;
-            // An exit with no level at all cancels the previous one.
-            if order.stop.is_none()
-                && order.limit.is_none()
-                && order.profit_ticks.is_none()
-                && order.loss_ticks.is_none()
-            {
-                self.orders.retain(|other| !pending(other));
-                return;
-            }
-            // A changed exit keeps its turn at the quantity it reserves (see `exit_quantity`).
-            if let Some(other) = self.orders.iter_mut().find(|other| pending(other)) {
-                order.sequence = other.sequence;
-                *other = order;
-                return;
-            }
+        match order.kind {
+            OrderKind::Exit => return self.place_exit(order),
+            OrderKind::Close => return self.place_close(order),
+            OrderKind::CloseAll => return self.place_close_all(order),
+            OrderKind::Entry | OrderKind::Order => {}
         }
-        // `retain` keeps what is true: drop the pending order this one replaces (same family and
-        // id) and nothing else, so an exit placed beside a pending entry leaves the entry alone.
-        let replaced = |other: &Order| match order.kind {
-            OrderKind::Entry | OrderKind::Order => {
-                other.kind.is_entry_like() && other.id == order.id
-            }
-            OrderKind::Exit | OrderKind::Close => other.kind == order.kind && other.id == order.id,
-            OrderKind::CloseAll => other.kind == OrderKind::CloseAll,
-        };
-        self.orders.retain(|other| !replaced(other));
+        // `retain` keeps what is true: drop the pending entry or order this one replaces, and
+        // nothing else.
+        self.orders
+            .retain(|other| !(other.kind.is_entry_like() && other.id == order.id));
         self.orders.push(order);
     }
 
+    /// Places a `strategy.close` for what its entry holds now; with nothing open it is ignored.
+    /// Each call is an order of its own, so two for half an entry close all of it.
+    fn place_close(&mut self, mut order: Order) {
+        let lots = || self.lots.iter().filter(|lot| lot.entry_id == order.id);
+        let open: f64 = lots().map(|lot| lot.quantity).sum();
+        let Some(side) = lots().next().map(|lot| lot.is_long) else {
+            return;
+        };
+        let asked = order
+            .quantity
+            .or_else(|| order.quantity_percent.map(|percent| open * percent / 100.0));
+        order.quantity = Some(asked.map_or(open, |asked| self.closing_steps(asked).min(open)));
+        order.quantity_percent = None;
+        order.covered_side = Some(side);
+        self.orders.push(order);
+    }
+
+    /// Places a `strategy.close_all` for the position as it stands. Flat, or with one already
+    /// waiting to fill, the call is ignored.
+    fn place_close_all(&mut self, mut order: Order) {
+        let position = self.position_size();
+        let waiting = self
+            .orders
+            .iter()
+            .any(|other| other.kind == OrderKind::CloseAll);
+        if position.abs() <= EPSILON || waiting {
+            return;
+        }
+        order.quantity = Some(position.abs());
+        order.covered_side = Some(position > 0.0);
+        self.orders.push(order);
+    }
+
+    /// Places or changes an exit. A call with nothing open or waiting for it to close is ignored,
+    /// as TradingView ignores one made before its entry.
+    fn place_exit(&mut self, mut order: Order) {
+        let pending =
+            |other: &Order, order: &Order| other.kind == OrderKind::Exit && other.same_exit(order);
+        // An exit with no level at all cancels the previous one.
+        if order.stop.is_none()
+            && order.limit.is_none()
+            && order.profit_ticks.is_none()
+            && order.loss_ticks.is_none()
+        {
+            self.orders.retain(|other| !pending(other, &order));
+            return;
+        }
+        let has_target = self.lots.iter().any(|lot| order.protects(&lot.entry_id))
+            || self
+                .orders
+                .iter()
+                .any(|other| other.kind.is_entry_like() && order.protects(&other.id));
+        if !has_target {
+            return;
+        }
+        order.covered_side = self
+            .orders
+            .iter()
+            .find(|other| pending(other, &order))
+            .and_then(|other| other.covered_side)
+            .or_else(|| {
+                // At once, so that a reversal waiting to fill ends it.
+                let covered = self.lots.iter().find(|lot| order.protects(&lot.entry_id));
+                covered.map(|lot| lot.is_long)
+            });
+        // With the same id, a call for one entry takes it from the one for every entry, and a
+        // call for every entry takes them all back. It inherits the earliest turn it takes over.
+        let mut turn: Option<usize> = None;
+        let mut take_turn = |sequence: usize| {
+            turn = Some(turn.map_or(sequence, |turn| turn.min(sequence)));
+        };
+        match order.from_entry.clone() {
+            None => self.orders.retain(|other| {
+                let taken_back = other.kind == OrderKind::Exit
+                    && other.id == order.id
+                    && other.from_entry.is_some();
+                if taken_back {
+                    take_turn(other.sequence);
+                }
+                !taken_back
+            }),
+            Some(entry) => {
+                for other in &mut self.orders {
+                    if other.kind == OrderKind::Exit
+                        && other.id == order.id
+                        && other.from_entry.is_none()
+                        && !other.overridden.contains(&entry)
+                    {
+                        other.overridden.push(entry.clone());
+                        take_turn(other.sequence);
+                    }
+                }
+            }
+        }
+        let existing = self.orders.iter().position(|other| pending(other, &order));
+        // A changed exit keeps its turn at the quantity it reserves (see `exit_quantity`).
+        if let Some(index) = existing {
+            take_turn(self.orders[index].sequence);
+        }
+        order.sequence = turn.unwrap_or(order.sequence);
+        match existing {
+            Some(index) => self.orders[index] = order,
+            None => self.orders.push(order),
+        }
+    }
+
     /// Fixes an entry's quantity as it is placed: what the script asked for, else the default at
-    /// the price the order waits for (its limit or stop, else this bar's close, slipped where the
-    /// fill will be). Whole steps only.
+    /// [`Self::expected_price`]. Whole steps only.
     fn size(&mut self, order: &mut Order) {
-        order.signal_price = Some(self.mark);
-        let quantity = order.quantity.unwrap_or_else(|| {
-            let price = match order.limit {
-                Some(limit) => limit,
-                None => self.slipped(order.stop.unwrap_or(self.mark), order.is_long, self.mintick),
-            };
-            self.sizing(price, self.mark)
-        });
+        order.placed = Some(self.account(order.is_long, self.mark));
+        let quantity = order
+            .quantity
+            .unwrap_or_else(|| self.sizing(self.expected_price(order), self.mark));
         order.quantity = Some(self.whole_steps(quantity));
+    }
+
+    /// The price an entry can be expected to fill at, seen from this bar's close: its stop, or the
+    /// close where the market is already past it, and no worse than its limit. A fill that is not a
+    /// limit's is slipped.
+    fn expected_price(&self, order: &Order) -> f64 {
+        let (long, mark) = (order.is_long, self.mark);
+        let trigger = order.stop.map_or(
+            mark,
+            |stop| {
+                if long { stop.max(mark) } else { stop.min(mark) }
+            },
+        );
+        match order.limit {
+            Some(limit) if long => limit.min(trigger),
+            Some(limit) => limit.max(trigger),
+            None => self.slipped(trigger, long, self.mintick),
+        }
     }
 
     pub fn cancel(&mut self, id: &str) {
@@ -539,27 +686,36 @@ impl Broker {
         };
         self.touch(open);
         self.fill_market_orders(open, &context);
+        // The price orders the open has already passed fill there too, before the margin check.
+        self.fill_between(open, open, &context);
         self.margin_call(open, &context);
         let path = Self::price_path(&context.bar);
         for index in 0..path.len().saturating_sub(1) {
-            let mut start = path[index];
             let end = path[index + 1];
-            let mut fills = 0;
-            while fills < MAX_FILLS_PER_SEGMENT {
-                let Some(trigger) = self.next_trigger(start, end, mintick) else {
-                    break;
-                };
-                fills += 1;
-                let trigger_price = trigger.price;
-                // The trades open now have been this far; one this trigger opens starts here.
-                self.touch(trigger_price);
-                self.apply(trigger, &context);
-                start = trigger_price;
-            }
+            self.fill_between(path[index], end, &context);
             self.touch(end);
             self.margin_call(end, &context);
         }
         self.cull_exits();
+    }
+
+    /// Fills what the price reaches on its way from `start` to `end`, nearest first.
+    fn fill_between(&mut self, mut start: f64, end: f64, context: &BarContext) {
+        // As at the open: what fills here fills together.
+        let one_price = start == end;
+        for _ in 0..MAX_FILLS_PER_SEGMENT {
+            let Some(trigger) = self.next_trigger(start, end, context.mintick) else {
+                return;
+            };
+            start = trigger.price;
+            // The trades open now have been this far; one this trigger opens starts here.
+            self.touch(start);
+            self.apply(trigger, context);
+            self.cull_exits();
+            if one_price {
+                self.note_shortfall(start);
+            }
+        }
     }
 
     /// TradingView's intrabar assumption: price goes to the nearer extreme first.
@@ -604,26 +760,30 @@ impl Broker {
                 OrderKind::CloseAll => self.execute_close_all(order, price, context),
                 OrderKind::Exit => {}
             }
+            self.note_shortfall(price);
         }
         self.cull_exits();
     }
 
+    /// After fills: drops the exits whose trades are all closed, whatever is still waiting to
+    /// fill, and ties each new one to the side it now covers.
     fn cull_exits(&mut self) {
-        let pending: Vec<Order> = self
-            .orders
-            .iter()
-            .filter(|order| order.kind.is_entry_like())
-            .cloned()
-            .collect();
         let lots = &self.lots;
-        self.orders.retain(|order| {
+        self.orders.retain_mut(|order| {
             if order.kind != OrderKind::Exit {
                 return true;
             }
-            if lots.iter().any(|lot| order.protects(&lot.entry_id)) {
-                return true;
+            match lots
+                .iter()
+                .find(|lot| order.covers(lot))
+                .map(|lot| lot.is_long)
+            {
+                Some(side) => {
+                    order.covered_side = Some(side);
+                    true
+                }
+                None => order.covered_side.is_none() || lots.iter().any(|lot| order.lives_on(lot)),
             }
-            pending.iter().any(|entry| order.protects(&entry.id))
         });
     }
 
@@ -713,47 +873,95 @@ impl Broker {
             .is_some_and(|trade| self.margin(trade.is_long) > 0.0)
     }
 
-    /// Whether the account can hold `quantity` more on this side, filling at `price` an order
-    /// placed when the market stood at `signal`: it has to be affordable at both. The order's own
-    /// commission is not counted.
-    fn affords(&self, is_long: bool, quantity: f64, price: f64, signal: f64) -> bool {
-        let margin = self.margin(is_long);
-        if margin <= 0.0 || price <= 0.0 {
-            return true;
+    /// The account at `price`, as far as an order on this side depends on it.
+    fn account(&self, is_long: bool, price: f64) -> Placement {
+        Placement {
+            price,
+            equity: self.equity(price),
+            held: self
+                .open_trades
+                .iter()
+                .filter(|trade| trade.is_long == is_long)
+                .map(|trade| trade.quantity)
+                .sum(),
         }
-        let held: f64 = self
-            .open_trades
-            .iter()
-            .filter(|trade| trade.is_long == is_long)
-            .map(|trade| trade.quantity)
-            .sum();
-        let required = (held * price + quantity * price.max(signal)) * self.point_value * margin;
-        required <= self.equity(price) + required * 1e-9
     }
 
-    /// TradingView's forced liquidation: when the equity no longer covers the position's margin,
-    /// the broker closes four times what would cover the shortfall, oldest trades first.
-    fn margin_call(&mut self, price: f64, context: &BarContext) {
-        let Some(is_long) = self.open_trades.first().map(|trade| trade.is_long) else {
-            return;
+    /// Whether `account` covers the margin of what it holds plus `quantity` more bought at `cost`.
+    /// The order's own commission is not counted.
+    fn covers_margin(&self, is_long: bool, account: Placement, quantity: f64, cost: f64) -> bool {
+        let value = account.held * account.price + quantity * cost;
+        let required = value * self.point_value * self.margin(is_long);
+        required <= account.equity + required * 1e-9
+    }
+
+    /// Whether an order can fill `quantity` at `price`: the account it was placed in has to
+    /// afford it there and at the price it was placed at. Fills in between do not count against
+    /// it; the margin call deals with what they leave.
+    fn affords(&self, order: &Order, quantity: f64, price: f64) -> bool {
+        if self.margin(order.is_long) <= 0.0 || price <= 0.0 {
+            return true;
+        }
+        let account = order
+            .placed
+            .unwrap_or_else(|| self.account(order.is_long, price));
+        self.covers_margin(order.is_long, account, quantity, price.max(account.price))
+    }
+
+    /// Whether the price moved an order out of reach between its placing and its fill: affordable
+    /// at the price it was placed at and not at `price`. Such an order does nothing, not even
+    /// close the other side, while one unaffordable from the start still does.
+    fn priced_out(&self, order: &Order, quantity: f64, price: f64) -> bool {
+        let Some(account) = order.placed else {
+            return false;
         };
+        self.margin(order.is_long) > 0.0
+            && quantity > EPSILON
+            && self.covers_margin(order.is_long, account, quantity, account.price)
+            && !self.covers_margin(order.is_long, account, quantity, price)
+    }
+
+    /// The contracts a forced liquidation would close with the account as it is at `price`: four
+    /// times what would cover the shortfall. None while the equity covers the position's margin.
+    fn shortfall(&self, price: f64) -> Option<f64> {
+        let is_long = self.open_trades.first()?.is_long;
         let margin = self.margin(is_long);
         if margin <= 0.0 || price <= 0.0 {
-            return;
+            return None;
         }
-        let size = self.position_size().abs();
         let unit = price * self.point_value;
-        let required = size * unit * margin;
+        let required = self.position_size().abs() * unit * margin;
         let shortfall = required - self.equity(price);
         if shortfall <= required * 1e-9 {
-            return;
+            return None;
         }
         let cover = self.whole_steps(shortfall / margin / unit);
-        let quantity = match self.quantity_step {
+        Some(match self.quantity_step {
             // Less than one step short still costs a step.
             Some(step) if cover <= EPSILON => step,
             _ => cover * 4.0,
+        })
+    }
+
+    /// After a fill: the liquidation it leaves the account owing, which a later fill at the same
+    /// price does not take back.
+    fn note_shortfall(&mut self, price: f64) {
+        if let Some(quantity) = self.shortfall(price) {
+            self.called = Some(quantity);
+        }
+    }
+
+    /// TradingView's forced liquidation, oldest trades first: of what the account is short at
+    /// `price`, or of what a fill there left it owing, from whatever is then open.
+    fn margin_call(&mut self, price: f64, context: &BarContext) {
+        self.note_shortfall(price);
+        let Some(quantity) = self.called.take() else {
+            return;
         };
+        let Some(is_long) = self.open_trades.first().map(|trade| trade.is_long) else {
+            return;
+        };
+        let size = self.position_size().abs();
         let exit_price = self.slipped(price, !is_long, context.mintick);
         self.close(
             Closing::Oldest,
@@ -837,6 +1045,25 @@ impl Broker {
                     .risk
                     .allowed_direction
                     .is_some_and(|long| long != order.is_long);
+                let mut quantity = 0.0;
+                if !forbidden {
+                    quantity = order
+                        .quantity
+                        .unwrap_or_else(|| self.default_quantity(price));
+                    // `max_position_size`: the position may not grow past it.
+                    if let Some(most) = self.risk.max_position_size {
+                        let held: f64 = self
+                            .open_trades
+                            .iter()
+                            .filter(|trade| trade.is_long == order.is_long)
+                            .map(|trade| trade.quantity)
+                            .sum();
+                        quantity = self.whole_steps(quantity.min((most - held).max(0.0)));
+                    }
+                }
+                if opposes_position && self.priced_out(&order, quantity, price) {
+                    return;
+                }
                 if opposes_position {
                     filled |= self.close(
                         Closing::Oldest,
@@ -856,21 +1083,7 @@ impl Broker {
                         return;
                     }
                 }
-                let mut quantity = 0.0;
                 if !forbidden {
-                    quantity = order
-                        .quantity
-                        .unwrap_or_else(|| self.default_quantity(price));
-                    // `max_position_size`: the position may not grow past it.
-                    if let Some(most) = self.risk.max_position_size {
-                        let held: f64 = self
-                            .open_trades
-                            .iter()
-                            .filter(|trade| trade.is_long == order.is_long)
-                            .map(|trade| trade.quantity)
-                            .sum();
-                        quantity = self.whole_steps(quantity.min((most - held).max(0.0)));
-                    }
                     filled |= self.open(&order, quantity, price, context);
                 }
                 if filled {
@@ -884,6 +1097,9 @@ impl Broker {
                     .unwrap_or_else(|| self.default_quantity(price));
                 let total = remaining;
                 let mut filled = false;
+                if opposes_position && self.priced_out(&order, remaining - position.abs(), price) {
+                    return;
+                }
                 if opposes_position {
                     let reduce = remaining.min(position.abs());
                     filled |= self.close(
@@ -910,8 +1126,7 @@ impl Broker {
         if !quantity.is_finite() || quantity <= EPSILON {
             return false;
         }
-        let signal = order.signal_price.unwrap_or(price);
-        if !self.affords(order.is_long, quantity, price, signal) {
+        if !self.affords(order, quantity, price) {
             return false;
         }
         self.lots.push(Lot {
@@ -983,18 +1198,19 @@ impl Broker {
     // MARK: Orders that close
 
     fn execute_close(&mut self, order: Order, price: f64, context: &BarContext) {
-        let matching = || self.lots.iter().filter(|lot| lot.entry_id == order.id);
-        let total: f64 = matching().map(|lot| lot.quantity).sum();
-        let Some(is_long) = matching().next().map(|lot| lot.is_long) else {
+        let position = self.position_size();
+        let Some(is_long) = order.covered_side else {
             return;
         };
-        let quantity = order
-            .quantity
-            .or_else(|| order.quantity_percent.map(|p| total * p / 100.0))
-            .map_or(total, |requested| self.closing_steps(requested).min(total));
+        // A reversal filled first leaves nothing of the side it was placed for.
+        if position.abs() <= EPSILON || (position > 0.0) != is_long {
+            return;
+        }
+        // Its size was fixed as it was placed: closing first in, first out, it takes that much
+        // even where a fill before it has spent what its entry had.
         let closed = self.close(
             Closing::Entry(&order.id),
-            Some(quantity),
+            order.quantity,
             self.slipped(price, !is_long, context.mintick),
             &format!("Close entry(s) order {}", order.id),
             &order.comment,
@@ -1006,10 +1222,16 @@ impl Broker {
     }
 
     fn execute_close_all(&mut self, order: Order, price: f64, context: &BarContext) {
-        let is_long = self.position_size() > 0.0;
+        let position = self.position_size();
+        let Some(is_long) = order.covered_side else {
+            return;
+        };
+        if position.abs() <= EPSILON || (position > 0.0) != is_long {
+            return;
+        }
         let closed = self.close(
             Closing::Oldest,
-            None,
+            order.quantity,
             self.slipped(price, !is_long, context.mintick),
             &order.id,
             &order.comment,
@@ -1100,7 +1322,8 @@ impl Broker {
     }
 
     /// Takes `quantity` off the entries `closing` names, the oldest first.
-    fn spend(&mut self, closing: Closing, mut quantity: f64) {
+    /// Takes up to `quantity` from the entries `closing` names, returning what none of them had.
+    fn spend_from(&mut self, closing: Closing, mut quantity: f64) -> f64 {
         for lot in &mut self.lots {
             let named = match closing {
                 Closing::Oldest => true,
@@ -1113,6 +1336,13 @@ impl Broker {
                 quantity -= taken;
             }
         }
+        quantity
+    }
+
+    fn spend(&mut self, closing: Closing, quantity: f64) {
+        let left = self.spend_from(closing, quantity);
+        // What a close takes past its entry's own comes out of the oldest entries.
+        self.spend_from(Closing::Oldest, left);
         self.lots.retain(|lot| lot.quantity > EPSILON);
         // Rounding must not leave an entry with nothing open behind it.
         if self.open_trades.is_empty() {
@@ -1134,9 +1364,7 @@ impl Broker {
                 }
                 OrderKind::Exit => {
                     for lot in &self.lots {
-                        if !order.protects(&lot.entry_id)
-                            || self.exit_quantity(order, lot) <= EPSILON
-                        {
+                        if !order.covers(lot) || self.exit_quantity(order, lot) <= EPSILON {
                             continue;
                         }
                         let (stop, limit) = exit_levels(order, lot, mintick);
@@ -1200,28 +1428,29 @@ impl Broker {
     /// the earlier ones left. One that has filled on an entry is done with it. `qty_percent` is of
     /// the size the entry opened with.
     fn exit_quantity(&self, exit: &Order, lot: &Lot) -> f64 {
-        let mut left = lot.quantity;
-        for order in &self.orders {
-            if order.kind != OrderKind::Exit
-                || !order.protects(&lot.entry_id)
-                || lot.exits_filled.contains(&order.id)
-            {
-                continue;
-            }
-            let reserved = order
+        let claims = |order: &Order| order.covers(lot) && !lot.exits_filled.contains(&order.id);
+        if !claims(exit) {
+            return 0.0;
+        }
+        let reserve = |order: &Order, left: f64| {
+            order
                 .quantity
                 .or_else(|| {
                     order
                         .quantity_percent
                         .map(|percent| lot.opened_quantity * percent / 100.0)
                 })
-                .map_or(left, |asked| self.closing_steps(asked).min(left));
-            if order.id == exit.id {
-                return reserved;
-            }
-            left -= reserved;
-        }
-        0.0
+                .map_or(left, |asked| self.closing_steps(asked).min(left))
+        };
+        // Turns are the orders' sequences, not their places in the list: an exit that takes over
+        // another's turn is listed after it.
+        let left = self
+            .orders
+            .iter()
+            .filter(|order| order.kind == OrderKind::Exit && order.sequence < exit.sequence)
+            .filter(|order| claims(order))
+            .fold(lot.quantity, |left, order| left - reserve(order, left));
+        reserve(exit, left)
     }
 
     fn apply_exit(
@@ -1261,9 +1490,6 @@ impl Broker {
         );
         if closed {
             self.note_fill();
-        }
-        if !self.lots.iter().any(|lot| order.protects(&lot.entry_id)) {
-            self.orders.retain(|o| o.sequence != order.sequence);
         }
     }
 }
@@ -1381,7 +1607,9 @@ mod tests {
             comment_profit: None,
             comment_loss: None,
             oca: None,
-            signal_price: None,
+            placed: None,
+            covered_side: None,
+            overridden: Vec::new(),
         }
     }
 
@@ -1579,9 +1807,12 @@ mod tests {
     #[test]
     fn an_entry_placed_beside_a_pending_exit_or_close_does_not_cancel_them() {
         let mut broker = Broker::new(settings());
+        broker.place(order(OrderKind::Entry, "C", true, Some(1.0)));
+        broker.process(bar(100.0, 100.0, 100.0, 100.0), 0, 0.01);
+        broker.place(order(OrderKind::Entry, "L", true, Some(1.0)));
         broker.place(protecting_exit("X", "L"));
         broker.place(order(OrderKind::Close, "C", true, None));
-        broker.place(order(OrderKind::Entry, "L", true, Some(1.0)));
+        broker.place(order(OrderKind::Entry, "L", true, Some(2.0)));
         broker.place(order(OrderKind::Order, "O", true, Some(1.0)));
         assert_eq!(
             pending(&broker),
@@ -1595,14 +1826,23 @@ mod tests {
     }
 
     #[test]
+    fn an_exit_with_nothing_to_cover_is_ignored() {
+        let mut broker = Broker::new(settings());
+        broker.place(protecting_exit("X", "L"));
+        assert_eq!(pending(&broker), []);
+    }
+
+    #[test]
     fn placing_replaces_only_the_pending_order_of_the_same_kind_and_id() {
         let mut broker = Broker::new(settings());
+        broker.place(order(OrderKind::Entry, "A", true, Some(1.0)));
+        broker.process(bar(100.0, 100.0, 100.0, 100.0), 0, 0.01);
         broker.place(order(OrderKind::Entry, "A", true, Some(1.0)));
         broker.place(order(OrderKind::Entry, "B", true, Some(1.0)));
         broker.place(protecting_exit("X", "A"));
         broker.place(protecting_exit("Y", "B"));
         broker.place(order(OrderKind::Close, "A", true, None));
-        // Same ids again: each replaces its own, keeping the others.
+        // Same ids again: an entry and an exit replace their own, a close is one more order.
         broker.place(order(OrderKind::Entry, "A", true, Some(3.0)));
         broker.place(protecting_exit("X", "A"));
         broker.place(order(OrderKind::Close, "A", true, None));
@@ -1611,6 +1851,7 @@ mod tests {
         assert_eq!(
             kinds,
             [
+                (OrderKind::Close, "A"),
                 (OrderKind::Close, "A"),
                 (OrderKind::Entry, "A"),
                 (OrderKind::Entry, "B"),
@@ -1627,14 +1868,16 @@ mod tests {
     }
 
     #[test]
-    fn close_all_replaces_only_a_pending_close_all() {
+    fn a_second_close_all_leaves_the_pending_one_and_the_entry() {
         let mut broker = Broker::new(settings());
+        broker.place(order(OrderKind::Entry, "A", true, Some(1.0)));
+        broker.process(bar(100.0, 100.0, 100.0, 100.0), 0, 0.01);
         broker.place(order(OrderKind::Entry, "A", true, Some(1.0)));
         broker.place(order(OrderKind::CloseAll, "x", true, None));
         broker.place(order(OrderKind::CloseAll, "y", true, None));
         assert_eq!(
             pending(&broker),
-            [(OrderKind::Entry, "A"), (OrderKind::CloseAll, "y")]
+            [(OrderKind::Entry, "A"), (OrderKind::CloseAll, "x")]
         );
     }
 
