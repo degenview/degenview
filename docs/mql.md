@@ -82,3 +82,17 @@ receives neutral outputs (indicator buffers, plots, chart objects, diagnostics, 
   under `crates/mql/tests` and `src/host/mql/chart.rs`.
 - `degenview/docs` user documentation PR/screenshots are pending because the docs repository is
   separate from this workspace.
+
+## Verification
+
+- `cargo test -p degenview-mql` runs the synced engine crate (109 tests in the engine repo):
+  parser, checker, runtime, indicator fixtures, chart objects, corpus and hardening.
+- `cargo test -p degenview --lib` passes the full app library suite, including
+  `host::mql::chart::tests` (indicator run, mapped plots/objects, input overrides, style overrides
+  and a live-tick update keeping history), Store `.mq5` compile/import/rescan/include tests,
+  Studio MQL5 preview/editor tests, MCP `language` tests and iCloud script sync tests.
+- `layout_tests` pass for `crates/mql` and the workspace layout; `cargo clippy` is clean for the
+  root crate and `degenview-mql`; all `assets/locales/*.po` catalogs and the template pass the
+  i18n tests and `tools/changelog.sh check` accepts `changes/mql5-indicators.json`.
+- User documentation lives on branch `feat/mql5-indicators` in `degenview/docs`
+  (`docs/pine/mql5.md` and sidebar link), pushed from the docs checkout.
