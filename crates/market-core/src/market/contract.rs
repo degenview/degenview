@@ -48,8 +48,9 @@ pub struct Contract {
     pub currency: &'static str,
     /// Whether its price is an index's level, written as a bare number, and not a sum of money.
     pub in_points: bool,
-    /// How much of [`Self::currency`] one whole point of one contract is worth, which paper
-    /// trading multiplies by. Known for Vietnam's; `1.0` for Yahoo's.
+    /// What one whole point of the price is worth on one contract, in [`Self::money`]: the
+    /// exchange's contract size, taken in cents' hundredth for a price in cents (corn's 5,000
+    /// bushels are 50 dollars a cent). `1.0` for a currency pair, whose amount is the quantity.
     pub multiplier: f64,
     /// The decimal places its price is quoted in.
     pub decimals: u8,
@@ -84,6 +85,7 @@ const fn future(
     aliases: &'static [&'static str],
     decimals: u8,
     tick: f64,
+    multiplier: f64,
 ) -> Contract {
     Contract {
         source: DataSource::Yahoo,
@@ -93,7 +95,7 @@ const fn future(
         kind: ContractKind::Future,
         currency: "USD",
         in_points: false,
-        multiplier: 1.0,
+        multiplier,
         decimals,
         tick,
         grid: Grid::Globex,
@@ -110,10 +112,18 @@ const fn treasury(
     name: &'static str,
     aliases: &'static [&'static str],
     steps_per_point: u32,
+    multiplier: f64,
 ) -> Contract {
     Contract {
         steps_per_point: Some(steps_per_point),
-        ..future(symbol, name, aliases, 5, 1.0 / steps_per_point as f64)
+        ..future(
+            symbol,
+            name,
+            aliases,
+            5,
+            1.0 / steps_per_point as f64,
+            multiplier,
+        )
     }
 }
 
@@ -126,6 +136,7 @@ const fn grain(
     currency: &'static str,
     decimals: u8,
     tick: f64,
+    multiplier: f64,
 ) -> Contract {
     Contract {
         source: DataSource::Yahoo,
@@ -135,7 +146,7 @@ const fn grain(
         kind: ContractKind::Future,
         currency,
         in_points: false,
-        multiplier: 1.0,
+        multiplier,
         decimals,
         tick,
         grid: Grid::Grains,
@@ -205,30 +216,46 @@ const fn vietnam_future(symbol: &'static str, name: &'static str) -> Contract {
 /// for the hour of the break, which no bar is made of), and a quote.
 /// Vietcap's: measured 2026-12-19, each answers minute, hour and day bars.
 pub const CONTRACTS: [Contract; 58] = [
-    future("GC=F", "Gold", &["GC", "GOLD"], 2, 0.1),
-    future("SI=F", "Silver", &["SI", "SILVER"], 3, 0.005),
-    future("CL=F", "WTI Crude Oil", &["CL", "WTI", "USOIL"], 2, 0.01),
+    future("GC=F", "Gold", &["GC", "GOLD"], 2, 0.1, 100.0),
+    future("SI=F", "Silver", &["SI", "SILVER"], 3, 0.005, 5_000.0),
+    future(
+        "CL=F",
+        "WTI Crude Oil",
+        &["CL", "WTI", "USOIL"],
+        2,
+        0.01,
+        1_000.0,
+    ),
     future(
         "BZ=F",
         "Brent Crude Oil",
         &["BZ", "BRENT", "UKOIL"],
         2,
         0.01,
+        1_000.0,
     ),
-    future("NG=F", "Natural Gas", &["NG", "NATGAS"], 3, 0.001),
-    future("HG=F", "Copper", &["HG", "COPPER"], 4, 0.0005),
-    future("PL=F", "Platinum", &["PL", "PLATINUM"], 2, 0.1),
-    future("PA=F", "Palladium", &["PA", "PALLADIUM"], 2, 0.5),
-    future("ES=F", "E-mini S&P 500", &["ES"], 2, 0.25),
-    future("NQ=F", "E-mini Nasdaq 100", &["NQ"], 2, 0.25),
-    future("YM=F", "E-mini Dow", &["YM"], 0, 1.0),
-    future("RTY=F", "E-mini Russell 2000", &["RTY"], 1, 0.1),
-    treasury("ZT=F", "2-Year Treasury Note", &["ZT"], 256),
-    treasury("ZF=F", "5-Year Treasury Note", &["ZF"], 128),
-    treasury("ZN=F", "10-Year Treasury Note", &["ZN"], 64),
-    treasury("ZB=F", "30-Year Treasury Bond", &["ZB"], 32),
-    grain("ZC=F", "Corn", &["ZC", "CORN"], "USX", 2, 0.25),
-    grain("ZW=F", "Chicago Wheat", &["ZW", "WHEAT"], "USX", 2, 0.25),
+    future("NG=F", "Natural Gas", &["NG", "NATGAS"], 3, 0.001, 10_000.0),
+    future("HG=F", "Copper", &["HG", "COPPER"], 4, 0.0005, 25_000.0),
+    future("PL=F", "Platinum", &["PL", "PLATINUM"], 2, 0.1, 50.0),
+    future("PA=F", "Palladium", &["PA", "PALLADIUM"], 2, 0.5, 100.0),
+    future("ES=F", "E-mini S&P 500", &["ES"], 2, 0.25, 50.0),
+    future("NQ=F", "E-mini Nasdaq 100", &["NQ"], 2, 0.25, 20.0),
+    future("YM=F", "E-mini Dow", &["YM"], 0, 1.0, 5.0),
+    future("RTY=F", "E-mini Russell 2000", &["RTY"], 1, 0.1, 50.0),
+    treasury("ZT=F", "2-Year Treasury Note", &["ZT"], 256, 2_000.0),
+    treasury("ZF=F", "5-Year Treasury Note", &["ZF"], 128, 1_000.0),
+    treasury("ZN=F", "10-Year Treasury Note", &["ZN"], 64, 1_000.0),
+    treasury("ZB=F", "30-Year Treasury Bond", &["ZB"], 32, 1_000.0),
+    grain("ZC=F", "Corn", &["ZC", "CORN"], "USX", 2, 0.25, 50.0),
+    grain(
+        "ZW=F",
+        "Chicago Wheat",
+        &["ZW", "WHEAT"],
+        "USX",
+        2,
+        0.25,
+        50.0,
+    ),
     grain(
         "KE=F",
         "KC Hard Red Wheat",
@@ -236,10 +263,35 @@ pub const CONTRACTS: [Contract; 58] = [
         "USX",
         2,
         0.25,
+        50.0,
     ),
-    grain("ZS=F", "Soybeans", &["ZS", "SOYBEANS"], "USX", 2, 0.25),
-    grain("ZM=F", "Soybean Meal", &["ZM", "SOYMEAL"], "USD", 1, 0.1),
-    grain("ZL=F", "Soybean Oil", &["ZL", "SOYOIL"], "USX", 2, 0.01),
+    grain(
+        "ZS=F",
+        "Soybeans",
+        &["ZS", "SOYBEANS"],
+        "USX",
+        2,
+        0.25,
+        50.0,
+    ),
+    grain(
+        "ZM=F",
+        "Soybean Meal",
+        &["ZM", "SOYMEAL"],
+        "USD",
+        1,
+        0.1,
+        100.0,
+    ),
+    grain(
+        "ZL=F",
+        "Soybean Oil",
+        &["ZL", "SOYOIL"],
+        "USX",
+        2,
+        0.01,
+        600.0,
+    ),
     pair("EURUSD=X", "Euro / US Dollar", &["EURUSD"], "USD"),
     pair("GBPUSD=X", "British Pound / US Dollar", &["GBPUSD"], "USD"),
     pair(
@@ -400,6 +452,16 @@ impl Contract {
         self.steps_per_point.map_or(value, |steps| {
             (value * f64::from(steps)).round() / f64::from(steps)
         })
+    }
+
+    /// The money a contract's value is counted in: [`Self::currency`], but dollars for a price
+    /// written in US cents.
+    pub fn money(&self) -> &'static str {
+        if self.currency == "USX" {
+            "USD"
+        } else {
+            self.currency
+        }
     }
 
     /// Whether its day is the forex trading day, so that its grid says when it trades. A

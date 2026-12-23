@@ -15261,6 +15261,11 @@ msgid ""
 msgstr ""
 
 #: src/model/paper/note.rs
+msgid ""
+"PAPER order for {symbol} canceled: it was not placed at the contract's size"
+msgstr ""
+
+#: src/model/paper/note.rs
 msgid "PAPER order modified"
 msgstr ""
 
@@ -15268,6 +15273,12 @@ msgstr ""
 msgid ""
 "PAPER position of {quantity} {symbol} removed with no profit or loss: it is "
 "priced in {quote}, which a {currency} account cannot book"
+msgstr ""
+
+#: src/model/paper/note.rs
+msgid ""
+"PAPER position of {quantity} {symbol} removed with no profit or loss: it was "
+"not opened at the contract's size"
 msgstr ""
 
 #: src/model/paper/note.rs

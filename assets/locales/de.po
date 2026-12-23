@@ -26545,6 +26545,14 @@ msgstr[1] "{count} Modelle verfügbar."
 msgid "Change model in Settings…"
 msgstr "Modell in den Einstellungen ändern…"
 
+#: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: it was not placed at the contract's size"
+msgstr "PAPER-Order für {symbol} storniert: Sie wurde nicht mit der Kontraktgröße aufgegeben"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it was not opened at the contract's size"
+msgstr "PAPER-Position von {quantity} {symbol} ohne Gewinn oder Verlust entfernt: Sie wurde nicht mit der Kontraktgröße eröffnet"
+
 #: src/ui/settings/broker_words.rs
 msgid "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
 msgstr "Robinhood verlangt einen öffentlichen Schlüssel und speichert nur diesen. Erzeuge ein Ed25519-Schlüsselpaar mit dem Skript aus der API-Dokumentation von Robinhood (docs.robinhood.com/crypto/trading, „Creating a key pair“)."

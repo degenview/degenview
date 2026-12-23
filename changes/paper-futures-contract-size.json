@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "Paper trading values futures at their contract size (one E-mini S&P 500 is 50 dollars a point, not 1), and grain futures can now be traded. Paper positions and orders in futures booked the old way are removed with no profit or loss.",
+      "de": "Paper-Trading bewertet Futures mit ihrer Kontraktgröße (ein E-mini S&P 500 sind 50 Dollar je Punkt, nicht 1), und Getreide-Futures lassen sich jetzt handeln. Auf die alte Art gebuchte Paper-Positionen und -Orders in Futures werden ohne Gewinn oder Verlust entfernt.",
+      "es": "El trading simulado valora los futuros por el tamaño de su contrato (un E-mini S&P 500 son 50 dólares por punto, no 1), y ya se pueden operar los futuros de cereales. Las posiciones y órdenes simuladas de futuros registradas a la antigua se eliminan sin ganancias ni pérdidas.",
+      "hi": "पेपर ट्रेडिंग अब फ़्यूचर्स का मूल्य उनके कॉन्ट्रैक्ट आकार से आँकती है (एक E-mini S&P 500 में एक पॉइंट 50 डॉलर का है, 1 का नहीं), और अनाज के फ़्यूचर्स में अब ट्रेड किया जा सकता है। पुराने तरीके से दर्ज फ़्यूचर्स की पेपर पोज़िशन और ऑर्डर बिना मुनाफ़े या घाटे के हटा दिए जाते हैं।",
+      "pl": "Paper trading wycenia kontrakty futures według ich wielkości (jeden E-mini S&P 500 to 50 dolarów za punkt, nie 1), a futures na zboża można już handlować. Pozycje i zlecenia PAPER na futures zapisane po staremu są usuwane bez zysku i straty.",
+      "ru": "Бумажная торговля оценивает фьючерсы по размеру контракта (один E-mini S&P 500 — это 50 долларов за пункт, а не 1), а зерновыми фьючерсами теперь можно торговать. Бумажные позиции и ордера по фьючерсам, записанные по-старому, удаляются без прибыли и убытка.",
+      "zh": "模拟交易现在按合约规模计算期货价值（一手 E-mini 标普 500 每点 50 美元，而不是 1 美元），谷物期货现在也可以交易。按旧方式记录的期货模拟持仓和订单会被移除，不计盈亏。",
+      "zh-Hant": "模擬交易現在按合約規模計算期貨價值（一口 E-mini 標普 500 每點 50 美元，而不是 1 美元），穀物期貨現在也可以交易。按舊方式記錄的期貨模擬部位和委託單會被移除，不計損益。"
+    }
+  }
+]
