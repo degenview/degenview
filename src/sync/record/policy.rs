@@ -382,6 +382,8 @@ mod tests {
             "net.doh",
             // Whether this computer downloads Tiingo's history, which it keeps itself.
             "tiingo.backgroundFill",
+            // Where Trader Workstation listens: a program on this computer.
+            "ibkr.connection",
             // Their prompts about their own scripts, and the model's replies.
             "ai.history",
             // What Doji may do on this Mac, and the user's questions to it and its answers.

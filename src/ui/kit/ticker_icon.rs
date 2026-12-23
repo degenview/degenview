@@ -51,7 +51,7 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataS
             let coin = source.multiple_of(market).unwrap_or_else(|| base.clone());
             Some((DataSource::Binance, format!("{coin}USDT")))
         }
-        DataSource::Alpaca | DataSource::Yahoo => Some((source, base.clone())),
+        DataSource::Alpaca | DataSource::Yahoo | DataSource::Ibkr => Some((source, base.clone())),
         DataSource::MetaTrader => match source.terminal_kind(market) {
             Some(Kind::Crypto) => Some((DataSource::Binance, format!("{base}USDT"))),
             // A broker's share by its ticker, as its listing has it.

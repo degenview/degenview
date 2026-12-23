@@ -7,6 +7,7 @@
 use crate::service::llm::prefs::AiPrefs;
 use crate::ui::settings::ai::{AiAction, AiSettingsState};
 use crate::ui::settings::api_keys::ApiKeysState;
+use crate::ui::settings::ibkr::IbkrState;
 use crate::ui::settings::sec_edgar::SecEdgarState;
 
 /// What the key and address forms have typed in them.
@@ -15,6 +16,7 @@ pub struct KeyForms {
     pub api_keys: ApiKeysState,
     pub ai: AiSettingsState,
     pub sec_edgar: SecEdgarState,
+    pub ibkr: IbkrState,
 }
 
 /// What a form asks the host to do.
@@ -24,6 +26,8 @@ pub enum FormAction {
     Ai(AiAction),
     /// The SEC contact address, empty to remove it.
     SetSecContact(String),
+    /// Where Trader Workstation or IB Gateway listens.
+    SetIbkrConnection(crate::service::ibkr::Connection),
     /// MetaTrader was turned on or off.
     SetMetaTrader(bool),
 }
@@ -35,5 +39,7 @@ pub struct FormInputs {
     pub ai_prefs: AiPrefs,
     /// The saved contact address for the SEC; empty when none.
     pub sec_contact: String,
+    /// The saved connection to Trader Workstation or IB Gateway.
+    pub ibkr: crate::service::ibkr::Connection,
     pub metatrader: crate::model::metatrader::Settings,
 }
