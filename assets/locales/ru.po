@@ -29013,6 +29013,70 @@ msgstr "Read-Only позволяет DegenView читать балансы и о
 msgid "Shown on the API page of your account"
 msgstr "Указан на странице API вашего аккаунта"
 
+#: src/ui/settings/ibkr.rs
+msgid "Your Interactive Brokers market data subscriptions do not include this data"
+msgstr "Ваши подписки на рыночные данные Interactive Brokers не включают эти данные"
+
+#: src/ui/settings/ibkr.rs
+msgid "Start Trader Workstation or IB Gateway and turn on its API to use Interactive Brokers charts"
+msgstr "Запустите Trader Workstation или IB Gateway и включите его API, чтобы использовать графики Interactive Brokers"
+
+#: src/ui/settings/ibkr.rs
+msgid "Trader Workstation or IB Gateway is not connected to Interactive Brokers: sign in there"
+msgstr "Trader Workstation или IB Gateway не подключён к Interactive Brokers: войдите там в учётную запись"
+
+#: src/ui/settings/ibkr.rs
+msgid "Enter a port number between 1 and 65535, or leave it empty."
+msgstr "Введите номер порта от 1 до 65535 или оставьте поле пустым."
+
+#: src/ui/settings/ibkr.rs
+msgid "Getting set up"
+msgstr "Настройка"
+
+#: src/ui/settings/ibkr.rs
+msgid "Start Trader Workstation or IB Gateway and sign in to your Interactive Brokers account."
+msgstr "Запустите Trader Workstation или IB Gateway и войдите в свою учётную запись Interactive Brokers."
+
+#: src/ui/settings/ibkr.rs
+msgid "In its settings, open API ▸ Settings and turn on Enable ActiveX and Socket Clients."
+msgstr "В его настройках откройте API ▸ Settings и включите Enable ActiveX and Socket Clients."
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave Read-Only API on: DegenView only reads prices and never places orders."
+msgstr "Оставьте Read-Only API включённым: DegenView только читает цены и никогда не отправляет ордера."
+
+#: src/ui/settings/ibkr.rs
+msgid "The first time DegenView connects, the program may ask you to accept it."
+msgstr "При первом подключении программа может попросить вас принять DegenView."
+
+#: src/ui/settings/ibkr.rs
+msgid "Where the program listens"
+msgstr "Где слушает программа"
+
+#: src/ui/settings/ibkr.rs
+msgid "Computer"
+msgstr "Компьютер"
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave empty for this computer."
+msgstr "Оставьте пустым для этого компьютера."
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave empty to look on 7496, 7497, 4001 and 4002, the ports the two programs use."
+msgstr "Оставьте пустым, чтобы искать на портах 7496, 7497, 4001 и 4002, которые используют обе программы."
+
+#: src/ui/settings/ibkr.rs
+msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds, regular session. DegenView holds no key or password for Interactive Brokers."
+msgstr "Графики и цены берутся из рыночных данных программы: в реальном времени там, где у вашей учётной записи Interactive Brokers есть подписка, иначе с задержкой. Акции и фонды США, основная сессия. DegenView не хранит ключ или пароль от Interactive Brokers."
+
+#: src/ui/settings/ibkr.rs
+msgid "Connected to Trader Workstation or IB Gateway."
+msgstr "Подключено к Trader Workstation или IB Gateway."
+
+#: src/ui/settings/ibkr.rs
+msgid "Chart US shares and funds from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
+msgstr "Стройте графики акций и фондов США из Trader Workstation или IB Gateway с ценами, которые есть у вашей учётной записи Interactive Brokers."
+
 #: src/ui/chart/card/error_state.rs
 msgid "{provider} isn't set up"
 msgstr "{provider} не настроен"
@@ -29108,3 +29172,12 @@ msgstr "Права только на чтение позволяют DegenView �
 
 msgid "Shown on the API management page of your account"
 msgstr "Показан на странице управления API вашего аккаунта"
+
+msgid "Windows Notifications"
+msgstr "Уведомления Windows"
+
+msgid "Send alerts as Windows notifications while DegenView is open."
+msgstr "Отправлять оповещения как уведомления Windows, пока DegenView открыт."
+
+msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
+msgstr "Оповещения по-прежнему срабатывают и записываются здесь, но Windows не будет их показывать. Включите уведомления для DegenView в параметрах Windows."
