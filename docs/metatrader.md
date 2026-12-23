@@ -64,7 +64,8 @@ and `custom::changes::version_of` moves, so open charts, scripts and alerts read
 ## What the terminal does not tell
 
 - **Market hours.** A countdown shows only while the quote says the market trades; a tick older than
-  ten minutes marks it closed.
+  ten minutes marks it closed. A watchlist row takes its chart's price only then too
+  (`Chart::observation`), as for biquote.
 - **Traded volume** for currencies. Volume is tick volume unless the setting is on and the symbol has
   reported traded volume.
 - **Formulas** cannot name a symbol whose name holds an operator (`EURUSD+`).
