@@ -733,16 +733,23 @@ workers that fetch candles.
   first has spent the entry; a second `close_all` waiting beside one is ignored.
 - `close_all` is not placed at all where the market orders waiting before it use up what some entry
   order bought (`Broker::uses_up_an_entry`; a part of each entry is not enough), unless one adding
-  to the position waits (one cut to no whole contract adds nothing). Where it is placed it trades
-  the size the position had. A `close` or `close_all` that what fills before it has left short of
-  its size opens the other way instead, as far as the entry orders called before it and still to
-  fill will take it back (`close_trade`, the same for the fill and for the projection later entries
-  are sized with). With its own side gone altogether, a `close` opens nothing after a reversing
-  `strategy.entry`, and a `close_all` nothing after an entry or order where the position had several
-  entries. Only sells fill after it, so this shows on a short. Under `close_entries_rule="ANY"` it
-  instead takes all that is held as it fills, a same-bar buy too. Not matched there: beside a
-  `close` on one bar, TradingView closes less than the position, by rules not worked out, and can
-  leave contracts that no later `close_all` sells.
+  to the position waits (one cut to no whole contract adds nothing). Nor is it where waiting `close`
+  calls or a reversal on a position of several entries already take everything, whatever also waits
+  to buy, or a reversal of the one entry does with nothing bought back after it. Where it is placed,
+  its size is what the waiting sells leave of the position plus what waits to be bought, at most the
+  position (`Broker::close_all_size`; where only a `strategy.order` finishes it, the whole
+  position). Under the default close rule, where calls made before it already sell all but what a
+  call made after it bought, neither `close` nor `close_all` sells it (`close_trade`) (an order
+  placed again under its id counts from its first placing, a `close_all` from its latest call). A
+  `close` or `close_all` that what fills before it has left short of its size opens the other way
+  instead, as far as the entry orders called before it and still to fill will take it back
+  (`close_trade`, the same for the fill and for the projection later entries are sized with). With
+  its own side gone altogether, a `close` opens nothing after a reversing `strategy.entry`, and a
+  `close_all` nothing after an entry or order where the position had several entries. Only sells
+  fill after it, so this shows on a short. Under `close_entries_rule="ANY"` it instead takes all
+  that is held as it fills, a same-bar buy too. Not matched there: beside a `close` on one bar,
+  TradingView closes less than the position, by rules not worked out, and can leave contracts that
+  no later `close_all` sells.
   An ignored `close_all` still cancels the pending exits of every entry the waiting orders leave
   whole (`Lot::exits_cancelled`); one they partly spend keeps them, and a later `exit` call
   covers any again.

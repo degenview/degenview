@@ -610,3 +610,62 @@ fn an_immediate_close_fills_at_its_own_bar() {
         }
     }
 }
+
+/// What `close_all` sells: not what a call made after it buys, and nothing where `close` calls
+/// already take a position of several entries, whatever waits to buy it back.
+#[test]
+fn a_close_all_leaves_later_buys_and_is_dropped_when_nothing_is_left() {
+    for (calls, held) in [
+        // 4 less the 1 closed; the 6 bought by the later call stay.
+        (
+            "strategy.close(\"a\", qty=1)\n    strategy.close_all()\n    \
+             strategy.entry(\"c\", strategy.long, qty=6)",
+            6.0,
+        ),
+        // An immediate close took the position, so the waiting `close_all` sells the later buy.
+        (
+            "strategy.close_all()\n    strategy.entry(\"c\", strategy.long, qty=1)\n    \
+             strategy.close(\"a\", immediately=true)",
+            0.0,
+        ),
+        // An order placed again under its id counts from its first placing: it is not \"later\".
+        (
+            "strategy.order(\"o\", strategy.long, qty=7)\n    strategy.close(\"a\", qty=6)\n    \
+             strategy.close_all()\n    strategy.order(\"o\", strategy.long, qty=7)",
+            3.0,
+        ),
+        // Called again after the buy, `close_all` sells it.
+        (
+            "strategy.order(\"s\", strategy.short, qty=4)\n    strategy.close_all()\n    \
+             strategy.order(\"o\", strategy.long, qty=2)\n    strategy.close_all()",
+            0.0,
+        ),
+        // A reversal bought back before the call: `close_all` still sells the position's size.
+        (
+            "strategy.entry(\"r\", strategy.short, qty=1)\n    \
+             strategy.entry(\"c\", strategy.long, qty=5)\n    strategy.close_all()",
+            1.0,
+        ),
+        // Both entries go by their own `close`, so the order's contract is not sold.
+        (
+            "strategy.close(\"a\")\n    strategy.close(\"b\")\n    \
+             strategy.order(\"o\", strategy.long, qty=1)\n    strategy.close_all()",
+            1.0,
+        ),
+    ] {
+        let second = if calls.contains("\"b\"") {
+            "\n    strategy.entry(\"b\", strategy.long, qty=2)"
+        } else {
+            ""
+        };
+        let session = run_with(
+            "pyramiding=3",
+            &format!(
+                "if bar_index == 0\n    strategy.entry(\"a\", strategy.long, qty=4){second}\n\
+                 if bar_index == 1\n    {calls}"
+            ),
+            &[[300.0; 4]; 3],
+        );
+        assert_eq!(position(&session), held, "{calls}");
+    }
+}

@@ -134,6 +134,26 @@ fn close_trade(
         return (0.0, 0.0);
     };
     let asked = order.quantity.unwrap_or(held);
+    // Where calls made before it have left only what calls made after it bought, it sells
+    // nothing, but under `ANY`.
+    let bought_later: f64 = earlier
+        .iter()
+        .filter(|earlier| earlier.kind.is_entry_like() && earlier.is_long == is_long)
+        .filter(|earlier| earlier.called > order.called)
+        .map(|earlier| earlier.quantity.unwrap_or(0.0) + earlier.reversal)
+        .sum();
+    let sold_before = earlier.iter().any(|earlier| {
+        earlier.sequence < order.sequence
+            && match earlier.kind {
+                OrderKind::Close | OrderKind::CloseAll => earlier.covered_side == Some(is_long),
+                _ => earlier.kind.is_entry_like() && earlier.is_long != is_long,
+            }
+    });
+    let held = if !any && sold_before && bought_later > 0.0 && held <= bought_later + EPSILON {
+        0.0
+    } else {
+        held
+    };
     // Under `ANY` a `close_all` takes all that is held as it fills, what was bought after the
     // call too.
     let closing = if any && order.kind == OrderKind::CloseAll {
@@ -343,6 +363,9 @@ pub struct Order {
     pub profit_ticks: Option<f64>,
     pub loss_ticks: Option<f64>,
     pub sequence: usize,
+    /// The `sequence` it counts as called at: of the first of the pending entries or orders it
+    /// replaced, or of the latest `close_all` call made while it waits. Else its own.
+    pub called: usize,
     /// `comment`: shown with the order's trade; an exit's `comment_profit` and `comment_loss` take
     /// its place when the profit or the loss level fills it.
     pub comment: String,
@@ -750,8 +773,14 @@ impl Broker {
             return;
         }
         order.sequence = self.next_sequence;
+        order.called = order.sequence;
         self.next_sequence += 1;
         if order.kind.is_entry_like() {
+            order.called = self
+                .orders
+                .iter()
+                .find(|other| other.kind.is_entry_like() && other.id == order.id)
+                .map_or(order.sequence, |other| other.called);
             let mintick = self.mintick;
             order.limit = order
                 .limit
@@ -971,18 +1000,22 @@ impl Broker {
     /// with one already waiting to fill, and where [`Self::uses_up_an_entry`].
     fn place_close_all(&mut self, mut order: Order) {
         let position = self.position_size();
-        let waiting = self
-            .orders
-            .iter()
-            .any(|other| other.kind == OrderKind::CloseAll);
-        if position.abs() <= EPSILON || waiting {
+        if position.abs() <= EPSILON {
+            return;
+        }
+        let mut waiting = self.orders.iter_mut();
+        if let Some(waiting) = waiting.find(|other| other.kind == OrderKind::CloseAll) {
+            waiting.called = order.sequence;
             return;
         }
         if let Some(untouched) = self.uses_up_an_entry(position > 0.0) {
             self.cancel_exits(&untouched);
             return;
         }
-        order.quantity = Some(position.abs());
+        let Some(size) = self.close_all_size(position) else {
+            return;
+        };
+        order.quantity = Some(size);
         order.covered_side = Some(position > 0.0);
         self.push_close(order, position > 0.0);
     }
@@ -1000,6 +1033,59 @@ impl Broker {
                 }
             }
         }
+    }
+
+    /// The size of a `close_all` placed on `position`, or None where TradingView places none:
+    /// waiting `close` calls or a reversal taking a position of several entries already sell all
+    /// of it, whatever else waits to buy it back; so does a reversal of the one entry, where
+    /// nothing was bought back after it. A `strategy.order` selling the rest does not count
+    /// towards that; then, as where the one entry's own `close` takes it, the size is the whole
+    /// position. Else it is what the waiting orders leave of the position and buy, at most the
+    /// whole of it.
+    fn close_all_size(&self, position: f64) -> Option<f64> {
+        let is_long = position > 0.0;
+        let (mut bought, mut sold, mut ordered) = (0.0, 0.0, 0.0);
+        // The turn of the latest reversal that nothing bought back after.
+        let mut reversed = None::<usize>;
+        for order in self.market_orders() {
+            let own = order.quantity.unwrap_or(0.0);
+            match order.kind {
+                OrderKind::Entry | OrderKind::Order => {
+                    let traded = self.will_trade(order, position, own);
+                    if order.is_long == is_long {
+                        bought += traded;
+                    } else if order.kind == OrderKind::Order {
+                        ordered += traded;
+                    } else {
+                        sold += traded;
+                        if traded > EPSILON {
+                            reversed = reversed.max(Some(order.sequence));
+                        }
+                    }
+                }
+                OrderKind::Close if order.covered_side == Some(is_long) => sold += own,
+                _ => {}
+            }
+        }
+        let whole = position.abs();
+        if whole - sold <= EPSILON
+            && (self.lots.len() > 1
+                || reversed.is_some_and(|reversal| {
+                    !self.market_orders().iter().any(|order| {
+                        order.kind.is_entry_like()
+                            && order.is_long == is_long
+                            && order.sequence > reversal
+                    })
+                }))
+        {
+            return None;
+        }
+        let left = whole - sold - ordered;
+        Some(if left > EPSILON {
+            whole.min(left + bought)
+        } else {
+            whole
+        })
     }
 
     /// Whether the market orders waiting to fill close all that some entry order bought, none of
@@ -2218,6 +2304,7 @@ mod tests {
             profit_ticks: None,
             loss_ticks: None,
             sequence: 0,
+            called: 0,
             comment: String::new(),
             comment_profit: None,
             comment_loss: None,
