@@ -1,6 +1,6 @@
 use crate::exchange::Market;
-use crate::market::grammar;
-use crate::{DataSource, Listing, VenueSymbol};
+use crate::market::{custom, grammar};
+use crate::{DataSource, Listing, Timeframe, VenueSymbol};
 use serde::{Deserialize, Serialize};
 
 /// A market on one provider. Equality and identity are source-qualified: a
@@ -60,6 +60,16 @@ impl InstrumentId {
 
     pub fn listing(&self) -> Listing {
         Listing::new(self.source, self.market())
+    }
+
+    /// Whether the market has candles of `timeframe`, as far as is known before asking its venue.
+    pub fn serves(&self, timeframe: Timeframe) -> bool {
+        match self.source {
+            DataSource::Custom => {
+                custom::find(&self.symbol).is_none_or(|market| market.serves(timeframe))
+            }
+            _ => self.listing().serves(timeframe),
+        }
     }
 
     /// The short name of this market, given `asset`, the name of what it trades: `BTC`, or
