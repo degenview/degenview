@@ -8,9 +8,7 @@ use crate::model::watchlist::{
     EntryId, MAX_LISTS, Watchlist, WatchlistColumn, WatchlistError, WatchlistFlag,
     WatchlistInstrument, WatchlistSort, WatchlistSymbolDisplay,
 };
-use crate::service::custom::catalog;
 use crate::store::{Document, SharedStore};
-use degenview_data::source::SourceDefinition;
 use degenview_data_core::SymbolDefinition;
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, InstrumentId};
@@ -381,6 +379,12 @@ impl WatchlistStore {
         }
     }
 
+    /// The custom series persisted on this computer.
+    pub fn data_series(&self) -> Vec<SymbolDefinition> {
+        let store = lock(&self.store);
+        store.data_series()
+    }
+
     /// The Favorites list id (always present after construction).
     pub fn favorites(&self) -> EntryId {
         self.lists
@@ -388,28 +392,6 @@ impl WatchlistStore {
             .find(|list| list.is_favorites)
             .map(|list| list.id)
             .unwrap_or_else(|| self.lists[0].id)
-    }
-
-    /// The custom series persisted on this computer.
-    pub fn data_series(&self) -> Vec<SymbolDefinition> {
-        let store = lock(&self.store);
-        store.data_series()
-    }
-
-    /// Saves one custom data source with its series, then activates it so the supervisor reads
-    /// observations. Mirrors what Settings ▸ Data Sources does when a source is added.
-    pub fn save_and_activate_data_catalog(
-        &self,
-        source: SourceDefinition,
-        series: Vec<SymbolDefinition>,
-    ) -> Result<(), WatchlistError> {
-        let store = lock(&self.store);
-        let changed =
-            catalog::save(&store, source, series).map_err(|_error| WatchlistError::SaveFailed)?;
-        changed
-            .activate()
-            .map_err(|_error| WatchlistError::SaveFailed)?;
-        Ok(())
     }
 
     /// Runs `change` on a copy of one list; when it differs from the stored list, keeps it

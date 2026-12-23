@@ -946,8 +946,10 @@ fn import_source_saves_catalog_and_optionally_adds_to_favorites() {
     series_for_save[0].source = source.id.clone();
 
     // Only import: catalog holds source + series, nothing in Favorites yet.
-    store
-        .save_and_activate_data_catalog(source.clone(), series_for_save.to_vec())
+    shared
+        .lock()
+        .unwrap()
+        .save_data_catalog(std::slice::from_ref(&source), &series_for_save)
         .unwrap();
     assert_eq!(store.data_series(), series_for_save.to_vec());
     assert_eq!(

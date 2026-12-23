@@ -443,9 +443,12 @@ impl ChartWorkspace {
                             );
                             continue;
                         };
-                        if store
-                            .save_and_activate_data_catalog(source, series)
-                            .is_err()
+                        if crate::host::custom::DataSourcesHost::save_and_activate_catalog(
+                            &lock(&self.store),
+                            source,
+                            series,
+                        )
+                        .is_err()
                         {
                             report_watchlist(
                                 &mut self.watchlist_pane.notice,
