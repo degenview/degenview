@@ -679,12 +679,22 @@ workers that fetch candles.
   `SymbolInfo::min_contract` (`DataSource::min_contract`, None for coins); an entry's size is fixed in
   `Broker::place`, a price order's at where it can fill (`Broker::expected_price`). An entry is
   checked against the account it was placed in (`Placement`), not against fills in between: two
-  orders can each be affordable and be margin called together. One affordable as placed and not at
+  orders can each be affordable and be margin called together. Only the order's own quantity is
+  checked (`Broker::affordable`): the part that reverses trades regardless. One affordable as placed and not at
   its fill does nothing at all; one unaffordable from the start still closes the other side.
   `margin_call` runs at the open, after every fill there (price orders the gap passed included), and
   at high, low and close. Each fill at one price that leaves a shortfall sizes the call
   (`Broker::note_shortfall`); a later fill there that covers it does not cancel it, and it closes
   from whatever is then open, a reversed position included. Fixtures: `tests/margin.rs`.
+- An entry's reversal is fixed as it is placed (`Order::reversal`): the opposite position once the
+  pending market orders have filled (price orders not counted, one the account cannot afford not
+  counted). The order trades that plus its own quantity whatever the position is by its fill. An
+  entry placed again under the same id finds the first still pending and reverses nothing.
+- The broker sees prices on ticks (`on_tick`): a bar's go to the nearest, a half up
+  (`(price / mintick).round()`); a buy limit and sell stop go down, a sell limit and buy stop up;
+  slippage is added after. Scripts still read the bars as they are.
+- `commission_type=cash_per_order` is one fee per order, shared by size among every trade that order
+  closes and opens. Fixtures: `tests/fills.rs`.
 - `strategy.exit` fills each entry once (`OpenTrade::exits_filled`) and reserves its quantity on
   every entry it covers in the order of their turns (`Order::sequence`, not the list's order;
   `Broker::exit_quantity`); changing, narrowing or widening an exit keeps its turn, cancelling

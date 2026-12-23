@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "In the Strategy Tester, orders fill on the market's price steps, a reversing order keeps the size it had when placed, and a fee per order is charged once per order, all as on TradingView. Some backtest results change.",
+      "de": "Im Strategietester werden Orders auf den Preisschritten des Marktes ausgeführt, eine Umkehrorder behält die Größe, die sie bei der Aufgabe hatte, und eine Gebühr pro Order wird einmal je Order berechnet, alles wie bei TradingView. Einige Backtest-Ergebnisse ändern sich.",
+      "es": "En el Probador de estrategias, las órdenes se ejecutan en los pasos de precio del mercado, una orden de inversión conserva el tamaño que tenía al colocarse y la comisión por orden se cobra una vez por orden, todo como en TradingView. Algunos resultados de backtest cambian.",
+      "hi": "स्ट्रैटेजी टेस्टर में ऑर्डर बाज़ार के प्राइस स्टेप पर भरते हैं, पोज़िशन पलटने वाला ऑर्डर वही साइज़ रखता है जो लगाते समय था, और प्रति-ऑर्डर शुल्क हर ऑर्डर पर एक बार लगता है, सब TradingView की तरह। कुछ बैकटेस्ट नतीजे बदलते हैं।",
+      "pl": "W testerze strategii zlecenia są realizowane na krokach cenowych rynku, zlecenie odwracające zachowuje wielkość z chwili złożenia, a opłata za zlecenie jest pobierana raz za każde zlecenie, wszystko jak w TradingView. Część wyników backtestów się zmienia.",
+      "ru": "В тестере стратегий заявки исполняются по шагам цены рынка, разворотная заявка сохраняет размер, заданный при выставлении, а комиссия за заявку берётся один раз с заявки, всё как в TradingView. Часть результатов бэктестов изменится.",
+      "zh": "在策略测试器中，订单按市场的最小价格变动成交，反手订单保持下单时的数量，按单收取的费用每个订单只收一次，均与 TradingView 一致。部分回测结果会有变化。",
+      "zh-Hant": "在策略測試器中，訂單按市場的最小價格變動成交，反手訂單保持下單時的數量，按單收取的費用每張訂單只收一次，均與 TradingView 一致。部分回測結果會有變化。"
+    }
+  }
+]

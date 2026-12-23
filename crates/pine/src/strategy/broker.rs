@@ -13,6 +13,55 @@ const MARGIN_CALL: &str = "Margin call";
 /// The exit id of every close the script did not name: `close_all`, a risk rule, a margin call.
 pub(crate) const CLOSE_POSITION: &str = "Close position order";
 
+/// What an order that closes trades fills with.
+struct CloseFill<'a> {
+    price: f64,
+    /// What the same order opens besides closing.
+    opening: f64,
+    exit_id: &'a str,
+    exit_comment: &'a str,
+}
+
+/// Which way [`on_tick`] takes a price that lies between two ticks.
+#[derive(Clone, Copy)]
+enum Tick {
+    /// What the market traded at: a bar's prices.
+    Nearest,
+    /// A buy limit and a sell stop: a level the price has to fall to.
+    Down,
+    /// A sell limit and a buy stop: a level the price has to rise to.
+    Up,
+}
+
+impl Tick {
+    /// The way a level's price has to come: a level the market must rise to goes up.
+    fn reached_from(rising: bool) -> Self {
+        if rising { Self::Up } else { Self::Down }
+    }
+}
+
+/// `price` on the market's ticks, where TradingView's broker fills. Unchanged without a tick.
+fn on_tick(price: f64, mintick: f64, toward: Tick) -> f64 {
+    if mintick <= 0.0 || !mintick.is_finite() || !price.is_finite() {
+        return price;
+    }
+    let ticks = price / mintick;
+    let nearest = ticks.round();
+    // A level written on a tick is often a float a hair off it.
+    let count = match toward {
+        Tick::Nearest => nearest,
+        _ if (ticks - nearest).abs() < 1e-7 => nearest,
+        Tick::Down => ticks.floor(),
+        Tick::Up => ticks.ceil(),
+    };
+    // Dividing by `1 / mintick` gives the float nearest the decimal, as for `0.01`.
+    if mintick < 1.0 {
+        count / mintick.recip()
+    } else {
+        count * mintick
+    }
+}
+
 /// The account an entry has to be affordable against: the one it was placed in, whatever fills
 /// before it does.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -108,6 +157,9 @@ pub struct Order {
     pub is_long: bool,
     pub quantity: Option<f64>,
     pub quantity_percent: Option<f64>,
+    /// An entry's: what it trades besides `quantity` to reverse the position it was placed
+    /// against. [`Broker::place`] sets it.
+    pub reversal: f64,
     pub limit: Option<f64>,
     pub stop: Option<f64>,
     /// `strategy.exit`: the entry this exit protects; None protects every open trade.
@@ -366,6 +418,7 @@ impl Broker {
     }
 
     pub fn record_equity(&mut self, close: f64) {
+        let close = on_tick(close, self.mintick, Tick::Nearest);
         self.last_close = close;
         let equity = self.equity(close);
         self.equity_curve.push(equity);
@@ -478,9 +531,12 @@ impl Broker {
         let _ = self.close(
             Closing::Oldest,
             None,
-            bar.close,
-            CLOSE_POSITION,
-            "",
+            CloseFill {
+                price: bar.close,
+                opening: 0.0,
+                exit_id: CLOSE_POSITION,
+                exit_comment: "",
+            },
             &context,
         );
         self.halt = halt;
@@ -497,7 +553,19 @@ impl Broker {
         order.sequence = self.next_sequence;
         self.next_sequence += 1;
         if order.kind.is_entry_like() {
+            let mintick = self.mintick;
+            order.limit = order
+                .limit
+                .map(|price| on_tick(price, mintick, Tick::reached_from(!order.is_long)));
+            order.stop = order
+                .stop
+                .map(|price| on_tick(price, mintick, Tick::reached_from(order.is_long)));
             self.size(&mut order);
+        }
+        if order.kind == OrderKind::Entry {
+            // Before the order it replaces goes: a market order placed twice on one bar finds the
+            // first still pending, and gets no reversal quantity, as on TradingView.
+            order.reversal = self.reversal(order.is_long);
         }
         match order.kind {
             OrderKind::Exit => return self.place_exit(order),
@@ -510,6 +578,71 @@ impl Broker {
         self.orders
             .retain(|other| !(other.kind.is_entry_like() && other.id == order.id));
         self.orders.push(order);
+    }
+
+    /// What an entry placed now has to trade on top of its own quantity to reverse: the opposite
+    /// position as it will be once the market orders already pending have filled. The order keeps
+    /// it, whatever happens to the position before it fills.
+    fn reversal(&self, is_long: bool) -> f64 {
+        let mut position = self.position_size();
+        let mut trades = self.open_trades.len();
+        let mut pending: Vec<&Order> = self.orders.iter().filter(|o| o.is_market()).collect();
+        pending.sort_by_key(|order| order.sequence);
+        for order in pending {
+            let side = if order.is_long { 1.0 } else { -1.0 };
+            let quantity = order.quantity.unwrap_or(0.0);
+            let opposes = position * side < -EPSILON;
+            match order.kind {
+                OrderKind::Entry => {
+                    let forbidden = self
+                        .risk
+                        .allowed_direction
+                        .is_some_and(|long| long != order.is_long);
+                    let full =
+                        position * side > EPSILON && trades >= self.settings.pyramiding.max(1);
+                    if forbidden {
+                        if opposes {
+                            position = 0.0;
+                        }
+                    } else if !full {
+                        let traded = self.will_trade(order, position, quantity);
+                        if traded > EPSILON {
+                            trades = if opposes { 1 } else { trades + 1 };
+                        }
+                        position += side * traded;
+                    }
+                }
+                OrderKind::Order => position += side * self.will_trade(order, position, quantity),
+                OrderKind::Close | OrderKind::CloseAll => {
+                    let held = if order.covered_side == Some(true) {
+                        position.max(0.0)
+                    } else {
+                        position.min(0.0)
+                    };
+                    position -= held.signum() * held.abs().min(quantity);
+                }
+                OrderKind::Exit => {}
+            }
+            if position.abs() <= EPSILON {
+                trades = 0;
+            }
+        }
+        let opposite = if is_long { -position } else { position };
+        opposite.max(0.0)
+    }
+
+    /// How much a pending order asking for `own` will trade against `position`: its quantity and
+    /// reversal, less what the account could not afford as the order was placed.
+    fn will_trade(&self, order: &Order, position: f64, own: f64) -> f64 {
+        let total = own + order.reversal;
+        let opposes = position * if order.is_long { 1.0 } else { -1.0 } < -EPSILON;
+        let closing = if opposes {
+            position.abs().min(total)
+        } else {
+            0.0
+        };
+        let price = order.placed.map_or(self.mark, |account| account.price);
+        closing + self.affordable(order, own, total - closing, price)
     }
 
     /// Places a `strategy.close` for what its entry holds now; with nothing open it is ignored.
@@ -672,6 +805,7 @@ impl Broker {
 
     pub fn process(&mut self, bar: Kline, bar_index: usize, mintick: f64) {
         self.roll_day(bar.open_time);
+        let bar = bar_on_ticks(bar, mintick);
         self.mark = bar.close;
         self.mintick = mintick;
         if self.orders.is_empty() && !self.can_be_called() {
@@ -729,6 +863,7 @@ impl Broker {
     }
 
     pub fn fill_market_orders_at_close(&mut self, bar: Kline, bar_index: usize, mintick: f64) {
+        let bar = bar_on_ticks(bar, mintick);
         let close = bar.close;
         let context = BarContext {
             bar,
@@ -908,6 +1043,20 @@ impl Broker {
         self.covers_margin(order.is_long, account, quantity, price.max(account.price))
     }
 
+    /// What of `opening` an order can open. Only its `own` quantity has to be affordable: a
+    /// reversal left with less to close than it was placed for opens the rest regardless.
+    fn affordable(&self, order: &Order, own: f64, opening: f64, price: f64) -> f64 {
+        if !opening.is_finite() || opening <= EPSILON {
+            return 0.0;
+        }
+        let checked = opening.min(own);
+        if self.affords(order, checked, price) {
+            opening
+        } else {
+            opening - checked
+        }
+    }
+
     /// Whether the price moved an order out of reach between its placing and its fill: affordable
     /// at the price it was placed at and not at `price`. Such an order does nothing, not even
     /// close the other side, while one unaffordable from the start still does.
@@ -966,9 +1115,12 @@ impl Broker {
         self.close(
             Closing::Oldest,
             Some(quantity.min(size)),
-            exit_price,
-            CLOSE_POSITION,
-            MARGIN_CALL,
+            CloseFill {
+                price: exit_price,
+                opening: 0.0,
+                exit_id: CLOSE_POSITION,
+                exit_comment: MARGIN_CALL,
+            },
             context,
         );
         self.cull_exits();
@@ -999,7 +1151,9 @@ impl Broker {
         Some(ticks * self.mintick)
     }
 
-    fn commission(&self, quantity: f64, price: f64, charges_order: bool) -> f64 {
+    /// The commission on `quantity` of an order that fills `traded` in all: a fee per order is
+    /// shared among its trades by size.
+    fn commission(&self, quantity: f64, price: f64, traded: f64) -> f64 {
         match self.settings.commission_type {
             // Of the trade's size: a spread below zero is charged, not paid for trading it.
             super::CommissionType::Percent => {
@@ -1007,8 +1161,8 @@ impl Broker {
             }
             super::CommissionType::CashPerContract => quantity * self.settings.commission_value,
             super::CommissionType::CashPerOrder => {
-                if charges_order {
-                    self.settings.commission_value
+                if traded > EPSILON {
+                    self.settings.commission_value * quantity / traded
                 } else {
                     0.0
                 }
@@ -1037,43 +1191,20 @@ impl Broker {
             position > EPSILON
         };
 
+        let held_opposite = if opposes_position {
+            position.abs()
+        } else {
+            0.0
+        };
+
         match order.kind {
             OrderKind::Entry => {
-                let mut filled = false;
                 // `allow_entry_in`: an entry against the allowed direction only closes the other side.
                 let forbidden = self
                     .risk
                     .allowed_direction
                     .is_some_and(|long| long != order.is_long);
-                let mut quantity = 0.0;
-                if !forbidden {
-                    quantity = order
-                        .quantity
-                        .unwrap_or_else(|| self.default_quantity(price));
-                    // `max_position_size`: the position may not grow past it.
-                    if let Some(most) = self.risk.max_position_size {
-                        let held: f64 = self
-                            .open_trades
-                            .iter()
-                            .filter(|trade| trade.is_long == order.is_long)
-                            .map(|trade| trade.quantity)
-                            .sum();
-                        quantity = self.whole_steps(quantity.min((most - held).max(0.0)));
-                    }
-                }
-                if opposes_position && self.priced_out(&order, quantity, price) {
-                    return;
-                }
-                if opposes_position {
-                    filled |= self.close(
-                        Closing::Oldest,
-                        None,
-                        price,
-                        &order.id,
-                        &order.comment,
-                        context,
-                    );
-                } else if !forbidden {
+                if !opposes_position && !forbidden {
                     let same_side = self
                         .open_trades
                         .iter()
@@ -1083,37 +1214,38 @@ impl Broker {
                         return;
                     }
                 }
-                if !forbidden {
-                    filled |= self.open(&order, quantity, price, context);
+                let quantity = if forbidden {
+                    0.0
+                } else {
+                    order
+                        .quantity
+                        .unwrap_or_else(|| self.default_quantity(price))
+                };
+                // The order trades its own size and the reversal it was placed with, the other
+                // side first: what is left of it opens.
+                let total = quantity + order.reversal;
+                let closing = if forbidden {
+                    held_opposite
+                } else {
+                    held_opposite.min(total)
+                };
+                let mut opening = if forbidden { 0.0 } else { total - closing };
+                // `max_position_size`: the position may not grow past it.
+                if let Some(most) = self.risk.max_position_size {
+                    let held = self.account(order.is_long, price).held;
+                    opening = self.whole_steps(opening.min((most - held).max(0.0)));
                 }
-                if filled {
+                if self.fill(&order, quantity, closing, opening, price, context) {
                     self.note_fill();
                     self.apply_oca(&order, quantity, price);
                 }
             }
             OrderKind::Order => {
-                let mut remaining = order
+                let total = order
                     .quantity
                     .unwrap_or_else(|| self.default_quantity(price));
-                let total = remaining;
-                let mut filled = false;
-                if opposes_position && self.priced_out(&order, remaining - position.abs(), price) {
-                    return;
-                }
-                if opposes_position {
-                    let reduce = remaining.min(position.abs());
-                    filled |= self.close(
-                        Closing::Oldest,
-                        Some(reduce),
-                        price,
-                        &order.id,
-                        &order.comment,
-                        context,
-                    );
-                    remaining -= reduce;
-                }
-                filled |= self.open(&order, remaining, price, context);
-                if filled {
+                let closing = total.min(held_opposite);
+                if self.fill(&order, total, closing, total - closing, price, context) {
                     self.note_fill();
                     self.apply_oca(&order, total, price);
                 }
@@ -1122,13 +1254,51 @@ impl Broker {
         }
     }
 
-    fn open(&mut self, order: &Order, quantity: f64, price: f64, context: &BarContext) -> bool {
-        if !quantity.is_finite() || quantity <= EPSILON {
+    /// Fills an entry order: `closing` of the other side, then `opening` on its own side. `own`
+    /// is what the order asked for besides its reversal. An order the gap priced out does
+    /// neither. True when anything filled.
+    fn fill(
+        &mut self,
+        order: &Order,
+        own: f64,
+        closing: f64,
+        opening: f64,
+        price: f64,
+        context: &BarContext,
+    ) -> bool {
+        if closing > EPSILON && self.priced_out(order, opening.min(own), price) {
             return false;
         }
-        if !self.affords(order, quantity, price) {
-            return false;
+        let opening = self.affordable(order, own, opening, price);
+        let traded = closing + opening;
+        let mut filled = closing > EPSILON
+            && self.close(
+                Closing::Oldest,
+                Some(closing),
+                CloseFill {
+                    price,
+                    opening,
+                    exit_id: &order.id,
+                    exit_comment: &order.comment,
+                },
+                context,
+            );
+        if opening > EPSILON {
+            self.open(order, opening, traded, price, context);
+            filled = true;
         }
+        filled
+    }
+
+    /// Opens a trade with `quantity` of the `traded` its order fills.
+    fn open(
+        &mut self,
+        order: &Order,
+        quantity: f64,
+        traded: f64,
+        price: f64,
+        context: &BarContext,
+    ) {
         self.lots.push(Lot {
             number: order.sequence,
             entry_id: order.id.clone(),
@@ -1149,9 +1319,8 @@ impl Broker {
             entry_bar: context.bar_index,
             entry_time: context.bar.open_time,
             entry_price: price,
-            entry_commission: self.commission(quantity, price, true),
+            entry_commission: self.commission(quantity, price, traded),
         });
-        true
     }
 
     /// When an order of an OCA group fills `filled` contracts at `price`: the group's other pending
@@ -1211,9 +1380,12 @@ impl Broker {
         let closed = self.close(
             Closing::Entry(&order.id),
             order.quantity,
-            self.slipped(price, !is_long, context.mintick),
-            &format!("Close entry(s) order {}", order.id),
-            &order.comment,
+            CloseFill {
+                price: self.slipped(price, !is_long, context.mintick),
+                opening: 0.0,
+                exit_id: &format!("Close entry(s) order {}", order.id),
+                exit_comment: &order.comment,
+            },
             context,
         );
         if closed {
@@ -1232,9 +1404,12 @@ impl Broker {
         let closed = self.close(
             Closing::Oldest,
             order.quantity,
-            self.slipped(price, !is_long, context.mintick),
-            &order.id,
-            &order.comment,
+            CloseFill {
+                price: self.slipped(price, !is_long, context.mintick),
+                opening: 0.0,
+                exit_id: &order.id,
+                exit_comment: &order.comment,
+            },
             context,
         );
         if closed {
@@ -1248,11 +1423,15 @@ impl Broker {
         &mut self,
         closing: Closing,
         quantity: Option<f64>,
-        price: f64,
-        exit_id: &str,
-        exit_comment: &str,
+        fill: CloseFill,
         context: &BarContext,
     ) -> bool {
+        let CloseFill {
+            price,
+            opening,
+            exit_id,
+            exit_comment,
+        } = fill;
         let any = self.settings.close_any_entry;
         let selects = |trade: &OpenTrade| match closing {
             Closing::Entry(id) if any => trade.entry_id == id,
@@ -1260,8 +1439,14 @@ impl Broker {
             _ => true,
         };
         let mut remaining = quantity.unwrap_or(f64::INFINITY);
+        let available: f64 = self
+            .open_trades
+            .iter()
+            .filter(|trade| selects(trade))
+            .map(|trade| trade.quantity)
+            .sum();
+        let traded = remaining.min(available) + opening;
         let mut spent = 0.0;
-        let mut charged_order = false;
         let mut index = 0;
         while index < self.open_trades.len() && remaining > EPSILON {
             let mut trade = self.open_trades[index].clone();
@@ -1274,8 +1459,7 @@ impl Broker {
             trade.lowest_price = trade.lowest_price.min(price);
             let quantity_closed = trade.quantity.min(remaining);
             let entry_share = trade.entry_commission * (quantity_closed / trade.quantity);
-            let exit_commission = self.commission(quantity_closed, price, !charged_order);
-            charged_order = true;
+            let exit_commission = self.commission(quantity_closed, price, traded);
             let direction = if trade.is_long { 1.0 } else { -1.0 };
             let value = quantity_closed * self.point_value;
             let profit =
@@ -1318,7 +1502,7 @@ impl Broker {
             }
         }
         self.spend(closing, spent);
-        charged_order
+        spent > 0.0
     }
 
     /// Takes `quantity` off the entries `closing` names, the oldest first.
@@ -1483,9 +1667,12 @@ impl Broker {
         let closed = self.close(
             Closing::Lot(number),
             Some(quantity),
-            price,
-            &order.id,
-            &comment,
+            CloseFill {
+                price,
+                opening: 0.0,
+                exit_id: &order.id,
+                exit_comment: &comment,
+            },
             context,
         );
         if closed {
@@ -1508,6 +1695,14 @@ fn consider(best: &mut Option<Trigger>, candidate: Trigger) {
         return;
     }
     *best = Some(candidate);
+}
+
+/// The bar as the broker trades it, every price on a tick.
+fn bar_on_ticks(mut bar: Kline, mintick: f64) -> Kline {
+    for price in [&mut bar.open, &mut bar.high, &mut bar.low, &mut bar.close] {
+        *price = on_tick(*price, mintick, Tick::Nearest);
+    }
+    bar
 }
 
 fn reach(level: f64, at_or_above: bool, p0: f64, p1: f64) -> Option<(f64, f64)> {
@@ -1571,7 +1766,11 @@ fn exit_levels(order: &Order, lot: &Lot, mintick: f64) -> (Option<f64>, Option<f
             .loss_ticks
             .map(|ticks| lot.entry_price - direction * ticks * mintick)
     });
-    (stop, limit)
+    // Where the exit sells, the limit is a level to rise to and the stop one to fall to.
+    (
+        stop.map(|price| on_tick(price, mintick, Tick::reached_from(!lot.is_long))),
+        limit.map(|price| on_tick(price, mintick, Tick::reached_from(lot.is_long))),
+    )
 }
 
 #[cfg(test)]
@@ -1597,6 +1796,7 @@ mod tests {
             is_long,
             quantity,
             quantity_percent: None,
+            reversal: 0.0,
             limit: None,
             stop: None,
             from_entry: None,
@@ -1714,7 +1914,7 @@ mod tests {
             commission_value: 1.0,
             ..settings()
         });
-        assert_eq!(broker.commission(2.0, -500.0, true), 10.0);
+        assert_eq!(broker.commission(2.0, -500.0, 2.0), 10.0);
     }
 
     #[test]
