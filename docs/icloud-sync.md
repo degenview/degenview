@@ -100,12 +100,12 @@ SettingsPage ← SyncView ← SyncHost (app thread: apply, actions)   ──mpsc
 ### SQLite tables
 
 `sync_state` (singleton: device identity, account binding, engine checkpoint, category switches),
-`sync_entity` (per-entity revision, last-synced hash, CloudKit change tag, tombstone),
+`sync_entity` (per-entity revision, last-synced hash, CloudKit change tag and server time, tombstone),
 `sync_outbox`, `sync_inbox`, `sync_conflict`, `sync_device`, `price_alert_local` (per-Mac
 "watch here" flag), `paper_account_local` (which Mac runs each paper account; absent means this
-one). `sync_state.id_tag` and `sync_entity.local_hash` were added to older development databases
-by a guarded `ALTER`. All are created by one idempotent `create_sync_schema`; older builds ignore
-them, and `reconcile_stored` finds changes an older build (or an older alert agent) made: when
+one). `sync_state.id_tag`, `sync_entity.local_hash` and the `server_modified_ms` of `sync_entity`
+and `sync_inbox` are added to older databases by a guarded `ALTER`. All are created by one
+idempotent `create_sync_schema`; older builds ignore them, and `reconcile_stored` finds changes an older build (or an older alert agent) made: when
 sync starts, every five minutes and on **Sync Now**.
 
 ### Record schema
@@ -116,7 +116,9 @@ entity's identity, so repeated uploads and downloads hit the same record. Plain 
 `schemaVersion`, `entityType`, `revision`, `originDevice`, `payloadSize`. Encrypted
 (`encryptedValues`): `payload` (JSON), `modifiedAtMs`. A Mac that saves over a cloud
 version it conflicted with numbers its save above that version's `revision`, because a Mac holding
-the higher number discards a lower one as stale. A record this build cannot read when it
+the higher number discards a lower one as stale. That also holds for a record deleted and uploaded
+again, which starts from a lower number than a Mac that missed the delete may hold: that Mac keeps
+its own version until it next changes the item. A record this build cannot read when it
 arrives (a kind it does not know, `unknown_type`, or a schema above its own, `newer_schema`) is kept
 untouched in the inbox. An update that teaches it to read the record applies it: `apply_batch` looks at
 those entries again on every apply, and a launch with any waiting (after the first sync) asks for one
@@ -143,13 +145,22 @@ reported (asset upload is not implemented). A deflated record cannot unpack past
 ### Identity
 
 Entity ids are nanosecond timestamps (watchlists, layouts, templates, alerts) or random 128-bit
-(scripts), so they do not collide across Macs. Chart ids are stable inside a layout; drawing ids
-are per chart (one counter for every market the chart showed: a drawing names its market inside its
-body, `{"Shape": {"market": "BINANCE:BTCUSDT", "since": 2, …}}`), so a drawing is keyed `layout.chart.drawing`. When two Macs give different
-drawings the same id, the local one is renumbered so both survive; so is an unsaved local drawing
-whose id a drawing of another market arrives with (`separate_ids`, in the tab's merge of an
-adopted layout: markets merge one by one, ids are per chart). Each Mac's Favorites list has
-a different local id, so it syncs as the singleton `watchlist.favorites` and keeps its own id.
+(scripts), so they do not collide across Macs. Chart ids are stable inside a layout. A chart's own
+drawing is keyed `layout.chart.drawing`, and its id is random, between 2^24 and 3 × 2^30
+(`model::drawings::own`), unique per chart across the markets it showed (a drawing names its market
+inside its body, `{"Shape": {"market": "BINANCE:BTCUSDT", "since": 2, …}}`). Each Mac's Favorites
+list has a different local id, so it syncs as the singleton `watchlist.favorites` and keeps its own
+id.
+
+**Counted drawing ids (builds up to 0.6.0-rc.58).** Those gave a new drawing the highest id the
+chart held plus one, so two Macs could draw under one record name, and a deleted drawing's name
+could be used again. Their records and layouts are read as they are. What still happens with them:
+
+* Two Macs that have not synced yet give different drawings one id: the local one is renumbered so
+  both survive. So is an unsaved local drawing whose id another arrives with (`separate_ids`, in the
+  tab's merge of an adopted layout).
+* A name used again counts its changes from one. Versions are ordered by the server's time, so a
+  Mac holding the earlier drawing under it takes the new one.
 
 ## Pictures
 
@@ -191,7 +202,7 @@ picture, and a record near the size limit.
 A drawing that is not tied to one chart is its own row in `synced_drawing` and its own record
 (`EntityKind::SyncedDrawing`, prefix `syncdrawing`, category Layouts):
 `{ id, scope, market, z, drawing }`, `scope` being `"global"` or `{"layout": id}`
-(`model::drawings::synced`). The id is random, from 2^32 up, so it never meets a chart's own counter.
+(`model::drawings::synced`). The id is random, from 2^32 up, so it never meets a chart's own ids.
 
 * **Rows one at a time.** Store and apply read and write single rows. A row a newer version wrote
   (a scope this one does not know) is not shown, not written over, and blocks no other row; a record
@@ -219,7 +230,7 @@ stays safe. (Read from the code; it has not been tried between two real builds.)
 | A drawing on an indicator's pane (`filing.pane`, `"since": 4`) | Kept whole as `Unreadable`: not drawn until the app is updated, so a pane value is never shown as a price. Other drawings are unchanged. |
 | A drawing with a name or in a group (`"filing"`, `"since": 3`) | Kept whole as `Unreadable`: that drawing is not drawn until the app is updated. Drawings never named or grouped stay `"since": 2` and show as before. |
 | A new field on an existing tool **without** the marker | The older build decodes the drawing, ignores the field and re-saves it without it, and the stripped copy syncs back over the newer one. Not allowed: see the rule below. |
-| A new kind of paper journal note (`order_retired`, `position_retired`: [currency checks](architecture/runtime.md)) | The paper account holding it does not decode there, so the record is kept in the inbox as `invalid` and the mirror stays as it was until the app is updated. A downgrade on the same Mac cannot read paper trading at all. |
+| A new kind of paper journal note (`order_retired`, `position_retired`, `order_resized`, `position_resized`: [currency and contract size checks](architecture/runtime.md)) | The paper account holding it does not decode there, so the record is kept in the inbox as `invalid` and the mirror stays as it was until the app is updated. A downgrade on the same Mac cannot read paper trading at all. |
 | A sound on a price alert (`sound_choice`, [alert sounds](../assets/sounds/README.md)) | The older build does not know the field: it reads the alert as silent and its next upload of that alert carries no `sound_choice`, which every other Mac then applies, because a definition is what the cloud holds. Downgrading one Mac and editing any alert there turns the sound off on **every** Mac until an upgraded build saves that alert again. Nothing else is lost. No `"since"` marker exists for alerts, so this is accepted, like the compared markets of a layout. |
 | Text saved with a drawing template (`text`) | The older build does not know the field. Any template it saves, renames or deletes rewrites the whole table without it, and every template that had text is uploaded without, so it is gone on **every** Mac until each is saved again. Styles and names are kept, and so is the text of the drawings themselves: a template that lost its text applies only its style. The field is left out of the row of a tool without text. No `"since"` marker exists for templates, so this is accepted, like the sound of an alert. |
 | A market on a venue the older build lacks, in a watchlist, price alert, portfolio or paper account | The record from iCloud is kept in the inbox as `invalid` and applied after an update. A **downgrade on the same Mac** cannot read that whole table (`documents_strict`): for watchlists, none of the lists, and nothing is overwritten. Every venue added has this effect. |
@@ -296,7 +307,11 @@ adding or editing transactions on two Macs merges. A deleted portfolio takes its
 it unless the portfolio was edited here, or a transaction was added or changed here that iCloud
 has not confirmed yet or that this Mac uploaded in the last 30 seconds (edit beats delete, and it
 keeps its ledger). Older transactions go with the portfolio. A transaction whose portfolio has not
-arrived waits in the inbox as `orphan`.
+arrived waits in the inbox as `orphan`. A transaction or layout drawing that goes with its deleted
+portfolio or layout here while iCloud still holds it (the Mac that deleted the parent did not have
+it, or its upload was still on the way) is kept there the same way: the parent's return brings it
+back, and the record's own deletion drops the copy. So does a catch-up from scratch that no longer
+lists the record.
 
 A merged ledger can be impossible: a sale whose purchase has not arrived, or a purchase deleted
 elsewhere that a sale needs. Each batch is checked once per portfolio with the portfolio screen's
@@ -329,6 +344,25 @@ applies) and stays on its Mac, and multi-record accounts are future work. A mirr
 Every rule is symmetric (merge(a, b) = merge(b, a)), so two Macs resolving the same conflict
 converge. Randomized tests exercise this. Ordering ties break on `(revision, edit time, device id)`.
 
+Which of two versions of a record iCloud saved last is told by the time its server saved each
+(`CKRecord.modificationDate`, passed by the bridge as `server_modified_ms`), not by revision: a
+record deleted and uploaded again counts its revisions from the start, below what a Mac that missed
+the deletion holds. Server times are only ever compared with each other, never with a Mac's clock.
+
+* A record saved before the version this Mac holds, or before one waiting in `sync_inbox`, is a
+  late copy (`Store::is_late_copy`). It is dropped before anything else looks at it: it is no edit
+  that could withdraw a queued delete, nothing to merge a waiting edit with and nothing to replace
+  what waits. An upload's answer that arrives that late is not recorded either; the entry is sent
+  again.
+* A save with the content already held still moves the held change tag and time on (changed, then
+  changed back), or a copy from in between would pass for newer.
+* Otherwise a record meeting a copy nobody has edited here replaces it
+  (`EntityMeta::holds_newer`).
+* Builds before server times were kept stored the change tag only. It carries the time, which is
+  read from it when sync starts (`Store::date_cloud_versions`, `dv_sync_server_modified`).
+
+A conflict between two real edits is still decided as the table below says.
+
 | Entity | Rule |
 | --- | --- |
 | Watchlist | three-way: a market is its `InstrumentId::key` (`BTC` and `btcusdt` on Binance are one market), so the same market added on two Macs is one row; edit beats delete; order follows whichever side reordered; concurrent inserts ordered by key; a list holding a row this build does not know (a newer shape) is rejected into the inbox rather than merged, and a list stays within the shared 5,000-row / 200-character bounds |
@@ -360,6 +394,8 @@ The rule holds for a delete still queued on this Mac too:
   reports is not saved. Uploads still on their way when the
   core stops waiting for them (a new engine, an account change) get new queue positions, so a late
   answer cannot be taken for the next send's.
+* Another Mac's deletion of the same item, applied while the delete waits, gives it a new queue
+  position. It is sent after one more fetch, so something uploaded again in between is kept.
 * Only a fetch that succeeded counts. The bridge reports `fetch_complete` after `fetchChanges`
   returns without an error, not on `didFetchChanges`, which `CKSyncEngine` also sends for a failed
   fetch. A failed one is `fetch_error`, apart from every other error. While no fetch succeeds,
@@ -375,7 +411,8 @@ The rule holds for a delete still queued on this Mac too:
   This Mac no longer holds them, so it drops their deletes and fetches everything again from the
   start. That fetch stays owed (`sync.refetch`, with `sync.revived_portfolios` naming the
   portfolios) until it has been applied, across quits, and no delete is sent meanwhile. A drawing
-  or transaction deleted on its own just before its layout or portfolio comes back with it. A
+  or transaction deleted on its own just before its layout or portfolio comes back with it; a
+  transaction deleted after the portfolio is back stays deleted (`sync.revived_deletes`). A
   drawing or transaction edit alone does not bring back a deleted layout or portfolio.
 * If a delete that was already on its way is confirmed for something that is back, it is uploaded
   again.
@@ -545,6 +582,11 @@ Without `--features icloud` the Settings page is hidden.
   two-Mac convergence through a mock cloud, first-sync and account-change flows, crash recovery at
   six points, portfolios and paper accounts across two Macs with colliding small ids, the wire format against a fake bridge, host end to end with real worker threads).
   `cargo build --features icloud` (macOS) additionally compiles and links the Swift bridge.
+* Random, three Macs (`src/sync/tests/fuzz.rs`): edits, deletes, offline spells and faults against
+  the mock cloud, then the Macs must agree and no delete may have taken a version its Mac never had
+  on screen. `cargo test` runs ten seeds each of lists, layouts and portfolios. A long run takes
+  `SYNC_FUZZ_SEEDS` and `SYNC_FUZZ_KIND` (`lists`, `layouts` or `portfolios`):
+  `SYNC_FUZZ_SEEDS=3000 cargo test -p degenview --lib long_random_sync -- --ignored`.
 * Manual, two Macs on one Apple Account and a second Apple Account, with a Development-signed
   build, then a notarized Developer ID build: **A** enable on Mac 1 then join from Mac 2 (merge and
   use-iCloud); **B** concurrent edits to a watchlist, a layout and a script (conflict copies and

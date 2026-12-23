@@ -8596,8 +8596,8 @@ msgid "Layouts"
 msgstr "Layouts"
 
 #: src/ui/settings/data_sources/sheet.rs
-msgid "Leave empty to decide by the size of each value."
-msgstr "Leer lassen, um nach der Größe jedes Werts zu entscheiden."
+msgid "Leave empty to follow the smallest price step, or the size of each value without one."
+msgstr "Leer lassen, um den kleinsten Preisschritt zu verwenden, sonst die Größe jedes Werts."
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Leave empty to keep the stored one."
@@ -12849,6 +12849,22 @@ msgstr "Neu verbinden"
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Reconnect after seconds of silence"
 msgstr "Neu verbinden nach Sekunden ohne Daten"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Reply to wait for"
+msgstr "Antwort, auf die gewartet wird"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that must accept the sign-in before it takes a subscription, such as {example}. Empty sends every message at once."
+msgstr "Für einen Server, der die Anmeldung annehmen muss, bevor er ein Abonnement entgegennimmt, etwa {example}. Leer sendet alle Nachrichten sofort."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Messages to send after that reply, one a line"
+msgstr "Nachrichten nach dieser Antwort, eine pro Zeile"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write the reply to wait for as a JSON Pointer, =, and a value, such as {example}, and the messages to send after it."
+msgstr "Schreibe die Antwort, auf die gewartet wird, als JSON Pointer, =, und Wert, etwa {example}, sowie die Nachrichten, die danach gesendet werden."
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Message to send now and then"
@@ -26529,6 +26545,14 @@ msgstr[1] "{count} Modelle verfügbar."
 msgid "Change model in Settings…"
 msgstr "Modell in den Einstellungen ändern…"
 
+#: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: it was not placed at the contract's size"
+msgstr "PAPER-Order für {symbol} storniert: Sie wurde nicht mit der Kontraktgröße aufgegeben"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it was not opened at the contract's size"
+msgstr "PAPER-Position von {quantity} {symbol} ohne Gewinn oder Verlust entfernt: Sie wurde nicht mit der Kontraktgröße eröffnet"
+
 #: src/ui/settings/broker_words.rs
 msgid "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
 msgstr "Robinhood verlangt einen öffentlichen Schlüssel und speichert nur diesen. Erzeuge ein Ed25519-Schlüsselpaar mit dem Skript aus der API-Dokumentation von Robinhood (docs.robinhood.com/crypto/trading, „Creating a key pair“)."
@@ -27367,6 +27391,70 @@ msgstr "Mit „Read-Only“ kann DegenView Guthaben und Orders lesen. Mit „Rea
 
 msgid "Shown on the API page of your account"
 msgstr "Steht auf der API-Seite deines Kontos"
+
+#: src/ui/settings/ibkr.rs
+msgid "Your Interactive Brokers market data subscriptions do not include this data"
+msgstr "Ihre Marktdaten-Abonnements bei Interactive Brokers enthalten diese Daten nicht"
+
+#: src/ui/settings/ibkr.rs
+msgid "Start Trader Workstation or IB Gateway and turn on its API to use Interactive Brokers charts"
+msgstr "Starten Sie Trader Workstation oder IB Gateway und schalten Sie dessen API ein, um Interactive-Brokers-Charts zu nutzen"
+
+#: src/ui/settings/ibkr.rs
+msgid "Trader Workstation or IB Gateway is not connected to Interactive Brokers: sign in there"
+msgstr "Trader Workstation oder IB Gateway ist nicht mit Interactive Brokers verbunden: Melden Sie sich dort an"
+
+#: src/ui/settings/ibkr.rs
+msgid "Enter a port number between 1 and 65535, or leave it empty."
+msgstr "Geben Sie eine Portnummer zwischen 1 und 65535 ein oder lassen Sie das Feld leer."
+
+#: src/ui/settings/ibkr.rs
+msgid "Getting set up"
+msgstr "Einrichtung"
+
+#: src/ui/settings/ibkr.rs
+msgid "Start Trader Workstation or IB Gateway and sign in to your Interactive Brokers account."
+msgstr "Starten Sie Trader Workstation oder IB Gateway und melden Sie sich bei Ihrem Interactive-Brokers-Konto an."
+
+#: src/ui/settings/ibkr.rs
+msgid "In its settings, open API ▸ Settings and turn on Enable ActiveX and Socket Clients."
+msgstr "Öffnen Sie in den Einstellungen API ▸ Settings und schalten Sie Enable ActiveX and Socket Clients ein."
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave Read-Only API on: DegenView only reads prices and never places orders."
+msgstr "Lassen Sie Read-Only API eingeschaltet: DegenView liest nur Kurse und erteilt nie Orders."
+
+#: src/ui/settings/ibkr.rs
+msgid "The first time DegenView connects, the program may ask you to accept it."
+msgstr "Beim ersten Verbinden fragt das Programm möglicherweise, ob Sie DegenView zulassen."
+
+#: src/ui/settings/ibkr.rs
+msgid "Where the program listens"
+msgstr "Wo das Programm lauscht"
+
+#: src/ui/settings/ibkr.rs
+msgid "Computer"
+msgstr "Computer"
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave empty for this computer."
+msgstr "Leer lassen für diesen Computer."
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave empty to look on 7496, 7497, 4001 and 4002, the ports the two programs use."
+msgstr "Leer lassen, um auf 7496, 7497, 4001 und 4002 zu suchen, den Ports der beiden Programme."
+
+#: src/ui/settings/ibkr.rs
+msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds, regular session. DegenView holds no key or password for Interactive Brokers."
+msgstr "Charts und Kurse stammen aus den Marktdaten des Programms: in Echtzeit, wo Ihr Interactive-Brokers-Konto das Abonnement hat, sonst verzögert. US-Aktien und -Fonds, reguläre Handelszeit. DegenView speichert keinen Schlüssel und kein Passwort für Interactive Brokers."
+
+#: src/ui/settings/ibkr.rs
+msgid "Connected to Trader Workstation or IB Gateway."
+msgstr "Mit Trader Workstation oder IB Gateway verbunden."
+
+#: src/ui/settings/ibkr.rs
+msgid "Chart US shares and funds from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
+msgstr "Charten Sie US-Aktien und -Fonds aus Trader Workstation oder IB Gateway, mit den Kursen, die Ihr Interactive-Brokers-Konto hat."
 
 #: src/ui/chart/card/error_state.rs
 msgid "{provider} isn't set up"

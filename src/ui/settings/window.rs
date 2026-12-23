@@ -28,9 +28,9 @@ use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
 
 pub const SIDEBAR_WIDTH: f32 = 224.0;
 /// The Settings window: the sidebar and a 616-point page.
-pub const WINDOW_SIZE: Vec2 = Vec2::new(840.0, 600.0);
+pub const WINDOW_SIZE: Vec2 = Vec2::new(840.0, 660.0);
 /// The smallest the window can be made: tall enough for every sidebar row.
-pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 620.0);
+pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 650.0);
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum SettingsSection {
@@ -43,6 +43,7 @@ pub enum SettingsSection {
     Tiingo,
     TwelveData,
     Bitpanda,
+    Ibkr,
     MetaTrader,
     Brokers,
     CoinMarketCap,
@@ -60,7 +61,7 @@ pub enum SettingsSection {
 }
 
 impl SettingsSection {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::Appearance,
         Self::PineStudio,
         Self::Graphics,
@@ -69,6 +70,7 @@ impl SettingsSection {
         Self::Tiingo,
         Self::TwelveData,
         Self::Bitpanda,
+        Self::Ibkr,
         Self::MetaTrader,
         Self::Brokers,
         Self::CoinMarketCap,
@@ -105,6 +107,7 @@ impl SettingsSection {
             Self::Tiingo => "Tiingo",
             Self::TwelveData => "Twelve Data",
             Self::Bitpanda => "Bitpanda",
+            Self::Ibkr => "Interactive Brokers",
             Self::MetaTrader => "MetaTrader 5",
             Self::Brokers => tr!("Brokers"),
             Self::CoinMarketCap => "CoinMarketCap",
@@ -133,6 +136,7 @@ impl SettingsSection {
             Self::Tiingo => Color32::from_rgb(88, 86, 214),
             Self::TwelveData => Color32::from_rgb(27, 142, 110),
             Self::Bitpanda => Color32::from_rgb(39, 174, 96),
+            Self::Ibkr => Color32::from_rgb(217, 18, 34),
             Self::MetaTrader => Color32::from_rgb(212, 175, 55),
             Self::Brokers => Color32::from_rgb(255, 112, 67),
             Self::CoinMarketCap => Color32::from_rgb(10, 132, 255),
@@ -161,6 +165,7 @@ impl SettingsSection {
             Self::Tiingo => "tiingo",
             Self::TwelveData => "twelvedata",
             Self::Bitpanda => "bitpanda",
+            Self::Ibkr => "ibkr",
             Self::MetaTrader => "metatrader",
             Self::Brokers => "brokers",
             Self::CoinMarketCap => "coinmarketcap",
@@ -416,6 +421,7 @@ impl SettingsSection {
             Self::Tiingo => Icon::TiingoMark,
             Self::TwelveData => Icon::TwelveDataMark,
             Self::Bitpanda => Icon::BitpandaMark,
+            Self::Ibkr => Icon::IbkrMark,
             Self::MetaTrader => Icon::BarChart,
             Self::Brokers => Icon::ArrowLeftRight,
             Self::CoinMarketCap => Icon::CoinMarketCapMark,
@@ -610,6 +616,24 @@ pub fn show(
                     "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
                 ),
                 |ui| api_keys::bitpanda_body(ui, &mut forms.api_keys),
+            );
+        }
+        SettingsSection::Ibkr => {
+            page_shell(
+                &mut page,
+                section,
+                tr!(
+                    "Chart US shares and funds from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
+                ),
+                |ui| {
+                    if let Some(connection) =
+                        crate::ui::settings::ibkr::body(ui, &mut forms.ibkr, &form_inputs.ibkr)
+                    {
+                        actions.push(SettingsAction::Form(FormAction::SetIbkrConnection(
+                            connection,
+                        )));
+                    }
+                },
             );
         }
         SettingsSection::Brokers => {

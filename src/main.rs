@@ -28,6 +28,7 @@ fn icloud() -> Option<std::sync::Arc<dyn degenview::TransportFactory>> {
         ) -> *mut c_void;
         fn dv_sync_command(handle: *mut c_void, json: *const u8, len: usize);
         fn dv_sync_destroy(handle: *mut c_void);
+        fn dv_sync_server_modified(system_fields: *const u8, len: usize) -> i64;
     }
 
     let api = degenview::NativeApi {
@@ -35,6 +36,7 @@ fn icloud() -> Option<std::sync::Arc<dyn degenview::TransportFactory>> {
         create: dv_sync_create,
         command: dv_sync_command,
         destroy: dv_sync_destroy,
+        server_modified: dv_sync_server_modified,
     };
     Some(std::sync::Arc::new(degenview::CloudKitFactory::new(api)))
 }

@@ -16,7 +16,7 @@ use crate::workspace::StockListings;
 use degenview_market::error::ProviderError;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe};
-use degenview_pine::compiler::program::{InputSchema, InputValue};
+use degenview_pine::compiler::program::{ChartTheme, InputSchema, InputValue};
 use degenview_pine::inputs::values::InputValues;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -69,15 +69,15 @@ impl PreviewMarket {
 
 /// Everything about the preview's run, besides the script's text, that a script can see: the
 /// candles (every field, and whether the last one has closed), the market and timeframe, the
-/// appearance, the inputs and, for a script that reads it, the visible range. Two identities are
-/// equal exactly when running the script again would measure the same thing. It is `Copy` and made
+/// inputs and, for a script that reads them, the chart's colours and the visible range. Two
+/// identities are equal exactly when running the script again would measure the same thing. It is `Copy` and made
 /// without allocating, because the Pine Studio asks for it every frame while the profiler is on.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RunIdentity {
     candles: u64,
     last_is_closed: bool,
     market: u64,
-    light: bool,
+    theme: Option<ChartTheme>,
     inputs: u64,
     visible_range: Option<(i64, i64)>,
 }
@@ -90,7 +90,7 @@ impl RunIdentity {
             candles: 0,
             last_is_closed: true,
             market: 0,
-            light: false,
+            theme: None,
             inputs: 0,
             visible_range: None,
         }

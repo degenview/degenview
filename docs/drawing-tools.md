@@ -153,9 +153,11 @@ same text.
   it measures the market it was drawn on. Saved, a chart's drawings are still one flat array
   (`model::drawings::market::MarketDrawings`): each drawing's body names its `market` and carries
   `"since": 2` (`DRAWING_FORMAT`), so the layout's drawing records, their keys and ids are as before.
-  A drawing that names no market (saved by a build before this one) is dropped when read. Ids stay
-  unique per chart across markets, and one counter (`ChartDrawings::next_id`) serves them all; when another Mac's layout is
-  merged into an open tab, a drawing made here that takes an id of another market is renumbered.
+  A drawing that names no market (saved by a build before this one) is dropped when read. Ids are
+  unique per chart across markets and random (`model::drawings::own`), so two Macs do not give
+  their drawings one; `ChartDrawings::next_id` holds the next. When another Mac's layout is merged
+  into an open tab, a drawing made here that takes the id of another (only ids counted by an older
+  build do) is renumbered.
   Changing the symbol also drops what is in progress on the old market (`DrawingLayer::abandon`: a
   gesture, an inline text draft, a table cell, the open menu).
 - The app has not shipped with the older forms, so nothing is kept for them: the trend line is a

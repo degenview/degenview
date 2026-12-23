@@ -371,6 +371,19 @@ const ALPACA: [Timeframe; 8] = [
     Timeframe::MONTH_1,
 ];
 
+/// Interactive Brokers' historical bars are asked in the lengths that nest in a stock's session:
+/// minutes to the half hour and days. It also serves 1 hour to 8 hours, a week and a month, but
+/// where those bars start (a week is dated at its end, an hour is cut by the exchange's own clock)
+/// is not what a stock's session grid cuts, so they fold from half hours and days
+/// (`Grid::UsEquities`), as Alpaca's do.
+const IBKR: [Timeframe; 5] = [
+    minutes(1),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    Timeframe::DAY_1,
+];
+
 /// Yahoo Finance's chart API (`interval=`) also serves 2m, 90m, 1h, 5d, 1wk, 1mo and 3mo. Only the
 /// lengths that nest in a stock's session are native here, and the rest fold: its hours and
 /// multi-minute bars fold from the 30 minute ones (so their cut is this app's, not Yahoo's), and
@@ -528,6 +541,7 @@ impl DataSource {
             Self::Hyperliquid => &HYPERLIQUID,
             Self::Alpaca => &ALPACA,
             Self::Yahoo => &YAHOO,
+            Self::Ibkr => &IBKR,
             Self::Vci => &VCI,
             Self::Moex => &MOEX,
             Self::Oanda => &OANDA,
@@ -617,21 +631,13 @@ impl DataSource {
     /// every leg is such a one.
     pub fn hours_market(self, symbol: &str) -> (Self, Cow<'_, str>) {
         let mut legs = self.legs(symbol);
-        if legs
-            .iter()
-            .any(|leg| !leg.source.holds_last_value(&leg.symbol))
-        {
-            legs.retain(|leg| !leg.source.holds_last_value(&leg.symbol));
+        match open_least(&legs) {
+            Some(index) => {
+                let leg = legs.swap_remove(index);
+                (leg.source, leg.symbol.into())
+            }
+            None => (self, symbol.into()),
         }
-        legs.into_iter()
-            .max_by_key(|leg| {
-                let grid = leg.source.market_grid(&leg.symbol);
-                (
-                    Reverse(leg.source.open_week(&leg.symbol, grid).ms),
-                    leg.source.contract(&leg.symbol).is_some(),
-                )
-            })
-            .map_or((self, symbol.into()), |leg| (leg.source, leg.symbol.into()))
     }
 
     /// The providers a request for the market `symbol` names goes to: its own, and for a formula
@@ -748,7 +754,14 @@ impl DataSource {
                 || self.is_shutting_biquote_market(symbol)
                 || self.is_shutting_twelvedata_market(symbol)
                 || self.is_shutting_synthetic(symbol));
-        let grid = if resting { Grid::WeekdayUtc } else { grid };
+        let grid = if self.is_spot_metal(symbol) {
+            // Whichever clock its days are cut on, it rests for an hour of each.
+            Grid::Globex
+        } else if resting {
+            Grid::WeekdayUtc
+        } else {
+            grid
+        };
         OpenWeek {
             ms: grid.open_week_ms(),
             days: grid.open_days(),
@@ -824,6 +837,7 @@ impl DataSource {
             | Self::DexScreener
             | Self::Alpaca
             | Self::Yahoo
+            | Self::Ibkr
             | Self::Oanda
             | Self::Tiingo
             | Self::TwelveData
@@ -848,7 +862,7 @@ impl DataSource {
     /// everything else the UTC day.
     pub(crate) const fn grid(self) -> Grid {
         match self {
-            Self::Alpaca | Self::Yahoo => Grid::UsEquities,
+            Self::Alpaca | Self::Yahoo | Self::Ibkr => Grid::UsEquities,
             Self::Vci => Grid::Zoned(&crate::market::bucket::VIETNAM_ZONE),
             Self::Moex => Grid::Zoned(&crate::market::bucket::MOSCOW_ZONE),
             Self::Tiingo => Grid::Forex,
@@ -860,8 +874,12 @@ impl DataSource {
     /// calculated in the session, and an option trades in it.
     pub fn has_extended_hours(self, symbol: &str) -> bool {
         // A formula keeps a leg's hours, and has no price of its own outside them.
-        !matches!(self, Self::Formula | Self::Custom | Self::TwelveData)
-            && self.market_grid(symbol) == Grid::UsEquities
+        // Interactive Brokers' bars are asked for the regular session only, so it has no pre or
+        // post market to show; Twelve Data serves the regular session only too.
+        !matches!(
+            self,
+            Self::Formula | Self::Custom | Self::Ibkr | Self::TwelveData
+        ) && self.market_grid(symbol) == Grid::UsEquities
             && self.index(symbol).is_none()
             && self.option(symbol).is_none()
     }
@@ -986,7 +1004,7 @@ impl DataSource {
         (self.counts_down_bars()
             && !self.is_shutting_synthetic(symbol)
             && !self.is_twelvedata_share(symbol))
-            || self.contract(symbol).is_some()
+            || self.trading_day_contract(symbol).is_some()
             || self.keeps_session(symbol)
     }
 
@@ -1009,7 +1027,7 @@ impl DataSource {
     /// chart's (a holiday and the nights and weekends around a session are shut). Any other
     /// market is taken to, as a source's candles say.
     pub fn trades_at(self, symbol: &str, session: SessionMode, t_ms: i64) -> bool {
-        if let Some(contract) = self.contract(symbol) {
+        if let Some(contract) = self.trading_day_contract(symbol) {
             return contract.trades_at(t_ms);
         }
         let grid = self.session_grid(symbol, session);
@@ -1029,7 +1047,7 @@ impl DataSource {
         opened_ms: i64,
         next_ms: i64,
     ) -> i64 {
-        if let Some(contract) = self.contract(symbol) {
+        if let Some(contract) = self.trading_day_contract(symbol) {
             return contract.bar_end_ms(opened_ms, next_ms);
         }
         let grid = self.session_grid(symbol, session);
@@ -1074,6 +1092,7 @@ impl DataSource {
             | Self::Hyperliquid
             | Self::Alpaca
             | Self::Yahoo
+            | Self::Ibkr
             | Self::Vci
             | Self::Moex
             | Self::Oanda
@@ -1090,7 +1109,8 @@ impl DataSource {
             Self::Polymarket | Self::Kalshi => !timeframe.is_subminute(),
             // Which lengths one series has is its venue's say.
             Self::CoinMarketCap | Self::Custom => true,
-            // Its legs' say: each is asked for the length, and one that has none answers so.
+            // Its legs' say: each is asked for what its bars need (`formula::Plan`), and one that
+            // has no candles of that length answers so.
             Self::Formula => true,
         }
     }
@@ -1110,6 +1130,23 @@ impl DataSource {
             _ => true,
         }
     }
+}
+
+/// Which of the markets `legs` of a formula gives it its hours ([`DataSource::hours_market`]).
+pub(crate) fn open_least(legs: &[InstrumentId]) -> Option<usize> {
+    let stands = |leg: &InstrumentId| leg.source.holds_last_value(&leg.symbol);
+    let all_stand = legs.iter().all(stands);
+    legs.iter()
+        .enumerate()
+        .filter(|(_, leg)| all_stand || !stands(leg))
+        .max_by_key(|(_, leg)| {
+            let grid = leg.source.market_grid(&leg.symbol);
+            (
+                Reverse(leg.source.open_week(&leg.symbol, grid).ms),
+                leg.source.contract(&leg.symbol).is_some(),
+            )
+        })
+        .map(|(index, _)| index)
 }
 
 /// What Alpaca calls a stock Yahoo calls `symbol`. A share class is `BRK-B` there and `BRK.B`

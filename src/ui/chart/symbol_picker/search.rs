@@ -43,7 +43,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 28] = [
+pub const PROVIDERS: [DataSource; 29] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -67,6 +67,8 @@ pub const PROVIDERS: [DataSource; 28] = [
     DataSource::CoinGecko,
     DataSource::Alpaca,
     DataSource::Yahoo,
+    // Shares the person's own Trader Workstation or IB Gateway lists; nothing when none runs.
+    DataSource::Ibkr,
     DataSource::Vci,
     DataSource::Moex,
     // Tiingo's free plan serves every country; Oanda only the ones it opens accounts in.
@@ -193,7 +195,7 @@ impl Scope {
                     || source == DataSource::Deriv
             }
             Self::Forex => source.is_forex() || source == DataSource::Yahoo,
-            Self::Futures => source == DataSource::Yahoo,
+            Self::Futures => matches!(source, DataSource::Yahoo | DataSource::Vci),
             Self::Options => source.lists_options(),
             // The market caps are figures of the crypto market and are listed with it, as indices
             // too (an index and a market are different things to a tab, not to a provider).
@@ -378,14 +380,14 @@ pub fn synthetic_indices() -> Vec<SearchResult> {
         .collect()
 }
 
-/// Every future and currency pair Yahoo charts here: what the Forex and Futures tabs list before
+/// Every future and currency pair charted here: what the Forex and Futures tabs list before
 /// anything is typed and nothing has been picked yet.
-pub fn yahoo_contracts() -> Vec<SearchResult> {
+pub fn contracts() -> Vec<SearchResult> {
     contract::CONTRACTS
         .iter()
         .map(|contract| {
             SearchResult::new(
-                DataSource::Yahoo,
+                contract.source,
                 format!("{}{NAME_SEPARATOR}{}", contract.symbol, contract.name),
                 contract.symbol,
             )
@@ -424,7 +426,11 @@ pub fn popular() -> Vec<SearchResult> {
 /// What kind of market a provider lists, as the list's right-hand column says it.
 pub fn market_kind(source: DataSource) -> &'static str {
     match source {
-        DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci | DataSource::Moex => {
+        DataSource::Alpaca
+        | DataSource::Yahoo
+        | DataSource::Ibkr
+        | DataSource::Vci
+        | DataSource::Moex => {
             tr!("Stock")
         }
         DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote => tr!("Forex"),
@@ -443,7 +449,7 @@ fn is_index(result: &SearchResult) -> bool {
     result.source.is_index(&result.full_symbol)
 }
 
-/// Whether `result` is a future (or a currency pair) of Yahoo's list.
+/// Whether `result` is a future (or a currency pair) of the fixed list.
 fn is_contract_of(result: &SearchResult, kind: ContractKind) -> bool {
     result
         .source
@@ -451,7 +457,7 @@ fn is_contract_of(result: &SearchResult, kind: ContractKind) -> bool {
         .is_some_and(|contract| contract.kind == kind)
 }
 
-/// What a future or currency pair of Yahoo's, or an option, says it is; `None` for any other
+/// What a listed future or currency pair, or an option, says it is; `None` for any other
 /// market.
 fn contract_kind(result: &SearchResult) -> Option<&'static str> {
     if result.source.option(&result.full_symbol).is_some() {
@@ -522,6 +528,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         }
         DataSource::Alpaca
         | DataSource::Yahoo
+        | DataSource::Ibkr
         | DataSource::Vci
         | DataSource::Moex
         | DataSource::Oanda
@@ -571,7 +578,11 @@ pub fn trading_kind(result: &SearchResult) -> &'static str {
         | DataSource::Hyperliquid => tr!("Spot"),
         DataSource::DexScreener => tr!("DEX"),
         DataSource::CoinGecko => tr!("Aggregate"),
-        DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci | DataSource::Moex => {
+        DataSource::Alpaca
+        | DataSource::Yahoo
+        | DataSource::Ibkr
+        | DataSource::Vci
+        | DataSource::Moex => {
             tr!("Stock")
         }
         DataSource::Biquote | DataSource::TwelveData
@@ -991,6 +1002,17 @@ mod tests {
     }
 
     #[test]
+    fn an_interactive_brokers_share_is_a_stock_and_its_fund_an_etf() {
+        let hit =
+            |symbol: &str, etf: bool| SearchResult::new(DataSource::Ibkr, symbol, symbol).fund(etf);
+        let (share, fund) = (hit("AAPL", false), hit("SPY", true));
+        assert_eq!(hit_kind(&share), tr!("Stock"));
+        assert_eq!(hit_kind(&fund), tr!("ETF"));
+        assert!(Scope::Stocks.shows(&share) && !Scope::Etfs.shows(&share));
+        assert!(Scope::Etfs.shows(&fund));
+    }
+
+    #[test]
     fn an_index_is_listed_under_indices_and_not_among_the_stocks() {
         let hit = |source, symbol: &str| SearchResult::new(source, symbol, symbol);
         let index = hit(DataSource::Yahoo, "^GSPC");
@@ -1082,6 +1104,7 @@ mod tests {
             [
                 DataSource::Alpaca,
                 DataSource::Yahoo,
+                DataSource::Ibkr,
                 DataSource::Vci,
                 DataSource::Moex,
                 DataSource::TwelveData,
@@ -1212,6 +1235,7 @@ mod tests {
             DataSource::DexScreener,
             DataSource::CoinGecko,
             DataSource::Yahoo,
+            DataSource::Ibkr,
             DataSource::Vci,
             DataSource::Moex,
             DataSource::Oanda,

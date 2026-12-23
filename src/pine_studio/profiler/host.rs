@@ -14,7 +14,6 @@ use crate::pine_studio::PineStudio;
 use crate::pine_studio::commands::Cmd;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::shortcut;
-use crate::ui::theme;
 use degenview_pine::profile::ProfileConfig;
 
 impl From<Action> for Cmd {
@@ -35,11 +34,9 @@ impl PineStudio {
         if open.language == crate::model::pine::script::ScriptLanguage::Mql5 {
             return None;
         }
-        let run = self.preview.run_identity(
-            &open.editor.source,
-            crate::clock::now_ms(),
-            theme::is_light(),
-        );
+        let run = self
+            .preview
+            .run_identity(&open.editor.source, crate::clock::now_ms());
         Some(ProfileKey::new(&open.id, &open.editor.source, run))
     }
 
@@ -126,10 +123,7 @@ impl PineStudio {
             return;
         }
         let source = open.editor.source.clone();
-        let Some(feed) = self
-            .preview
-            .debug_feed(crate::clock::now_ms(), theme::is_light())
-        else {
+        let Some(feed) = self.preview.debug_feed(crate::clock::now_ms()) else {
             self.profiler.wait(tr!(
                 "The preview chart has no bars yet. Wait for it to load."
             ));

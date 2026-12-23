@@ -157,6 +157,11 @@ icu_normalizer = { version = "2.4.0", default-features = false, features = ["com
 hmac = "0.12.1"
 rusqlite.workspace = true
 tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
+# Interactive Brokers' Trader Workstation / IB Gateway socket (`service::wiring::gateway`): the
+# blocking client only, no async runtime. Pinned exactly like the other broker client.
+ibapi = { version = "=6.2.0", default-features = false, features = ["sync"] }
+# The date type `ibapi` takes and returns (already in the tree through it).
+time = { version = "0.3", default-features = false }
 # 3.5.1 percent-encodes proxy credentials; `Spec::build` relies on it (3.4.x mangles `@`, `:`, `/`).
 ureq = { version = "3.5.1", features = ["socks-proxy"] }
 # `client` and tokio's `io-util` are for the pipe the built-in assistant calls the tools through
@@ -315,6 +320,9 @@ zip.workspace = true
 # The fake ports and venues the app's own tests build the market from (`degenview-market`'s
 # `test-support` feature); no release build has them.
 degenview-market = { workspace = true, features = ["test-support"] }
+# The fake Trader Workstation of `service::wiring::gateway` (`fake_tws.rs`, also `examples/fake_tws.rs`)
+# writes the protobuf messages `ibapi` speaks; the crate is already in the tree through `ibapi`.
+prost = { version = "0.14", default-features = false, features = ["derive"] }
 # `i18n` tests: read the `tr!` calls out of the source (both already in the tree) and check the
 # gettext plural formulas of the catalogs against CLDR (`icu_plurals`). The layout tests read the
 # source as Rust with the same two (`visit`).

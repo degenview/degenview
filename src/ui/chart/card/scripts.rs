@@ -390,6 +390,14 @@ impl ChartCard {
         }
     }
 
+    /// What `chart.bg_color` and `chart.fg_color` read: the background this chart is drawn with,
+    /// its own or the theme's, and a foreground readable on it.
+    pub fn script_theme(&self) -> ChartTheme {
+        CanvasStyle::resolve(&self.appearance.canvas)
+            .fill
+            .script_theme(theme::background())
+    }
+
     /// The visible instances' outputs in order, from the runs the host keeps for them: this frame
     /// hands them the bars it draws, so a run starts again when what the script reads changed.
     pub(super) fn pine_outputs(
@@ -401,12 +409,7 @@ impl ChartCard {
         let chart = ChartFrame {
             bars,
             series,
-            // What `chart.bg_color` and `chart.fg_color` read: the colours the chart is drawn on.
-            theme: if theme::is_light() {
-                ChartTheme::LIGHT
-            } else {
-                ChartTheme::DARK
-            },
+            theme: self.script_theme(),
             visible_range: self.visible_open_range(bars),
         };
         let mut outputs = self.pine.update(ctx, &chart, &self.instances);

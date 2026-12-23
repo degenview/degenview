@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "In the Strategy Tester, orders fill on the market's price steps, a reversing order keeps the size it had when placed, and a fee per order is charged once per order, all as on TradingView. A limit or stop entry is checked against pyramiding when it is placed. Orders that fill at the same price fill in TradingView's order: market buys before sells, stops before limits. Some backtest results change.",
+      "de": "Im Strategietester werden Orders auf den Preisschritten des Marktes ausgeführt, eine Umkehrorder behält die Größe, die sie bei der Aufgabe hatte, und eine Gebühr pro Order wird einmal je Order berechnet, alles wie bei TradingView. Ein Limit- oder Stop-Einstieg wird bei der Aufgabe gegen pyramiding geprüft. Orders zum selben Preis werden in der Reihenfolge von TradingView ausgeführt: Market-Käufe vor Verkäufen, Stops vor Limits. Einige Backtest-Ergebnisse ändern sich.",
+      "es": "En el Probador de estrategias, las órdenes se ejecutan en los pasos de precio del mercado, una orden de inversión conserva el tamaño que tenía al colocarse y la comisión por orden se cobra una vez por orden, todo como en TradingView. Una entrada limit o stop se comprueba contra pyramiding al colocarse. Las órdenes al mismo precio se ejecutan en el orden de TradingView: compras a mercado antes que ventas, stop antes que limit. Algunos resultados de backtest cambian.",
+      "hi": "स्ट्रैटेजी टेस्टर में ऑर्डर बाज़ार के प्राइस स्टेप पर भरते हैं, पोज़िशन पलटने वाला ऑर्डर वही साइज़ रखता है जो लगाते समय था, और प्रति-ऑर्डर शुल्क हर ऑर्डर पर एक बार लगता है, सब TradingView की तरह। limit या stop एंट्री की pyramiding जाँच ऑर्डर लगाते समय होती है। एक ही कीमत पर भरने वाले ऑर्डर TradingView के क्रम में भरते हैं: market ख़रीद बिक्री से पहले, stop limit से पहले। कुछ बैकटेस्ट नतीजे बदलते हैं।",
+      "pl": "W testerze strategii zlecenia są realizowane na krokach cenowych rynku, zlecenie odwracające zachowuje wielkość z chwili złożenia, a opłata za zlecenie jest pobierana raz za każde zlecenie, wszystko jak w TradingView. Wejście limit lub stop jest sprawdzane względem pyramiding w chwili złożenia. Zlecenia po tej samej cenie są wykonywane w kolejności z TradingView: rynkowe kupna przed sprzedażami, stop przed limit. Część wyników backtestów się zmienia.",
+      "ru": "В тестере стратегий заявки исполняются по шагам цены рынка, разворотная заявка сохраняет размер, заданный при выставлении, а комиссия за заявку берётся один раз с заявки, всё как в TradingView. Лимитный или стоп-вход проверяется на pyramiding при выставлении. Заявки по одной цене исполняются в порядке TradingView: рыночные покупки раньше продаж, стоп раньше лимита. Часть результатов бэктестов изменится.",
+      "zh": "在策略测试器中，订单按市场的最小价格变动成交，反手订单保持下单时的数量，按单收取的费用每个订单只收一次，均与 TradingView 一致。限价或止损入场在下单时检查 pyramiding。同一价格成交的订单按 TradingView 的顺序执行：市价买单先于卖单，止损单先于限价单。部分回测结果会有变化。",
+      "zh-Hant": "在策略測試器中，訂單按市場的最小價格變動成交，反手訂單保持下單時的數量，按單收取的費用每張訂單只收一次，均與 TradingView 一致。限價或停損進場在下單時檢查 pyramiding。同一價格成交的訂單按 TradingView 的順序執行：市價買單先於賣單，停損單先於限價單。部分回測結果會有變化。"
+    }
+  }
+]
