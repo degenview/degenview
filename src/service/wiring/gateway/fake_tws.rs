@@ -805,6 +805,7 @@ impl FakeTws {
     pub fn start(address: &str) -> std::io::Result<Self> {
         let listener = TcpListener::bind(address)?;
         let address = listener.local_addr()?;
+        listener.set_nonblocking(true)?;
         let shared = Arc::new(Shared {
             options: Mutex::new(Options::default()),
             now: AtomicI64::new(0),
@@ -818,17 +819,20 @@ impl FakeTws {
         std::thread::Builder::new()
             .name("fake-tws".to_owned())
             .spawn(move || {
-                for stream in listener.incoming() {
-                    if accepting.stop.load(Ordering::Relaxed) {
-                        break;
+                // Polled rather than blocked on, so `stop` needs no connection of its own to wake it.
+                while !accepting.stop.load(Ordering::Relaxed) {
+                    match listener.accept() {
+                        Ok((stream, _)) => {
+                            let _ = stream.set_nonblocking(false);
+                            let shared = accepting.clone();
+                            let _ = std::thread::Builder::new()
+                                .name("fake-tws-client".to_owned())
+                                .spawn(move || {
+                                    let _ = serve(stream, shared);
+                                });
+                        }
+                        Err(_) => std::thread::sleep(Duration::from_millis(10)),
                     }
-                    let Ok(stream) = stream else { continue };
-                    let shared = accepting.clone();
-                    let _ = std::thread::Builder::new()
-                        .name("fake-tws-client".to_owned())
-                        .spawn(move || {
-                            let _ = serve(stream, shared);
-                        });
                 }
             })?;
         Ok(Self { address, shared })
@@ -867,6 +871,19 @@ impl FakeTws {
             .collect()
     }
 
+    /// The requests of `kind` once `count` of them are in, or those there are after two seconds:
+    /// for what the program sends without waiting for an answer.
+    pub fn wait_for(&self, kind: &str, count: usize) -> Vec<Request> {
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        loop {
+            let found = self.requests_of(kind);
+            if found.len() >= count || std::time::Instant::now() >= deadline {
+                return found;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
     /// The client ids that connected, in order.
     pub fn client_ids(&self) -> Vec<i32> {
         self.shared.accepted.lock().unwrap().clone()
@@ -882,8 +899,6 @@ impl FakeTws {
     pub fn stop(&self) {
         self.shared.stop.store(true, Ordering::Relaxed);
         self.disconnect_all();
-        // Wakes the accept loop so it sees the flag and closes the port.
-        let _ = TcpStream::connect(self.address);
     }
 }
 

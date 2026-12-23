@@ -59,7 +59,7 @@ fn it_connects_with_the_first_free_client_id_and_says_when_nothing_listens() {
     gateway.check().expect("connects past the held ids");
     assert_eq!(fake.client_ids(), [4302]);
     assert_eq!(
-        fake.requests_of("market-data-type")
+        fake.wait_for("market-data-type", 1)
             .iter()
             .map(|request| request.detail.as_str())
             .collect::<Vec<_>>(),
@@ -277,11 +277,7 @@ fn prices_are_the_last_trade_and_the_close_before_it() {
     }
     // Each stream is cancelled when its answer is in.
     assert_eq!(fake.requests_of("market-data").len(), 2);
-    let deadline = Instant::now() + Duration::from_secs(2);
-    while fake.requests_of("cancel-market-data").len() < 2 && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    assert_eq!(fake.requests_of("cancel-market-data").len(), 2);
+    assert_eq!(fake.wait_for("cancel-market-data", 2).len(), 2);
 }
 
 #[test]
