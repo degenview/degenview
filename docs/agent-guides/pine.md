@@ -700,6 +700,8 @@ workers that fetch candles.
   (`Broker::projected`, which the reversal quantity comes from too; pending price orders do not
   count). A market entry placed again does not count itself; a price order replacing a market entry
   does. A refused entry still removes the pending order of its id.
+  It counts the entries with contracts left for their own `close` and `exit` (`Broker::lots`), not
+  the open trades: `close("b")` takes the oldest trade but `b`'s contracts.
 - The broker sees prices on ticks (`on_tick`): a bar's go to the nearest, a half up
   (`(price / mintick).round()`); a buy limit and sell stop go down, a sell limit and buy stop up;
   slippage is added after. Scripts still read the bars as they are.
