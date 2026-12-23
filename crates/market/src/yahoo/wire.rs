@@ -33,7 +33,7 @@ pub(super) fn is_charted(
 ) -> bool {
     if index::find(symbol).is_some() {
         kind == Some("INDEX") && currency == Some("USD")
-    } else if let Some(contract) = contract::find(symbol) {
+    } else if let Some(contract) = contract::find(DataSource::Yahoo, symbol) {
         contract.is_described_by(kind, currency)
     } else if option::parse(symbol).is_some() {
         kind == Some("OPTION") && currency == Some("USD")

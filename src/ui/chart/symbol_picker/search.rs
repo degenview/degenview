@@ -195,7 +195,7 @@ impl Scope {
                     || source == DataSource::Deriv
             }
             Self::Forex => source.is_forex() || source == DataSource::Yahoo,
-            Self::Futures => source == DataSource::Yahoo,
+            Self::Futures => matches!(source, DataSource::Yahoo | DataSource::Vci),
             Self::Options => source.lists_options(),
             // The market caps are figures of the crypto market and are listed with it, as indices
             // too (an index and a market are different things to a tab, not to a provider).
@@ -380,14 +380,14 @@ pub fn synthetic_indices() -> Vec<SearchResult> {
         .collect()
 }
 
-/// Every future and currency pair Yahoo charts here: what the Forex and Futures tabs list before
+/// Every future and currency pair charted here: what the Forex and Futures tabs list before
 /// anything is typed and nothing has been picked yet.
-pub fn yahoo_contracts() -> Vec<SearchResult> {
+pub fn contracts() -> Vec<SearchResult> {
     contract::CONTRACTS
         .iter()
         .map(|contract| {
             SearchResult::new(
-                DataSource::Yahoo,
+                contract.source,
                 format!("{}{NAME_SEPARATOR}{}", contract.symbol, contract.name),
                 contract.symbol,
             )
@@ -449,7 +449,7 @@ fn is_index(result: &SearchResult) -> bool {
     result.source.is_index(&result.full_symbol)
 }
 
-/// Whether `result` is a future (or a currency pair) of Yahoo's list.
+/// Whether `result` is a future (or a currency pair) of the fixed list.
 fn is_contract_of(result: &SearchResult, kind: ContractKind) -> bool {
     result
         .source
@@ -457,7 +457,7 @@ fn is_contract_of(result: &SearchResult, kind: ContractKind) -> bool {
         .is_some_and(|contract| contract.kind == kind)
 }
 
-/// What a future or currency pair of Yahoo's, or an option, says it is; `None` for any other
+/// What a listed future or currency pair, or an option, says it is; `None` for any other
 /// market.
 fn contract_kind(result: &SearchResult) -> Option<&'static str> {
     if result.source.option(&result.full_symbol).is_some() {
