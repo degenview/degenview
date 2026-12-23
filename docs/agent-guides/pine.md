@@ -681,8 +681,12 @@ workers that fetch candles.
   open, high, low and close. Fixtures: `tests/margin.rs`.
 - `strategy.exit` fills each entry once (`OpenTrade::exits_filled`) and reserves its quantity on
   every entry it covers in placement order (`Broker::exit_quantity`); changing an order keeps its
-  turn, cancelling frees it. `qty_percent` is of the opened size. Closes attribute to the reserved
-  entry, not first in, first out as TradingView does. Fixtures: `tests/exits.rs`.
+  turn, cancelling frees it. `qty_percent` is of the opened size.
+- Contracts and quantity are kept apart: `open_trades` is what is held, `Broker::lots` what each
+  entry can still be closed for under its id. `strategy.close`/`exit` take the oldest trades
+  (FIFO) and spend the named entry; with `close_entries_rule="ANY"` they take that entry's own.
+  Reductions naming no entry spend the oldest. Exit levels in ticks count from the named entry's
+  price. Fixtures: `tests/exits.rs`.
 - Trades carry order comments (`OpenTrade::entry_comment`, `Trade::{entry,exit}_comment`; exit
   `comment_profit` / `comment_loss` replace `comment` on limit / stop fill), shown in trade-list hover
   (`Trade::comments`) and MCP, and highest/lowest seen price for

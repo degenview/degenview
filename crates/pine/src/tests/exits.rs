@@ -1,5 +1,6 @@
-//! `strategy.exit` fills each entry once and reserves what it asks for, as TradingView did with
-//! the same scripts (`NASDAQ:AAPL` daily, 19 December 2026). The limit at 1 always fills and the
+//! Which contracts `strategy.exit` and `strategy.close` take: each exit fills each entry once and
+//! reserves what it asks for, and closes go first in, first out unless `close_entries_rule` is
+//! "ANY". The figures are what TradingView gave for the same scripts (`NASDAQ:AAPL` daily, 19 December 2026). The limit at 1 always fills and the
 //! one at 100000 never does, so the figures do not depend on the prices.
 
 use crate::Limits;
@@ -9,12 +10,16 @@ use degenview_market_core::Kline;
 use std::collections::HashMap;
 
 /// Runs `cases` in blocks of ten bars: `n` is the block, `j` the bar in it. Each block ends by
-/// noting the position and going flat. Returns the positions, then every trade an exit order or a
-/// `strategy.close` closed as `block:entry_id size-exit_id@bar`.
+/// noting the position and going flat. Returns the positions (and `open`'s text), then every trade
+/// closed before that as `block:entry_id size-exit_id@bar`.
 fn run(cases: &str, blocks: usize) -> String {
+    run_with("", "", cases, blocks)
+}
+
+fn run_with(declaration: &str, open: &str, cases: &str, blocks: usize) -> String {
     let source = format!(
         r#"//@version=6
-strategy("S", initial_capital=1000000, pyramiding=5)
+strategy("S", initial_capital=1000000, pyramiding=5{declaration})
 start = last_bar_index - 200
 k = bar_index - start
 n = k >= 0 ? math.floor(k / 10) : -1
@@ -25,6 +30,7 @@ H = 100000.0
 {cases}
 if n >= 0 and n < {blocks} and j == 8
     s += " #" + str.tostring(n) + "=" + str.tostring(strategy.position_size)
+{open}
     strategy.cancel_all()
     strategy.close_all()
 if barstate.islast
@@ -142,11 +148,9 @@ if n == 15 and j == 1
     strategy.exit("a", "L", qty_percent=50, limit=H)
 if n == 15 and j == 3
     strategy.exit("a", "L", qty_percent=75, limit=L)"#;
-    // TradingView lists the second trade of block 10 under "u": it closes first in, first
-    // out. Here each exit closes the entry it reserved on.
     assert_eq!(
         run(cases, 16),
-        "#0=2 #1=2 #2=3 #3=1 #4=3 #5=0 #6=0 #7=2 #8=4 #9=0 #10=3 #11=2 #12=2 #13=2 #14=3 #15=1 || 0:L2-a@2 1:L2-a@2 2:L1-a@2 3:L1-a@2 3:L1-b@2 4:L1-b@2 5:L3-a@2 5:L1-b@2 6:L2-a@2 6:L2-c@4 7:L2-a@2 8:L2-a@2 8:L2-a@4 9:L4-a@4 9:L4-a@4 10:u2-x@3 10:v1-x@3 11:L2-a@1 12:L2-a@2 13:L2-a@2 13:L2-a@6 14:L1-b@2 15:L3-a@4"
+        "#0=2 #1=2 #2=3 #3=1 #4=3 #5=0 #6=0 #7=2 #8=4 #9=0 #10=3 #11=2 #12=2 #13=2 #14=3 #15=1 || 0:L2-a@2 1:L2-a@2 2:L1-a@2 3:L1-a@2 3:L1-b@2 4:L1-b@2 5:L3-a@2 5:L1-b@2 6:L2-a@2 6:L2-c@4 7:L2-a@2 8:L2-a@2 8:L2-a@4 9:L4-a@4 9:L4-a@4 10:u2-x@3 10:u1-x@3 11:L2-a@1 12:L2-a@2 13:L2-a@2 13:L2-a@6 14:L1-b@2 15:L3-a@4"
     );
 }
 
@@ -208,10 +212,9 @@ if n == 9 and j == 1
     strategy.exit("x", qty_percent=50, limit=L)
 if n == 9 and j == 4
     strategy.entry("v", strategy.long, qty=2)"#;
-    // TradingView lists the last trade under "L": it closes first in, first out.
     assert_eq!(
         run(cases, 10),
-        "#0=1 #1=2 #2=0 #3=0 #4=0 #5=3 #6=2 #7=6 #8=4 #9=3 || 0:L3-a@4 1:L2-a@2 2:L4-b@5 3:L3-Close entry(s) order L@3 3:L1-a@5 4:L1-a@2 4:L3-b@4 5:L1-b@4 6:L2-a@2 7:L2-a@4 7:L2-a@4 7:L2-a@6 8:L2-a@2 8:L2-a@5 9:L2-x@2 9:v1-x@5"
+        "#0=1 #1=2 #2=0 #3=0 #4=0 #5=3 #6=2 #7=6 #8=4 #9=3 || 0:L3-a@4 1:L2-a@2 2:L4-b@5 3:L3-Close entry(s) order L@3 3:L1-a@5 4:L1-a@2 4:L3-b@4 5:L1-b@4 6:L2-a@2 7:L2-a@4 7:L2-a@4 7:L2-a@6 8:L2-a@2 8:L2-a@5 9:L2-x@2 9:L1-x@5"
     );
 }
 
@@ -231,5 +234,133 @@ if n == 1 and j == 3
     assert_eq!(
         run(cases, 2),
         "#0=1 #1=0 || 0:L1-Close entry(s) order L@2 0:L2-a@4 1:L2-Close entry(s) order L@2 1:L2-a@4"
+    );
+}
+
+/// The open trades as `[entry_id size ...]`.
+const OPEN_TRADES: &str = r#"    s += "["
+    if strategy.opentrades > 0
+        for i = 0 to strategy.opentrades - 1
+            s += strategy.opentrades.entry_id(i) + str.tostring(strategy.opentrades.size(i)) + " "
+    s += "]""#;
+
+/// `u` of 4 contracts, then `v` of 2, closed by id in every way.
+const CLOSES: &str = r#"if j == 0 and n >= 0 and n <= 15
+    strategy.entry("u", strategy.long, qty=4)
+if j == 1 and n >= 0 and n <= 15
+    strategy.entry("v", strategy.long, qty=2)
+if n == 0 and j == 3
+    strategy.close("v")
+if n == 1 and (j == 3 or j == 5)
+    strategy.close("v")
+if n == 2 and j == 3
+    strategy.close("v")
+if n == 2 and j == 5
+    strategy.close("u")
+if n == 3 and j == 3
+    strategy.close("u")
+if n == 3 and j == 5
+    strategy.close("v")
+if n == 4 and j == 3
+    strategy.exit("x", "v", limit=L)
+if n == 4 and j == 5
+    strategy.exit("y", "u", limit=L)
+if n == 5 and j == 3
+    strategy.exit("x", "v", qty_percent=50, limit=L)
+if n == 5 and j == 5
+    strategy.close("v")
+if n == 6 and j == 3
+    strategy.exit("y", "u", limit=L)
+if n == 6 and j == 5
+    strategy.exit("x", "v", limit=L)
+if n == 7 and j == 3
+    strategy.close("v")
+if n == 7 and j == 5
+    strategy.exit("y", "u", qty_percent=50, limit=L)
+if n == 8 and j == 3
+    strategy.close("v")
+if n == 8 and j == 5
+    strategy.exit("x", "v", limit=L)
+if n == 10 and j == 3
+    strategy.close("v", qty=1)
+if n == 10 and j == 5
+    strategy.close("v")
+if n == 11 and j == 3
+    strategy.exit("x", "v", qty=1, limit=L)
+if n == 11 and j == 5
+    strategy.close("v")
+if n == 12 and j == 2
+    strategy.exit("y", "u", limit=H)
+if n == 12 and j == 3
+    strategy.close("v")
+if n == 12 and j == 5
+    strategy.exit("y", "u", limit=L)
+if n == 13 and j == 3
+    strategy.order("s", strategy.short, qty=3)
+if n == 13 and j == 5
+    strategy.close("u")
+if n == 14 and j == 3
+    strategy.order("s", strategy.short, qty=3)
+if n == 14 and j == 5
+    strategy.close("v")
+if n == 15 and j == 3
+    strategy.close("u", qty_percent=50)
+if n == 15 and j == 5
+    strategy.close("v", qty_percent=50)"#;
+
+fn short_ids(trades: String) -> String {
+    trades.replace("Close entry(s) order ", "c")
+}
+
+#[test]
+fn closes_take_the_oldest_contracts_and_spend_the_named_entry() {
+    assert_eq!(
+        short_ids(run_with("", OPEN_TRADES, CLOSES, 16)),
+        "#0=4[u2 v2 ] #1=4[u2 v2 ] #2=0[] #3=0[] #4=0[] #5=4[u2 v2 ] #6=0[] #7=2[v2 ] #8=4[u2 v2 ] #9=6[u4 v2 ] #10=4[u2 v2 ] #11=4[u2 v2 ] #12=0[] #13=2[v2 ] #14=1[v1 ] #15=3[u1 v2 ] || 0:u2-cv@4 1:u2-cv@4 2:u2-cv@4 2:u2-cu@6 2:v2-cu@6 3:u4-cu@4 3:v2-cv@6 4:u2-x@4 4:u2-y@6 4:v2-y@6 5:u1-x@4 5:u1-cv@6 6:u4-y@4 6:v2-x@6 7:u2-cv@4 7:u2-y@6 8:u2-cv@4 10:u1-cv@4 10:u1-cv@6 11:u1-x@4 11:u1-cv@6 12:u2-cv@4 12:u2-y@6 12:v2-y@6 13:u3-s@4 13:u1-cu@6 14:u3-s@4 14:u1-cv@6 14:v1-cv@6 15:u2-cu@4 15:u1-cv@6"
+    );
+}
+
+#[test]
+fn close_entries_rule_any_takes_the_entry_named() {
+    assert_eq!(
+        short_ids(run_with(
+            ", close_entries_rule=\"ANY\"",
+            OPEN_TRADES,
+            CLOSES,
+            16
+        )),
+        "#0=4[u4 ] #1=4[u4 ] #2=0[] #3=0[] #4=0[] #5=4[u4 ] #6=0[] #7=2[u2 ] #8=4[u4 ] #9=6[u4 v2 ] #10=4[u4 ] #11=4[u4 ] #12=0[] #13=2[v2 ] #14=1[u1 ] #15=3[u2 v1 ] || 0:v2-cv@4 1:v2-cv@4 2:v2-cv@4 2:u4-cu@6 3:u4-cu@4 3:v2-cv@6 4:v2-x@4 4:u4-y@6 5:v1-x@4 5:v1-cv@6 6:u4-y@4 6:v2-x@6 7:v2-cv@4 7:u2-y@6 8:v2-cv@4 10:v1-cv@4 10:v1-cv@6 11:v1-x@4 11:v1-cv@6 12:v2-cv@4 12:u4-y@6 13:u3-s@4 13:u1-cu@6 14:u3-s@4 14:v2-cv@6 15:u2-cu@4 15:v1-cv@6"
+    );
+}
+
+/// `strategy.order`, a reversal and `close_all` name no entry: they spend the oldest ones, so a
+/// later `strategy.close` finds that much less under the id.
+#[test]
+fn a_reduction_naming_no_entry_spends_the_oldest() {
+    let cases = r#"if j == 0 and n >= 0 and n <= 3
+    strategy.entry("u", strategy.long, qty=4)
+if j == 1 and n >= 0 and n <= 3
+    strategy.entry("v", strategy.long, qty=2)
+if j == 2 and n >= 0 and n <= 3
+    strategy.entry("w", strategy.long, qty=5)
+if j == 3 and n >= 0 and n <= 3
+    strategy.close("v")
+if j == 5 and n == 0
+    strategy.order("s", strategy.short, qty=3)
+if j == 5 and n == 1
+    strategy.order("s", strategy.short, qty=7)
+if j == 6 and (n == 0 or n == 1)
+    strategy.close("u")
+if j == 5 and n == 2
+    strategy.entry("S", strategy.short, qty=1)
+if j == 5 and n == 3
+    strategy.close("w")
+if j == 6 and n == 3
+    strategy.close("u")"#;
+    assert_eq!(
+        short_ids(run(cases, 4)),
+        "#0=5 #1=2 #2=-1 #3=0 || 0:u2-cv@4 0:u2-s@6 0:v1-s@6 0:v1-cu@7 1:u2-cv@4 1:u2-s@6 \
+         1:v2-s@6 1:w3-s@6 2:u2-cv@4 2:u2-S@6 2:v2-S@6 2:w5-S@6 3:u2-cv@4 3:u2-cw@6 3:v2-cw@6 \
+         3:w1-cw@6 3:w4-cu@7"
     );
 }
