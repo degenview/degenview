@@ -270,3 +270,26 @@ fn a_candle_as_dxfeed_sends_it_is_read_into_the_series() {
     let _ = ingest.end_document(NOW, &mut sink);
     assert_eq!(written, [("DX_SPY".to_owned(), 1)]);
 }
+
+#[test]
+fn editing_a_preset_source_keeps_the_wait_and_the_key_where_the_preset_put_them() {
+    // The source is changed in the ordinary stream sheet, which rebuilds the settings from its
+    // fields: nothing the preset wrote may be lost on the way, or the account stops connecting.
+    use crate::model::custom::{Asked, WebForm};
+    let mut typed = form("SPY /ES:XCME");
+    typed.account = true;
+    typed.address = "wss://feed.example.test/dxlink-ws".to_owned();
+    typed.token = Secret("s3cret-token".to_owned());
+    for market in [Market::UsStocks, Market::Futures] {
+        typed.market = market;
+        let (source, _) = typed.build("a", NOW).unwrap();
+        let stream = stream_of(&source);
+        let mut edited = WebForm::of_stream(stream);
+        edited.auth = crate::model::custom::AuthKind::Message;
+        assert_eq!(
+            edited.settings(),
+            Ok(Asked::Stream(Box::new(stream.clone()))),
+            "{market:?}"
+        );
+    }
+}

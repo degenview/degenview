@@ -333,6 +333,65 @@ fn a_first_look_gives_the_rows_and_says_what_came_when_there_were_none() {
     ));
 }
 
+/// Settings that sign in with `subscribe` and subscribe with `feed` once the server says so.
+fn waits_for_authorized(source: &mut SourceDefinition) {
+    let stream = stream_of(source);
+    stream.then = vec!["feed".to_owned()];
+    stream.after = Some(Reply {
+        pointer: "/state".to_owned(),
+        equals: "AUTHORIZED".to_owned(),
+    });
+}
+
+fn after_authorized(rows: &[&str]) -> Script {
+    Script {
+        after: rows.iter().map(|&row| row.to_owned()).collect(),
+        ..script(&[r#"{"type":"AUTH_STATE","state":"AUTHORIZED"}"#], false)
+    }
+}
+
+#[test]
+fn a_first_look_waits_for_the_reply_before_it_subscribes() {
+    // The test connection a person presses before saving must go through the same sign-in, or a
+    // server that wants the wait never answers it.
+    let rows = [
+        r#"{"p":1,"t":100}"#,
+        r#"{"p":2,"t":200}"#,
+        r#"{"p":3,"t":300}"#,
+    ];
+    let server = serve(vec![after_authorized(&rows)]);
+    let (mut source, _) = source("SOCK_LOOK_WAIT", &server.url);
+    waits_for_authorized(&mut source);
+    let settings = stream_of(&mut source).clone();
+    assert_eq!(
+        sample(&settings, None).unwrap(),
+        b"{\"p\":1,\"t\":100}\n{\"p\":2,\"t\":200}\n{\"p\":3,\"t\":300}\n"
+    );
+    assert_eq!(*server.heard.lock().unwrap(), ["subscribe", "feed"]);
+}
+
+#[test]
+fn a_connection_made_again_waits_for_the_reply_again() {
+    // What was waited for once is not remembered: each connection signs in before it subscribes.
+    let server = serve(vec![
+        Script {
+            closes: true,
+            ..after_authorized(&[r#"{"t":100,"p":1}"#])
+        },
+        after_authorized(&[r#"{"t":200,"p":2}"#]),
+    ]);
+    let (mut source, series) = source("SOCK_WAIT_AGAIN", &server.url);
+    waits_for_authorized(&mut source);
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
+    wait_for(|| times(&series) == [100_000, 200_000]);
+    assert_eq!(
+        *server.heard.lock().unwrap(),
+        ["subscribe", "feed", "subscribe", "feed"]
+    );
+    supervisor.apply(&[], &[]);
+}
+
 #[test]
 fn a_history_answered_in_parts_is_asked_for_until_it_arrives() {
     let part = |inserted| Imported {
