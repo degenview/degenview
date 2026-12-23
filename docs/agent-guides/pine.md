@@ -682,8 +682,11 @@ workers that fetch candles.
   orders can each be affordable and be margin called together. Only the order's own quantity is
   checked (`Broker::affordable`): the part that reverses trades regardless. One affordable as placed and not at
   its fill does nothing at all. One unaffordable as placed closes the other side and opens nothing;
-  a market order with no other side to close then is never placed (`Broker::payable`), so a fill
-  ahead of it gives it neither margin nor something to close.
+  what is worth placing is judged on what is open as the order is placed, never on pending orders
+  (`Broker::payable`): a `strategy.order`, market or price, has to afford what it opens past the
+  other side or it is not placed; a price `strategy.entry` from flat that can afford its own
+  quantity has to afford its reversal with it; a market one with no side open or pending has to
+  afford its quantity. One never placed gives what fills before it no margin and nothing to close.
   `margin_call` runs at the open, after every fill there (price orders the gap passed included), and
   at high, low and close. Each fill at one price that leaves a shortfall sizes the call
   (`Broker::note_shortfall`); a later fill there that covers it does not cancel it, and it closes

@@ -423,3 +423,40 @@ fn a_price_order_is_sized_where_it_can_fill() {
     assert_eq!(size("short, stop=80, limit=50"), -6250.0);
     assert_eq!(size("long, stop=80, limit=200"), 5000.0);
 }
+
+/// An order is held to what is open as it is placed, not to what pending orders will open:
+/// `strategy.order` has to afford what it opens past that, a price `strategy.entry` its reversal
+/// too, unless its own quantity is already too much.
+#[test]
+fn an_order_is_checked_against_what_is_open_when_it_is_placed() {
+    // 1,000,000 buys 3,333 at 300.
+    let two_longs = "strategy.entry(\"a\", strategy.long, qty=2000)\n    \
+                     strategy.entry(\"b\", strategy.long, qty=1000)";
+    for (order, expected) in [
+        // Closes the 3,000 to come and opens nothing, but asks for all of them from flat.
+        (
+            "strategy.order(\"s\", strategy.short, qty=3000, limit=1)",
+            0.0,
+        ),
+        (
+            "strategy.order(\"s\", strategy.short, qty=3400, limit=1)",
+            3000.0,
+        ),
+        (
+            "strategy.entry(\"s\", strategy.short, qty=1000, limit=1)",
+            3000.0,
+        ),
+        // Too much of its own: it only closes.
+        (
+            "strategy.entry(\"s\", strategy.short, qty=3400, limit=1)",
+            0.0,
+        ),
+    ] {
+        let session = run(
+            ", pyramiding=5, margin_long=100, margin_short=100",
+            &format!("if bar_index == 1\n    {two_longs}\n    {order}"),
+            &[[300.0; 4], [300.0; 4], [300.0; 4], [300.0; 4]],
+        );
+        assert_eq!(session.working.broker.position_size(), expected, "{order}");
+    }
+}
