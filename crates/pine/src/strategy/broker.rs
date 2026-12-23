@@ -130,6 +130,8 @@ fn close_all_trade<'a>(
     let adding: f64 = later
         .into_iter()
         .filter(|later| later.kind.is_entry_like() && later.is_long == is_long)
+        // Only what was called before it.
+        .filter(|later| later.sequence < order.sequence)
         .filter_map(|later| later.quantity)
         .sum();
     let asked = order.quantity.unwrap_or(held);

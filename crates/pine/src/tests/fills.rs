@@ -452,3 +452,19 @@ fn pyramiding_counts_entries_with_contracts_left_not_open_trades() {
     // Two trades are left, one entry: `c` is let in.
     assert_eq!(held(4, 2, r#"strategy.close("b")"#), 5.0);
 }
+
+/// `close_all` opens the other side only for an adding order called before it.
+#[test]
+fn a_close_all_opens_nothing_for_an_entry_called_after_it() {
+    // `x` takes three of the four short, so `close_all` has one left to buy.
+    let session = run(
+        "",
+        "if bar_index == 0\n    strategy.entry(\"a\", strategy.short, qty=4)\n\
+         if bar_index == 1\n    \
+         strategy.order(\"x\", strategy.long, qty=3)\n    \
+         strategy.close_all()\n    \
+         strategy.entry(\"c\", strategy.short, qty=4)",
+        &[[300.0; 4], [300.0; 4], [300.0; 4], [300.0; 4]],
+    );
+    assert_eq!(position(&session), -4.0);
+}
