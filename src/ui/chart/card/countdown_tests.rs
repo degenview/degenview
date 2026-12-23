@@ -4,6 +4,8 @@
 use super::canvas_tests::{Drawn, Harness};
 use crate::model::ChartCanvas;
 use crate::model::chart::countdown::Countdown;
+use crate::model::chart::kind::ChartType;
+use crate::ui::theme;
 use degenview_market_core::DataSource;
 use degenview_market_core::Timeframe;
 use eframe::egui::Pos2;
@@ -136,34 +138,47 @@ fn switched_off_the_tag_shows_the_price_alone() {
 
 #[test]
 fn the_last_prices_label_and_line_are_hidden_apart() {
-    // What a chart draws for its last price: its line, and the texts and the filled tag on the axis.
-    let drawn = |label: bool, line: bool| {
-        let mut harness = harness_with(Some(countdown(125_000)));
-        let canvas = &mut harness.card.appearance_mut().canvas;
-        canvas.last_price_label = label;
-        canvas.last_price_line = line;
-        let (drawn, _) = harness.draw();
-        let counts = drawn.texts.iter().any(|(_, text, _)| text == "02:05");
-        (drawn.segments.len(), drawn.texts.len(), counts)
-    };
-    let (segments, texts, counts) = drawn(true, true);
-    assert!(counts);
-    let (without_line, texts_without_line, counts) = drawn(true, false);
-    assert!(without_line < segments, "the line's dots are gone");
-    assert_eq!(texts_without_line, texts);
-    assert!(counts, "and the tag is all there");
-    let (without_label, texts_without_label, counts) = drawn(false, true);
-    assert_eq!(without_label, segments, "the line is all there");
-    assert_eq!(
-        texts_without_label,
-        texts - 2,
-        "the price and the countdown are gone"
-    );
-    assert!(!counts);
-    assert_eq!(
-        drawn(false, false),
-        (without_line, texts_without_label, false)
-    );
+    // A price-based chart draws its own last close too: a dashed line and an outlined tag.
+    for (chart_type, tagged) in [(ChartType::Candles, 2), (ChartType::Renko, 3)] {
+        // What a chart draws for its last price: its lines, and the texts on the axis.
+        let drawn = |label: bool, line: bool| {
+            let mut harness = harness_with(Some(countdown(125_000)));
+            let appearance = harness.card.appearance_mut();
+            appearance.style.chart_type = chart_type;
+            appearance.canvas.last_price_label = label;
+            appearance.canvas.last_price_line = line;
+            let (drawn, _) = harness.draw();
+            let counts = drawn.texts.iter().any(|(_, text, _)| text == "02:05");
+            let dash = theme::text_secondary().gamma_multiply(0.7);
+            let dashed = drawn
+                .segments
+                .iter()
+                .any(|(_, stroke)| stroke.color == dash);
+            (drawn.segments.len(), drawn.texts.len(), counts, dashed)
+        };
+        let constructed = chart_type == ChartType::Renko;
+        let (segments, texts, counts, dashed) = drawn(true, true);
+        assert!(counts);
+        assert_eq!(dashed, constructed);
+        let (without_line, texts_without_line, counts, dashed) = drawn(true, false);
+        assert!(without_line < segments, "the line's dots are gone");
+        assert!(!dashed, "and the dashes of a brick's close");
+        assert_eq!(texts_without_line, texts);
+        assert!(counts, "and the tag is all there");
+        let (without_label, texts_without_label, counts, dashed) = drawn(false, true);
+        assert_eq!(without_label, segments, "the lines are all there");
+        assert_eq!(dashed, constructed);
+        assert_eq!(
+            texts_without_label,
+            texts - tagged,
+            "the prices and the countdown are gone"
+        );
+        assert!(!counts);
+        assert_eq!(
+            drawn(false, false),
+            (without_line, texts_without_label, false, false)
+        );
+    }
 }
 
 /// How far in from the card's edge the plot ends: the price axis' width.
@@ -271,7 +286,6 @@ fn a_last_price_at_the_bottom_of_the_plot_carries_its_countdown_above_it() {
 
 #[test]
 fn a_heikin_ashi_chart_counts_down_with_its_candles() {
-    use crate::model::chart::kind::ChartType;
     let mut harness = harness_with(Some(countdown(125_000)));
     harness.card.appearance_mut().style.chart_type = ChartType::HeikinAshi;
     let (drawn, _) = harness.draw();

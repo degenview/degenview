@@ -463,7 +463,7 @@ fn the_price_axis_menu_marks_what_the_range_fits() {
     assert!(!checked(&facts, Command::ToggleScaleChartOnly));
 
     facts.scale_auto = false;
-    facts.status.scale_chart_only = true;
+    facts.canvas.scale_chart_only = true;
     assert!(!checked(&facts, Command::ToggleAutoScale));
     assert!(checked(&facts, Command::ToggleScaleChartOnly));
 }
@@ -482,10 +482,10 @@ fn the_price_axis_menu_marks_the_countdown_and_greys_it_out_where_there_is_none(
     assert!(entry.checked, "on by default");
     assert_eq!(entry.disabled, None);
 
-    facts.bar_countdown = false;
+    facts.canvas.bar_countdown = false;
     assert!(!countdown(&facts).checked);
 
-    facts.status.last_price_label = false;
+    facts.canvas.last_price_label = false;
     assert_eq!(
         countdown(&facts).disabled,
         Some(super::last_price_label_hidden()),
@@ -513,9 +513,9 @@ fn the_price_axis_menu_marks_the_parts_of_the_last_price_that_are_shown() {
     };
     let mut facts = facts();
     assert_eq!(marked(&facts), [true, true], "both by default");
-    facts.status.last_price_label = false;
+    facts.canvas.last_price_label = false;
     assert_eq!(marked(&facts), [false, true]);
-    facts.status.last_price_line = false;
+    facts.canvas.last_price_line = false;
     assert_eq!(marked(&facts), [false, false]);
 }
 
@@ -884,7 +884,7 @@ fn the_status_line_menu_checks_what_is_on() {
     let mut status = ChartCanvas::default();
     status.toggle(StatusItem::Inputs);
     let facts = Facts {
-        status,
+        canvas: status,
         ..Facts::default()
     };
     let mut asked = context(None);
@@ -916,7 +916,7 @@ fn the_status_line_menu_greys_inputs_while_titles_are_off() {
     let mut status = ChartCanvas::default();
     status.toggle(StatusItem::Titles);
     let facts = Facts {
-        status,
+        canvas: status,
         ..Facts::default()
     };
     let mut asked = context(None);

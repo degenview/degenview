@@ -302,8 +302,7 @@ impl ChartWorkspace {
             session: chart.chart.session(),
             sessions: chart.sessions_offered(self.shared_timeframe),
             own_sessions: chart.source.sessions(&chart.symbol),
-            bar_countdown: appearance.canvas.bar_countdown,
-            status: appearance.canvas,
+            canvas: appearance.canvas,
             bar_countdown_eligible: chart::countdown::eligible(
                 chart.chart.effective_chart_type(chart.source),
                 chart.source,

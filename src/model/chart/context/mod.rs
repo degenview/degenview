@@ -198,16 +198,14 @@ pub struct Facts {
     pub sessions: &'static [SessionMode],
     /// Of those, the ones the chart's own provider has; picking another moves it to Alpaca.
     pub own_sessions: &'static [SessionMode],
-    /// Whether the chart's last-price tag carries the countdown to the bar's close.
-    pub bar_countdown: bool,
     /// Whether the chart has bars that close on a clock (see `countdown::eligible`); the menu
     /// entry is offered greyed out where it has none.
     pub bar_countdown_eligible: bool,
     pub templates: Vec<TemplateRow>,
     pub pane: Option<PaneFacts>,
     pub indicator: Option<IndicatorFacts>,
-    /// The status line's switches, as the chart's canvas holds them.
-    pub status: ChartCanvas,
+    /// The chart's canvas, whose switches the status line and price-axis menus mark.
+    pub canvas: ChartCanvas,
     pub alert: Option<AlertState>,
     pub order: Option<OrderFacts>,
     /// The tab has other charts, so this one may be removed.
@@ -241,12 +239,11 @@ impl Default for Facts {
             session: SessionMode::Regular,
             sessions: &[],
             own_sessions: &[],
-            bar_countdown: true,
             bar_countdown_eligible: true,
             templates: Vec::new(),
             pane: None,
             indicator: None,
-            status: ChartCanvas::default(),
+            canvas: ChartCanvas::default(),
             alert: None,
             order: None,
             can_remove: false,
@@ -646,9 +643,9 @@ fn grouped(groups: Vec<Vec<Item>>) -> Vec<Entry> {
 fn status_line(facts: &Facts) -> Vec<Entry> {
     let switch = |item: StatusItem, label: &str| {
         Item::new(Command::ToggleStatus(item), label)
-            .checked(facts.status.shows(item))
+            .checked(facts.canvas.shows(item))
             // Only inputs are nested, under the titles.
-            .disabled_unless(facts.status.applies(item), titles_off())
+            .disabled_unless(facts.canvas.applies(item), titles_off())
     };
     grouped(vec![
         vec![
@@ -1063,7 +1060,7 @@ fn price_axis(facts: &Facts) -> Vec<Entry> {
             Item::new(Command::ToggleAutoScale, tr!("Auto (fits data to screen)"))
                 .checked(facts.scale_auto),
             Item::new(Command::ToggleScaleChartOnly, tr!("Scale price chart only"))
-                .checked(facts.status.scale_chart_only),
+                .checked(facts.canvas.scale_chart_only),
             Item::new(Command::ToggleInvertedScale, tr!("Invert scale"))
                 .hint(Hint::InvertScale)
                 .checked(facts.scale_inverted),
@@ -1077,12 +1074,12 @@ fn price_axis(facts: &Facts) -> Vec<Entry> {
             .collect(),
         vec![
             Item::new(Command::ToggleLastPriceLabel, tr!("Last price label"))
-                .checked(facts.status.last_price_label),
+                .checked(facts.canvas.last_price_label),
             Item::new(Command::ToggleLastPriceLine, tr!("Last price line"))
-                .checked(facts.status.last_price_line),
+                .checked(facts.canvas.last_price_line),
             Item::new(Command::ToggleBarCountdown, tr!("Countdown to bar close"))
-                .checked(facts.bar_countdown)
-                .disabled_unless(facts.status.last_price_label, last_price_label_hidden())
+                .checked(facts.canvas.bar_countdown)
+                .disabled_unless(facts.canvas.last_price_label, last_price_label_hidden())
                 .disabled_unless(facts.bar_countdown_eligible, no_bar_countdown()),
         ],
     ])
