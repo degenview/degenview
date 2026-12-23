@@ -519,7 +519,7 @@ extreme `NormalizeDouble` digits, `StringBufferLen` allocator capacity, odd part
 unmeasured array ops/terminal runtime error codes, literal-receiver lvalue gap for three methods, stage 4/5
 timezones). Confidence 90%.
 
-**Stage 4 — indicator host. — CORE IN PROGRESS 2026-12-23, draft stacked PR #4 (`stage-4-indicator-host`).**
+**Stage 4 — indicator host. — IMPLEMENTED AND ORACLE-VERIFIED 2026-12-23, merged (degenview/mql PR #4, merge `020c112`).**
 `src/indicator.rs` extracts `#property indicator_*` metadata; `runtime::host` exposes `Bar`/symbol
 data; `runtime::indicator` holds mutable metadata, buffer bindings and handles; `Interpreter`
 implements `run_on_init`/`run_on_calculate` (10-array full and 4-arg single-series `OnCalculate`,
@@ -530,10 +530,13 @@ built-in handles (`iMA`/`iRSI`/`iATR`/`iMACD`/`iBands`/`iStochastic`/`iADX`/`iCC
 Oracle Stage 4 constants/modes probe corrected period/INDICATOR/PLOT/DRAW/INIT/MODE values and
 removed nonexistent constants. `tests/indicator.rs` covers `corpus/valid/indicator_average.mq5`
 metadata/buffer values, series/symbol builtins, MA/RSI handles, `OnTimer`/`OnChartEvent` and
-event queue, buffer resize protection and original `SmaSample.mq5` buffer fixtures matched
-against real MT5 runs on EURUSD H1 (200 bars) and GBPUSD H4 (150 bars). 97 tests green, draft PR
-CI green. **Still pending for Stage 4 exit:** `iCustom` for general custom indicators,
-`CopySeries`, and oracle-pinned built-in indicator handle formulas across more symbols/timeframes.
+event queue, buffer resize protection, original `SmaSample.mq5` buffer fixtures matched against
+real MT5 runs on EURUSD H1 (200 bars) and GBPUSD H4 (150 bars), nested `iCustom` execution from
+host-supplied source, and a built-in handle fixture against MT5 EURUSD H1 (MA SMA/EMA/SMMA/LWMA,
+RSI, ATR, StdDev, Momentum, CCI, Bands, MACD, Stochastic, ADX, OBV, Volumes). Measured fixes:
+ATR uses SMA, Bands argument order `(period, shift, deviation, price)`, Stochastic smooths
+numerator/denominator separately, ADX uses EMA of `DM/TR` ratios. `CopySeries` reports named
+`MQL4007`; `iSAR` standard algorithm unpinned. 99 tests green, PR #4 CI green and merged.
 
 **Stage 4 (remaining original scope):**
 `#property indicator_*` metadata, `input`/`input group`, `SetIndexBuffer` with every
