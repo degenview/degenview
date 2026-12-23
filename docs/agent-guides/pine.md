@@ -681,7 +681,9 @@ workers that fetch candles.
   checked against the account it was placed in (`Placement`), not against fills in between: two
   orders can each be affordable and be margin called together. Only the order's own quantity is
   checked (`Broker::affordable`): the part that reverses trades regardless. One affordable as placed and not at
-  its fill does nothing at all; one unaffordable from the start still closes the other side.
+  its fill does nothing at all. One unaffordable as placed closes the other side and opens nothing;
+  a market order with no other side to close then is never placed (`Broker::payable`), so a fill
+  ahead of it gives it neither margin nor something to close.
   `margin_call` runs at the open, after every fill there (price orders the gap passed included), and
   at high, low and close. Each fill at one price that leaves a shortfall sizes the call
   (`Broker::note_shortfall`); a later fill there that covers it does not cancel it, and it closes
@@ -690,10 +692,14 @@ workers that fetch candles.
   pending market orders have filled (price orders not counted, one the account cannot afford not
   counted). The order trades that plus its own quantity whatever the position is by its fill. An
   entry placed again under the same id finds the first still pending and reverses nothing.
-- `pyramiding` holds a market entry at its fill, a limit or stop entry at its placement only, both
-  against the trades as they will be after the pending market orders (`Broker::projected`, which
-  the reversal quantity comes from too; pending price orders do not count). A refused price entry
-  still removes the pending order of its id.
+- At one price, market orders fill before price orders, every buy before any sell, each group in
+  call order (`Broker::market_orders`; a close buys when it closes a short). Price orders reached at
+  one price, exits included, fill stops before limits, then buys before sells (`consider`).
+- `pyramiding` and `max_position_size` are applied to an entry as it is placed and never at its fill
+  (`Broker::admit`), against the trades as they will be after the pending market orders
+  (`Broker::projected`, which the reversal quantity comes from too; pending price orders do not
+  count). A market entry placed again does not count itself; a price order replacing a market entry
+  does. A refused entry still removes the pending order of its id.
   It counts the entries with contracts left for their own `close` and `exit` (`Broker::lots`), not
   the open trades: `close("b")` takes the oldest trade but `b`'s contracts.
 - The broker sees prices on ticks (`on_tick`): a bar's go to the nearest, a half up
@@ -706,7 +712,8 @@ workers that fetch candles.
   `Broker::exit_quantity`); changing, narrowing or widening an exit keeps its turn, cancelling
   frees it. `qty_percent` is of the opened size. It is ignored with no open or
   pending entry to cover, waits while it has covered nothing, and ends once the trades it covered are
-  closed (`Order::covered_side`, `Broker::cull_exits`). Exits are one per (id, `from_entry`): a call
+  closed (`Order::covered_side`, `Broker::cull_exits`, run after every fill: an entry closed and
+  opened again between two fills of one bar does not inherit the exit). Exits are one per (id, `from_entry`): a call
   for one entry takes that entry from an exit for every entry, and the reverse replaces all
   (`Order::overridden`).
 - `strategy.close` and `close_all` take what is open as they are called: flat they are ignored. Two
