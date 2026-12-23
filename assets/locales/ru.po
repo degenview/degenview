@@ -29197,3 +29197,7 @@ msgstr "Отправлять оповещения как уведомления 
 
 msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
 msgstr "Оповещения по-прежнему срабатывают и записываются здесь, но Windows не будет их показывать. Включите уведомления для DegenView в параметрах Windows."
+
+#: src/native_bridge.rs
+msgid "Check for Updates…"
+msgstr "Проверить обновления…"

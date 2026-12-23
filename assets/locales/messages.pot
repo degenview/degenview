@@ -29835,3 +29835,7 @@ msgstr ""
 msgctxt "window button"
 msgid "Minimize"
 msgstr ""
+
+#: src/native_bridge.rs
+msgid "Check for Updates…"
+msgstr ""
