@@ -9531,7 +9531,7 @@ msgstr "標籤位置"
 msgid "Label position"
 msgstr "標籤位置"
 
-#: src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
+#: src/model/chart/context/mod.rs src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/levels.rs
 msgid "Labels"
 msgstr "標籤"
@@ -9623,6 +9623,14 @@ msgstr "最近發放日"
 #: src/model/watchlist/mod.rs src/ui/fundamentals/financials/overview.rs
 msgid "Last price"
 msgstr "最新價"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price label"
+msgstr "最新價標籤"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price line"
+msgstr "最新價線"
 
 #: src/ui/settings/data_sources/detail.rs
 msgid "Last reading"
@@ -10018,7 +10026,7 @@ msgstr "第 {line} 行：{snippet}"
 msgid "Linear Regression Bands"
 msgstr "線性迴歸通道"
 
-#: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
+#: src/model/chart/context/mod.rs src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Lines"
 msgstr "線條"
 
@@ -18636,6 +18644,14 @@ msgstr "上次自動儲存寫入失敗。選擇「儲存版面配置」。"
 #: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag shows the price alone."
 msgstr "最新價標籤僅顯示價格。"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The dotted line across the chart at the last price."
+msgstr "圖表上最新價位置的橫向點線。"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The last price's tag on the price axis."
+msgstr "價格軸上的最新價標籤。"
 
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."

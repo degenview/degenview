@@ -9049,7 +9049,7 @@ msgstr "Размещение метки"
 msgid "Label position"
 msgstr "Положение метки"
 
-#: src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
+#: src/model/chart/context/mod.rs src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/levels.rs
 msgid "Labels"
 msgstr "Метки"
@@ -9117,6 +9117,14 @@ msgstr "Последняя минута: не наблюдалась, сокет
 #: src/model/watchlist/mod.rs
 msgid "Last price"
 msgstr "Последняя цена"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price label"
+msgstr "Метка последней цены"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price line"
+msgstr "Линия последней цены"
 
 #: src/ui/settings/data_sources/detail.rs
 msgid "Last reading"
@@ -9520,7 +9528,7 @@ msgstr "Строка {line}: {snippet}"
 msgid "Linear Regression Bands"
 msgstr "Полосы линейной регрессии"
 
-#: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
+#: src/model/chart/context/mod.rs src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Lines"
 msgstr "Линии"
 
@@ -17676,6 +17684,14 @@ msgstr "Не удалось записать автосохранение. Вы�
 #: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag shows the price alone."
 msgstr "Метка последней цены показывает только цену."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The dotted line across the chart at the last price."
+msgstr "Точечная линия через весь график на уровне последней цены."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The last price's tag on the price axis."
+msgstr "Метка последней цены на шкале цен."
 
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."

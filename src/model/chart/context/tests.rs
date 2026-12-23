@@ -12,6 +12,15 @@ fn context(price: Option<f64>) -> ChartContext {
     }
 }
 
+/// The entry of `command`, in the menu or in one of its submenus.
+fn find_nested<'a>(entries: &'a [Entry], command: &Command) -> Option<&'a Item> {
+    find(entries, command).or_else(|| {
+        items(entries)
+            .into_iter()
+            .find_map(|item| find_nested(&item.children, command))
+    })
+}
+
 fn items(entries: &[Entry]) -> Vec<&Item> {
     entries
         .iter()
@@ -428,7 +437,20 @@ fn axes_get_their_own_menus_not_the_background_one() {
             "Percent",
             "Indexed to 100",
             "Logarithmic",
-            "Countdown to bar close"
+            "Labels",
+            "Lines"
+        ]
+    );
+    let inside: Vec<_> = items(&menu_price)
+        .into_iter()
+        .flat_map(|item| labels(&item.children))
+        .collect();
+    assert_eq!(
+        inside,
+        [
+            "Last price label",
+            "Countdown to bar close",
+            "Last price line"
         ]
     );
     // One mode is marked, the active one, and each row sets exactly its own.
@@ -461,7 +483,7 @@ fn the_price_axis_menu_marks_what_the_range_fits() {
     assert!(!checked(&facts, Command::ToggleScaleChartOnly));
 
     facts.scale_auto = false;
-    facts.status.scale_chart_only = true;
+    facts.canvas.scale_chart_only = true;
     assert!(!checked(&facts, Command::ToggleAutoScale));
     assert!(checked(&facts, Command::ToggleScaleChartOnly));
 }
@@ -471,7 +493,7 @@ fn the_price_axis_menu_marks_the_countdown_and_greys_it_out_where_there_is_none(
     let mut price = context(None);
     price.target = Target::PriceAxis;
     let countdown = |facts: &Facts| {
-        find(&super::menu(&price, facts), &Command::ToggleBarCountdown)
+        find_nested(&super::menu(&price, facts), &Command::ToggleBarCountdown)
             .expect("the entry is always offered")
             .clone()
     };
@@ -480,8 +502,15 @@ fn the_price_axis_menu_marks_the_countdown_and_greys_it_out_where_there_is_none(
     assert!(entry.checked, "on by default");
     assert_eq!(entry.disabled, None);
 
-    facts.bar_countdown = false;
+    facts.canvas.bar_countdown = false;
     assert!(!countdown(&facts).checked);
+
+    facts.canvas.last_price_label = false;
+    assert_eq!(
+        countdown(&facts).disabled,
+        None,
+        "it stands without the price"
+    );
 
     facts.bar_countdown_eligible = false;
     let entry = countdown(&facts);
@@ -489,6 +518,25 @@ fn the_price_axis_menu_marks_the_countdown_and_greys_it_out_where_there_is_none(
         entry.disabled.is_some(),
         "a Renko chart has no bars on a clock"
     );
+}
+
+#[test]
+fn the_price_axis_menu_marks_the_parts_of_the_last_price_that_are_shown() {
+    let mut price = context(None);
+    price.target = Target::PriceAxis;
+    let marked = |facts: &Facts| {
+        [Command::ToggleLastPriceLabel, Command::ToggleLastPriceLine].map(|command| {
+            find_nested(&super::menu(&price, facts), &command)
+                .expect("the entry is always offered")
+                .checked
+        })
+    };
+    let mut facts = facts();
+    assert_eq!(marked(&facts), [true, true], "both by default");
+    facts.canvas.last_price_label = false;
+    assert_eq!(marked(&facts), [false, true]);
+    facts.canvas.last_price_line = false;
+    assert_eq!(marked(&facts), [false, false]);
 }
 
 #[test]
@@ -856,7 +904,7 @@ fn the_status_line_menu_checks_what_is_on() {
     let mut status = ChartCanvas::default();
     status.toggle(StatusItem::Inputs);
     let facts = Facts {
-        status,
+        canvas: status,
         ..Facts::default()
     };
     let mut asked = context(None);
@@ -888,7 +936,7 @@ fn the_status_line_menu_greys_inputs_while_titles_are_off() {
     let mut status = ChartCanvas::default();
     status.toggle(StatusItem::Titles);
     let facts = Facts {
-        status,
+        canvas: status,
         ..Facts::default()
     };
     let mut asked = context(None);

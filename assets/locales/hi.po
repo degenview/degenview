@@ -9034,7 +9034,7 @@ msgstr "लेबल प्लेसमेंट"
 msgid "Label position"
 msgstr "लेबल की स्थिति"
 
-#: src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
+#: src/model/chart/context/mod.rs src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/levels.rs
 msgid "Labels"
 msgstr "लेबल"
@@ -9126,6 +9126,14 @@ msgstr "पिछली भुगतान तारीख"
 #: src/model/watchlist/mod.rs src/ui/fundamentals/financials/overview.rs
 msgid "Last price"
 msgstr "अंतिम कीमत"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price label"
+msgstr "आखिरी कीमत का टैग"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price line"
+msgstr "आखिरी कीमत की लाइन"
 
 #: src/ui/settings/data_sources/detail.rs
 msgid "Last reading"
@@ -9526,7 +9534,7 @@ msgstr "लाइन {line}: {snippet}"
 msgid "Linear Regression Bands"
 msgstr "लीनियर रिग्रेशन बैंड"
 
-#: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
+#: src/model/chart/context/mod.rs src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Lines"
 msgstr "लाइनें"
 
@@ -17955,6 +17963,14 @@ msgstr "पिछला ऑटोसेव लिखा नहीं जा स�
 #: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag shows the price alone."
 msgstr "आखिरी कीमत के टैग में केवल कीमत दिखती है।"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The dotted line across the chart at the last price."
+msgstr "आखिरी कीमत पर चार्ट के आर-पार बिंदीदार लाइन।"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The last price's tag on the price axis."
+msgstr "कीमत अक्ष पर आखिरी कीमत का टैग।"
 
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."

@@ -440,6 +440,25 @@ fn the_countdown_toggles_on_the_clicked_chart_only() {
 }
 
 #[test]
+fn the_last_prices_label_and_line_toggle_apart_on_the_clicked_chart_only() {
+    let mut rig = Rig::new();
+    let first = rig.chart("BTCUSDT", 100.0);
+    let second = rig.chart("ETHUSDT", 50.0);
+    let shown = |rig: &mut Rig, id| {
+        let canvas = rig.chart_mut(id).chart.appearance().canvas;
+        (canvas.last_price_label, canvas.last_price_line)
+    };
+    let context = rig.open(first, 100.0);
+    rig.run(context.clone(), Command::ToggleLastPriceLabel);
+    assert_eq!(shown(&mut rig, first), (false, true));
+    rig.run(context.clone(), Command::ToggleLastPriceLine);
+    assert_eq!(shown(&mut rig, first), (false, false));
+    assert_eq!(shown(&mut rig, second), (true, true));
+    rig.run(context, Command::ToggleLastPriceLabel);
+    assert_eq!(shown(&mut rig, first), (true, false));
+}
+
+#[test]
 fn scale_price_chart_only_toggles_on_the_clicked_chart_only() {
     let mut rig = Rig::new();
     let first = rig.chart("BTCUSDT", 100.0);

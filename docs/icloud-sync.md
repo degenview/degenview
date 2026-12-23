@@ -281,6 +281,7 @@ A chart's countdown to the bar's close (`canvas.bar_countdown`, [chart canvas](c
 written only while it is off. A build that predates it drops the key when it re-saves the layout, which
 turns the countdown back on and, by changing `layout_structure_hash`, can make a "conflict from" copy.
 The default is part of the format: changing it later would silently change every row that has no key.
+The last price's label and line (`canvas.last_price_label`, `canvas.last_price_line`) are stored the same way.
 
 A chart's price-scale mode (`scale_mode` in the layout's chart rows) is not a drawing field and has no
 such marker. A layout field an older build does not know is dropped when that build re-saves the
