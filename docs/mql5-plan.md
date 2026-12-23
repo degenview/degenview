@@ -219,7 +219,10 @@ accepted with warning/fallback; **L** later (stage 8).
 - String: `StringLen`, `StringSubstr`, `StringFind`, `StringReplace`, `StringSplit`,
   `StringFormat`, `StringConcatenate`, `StringTrimLeft`, `StringTrimRight`, `StringToLower`,
   `StringToUpper`, `StringGetCharacter`, `StringSetCharacter`, `StringBufferLen`, `StringFill`,
-  `StringReserve`, `StringInit`, `StringCompare` (plus string object methods).
+  `StringReserve`, `StringInit`, `StringCompare`; measured string object methods are `Length`,
+  `Substr`, `Find`, `Replace`, `Split`, `TrimLeft`, `TrimRight`, `Init`, `Fill`, `Reserve`,
+  `Compare` (unsupported guesses `Len`/`ToLower`/`Trim`/`Double`/... were removed; array `.Size()`
+  exists).
 - Conversion: `DoubleToString`, `NormalizeDouble`, `IntegerToString`, `StringToInteger`,
   `StringToDouble`, `CharToString`, `StringToCharArray`, `CharArrayToString`, `ShortToString`,
   `ShortArrayToString`, `StringToShortArray`, `ColorToString`, `StringToColor`, `EnumToString`,
@@ -496,15 +499,25 @@ class templates accepted despite docs, `Point` collides with built-in, warnings 
 198/203/246/256/etc.) recorded in `docs/design.md` §12 and `docs/known-differences.md`. PR CI
 Linux-only. Exit criteria met; merged at the user's request.
 
-**Stage 3 — interpreter core and common builtins. — IMPLEMENTED 2026-12-23, PR #3 open (`stage-3-interpreter`, all CI checks green).**
+**Stage 3 — interpreter core and common builtins. — IMPLEMENTED AND MT5-ORACLE VERIFIED 2026-12-23, PR #3 (`stage-3-interpreter`, all CI checks green).**
 `src/lower/mod.rs` binds calls/fields to slots/built-in ids; `src/runtime/{value,host,interpreter,builtins}.rs`
-implements values, arrays (series flag), structs, class object handles with `new`/`delete`/alive checks,
-function pointers, references, globals/statics, constructors/member initializer lists, operator overloads,
-virtual dispatch, limits (`MQL4008`/`MQL4009`), `MQL4001`–`MQL4011` runtime errors, `_LastError`, outputs and
-the stage 3 math/string/conversion/array/date-time/common built-ins. 11 runtime tests (84 total) pass; fuzz
-lowering; clippy/CI green. **Open gap: MT5 terminal runtime oracle run for numeric/formatting edge cases not
-yet performed (no logged-in terminal session); documented as pending in docs/design.md §13 and
-docs/known-differences.md; confidence 78%.**
+implements values, arrays (static vs dynamic, series flag, element defaults), structs, class object handles
+with `new`/`delete`/alive checks, function pointers, references, globals/statics, constructors/member
+initializer lists, operator overloads, virtual dispatch, limits (`MQL4008`/`MQL4009`), `MQL4001`–`MQL4011`
+runtime errors, `_LastError`, outputs and the stage 3 math/string/conversion/array/date-time/common built-ins.
+Ran original runtime probes on the logged-in MetaTrader 5 build 6416 terminal on the Windows VM
+(`oracle/probes/*.mq5`, `oracle/measurements/probe*.txt`, `journal_print_lines.txt`) and fixed measured
+differences: `DoubleToString` half-away/scientific formats, default `Print` thresholds, `PrintFormat` printf
+specs, `NormalizeDouble` tolerance, saturating `StringToInteger`/hex/`nan`/`inf` `StringToDouble`, mutating
+string built-ins and real string methods, full 140 named colours/`ColorToString`/`StringToColor`, static vs
+dynamic array semantics (`ArrayResize` 4007/4011, `ArraySetAsSeries`, `ArrayCopy`, `ArrayBsearch`, `.Size()`),
+`TimeToString` flag semantics/`StringToTime` common forms, `StringCompare` ordering, `MathSqrt(-1)` `-nan`, and
+removed nonexistent builtins (`TimeDay*`/`TimeYear*`, `PlotIndexGet*`). New `tests/oracle_runtime.rs` pins
+measured values; `tests/checker.rs` guards removed names/methods; 96 tests total green, clippy clean. Remaining
+approximations are documented in `docs/known-differences.md` (16-decimal `DoubleToString` CRT last digit,
+extreme `NormalizeDouble` digits, `StringBufferLen` allocator capacity, odd partial `StringToTime`/`StringToColor`,
+unmeasured array ops/terminal runtime error codes, literal-receiver lvalue gap for three methods, stage 4/5
+timezones). Confidence 90%.
 
 **Stage 4 — indicator host.**
 `#property indicator_*` metadata, `input`/`input group`, `SetIndexBuffer` with every
