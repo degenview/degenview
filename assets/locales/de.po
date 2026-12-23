@@ -5426,8 +5426,8 @@ msgid "Deleted “{name}”."
 msgstr "„{name}“ gelöscht."
 
 #: src/ui/settings/storage.rs
-msgid "Deletes downloaded logos and saved lookups. Your charts, watchlists, portfolios, alerts and scripts are not affected. Logos and lookups download again as needed."
-msgstr "Löscht heruntergeladene Logos und gespeicherte Abfragen. Deine Charts, Watchlists, Portfolios, Alarme und Skripte sind nicht betroffen. Logos und Abfragen werden bei Bedarf erneut geladen."
+msgid "Deletes downloaded logos, saved lookups and kept candles. Your charts, watchlists, portfolios, alerts and scripts are not affected. They download again as needed."
+msgstr "Löscht heruntergeladene Logos, gespeicherte Abfragen und gespeicherte Kerzen. Deine Charts, Watchlists, Portfolios, Alarme und Skripte sind nicht betroffen. Sie werden bei Bedarf erneut geladen."
 
 #: src/pine_studio/library/script_actions.rs src/ui/alert/center.rs
 #: src/ui/settings/pine_studio/mod.rs src/ui/settings/sync.rs
@@ -27183,6 +27183,170 @@ msgid_plural "{count} seconds"
 msgstr[0] "{count} Sekunde"
 msgstr[1] "{count} Sekunden"
 
+#: src/ui/settings/metatrader.rs
+msgid "Automatic: {clock}"
+msgstr "Automatisch: {clock}"
+
+#: src/ui/settings/metatrader.rs
+msgid "Broker clock"
+msgstr "Broker-Uhr"
+
+#: src/ui/setup/words.rs
+msgid "Candles load as you open and scroll a chart"
+msgstr "Kerzen werden geladen, wenn du einen Chart öffnest und scrollst"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Charts and prices of your broker's symbols, from the terminal running on this "
+"computer. DegenView only reads: it never signs in, starts the terminal or "
+"places orders."
+msgstr "Charts und Kurse der Symbole deines Brokers aus dem Terminal, das auf diesem Computer läuft. DegenView liest nur: Es meldet sich nie an, startet das Terminal nicht und gibt keine Orders auf."
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected, but the terminal is not signed in to its broker"
+msgstr "Verbunden, aber das Terminal ist nicht bei seinem Broker angemeldet"
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected: {count} symbol"
+msgid_plural "Connected: {count} symbols"
+msgstr[0] "Verbunden: {count} Symbol"
+msgstr[1] "Verbunden: {count} Symbole"
+
+#: src/ui/settings/metatrader.rs
+msgid "Data"
+msgstr "Daten"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, EU summer"
+msgstr "GMT+2/+3, EU-Sommerzeit"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, US summer"
+msgstr "GMT+2/+3, US-Sommerzeit"
+
+#: src/ui/settings/window.rs
+msgid "Live prices and history from MetaTrader 5 on this computer."
+msgstr "Live-Kurse und Verlauf aus MetaTrader 5 auf diesem Computer."
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 did not answer: {error}"
+msgstr "MetaTrader 5 hat nicht geantwortet: {error}"
+
+#: src/service/provider_message.rs
+msgid "MetaTrader 5 is downloading this history. It shows in a moment"
+msgstr "MetaTrader 5 lädt diesen Verlauf herunter. Er erscheint gleich"
+
+#: src/ui/setup/words.rs
+msgid ""
+"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
+"symbols from it. It only reads: it never signs in or places orders."
+msgstr "MetaTrader 5 läuft auf diesem Computer. DegenView kann daraus die Symbole deines Brokers im Chart anzeigen. Es liest nur: Es meldet sich nie an und gibt keine Orders auf."
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is still starting"
+msgstr "MetaTrader 5 startet noch"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 runs on Windows only"
+msgstr "MetaTrader 5 läuft nur unter Windows"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"MetaTrader stamps its bars with the broker's own time. Change it only if "
+"candles show at the wrong hour."
+msgstr "MetaTrader versieht seine Kerzen mit der Zeit des Brokers. Ändere dies nur, wenn Kerzen zur falschen Stunde erscheinen."
+
+#: src/model/watchlist/text.rs
+msgid "Not a MetaTrader 5 symbol like EURUSD"
+msgstr "Kein MetaTrader-5-Symbol wie EURUSD"
+
+#: src/service/provider_message.rs
+#: src/ui/settings/metatrader.rs
+msgid "Open MetaTrader 5 and sign in to see its prices"
+msgstr "Öffne MetaTrader 5 und melde dich an, um die Kurse zu sehen"
+
+#: src/ui/settings/metatrader.rs
+msgid "Read MetaTrader 5"
+msgstr "MetaTrader 5 lesen"
+
+#: src/ui/settings/metatrader.rs
+msgid "Several terminals are running: choose one"
+msgstr "Mehrere Terminals laufen: Wähle eines aus"
+
+#: src/ui/settings/metatrader.rs
+msgid "Terminal"
+msgstr "Terminal"
+
+#: src/ui/settings/metatrader.rs
+msgid "The broker's clock could not be found yet, so candle times may be off"
+msgstr "Die Uhr des Brokers konnte noch nicht ermittelt werden, daher können die Kerzenzeiten abweichen"
+
+#: src/ui/settings/metatrader.rs
+msgid "The one running"
+msgstr "Das laufende"
+
+#: src/ui/settings/metatrader.rs
+msgid "Traded volume"
+msgstr "Gehandeltes Volumen"
+
+#: src/service/provider_message.rs
+msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
+msgstr "Aktiviere MetaTrader 5 in den Einstellungen, um seine Symbole im Chart anzuzeigen"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Where the broker reports it. Otherwise, and for currencies, volume is the "
+"number of price changes."
+msgstr "Sofern der Broker es meldet. Sonst, und bei Währungen, ist das Volumen die Anzahl der Kursänderungen."
+
+#: src/ui/settings/metatrader.rs
+msgid "Which terminal"
+msgstr "Welches Terminal"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's markets"
+msgstr "Die Märkte deines Brokers"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's prices and history, under its own symbol names"
+msgstr "Kurse und Verlauf deines Brokers unter seinen eigenen Symbolnamen"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Broker"
+msgstr "Broker"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "CFD"
+msgstr "CFD"
+
+#: src/workspace/chart/symbol_picker.rs
+msgid "Add it to see its price"
+msgstr "Füge es hinzu, um den Kurs zu sehen"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is busy downloading history"
+msgstr "MetaTrader 5 lädt gerade Verlaufsdaten herunter"
+
+#: src/ui/settings/metatrader.rs
+msgid "Advanced"
+msgstr "Erweitert"
+
+#: src/ui/settings/metatrader.rs
+msgid "Show recent candles first"
+msgstr "Neueste Kerzen zuerst zeigen"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart shows its newest candles at once, then loads the rest. MetaTrader may answer nothing else while it downloads them."
+msgstr "Ein Chart zeigt sofort seine neuesten Kerzen und lädt dann den Rest. Während MetaTrader sie herunterlädt, antwortet es möglicherweise auf nichts anderes."
+
+#: src/ui/settings/metatrader.rs
+msgid "Keep candles on this computer"
+msgstr "Kerzen auf diesem Computer speichern"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart you opened before shows at once, also while MetaTrader is busy or closed. Settings ▸ Storage removes them."
+msgstr "Ein schon einmal geöffneter Chart erscheint sofort, auch wenn MetaTrader beschäftigt oder geschlossen ist. Unter Einstellungen ▸ Speicher lassen sie sich löschen."
+
 msgid "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
 msgstr "Melde dich auf bybit.com an und öffne Account > API. Nur das globale bybit.com funktioniert: Konten der regionalen Bybit-Seiten (etwa für die EU, die Niederlande, die Türkei oder Kasachstan) nutzen andere Server."
 
@@ -27204,6 +27368,54 @@ msgstr "Mit „Read-Only“ kann DegenView Guthaben und Orders lesen. Mit „Rea
 msgid "Shown on the API page of your account"
 msgstr "Steht auf der API-Seite deines Kontos"
 
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} isn't set up"
+msgstr "{provider} ist nicht eingerichtet"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Add your credentials in Settings to chart its markets."
+msgstr "Füge deine Zugangsdaten in den Einstellungen hinzu, um die Märkte im Chart zu sehen."
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} refused your credentials"
+msgstr "{provider} hat deine Zugangsdaten abgelehnt"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Check them in Settings, then try again."
+msgstr "Prüfe sie in den Einstellungen und versuche es dann erneut."
+
+#: src/ui/chart/card/error_state.rs
+msgid "Not included in your plan"
+msgstr "Nicht in deinem Tarif enthalten"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Too many requests"
+msgstr "Zu viele Anfragen"
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} turned this request away"
+msgstr "{provider} hat diese Anfrage abgewiesen"
+
+#: src/ui/chart/card/error_state.rs
+msgid "It is not available in every country, and it refuses a client that asks too often."
+msgstr "Der Dienst ist nicht in jedem Land verfügbar und weist Clients ab, die zu oft anfragen."
+
+#: src/ui/chart/card/error_state.rs
+msgid "Can't reach {provider}"
+msgstr "{provider} ist nicht erreichbar"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Couldn't load this chart"
+msgstr "Dieser Chart konnte nicht geladen werden"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Market not found"
+msgstr "Markt nicht gefunden"
+
+#: src/ui/chart/card/error_state.rs
+msgid "No data available"
+msgstr "Keine Daten verfügbar"
+
 msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
 msgstr "Twelve-Data-Märkte werden wie AAPL, EUR/USD oder BTC/USD geschrieben"
 
@@ -27219,18 +27431,6 @@ msgstr "Öffne in deinem Dashboard die Seite mit den API-Schlüsseln und kopiere
 msgid "Open Twelve Data’s API keys page"
 msgstr "Twelve Datas Seite für API-Schlüssel öffnen"
 
-msgid "US stocks, forex and coins on one key"
-msgstr "US-Aktien, Devisen und Coins mit einem Schlüssel"
-
-msgid "Twelve Data's free plan covers US stocks and ETFs, forex pairs and coins, within 8 requests a minute and 800 a day. DegenView spreads its requests to stay within them."
-msgstr "Der kostenlose Tarif von Twelve Data deckt US-Aktien und ETFs, Devisenpaare und Coins ab, mit höchstens 8 Anfragen pro Minute und 800 pro Tag. DegenView verteilt seine Anfragen so, dass diese Grenzen eingehalten werden."
-
-msgid "US stocks and ETFs, forex pairs, metals and coins, found in the symbol search"
-msgstr "US-Aktien und ETFs, Devisenpaare, Metalle und Coins, zu finden in der Symbolsuche"
-
-msgid "Candles with years of history, and prices in watchlists"
-msgstr "Kerzen mit jahrelangem Verlauf und Kurse in Watchlists"
-
 msgid "Set up Twelve Data to search its markets"
 msgstr "Twelve Data einrichten, um seine Märkte zu suchen"
 
@@ -27242,3 +27442,24 @@ msgstr "Hinterlege deinen Twelve-Data-API-Schlüssel in den Einstellungen, um Tw
 
 msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
 msgstr "Richte in den Einstellungen deinen Twelve-Data-API-Schlüssel ein, bevor du Twelve-Data-Charts verwendest."
+
+msgid "Sign in to bingx.com and open the API management page of your account (Account > API management)."
+msgstr "Melde dich auf bingx.com an und öffne die API-Verwaltung deines Kontos (Account > API management)."
+
+msgid "Create a new API key. BingX makes a new key read-only: it can read balances and orders and nothing else."
+msgstr "Erstelle einen neuen API-Schlüssel. BingX legt neue Schlüssel nur lesend an: Er kann Guthaben und Orders lesen und sonst nichts."
+
+msgid "To place orders from DegenView, also enable spot trading for the key. Leave futures trading off: DegenView trades spot only."
+msgstr "Um aus DegenView Orders aufzugeben, aktiviere für den Schlüssel zusätzlich den Spot-Handel. Lass den Futures-Handel aus: DegenView handelt nur Spot."
+
+msgid "Do not enable withdrawals, universal (account-to-account) transfers or internal transfers. DegenView never moves funds and does not need them."
+msgstr "Aktiviere keine Auszahlungen, universellen Transfers (zwischen Konten) oder internen Transfers. DegenView bewegt niemals Geld und braucht sie nicht."
+
+msgid "Restrict the key to this computer's public IP address. BingX then refuses the key from anywhere else."
+msgstr "Beschränke den Schlüssel auf die öffentliche IP-Adresse dieses Computers. BingX lehnt den Schlüssel dann überall sonst ab."
+
+msgid "Read-only lets DegenView read balances and orders. Enabling spot trading lets it place and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Mit nur Lesezugriff kann DegenView Guthaben und Orders lesen. Mit aktiviertem Spot-Handel kann es Spot-Orders aufgeben und stornieren. Berechtigungen für Auszahlungen und Transfers werden nie gebraucht."
+
+msgid "Shown on the API management page of your account"
+msgstr "Steht auf der API-Verwaltungsseite deines Kontos"

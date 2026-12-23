@@ -33,6 +33,7 @@ fn supports_ticker_icon_lookup(source: DataSource) -> bool {
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
@@ -50,6 +51,7 @@ fn supports_ticker_icon_lookup(source: DataSource) -> bool {
         // biquote's and Twelve Data's shares.
         | DataSource::Biquote
         | DataSource::TwelveData
+        | DataSource::MetaTrader
         | DataSource::CryptoCap
         // Emblems put together from its code.
         | DataSource::Deriv
@@ -121,6 +123,7 @@ fn shares_a_coins_artwork(source: DataSource, symbol: &str) -> bool {
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo

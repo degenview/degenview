@@ -29,6 +29,7 @@ pub mod identity;
 pub mod indicator_picker;
 pub mod language;
 pub mod mcp;
+pub mod metatrader;
 pub mod moment_format;
 pub mod new_tab;
 #[cfg(test)]

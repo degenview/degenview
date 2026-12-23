@@ -414,8 +414,20 @@ msgid ""
 "of the chart's last 20 bars."
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid ""
+"A chart shows its newest candles at once, then loads the rest. MetaTrader may "
+"answer nothing else while it downloads them."
+msgstr ""
+
 #: src/ui/tradingview/words.rs
 msgid "A chart type DegenView doesn’t draw: your usual one is used"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"A chart you opened before shows at once, also while MetaTrader is busy or "
+"closed. Settings ▸ Storage removes them."
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -1243,6 +1255,10 @@ msgstr ""
 msgid "Add in Settings"
 msgstr ""
 
+#: src/workspace/chart/symbol_picker.rs
+msgid "Add it to see its price"
+msgstr ""
+
 #: src/ui/drawing/properties/fib_pages.rs
 #: src/ui/drawing/properties/tests.rs
 msgid "Add level"
@@ -1395,6 +1411,10 @@ msgstr ""
 msgid "Add your Twelve Data API key in Settings to see Twelve Data quotes"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Add your credentials in Settings to chart its markets."
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid ""
 "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
@@ -1491,6 +1511,10 @@ msgstr ""
 
 #: src/ui/portfolio/transactions.rs
 msgid "Adjustment"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Advanced"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
@@ -2604,11 +2628,16 @@ msgstr ""
 
 #: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/graphics.rs
+#: src/ui/settings/metatrader.rs
 msgid "Automatic"
 msgstr ""
 
 #: src/service/update/install/app_bundle.rs
 msgid "Automatic updates are not available on this platform."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Automatic: {clock}"
 msgstr ""
 
 #: src/ui/workspace/toolbar.rs
@@ -3203,6 +3232,14 @@ msgstr ""
 msgid "British Pound"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Broker"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Broker clock"
+msgstr ""
+
 #: src/ui/broker/panel.rs
 msgid "Broker's figure for the changed order: {total}"
 msgstr ""
@@ -3385,6 +3422,10 @@ msgstr ""
 msgid "CCI"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "CFD"
+msgstr ""
+
 #: src/ui/chart/cmc_gauge.rs
 msgid "CMC Altcoin Season Index, {value} out of 100, {classification}."
 msgstr ""
@@ -3470,6 +3511,10 @@ msgstr ""
 #: src/model/portfolio/editor.rs
 #: src/ui/paper/account_sheet.rs
 msgid "Can't be negative."
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "Can't reach {provider}"
 msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
@@ -3696,7 +3741,7 @@ msgid "Candles from dxFeed, the public demo or your own account."
 msgstr ""
 
 #: src/ui/setup/words.rs
-msgid "Candles with years of history, and prices in watchlists"
+msgid "Candles load as you open and scroll a chart"
 msgstr ""
 
 #: src/ui/chart/settings/mod.rs
@@ -4053,6 +4098,13 @@ msgstr ""
 msgid "Charts"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Charts and prices of your broker's symbols, from the terminal running on this "
+"computer. DegenView only reads: it never signs in, starts the terminal or "
+"places orders."
+msgstr ""
+
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Charts that already use it keep their look."
 msgstr ""
@@ -4102,6 +4154,10 @@ msgstr ""
 #: src/ui/portfolio/asset_picker.rs
 #: src/ui/portfolio/holdings.rs
 msgid "Check the spelling or try a new search."
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "Check them in Settings, then try again."
 msgstr ""
 
 #: src/ui/settings/about.rs
@@ -5160,11 +5216,22 @@ msgid ""
 "start: {error}"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Connected, but the terminal is not signed in to its broker"
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid "Connected. Nothing is saved: connect again after restarting DegenView."
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Connected: {count} symbol"
+msgid_plural "Connected: {count} symbols"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/settings/data_sources/words.rs
+#: src/ui/settings/metatrader.rs
 msgid "Connecting"
 msgstr ""
 
@@ -5849,6 +5916,10 @@ msgstr ""
 msgid "Couldn't find this pair's network"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Couldn't load this chart"
+msgstr ""
+
 #: src/ui/chart/settings/compare.rs
 msgid "Couldn't load: {message}"
 msgstr ""
@@ -6006,6 +6077,12 @@ msgstr ""
 msgid ""
 "Create a key with the Read scope. Add the Trade scope only if you want to "
 "trade from DegenView. Leave Transfer off."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create a new API key. BingX makes a new key read-only: it can read balances "
+"and orders and nothing else."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -6431,6 +6508,10 @@ msgstr ""
 #: src/model/labels.rs
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Dashed"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Data"
 msgstr ""
 
 #: src/model/mcp/mod.rs
@@ -6905,8 +6986,8 @@ msgstr ""
 
 #: src/ui/settings/storage.rs
 msgid ""
-"Deletes downloaded logos and saved lookups. Your charts, watchlists, "
-"portfolios, alerts and scripts are not affected. Logos and lookups download "
+"Deletes downloaded logos, saved lookups and kept candles. Your charts, "
+"watchlists, portfolios, alerts and scripts are not affected. They download "
 "again as needed."
 msgstr ""
 
@@ -7190,6 +7271,12 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Dividends per share"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Do not enable withdrawals, universal (account-to-account) transfers or "
+"internal transfers. DegenView never moves funds and does not need them."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -9413,6 +9500,14 @@ msgstr ""
 msgid "Futures day"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, EU summer"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, US summer"
+msgstr ""
+
 #: src/ui/settings/graphics.rs
 msgid "GPU"
 msgstr ""
@@ -10744,6 +10839,12 @@ msgstr ""
 msgid "It filled before the cancel arrived."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid ""
+"It is not available in every country, and it refuses a client that asks too "
+"often."
+msgstr ""
+
 #: src/ui/settings/app_themes/editor.rs
 msgid ""
 "It is too close to what it is written on, so another color is used until you "
@@ -10868,6 +10969,10 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "Keep Local Only"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Keep candles on this computer"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
@@ -11763,6 +11868,10 @@ msgstr ""
 msgid "Live market value"
 msgstr ""
 
+#: src/ui/settings/window.rs
+msgid "Live prices and history from MetaTrader 5 on this computer."
+msgstr ""
+
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
 msgstr ""
@@ -12271,6 +12380,10 @@ msgid ""
 "chart sharing and live trading."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Market not found"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Market open"
 msgstr ""
@@ -12480,10 +12593,43 @@ msgstr ""
 msgid "MetaTrader 5"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 did not answer: {error}"
+msgstr ""
+
 #: src/host/custom/mod.rs
 msgid ""
 "MetaTrader 5 is already set up. To connect it again, use More ▸ New token…"
 " on its card."
+msgstr ""
+
+#: src/ui/chart/card/body.rs
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is busy downloading history"
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "MetaTrader 5 is downloading this history. It shows in a moment"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid ""
+"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
+"symbols from it. It only reads: it never signs in or places orders."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is still starting"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 runs on Windows only"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"MetaTrader stamps its bars with the broker's own time. Change it only if "
+"candles show at the wrong hour."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -13359,6 +13505,10 @@ msgstr ""
 msgid "No data arrived. The server's last message: {message}"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "No data available"
+msgstr ""
+
 #: src/service/provider_message.rs
 msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
 msgstr ""
@@ -13764,6 +13914,10 @@ msgid "Not Now"
 msgstr ""
 
 #: src/model/watchlist/text.rs
+msgid "Not a MetaTrader 5 symbol like EURUSD"
+msgstr ""
+
+#: src/model/watchlist/text.rs
 msgid "Not a custom data symbol like CUSTOM:NAME or CUSTOM:NAME.FIELD"
 msgstr ""
 
@@ -13854,6 +14008,10 @@ msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Not in any line"
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "Not included in your plan"
 msgstr ""
 
 #: src/ui/settings/ai.rs
@@ -14267,6 +14425,7 @@ msgstr ""
 #: src/ui/chart/settings/scripts/rows.rs
 #: src/ui/replay/bar.rs
 #: src/ui/settings/data_sources/words.rs
+#: src/ui/settings/metatrader.rs
 #: src/ui/settings/network/mod.rs
 #: src/ui/settings/sync.rs
 #: src/ui/webhook/picker.rs
@@ -14609,6 +14768,11 @@ msgstr ""
 msgid "Open Layout"
 msgstr ""
 
+#: src/service/provider_message.rs
+#: src/ui/settings/metatrader.rs
+msgid "Open MetaTrader 5 and sign in to see its prices"
+msgstr ""
+
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
 msgid "Open P&L"
@@ -14640,6 +14804,7 @@ msgstr ""
 #: src/pine_studio/preview/chart.rs
 #: src/ui/alert/center.rs
 #: src/ui/broker/panel.rs
+#: src/ui/chart/card/error_state.rs
 #: src/ui/chart/symbol_picker/notice.rs
 #: src/ui/doji/transcript.rs
 #: src/ui/trade/order_sheet/mod.rs
@@ -16474,6 +16639,10 @@ msgstr ""
 msgid "Read & write"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Read MetaTrader 5"
+msgstr ""
+
 #: src/model/mcp/operation.rs
 msgid "Read a data source again"
 msgstr ""
@@ -16610,6 +16779,13 @@ msgid ""
 "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade "
 "lets it place, change and cancel spot orders. Withdrawal and transfer "
 "permissions are never needed."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Read-only lets DegenView read balances and orders. Enabling spot trading lets "
+"it place and cancel spot orders. Withdrawal and transfer permissions are never"
+" needed."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -17615,6 +17791,12 @@ msgstr[1] ""
 
 #: src/pine_studio/editor/diff_view.rs
 msgid "Restoring puts these lines back where they were deleted."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Restrict the key to this computer's public IP address. BingX then refuses the "
+"key from anywhere else."
 msgstr ""
 
 #: src/trading/confirm.rs
@@ -19015,6 +19197,10 @@ msgstr ""
 msgid "Setup needed"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Several terminals are running: choose one"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Shade between each band and its mirror."
 msgstr ""
@@ -19264,6 +19450,10 @@ msgstr ""
 msgid "Show problems"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Show recent candles first"
+msgstr ""
+
 #: src/ui/chart/settings/compare.rs
 msgid "Show settings"
 msgstr ""
@@ -19331,6 +19521,10 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "Showing the newest {shown} of {total}"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown on the API management page of your account"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -19451,6 +19645,12 @@ msgstr ""
 
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to binance.com and open Account > API Management."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to bingx.com and open the API management page of your account (Account"
+" > API management)."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -20624,6 +20824,10 @@ msgstr ""
 msgid "Templates"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Terminal"
+msgstr ""
+
 #: src/ui/settings/provider_card.rs
 #: src/ui/webhook/settings.rs
 msgid "Test"
@@ -21147,6 +21351,10 @@ msgstr ""
 msgid "The broker's check of this change is out of date. Review it again."
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "The broker's clock could not be found yet, so candle times may be off"
+msgstr ""
+
 #: src/ui/settings/storage.rs
 msgid "The cache was already empty."
 msgstr ""
@@ -21662,6 +21870,10 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "The number of the line the caret is on."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "The one running"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -23005,6 +23217,12 @@ msgid ""
 " key."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"To place orders from DegenView, also enable spot trading for the key. Leave "
+"futures trading off: DegenView trades spot only."
+msgstr ""
+
 #: src/workspace/chart/snapshot/mod.rs
 msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr ""
@@ -23042,6 +23260,10 @@ msgstr ""
 
 #: src/pine_studio/drawer/simulation.rs
 msgid "Too many closed trades to reshuffle here"
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "Too many requests"
 msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
@@ -23170,6 +23392,10 @@ msgstr ""
 
 #: src/ui/market_flow/book/ladder.rs
 msgid "Traded"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Traded volume"
 msgstr ""
 
 #: src/model/indicators/catalog.rs
@@ -23350,6 +23576,7 @@ msgstr ""
 #: src/pine_studio/ai/panel.rs
 #: src/pine_studio/profiler/ui.rs
 #: src/ui/broker/panel.rs
+#: src/ui/chart/card/error_state.rs
 #: src/ui/kit/menu/model.rs
 #: src/ui/settings/ai.rs
 #: src/ui/trade/order_sheet/status.rs
@@ -23388,6 +23615,10 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 msgid "Turn on Indicator titles to show inputs."
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
 msgstr ""
 
 #: src/host/snapshot/mod.rs
@@ -23441,13 +23672,6 @@ msgstr ""
 
 #: src/model/watchlist/text.rs
 msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid ""
-"Twelve Data's free plan covers US stocks and ETFs, forex pairs and coins, "
-"within 8 requests a minute and 800 a day. DegenView spreads its requests to "
-"stay within them."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -23584,15 +23808,6 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid "US stocks and ETFs"
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid ""
-"US stocks and ETFs, forex pairs, metals and coins, found in the symbol search"
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid "US stocks, forex and coins on one key"
 msgstr ""
 
 #: src/model/session_stats/mod.rs
@@ -24796,6 +25011,12 @@ msgid ""
 "bottom."
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Where the broker reports it. Otherwise, and for currencies, volume is the "
+"number of price changes."
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid "Where the close sits inside the recent range, 0 to 100."
 msgstr ""
@@ -24816,6 +25037,10 @@ msgstr ""
 msgid ""
 "Which API starts the app first. A change needs a restart; if it cannot start, "
 "the app falls back to another."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Which terminal"
 msgstr ""
 
 #: src/model/drawings/style.rs
@@ -25121,6 +25346,14 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Your Alpaca plan does not include this data"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Your broker's markets"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Your broker's prices and history, under its own symbol names"
 msgstr ""
 
 #: src/pine_studio/library/unsaved.rs
@@ -27607,7 +27840,12 @@ msgstr ""
 msgid "{provider} is limiting requests. Trying again shortly."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} isn't set up"
+msgstr ""
+
 #: src/service/provider_message.rs
+#: src/ui/chart/card/error_state.rs
 msgid "{provider} refused the request"
 msgstr ""
 
@@ -27627,12 +27865,20 @@ msgstr ""
 msgid "{provider} refused your API key. Check it in Settings"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} refused your credentials"
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid "{provider} sent an answer DegenView cannot read."
 msgstr ""
 
 #: src/service/provider_message.rs
 msgid "{provider} sent an answer DegenView could not read"
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} turned this request away"
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
