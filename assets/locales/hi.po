@@ -994,6 +994,10 @@ msgid "Add order on {symbol} at {price}…"
 msgstr "{symbol} पर {price} का ऑर्डर जोड़ें…"
 
 #: src/model/chart/context/mod.rs
+msgid "Draw horizontal line at {price}"
+msgstr "{price} पर हॉरिज़ॉन्टल लाइन बनाएँ"
+
+#: src/model/chart/context/mod.rs
 msgid "Add order on {symbol}…"
 msgstr "{symbol} पर ऑर्डर जोड़ें…"
 

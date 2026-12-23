@@ -169,6 +169,7 @@ use live_overlays::LiveOverlays;
 use overlays::TagBand;
 use paint::VolumeBars;
 pub use plot_map::PlotMap;
+pub use plus_button::{PlusButton, PlusSpot};
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
@@ -390,6 +391,10 @@ pub struct ChartCard {
     header_controls: std::cell::RefCell<Vec<Rect>>,
     /// Where the navigation and pane buttons stand on the plot this frame.
     plot_controls: Vec<Rect>,
+    /// The plus button on the crosshair's level, as last painted.
+    plus: Option<PlusButton>,
+    /// The level of the plus button whose menu is up.
+    plus_held: Option<PlusSpot>,
     /// A human-readable title shown instead of an opaque provider id.
     title: Option<String>,
     /// The choices of a multi-choice prediction market; empty for every other chart.
@@ -627,6 +632,8 @@ impl Default for ChartCard {
             header_wraps: Default::default(),
             header_controls: Default::default(),
             plot_controls: Vec::new(),
+            plus: None,
+            plus_held: None,
             title: None,
             series: Vec::new(),
             series_cutoff: None,
@@ -1250,6 +1257,7 @@ mod overlays;
 mod paint;
 mod pane_divider;
 mod plot_map;
+mod plus_button;
 mod points;
 mod price_scale;
 mod scripts;

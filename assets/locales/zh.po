@@ -1201,6 +1201,10 @@ msgid "Add order on {symbol} at {price}…"
 msgstr "在 {price} 为 {symbol} 添加订单…"
 
 #: src/model/chart/context/mod.rs
+msgid "Draw horizontal line at {price}"
+msgstr "在 {price} 绘制水平线"
+
+#: src/model/chart/context/mod.rs
 msgid "Add order on {symbol}…"
 msgstr "为 {symbol} 添加订单…"
 

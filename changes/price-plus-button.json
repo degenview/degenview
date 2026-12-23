@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "A plus button beside the crosshair's price on a chart opens a menu to add an alert, place an order or draw a horizontal line at that price.",
+      "de": "Ein Plus-Knopf neben dem Preis des Fadenkreuzes im Chart öffnet ein Menü, um bei diesem Preis einen Alarm anzulegen, eine Order aufzugeben oder eine horizontale Linie zu zeichnen.",
+      "es": "Un botón más junto al precio del cursor en el gráfico abre un menú para crear una alerta, lanzar una orden o dibujar una línea horizontal a ese precio.",
+      "hi": "चार्ट में क्रॉसहेयर के भाव के पास एक प्लस बटन से मेन्यू खुलता है, जहाँ उस भाव पर अलर्ट जोड़ें, ऑर्डर लगाएँ या हॉरिज़ॉन्टल लाइन बनाएँ।",
+      "pl": "Przycisk plusa obok ceny kursora na wykresie otwiera menu, w którym przy tej cenie można dodać alert, złożyć zlecenie lub narysować poziomą linię.",
+      "ru": "Кнопка «плюс» рядом с ценой перекрестия на графике открывает меню: добавить оповещение, выставить ордер или нарисовать горизонтальную линию на этой цене.",
+      "zh": "图表十字光标价格旁的加号按钮可打开菜单，在该价格添加提醒、下单或绘制水平线。",
+      "zh-Hant": "圖表十字游標價格旁的加號按鈕可開啟選單，在該價格新增警示、下單或繪製水平線。"
+    }
+  },
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "With the pointer on a chart, Alt+H draws a horizontal line at its price right away, and Alt+A, Alt+Shift+B, Alt+Shift+S and Shift+T act there too (Option on a Mac).",
+      "de": "Mit dem Zeiger auf einem Chart zeichnet Alt+H sofort eine horizontale Linie bei diesem Preis; Alt+A, Alt+Shift+B, Alt+Shift+S und Shift+T wirken ebenfalls dort (am Mac Option).",
+      "es": "Con el puntero sobre un gráfico, Alt+H dibuja al instante una línea horizontal en su precio, y Alt+A, Alt+Mayús+B, Alt+Mayús+S y Mayús+T también actúan ahí (Opción en Mac).",
+      "hi": "पॉइंटर चार्ट पर हो तो Alt+H उसी भाव पर तुरंत हॉरिज़ॉन्टल लाइन बनाता है; Alt+A, Alt+Shift+B, Alt+Shift+S और Shift+T भी वहीं काम करते हैं (Mac पर Option)।",
+      "pl": "Gdy wskaźnik jest nad wykresem, Alt+H od razu rysuje poziomą linię przy tej cenie, a Alt+A, Alt+Shift+B, Alt+Shift+S i Shift+T też działają w tym miejscu (na Macu Option).",
+      "ru": "Когда указатель на графике, Alt+H сразу рисует горизонтальную линию на этой цене; Alt+A, Alt+Shift+B, Alt+Shift+S и Shift+T тоже действуют там (на Mac — Option).",
+      "zh": "指针位于图表上时，Alt+H 会立即在该价格绘制水平线，Alt+A、Alt+Shift+B、Alt+Shift+S 和 Shift+T 也在该处生效（Mac 上为 Option）。",
+      "zh-Hant": "指標位於圖表上時，Alt+H 會立即在該價格繪製水平線，Alt+A、Alt+Shift+B、Alt+Shift+S 和 Shift+T 也在該處生效（Mac 上為 Option）。"
+    }
+  }
+]

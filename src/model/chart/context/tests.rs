@@ -903,3 +903,46 @@ fn the_status_line_menu_greys_inputs_while_titles_are_off() {
     // Greyed, and still checked: the choice is kept for when the titles come back.
     assert_eq!(greyed, [("Indicator inputs".to_owned(), true)]);
 }
+
+fn plus(price: f64, pane: Option<PaneLevel>) -> ChartContext {
+    ChartContext {
+        target: Target::PriceAdd { pane },
+        ..context(Some(price))
+    }
+}
+
+#[test]
+fn the_plus_button_offers_the_alert_the_orders_and_the_line() {
+    let menu = menu(&plus(117_000.0, None), &facts());
+    assert_eq!(
+        labels(&menu),
+        [
+            "Add alert on BTCUSD at 117,000…",
+            "Buy 0.5 BTCUSD @ 117,000 limit",
+            "Sell 0.5 BTCUSD @ 117,000 stop",
+            "Add order on BTCUSD at 117,000…",
+            "Draw horizontal line at 117,000",
+        ]
+    );
+    let hints: Vec<_> = items(&menu).iter().map(|item| item.hint).collect();
+    assert_eq!(
+        hints,
+        [
+            Some(Hint::AddAlert),
+            Some(Hint::BuyLimit),
+            None,
+            Some(Hint::AddOrder),
+            Some(Hint::HorizontalLine),
+        ]
+    );
+}
+
+#[test]
+fn a_panes_plus_button_offers_only_the_line_at_the_panes_value() {
+    let level = PaneLevel {
+        instance: 7,
+        label: "52.00".to_owned(),
+    };
+    let menu = menu(&plus(52.0, Some(level)), &facts());
+    assert_eq!(labels(&menu), ["Draw horizontal line at 52.00"]);
+}

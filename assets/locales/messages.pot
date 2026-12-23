@@ -1273,6 +1273,10 @@ msgid "Add order on {symbol} at {price}…"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
+msgid "Draw horizontal line at {price}"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
 msgid "Add order on {symbol}…"
 msgstr ""
 

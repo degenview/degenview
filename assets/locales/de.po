@@ -1205,6 +1205,10 @@ msgid "Add order on {symbol} at {price}…"
 msgstr "Order für {symbol} bei {price} hinzufügen …"
 
 #: src/model/chart/context/mod.rs
+msgid "Draw horizontal line at {price}"
+msgstr "Horizontale Linie bei {price} zeichnen"
+
+#: src/model/chart/context/mod.rs
 msgid "Add order on {symbol}…"
 msgstr "Order für {symbol} hinzufügen …"
 
