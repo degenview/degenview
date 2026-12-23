@@ -438,7 +438,7 @@ impl Session {
             .as_ref()
             .is_some_and(|s| s.process_orders_on_close)
         {
-            self.working.broker.fill_market_orders_at_close(
+            self.working.broker.fill_orders_at_close(
                 candle,
                 self.working.bar_index as usize,
                 self.mintick,

@@ -1107,7 +1107,9 @@ impl Broker {
         }
     }
 
-    pub fn fill_market_orders_at_close(&mut self, bar: Kline, bar_index: usize, mintick: f64) {
+    /// `process_orders_on_close`: the market orders, and the price orders the close has already
+    /// passed, fill at it.
+    pub fn fill_orders_at_close(&mut self, bar: Kline, bar_index: usize, mintick: f64) {
         let bar = bar_on_ticks(bar, mintick);
         let close = bar.close;
         let context = BarContext {
@@ -1116,7 +1118,9 @@ impl Broker {
             mintick,
         };
         self.fill_market_orders(close, &context);
+        self.fill_between(close, close, &context);
         self.margin_call(close, &context);
+        self.cull_exits();
     }
 
     fn fill_market_orders(&mut self, price: f64, context: &BarContext) {

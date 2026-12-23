@@ -716,6 +716,9 @@ workers that fetch candles.
   opened again between two fills of one bar does not inherit the exit). Exits are one per (id, `from_entry`): a call
   for one entry takes that entry from an exit for every entry, and the reverse replaces all
   (`Order::overridden`).
+- `process_orders_on_close` fills at the bar's close the market orders, then every price order the
+  close has already passed, entry or exit, `strategy.entry` or `strategy.order`
+  (`Broker::fill_orders_at_close`). One not passed waits for the next bar.
 - `strategy.close` and `close_all` take what is open as they are called: flat they are ignored. Two
   `close` calls on one bar are two orders, each selling what it was placed with even where the
   first has spent the entry; a second `close_all` waiting beside one is ignored.
