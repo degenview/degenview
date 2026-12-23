@@ -5,7 +5,7 @@
 //! drawing records and their ids stay as they were) and each drawing's body names its market.
 //! A drawing that names none is dropped on reading.
 
-use super::{Drawing, FILED_FORMAT, MARKET_FORMAT, groups, lenient};
+use super::{Drawing, FILED_FORMAT, MARKET_FORMAT, PANE_FORMAT, groups, lenient};
 use degenview_market_core::InstrumentId;
 use serde::ser::SerializeSeq;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -39,6 +39,11 @@ impl MarketDrawings {
         self.sets
             .iter()
             .map(|(market, set)| (market.as_str(), set.as_slice()))
+    }
+
+    /// The keys of the markets that have drawings.
+    pub fn markets(&self) -> Vec<String> {
+        self.sets.keys().cloned().collect()
     }
 
     /// Takes the drawings of `market` out.
@@ -158,7 +163,13 @@ pub(super) fn versioned(drawing: &Drawing) -> Result<Value, serde_json::Error> {
     let mut value = serde_json::to_value(drawing)?;
     if let Some(body) = body(&mut value) {
         let filed = drawing.filing().is_some_and(|filing| filing.is_filed());
-        let since = if filed { FILED_FORMAT } else { MARKET_FORMAT };
+        let since = if drawing.pane().is_some() {
+            PANE_FORMAT
+        } else if filed {
+            FILED_FORMAT
+        } else {
+            MARKET_FORMAT
+        };
         body.insert("since".into(), since.into());
     }
     Ok(value)
@@ -230,6 +241,36 @@ mod tests {
             let body = value.as_object().unwrap().values().next().unwrap();
             assert_eq!(body["since"], MARKET_FORMAT);
         }
+    }
+
+    #[test]
+    fn a_pane_drawing_is_written_in_a_format_older_builds_keep_untouched() {
+        let mut on_pane = line(2);
+        on_pane.set_pane(Some(7));
+        let mut drawings = MarketDrawings::default();
+        drawings.put("BINANCE:BTCUSDT", vec![line(1), on_pane]);
+        let values = stored(&drawings);
+        let since =
+            |value: &Value| value.as_object().unwrap().values().next().unwrap()["since"].clone();
+        assert_eq!(
+            since(&values[0]),
+            MARKET_FORMAT,
+            "a price drawing is as it was"
+        );
+        assert_eq!(since(&values[1]), PANE_FORMAT);
+
+        let back: MarketDrawings =
+            serde_json::from_value(serde_json::to_value(&drawings).unwrap()).unwrap();
+        let panes: Vec<Option<u64>> = back
+            .get("BINANCE:BTCUSDT")
+            .iter()
+            .map(Drawing::pane)
+            .collect();
+        assert_eq!(
+            panes,
+            [None, Some(7)],
+            "the pane comes back with the drawing"
+        );
     }
 
     #[test]
