@@ -13,6 +13,93 @@ const MARGIN_CALL: &str = "Margin call";
 /// The exit id of every close the script did not name: `close_all`, a risk rule, a margin call.
 pub(crate) const CLOSE_POSITION: &str = "Close position order";
 
+/// The position on one side, oldest first, as `(entry id, quantity)`: the open `trades`, and the
+/// entries with contracts left for their own `close` and `exit`. A close naming one entry takes
+/// the oldest trades but that entry's contracts, so the two can differ in number.
+struct Book<'a> {
+    is_long: bool,
+    trades: Vec<(&'a str, f64)>,
+    entries: Vec<(&'a str, f64)>,
+}
+
+impl<'a> Book<'a> {
+    fn size(&self) -> f64 {
+        self.trades.iter().map(|(_, quantity)| quantity).sum()
+    }
+
+    fn position(&self) -> f64 {
+        if self.is_long {
+            self.size()
+        } else {
+            -self.size()
+        }
+    }
+
+    /// What is held against an order of this side.
+    fn opposite(&self, is_long: bool) -> f64 {
+        if self.is_long == is_long {
+            0.0
+        } else {
+            self.size()
+        }
+    }
+
+    /// How many entries `pyramiding` counts on one side.
+    fn count(&self, is_long: bool) -> usize {
+        if self.is_long == is_long {
+            self.entries.len()
+        } else {
+            0
+        }
+    }
+
+    /// Takes `quantity` off the oldest trades, or only those of `entry`, and off the contracts of
+    /// the entry `closed` names, then of the oldest. Returns what no trade was there for.
+    fn take(&mut self, quantity: f64, entry: Option<&str>, closed: Option<&str>) -> f64 {
+        let left = take_from(&mut self.trades, entry, quantity);
+        let beyond = match closed {
+            Some(closed) => take_from(&mut self.entries, Some(closed), quantity),
+            None => quantity,
+        };
+        take_from(&mut self.entries, None, beyond);
+        if self.trades.is_empty() {
+            self.entries.clear();
+        }
+        left
+    }
+
+    fn clear(&mut self) {
+        self.trades.clear();
+        self.entries.clear();
+    }
+
+    /// Fills an order: the other side first, and what is left opens a trade.
+    fn trade(&mut self, is_long: bool, entry: &'a str, mut quantity: f64) {
+        if self.is_long != is_long {
+            quantity = self.take(quantity, None, None);
+        }
+        if quantity > EPSILON {
+            self.is_long = is_long;
+            self.trades.push((entry, quantity));
+            self.entries.push((entry, quantity));
+        }
+    }
+}
+
+/// Takes `quantity` off `list`, the oldest first, or only off what `entry` holds. Returns what
+/// there was nothing to take from.
+fn take_from(list: &mut Vec<(&str, f64)>, entry: Option<&str>, mut quantity: f64) -> f64 {
+    for (id, held) in list.iter_mut() {
+        if entry.is_none_or(|entry| entry == *id) {
+            let taken = held.min(quantity);
+            *held -= taken;
+            quantity -= taken;
+        }
+    }
+    list.retain(|(_, held)| *held > EPSILON);
+    quantity
+}
+
 /// What an order that closes trades fills with.
 struct CloseFill<'a> {
     price: f64,
@@ -562,10 +649,15 @@ impl Broker {
                 .map(|price| on_tick(price, mintick, Tick::reached_from(order.is_long)));
             self.size(&mut order);
         }
+        let mut refused = false;
         if order.kind == OrderKind::Entry {
             // Before the order it replaces goes: a market order placed twice on one bar finds the
             // first still pending, and gets no reversal quantity, as on TradingView.
-            order.reversal = self.reversal(order.is_long);
+            let book = self.projected();
+            order.reversal = book.opposite(order.is_long);
+            // A limit or stop entry is held to `pyramiding` here and not again at its fill; a
+            // market entry at its fill.
+            refused = !order.is_market() && self.full(&book, order.is_long);
         }
         match order.kind {
             OrderKind::Exit => return self.place_exit(order),
@@ -577,58 +669,66 @@ impl Broker {
         // nothing else.
         self.orders
             .retain(|other| !(other.kind.is_entry_like() && other.id == order.id));
-        self.orders.push(order);
+        // A refused order still takes the one it was to replace with it.
+        if !refused {
+            self.orders.push(order);
+        }
     }
 
-    /// What an entry placed now has to trade on top of its own quantity to reverse: the opposite
-    /// position as it will be once the market orders already pending have filled. The order keeps
-    /// it, whatever happens to the position before it fills.
-    fn reversal(&self, is_long: bool) -> f64 {
-        let mut position = self.position_size();
-        let mut trades = self.open_trades.len();
+    /// The open trades as they will be once the market orders already pending have filled.
+    fn projected(&self) -> Book<'_> {
+        let mut book = Book {
+            is_long: self.open_trades.first().is_some_and(|trade| trade.is_long),
+            trades: self
+                .open_trades
+                .iter()
+                .map(|trade| (trade.entry_id.as_str(), trade.quantity))
+                .collect(),
+            entries: self
+                .lots
+                .iter()
+                .map(|lot| (lot.entry_id.as_str(), lot.quantity))
+                .collect(),
+        };
         let mut pending: Vec<&Order> = self.orders.iter().filter(|o| o.is_market()).collect();
         pending.sort_by_key(|order| order.sequence);
         for order in pending {
-            let side = if order.is_long { 1.0 } else { -1.0 };
             let quantity = order.quantity.unwrap_or(0.0);
-            let opposes = position * side < -EPSILON;
             match order.kind {
                 OrderKind::Entry => {
                     let forbidden = self
                         .risk
                         .allowed_direction
                         .is_some_and(|long| long != order.is_long);
-                    let full =
-                        position * side > EPSILON && trades >= self.settings.pyramiding.max(1);
                     if forbidden {
-                        if opposes {
-                            position = 0.0;
+                        if book.opposite(order.is_long) > EPSILON {
+                            book.clear();
                         }
-                    } else if !full {
-                        let traded = self.will_trade(order, position, quantity);
-                        if traded > EPSILON {
-                            trades = if opposes { 1 } else { trades + 1 };
-                        }
-                        position += side * traded;
+                    } else if !self.full(&book, order.is_long) {
+                        let traded = self.will_trade(order, book.position(), quantity);
+                        book.trade(order.is_long, &order.id, traded);
                     }
                 }
-                OrderKind::Order => position += side * self.will_trade(order, position, quantity),
+                OrderKind::Order => {
+                    let traded = self.will_trade(order, book.position(), quantity);
+                    book.trade(order.is_long, &order.id, traded);
+                }
                 OrderKind::Close | OrderKind::CloseAll => {
-                    let held = if order.covered_side == Some(true) {
-                        position.max(0.0)
-                    } else {
-                        position.min(0.0)
-                    };
-                    position -= held.signum() * held.abs().min(quantity);
+                    if order.covered_side == Some(book.is_long) {
+                        let closed = (order.kind == OrderKind::Close).then_some(order.id.as_str());
+                        let entry = closed.filter(|_| self.settings.close_any_entry);
+                        book.take(quantity, entry, closed);
+                    }
                 }
                 OrderKind::Exit => {}
             }
-            if position.abs() <= EPSILON {
-                trades = 0;
-            }
         }
-        let opposite = if is_long { -position } else { position };
-        opposite.max(0.0)
+        book
+    }
+
+    /// Whether `book` already holds as many entries on one side as `pyramiding` allows.
+    fn full(&self, book: &Book<'_>, is_long: bool) -> bool {
+        book.count(is_long) >= self.settings.pyramiding.max(1)
     }
 
     /// How much a pending order asking for `own` will trade against `position`: its quantity and
@@ -1204,11 +1304,11 @@ impl Broker {
                     .risk
                     .allowed_direction
                     .is_some_and(|long| long != order.is_long);
-                if !opposes_position && !forbidden {
+                if order.is_market() && !opposes_position && !forbidden {
                     let same_side = self
-                        .open_trades
+                        .lots
                         .iter()
-                        .filter(|trade| trade.is_long == order.is_long)
+                        .filter(|lot| lot.is_long == order.is_long)
                         .count();
                     if same_side >= self.settings.pyramiding.max(1) {
                         return;
@@ -2326,7 +2426,11 @@ mod tests {
 
     #[test]
     fn max_drawdown_stops_the_strategy_for_good() {
-        let mut broker = Broker::new(settings());
+        // Room for a second entry, so one can be left waiting.
+        let mut broker = Broker::new(StrategySettings {
+            pyramiding: 2,
+            ..settings()
+        });
         broker.risk.max_drawdown = Some(RiskLimit::Cash(50.0));
         broker.place(order(OrderKind::Entry, "L", true, Some(1.0)));
         step(&mut broker, day_bar(0, 100.0), 0);

@@ -1,5 +1,5 @@
-//! Where orders fill, what a reversal trades and how a fee per order is shared, as TradingView
-//! did each with the same scripts on `NASDAQ:AAPL` daily bars (20 December 2026).
+//! Where orders fill, what a reversal trades, how a fee per order is shared and when
+//! `pyramiding` is checked, as TradingView did each with the same scripts on `NASDAQ:AAPL` daily bars (20 December 2026).
 
 use crate::Limits;
 use crate::compiler::{self, NoLibraries, program::SymbolInfo};
@@ -7,11 +7,15 @@ use crate::runtime::session::Session;
 use degenview_market_core::Kline;
 use std::collections::HashMap;
 
-/// Bars of a market with a 0.01 tick.
+/// Bars of a market with a 0.01 tick, with room for five entries on a side.
 fn run(declaration: &str, body: &str, bars: &[[f64; 4]]) -> Session {
-    let source = format!(
-        "//@version=6\nstrategy(\"S\", initial_capital=1000000, pyramiding=5{declaration})\n{body}\n"
-    );
+    run_with(&format!("pyramiding=5{declaration}"), body, bars)
+}
+
+/// [`run`] with `pyramiding` left to the declaration.
+fn run_with(declaration: &str, body: &str, bars: &[[f64; 4]]) -> Session {
+    let source =
+        format!("//@version=6\nstrategy(\"S\", initial_capital=1000000, {declaration})\n{body}\n");
     let program = compiler::compile(&source, Limits::default(), &NoLibraries);
     assert!(program.is_valid(), "{:?}", program.diagnostics);
     let symbol = SymbolInfo {
@@ -190,4 +194,84 @@ fn one_fee_is_shared_by_all_an_order_trades() {
     assert_eq!(both.len(), 2);
     assert!((both[0] - (25.0 + 25.0 * 4.0 / 9.0)).abs() < 1e-9);
     assert!((both[1] - (25.0 + 25.0 * 5.0 / 9.0)).abs() < 1e-9);
+}
+
+/// The position after `body` on flat bars, with one entry allowed on a side.
+fn capped(body: &str) -> f64 {
+    position(&run_with("pyramiding=1", body, &FLAT))
+}
+
+/// A short limit below the market: it fills at the next open.
+const SELL: &str = "strategy.entry(\"P\", strategy.short, qty=2, limit=close - 1)";
+const SHORT: &str = "if bar_index == 0\n    strategy.entry(\"s\", strategy.short, qty=4)";
+
+#[test]
+fn a_price_entry_is_held_to_pyramiding_when_it_is_placed() {
+    // Already at the limit: never placed, so it cannot fill later, when there would be room.
+    let full = capped(&format!(
+        "{SHORT}\nif bar_index == 1\n    {SELL}\nif bar_index == 2\n    strategy.close(\"s\")"
+    ));
+    assert_eq!(full, 0.0);
+
+    // Placed flat: it fills however many are open by then.
+    let flat = capped(&format!(
+        "if bar_index == 0\n    {SELL}\n    strategy.entry(\"m\", strategy.short, qty=4)"
+    ));
+    assert_eq!(flat, -6.0);
+}
+
+#[test]
+fn pending_market_orders_count_against_a_price_entry() {
+    let taken = capped(&format!(
+        "if bar_index == 0\n    strategy.entry(\"m\", strategy.short, qty=4)\n    {SELL}"
+    ));
+    assert_eq!(taken, -4.0);
+
+    // The close asked for first makes the room.
+    let freed = capped(&format!(
+        "{SHORT}\nif bar_index == 1\n    strategy.close(\"s\")\n    {SELL}"
+    ));
+    assert_eq!(freed, -2.0);
+}
+
+#[test]
+fn a_refused_entry_still_takes_the_order_it_was_to_replace() {
+    // `P` rests below the market; asking for it again while full leaves neither.
+    let position = position(&run_with(
+        "pyramiding=1",
+        "if bar_index == 0\n    \
+         strategy.entry(\"P\", strategy.short, qty=2, stop=299)\n    \
+         strategy.entry(\"s\", strategy.short, qty=4)\n\
+         if bar_index == 2\n    strategy.entry(\"P\", strategy.short, qty=2, stop=150)",
+        &[
+            [300.0; 4],
+            [300.0; 4],
+            [300.0; 4],
+            [300.0; 4],
+            [300.0, 301.0, 290.0, 300.0],
+        ],
+    ));
+    assert_eq!(position, -4.0);
+}
+
+/// `pyramiding` counts the entries with contracts left for their own `close`, not the open trades:
+/// closing `b` takes the trade of `a`, the older one, and leaves `a` its contracts.
+#[test]
+fn pyramiding_counts_entries_with_contracts_left_not_open_trades() {
+    let held = |first: u32, second: u32, close: &str| {
+        position(&run_with(
+            "pyramiding=2",
+            &format!(
+                "if bar_index == 0\n    strategy.entry(\"a\", strategy.long, qty={first})\n    \
+                 strategy.entry(\"b\", strategy.long, qty={second})\n\
+                 if bar_index == 1\n    {close}\n\
+                 if bar_index == 2\n    strategy.entry(\"c\", strategy.long, qty=1)"
+            ),
+            &FLAT,
+        ))
+    };
+    // One trade is left, but both entries still have contracts: no room for `c`.
+    assert_eq!(held(2, 4, r#"strategy.close("b", qty=2)"#), 4.0);
+    // Two trades are left, one entry: `c` is let in.
+    assert_eq!(held(4, 2, r#"strategy.close("b")"#), 5.0);
 }
