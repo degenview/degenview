@@ -348,6 +348,7 @@ impl Chart {
             | DataSource::CoinGecko
             | DataSource::Alpaca
             | DataSource::Yahoo
+            | DataSource::Ibkr
             | DataSource::Oanda
             | DataSource::Tiingo
             | DataSource::TwelveData

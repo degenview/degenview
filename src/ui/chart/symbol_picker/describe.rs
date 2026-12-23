@@ -31,7 +31,11 @@ pub fn pair_line(result: &SearchResult) -> String {
     }
     if matches!(
         result.source,
-        DataSource::Alpaca | DataSource::Yahoo | DataSource::CoinGecko | DataSource::CoinMarketCap
+        DataSource::Alpaca
+            | DataSource::Yahoo
+            | DataSource::Ibkr
+            | DataSource::CoinGecko
+            | DataSource::CoinMarketCap
     ) {
         return String::new();
     }
