@@ -557,8 +557,9 @@ implement the neutral object model; builtins cover `ObjectCreate/Delete/Find/Nam
 ObjectsDeleteAll/Move/Set*/Get*`, `ObjectGetTimeByValue`/`ObjectGetValueByTime`, `ChartID`,
 `ChartRedraw`, `ChartWindowFind`, `ChartGet/SetInteger/Double/String`; `RuntimeOutput` adds
 `ChartRedraw`, `ChartObjectChanged`, `ChartObjectDeleted`. `tests/chart_objects.rs` covers
-lifecycle, duplicates/invalid names, property modifiers, anchor/interpolation, deletion filters
-and chart properties; 102 tests green, draft PR CI green. **Still pending for Stage 5 exit:**
+lifecycle, duplicates/invalid names, property modifiers, anchor/interpolation, deletion filters,
+chart properties and named `MQL7xxx` warnings with neutral fallback for unmapped object
+types/properties; 103 tests green, draft PR CI green. **Still pending for Stage 5 exit:**
 mapping objects to DegenView drawings, unmapped-object/property warnings, and the app/store/
 Studio/editor/MCP/iCloud UI integration and paired screenshots below.
 
