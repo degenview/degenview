@@ -30075,3 +30075,6 @@ msgstr "Wysyłaj alerty jako powiadomienia Windows, gdy DegenView jest otwarty."
 
 msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
 msgstr "Alerty nadal się uruchamiają i są tu zapisywane, ale Windows ich nie pokaże. Włącz powiadomienia dla DegenView w Ustawieniach systemu Windows."
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Add Source & Favorite"
+msgstr "Importuj lokalny plik danych jako niestandardowe źródło z nagłówka listy obserwowanych, dodając go do Ulubionych."

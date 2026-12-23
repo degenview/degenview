@@ -14,6 +14,7 @@ use crate::ui::watchlist::sidebar::{
     self, WatchlistAction, WatchlistSidebarInput, WatchlistSidebarState,
 };
 use degenview_fundamentals::{Part, Priority};
+use degenview_market_core::DataSource;
 use degenview_market_core::InstrumentId;
 use degenview_market_core::lock::lock;
 use eframe::egui;
@@ -420,6 +421,50 @@ impl ChartWorkspace {
                         self.watchlist_pane
                             .sidebar
                             .read_import_file(read_import_file(ctx));
+                    }
+                    WatchlistAction::ImportLocalSource {
+                        list,
+                        add_to_favorites,
+                    } => {
+                        self.watchlist_pane
+                            .sidebar
+                            .set_importing(list, add_to_favorites);
+                    }
+                    WatchlistAction::ImportSource {
+                        draft,
+                        list: _,
+                        add_to_favorites,
+                    } => {
+                        let id = format!("file-{:x}", getrandom::u64().unwrap_or(0));
+                        let Some((source, series)) = draft.build(&id) else {
+                            report_watchlist(
+                                &mut self.watchlist_pane.notice,
+                                Err(WatchlistError::PersistenceUnavailable),
+                            );
+                            continue;
+                        };
+                        if store
+                            .save_and_activate_data_catalog(source, series)
+                            .is_err()
+                        {
+                            report_watchlist(
+                                &mut self.watchlist_pane.notice,
+                                Err(WatchlistError::SaveFailed),
+                            );
+                            continue;
+                        }
+                        if add_to_favorites && let Some(first) = store.data_series().last() {
+                            let instrument =
+                                InstrumentId::new(DataSource::Custom, first.code.clone());
+                            let item = WatchlistInstrument::new(
+                                instrument,
+                                first.name.clone(),
+                                first.code.clone(),
+                            );
+                            let favorites = store.favorites();
+                            let result = store.add_to_list(favorites, item).map(|_| ());
+                            report_watchlist(&mut self.watchlist_pane.notice, result);
+                        }
                     }
                     WatchlistAction::Export { list } => {
                         if let Some(text) = store.export(list) {

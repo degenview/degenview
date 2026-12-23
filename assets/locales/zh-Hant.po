@@ -27426,3 +27426,6 @@ msgstr "DegenView 開啟時，以 Windows 通知傳送提醒。"
 
 msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
 msgstr "提醒仍會觸發並記錄在這裡，但 Windows 不會顯示它們。請在 Windows「設定」中為 DegenView 開啟通知。"
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Add Source & Favorite"
+msgstr "從自選標題匯入本地資料檔作為自定義資料來源，並將其加入收藏。"

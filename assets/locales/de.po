@@ -27552,3 +27552,6 @@ msgstr "Alarme als Windows-Benachrichtigungen senden, solange DegenView geöffne
 
 msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
 msgstr "Alarme werden weiterhin ausgelöst und hier protokolliert, aber Windows zeigt sie nicht an. Aktivieren Sie die Benachrichtigungen für DegenView in den Windows-Einstellungen."
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Add Source & Favorite"
+msgstr "Lokale Datendatei über die Watchlist-Kopfzeile als benutzerdefinierte Quelle importieren und zu Favoriten hinzufügen."

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Import a local data file as a custom source from the watchlist header, adding it to Favorites.",
+      "de": "Lokale Datendatei über die Watchlist-Kopfzeile als benutzerdefinierte Quelle importieren und zu Favoriten hinzufügen.",
+      "es": "Importar un archivo de datos local como fuente personalizada desde el encabezado de la lista de seguimiento, añadiéndolo a Favoritos.",
+      "hi": "वॉचलिस्ट हेडर से स्थानीय डेटा फ़ाइल को कस्टम स्रोत के रूप में आयात करें, पसंदीदा में जोड़ें।",
+      "pl": "Importuj lokalny plik danych jako niestandardowe źródło z nagłówka listy obserwowanych, dodając go do Ulubionych.",
+      "ru": "Импортируйте локальный файл данных как пользовательский источник из заголовка списка наблюдения, добавив в Избранное.",
+      "zh": "从自选表头导入本地数据文件作为自定义数据源，并将其加入收藏。",
+      "zh-Hant": "從自選標題匯入本地資料檔作為自定義資料來源，並將其加入收藏。"
+    }
+  }
+]
