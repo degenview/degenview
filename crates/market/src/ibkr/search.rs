@@ -24,11 +24,15 @@ fn is_listed_here(share: &Share) -> bool {
 
 impl SymbolSearch for Ibkr {
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
-        let pattern = query.trim();
+        let pattern = wire::typed(query);
         if pattern.is_empty() {
             return Ok(Found::none());
         }
-        let shares = self.gateway.search(pattern).map_err(provider_error)?;
+        // The program knows a class share by its space (`BRK B`) and finds nothing for the dot.
+        let shares = self
+            .gateway
+            .search(&wire::ticker(&pattern))
+            .map_err(provider_error)?;
         let hits = shares
             .iter()
             .filter(|share| is_listed_here(share))

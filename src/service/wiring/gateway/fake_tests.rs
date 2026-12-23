@@ -451,3 +451,13 @@ fn many_callers_at_once_are_all_answered() {
         began.elapsed()
     );
 }
+
+#[test]
+fn a_class_share_is_found_by_the_spelling_the_program_uses() {
+    let (_fake, gateway) = rig();
+    // The program matches on its own spelling: a dot finds nothing, a space finds the share.
+    assert!(gateway.search("BRK.B").expect("search").is_empty());
+    let found = gateway.search("BRK B").expect("search");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].ticker, "BRK B");
+}

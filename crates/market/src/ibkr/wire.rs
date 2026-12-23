@@ -19,6 +19,12 @@ pub(super) fn ticker(id: &str) -> String {
     id.replace('.', " ")
 }
 
+/// What a person typed in a search, as the app spells a class share: `BRK-B` and `BRK/B`, the
+/// spellings of other sites, are `BRK.B`.
+pub(super) fn typed(text: &str) -> String {
+    text.trim().replace(['-', '/'], ".")
+}
+
 /// The id of a share TWS writes as `ticker`: the app's one spelling of the market.
 pub(super) fn id(ticker: &str) -> String {
     DataSource::Ibkr.display_symbol(ticker)

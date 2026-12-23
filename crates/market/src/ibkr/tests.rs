@@ -312,6 +312,27 @@ fn a_search_keeps_the_us_listings_priced_in_dollars_and_marks_the_funds() {
 }
 
 #[test]
+fn a_class_share_is_searched_as_the_program_spells_it_whatever_the_person_typed() {
+    for (typed, asked) in [("BRK.B", "BRK B"), ("brk-b", "brk b"), (" BRK/B ", "BRK B")] {
+        let rig = Rig::new();
+        rig.gateway.answer_shares(vec![share(
+            "BRK B",
+            "BERKSHIRE HATHAWAY INC-CL B",
+            "NYSE",
+            "USD",
+            false,
+        )]);
+        let found = venue(&rig).search_tickers(typed).unwrap();
+        assert_eq!(
+            rig.gateway.asked(),
+            [GatewayAsked::Search(asked.to_owned())],
+            "{typed}"
+        );
+        assert_eq!(found.hits[0].full_symbol, "BRK.B");
+    }
+}
+
+#[test]
 fn an_empty_search_asks_the_program_nothing() {
     let rig = Rig::new();
     assert!(venue(&rig).search_tickers("  ").unwrap().hits.is_empty());
