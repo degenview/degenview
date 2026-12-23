@@ -697,7 +697,9 @@ workers that fetch candles.
   entry placed again under the same id finds the first still pending and reverses nothing.
 - At one price, market orders fill before price orders, every buy before any sell, each group in
   call order (`Broker::market_orders`; a close buys when it closes a short). Price orders reached at
-  one price, exits included, fill stops before limits, then buys before sells (`consider`).
+  one price, exits included, fill stops before limits, then buys before sells (`consider`). One
+  exception, at an open only and not at a `process_orders_on_close` close: a buy stop the open has
+  passed fills before the first market sell.
 - `pyramiding` and `max_position_size` are applied to an entry as it is placed and never at its fill
   (`Broker::admit`), against the trades as they will be after the pending market orders
   (`Broker::projected`, which the reversal quantity comes from too; pending price orders do not

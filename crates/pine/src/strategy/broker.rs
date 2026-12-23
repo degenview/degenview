@@ -434,6 +434,16 @@ pub struct Trigger {
     pub sequence: usize,
 }
 
+impl Trigger {
+    fn is_buy_stop(&self) -> bool {
+        let stop = matches!(
+            self.action,
+            TriggerAction::FillEntry(_, true) | TriggerAction::Exit(_, _, true)
+        );
+        self.buys && stop
+    }
+}
+
 /// What an entry still has to be closed under its id. With FIFO closing, the contracts a close
 /// takes are the oldest trades', whosever they are, so this is counted apart from the open trades;
 /// a reduction that names no entry spends the oldest first.
@@ -1161,14 +1171,14 @@ impl Broker {
             mintick,
         };
         self.touch(open);
-        self.fill_market_orders(open, &context);
+        self.fill_market_orders(open, true, &context);
         // The price orders the open has already passed fill there too, before the margin check.
-        self.fill_between(open, open, &context);
+        self.fill_between(open, open, false, &context);
         self.margin_call(open, &context);
         let path = Self::price_path(&context.bar);
         for index in 0..path.len().saturating_sub(1) {
             let end = path[index + 1];
-            self.fill_between(path[index], end, &context);
+            self.fill_between(path[index], end, false, &context);
             self.touch(end);
             self.margin_call(end, &context);
         }
@@ -1176,11 +1186,18 @@ impl Broker {
     }
 
     /// Fills what the price reaches on its way from `start` to `end`, nearest first.
-    fn fill_between(&mut self, mut start: f64, end: f64, context: &BarContext) {
+    fn fill_between(
+        &mut self,
+        mut start: f64,
+        end: f64,
+        buy_stops_only: bool,
+        context: &BarContext,
+    ) {
         // As at the open: what fills here fills together.
         let one_price = start == end;
         for _ in 0..MAX_FILLS_PER_SEGMENT {
-            let Some(trigger) = self.next_trigger(start, end, context.mintick) else {
+            let Some(trigger) = self.next_trigger(start, end, context.mintick, buy_stops_only)
+            else {
                 return;
             };
             start = trigger.price;
@@ -1214,13 +1231,17 @@ impl Broker {
             bar_index,
             mintick,
         };
-        self.fill_market_orders(close, &context);
-        self.fill_between(close, close, &context);
+        // Here the market orders all go first, unlike at an open.
+        self.fill_market_orders(close, false, &context);
+        self.fill_between(close, close, false, &context);
         self.margin_call(close, &context);
         self.cull_exits();
     }
 
-    fn fill_market_orders(&mut self, price: f64, context: &BarContext) {
+    /// Fills the market orders at `price`, buys first. At an open the price has `passed` buy
+    /// stops too, of entries, orders and exits, which fill before the first market sell. Passed
+    /// limits wait until after it.
+    fn fill_market_orders(&mut self, price: f64, passed: bool, context: &BarContext) {
         let market: Vec<Order> = self.market_orders().into_iter().cloned().collect();
         if market.is_empty() {
             return;
@@ -1229,7 +1250,11 @@ impl Broker {
         let market: Vec<&Order> = market.iter().collect();
         // What the position was made of before any of them filled.
         let entries = self.lots.len();
+        let first_sell = market.iter().position(|order| !order.buys());
         for (index, &order) in market.iter().enumerate() {
+            if passed && first_sell == Some(index) {
+                self.fill_between(price, price, true, context);
+            }
             match order.kind {
                 OrderKind::Entry | OrderKind::Order => {
                     self.execute_entry(order.clone(), price, true, context);
@@ -1855,13 +1880,20 @@ impl Broker {
 
     // MARK: Triggers
 
-    pub fn next_trigger(&self, from: f64, to: f64, mintick: f64) -> Option<Trigger> {
+    pub fn next_trigger(
+        &self,
+        from: f64,
+        to: f64,
+        mintick: f64,
+        buy_stops_only: bool,
+    ) -> Option<Trigger> {
         let mut best: Option<Trigger> = None;
+        let wanted = |candidate: &Trigger| !buy_stops_only || candidate.is_buy_stop();
         for order in &self.orders {
             match order.kind {
                 OrderKind::Entry | OrderKind::Order => {
                     let candidate = entry_trigger(order, from, to);
-                    if let Some(candidate) = candidate {
+                    if let Some(candidate) = candidate.filter(wanted) {
                         consider(&mut best, candidate);
                     }
                 }
@@ -1872,6 +1904,7 @@ impl Broker {
                         }
                         let (stop, limit) = exit_levels(order, lot, mintick);
                         if let Some(stop) = stop
+                            && !(buy_stops_only && lot.is_long)
                             && let Some(hit) = reach(stop, !lot.is_long, from, to)
                         {
                             consider(
@@ -1885,7 +1918,8 @@ impl Broker {
                                 },
                             );
                         }
-                        if let Some(limit) = limit
+                        if !buy_stops_only
+                            && let Some(limit) = limit
                             && let Some(hit) = reach(limit, lot.is_long, from, to)
                         {
                             consider(
