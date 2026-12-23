@@ -366,6 +366,8 @@ The rule holds for a delete still queued on this Mac too:
   reports is not saved. Uploads still on their way when the
   core stops waiting for them (a new engine, an account change) get new queue positions, so a late
   answer cannot be taken for the next send's.
+* Another Mac's deletion of the same item, applied while the delete waits, gives it a new queue
+  position. It is sent after one more fetch, so something uploaded again in between is kept.
 * Only a fetch that succeeded counts. The bridge reports `fetch_complete` after `fetchChanges`
   returns without an error, not on `didFetchChanges`, which `CKSyncEngine` also sends for a failed
   fetch. A failed one is `fetch_error`, apart from every other error. While no fetch succeeds,

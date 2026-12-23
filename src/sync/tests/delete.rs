@@ -1139,3 +1139,34 @@ fn a_dropped_drawing_deleted_while_this_mac_was_away_does_not_return() {
     assert_eq!(names(&b, "saved_view"), ["Main"]);
     assert_eq!(drawing_count(&b), 0);
 }
+
+/// Once another Mac's deletion is applied there is nothing left to delete. Left queued, the delete
+/// goes out after that fetch and takes whatever has been uploaded since.
+#[test]
+fn a_delete_of_what_another_mac_deleted_does_not_take_a_later_upload() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    let record = cloud.record("watchlist.10").unwrap();
+
+    cloud.delete_from_elsewhere("watchlist.10", "Mac C");
+    put(&b, &[]);
+    b.core.transport_mut().manual = true;
+    b.core.request_sync();
+    while b.core.transport_mut().run_command() {}
+    while let Some(event) = b.core.transport_mut().take_event() {
+        b.deliver(event);
+    }
+    // Uploaded again before anything Mac B has staged since is carried out.
+    cloud.put_from_elsewhere(record, "Mac C");
+    while b.core.transport_mut().run_command() {}
+    b.core.transport_mut().manual = false;
+    b.run();
+    settle(&mut a, &mut b);
+    assert_eq!(cloud.names(), ["watchlist.10"]);
+    assert_eq!(names(&a, "watchlist"), ["Tech"]);
+    assert_eq!(names(&b, "watchlist"), ["Tech"]);
+    assert_eq!(outbox_len(&b), 0);
+}

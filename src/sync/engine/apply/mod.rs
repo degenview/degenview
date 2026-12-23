@@ -546,6 +546,13 @@ impl<'a> Work<'a> {
             // Not applied; if the category returns, a reconcile re-uploads anything still here.
             return Ok(());
         }
+        // Deleted here too and not sent yet. It goes only after one more fetch, so what is
+        // uploaded again in between is seen rather than deleted.
+        if let Some(queued) = self.store.outbox_entry(kind, id)?
+            && queued.op == OutboxOp::Delete
+        {
+            self.store.renumber_outbox(&[queued.seq])?;
+        }
         match kind {
             EntityKind::Layout => return self.delete_layout(id),
             EntityKind::LayoutDrawing => return self.delete_drawing(name),
