@@ -705,6 +705,8 @@ impl ChartCard {
         canvas::paint_background(&painter, rect, style.fill);
 
         if self.paint_placeholder(ui, &response, &painter, args, &mut pointer) {
+            // Nothing is plotted, so no level is left for a click or a key to act at.
+            self.plus = None;
             return pointer;
         }
 
@@ -785,6 +787,7 @@ impl ChartCard {
             ui.ctx().request_repaint();
         }
         let Some(view) = view else {
+            self.plus = None;
             return pointer;
         };
         self.near_oldest = view.start <= self.viewport.horizontal.visible * NEAR_OLDEST_SCREENS;

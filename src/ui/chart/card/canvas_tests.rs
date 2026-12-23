@@ -3535,6 +3535,14 @@ fn a_click_on_the_plus_button_asks_for_its_menu_at_the_crosshairs_price() {
     assert_eq!(request.target, Target::PriceAdd { pane: None });
     assert_eq!(request.price, Some(price));
 
+    // A chart with nothing plotted keeps no level for a shortcut to act at.
+    let candles = std::mem::take(&mut harness.candles);
+    harness.draw();
+    assert!(harness.card.plus_spot().is_none());
+    harness.candles = candles;
+    harness.draw();
+    assert!(harness.card.plus_spot().is_some());
+
     // With a tool in hand there is no button.
     harness.tool = crate::model::Tool::TrendLine;
     harness.draw();
