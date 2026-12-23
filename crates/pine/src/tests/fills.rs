@@ -536,3 +536,33 @@ fn an_ignored_close_all_cancels_the_exits_of_untouched_entries() {
         assert_eq!(position(&session), held, "{sold}");
     }
 }
+
+/// On a short, what other orders took of a `close`'s size before it fills, it opens long for a
+/// short entry called before it. `close_all` does so after an order only where the position was
+/// one entry.
+#[test]
+fn a_short_close_opens_long_what_it_can_no_longer_close() {
+    // Short 4, or `a` 2 and `b` 2; `x` buys it all back and the short `c` sells last.
+    for (second, close, held) in [
+        ("", "strategy.close_all()", 0.0),
+        ("b", "strategy.close_all()", -4.0),
+        ("b", "strategy.close(\"a\")", -2.0),
+    ] {
+        let (first, more) = if second.is_empty() {
+            (4, "")
+        } else {
+            (2, "\n    strategy.entry(\"b\", strategy.short, qty=2)")
+        };
+        let session = run_with(
+            "pyramiding=3",
+            &format!(
+                "if bar_index == 0\n    strategy.entry(\"a\", strategy.short, qty={first}){more}\n\
+                 if bar_index == 1\n    \
+                 strategy.entry(\"c\", strategy.short, qty=4)\n    \
+                 strategy.order(\"x\", strategy.long, qty=4)\n    {close}"
+            ),
+            &[[300.0; 4]; 4],
+        );
+        assert_eq!(position(&session), held, "{second} {close}");
+    }
+}
