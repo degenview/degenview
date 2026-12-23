@@ -622,6 +622,18 @@ fn a_close_all_leaves_later_buys_and_is_dropped_when_nothing_is_left() {
              strategy.entry(\"c\", strategy.long, qty=6)",
             6.0,
         ),
+        // An immediate close took the position, so the waiting `close_all` sells the later buy.
+        (
+            "strategy.close_all()\n    strategy.entry(\"c\", strategy.long, qty=1)\n    \
+             strategy.close(\"a\", immediately=true)",
+            0.0,
+        ),
+        // An order placed again under its id counts from its first placing: it is not \"later\".
+        (
+            "strategy.order(\"o\", strategy.long, qty=7)\n    strategy.close(\"a\", qty=6)\n    \
+             strategy.close_all()\n    strategy.order(\"o\", strategy.long, qty=7)",
+            3.0,
+        ),
         // Both entries go by their own `close`, so the order's contract is not sold.
         (
             "strategy.close(\"a\")\n    strategy.close(\"b\")\n    \
