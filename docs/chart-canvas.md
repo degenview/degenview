@@ -60,7 +60,8 @@ those colours writes.
   four-vertex mesh the GPU interpolates: no texture to rebuild, exact at any size or display
   scale. The solid colour and the two stops are each remembered while the other mode is on. The
   default gradient bottom is the chart surface leaning towards the accent. Pine's
-  `chart.bg_color` still reads the theme's, not the custom backdrop.
+  `chart.bg_color` reads this backdrop (the chart's own, else the theme's; the middle of a
+  gradient, as TradingView returns it) and `chart.fg_color` the text colour that reads best on it.
 - **Vertical / horizontal grid lines.** On/off, colour (with opacity) and solid/dashed/dotted.
   The horizontal lines stand on the price axis' labels and the vertical lines on the time axis'
   labels: one tick list each, from `degenview_chart_core::axis::{price, time}` (below). The
@@ -510,7 +511,6 @@ market, not the look.
   bar's prices.
 - The watermark has no separate symbol/description/interval toggles or custom text.
 - Only solid/dashed/dotted line styles (TradingView's library has more).
-- Pine `chart.bg_color`/`fg_color` follow the app theme, not a custom backdrop.
 - Charts are per-chart settings only; there is no document-wide "apply to every window".
 - No toggles for the last-price label or line (TradingView has *Symbol last price label* and a
   line one); only the countdown can be turned off.

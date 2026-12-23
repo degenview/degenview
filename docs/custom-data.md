@@ -122,7 +122,11 @@ in a file or a mapping is run.
 - **Time.** Unix seconds to nanoseconds, ISO 8601, or a `strftime` pattern, in a named time zone
   when the text carries none. A local time that a clock change makes happen twice or never is
   refused, not guessed.
-- **Rows.** A row that cannot be read is refused and counted; the rest are kept. Candles and values
+- **Rows.** A row that cannot be read is refused and counted; the rest are kept. A candle whose
+  open, high, low and close are all there and all written blank (an empty cell, `NaN`, `-`) is a
+  marker, not a bar: it is counted apart (`Report::empty`) and not refused, as dxFeed's end-of-snapshot
+  events are (`eventFlags` 10, all prices `"NaN"`). A column the data does not have is a wrong mapping
+  and still refuses every row, and so does a single blank price. Candles and values
   are one per time, so a later row corrects an earlier one. Trades, ticks and quotes of one time are
   all kept.
 - **Reading again** adds and corrects, and removes nothing: rows taken out of a file stay in the
@@ -222,6 +226,14 @@ every 250 ms at most, so a slow disk slows the reading instead of filling memory
 - **Reconnecting.** At once at first, then doubling to a minute; after a connection that brought
   data, short again. A refused sign-in is not tried again until "Reconnect" or a save. A
   connection silent for the set seconds (60) is made again.
+- **Waiting for the server.** `StreamSettings::send` goes as soon as the socket is open;
+  `StreamSettings::then` goes only once a message arrives whose JSON Pointer `after.pointer` reads
+  `after.equals` (`/state` = `AUTHORIZED`), and goes once per connection (`stream::FollowUp`, the first
+  look included). Some servers refuse anything sent before they have accepted the sign-in:
+  Tastytrade's dxLink answers a channel asked for early with "AUTH step missing" and never sends data.
+  Both are set or neither; the secret may stand in `then` too. Under Advanced options: "Reply to wait
+  for" (`/state=AUTHORIZED`) and "Messages to send after that reply". A reply that never comes is a
+  silent connection, made again after the seconds of silence.
 - **Heartbeat.** `StreamSettings::heartbeat`: a message the client sends on its own every 1 to 3,600
   seconds (30 in the form), counted from the connection being made, for a server that closes a client
   that says nothing (dxFeed's dxLink wants `{"type":"KEEPALIVE"}` within its 60 seconds, and
@@ -316,7 +328,9 @@ a script, on a chart and in an alert.
 
 - `syminfo.type` follows what the series measures (`index`, `economic`, `fund`, else `custom`);
   `syminfo.currency` is empty for bare numbers; `syminfo.mintick` is the declared step, else the
-  last declared decimal place, else worked out from the bars.
+  last declared decimal place, else worked out from the bars. Prices are written with the declared
+  decimal places, else with the places the declared step needs (a step of 0.25 is two:
+  `CustomMarket::quoted_decimals`), else by their size, which writes 28,000 as a whole number.
 - Trading hours and `syminfo.timezone` follow the series' calendar and time zone, never its type.
 - A strategy runs on a series only where its values are prices: classed **Price** or **Index**, or
   left as **Other** with observations that are prices (candles, trades, ticks, quotes). Elsewhere it
@@ -415,9 +429,11 @@ where to make a new one (`push::metatrader`, `MetaTrader::InUse`). The bridge se
 
 **Add dxFeed…** opens a sheet of its own (`data_sources/dxfeed.rs`) and adds an ordinary stream source:
 `model::custom::DxFeedForm::build` writes the dxLink conversation (SETUP, AUTH when signing in,
-CHANNEL_REQUEST `FEED`, FEED_SETUP asking for objects, one FEED_SUBSCRIPTION adding a `Candle` per
-symbol from now minus the days of history) and a 20-second KEEPALIVE heartbeat, reads rows at `/data`
-and takes the series from `eventSymbol`. The sheet asks for the public demo
+CHANNEL_REQUEST `FEED`, FEED_SETUP asking for objects and a tenth of a second of aggregation (dxFeed's
+own second made a live candle trail the market), one FEED_SUBSCRIPTION adding a `Candle` per
+symbol from now minus the days of history). For an account the last three wait for
+`AUTH_STATE` `AUTHORIZED` (see Waiting for the server); the public demo sends all at once. It also
+writes a 20-second KEEPALIVE heartbeat, reads rows at `/data` and takes the series from `eventSymbol`. The sheet asks for the public demo
 (`wss://demo.dxfeed.com/market-data/dxlink-ws`, US stocks and ETFs about 15 minutes late) or for an
 account's address and token; the token goes to the keychain and `{secret}` stands for it in the AUTH
 message, as for any stream. Up to 50 symbols, one candle length (1m, 5m, 15m, 1h, 1D) and one market
@@ -427,7 +443,8 @@ named as dxFeed knows it. dxFeed writes a candle's symbol back in its own spelli
 `SPY{=m}`, `SPY{=h}`, `SPY{=d}`), which is the alias of each series. Nothing is remembered about
 the preset: **Edit** shows the generated source like any other stream, and the history is asked for
 again after every reconnect (candles are corrected by their time, so nothing is stored twice). Not
-checked: an account's endpoint and token (only the public demo was reachable), futures roots such as
+checked: an account's endpoint and token (only the public demo was reachable; the wait for
+`AUTHORIZED` is written from a Tastytrade user's report and untried against their server), futures roots such as
 `/ES:XCME` and which candle lengths an account's subscription allows. A symbol dxFeed does not know
 simply sends nothing.
 
