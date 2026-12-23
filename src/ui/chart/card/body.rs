@@ -9,7 +9,6 @@ use crate::i18n::tr;
 use crate::model::MagnetMode;
 use crate::model::chart::session_choice;
 use crate::model::chart::sync::BarPeriod;
-use crate::service::provider_message;
 use crate::ui::chart::time_tag;
 use crate::ui::kit::{click, loading};
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
@@ -106,22 +105,30 @@ impl ChartCard {
     /// frame ends there.
     pub(super) fn paint_placeholder(
         &self,
-        ui: &egui::Ui,
+        ui: &mut egui::Ui,
         response: &Response,
         painter: &egui::Painter,
         args: &BodyArgs,
+        pointer: &mut ChartPointer,
     ) -> bool {
         let rect = response.rect;
         if let Some(error) = args.error
             && args.candles.is_empty()
         {
-            painter.text(
-                rect.center(),
-                Align2::CENTER_CENTER,
-                provider_message::message(error),
-                FontId::proportional(13.0),
-                theme::down(),
-            );
+            // Waiting for the terminal is not a failure: it shows the busy indicator, not an error.
+            if matches!(error.kind, degenview_market::error::ErrorKind::Downloading) {
+                loading::message(
+                    ui,
+                    self.below_header(rect),
+                    &provider_message::message(error),
+                );
+                return true;
+            }
+            let retrying = args.waited.is_some();
+            let notice = error_state::notice(error);
+            pointer.error_action =
+                self.paint_error_state(ui, rect, &notice, retrying, args.chart_id);
+            pointer.on_control |= ui.rect_contains_pointer(rect);
             return true;
         }
         if args.candles.is_empty() {
@@ -145,7 +152,14 @@ impl ChartCard {
             } else if let Some(waited) = args.waited {
                 let left = loading::SHOWN_AFTER.saturating_sub(waited);
                 if left.is_zero() {
-                    loading::message(ui, self.below_header(rect), tr!("Loading market data…"));
+                    let words = if args.source.reads_terminal(args.symbol)
+                        && crate::service::metatrader::bridge().slow()
+                    {
+                        tr!("MetaTrader 5 is busy downloading history")
+                    } else {
+                        tr!("Loading market data…")
+                    };
+                    loading::message(ui, self.below_header(rect), words);
                 } else {
                     ui.ctx().request_repaint_after(left);
                 }
@@ -288,25 +302,11 @@ impl ChartCard {
         if replay.selecting || picking || zooming || self.snapshot_select {
             self.layer.end_unfinished_measure();
         }
-        if layout.main_visible
-            && let Some(view) = &view
-        {
+        if let Some(view) = &view {
             if replay.selecting || held || picking || moving {
                 self.layer.clear_hover();
             } else {
-                self.layer.update(
-                    ui,
-                    response,
-                    &view.projection(
-                        plot,
-                        bars,
-                        data.candles,
-                        self.price_format(),
-                        self.bar_calendar(data.chart_type, (data.symbol, data.source)),
-                        ui.ctx(),
-                    ),
-                    drawing,
-                );
+                self.update_drawings(ui, response, data, layout, view, drawing);
             }
         }
         let taken = replay.selecting || held || picking || moving;
@@ -538,6 +538,73 @@ pub(super) fn report_hover(
 }
 
 impl ChartCard {
+    /// Runs the drawing layer on one plot: the pane a gesture began on, else the one the pointer
+    /// is over (the price plot, or a script pane that has a scale).
+    fn update_drawings(
+        &mut self,
+        ui: &egui::Ui,
+        response: &Response,
+        data: &frame::FrameData,
+        layout: &FrameLayout,
+        view: &View,
+        drawing: &mut DrawingFrame,
+    ) {
+        let panes = scripts::pane_inputs(
+            &layout.pane_rects,
+            &layout.pane_outputs,
+            layout.bars,
+            view,
+            layout.plot,
+        );
+        let under = ui.input(|input| input.pointer.latest_pos()).and_then(|at| {
+            panes
+                .iter()
+                .find(|pane| pane.rect.contains(at) && layout.plot.x_range().contains(at.x))
+                .map(|pane| pane.id)
+        });
+        let target = self.layer.engaged_pane().unwrap_or(under);
+        let calendar = self.bar_calendar(data.chart_type, (data.symbol, data.source));
+        match target {
+            None if layout.main_visible => {
+                let projection = view.projection(
+                    layout.plot,
+                    data.bars,
+                    data.candles,
+                    self.price_format(),
+                    calendar,
+                    ui.ctx(),
+                );
+                self.layer.update(ui, response, &projection, drawing);
+            }
+            Some(id) => {
+                let Some(pane) = panes.iter().find(|pane| pane.id == id) else {
+                    // The pane went (folded, removed) under a gesture: it ends.
+                    self.layer.abandon();
+                    return;
+                };
+                let projection = view.projection_on(
+                    Some(id),
+                    pane.area,
+                    &pane.scale,
+                    pane.format,
+                    data.bars,
+                    data.candles,
+                    calendar,
+                    ui.ctx(),
+                );
+                let step = drawing.price_step.replace(pane.step());
+                self.layer.update(ui, response, &projection, drawing);
+                drawing.price_step = step;
+                // The chart's own menu for a plot click reads the price plot's prices. A click no
+                // drawing took is the pane's, the indicator's menu.
+                drawing.pane_drawing_menu =
+                    drawing.is_menu_click(response) && drawing.background_click.is_none();
+                drawing.background_click = None;
+            }
+            None => self.layer.clear_hover(),
+        }
+    }
+
     /// Plot body. Reports the pointer (click + hover) back to the workspace.
     #[allow(clippy::too_many_arguments)]
     /// The chart; when a refresh failed but there is data to show, the last result stays up with
@@ -634,7 +701,7 @@ impl ChartCard {
         let full_rect = rect;
         canvas::paint_background(&painter, rect, style.fill);
 
-        if self.paint_placeholder(ui, &response, &painter, args) {
+        if self.paint_placeholder(ui, &response, &painter, args, &mut pointer) {
             return pointer;
         }
 
@@ -670,6 +737,7 @@ impl ChartCard {
             &outputs,
         );
         self.refresh_script_extent(&outputs, line, (bars, chart_type));
+        let held_panes = self.held_pane_scales(&outputs);
         let data = frame::FrameData {
             symbol,
             source,
@@ -681,6 +749,7 @@ impl ChartCard {
             bars,
             constructed: constructed.as_deref(),
             outputs: &outputs,
+            held_panes: &held_panes,
             indicators,
             scripts: None,
             frozen_declared: None,
@@ -732,11 +801,30 @@ impl ChartCard {
         let format = self.price_format();
         let calendar = self.bar_calendar(chart_type, (symbol, source));
         let projection = view.projection(plot, bars, candles, format, calendar, ui.ctx());
+        // Putting a half-placed shape down is done on the plot it was begun on.
+        let panes = scripts::pane_inputs(pane_rects, &layout.pane_outputs, bars, &view, plot);
+        let engaged = self
+            .layer
+            .engaged_pane()
+            .flatten()
+            .and_then(|id| panes.iter().find(|pane| pane.id == id))
+            .map(|pane| {
+                view.projection_on(
+                    Some(pane.id),
+                    pane.area,
+                    &pane.scale,
+                    pane.format,
+                    bars,
+                    candles,
+                    calendar,
+                    ui.ctx(),
+                )
+            });
         pointer.context = self.context_request(
             &response,
             &regions,
             pane_rects,
-            &projection,
+            (&projection, engaged.as_ref().unwrap_or(&projection)),
             &view.scale,
             drawing,
         );

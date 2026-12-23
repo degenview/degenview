@@ -499,6 +499,12 @@ pub const fn has_icloud_sync() -> bool {
     cfg!(all(target_os = "macos", feature = "icloud"))
 }
 
+/// Whether this build can read a MetaTrader 5 terminal, which only runs on Windows. Settings
+/// hides the page otherwise.
+pub const fn reads_metatrader() -> bool {
+    cfg!(windows)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

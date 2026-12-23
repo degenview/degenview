@@ -34,7 +34,7 @@ use crate::ui::chart::price_text;
 use crate::ui::chart::scale_menu;
 use crate::ui::chart::series::{self, SeriesFrame};
 use crate::ui::chart::session_menu;
-use crate::ui::drawing::layer::{DrawingFrame, DrawingLayer, Projection, TextMeasure};
+use crate::ui::drawing::layer::{DrawingFrame, DrawingLayer, Pass, Projection, TextMeasure};
 use crate::ui::drawing::render::TimeIndex;
 use crate::ui::paper::chart_trading::{self, PaperCardState};
 use crate::ui::pine::chart_render::{self, HoverTarget, PineLayer};
@@ -161,6 +161,9 @@ pub enum HoverLevel {
 use bar_colors::BarColors;
 pub use context::ContextRequest;
 use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
+pub use error_state::ErrorAction;
+#[cfg(test)]
+pub use error_state::has_settings_page;
 use legend_change::BarChange;
 use live_overlays::LiveOverlays;
 use overlays::TagBand;
@@ -169,7 +172,10 @@ pub use plot_map::PlotMap;
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
-use scripts::{draw_script_pane, own_scale, pane_labels, pane_tag_label, readable_pane_scale};
+use scripts::{
+    draw_script_pane, own_scale, pane_labels, pane_price_format, pane_tag_label,
+    readable_pane_scale,
+};
 pub use snapshot::{FrozenOutputs, SnapshotError, SnapshotFrame, SnapshotGeometry, SnapshotInput};
 use time_axis::{TimeAxisCache, TimeLabel};
 #[cfg(test)]
@@ -195,6 +201,8 @@ pub struct ChartPointer {
     pub rect: Option<Rect>,
     /// What a control on the overlay card or the indicator legend asked for.
     pub overlay_action: Option<indicator_action::Action>,
+    /// What a button of the error card, shown where candles would be, asked for.
+    pub error_action: Option<ErrorAction>,
     /// The pointer is on a control drawn over the plot (a header button, the legend, the overlay
     /// card, the navigation or pane buttons), which takes it from the plot.
     pub on_control: bool,
@@ -451,6 +459,10 @@ pub struct ChartCard {
     preview_inputs: HashMap<String, InputValue>,
     /// The instances' runs: the latest output, failure and logs of each, run in the background.
     pine: ChartRuns,
+    /// The last output each script pane drew while its script was shown, by instance id. A hidden
+    /// script does not run, but its pane keeps the scale its drawings are laid on, so they stay
+    /// where they were drawn (TradingView keeps drawing them).
+    pane_scales: HashMap<u64, Arc<VisualOutput>>,
     /// What a click on a candle is for while the chart is in "click a candle" mode.
     pick_kind: overlay::PickKind,
     /// The bars a price-based chart type constructed from the candles, kept until the candles or
@@ -644,6 +656,7 @@ impl Default for ChartCard {
             instances: Vec::new(),
             preview_inputs: HashMap::new(),
             pine: ChartRuns::default(),
+            pane_scales: HashMap::new(),
             pick_kind: overlay::PickKind::default(),
             constructed: None,
             timeframe: None,
@@ -1216,6 +1229,7 @@ mod context;
 mod crosshair;
 mod cursor;
 mod demonstration;
+mod error_state;
 mod events;
 #[cfg(test)]
 mod events_tests;

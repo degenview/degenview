@@ -325,7 +325,7 @@ Not offered: an eyedropper and a numeric RGB/HSB mode.
 ## Layering
 
 Back to front: backdrop → grid → watermark → script backgrounds → the price chart's sources →
-strategy trades → [DegenView mark, when the price chart is the lowest pane] → drawings → replay
+strategy trades → drawings → event markers → [DegenView mark, when the price chart is the lowest pane] → replay
 overlay → last-price tag → time axis → script panes ([DegenView mark] in the lowest one) and their
 separators → crosshair → paper-trading markers → navigation buttons.
 
@@ -361,10 +361,12 @@ A snapshot lifts nothing.
 corner of the lowest pane, as TradingView puts its logo. Measured on the live TradingView chart
 (2026-12-17): the logo is the last thing painted on the pane's background canvas, so it stands over
 the grid, the volume, the bars and every indicator line of that pane; drawings, the crosshair, the
-legend and the header are on the canvas above it. A chart with panes under the price chart carries
+legend and the header are on the canvas above it. Ours floats over the drawings and the event
+markers as well, so nothing hides it or moves it. A chart with panes under the price chart carries
 it in the lowest one only, where the navigation buttons also stand (`FrameLayout::mark_pane`, `foot`: the last pane that shows values, not a title
-strip); otherwise it is in the price chart, above the stock event markers on the plot's foot, with
-the navigation group on the same row, in the middle of the foot.
+strip); otherwise it is in the price chart, on the plot's foot, with the navigation group on the
+same row, in the middle of the foot. Event markers never lift either: the mark and the group stay
+at the foot whatever markers stand there, and are painted over them.
 
 - **Look.** 22 pt tall, 10 pt from the pane's left and bottom edges, 70 % of its colour. The name
   is ink chosen against the fill at the pane's foot (`ink_on`: near black on a light canvas, near

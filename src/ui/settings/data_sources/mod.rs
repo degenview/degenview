@@ -188,9 +188,10 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
 
 fn add_button(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) -> f32 {
     let button = kit::push_button(ui, Some(Icon::Plus), tr!("Add a source"), true);
-    let labels = Kind::ALL.map(Kind::menu_label);
+    let offered = Kind::offered();
+    let labels: Vec<&str> = offered.iter().map(|kind| kind.menu_label()).collect();
     kit::fitted_menu(ui, &button, egui::RectAlign::BOTTOM_START, &labels, |ui| {
-        for kind in Kind::ALL {
+        for &kind in &offered {
             if kit::menu_item(ui, kind.icon(), kind.menu_label(), true, false) {
                 kind.start(state, actions);
                 ui.close();

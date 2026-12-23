@@ -11,7 +11,7 @@ use std::time::Duration;
 
 /// Who failed, as a message names it: the service that answered in the venue's place, or the
 /// venue (`Binance perp` for its perpetuals).
-fn provider(error: &ProviderError) -> String {
+pub fn provider(error: &ProviderError) -> String {
     error
         .via
         .map_or_else(|| labels::listing(error.venue), str::to_owned)
@@ -131,6 +131,15 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
             provider = provider
         ),
         ErrorKind::Interrupted => tr!("The request stopped before it answered").to_owned(),
+        ErrorKind::TerminalOff => {
+            tr!("Turn on MetaTrader 5 in Settings to chart its symbols").to_owned()
+        }
+        ErrorKind::TerminalClosed => {
+            tr!("Open MetaTrader 5 and sign in to see its prices").to_owned()
+        }
+        ErrorKind::Downloading => {
+            tr!("MetaTrader 5 is downloading this history. It shows in a moment").to_owned()
+        }
         ErrorKind::Archive(detail) => tr!(
             "The price history saved on this computer could not be read or written: {error}",
             error = detail
