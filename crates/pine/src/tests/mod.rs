@@ -13,8 +13,9 @@ pub(crate) mod configured_timeframe;
 #[cfg(feature = "corpus")]
 pub(crate) mod corpus;
 #[cfg(test)]
-pub(crate) mod language;
+mod exits;
 #[cfg(test)]
+pub(crate) mod language;
 mod loop_values;
 #[cfg(test)]
 mod margin;
