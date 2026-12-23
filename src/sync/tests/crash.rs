@@ -237,7 +237,7 @@ fn a_crash_while_signed_out_keeps_the_queue_for_when_the_account_returns() {
 
 #[test]
 fn duplicate_and_out_of_order_deliveries_do_not_duplicate_anything() {
-    let (_cloud, mut a, mut b) = pair();
+    let (cloud, mut a, mut b) = pair();
     a.core.start();
     b.core.start();
     a.run();
@@ -260,7 +260,16 @@ fn duplicate_and_out_of_order_deliveries_do_not_duplicate_anything() {
     b.apply_to_store(&latest);
     assert_eq!(rows(&b, "watchlist").len(), 1);
     assert_eq!(rows(&b, "watchlist")[0]["name"], "v2");
+    // The old delivery may be what iCloud holds by now, so the newer version is sent again. It
+    // held it all along, and nothing changes.
+    let held = cloud.record("watchlist.10").unwrap().payload;
+    b.core.request_sync();
+    b.run();
     assert_eq!(outbox_len(&b), 0);
+    assert_eq!(cloud.record("watchlist.10").unwrap().payload, held);
+    settle(&mut a, &mut b);
+    assert_eq!(rows(&a, "watchlist")[0]["name"], "v2");
+    assert_eq!(rows(&b, "watchlist")[0]["name"], "v2");
 }
 
 // MARK: Portfolios and paper trading

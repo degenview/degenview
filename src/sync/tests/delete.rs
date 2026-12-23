@@ -2,7 +2,7 @@
 //! cloud end up holding the same thing.
 
 use super::apply::{layout_of, outbox_len, pair, put, put_layouts, rows, settle, watchlist};
-use super::core::Mac;
+use super::core::{Mac, mac};
 use crate::model::{Anchor, Drawing, DrawingStyle, Tool};
 use crate::sync::engine::account::resolve_remote_deletion;
 use crate::sync::engine::core::{PauseReason, Phase};
@@ -901,4 +901,174 @@ fn an_upload_that_goes_through_settles_that_the_zone_is_there() {
     });
     a.run();
     assert_eq!(a.phase(), Phase::UpToDate);
+}
+
+/// A delete and a new upload of the same record can number it lower than before. A Mac that only ever
+/// sees the last of the two holds a higher number than iCloud does; it keeps its version, and has
+/// to put it back, or it differs from every other Mac for good.
+#[test]
+fn a_version_kept_over_a_record_uploaded_again_after_a_delete_reaches_the_others() {
+    let (cloud, mut a, mut b) = pair();
+    let mut c = mac(&cloud, "Mac C", "acct", Some("acct"));
+    c.apply = true;
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "v1", &[], false)]);
+    settle(&mut a, &mut b);
+    c.core.start();
+    c.run();
+
+    // Mac C changes the list while Mac A changes it twice.
+    put(&c, &[watchlist(10, "from C", &[], false)]);
+    put(&a, &[watchlist(10, "v2", &[], false)]);
+    settle(&mut a, &mut b);
+    put(&a, &[watchlist(10, "v3", &[], false)]);
+    settle(&mut a, &mut b);
+    put(&a, &[watchlist(10, "v4", &[], false)]);
+    settle(&mut a, &mut b);
+    // The record is deleted, and Mac C's change uploads it anew before Mac A fetches again.
+    cloud.delete_from_elsewhere("watchlist.10", "Mac B");
+    c.core.request_sync();
+    c.run();
+    assert_eq!(names(&c, "watchlist"), ["from C"]);
+
+    for _ in 0..3 {
+        settle(&mut a, &mut b);
+        c.core.request_sync();
+        c.run();
+    }
+    assert_eq!(names(&a, "watchlist"), names(&c, "watchlist"));
+    assert_eq!(names(&b, "watchlist"), names(&c, "watchlist"));
+}
+
+/// As for a portfolio's transactions: a drawing the deleting Mac did not yet have stays in
+/// iCloud, and a Mac that dropped its copy with the layout must get it back with the layout.
+#[test]
+fn a_drawing_dropped_with_a_deleted_layout_returns_with_it() {
+    let (cloud, mut a, mut b) = with_a_layout();
+    let mut c = mac(&cloud, "Mac C", "acct", Some("acct"));
+    c.apply = true;
+    c.core.start();
+    c.run();
+    put_layouts(&b, &[layout_of(10, "Main", &[trend(1), trend(2)])]);
+    settle(&mut a, &mut b);
+    assert_eq!(drawing_count(&a), 2);
+
+    // Mac A renames it while Mac C, which has not seen the new drawing, deletes it.
+    put_layouts(&a, &[layout_of(10, "Renamed", &[trend(1), trend(2)])]);
+    put_layouts(&c, &[]);
+    c.core.request_sync();
+    c.run();
+    b.core.request_sync();
+    b.run();
+    assert!(names(&b, "saved_view").is_empty());
+
+    for _ in 0..2 {
+        settle(&mut a, &mut b);
+        c.core.request_sync();
+        c.run();
+    }
+    for mac in [&a, &b, &c] {
+        assert_eq!(names(mac, "saved_view"), ["Renamed"]);
+        assert_eq!(drawing_count(mac), drawing_count(&a));
+    }
+}
+
+/// An upload already on its way when a layout's deletion is applied still lands, so iCloud holds
+/// a drawing this Mac has just dropped. Its own uploads are not sent back to it.
+#[test]
+fn a_drawing_that_lands_after_its_layout_was_dropped_returns_with_it() {
+    let (cloud, mut a, mut b) = with_a_layout();
+    let mut c = mac(&cloud, "Mac C", "acct", Some("acct"));
+    c.apply = true;
+    c.core.start();
+    c.run();
+    put_layouts(&a, &[layout_of(10, "Renamed", &[trend(1)])]);
+    put_layouts(&c, &[]);
+    c.core.request_sync();
+    c.run();
+
+    // Mac B draws, and hears of the deletion before it hears that the drawing was taken.
+    put_layouts(&b, &[layout_of(10, "Main", &[trend(1), trend(2)])]);
+    b.core.transport_mut().manual = true;
+    b.core.request_sync();
+    let mut events = Vec::new();
+    loop {
+        while b.core.transport_mut().run_command() {}
+        while let Some(event) = b.core.transport_mut().take_event() {
+            events.push(event);
+        }
+        if events.is_empty() {
+            break;
+        }
+        events.sort_by_key(|event| matches!(event, TransportEvent::Sent { .. }));
+        for event in events.drain(..) {
+            b.deliver(event);
+        }
+    }
+    b.core.transport_mut().manual = false;
+    assert!(names(&b, "saved_view").is_empty());
+    assert_eq!(outbox_len(&b), 0);
+
+    for _ in 0..2 {
+        settle(&mut a, &mut b);
+        c.core.request_sync();
+        c.run();
+    }
+    for mac in [&a, &b, &c] {
+        assert_eq!(names(mac, "saved_view"), ["Renamed"]);
+        assert_eq!(drawing_count(mac), drawing_count(&a));
+    }
+    assert_eq!(drawing_count(&b), 2);
+}
+
+#[test]
+fn a_delete_stays_queued_when_an_earlier_upload_is_confirmed_after_it() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    settle(&mut a, &mut b);
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    a.core.transport_mut().manual = true;
+    a.core.request_sync();
+    while a.core.transport_mut().run_command() {}
+    assert_eq!(cloud.names(), ["watchlist.10"]);
+    // Deleted here before the engine reads that the upload was taken.
+    put(&a, &[]);
+    a.core.transport_mut().manual = false;
+    a.run();
+    settle(&mut a, &mut b);
+    assert!(rows(&a, "watchlist").is_empty() && rows(&b, "watchlist").is_empty());
+    assert!(cloud.names().is_empty(), "{:?}", cloud.names());
+    assert_eq!(outbox_len(&a), 0);
+}
+
+/// The delete queued here stays queued when another Mac's deletion of the same item is applied.
+/// It is only sent after a later look at iCloud, so what has been uploaded again since is seen
+/// first and kept.
+#[test]
+fn a_deletion_met_by_the_same_delete_here_does_not_take_a_later_upload() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    let record = cloud.record("watchlist.10").unwrap();
+    put(&a, &[]);
+    for _ in 0..3 {
+        a.core.request_sync();
+        a.run();
+    }
+    assert!(cloud.names().is_empty());
+    // Mac B's answer with the deletion is on its way when it deletes the list itself, and the
+    // list is uploaded again before Mac B reads it.
+    b.core.poll();
+    put(&b, &[]);
+    cloud.put_from_elsewhere(record, "Mac C");
+    b.run();
+    settle(&mut a, &mut b);
+    assert_eq!(cloud.names(), ["watchlist.10"]);
+    assert_eq!(names(&a, "watchlist"), ["Tech"]);
+    assert_eq!(names(&b, "watchlist"), ["Tech"]);
+    assert_eq!(outbox_len(&b), 0);
 }

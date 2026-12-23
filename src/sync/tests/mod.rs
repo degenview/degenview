@@ -4,6 +4,7 @@ mod asset;
 mod core;
 mod crash;
 mod delete;
+mod fuzz;
 mod identity;
 mod initial;
 mod paper;

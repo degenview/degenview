@@ -1,6 +1,7 @@
 //! `sync_entity`: what the cloud is known to hold for each entity (its hash, change tag,
 //! revision and agreed base payload), linked after a remote apply and tombstoned after a delete.
 
+use super::{OutboxOp, OutboxState};
 use crate::store::Store;
 use crate::sync::record::policy::EntityKind;
 use rusqlite::{OptionalExtension, params};
@@ -130,6 +131,19 @@ impl Store {
             params![kind.prefix(), sync_id, system_fields, next],
         )?;
         Ok(())
+    }
+
+    /// Uploads what is stored here over the cloud's version, for a version of this Mac's that is
+    /// kept instead of the one fetched.
+    pub fn send_over(
+        &self,
+        kind: EntityKind,
+        sync_id: &str,
+        system_fields: &[u8],
+        cloud_revision: u64,
+    ) -> rusqlite::Result<()> {
+        self.save_over(kind, sync_id, system_fields, cloud_revision)?;
+        self.enqueue(kind, sync_id, OutboxOp::Upsert, OutboxState::Pending)
     }
 
     /// Keeps the cloud's change tag current without touching the outbox.

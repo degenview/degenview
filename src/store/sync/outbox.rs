@@ -7,6 +7,7 @@ use crate::sync::record::project::{
     Projected, project_row_in, project_setting, project_transaction,
 };
 use rusqlite::{OptionalExtension, params};
+use std::collections::BTreeMap;
 
 /// One pending change waiting to upload. Only identity and operation are stored: the payload is
 /// projected again from the live row when it is sent, so a queue entry can never go stale.
@@ -59,6 +60,8 @@ const SYNC_REFETCH: &str = "sync.refetch";
 /// The setting naming the portfolios (shared ids) an edit brought back while their transactions'
 /// deletes were queued. Kept until the fetch from the start has handed those over.
 const SYNC_REVIVED: &str = "sync.revived_portfolios";
+/// For each of those, the newest queue position there was when it was brought back.
+const SYNC_REVIVED_UPTO: &str = "sync.revived_upto";
 
 impl Store {
     /// Everything waiting to upload, oldest first.
@@ -328,6 +331,14 @@ impl Store {
                         let mut revived = self.revived_portfolios();
                         revived.push(sync_id.to_string());
                         self.set_setting(SYNC_REVIVED, &revived)?;
+                        let newest = self.connection.query_row(
+                            "SELECT COALESCE(MAX(seq), 0) FROM sync_outbox",
+                            [],
+                            |row| row.get::<_, i64>(0),
+                        )?;
+                        let mut upto = self.revived_upto();
+                        upto.insert(sync_id.to_string(), newest);
+                        self.set_setting(SYNC_REVIVED_UPTO, &upto)?;
                         self.owe_refetch()?;
                     }
                 }
@@ -339,6 +350,23 @@ impl Store {
 
     pub fn revived_portfolios(&self) -> Vec<String> {
         self.setting(SYNC_REVIVED).unwrap_or_default()
+    }
+
+    fn revived_upto(&self) -> BTreeMap<String, i64> {
+        self.setting(SYNC_REVIVED_UPTO).unwrap_or_default()
+    }
+
+    /// Whether the delete queued for a transaction of `portfolio` was made before the portfolio
+    /// was brought back, and so is taken back with it. One made afterwards is a delete like any
+    /// other. A revival recorded without a queue position covers them all.
+    pub fn revival_covers(&self, portfolio: &str, transaction: &str) -> rusqlite::Result<bool> {
+        if !self.revived_portfolios().iter().any(|id| id == portfolio) {
+            return Ok(false);
+        }
+        let upto = self.revived_upto().get(portfolio).copied();
+        Ok(self
+            .outbox_entry(EntityKind::PortfolioTransaction, transaction)?
+            .is_some_and(|row| upto.is_none_or(|upto| row.seq <= upto)))
     }
 
     /// How many times a fetch from the start has been asked for since one was last applied; zero
@@ -359,6 +387,7 @@ impl Store {
             if self.refetch_owed() == served {
                 self.remove_setting(SYNC_REFETCH)?;
                 self.remove_setting(SYNC_REVIVED)?;
+                self.remove_setting(SYNC_REVIVED_UPTO)?;
             }
             Ok(())
         })

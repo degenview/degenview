@@ -1453,13 +1453,16 @@ impl<T: SyncTransport> SyncCore<T> {
                             )
                             .err(),
                     );
-                    // What this Mac sent is now what both sides agree on. Left as it was, a later
-                    // merge reads anything this Mac removed before that upload as still present
-                    // here, and drops it when another Mac sets it again.
-                    if merge_of(name.kind, &name.id) == Merge::ThreeWay
-                        && let Some(sent) = sent
-                    {
-                        failed.extend(store.set_base_payload(name.kind, &name.id, &sent).err());
+                    if let Some(sent) = sent {
+                        failed.extend(
+                            keep_landed_child(&store, &name, &sent, &done.system_fields, now).err(),
+                        );
+                        // What this Mac sent is now what both sides agree on. Left as it was, a
+                        // later merge reads anything this Mac removed before that upload as still
+                        // present here, and drops it when another Mac sets it again.
+                        if merge_of(name.kind, &name.id) == Merge::ThreeWay {
+                            failed.extend(store.set_base_payload(name.kind, &name.id, &sent).err());
+                        }
                     }
                 }
                 // Unknown what was sent (the entry was forgotten across an account change): keep
@@ -1607,6 +1610,7 @@ impl<T: SyncTransport> SyncCore<T> {
             let _ = store.ack_saved(row.seq, row.kind, &row.sync_id, &hash, &fields, now);
             let _ = store.adopt_revision(row.kind, &row.sync_id, record.revision);
             if let Some(name) = RecordName::new(row.kind, row.sync_id.clone()) {
+                let _ = keep_landed_child(&store, &name, &record.payload, &fields, now);
                 let _ = self.outlives_removal(&store, &name);
             }
             return;
@@ -1794,6 +1798,45 @@ impl<T: SyncTransport> SyncCore<T> {
             })
         })
     }
+}
+
+/// A drawing or transaction iCloud has just taken although this Mac no longer holds it: it went
+/// with its layout or portfolio while the upload was on its way. A Mac is not sent its own upload
+/// back, so a copy waits as one that arrived before its parent does.
+fn keep_landed_child(
+    store: &Store,
+    name: &RecordName,
+    payload: &[u8],
+    system_fields: &[u8],
+    now: i64,
+) -> rusqlite::Result<()> {
+    let child = matches!(
+        name.kind,
+        EntityKind::LayoutDrawing | EntityKind::PortfolioTransaction
+    );
+    if !child || store.outbox_entry(name.kind, &name.id)?.is_some() {
+        return Ok(());
+    }
+    let Some(meta) = store
+        .entity_meta(name.kind, &name.id)?
+        .filter(|m| m.deleted)
+    else {
+        return Ok(());
+    };
+    store.put_inbox(
+        &InboxRecord {
+            record_name: name.render(),
+            entity_type: name.kind.prefix().to_string(),
+            schema_version: SCHEMA_VERSION,
+            reason: super::apply::ORPHAN.to_string(),
+            payload: payload.to_vec(),
+            system_fields: Some(system_fields.to_vec()),
+            revision: meta.revision.max(1) as u64,
+            origin_device: meta.origin_device,
+            modified_ms: now,
+        },
+        now,
+    )
 }
 
 /// What the user is told when iCloud could not delete their data.

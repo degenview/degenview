@@ -2,8 +2,9 @@
 //! are kept from this Mac's row. A conflict keeps the losing layout as a copy.
 
 use super::{
-    ConflictRecord, EntityKind, EntityLink, OutboxOp, Outcome, RemoteRecord, Side, Stamp, Work,
-    canonical_json, conflict_copy_name, merge, project_row_in, row_decodes, sha256_hex,
+    ConflictRecord, EntityKind, EntityLink, OutboxOp, Outcome, Projected, RemoteRecord, Side,
+    Stamp, Work, canonical_json, conflict_copy_name, merge, project_row_in, row_decodes,
+    sha256_hex,
 };
 use crate::sync::engine::SyncError;
 use crate::sync::record::ids::Direction;
@@ -29,11 +30,7 @@ impl Work<'_> {
                     !m.deleted && m.synced_hash.as_deref() == Some(local.hash.as_str())
                 });
                 if unchanged {
-                    if meta
-                        .as_ref()
-                        .is_some_and(|m| m.revision as u64 > record.record.revision)
-                    {
-                        self.report.kept_local += 1;
+                    if self.keeps_newer(record, meta.as_ref())? {
                         return Ok(());
                     }
                     Outcome::Resolved(record.value.clone())
@@ -178,11 +175,10 @@ impl Work<'_> {
             self.store.tombstone_entity(kind, id, id, self.ctx.now_ms)?;
             return Ok(());
         };
-        let drawings: Vec<String> =
+        let drawings: Vec<Projected> =
             project_row_in(self.ids, "saved_view", id, &local.row.to_string())
                 .into_iter()
                 .filter(|e| e.kind == EntityKind::LayoutDrawing)
-                .map(|e| e.sync_id)
                 .collect();
         let edited_since = meta
             .as_ref()
@@ -196,10 +192,10 @@ impl Work<'_> {
             self.store.forget_synced(kind, id)?;
             self.store.queue_entity_upsert(kind, id, id)?;
             for drawing in &drawings {
+                let id = &drawing.sync_id;
+                self.store.forget_synced(EntityKind::LayoutDrawing, id)?;
                 self.store
-                    .forget_synced(EntityKind::LayoutDrawing, drawing)?;
-                self.store
-                    .queue_entity_upsert(EntityKind::LayoutDrawing, drawing, drawing)?;
+                    .queue_entity_upsert(EntityKind::LayoutDrawing, id, id)?;
             }
             self.report.kept_local += 1;
             self.follow_layout(id, true)?;
@@ -207,14 +203,11 @@ impl Work<'_> {
         }
         self.follow_layout(id, false)?;
         for drawing in &drawings {
-            self.store.tombstone_entity(
-                EntityKind::LayoutDrawing,
-                drawing,
-                drawing,
-                self.ctx.now_ms,
-            )?;
+            self.set_aside_child(drawing)?;
+            let id = &drawing.sync_id;
             self.store
-                .cancel_outbox(EntityKind::LayoutDrawing, drawing)?;
+                .tombstone_entity(EntityKind::LayoutDrawing, id, id, self.ctx.now_ms)?;
+            self.store.cancel_outbox(EntityKind::LayoutDrawing, id)?;
         }
         self.store.tombstone_entity(kind, id, id, self.ctx.now_ms)?;
         self.store.cancel_outbox(kind, id)?;

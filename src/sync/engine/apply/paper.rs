@@ -68,11 +68,7 @@ impl Work<'_> {
                     .as_ref()
                     .is_some_and(|m| !m.deleted && m.synced_hash.as_deref() == Some(&entity.hash));
                 if unchanged {
-                    if meta
-                        .as_ref()
-                        .is_some_and(|m| m.revision as u64 > record.record.revision)
-                    {
-                        self.report.kept_local += 1;
+                    if self.keeps_newer(record, meta.as_ref())? {
                         return Ok(());
                     }
                 } else {
