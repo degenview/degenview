@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "Chart and watch US shares and funds through Interactive Brokers: run Trader Workstation or IB Gateway with its API on, and DegenView draws the prices your account has. No key or password is stored; see Settings ▸ Interactive Brokers.",
+      "de": "US-Aktien und -Fonds über Interactive Brokers charten und beobachten: Trader Workstation oder IB Gateway mit eingeschalteter API starten, und DegenView zeigt die Kurse Ihres Kontos. Es wird kein Schlüssel und kein Passwort gespeichert; siehe Einstellungen ▸ Interactive Brokers.",
+      "es": "Grafica y sigue acciones y fondos de EE. UU. con Interactive Brokers: abre Trader Workstation o IB Gateway con su API activada y DegenView muestra los precios de tu cuenta. No se guarda ninguna clave ni contraseña; mira Ajustes ▸ Interactive Brokers.",
+      "hi": "Interactive Brokers के ज़रिए अमेरिकी शेयरों और फंड के चार्ट बनाएँ और उन्हें देखते रहें: Trader Workstation या IB Gateway को API चालू करके चलाएँ, और DegenView आपके खाते की कीमतें दिखाता है। कोई कुंजी या पासवर्ड सहेजा नहीं जाता; सेटिंग ▸ Interactive Brokers देखें।",
+      "pl": "Twórz wykresy i obserwuj akcje oraz fundusze z USA przez Interactive Brokers: uruchom Trader Workstation lub IB Gateway z włączonym API, a DegenView pokaże ceny dostępne na Twoim koncie. Nie jest zapisywany żaden klucz ani hasło; zobacz Ustawienia ▸ Interactive Brokers.",
+      "ru": "Стройте графики и следите за акциями и фондами США через Interactive Brokers: запустите Trader Workstation или IB Gateway с включённым API, и DegenView покажет цены, доступные вашей учётной записи. Ключ и пароль не сохраняются; см. Настройки ▸ Interactive Brokers.",
+      "zh": "通过 Interactive Brokers 查看并关注美国股票和基金的图表：运行已开启 API 的 Trader Workstation 或 IB Gateway，DegenView 就会显示你账户拥有的价格。不会保存任何密钥或密码；见设置 ▸ Interactive Brokers。",
+      "zh-Hant": "透過 Interactive Brokers 查看並關注美國股票和基金的圖表：執行已開啟 API 的 Trader Workstation 或 IB Gateway，DegenView 就會顯示你帳戶擁有的價格。不會儲存任何金鑰或密碼；見設定 ▸ Interactive Brokers。"
+    }
+  }
+]
