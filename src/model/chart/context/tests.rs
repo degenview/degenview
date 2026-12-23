@@ -437,9 +437,20 @@ fn axes_get_their_own_menus_not_the_background_one() {
             "Percent",
             "Indexed to 100",
             "Logarithmic",
+            "Labels",
+            "Lines"
+        ]
+    );
+    let inside: Vec<_> = items(&menu_price)
+        .into_iter()
+        .flat_map(|item| labels(&item.children))
+        .collect();
+    assert_eq!(
+        inside,
+        [
             "Last price label",
-            "Last price line",
-            "Countdown to bar close"
+            "Countdown to bar close",
+            "Last price line"
         ]
     );
     // One mode is marked, the active one, and each row sets exactly its own.
