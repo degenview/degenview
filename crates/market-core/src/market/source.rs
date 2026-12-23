@@ -338,7 +338,7 @@ impl DataSource {
     /// is written by its size.
     pub fn quoted_decimals(self, symbol: &str) -> Option<u8> {
         if self == Self::Custom {
-            return custom::find(symbol).and_then(|market| market.decimals);
+            return custom::find(symbol).and_then(|market| market.quoted_decimals());
         }
         if self == Self::MetaTrader {
             return metatrader::find(symbol).map(|market| market.digits);

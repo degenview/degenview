@@ -8560,8 +8560,8 @@ msgid "Layouts"
 msgstr "布局"
 
 #: src/ui/settings/data_sources/sheet.rs
-msgid "Leave empty to decide by the size of each value."
-msgstr "留空则按每个数值的大小决定。"
+msgid "Leave empty to follow the smallest price step, or the size of each value without one."
+msgstr "留空则使用最小价格变动；没有时按每个数值的大小决定。"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Leave empty to keep the stored one."
@@ -12806,6 +12806,22 @@ msgstr "重新连接"
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Reconnect after seconds of silence"
 msgstr "静默多少秒后重连"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Reply to wait for"
+msgstr "要等待的回复"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that must accept the sign-in before it takes a subscription, such as {example}. Empty sends every message at once."
+msgstr "适用于必须先接受登录才能订阅的服务器，例如 {example}。留空则一次发送所有消息。"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Messages to send after that reply, one a line"
+msgstr "该回复之后发送的消息，每行一条"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write the reply to wait for as a JSON Pointer, =, and a value, such as {example}, and the messages to send after it."
+msgstr "请将要等待的回复写成 JSON Pointer、=、值，例如 {example}，并写出之后要发送的消息。"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Message to send now and then"
