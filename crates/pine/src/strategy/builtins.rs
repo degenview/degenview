@@ -55,8 +55,9 @@ pub fn call(
         "strategy.close" => place_close(args, state),
         "strategy.close_all" => {
             let mut placed = order(OrderKind::CloseAll, CLOSE_POSITION.to_owned());
-            placed.comment =
-                comment_of(bind(args, &["comment"]).get("comment")).unwrap_or_default();
+            let b = bind(args, &["comment", "alert_message", "immediately"]);
+            placed.comment = comment_of(b.get("comment")).unwrap_or_default();
+            placed.immediately = b.get("immediately") == Some(&RuntimeValue::Bool(true));
             state.broker.place(placed);
             Ok(RuntimeValue::Void)
         }
@@ -487,6 +488,7 @@ fn order(kind: OrderKind, id: String) -> Order {
         placed: None,
         covered_side: None,
         overridden: Vec::new(),
+        immediately: false,
     }
 }
 
@@ -620,7 +622,17 @@ fn place_exit(
 }
 
 fn place_close(args: &[Arg], state: &mut RuntimeState) -> Result<RuntimeValue, Diagnostic> {
-    let b = bind(args, &["id", "comment", "qty", "qty_percent"]);
+    let b = bind(
+        args,
+        &[
+            "id",
+            "comment",
+            "qty",
+            "qty_percent",
+            "alert_message",
+            "immediately",
+        ],
+    );
     let Some(id) = b
         .get("id")
         .and_then(RuntimeValue::text_value)
@@ -632,6 +644,7 @@ fn place_close(args: &[Arg], state: &mut RuntimeState) -> Result<RuntimeValue, D
     placed.comment = comment_of(b.get("comment")).unwrap_or_default();
     placed.quantity = positive(b.get("qty"));
     placed.quantity_percent = positive(b.get("qty_percent"));
+    placed.immediately = b.get("immediately") == Some(&RuntimeValue::Bool(true));
     state.broker.place(placed);
     Ok(RuntimeValue::Void)
 }

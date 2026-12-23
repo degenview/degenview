@@ -360,6 +360,8 @@ pub struct Order {
     /// An exit for every entry: the entries a later call with its id and their `from_entry` has
     /// taken from it.
     pub overridden: Vec<String>,
+    /// A close with `immediately`: it fills at the close of the bar it was placed on.
+    pub immediately: bool,
 }
 
 impl Order {
@@ -948,6 +950,20 @@ impl Broker {
         order.quantity = Some(asked.map_or(open, |asked| self.closing_steps(asked).min(open)));
         order.quantity_percent = None;
         order.covered_side = Some(side);
+        self.push_close(order, side);
+    }
+
+    /// Adds a close of the `side` position. An immediate one fills ahead of the pending market
+    /// orders, so it takes only what they will leave of that side, and is dropped if nothing.
+    fn push_close(&mut self, mut order: Order, side: bool) {
+        if order.immediately {
+            let left = self.projected(None).held(side);
+            let quantity = order.quantity.map_or(left, |quantity| quantity.min(left));
+            if quantity <= EPSILON {
+                return;
+            }
+            order.quantity = Some(quantity);
+        }
         self.orders.push(order);
     }
 
@@ -968,7 +984,7 @@ impl Broker {
         }
         order.quantity = Some(position.abs());
         order.covered_side = Some(position > 0.0);
-        self.orders.push(order);
+        self.push_close(order, position > 0.0);
     }
 
     /// Takes the pending exits from the `lots` numbered. TradingView does this with an ignored
@@ -1241,6 +1257,30 @@ impl Broker {
     /// Fills the market orders at `price`, buys first. At an open the price has `passed` buy
     /// stops too, of entries, orders and exits, which fill before the first market sell. Passed
     /// limits wait until after it.
+    /// The closes placed with `immediately`, in call order, at the close of their bar.
+    pub fn fill_immediate_closes(&mut self, bar: Kline, bar_index: usize, mintick: f64) {
+        if !self.orders.iter().any(|order| order.immediately) {
+            return;
+        }
+        let bar = bar_on_ticks(bar, mintick);
+        let price = bar.close;
+        let context = BarContext {
+            bar,
+            bar_index,
+            mintick,
+        };
+        let (now, pending) = std::mem::take(&mut self.orders)
+            .into_iter()
+            .partition(|order| order.immediately);
+        self.orders = pending;
+        let now: Vec<Order> = now;
+        for order in &now {
+            let entries = self.lots.len();
+            self.execute_close(order, price, entries, &[], &[], &context);
+            self.cull_exits();
+        }
+    }
+
     fn fill_market_orders(&mut self, price: f64, passed: bool, context: &BarContext) {
         let market: Vec<Order> = self.market_orders().into_iter().cloned().collect();
         if market.is_empty() {
@@ -2185,6 +2225,7 @@ mod tests {
             placed: None,
             covered_side: None,
             overridden: Vec::new(),
+            immediately: false,
         }
     }
 

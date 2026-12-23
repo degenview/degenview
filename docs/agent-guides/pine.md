@@ -700,6 +700,10 @@ workers that fetch candles.
   one price, exits included, fill stops before limits, then buys before sells (`consider`). One
   exception, at an open only and not at a `process_orders_on_close` close: a buy stop the open has
   passed fills before the first market sell.
+- A `close` or `close_all` with `immediately=true` fills at the close of its bar, ahead of the
+  market orders pending there (`Broker::fill_immediate_closes`). It takes only what they will
+  leave of the position and is dropped if that is nothing (`Broker::push_close`).
+  `strategy.position_size` shows it from the next execution.
 - `pyramiding` and `max_position_size` are applied to an entry as it is placed and never at its fill
   (`Broker::admit`), against the trades as they will be after the pending market orders
   (`Broker::projected`, which the reversal quantity comes from too; pending price orders do not

@@ -584,3 +584,29 @@ fn a_passed_buy_stop_fills_before_a_market_sell() {
         assert_eq!(closed.entry_id, first, "{level}");
     }
 }
+
+/// A close with `immediately` fills at the close of its bar, taking only what the pending market
+/// orders will leave open.
+#[test]
+fn an_immediate_close_fills_at_its_own_bar() {
+    // Holding 4, what is still held at the close of the bar the close was placed on.
+    for (sold, held) in [(0, 0.0), (1, 1.0), (4, 4.0)] {
+        for close in ["strategy.close(\"a\", ", "strategy.close_all("] {
+            let before = if sold > 0 {
+                format!("strategy.order(\"s\", strategy.short, qty={sold})\n    ")
+            } else {
+                String::new()
+            };
+            // That bar is the last: the sell waiting for the next open never fills.
+            let session = run_with(
+                "pyramiding=2",
+                &format!(
+                    "if bar_index == 0\n    strategy.entry(\"a\", strategy.long, qty=4)\n\
+                     if bar_index == 1\n    {before}{close}immediately=true)"
+                ),
+                &[[300.0; 4]; 2],
+            );
+            assert_eq!(position(&session), held, "{sold} {close}");
+        }
+    }
+}
