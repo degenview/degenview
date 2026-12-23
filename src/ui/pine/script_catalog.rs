@@ -115,6 +115,7 @@ pub(crate) fn sample(id: &str, name: &str, script_type: ScriptType) -> LocalScri
         id: id.to_owned(),
         name: name.to_owned(),
         script_type,
+        language: crate::model::pine::script::ScriptLanguage::Pine,
         source: format!("//@version=6\nindicator(\"{name}\")\nplot(close)\n"),
         latest_revision_id: None,
         created_at_ms: 0,

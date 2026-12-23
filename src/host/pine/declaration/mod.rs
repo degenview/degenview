@@ -108,6 +108,7 @@ mod tests {
             id: "declaration-cache-lib".into(),
             name: "DeclarationCacheLib".into(),
             script_type: ScriptType::Library,
+            language: crate::model::pine::script::ScriptLanguage::Pine,
             source: "//@version=6\nlibrary(\"DeclarationCacheLib\")\nexport one() =>\n    1\n"
                 .into(),
             latest_revision_id: None,

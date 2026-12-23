@@ -337,11 +337,11 @@ fn claiming_a_name_never_takes_a_file_that_is_there() {
     std::fs::write(folder.join("Mine.pine"), "// mine\n").unwrap();
     // Even when the list of names in use does not know of it.
     assert!(matches!(
-        store.claim("Mine", Default::default(), false),
+        store.claim("Mine", Default::default(), false, ScriptLanguage::Pine),
         Err(ScriptStoreError::NameConflict)
     ));
     assert_eq!(
-        store.claim("Mine", Default::default(), true).unwrap(),
+        store.claim("Mine", Default::default(), true, ScriptLanguage::Pine).unwrap(),
         "Mine 2"
     );
     assert_eq!(
@@ -371,4 +371,66 @@ fn a_store_that_has_not_rescanned_keeps_a_star_set_elsewhere() {
     studio.rename(&script.id, "Renamed").unwrap();
     assert!(!studio.script(&script.id).unwrap().unwrap().is_favorite);
     let _ = std::fs::remove_dir_all(root);
+}
+
+
+#[test]
+fn mql_script_saves_as_mq5_compiles_and_rescans() {
+    let (mut store, root) = temp_store("mql");
+    let script = store
+        .create_with_language(
+            "Average",
+            ScriptType::Indicator,
+            ScriptLanguage::Mql5,
+            None,
+            true,
+        )
+        .unwrap();
+    assert_eq!(script.language, ScriptLanguage::Mql5);
+    let path = store.file_path(&script.id).unwrap().unwrap();
+    assert!(path.extension().is_some_and(|ext| ext == "mq5"));
+    let valid = r#"#property indicator_chart_window
+#property indicator_buffers 1
+#property indicator_plots 1
+double Out[];
+int OnInit() { SetIndexBuffer(0, Out, INDICATOR_DATA); return INIT_SUCCEEDED; }
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    for(int i = 0; i < rates_total; i++) Out[i] = close[i];
+    return rates_total;
+}
+"#;
+    let saved = store.save(&script.id, valid).unwrap();
+    assert_eq!(saved.language, ScriptLanguage::Mql5);
+    assert_eq!(saved.script_type, ScriptType::Indicator);
+    let record = saved.compile_record.as_ref().unwrap();
+    assert_eq!(record.compiler_version, MQL_COMPILER_VERSION);
+    assert_eq!(record.status, CompileStatus::Valid);
+    assert!(record.diagnostics.is_empty());
+
+    let broken = store.save(&script.id, "int Broken( {\n").unwrap();
+    assert_eq!(
+        broken.compile_record.as_ref().unwrap().status,
+        CompileStatus::Error
+    );
+    assert!(
+        broken
+            .compile_record
+            .as_ref()
+            .unwrap()
+            .diagnostics
+            .iter()
+            .any(|d| d.code.starts_with("MQL"))
+    );
+
+    let copy = store.duplicate(&script.id).unwrap();
+    assert_eq!(copy.language, ScriptLanguage::Mql5);
+    let copy_path = store.file_path(&copy.id).unwrap().unwrap();
+    assert!(copy_path.extension().is_some_and(|ext| ext == "mq5"));
+
+    let mut reopened = ScriptStore::new(root.join("Scripts"), root.join("ScriptMetadata"));
+    let listed = reopened.all_scripts().unwrap();
+    assert_eq!(listed.len(), 2);
+    assert!(listed.iter().all(|s| s.language == ScriptLanguage::Mql5));
+    let _ = fs::remove_dir_all(root);
 }

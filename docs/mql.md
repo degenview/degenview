@@ -28,7 +28,9 @@ symbols, a clock and cancellation through the `runtime::Host` trait and receives
 ## Current status
 
 The engine stages 0–7 are merged in `degenview/mql` and the crate is included in this workspace.
-Application wiring (`.mq5` language in `ScriptStore`/Studio/editor highlighting and completion,
-Problems/Inputs/Logs, chart host indicator runs and object drawing, MCP/iCloud shapes, docs and
-screenshots) is the remaining Stage 5 app integration work tracked in `docs/mql5-plan.md` §7 and
-the repository plan.
+`ScriptStore` now tracks `ScriptLanguage` (`pine`/`mql5`, backward-compatible Pine default),
+stores `.mq5` files for MQL5 scripts, compiles them through `degenview-mql` (mapping diagnostics
+to the Studio compile record with `mql-local-1`) and keeps `.mq5` through duplicate, rename,
+import and rescan. Remaining Stage 5 app work: Studio language/editor highlighting/completion and
+Problems/Inputs/Logs wiring, chart host indicator runs/object drawing, MCP/iCloud language
+shapes, pseudo-locale check and screenshots/docs.
