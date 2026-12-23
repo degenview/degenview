@@ -1,7 +1,7 @@
 # MQL5 scripts and indicators
 
 DegenView's clean-room MQL5 engine lives in its own repository and crate, `degenview/mql`, and
-is consumed from crates.io as the pinned dependency `degenview-mql = "=0.1.2"`. The engine is
+is consumed from crates.io as the pinned dependency `degenview-mql = "=0.1.3"`. The engine is
 pure: preprocessing, parsing, type checking, lowering and a bounded interpreter; it never reads
 files, the clock or the network. The app supplies bars, symbols, time handlers, a clock and
 cancellation through the engine's `runtime::Host` trait and receives neutral outputs (indicator
@@ -11,7 +11,7 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
 
 - `degenview/mql` — engine source, design (`docs/design.md`), measured differences
   (`docs/known-differences.md`), oracle probes/fixtures (`oracle/`), corpus (`corpus/`) and tests.
-- `Cargo.toml` — pins `degenview-mql` to the published crates.io version (`0.1.2`); no engine
+- `Cargo.toml` — pins `degenview-mql` to the published crates.io version (`0.1.3`); no engine
   source, tests, oracle fixtures, corpus, conformance data or workflows live in this workspace.
 - `src/model/pine/script.rs` — `ScriptLanguage` (`Pine` default / `Mql5`), stored with each
   `LocalScript` and serialised backward compatibly.
@@ -75,8 +75,8 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
 
 ## Not done yet / known limits
 
-- MQL5 `CopySeries` and history-dependent warm-up offsets (including the first `iSAR` bars), and
-  other measured differences are listed in `degenview/mql/docs/known-differences.md`.
+- MQL5 history-dependent warm-up offsets (including the first `iSAR` bars) and other measured
+  differences are listed in `degenview/mql/docs/known-differences.md`.
 - Saved MQL5 `Alert()` subscriptions are not wired yet. `iCustom` runs a snapshot of a saved
   MQL5 indicator with a matching name from the script catalog and resolves its `.mqh` includes
   from saved libraries.
@@ -93,9 +93,9 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
 ## Verification
 
 - The engine's own repository runs its integration tests, oracle fixtures, corpus and hardening
-  (`degenview/mql`, 111 tests); this workspace consumes the published `degenview-mql 0.1.2`
+  (`degenview/mql`, 112 tests); this workspace consumes the published `degenview-mql 0.1.3`
   crate and exercises it through the app's chart/Store/Studio/MCP integration tests. The engine
-  repository release is tagged `v0.1.2` and was published to crates.io on 2026-12-23 (`v0.1.0`
+  repository release is tagged `v0.1.3` and was published to crates.io on 2026-12-23 (`v0.1.0`
   was the first release).
 - `cargo test -p degenview --lib` passes the full app library suite (9783 passed, 247 ignored), including
   `host::mql::chart::tests` (indicator run, mapped plots/objects, input overrides, style overrides,
