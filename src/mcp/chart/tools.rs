@@ -413,7 +413,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_list_drawings",
-        description = "List the drawings on a chart, for the market it shows (each market has its own, so changing the chart's symbol changes them), in stacking order: id, tool (trend_line, rectangle, fib_retracement, brush, …), points as ISO time + price, style, label, whether it is locked, hidden or editable by this server (the tools degenview_add_drawings can draw, when not locked), and how far it is synced (`sync`: `no_sync`, `layout` = every chart of the market in this layout, `global` = every chart of the market).",
+        description = "List the drawings on a chart, for the market it shows (each market has its own, so changing the chart's symbol changes them), in stacking order: id, tool (trend_line, rectangle, fib_retracement, brush, …), points as ISO time + price, style, label, whether it is locked, hidden or editable by this server (the tools degenview_add_drawings can draw, when not locked and on the price chart), `pane` (the id of the script whose pane holds it, null on the price chart: its points are then that pane's own values, not prices), and how far it is synced (`sync`: `no_sync`, `layout` = every chart of the market in this layout, `global` = every chart of the market).",
         annotations(
             read_only_hint = true,
             destructive_hint = false,

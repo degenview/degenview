@@ -2466,6 +2466,101 @@ fn level_lines(drawn: &Drawn) -> Vec<f32> {
         .collect()
 }
 
+/// What each pane gives at every pointer height under the price chart: the pane and the value.
+fn pane_levels(harness: &mut Harness) -> std::collections::BTreeMap<i32, (u64, f64)> {
+    let plot = harness.card.probe.expect("a plot").plot;
+    let mut levels = std::collections::BTreeMap::new();
+    let mut y = plot.bottom() + 1.0;
+    while y < harness.size.y {
+        let (pointer, _) = hovered_panes(harness, y, 1);
+        if let Some(HoverLevel::Pane { id, value }) = pointer.hover_level {
+            levels.insert(y as i32, (id, value));
+        }
+        y += 5.0;
+    }
+    levels
+}
+
+/// The levels of pane `id`, by pointer height.
+fn levels_of(levels: &std::collections::BTreeMap<i32, (u64, f64)>, id: u64) -> Vec<(i32, f64)> {
+    levels
+        .iter()
+        .filter(|(_, (pane, _))| *pane == id)
+        .map(|(y, (_, value))| (*y, *value))
+        .collect()
+}
+
+/// A hidden script does not run, but its pane keeps the scale it had, so a value can still be read
+/// there and the drawings made on it stay where they were (TradingView keeps drawing them).
+#[test]
+fn a_hidden_scripts_pane_keeps_the_scale_its_drawings_stand_on() {
+    let mut harness = two_panes();
+    let before = pane_levels(&mut harness);
+    let hidden = *harness.card.pane_ids.first().expect("a pane");
+    harness.card.set_pine_visible(hidden, false);
+    harness.draw();
+    let after = pane_levels(&mut harness);
+    assert!(
+        !levels_of(&before, hidden).is_empty(),
+        "the pane answered shown"
+    );
+    assert_eq!(
+        levels_of(&before, hidden),
+        levels_of(&after, hidden),
+        "the hidden pane reads the values it read shown"
+    );
+    // Removing the script and undoing it brings the pane back hidden, on the scale it had.
+    let scripts = harness.card.instances.clone();
+    harness.card.remove_pine_instance(hidden);
+    harness.draw();
+    harness.card.set_pine_instances(scripts);
+    harness.draw();
+    assert_eq!(
+        levels_of(&before, hidden),
+        levels_of(&pane_levels(&mut harness), hidden),
+        "a removed script's pane keeps its scale for the undo"
+    );
+}
+
+/// A pane stands on its remembered scale only while it has no output of its own: a script shown
+/// with one draws it, and the preview of a script being written has no drawings to keep.
+#[test]
+fn a_pane_without_an_output_stands_on_its_remembered_scale_and_one_with_an_output_on_its_own() {
+    let harness = two_panes();
+    let [first, second] = [harness.card.pane_ids[0], harness.card.pane_ids[1]];
+    let none = |id: u64| (Arc::<VisualOutput>::default(), VisualOrder::Script, id);
+    let held = harness
+        .card
+        .held_pane_scales(&[none(first), none(PREVIEW_INSTANCE)]);
+    assert_eq!(held.keys().copied().collect::<Vec<_>>(), vec![first]);
+    assert!(
+        held[&first].bar_count > 0,
+        "what it drew, not a placeholder"
+    );
+    // The scripts' own outputs, as the frame hands them over, are not held.
+    let own: Vec<_> = harness
+        .card
+        .pane_ids
+        .clone()
+        .into_iter()
+        .map(|id| {
+            (
+                Arc::clone(&harness.card.pane_scales[&id]),
+                VisualOrder::Script,
+                id,
+            )
+        })
+        .collect();
+    assert!(harness.card.held_pane_scales(&own).is_empty());
+    // A pane never drawn has nothing to stand on.
+    assert!(
+        harness
+            .card
+            .held_pane_scales(&[none(second + 100)])
+            .is_empty()
+    );
+}
+
 /// Sweeps the whole chart: wherever a pane gives a level, the one line is at the pointer, and the
 /// tag fits the price axis.
 #[test]

@@ -15,7 +15,6 @@ pub fn section(step: StepKey) -> Option<SettingsSection> {
         StepKey::Oanda => Some(SettingsSection::Oanda),
         StepKey::CTrader => Some(SettingsSection::CTrader),
         StepKey::Tiingo => Some(SettingsSection::Tiingo),
-        StepKey::TwelveData => Some(SettingsSection::TwelveData),
         StepKey::CoinMarketCap => Some(SettingsSection::CoinMarketCap),
         StepKey::MetaTrader => Some(SettingsSection::MetaTrader),
         StepKey::SecEdgar => Some(SettingsSection::SecEdgar),
@@ -31,7 +30,6 @@ pub fn key_page(step: StepKey) -> Option<KeyPage> {
         StepKey::Oanda => Some(KeyPage::Oanda),
         StepKey::CTrader => Some(KeyPage::CTrader),
         StepKey::Tiingo => Some(KeyPage::Tiingo),
-        StepKey::TwelveData => Some(KeyPage::TwelveData),
         StepKey::CoinMarketCap => Some(KeyPage::CoinMarketCap),
         _ => None,
     }
@@ -45,7 +43,6 @@ pub fn mark(step: StepKey) -> Option<Icon> {
         | StepKey::Oanda
         | StepKey::CTrader
         | StepKey::Tiingo
-        | StepKey::TwelveData
         | StepKey::CoinMarketCap
         | StepKey::SecEdgar => Some(icon(step)),
         StepKey::MetaTrader | StepKey::Sync | StepKey::TradingView => None,
@@ -70,7 +67,6 @@ pub fn subtitle(step: StepKey) -> &'static str {
         StepKey::Oanda => tr!("Forex, metals and index CFDs"),
         StepKey::CTrader => tr!("Any cTrader broker"),
         StepKey::Tiingo => tr!("Forex history kept on this computer"),
-        StepKey::TwelveData => tr!("US stocks, forex and coins on one key"),
         StepKey::CoinMarketCap => tr!("Market sentiment charts"),
         StepKey::MetaTrader => tr!("Your broker's markets"),
         StepKey::SecEdgar => tr!("Earnings dates and filings"),
@@ -86,7 +82,6 @@ pub fn chips(step: StepKey) -> Vec<&'static str> {
         StepKey::Oanda => vec![tr!("Free practice account")],
         StepKey::CTrader => vec![tr!("Free demo account")],
         StepKey::Tiingo => vec![tr!("Free plan")],
-        StepKey::TwelveData => vec![tr!("Free plan")],
         StepKey::CoinMarketCap => vec![tr!("Free Basic plan"), tr!("Optional")],
         StepKey::MetaTrader => vec![tr!("Free, no account"), tr!("Optional")],
         StepKey::SecEdgar => vec![tr!("Free, no account")],
@@ -109,9 +104,6 @@ pub fn why(step: StepKey) -> &'static str {
         ),
         StepKey::Tiingo => tr!(
             "Tiingo's free plan covers forex pairs, metals and index CFDs. DegenView keeps the history it downloads on this computer, so it stays within the plan's limits."
-        ),
-        StepKey::TwelveData => tr!(
-            "Twelve Data's free plan covers US stocks and ETFs, forex pairs and coins, within 8 requests a minute and 800 a day. DegenView spreads its requests to stay within them."
         ),
         StepKey::CoinMarketCap => tr!(
             "Sentiment charts such as Fear and Greed and Altcoin Season come from CoinMarketCap. They work without a key; a free one raises the request limits."
@@ -151,10 +143,6 @@ pub fn benefits(step: StepKey) -> Vec<&'static str> {
         StepKey::Tiingo => vec![
             tr!("Forex pairs, metals and index CFDs, live and with history"),
             tr!("History kept on this computer, within the free plan's limits"),
-        ],
-        StepKey::TwelveData => vec![
-            tr!("US stocks and ETFs, forex pairs, metals and coins, found in the symbol search"),
-            tr!("Candles with years of history, and prices in watchlists"),
         ],
         StepKey::CoinMarketCap => vec![
             tr!("Fear and Greed and Altcoin Season charts"),

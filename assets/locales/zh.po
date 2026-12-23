@@ -27222,18 +27222,6 @@ msgstr "在控制台中打开 API 密钥页面，复制你的密钥。"
 msgid "Open Twelve Data’s API keys page"
 msgstr "打开 Twelve Data 的 API 密钥页面"
 
-msgid "US stocks, forex and coins on one key"
-msgstr "一个密钥，美股、外汇和加密币"
-
-msgid "Twelve Data's free plan covers US stocks and ETFs, forex pairs and coins, within 8 requests a minute and 800 a day. DegenView spreads its requests to stay within them."
-msgstr "Twelve Data 的免费套餐涵盖美股和 ETF、外汇货币对与加密币，每分钟 8 次请求、每天 800 次。DegenView 会分散自己的请求，以保持在限额之内。"
-
-msgid "US stocks and ETFs, forex pairs, metals and coins, found in the symbol search"
-msgstr "美股和 ETF、外汇货币对、金属与加密币，可在代码搜索中找到"
-
-msgid "Candles with years of history, and prices in watchlists"
-msgstr "拥有多年历史的 K 线，以及自选列表中的价格"
-
 msgid "Set up Twelve Data to search its markets"
 msgstr "配置 Twelve Data 以搜索其市场"
 

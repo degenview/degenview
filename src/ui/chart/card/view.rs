@@ -227,13 +227,31 @@ impl View {
         calendar: Option<Calendar>,
         ctx: &egui::Context,
     ) -> Projection<'a> {
+        self.projection_on(None, plot, &self.scale, format, bars, market, calendar, ctx)
+    }
+
+    /// Where this view lies on one plot: the price plot (`pane` is `None`, `scale` the view's own)
+    /// or a script pane's, whose `scale` is the pane's own value scale.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn projection_on<'a>(
+        &'a self,
+        pane: Option<u64>,
+        plot: Rect,
+        scale: &'a PriceScale,
+        format: PriceFormat,
+        bars: &'a [Kline],
+        market: &'a [Kline],
+        calendar: Option<Calendar>,
+        ctx: &egui::Context,
+    ) -> Projection<'a> {
         Projection {
+            pane,
             plot,
-            header_bottom: self.scale.top,
+            header_bottom: scale.top,
             pixels_per_point: ctx.pixels_per_point(),
             measure: TextMeasure::new(ctx),
             format,
-            scale: &self.scale,
+            scale,
             times: TimeIndex::new(bars, calendar),
             market,
             start: self.start,
