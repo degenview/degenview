@@ -731,8 +731,8 @@ fn bar_message(daily: bool, candle: Candle) -> wire::HistoricalDataBar {
 pub struct Options {
     /// The account has no real-time subscription: only delayed data answers.
     pub delayed_only: bool,
-    /// Delayed data is not served either (a request for real-time data is refused, as with no
-    /// subscription at all).
+    /// No data is served at all, as for an account with no subscription and no delayed data:
+    /// requests for prices and for history are refused.
     pub refuse_market_data: bool,
     /// A history request this soon after another is refused with the pacing code.
     pub pacing_gap: Option<Duration>,
@@ -1171,7 +1171,20 @@ fn serve(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<()> {
                         request.end_date_time.clone().unwrap_or_default()
                     ),
                 );
-                let gap = shared.options.lock().unwrap().pacing_gap;
+                let (gap, refused) = {
+                    let options = shared.options.lock().unwrap();
+                    (options.pacing_gap, options.refuse_market_data)
+                };
+                if refused {
+                    send_error(
+                        &writer,
+                        &shared,
+                        req_id,
+                        PACING_VIOLATION,
+                        "Historical Market Data Service error message:No market data permissions for NASDAQ STK",
+                    )?;
+                    continue;
+                }
                 let slow = {
                     let mut last = shared.last_history.lock().unwrap();
                     let slow = matches!((*last, gap), (Some(at), Some(gap)) if at.elapsed() < gap);

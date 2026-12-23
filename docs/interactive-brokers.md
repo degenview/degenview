@@ -79,7 +79,7 @@ size is exactly made of the 1 minute bars it holds, in shares. `fake_tests.rs` r
 `TwsGateway` against it on loopback in `cargo test`; `cargo run --example fake_tws -- 7497` runs
 the same server as a program, for a person or a virtual machine to point Settings ▸ Interactive
 Brokers at (`--delayed`, `--refuse-data`, `--pacing=SECONDS`, `--now=UNIX_SECONDS` change what it
-does).
+does; `--start=UNIX_SECONDS` starts the clock there and lets it run, for watching a session go by).
 
 What it proves: the client and the gateway agree on the wire, the pacing and the kept live bars
 work, errors reach the venue typed. What it cannot prove: anything about Interactive Brokers' own

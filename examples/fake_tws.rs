@@ -1,7 +1,7 @@
 //! A fake Trader Workstation to try Interactive Brokers charts without an account:
 //!
 //! ```text
-//! cargo run --example fake_tws -- [port] [--delayed] [--refuse-data] [--pacing=SECONDS] [--now=UNIX_SECONDS]
+//! cargo run --example fake_tws -- [port] [--delayed] [--refuse-data] [--pacing=SECONDS] [--now=UNIX_SECONDS] [--start=UNIX_SECONDS]
 //! ```
 //!
 //! Listens on every interface (so a virtual machine can reach it) on `port` (default 7497) and
@@ -20,6 +20,7 @@ fn main() {
     let mut refuse = false;
     let mut pacing = None;
     let mut now = 0i64;
+    let mut start = 0i64;
     for argument in std::env::args().skip(1) {
         if argument == "--delayed" {
             delayed = true;
@@ -29,6 +30,9 @@ fn main() {
             pacing = seconds.parse::<u64>().ok().map(Duration::from_secs);
         } else if let Some(secs) = argument.strip_prefix("--now=") {
             now = secs.parse().unwrap_or(0);
+        } else if let Some(secs) = argument.strip_prefix("--start=") {
+            // The clock begins here and runs on, for watching a session go by.
+            start = secs.parse().unwrap_or(0);
         } else if let Ok(number) = argument.parse() {
             port = number;
         } else {
@@ -49,11 +53,15 @@ fn main() {
         options.refuse_market_data = refuse;
         options.pacing_gap = pacing;
     }
-    fake.set_now(now);
+    fake.set_now(if start > 0 { start } else { now });
+    let began = std::time::Instant::now();
     println!("fake Trader Workstation listening on port {}", fake.port());
     let mut shown = 0;
     loop {
         std::thread::sleep(Duration::from_millis(400));
+        if start > 0 {
+            fake.set_now(start + began.elapsed().as_secs() as i64);
+        }
         let requests = fake.requests();
         for request in &requests[shown..] {
             println!("{:<18} {}", request.kind, request.detail);

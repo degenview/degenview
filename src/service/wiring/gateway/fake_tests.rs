@@ -461,3 +461,16 @@ fn a_class_share_is_found_by_the_spelling_the_program_uses() {
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].ticker, "BRK B");
 }
+
+#[test]
+fn an_account_with_no_market_data_is_told_so_by_a_chart() {
+    let (fake, gateway) = rig();
+    fake.options().refuse_market_data = true;
+    let error = gateway
+        .bars(&newest("AAPL", Timeframe::MINUTE_5, 10))
+        .expect_err("no data for this account");
+    assert!(
+        matches!(&error, Error::Refused { message, .. } if message.contains("permissions")),
+        "{error:?}"
+    );
+}

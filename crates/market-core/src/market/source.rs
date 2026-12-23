@@ -1391,6 +1391,18 @@ mod tests {
                 .all(|source| source.has_extended_hours("AAPL"))
         );
         assert!(!DataSource::Ibkr.has_extended_hours("AAPL"));
+        // Its bars close on the New York session's clock, which a countdown follows.
+        assert!(DataSource::Ibkr.counts_down_bars_of("AAPL"));
+        assert!(DataSource::Ibkr.trades_at(
+            "AAPL",
+            SessionMode::Regular,
+            1_797_953_400_000 // Tuesday 2026-12-22 15:30 UTC, 10:30 in New York
+        ));
+        assert!(!DataSource::Ibkr.trades_at(
+            "AAPL",
+            SessionMode::Regular,
+            1_797_940_800_000 // 12:00 UTC the same day: 07:00 in New York
+        ));
         assert!(!DataSource::TwelveData.has_extended_hours("AAPL"));
         assert_eq!(DataSource::TwelveData.market_grid("AAPL"), Grid::UsEquities);
     }
