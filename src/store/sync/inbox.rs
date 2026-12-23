@@ -23,11 +23,29 @@ impl Store {
     /// Keeps a remote record that is not applied, to be reconsidered later (an update may teach
     /// this version to read it).
     pub fn put_inbox(&self, record: &InboxRecord, now_ms: i64) -> rusqlite::Result<()> {
+        self.insert_inbox("REPLACE", record, now_ms)?;
+        Ok(())
+    }
+
+    /// Keeps this Mac's copy of a record, unless one of it waits already: that is what iCloud
+    /// sent, and newer. Whether it was kept.
+    pub fn put_inbox_copy(&self, record: &InboxRecord, now_ms: i64) -> rusqlite::Result<bool> {
+        Ok(self.insert_inbox("IGNORE", record, now_ms)? > 0)
+    }
+
+    fn insert_inbox(
+        &self,
+        on_conflict: &str,
+        record: &InboxRecord,
+        now_ms: i64,
+    ) -> rusqlite::Result<usize> {
         self.connection.execute(
-            "INSERT OR REPLACE INTO sync_inbox
-                (record_name, entity_type, schema_version, reason, payload, system_fields, revision,
-                 origin_device, modified_ms, received_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            &format!(
+                "INSERT OR {on_conflict} INTO sync_inbox
+                    (record_name, entity_type, schema_version, reason, payload, system_fields,
+                     revision, origin_device, modified_ms, received_ms)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
+            ),
             params![
                 record.record_name,
                 record.entity_type,
@@ -40,8 +58,7 @@ impl Store {
                 record.modified_ms,
                 now_ms
             ],
-        )?;
-        Ok(())
+        )
     }
 
     pub fn inbox(&self) -> rusqlite::Result<Vec<InboxRecord>> {

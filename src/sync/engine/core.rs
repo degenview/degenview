@@ -334,14 +334,7 @@ impl<T: SyncTransport> SyncCore<T> {
             store.inbox_count(&reasons).is_ok_and(|waiting| waiting > 0)
         };
         if state.initial_sync_done && waiting {
-            let id = self.next_batch;
-            self.next_batch += 1;
-            self.unapplied.insert(id, Vec::new());
-            self.effects.push(Effect::RemoteChanges(RemoteBatch {
-                id,
-                records: Vec::new(),
-                deletions: Vec::new(),
-            }));
+            self.apply_waiting_records();
         }
         self.retry_blocked_after_update();
         // An older build running beside this one (or before it) writes rows without queuing them.
@@ -1109,6 +1102,18 @@ impl<T: SyncTransport> SyncCore<T> {
         self.stale_seen = Some(HashSet::new());
     }
 
+    /// Has the host apply an empty batch, which looks at what waits in the inbox again.
+    fn apply_waiting_records(&mut self) {
+        let id = self.next_batch;
+        self.next_batch += 1;
+        self.unapplied.insert(id, Vec::new());
+        self.effects.push(Effect::RemoteChanges(RemoteBatch {
+            id,
+            records: Vec::new(),
+            deletions: Vec::new(),
+        }));
+    }
+
     /// iCloud holds this record, so a catch-up in progress must not take it for deleted. Not
     /// said by an engine being replaced: the new one's fetch from the start is asked after
     /// whatever the old one did, and may rightly no longer list it.
@@ -1323,9 +1328,6 @@ impl<T: SyncTransport> SyncCore<T> {
             .filter_map(|(kind, id)| RecordName::new(*kind, id.clone()))
             .filter(|name| !seen.contains(&name.render()))
             .collect();
-        if missing.is_empty() {
-            return;
-        }
         if missing.len() > STALE_DELETE_LIMIT && missing.len() * 4 > known.len() {
             self.last_error = Some((
                 ErrorKind::Unknown,
@@ -1336,6 +1338,10 @@ impl<T: SyncTransport> SyncCore<T> {
             ));
             return;
         }
+        self.drop_unlisted_copies(&seen);
+        if missing.is_empty() {
+            return;
+        }
         let id = self.next_batch;
         self.next_batch += 1;
         self.unapplied.insert(id, missing.clone());
@@ -1344,6 +1350,25 @@ impl<T: SyncTransport> SyncCore<T> {
             records: Vec::new(),
             deletions: missing,
         }));
+    }
+
+    /// A record waiting for its layout or portfolio is for one iCloud holds. Deleted while this
+    /// Mac was away, it must not be applied when the parent turns up.
+    fn drop_unlisted_copies(&mut self, listed: &HashSet<String>) {
+        let dropped = {
+            let store = lock(&self.store);
+            store.inbox().and_then(|waiting| {
+                waiting
+                    .iter()
+                    .filter(|r| {
+                        r.reason == super::apply::ORPHAN && !listed.contains(&r.record_name)
+                    })
+                    .try_for_each(|r| store.remove_inbox(&r.record_name))
+            })
+        };
+        if let Err(error) = dropped {
+            self.note_store_error("drop records deleted in iCloud", &error);
+        }
     }
 
     fn on_state(&mut self, bytes: Vec<u8>) {
@@ -1422,6 +1447,7 @@ impl<T: SyncTransport> SyncCore<T> {
             // later, it would take what has been confirmed since for items the zone lost.
             self.zone_check = None;
         }
+        let mut copied = false;
         for done in saved {
             if done.outbox_seq >= DATASET_SEQ {
                 if self.dataset_inflight && done.outbox_seq == self.dataset_seq {
@@ -1453,13 +1479,17 @@ impl<T: SyncTransport> SyncCore<T> {
                             )
                             .err(),
                     );
-                    // What this Mac sent is now what both sides agree on. Left as it was, a later
-                    // merge reads anything this Mac removed before that upload as still present
-                    // here, and drops it when another Mac sets it again.
-                    if merge_of(name.kind, &name.id) == Merge::ThreeWay
-                        && let Some(sent) = sent
-                    {
-                        failed.extend(store.set_base_payload(name.kind, &name.id, &sent).err());
+                    if let Some(sent) = sent {
+                        match keep_landed_child(&store, &name, &sent, &done.system_fields, now) {
+                            Ok(kept) => copied |= kept,
+                            Err(error) => failed.push(error),
+                        }
+                        // What this Mac sent is now what both sides agree on. Left as it was, a
+                        // later merge reads anything this Mac removed before that upload as still
+                        // present here, and drops it when another Mac sets it again.
+                        if merge_of(name.kind, &name.id) == Merge::ThreeWay {
+                            failed.extend(store.set_base_payload(name.kind, &name.id, &sent).err());
+                        }
                     }
                 }
                 // Unknown what was sent (the entry was forgotten across an account change): keep
@@ -1476,6 +1506,9 @@ impl<T: SyncTransport> SyncCore<T> {
             failed.extend(self.outlives_removal(&store, &name).err());
             drop(store);
             self.finish_upload_bookkeeping(failed);
+        }
+        if copied {
+            self.apply_waiting_records();
         }
         for done in deleted {
             self.inflight.remove(&done.outbox_seq);
@@ -1606,8 +1639,15 @@ impl<T: SyncTransport> SyncCore<T> {
             let store = lock(&self.store);
             let _ = store.ack_saved(row.seq, row.kind, &row.sync_id, &hash, &fields, now);
             let _ = store.adopt_revision(row.kind, &row.sync_id, record.revision);
+            let mut copied = false;
             if let Some(name) = RecordName::new(row.kind, row.sync_id.clone()) {
+                copied = keep_landed_child(&store, &name, &record.payload, &fields, now)
+                    .unwrap_or(false);
                 let _ = self.outlives_removal(&store, &name);
+            }
+            drop(store);
+            if copied {
+                self.apply_waiting_records();
             }
             return;
         }
@@ -1794,6 +1834,45 @@ impl<T: SyncTransport> SyncCore<T> {
             })
         })
     }
+}
+
+/// A drawing or transaction iCloud has just taken although this Mac no longer holds it: it went
+/// with its layout or portfolio while the upload was on its way. A Mac is not sent its own upload
+/// back, so a copy waits as one that arrived before its parent does.
+fn keep_landed_child(
+    store: &Store,
+    name: &RecordName,
+    payload: &[u8],
+    system_fields: &[u8],
+    now: i64,
+) -> rusqlite::Result<bool> {
+    let child = matches!(
+        name.kind,
+        EntityKind::LayoutDrawing | EntityKind::PortfolioTransaction
+    );
+    if !child || store.outbox_entry(name.kind, &name.id)?.is_some() {
+        return Ok(false);
+    }
+    let Some(meta) = store
+        .entity_meta(name.kind, &name.id)?
+        .filter(|m| m.deleted)
+    else {
+        return Ok(false);
+    };
+    store.put_inbox_copy(
+        &InboxRecord {
+            record_name: name.render(),
+            entity_type: name.kind.prefix().to_string(),
+            schema_version: SCHEMA_VERSION,
+            reason: super::apply::ORPHAN.to_string(),
+            payload: payload.to_vec(),
+            system_fields: Some(system_fields.to_vec()),
+            revision: meta.revision.max(1) as u64,
+            origin_device: meta.origin_device,
+            modified_ms: now,
+        },
+        now,
+    )
 }
 
 /// What the user is told when iCloud could not delete their data.

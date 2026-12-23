@@ -24,7 +24,7 @@ use crate::store::sync::{
 use crate::sync::engine::SyncError;
 use crate::sync::record::policy::{EntityKind, Merge, category_of, merge_of, setting_is_portable};
 use crate::sync::record::project::{
-    canonical_json, project_row_in, project_setting, project_transaction,
+    Projected, canonical_json, project_row_in, project_setting, project_transaction,
 };
 use crate::sync::record::scripts::ScriptSink;
 use crate::sync::record::{FAVORITES_ID, RecordName};
@@ -54,6 +54,8 @@ pub const INVALID_SEEN_BY: &str = "sync.invalid_seen_by";
 pub const LOCAL_UNREADABLE: &str = "local_unreadable";
 /// A deletion kept for the same reason. Its payload is empty; only the name matters.
 pub const DELETE_PENDING: &str = "delete_pending";
+/// A transaction or drawing kept until its portfolio or layout is here.
+pub const ORPHAN: &str = "orphan";
 
 /// Who is applying, and when. Passed in so applying is deterministic under test.
 #[derive(Debug, Clone)]
@@ -421,7 +423,7 @@ impl<'a> Work<'a> {
             if self.store.delete_queued(kind, &id)? {
                 return Ok(true);
             }
-            if kind == EntityKind::Portfolio && self.store.revived_portfolios().contains(&id) {
+            if kind == EntityKind::Portfolio && self.store.revival_covers(&id, &name.id) {
                 self.store.withdraw_delete(name.kind, &name.id)?;
                 return Ok(false);
             }
@@ -501,6 +503,37 @@ impl<'a> Work<'a> {
         Ok(Some(value))
     }
 
+    /// A transaction or drawing that goes with its portfolio or layout although iCloud still
+    /// holds it, since the Mac that deleted the parent did not have it. iCloud does not send an
+    /// unchanged record again, so a copy waits in the inbox, as one that arrived before its parent
+    /// does: the parent's return brings it back, and the record's own deletion drops the copy.
+    fn set_aside_child(&mut self, child: &Projected) -> Result<(), SyncError> {
+        let meta = self.store.entity_meta(child.kind, &child.sync_id)?;
+        let Some(meta) =
+            meta.filter(|meta| !meta.deleted && meta.synced_hash.as_deref() == Some(&child.hash))
+        else {
+            return Ok(());
+        };
+        let Some(name) = RecordName::new(child.kind, child.sync_id.clone()) else {
+            return Ok(());
+        };
+        self.store.put_inbox_copy(
+            &InboxRecord {
+                record_name: name.render(),
+                entity_type: child.kind.prefix().to_string(),
+                schema_version: crate::sync::record::SCHEMA_VERSION,
+                reason: ORPHAN.to_string(),
+                payload: child.payload.clone(),
+                system_fields: meta.system_fields,
+                revision: meta.revision.max(1) as u64,
+                origin_device: meta.origin_device,
+                modified_ms: meta.cloud_modified_ms.unwrap_or(self.ctx.now_ms),
+            },
+            self.ctx.now_ms,
+        )?;
+        Ok(())
+    }
+
     fn apply_deletion(&mut self, name: &RecordName) -> Result<(), SyncError> {
         let (kind, id) = (name.kind, name.id.as_str());
         // A copy set aside is for a record that still exists: it must not come back later.
@@ -512,6 +545,13 @@ impl<'a> Work<'a> {
         if self.disabled.contains(&category_of(kind, id)) {
             // Not applied; if the category returns, a reconcile re-uploads anything still here.
             return Ok(());
+        }
+        // Deleted here too and not sent yet. It goes only after one more fetch, so what is
+        // uploaded again in between is seen rather than deleted.
+        if let Some(queued) = self.store.outbox_entry(kind, id)?
+            && queued.op == OutboxOp::Delete
+        {
+            self.store.renumber_outbox(&[queued.seq])?;
         }
         match kind {
             EntityKind::Layout => return self.delete_layout(id),

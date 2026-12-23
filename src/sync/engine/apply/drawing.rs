@@ -2,8 +2,8 @@
 //! before its layout waits in the inbox until the layout exists.
 
 use super::{
-    EntityKind, EntityLink, InboxRecord, OutboxOp, Outcome, RecordName, RemoteRecord, Side, Stamp,
-    Work, canonical_json, merge, sha256_hex,
+    EntityKind, EntityLink, InboxRecord, ORPHAN, OutboxOp, Outcome, RecordName, RemoteRecord, Side,
+    Stamp, Work, canonical_json, merge, sha256_hex,
 };
 use crate::sync::engine::SyncError;
 use crate::sync::engine::merge::{next_drawing_id, renumber_drawing};
@@ -61,7 +61,7 @@ impl Work<'_> {
         }
         let Some(spot) = self.locate_drawing(layout, chart, drawing_id_number)? else {
             // The layout or chart has not arrived yet; hold the drawing until it does.
-            return self.keep(record, "orphan");
+            return self.keep(record, ORPHAN);
         };
 
         let sync_id = name.id.clone();
@@ -229,7 +229,7 @@ impl Work<'_> {
             .store
             .inbox()?
             .into_iter()
-            .filter(|r| r.reason == "orphan" && r.entity_type == EntityKind::LayoutDrawing.prefix())
+            .filter(|r| r.reason == ORPHAN && r.entity_type == EntityKind::LayoutDrawing.prefix())
             .collect();
         for entry in waiting {
             let Some(name) = RecordName::parse(&entry.record_name) else {

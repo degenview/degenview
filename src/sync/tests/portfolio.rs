@@ -14,6 +14,7 @@ use crate::sync::transport::TransportEvent;
 use crate::sync::transport::mock::MockCloud;
 use degenview_market_core::DataSource;
 use std::collections::HashMap;
+use std::sync::atomic::Ordering;
 
 fn pair() -> (MockCloud, Mac, Mac) {
     let cloud = MockCloud::new();
@@ -898,4 +899,127 @@ fn quitting_before_a_revived_portfolio_is_fetched_again_does_not_lose_its_transa
         assert_eq!(mac.outbox().len(), 0);
     }
     assert_eq!(cloud.names().len(), 2, "{:?}", cloud.names());
+}
+
+/// A transaction the deleting Mac had not placed in the portfolio stays in iCloud. A Mac that
+/// dropped its own copy along with the portfolio is never sent that record again, so it has to
+/// keep it for when the portfolio comes back.
+#[test]
+fn a_transaction_dropped_with_a_deleted_portfolio_returns_with_it() {
+    let (cloud, mut a, mut b) = pair();
+    save(&a, &[(1, "Main")], vec![]);
+    settle(&mut a, &mut b);
+    let mut c = mac(&cloud, "Mac C", "acct", Some("acct"));
+    c.apply = true;
+    c.core.start();
+    c.run();
+    let portfolio = local_id(&b, "Main");
+    save(
+        &b,
+        &[(portfolio, "Main")],
+        vec![tx(NANO, portfolio, BUY, 1.0, 1_000)],
+    );
+    settle(&mut a, &mut b);
+    for mac in [&a, &b, &c] {
+        mac.now.fetch_add(60_000, Ordering::Relaxed);
+    }
+
+    // Mac A renames it while Mac C, which has not seen the transaction, deletes it.
+    let mut on_a = ledger(&a);
+    on_a.portfolios[0].name = "Renamed".into();
+    a.store
+        .lock()
+        .unwrap()
+        .save_portfolio_ledger(&on_a)
+        .unwrap();
+    save(&c, &[], vec![]);
+    c.core.request_sync();
+    c.run();
+    b.core.request_sync();
+    b.run();
+    assert!(ledger(&b).portfolios.is_empty());
+
+    for _ in 0..2 {
+        settle(&mut a, &mut b);
+        c.core.request_sync();
+        c.run();
+    }
+    for mac in [&a, &b, &c] {
+        assert_eq!(names(&ledger(mac)), ["Renamed"]);
+        assert_eq!(ledger(mac).transactions.len(), 1);
+    }
+}
+
+/// A delete still unanswered when its portfolio comes back is given a new place in the queue. It
+/// is still one of those the return takes back.
+#[test]
+fn a_transaction_delete_sent_again_is_still_taken_back_with_its_portfolio() {
+    let (source, portfolio, buy, sell) = source();
+    let renamed = syncing_store();
+    let mut record = cloud_record(&source, EntityKind::Portfolio, &portfolio, 1);
+    let original = record.clone();
+    record.value["name"] = "Renamed".into();
+    record.record.payload = serde_json::to_vec(&record.value).unwrap();
+    record.record.revision = 2;
+    let buy_record = cloud_record(&source, EntityKind::PortfolioTransaction, &buy, 1);
+    let sell_record = cloud_record(&source, EntityKind::PortfolioTransaction, &sell, 1);
+    apply(
+        &renamed,
+        vec![original, buy_record.clone(), sell_record.clone()],
+        vec![],
+    );
+    renamed
+        .save_portfolio_ledger(&PortfolioLedgerSnapshot::default())
+        .unwrap();
+    apply(&renamed, vec![record], vec![]);
+
+    let unanswered: Vec<i64> = renamed
+        .outbox()
+        .unwrap()
+        .iter()
+        .filter(|row| row.kind == EntityKind::PortfolioTransaction)
+        .map(|row| row.seq)
+        .collect();
+    assert_eq!(unanswered.len(), 2);
+    renamed.renumber_outbox(&unanswered).unwrap();
+    apply(&renamed, vec![buy_record, sell_record], vec![]);
+    assert_eq!(renamed.portfolio_ledger().unwrap().transactions.len(), 2);
+}
+
+/// A portfolio brought back takes back the deletes of its transactions that were queued with it,
+/// not one the user makes afterwards, while the fetch from the start is still owed.
+#[test]
+fn a_transaction_deleted_after_its_portfolio_came_back_stays_deleted() {
+    let (source, portfolio, buy, sell) = source();
+    let renamed = syncing_store();
+    let mut record = cloud_record(&source, EntityKind::Portfolio, &portfolio, 1);
+    let original = record.clone();
+    record.value["name"] = "Renamed".into();
+    record.record.payload = serde_json::to_vec(&record.value).unwrap();
+    record.record.revision = 2;
+    let buy_record = cloud_record(&source, EntityKind::PortfolioTransaction, &buy, 1);
+    let sell_record = cloud_record(&source, EntityKind::PortfolioTransaction, &sell, 1);
+    apply(
+        &renamed,
+        vec![original, buy_record.clone(), sell_record.clone()],
+        vec![],
+    );
+
+    // The portfolio is deleted here, and comes back because another Mac renamed it.
+    renamed
+        .save_portfolio_ledger(&PortfolioLedgerSnapshot::default())
+        .unwrap();
+    apply(&renamed, vec![record], vec![]);
+    apply(&renamed, vec![buy_record.clone(), sell_record], vec![]);
+    let mut snapshot = renamed.portfolio_ledger().unwrap();
+    assert_eq!(snapshot.transactions.len(), 2);
+
+    // Now one purchase is removed again, and its unchanged record is fetched once more.
+    snapshot.transactions.retain(|t| t.id == NANO);
+    renamed.save_portfolio_ledger(&snapshot).unwrap();
+    let again = cloud_record(&source, EntityKind::PortfolioTransaction, &sell, 1);
+    apply(&renamed, vec![again], vec![]);
+    let kind = EntityKind::PortfolioTransaction;
+    assert!(renamed.delete_queued(kind, &sell).unwrap());
+    assert_eq!(renamed.portfolio_ledger().unwrap().transactions.len(), 1);
 }

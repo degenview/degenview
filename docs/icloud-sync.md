@@ -116,7 +116,9 @@ entity's identity, so repeated uploads and downloads hit the same record. Plain 
 `schemaVersion`, `entityType`, `revision`, `originDevice`, `payloadSize`. Encrypted
 (`encryptedValues`): `payload` (JSON), `modifiedAtMs`. A Mac that saves over a cloud
 version it conflicted with numbers its save above that version's `revision`, because a Mac holding
-the higher number discards a lower one as stale. A record this build cannot read when it
+the higher number discards a lower one as stale. That also holds for a record deleted and uploaded
+again, which starts from a lower number than a Mac that missed the delete may hold: that Mac keeps
+its own version until it next changes the item. A record this build cannot read when it
 arrives (a kind it does not know, `unknown_type`, or a schema above its own, `newer_schema`) is kept
 untouched in the inbox. An update that teaches it to read the record applies it: `apply_batch` looks at
 those entries again on every apply, and a launch with any waiting (after the first sync) asks for one
@@ -296,7 +298,11 @@ adding or editing transactions on two Macs merges. A deleted portfolio takes its
 it unless the portfolio was edited here, or a transaction was added or changed here that iCloud
 has not confirmed yet or that this Mac uploaded in the last 30 seconds (edit beats delete, and it
 keeps its ledger). Older transactions go with the portfolio. A transaction whose portfolio has not
-arrived waits in the inbox as `orphan`.
+arrived waits in the inbox as `orphan`. A transaction or layout drawing that goes with its deleted
+portfolio or layout here while iCloud still holds it (the Mac that deleted the parent did not have
+it, or its upload was still on the way) is kept there the same way: the parent's return brings it
+back, and the record's own deletion drops the copy. So does a catch-up from scratch that no longer
+lists the record.
 
 A merged ledger can be impossible: a sale whose purchase has not arrived, or a purchase deleted
 elsewhere that a sale needs. Each batch is checked once per portfolio with the portfolio screen's
@@ -360,6 +366,8 @@ The rule holds for a delete still queued on this Mac too:
   reports is not saved. Uploads still on their way when the
   core stops waiting for them (a new engine, an account change) get new queue positions, so a late
   answer cannot be taken for the next send's.
+* Another Mac's deletion of the same item, applied while the delete waits, gives it a new queue
+  position. It is sent after one more fetch, so something uploaded again in between is kept.
 * Only a fetch that succeeded counts. The bridge reports `fetch_complete` after `fetchChanges`
   returns without an error, not on `didFetchChanges`, which `CKSyncEngine` also sends for a failed
   fetch. A failed one is `fetch_error`, apart from every other error. While no fetch succeeds,
@@ -375,7 +383,8 @@ The rule holds for a delete still queued on this Mac too:
   This Mac no longer holds them, so it drops their deletes and fetches everything again from the
   start. That fetch stays owed (`sync.refetch`, with `sync.revived_portfolios` naming the
   portfolios) until it has been applied, across quits, and no delete is sent meanwhile. A drawing
-  or transaction deleted on its own just before its layout or portfolio comes back with it. A
+  or transaction deleted on its own just before its layout or portfolio comes back with it; a
+  transaction deleted after the portfolio is back stays deleted (`sync.revived_deletes`). A
   drawing or transaction edit alone does not bring back a deleted layout or portfolio.
 * If a delete that was already on its way is confirmed for something that is back, it is uploaded
   again.
@@ -545,6 +554,11 @@ Without `--features icloud` the Settings page is hidden.
   two-Mac convergence through a mock cloud, first-sync and account-change flows, crash recovery at
   six points, portfolios and paper accounts across two Macs with colliding small ids, the wire format against a fake bridge, host end to end with real worker threads).
   `cargo build --features icloud` (macOS) additionally compiles and links the Swift bridge.
+* Random, three Macs (`src/sync/tests/fuzz.rs`): edits, deletes, offline spells and faults against
+  the mock cloud, then the Macs must agree and no delete may have taken a version its Mac never had
+  on screen. `cargo test` runs ten seeds each of lists, layouts and portfolios. A long run takes
+  `SYNC_FUZZ_SEEDS` and `SYNC_FUZZ_KIND` (`lists`, `layouts` or `portfolios`):
+  `SYNC_FUZZ_SEEDS=3000 cargo test -p degenview --lib long_random_sync -- --ignored`.
 * Manual, two Macs on one Apple Account and a second Apple Account, with a Development-signed
   build, then a notarized Developer ID build: **A** enable on Mac 1 then join from Mac 2 (merge and
   use-iCloud); **B** concurrent edits to a watchlist, a layout and a script (conflict copies and
