@@ -786,6 +786,16 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
         Some(source),
     )
     .unwrap();
+    assert!(matches!(
+        create_script(
+            &mut store,
+            "Bad MQL",
+            ScriptType::Library,
+            crate::model::pine::script::ScriptLanguage::Mql5,
+            None,
+        ),
+        Err(McpError::InvalidArgument(_))
+    ));
     let listed = list_scripts(&mut store, None).unwrap();
     let info = listed
         .scripts

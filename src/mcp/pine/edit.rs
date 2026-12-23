@@ -121,6 +121,12 @@ pub fn create_script(
     if let Some(source) = source {
         check_edit_source(source)?;
     }
+    if language == ScriptLanguage::Mql5 && kind != ScriptType::Indicator {
+        return Err(McpError::InvalidArgument(
+            "MQL5 scripts are indicators; strategies, libraries and MQL4 are not supported yet"
+                .into(),
+        ));
+    }
     let script_type = source.map_or(kind, |source| declared_type_for(source, language));
     let script = store
         .create_with_language(name, script_type, language, source, false)
