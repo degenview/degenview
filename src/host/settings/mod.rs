@@ -172,6 +172,13 @@ impl SettingsHost {
         self.open = open;
     }
 
+    /// Opens Settings on the About page, where an update check's answer shows (the macOS
+    /// menu's "Check for Updates…").
+    pub fn open_about(&mut self) {
+        self.state.section = crate::ui::settings::window::SettingsSection::About;
+        self.open = true;
+    }
+
     /// Opens Settings on the Alpaca page (the Pine Studio's "Open Settings").
     pub fn open_alpaca(&mut self) {
         self.state.section = crate::ui::settings::window::SettingsSection::Alpaca;
