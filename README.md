@@ -35,12 +35,13 @@ No account. No subscription.
 - **Binance, Bybit, Bitget and BingX perpetual futures** (USDⓈ-M, linear, inverse and USDT-margined) next to spot, written `BTCUSDT.P`, with their own history and live candles, and on Binance and Bybit their order book.
 - **US stocks and ETFs** through Yahoo Finance with no key, or through Alpaca with a free key for its feed and longer intraday history.
 - **Russian shares and funds** from the Moscow Exchange (MOEX) with no key: charts, search by ticker or company name and watchlist prices, 15 minutes delayed as the exchange publishes them for free.
-- **US stocks and ETFs, forex pairs, metals and coins** through Twelve Data with a free API key, searchable and chartable like any other market.
+- **US stocks and ETFs, forex pairs, metals and coins** through [Twelve Data](https://twelvedata.com) with your own API key (the free plan is enough to start), searchable and chartable like any other market. [Setup](https://degenview.app/data-setup/#twelve-data).
+- **US shares and funds from Interactive Brokers**, read from your own Trader Workstation or IB Gateway. Real-time where your account has the subscription, delayed otherwise, and no key or password stored. [Setup](https://degenview.app/data-setup/#interactive-brokers).
 - **Forex, metals and index CFDs** through Oanda or Tiingo, in charts, symbol search and watchlists. Oanda needs your account ID and access token, of a live or a practice account; Tiingo needs your own free API token.
 - **Vietnamese shares and indices** (HOSE, HNX and UPCOM) and the VN30 and VN100 index futures from Vietcap, with no key.
 - **Forex, metals, oil, indices, US shares, crypto and Turkish bazaar gold** from [biquote](https://biquote.io), with no key and nothing to set up. Prices are indicative and the chart history is short.
 - **Your own data** as ordinary markets: files, web APIs, streams and SQLite databases, or values pushed from a script, as `CUSTOM:` symbols.
-- **MetaTrader 5** prices from your own broker (forex, metals, indices, shares), through the free [DegenView MT5 Bridge](https://github.com/degenview/mt5-bridge) for Windows. [Setup](https://docs.degenview.app/markets/metatrader).
+- **MetaTrader 5** prices from your own broker (forex, metals, indices, shares). On Windows, DegenView reads the terminal itself; on macOS and Linux, the free [MT5 Bridge](https://github.com/degenview/mt5-bridge) Expert Advisor sends them. [Setup](https://degenview.app/data-setup/#metatrader-5).
 - **Prediction markets** from Polymarket and Kalshi, charted as probabilities.
 - **Market-wide gauges** such as Crypto Fear and Greed and Altcoin Season.
 - **Live prices** streamed in real time, with watchlists and a quick symbol search on `⌘K` or `Ctrl+K`.
