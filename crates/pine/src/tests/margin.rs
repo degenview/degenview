@@ -460,3 +460,69 @@ fn an_order_is_checked_against_what_is_open_when_it_is_placed() {
         assert_eq!(session.working.broker.position_size(), expected, "{order}");
     }
 }
+
+/// Reversing an entry that is still waiting to fill takes margin for it too, as TradingView
+/// does; reversing an open position is free.
+#[test]
+fn a_reversal_of_a_waiting_entry_needs_margin_for_it() {
+    let long = "strategy.entry(\"a\", strategy.long, qty=3000)";
+    for (short, later, expected) in [
+        // 3,000 waiting and 500 more are beyond 1,000,000 at 300.
+        (
+            "strategy.entry(\"b\", strategy.short, qty=500)",
+            false,
+            3000.0,
+        ),
+        (
+            "strategy.entry(\"b\", strategy.short, qty=500, stop=close * 1.01)",
+            false,
+            3000.0,
+        ),
+        // 3,300 in all are not.
+        (
+            "strategy.entry(\"b\", strategy.short, qty=300)",
+            false,
+            -300.0,
+        ),
+        // Too much of its own: it closes what waits and opens nothing.
+        (
+            "strategy.entry(\"b\", strategy.short, qty=3400)",
+            false,
+            0.0,
+        ),
+        // Open before the reversal is placed: only its own 500 count.
+        (
+            "strategy.entry(\"b\", strategy.short, qty=500)",
+            true,
+            -500.0,
+        ),
+    ] {
+        let (first, second) = if later {
+            (long.to_string(), short.to_string())
+        } else {
+            (format!("{long}\n    {short}"), "na".to_string())
+        };
+        let session = run(
+            "",
+            &format!("if bar_index == 0\n    {first}\nif bar_index == 1\n    {second}"),
+            &[[300.0; 4]; 4],
+        );
+        let held = session.working.broker.position_size();
+        assert_eq!(held, expected, "{short} {later}");
+    }
+}
+
+/// The waiting part of a reversal is checked at the fill price too, so a gap can refuse it.
+#[test]
+fn a_gap_refuses_a_reversal_of_a_waiting_entry() {
+    // 1,000,000 buys 3,333 at 300 and 3,225 at 310.
+    for (bar, expected) in [(300.0, -300.0), (310.0, 3000.0)] {
+        let session = run(
+            "",
+            "if bar_index == 0\n    strategy.entry(\"a\", strategy.long, qty=3000)\n    \
+             strategy.entry(\"b\", strategy.short, qty=300)",
+            &[[300.0; 4], [bar; 4], [bar; 4]],
+        );
+        assert_eq!(session.working.broker.position_size(), expected, "{bar}");
+    }
+}
