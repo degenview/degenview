@@ -685,23 +685,22 @@ impl DataSource {
             .any(|own| custom::find(own).is_some_and(|market| market.point_in_time))
     }
 
-    /// The smallest step between two prices of `symbol`, where the market says one; scripts
-    /// otherwise work it out from the bars.
+    /// The smallest step between two prices of `symbol`, where it is known: a future's or pair's
+    /// tick, or the one a series of the user's own declares. Scripts otherwise work it out from
+    /// the bars.
     pub fn min_tick(self, symbol: &str) -> Option<f64> {
         match self {
             Self::Custom => custom::find(symbol).and_then(|market| market.min_tick),
             Self::MetaTrader => metatrader::find(symbol).and_then(|market| market.tick_size),
-            _ => None,
+            _ => self.contract(symbol).map(|contract| contract.tick),
         }
     }
 
     /// The step between two prices of `symbol` around `price`, where it is known without
-    /// reading the chart: a future's or pair's tick, else the one the market declares, else the
-    /// places it is quoted in, else a share's cent (a hundredth of one below 1).
+    /// reading the chart: its tick ([`Self::min_tick`]), else the places it is quoted in, else a
+    /// share's cent (a hundredth of one below 1).
     pub fn price_step(self, symbol: &str, price: f64) -> Option<f64> {
-        self.contract(symbol)
-            .map(|contract| contract.tick)
-            .or_else(|| self.min_tick(symbol))
+        self.min_tick(symbol)
             .or_else(|| {
                 self.quoted_decimals(symbol)
                     .map(|places| 1.0 / 10f64.powi(i32::from(places)))
@@ -1415,7 +1414,10 @@ mod tests {
                 Some(tick),
                 "{symbol}"
             );
+            assert_eq!(DataSource::Yahoo.min_tick(symbol), Some(tick), "{symbol}");
         }
+        assert_eq!(DataSource::Yahoo.min_tick("USDJPY=X"), Some(0.001));
+        assert_eq!(DataSource::Yahoo.min_tick("AAPL"), None);
     }
 
     #[test]
