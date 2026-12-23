@@ -426,7 +426,11 @@ pub fn popular() -> Vec<SearchResult> {
 /// What kind of market a provider lists, as the list's right-hand column says it.
 pub fn market_kind(source: DataSource) -> &'static str {
     match source {
-        DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci | DataSource::Moex => {
+        DataSource::Alpaca
+        | DataSource::Yahoo
+        | DataSource::Ibkr
+        | DataSource::Vci
+        | DataSource::Moex => {
             tr!("Stock")
         }
         DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote => tr!("Forex"),
@@ -574,7 +578,11 @@ pub fn trading_kind(result: &SearchResult) -> &'static str {
         | DataSource::Hyperliquid => tr!("Spot"),
         DataSource::DexScreener => tr!("DEX"),
         DataSource::CoinGecko => tr!("Aggregate"),
-        DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci | DataSource::Moex => {
+        DataSource::Alpaca
+        | DataSource::Yahoo
+        | DataSource::Ibkr
+        | DataSource::Vci
+        | DataSource::Moex => {
             tr!("Stock")
         }
         DataSource::Biquote | DataSource::TwelveData
@@ -991,6 +999,17 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn an_interactive_brokers_share_is_a_stock_and_its_fund_an_etf() {
+        let hit =
+            |symbol: &str, etf: bool| SearchResult::new(DataSource::Ibkr, symbol, symbol).fund(etf);
+        let (share, fund) = (hit("AAPL", false), hit("SPY", true));
+        assert_eq!(hit_kind(&share), tr!("Stock"));
+        assert_eq!(hit_kind(&fund), tr!("ETF"));
+        assert!(Scope::Stocks.shows(&share) && !Scope::Etfs.shows(&share));
+        assert!(Scope::Etfs.shows(&fund));
     }
 
     #[test]
