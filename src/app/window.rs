@@ -3,7 +3,6 @@ use super::DegenViewApp;
 use super::alert::SharedFxRates;
 use super::mcp::McpQuestions;
 use super::now_ms;
-use super::open_system_settings;
 use super::session::SessionSaveError;
 use super::tabs::SharedTabs;
 use super::tabs::TabContent;
@@ -682,7 +681,7 @@ impl DegenViewApp {
                             BackgroundAlertService::open_login_items();
                         }
                         SettingsHostAction::OpenNotificationSettings => {
-                            open_system_settings("com.apple.Notifications-Settings.extension");
+                            crate::platform::open_notification_settings();
                         }
                         SettingsHostAction::RetryRegistration => {
                             registration.retry(now);
