@@ -45,6 +45,7 @@ fn supports_ticker_icon_lookup(source: DataSource) -> bool {
         | DataSource::DexScreener
         | DataSource::Alpaca
         | DataSource::Yahoo
+        | DataSource::Ibkr
         | DataSource::Vci
         | DataSource::Moex
         // Pairs, metals and indices are drawn as emblems; their coins have artwork, and so do
