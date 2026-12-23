@@ -101,6 +101,10 @@ fn bytes(value: &Value, key: &str) -> Result<Vec<u8>, String> {
     base64_decode(&text(value, key)?).ok_or_else(|| format!("`{key}` is not base64"))
 }
 
+fn server_modified(value: &Value) -> Option<i64> {
+    value.get("server_modified_ms").and_then(Value::as_i64)
+}
+
 fn raw_record(value: &Value) -> Result<RawRecord, String> {
     Ok(RawRecord {
         name: text(value, "name")?,
@@ -120,6 +124,7 @@ fn raw_record(value: &Value) -> Result<RawRecord, String> {
             .unwrap_or(0),
         payload: bytes(value, "payload")?,
         system_fields: bytes(value, "system_fields").unwrap_or_default(),
+        server_modified_ms: server_modified(value),
     })
 }
 
@@ -201,6 +206,7 @@ pub fn event_from_json(text_json: &str) -> Result<TransportEvent, String> {
                                 .ok_or("missing `seq`")?,
                             name: text(item, "name")?,
                             system_fields: bytes(item, "system_fields").unwrap_or_default(),
+                            server_modified_ms: server_modified(item),
                         })
                     })
                     .collect::<Result<_, String>>()?,
@@ -436,6 +442,7 @@ pub fn sample_record(name: &str, payload: &[u8]) -> SyncRecord {
         revision: 1,
         origin_device: "device".into(),
         modified_ms: 5,
+        server_modified_ms: None,
         payload: payload.to_vec(),
     }
 }

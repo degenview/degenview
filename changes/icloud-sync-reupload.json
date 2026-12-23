@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "iCloud Sync: an item that was deleted and saved again no longer stays at its old version on a Mac that missed the deletion.",
+      "de": "iCloud-Synchronisation: Ein gelöschtes und erneut gespeichertes Element bleibt auf einem Mac, der das Löschen verpasst hat, nicht mehr auf dem alten Stand.",
+      "es": "Sincronización con iCloud: un elemento eliminado y guardado de nuevo ya no se queda en su versión anterior en un Mac que no llegó a ver la eliminación.",
+      "hi": "iCloud सिंक: हटाकर दोबारा सहेजी गई चीज़ अब उस Mac पर पुराने रूप में नहीं रहती जिसे हटाए जाने का पता नहीं चला था।",
+      "pl": "Synchronizacja iCloud: element usunięty i zapisany ponownie nie pozostaje już w starej wersji na Macu, który przeoczył usunięcie.",
+      "ru": "Синхронизация iCloud: удалённый и заново сохранённый объект больше не остаётся в старой версии на Mac, который пропустил удаление.",
+      "zh": "iCloud 同步：被删除后又重新保存的项目，在错过该删除操作的 Mac 上不再停留在旧版本。",
+      "zh-Hant": "iCloud 同步：被刪除後又重新儲存的項目，在錯過該刪除操作的 Mac 上不再停留在舊版本。"
+    }
+  }
+]

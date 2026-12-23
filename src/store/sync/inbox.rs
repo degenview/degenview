@@ -17,6 +17,7 @@ pub struct InboxRecord {
     pub revision: u64,
     pub origin_device: String,
     pub modified_ms: i64,
+    pub server_modified_ms: Option<i64>,
 }
 
 impl Store {
@@ -43,8 +44,8 @@ impl Store {
             &format!(
                 "INSERT OR {on_conflict} INTO sync_inbox
                     (record_name, entity_type, schema_version, reason, payload, system_fields,
-                     revision, origin_device, modified_ms, received_ms)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
+                     revision, origin_device, modified_ms, server_modified_ms, received_ms)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)"
             ),
             params![
                 record.record_name,
@@ -56,6 +57,7 @@ impl Store {
                 record.revision as i64,
                 record.origin_device,
                 record.modified_ms,
+                record.server_modified_ms,
                 now_ms
             ],
         )
@@ -64,7 +66,7 @@ impl Store {
     pub fn inbox(&self) -> rusqlite::Result<Vec<InboxRecord>> {
         let mut statement = self.connection.prepare(
             "SELECT record_name, entity_type, schema_version, reason, payload, system_fields,
-                revision, origin_device, modified_ms
+                revision, origin_device, modified_ms, server_modified_ms
              FROM sync_inbox ORDER BY received_ms, record_name",
         )?;
         statement
@@ -79,6 +81,7 @@ impl Store {
                     revision: row.get::<_, i64>(6)? as u64,
                     origin_device: row.get(7)?,
                     modified_ms: row.get(8)?,
+                    server_modified_ms: row.get(9)?,
                 })
             })?
             .collect()

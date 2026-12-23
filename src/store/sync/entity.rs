@@ -2,6 +2,7 @@
 //! revision and agreed base payload), linked after a remote apply and tombstoned after a delete.
 
 use crate::store::Store;
+use crate::sync::record::SyncRecord;
 use crate::sync::record::policy::EntityKind;
 use rusqlite::{OptionalExtension, params};
 
@@ -13,6 +14,7 @@ pub struct EntityLink {
     pub local_id: String,
     pub synced_hash: String,
     pub system_fields: Vec<u8>,
+    pub server_modified_ms: Option<i64>,
     pub base_payload: Option<Vec<u8>>,
     pub revision: i64,
     pub origin_device: String,
@@ -32,6 +34,40 @@ pub struct EntityMeta {
     pub base_payload: Option<Vec<u8>>,
     /// When iCloud last accepted or sent this record, as this Mac saw it.
     pub cloud_modified_ms: Option<i64>,
+    /// When iCloud saved the version `system_fields` tags, by its own clock.
+    pub server_modified_ms: Option<i64>,
+}
+
+/// One version of a record as iCloud saved it: the change tag needed to save over it, and when
+/// its server saved it. The two are only ever stored together.
+#[derive(Debug, Clone, Copy)]
+pub struct CloudVersion<'a> {
+    pub system_fields: &'a [u8],
+    pub server_modified_ms: Option<i64>,
+}
+
+impl EntityMeta {
+    /// Whether the version this Mac holds was saved to iCloud after `record`, by iCloud's own
+    /// clock: `record` is then a late copy. `false` when either has no server time.
+    pub fn saved_after(&self, record: &SyncRecord) -> bool {
+        matches!(
+            (self.server_modified_ms, record.server_modified_ms),
+            (Some(held), Some(seen)) if held > seen
+        )
+    }
+
+    /// Whether what is held here is newer than `record`, for a copy nobody has edited since it was
+    /// agreed. Server time says so: revisions cannot across a deletion, as a record uploaded again
+    /// counts from the start, below what a Mac that missed the deletion holds.
+    pub fn holds_newer(&self, record: &SyncRecord) -> bool {
+        match record.server_modified_ms {
+            // Held without one, it was agreed on by a build that kept none: every version with a
+            // time has been handed out by iCloud since, so it is not the older of the two.
+            Some(_) => self.saved_after(record),
+            // Set aside by such a build: the revision is all there is.
+            None => u64::try_from(self.revision).is_ok_and(|held| held > record.revision),
+        }
+    }
 }
 
 impl Store {
@@ -61,7 +97,7 @@ impl Store {
         self.connection
             .query_row(
                 "SELECT logical_revision, origin_device, synced_hash, system_fields, deleted, deleted_ms,
-                    base_payload, cloud_modified_ms
+                    base_payload, cloud_modified_ms, server_modified_ms
                  FROM sync_entity WHERE entity_type = ?1 AND sync_id = ?2",
                 params![kind.prefix(), sync_id],
                 |row| {
@@ -74,6 +110,7 @@ impl Store {
                         deleted_ms: row.get(5)?,
                         base_payload: row.get(6)?,
                         cloud_modified_ms: row.get(7)?,
+                        server_modified_ms: row.get(8)?,
                     })
                 },
             )
@@ -115,19 +152,27 @@ impl Store {
     }
 
     /// This Mac is about to save over the cloud's version: takes its change tag and counts on from
-    /// its revision, since other Macs discard a save older than the revision they hold.
+    /// its revision, since a Mac with nothing but revisions to go by discards a save older than
+    /// the one it holds.
     pub fn save_over(
         &self,
         kind: EntityKind,
         sync_id: &str,
-        system_fields: &[u8],
+        version: CloudVersion,
         cloud_revision: u64,
     ) -> rusqlite::Result<()> {
         let next = i64::try_from(cloud_revision.saturating_add(1)).unwrap_or(i64::MAX);
         self.connection.execute(
-            "UPDATE sync_entity SET system_fields = ?3, logical_revision = MAX(logical_revision, ?4)
+            "UPDATE sync_entity SET system_fields = ?3, logical_revision = MAX(logical_revision, ?4),
+                server_modified_ms = ?5
              WHERE entity_type = ?1 AND sync_id = ?2",
-            params![kind.prefix(), sync_id, system_fields, next],
+            params![
+                kind.prefix(),
+                sync_id,
+                version.system_fields,
+                next,
+                version.server_modified_ms
+            ],
         )?;
         Ok(())
     }
@@ -137,11 +182,17 @@ impl Store {
         &self,
         kind: EntityKind,
         sync_id: &str,
-        system_fields: &[u8],
+        version: CloudVersion,
     ) -> rusqlite::Result<()> {
         self.connection.execute(
-            "UPDATE sync_entity SET system_fields = ?3 WHERE entity_type = ?1 AND sync_id = ?2",
-            params![kind.prefix(), sync_id, system_fields],
+            "UPDATE sync_entity SET system_fields = ?3, server_modified_ms = ?4
+             WHERE entity_type = ?1 AND sync_id = ?2",
+            params![
+                kind.prefix(),
+                sync_id,
+                version.system_fields,
+                version.server_modified_ms
+            ],
         )?;
         Ok(())
     }
@@ -149,7 +200,8 @@ impl Store {
     /// Forgets the cloud's change tag for one entity so the next save creates it afresh.
     pub fn clear_system_fields(&self, kind: EntityKind, sync_id: &str) -> rusqlite::Result<()> {
         self.connection.execute(
-            "UPDATE sync_entity SET system_fields = NULL WHERE entity_type = ?1 AND sync_id = ?2",
+            "UPDATE sync_entity SET system_fields = NULL, server_modified_ms = NULL
+             WHERE entity_type = ?1 AND sync_id = ?2",
             params![kind.prefix(), sync_id],
         )?;
         Ok(())
@@ -158,7 +210,8 @@ impl Store {
     /// iCloud lost its keys or the zone was wiped: nothing is known to be in the cloud any more.
     pub fn forget_cloud_state(&self) -> rusqlite::Result<()> {
         self.connection.execute(
-            "UPDATE sync_entity SET system_fields = NULL, synced_hash = NULL WHERE deleted = 0",
+            "UPDATE sync_entity SET system_fields = NULL, server_modified_ms = NULL, synced_hash = NULL
+             WHERE deleted = 0",
             [],
         )?;
         Ok(())
@@ -170,8 +223,8 @@ impl Store {
         self.connection.execute(
             "INSERT INTO sync_entity
                 (entity_type, sync_id, local_id, logical_revision, origin_device, synced_hash,
-                 base_payload, system_fields, cloud_modified_ms, deleted, deleted_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, NULL)
+                 base_payload, system_fields, cloud_modified_ms, server_modified_ms, deleted, deleted_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 0, NULL)
              ON CONFLICT (entity_type, sync_id) DO UPDATE SET
                 local_id = excluded.local_id,
                 -- With nothing waiting, the cloud's count: edits and deletes it never saw would
@@ -188,6 +241,7 @@ impl Store {
                 base_payload = excluded.base_payload,
                 system_fields = excluded.system_fields,
                 cloud_modified_ms = excluded.cloud_modified_ms,
+                server_modified_ms = excluded.server_modified_ms,
                 deleted = 0, deleted_ms = NULL",
             params![
                 link.kind.prefix(),
@@ -198,7 +252,8 @@ impl Store {
                 link.synced_hash,
                 link.base_payload,
                 link.system_fields,
-                link.now_ms
+                link.now_ms,
+                link.server_modified_ms
             ],
         )?;
         Ok(())
@@ -217,7 +272,8 @@ impl Store {
                 (entity_type, sync_id, local_id, logical_revision, origin_device, deleted, deleted_ms)
              VALUES (?1, ?2, ?3, 1, '', 1, ?4)
              ON CONFLICT (entity_type, sync_id) DO UPDATE SET
-                synced_hash = NULL, system_fields = NULL, base_payload = NULL, local_hash = NULL,
+                synced_hash = NULL, system_fields = NULL, server_modified_ms = NULL,
+                base_payload = NULL, local_hash = NULL,
                 deleted = 1, deleted_ms = excluded.deleted_ms",
             params![kind.prefix(), sync_id, local_id, now_ms],
         )?;
@@ -227,8 +283,8 @@ impl Store {
     /// Forgets what the cloud holds for an entity that must be uploaded again as new.
     pub fn forget_synced(&self, kind: EntityKind, sync_id: &str) -> rusqlite::Result<()> {
         self.connection.execute(
-            "UPDATE sync_entity SET synced_hash = NULL, system_fields = NULL, base_payload = NULL,
-                local_hash = NULL, deleted = 0, deleted_ms = NULL
+            "UPDATE sync_entity SET synced_hash = NULL, system_fields = NULL, server_modified_ms = NULL,
+                base_payload = NULL, local_hash = NULL, deleted = 0, deleted_ms = NULL
              WHERE entity_type = ?1 AND sync_id = ?2",
             params![kind.prefix(), sync_id],
         )?;

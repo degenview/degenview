@@ -55,6 +55,12 @@ enum Codec {
         return coder.encodedData
     }
 
+    /// When CloudKit's server saved this version, in milliseconds. A record uploaded again after a
+    /// deletion counts its revisions from the start, so only this orders it against what a Mac holds.
+    static func serverModified(_ record: CKRecord) -> Any {
+        record.modificationDate.map { Int(($0.timeIntervalSince1970 * 1000).rounded()) } ?? NSNull()
+    }
+
     static func record(fromSystemFields data: Data) -> CKRecord? {
         guard let coder = try? NSKeyedUnarchiver(forReadingFrom: data) else { return nil }
         coder.requiresSecureCoding = true
@@ -74,6 +80,7 @@ enum Codec {
             "modified_ms": (encrypted["modifiedAtMs"] as? Int64).map(Int.init) ?? 0,
             "payload": payload.base64EncodedString(),
             "system_fields": systemFields(of: record).base64EncodedString(),
+            "server_modified_ms": serverModified(record),
         ]
     }
 

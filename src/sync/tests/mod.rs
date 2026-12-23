@@ -11,6 +11,7 @@ mod paper;
 mod perf;
 mod portfolio;
 mod replay;
+mod reupload;
 mod script;
 mod synced;
 mod theme;

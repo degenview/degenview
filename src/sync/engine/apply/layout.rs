@@ -30,10 +30,7 @@ impl Work<'_> {
                     !m.deleted && m.synced_hash.as_deref() == Some(local.hash.as_str())
                 });
                 if unchanged {
-                    if meta
-                        .as_ref()
-                        .is_some_and(|m| m.revision as u64 > record.record.revision)
-                    {
+                    if meta.as_ref().is_some_and(|m| m.holds_newer(&record.record)) {
                         self.report.kept_local += 1;
                         return Ok(());
                     }
@@ -113,6 +110,7 @@ impl Work<'_> {
             local_id: id,
             synced_hash: remote_hash,
             system_fields: record.system_fields.clone(),
+            server_modified_ms: record.record.server_modified_ms,
             base_payload: None,
             revision: record.record.revision as i64,
             origin_device: record.record.origin_device.clone(),

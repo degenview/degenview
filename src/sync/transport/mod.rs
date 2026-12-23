@@ -7,6 +7,7 @@ pub mod mock;
 pub mod native;
 
 use super::record::{RecordName, SyncRecord};
+use crate::store::sync::CloudVersion;
 use std::sync::Arc;
 
 /// What went wrong with a cloud operation, as the core needs to react to it.
@@ -75,6 +76,8 @@ pub struct RawRecord {
     pub revision: u64,
     pub origin_device: String,
     pub modified_ms: i64,
+    /// When iCloud saved this version, by its own clock.
+    pub server_modified_ms: Option<i64>,
     pub payload: Vec<u8>,
     /// CloudKit's encoded system fields (change tag), needed to save over this version.
     pub system_fields: Vec<u8>,
@@ -83,7 +86,7 @@ pub struct RawRecord {
 impl RawRecord {
     /// `Err` when the name is not one this version understands, or the payload is a damaged
     /// deflated one. A deflated payload is unpacked here, so nothing after this sees the difference.
-    pub fn into_record(self) -> Result<(SyncRecord, Vec<u8>), RawRecord> {
+    pub fn into_record(self) -> Result<(SyncRecord, Vec<u8>), Box<RawRecord>> {
         match (
             RecordName::parse(&self.name),
             super::record::from_wire(self.payload.clone()),
@@ -95,11 +98,12 @@ impl RawRecord {
                     revision: self.revision,
                     origin_device: self.origin_device,
                     modified_ms: self.modified_ms,
+                    server_modified_ms: self.server_modified_ms,
                     payload,
                 },
                 self.system_fields,
             )),
-            _ => Err(self),
+            _ => Err(Box::new(self)),
         }
     }
 }
@@ -150,6 +154,17 @@ pub struct SentSaved {
     pub outbox_seq: i64,
     pub name: String,
     pub system_fields: Vec<u8>,
+    /// When iCloud saved it, by its own clock.
+    pub server_modified_ms: Option<i64>,
+}
+
+impl SentSaved {
+    pub fn version(&self) -> CloudVersion<'_> {
+        CloudVersion {
+            system_fields: &self.system_fields,
+            server_modified_ms: self.server_modified_ms,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

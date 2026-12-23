@@ -100,12 +100,12 @@ SettingsPage ← SyncView ← SyncHost (app thread: apply, actions)   ──mpsc
 ### SQLite tables
 
 `sync_state` (singleton: device identity, account binding, engine checkpoint, category switches),
-`sync_entity` (per-entity revision, last-synced hash, CloudKit change tag, tombstone),
+`sync_entity` (per-entity revision, last-synced hash, CloudKit change tag and server time, tombstone),
 `sync_outbox`, `sync_inbox`, `sync_conflict`, `sync_device`, `price_alert_local` (per-Mac
 "watch here" flag), `paper_account_local` (which Mac runs each paper account; absent means this
-one). `sync_state.id_tag` and `sync_entity.local_hash` were added to older development databases
-by a guarded `ALTER`. All are created by one idempotent `create_sync_schema`; older builds ignore
-them, and `reconcile_stored` finds changes an older build (or an older alert agent) made: when
+one). `sync_state.id_tag`, `sync_entity.local_hash` and the `server_modified_ms` of `sync_entity`
+and `sync_inbox` are added to older databases by a guarded `ALTER`. All are created by one
+idempotent `create_sync_schema`; older builds ignore them, and `reconcile_stored` finds changes an older build (or an older alert agent) made: when
 sync starts, every five minutes and on **Sync Now**.
 
 ### Record schema
@@ -334,6 +334,20 @@ applies) and stays on its Mac, and multi-record accounts are future work. A mirr
 
 Every rule is symmetric (merge(a, b) = merge(b, a)), so two Macs resolving the same conflict
 converge. Randomized tests exercise this. Ordering ties break on `(revision, edit time, device id)`.
+
+Which of two versions of a record iCloud saved last is told by the time its server saved each
+(`CKRecord.modificationDate`, passed by the bridge as `server_modified_ms`), not by revision: a
+record deleted and uploaded again counts its revisions from the start, below what a Mac that missed
+the deletion holds. Server times are only ever compared with each other, never with a Mac's clock.
+
+* A record saved before the version this Mac last agreed on is a late copy and is dropped before
+  anything else looks at it (`EntityMeta::saved_after`): it is no edit that could withdraw a queued
+  delete, and nothing to merge a waiting edit with.
+* Otherwise a record meeting a copy nobody has edited here replaces it. A version agreed on by a
+  build that kept no server time gives way to any record that has one; a record set aside by such a
+  build is still ordered by revision (`EntityMeta::holds_newer`).
+
+A conflict between two real edits is still decided as the table below says.
 
 | Entity | Rule |
 | --- | --- |
