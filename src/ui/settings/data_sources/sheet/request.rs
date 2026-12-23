@@ -220,6 +220,25 @@ fn stream_advanced(ui: &mut egui::Ui, form: &mut WebForm) {
     };
     text_field(
         ui,
+        "data-source-after",
+        tr!("Reply to wait for"),
+        Some(&tr!(
+            "For a server that must accept the sign-in before it takes a subscription, such as {example}. Empty sends every message at once.",
+            example = "/state=AUTHORIZED"
+        )),
+        "/state=AUTHORIZED",
+        &mut fields.after,
+    );
+    multiline(
+        ui,
+        "data-source-then",
+        tr!("Messages to send after that reply, one a line"),
+        r#"{"channel":1,"type":"CHANNEL_REQUEST","service":"FEED","parameters":{"contract":"AUTO"}}"#,
+        &mut fields.then,
+    );
+    kit::divider(ui);
+    text_field(
+        ui,
         "data-source-rows",
         tr!("Where a message holds its rows"),
         Some(tr!("A JSON Pointer. Empty where the message is the row.")),
