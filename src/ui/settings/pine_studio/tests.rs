@@ -84,13 +84,14 @@ fn click_at(position: egui::Pos2) -> Vec<Event> {
 #[test]
 fn the_page_is_in_the_sidebar_after_appearance() {
     use crate::ui::settings::window::SettingsSection as S;
-    assert_eq!(S::ALL.len(), 21);
+    assert_eq!(S::ALL.len(), 22);
     let visible: Vec<_> = S::visible().collect();
     assert_eq!(visible[1], S::PineStudio);
     assert_eq!(S::PineStudio.title(), "Pine Studio");
-    // The sidebar still fits the smallest window Settings can be, with every section shown.
+    // The sidebar still fits the smallest window Settings can be, with every section a system
+    // shows: none has both iCloud Sync (macOS) and MetaTrader 5 (Windows).
     use crate::ui::settings::window::{MIN_SIZE, SIDEBAR_ROW, SIDEBAR_TOP};
-    assert!(SIDEBAR_TOP + SIDEBAR_ROW * S::ALL.len() as f32 <= MIN_SIZE.y);
+    assert!(SIDEBAR_TOP + SIDEBAR_ROW * (S::ALL.len() - 1) as f32 <= MIN_SIZE.y);
 }
 
 #[test]

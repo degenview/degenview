@@ -5,6 +5,7 @@ use super::canvas_tests::{Drawn, Harness, gather};
 use super::snapshot_tests::{dumped, settled};
 use super::*;
 use crate::model::ChartCanvas;
+use crate::model::chart::canvas::ButtonVisibility;
 use degenview_calendar::EconomicEvent;
 use degenview_fundamentals::{CorporateActions, Day, Dividend, Payment, Split};
 use degenview_market_core::calendar::days_from_civil;
@@ -139,6 +140,90 @@ fn markers_sit_at_the_foot_of_the_plot_without_moving_the_prices() {
         );
     }
     assert_eq!(prices(&marked), prices(&plain));
+}
+
+/// Where the DegenView mark and the navigation group stand.
+fn mark_and_navigation(harness: &mut Harness) -> (Pos2, Rect) {
+    let (drawn, _) = harness.draw();
+    let mark = drawn
+        .texts
+        .iter()
+        .find(|(_, text, _)| text == "DegenView")
+        .map(|(at, ..)| *at)
+        .expect("the mark");
+    let group = drawn
+        .rects
+        .iter()
+        .map(|(rect, _)| *rect)
+        .find(|rect| {
+            rect.width() > 100.0
+                && rect.width() < 140.0
+                && rect.height() > 20.0
+                && rect.height() < 30.0
+        })
+        .expect("the navigation group");
+    (mark, group)
+}
+
+#[test]
+fn the_mark_and_the_navigation_group_stay_put_when_events_are_marked() {
+    let mut canvas = ChartCanvas::default();
+    canvas.buttons.navigation = ButtonVisibility::Always;
+    let (mut harness, actions) = stock(canvas);
+    let plain = mark_and_navigation(&mut harness);
+
+    harness
+        .card
+        .set_corporate_events(Some(Arc::new(actions)), None);
+    harness.card.set_releases(
+        Some(Arc::new(two_releases(&harness.candles[299]))),
+        vec!["us"],
+    );
+    let (drawn, _) = harness.draw();
+    assert!(!letters(&drawn, "D").is_empty(), "markers are drawn");
+    assert_eq!(mark_and_navigation(&mut harness), plain);
+}
+
+#[test]
+fn a_press_on_the_navigation_group_is_not_taken_by_a_marker_under_it() {
+    let mut canvas = ChartCanvas::default();
+    canvas.buttons.navigation = ButtonVisibility::Always;
+    canvas.events.economic_only_future = false;
+    let (mut harness, _) = stock(canvas);
+    harness.source = DataSource::Oanda;
+    let releases: Vec<EconomicEvent> = harness.candles[200..300]
+        .iter()
+        .flat_map(two_releases)
+        .collect();
+    harness
+        .card
+        .set_releases(Some(Arc::new(releases)), vec!["us"]);
+    let (_, pill) = mark_and_navigation(&mut harness);
+    let (drawn, _) = harness.draw();
+    // A marker (a number, as the releases of a crowded bar are) that reaches up under the pill's
+    // bottom edge.
+    let marker = drawn
+        .texts
+        .iter()
+        .filter(|(at, text, _)| {
+            text.len() == 1 && text.chars().all(|c| c.is_ascii_digit()) && at.y > pill.top()
+        })
+        .map(|(at, ..)| *at)
+        .find(|at| at.x > pill.left() + 6.0 && at.x < pill.right() - 6.0)
+        .expect("a marker under the group");
+    let press_at = Pos2::new(marker.x, pill.bottom() - 1.0);
+    assert!(
+        (marker.y - press_at.y).abs() < 7.0,
+        "{marker:?} does not reach {press_at:?}"
+    );
+    harness.pointer = Some(press_at);
+    frames(&mut harness, 2);
+    press(&mut harness);
+    let after = frames(&mut harness, 4);
+    assert!(
+        !says(&after, "See all economic events"),
+        "the marker took the press"
+    );
 }
 
 #[test]

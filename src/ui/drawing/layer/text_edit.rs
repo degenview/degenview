@@ -72,6 +72,12 @@ pub(super) struct TextEditing {
 }
 
 impl TextEditing {
+    /// The pane of the draft: `Some(pane)` when the text is not on the chart yet, `None` when it
+    /// is (its drawing says where it stands).
+    pub(super) fn draft_pane(&self) -> Option<Option<u64>> {
+        self.draft.as_ref().map(Drawing::pane)
+    }
+
     /// The draft as it looks with the text typed so far, so a box grows as it is typed into.
     /// `None` once the drawing is on the chart.
     pub(super) fn preview(&self) -> Option<Drawing> {

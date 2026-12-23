@@ -132,6 +132,12 @@ pub trait QuoteSource: Send + Sync {
     /// The most markets one request carries, on `market`.
     fn batch_size(&self, market: Market) -> usize;
 
+    /// Whether a glance (the symbol picker's preview) may ask for `symbol`'s price: not where
+    /// asking leaves something behind, as MetaTrader's does in its Market Watch.
+    fn glances(&self, _symbol: &str) -> bool {
+        true
+    }
+
     /// The prices of `requests`, which are all of `market`'s markets. A venue that makes several
     /// requests reports the ones that failed in the `Outcome` and keeps the rest; `Err` is for a
     /// call that failed as a whole.

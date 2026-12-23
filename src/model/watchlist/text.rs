@@ -286,6 +286,13 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
     };
 
     match source {
+        // A broker's name, in its own case: `EURUSD.r`, `#AAPL`, `Volatility 75 Index`.
+        DataSource::MetaTrader => {
+            if rest.chars().count() > 64 || rest.chars().any(char::is_control) {
+                return Err(tr!("Not a MetaTrader 5 symbol like EURUSD").to_owned());
+            }
+            Ok(item(source, &rest, &rest, &rest))
+        }
         DataSource::Custom => {
             let Ok(name) = SeriesRef::parse(&rest) else {
                 return Err(
@@ -307,7 +314,7 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             let name = deriv::find(&rest).map_or(rest.as_str(), |index| index.name);
             Ok(item(source, &rest, name, &rest))
         }
-        DataSource::Binance | DataSource::Bybit | DataSource::Bitget => {
+        DataSource::Binance | DataSource::Bybit | DataSource::Bitget | DataSource::BingX => {
             let symbol = rest.to_uppercase();
             let pair = split_market(&symbol).0;
             if !(3..=20).contains(&pair.len()) || !pair.chars().all(is_upper_alphanumeric) {

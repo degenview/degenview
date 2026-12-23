@@ -2,6 +2,7 @@
 
 use super::alpaca::Alpaca;
 use super::binance::Binance;
+use super::bingx::BingX;
 use super::biquote::Biquote;
 use super::bitget::Bitget;
 use super::bitpanda::Bitpanda;
@@ -21,6 +22,7 @@ use super::hyperliquid::Hyperliquid;
 use super::kalshi::Kalshi;
 use super::kraken::Kraken;
 use super::kucoin::KuCoin;
+use super::metatrader::MetaTrader;
 use super::mexc::Mexc;
 use super::moex::Moex;
 use super::oanda::Oanda;
@@ -40,6 +42,7 @@ use degenview_market_core::exchange::Exchange;
 pub struct Venues {
     pub alpaca: Alpaca,
     pub binance: Binance,
+    pub bingx: BingX,
     pub biquote: Biquote,
     pub bitget: Bitget,
     pub bitstamp: Bitstamp,
@@ -61,6 +64,7 @@ pub struct Venues {
     pub kraken: Kraken,
     pub kucoin: KuCoin,
     pub mexc: Mexc,
+    pub metatrader: MetaTrader,
     pub moex: Moex,
     pub oanda: Oanda,
     pub tiingo: Tiingo,
@@ -78,6 +82,7 @@ impl Venues {
         Self {
             alpaca: Alpaca::new(context),
             binance: Binance::new(context),
+            bingx: BingX::new(context),
             biquote: Biquote::new(context),
             bitget: Bitget::new(context),
             bitstamp: Bitstamp::new(context),
@@ -99,6 +104,7 @@ impl Venues {
             kraken: Kraken::new(context),
             kucoin: KuCoin::new(context),
             mexc: Mexc::new(context),
+            metatrader: MetaTrader::new(context),
             moex: Moex::new(context),
             oanda: Oanda::new(context),
             tiingo: Tiingo::new(context),
@@ -129,7 +135,9 @@ impl Venues {
         match id {
             DataSource::Alpaca => &self.alpaca,
             DataSource::Binance => &self.binance,
+            DataSource::BingX => &self.bingx,
             DataSource::Biquote => &self.biquote,
+            DataSource::MetaTrader => &self.metatrader,
             DataSource::Bitget => &self.bitget,
             DataSource::Bitstamp => &self.bitstamp,
             DataSource::Bitpanda => &self.bitpanda,
