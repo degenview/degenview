@@ -27401,3 +27401,12 @@ msgstr "Solo lectura permite a DegenView leer saldos y órdenes. Activar el trad
 
 msgid "Shown on the API management page of your account"
 msgstr "Aparece en la página de gestión de API de tu cuenta"
+
+msgid "Windows Notifications"
+msgstr "Notificaciones de Windows"
+
+msgid "Send alerts as Windows notifications while DegenView is open."
+msgstr "Enviar las alertas como notificaciones de Windows mientras DegenView está abierto."
+
+msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
+msgstr "Las alertas se siguen activando y se registran aquí, pero Windows no las mostrará. Activa las notificaciones de DegenView en la Configuración de Windows."

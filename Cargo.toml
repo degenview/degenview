@@ -230,6 +230,9 @@ zip.workspace = true
 # before pinning: it can also sign in and trade, which `layout_tests.rs` forbids here.
 metatrader5 = "=0.1.0"
 windows-sys = { version = "0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_System_Registry", "Win32_System_Time", "Win32_UI_WindowsAndMessaging"] }
+# Alerts as Windows notifications (`service::alert::macos_notifications`). Already in the tree
+# (accesskit, fontique).
+windows = { version = "0.62.2", default-features = false, features = ["Data_Xml_Dom", "UI_Notifications"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"

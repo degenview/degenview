@@ -351,7 +351,7 @@ impl NotificationSwitch {
     /// The switches this platform can honour: macOS Notifications exists only on macOS.
     pub fn available() -> impl Iterator<Item = Self> {
         Self::ALL.into_iter().filter(|switch| {
-            *switch != Self::MacosNotifications || platform::has_system_notifications()
+            *switch != Self::MacosNotifications || platform::has_desktop_notifications()
         })
     }
 
@@ -360,7 +360,7 @@ impl NotificationSwitch {
             Self::Delivery => tr!("Price Alert Delivery"),
             Self::Sound => tr!("Sound"),
             Self::InAppBanners => tr!("In-App Banners"),
-            Self::MacosNotifications => tr!("macOS Notifications"),
+            Self::MacosNotifications => platform::desktop_notifications_title(),
         }
     }
 
@@ -371,9 +371,7 @@ impl NotificationSwitch {
             }
             Self::Sound => tr!("Play an alert sound when a notification is delivered."),
             Self::InAppBanners => tr!("Show alerts inside DegenView while the app is open."),
-            Self::MacosNotifications => {
-                tr!("Send alerts through Notification Center, including in the background.")
-            }
+            Self::MacosNotifications => platform::desktop_notifications_hint(),
         }
     }
 
@@ -1033,6 +1031,7 @@ impl NotificationSwitch {
             Self::Delivery => Icon::BellBadge,
             Self::Sound => Icon::SpeakerWave,
             Self::InAppBanners => Icon::RectTop,
+            Self::MacosNotifications if cfg!(windows) => Icon::Bell,
             Self::MacosNotifications => Icon::MacWindow,
         }
     }
@@ -1574,7 +1573,16 @@ mod tests {
         assert!(NotificationSwitch::Delivery.hint().contains("armed alerts"));
         assert_eq!(
             NotificationSwitch::MacosNotifications.title(),
-            "macOS Notifications"
+            if cfg!(windows) {
+                "Windows Notifications"
+            } else {
+                "macOS Notifications"
+            }
+        );
+        assert_eq!(
+            NotificationSwitch::available()
+                .any(|switch| switch == NotificationSwitch::MacosNotifications),
+            platform::has_desktop_notifications()
         );
     }
 

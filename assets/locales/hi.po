@@ -27499,3 +27499,12 @@ msgstr "केवल पढ़ने की अनुमति से DegenView 
 
 msgid "Shown on the API management page of your account"
 msgstr "आपके खाते के API मैनेजमेंट पेज पर दिखता है"
+
+msgid "Windows Notifications"
+msgstr "Windows सूचनाएँ"
+
+msgid "Send alerts as Windows notifications while DegenView is open."
+msgstr "DegenView खुला रहने पर अलर्ट को Windows सूचनाओं के रूप में भेजें।"
+
+msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
+msgstr "अलर्ट अब भी ट्रिगर होते हैं और यहाँ दर्ज होते हैं, लेकिन Windows उन्हें नहीं दिखाएगा। Windows सेटिंग्स में DegenView के लिए सूचनाएँ चालू करें।"

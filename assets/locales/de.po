@@ -27463,3 +27463,12 @@ msgstr "Mit nur Lesezugriff kann DegenView Guthaben und Orders lesen. Mit aktivi
 
 msgid "Shown on the API management page of your account"
 msgstr "Steht auf der API-Verwaltungsseite deines Kontos"
+
+msgid "Windows Notifications"
+msgstr "Windows-Benachrichtigungen"
+
+msgid "Send alerts as Windows notifications while DegenView is open."
+msgstr "Alarme als Windows-Benachrichtigungen senden, solange DegenView geöffnet ist."
+
+msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
+msgstr "Alarme werden weiterhin ausgelöst und hier protokolliert, aber Windows zeigt sie nicht an. Aktivieren Sie die Benachrichtigungen für DegenView in den Windows-Einstellungen."

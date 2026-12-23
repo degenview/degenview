@@ -58,12 +58,6 @@ use eframe::egui;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-fn open_system_settings(pane: &str) {
-    let _ = std::process::Command::new("/usr/bin/open")
-        .arg(format!("x-apple.systempreferences:{pane}"))
-        .spawn();
-}
-
 #[derive(Clone, Debug, PartialEq)]
 enum AppAction {
     /// An import added Pine scripts to the library.

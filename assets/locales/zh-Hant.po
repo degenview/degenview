@@ -27337,3 +27337,12 @@ msgstr "唯讀權限讓 DegenView 讀取餘額和訂單。開啟現貨交易後�
 
 msgid "Shown on the API management page of your account"
 msgstr "顯示在你帳戶的 API 管理頁面上"
+
+msgid "Windows Notifications"
+msgstr "Windows 通知"
+
+msgid "Send alerts as Windows notifications while DegenView is open."
+msgstr "DegenView 開啟時，以 Windows 通知傳送提醒。"
+
+msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
+msgstr "提醒仍會觸發並記錄在這裡，但 Windows 不會顯示它們。請在 Windows「設定」中為 DegenView 開啟通知。"
