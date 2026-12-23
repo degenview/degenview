@@ -509,3 +509,30 @@ fn a_passed_price_order_fills_at_the_close() {
         assert_eq!(position(&session), held, "{order}");
     }
 }
+
+/// An ignored `close_all` takes the pending exits from the entries the orders beside it leave
+/// whole; one they partly spend keeps them, and an exit called again covers any.
+#[test]
+fn an_ignored_close_all_cancels_the_exits_of_untouched_entries() {
+    // `s` sells all of `a` and, with 3, two of `b`'s four.
+    for (sold, again, held) in [(1, "", 4.0), (3, "", 0.0), (1, "x", 0.0)] {
+        let again = if again.is_empty() {
+            ""
+        } else {
+            "\n    strategy.exit(\"x\", stop=1000)"
+        };
+        let session = run_with(
+            "pyramiding=2",
+            &format!(
+                "if bar_index == 0\n    strategy.entry(\"a\", strategy.long, qty=1)\n    \
+                 strategy.entry(\"b\", strategy.long, qty=4)\n\
+                 if bar_index == 1\n    \
+                 strategy.exit(\"x\", stop=1000)\n    \
+                 strategy.order(\"s\", strategy.short, qty={sold})\n    \
+                 strategy.close_all(){again}"
+            ),
+            &[[300.0; 4]; 4],
+        );
+        assert_eq!(position(&session), held, "{sold}");
+    }
+}
