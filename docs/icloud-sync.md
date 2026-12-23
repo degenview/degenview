@@ -145,13 +145,22 @@ reported (asset upload is not implemented). A deflated record cannot unpack past
 ### Identity
 
 Entity ids are nanosecond timestamps (watchlists, layouts, templates, alerts) or random 128-bit
-(scripts), so they do not collide across Macs. Chart ids are stable inside a layout; drawing ids
-are per chart (one counter for every market the chart showed: a drawing names its market inside its
-body, `{"Shape": {"market": "BINANCE:BTCUSDT", "since": 2, …}}`), so a drawing is keyed `layout.chart.drawing`. When two Macs give different
-drawings the same id, the local one is renumbered so both survive; so is an unsaved local drawing
-whose id a drawing of another market arrives with (`separate_ids`, in the tab's merge of an
-adopted layout: markets merge one by one, ids are per chart). Each Mac's Favorites list has
-a different local id, so it syncs as the singleton `watchlist.favorites` and keeps its own id.
+(scripts), so they do not collide across Macs. Chart ids are stable inside a layout. A chart's own
+drawing is keyed `layout.chart.drawing`, and its id is random, between 2^24 and 3 × 2^30
+(`model::drawings::own`), unique per chart across the markets it showed (a drawing names its market
+inside its body, `{"Shape": {"market": "BINANCE:BTCUSDT", "since": 2, …}}`). Each Mac's Favorites
+list has a different local id, so it syncs as the singleton `watchlist.favorites` and keeps its own
+id.
+
+**Counted drawing ids (builds up to 0.6.0-rc.58).** Those gave a new drawing the highest id the
+chart held plus one, so two Macs could draw under one record name, and a deleted drawing's name
+could be used again. Their records and layouts are read as they are. What still happens with them:
+
+* Two Macs that have not synced yet give different drawings one id: the local one is renumbered so
+  both survive. So is an unsaved local drawing whose id another arrives with (`separate_ids`, in the
+  tab's merge of an adopted layout).
+* A name used again counts its changes from one. Versions are ordered by the server's time, so a
+  Mac holding the earlier drawing under it takes the new one.
 
 ## Pictures
 
@@ -193,7 +202,7 @@ picture, and a record near the size limit.
 A drawing that is not tied to one chart is its own row in `synced_drawing` and its own record
 (`EntityKind::SyncedDrawing`, prefix `syncdrawing`, category Layouts):
 `{ id, scope, market, z, drawing }`, `scope` being `"global"` or `{"layout": id}`
-(`model::drawings::synced`). The id is random, from 2^32 up, so it never meets a chart's own counter.
+(`model::drawings::synced`). The id is random, from 2^32 up, so it never meets a chart's own ids.
 
 * **Rows one at a time.** Store and apply read and write single rows. A row a newer version wrote
   (a scope this one does not know) is not shown, not written over, and blocks no other row; a record
