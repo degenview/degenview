@@ -116,13 +116,7 @@ fn exit() -> HashMap<&'static str, &'static str> {
 }
 
 fn close() -> HashMap<&'static str, &'static str> {
-    HashMap::from([
-        ("alert_message", "Order fill alerts are not sent."),
-        (
-            "immediately",
-            "The position closes on the next bar's open, as with any market order.",
-        ),
-    ])
+    HashMap::from([("alert_message", "Order fill alerts are not sent.")])
 }
 
 fn plot() -> HashMap<&'static str, &'static str> {

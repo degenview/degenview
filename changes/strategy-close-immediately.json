@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "strategy.close() and strategy.close_all() with immediately=true now close at the bar's own close, as on TradingView, instead of at the next bar's open.",
+      "de": "strategy.close() und strategy.close_all() mit immediately=true schließen jetzt wie bei TradingView zum Schlusskurs des eigenen Balkens statt zur Eröffnung des nächsten.",
+      "es": "strategy.close() y strategy.close_all() con immediately=true cierran ahora al cierre de la propia barra, como en TradingView, en lugar de en la apertura de la siguiente.",
+      "hi": "immediately=true के साथ strategy.close() और strategy.close_all() अब अगली बार के ओपन के बजाय TradingView की तरह उसी बार के क्लोज़ पर पोज़िशन बंद करते हैं।",
+      "pl": "strategy.close() i strategy.close_all() z immediately=true zamykają teraz pozycję po cenie zamknięcia bieżącej świecy, tak jak w TradingView, a nie na otwarciu następnej.",
+      "ru": "strategy.close() и strategy.close_all() с immediately=true теперь, как в TradingView, закрывают позицию по закрытию того же бара, а не по открытию следующего.",
+      "zh": "带 immediately=true 的 strategy.close() 和 strategy.close_all() 现在像 TradingView 一样按本根K线的收盘价平仓，而不是在下一根K线开盘时平仓。",
+      "zh-Hant": "帶 immediately=true 的 strategy.close() 和 strategy.close_all() 現在像 TradingView 一樣按本根K線的收盤價平倉，而不是在下一根K線開盤時平倉。"
+    }
+  }
+]
