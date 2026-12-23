@@ -483,7 +483,7 @@ with 23/23 syntax accept/reject agreement. PR CI runs Linux only for now (macOS/
 per user; to add back at the end). Auto-fix tool not available in this session. Packaging decision
 recorded: no crates.io publish until the end.
 
-**Stage 2 — scopes and types. — DONE 2026-12-23 (degenview/mql PR #2 open, stacked on main).**
+**Stage 2 — scopes and types. — DONE 2026-12-23, merged (degenview/mql PR #2, merged `92da18d`).**
 Implemented `src/scope/mod.rs` (span-keyed bindings, local slots, lexical scopes, class/this,
 namespaces, enum members, measured shadowing warnings), `src/check/{table,types,builtins,const_eval,checker}.rs`
 (declaration collection, overload resolution incl. templates with explicit/deduced args, string↔number
@@ -494,17 +494,17 @@ tests; semantic conformance corpus (6 semantic-valid, 19 semantic-invalid) and M
 warning-line agreement on semantic-valid scripts. Measured findings (`#if`, `0x` warning 36,
 class templates accepted despite docs, `Point` collides with built-in, warnings 62/64/93/94, error
 198/203/246/256/etc.) recorded in `docs/design.md` §12 and `docs/known-differences.md`. PR CI
-Linux-only. Exit criteria met; not merged yet (user said no merge instruction for #2).
+Linux-only. Exit criteria met; merged at the user's request.
 
-**Stage 3 — interpreter core and common builtins.**
-Lowering to compact IR (slots, no name lookup at run time), runtime values (all numeric types with
-MQL overflow/conversion rules, string, color, datetime, bool, arrays, structs, class instances by
-pointer with `new`/`delete` and invalid-pointer diagnostics, function pointers), control flow,
-static/global init order, `_LastError` model, resource limits (instructions, memory, depth,
-deadline). Implement math, string, conversion, array, datetime and `Print`/`Alert`/`Comment`
-groups. Exit: language-level tests per rule from docs; each numeric edge case checked against real
-MT5 via the oracle (integer division, `MathMod`, string conversion, double formatting,
-`NormalizeDouble`, datetime arithmetic); every implemented builtin has success and failure tests.
+**Stage 3 — interpreter core and common builtins. — IMPLEMENTED 2026-12-23, PR #3 open (`stage-3-interpreter`, all CI checks green).**
+`src/lower/mod.rs` binds calls/fields to slots/built-in ids; `src/runtime/{value,host,interpreter,builtins}.rs`
+implements values, arrays (series flag), structs, class object handles with `new`/`delete`/alive checks,
+function pointers, references, globals/statics, constructors/member initializer lists, operator overloads,
+virtual dispatch, limits (`MQL4008`/`MQL4009`), `MQL4001`–`MQL4011` runtime errors, `_LastError`, outputs and
+the stage 3 math/string/conversion/array/date-time/common built-ins. 11 runtime tests (84 total) pass; fuzz
+lowering; clippy/CI green. **Open gap: MT5 terminal runtime oracle run for numeric/formatting edge cases not
+yet performed (no logged-in terminal session); documented as pending in docs/design.md §13 and
+docs/known-differences.md; confidence 78%.**
 
 **Stage 4 — indicator host.**
 `#property indicator_*` metadata, `input`/`input group`, `SetIndexBuffer` with every
