@@ -529,10 +529,11 @@ built-in handles (`iMA`/`iRSI`/`iATR`/`iMACD`/`iBands`/`iStochastic`/`iADX`/`iCC
 `iMomentum`/`iOBV`/`iVolumes`/`iSAR`, `CopyBuffer`, `BarsCalculated`, `IndicatorRelease`).
 Oracle Stage 4 constants/modes probe corrected period/INDICATOR/PLOT/DRAW/INIT/MODE values and
 removed nonexistent constants. `tests/indicator.rs` covers `corpus/valid/indicator_average.mq5`
-metadata/buffer values, series/symbol builtins and MA/RSI handles; 94 tests green, draft PR CI
-green. **Still pending for Stage 4 exit:** MT5 buffer comparison on own-original indicators,
-`iCustom`, `OnTimer`/`OnChartEvent` dispatch, `CopySeries`/date-range `CopyBuffer`, oracle-pinned
-built-in formulas and remaining series overloads.
+metadata/buffer values, series/symbol builtins, MA/RSI handles, `OnTimer`/`OnChartEvent` and
+event queue, buffer resize protection and original `SmaSample.mq5` buffer fixtures matched
+against real MT5 runs on EURUSD H1 (200 bars) and GBPUSD H4 (150 bars). 97 tests green, draft PR
+CI green. **Still pending for Stage 4 exit:** `iCustom` for general custom indicators,
+`CopySeries`, and oracle-pinned built-in indicator handle formulas across more symbols/timeframes.
 
 **Stage 4 (remaining original scope):**
 `#property indicator_*` metadata, `input`/`input group`, `SetIndexBuffer` with every
