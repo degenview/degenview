@@ -9,6 +9,19 @@ use crate::ui::chart::series::snap_column;
 use crate::ui::chart::time_tag;
 use degenview_market_core::market::bucket::Grid;
 
+/// Paints one of the last price's marks: its line across the plot and its tag on the axis, each
+/// of which the canvas can hide. Returns what `tag` returned, if it was painted.
+fn last_price_mark<T>(
+    style: &CanvasStyle,
+    line: impl FnOnce(),
+    tag: impl FnOnce() -> T,
+) -> Option<T> {
+    if style.last_price_line {
+        line();
+    }
+    style.last_price_label.then(tag)
+}
+
 /// The bars whose volume is drawn and the colours it is drawn in.
 pub(super) struct VolumeBars<'a> {
     candles: &'a [Kline],
@@ -407,36 +420,39 @@ impl ChartCard {
         style: &CanvasStyle,
         colors: BarColors,
     ) -> Option<TagBand> {
-        let half = style.tag_half_height();
         // A price-based chart's own last close is not what the market last traded at: it gets its
         // own dashed line and an outlined tag, and the solid tag stays the market's.
         if let Some(bar) = constructed_last {
             let y = scale.y(bar.close);
             if plot.y_range().contains(y) {
                 let tint = theme::text_secondary();
-                if style.last_price_line {
-                    painter.extend(Shape::dashed_line(
-                        &[Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
-                        Stroke::new(1.0, tint.gamma_multiply(0.7)),
-                        3.0,
-                        3.0,
-                    ));
-                }
-                if style.last_price_label {
-                    let tag = Rect::from_min_max(
-                        Pos2::new(plot.right() + 3.0, y - half),
-                        Pos2::new(rect.right() - 3.0, y + half),
-                    );
-                    painter.rect_stroke(tag, 3.0, Stroke::new(1.0, tint), StrokeKind::Inside);
-                    price_text::paint(
-                        painter,
-                        tag.center(),
-                        Align2::CENTER_CENTER,
-                        &scale.tag_label(self.price_format(), bar.close),
-                        style.price_font(),
-                        tint,
-                    );
-                }
+                last_price_mark(
+                    style,
+                    || {
+                        painter.extend(Shape::dashed_line(
+                            &[Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
+                            Stroke::new(1.0, tint.gamma_multiply(0.7)),
+                            3.0,
+                            3.0,
+                        ));
+                    },
+                    || {
+                        let half = style.tag_half_height();
+                        let tag = Rect::from_min_max(
+                            Pos2::new(plot.right() + 3.0, y - half),
+                            Pos2::new(rect.right() - 3.0, y + half),
+                        );
+                        painter.rect_stroke(tag, 3.0, Stroke::new(1.0, tint), StrokeKind::Inside);
+                        price_text::paint(
+                            painter,
+                            tag.center(),
+                            Align2::CENTER_CENTER,
+                            &scale.tag_label(self.price_format(), bar.close),
+                            style.price_font(),
+                            tint,
+                        );
+                    },
+                );
             }
         }
         let last = candles.last()?;
@@ -449,21 +465,41 @@ impl ChartCard {
             .checked_sub(2)
             .map(|before| candles[before].close);
         let color = colors.of(last, previous_close);
-        // Dotted, so the line that follows the price reads apart from the grid and the drawings.
-        if style.last_price_line {
-            canvas::horizontal(
-                painter,
-                (plot.left(), plot.right()),
-                y,
-                canvas::LineStyle {
-                    stroke: Stroke::new(1.0, color.gamma_multiply(0.65)),
-                    dash: crate::model::chart::kind::LineDash::Dotted,
-                },
-            );
-        }
-        if !style.last_price_label {
-            return None;
-        }
+        last_price_mark(
+            style,
+            // Dotted, so the line that follows the price reads apart from the grid and the
+            // drawings.
+            || {
+                canvas::horizontal(
+                    painter,
+                    (plot.left(), plot.right()),
+                    y,
+                    canvas::LineStyle {
+                        stroke: Stroke::new(1.0, color.gamma_multiply(0.65)),
+                        dash: crate::model::chart::kind::LineDash::Dotted,
+                    },
+                );
+            },
+            || {
+                let price = scale.tag_label(self.price_format(), last.close);
+                Self::paint_last_price_tag(painter, plot, rect, y, price, countdown, color, style)
+            },
+        )
+    }
+
+    /// The solid tag of the last `price`, on the axis beside its line at `y`.
+    #[allow(clippy::too_many_arguments)]
+    fn paint_last_price_tag(
+        painter: &egui::Painter,
+        plot: Rect,
+        rect: Rect,
+        y: f32,
+        price: String,
+        countdown: Option<Countdown>,
+        color: Color32,
+        style: &CanvasStyle,
+    ) -> TagBand {
+        let half = style.tag_half_height();
         // The price stays on the line it is the price of; the countdown hangs under it, or over
         // it where the plot ends too soon for a second row. Both rows start at the same left edge,
         // the widest of the two centred in the tag.
@@ -476,7 +512,7 @@ impl ChartCard {
         };
         let ink = on_color(color);
         let rows = [
-            Some((scale.tag_label(self.price_format(), last.close), y)),
+            Some((price, y)),
             countdown
                 .map(|countdown| (countdown.text(), if below { y + pitch } else { y - pitch })),
         ];
@@ -507,11 +543,11 @@ impl ChartCard {
         for (text, row_y, _) in &laid_out {
             text.paint(painter, Align2::LEFT_CENTER, Pos2::new(left, *row_y));
         }
-        Some(TagBand {
+        TagBand {
             top,
             bottom,
             left: tag.left(),
-        })
+        }
     }
 
     /// The "D" beside the last price's `tag`, on the line at `y`: the price is published late.
