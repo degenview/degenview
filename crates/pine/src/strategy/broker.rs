@@ -757,15 +757,38 @@ impl Broker {
         true
     }
 
-    /// Whether a market order is worth placing: the account can pay for it, or there is another
-    /// side for it to close. One that fails both is never placed, so that what fills before it
-    /// frees it no margin and gives it nothing to close.
+    /// Whether an order is worth placing. One that is not is never placed, so that what fills
+    /// before it frees it no margin and gives it nothing to close. As on TradingView, only what
+    /// is open as it is placed counts, not what pending orders will open or close.
+    ///
+    /// A `strategy.order` has to afford what it would open past the other side, or it does not
+    /// even close that. A `strategy.entry` with another side to close is placed whatever it can
+    /// afford. With none open, a market one has to afford its own quantity or have a pending
+    /// side to close; a price one that can afford its own quantity has to afford its reversal
+    /// with it.
     fn payable(&self, order: &Order) -> bool {
-        !order.is_market()
-            || self.projected(None).opposite(order.is_long) > EPSILON
-            || order
-                .quantity
-                .is_none_or(|quantity| self.affords(order, quantity, self.mark))
+        let Some(own) = order.quantity else {
+            return true;
+        };
+        let opposite: f64 = self
+            .open_trades
+            .iter()
+            .filter(|trade| trade.is_long != order.is_long)
+            .map(|trade| trade.quantity)
+            .sum();
+        let needed = match order.kind {
+            OrderKind::Order => own - opposite,
+            _ if order.is_market() => {
+                if self.projected(None).opposite(order.is_long) > EPSILON {
+                    return true;
+                }
+                own
+            }
+            // One whose own quantity is too much is placed to close only.
+            _ if opposite > EPSILON || !self.affords(order, own, self.mark) => return true,
+            _ => own + order.reversal,
+        };
+        needed <= EPSILON || self.affords(order, needed, self.mark)
     }
 
     /// The pending market orders as they fill at one price: every buy before any sell, each in
