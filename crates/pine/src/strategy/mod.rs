@@ -30,6 +30,9 @@ pub struct StrategySettings {
     /// Adverse slippage, in ticks, on market and stop fills.
     pub slippage: usize,
     pub pyramiding: usize,
+    /// The share of a position's value an account must hold for it, in percent; 0 asks for none.
+    pub margin_long: f64,
+    pub margin_short: f64,
     pub currency: Option<String>,
     pub process_orders_on_close: bool,
     pub calc_on_every_tick: bool,
@@ -45,6 +48,8 @@ impl Default for StrategySettings {
             commission_value: 0.0,
             slippage: 0,
             pyramiding: 1,
+            margin_long: 100.0,
+            margin_short: 100.0,
             currency: None,
             process_orders_on_close: false,
             calc_on_every_tick: false,

@@ -8,6 +8,8 @@ use degenview_market_core::market::bucket::Grid;
 
 pub const EPSILON: f64 = 1e-12;
 const MAX_FILLS_PER_SEGMENT: usize = 64;
+/// The exit id and comment of a forced liquidation.
+const MARGIN_CALL: &str = "Margin call";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OrderKind {
@@ -107,6 +109,8 @@ pub struct Order {
     pub comment_loss: Option<String>,
     /// The OCA group the order belongs to, and how it reacts to a fill of another member.
     pub oca: Option<(String, OcaKind)>,
+    /// An entry's: the close of the bar it was placed on. [`Broker::place`] sets it.
+    pub signal_price: Option<f64>,
 }
 
 impl Order {
@@ -154,6 +158,9 @@ pub struct Broker {
     pub settings: StrategySettings,
     /// What one point of the price is worth on one contract, in the account's currency.
     pub point_value: f64,
+    /// The smallest quantity the market trades (`syminfo.mincontract`); None where it is unknown,
+    /// and quantities stay as computed.
+    pub quantity_step: Option<f64>,
     pub open_trades: Vec<OpenTrade>,
     pub closed_trades: Log<Trade>,
     pub net_profit: f64,
@@ -161,6 +168,9 @@ pub struct Broker {
     equity_curve: Log<f64>,
     extremes: super::EquityExtremes,
     last_close: f64,
+    /// The close of the bar being run: what an order placed on it is sized and checked against.
+    mark: f64,
+    mintick: f64,
     next_sequence: usize,
     pub risk: RiskRules,
     halt: Halt,
@@ -176,6 +186,7 @@ impl Broker {
         Self {
             settings,
             point_value: 1.0,
+            quantity_step: None,
             open_trades: Vec::new(),
             closed_trades: Log::default(),
             net_profit: 0.0,
@@ -183,6 +194,8 @@ impl Broker {
             equity_curve: Log::default(),
             extremes,
             last_close: 0.0,
+            mark: 0.0,
+            mintick: 0.0,
             next_sequence: 0,
             risk: RiskRules::default(),
             halt: Halt::Running,
@@ -404,6 +417,9 @@ impl Broker {
         }
         order.sequence = self.next_sequence;
         self.next_sequence += 1;
+        if order.kind.is_entry_like() {
+            self.size(&mut order);
+        }
         // `retain` keeps what is true: drop the pending order this one replaces (same family and
         // id) and nothing else, so an exit placed beside a pending entry leaves the entry alone.
         let replaced = |other: &Order| match order.kind {
@@ -424,6 +440,21 @@ impl Broker {
             return;
         }
         self.orders.push(order);
+    }
+
+    /// Fixes an entry's quantity as it is placed: what the script asked for, else the default at
+    /// the price the order waits for (its limit or stop, else this bar's close, slipped where the
+    /// fill will be). Whole steps only.
+    fn size(&mut self, order: &mut Order) {
+        order.signal_price = Some(self.mark);
+        let quantity = order.quantity.unwrap_or_else(|| {
+            let price = match order.limit {
+                Some(limit) => limit,
+                None => self.slipped(order.stop.unwrap_or(self.mark), order.is_long, self.mintick),
+            };
+            self.sizing(price, self.mark)
+        });
+        order.quantity = Some(self.whole_steps(quantity));
     }
 
     pub fn cancel(&mut self, id: &str) {
@@ -452,7 +483,9 @@ impl Broker {
 
     pub fn process(&mut self, bar: Kline, bar_index: usize, mintick: f64) {
         self.roll_day(bar.open_time);
-        if self.orders.is_empty() {
+        self.mark = bar.close;
+        self.mintick = mintick;
+        if self.orders.is_empty() && !self.can_be_called() {
             self.touch_bar(&bar);
             return;
         }
@@ -464,6 +497,7 @@ impl Broker {
         };
         self.touch(open);
         self.fill_market_orders(open, &context);
+        self.margin_call(open, &context);
         let path = Self::price_path(&context.bar);
         for index in 0..path.len().saturating_sub(1) {
             let mut start = path[index];
@@ -481,6 +515,7 @@ impl Broker {
                 start = trigger_price;
             }
             self.touch(end);
+            self.margin_call(end, &context);
         }
         self.cull_exits();
     }
@@ -503,6 +538,7 @@ impl Broker {
             mintick,
         };
         self.fill_market_orders(close, &context);
+        self.margin_call(close, &context);
     }
 
     fn fill_market_orders(&mut self, price: f64, context: &BarContext) {
@@ -560,20 +596,157 @@ impl Broker {
         }
     }
 
-    /// The quantity an entry gets when the script gives none, if it filled at `price`.
+    /// The quantity an entry gets when the script gives none, if it filled at `price`
+    /// (`strategy.default_entry_qty`).
     pub fn default_quantity(&self, price: f64) -> f64 {
-        match self.settings.quantity_type {
+        self.whole_steps(self.sizing(price, price))
+    }
+
+    /// The default quantity at `price`, with the equity counted at `mark`, before it is cut to
+    /// whole steps. A share of equity leaves room for the entry's commission; a sum of cash
+    /// does not.
+    fn sizing(&self, price: f64, mark: f64) -> f64 {
+        let settings = &self.settings;
+        match settings.quantity_type {
             // A number of contracts needs no price: a spread at or below zero still fills.
-            super::QuantityType::Fixed => self.settings.quantity_value,
+            super::QuantityType::Fixed => settings.quantity_value,
             // No sum of money buys a quantity of something priced at nothing or less.
             _ if price <= 0.0 => 0.0,
-            super::QuantityType::Cash => self.settings.quantity_value / (price * self.point_value),
+            super::QuantityType::Cash => settings.quantity_value / (price * self.point_value),
             super::QuantityType::PercentOfEquity => {
-                self.equity(price).max(0.0) * self.settings.quantity_value
-                    / 100.0
-                    / (price * self.point_value)
+                let mut money = self.equity(mark) * settings.quantity_value / 100.0;
+                let mut unit = price * self.point_value;
+                match settings.commission_type {
+                    super::CommissionType::Percent => {
+                        unit *= 1.0 + settings.commission_value / 100.0;
+                    }
+                    super::CommissionType::CashPerContract => unit += settings.commission_value,
+                    super::CommissionType::CashPerOrder => money -= settings.commission_value,
+                }
+                money.max(0.0) / unit
             }
         }
+    }
+
+    /// `quantity` cut down to whole steps of the market's smallest one.
+    fn whole_steps(&self, quantity: f64) -> f64 {
+        let Some(step) = self.quantity_step else {
+            return quantity;
+        };
+        // The tolerance keeps a quantity that is a whole number of steps but for rounding.
+        let steps = (quantity / step * (1.0 + 1e-12) + 1e-9).floor();
+        // Dividing by the steps in one unit writes 0.03 as 0.03, not 0.030000000000000002.
+        if step < 1.0 {
+            steps / (1.0 / step).round()
+        } else {
+            steps * step
+        }
+    }
+
+    /// The quantity a close or an exit takes for `requested`: whole steps, but never none of
+    /// something asked for (33% of one contract closes it).
+    fn closing_steps(&self, requested: f64) -> f64 {
+        let whole = self.whole_steps(requested);
+        match self.quantity_step {
+            Some(step) if requested > EPSILON && whole <= EPSILON => step,
+            _ => whole,
+        }
+    }
+
+    // MARK: Margin
+
+    /// The margin a position on this side needs, as a share of its value.
+    fn margin(&self, is_long: bool) -> f64 {
+        let percent = if is_long {
+            self.settings.margin_long
+        } else {
+            self.settings.margin_short
+        };
+        percent / 100.0
+    }
+
+    fn can_be_called(&self) -> bool {
+        self.open_trades
+            .first()
+            .is_some_and(|trade| self.margin(trade.is_long) > 0.0)
+    }
+
+    /// Whether the account can hold `quantity` more on this side, filling at `price` an order
+    /// placed when the market stood at `signal`: it has to be affordable at both. The order's own
+    /// commission is not counted.
+    fn affords(&self, is_long: bool, quantity: f64, price: f64, signal: f64) -> bool {
+        let margin = self.margin(is_long);
+        if margin <= 0.0 || price <= 0.0 {
+            return true;
+        }
+        let held: f64 = self
+            .open_trades
+            .iter()
+            .filter(|trade| trade.is_long == is_long)
+            .map(|trade| trade.quantity)
+            .sum();
+        let required = (held * price + quantity * price.max(signal)) * self.point_value * margin;
+        required <= self.equity(price) + required * 1e-9
+    }
+
+    /// TradingView's forced liquidation: when the equity no longer covers the position's margin,
+    /// the broker closes four times what would cover the shortfall, oldest trades first.
+    fn margin_call(&mut self, price: f64, context: &BarContext) {
+        let Some(is_long) = self.open_trades.first().map(|trade| trade.is_long) else {
+            return;
+        };
+        let margin = self.margin(is_long);
+        if margin <= 0.0 || price <= 0.0 {
+            return;
+        }
+        let size = self.position_size().abs();
+        let unit = price * self.point_value;
+        let required = size * unit * margin;
+        let shortfall = required - self.equity(price);
+        if shortfall <= required * 1e-9 {
+            return;
+        }
+        let cover = self.whole_steps(shortfall / margin / unit);
+        let quantity = match self.quantity_step {
+            // Less than one step short still costs a step.
+            Some(step) if cover <= EPSILON => step,
+            _ => cover * 4.0,
+        };
+        let exit_price = self.slipped(price, !is_long, context.mintick);
+        self.close(
+            &|_| true,
+            Some(quantity.min(size)),
+            exit_price,
+            MARGIN_CALL,
+            MARGIN_CALL,
+            context,
+        );
+        self.cull_exits();
+    }
+
+    /// The price at which the open position would be called, rounded to a tick on the far side;
+    /// None when flat, without margin, or for a long held in full, which no price calls.
+    pub fn margin_liquidation_price(&self) -> Option<f64> {
+        let is_long = self.open_trades.first()?.is_long;
+        let margin = self.margin(is_long);
+        let direction = if is_long { 1.0 } else { -1.0 };
+        let size = self.position_size().abs();
+        if margin <= 0.0 || margin == direction || size <= 0.0 {
+            return None;
+        }
+        let cash = self.equity(self.mark) - self.open_profit(self.mark);
+        let raw = (cash / (self.point_value * size) - direction * self.average_price())
+            / (margin - direction);
+        if self.mintick <= 0.0 {
+            return Some(raw);
+        }
+        let ticks = raw / self.mintick;
+        let ticks = if is_long {
+            (ticks + 1e-9).floor()
+        } else {
+            (ticks - 1e-9).ceil()
+        };
+        Some(ticks * self.mintick)
     }
 
     fn commission(&self, quantity: f64, price: f64, charges_order: bool) -> f64 {
@@ -654,7 +827,7 @@ impl Broker {
                             .filter(|trade| trade.is_long == order.is_long)
                             .map(|trade| trade.quantity)
                             .sum();
-                        quantity = quantity.min((most - held).max(0.0));
+                        quantity = self.whole_steps(quantity.min((most - held).max(0.0)));
                     }
                     filled |= self.open(&order, quantity, price, context);
                 }
@@ -693,6 +866,10 @@ impl Broker {
 
     fn open(&mut self, order: &Order, quantity: f64, price: f64, context: &BarContext) -> bool {
         if !quantity.is_finite() || quantity <= EPSILON {
+            return false;
+        }
+        let signal = order.signal_price.unwrap_or(price);
+        if !self.affords(order.is_long, quantity, price, signal) {
             return false;
         }
         self.open_trades.push(OpenTrade {
@@ -762,7 +939,8 @@ impl Broker {
         let total: f64 = matching.iter().map(|trade| trade.quantity).sum();
         let quantity = order
             .quantity
-            .or_else(|| order.quantity_percent.map(|p| total * p / 100.0));
+            .or_else(|| order.quantity_percent.map(|p| total * p / 100.0))
+            .map(|requested| self.closing_steps(requested));
         let is_long = matching.first().is_none_or(|trade| trade.is_long);
         let closed = self.close(
             &|trade| trade.entry_id == order.id,
@@ -948,7 +1126,8 @@ impl Broker {
         let trade = self.open_trades[trade_index].clone();
         let requested = order
             .quantity
-            .or_else(|| order.quantity_percent.map(|p| trade.quantity * p / 100.0));
+            .or_else(|| order.quantity_percent.map(|p| trade.quantity * p / 100.0))
+            .map(|requested| self.closing_steps(requested));
         let price = if via_stop {
             self.slipped(trigger_price, !trade.is_long, context.mintick)
         } else {
@@ -1091,6 +1270,7 @@ mod tests {
             comment_profit: None,
             comment_loss: None,
             oca: None,
+            signal_price: None,
         }
     }
 

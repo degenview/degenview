@@ -5613,22 +5613,6 @@ fn the_account_currency_is_the_strategys_or_the_symbols() {
 }
 
 #[test]
-fn the_margin_liquidation_price_is_na_with_a_warning() {
-    let body = "//@version=6\nstrategy(\"S\")\nprice = strategy.margin_liquidation_price";
-    let codes: Vec<String> = compiler::compile(body, Limits::default(), &NoLibraries)
-        .diagnostics
-        .into_iter()
-        .map(|d| d.code)
-        .collect();
-    assert!(codes.contains(&"PINE7003".to_owned()), "{codes:?}");
-    let session = run_strategy(
-        "price = strategy.margin_liquidation_price",
-        &STRATEGY_PRICES[..2],
-    );
-    assert_eq!(value(&session, "price"), RuntimeValue::Na);
-}
-
-#[test]
 fn order_comments_and_trade_excursions_are_readable_per_trade() {
     let source = "//@version=6\n\
         strategy(\"S\", default_qty_type = strategy.fixed, default_qty_value = 1)\n\
@@ -7713,7 +7697,8 @@ fn run_a_future(declaration: &str, point_value: f64, currency: &str) -> Session 
     let source = format!(
         "//@version=6\nstrategy(\"F\", initial_capital=1000000, \
          default_qty_type=strategy.percent_of_equity, default_qty_value=10, \
-         commission_type=strategy.commission.percent, commission_value=1{declaration})\n\
+         commission_type=strategy.commission.percent, commission_value=1, \
+         margin_long=0{declaration})\n\
          if bar_index == 0\n    strategy.entry(\"L\", strategy.long, qty=2)\n\
          if bar_index == 2\n    strategy.close(\"L\")\n\
          if bar_index == 3\n    strategy.entry(\"P\", strategy.long)\n\
@@ -7774,12 +7759,12 @@ fn a_strategy_counts_money_by_the_point_value() {
     close("profit_pct", 17.8);
     close("runup", 2_000.0);
     close("runup_pct", 20.0);
-    // A tenth of 1,001,780 at 120 x 50 a contract.
-    let held = 100_178.0 / 6_000.0;
+    // A tenth of 1,001,780 at 120 x 50 a contract, with room for the 1% commission.
+    let held = 100_178.0 / 6_060.0;
     close("held", held);
     close("open", held * 10.0 * 50.0);
     close("open_total", held * 10.0 * 50.0);
-    close("capital", 100_178.0);
+    close("capital", held * 6_000.0);
 }
 
 #[test]

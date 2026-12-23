@@ -674,7 +674,11 @@ workers that fetch candles.
   lists) except equity extremes, kept by `Broker` as bars arrive (`EquityExtremes`, rolled back with
   state) and merged with the running bar. Losses negative in averages (`avg_losing_trade`), positive
   in `grossloss`; drawdown from running peak (starting at initial capital), run-up from running
-  trough; percentages against those. `margin_liquidation_price` stays a warned `na` (no margin model).
+  trough; percentages against those.
+- Sizes and margin (`strategy/broker.rs`, measured on TradingView): quantities are cut to
+  `SymbolInfo::min_contract` (`DataSource::min_contract`, None for coins); an entry's size is fixed in
+  `Broker::place`; an entry unaffordable at its signal close or fill is dropped; `margin_call` runs at
+  open, high, low and close. Fixtures: `tests/margin.rs`.
 - Trades carry order comments (`OpenTrade::entry_comment`, `Trade::{entry,exit}_comment`; exit
   `comment_profit` / `comment_loss` replace `comment` on limit / stop fill), shown in trade-list hover
   (`Trade::comments`) and MCP, and highest/lowest seen price for

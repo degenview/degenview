@@ -892,6 +892,50 @@ impl DataSource {
             .map_or(1.0, |contract| contract.multiplier)
     }
 
+    /// The smallest quantity of `symbol` an order can be for, as TradingView's
+    /// `syminfo.mincontract`: one share, contract or unit of a currency, a hundredth of a CFD.
+    /// None where quantities are not cut: a coin's lot is its venue's own and not known here.
+    pub fn min_contract(self, symbol: &str) -> Option<f64> {
+        const WHOLE: f64 = 1.0;
+        const CFD: f64 = 0.01;
+        if !self.has_tradable_price() {
+            return None;
+        }
+        if self.option(symbol).is_some() || self.contract(symbol).is_some() {
+            return Some(WHOLE);
+        }
+        let currency_pair = || {
+            CURRENCIES.contains(&self.base_asset(symbol).as_str())
+                && self
+                    .quote_asset(symbol)
+                    .is_some_and(|quote| CURRENCIES.contains(&quote.as_str()))
+        };
+        // Oanda and Tiingo quote currency pairs and CFDs on everything else.
+        if self.is_forex() {
+            return Some(if currency_pair() { WHOLE } else { CFD });
+        }
+        match self.market_class(symbol) {
+            Some(biquote::Class::Forex) => Some(if currency_pair() { WHOLE } else { CFD }),
+            Some(biquote::Class::Index) => Some(CFD),
+            Some(biquote::Class::Stock) => Some(WHOLE),
+            Some(biquote::Class::Crypto) => None,
+            None if self == Self::Deriv => Some(CFD),
+            None if self.index(symbol).is_some() || self.is_vci_index(symbol) => Some(WHOLE),
+            // A stock venue also lists coins, as pairs (`BTC/USD`, and Yahoo's `BTC-USD`, which
+            // a class share's one letter, `BRK-B`, is not).
+            None if self.lists_stocks() => {
+                let coin = self.quote_asset(symbol).is_some()
+                    || symbol.rsplit_once(['-', '/']).is_some_and(|(_, quote)| {
+                        let quote = quote.to_ascii_uppercase();
+                        CURRENCIES.contains(&quote.as_str())
+                            || ["USDT", "USDC", "BTC", "ETH"].contains(&quote.as_str())
+                    });
+                (!coin).then_some(WHOLE)
+            }
+            None => None,
+        }
+    }
+
     /// [`Self::point_value`] in [`Self::money_currency`].
     pub fn money_point_value(self, symbol: &str) -> f64 {
         self.point_value(symbol)
@@ -1359,6 +1403,28 @@ mod tests {
         for source in [DataSource::Alpaca, DataSource::Yahoo] {
             let regular = source.market_time_ms("AAPL", SessionMode::Regular, now);
             assert_eq!(regular, now, "{source:?}");
+        }
+    }
+
+    #[test]
+    fn an_order_is_cut_to_the_markets_smallest_quantity() {
+        use DataSource as S;
+        for (source, symbol, step) in [
+            (S::Yahoo, "AAPL", Some(1.0)),
+            (S::Yahoo, "BRK-B", Some(1.0)),
+            (S::Yahoo, "ES=F", Some(1.0)),
+            (S::Yahoo, "^GSPC", Some(1.0)),
+            (S::Yahoo, "EURUSD=X", Some(1.0)),
+            (S::Alpaca, "AAPL", Some(1.0)),
+            (S::Oanda, "EUR_USD", Some(1.0)),
+            (S::Oanda, "XAU_USD", Some(0.01)),
+            (S::Oanda, "US500_USD", Some(0.01)),
+            // A coin's lot is its venue's own.
+            (S::Yahoo, "BTC-USD", None),
+            (S::Alpaca, "BTC/USD", None),
+            (S::Binance, "BTCUSDT", None),
+        ] {
+            assert_eq!(source.min_contract(symbol), step, "{symbol}");
         }
     }
 
