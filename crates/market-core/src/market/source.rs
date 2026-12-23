@@ -338,7 +338,7 @@ impl DataSource {
     /// is written by its size.
     pub fn quoted_decimals(self, symbol: &str) -> Option<u8> {
         if self == Self::Custom {
-            return custom::find(symbol).and_then(|market| market.decimals);
+            return custom::find(symbol).and_then(|market| market.quoted_decimals());
         }
         if self == Self::MetaTrader {
             return metatrader::find(symbol).map(|market| market.digits);
@@ -485,6 +485,34 @@ impl DataSource {
             && self
                 .market_class(symbol)
                 .is_some_and(|class| class != biquote::Class::Crypto)
+    }
+
+    /// Whether `symbol` is one currency priced in another, quoted by a provider of currencies or by
+    /// the broker of a terminal.
+    /// Metals, oil and the CFDs beside them keep shorter hours.
+    pub(crate) fn is_currency_pair(self, symbol: &str) -> bool {
+        self.quotes_in_currency(symbol, |base| CURRENCIES.contains(&base))
+    }
+
+    /// Whether `symbol` is a precious metal priced in a currency, quoted by a provider of currencies.
+    /// A terminal's is not: each broker sets the hours of its own.
+    pub(crate) fn is_spot_metal(self, symbol: &str) -> bool {
+        self != Self::MetaTrader
+            && self.quotes_in_currency(symbol, |base| matches!(base, "XAU" | "XAG" | "XPT" | "XPD"))
+    }
+
+    /// Whether `symbol` is what `asks` names by its base asset, priced in a currency by a provider
+    /// of currencies. A quote of the bazaar's dealers is not: they keep a shop's hours.
+    fn quotes_in_currency(self, symbol: &str, asks: impl Fn(&str) -> bool) -> bool {
+        let quotes = self.is_forex()
+            || self.market_class(symbol) == Some(biquote::Class::Forex)
+            || self.terminal_kind(symbol) == Some(metatrader::Kind::Forex);
+        quotes
+            && !(self == Self::Biquote && biquote::is_bazaar(symbol))
+            && asks(&self.base_asset(symbol))
+            && self
+                .quote_asset(symbol)
+                .is_some_and(|quote| CURRENCIES.contains(&quote.as_str()))
     }
 
     /// Whether `symbol` is a synthetic index that has hours: Deriv's baskets of currencies and
@@ -691,23 +719,22 @@ impl DataSource {
             .any(|own| custom::find(own).is_some_and(|market| market.point_in_time))
     }
 
-    /// The smallest step between two prices of `symbol`, where the market says one; scripts
-    /// otherwise work it out from the bars.
+    /// The smallest step between two prices of `symbol`, where it is known: a future's or pair's
+    /// tick, or the one a series of the user's own declares. Scripts otherwise work it out from
+    /// the bars.
     pub fn min_tick(self, symbol: &str) -> Option<f64> {
         match self {
             Self::Custom => custom::find(symbol).and_then(|market| market.min_tick),
             Self::MetaTrader => metatrader::find(symbol).and_then(|market| market.tick_size),
-            _ => None,
+            _ => self.contract(symbol).map(|contract| contract.tick),
         }
     }
 
     /// The step between two prices of `symbol` around `price`, where it is known without
-    /// reading the chart: a future's or pair's tick, else the one the market declares, else the
-    /// places it is quoted in, else a share's cent (a hundredth of one below 1).
+    /// reading the chart: its tick ([`Self::min_tick`]), else the places it is quoted in, else a
+    /// share's cent (a hundredth of one below 1).
     pub fn price_step(self, symbol: &str, price: f64) -> Option<f64> {
-        self.contract(symbol)
-            .map(|contract| contract.tick)
-            .or_else(|| self.min_tick(symbol))
+        self.min_tick(symbol)
             .or_else(|| {
                 self.quoted_decimals(symbol)
                     .map(|places| 1.0 / 10f64.powi(i32::from(places)))
@@ -1476,7 +1503,10 @@ mod tests {
                 Some(tick),
                 "{symbol}"
             );
+            assert_eq!(DataSource::Yahoo.min_tick(symbol), Some(tick), "{symbol}");
         }
+        assert_eq!(DataSource::Yahoo.min_tick("USDJPY=X"), Some(0.001));
+        assert_eq!(DataSource::Yahoo.min_tick("AAPL"), None);
     }
 
     #[test]
