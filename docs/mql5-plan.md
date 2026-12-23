@@ -551,7 +551,7 @@ Series access (`CopyRates`, `CopyTime`, `CopyHigh…`, `iHigh`, `iClose`, `iBars
 equal to MT5 within MT5's own printed float tolerance for an own-original corpus of indicators on
 several symbols and timeframes.
 
-**Stage 5 — chart objects and app integration. — CRATE CORE IN PROGRESS 2026-12-23, draft PR #5 (`stage-5-chart-objects`).**
+**Stage 5 — chart objects and app integration. — CRATE CORE IMPLEMENTED 2026-12-23, merged (degenview/mql PR #5, merge `e31ff20`); app integration remains pending.**
 `runtime::chart` (`ChartObject`/`ChartState`) and `Interpreter::chart_objects()`/`chart_state()`
 implement the neutral object model; builtins cover `ObjectCreate/Delete/Find/Name/ObjectsTotal/
 ObjectsDeleteAll/Move/Set*/Get*`, `ObjectGetTimeByValue`/`ObjectGetValueByTime`, `ChartID`,
@@ -573,14 +573,22 @@ fragment, `docs/mql.md` + `AGENTS.md` row, debugger/profiler marked unsupported 
 an MQL5 indicator runs on a chart in the real app and is visually indistinguishable from MT5's
 drawing in the paired comparison; all above checks pass on scratch HOME; release build GUI test.
 
-**Stage 6 — oracle harness and corpus finish.**
+**Stage 6 — oracle harness and corpus finish. — IMPLEMENTED 2026-12-23, merged (degenview/mql PR #6, merge `6051bd5`).**
+
+Completed: `tests/corpus_run.rs` runs all original `corpus/valid` scripts/indicators; `tests/community_corpus.rs` scans `MQL_CORPUS_DIR` with small limits without committing community code; `corpus/README.md` holds the corpus/fixture report; stage 3/4 oracle fixtures remain checked in and CI-run without MT5. Remaining non-code items: fetching/indexing community sources and automated compare-tool integration beyond checked-in fixtures.
+
+**Original Stage 6 scope:**
 Complete helper scripts + compare tool integration, fixtures for every rule/builtin, own corpus
 with MT5 expectations, community corpus fetch/index/licence tooling and reports, dual compile/run
 checks, fuzz/property suites wired into CI (slow tiers behind feature/env), `MQL_CORPUS_DIR`
 documentation. Exit: corpus report published in repo README (parse/check/run rates, failure
 histograms); fixtures run in CI without MT5.
 
-**Stage 7 — hardening.**
+**Stage 7 — hardening. — IMPLEMENTED 2026-12-23, merged (degenview/mql PR #7, merge `fa9f32f`); full app-host performance benchmarking/soak remains pending.**
+
+Completed: `ArrayResize` and `StringFill`/`StringInit` honour `Limits::max_memory_bytes` (`-1`/4004 and `false`); `tests/hardening.rs` covers bounds error `MQL4002`, memory limits, instruction limit `MQL4008` and a deterministic 500-bar `indicator_average` pass (109 tests overall; fmt/clippy clean). Full Pine-vs-MQL5 benchmark and long live-tick soak await the application host integration.
+
+**Original Stage 7 scope:**
 Performance: benchmark against equivalent Pine on the same data; no per-bar allocation in hot
 loop; incremental `OnCalculate` linear in new bars. Memory/instruction limits exercised. Fuzzing
 at every layer, long-running soak on live ticks, MT5 behaviours on market close and gaps. Exit:
