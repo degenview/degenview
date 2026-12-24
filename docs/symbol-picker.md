@@ -149,8 +149,8 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     a check marks a card or index already on the tab (`Env::cards_on_tab`). Without a portfolio the
     cards are not offered and a note says where they come from (`wants_portfolios` feeds the list
     while the tab shows). Nothing here has a price to fetch.
-  - **Options** (`options/`) charts one option contract of a US stock or ETF, from Yahoo Finance or
-    Alpaca. It takes two steps. First the stock: the box searches both sources' shares and funds
+  - **Options** (`options/`) charts one option contract of a US stock or ETF, from Yahoo Finance,
+    Alpaca or Interactive Brokers. It takes two steps. First the stock: the box searches both sources' shares and funds
     (Alpaca's need its keys), the pull-down narrows to one, and the row chosen says who lists the
     chain. Empty, it lists contracts picked lately and the well-known stocks, Yahoo's unless Alpaca
     is chosen. Return or a click on a stock opens its

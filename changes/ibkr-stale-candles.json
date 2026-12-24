@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "Interactive Brokers charts no longer stop updating when your account has no real-time market data.",
+      "de": "Charts von Interactive Brokers bleiben nicht mehr stehen, wenn dein Konto keine Echtzeit-Marktdaten hat.",
+      "es": "Los gráficos de Interactive Brokers ya no dejan de actualizarse cuando tu cuenta no tiene datos de mercado en tiempo real.",
+      "hi": "आपके खाते में रीयल-टाइम मार्केट डेटा न होने पर भी Interactive Brokers के चार्ट अब अपडेट होना बंद नहीं करते।",
+      "pl": "Wykresy Interactive Brokers nie przestają się już aktualizować, gdy konto nie ma danych rynkowych w czasie rzeczywistym.",
+      "ru": "Графики Interactive Brokers больше не перестают обновляться, если у вашего счёта нет рыночных данных в реальном времени.",
+      "zh": "当账户没有实时行情时，Interactive Brokers 的图表不再停止更新。",
+      "zh-Hant": "當帳戶沒有即時行情時，Interactive Brokers 的圖表不再停止更新。"
+    }
+  }
+]

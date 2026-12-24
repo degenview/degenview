@@ -24501,8 +24501,8 @@ msgstr "US-Aktie oder ETF für Optionen suchen"
 msgid "Show options"
 msgstr "Optionen anzeigen"
 
-msgid "Yahoo Finance lists no options on it."
-msgstr "Yahoo Finance führt dazu keine Optionen."
+msgid "{venue} lists no options on it."
+msgstr "{venue} führt dazu keine Optionen."
 
 msgctxt "market kind"
 msgid "Option"

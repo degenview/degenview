@@ -392,6 +392,12 @@ const DXFEED: [Timeframe; 11] = [
 /// where those bars start (a week is dated at its end, an hour is cut by the exchange's own clock)
 /// is not what a stock's session grid cuts, so they fold from half hours and days
 /// (`Grid::UsEquities`), as Alpaca's do.
+const IBKR_OPTION: [Timeframe; 4] = [
+    Timeframe::MINUTE_1,
+    Timeframe::MINUTE_5,
+    Timeframe::MINUTE_15,
+    Timeframe::MINUTE_30,
+];
 const IBKR: [Timeframe; 5] = [
     minutes(1),
     minutes(5),
@@ -583,6 +589,10 @@ impl DataSource {
     /// pair on an around-the-clock grid has the hour besides, and so does a share on the regular
     /// session. `None` where the listing's are the market's.
     pub(crate) fn own_natives(self, symbol: &str, grid: Grid) -> Option<&'static [Timeframe]> {
+        // Interactive Brokers has no end-of-day bars for options: a day is folded from half hours.
+        if self == Self::Ibkr && self.option(symbol).is_some() {
+            return Some(IBKR_OPTION.as_slice());
+        }
         if self != Self::Yahoo {
             return None;
         }
@@ -809,7 +819,8 @@ impl DataSource {
         if let Some(contract) = self.contract(symbol) {
             return contract.delay;
         }
-        if self.option(symbol).is_some() {
+        // Interactive Brokers' options are as late as its shares: as the account subscribes.
+        if self != Self::Ibkr && self.option(symbol).is_some() {
             return Some(option::DELAY);
         }
         match self.index(symbol) {

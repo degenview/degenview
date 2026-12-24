@@ -21695,8 +21695,8 @@ msgid "XABCD pattern"
 msgstr "XABCD 型態"
 
 #: src/ui/chart/symbol_picker/results.rs
-msgid "Yahoo Finance lists no options on it."
-msgstr "Yahoo Finance 未提供其選擇權。"
+msgid "{venue} lists no options on it."
+msgstr "{venue} 未提供其選擇權。"
 
 #: src/ui/chart/session_menu.rs
 msgid "Yahoo reports no volume outside regular hours."

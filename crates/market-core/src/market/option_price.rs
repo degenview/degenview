@@ -140,7 +140,7 @@ pub fn days_to_expiry(expiry_day: i64, now_ms: i64) -> Option<i64> {
 /// the same moment (measured on a Sunday: it priced Monday's contracts as of Friday's close), and
 /// a price struck at the close is not older for the weekend that follows.
 pub fn quoted_at_ms(now_ms: i64) -> i64 {
-    if session::is_open(now_ms) {
+    if session::is_trading(now_ms) {
         return now_ms;
     }
     let today = (now_ms + session::eastern_offset_ms(now_ms)).div_euclid(DAY_MS);

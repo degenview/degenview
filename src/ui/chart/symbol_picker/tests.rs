@@ -865,7 +865,7 @@ fn the_source_chosen_for_a_stock_lists_its_chain() {
     rig.picker.set_scope(Scope::Options);
     assert_eq!(
         rig.picker.scope.venues(),
-        [DataSource::Alpaca, DataSource::Yahoo]
+        [DataSource::Alpaca, DataSource::Yahoo, DataSource::Ibkr]
     );
     // Before anything is typed the stocks are the keyless source's, unless another is chosen.
     rig.settle();
