@@ -15,8 +15,9 @@ use super::members::{
 use super::reads::Reads;
 use crate::check::builtin_overloads;
 use crate::compiler::{is_builtin_namespace, symbol_catalog};
-use crate::syntax::ast::{Argument, DeclarationMode, Expression, Parameter, Statement};
+use crate::syntax::ast::{Argument, DeclarationMode, Expression, Parameter, Statement, TypeField};
 use crate::syntax::scopes::{Binding, Bindings, LocalId, head};
+use crate::syntax::token::ValueType;
 use crate::syntax::traversal;
 
 /// A name a change reaches, once the locals that were copied from it are looked through.
@@ -55,7 +56,11 @@ pub(super) struct Functions<'a> {
 }
 
 impl<'a> Functions<'a> {
-    pub fn new(bindings: &Bindings<'a>, statements: &'a [Statement]) -> Self {
+    pub fn new(
+        bindings: &Bindings<'a>,
+        sharing: &Sharing<'a>,
+        statements: &'a [Statement],
+    ) -> Self {
         let mut bodies = Vec::new();
         let mut by_name: HashMap<&str, Vec<usize>> = HashMap::new();
         for statement in statements {
@@ -81,14 +86,14 @@ impl<'a> Functions<'a> {
             bodies,
             by_name,
         };
-        functions.find_effects(bindings);
+        functions.find_effects(bindings, sharing);
         functions
     }
 
     /// What each function may change: the parameters it assigns a field of, calls a mutating
     /// function or method on, or hands to a parameter another function changes, and the globals it
     /// does the same to. Repeated until nothing is added, so a chain of calls settles.
-    fn find_effects(&mut self, bindings: &Bindings<'a>) {
+    fn find_effects(&mut self, bindings: &Bindings<'a>, sharing: &Sharing<'a>) {
         loop {
             let next: Vec<(HashSet<usize>, HashSet<&'a str>)> = (0..self.bodies.len())
                 .map(|id| {
@@ -96,7 +101,7 @@ impl<'a> Functions<'a> {
                     // Inside a function, a collection is known by being handed in.
                     let references: HashSet<&str> =
                         parameters.iter().map(|p| p.slot.as_str()).collect();
-                    let mut walker = Walker::new(bindings, &references, self);
+                    let mut walker = Walker::new(bindings, &references, self, sharing);
                     for statement in body {
                         walker.statement(statement);
                     }
@@ -169,14 +174,16 @@ impl<'a> Functions<'a> {
 /// collection, for which any method that is not read-only counts as a change.
 ///
 /// A local that is a plain copy of another name (`alias = samples`) stands for what it was copied
-/// from, so changing it changes that; so does one holding a slice of it. What a local was copied from (`sources`) changes as the walk
-/// goes: a reassignment (`alias := other`) adds a source. One in a block counts for the rest of the
-/// block and, once the statement the block belongs to is done, for the enclosing one, never for a
-/// sibling block.
+/// from, so changing it changes that; so does one holding a slice of it, or a collection or object
+/// out of its field. What a local was copied from (`sources`) changes as the walk goes: a
+/// reassignment (`alias := other`) adds a source. One in a block counts for the rest of the block
+/// and, once the statement the block belongs to is done, for the enclosing one, never for a sibling
+/// block.
 pub(super) struct Walker<'w, 'a> {
     bindings: &'w Bindings<'a>,
     references: &'w HashSet<&'a str>,
     functions: &'w Functions<'a>,
+    sharing: &'w Sharing<'a>,
     /// For each local, the outer names it was copied from: an empty list for a plain value.
     sources: Vec<Vec<Origin<'a>>>,
     /// The sources added to locals since the walk began, innermost block last.
@@ -198,11 +205,13 @@ impl<'w, 'a> Walker<'w, 'a> {
         bindings: &'w Bindings<'a>,
         references: &'w HashSet<&'a str>,
         functions: &'w Functions<'a>,
+        sharing: &'w Sharing<'a>,
     ) -> Self {
         Self {
             bindings,
             references,
             functions,
+            sharing,
             sources: vec![Vec::new(); bindings.local_count()],
             additions: Vec::new(),
             pending: Vec::new(),
@@ -350,7 +359,7 @@ impl<'w, 'a> Walker<'w, 'a> {
     /// The outer names `value` stands for when it is copied: itself, or what a local it names was
     /// copied from.
     fn copied_from(&self, value: &'a Expression) -> Vec<Origin<'a>> {
-        match shared_with(self.bindings, value) {
+        match self.sharing.with(self.bindings, value) {
             Some(Binding::Local(id)) => self.sources[id].clone(),
             Some(Binding::Parameter { position, .. }) => vec![Origin::Parameter(position)],
             Some(Binding::Global(name) | Binding::Free(name)) => vec![Origin::Name(name)],
@@ -530,49 +539,110 @@ fn is_slice_call(value: &Expression) -> bool {
     }
 }
 
-/// The name whose elements `value` shares when it is kept under another: a plain name itself, or
-/// what a slice looks into (`samples.slice(0, 2)`, `array.slice(samples, 0, 2)`, and the object of
-/// a slice of its field, `holder.items.slice(0, 2)`).
-fn shared_with<'a>(bindings: &Bindings<'a>, value: &'a Expression) -> Option<Binding<'a>> {
-    match value {
-        Expression::Identifier(name, _) if !name.contains('.') => bindings.occurrence(value),
-        // A call the type checker resolved to the script's own `slice` is no window.
-        Expression::Call {
-            name,
-            arguments,
-            target: None,
-            ..
-        } => match name.rsplit_once('.')? {
-            ("array", "slice") => sliced(bindings, collection_argument(arguments)?),
-            // The call's binding is that of the variable its receiver starts at.
-            (receiver, "slice") if !is_builtin_namespace(head(receiver)) => {
-                bindings.occurrence(value)
+/// Which name a value is a second hold on: what a copy of it shares its elements or fields with.
+pub(super) struct Sharing<'a> {
+    /// The fields that hold a collection or an object in a type of the script. A field of a number
+    /// or a text is copied by value, and following it would replay statements that change nothing.
+    fields: HashSet<&'a str>,
+}
+
+impl<'a> Sharing<'a> {
+    pub fn new(statements: &'a [Statement]) -> Self {
+        let enums: HashSet<&str> = statements
+            .iter()
+            .filter_map(|statement| match statement {
+                Statement::EnumDeclaration { name, .. } => Some(name.as_str()),
+                _ => None,
+            })
+            .collect();
+        let shared = |field: &TypeField| {
+            field
+                .type_ref
+                .as_ref()
+                .is_some_and(|declared| match declared.kind {
+                    ValueType::Array | ValueType::Map | ValueType::Matrix => true,
+                    ValueType::Object => declared
+                        .name
+                        .as_deref()
+                        .is_some_and(|name| !enums.contains(name)),
+                    _ => false,
+                })
+        };
+        let fields = statements
+            .iter()
+            .filter_map(|statement| match statement {
+                Statement::TypeDeclaration { fields, .. } => Some(fields),
+                _ => None,
+            })
+            .flatten()
+            .filter(|field| shared(field))
+            .map(|field| field.name.as_str())
+            .collect();
+        Self { fields }
+    }
+
+    /// The name whose elements `value` shares when it is kept under another: a plain name itself,
+    /// the object a collection or an object is read out of (`holder.items`,
+    /// `holders.get(0).items`), or what a slice looks into (`samples.slice(0, 2)`,
+    /// `array.slice(samples, 0, 2)`, `holder.items.slice(0, 2)`).
+    fn with(&self, bindings: &Bindings<'a>, value: &'a Expression) -> Option<Binding<'a>> {
+        match value {
+            Expression::Identifier(name, _) => match name.rsplit_once('.') {
+                None => bindings.occurrence(value),
+                Some((_, field)) => self.held_in(bindings, value, field),
+            },
+            Expression::Member { name, .. } => self.held_in(bindings, value, name),
+            // A call the type checker resolved to the script's own `slice` is no window.
+            Expression::Call {
+                name,
+                arguments,
+                target: None,
+                ..
+            } => match name.rsplit_once('.')? {
+                ("array", "slice") => self.sliced(bindings, collection_argument(arguments)?),
+                // The call's binding is that of the variable its receiver starts at.
+                (receiver, "slice") if !is_builtin_namespace(head(receiver)) => {
+                    bindings.occurrence(value)
+                }
+                _ => None,
+            },
+            Expression::MethodCall {
+                receiver,
+                name,
+                target: None,
+                ..
+            } if name == "slice" => self.sliced(bindings, receiver),
+            _ => None,
+        }
+    }
+
+    /// The variable `path` starts at, when the field it ends in holds something that is shared.
+    fn held_in(
+        &self,
+        bindings: &Bindings<'a>,
+        path: &'a Expression,
+        field: &str,
+    ) -> Option<Binding<'a>> {
+        self.fields
+            .contains(field)
+            .then(|| bindings.root(path))
+            .flatten()
+    }
+
+    /// What a slice of `value` shares its elements with: what `value` itself shares, or the
+    /// variable it reads the array out of, whatever is known of the field.
+    fn sliced(&self, bindings: &Bindings<'a>, value: &'a Expression) -> Option<Binding<'a>> {
+        self.with(bindings, value).or_else(|| match value {
+            Expression::Identifier(..) | Expression::Member { .. } | Expression::History { .. } => {
+                bindings.root(value)
             }
             _ => None,
-        },
-        Expression::MethodCall {
-            receiver,
-            name,
-            target: None,
-            ..
-        } if name == "slice" => sliced(bindings, receiver),
-        _ => None,
+        })
     }
 }
 
-/// What a slice of `value` shares its elements with: what `value` itself shares, or the variable it
-/// reads the array out of (`holder.items`, `holders.get(0).items`).
-fn sliced<'a>(bindings: &Bindings<'a>, value: &'a Expression) -> Option<Binding<'a>> {
-    shared_with(bindings, value).or_else(|| match value {
-        Expression::Identifier(..) | Expression::Member { .. } | Expression::History { .. } => {
-            bindings.root(value)
-        }
-        _ => None,
-    })
-}
-
-/// One copy of a script global into another: `into = from` or `into := from`, `from` itself or a
-/// slice of it.
+/// One copy of a script global into another: `into = from` or `into := from`, `from` itself, a
+/// slice of it or a collection or object it holds.
 struct Copy<'a> {
     into: &'a str,
     from: &'a str,
@@ -593,11 +663,12 @@ pub(super) struct Aliases<'a> {
 impl<'a> Aliases<'a> {
     pub fn new(
         bindings: &Bindings<'a>,
+        sharing: &Sharing<'a>,
         statements: &'a [Statement],
         persistent: HashSet<&'a str>,
     ) -> Self {
         let mut copies = Vec::new();
-        copies_in(bindings, statements, &mut copies);
+        copies_in(bindings, sharing, statements, &mut copies);
         Self { copies, persistent }
     }
 
@@ -633,7 +704,12 @@ impl<'a> Aliases<'a> {
 /// anywhere outside the functions, also in the blocks of an expression (`x = if …`). Both sides must
 /// be globals: a name a block declares is its own, and a builtin (`a = close`) is no object two
 /// names could share.
-fn copies_in<'a>(bindings: &Bindings<'a>, statements: &'a [Statement], found: &mut Vec<Copy<'a>>) {
+fn copies_in<'a>(
+    bindings: &Bindings<'a>,
+    sharing: &Sharing<'a>,
+    statements: &'a [Statement],
+    found: &mut Vec<Copy<'a>>,
+) {
     for statement in statements {
         let (value, target) = match statement {
             Statement::Function { .. } => continue,
@@ -643,7 +719,7 @@ fn copies_in<'a>(bindings: &Bindings<'a>, statements: &'a [Statement], found: &m
         };
         if let Some(value) = value
             && let Some(Binding::Global(into)) = target
-            && let Some(Binding::Global(from)) = shared_with(bindings, value)
+            && let Some(Binding::Global(from)) = sharing.with(bindings, value)
         {
             found.push(Copy {
                 into,
@@ -652,10 +728,10 @@ fn copies_in<'a>(bindings: &Bindings<'a>, statements: &'a [Statement], found: &m
             });
         }
         for block in traversal::nested_blocks(statement) {
-            copies_in(bindings, block, found);
+            copies_in(bindings, sharing, block, found);
         }
         for expression in traversal::expressions(statement) {
-            copies_held_by(bindings, expression, found);
+            copies_held_by(bindings, sharing, expression, found);
         }
     }
 }
@@ -663,14 +739,20 @@ fn copies_in<'a>(bindings: &Bindings<'a>, statements: &'a [Statement], found: &m
 /// The copies in the statements `expression` holds (`x = if …`), however deep.
 fn copies_held_by<'a>(
     bindings: &Bindings<'a>,
+    sharing: &Sharing<'a>,
     expression: &'a Expression,
     found: &mut Vec<Copy<'a>>,
 ) {
     if let Expression::Statement(statement, _) = expression {
-        copies_in(bindings, std::slice::from_ref(statement.as_ref()), found);
+        copies_in(
+            bindings,
+            sharing,
+            std::slice::from_ref(statement.as_ref()),
+            found,
+        );
     }
     for child in traversal::children(expression) {
-        copies_held_by(bindings, child, found);
+        copies_held_by(bindings, sharing, child, found);
     }
 }
 

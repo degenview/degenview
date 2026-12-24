@@ -22,16 +22,18 @@
 //!
 //! Reads and writes are found scope-aware, on the names `syntax::scopes` resolved once for the whole
 //! script: a block's own `level` is not the global of that name, and a function's parameter is not
-//! the global it shares a name with. An alias of a collection (`alias = samples` or a slice of it,
-//! `samples.slice(0, 2)`, in a block or a helper too, and one an inner block reassigns) is the
-//! collection, a collection argument is found
-//! by its label (`id`) or its position, and a function that changes a global collection (not only
-//! one it is handed) writes it where it is called. Aliases are per variable (two blocks' `alias`
-//! are different locals), a copy of one global into another (`a := b`) reaches the changes that come
-//! after it in the source, and the next bar's when it is copied into a `var` or `varip`, a builtin namespace's functions (`ta.sma`) are never the script's `sma`,
-//! and a method the type checker resolved to the script's own definition has that definition's
-//! effects, not the builtin ones of its name. Known limits: aliasing through a function's return
-//! value or a container, and handles other than collections and objects, are not followed.
+//! the global it shares a name with. An alias of a collection (`alias = samples`, a slice of it,
+//! `samples.slice(0, 2)`, or one an object's field holds, `alias = holder.items`; in a block or a
+//! helper too, and one an inner block reassigns) is the collection (for a field, the object holding
+//! it), a collection argument is found by its label (`id`) or its position, and a function that
+//! changes a global collection (not only one it is handed) writes it where it is called. Aliases are
+//! per variable (two blocks' `alias` are different locals), a copy of one global into another
+//! (`a := b`) reaches the changes that come after it in the source, and the next bar's when it is
+//! copied into a `var` or `varip`, a builtin namespace's functions (`ta.sma`) are never the script's
+//! `sma`, and a method the type checker resolved to the script's own definition has that
+//! definition's effects, not the builtin ones of its name. Known limits: aliasing through a
+//! function's return value, an element taken out of a collection or a field of a library's type, and
+//! handles other than collections and objects, are not followed.
 //!
 //! A statement in a block around the request is replayed as written, whatever the block's condition
 //! says: the request was reached, so the block ran. It can only be replayed when it declares nothing
@@ -56,7 +58,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use self::effects::{
-    Aliases, Effect, Functions, Origin, Walker, persistent_names, reference_names,
+    Aliases, Effect, Functions, Origin, Sharing, Walker, persistent_names, reference_names,
 };
 use self::locate::{Location, locate};
 pub(crate) use self::members::{
@@ -161,8 +163,9 @@ impl<'a> Script<'a> {
             return None;
         }
         let references = reference_names(statements);
-        let functions = Functions::new(&bindings, statements);
-        let mut walker = Walker::new(&bindings, &references, &functions);
+        let sharing = Sharing::new(statements);
+        let functions = Functions::new(&bindings, &sharing, statements);
+        let mut walker = Walker::new(&bindings, &references, &functions, &sharing);
         walker.spans = Some(HashMap::new());
         for statement in statements {
             if !matches!(statement, Statement::Function { .. }) {
@@ -172,7 +175,7 @@ impl<'a> Script<'a> {
         let Walker { effects, spans, .. } = walker;
         let persistent = persistent_names(statements);
         Some(Self {
-            aliases: Aliases::new(&bindings, statements, persistent.clone()),
+            aliases: Aliases::new(&bindings, &sharing, statements, persistent.clone()),
             persistent,
             functions,
             effects,
