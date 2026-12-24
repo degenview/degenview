@@ -2111,6 +2111,40 @@ mod tests {
     }
 
     #[test]
+    fn quantities_added_up_are_held_on_the_markets_size_steps() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+        for quantity in [0.1, 0.2] {
+            engine
+                .submit(request(account, PaperOrderType::Market, quantity))
+                .unwrap();
+        }
+        // 0.1 + 0.2 is not 0.3 in binary floating point.
+        assert_eq!(engine.snapshot().positions[0].signed_quantity, 0.3);
+    }
+
+    #[test]
+    fn an_order_that_closes_what_is_left_needs_no_funds() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+        engine
+            .submit(request(account, PaperOrderType::Market, 0.3))
+            .unwrap();
+        let sell = |quantity, price| PaperOrderRequest {
+            side: PaperOrderSide::Sell,
+            limit_price: Some(price),
+            ..request(account, PaperOrderType::Limit, quantity)
+        };
+        engine.submit(sell(0.1, 500.0)).unwrap();
+        // Deep under water, so that any margin at all would be refused.
+        engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+        engine.snapshot.accounts[0].cash_balance = 0.0;
+        // 0.3 - 0.1 is a hair under the 0.2 left to close.
+        let id = engine.submit(sell(0.2, 600.0)).unwrap();
+        assert_eq!(find(&engine, id).reserved_margin, 0.0);
+    }
+
+    #[test]
     fn stops_that_close_three_entries_leave_the_market_flat() {
         let (mut engine, account) = engine_with_account();
         engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
