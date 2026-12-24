@@ -514,7 +514,8 @@ pub struct Broker {
     /// One per open entry, oldest first.
     lots: Vec<Lot>,
     pub closed_trades: Log<Trade>,
-    pub net_profit: f64,
+    /// The profit of the closed trades.
+    realized: f64,
     pub orders: Vec<Order>,
     equity_curve: Log<f64>,
     extremes: super::EquityExtremes,
@@ -544,7 +545,7 @@ impl Broker {
             open_trades: Vec::new(),
             lots: Vec::new(),
             closed_trades: Log::default(),
-            net_profit: 0.0,
+            realized: 0.0,
             orders: Vec::new(),
             equity_curve: Log::default(),
             extremes,
@@ -637,9 +638,14 @@ impl Broker {
             .sum()
     }
 
+    /// `strategy.netprofit`: the profit of the closed trades, less what the open ones paid to get
+    /// in.
+    pub fn net_profit(&self) -> f64 {
+        self.realized - self.open_entry_commission()
+    }
+
     pub fn equity(&self, price: f64) -> f64 {
-        self.settings.initial_capital + self.net_profit + self.open_profit(price)
-            - self.open_entry_commission()
+        self.settings.initial_capital + self.net_profit() + self.open_profit(price)
     }
 
     pub fn record_equity(&mut self, close: f64) {
@@ -2014,7 +2020,7 @@ impl Broker {
                 commission: entry_share + exit_commission,
                 profit,
             });
-            self.net_profit += profit;
+            self.realized += profit;
             remaining -= quantity_closed;
             spent += quantity_closed;
             if quantity_closed >= trade.quantity - EPSILON {
@@ -2493,7 +2499,7 @@ mod tests {
         assert!(broker.open_trades.is_empty());
         assert_eq!(broker.closed_trades.len(), 1);
         assert!((broker.closed_trades[0].profit - 40.0).abs() < 1e-9);
-        assert!((broker.net_profit - 40.0).abs() < 1e-9);
+        assert!((broker.net_profit() - 40.0).abs() < 1e-9);
     }
 
     /// First in, first out: the contracts are the oldest trade's, the level the named entry's.
@@ -2637,7 +2643,7 @@ mod tests {
 
         broker.place(order(OrderKind::CloseAll, "close", false, None));
         broker.process(bar(80.0, 85.0, 75.0, 78.0), 1, 0.01);
-        assert!((broker.net_profit - 20.0).abs() < 1e-9); // (100 - 80) * 1
+        assert!((broker.net_profit() - 20.0).abs() < 1e-9); // (100 - 80) * 1
     }
 
     #[test]
