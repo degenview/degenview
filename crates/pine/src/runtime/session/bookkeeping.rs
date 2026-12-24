@@ -506,6 +506,9 @@ impl Session {
     /// its locals' values in their histories before the bar is over.
     fn snapshot_collections(&mut self) {
         let mut taken = Snapshots::default();
+        // The histories that hold more than they did, to be weighed once the bar's collections are
+        // known.
+        let mut grown = Vec::new();
         for (series, depth) in self.reclaim.read_back() {
             // A function that did not run on this bar added nothing to its locals' series.
             if series.starts_with(LOCAL_PREFIX)
@@ -523,13 +526,15 @@ impl Session {
             {
                 // The same snapshot again adds no elements to what the history holds: the oldest
                 // entry can only have left it, so there is nothing to weigh.
-                let added = earlier.as_ref() != Some(&snapshot);
-                history.replace_last(snapshot);
-                if added {
-                    self.working
-                        .forget_oldest_snapshots(series, depth, self.reclaim.most_elements);
+                if earlier.as_ref() != Some(&snapshot) {
+                    grown.push((series, depth));
                 }
+                history.replace_last(snapshot);
             }
+        }
+        let share = self.reclaim.most_elements / taken.collections().max(1);
+        for (series, depth) in grown {
+            self.working.forget_oldest_snapshots(series, depth, share);
         }
     }
 

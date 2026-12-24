@@ -342,7 +342,8 @@ workers that fetch candles.
     snapshot of a list that does not change costs nothing and one that does is copied once a bar.
   - Kept are as many bars as the program can read (`HistoryReads`: offsets of numbers and inputs are
     known, any other reaches all the way), at most 5,000 (TradingView's longest buffer) and at most
-    `MOST_ELEMENTS` a series. Further back stops the script (`PINE4006`).
+    `MOST_ELEMENTS` for all the collections a bar snapshots together. Further back stops the script
+    (`PINE4006`).
   - A read gives out a copy, one per entry and bar (`RuntimeState::historical`). Writing to it, or
     through a slice of it, on that bar is `PINE4047` with TradingView's text (a matrix's is the
     array's); the functions that write are `WRITES` in `builtins/{array,map,matrix}`. After the bar

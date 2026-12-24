@@ -452,6 +452,30 @@ fn a_script_cannot_take_a_forgotten_list_for_none() {
         let start = format!("What the collection held {} bars ago", kept + 1);
         assert!(told.starts_with(&start), "{told}");
     }
+    // Two lists that are both read back share it.
+    let program = compiler::compile(
+        &source("vb = va.copy()\nback = bar_index < 50 ? 1 : 6\np = va[back]\nq = vb[back]"),
+        Limits::default(),
+        &NoLibraries,
+    );
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    session.reclaim.most_elements = 30;
+    let Err(RunError::Script(stopped)) = session.evaluate(&bars(100, MINUTE_MS)) else {
+        panic!("two lists take twice the room of one");
+    };
+    assert!(
+        stopped.message.contains("held 6 bars ago"),
+        "{}",
+        stopped.message
+    );
     // An element is as large as the limit takes it to be.
     assert!(std::mem::size_of::<RuntimeValue>() <= 32);
 }
