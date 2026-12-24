@@ -306,3 +306,73 @@ fn reloading_picks_up_what_sync_wrote_under_unsaved_changes() {
     assert_eq!(saved.book.saved().len(), 2);
     assert_eq!(saved.prefs.typography.font_size, 20.0);
 }
+
+/// An unsaved change on one Mac against a change the other Mac made meanwhile, through the real
+/// core: both Macs end with the same themes, and no edit is lost to a delete.
+#[test]
+fn an_unsaved_delete_or_edit_meets_the_other_macs_change_and_both_macs_agree() {
+    let _theme = RestoreDefaultTheme;
+    let _published = RestorePublished;
+    for delete_on_a in [false, true] {
+        let (_cloud, mut a, mut b) = pair();
+        a.core.start();
+        b.core.start();
+        put(&a, &[theme(2_000, "Night"), theme(2_001, "Day")]);
+        settle(&mut a, &mut b);
+        let host = EditorThemeHost::new(
+            b.store.lock().unwrap().load_editor_themes(),
+            FontCatalog::default(),
+        );
+
+        // B changes something and has not saved it when A's change arrives. Either B deletes what
+        // A edits, or B edits what A deletes.
+        if delete_on_a {
+            host.rename(2_000, "Kept").unwrap();
+            put(&a, &[theme(2_001, "Day")]);
+        } else {
+            host.delete(2_000).unwrap();
+            put(&a, &[theme(2_000, "Kept"), theme(2_001, "Day")]);
+        }
+        settle(&mut a, &mut b);
+        host.reload(&b.store.lock().unwrap());
+        host.flush(&b.store.lock().unwrap());
+        settle(&mut a, &mut b);
+
+        for mac in [&a, &b] {
+            let themes = mac.store.lock().unwrap().load_editor_themes();
+            let mut names: Vec<_> = themes.book.saved().iter().map(|t| &t.name).collect();
+            names.sort();
+            assert_eq!(names, ["Day", "Kept"], "delete on A: {delete_on_a}");
+        }
+        assert_eq!(outbox_len(&a) + outbox_len(&b), 0);
+    }
+}
+
+/// A delete nothing answers still reaches the other Mac: the unsaved path must not bring themes
+/// back on its own.
+#[test]
+fn an_unsaved_delete_of_an_untouched_theme_reaches_the_other_mac() {
+    let _theme = RestoreDefaultTheme;
+    let _published = RestorePublished;
+    let (_cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[theme(2_000, "Night"), theme(2_001, "Day")]);
+    settle(&mut a, &mut b);
+    let host = EditorThemeHost::new(
+        b.store.lock().unwrap().load_editor_themes(),
+        FontCatalog::default(),
+    );
+    host.delete(2_000).unwrap();
+    // Something else arrives meanwhile.
+    put(&a, &[theme(2_000, "Night"), theme(2_001, "Dusk")]);
+    settle(&mut a, &mut b);
+    host.reload(&b.store.lock().unwrap());
+    host.flush(&b.store.lock().unwrap());
+    settle(&mut a, &mut b);
+    for mac in [&a, &b] {
+        let on = rows(mac, "editor_theme");
+        assert_eq!(on.len(), 1);
+        assert_eq!(on[0]["name"], "Dusk");
+    }
+}
