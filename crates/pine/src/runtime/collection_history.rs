@@ -24,9 +24,11 @@ use super::value::{RefKind, RuntimeValue};
 /// each bar's can be large, and a computed offset would keep them all.
 pub(crate) const LONGEST: usize = 5_000;
 
-/// The most elements the snapshots in one history hold together, some 250 MB of numbers. An array that grows on
-/// every bar and is read any number of bars back would otherwise take gigabytes. The oldest are
-/// forgotten first ([`FORGOTTEN`]).
+/// The most elements the histories' snapshots hold together, a few hundred MB of numbers. An array
+/// that grows on every bar and is read any number of bars back would otherwise take gigabytes. The
+/// collections a bar snapshots share it evenly, and each history forgets its oldest first
+/// ([`FORGOTTEN`]). A history that stopped changing keeps what it had, and every `request.security`
+/// series has a budget of its own.
 pub(crate) const MOST_ELEMENTS: usize = 8_000_000;
 
 /// What an entry of a map counts for among [`MOST_ELEMENTS`]: its key is kept twice, and a table is
@@ -103,6 +105,13 @@ pub(crate) fn is_collection(value: &RuntimeValue) -> bool {
 /// The snapshots one bar takes, by the collection, so two names of one share it.
 #[derive(Default)]
 pub(crate) struct Snapshots(FastMap<usize, RuntimeValue>);
+
+impl Snapshots {
+    /// How many collections the bar took a snapshot of.
+    pub(crate) fn collections(&self) -> usize {
+        self.0.len()
+    }
+}
 
 impl RuntimeState {
     /// What the history of a series that ends the bar with `value` keeps of it. `earlier` is that
