@@ -5005,11 +5005,9 @@ fn plotarrow_honours_offset_show_last_and_force_overlay() {
         5,
     );
     let output = session.output();
-    // Bar i's value i+1 is shown on bar i+1, and only the last two bars keep their arrow.
-    assert_eq!(
-        output.arrows[0].values,
-        [None, None, None, Some(3.0), Some(4.0)]
-    );
+    // Only the last two bars' arrows are kept, and bar i's value i+1 is shown on bar i+1: the
+    // newest one has no later bar.
+    assert_eq!(output.arrows[0].values, [None, None, None, None, Some(4.0)]);
     assert!(output.has_forced_overlay());
     let (pane, forced) = output.split_forced_overlay();
     assert_eq!(forced.arrows.len(), 1);

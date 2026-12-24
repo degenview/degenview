@@ -534,27 +534,25 @@ pub struct ColorOutput {
 }
 
 impl ColorOutput {
-    /// The colours with `offset` and `show_last` applied. A bar left without a colour (`na`)
-    /// keeps its default look.
+    /// `bgcolor`'s colours: `show_last` picks among the bars they were computed on, then `offset`
+    /// moves them. A bar left without a colour (`na`) keeps its default look.
     pub fn finished(mut self) -> Self {
+        hide_older(&mut self.colors, self.show_last.take(), None);
+        self.colors = shifted_by(&self.colors, std::mem::take(&mut self.offset), None);
+        self
+    }
+
+    /// `barcolor`'s colours. Unlike every other output, TradingView widens its `show_last` window
+    /// by `offset`: the shifted colours show on the last `show_last + offset` bars of the chart
+    /// (none when that is not positive).
+    pub fn finished_bar_colors(mut self) -> Self {
         let offset = std::mem::take(&mut self.offset);
-        if offset != 0 {
-            let length = self.colors.len() as i64;
-            let mut shifted = vec![None; self.colors.len()];
-            for (index, color) in self.colors.iter().enumerate() {
-                let target = index as i64 + offset;
-                if (0..length).contains(&target) {
-                    shifted[target as usize] = *color;
-                }
-            }
-            self.colors = shifted;
-        }
-        if let Some(last) = self.show_last.take() {
-            let hidden = self.colors.len().saturating_sub(last);
-            for color in &mut self.colors[..hidden] {
-                *color = None;
-            }
-        }
+        self.colors = shifted_by(&self.colors, offset, None);
+        let window = self
+            .show_last
+            .take()
+            .map(|last| (last as i64).saturating_add(offset).max(0) as usize);
+        hide_older(&mut self.colors, window, None);
         self
     }
 }
@@ -667,6 +665,29 @@ pub struct FillOutput {
     pub gap_index: Option<Arc<fill_gaps::GapIndex>>,
 }
 
+/// `series` with the item of bar `i` on bar `i + offset`; those pushed past either end are gone.
+fn shifted_by<T: Clone>(series: &[T], offset: i64, blank: T) -> Vec<T> {
+    let mut shifted = vec![blank; series.len()];
+    for (index, item) in series.iter().enumerate() {
+        let target = (index as i64).saturating_add(offset);
+        if let Some(slot) = usize::try_from(target)
+            .ok()
+            .and_then(|target| shifted.get_mut(target))
+        {
+            *slot = item.clone();
+        }
+    }
+    shifted
+}
+
+/// Blanks all but the last `show_last` items of a per-bar series.
+fn hide_older<T: Clone>(series: &mut [T], show_last: Option<usize>, blank: T) {
+    if let Some(last) = show_last {
+        let hidden = series.len().saturating_sub(last);
+        series[..hidden].fill(blank);
+    }
+}
+
 /// Whether `show_last` leaves slot `slot` of a per-bar series of `len` slots to be drawn.
 fn within_last(show_last: Option<usize>, slot: usize, len: usize) -> bool {
     show_last.is_none_or(|last| slot.saturating_add(last) >= len)
@@ -754,34 +775,18 @@ pub struct MarkerOutput {
 }
 
 impl MarkerOutput {
-    /// The markers with `offset` and then `show_last` applied.
+    /// The markers with `show_last` and then `offset` applied: it counts the bars they were
+    /// computed on.
     pub fn finished(mut self) -> Self {
+        hide_older(&mut self.values, self.show_last.take(), false);
         let offset = std::mem::take(&mut self.offset);
-        let length = self.values.len();
         if offset != 0 {
-            // Every per-bar series moves together; one that is shorter than `values` (none is)
-            // would simply lose its tail.
-            fn shift<T: Clone>(series: &[T], offset: i64, blank: T) -> Vec<T> {
-                let mut shifted = vec![blank; series.len()];
-                for (index, item) in series.iter().enumerate() {
-                    let target = index as i64 + offset;
-                    if (0..series.len() as i64).contains(&target) {
-                        shifted[target as usize] = item.clone();
-                    }
-                }
-                shifted
-            }
-            self.values = shift(&self.values, offset, false);
-            self.prices = shift(&self.prices, offset, None);
-            self.colors = shift(&self.colors, offset, None);
-            self.texts = shift(&self.texts, offset, None);
-            self.text_colors = shift(&self.text_colors, offset, None);
-        }
-        if let Some(last) = self.show_last.take() {
-            let hidden = length.saturating_sub(last);
-            for value in self.values.iter_mut().take(hidden) {
-                *value = false;
-            }
+            // Every per-bar series moves together.
+            self.values = shifted_by(&self.values, offset, false);
+            self.prices = shifted_by(&self.prices, offset, None);
+            self.colors = shifted_by(&self.colors, offset, None);
+            self.texts = shifted_by(&self.texts, offset, None);
+            self.text_colors = shifted_by(&self.text_colors, offset, None);
         }
         self
     }
@@ -809,43 +814,15 @@ pub struct ArrowOutput {
 }
 
 impl ArrowOutput {
-    /// The arrows with `offset` and then `show_last` applied.
+    /// The arrows with `show_last` and then `offset` applied: it counts the bars they were
+    /// computed on.
     pub fn finished(mut self) -> Self {
+        hide_older(&mut self.values, self.show_last.take(), None);
         let offset = std::mem::take(&mut self.offset);
-        let length = self.values.len();
         if offset != 0 {
-            let place = |index: usize| {
-                let target = index as i64 + offset;
-                (0..length as i64)
-                    .contains(&target)
-                    .then_some(target as usize)
-            };
-            let mut values = vec![None; length];
-            let mut up = vec![None; self.up_colors.len()];
-            let mut down = vec![None; self.down_colors.len()];
-            for index in 0..length {
-                let Some(target) = place(index) else {
-                    continue;
-                };
-                values[target] = self.values[index];
-                if let (Some(slot), Some(color)) = (up.get_mut(target), self.up_colors.get(index)) {
-                    *slot = *color;
-                }
-                if let (Some(slot), Some(color)) =
-                    (down.get_mut(target), self.down_colors.get(index))
-                {
-                    *slot = *color;
-                }
-            }
-            self.values = values;
-            self.up_colors = up;
-            self.down_colors = down;
-        }
-        if let Some(last) = self.show_last.take() {
-            let hidden = length.saturating_sub(last);
-            for value in self.values.iter_mut().take(hidden) {
-                *value = None;
-            }
+            self.values = shifted_by(&self.values, offset, None);
+            self.up_colors = shifted_by(&self.up_colors, offset, None);
+            self.down_colors = shifted_by(&self.down_colors, offset, None);
         }
         self
     }
@@ -910,27 +887,8 @@ impl PlotOutput {
         if offset == 0 {
             return self;
         }
-        let length = self.values.len() as i64;
-        let place = |index: usize| {
-            let target = index as i64 + offset;
-            (0..length).contains(&target).then_some(target as usize)
-        };
-        let mut values = vec![None; self.values.len()];
-        let mut colors = vec![None; self.colors.len()];
-        for (index, value) in self.values.iter().enumerate() {
-            if let Some(target) = place(index) {
-                values[target] = *value;
-            }
-        }
-        for (index, color) in self.colors.iter().enumerate() {
-            if let Some(target) = place(index)
-                && target < colors.len()
-            {
-                colors[target] = *color;
-            }
-        }
-        self.values = values;
-        self.colors = colors;
+        self.values = shifted_by(&self.values, offset, None);
+        self.colors = shifted_by(&self.colors, offset, None);
         self.show_last = self
             .show_last
             .map(|last| (last as i64).saturating_sub(offset).max(0) as usize);
@@ -1028,7 +986,7 @@ mod tests {
     }
 
     #[test]
-    fn arrows_are_shifted_by_their_offset_and_trimmed_to_the_last_bars() {
+    fn arrows_are_trimmed_to_the_last_bars_and_then_shifted() {
         let mut output = arrows(&[Some(1.0), Some(-2.0), Some(3.0), Some(4.0)]);
         output.up_colors = vec![Some(10), Some(11), Some(12), Some(13)];
         output.offset = 1;
@@ -1041,13 +999,18 @@ mod tests {
             output.clone().finished().values,
             [Some(-2.0), Some(3.0), Some(4.0), None]
         );
-        output.offset = 0;
         output.show_last = Some(2);
+        assert_eq!(
+            output.clone().finished().values,
+            [None, Some(3.0), Some(4.0), None],
+            "the last two bars' arrows, one bar earlier"
+        );
+        output.offset = 0;
         assert_eq!(output.finished().values, [None, None, Some(3.0), Some(4.0)]);
     }
 
     #[test]
-    fn markers_are_shifted_with_their_text_and_trimmed_to_the_last_bars() {
+    fn markers_are_trimmed_to_the_last_bars_and_then_shifted_with_their_text() {
         let mut output = MarkerOutput {
             id: 0,
             kind: MarkerKind::Shape,
@@ -1085,8 +1048,13 @@ mod tests {
             [false, true, true, false],
             "pushed past the first bar is gone, and bar 3 slides into 2"
         );
-        output.offset = 0;
         output.show_last = Some(2);
+        assert_eq!(
+            output.clone().finished().values,
+            [false, true, true, false],
+            "the last two bars' markers, one bar earlier"
+        );
+        output.offset = 0;
         assert_eq!(output.finished().values, [false, false, true, true]);
     }
 }

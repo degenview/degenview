@@ -1162,7 +1162,7 @@ mod tests {
             candles.bars.iter().map(Option::is_some).collect::<Vec<_>>(),
             vec![false, false, true, true]
         );
-        let colours = state.bar_colors[&1].clone().finished();
+        let colours = state.bar_colors[&1].clone().finished_bar_colors();
         assert_eq!(colours.colors, vec![None, None, None, Some(0xFF00_00FF)]);
     }
 
@@ -1181,7 +1181,7 @@ mod tests {
             )
             .unwrap();
         }
-        let shifted = state.bar_colors[&0].clone().finished();
+        let shifted = state.bar_colors[&0].clone().finished_bar_colors();
         assert_eq!(
             shifted.colors,
             vec![None, Some(0xFF00_00FF), Some(0x00FF_00FF)],

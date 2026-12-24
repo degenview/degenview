@@ -1,4 +1,4 @@
-//! `show_last` on `plot()` and `fill()`: what is drawn, as TradingView draws it (probed
+//! `show_last` on plots, fills, markers and colours: what is drawn, as TradingView draws it (probed
 //! 2026-12-24 on BINANCE:BTCUSDT 1h).
 
 use super::language::bars;
@@ -86,4 +86,28 @@ fn a_fill_counts_chart_bars_whatever_its_plots_show_and_shift() {
     assert_eq!(filled(0).len(), BARS);
     assert_eq!(filled(1), [7, 8, 9]);
     assert_eq!(filled(2), [6, 7, 8, 9]);
+}
+
+#[test]
+fn markers_and_background_pick_their_bars_before_offset_and_bar_colors_after() {
+    let output = output(
+        "plotshape(true, offset = -4, show_last = 3)\n\
+         bgcolor(color.red, offset = -4, show_last = 3)\n\
+         barcolor(color.red, offset = -4, show_last = 9)\n\
+         barcolor(color.red, offset = -4, show_last = 3)\n\
+         barcolor(color.red, offset = 2, show_last = 3)",
+    );
+    let coloured = |colors: &[Option<u32>]| -> Vec<usize> {
+        (0..BARS).filter(|&bar| colors[bar].is_some()).collect()
+    };
+    let marked: Vec<usize> = (0..BARS)
+        .filter(|&bar| output.markers[0].values[bar])
+        .collect();
+    assert_eq!(marked, [3, 4, 5]);
+    assert_eq!(coloured(&output.backgrounds[0].colors), [3, 4, 5]);
+    // The last 9 - 4 = 5 bars of the chart, of which the shifted colours reach only bar 5.
+    assert_eq!(coloured(&output.bar_colors[0].colors), [5]);
+    assert!(coloured(&output.bar_colors[1].colors).is_empty());
+    // The last 3 + 2 = 5 bars.
+    assert_eq!(coloured(&output.bar_colors[2].colors), [5, 6, 7, 8, 9]);
 }

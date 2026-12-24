@@ -574,7 +574,10 @@ workers that fetch candles.
   - the price scale still reaches the hidden values;
   - only the flat fill between plots has the parameter.
   `show_last = 0` is a compile error there (`CE10033`) and draws every bar here.
-- `plotarrow()` = `ArrowOutput` (per-bar value, both colours; `offset`/`show_last` applied by
+- `plotshape`, `plotchar`, `plotarrow` and `bgcolor` follow the plot rule: `show_last`, then
+  `offset`. `barcolor` does not: TradingView shifts its colours and shows them on the chart's last
+  `show_last + offset` bars (`ColorOutput::finished_bar_colors`).
+- `plotarrow()` = `ArrowOutput` (per-bar value, both colours; `show_last`, then `offset`, applied by
   `ArrowOutput::finished` on read). Length `min_height`–`max_height` proportional to value vs the
   series' largest absolute value (inferred); up arrows under the low, down over the high.
   `plot.style_stepline_diamond` = `PlotStyle::SteplineDiamond` (diamond where value changes). Shapes
