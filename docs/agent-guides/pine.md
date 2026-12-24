@@ -892,6 +892,17 @@ workers that fetch candles.
   inside a block used as a value included; named arguments, the `text.*` namespace and `ta.range` stay
   free). `array.from` given a collection is `CE10123` (type checker, so only where it knows the type:
   one passed through an untyped parameter still gets in).
+- Types are checked where the checker knows them, each case compiled on TradingView (2026-12-24).
+  `type_checker.rs`, `Ty::accepts`: an `int` is taken for a `float` and never the other way, in an
+  array too.
+  - What is written to an array or looked for in it (`push`, `set`, `includes`, `concat` …) is of the
+    type it holds, and a collection field of `T.new(…)` takes one of its own type (`CE10123`).
+  - `Ty::elements_for`: `sum`, `max`, `mode` and their likes take arrays of numbers; `join`, `sort` and
+    `sort_indices` also text; `every` and `some` only bools. `str.tostring` writes out numbers, text
+    and bools.
+  - `Ty::is_comparable`: `==` takes two lines or two labels, but no box, table, linefill, polyline,
+    collection or object (`PINE3034`). No other operator takes any of these.
+  - TradingView also refuses `b == na` for a box, which this does not.
 - A history offset may be a float, as on TradingView: the fraction is dropped toward zero
   (`close[1.9]` is `close[1]`, `close[-0.5]` is `close`). `ast::history_bars` is that rule; whatever
   reads an offset before a run (`call_binding/hoist.rs`, `reclaim/history_reads.rs`) uses it too.

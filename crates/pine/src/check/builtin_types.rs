@@ -247,8 +247,6 @@ fn is_ta_float(name: &str) -> bool {
             | "ta.cum"
             | "ta.pivothigh"
             | "ta.pivotlow"
-            | "ta.median"
-            | "ta.range"
             | "ta.variance"
             | "ta.dev"
             | "ta.swma"
@@ -345,13 +343,16 @@ pub fn call(
         return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
     }
     match name {
-        "nz" | "math.abs" => {
-            if let Some(kind) = values.first().and_then(|value| value.kind())
-                && matches!(kind, ValueType::Int | ValueType::Float)
-            {
-                return Inferred::Known(kind, qualifier);
-            }
-            Inferred::Unknown
+        "nz" => {
+            let source = given(arguments, values, "source", 0);
+            let replacement = given(arguments, values, "replacement", 1);
+            common_number(source.into_iter().chain(replacement), qualifier)
+        }
+        "math.abs" | "math.max" | "math.min" => common_number(values, qualifier),
+        // The other averages and spreads are floats whatever they are given.
+        "ta.median" | "ta.range" => {
+            let source = given(arguments, values, "source", 0);
+            common_number(source, Some(Qualifier::Series))
         }
         "math.round" => {
             let kind = if arguments.len() > 1 {
@@ -360,19 +361,6 @@ pub fn call(
                 ValueType::Int
             };
             Inferred::Known(kind, qualifier)
-        }
-        "math.max" | "math.min" => {
-            let kinds: Vec<ValueType> = values.iter().filter_map(|value| value.kind()).collect();
-            if kinds.len() == values.len() && !kinds.is_empty() && kinds.iter().all(is_numeric) {
-                let kind = if kinds.iter().all(|k| *k == ValueType::Int) {
-                    ValueType::Int
-                } else {
-                    ValueType::Float
-                };
-                Inferred::Known(kind, qualifier)
-            } else {
-                Inferred::Unknown
-            }
         }
         _ if name.starts_with("array.new_") => {
             Inferred::Known(ValueType::Array, Some(Qualifier::Series))
@@ -400,8 +388,21 @@ pub fn given<'v>(
     values.get(at)
 }
 
-fn is_numeric(kind: &ValueType) -> bool {
-    matches!(kind, ValueType::Int | ValueType::Float)
+/// The type of a result that is one of `values`, or as they are: an int while all are, a float once one
+/// of them is. Not known when one is not known for a number.
+fn common_number<'v>(
+    values: impl IntoIterator<Item = &'v Inferred>,
+    qualifier: Option<Qualifier>,
+) -> Inferred {
+    let mut common = None;
+    for value in values {
+        common = match (value.kind(), common) {
+            (Some(ValueType::Int), None | Some(ValueType::Int)) => Some(ValueType::Int),
+            (Some(ValueType::Int | ValueType::Float), _) => Some(ValueType::Float),
+            _ => return Inferred::Unknown,
+        };
+    }
+    common.map_or(Inferred::Unknown, |kind| Inferred::Known(kind, qualifier))
 }
 
 /// The source-spelling of a value type, for diagnostics (`int`, `float`, …).
