@@ -112,7 +112,8 @@ pub fn plain_field(
     weight: f32,
     width: f32,
 ) -> egui::Response {
-    let mut layouter = |ui: &Ui, buffer: &dyn egui::TextBuffer, wrap_width: f32| {
+    // One line however long: what does not fit is reached with the caret, not on a second line.
+    let mut layouter = |ui: &Ui, buffer: &dyn egui::TextBuffer, _wrap_width: f32| {
         let mut job = LayoutJob::default();
         job.append(
             buffer.as_str(),
@@ -124,7 +125,7 @@ pub fn plain_field(
                 ..Default::default()
             },
         );
-        job.wrap.max_width = wrap_width;
+        job.break_on_newline = false;
         ui.fonts_mut(|fonts| fonts.layout_job(job))
     };
     ui.add(
