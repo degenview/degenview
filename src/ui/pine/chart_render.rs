@@ -4145,4 +4145,61 @@ mod tests {
             "the body ends above the pointer: {body:?}"
         );
     }
+
+    #[test]
+    fn what_offset_pushes_past_the_last_bar_is_drawn_there() {
+        use degenview_pine::compiler::program::SymbolInfo;
+        use degenview_pine::compiler::{self, NoLibraries};
+        use degenview_pine::runtime::session::Session;
+        use degenview_pine::syntax::token::Limits;
+        let source = "//@version=6\nindicator(\"A\", overlay = true)\n\
+             a = plot(close, offset = 3)\nb = plot(close + 5, offset = 3)\n\
+             fill(a, b, color.blue)\nfill(a, b, color.red, fillgaps = true)\n\
+             plotshape(true, offset = 3, location = location.abovebar)\n\
+             plotshape(true, offset = 3, location = location.belowbar, style = shape.labelup, text = \"x\")\n\
+             plotchar(true, offset = 3, location = location.absolute)\n\
+             plotarrow(close - open + 1, offset = 3)\nbgcolor(color.green, offset = 3)";
+        let program = compiler::compile(source, Limits::default(), &NoLibraries);
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        let klines = candles(5);
+        let mut session = Session::new(
+            program,
+            std::collections::HashMap::new(),
+            Limits::default(),
+            None,
+            SymbolInfo::default(),
+            None,
+            None,
+        );
+        session.evaluate(&klines).expect("runs");
+        let output = session.output();
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        type Paint = fn(&PineLayer, &Painter);
+        let layers: [(&str, Paint); 5] = [
+            ("plots", |layer, painter| layer.draw_plots(painter)),
+            ("fills", |layer, painter| layer.draw_fills(painter)),
+            ("markers", |layer, painter| layer.draw_markers(painter)),
+            ("arrows", |layer, painter| layer.draw_arrows(painter)),
+            ("bgcolor", |layer, painter| layer.draw_background(painter)),
+        ];
+        // The rightmost point anything of a layer reaches; the last candle sits at `x_of(4)`.
+        let reach = |output: &VisualOutput, paint: Paint, tail: usize| {
+            let layer = PineLayer {
+                tail,
+                plot: Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(400.0, 200.0)),
+                ..self::layer(output, &klines, &x, &y)
+            };
+            shapes_of(|painter| paint(&layer, painter))
+                .iter()
+                .map(|shape| shape.visual_bounding_rect().max.x)
+                .fold(0.0, f32::max)
+        };
+        for (name, paint) in layers {
+            let at_rest = reach(&output, paint, 0);
+            assert!(at_rest > x_of(6), "{name} stops at {at_rest}");
+            // Scrolled back, the slots after the last candle shown are later bars.
+            let back = reach(&output, paint, 4);
+            assert!(back < x_of(6), "{name} reaches {back} when scrolled back");
+        }
+    }
 }

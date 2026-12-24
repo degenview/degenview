@@ -486,4 +486,21 @@ mod tests {
         let opened: Vec<_> = report.open_trades.iter().map(|t| t.entry_bar).collect();
         assert_eq!(opened, [1]);
     }
+
+    #[test]
+    fn what_ran_past_the_last_bar_moves_onto_bars_that_have_since_opened() {
+        let mut shifted = background(vec![Some(1), Some(2), Some(3)]);
+        shifted.ahead = vec![Some(4), Some(5)];
+        let run = VisualOutput {
+            bar_count: 3,
+            backgrounds: vec![shifted],
+            ..VisualOutput::default()
+        };
+        let moved = run.on_bars(&map(&[0, 1, 2], &[0, 1, 2, 3]));
+        assert_eq!(
+            moved.backgrounds[0].colors,
+            [Some(1), Some(2), Some(3), Some(4)]
+        );
+        assert_eq!(moved.backgrounds[0].ahead, [Some(5)]);
+    }
 }
