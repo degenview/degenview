@@ -127,6 +127,11 @@ fn last_bars(value: Option<&RuntimeValue>) -> Option<usize> {
         .map(|count| count as usize)
 }
 
+/// `editable`: true unless the script gave `false`.
+fn editable(bound: &HashMap<String, RuntimeValue>) -> bool {
+    !matches!(bound.get("editable"), Some(RuntimeValue::Bool(false)))
+}
+
 fn display_mask(value: Option<&RuntimeValue>) -> u32 {
     value
         .and_then(RuntimeValue::int_value)
@@ -160,6 +165,8 @@ fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
             "trackprice",
             "histbase",
             "offset",
+            "join",
+            "editable",
         ],
     );
     let color = color_value(b.get("color"), Some(DEFAULT_COLOR)).unwrap_or(0);
@@ -175,6 +182,7 @@ fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         hist_base: 0.0,
         offset: 0,
         force_overlay: false,
+        editable: editable(&b),
     });
     output
         .values
@@ -217,6 +225,7 @@ fn hline(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeV
                 style: hline_style(b.get("linestyle").and_then(RuntimeValue::text_value)),
                 width: width(b.get("linewidth"), 1).max(1),
                 display: display_mask(b.get("display")),
+                editable: editable(&b),
             },
         );
     }
@@ -295,6 +304,7 @@ fn plot_marker(
         show_last: None,
         display: DISPLAY_ALL,
         force_overlay: false,
+        editable: editable(&b),
     });
     let sample = b.get("series").cloned().unwrap_or(RuntimeValue::Na);
     marker
@@ -496,6 +506,7 @@ fn fill(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         gradients: Vec::new(),
         fill_gaps: flag(b.get("fillgaps")),
         gap_index: None,
+        editable: editable(&b),
     });
     if is_gradient {
         output.colors.push(None);
@@ -580,7 +591,7 @@ fn plot_ohlc(
         force_overlay: false,
     });
     output.display = display_mask(b.get("display"));
-    output.editable = !matches!(b.get("editable"), Some(RuntimeValue::Bool(false)));
+    output.editable = editable(&b);
     output.show_last = last_bars(b.get("show_last"));
     output.force_overlay = flag(b.get("force_overlay"));
     let bar = match (
@@ -640,6 +651,7 @@ fn color_series(
                 colors: Vec::new(),
                 offset: 0,
                 show_last: None,
+                editable: editable(&b),
             })
     } else {
         state.bar_colors.entry(site).or_insert_with(|| ColorOutput {
@@ -648,6 +660,7 @@ fn color_series(
             colors: Vec::new(),
             offset: 0,
             show_last: None,
+            editable: editable(&b),
         })
     };
     output.offset = b

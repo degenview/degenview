@@ -275,6 +275,7 @@ mod tests {
             colors,
             offset: 0,
             show_last: None,
+            editable: true,
         }
     }
 

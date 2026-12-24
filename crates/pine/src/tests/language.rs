@@ -358,13 +358,10 @@ fn positional_fill_arguments_are_named_by_the_overload_they_belong_to() {
     assert!(ignored("fill(h1, h2, 20.0, 10.0, color.green, color.red)").is_empty());
     // A flat fill between plots: `editable` fifth, `show_last` sixth, `fillgaps` seventh.
     let flat = ignored("fill(a, b, color.red, \"t\", false, 100, true)");
-    assert_eq!(flat.len(), 2, "{flat:?}");
-    assert!(flat[0].contains("`editable`"), "{flat:?}");
-    assert!(flat[1].contains("`show_last`"), "{flat:?}");
-    // Between hlines the sixth is `fillgaps`, which is honoured.
-    let flat = ignored("fill(h1, h2, color.red, \"t\", false, true)");
     assert_eq!(flat.len(), 1, "{flat:?}");
-    assert!(flat[0].contains("`editable`"), "{flat:?}");
+    assert!(flat[0].contains("`show_last`"), "{flat:?}");
+    // Between hlines the sixth is `fillgaps`; both it and `editable` are honoured.
+    assert!(ignored("fill(h1, h2, color.red, \"t\", false, true)").is_empty());
 }
 
 #[test]
@@ -5044,7 +5041,7 @@ fn plotarrow_is_no_longer_reserved_and_its_ignored_arguments_are_warned_about() 
             .any(|c| c.starts_with("PINE3") || c.starts_with("PINE4"))
     );
     let codes = diagnostic_codes("plotarrow(close, editable = true, format = format.price)");
-    assert_eq!(codes.iter().filter(|c| *c == "PINE7001").count(), 2);
+    assert_eq!(codes.iter().filter(|c| *c == "PINE7001").count(), 1);
     assert!(diagnostic_codes("plotarrow(close, offset = 1)").contains(&"PINE7001".to_owned()));
 }
 
@@ -8122,4 +8119,41 @@ fn math_random_in_a_request_draws_once_per_requested_candle() {
         drawn(&plot(2), week * 7, expected);
         drawn(&plot(3), week * 7 + 6, expected);
     }
+}
+
+/// Every way of drawing that takes `editable`, with `{e}` where the argument goes.
+const EDITABLE_CALLS: &str = "a = plot(close, \"A\"{e})
+b = plot(open, \"B\"{e})
+h1 = hline(10, \"H1\"{e})
+h2 = hline(20, \"H2\"{e})
+fill(a, b, color.red{e})
+fill(h1, h2, color.red{e})
+fill(a, b, 20.0, 10.0, color.green, color.red{e})
+fill(h1, h2, 20.0, 10.0, color.green, color.red{e})
+plotshape(close > 0, \"S\"{e})
+plotchar(close > 0, \"C\"{e})
+plotarrow(close - open, \"W\"{e})
+plotcandle(open, high, low, close, \"PC\"{e})
+plotbar(open, high, low, close, \"PB\"{e})
+bgcolor(color.red{e})
+barcolor(color.red{e})";
+
+#[test]
+fn editable_false_leaves_every_output_out_of_the_style_settings() {
+    use crate::outputs::style_overrides::style_rows;
+    let rows = |argument: &str| {
+        let body = EDITABLE_CALLS.replace("{e}", argument);
+        assert!(!diagnostic_codes(&body).contains(&"PINE7001".to_owned()));
+        style_rows(&run(&body, 3).output())
+    };
+    assert!(rows("").len() > 10);
+    assert_eq!(rows(", editable = true"), rows(""));
+    let locked = rows(", editable = false");
+    assert!(locked.is_empty(), "{locked:?}");
+    // Written by position, `editable` is `plot()`'s tenth argument.
+    let session = run(
+        "plot(close, \"A\", color.red, 1, plot.style_line, false, 0.0, 0, false, false)",
+        3,
+    );
+    assert!(style_rows(&session.output()).is_empty());
 }

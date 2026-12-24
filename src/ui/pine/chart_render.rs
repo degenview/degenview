@@ -1846,6 +1846,7 @@ mod tests {
             hist_base: 100.0,
             offset: 0,
             force_overlay: false,
+            editable: true,
         }
     }
 
@@ -2488,6 +2489,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         });
         let mut layer = layer(&output, &candles, &x, &y);
         layer.margins = margins;
@@ -2600,6 +2602,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         });
         let layer = layer(&output, &candles, &x, &y);
         let ctx = egui::Context::default();
@@ -2709,6 +2712,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         });
         let mut layer = layer(&output, &candles, &x, &y);
         layer.in_pane = in_pane;
@@ -2811,6 +2815,7 @@ mod tests {
                 show_last: None,
                 display: DISPLAY_PANE,
                 force_overlay: false,
+                editable: true,
             });
             output.labels.push(LabelOutput {
                 id: 1,
@@ -2979,6 +2984,7 @@ mod tests {
             style: LineStyle::Dashed,
             width: 1,
             display: DISPLAY_PANE,
+            editable: true,
         });
         let layer = layer(&output, &candles, &x, &y);
         let shapes = shapes_of(|painter| layer.draw_horizontal_lines(painter));
@@ -3018,6 +3024,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         });
         output.hlines.push(HorizontalLine {
             id: 0,
@@ -3027,6 +3034,7 @@ mod tests {
             style: LineStyle::Dashed,
             width: 1,
             display: DISPLAY_PANE,
+            editable: true,
         });
         output.backgrounds.push(ColorOutput {
             id: 0,
@@ -3034,6 +3042,7 @@ mod tests {
             colors: vec![None, Some(0xFF00_0030), None],
             offset: 0,
             show_last: None,
+            editable: true,
         });
         output.bar_colors.push(ColorOutput {
             id: 0,
@@ -3041,6 +3050,7 @@ mod tests {
             colors: vec![None, None, Some(0x00FF_00FF)],
             offset: 0,
             show_last: None,
+            editable: true,
         });
         let layer = layer(&output, &candles, &x, &y);
         assert_eq!(
@@ -3109,6 +3119,7 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
         });
         let layer = layer(&output, &candles, &x, &y);
         // Bars 0-1 form a run; bar 2 has no second plot; bar 3 alone is too short to fill.
@@ -3147,6 +3158,7 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
         });
         let span = |output: &VisualOutput| {
             let layer = layer(output, &candles, &x, &y);
@@ -3196,6 +3208,7 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: true,
             gap_index: None,
+            editable: true,
         });
         let layer = layer(&output, &candles, &x, &y);
         let bounds = shapes_of(|painter| layer.draw_fills(painter))
@@ -3244,6 +3257,7 @@ mod tests {
             gradients: vec![gradient; 5],
             fill_gaps: true,
             gap_index: None,
+            editable: true,
         });
         let span = |output: &VisualOutput| {
             let layer = layer(output, &candles, &x, &y);
@@ -3299,6 +3313,7 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: true,
             gap_index: None,
+            editable: true,
         });
         let layer = layer(&output, &candles, &x, &y);
         let middle = x_of(2);
@@ -3451,6 +3466,7 @@ mod tests {
                 width: 1,
                 // A hidden level still bounds its band.
                 display: 0,
+                editable: true,
             });
         }
         output.fills.push(FillOutput {
@@ -3462,6 +3478,7 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
         });
         let width = |output: &VisualOutput| {
             let layer = layer(output, &candles, &x, &y);
@@ -3670,6 +3687,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         });
         output.strategy = Some(StrategyReport {
             settings: StrategySettings::default(),
@@ -3808,6 +3826,7 @@ mod tests {
                 colors,
                 offset: 0,
                 show_last: None,
+                editable: true,
             });
         }
         let red = rgba(0xFF00_00FF);
@@ -3835,6 +3854,7 @@ mod tests {
             colors: vec![Some(0xFF00_00FF), None, None, None, Some(0x00FF_00FF)],
             offset: 0,
             show_last: None,
+            editable: true,
         });
         // Three bars in view, the two newest off screen to the right: bars 0..3.
         assert_eq!(bar_color_at(&output, 3, 2, 0), Some(rgba(0xFF00_00FF)));

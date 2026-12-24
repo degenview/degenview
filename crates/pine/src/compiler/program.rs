@@ -725,6 +725,7 @@ strategy.entry("L", strategy.long)"#;
             hist_base: 0.0,
             offset: 0,
             force_overlay,
+            editable: true,
         };
         let fill = |id: usize, plot_a: usize, plot_b: usize| FillOutput {
             id,
@@ -735,6 +736,7 @@ strategy.entry("L", strategy.long)"#;
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
         };
         let candle = CandleOutput {
             id: 2,

@@ -307,6 +307,7 @@ fn a_script_panes_scale_makes_room_for_its_markers() {
         show_last: None,
         display: DISPLAY_PANE,
         force_overlay: false,
+        editable: true,
     };
     let visible = VisibleBars {
         count: 2,
