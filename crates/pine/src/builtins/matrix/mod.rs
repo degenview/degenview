@@ -10,6 +10,7 @@
 pub mod linalg;
 
 use super::array::{self, Bound, new_array};
+use crate::runtime::collection_history::HISTORICAL_ELEMENTS;
 use crate::runtime::containers::Matrix;
 use crate::runtime::operators;
 use crate::runtime::rewind::Lent;
@@ -104,7 +105,9 @@ pub const MEMBERS: [&str; 49] = [
 /// The functions that take two matrices (or a matrix and a number or vector) as `id1` and `id2`.
 const BINARY: [&str; 5] = ["sum", "diff", "mult", "kron", "concat"];
 
-/// The functions that change the matrix they are given.
+/// The functions that change the matrix they are given. A matrix read from a history refuses them
+/// (measured 2026-12-24), but for `reshape`, which moves no element and reaches the history, and a
+/// `sort` of rows already in order.
 const WRITES: [&str; 12] = [
     "set",
     "add_row",
@@ -275,10 +278,14 @@ pub fn call(
         return Err(not_a_matrix());
     };
     let id = *id;
-    if !state.may_run(RefKind::Matrix, id, || WRITES.contains(&member)) {
+    let in_order = member == "sort"
+        && state.historical.contains(id)
+        && rows_are_in_order(bound, state, id, mintick);
+    let refused = || WRITES.contains(&member) && member != "reshape" && !in_order;
+    if !state.may_run(RefKind::Matrix, id, refused) {
         return Err(runtime_error(
-            "PINE4046",
-            "Cannot modify the elements of a historical matrix.".to_owned(),
+            "PINE4047",
+            HISTORICAL_ELEMENTS.to_owned(),
             range,
         ));
     }
@@ -313,7 +320,61 @@ pub fn call(
     };
     let outcome = apply(&call, &mut matrix, state);
     state.matrices.give_back(id, matrix);
+    if member == "reshape" && outcome.is_ok() {
+        reshape_history(state, id);
+    }
     outcome
+}
+
+/// The row order `matrix.sort` asks for: by the column it names, the first by default.
+fn sorted_rows(bound: &Bound, matrix: &Matrix, column: usize, mintick: f64) -> Vec<usize> {
+    let descending =
+        bound.get("order").and_then(RuntimeValue::text_value) == Some("order.descending");
+    array::sorted_indices(&matrix.column(column), descending, mintick)
+        .iter()
+        .filter_map(RuntimeValue::int_value)
+        .map(|row| row as usize)
+        .collect()
+}
+
+/// Whether `matrix.sort` would move no row of `id`. True for a column it does not have, which the
+/// sort itself refuses.
+fn rows_are_in_order(bound: &Bound, state: &RuntimeState, id: usize, mintick: f64) -> bool {
+    let Some(matrix) = state.matrices.get(&id) else {
+        return true;
+    };
+    let column = bound
+        .get("column")
+        .and_then(RuntimeValue::int_value)
+        .unwrap_or(0);
+    let Some(column) = usize::try_from(column)
+        .ok()
+        .filter(|column| *column < matrix.columns())
+    else {
+        return true;
+    };
+    sorted_rows(bound, matrix, column, mintick)
+        .into_iter()
+        .enumerate()
+        .all(|(at, row)| at == row)
+}
+
+/// Gives the history `id` was read from the shape `id` now has: TradingView shows a reshaped past
+/// matrix at that shape on later bars too.
+fn reshape_history(state: &mut RuntimeState, id: usize) {
+    let Some(snapshot) = state.historical.source_of(id) else {
+        return;
+    };
+    let Some((rows, columns)) = state
+        .matrices
+        .get(&id)
+        .map(|matrix| (matrix.rows(), matrix.columns()))
+    else {
+        return;
+    };
+    if let Some(snapshot) = state.matrices.get_mut(&snapshot) {
+        snapshot.reshape(rows, columns);
+    }
 }
 
 fn apply(
@@ -507,14 +568,7 @@ fn apply(
                     name,
                     range,
                 )?;
-                let descending = bound.get("order").and_then(RuntimeValue::text_value)
-                    == Some("order.descending");
-                let order: Vec<usize> =
-                    array::sorted_indices(&matrix.column(column), descending, call.mintick)
-                        .iter()
-                        .filter_map(RuntimeValue::int_value)
-                        .map(|row| row as usize)
-                        .collect();
+                let order = sorted_rows(bound, matrix, column, call.mintick);
                 **matrix = matrix.with_rows_ordered(&order);
             }
             RuntimeValue::Void

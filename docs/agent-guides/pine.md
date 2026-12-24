@@ -344,15 +344,18 @@ workers that fetch candles.
     known, any other reaches all the way), at most 5,000 (TradingView's longest buffer) and at most
     `MOST_ELEMENTS` a series. Further back stops the script (`PINE4006`).
   - A read gives out a copy, one per entry and bar (`RuntimeState::historical`). Writing to it, or
-    through a slice of it, on that bar is `PINE4046` with TradingView's text (a matrix's is ours, it
-    was not measured); the functions that write are `WRITES` in `builtins/{array,map,matrix}`. After
-    the bar it belongs to whatever kept it, and the history stays as it was.
+    through a slice of it, on that bar is `PINE4047` with TradingView's text (a matrix's is the
+    array's); the functions that write are `WRITES` in `builtins/{array,map,matrix}`. After the bar
+    it belongs to whatever kept it, and the history stays as it was. A `varip` that kept it may not
+    write to it on the bar's next ticks either.
+  - TradingView lets three things through, measured 2026-12-24: `matrix.reshape`, which gives the
+    history the new shape too, a `matrix.sort` that moves no row, and `map.put_all` of an empty map.
+    Array functions refuse also where they would change nothing.
   - `a[0]` is the collection itself. An object is never a snapshot: `o[1]` is the same object, and so
     are the objects in `a[1]`.
   - A function run again on one bar (in a loop) reads the bar before each time, as TradingView's docs
-    describe a scope's history. Not measured. A number read there (`x[1]`) is still what the run before
+    describe a scope's history (measured with one call run twice, 2026-12-24). A number read there (`x[1]`) is still what the run before
     it left, finding 21 of the [audit](../reviews/pine-execution-model-audit.md).
-  - Not measured: what a `varip` that kept `a[1]` may do on the next tick of the bar. It may write.
 - `strategy.*` state reaching the `expression` of `request.security`, `request.security_lower_tf` or
   `request.seed` is a compile error (`PINE3074`, TradingView's CE10059), `check/request_rules.rs`.
   A request's own broker is empty, so nothing it could read there is meaningful. It is a

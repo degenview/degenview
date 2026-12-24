@@ -421,6 +421,8 @@ pub(crate) enum IntrabarObject {
     Map(usize, super::containers::Map),
     Matrix(usize, super::containers::Matrix),
     Object(usize, super::containers::Object),
+    /// A collection read from a history on this bar, which a `varip` holds.
+    PastValue(usize),
     Fields {
         id: usize,
         type_name: String,
