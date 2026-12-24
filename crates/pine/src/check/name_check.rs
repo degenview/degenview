@@ -324,13 +324,16 @@ fn function_is_defined(name: &str, declared: &Declared) -> bool {
     if name.starts_with("log.") && !declared.contains("log") && !declared.contains(name) {
         return crate::logs::LogLevel::from_function(name).is_some();
     }
+    // A dotted name is judged by its head. A bare one is not: a namespace (`size`, `order`) is
+    // nothing to call, so only a declaration, a function or a cast supplies it.
     let supplied = if name.contains('.') {
         head_is_defined(name, declared)
     } else {
-        declared.is_called(name) || builtin_head(name)
+        declared.is_called(name)
     };
     supplied
         || is_builtin_function(name)
+        || misc::is_drawing_cast(name)
         || symbol_catalog::FUNCTIONS.contains(&name)
         || symbol_catalog::is_unimplemented_function(name)
         || symbol_catalog::OBJECT_TYPES.contains(&name)
@@ -641,6 +644,62 @@ amount = strategy.convert_to_account(12.5)
         // `once [` is no condition but the history of a name.
         let source = "//@version=6\nindicator(\"T\")\nonce [1]\n    x = 1\nplot(1)\n";
         assert!(!compile(source, Limits::default(), &NoLibraries).is_valid());
+    }
+
+    #[test]
+    fn a_namespace_is_nothing_to_call() {
+        // TradingView: CE10271 for a call of a namespace's name, CE10115 for the extra argument.
+        assert_eq!(
+            codes("size = 1\nplot(size(1))"),
+            ["PINE3051:'size' is a variable, not a function."]
+        );
+        for name in ["size", "order", "format", "ta"] {
+            assert_eq!(
+                codes(&format!("x = {name}(1)")),
+                [format!("PINE3051:Undefined function '{name}'.")]
+            );
+            let source =
+                format!("//@version=6\nindicator(\"T\")\n{name}(a) => a\nplot({name}(1, 2))\n");
+            let program = compile(&source, Limits::default(), &NoLibraries);
+            let found: Vec<_> = program.diagnostics.iter().map(|d| &*d.code).collect();
+            assert_eq!(found, ["PINE3066"], "{name}");
+        }
+        // The casts, and the functions that share a namespace's name.
+        for name in [
+            "int",
+            "float",
+            "bool",
+            "string",
+            "color",
+            "line",
+            "linefill",
+            "label",
+            "box",
+            "table",
+            "na",
+            "nz",
+            "time",
+            "year",
+            "month",
+            "dayofweek",
+            "input",
+            "plot",
+            "hline",
+            "timestamp",
+            "weekofyear",
+        ] {
+            assert_eq!(
+                codes(&format!("x = {name}(na)")),
+                Vec::<String>::new(),
+                "{name}"
+            );
+        }
+        for declaration in ["indicator", "strategy", "library"] {
+            assert_eq!(
+                codes(&format!("{declaration}(\"t\")")),
+                Vec::<String>::new()
+            );
+        }
     }
 
     #[test]
