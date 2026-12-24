@@ -1,6 +1,9 @@
 //! Saved layouts: the workspace's persisted form, its dirty state, and opening, saving, renaming and deleting layouts.
 
 pub(in crate::workspace) mod autosave;
+mod remote;
+#[cfg(test)]
+mod remote_tests;
 pub(in crate::workspace) mod session;
 
 use super::chart::Chart;
@@ -59,14 +62,31 @@ impl ChartWorkspace {
                 .map(|(chart, drawings)| (*chart, drawings.clone()))
                 .collect()
         });
-        (layout.is_some() || drawings.is_some()).then_some(UnsavedBase { layout, drawings })
+        let stored = self
+            .layout
+            .stored
+            .as_ref()
+            .filter(|stored| Some(*stored) != self.layout.baseline.as_ref())
+            .cloned();
+        (layout.is_some() || drawings.is_some() || stored.is_some()).then_some(UnsavedBase {
+            layout,
+            drawings,
+            stored,
+        })
     }
 
     /// The baseline of a tab restored from the session. Edits that were not saved stay unsaved,
     /// and what the open layout has gained since (another Mac, another tab) is merged in.
     pub(super) fn restore_baseline(&mut self, unsaved: Option<UnsavedBase>) {
         self.set_baseline();
-        if let Some(UnsavedBase { layout, drawings }) = unsaved {
+        let mut seen = None;
+        if let Some(UnsavedBase {
+            layout,
+            drawings,
+            stored,
+        }) = unsaved
+        {
+            seen = stored;
             if let Some(mut layout) = layout {
                 self.complete_studies(&mut layout);
                 self.layout.baseline = Some(layout);
@@ -74,6 +94,11 @@ impl ChartWorkspace {
             if let Some(drawings) = drawings {
                 self.layout.saved_drawings = drawings.into_iter().collect();
             }
+        }
+        // The session's charts were last compared with that row, not with the one stored now,
+        // which may hold another Mac's edit since.
+        if self.layout.stored.is_some() {
+            self.layout.stored = seen.or_else(|| self.layout.baseline.clone());
         }
         self.merge_stored_layout();
     }
@@ -162,6 +187,7 @@ impl ChartWorkspace {
     /// Records the layout as saved: its fingerprint, and the drawings it holds.
     pub(super) fn set_baseline(&mut self) {
         self.layout.baseline = Some(self.layout_snapshot());
+        self.layout.stored = self.active_view().map(|view| remote::snapshot_of(&view));
         self.layout.saved_drawings = self
             .charts
             .iter()
@@ -185,11 +211,13 @@ impl ChartWorkspace {
     /// Brings what the open layout's stored row holds into the live charts: another tab on the
     /// layout saved it, or iCloud Sync merged another Mac's edit into it. Loses nothing drawn here
     /// since the last save, and writes nothing back. A save does this first: a tab that wrote its
-    /// own lists over the row would delete what it never saw, and sync would carry that on.
+    /// own charts over the row would undo what it never saw, and sync would carry that on.
     pub fn merge_stored_layout(&mut self) {
         let Some(view) = self.active_view() else {
             return;
         };
+        self.merge_stored_structure(&view);
+        self.layout.active_view_name = Some(view.name.clone());
         for saved in &view.charts {
             let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == saved.id) else {
                 continue;
@@ -602,6 +630,7 @@ impl ChartWorkspace {
     pub(in crate::workspace) fn become_unnamed(&mut self, carried: Vec<SyncedDrawing>) {
         self.layout.active_view_id = None;
         self.layout.active_view_name = None;
+        self.layout.stored = None;
         self.layout.autosave = AutosaveState::default();
         self.keep_as_unsaved(carried);
     }

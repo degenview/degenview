@@ -364,6 +364,10 @@ the deletion holds. Server times are only ever compared with each other, never w
 
 A conflict between two real edits is still decided as the table below says.
 
+A layout open in a tab is a third copy, newer than neither. The tab takes in what was stored for it
+before it saves, three ways ([tabs and state](agent-guides/tabs-state.md)), so it never uploads its
+old charts over another Mac's.
+
 | Entity | Rule |
 | --- | --- |
 | Watchlist | three-way: a market is its `InstrumentId::key` (`BTC` and `btcusdt` on Binance are one market), so the same market added on two Macs is one row; edit beats delete; order follows whichever side reordered; concurrent inserts ordered by key; a list holding a row this build does not know (a newer shape) is rejected into the inbox rather than merged, and a list stays within the shared 5,000-row / 200-character bounds |
@@ -476,7 +480,9 @@ prepare/commit/finalize journal for script files is not built.
 
 A database is bound to one account (a hash, never the identifier). If a different Apple Account is
 signed in, sync **pauses with nothing uploaded** and the user chooses: keep local only, use that
-account's data (copy saved first), or merge. Signing out only waits. Staging carries the bound
+account's data (copy saved first), or merge. Using that account's data empties some tables, and the
+host reports them like a fetched batch so no store writes the old account's rows back
+(`Resolution::cleared`). Signing out only waits. Staging carries the bound
 account's hash and the bridge refuses a mismatch. A database copied to another Mac (Migration Assistant, a restored
 backup) is noticed when the app starts, before anything loads it, and again before the sync worker
 starts: it gets a new device identity, no engine checkpoint, a new id tag, and it asks the first-sync
