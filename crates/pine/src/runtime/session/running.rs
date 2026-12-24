@@ -532,10 +532,16 @@ impl Session {
         };
         // A bar that has not closed is in no history yet.
         let recorded = w.histories.get("time").map_or(0, |times| times.len());
-        let forming = self
-            .last_open_time
-            .filter(|_| (w.bar_index + 1) as usize > recorded);
-        drawings::place_by_time(&mut output, w, forming, self.calendar(), self.bar_seconds);
+        let forming = (w.bar_index + 1) as usize > recorded;
+        let stamps = self.first_bar_time.zip(self.last_open_time);
+        drawings::place_by_time(
+            &mut output,
+            w,
+            stamps,
+            forming,
+            self.calendar(),
+            self.bar_seconds,
+        );
         output
     }
 }
