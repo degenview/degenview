@@ -130,6 +130,7 @@ impl Session {
         // A call a script skips is replayed from the log (`request.security`), and a stock's periods
         // are named by the first bar the series has in them (`timeframe.change`).
         let keeps_series_bars = calls(&program, "request.security")
+            || calls(&program, "request.security_lower_tf")
             || (symbol.grid != Grid::Utc && calls(&program, "timeframe.change"));
         let keeps_known_bars = looks_ahead(&program);
         let mut inputs = inputs;

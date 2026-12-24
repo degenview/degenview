@@ -1245,14 +1245,7 @@ impl Session {
         request: &SecurityRequest,
         before: i64,
     ) -> Result<(), Diagnostic> {
-        let start = state.processed_bar.map_or(0, |seen| {
-            self.series_bars
-                .partition_point(|logged| logged.bar.open_time <= seen)
-        });
-        let end = self
-            .series_bars
-            .partition_point(|logged| logged.bar.open_time < before);
-        for index in start..end {
+        for index in self.skipped_bars(state, before) {
             let LoggedBar { bar, seconds } = self.series_bars[index].clone();
             let skipped_after = self.series_bars.len() - 1 - index;
             self.advance_site(
@@ -1266,6 +1259,51 @@ impl Session {
                 },
             )?;
             state.processed_bar = Some(bar.open_time);
+        }
+        Ok(())
+    }
+
+    /// Where in `series_bars` the bars before `before` lie that `state`'s call was not reached on.
+    fn skipped_bars(&self, state: &SecuritySite, before: i64) -> std::ops::Range<usize> {
+        let start = state.processed_bar.map_or(0, |seen| {
+            self.series_bars
+                .partition_point(|logged| logged.bar.open_time <= seen)
+        });
+        let end = self
+            .series_bars
+            .partition_point(|logged| logged.bar.open_time < before);
+        start..end
+    }
+
+    /// The intrabars of the bars the call was not reached on, taken into the site's history as
+    /// `replay_skipped_bars` does for a higher timeframe: TradingView evaluates the expression on
+    /// every one. `counted` is the first candle `calc_bars_count` leaves.
+    fn replay_skipped_intrabars(
+        &mut self,
+        state: &mut SecuritySite,
+        candles: &[Kline],
+        each: &SecurityRequest,
+        counted: usize,
+        before: i64,
+    ) -> Result<(), Diagnostic> {
+        let (interval, grid) = (each.interval, each.grid);
+        let ends = |candle: &Kline| time::bucket::end(grid, candle.open_time, interval);
+        let series_end = self.history_end_for(each.data_delay_ms);
+        for index in self.skipped_bars(state, before) {
+            let LoggedBar { bar, seconds } = self.series_bars[index].clone();
+            let low = candles.partition_point(|candle| ends(candle) <= bar.open_time);
+            let window_end = self.bar_end(&bar);
+            let chart = ChartBar::replayed(self.symbol.grid, &bar, seconds, self.history_end)
+                .reading(candles, interval, grid, series_end);
+            let skipped_after = self.series_bars.len() - 1 - index;
+            for candle in candles
+                .iter()
+                .skip(low.max(counted))
+                .take_while(|candle| ends(candle) <= window_end)
+            {
+                self.replay_globals = Some(self.variables_as_of(skipped_after));
+                self.evaluate_higher_timeframe(state, candle, each, chart, true)?;
+            }
         }
         Ok(())
     }
@@ -1458,20 +1496,24 @@ impl Session {
             None => open_at_start,
         };
         let mut fresh = false;
-        if context.flags.is_confirmed {
-            let chart_close = self.bar_end(&bar);
-            while let Some(candle) = candles.get(done) {
-                if time::bucket::end(request.grid, candle.open_time, request.interval) > chart_close
-                    || request.may_be_half_formed(candle)
-                {
-                    break;
-                }
-                state.last_result =
-                    self.evaluate_higher_timeframe(state, candle, request, chart, true)?;
-                state.completed_through = Some(candle.open_time);
-                done += 1;
-                fresh = true;
+        // A candle that ended before this bar opened is final whether or not the bar is: a site
+        // the call did not reach on the bars since takes it in on a live tick too.
+        let closed_by = if context.flags.is_confirmed {
+            self.bar_end(&bar)
+        } else {
+            bar.open_time
+        };
+        while let Some(candle) = candles.get(done) {
+            if time::bucket::end(request.grid, candle.open_time, request.interval) > closed_by
+                || request.may_be_half_formed(candle)
+            {
+                break;
             }
+            state.last_result =
+                self.evaluate_higher_timeframe(state, candle, request, chart, true)?;
+            state.completed_through = Some(candle.open_time);
+            done += 1;
+            fresh = true;
         }
         let mut result = state.last_result.clone();
         if (request.lookahead_on || context.flags.is_realtime)
@@ -1575,11 +1617,14 @@ impl Session {
         let counted = (self.security_depth == 0)
             .then(|| self.first_counted(candles, &bar, request.recent_bars))
             .flatten();
+        self.replay_skipped_intrabars(state, candles, &each, counted.unwrap_or(0), bar.open_time)?;
         let mut index = counted.map_or(low, |first| low.max(first));
         while index < candles.len() && ends(&candles[index]) <= window_end {
             // A candle still forming (the live chart bar's newest intrabar) is a tick: it does not
             // move the site's state on and it is not confirmed (TradingView probe S4: `9`, not `43`).
-            let closed = chart.has_closed(&candles[index], interval);
+            // Once the chart bar is confirmed every candle of it is final, the ones that closed
+            // since the history was loaded too.
+            let closed = context.flags.is_confirmed || chart.has_closed(&candles[index], interval);
             let result =
                 self.evaluate_higher_timeframe(state, &candles[index], &each, chart, closed)?;
             results.push(result.hand_out(&mut self.working));
