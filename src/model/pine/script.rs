@@ -108,3 +108,11 @@ pub struct ScriptVersion {
     pub source: String,
     pub compile_status: CompileStatus,
 }
+
+/// A saved script as it now stands: what a chart running it takes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SavedScript {
+    pub id: ScriptId,
+    pub name: String,
+    pub source: String,
+}

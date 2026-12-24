@@ -228,6 +228,10 @@ impl DegenViewApp {
             crate::service::ibkr::load(&store);
         }
         background::adopt_script_favorites(&store);
+        // Before the tabs are restored: their charts take the scripts as the library has them.
+        if let Some(mut scripts) = crate::store::scripts::ScriptStore::default_location() {
+            let _ = scripts.all_scripts();
+        }
         native_bridge::install(&creation.egui_ctx);
         if crate::ui::window::chrome::rounded_corners()
             && let Some(render_state) = creation.wgpu_render_state.as_ref()
@@ -544,6 +548,8 @@ impl eframe::App for DegenViewApp {
             self.tabs.repaint_windows(ctx);
         }
         self.tick_sync(ctx);
+        // After MCP and sync, whose saves it carries in this same frame.
+        self.tick_saved_scripts(ctx);
         self.tick_themes();
         // Drawings shared between charts change from any tab, window or Mac.
         self.tabs
