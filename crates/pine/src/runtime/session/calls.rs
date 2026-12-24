@@ -767,6 +767,7 @@ impl Session {
                 function.scope.as_deref(),
                 function.declared_at,
                 &saved,
+                context,
             );
         }
         self.call_path.push((range.start.offset, range.end.offset));
