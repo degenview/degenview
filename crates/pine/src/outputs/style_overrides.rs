@@ -157,11 +157,9 @@ impl StyleOverrides {
             }
             if let Some(override_color) = self.color(StyleKind::Plot, plot.id) {
                 plot.color = recolored(plot.color, override_color);
-                plot.colors = plot
-                    .colors
-                    .iter()
-                    .map(|color| recolored_optional(*color, override_color))
-                    .collect();
+                for color in plot.colors.iter_mut().chain(&mut plot.ahead.colors) {
+                    *color = recolored_optional(*color, override_color);
+                }
             }
             if let Some(width) = self.width(StyleKind::Plot, plot.id) {
                 plot.line_width = width;
@@ -182,11 +180,9 @@ impl StyleOverrides {
             .retain(|fill| !self.is_hidden(StyleKind::Fill, fill.id));
         for fill in &mut result.fills {
             if let Some(override_color) = self.color(StyleKind::Fill, fill.id) {
-                fill.colors = fill
-                    .colors
-                    .iter()
-                    .map(|color| recolored_optional(*color, override_color))
-                    .collect();
+                for color in fill.colors.iter_mut().chain(&mut fill.ahead.colors) {
+                    *color = recolored_optional(*color, override_color);
+                }
             }
         }
 
@@ -196,11 +192,9 @@ impl StyleOverrides {
             }
             if let Some(override_color) = self.color(StyleKind::Marker, marker.id) {
                 marker.color = recolored(marker.color, override_color);
-                marker.colors = marker
-                    .colors
-                    .iter()
-                    .map(|color| recolored_optional(*color, override_color))
-                    .collect();
+                for color in marker.colors.iter_mut().chain(&mut marker.ahead.colors) {
+                    *color = recolored_optional(*color, override_color);
+                }
             }
         }
 
@@ -485,11 +479,9 @@ fn styled(outputs: Vec<ColorOutput>, kind: StyleKind, style: &StyleOverrides) ->
         .filter(|output| !style.is_hidden(kind, output.id))
         .map(|mut output| {
             if let Some(override_color) = style.color(kind, output.id) {
-                output.colors = output
-                    .colors
-                    .iter()
-                    .map(|color| recolored_optional(*color, override_color))
-                    .collect();
+                for color in output.colors.iter_mut().chain(&mut output.ahead) {
+                    *color = recolored_optional(*color, override_color);
+                }
             }
             output
         })
@@ -504,6 +496,7 @@ mod tests {
 
     fn plot(id: usize, color: u32) -> PlotOutput {
         PlotOutput {
+            ahead: Default::default(),
             id,
             title: Some(format!("Plot {id}")),
             values: vec![Some(1.0)],

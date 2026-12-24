@@ -8816,8 +8816,8 @@ msgid "Ichimoku Cloud"
 msgstr "一目均衡雲"
 
 #: src/model/pine/bundled/mod.rs
-msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is not drawn."
-msgstr "一目均衡表繪製轉換線、基準線，以及位於兩條前移先行帶之間的雲帶。價格在雲上為看多，在雲下為看空，在雲中則表示方向不明。遲行線不繪製。"
+msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is the close, drawn back by the same distance."
+msgstr "一目均衡表繪製轉換線、基準線，以及位於兩條前移先行帶之間的雲帶。價格在雲上為看多，在雲下為看空，在雲中則表示方向不明。遲行線是收盤價，向後移動相同的距離。"
 
 #: src/ui/settings/window.rs
 msgid "If the background item is disabled or unavailable, alerts keep evaluating while DegenView is open."

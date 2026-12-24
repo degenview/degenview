@@ -164,6 +164,7 @@ fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
     );
     let color = color_value(b.get("color"), Some(DEFAULT_COLOR)).unwrap_or(0);
     let output = state.plots.entry(site).or_insert_with(|| PlotOutput {
+        ahead: Default::default(),
         id: site,
         title: text(&b, "title"),
         values: Vec::new(),
@@ -262,6 +263,7 @@ fn plot_marker(
     // The reference gives no default for `textcolor` here; the default plot blue is assumed.
     let text_color = color_value(b.get("textcolor"), Some(DEFAULT_COLOR));
     let marker = state.markers.entry(site).or_insert_with(|| MarkerOutput {
+        ahead: Default::default(),
         id: site,
         kind: if is_shape {
             MarkerKind::Shape
@@ -338,6 +340,7 @@ fn plot_arrow(
         ],
     );
     let output = state.arrows.entry(site).or_insert_with(|| ArrowOutput {
+        ahead: Default::default(),
         id: site,
         title: text(&b, "title"),
         values: Vec::new(),
@@ -488,6 +491,7 @@ fn fill(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         _ => return Ok(RuntimeValue::Void),
     };
     let output = state.fills.entry(site).or_insert_with(|| FillOutput {
+        ahead: Default::default(),
         id: site,
         anchors,
         constant: false,
@@ -635,6 +639,7 @@ fn color_series(
             .backgrounds
             .entry(site)
             .or_insert_with(|| ColorOutput {
+                ahead: Default::default(),
                 id: site,
                 title: text(&b, "title"),
                 colors: Vec::new(),
@@ -643,6 +648,7 @@ fn color_series(
             })
     } else {
         state.bar_colors.entry(site).or_insert_with(|| ColorOutput {
+            ahead: Default::default(),
             id: site,
             title: text(&b, "title"),
             colors: Vec::new(),

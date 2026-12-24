@@ -2203,7 +2203,7 @@ fn reserved_words_stay_usable_where_they_are_not_declared_names() {
 }
 
 #[test]
-fn a_plot_offset_shifts_the_values_and_says_what_it_cannot_do() {
+fn a_plot_offset_shifts_the_values_and_keeps_those_past_the_last_bar() {
     let source =
         "//@version=6\nindicator(\"T\")\nplot(close, offset = 2)\nplot(close, offset = -1)";
     let program = compiler::compile(source, Limits::default(), &NoLibraries);
@@ -2212,11 +2212,7 @@ fn a_plot_offset_shifts_the_values_and_says_what_it_cannot_do() {
         .iter()
         .map(|d| d.message.as_str())
         .collect();
-    assert_eq!(warnings.len(), 2, "{warnings:?}");
-    assert!(
-        warnings[0].contains("only partly supported"),
-        "{warnings:?}"
-    );
+    assert!(warnings.is_empty(), "{warnings:?}");
     let mut session = Session::new(
         program,
         HashMap::new(),
@@ -2231,16 +2227,33 @@ fn a_plot_offset_shifts_the_values_and_says_what_it_cannot_do() {
     };
     let output = result.output;
     // close is 101, 102, 103, 104. Two bars later: the first two bars are empty, the last two hold
-    // 101 and 102 (103 and 104 land past the last bar).
+    // 101 and 102, and 103 and 104 stand past the last bar.
     assert_eq!(
         output.plots[0].values,
         [None, None, Some(101.0), Some(102.0)]
     );
     // One bar earlier: bar 0's value is gone, the rest move left.
+    assert_eq!(output.plots[0].ahead.values, [Some(103.0), Some(104.0)]);
     assert_eq!(
         output.plots[1].values,
         [Some(102.0), Some(103.0), Some(104.0), None]
     );
+    assert!(output.plots[1].ahead.values.is_empty());
+}
+
+#[test]
+fn a_fill_is_coloured_as_far_as_its_shifted_plots_reach() {
+    // The fill's colours move by the smaller of the two offsets, as measured on TradingView.
+    let session = run(
+        "a = plot(close, offset = 3)\n\
+         b = plot(open, offset = 1)\n\
+         fill(a, b, color = bar_index == 3 ? color.red : color.blue)",
+        4,
+    );
+    let fill = &session.output().fills[0];
+    assert_eq!(fill.colors[0], None);
+    assert_eq!(fill.ahead.colors.len(), 1);
+    assert_ne!(fill.ahead.colors[0], fill.colors[3]);
 }
 
 #[test]
@@ -5045,7 +5058,7 @@ fn plotarrow_is_no_longer_reserved_and_its_ignored_arguments_are_warned_about() 
     );
     let codes = diagnostic_codes("plotarrow(close, editable = true, format = format.price)");
     assert_eq!(codes.iter().filter(|c| *c == "PINE7001").count(), 2);
-    assert!(diagnostic_codes("plotarrow(close, offset = 1)").contains(&"PINE7001".to_owned()));
+    assert!(diagnostic_codes("plotarrow(close, offset = 1)").is_empty());
 }
 
 #[test]

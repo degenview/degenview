@@ -105,6 +105,35 @@ impl BarMap {
         *values = placed;
     }
 
+    /// [`Self::series`] for one that runs on past the run's last bar: what the chart has bars for
+    /// by now moves onto them, and the rest stays past its last.
+    fn series_ahead<T: Clone + Default>(
+        &self,
+        values: &mut Vec<T>,
+        ahead: &mut Vec<T>,
+        run_bars: usize,
+    ) {
+        self.series(values, run_bars);
+        for (index, value) in std::mem::take(ahead).into_iter().enumerate() {
+            let Ok(bar) = usize::try_from(self.position((run_bars + index) as i64)) else {
+                continue;
+            };
+            match bar.checked_sub(self.bar_count) {
+                Some(past) => {
+                    if ahead.len() <= past {
+                        ahead.resize_with(past + 1, T::default);
+                    }
+                    ahead[past] = value;
+                }
+                None => {
+                    if let Some(slot) = values.get_mut(bar) {
+                        *slot = value;
+                    }
+                }
+            }
+        }
+    }
+
     /// A drawing's bar index, which may lie off either end; a missing one stays missing.
     fn index(&self, index: &mut i64) {
         if index_is_known(*index) {
@@ -158,27 +187,29 @@ impl VisualOutput {
             precision,
         } = self;
         for plot in &mut plots {
-            map.series(&mut plot.values, run_bars);
-            map.series(&mut plot.colors, run_bars);
+            map.series_ahead(&mut plot.values, &mut plot.ahead.values, run_bars);
+            map.series_ahead(&mut plot.colors, &mut plot.ahead.colors, run_bars);
         }
         for marker in &mut markers {
-            map.series(&mut marker.values, run_bars);
-            map.series(&mut marker.prices, run_bars);
-            map.series(&mut marker.colors, run_bars);
-            map.series(&mut marker.texts, run_bars);
-            map.series(&mut marker.text_colors, run_bars);
+            let ahead = &mut marker.ahead;
+            map.series_ahead(&mut marker.values, &mut ahead.values, run_bars);
+            map.series_ahead(&mut marker.prices, &mut ahead.prices, run_bars);
+            map.series_ahead(&mut marker.colors, &mut ahead.colors, run_bars);
+            map.series_ahead(&mut marker.texts, &mut ahead.texts, run_bars);
+            map.series_ahead(&mut marker.text_colors, &mut ahead.text_colors, run_bars);
         }
         for arrow in &mut arrows {
-            map.series(&mut arrow.values, run_bars);
-            map.series(&mut arrow.up_colors, run_bars);
-            map.series(&mut arrow.down_colors, run_bars);
+            let ahead = &mut arrow.ahead;
+            map.series_ahead(&mut arrow.values, &mut ahead.values, run_bars);
+            map.series_ahead(&mut arrow.up_colors, &mut ahead.up_colors, run_bars);
+            map.series_ahead(&mut arrow.down_colors, &mut ahead.down_colors, run_bars);
         }
         for color in backgrounds.iter_mut().chain(&mut bar_colors) {
-            map.series(&mut color.colors, run_bars);
+            map.series_ahead(&mut color.colors, &mut color.ahead, run_bars);
         }
         for fill in &mut fills {
-            map.series(&mut fill.colors, run_bars);
-            map.series(&mut fill.gradients, run_bars);
+            map.series_ahead(&mut fill.colors, &mut fill.ahead.colors, run_bars);
+            map.series_ahead(&mut fill.gradients, &mut fill.ahead.gradients, run_bars);
         }
         for candle in &mut candles {
             map.series(&mut candle.bars, run_bars);
@@ -270,6 +301,7 @@ mod tests {
 
     fn background(colors: Vec<Option<u32>>) -> ColorOutput {
         ColorOutput {
+            ahead: Default::default(),
             id: 0,
             title: None,
             colors,

@@ -378,6 +378,64 @@ pub enum Horizontal {
     Right,
 }
 
+// MARK: Past the last bar
+
+/// How far past the last bar an `offset` is kept, as far as TradingView lets a script draw.
+pub const MAXIMUM_AHEAD: i64 = 500;
+
+/// Moves a per-bar series `offset` bars later (earlier when negative). The series keeps its
+/// length, one value per bar; what lands past the last bar is returned apart, the first item
+/// being the bar after it.
+fn displace<T: Clone>(series: &mut Vec<T>, offset: i64, blank: T) -> Vec<T> {
+    let length = series.len();
+    if offset == 0 || length == 0 {
+        return Vec::new();
+    }
+    let extended = length + offset.clamp(0, MAXIMUM_AHEAD) as usize;
+    let mut placed = vec![blank; extended];
+    for (index, item) in std::mem::take(series).into_iter().enumerate() {
+        let target = usize::try_from((index as i64).saturating_add(offset));
+        if let Some(slot) = target.ok().and_then(|target| placed.get_mut(target)) {
+            *slot = item;
+        }
+    }
+    let ahead = placed.split_off(length);
+    *series = placed;
+    ahead
+}
+
+/// The per-bar series of a [`PlotOutput`] past the last bar.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PlotAhead {
+    pub values: Vec<Option<f64>>,
+    pub colors: Vec<Option<u32>>,
+}
+
+/// The per-bar series of a [`MarkerOutput`] past the last bar.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MarkerAhead {
+    pub values: Vec<bool>,
+    pub prices: Vec<Option<f64>>,
+    pub colors: Vec<Option<u32>>,
+    pub texts: Vec<Option<String>>,
+    pub text_colors: Vec<Option<u32>>,
+}
+
+/// The per-bar series of an [`ArrowOutput`] past the last bar.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ArrowAhead {
+    pub values: Vec<Option<f64>>,
+    pub up_colors: Vec<Option<u32>>,
+    pub down_colors: Vec<Option<u32>>,
+}
+
+/// The per-bar series of a [`FillOutput`] past the last bar.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FillAhead {
+    pub colors: Vec<Option<u32>>,
+    pub gradients: Vec<Option<FillGradient>>,
+}
+
 // MARK: Output structs
 
 #[derive(Clone, Debug, PartialEq)]
@@ -392,8 +450,10 @@ pub struct PlotOutput {
     pub display: u32,
     pub hist_base: f64,
     /// `plot(offset = n)`: bars the plot is shifted by (positive moves it later). Applied when the
-    /// run's output is read; values pushed past the last bar have no bar to sit on.
+    /// run's output is read.
     pub offset: i64,
+    /// What `offset` pushed past the last bar.
+    pub ahead: PlotAhead,
     /// `force_overlay`: draw on the main chart even when the script has its own pane.
     pub force_overlay: bool,
 }
@@ -526,6 +586,8 @@ pub struct ColorOutput {
     /// `offset`: bars the colours are shifted by (positive moves them later). Applied when the
     /// run's output is read.
     pub offset: i64,
+    /// The colours `offset` pushed past the last bar.
+    pub ahead: Vec<Option<u32>>,
     /// `show_last`: only the last this many bars keep their colour.
     pub show_last: Option<usize>,
 }
@@ -535,17 +597,7 @@ impl ColorOutput {
     /// keeps its default look.
     pub fn finished(mut self) -> Self {
         let offset = std::mem::take(&mut self.offset);
-        if offset != 0 {
-            let length = self.colors.len() as i64;
-            let mut shifted = vec![None; self.colors.len()];
-            for (index, color) in self.colors.iter().enumerate() {
-                let target = index as i64 + offset;
-                if (0..length).contains(&target) {
-                    shifted[target as usize] = *color;
-                }
-            }
-            self.colors = shifted;
-        }
+        self.ahead = displace(&mut self.colors, offset, None);
         if let Some(last) = self.show_last.take() {
             let hidden = self.colors.len().saturating_sub(last);
             for color in &mut self.colors[..hidden] {
@@ -659,6 +711,8 @@ pub struct FillOutput {
     /// What lies past the view of a `fillgaps` fill, indexed once the output is laid on the
     /// chart's bars ([`VisualOutput::index_fill_gaps`]); without it the drawing builds one itself.
     pub gap_index: Option<Arc<fill_gaps::GapIndex>>,
+    /// The colours past the last bar, under the parts of shifted plots that reach there.
+    pub ahead: FillAhead,
 }
 
 impl FillOutput {
@@ -729,8 +783,10 @@ pub struct MarkerOutput {
     /// `textcolor`, per bar.
     pub text_colors: Vec<Option<u32>>,
     /// `offset`: bars the markers are shifted by (positive moves them later). Applied when the
-    /// run's output is read; a marker pushed past either end has no bar to sit on.
+    /// run's output is read.
     pub offset: i64,
+    /// The markers `offset` pushed past the last bar.
+    pub ahead: MarkerAhead,
     /// `show_last`: only the last this many bars keep their marker.
     pub show_last: Option<usize>,
     pub display: u32,
@@ -742,25 +798,13 @@ impl MarkerOutput {
     pub fn finished(mut self) -> Self {
         let offset = std::mem::take(&mut self.offset);
         let length = self.values.len();
-        if offset != 0 {
-            // Every per-bar series moves together; one that is shorter than `values` (none is)
-            // would simply lose its tail.
-            fn shift<T: Clone>(series: &[T], offset: i64, blank: T) -> Vec<T> {
-                let mut shifted = vec![blank; series.len()];
-                for (index, item) in series.iter().enumerate() {
-                    let target = index as i64 + offset;
-                    if (0..series.len() as i64).contains(&target) {
-                        shifted[target as usize] = item.clone();
-                    }
-                }
-                shifted
-            }
-            self.values = shift(&self.values, offset, false);
-            self.prices = shift(&self.prices, offset, None);
-            self.colors = shift(&self.colors, offset, None);
-            self.texts = shift(&self.texts, offset, None);
-            self.text_colors = shift(&self.text_colors, offset, None);
-        }
+        self.ahead = MarkerAhead {
+            values: displace(&mut self.values, offset, false),
+            prices: displace(&mut self.prices, offset, None),
+            colors: displace(&mut self.colors, offset, None),
+            texts: displace(&mut self.texts, offset, None),
+            text_colors: displace(&mut self.text_colors, offset, None),
+        };
         if let Some(last) = self.show_last.take() {
             let hidden = length.saturating_sub(last);
             for value in self.values.iter_mut().take(hidden) {
@@ -781,8 +825,10 @@ pub struct ArrowOutput {
     pub up_colors: Vec<Option<u32>>,
     pub down_colors: Vec<Option<u32>>,
     /// Bars the arrows are shifted by (positive moves them later). Applied when the run's output
-    /// is read; an arrow pushed past the last bar has no bar to sit on.
+    /// is read.
     pub offset: i64,
+    /// The arrows `offset` pushed past the last bar.
+    pub ahead: ArrowAhead,
     /// `show_last`: only the last this many bars keep their arrow.
     pub show_last: Option<usize>,
     /// The shortest and the longest arrow, in pixels.
@@ -797,34 +843,11 @@ impl ArrowOutput {
     pub fn finished(mut self) -> Self {
         let offset = std::mem::take(&mut self.offset);
         let length = self.values.len();
-        if offset != 0 {
-            let place = |index: usize| {
-                let target = index as i64 + offset;
-                (0..length as i64)
-                    .contains(&target)
-                    .then_some(target as usize)
-            };
-            let mut values = vec![None; length];
-            let mut up = vec![None; self.up_colors.len()];
-            let mut down = vec![None; self.down_colors.len()];
-            for index in 0..length {
-                let Some(target) = place(index) else {
-                    continue;
-                };
-                values[target] = self.values[index];
-                if let (Some(slot), Some(color)) = (up.get_mut(target), self.up_colors.get(index)) {
-                    *slot = *color;
-                }
-                if let (Some(slot), Some(color)) =
-                    (down.get_mut(target), self.down_colors.get(index))
-                {
-                    *slot = *color;
-                }
-            }
-            self.values = values;
-            self.up_colors = up;
-            self.down_colors = down;
-        }
+        self.ahead = ArrowAhead {
+            values: displace(&mut self.values, offset, None),
+            up_colors: displace(&mut self.up_colors, offset, None),
+            down_colors: displace(&mut self.down_colors, offset, None),
+        };
         if let Some(last) = self.show_last.take() {
             let hidden = length.saturating_sub(last);
             for value in self.values.iter_mut().take(hidden) {
@@ -838,6 +861,7 @@ impl ArrowOutput {
     pub fn largest(&self) -> f64 {
         self.values
             .iter()
+            .chain(&self.ahead.values)
             .flatten()
             .fold(0.0, |largest, value| largest.max(value.abs()))
     }
@@ -874,33 +898,33 @@ pub struct PolylinePoint {
 }
 
 impl PlotOutput {
+    /// The values of every bar and then those past the last, padded to `ahead` of them.
+    pub fn through(&self, ahead: usize) -> Vec<Option<f64>> {
+        let mut values = self.values.clone();
+        values.extend_from_slice(&self.ahead.values);
+        values.resize(self.values.len() + ahead, None);
+        values
+    }
+
     /// The plot with `offset` applied: the value of bar `i` shown on bar `i + offset`.
     pub fn shifted(mut self) -> Self {
         let offset = std::mem::take(&mut self.offset);
-        if offset == 0 {
-            return self;
-        }
-        let length = self.values.len() as i64;
-        let place = |index: usize| {
-            let target = index as i64 + offset;
-            (0..length).contains(&target).then_some(target as usize)
+        self.ahead = PlotAhead {
+            values: displace(&mut self.values, offset, None),
+            colors: displace(&mut self.colors, offset, None),
         };
-        let mut values = vec![None; self.values.len()];
-        let mut colors = vec![None; self.colors.len()];
-        for (index, value) in self.values.iter().enumerate() {
-            if let Some(target) = place(index) {
-                values[target] = *value;
-            }
-        }
-        for (index, color) in self.colors.iter().enumerate() {
-            if let Some(target) = place(index)
-                && target < colors.len()
-            {
-                colors[target] = *color;
-            }
-        }
-        self.values = values;
-        self.colors = colors;
+        self
+    }
+}
+
+impl FillOutput {
+    /// Shifts the colours along with the plots the fill spans. TradingView moves them by the
+    /// smaller of the two plots' offsets.
+    pub(crate) fn shifted(mut self, offset: i64) -> Self {
+        self.ahead = FillAhead {
+            colors: displace(&mut self.colors, offset, None),
+            gradients: displace(&mut self.gradients, offset, None),
+        };
         self
     }
 }
@@ -960,6 +984,7 @@ mod tests {
 
     fn arrows(values: &[Option<f64>]) -> ArrowOutput {
         ArrowOutput {
+            ahead: Default::default(),
             id: 0,
             title: None,
             values: values.to_vec(),
@@ -1016,6 +1041,7 @@ mod tests {
     #[test]
     fn markers_are_shifted_with_their_text_and_trimmed_to_the_last_bars() {
         let mut output = MarkerOutput {
+            ahead: Default::default(),
             id: 0,
             kind: MarkerKind::Shape,
             title: None,

@@ -1,9 +1,7 @@
 //@version=6
 // Built-in indicator bundled with DegenView. Original work, GPL-3.0-only.
-// Ichimoku Kinko Hyo: two midpoint lines and the cloud between two leading spans. Each bar shows
-// the spans as they were `displacement` bars earlier, which is how the cloud is shifted forward.
-// The part that would run past the last bar is not drawn, and the lagging span is left out,
-// because this engine cannot draw outside the bars it has.
+// Ichimoku Kinko Hyo: two midpoint lines, the cloud between two leading spans, drawn
+// `displacement` bars ahead, and the close drawn as far back as the lagging span.
 indicator("Ichimoku Cloud", overlay = true)
 
 conversionLength = input.int(9, "Conversion line length", minval = 1, group = "Lengths")
@@ -20,6 +18,7 @@ spanB = midpoint(spanBLength)
 
 plot(conversion, "Conversion line", color = color.blue)
 plot(base, "Base line", color = color.red)
-leadA = plot(spanA[displacement - 1], "Leading span A", color = color.new(color.green, 50))
-leadB = plot(spanB[displacement - 1], "Leading span B", color = color.new(color.red, 50))
-fill(leadA, leadB, color = spanA[displacement - 1] >= spanB[displacement - 1] ? color.new(color.green, 85) : color.new(color.red, 85), title = "Cloud")
+leadA = plot(spanA, "Leading span A", color = color.new(color.green, 50), offset = displacement - 1)
+leadB = plot(spanB, "Leading span B", color = color.new(color.red, 50), offset = displacement - 1)
+fill(leadA, leadB, color = spanA >= spanB ? color.new(color.green, 85) : color.new(color.red, 85), title = "Cloud")
+plot(close, "Lagging span", color = color.gray, offset = 1 - displacement)
