@@ -1444,6 +1444,44 @@ fn a_library_call_opens_the_library_by_name() {
 }
 
 #[test]
+fn create_alert_opens_for_an_mql5_script() {
+    let (mut manager, root) = manager("mql-alert");
+    manager.first_load();
+    let source = r#"#property indicator_chart_window
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    Alert("mql alert");
+    return rates_total;
+}
+"#;
+    let script = manager
+        .with_store(|store| {
+            store.create_with_language(
+                "MQL Alert",
+                ScriptType::Indicator,
+                crate::model::pine::script::ScriptLanguage::Mql5,
+                Some(source),
+                false,
+            )
+        })
+        .expect("mql script");
+    manager.refresh();
+    let ctx = egui::Context::default();
+    manager.run(Cmd::CreateAlert(script.id.clone()), &ctx);
+    assert!(matches!(manager.sheet, Some(Sheet::Alert(_))));
+    assert!(manager.error.is_none());
+    let chart = manager.chart.clone();
+    for _ in 0..2 {
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            manager.ui(ui, chart.clone());
+        });
+        output.textures_delta.clear();
+    }
+    assert!(matches!(manager.sheet, Some(Sheet::Alert(_))));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn create_alert_opens_for_a_library_script_without_an_applied_chart() {
     let (mut manager, root) = manager("alert");
     manager.first_load();
