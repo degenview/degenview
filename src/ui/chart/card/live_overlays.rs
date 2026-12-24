@@ -228,29 +228,48 @@ impl Overlays for LiveOverlays<'_> {
         written: Written,
     ) {
         let (plot, scale) = (layout.plot, &view.scale);
-        let alerts = lines::show(
-            self.ui,
-            plot,
-            scale,
-            &self.card.alert_lines,
-            self.card.price_format(),
-            self.card.alert_market,
-            &self.card.alert_open,
-        );
-        if alerts.menu.is_some() {
-            self.alert_menu = alerts.menu;
+        // While a drawing waits for its next point, the lines and their tags only show: a click
+        // on one is the drawing's, not a cancel or a delete.
+        if self.placing {
+            let painter = self.ui.painter().with_clip_rect(plot);
+            let text = self.ui.visuals().text_color();
+            lines::paint(
+                &painter,
+                plot,
+                scale,
+                &self.card.alert_lines,
+                self.card.price_format(),
+                &self.card.alert_open,
+            );
+            let below = self.card.below_header(plot);
+            let painter = self.ui.painter().with_clip_rect(below);
+            self.card.paper.paint_markers(&painter, below, scale, text);
+            self.card.live.paint_markers(&painter, below, scale, text);
+        } else {
+            let alerts = lines::show(
+                self.ui,
+                plot,
+                scale,
+                &self.card.alert_lines,
+                self.card.price_format(),
+                self.card.alert_market,
+                &self.card.alert_open,
+            );
+            if alerts.menu.is_some() {
+                self.alert_menu = alerts.menu;
+            }
+            self.alert_moves.extend(alerts.moves);
+            self.alert_toggled.extend(alerts.toggled);
+            self.alert_deleted.extend(alerts.deleted);
+            self.paper = self
+                .card
+                .paper
+                .show_markers(self.ui, self.card.below_header(plot), scale);
+            self.live = self
+                .card
+                .live
+                .show_markers(self.ui, self.card.below_header(plot), scale);
         }
-        self.alert_moves.extend(alerts.moves);
-        self.alert_toggled.extend(alerts.toggled);
-        self.alert_deleted.extend(alerts.deleted);
-        self.paper = self
-            .card
-            .paper
-            .show_markers(self.ui, self.card.below_header(plot), scale);
-        self.live = self
-            .card
-            .live
-            .show_markers(self.ui, self.card.below_header(plot), scale);
         // The foot of the lowest pane, as the DegenView mark's. Event markers never lift it.
         let foot = layout.foot(0.0);
         // What the frame wrote in the plot's corners: the scripts' tables and the DegenView mark,
@@ -315,6 +334,7 @@ impl Overlays for LiveOverlays<'_> {
             self.card.below_header(plot),
             view,
             overlays,
+            !self.placing,
         );
         self.overlay_action = card.action;
         self.on_overlay_card = card.on_card;

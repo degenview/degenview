@@ -3608,3 +3608,71 @@ fn a_gesture_crossing_the_plus_button_is_not_dropped() {
     harness.frame();
     assert_eq!(harness.commands.len(), drawn + 1, "the drag is stored");
 }
+
+#[test]
+fn a_point_placed_on_a_trade_or_alert_line_is_the_drawings() {
+    use crate::model::Tool;
+    for target in [
+        "position close",
+        "live order cancel",
+        "alert bin",
+        "alert arrow",
+    ] {
+        let mut harness = Harness::new(ChartCanvas::default());
+        super::snapshot_tests::with_account(&mut harness);
+        harness.card.live.show_lines = true;
+        harness.card.live.lines = vec![crate::ui::broker::chart_trading::OrderLine {
+            id: "1".into(),
+            side: degenview_brokers::Side::Buy,
+            tag: "LMT".into(),
+            price: 220.0,
+            price_text: "220".into(),
+            remaining_text: "1 BTC".into(),
+            tint: Color32::from_rgb(1, 2, 3),
+            note: None,
+            can_edit: true,
+            can_cancel: true,
+        }];
+        harness.draw();
+        let plot = harness.card.probe.as_ref().expect("plot").plot;
+        let (shapes, _) = harness.frame();
+        // The words a pill writes inside the plot, which says where its line is.
+        let written = |has: &str| {
+            shapes
+                .iter()
+                .find_map(|clipped| match &clipped.shape {
+                    Shape::Text(text) if text.galley.text().contains(has) => {
+                        let rect = Rect::from_min_size(text.pos, text.galley.size());
+                        plot.contains(rect.center()).then_some(rect)
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("{target}: no {has:?} in the plot"))
+        };
+        let at = match target {
+            "position close" => Pos2::new(plot.right() - 17.0, written("@ 240").center().y),
+            "live order cancel" => Pos2::new(plot.right() - 17.0, written("@ 220").center().y),
+            "alert bin" => {
+                let price = written("230");
+                Pos2::new(price.right() + 23.0, price.center().y)
+            }
+            _ => Pos2::new(plot.right() - 14.0, written("230").center().y),
+        };
+
+        harness.tool = Tool::TrendLine;
+        for point in [plot.center() - vec2(200.0, 40.0), at] {
+            harness.pointer = Some(point);
+            harness.frame();
+            harness.tap = true;
+            harness.clock += 1.0;
+            harness.frame();
+        }
+        harness.frame();
+        assert!(
+            !harness.card.layer.is_placing(),
+            "{target}: the second point was not the drawing's"
+        );
+        assert_eq!(harness.commands.len(), 1, "{target}");
+        assert!(harness.card.paper.actions.is_empty(), "{target}");
+    }
+}
