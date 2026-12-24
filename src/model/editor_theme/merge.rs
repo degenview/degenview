@@ -2,10 +2,12 @@
 //! they were last the same.
 
 use super::ThemeId;
+use std::collections::HashMap;
 
-/// `stored` with the changes that led from `before` to `mine` laid over it: what was deleted here
-/// is gone, what was made or changed here is as it is here, and everything else is as stored. A
-/// theme changed in both places is this side's.
+/// `stored` with the changes that led from `before` to `mine` laid over it: what was made or changed
+/// here is as it is here, what was deleted here is gone, and everything else is as stored. A theme
+/// changed in both places is this side's. An edit beats a delete, as it does in iCloud Sync: a theme
+/// deleted here but changed there stays, and one deleted there but changed here stays too.
 pub fn lay_over<T: Clone + PartialEq>(
     before: &[T],
     mine: &[T],
@@ -17,7 +19,7 @@ pub fn lay_over<T: Clone + PartialEq>(
         .iter()
         .filter(|theme| {
             let id = id(theme);
-            find(before, id).is_none() || find(mine, id).is_some()
+            find(before, id).is_none_or(|at| before[at] != **theme) || find(mine, id).is_some()
         })
         .cloned()
         .collect();
@@ -32,6 +34,22 @@ pub fn lay_over<T: Clone + PartialEq>(
         }
     }
     merged
+}
+
+/// Counts, per theme, the times a merge gave one this side held as something else, so an editor open
+/// on it knows that its "Reset Changes" would now undo somebody else's work.
+pub fn note_arrivals<T: PartialEq>(
+    mine: &[T],
+    merged: &[T],
+    id: impl Fn(&T) -> ThemeId,
+    arrivals: &mut HashMap<ThemeId, u64>,
+) {
+    for theme in merged {
+        let wanted = id(theme);
+        if mine.iter().any(|held| id(held) == wanted && held != theme) {
+            *arrivals.entry(wanted).or_default() += 1;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -53,6 +71,19 @@ mod tests {
         assert_eq!(
             merged(&before, &mine, &stored),
             [(1, "A"), (3, "C"), (6, "f"), (5, "e")]
+        );
+    }
+
+    #[test]
+    fn an_edit_beats_a_delete_from_either_side() {
+        let before = [(1, "a"), (2, "b")];
+        assert_eq!(
+            merged(&before, &[(2, "b")], &[(1, "A"), (2, "b")]),
+            [(1, "A"), (2, "b")]
+        );
+        assert_eq!(
+            merged(&before, &[(1, "A"), (2, "b")], &[(2, "b")]),
+            [(2, "b"), (1, "A")]
         );
     }
 

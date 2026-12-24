@@ -20,7 +20,7 @@ use crate::model::editor_theme::codec;
 use crate::model::editor_theme::{
     BUNDLED_FONT, BuiltInTheme, ColorKey, EditorPrefs, EditorTheme, Rgba, SYSTEM_FONT, ThemeBook,
     ThemeError, ThemeId, ThemeSelection, ThemeSource, Typography, TypographyOverride, lay_over,
-    new_user_id,
+    new_user_id, note_arrivals,
 };
 use crate::service::editor_theme::files;
 use crate::service::editor_theme::fonts::{FontCatalog, check_outlines, read_font};
@@ -31,6 +31,7 @@ use crate::ui::editor_appearance::{self, Appearance, EditorFont};
 use crate::ui::theme::{self, EditorFontSource};
 use degenview_market_core::lock::lock;
 use eframe::egui;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -72,6 +73,7 @@ struct Inner {
     prefs: EditorPrefs,
     /// Why changes to themes are not saved, when a stored row could not be read.
     themes_unwritable: Option<String>,
+    arrivals: HashMap<ThemeId, u64>,
     stored: Stored,
     changed_at: Option<Instant>,
     catalog: FontCatalog,
@@ -106,6 +108,8 @@ pub struct View {
     pub fonts: Arc<Vec<String>>,
     pub unwritable: Option<String>,
     pub notice: Option<String>,
+    /// How often each theme was changed by something other than this Mac's own edits.
+    pub arrivals: HashMap<ThemeId, u64>,
 }
 
 /// What a menu of themes needs: the theme worn and the names of the custom ones, in the order
@@ -370,12 +374,19 @@ impl Inner {
     /// Takes what the store holds now and lays this Mac's unsaved changes over it, so that
     /// saving never takes back what iCloud Sync wrote in the meantime.
     fn rebase(&mut self, loaded: Loaded) {
-        self.book = ThemeBook::new(lay_over(
+        let themes = lay_over(
             self.stored.book.saved(),
             self.book.saved(),
             loaded.book.saved(),
             |theme| theme.id,
-        ));
+        );
+        note_arrivals(
+            self.book.saved(),
+            &themes,
+            |theme| theme.id,
+            &mut self.arrivals,
+        );
+        self.book = ThemeBook::new(themes);
         let mut prefs = loaded.prefs.clone();
         if self.prefs.selected != self.stored.prefs.selected {
             prefs.selected = self.prefs.selected;
@@ -464,6 +475,7 @@ impl EditorThemeHost {
             book: loaded.book,
             prefs: loaded.prefs,
             themes_unwritable: loaded.themes_unwritable,
+            arrivals: HashMap::new(),
             changed_at: None,
             catalog,
             font: FontStatus::System,
@@ -554,6 +566,7 @@ impl EditorThemeHost {
                 .unwrap_or_else(|| Arc::new(family_list(std::iter::empty()))),
             unwritable: inner.themes_unwritable.clone(),
             notice: inner.notice.clone(),
+            arrivals: inner.arrivals.clone(),
         }
     }
 

@@ -286,6 +286,29 @@ fn what_sync_wrote_survives_the_save_of_an_unsaved_change() {
 }
 
 #[test]
+fn a_theme_changed_on_another_mac_survives_an_unsaved_delete() {
+    let _theme = RestoreDefaultTheme;
+    let _published = RestorePublished;
+    let (host, store) = host();
+    let id = host
+        .create("Mine", ThemeSource::BuiltIn(BuiltInTheme::Dracula))
+        .unwrap();
+    host.flush(&store);
+    host.delete(id).unwrap();
+    let mut themes = store.editor_themes_strict().unwrap();
+    themes[0].name = "Theirs".into();
+    store.replace_editor_themes(&themes).unwrap();
+
+    host.tick(&store, soon());
+    assert_eq!(store.editor_themes_strict().unwrap(), themes);
+    assert_eq!(host.theme(id).unwrap().name, "Theirs", "back, to be seen");
+    // Deleted again, now that the change has been seen.
+    host.delete(id).unwrap();
+    host.flush(&store);
+    assert!(store.editor_themes_strict().unwrap().is_empty());
+}
+
+#[test]
 fn a_reload_takes_what_sync_wrote_under_unsaved_changes() {
     let _theme = RestoreDefaultTheme;
     let _published = RestorePublished;

@@ -18,7 +18,7 @@ mod typography;
 
 pub use builtin::BuiltInTheme;
 pub use color::Rgba;
-pub use merge::lay_over;
+pub use merge::{lay_over, note_arrivals};
 pub use palette::{ColorKey, Palette};
 pub use prefs::{EditorPrefs, ThemeSelection};
 pub use roles::{SurfaceColor, SurfaceGroup, SyntaxGroup, SyntaxRole};

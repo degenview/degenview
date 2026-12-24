@@ -12,7 +12,7 @@ use crate::model::app_theme::codec;
 use crate::model::app_theme::{
     AppBuiltIn, AppColor, AppThemeBook, AppThemeRef, AppThemeSlots, CustomTheme,
 };
-use crate::model::editor_theme::{Rgba, ThemeError, ThemeId, lay_over, new_user_id};
+use crate::model::editor_theme::{Rgba, ThemeError, ThemeId, lay_over, new_user_id, note_arrivals};
 use crate::service::editor_theme::files;
 use crate::service::work_queue::{self, Pending};
 use crate::store::Store;
@@ -167,11 +167,12 @@ impl Inner {
         if self.mode == self.stored.mode {
             self.mode = loaded.mode;
         }
-        for theme in &themes {
-            if self.book.get(theme.id).is_some_and(|mine| mine != theme) {
-                *self.arrivals.entry(theme.id).or_default() += 1;
-            }
-        }
+        note_arrivals(
+            self.book.saved(),
+            &themes,
+            |theme| theme.id,
+            &mut self.arrivals,
+        );
         self.book = AppThemeBook::new(themes);
         self.slots = slots;
         self.themes_unwritable = loaded.themes_unwritable;

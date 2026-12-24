@@ -235,7 +235,10 @@ follow from how it works:
   choice on the Mac that made it. The host reads the store again when sync reports `editor_theme` or
   `editor.prefs` changes (`EditorThemeHost::reload`), and again before it saves. A Mac with changes it has
   not saved yet lays them over what the store holds (`Inner::rebase`): its later edit of a theme or a choice
-  wins, and everything else sync wrote is kept.
+  wins, and everything else sync wrote is kept. An edit beats a delete here too: a theme deleted on this
+  Mac and changed on another before the delete was saved stays, to be deleted again once seen.
+* A change that arrives for the theme open in the editor becomes what *Reset Changes* goes back to
+  (`View::arrivals`).
 * A font that is not installed on another Mac keeps its name there (it is part of the synced choice) and
   the default draws. A theme's own font and size travel with the theme.
 * *Use iCloud's data* replaces the custom themes with iCloud's (the table is cleared bypassing the outbox,
