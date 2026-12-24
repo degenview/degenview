@@ -37,6 +37,10 @@ use std::sync::{
 };
 use std::time::Instant;
 
+/// Bars handed to MQL scripts. The chart can warm ten thousand bars, but interpreting long
+/// histories on every live tick is slow; outputs are rebased onto the chart's bars by `BarMap`.
+const MQL_HISTORY_BARS: usize = 1_000;
+
 fn same_bars(a: &[Kline], b: &[Kline]) -> bool {
     a.len() == b.len()
         && a.iter().rev().zip(b.iter().rev()).all(|(a, b)| {
@@ -81,7 +85,10 @@ struct Computed {
 }
 
 struct HandedBars {
+    /// All chart bars, used to place script output back onto the chart.
     bars: Arc<Vec<Kline>>,
+    /// The newest bars handed to MQL scripts.
+    script: Arc<Vec<Kline>>,
 }
 
 struct Styling {
@@ -340,9 +347,10 @@ impl ChartRuns {
             return Vec::new();
         }
         let now_ms = crate::clock::now_ms();
-        let bars = self.handed_bars(chart.bars);
-        let revision = RunRevision::of(chart.bars, chart.series.symbol.market_time_ms(now_ms));
-        let bars = Arc::clone(&bars.bars);
+        let handed = self.handed_bars(chart.bars);
+        let revision = RunRevision::of(&handed.script, chart.series.symbol.market_time_ms(now_ms));
+        let chart_bars = Arc::clone(&handed.bars);
+        let script_bars = Arc::clone(&handed.script);
         let visible_ids: HashSet<u64> = mql
             .iter()
             .filter(|instance| instance.visible)
@@ -394,7 +402,7 @@ impl ChartRuns {
                 run.requested = Some(revision);
                 run.worker.request(WorkerRequest {
                     generation: run.generation,
-                    bars: Arc::clone(&bars),
+                    bars: Arc::clone(&script_bars),
                     now_ms,
                 });
                 run.busy_since.get_or_insert_with(Instant::now);
@@ -404,7 +412,7 @@ impl ChartRuns {
             {
                 repaint.request_repaint_after(left);
             }
-            run.restyle(&instance.style_overrides, &bars);
+            run.restyle(&instance.style_overrides, &chart_bars);
             if run.declared.is_some() {
                 outputs.push((Arc::clone(&run.styled), instance.visual_order, instance.id));
             }
@@ -470,8 +478,10 @@ impl ChartRuns {
             .as_ref()
             .is_some_and(|handed| same_bars(&handed.bars, bars))
         {
+            let script = bars[bars.len().saturating_sub(MQL_HISTORY_BARS)..].to_vec();
             self.handed = Some(HandedBars {
                 bars: Arc::new(bars.to_vec()),
+                script: Arc::new(script),
             });
         }
         self.handed.as_ref().expect("bars were just handed")
@@ -1070,6 +1080,14 @@ fn map_output(
         precision: metadata.digits.map(i64::from),
         ..VisualOutput::default()
     };
+    if let (Some(min), Some(max)) = (metadata.minimum, metadata.maximum)
+        && min.is_finite()
+        && max.is_finite()
+        && max > min
+        && !output.overlay
+    {
+        output.declared_bounds = Some((min, max));
+    }
     if let Some(min) = metadata.minimum
         && min.is_finite()
     {
@@ -1220,6 +1238,7 @@ fn map_output(
                         texts: Vec::new(),
                         text_colors: Vec::new(),
                         offset: i64::from(plot.shift),
+                        offset_px: plot.arrow_shift as f32,
                         show_last: None,
                         display: DISPLAY_ALL,
                         force_overlay: false,
@@ -1643,6 +1662,7 @@ fn map_chart_objects(objects: &[ChartObject], bars: &[Kline], output: &mut Visua
                     texts: Vec::new(),
                     text_colors: Vec::new(),
                     offset: 0,
+                    offset_px: 0.0,
                     show_last: None,
                     display: DISPLAY_ALL,
                     force_overlay: false,
@@ -2276,7 +2296,9 @@ int OnInit()
     SetIndexBuffer(0, Up, INDICATOR_DATA);
     SetIndexBuffer(1, Down, INDICATOR_DATA);
     PlotIndexSetInteger(0, PLOT_ARROW, 217);
+    PlotIndexSetInteger(0, PLOT_ARROW_SHIFT, -10);
     PlotIndexSetInteger(1, PLOT_ARROW, 218);
+    PlotIndexSetInteger(1, PLOT_ARROW_SHIFT, 10);
     return INIT_SUCCEEDED;
 }
 int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
@@ -2290,6 +2312,8 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
         assert_eq!(output.markers[0].style, MarkerShape::TriangleUp);
         assert_eq!(output.markers[1].style, MarkerShape::TriangleDown);
         assert_eq!(output.markers[0].size, Size::Tiny);
+        assert_eq!(output.markers[0].offset_px, -10.0);
+        assert_eq!(output.markers[1].offset_px, 10.0);
         assert!(
             !output.markers[0].values[0],
             "0 is an empty DRAW_ARROW value"
@@ -2300,6 +2324,81 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
             !output.markers[1].values[1],
             "0 is an empty DRAW_ARROW value"
         );
+    }
+
+    #[test]
+    fn declared_indicator_bounds_stay_on_the_output() {
+        const SOURCE: &str = r#"
+#property indicator_separate_window
+#property indicator_minimum -100
+#property indicator_maximum 100
+#property indicator_buffers 1
+#property indicator_plots 1
+#property indicator_type1 DRAW_LINE
+#property indicator_color1 clrWhite
+double Out[];
+int OnInit() { SetIndexBuffer(0, Out, INDICATOR_DATA); return INIT_SUCCEEDED; }
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    for(int i = 0; i < rates_total; i++) Out[i] = (i % 2 == 0) ? 60.0 : -60.0;
+    return rates_total;
+}
+"#;
+        let output = output_for_test(SOURCE, &hourly(20));
+        assert_eq!(output.declared_bounds, Some((-100.0, 100.0)));
+    }
+
+    #[test]
+    fn mql_history_is_capped_to_the_newest_thousand_bars() {
+        const SOURCE: &str = r#"
+#property indicator_chart_window
+#property indicator_buffers 1
+#property indicator_plots 1
+#property indicator_type1 DRAW_LINE
+double Out[];
+int OnInit() { SetIndexBuffer(0, Out, INDICATOR_DATA); return INIT_SUCCEEDED; }
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    Print("bars=", rates_total);
+    for(int i = 0; i < rates_total; i++) Out[i] = close[i];
+    return rates_total;
+}
+"#;
+        let bars = hourly(1500);
+        let series = Series {
+            symbol: SymbolInfo::default(),
+            timeframe: Some(Timeframe::HOUR_1),
+            construction: None,
+            bar_seconds: None,
+        };
+        let chart = ChartFrame {
+            bars: &bars,
+            series,
+            theme: ChartTheme::DARK,
+            visible_range: None,
+        };
+        let instance =
+            PineInstance::new_with_language(1, None, "Count", SOURCE, ScriptLanguage::Mql5);
+        let mut runs = ChartRuns::default();
+        let ctx = egui::Context::default();
+        crate::service::work_queue::wait_until("the capped MQL run never finished", || {
+            runs.update(&ctx, &chart, std::slice::from_ref(&instance));
+            runs.logs(1).is_some_and(|logs| {
+                logs.history
+                    .buffer()
+                    .iter()
+                    .any(|event| event.message == "bars=1000")
+            })
+        });
+        let (output, _, _) = runs
+            .update(&ctx, &chart, std::slice::from_ref(&instance))
+            .pop()
+            .expect("output");
+        assert_eq!(output.bar_count, 1500);
+        assert_eq!(output.plots[0].values.len(), 1500);
+        assert_eq!(output.plots[0].values[499], None);
+        assert_eq!(output.plots[0].values[500], Some(bars[500].close));
+        assert_eq!(output.plots[0].values[1499], Some(bars[1499].close));
     }
 
     #[test]

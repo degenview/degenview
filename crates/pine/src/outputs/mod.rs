@@ -731,6 +731,8 @@ pub struct MarkerOutput {
     /// `offset`: bars the markers are shifted by (positive moves them later). Applied when the
     /// run's output is read; a marker pushed past either end has no bar to sit on.
     pub offset: i64,
+    /// Vertical screen-pixel shift (positive moves down): MQL5 `PLOT_ARROW_SHIFT`.
+    pub offset_px: f32,
     /// `show_last`: only the last this many bars keep their marker.
     pub show_last: Option<usize>,
     pub display: u32,
@@ -1032,6 +1034,7 @@ mod tests {
                 .to_vec(),
             text_colors: vec![Some(20), Some(21), Some(22), Some(23)],
             offset: 1,
+            offset_px: 0.0,
             show_last: None,
             display: 0,
             force_overlay: false,

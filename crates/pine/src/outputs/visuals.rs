@@ -292,6 +292,7 @@ fn plot_marker(
         texts: Vec::new(),
         text_colors: Vec::new(),
         offset: 0,
+        offset_px: 0.0,
         show_last: None,
         display: DISPLAY_ALL,
         force_overlay: false,

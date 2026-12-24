@@ -156,6 +156,7 @@ impl VisualOutput {
             scale_none,
             format,
             precision,
+            declared_bounds,
         } = self;
         for plot in &mut plots {
             map.series(&mut plot.values, run_bars);
@@ -234,6 +235,7 @@ impl VisualOutput {
             scale_none,
             format,
             precision,
+            declared_bounds,
         }
     }
 }

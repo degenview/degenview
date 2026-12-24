@@ -686,6 +686,9 @@ fn pane_range(
     height: f32,
     slot: f32,
 ) -> (f64, f64) {
+    if let Some((low, high)) = pine.declared_bounds {
+        return (low, high);
+    }
     use crate::ui::pine::geometry::{
         label_room, marker_room, pane_domain, shown_labels, shown_markers,
     };

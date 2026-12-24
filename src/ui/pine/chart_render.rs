@@ -1174,7 +1174,8 @@ impl PineLayer<'_> {
                 let line = text.map_or(0.0, |_| measure(painter, "A", font.clone()).y);
                 // From the marker's point to the centre of the text's first line.
                 let past = stand.text - stand.shape;
-                let y = self.marker_y(marker.location, &marker.prices, i, stand.shape);
+                let y = self.marker_y(marker.location, &marker.prices, i, stand.shape)
+                    + marker.offset_px;
                 let color = rgba(self.visible_opt(&marker.colors, i).unwrap_or(marker.color));
                 match &marker.character {
                     Some(glyph) => {
@@ -2485,6 +2486,7 @@ mod tests {
             texts: Vec::new(),
             text_colors: Vec::new(),
             offset: 0,
+            offset_px: 0.0,
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
@@ -2597,6 +2599,7 @@ mod tests {
             texts: Vec::new(),
             text_colors: Vec::new(),
             offset: 0,
+            offset_px: 0.0,
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
@@ -2706,6 +2709,7 @@ mod tests {
             texts: vec![Some(word.to_owned()), None, None],
             text_colors: vec![Some(0x00FF_00FF); 3],
             offset: 0,
+            offset_px: 0.0,
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
@@ -2808,6 +2812,7 @@ mod tests {
                 texts: Vec::new(),
                 text_colors: Vec::new(),
                 offset: 0,
+                offset_px: 0.0,
                 show_last: None,
                 display: DISPLAY_PANE,
                 force_overlay: false,
@@ -3015,6 +3020,7 @@ mod tests {
             texts: Vec::new(),
             text_colors: Vec::new(),
             offset: 0,
+            offset_px: 0.0,
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
@@ -3667,6 +3673,7 @@ mod tests {
             texts: Vec::new(),
             text_colors: Vec::new(),
             offset: 0,
+            offset_px: 0.0,
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,

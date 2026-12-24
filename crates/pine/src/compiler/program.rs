@@ -345,6 +345,8 @@ pub struct VisualOutput {
     /// numbers.
     pub format: Option<String>,
     pub precision: Option<i64>,
+    /// Declared pane vertical bounds (MQL5 `indicator_minimum`/`indicator_maximum`).
+    pub declared_bounds: Option<(f64, f64)>,
 }
 
 impl VisualOutput {
@@ -375,6 +377,7 @@ impl VisualOutput {
             scale_none: self.scale_none,
             format: self.format.clone(),
             precision: self.precision,
+            declared_bounds: self.declared_bounds,
             ..Self::default()
         }
     }
