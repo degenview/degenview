@@ -453,3 +453,106 @@ fn a_collection_is_kept_for_the_longest_history_buffer() {
     let early = "p = va[5001]\nout := str.tostring(na(p))";
     assert_eq!(out(early).as_deref(), Ok("true"));
 }
+
+/// Against a record the script keeps itself: the text of every collection as each bar ended. Run
+/// over a history and live ticks, each with another price, with a sweep after every bar.
+#[test]
+fn every_past_value_matches_what_the_script_recorded_as_the_bar_ended() {
+    const SCRIPT: &str = "//@version=6
+indicator(\"T\")
+s(array<int> a) => str.tostring(array.size(a)) + \":\" + array.join(a, \" \")
+sm(map<int, int> m) => s(m.keys()) + \"/\" + s(m.values())
+sg(matrix<int> g) => str.tostring(g.rows()) + \"x\" + str.tostring(g.columns()) + \" \" + str.tostring(g.get(0, 0))
+type Bag
+    array<int> items
+var rolled = array.new_int()
+rolled.push(bar_index)
+if rolled.size() > 3
+    rolled.shift()
+varip ticked = array.new_int()
+ticked.push(int(close * 100) % 97)
+if ticked.size() > 6
+    ticked.shift()
+fresh = array.from(bar_index, int(close * 100) % 89)
+alias = bar_index % 3 == 0 ? rolled : ticked
+part = rolled.slice(0, 1)
+var fixed = array.from(7, 8)
+var m = map.new<int, int>()
+m.put(bar_index % 5, int(close * 10) % 11)
+var g = matrix.new<int>(1, 1, 0)
+g.set(0, 0, int(close * 100) % 13)
+if bar_index % 7 == 6 and g.columns() < 4
+    g.add_col()
+var bag = Bag.new(array.new_int())
+bag.items := rolled
+var kept = array.new_int()
+if bar_index % 6 == 2 and bar_index > 6
+    kept := ticked[2]
+if bar_index % 6 == 4
+    kept.push(1000)
+local(int back) =>
+    var own = array.new_int()
+    own.push(bar_index * 2)
+    if own.size() > 4
+        own.shift()
+    mine = array.from(bar_index)
+    o = back < bar_index + 1 ? own[back] : own
+    n = back < bar_index + 1 ? mine[back] : mine
+    s(own) + \"|\" + s(mine) + \"|\" + (back < bar_index + 1 ? s(o) + \"|\" + s(n) : \"\")
+var names = array.from(\"rolled\", \"ticked\", \"fresh\", \"alias\", \"part\", \"fixed\", \"m\", \"g\", \"bag\", \"kept\", \"expr\", \"own\", \"mine\")
+var log = array.new_string()
+var bad = \"\"
+n = bar_index % 4 + 1
+k = input.int(2)
+expr = (bar_index % 2 == 0 ? rolled : fresh)
+now = array.from(s(rolled), s(ticked), s(fresh), s(alias), s(part), s(fixed), sm(m), sg(g), s(bag.items), s(kept), s(expr))
+got = local(n)
+had = str.split(got, \"|\")
+now.push(had.get(0))
+now.push(had.get(1))
+rec(int back, int i) => log.get(log.size() - back * 13 + i)
+check(int back, int i, string value) =>
+    value == rec(back, i) ? \"\" : str.tostring(bar_index) + \" \" + names.get(i) + \"[\" + str.tostring(back) + \"] \" + value + \" not \" + rec(back, i) + \"; \"
+if bar_index >= n
+    bad += check(n, 0, s(rolled[n])) + check(n, 1, s(ticked[n])) + check(n, 2, s(fresh[n])) + check(n, 3, s(alias[n]))
+    bad += check(n, 4, s(part[n])) + check(n, 5, s(fixed[n])) + check(n, 6, sm(m[n])) + check(n, 7, sg(g[n]))
+    bad += check(n, 9, s(kept[n]))
+    bad += check(n, 11, had.get(2)) + check(n, 12, had.get(3))
+if bar_index >= k
+    bad += check(k, 0, s(rolled[k])) + check(k, 1, s(ticked[k])) + check(k, 5, s(fixed[k]))
+    held = expr[k]
+    bad += check(k, 10, s(held))
+for v in now
+    log.push(v)
+plot(str.length(bad))
+";
+    let program = compiler::compile(SCRIPT, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let all = bars(120, MINUTE_MS);
+    let (history, live) = all.split_at(80);
+    for eager in [false, true] {
+        let mut session = run_script(SCRIPT, history, false, |session| {
+            if eager {
+                session.reclaim.collect_every_time();
+            }
+        });
+        let bad = |session: &Session| match session.working.variables.get("bad") {
+            Some(RuntimeValue::String(bad)) => bad.chars().take(600).collect::<String>(),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(bad(&session), "", "history, eager={eager}");
+        for bar in live {
+            let mut tick = bar.clone();
+            for step in 0..4 {
+                tick.close = bar.close + f64::from(step) * 0.37;
+                let phase = if step == 3 {
+                    BarPhase::RealtimeClose { is_new: false }
+                } else {
+                    BarPhase::RealtimeTick { is_new: step == 0 }
+                };
+                execute(&mut session, &tick, phase);
+                assert_eq!(bad(&session), "", "live, step {step}, eager={eager}");
+            }
+        }
+    }
+}

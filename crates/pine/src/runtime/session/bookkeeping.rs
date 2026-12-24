@@ -516,9 +516,14 @@ impl Session {
             if let Some(snapshot) = self.working.snapshot(&value, earlier.as_ref(), &mut taken)
                 && let Some(history) = self.working.histories.get_mut(series)
             {
+                // The same snapshot again adds no elements to what the history holds: the oldest
+                // entry can only have left it, so there is nothing to weigh.
+                let added = earlier.as_ref() != Some(&snapshot);
                 history.replace_last(snapshot);
-                self.working
-                    .forget_oldest_snapshots(series, depth, self.reclaim.most_elements);
+                if added {
+                    self.working
+                        .forget_oldest_snapshots(series, depth, self.reclaim.most_elements);
+                }
             }
         }
     }
