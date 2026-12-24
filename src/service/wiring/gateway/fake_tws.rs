@@ -57,6 +57,7 @@ const REQUEST_OPTION_PARAMETERS: i32 = 78;
 pub const NO_SECURITY_DEFINITION: i32 = 200;
 pub const CLIENT_ID_IN_USE: i32 = 326;
 pub const NOT_SUBSCRIBED: i32 = 354;
+pub const DELAYED_INSTEAD: i32 = 10167;
 pub const PACING_VIOLATION: i32 = 162;
 
 /// The protobuf messages, by the field numbers of IB's `.proto` files, the ones used here only.
@@ -766,6 +767,9 @@ fn bar_message(daily: bool, candle: Candle) -> wire::HistoricalDataBar {
 pub struct Options {
     /// The account has no real-time subscription: only delayed data answers.
     pub delayed_only: bool,
+    /// Contracts nobody has traded or bids for: the program's `-1` for a side with no quote,
+    /// and no last price.
+    pub untraded_options: bool,
     /// No data is served at all, as for an account with no subscription and no delayed data:
     /// requests for prices and for history are refused.
     pub refuse_market_data: bool,
@@ -783,6 +787,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             delayed_only: false,
+            untraded_options: false,
             refuse_market_data: false,
             pacing_gap: None,
             update_every: Duration::from_millis(300),
@@ -1428,10 +1433,30 @@ fn serve(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<()> {
                         market_data_type: Some(if delayed { 3 } else { 1 }),
                     },
                 )?;
-                send_ticks(&writer, req_id, stock, delayed, shared.now())?;
+                // The program says so in words first, which refuses nothing.
+                if delayed {
+                    send_error(
+                        &writer,
+                        &shared,
+                        req_id,
+                        DELAYED_INSTEAD,
+                        "Requested market data is not subscribed. Displaying delayed market data.",
+                    )?;
+                }
                 if contract.sec_type.as_deref() == Some("OPT") {
                     let local = contract.local_symbol.clone().unwrap_or_default();
-                    send_option_ticks(&writer, req_id, stock, &local, delayed)?;
+                    if options.untraded_options {
+                        send_no_quote(&writer, req_id, delayed)?;
+                    } else {
+                        send_ticks(&writer, req_id, stock, delayed, shared.now())?;
+                        send_option_ticks(&writer, req_id, stock, &local, delayed)?;
+                    }
+                } else {
+                    send_ticks(&writer, req_id, stock, delayed, shared.now())?;
+                }
+                // Nothing moves for a contract nobody quotes.
+                if options.untraded_options && contract.sec_type.as_deref() == Some("OPT") {
+                    continue;
                 }
                 subs.lock().unwrap().insert(
                     req_id,
@@ -1538,6 +1563,25 @@ fn send_option_ticks(
                 req_id: Some(req_id),
                 tick_type: Some(tick_type),
                 size: Some(size.to_owned()),
+            },
+        )?;
+    }
+    Ok(())
+}
+
+/// A contract with no quote on either side: a price of `-1` with no size.
+fn send_no_quote(writer: &Writer, req_id: i32, delayed: bool) -> std::io::Result<()> {
+    let sides = if delayed { [66, 67] } else { [1, 2] };
+    for tick_type in sides {
+        send(
+            writer,
+            TICK_PRICE,
+            &wire::TickPrice {
+                req_id: Some(req_id),
+                tick_type: Some(tick_type),
+                price: Some(-1.0),
+                size: Some("0".to_owned()),
+                attr_mask: Some(0),
             },
         )?;
     }
