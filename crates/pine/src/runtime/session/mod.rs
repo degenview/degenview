@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use super::arrays::Array;
 use super::fast_hash::FastMap;
-use super::state::{AlertEvent, RuntimeState};
+use super::state::{AlertEvent, FixedOptions, RequestContext, RuntimeState, SiteId};
 use super::support::{LibraryLinkage, SecurityDataProvider};
 use super::types::{Flow, RuntimeFunction};
 use super::value::RuntimeValue;
@@ -108,9 +108,14 @@ pub struct Session {
     /// The same for the requests: what the last live tick of a candle left
     /// (`detached_copies_written`), by the call sites that lead to the request and then by the
     /// candle's open time. Not part of a site's own state, which a rewind may drop with the site.
-    pub(crate) request_carried: FastMap<Vec<usize>, FastMap<i64, CarriedCandle>>,
-    /// The call sites of the requests now running, outermost first.
-    pub(crate) request_path: Vec<usize>,
+    pub(crate) request_carried: FastMap<Vec<SiteId>, FastMap<i64, CarriedCandle>>,
+    /// The requests now running, outermost first.
+    pub(crate) request_path: Vec<SiteId>,
+    /// Everything requests have asked for in this run: a [`SiteId`] names one by its index, so a
+    /// call does not copy its symbol on every bar. Never rolled back, so the ids stay.
+    pub(crate) request_contexts: Vec<RequestContext>,
+    /// The `simple` arguments each request call site first passed in this run.
+    pub(crate) request_options: FastMap<usize, FixedOptions>,
     /// Scratch for the key a `varip` name is kept under, so reading it does not allocate.
     intrabar_key: String,
     /// The arrays a `var` has claimed on the running bar (`slice_claims`).
@@ -357,6 +362,8 @@ impl Session {
         self.intrabar_objects.clear();
         self.request_carried.clear();
         self.request_path.clear();
+        self.request_contexts.clear();
+        self.request_options.clear();
         self.halted = None;
         self.last_open_time = None;
         self.last_committed_open_time = None;
@@ -389,6 +396,9 @@ pub struct SeriesAnswer {
     /// Whether the last ask got no answer; `candles` are then the ones kept from before, if any.
     pub failed: bool,
     pub asked: Instant,
+    /// A tick of a chart bar still forming read `candles`, so the newest of them may be half
+    /// formed: the bar's close asks again before it takes them into a request's history.
+    pub read_live: bool,
 }
 
 /// How long a series the provider gave is trusted on a realtime tick before it is asked for again:

@@ -4,7 +4,7 @@ use std::rc::Rc;
 use super::{Log, Table};
 use crate::builtins::ta;
 use crate::runtime::arrays::Array;
-use crate::runtime::state::{RuntimeState, SecuritySite};
+use crate::runtime::state::{RuntimeState, SecuritySite, SiteId};
 use crate::runtime::value::RuntimeValue;
 
 /// A value that counts how often it is copied.
@@ -189,7 +189,7 @@ fn populated() -> RuntimeState {
     site.highs.push(1.0);
     state.ta_states.insert(7, site);
     state.arrays.insert(1, Array::from(vec![number(3.0)]));
-    state.securities.insert(9, request);
+    state.securities.insert(site_id(9), request);
     state
 }
 
@@ -214,11 +214,13 @@ fn a_state_goes_back_with_its_sites_arrays_and_requests() {
     state.ta_states.insert(8, ta::State::default());
     state.arrays.insert_at(1, 1, [number(4.0)]).expect("array");
     state.arrays.insert(2, Array::from(Vec::new()));
-    let request = state.securities.get_mut(&9).expect("request site");
+    let request = state.securities.get_mut(&site_id(9)).expect("request site");
     request.completed_through = Some(3);
     let history = request.state.histories.get_mut("close").expect("history");
     history.push(number(2.0));
-    state.securities.insert(10, SecuritySite::default());
+    state
+        .securities
+        .insert(site_id(10), SecuritySite::default());
 
     assert!(state.rewind());
     assert_eq!(state.bar_index, 4);
@@ -233,8 +235,12 @@ fn a_state_goes_back_with_its_sites_arrays_and_requests() {
     assert_eq!(state.arrays.len(), 1);
     assert_eq!(state.arrays[&1].own(), [number(3.0)]);
     assert_eq!(state.securities.len(), 1);
-    let request = &state.securities[&9];
+    let request = &state.securities[&site_id(9)];
     assert_eq!(request.completed_through, None);
     assert_eq!(request.state.histories["close"].len(), 1);
     assert!(!state.rewind());
+}
+
+fn site_id(site: usize) -> SiteId {
+    SiteId { site, context: 0 }
 }

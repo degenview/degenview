@@ -280,6 +280,10 @@ fn a_rewritten_history_replaces_what_is_held_and_is_asked_for_whole() {
         refresh_count(DataSource::Binance, "BTCUSDT", 1_500, 500),
         500
     );
+    // What a chart opens with is its own question: a refresh asks for what it is told to.
+    assert_eq!(refresh_count(DataSource::MetaTrader, "EURUSD", 0, 500), 500);
+    assert_eq!(DataSource::MetaTrader.opening_candles(500), 5_000);
+    assert_eq!(DataSource::Binance.opening_candles(500), 500);
     // A formula made with the user's data is rewritten with it; another is not.
     let formula = DataSource::Formula;
     let own = "CUSTOM:GOLD/BINANCE:BTCUSDT";
@@ -297,4 +301,16 @@ fn own_data_that_only_grew_keeps_its_oldest_candle() {
     assert!(!grown.restarted);
     let rewritten = refreshed(DataSource::Custom, &held, bars(1..11), true);
     assert_eq!(rewritten.candles, bars(1..11));
+}
+
+#[test]
+fn a_terminal_on_this_computer_is_paged_in_bigger_pages_than_a_provider_on_the_web() {
+    assert_eq!(page(DataSource::MetaTrader), LARGEST_PAGE);
+    assert_eq!(page(DataSource::Binance), PAGE);
+    for source in DataSource::ALL {
+        assert!(
+            page(source) <= LARGEST_PAGE,
+            "{source:?}: a page past the largest is cut by the next refresh"
+        );
+    }
 }

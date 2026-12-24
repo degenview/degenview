@@ -38,7 +38,7 @@ fn market(item: &WatchlistInstrument) -> Option<SearchResult> {
     }
     let id = item.instrument.symbol.as_str();
     Some(match source {
-        DataSource::Alpaca | DataSource::Yahoo => {
+        DataSource::Alpaca | DataSource::Yahoo | DataSource::Ibkr => {
             let ticker = id.to_uppercase();
             let name = item.shown_name();
             let symbol = if name.is_empty() || name.eq_ignore_ascii_case(&ticker) {

@@ -15,7 +15,9 @@ pub enum Span {
     /// The newest `count`.
     Latest(usize),
     /// Those that open in `[start_ms, end_ms)`, the newest `max` of them if there are more: a
-    /// page of history older than what is held starts at the beginning of time.
+    /// page of history older than what is held starts at the beginning of time. `start_ms` is
+    /// before 1970 where a chart is (an index's history begins in 1927), so a venue whose API takes
+    /// no such time asks from 0.
     Between {
         start_ms: i64,
         end_ms: i64,

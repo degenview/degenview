@@ -12,8 +12,10 @@ pub fn column(result: &SearchResult, names: &AssetNames) -> String {
     if result.source.is_prediction_market() {
         return event_title(result).to_owned();
     }
-    if matches!(result.source, DataSource::DexScreener | DataSource::Biquote)
-        || result.source.is_forex()
+    if matches!(
+        result.source,
+        DataSource::DexScreener | DataSource::Biquote | DataSource::MetaTrader
+    ) || result.source.is_forex()
         || result.source.market_class(&result.full_symbol) == Some(Class::Forex)
     {
         both(names)
@@ -29,7 +31,11 @@ pub fn pair_line(result: &SearchResult) -> String {
     }
     if matches!(
         result.source,
-        DataSource::Alpaca | DataSource::Yahoo | DataSource::CoinGecko | DataSource::CoinMarketCap
+        DataSource::Alpaca
+            | DataSource::Yahoo
+            | DataSource::Ibkr
+            | DataSource::CoinGecko
+            | DataSource::CoinMarketCap
     ) {
         return String::new();
     }

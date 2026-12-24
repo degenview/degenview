@@ -10,17 +10,29 @@ use std::time::{Duration, Instant};
 
 /// Candles asked for at once.
 pub const PAGE: usize = 1_000;
+/// The most candles any source is asked for at once ([`page`]).
+pub const LARGEST_PAGE: usize = 5_000;
 /// The most candles a chart keeps.
 pub const MAX_CANDLES: usize = 100_000;
 /// What a full series is cut back to, and where paging stops: a page asked for past it would be cut
 /// again by the next refresh.
-pub const FULL_CANDLES: usize = MAX_CANDLES - PAGE;
+pub const FULL_CANDLES: usize = MAX_CANDLES - LARGEST_PAGE;
 /// How many candles a chart with a script on it pages back to by itself, without the user scrolling
 /// there: the 5,000 bars TradingView's Basic plan runs a script over (a Basic account's 5m chart
 /// of OKX BTC-USDC held 6,063, 21 days). A script keeps state across
 /// days (sessions, last week's high, the crossovers of the last five days), and over the 500 candles
 /// a chart first loads it draws less than it does there.
 pub const SCRIPT_DEPTH: usize = 5_000;
+/// Candles asked of `source` at once when scrolling back. A terminal on this computer answers
+/// thousands of bars in the time a web provider takes for one request, so each page is five
+/// times as long and scrolling back waits a fifth as often.
+pub fn page(source: DataSource) -> usize {
+    match source {
+        DataSource::MetaTrader => LARGEST_PAGE,
+        _ => PAGE,
+    }
+}
+
 /// How long a failed request waits before the next one: scrolling must not hammer a provider.
 pub const RETRY_AFTER: Duration = Duration::from_secs(15);
 

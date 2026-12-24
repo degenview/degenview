@@ -124,7 +124,7 @@ chart's constructed prices and the report says so), so it stays quiet; the first
 
 **16. `process_orders_on_close` fills market orders only** (`session.rs:726`, `broker.rs:472`).
 `fill_market_orders_at_close` uses `is_market()`, so a limit or stop order the close already satisfies waits
-for the next bar.
+for the next bar. Fixed: `Broker::fill_orders_at_close` fills the passed price orders too.
 
 **27. Trailing stops.** `trail_price` / `trail_points` raise `PINE9005` (`strategy_builtins.rs:563-571`),
 which stops the script on that bar. `trail_offset` only applies together with one of them in TradingView, so

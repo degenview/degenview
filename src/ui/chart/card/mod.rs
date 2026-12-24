@@ -34,7 +34,7 @@ use crate::ui::chart::price_text;
 use crate::ui::chart::scale_menu;
 use crate::ui::chart::series::{self, SeriesFrame};
 use crate::ui::chart::session_menu;
-use crate::ui::drawing::layer::{DrawingFrame, DrawingLayer, Projection, TextMeasure};
+use crate::ui::drawing::layer::{DrawingFrame, DrawingLayer, Pass, Projection, TextMeasure};
 use crate::ui::drawing::render::TimeIndex;
 use crate::ui::paper::chart_trading::{self, PaperCardState};
 use crate::ui::pine::chart_render::{self, HoverTarget, PineLayer};
@@ -169,10 +169,14 @@ use live_overlays::LiveOverlays;
 use overlays::TagBand;
 use paint::VolumeBars;
 pub use plot_map::PlotMap;
+pub use plus_button::{PlusButton, PlusSpot};
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
-use scripts::{draw_script_pane, own_scale, pane_labels, pane_tag_label, readable_pane_scale};
+use scripts::{
+    draw_script_pane, own_scale, pane_labels, pane_price_format, pane_tag_label,
+    readable_pane_scale,
+};
 pub use snapshot::{FrozenOutputs, SnapshotError, SnapshotFrame, SnapshotGeometry, SnapshotInput};
 use time_axis::{TimeAxisCache, TimeLabel};
 #[cfg(test)]
@@ -358,6 +362,9 @@ pub struct ChartCard {
     quoted_decimals: Option<u8>,
     /// Whether the market last drawn is written in units (`DataSource::quoted_in_units`).
     quoted_in_units: bool,
+    /// What one point of the market last drawn is worth (`DataSource::money_point_value`), which
+    /// a position drawing sizes by.
+    money_point_value: f64,
     appearance: ChartAppearance,
     /// Where the plot area was drawn at the last frame, in window points: what a snapshot is the
     /// size of, and what Select portion maps a selection from.
@@ -384,6 +391,10 @@ pub struct ChartCard {
     header_controls: std::cell::RefCell<Vec<Rect>>,
     /// Where the navigation and pane buttons stand on the plot this frame.
     plot_controls: Vec<Rect>,
+    /// The plus button on the crosshair's level, as last painted.
+    plus: Option<PlusButton>,
+    /// The level of the plus button whose menu is up.
+    plus_held: Option<PlusSpot>,
     /// A human-readable title shown instead of an opaque provider id.
     title: Option<String>,
     /// The choices of a multi-choice prediction market; empty for every other chart.
@@ -456,6 +467,10 @@ pub struct ChartCard {
     preview_inputs: HashMap<String, InputValue>,
     /// The instances' runs: the latest output, failure and logs of each, run in the background.
     pine: ChartRuns,
+    /// The last output each script pane drew while its script was shown, by instance id. A hidden
+    /// script does not run, but its pane keeps the scale its drawings are laid on, so they stay
+    /// where they were drawn (TradingView keeps drawing them).
+    pane_scales: HashMap<u64, Arc<VisualOutput>>,
     /// What a click on a candle is for while the chart is in "click a candle" mode.
     pick_kind: overlay::PickKind,
     /// The bars a price-based chart type constructed from the candles, kept until the candles or
@@ -605,6 +620,7 @@ impl Default for ChartCard {
         Self {
             quoted_decimals: None,
             quoted_in_units: false,
+            money_point_value: 1.0,
             appearance: ChartAppearance::default(),
             body_rect: Rect::ZERO,
             axis_width: 0.0,
@@ -616,6 +632,8 @@ impl Default for ChartCard {
             header_wraps: Default::default(),
             header_controls: Default::default(),
             plot_controls: Vec::new(),
+            plus: None,
+            plus_held: None,
             title: None,
             series: Vec::new(),
             series_cutoff: None,
@@ -649,6 +667,7 @@ impl Default for ChartCard {
             instances: Vec::new(),
             preview_inputs: HashMap::new(),
             pine: ChartRuns::default(),
+            pane_scales: HashMap::new(),
             pick_kind: overlay::PickKind::default(),
             constructed: None,
             timeframe: None,
@@ -1238,6 +1257,7 @@ mod overlays;
 mod paint;
 mod pane_divider;
 mod plot_map;
+mod plus_button;
 mod points;
 mod price_scale;
 mod scripts;

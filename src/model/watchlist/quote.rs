@@ -42,12 +42,14 @@ impl ChangeBasis {
             | DataSource::CoinGecko
             | DataSource::DexScreener
             | DataSource::Oanda
+            | DataSource::MetaTrader
             | DataSource::Tiingo
             | DataSource::Deriv
             | DataSource::CryptoCap => Self::Rolling24h,
             // Its price is the newest day's close against the one before it.
             DataSource::Alpaca
             | DataSource::Yahoo
+            | DataSource::Ibkr
             | DataSource::TwelveData
             | DataSource::Vci
             | DataSource::Moex
@@ -339,6 +341,7 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Oanda
         | DataSource::Tiingo
         | DataSource::Biquote
+        | DataSource::MetaTrader
         | DataSource::Vci
         // Read from this computer.
         | DataSource::Custom => 5,
@@ -359,6 +362,9 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Hyperliquid
         // A request for every leg.
         | DataSource::Formula => 10,
+        // Every share is a short stream of its own from the program on this computer, which
+        // holds a hundred at a time.
+        DataSource::Ibkr => 15,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 30,
         // Every market is a request of its own, out of 220 a minute; its socket brings the price.
         DataSource::Deriv => 30,
@@ -414,9 +420,13 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Oanda
         | DataSource::Tiingo
         | DataSource::Biquote
+        | DataSource::MetaTrader
         | DataSource::Vci
         | DataSource::Moex => 45,
-        DataSource::DexScreener | DataSource::Hyperliquid | DataSource::Formula => 60,
+        DataSource::DexScreener
+        | DataSource::Hyperliquid
+        | DataSource::Formula
+        | DataSource::Ibkr => 60,
         // Three rounds, which a plan's budget may spread over more than one minute.
         DataSource::TwelveData => 180,
         // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet, and
@@ -506,7 +516,7 @@ pub fn is_shut((symbol, source): (&str, DataSource), now_ms: i64) -> bool {
     let market_ms = source.market_time_ms(symbol, SessionMode::Regular, now_ms);
     // A currency market rests over the weekend, and a future also in the hours its exchange keeps
     // between sessions.
-    let resting = match source.contract(symbol) {
+    let resting = match source.trading_day_contract(symbol) {
         Some(_) => !source.trades_at(symbol, SessionMode::Regular, market_ms),
         None => source.answers_from_kept_prices() && !forex::is_open(now_ms),
     };

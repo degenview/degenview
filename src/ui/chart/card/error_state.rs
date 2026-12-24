@@ -88,7 +88,9 @@ pub(super) fn notice(error: &ProviderError) -> Notice {
             )
             .to_owned(),
         ),
-        ErrorKind::Transport(_) => failure(
+        // A program on this computer (Trader Workstation, IB Gateway) that is not running or not
+        // signed in: its message says which, and what to start.
+        ErrorKind::Transport(_) | ErrorKind::NotListening | ErrorKind::SignedOut => failure(
             Icon::BoltSlash,
             tr!("Can't reach {provider}", provider = provider),
             said(),
@@ -100,6 +102,26 @@ pub(super) fn notice(error: &ProviderError) -> Notice {
         ),
         ErrorKind::Malformed(_) | ErrorKind::Interrupted | ErrorKind::Archive(_) => failure(
             Icon::Triangle,
+            tr!("Couldn't load this chart").to_owned(),
+            said(),
+        ),
+        // A MetaTrader 5 terminal that is off in Settings or not running: its own message says
+        // which. Waiting for it to download is drawn as the busy indicator before this card is
+        // asked for, so it only gets a card if that ever changes.
+        ErrorKind::TerminalOff => Notice {
+            icon: Icon::Triangle,
+            title: tr!("{provider} isn't set up", provider = provider),
+            detail: said(),
+            settings: None,
+            retry: false,
+        },
+        ErrorKind::TerminalClosed => failure(
+            Icon::BoltSlash,
+            tr!("Can't reach {provider}", provider = provider),
+            said(),
+        ),
+        ErrorKind::Downloading => failure(
+            Icon::Clock,
             tr!("Couldn't load this chart").to_owned(),
             said(),
         ),

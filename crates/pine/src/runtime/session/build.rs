@@ -129,6 +129,7 @@ impl Session {
         // A call a script skips is replayed from the log (`request.security`), and a stock's periods
         // are named by the first bar the series has in them (`timeframe.change`).
         let keeps_series_bars = calls(&program, "request.security")
+            || calls(&program, "request.security_lower_tf")
             || (symbol.grid != Grid::Utc && calls(&program, "timeframe.change"));
         let keeps_known_bars = looks_ahead(&program);
         let mut inputs = inputs;
@@ -212,6 +213,8 @@ impl Session {
             intrabar_objects: Vec::new(),
             request_carried: FastMap::default(),
             request_path: Vec::new(),
+            request_contexts: Vec::new(),
+            request_options: FastMap::default(),
             intrabar_key: String::new(),
             slice_claims: Default::default(),
             halted: None,
@@ -281,6 +284,10 @@ impl Session {
                 .clone()
                 .unwrap_or_default(),
         );
+        broker.point_value = broker
+            .settings
+            .account_point_value(self.symbol.point_value, &self.symbol.currency);
+        broker.quantity_step = self.symbol.min_contract;
         broker.grid = self.symbol.grid;
         RuntimeState {
             broker,

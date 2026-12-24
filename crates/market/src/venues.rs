@@ -19,9 +19,11 @@ use super::dexscreener::DexScreener;
 use super::formula::Formula;
 use super::gateio::Gate;
 use super::hyperliquid::Hyperliquid;
+use super::ibkr::Ibkr;
 use super::kalshi::Kalshi;
 use super::kraken::Kraken;
 use super::kucoin::KuCoin;
+use super::metatrader::MetaTrader;
 use super::mexc::Mexc;
 use super::moex::Moex;
 use super::oanda::Oanda;
@@ -59,10 +61,12 @@ pub struct Venues {
     pub formula: Formula,
     pub gate: Gate,
     pub hyperliquid: Hyperliquid,
+    pub ibkr: Ibkr,
     pub kalshi: Kalshi,
     pub kraken: Kraken,
     pub kucoin: KuCoin,
     pub mexc: Mexc,
+    pub metatrader: MetaTrader,
     pub moex: Moex,
     pub oanda: Oanda,
     pub tiingo: Tiingo,
@@ -98,10 +102,12 @@ impl Venues {
             formula: Formula::new(context),
             gate: Gate::new(context),
             hyperliquid: Hyperliquid::new(context),
+            ibkr: Ibkr::new(context),
             kalshi: Kalshi::new(context),
             kraken: Kraken::new(context),
             kucoin: KuCoin::new(context),
             mexc: Mexc::new(context),
+            metatrader: MetaTrader::new(context),
             moex: Moex::new(context),
             oanda: Oanda::new(context),
             tiingo: Tiingo::new(context),
@@ -134,6 +140,7 @@ impl Venues {
             DataSource::Binance => &self.binance,
             DataSource::BingX => &self.bingx,
             DataSource::Biquote => &self.biquote,
+            DataSource::MetaTrader => &self.metatrader,
             DataSource::Bitget => &self.bitget,
             DataSource::Bitstamp => &self.bitstamp,
             DataSource::Bitpanda => &self.bitpanda,
@@ -150,6 +157,7 @@ impl Venues {
             DataSource::Formula => &self.formula,
             DataSource::Gate => &self.gate,
             DataSource::Hyperliquid => &self.hyperliquid,
+            DataSource::Ibkr => &self.ibkr,
             DataSource::Kalshi => &self.kalshi,
             DataSource::Kraken => &self.kraken,
             DataSource::KuCoin => &self.kucoin,

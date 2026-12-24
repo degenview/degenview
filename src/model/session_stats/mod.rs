@@ -388,7 +388,8 @@ impl MarketHours {
     pub fn for_source(source: degenview_market_core::DataSource) -> Self {
         match source {
             degenview_market_core::DataSource::Alpaca
-            | degenview_market_core::DataSource::Yahoo => Self::UsStock,
+            | degenview_market_core::DataSource::Yahoo
+            | degenview_market_core::DataSource::Ibkr => Self::UsStock,
             _ => Self::Continuous,
         }
     }
@@ -398,7 +399,7 @@ impl MarketHours {
     pub fn for_market(source: degenview_market_core::DataSource, symbol: &str) -> Self {
         let (source, symbol) = source.hours_market(symbol);
         let symbol = &*symbol;
-        if source.contract(symbol).is_some() {
+        if source.trading_day_contract(symbol).is_some() {
             Self::TradingDay
         } else if source == degenview_market_core::DataSource::Yahoo
             && let Some(listing) = degenview_market_core::market::yahoo_listing::find(symbol)

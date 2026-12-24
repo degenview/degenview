@@ -9,7 +9,7 @@ use degenview_market_core::market::bucket::{Calendar, Grid};
 
 /// A part of the chart the crosshair's lines run through.
 #[derive(Clone, Copy, PartialEq)]
-enum Area {
+pub(super) enum Area {
     Plot,
     /// The script pane at this place under the plot.
     Pane(usize),
@@ -108,34 +108,23 @@ impl ChartCard {
         let level = crosshair
             .level
             .filter(|_| !crosshair.frozen)
-            .and_then(|level| match level {
-                HoverLevel::Price(price) => {
-                    let y = scale.y(price);
-                    (main_visible && plot.y_range().contains(y)).then(|| {
-                        let label = scale.tag_label(self.price_format(), price);
-                        (Area::Plot, y, label)
-                    })
-                }
-                HoverLevel::Pane { id, value } if crosshair.owner_id == chart_id => {
-                    let index = pane_outputs.iter().position(|(pane, _)| *pane == id)?;
-                    let pane = *pane_rects.get(index)?;
-                    let scale = readable_pane_scale(
-                        pane_outputs[index].1,
-                        visible,
-                        candles,
-                        plot,
-                        pane,
-                        slot_width,
-                    )?;
-                    let y = scale.y(value);
-                    pane.y_range()
-                        .contains(y)
-                        .then(|| {
-                            let label = pane_tag_label(pane_outputs[index].1, &scale, value);
-                            (Area::Pane(index), y, label)
-                        })
-                }
-                HoverLevel::Pane { .. } => None,
+            // A value in a script pane belongs to that pane, which only the chart the pointer is
+            // over has.
+            .filter(|level| {
+                matches!(level, HoverLevel::Price(_)) || crosshair.owner_id == chart_id
+            })
+            .and_then(|level| {
+                self.level_on_screen(
+                    level,
+                    plot,
+                    pane_rects,
+                    pane_outputs,
+                    visible,
+                    candles,
+                    slot_width,
+                    scale,
+                    main_visible,
+                )
             })
             .filter(|(area, ..)| {
                 !matches!(answering, Some((on, axes)) if on == *area && axes.price().is_none())
@@ -197,6 +186,49 @@ impl ChartCard {
             }
         }
         Some(index)
+    }
+
+    /// Where `level` lies on this chart, with the text its tag carries; `None` when it is out of
+    /// sight.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn level_on_screen(
+        &self,
+        level: HoverLevel,
+        plot: Rect,
+        pane_rects: &[Rect],
+        pane_outputs: &[(u64, &Arc<VisualOutput>)],
+        visible: VisibleBars,
+        candles: &[Kline],
+        slot_width: f32,
+        scale: &PriceScale,
+        main_visible: bool,
+    ) -> Option<(Area, f32, String)> {
+        match level {
+            HoverLevel::Price(price) => {
+                let y = scale.y(price);
+                (main_visible && plot.y_range().contains(y)).then(|| {
+                    let label = scale.tag_label(self.price_format(), price);
+                    (Area::Plot, y, label)
+                })
+            }
+            HoverLevel::Pane { id, value } => {
+                let index = pane_outputs.iter().position(|(pane, _)| *pane == id)?;
+                let pane = *pane_rects.get(index)?;
+                let scale = readable_pane_scale(
+                    pane_outputs[index].1,
+                    visible,
+                    candles,
+                    plot,
+                    pane,
+                    slot_width,
+                )?;
+                let y = scale.y(value);
+                pane.y_range().contains(y).then(|| {
+                    let label = pane_tag_label(pane_outputs[index].1, &scale, value);
+                    (Area::Pane(index), y, label)
+                })
+            }
+        }
     }
 
     /// The time `time_ms` on the time axis, at `x`. `rect` is the chart above its script panes.

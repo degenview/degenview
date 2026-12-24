@@ -9,7 +9,7 @@ use degenview_market_core::market::asset_name::{
     AssetNames, company_name, currency_name, sanitize,
 };
 use degenview_market_core::market::traditional::TraditionalAsset;
-use degenview_market_core::market::{contract, index, well_known};
+use degenview_market_core::market::well_known;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -33,14 +33,18 @@ pub fn remember_stock_companies(hits: &[SearchResult]) {
 
 /// The company trading as `ticker`: one a search named, else a well-known one, else the index,
 /// future or currency pair of that id.
-pub fn stock_company(ticker: &str) -> Option<String> {
+pub fn stock_company(source: DataSource, ticker: &str) -> Option<String> {
     let ticker = ticker.trim().to_uppercase();
     degenview_market_core::lock::lock(&STOCK_COMPANIES)
         .get(&ticker)
         .cloned()
         .or_else(|| well_known::company(&ticker).map(str::to_owned))
-        .or_else(|| index::find(&ticker).map(|index| index.name.to_owned()))
-        .or_else(|| contract::find(&ticker).map(|contract| contract.name.to_owned()))
+        .or_else(|| source.index(&ticker).map(|index| index.name.to_owned()))
+        .or_else(|| {
+            source
+                .contract(&ticker)
+                .map(|contract| contract.name.to_owned())
+        })
 }
 
 /// Asset names by upper-case ticker, as the exchanges that publish them list their markets.
@@ -71,6 +75,11 @@ impl Directory {
                 base: own.base.or_else(|| result.company().and_then(sanitize)),
                 quote: own.quote,
             },
+            // Only the broker's description names its symbol.
+            DataSource::MetaTrader => AssetNames {
+                base: own.base.or_else(|| result.company().and_then(sanitize)),
+                quote: own.quote,
+            },
             // A third party's market may carry a coin's ticker without being that coin: only
             // what its dex calls it names it.
             DataSource::Hyperliquid if result.source.is_builder_market(&result.full_symbol) => {
@@ -93,7 +102,10 @@ impl Directory {
                     base: own.base.or_else(|| {
                         let asset = asset?;
                         let ticker = asset.us_ticker.as_deref();
-                        asset.name.clone().or_else(|| stock_company(ticker?))
+                        asset
+                            .name
+                            .clone()
+                            .or_else(|| stock_company(DataSource::Yahoo, ticker?))
                     }),
                     quote: own.quote.or_else(|| self.quote_name(quote.as_deref()?)),
                 }
@@ -128,24 +140,26 @@ impl Directory {
             },
             // A pool's tokens name themselves; a ticker would name a different token.
             DataSource::DexScreener => own,
-            DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci | DataSource::Moex => {
-                AssetNames {
-                    base: result
-                        .company()
-                        .map(company_name)
-                        .or_else(|| well_known::company(result.ticker()).map(str::to_owned))
-                        .or_else(|| {
-                            let index = result.source.index(&result.full_symbol)?;
-                            Some(index.name.to_owned())
-                        })
-                        .or_else(|| {
-                            let contract = result.source.contract(&result.full_symbol)?;
-                            Some(contract.name.to_owned())
-                        })
-                        .or_else(|| Some(result.source.option(&result.full_symbol)?.name())),
-                    quote: None,
-                }
-            }
+            DataSource::Alpaca
+            | DataSource::Yahoo
+            | DataSource::Ibkr
+            | DataSource::Vci
+            | DataSource::Moex => AssetNames {
+                base: result
+                    .company()
+                    .map(company_name)
+                    .or_else(|| well_known::company(result.ticker()).map(str::to_owned))
+                    .or_else(|| {
+                        let index = result.source.index(&result.full_symbol)?;
+                        Some(index.name.to_owned())
+                    })
+                    .or_else(|| {
+                        let contract = result.source.contract(&result.full_symbol)?;
+                        Some(contract.name.to_owned())
+                    })
+                    .or_else(|| Some(result.source.option(&result.full_symbol)?.name())),
+                quote: None,
+            },
             // The forex sources' own names describe the whole instrument ("Germany 30", "Gold").
             DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote if own.base.is_some() => {
                 own
@@ -409,9 +423,15 @@ mod tests {
             SearchResult::new(DataSource::Yahoo, "ZZQX — Zed Quartz Inc.", "ZZQX"),
             SearchResult::new(DataSource::Binance, "ZZBTC — Not A Stock", "ZZBTC"),
         ]);
-        assert_eq!(stock_company("zzqx").as_deref(), Some("Zed Quartz Inc."));
-        assert_eq!(stock_company("ZZBTC"), None);
+        assert_eq!(
+            stock_company(DataSource::Alpaca, "zzqx").as_deref(),
+            Some("Zed Quartz Inc.")
+        );
+        assert_eq!(stock_company(DataSource::Alpaca, "ZZBTC"), None);
         // Without a search, a well-known company still has its name.
-        assert_eq!(stock_company("aapl").as_deref(), Some("Apple Inc."));
+        assert_eq!(
+            stock_company(DataSource::Alpaca, "aapl").as_deref(),
+            Some("Apple Inc.")
+        );
     }
 }

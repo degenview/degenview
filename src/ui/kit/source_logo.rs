@@ -31,12 +31,16 @@ fn source(source: DataSource) -> ImageSource<'static> {
         }
         DataSource::Alpaca => egui::include_image!("../../../assets/source_logos/alpaca.png"),
         DataSource::Yahoo => egui::include_image!("../../../assets/source_logos/yahoo.svg"),
+        DataSource::Ibkr => egui::include_image!("../../../assets/source_logos/ibkr.svg"),
         DataSource::Oanda => egui::include_image!("../../../assets/source_logos/oanda.svg"),
         DataSource::Tiingo => egui::include_image!("../../../assets/source_logos/tiingo.svg"),
         DataSource::TwelveData => {
             egui::include_image!("../../../assets/source_logos/twelvedata.svg")
         }
         DataSource::Biquote => egui::include_image!("../../../assets/source_logos/biquote.svg"),
+        DataSource::MetaTrader => {
+            egui::include_image!("../../../assets/source_logos/metatrader.svg")
+        }
         DataSource::Deriv => egui::include_image!("../../../assets/source_logos/deriv.svg"),
         DataSource::Vci => egui::include_image!("../../../assets/source_logos/vci.svg"),
         DataSource::Moex => egui::include_image!("../../../assets/source_logos/moex.svg"),

@@ -25,10 +25,12 @@ mod dexscreener;
 mod formula;
 mod gate;
 mod hyperliquid;
+mod ibkr;
 mod joined;
 pub mod kalshi;
 mod kraken;
 mod kucoin;
+mod metatrader;
 mod mexc;
 mod moex;
 mod oanda;
@@ -171,11 +173,13 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
         DataSource::Formula => &formula::Grammar,
         DataSource::Gate => &gate::Grammar,
         DataSource::Hyperliquid => &hyperliquid::Grammar,
+        DataSource::Ibkr => &ibkr::Grammar,
         DataSource::Kalshi => &kalshi::Grammar,
         DataSource::Kraken => &kraken::Grammar,
         DataSource::KuCoin => &kucoin::Grammar,
         DataSource::Bitpanda => &bitpanda::Grammar,
         DataSource::Robinhood => &robinhood::Grammar,
+        DataSource::MetaTrader => &metatrader::Grammar,
         DataSource::Mexc => &mexc::Grammar,
         DataSource::Moex => &moex::Grammar,
         DataSource::Oanda => &oanda::Grammar,
