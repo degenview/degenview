@@ -514,3 +514,51 @@ fn an_option_is_listed_marked_and_charted_by_its_occ_symbol() {
     assert_eq!(bars.len(), 4);
     assert_eq!(fake.requests_of("option-parameters").len(), 1);
 }
+
+fn contracts_of(gateway: &TwsGateway) -> Vec<String> {
+    gateway.option_contracts("AAPL", 20_805).expect("contracts")
+}
+
+#[test]
+fn delayed_options_are_marked_though_the_program_says_they_are_delayed() {
+    let (fake, gateway) = rig();
+    fake.options().delayed_only = true;
+    let contracts = contracts_of(&gateway);
+    let asked: Vec<&str> = contracts.iter().map(String::as_str).collect();
+    let marks = gateway.option_marks(&asked).expect("marks");
+    assert_eq!(marks.len(), asked.len());
+    assert!(
+        marks
+            .iter()
+            .all(|mark| mark.bid.is_some() && mark.open_interest.is_some())
+    );
+    // Every stream is given back: the program lets a connection hold some 100.
+    fake.wait_for("cancel-market-data", asked.len());
+}
+
+#[test]
+fn a_contract_with_no_quote_has_no_bid_or_ask() {
+    let (fake, gateway) = rig();
+    fake.options().untraded_options = true;
+    let contracts = contracts_of(&gateway);
+    let marks = gateway.option_marks(&[&contracts[0]]).expect("marks");
+    assert_eq!(
+        (marks[0].bid, marks[0].ask, marks[0].last),
+        (None, None, None)
+    );
+}
+
+#[test]
+fn an_account_refused_market_data_still_lists_contracts_without_waiting() {
+    let (fake, gateway) = rig();
+    fake.options().refuse_market_data = true;
+    let contracts = contracts_of(&gateway);
+    assert_eq!(contracts.len(), 10);
+    let started = Instant::now();
+    let marks = gateway.option_marks(&[&contracts[0]]).expect("marks");
+    assert!(marks.iter().all(|mark| mark.bid.is_none()));
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "a refusal ends the wait"
+    );
+}
