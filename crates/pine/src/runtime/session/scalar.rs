@@ -272,7 +272,7 @@ impl Session {
             _ if crate::time::PART_NAMES.contains(&name) => {
                 let bound = self.bind_named(arguments, &["time", "timezone"], context)?;
                 let stamp = if arguments.is_empty() {
-                    Some(context.bar.open_time)
+                    Some(context.time)
                 } else {
                     bound.get("time").and_then(RuntimeValue::int_value)
                 };
@@ -294,7 +294,7 @@ impl Session {
             "time" => {
                 let bound =
                     self.bind_named(arguments, &["timeframe", "session", "timezone"], context)?;
-                let mut start = self.bar_opens(context.bar.open_time);
+                let mut start = context.time;
                 if let Some(RuntimeValue::String(text)) = bound.get("timeframe")
                     && !text.is_empty()
                 {
@@ -358,7 +358,7 @@ impl Session {
                     ));
                 };
                 let grid = self.running_grid();
-                let open = self.bar_opens(context.bar.open_time);
+                let open = context.time;
                 let start = crate::time::bucket::start(grid, open, seconds);
                 Ok(Some(RuntimeValue::Int(crate::time::bucket::end(
                     grid, start, seconds,

@@ -3,8 +3,8 @@
 
 use super::{OpenTrade, StrategyReport, StrategySettings, Trade};
 use crate::runtime::rewind::Log;
-use degenview_market_core::market::bucket::{Calendar, Grid};
-use degenview_market_core::{Kline, Timeframe};
+use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Grid;
 
 pub const EPSILON: f64 = 1e-12;
 const MAX_FILLS_PER_SEGMENT: usize = 64;
@@ -532,6 +532,8 @@ pub struct Broker {
     consecutive_loss_days: usize,
     /// Where the chart's candles are cut, which says what the trading days of the risk rules are.
     pub grid: Grid,
+    /// The `time` of the bar being filled, set by [`Broker::process`].
+    bar_time: i64,
 }
 
 impl Broker {
@@ -558,6 +560,7 @@ impl Broker {
             day: None,
             consecutive_loss_days: 0,
             grid: Grid::Utc,
+            bar_time: 0,
         }
     }
 
@@ -673,20 +676,6 @@ impl Broker {
 
     /// Starts a new trading day when the bar opens in one: the last day's result counts towards the
     /// run of losing days, and a halt that lasted the day is lifted.
-    /// The `time` of `bar`, which a fill on it is dated at. A stock's day or longer bar is stamped
-    /// at a midnight and opens with its first session (`Session::bar_opens`).
-    fn bar_opens(&self, bar: &Kline) -> i64 {
-        // No stock session is half a day long, so a longer bar is one of days.
-        if bar.close_time - bar.open_time < 12 * 3_600_000 {
-            return bar.open_time;
-        }
-        let calendar = Calendar {
-            grid: self.grid,
-            timeframe: Timeframe::DAY_1,
-        };
-        calendar.opens_at(bar.open_time)
-    }
-
     fn roll_day(&mut self, open_time: i64) {
         let number = self.grid.trading_day(open_time);
         if self.day.is_some_and(|day| day.number == number) {
@@ -1302,7 +1291,9 @@ impl Broker {
         }
     }
 
-    pub fn process(&mut self, bar: Kline, bar_index: usize, mintick: f64) {
+    /// Fills what `bar` reaches. `time` is the bar's `time`, which a fill on it is dated at.
+    pub fn process(&mut self, bar: Kline, time: i64, bar_index: usize, mintick: f64) {
+        self.bar_time = time;
         self.roll_day(bar.open_time);
         let bar = bar_on_ticks(bar, mintick);
         self.mark = bar.close;
@@ -1850,7 +1841,7 @@ impl Broker {
             is_long: order.is_long,
             quantity,
             entry_bar: context.bar_index,
-            entry_time: self.bar_opens(&context.bar),
+            entry_time: self.bar_time,
             entry_price: price,
             entry_commission: self.commission(quantity, price, traded),
         });
@@ -2023,7 +2014,7 @@ impl Broker {
                 entry_time: trade.entry_time,
                 entry_price: trade.entry_price,
                 exit_bar: context.bar_index,
-                exit_time: self.bar_opens(&context.bar),
+                exit_time: self.bar_time,
                 exit_price: price,
                 commission: entry_share + exit_commission,
                 profit,
@@ -2401,7 +2392,7 @@ mod tests {
                 open_time,
                 ..bar(10.0, 10.0, 10.0, 10.0)
             };
-            broker.process(candle, index, 1.0);
+            broker.process(candle.clone(), candle.open_time, index, 1.0);
             if broker.day.map(|day| day.number) != before {
                 starts.push(open_time);
             }
@@ -2453,7 +2444,7 @@ mod tests {
                 ..bar(10.0, 10.0, 10.0, 10.0)
             };
             broker.place(order(OrderKind::Entry, "L", true, Some(1.0)));
-            broker.process(candle.clone(), index, 1.0);
+            broker.process(candle.clone(), candle.open_time, index, 1.0);
             broker.check_risk(&candle, index, 1.0);
             broker.closed_trades.len()
         };
@@ -2498,12 +2489,12 @@ mod tests {
     fn entry_fills_at_open_and_close_realizes_profit() {
         let mut broker = Broker::new(settings());
         broker.place(order(OrderKind::Entry, "long1", true, Some(2.0)));
-        broker.process(bar(100.0, 110.0, 90.0, 105.0), 0, 0.01);
+        broker.process(bar(100.0, 110.0, 90.0, 105.0), 0, 0, 0.01);
         assert_eq!(broker.position_size(), 2.0);
         assert_eq!(broker.open_trades[0].entry_price, 100.0);
 
         broker.place(order(OrderKind::CloseAll, "close", true, None));
-        broker.process(bar(120.0, 130.0, 110.0, 125.0), 1, 0.01);
+        broker.process(bar(120.0, 130.0, 110.0, 125.0), 0, 1, 0.01);
         assert!(broker.open_trades.is_empty());
         assert_eq!(broker.closed_trades.len(), 1);
         assert!((broker.closed_trades[0].profit - 40.0).abs() < 1e-9);
@@ -2520,14 +2511,14 @@ mod tests {
                 ..settings()
             });
             broker.place(order(OrderKind::Entry, "A", true, Some(1.0)));
-            broker.process(bar(100.0, 100.0, 100.0, 100.0), 0, 0.01);
+            broker.process(bar(100.0, 100.0, 100.0, 100.0), 0, 0, 0.01);
             broker.place(order(OrderKind::Entry, "B", true, Some(1.0)));
-            broker.process(bar(110.0, 110.0, 110.0, 110.0), 1, 0.01);
+            broker.process(bar(110.0, 110.0, 110.0, 110.0), 0, 1, 0.01);
             let mut exit = order(OrderKind::Exit, "x", true, None);
             exit.from_entry = Some("B".into());
             exit.loss_ticks = Some(500.0);
             broker.place(exit);
-            broker.process(bar(108.0, 108.0, 102.0, 103.0), 2, 0.01);
+            broker.process(bar(108.0, 108.0, 102.0, 103.0), 0, 2, 0.01);
             let trade = broker.closed_trades.iter().next().unwrap();
             assert_eq!((trade.entry_id.as_str(), trade.entry_price), closed);
             assert_eq!(trade.exit_price, 105.0);
@@ -2560,7 +2551,7 @@ mod tests {
             [(OrderKind::Entry, "L"), (OrderKind::Exit, "X")]
         );
         // The entry fills at the open and the exit then protects it on the same bar.
-        broker.process(bar(100.0, 112.0, 99.0, 105.0), 0, 0.01);
+        broker.process(bar(100.0, 112.0, 99.0, 105.0), 0, 0, 0.01);
         assert_eq!(broker.closed_trades.len(), 1);
         assert_eq!(broker.closed_trades[0].exit_price, 110.0);
     }
@@ -2569,7 +2560,7 @@ mod tests {
     fn an_entry_placed_beside_a_pending_exit_or_close_does_not_cancel_them() {
         let mut broker = Broker::new(roomy());
         broker.place(order(OrderKind::Entry, "C", true, Some(1.0)));
-        broker.process(bar(100.0, 100.0, 100.0, 100.0), 0, 0.01);
+        broker.process(bar(100.0, 100.0, 100.0, 100.0), 0, 0, 0.01);
         broker.place(order(OrderKind::Entry, "L", true, Some(1.0)));
         broker.place(protecting_exit("X", "L"));
         broker.place(order(OrderKind::Close, "C", true, None));
@@ -2597,7 +2588,7 @@ mod tests {
     fn placing_replaces_only_the_pending_order_of_the_same_kind_and_id() {
         let mut broker = Broker::new(roomy());
         broker.place(order(OrderKind::Entry, "A", true, Some(1.0)));
-        broker.process(bar(100.0, 100.0, 100.0, 100.0), 0, 0.01);
+        broker.process(bar(100.0, 100.0, 100.0, 100.0), 0, 0, 0.01);
         broker.place(order(OrderKind::Entry, "A", true, Some(1.0)));
         broker.place(order(OrderKind::Entry, "B", true, Some(1.0)));
         broker.place(protecting_exit("X", "A"));
@@ -2632,7 +2623,7 @@ mod tests {
     fn a_second_close_all_leaves_the_pending_one_and_the_entry() {
         let mut broker = Broker::new(roomy());
         broker.place(order(OrderKind::Entry, "A", true, Some(1.0)));
-        broker.process(bar(100.0, 100.0, 100.0, 100.0), 0, 0.01);
+        broker.process(bar(100.0, 100.0, 100.0, 100.0), 0, 0, 0.01);
         broker.place(order(OrderKind::Entry, "A", true, Some(1.0)));
         broker.place(order(OrderKind::CloseAll, "x", true, None));
         broker.place(order(OrderKind::CloseAll, "y", true, None));
@@ -2646,11 +2637,11 @@ mod tests {
     fn a_short_gains_when_price_falls() {
         let mut broker = Broker::new(settings());
         broker.place(order(OrderKind::Entry, "short1", false, Some(1.0)));
-        broker.process(bar(100.0, 110.0, 90.0, 95.0), 0, 0.01);
+        broker.process(bar(100.0, 110.0, 90.0, 95.0), 0, 0, 0.01);
         assert_eq!(broker.position_size(), -1.0);
 
         broker.place(order(OrderKind::CloseAll, "close", false, None));
-        broker.process(bar(80.0, 85.0, 75.0, 78.0), 1, 0.01);
+        broker.process(bar(80.0, 85.0, 75.0, 78.0), 0, 1, 0.01);
         assert!((broker.net_profit - 20.0).abs() < 1e-9); // (100 - 80) * 1
     }
 
@@ -2660,9 +2651,9 @@ mod tests {
         let mut entry = order(OrderKind::Entry, "limit1", true, Some(1.0));
         entry.limit = Some(90.0);
         broker.place(entry);
-        broker.process(bar(100.0, 110.0, 95.0, 105.0), 0, 0.01);
+        broker.process(bar(100.0, 110.0, 95.0, 105.0), 0, 0, 0.01);
         assert_eq!(broker.position_size(), 0.0);
-        broker.process(bar(95.0, 96.0, 88.0, 94.0), 1, 0.01);
+        broker.process(bar(95.0, 96.0, 88.0, 94.0), 0, 1, 0.01);
         assert_eq!(broker.position_size(), 1.0);
         assert_eq!(broker.open_trades[0].entry_price, 90.0);
     }
@@ -2672,14 +2663,14 @@ mod tests {
         let mut broker = Broker::new(settings());
         broker.place(order(OrderKind::Entry, "L", true, Some(2.0)));
         // Opened at the open of a bar that ranged 90 to 110.
-        broker.process(bar(100.0, 110.0, 90.0, 105.0), 0, 0.01);
+        broker.process(bar(100.0, 110.0, 90.0, 105.0), 0, 0, 0.01);
         assert_eq!(broker.open_trades[0].excursions(1.0), (20.0, 20.0));
         // A bar with no orders pending still widens them: this one reached 120 and 85.
-        broker.process(bar(105.0, 120.0, 85.0, 118.0), 1, 0.01);
+        broker.process(bar(105.0, 120.0, 85.0, 118.0), 0, 1, 0.01);
         assert_eq!(broker.open_trades[0].excursions(1.0), (40.0, 30.0));
         // Closed at the next open (112): the bar's own range is not counted, the close price is.
         broker.place(order(OrderKind::CloseAll, "close", true, None));
-        broker.process(bar(112.0, 130.0, 60.0, 125.0), 2, 0.01);
+        broker.process(bar(112.0, 130.0, 60.0, 125.0), 0, 2, 0.01);
         let trade = &broker.closed_trades[0];
         assert_eq!((trade.max_runup, trade.max_drawdown), (40.0, 30.0));
         assert!((trade.profit - 24.0).abs() < 1e-9);
@@ -2689,7 +2680,7 @@ mod tests {
     fn a_shorts_run_up_is_how_far_it_fell() {
         let mut broker = Broker::new(settings());
         broker.place(order(OrderKind::Entry, "S", false, Some(1.0)));
-        broker.process(bar(100.0, 104.0, 92.0, 95.0), 0, 0.01);
+        broker.process(bar(100.0, 104.0, 92.0, 95.0), 0, 0, 0.01);
         assert_eq!(broker.open_trades[0].excursions(1.0), (8.0, 4.0));
     }
 
@@ -2697,11 +2688,11 @@ mod tests {
     fn a_partial_close_gives_each_part_its_own_size_of_the_excursions() {
         let mut broker = Broker::new(settings());
         broker.place(order(OrderKind::Entry, "L", true, Some(4.0)));
-        broker.process(bar(100.0, 110.0, 90.0, 105.0), 0, 0.01);
+        broker.process(bar(100.0, 110.0, 90.0, 105.0), 0, 0, 0.01);
         let mut close = order(OrderKind::Close, "L", true, Some(1.0));
         close.quantity = Some(1.0);
         broker.place(close);
-        broker.process(bar(105.0, 105.0, 105.0, 105.0), 1, 0.01);
+        broker.process(bar(105.0, 105.0, 105.0, 105.0), 0, 1, 0.01);
         let closed = &broker.closed_trades[0];
         assert_eq!(
             (closed.quantity, closed.max_runup, closed.max_drawdown),
@@ -2716,7 +2707,7 @@ mod tests {
         let mut entry = order(OrderKind::Entry, "L", true, Some(1.0));
         entry.comment = "breakout".to_owned();
         broker.place(entry);
-        broker.process(bar(100.0, 101.0, 99.0, 100.0), 0, 0.01);
+        broker.process(bar(100.0, 101.0, 99.0, 100.0), 0, 0, 0.01);
         assert_eq!(broker.open_trades[0].entry_comment, "breakout");
         let mut exit = order(OrderKind::Exit, "X", true, None);
         exit.stop = Some(95.0);
@@ -2726,7 +2717,7 @@ mod tests {
         exit.comment_profit = Some("target hit".to_owned());
         broker.place(exit.clone());
         // Falls through the stop first.
-        broker.process(bar(100.0, 100.0, 94.0, 96.0), 1, 0.01);
+        broker.process(bar(100.0, 100.0, 94.0, 96.0), 0, 1, 0.01);
         let trade = &broker.closed_trades[0];
         assert_eq!(trade.entry_comment, "breakout");
         assert_eq!(trade.exit_comment, "stopped out");
@@ -2735,21 +2726,21 @@ mod tests {
         let mut again = order(OrderKind::Entry, "L", true, Some(1.0));
         again.comment = String::new();
         broker.place(again);
-        broker.process(bar(100.0, 101.0, 99.0, 100.0), 2, 0.01);
+        broker.process(bar(100.0, 101.0, 99.0, 100.0), 0, 2, 0.01);
         exit.comment_profit = None;
         broker.place(exit);
-        broker.process(bar(100.0, 112.0, 99.0, 111.0), 3, 0.01);
+        broker.process(bar(100.0, 112.0, 99.0, 111.0), 0, 3, 0.01);
         assert_eq!(broker.closed_trades[1].exit_comment, "plain");
         assert_eq!(broker.closed_trades[1].comments(), "Exit: plain");
         // A close order and a close-all carry their own comments.
         let mut third = order(OrderKind::Entry, "L", true, Some(1.0));
         third.comment = "again".to_owned();
         broker.place(third);
-        broker.process(bar(100.0, 101.0, 99.0, 100.0), 4, 0.01);
+        broker.process(bar(100.0, 101.0, 99.0, 100.0), 0, 4, 0.01);
         let mut close = order(OrderKind::Close, "L", true, None);
         close.comment = "flat".to_owned();
         broker.place(close);
-        broker.process(bar(100.0, 101.0, 99.0, 100.0), 5, 0.01);
+        broker.process(bar(100.0, 101.0, 99.0, 100.0), 0, 5, 0.01);
         assert_eq!(broker.closed_trades[2].exit_comment, "flat");
         assert_eq!(broker.closed_trades[2].entry_comment, "again");
     }
@@ -2767,7 +2758,7 @@ mod tests {
 
     /// One bar the way a strategy run does it: orders fill, the equity is recorded, the rules are checked.
     fn step(broker: &mut Broker, bar: Kline, index: usize) {
-        broker.process(bar.clone(), index, 0.01);
+        broker.process(bar.clone(), bar.open_time, index, 0.01);
         broker.record_equity(bar.close);
         broker.check_risk(&bar, index, 0.01);
     }

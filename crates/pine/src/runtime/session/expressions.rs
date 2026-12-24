@@ -345,16 +345,16 @@ impl Session {
             "hlcc4" => Some(RuntimeValue::Float(
                 (bar.high + bar.low + 2.0 * bar.close) / 4.0,
             )),
-            "time" => Some(RuntimeValue::Int(self.bar_opens(bar.open_time))),
+            "time" => Some(RuntimeValue::Int(context.time)),
             "time_close" => Some(RuntimeValue::Int(self.bar_end(bar))),
             "bar_index" => Some(RuntimeValue::Int(self.working.bar_index)),
             "last_bar_index" => Some(RuntimeValue::Int(self.last_bar_index)),
             "last_bar_time" => self
                 .last_bar_time
-                .map(|open| RuntimeValue::Int(self.bar_opens(open)))
+                .map(|open| RuntimeValue::Int(self.chart_opens(open)))
                 .or(Some(RuntimeValue::Na)),
             "year" | "month" | "dayofmonth" | "hour" | "minute" | "second" | "dayofweek"
-            | "weekofyear" => Some(crate::time::part(name, self.bar_opens(bar.open_time), 0)),
+            | "weekofyear" => Some(crate::time::part(name, context.time, 0)),
             _ => {
                 if let Some(value) = builtins::strategy_value(name, &self.working.broker, bar.close)
                 {
@@ -369,9 +369,9 @@ impl Session {
                         bar_seconds: self.bar_seconds,
                         visible_range: self
                             .visible_range
-                            .map(|(left, right)| (self.bar_opens(left), self.bar_opens(right))),
-                        first_bar_time: self.first_bar_time.map(|open| self.bar_opens(open)),
-                        last_bar_time: self.last_bar_time.map(|open| self.bar_opens(open)),
+                            .map(|(left, right)| (self.chart_opens(left), self.chart_opens(right))),
+                        first_bar_time: self.first_bar_time.map(|open| self.chart_opens(open)),
+                        last_bar_time: self.last_bar_time.map(|open| self.chart_opens(open)),
                         theme: self.theme,
                         chart_bar_seconds: self.chart_bar_seconds.unwrap_or(self.bar_seconds),
                         alert_mode: self.alert_mode,

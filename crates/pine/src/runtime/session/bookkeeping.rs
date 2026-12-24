@@ -419,7 +419,12 @@ impl Session {
     /// looking through what they were taken from (`array::detach_slices`) and records it in every
     /// history. `builtins` are values of builtin variables the script indexes (see
     /// `read_history_builtins`); a plain call from elsewhere passes none.
-    pub(crate) fn commit_histories(&mut self, bar: Kline, builtins: Vec<(String, RuntimeValue)>) {
+    pub(crate) fn commit_histories(
+        &mut self,
+        bar: Kline,
+        time: i64,
+        builtins: Vec<(String, RuntimeValue)>,
+    ) {
         self.mark_parted_slices();
         array::detach_slices(&mut self.working, self.slice_claims.bar().since);
         let mut series: FastMap<String, RuntimeValue> = FastMap::default();
@@ -440,10 +445,7 @@ impl Session {
             "ohlc4".to_owned(),
             RuntimeValue::Float((bar.open + bar.high + bar.low + bar.close) / 4.0),
         );
-        series.insert(
-            "time".to_owned(),
-            RuntimeValue::Int(self.bar_opens(bar.open_time)),
-        );
+        series.insert("time".to_owned(), RuntimeValue::Int(time));
         series.insert(
             "time_close".to_owned(),
             RuntimeValue::Int(self.bar_end(&bar)),

@@ -355,9 +355,11 @@ impl Session {
         };
         let candle = event.candle;
         let mut context = RuntimeContext::new(candle.clone(), flags);
+        context.time = self.bar_opens(candle.open_time);
         if self.is_strategy() {
             self.working.broker.process(
                 candle.clone(),
+                context.time,
                 self.working.bar_index as usize,
                 self.mintick,
             );
@@ -393,7 +395,7 @@ impl Session {
                 });
             }
             let builtins = self.read_history_builtins(&mut context);
-            self.commit_histories(candle, builtins);
+            self.commit_histories(candle, context.time, builtins);
             if self.uncommitted {
                 self.working.release();
                 self.uncommitted = false;
