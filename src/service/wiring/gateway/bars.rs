@@ -63,7 +63,7 @@ impl Default for Patience {
 
 impl Patience {
     fn lost(self, heard: Instant) -> bool {
-        heard.elapsed() >= self.quiet && session::is_open((self.now_ms)())
+        heard.elapsed() >= self.quiet && session::is_trading((self.now_ms)())
     }
 }
 

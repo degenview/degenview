@@ -596,15 +596,25 @@ fn a_live_request_that_says_nothing_is_asked_again() {
     fake.wait_for("cancel-historical", 1);
 }
 
-/// A shut market updates nothing, which is no reason to ask again.
+/// A shut market updates nothing, which is no reason to ask again: after the close, after a half
+/// day's early one, and on a holiday.
 #[test]
 fn a_live_request_is_kept_through_the_quiet_of_a_shut_market() {
-    let (fake, gateway) = silent_rig(|| AFTER_CLOSE * 1000);
-    newest_start(&gateway);
-    std::thread::sleep(Duration::from_millis(300));
-    newest_start(&gateway);
+    let shut: [fn() -> i64; 3] = [
+        || AFTER_CLOSE * 1000,
+        // 2026-12-24 13:31:30 in New York.
+        || (MIDSESSION + 8 * 86_400 + 3 * 3_600) * 1000,
+        // 2026-12-25 10:31:30, a Friday.
+        || (MIDSESSION + 9 * 86_400) * 1000,
+    ];
+    for now_ms in shut {
+        let (fake, gateway) = silent_rig(now_ms);
+        newest_start(&gateway);
+        std::thread::sleep(Duration::from_millis(300));
+        newest_start(&gateway);
 
-    assert_eq!(fake.requests_of("historical").len(), 1);
+        assert_eq!(fake.requests_of("historical").len(), 1, "{}", now_ms());
+    }
 }
 
 #[test]

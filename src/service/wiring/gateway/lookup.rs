@@ -121,7 +121,7 @@ pub(super) fn prices(gateway: &TwsGateway, tickers: &[&str]) -> Result<Vec<Price
                 last: price,
                 previous_close: close.filter(|_| last.is_some()),
                 at_ms: now_ms,
-                closed: !degenview_market_core::market::session::is_open(now_ms),
+                closed: !degenview_market_core::market::session::is_trading(now_ms),
             });
         }
     }
