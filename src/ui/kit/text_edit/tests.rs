@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::render_tests::Screen;
 use eframe::egui::{Event, Key, Modifiers, Pos2, Rect};
 
 /// Scripts egui lays out with more glyphs than characters, and two it does not.
@@ -301,8 +302,8 @@ fn no_field_is_made_from_egui_s_text_edit_outside_this_module() {
                 walk(&path, found);
             } else if name.ends_with(".rs")
                 && !name.contains("tests")
-                && !name.ends_with("kit/text_edit.rs")
-                && !name.ends_with("kit\\text_edit.rs")
+                && !name.ends_with("kit/text_edit/mod.rs")
+                && !name.ends_with("kit\\text_edit\\mod.rs")
             {
                 let source = std::fs::read_to_string(&path).expect("source");
                 for (number, line) in app_lines(&source) {
@@ -330,4 +331,151 @@ fn no_field_is_made_from_egui_s_text_edit_outside_this_module() {
         &mut found,
     );
     assert_eq!(found, Vec::<String>::new(), "use crate::ui::kit::TextEdit");
+}
+
+fn click(at: Pos2, button: egui::PointerButton) -> [Vec<Event>; 2] {
+    let press = |pressed| Event::PointerButton {
+        pos: at,
+        button,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    [
+        vec![Event::PointerMoved(at), press(true)],
+        vec![press(false)],
+    ]
+}
+
+/// The menu must take nothing from around the field: not its selection, not its keyboard, and not
+/// the popup it sits in.
+#[test]
+fn right_click_pastes_into_a_field_in_a_popup() {
+    let mut screen = Screen::new(Vec2::new(300.0, 220.0));
+    let mut text = "hello".to_owned();
+    let popup = Id::unique("popup");
+    let field = Id::unique("field");
+    egui::Popup::open_id(&screen.ctx, popup);
+    let mut returned = false;
+    let mut body = |ui: &mut Ui| {
+        // As a picker does: the key is read before its field is drawn.
+        returned |= ui.input(|input| input.key_pressed(Key::Enter));
+        let anchor = ui.label("anchor");
+        egui::Popup::menu(&anchor)
+            .id(popup)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .show(|ui| {
+                TextEdit::singleline(&mut text).id(field).show(ui);
+            });
+    };
+    screen.run(Vec::new(), &mut body);
+    screen.run(Vec::new(), &mut body);
+    let ctx = screen.ctx.clone();
+    let rect = ctx.read_response(field).expect("the field").rect;
+    for events in click(rect.center(), egui::PointerButton::Primary) {
+        screen.run(events, &mut body);
+    }
+    screen.run(vec![key(Key::A, Modifiers::COMMAND)], &mut body);
+    for events in click(rect.center(), egui::PointerButton::Secondary) {
+        screen.run(events, &mut body);
+    }
+    screen.run(Vec::new(), &mut body);
+    // Return is not for what lies under the menu.
+    screen.run(vec![key(Key::Enter, Modifiers::NONE)], &mut body);
+    assert_eq!(ctx.memory(|memory| memory.focused()), Some(field));
+    // Esc is the menu's alone: it goes, the popup and the field's keyboard stay.
+    screen.run(vec![key(Key::Escape, Modifiers::NONE)], &mut body);
+    let output = screen.run(Vec::new(), &mut body);
+    assert!(
+        Screen::rect_of(&output, "Paste").is_none(),
+        "the menu stayed"
+    );
+    assert!(egui::Popup::is_id_open(&ctx, popup), "Esc closed the popup");
+    assert_eq!(ctx.memory(|memory| memory.focused()), Some(field));
+    for events in click(rect.center(), egui::PointerButton::Secondary) {
+        screen.run(events, &mut body);
+    }
+    screen.run(Vec::new(), &mut body);
+    let output = screen.run(Vec::new(), &mut body);
+    let paste = Screen::rect_of(&output, "Paste")
+        .expect("the menu")
+        .center();
+    screen.save("text-field-menu", output);
+
+    let mut commands = Vec::new();
+    for events in click(paste, egui::PointerButton::Primary) {
+        let output = screen.run(events, &mut body);
+        for window in output.viewport_output.into_values() {
+            commands.extend(window.commands);
+        }
+    }
+    assert!(commands.contains(&egui::ViewportCommand::RequestPaste));
+    assert!(egui::Popup::is_id_open(&ctx, popup), "the popup closed");
+    assert_eq!(ctx.memory(|memory| memory.focused()), Some(field));
+    screen.run(vec![Event::Paste("bye".to_owned())], &mut body);
+    assert_eq!(text, "bye", "the selection was lost");
+    assert!(!returned, "Return reached what lies under the menu");
+}
+
+/// A click beside the menu is a click as ever: a field that commits when it is left has done so by
+/// the time a button acts on the click.
+#[test]
+fn a_click_outside_the_menu_leaves_the_field() {
+    let mut screen = Screen::new(Vec2::new(300.0, 220.0));
+    let mut text = "14".to_owned();
+    let field = Id::unique("field");
+    let button = Id::unique("apply");
+    let (mut left, mut applied_after_leaving) = (false, false);
+    let mut body = |ui: &mut Ui| {
+        left |= TextEdit::singleline(&mut text)
+            .id(field)
+            .show(ui)
+            .response
+            .lost_focus();
+        ui.add_space(150.0);
+        let apply = ui.button("Apply");
+        ui.ctx()
+            .data_mut(|data| data.insert_temp(button, apply.rect));
+        applied_after_leaving |= apply.clicked() && left;
+    };
+    screen.run(Vec::new(), &mut body);
+    screen.run(Vec::new(), &mut body);
+    let ctx = screen.ctx.clone();
+    let rect = ctx.read_response(field).expect("the field").rect;
+    let apply: egui::Rect = ctx.data(|data| data.get_temp(button)).expect("the button");
+    for events in click(rect.center(), egui::PointerButton::Secondary) {
+        screen.run(events, &mut body);
+    }
+    screen.run(Vec::new(), &mut body);
+    for events in click(apply.center(), egui::PointerButton::Primary) {
+        screen.run(events, &mut body);
+    }
+    assert!(applied_after_leaving);
+}
+
+/// Two windows may draw a field of one id, as with the symbol picker.
+#[test]
+fn a_menu_stays_in_its_own_window() {
+    let mut screen = Screen::new(Vec2::new(300.0, 220.0));
+    let mut text = "BTC".to_owned();
+    let field = Id::unique("field");
+    let other = egui::ViewportId::from_hash_of("other window");
+    let mut body = |ui: &mut Ui| {
+        TextEdit::singleline(&mut text).id(field).show(ui);
+    };
+    for _ in 0..2 {
+        screen.run(Vec::new(), &mut body);
+        screen.run_in(other, Vec::new(), &mut body);
+    }
+    let rect = screen.ctx.read_response(field).expect("the field").rect;
+    for events in click(rect.center(), egui::PointerButton::Secondary) {
+        screen.run(events, &mut body);
+        screen.run_in(other, Vec::new(), &mut body);
+    }
+    let here = screen.run(Vec::new(), &mut body);
+    let there = screen.run_in(other, Vec::new(), &mut body);
+    assert!(Screen::rect_of(&here, "Paste").is_some(), "the menu");
+    assert!(
+        Screen::rect_of(&there, "Paste").is_none(),
+        "in both windows"
+    );
 }

@@ -38,6 +38,7 @@ impl DepthVenue for Book<'_> {
                 port: 443,
                 subscribe: vec![subscribe.to_string()],
                 // A thin market can be quiet for a long while: the pong says the socket is alive.
+                after: None,
                 max_data_silence: Duration::from_secs(600),
                 keepalive: Keepalive::Frame,
             },

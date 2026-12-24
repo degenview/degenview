@@ -5,7 +5,7 @@ charted as `CUSTOM:NAME` symbols, like any other [custom data](custom-data.md).
 
 ## Setting up
 
-Settings ▸ Data Sources ▸ Add a source ▸ Add a push source. The source gets a token, shown once.
+Settings ▸ Custom Sources ▸ Add a source ▸ Add a push source. The source gets a token, shown once.
 DegenView keeps only its SHA-256, so a lost token is replaced with More ▸ New token.
 
 DegenView listens on `http://127.0.0.1:8766` (the port can be changed) only while the app is open

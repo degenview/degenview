@@ -87,6 +87,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         }
         source @ (DataSource::Tiingo
         | DataSource::TwelveData
+        | DataSource::DxFeed
         | DataSource::Biquote
         | DataSource::MetaTrader
         | DataSource::Deriv) => source.base_asset(symbol),

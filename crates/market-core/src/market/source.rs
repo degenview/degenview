@@ -5,6 +5,7 @@ use crate::market::custom;
 use crate::market::deriv::{self, SyntheticIndex};
 use crate::market::grammar;
 use crate::market::grammar::biquote;
+use crate::market::grammar::dxfeed;
 use crate::market::grammar::twelvedata;
 use crate::market::index::{self, StockIndex};
 use crate::market::metatrader;
@@ -54,9 +55,13 @@ pub enum DataSource {
     Ibkr,
     Oanda,
     Tiingo,
-    /// Twelve Data (Settings ▸ Twelve Data): US shares and funds, currency pairs, metals and
+    /// Twelve Data (Settings ▸ Market Data ▸ Twelve Data): US shares and funds, currency pairs, metals and
     /// coins, and listings of other exchanges on a plan that has them, from one key.
     TwelveData,
+    /// dxFeed (Settings ▸ Market Data ▸ dxFeed): the public demo or the user's own account, over
+    /// dxLink ([`crate::market::grammar::dxfeed`]).
+    #[serde(rename = "dxfeed")]
+    DxFeed,
     Biquote,
     /// The user's own MetaTrader 5 terminal ([`crate::market::metatrader`]): its broker's symbols,
     /// by the broker's names.
@@ -107,6 +112,7 @@ impl DataSource {
             Self::Oanda => "Oanda",
             Self::Tiingo => "Tiingo",
             Self::TwelveData => "Twelve Data",
+            Self::DxFeed => "dxFeed",
             Self::Biquote => "biquote",
             Self::MetaTrader => "MetaTrader 5",
             Self::Deriv => "Deriv",
@@ -147,6 +153,7 @@ impl DataSource {
             Self::Oanda => "OANDA",
             Self::Tiingo => "TIINGO",
             Self::TwelveData => "TWELVEDATA",
+            Self::DxFeed => "DXFEED",
             Self::Biquote => "BIQUOTE",
             Self::MetaTrader => "MT5",
             Self::Deriv => "DERIV",
@@ -162,7 +169,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 34] = [
+    pub const ALL: [DataSource; 35] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -186,6 +193,7 @@ impl DataSource {
         DataSource::Oanda,
         DataSource::Tiingo,
         DataSource::TwelveData,
+        DataSource::DxFeed,
         DataSource::Biquote,
         DataSource::MetaTrader,
         DataSource::Deriv,
@@ -244,6 +252,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::TwelveData
+            | Self::DxFeed
             | Self::Biquote
             | Self::MetaTrader
             | Self::Polymarket
@@ -443,7 +452,7 @@ impl DataSource {
 
     /// Whether this source lists option chains and charts their contracts.
     pub fn lists_options(self) -> bool {
-        matches!(self, Self::Alpaca | Self::Yahoo)
+        matches!(self, Self::Alpaca | Self::Yahoo | Self::Ibkr)
     }
 
     /// The option contract `symbol` names on this source: `AAPL261218C00200000`.
@@ -468,6 +477,7 @@ impl DataSource {
         match self {
             Self::Biquote => Some(biquote::class(symbol.trim())),
             Self::TwelveData => Some(twelvedata::class(symbol.trim())),
+            Self::DxFeed => Some(dxfeed::class(symbol.trim())),
             _ => None,
         }
     }
@@ -608,6 +618,7 @@ impl DataSource {
                 | Self::Moex
                 | Self::Oanda
                 | Self::TwelveData
+                | Self::DxFeed
                 | Self::Biquote
                 | Self::MetaTrader
                 | Self::Formula
@@ -629,7 +640,13 @@ impl DataSource {
     pub fn lists_stocks(self) -> bool {
         matches!(
             self,
-            Self::Alpaca | Self::Yahoo | Self::Ibkr | Self::TwelveData | Self::Vci | Self::Moex
+            Self::Alpaca
+                | Self::Yahoo
+                | Self::Ibkr
+                | Self::TwelveData
+                | Self::DxFeed
+                | Self::Vci
+                | Self::Moex
         )
     }
 
@@ -641,6 +658,12 @@ impl DataSource {
             && self
                 .market_class(symbol)
                 .is_none_or(|class| class == biquote::Class::Stock)
+    }
+
+    /// Whether this source's list of instruments is what names `symbol`: a stock's company, and
+    /// dxFeed's indices, which no table of this build names.
+    pub fn is_named_by_listing(self, symbol: &str) -> bool {
+        self.lists_stock(symbol) || (self == Self::DxFeed && self.is_index(symbol))
     }
 
     /// Whether `symbol` is a share or fund listing: what has a company behind it, a logo,
@@ -674,6 +697,9 @@ impl DataSource {
         }
         if self == Self::MetaTrader {
             return metatrader::find(symbol).map_or("cfd", |market| market.kind.syminfo());
+        }
+        if self == Self::DxFeed && dxfeed::is_future(symbol) {
+            return "futures";
         }
         let class = self.market_class(symbol);
         if self.index(symbol).is_some()
@@ -788,6 +814,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::TwelveData
+            | Self::DxFeed
             | Self::Biquote
             | Self::MetaTrader
             | Self::Deriv
@@ -1496,6 +1523,8 @@ mod tests {
         ] {
             assert!(ibkr.serves(timeframe), "{timeframe:?}");
         }
+        // Its options are as late as its shares, unlike the other sources'.
+        assert_eq!(ibkr.data_delay("AAPL261218C00200000"), None);
     }
 
     #[test]
@@ -1531,6 +1560,7 @@ mod tests {
                 DataSource::Yahoo,
                 DataSource::Ibkr,
                 DataSource::TwelveData,
+                DataSource::DxFeed,
                 DataSource::Vci,
                 DataSource::Moex
             ]
@@ -1541,7 +1571,7 @@ mod tests {
         assert!(
             stocks
                 .iter()
-                .filter(|source| **source != DataSource::Ibkr)
+                .filter(|source| !matches!(source, DataSource::Ibkr | DataSource::DxFeed))
                 .all(|source| source.has_extended_hours("AAPL"))
         );
         assert!(!DataSource::Ibkr.has_extended_hours("AAPL"));

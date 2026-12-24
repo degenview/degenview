@@ -624,7 +624,7 @@ impl ChartWorkspace {
         let title =
             match crate::service::discovery::names::stock_company(chart.source, &chart.symbol)
                 .filter(|_| {
-                    chart.source.lists_stock(&chart.symbol) && chart.chart.title().is_none()
+                    chart.source.is_named_by_listing(&chart.symbol) && chart.chart.title().is_none()
                 }) {
                 Some(company) => format!(
                     "{title}{}{company}",
