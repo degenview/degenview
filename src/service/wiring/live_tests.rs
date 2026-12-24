@@ -3435,3 +3435,74 @@ fn live_dxfeed_demo_serves_candles_search_quotes_and_a_live_candle() {
     println!("live: {updates:?}");
     assert!(!updates.is_empty());
 }
+
+#[test]
+#[ignore = "network"]
+fn live_open_interest_has_candles_a_price_and_a_search_hit() {
+    use degenview_market::venue::candles::CandleRequest;
+    use degenview_market::venue::quotes::QuoteRequest;
+    let now = crate::clock::now_ms();
+    for source in [DataSource::Binance, DataSource::Bybit] {
+        let venue = venues().venue(source);
+        let symbol = VenueSymbol::new(source, "BTCUSDT.P_OI");
+        for length in ["5m", "15m", "1h", "4h", "1D", "1W"] {
+            let timeframe = Timeframe::parse(length).unwrap();
+            let candles = venue
+                .candles()
+                .fetch(&CandleRequest::latest(&symbol, timeframe, 500))
+                .unwrap_or_else(|error| panic!("{source:?} {length}: {error:?}"));
+            let last = candles.last().expect("a candle");
+            println!(
+                "{source:?} {length}: {} candles, last {} o={} h={} l={} c={} ({} s old)",
+                candles.len(),
+                last.open_time,
+                last.open,
+                last.high,
+                last.low,
+                last.close,
+                (now - last.open_time) / 1000
+            );
+            assert!(candles.iter().all(|c| c.low > 0.0 && c.high >= c.low));
+            // The page before the oldest held, as scrolling back asks it.
+            let older = venue
+                .candles()
+                .fetch(&CandleRequest::between(
+                    &symbol,
+                    timeframe,
+                    0,
+                    candles[0].open_time,
+                    500,
+                ))
+                .unwrap_or_else(|error| panic!("{source:?} {length} older: {error:?}"));
+            println!("  older: {}", older.len());
+        }
+        let fetched = venue
+            .quotes()
+            .expect("quotes")
+            .fetch_quotes(
+                degenview_market_core::exchange::Market::Perpetual,
+                &[
+                    QuoteRequest {
+                        symbol: symbol.clone(),
+                        chain: None,
+                    },
+                    QuoteRequest {
+                        symbol: VenueSymbol::new(source, "BTCUSDT.P"),
+                        chain: None,
+                    },
+                ],
+            )
+            .expect("quotes");
+        println!("  quotes: {:?}", fetched.outcome.quotes);
+        assert_eq!(fetched.outcome.quotes.len(), 2);
+        let found = venue.search().search_tickers("btc_oi").expect("search");
+        let names: Vec<_> = found.hits.iter().map(|hit| hit.symbol.as_str()).collect();
+        println!("  search: {names:?}");
+        assert!(names.contains(&"BTCUSDT.P_OI"));
+        // As the picker ranks them, for each way of typing it.
+        for query in ["btc_oi", "btcusdt.p_oi", "BTCUSDT.P_OI"] {
+            let ranked = search(venue.search(), query).expect(query);
+            assert_eq!(ranked[0].symbol, "BTCUSDT.P_OI", "{source:?} {query}");
+        }
+    }
+}

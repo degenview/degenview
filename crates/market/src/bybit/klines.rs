@@ -66,6 +66,10 @@ impl CandleSource for Bybit {
     }
 
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
+        let symbol = request.symbol;
+        if symbol.source().open_interest_of(symbol.as_str()).is_some() {
+            return crate::open_interest::candles(self, self.clock.now_ms(), request);
+        }
         kline_endpoint::candles(self, self.clock.now_ms(), request)
     }
 }

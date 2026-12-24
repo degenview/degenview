@@ -1,0 +1,159 @@
+use super::*;
+use crate::ports::fakes::Rig;
+use crate::venue::candles::CandleSource;
+use crate::venue::quotes::QuoteSource;
+use crate::venue::search::SymbolSearch;
+use degenview_market_core::exchange::Market;
+use degenview_market_core::{DataSource, VenueSymbol};
+
+const MINUTE: i64 = 60_000;
+const HOUR: i64 = 60 * MINUTE;
+const NOON: i64 = Rig::NOON;
+
+fn sample(time_ms: i64, value: f64) -> Sample {
+    Sample { time_ms, value }
+}
+
+#[test]
+fn a_candle_opens_and_closes_on_the_samples_at_its_two_ends() {
+    let samples = [
+        sample(NOON, 100.0),
+        sample(NOON + 15 * MINUTE, 130.0),
+        sample(NOON + 30 * MINUTE, 90.0),
+        sample(NOON + HOUR, 110.0),
+        sample(NOON + HOUR + 15 * MINUTE, 120.0),
+    ];
+    let candles = candles_of(&samples, Timeframe::HOUR_1);
+    let ends: Vec<_> = candles
+        .iter()
+        .map(|c| (c.open_time, c.open, c.high, c.low, c.close))
+        .collect();
+    assert_eq!(
+        ends,
+        [
+            (NOON, 100.0, 130.0, 90.0, 110.0),
+            // Still forming: it closes at its newest sample.
+            (NOON + HOUR, 110.0, 120.0, 110.0, 120.0),
+        ]
+    );
+}
+
+fn binance_rows(rows: &[(i64, &str)]) -> String {
+    let rows: Vec<String> = rows
+        .iter()
+        .map(|(time, value)| {
+            format!(r#"{{"symbol":"BTCUSDT","sumOpenInterest":"{value}","timestamp":{time}}}"#)
+        })
+        .collect();
+    format!("[{}]", rows.join(","))
+}
+
+#[test]
+fn binance_candles_come_from_its_open_interest_history() {
+    let rig = Rig::new();
+    rig.http.on(
+        "openInterestHist",
+        &binance_rows(&[
+            (NOON - HOUR, "100.5"),
+            (NOON - 45 * MINUTE, "99"),
+            (NOON, "101"),
+        ]),
+    );
+    let venue = crate::binance::Binance::new(&rig.context());
+    let symbol = VenueSymbol::new(DataSource::Binance, "BTCUSDT.P_OI");
+    let candles = venue
+        .fetch_candles(&CandleRequest::latest(&symbol, Timeframe::HOUR_1, 2))
+        .expect("candles");
+    assert_eq!(candles[0].open_time, NOON - HOUR);
+    assert_eq!(
+        (candles[0].open, candles[0].low, candles[0].close),
+        (100.5, 99.0, 101.0)
+    );
+    let url = &rig.http.sent()[0].url;
+    assert!(url.contains("symbol=BTCUSDT&period=15m&limit=500"), "{url}");
+}
+
+#[test]
+fn bybit_reads_older_pages_until_the_window_is_covered() {
+    let rig = Rig::new();
+    let page = |newest: i64, count: i64| {
+        let rows: Vec<String> = (0..count)
+            .map(|back| {
+                format!(
+                    r#"{{"openInterest":"5","timestamp":"{}"}}"#,
+                    newest - back * 5 * MINUTE
+                )
+            })
+            .collect();
+        format!(
+            r#"{{"retCode":0,"result":{{"list":[{}]}}}}"#,
+            rows.join(",")
+        )
+    };
+    let oldest_of_first = NOON - 199 * 5 * MINUTE;
+    rig.http.on(&format!("endTime={NOON}&"), &page(NOON, 200));
+    rig.http.on(
+        &format!("endTime={}&", oldest_of_first - 1),
+        &page(oldest_of_first - 5 * MINUTE, 50),
+    );
+    let venue = crate::bybit::Bybit::new(&rig.context());
+    let symbol = VenueSymbol::new(DataSource::Bybit, "BTCUSDT.P_OI");
+    let candles = venue
+        .fetch_candles(&CandleRequest::latest(&symbol, Timeframe::MINUTE_5, 250))
+        .expect("candles");
+    assert_eq!(candles.len(), 250);
+    assert!(rig.http.sent()[0].url.contains("intervalTime=5min"));
+}
+
+#[test]
+fn a_watchlist_price_is_the_newest_count_against_a_day_before() {
+    let rig = Rig::new();
+    rig.http.on(
+        "openInterestHist",
+        &binance_rows(&[(NOON - 24 * HOUR, "200"), (NOON, "210")]),
+    );
+    let venue = crate::binance::Binance::new(&rig.context());
+    let requests = [QuoteRequest::plain(DataSource::Binance, "BTCUSDT.P_OI")];
+    let fetched = venue
+        .fetch_quotes(Market::Perpetual, &requests)
+        .expect("a price");
+    let quote = &fetched.outcome.quotes["BTCUSDT.P_OI"];
+    assert_eq!(
+        (quote.price, quote.previous_day_price),
+        (210.0, Some(200.0))
+    );
+    // No ticker was asked for: the series is the only market of the round.
+    assert_eq!(rig.http.sent().len(), 1);
+}
+
+#[test]
+fn a_query_ending_in_oi_finds_the_perpetuals_series() {
+    let rig = Rig::new();
+    let listed = r#"{"symbols":[{"symbol":"BTCUSDT","baseAsset":"BTC","quoteAsset":"USDT",
+        "status":"TRADING","contractType":"PERPETUAL","filters":[]}]}"#;
+    rig.http.on("api.binance.com", listed);
+    rig.http.on("fapi.binance.com", listed);
+    let venue = crate::binance::Binance::new(&rig.context());
+    for query in ["btc_oi", "BTCUSDT.P_OI"] {
+        let found = venue.search_tickers(query).expect(query);
+        let symbols: Vec<_> = found.hits.iter().map(|hit| hit.symbol.as_str()).collect();
+        assert_eq!(symbols, ["BTCUSDT.P_OI"], "{query}");
+    }
+}
+
+#[test]
+fn the_forming_candle_is_read_on_with_the_finest_samples() {
+    let rig = Rig::new();
+    let now = rig.context().clock.now_ms();
+    let open = now - now.rem_euclid(24 * HOUR);
+    rig.http.on("period=4h", &binance_rows(&[(open, "100")]));
+    rig.http
+        .on("period=5m", &binance_rows(&[(open + 5 * MINUTE, "140")]));
+    let venue = crate::binance::Binance::new(&rig.context());
+    let symbol = VenueSymbol::new(DataSource::Binance, "BTCUSDT.P_OI");
+    let candles = venue
+        .fetch_candles(&CandleRequest::latest(&symbol, Timeframe::DAY_1, 1))
+        .expect("candles");
+    let last = candles.last().expect("today's");
+    assert_eq!((last.open, last.high, last.close), (100.0, 140.0, 140.0));
+}

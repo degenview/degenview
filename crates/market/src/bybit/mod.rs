@@ -12,6 +12,7 @@ mod catalog;
 mod depth;
 mod klines;
 mod liquidations;
+mod open_interest;
 mod quote_stream;
 mod quotes;
 mod taker_flow;

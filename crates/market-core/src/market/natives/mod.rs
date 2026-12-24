@@ -432,6 +432,28 @@ const YAHOO_HOURLY: [Timeframe; 6] = [
 /// open at 09:30, which is not the clock hour Alpaca's is.
 const YAHOO_SESSION_CUT: [Timeframe; 1] = [hours(1)];
 
+/// The candle lengths of a perpetual's open interest, made from samples of it: nothing under five
+/// minutes, the finest either venue keeps.
+const BINANCE_OPEN_INTEREST: [Timeframe; 9] = [
+    Timeframe::MINUTE_5,
+    Timeframe::MINUTE_15,
+    Timeframe::MINUTE_30,
+    Timeframe::HOUR_1,
+    Timeframe::HOUR_2,
+    Timeframe::HOUR_4,
+    Timeframe::HOUR_6,
+    Timeframe::HOUR_12,
+    Timeframe::DAY_1,
+];
+const BYBIT_OPEN_INTEREST: [Timeframe; 6] = [
+    Timeframe::MINUTE_5,
+    Timeframe::MINUTE_15,
+    Timeframe::MINUTE_30,
+    Timeframe::HOUR_1,
+    Timeframe::HOUR_4,
+    Timeframe::DAY_1,
+];
+
 /// What Yahoo has of an option contract: it answers its 5 to 60 minute candles with no row at all,
 /// so everything intraday folds from the minute (measured 2026-12-08).
 const YAHOO_OPTION: [Timeframe; 2] = [minutes(1), Timeframe::DAY_1];
@@ -583,6 +605,12 @@ impl DataSource {
     /// pair on an around-the-clock grid has the hour besides, and so does a share on the regular
     /// session. `None` where the listing's are the market's.
     pub(crate) fn own_natives(self, symbol: &str, grid: Grid) -> Option<&'static [Timeframe]> {
+        if self.open_interest_of(symbol).is_some() {
+            return Some(match self {
+                Self::Bybit => &BYBIT_OPEN_INTEREST,
+                _ => &BINANCE_OPEN_INTEREST,
+            });
+        }
         if self != Self::Yahoo {
             return None;
         }

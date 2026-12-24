@@ -1359,3 +1359,15 @@ Code: `service::alpaca_sign_in` (the flow), `service::keychain::api_keys`
 ## Network
 
 Every HTTP agent is built by `service::net::agent` (`for_url`, or a `FollowingAgent` used through `get_for(url)`), and every WebSocket opens through `net::ws::connect` and passes its `Route` to `ws::Health::new`, so the user's proxy and DNS settings apply and a feed reconnects when they change. Never build a `ureq` agent or open a `TcpStream` anywhere else: a layout test fails. See [Network proxy](../network-proxy.md).
+
+## Open interest (`_OI`)
+
+`BTCUSDT.P_OI` on Binance and Bybit is the perpetual's open interest as a market of its own, as
+TradingView writes it. The suffix is read by `grammar::perpetual` (`split_open_interest`,
+`DataSource::open_interest_of`); what differs from the perpetual follows from that: no volume, no
+orders, no socket (`DataSource::streams_symbol`), prices counted in the asset.
+
+`crates/market/src/open_interest/` makes candles from samples of the open interest (a venue only
+implements `Samples`), and answers the watchlist price and the `_OI` search. Candles start at five
+minutes. Binance keeps 30 days; Bybit everything. Adding a venue: implement `Samples`, list it in
+`open_interest_of` and in its grammar, give it its lengths in `natives`.

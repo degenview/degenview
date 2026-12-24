@@ -10,6 +10,7 @@ mod depth;
 mod endpoints;
 mod klines;
 mod liquidations;
+mod open_interest;
 mod quotes;
 mod taker_flow;
 

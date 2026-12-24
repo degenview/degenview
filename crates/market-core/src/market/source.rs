@@ -6,6 +6,7 @@ use crate::market::deriv::{self, SyntheticIndex};
 use crate::market::grammar;
 use crate::market::grammar::biquote;
 use crate::market::grammar::dxfeed;
+use crate::market::grammar::perpetual;
 use crate::market::grammar::twelvedata;
 use crate::market::index::{self, StockIndex};
 use crate::market::metatrader;
@@ -334,8 +335,10 @@ impl DataSource {
     /// `773.0B`) and not in every digit: a crypto market cap counted in dollars, as TradingView
     /// writes it. A dominance is a percent, and no other market is one.
     pub fn quoted_in_units(self, symbol: &str) -> bool {
-        self.crypto_cap(symbol)
-            .is_some_and(|cap| cap.unit == Unit::Dollars)
+        self.open_interest_of(symbol).is_some()
+            || self
+                .crypto_cap(symbol)
+                .is_some_and(|cap| cap.unit == Unit::Dollars)
     }
 
     /// The decimal places the market `symbol` names is quoted in, where this build knows them: an
@@ -565,6 +568,21 @@ impl DataSource {
                 && !base.ends_with("YB"))
     }
 
+    /// The perpetual whose open interest `symbol` names (`BTCUSDT.P` of `BTCUSDT.P_OI`), where
+    /// this source serves it. Such a series is read like a market's candles, has no volume, and
+    /// takes no orders.
+    pub fn open_interest_of(self, symbol: &str) -> Option<&str> {
+        matches!(self, Self::Binance | Self::Bybit)
+            .then(|| perpetual::split_open_interest(symbol.trim()))
+            .flatten()
+    }
+
+    /// Whether `symbol` has a forming candle or a price a socket can carry. Open interest is
+    /// polled: the sockets carry the perpetual's price under its name.
+    pub fn streams_symbol(self, symbol: &str) -> bool {
+        self.open_interest_of(symbol).is_none()
+    }
+
     /// Whether the volume bars have anything to draw for `symbol` at `timeframe`: its source
     /// reports a volume, and it is not an index with none of its own in bars of that length, nor a
     /// currency pair, nor a grain in bars of days or longer.
@@ -577,6 +595,7 @@ impl DataSource {
                 .any(|leg| leg.source.provides_volume(&leg.symbol, timeframe));
         }
         self.reports_volume()
+            && self.open_interest_of(symbol).is_none()
             // Its currency pairs, metals and coins carry no traded amount.
             && !(self == Self::TwelveData
                 && self.market_class(symbol) != Some(biquote::Class::Stock))
@@ -732,9 +751,11 @@ impl DataSource {
     /// Whether a strategy may simulate orders on `symbol`. A user's series of figures that are no
     /// price (a sentiment score, a funding rate) can be read by a script and never traded on.
     pub fn simulates_orders(self, symbol: &str) -> bool {
-        self.own_series(symbol)
-            .iter()
-            .all(|own| custom::find(own).is_some_and(|market| market.simulates_orders))
+        self.open_interest_of(symbol).is_none()
+            && self
+                .own_series(symbol)
+                .iter()
+                .all(|own| custom::find(own).is_some_and(|market| market.simulates_orders))
     }
 
     /// Whether a value of `symbol` can have been published after the time it describes, so reading
@@ -824,6 +845,12 @@ impl DataSource {
         }
     }
 
+    /// [`Self::has_tradable_price`] for one market: an open interest series is a count of
+    /// contracts, not a price.
+    pub fn has_tradable_price_of(self, symbol: &str) -> bool {
+        self.has_tradable_price() && self.open_interest_of(symbol).is_none()
+    }
+
     /// The market's name as its exchange writes it: `BTCUSDT` on Binance, `BTC-USD` on Coinbase,
     /// `AAPL` on Alpaca. Nothing is reformatted, only upper-cased where the exchange's own ids are
     /// (CoinGecko ids and Alpaca tickers). A chart, a search hit and a watchlist row all use it.
@@ -882,6 +909,14 @@ impl DataSource {
     /// What a market's prices are in: the quote its pair spells out, else US dollars, which is
     /// what stocks, aggregators' coins, DEX pools and prediction markets are priced in.
     pub fn price_currency(self, symbol: &str) -> String {
+        // Open interest is counted in the asset (in dollars for Bybit's inverse contracts, which
+        // are each a dollar of it).
+        if self.open_interest_of(symbol).is_some() {
+            return match self.quote_asset(symbol) {
+                Some(quote) if self == Self::Bybit && quote == "USD" => quote,
+                _ => self.base_asset(symbol),
+            };
+        }
         if self == Self::Custom {
             return self.written_currency(symbol).unwrap_or_default();
         }

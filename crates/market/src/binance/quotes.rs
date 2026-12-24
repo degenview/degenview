@@ -25,6 +25,30 @@ impl QuoteSource for Binance {
         market: Market,
         requests: &[QuoteRequest],
     ) -> Result<Fetched, ProviderError> {
+        // Open interest is no ticker's: each series is read from its own history.
+        let (series, requests): (Vec<_>, Vec<_>) = requests
+            .iter()
+            .cloned()
+            .partition(|request| !DataSource::Binance.streams_symbol(request.symbol.as_str()));
+        let open_interest = crate::open_interest::quotes(self, self.clock.now_ms(), &series);
+        let mut fetched = if requests.is_empty() {
+            Fetched::default()
+        } else {
+            self.tickers_of(market, &requests)?
+        };
+        fetched.outcome.quotes.extend(open_interest.quotes);
+        fetched.outcome.rejected.extend(open_interest.rejected);
+        fetched.outcome.failed.extend(open_interest.failed);
+        Ok(fetched)
+    }
+}
+
+impl Binance {
+    fn tickers_of(
+        &self,
+        market: Market,
+        requests: &[QuoteRequest],
+    ) -> Result<Fetched, ProviderError> {
         let listing = Listing::new(DataSource::Binance, market);
         let url = url(market, requests);
         // The caller owns backoff: a refused round is not asked again.
