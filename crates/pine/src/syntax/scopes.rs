@@ -109,9 +109,25 @@ pub struct Bindings<'a> {
     locals: Vec<LocalInfo<'a>>,
     globals: HashSet<&'a str>,
     unread: Vec<(Slot, Binding<'a>)>,
+    /// Where a global is named before its declaration, by span or by assignment's start offset.
+    early_uses: HashSet<Span>,
+    early_targets: HashSet<usize>,
 }
 
 impl<'a> Bindings<'a> {
+    /// Whether the name an `Identifier` or a `Call` at `span` starts with is a variable there: a
+    /// parameter, or one declared above it in a block around it.
+    pub fn is_in_sight(&self, span: Span) -> bool {
+        !self.early_uses.contains(&span)
+            && !matches!(self.uses.get(&span), None | Some(Binding::Free(_)))
+    }
+
+    /// The same for the target of the assignment that starts at `offset`.
+    pub fn is_target_in_sight(&self, offset: usize) -> bool {
+        !self.early_targets.contains(&offset)
+            && !matches!(self.names.get(&(offset, 0)), None | Some(Binding::Free(_)))
+    }
+
     /// The names declared at the top level.
     pub fn globals(&self) -> &HashSet<&'a str> {
         &self.globals
@@ -234,6 +250,7 @@ pub fn resolve(statements: &[Statement]) -> Bindings<'_> {
         visible: HashMap::new(),
         declared: HashMap::new(),
         trail: Vec::new(),
+        reached: HashSet::new(),
         functions: 0,
     };
     for statement in statements {
@@ -277,6 +294,8 @@ struct Resolver<'a> {
     trail: Vec<Replaced<'a>>,
     /// How many top-level functions were seen.
     functions: usize,
+    /// The globals whose declaration is above the point being resolved.
+    reached: HashSet<&'a str>,
 }
 
 impl<'a> Resolver<'a> {
@@ -288,6 +307,10 @@ impl<'a> Resolver<'a> {
             Some(global) => Binding::Global(global),
             None => Binding::Free(name),
         }
+    }
+
+    fn is_early(&self, binding: Binding<'a>) -> bool {
+        matches!(binding, Binding::Global(name) if !self.reached.contains(name))
     }
 
     fn show(&mut self, name: &'a str, binding: Binding<'a>) {
@@ -345,7 +368,10 @@ impl<'a> Resolver<'a> {
     /// Declares a name at `site`: a top-level one is a global, any other a local.
     fn declare_at(&mut self, name: &'a str, site: usize, level: Level) -> Binding<'a> {
         let binding = match level {
-            Level::Top => self.lookup(name),
+            Level::Top => {
+                self.reached.insert(name);
+                self.lookup(name)
+            }
             Level::Nested => self.declare(name, site),
         };
         self.note(name, Some(binding));
@@ -380,6 +406,9 @@ impl<'a> Resolver<'a> {
             } => {
                 self.expression(value);
                 let binding = self.lookup(name);
+                if self.is_early(binding) {
+                    self.bindings.early_targets.insert(range.start.offset);
+                }
                 self.name(range.start.offset, 0, binding);
             }
             Statement::ForRange {
@@ -494,6 +523,9 @@ impl<'a> Resolver<'a> {
         match expression {
             Expression::Identifier(name, range) | Expression::Call { name, range, .. } => {
                 let binding = self.lookup(head(name));
+                if self.is_early(binding) {
+                    self.bindings.early_uses.insert(span(*range));
+                }
                 self.bindings.uses.insert(span(*range), binding);
             }
             Expression::Statement(statement, _) => self.statement(statement, Level::Nested),

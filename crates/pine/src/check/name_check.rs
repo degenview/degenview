@@ -9,19 +9,21 @@
 //! `UNKNOWN_MEMBER`): it was a warning first, but a script with one cannot run correctly, and the
 //! chart then ran it up to the line and failed there.
 //!
-//! It is deliberately lenient, because a false report on a script that runs is worse than a
-//! missed typo: a name counts as defined when it is declared *anywhere* in the script (scope and
-//! declaration order are not checked), and a dotted name whose head is a builtin namespace is left
-//! to the runtime to judge. What it reports is a name that no declaration, import, builtin table
-//! or namespace could possibly supply. A declaration supplies what it declares: a variable cannot be
-//! called, and a function's name is no value and has no members ([`Declared`]).
+//! Names follow Pine's scoping, as TradingView's compiler has it: a variable is there from its
+//! declaration to the end of its block ([`scopes`]), and a function, method, type or enum only
+//! below the line that declares it. A declaration supplies what it declares: a variable cannot be
+//! called, a function's name is no value and has no members, an enum's name is no value
+//! ([`Declared`]). A dotted name whose head is a builtin namespace is left to the runtime to judge.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use super::builtin_overloads;
 use super::builtin_types;
 use crate::syntax::ast::{Expression, Statement};
-use crate::syntax::traversal::{expressions, for_each_call, for_each_identifier, nested_blocks};
+use crate::syntax::scopes::{self, Bindings, head, span};
+use crate::syntax::traversal::{
+    blocks_within, expressions, for_each_call, for_each_identifier, nested_blocks,
+};
 use crate::{
     Diagnostic, DiagnosticCategory, SourceRange, builtins, builtins::alert, builtins::array,
     builtins::map, builtins::math, builtins::matrix, builtins::misc, builtins::strings,
@@ -34,70 +36,102 @@ pub const UNDEFINED_FUNCTION: &str = "PINE3051";
 /// A call to a function DegenView does not run, in a namespace whose functions are all known.
 pub const UNKNOWN_MEMBER: &str = "PINE3053";
 
-/// The names a script introduces, by what they can be used as. A name declared as several things
-/// (a function and, in some scope, a variable) is all of them.
+/// The names a script introduces, by what they can be used as. Where a variable is in sight is
+/// [`Bindings`]' to say; the others start at the offset of their first declaration.
 #[derive(Default)]
 struct Declared {
-    /// Variables, parameters and loop counters.
+    /// Variables, parameters and loop counters, of any scope.
     values: HashSet<String>,
     /// Functions and methods.
-    functions: HashSet<String>,
-    /// Types, enums and import aliases, which are the heads of dotted names.
-    heads: HashSet<String>,
+    functions: HashMap<String, usize>,
+    /// The names declared with `method`, which a dot calls.
+    methods: HashSet<String>,
+    types: HashMap<String, usize>,
+    enums: HashMap<String, usize>,
+    aliases: HashSet<String>,
 }
 
 impl Declared {
+    /// Whether the script uses `name` for anything, wherever: its own `array` or `log` is then
+    /// left alone.
     fn contains(&self, name: &str) -> bool {
-        self.is_read(name) || self.functions.contains(name)
+        self.values.contains(name)
+            || self.functions.contains_key(name)
+            || self.types.contains_key(name)
+            || self.enums.contains_key(name)
+            || self.aliases.contains(name)
     }
 
-    /// Whether `name` can stand where a value is read or in front of a dot.
-    fn is_read(&self, name: &str) -> bool {
-        self.values.contains(name) || self.heads.contains(name)
+    /// Whether `name` is a type, enum or import alias above `at`: what can stand before a dot.
+    fn is_head(&self, name: &str, at: usize) -> bool {
+        self.aliases.contains(name)
+            || [&self.types, &self.enums]
+                .iter()
+                .any(|names| names.get(name).is_some_and(|&start| start < at))
     }
 
-    /// Whether `name(…)` can be a call of something the script declares.
-    fn is_called(&self, name: &str) -> bool {
-        self.functions.contains(name) || self.heads.contains(name)
+    fn is_function(&self, name: &str, at: usize) -> bool {
+        self.functions.get(name).is_some_and(|&start| start < at)
     }
 }
 
-/// Reports each variable read and function call whose name nothing defines. `import_aliases` are
-/// the aliases of the script's `import` lines; `methods` the names declared with `method`.
+/// One place a name is written.
+#[derive(Clone, Copy)]
+struct Site {
+    /// Its source offset.
+    at: usize,
+    /// Whether the name's head is a variable in sight there.
+    variable: bool,
+}
+
+impl Site {
+    fn of(bindings: &Bindings<'_>, range: SourceRange) -> Self {
+        Self {
+            at: range.start.offset,
+            variable: bindings.is_in_sight(span(range)),
+        }
+    }
+}
+
+/// Reports each variable read, assignment and call whose name nothing there defines.
+/// `import_aliases` are the aliases of the script's `import` lines; `methods` the names declared
+/// with `method`.
 pub fn validate(
     statements: &[Statement],
     import_aliases: &HashSet<String>,
     methods: &HashSet<String>,
 ) -> Vec<Diagnostic> {
     let mut declared = Declared {
-        functions: methods.clone(),
-        heads: import_aliases.clone(),
+        methods: methods.clone(),
+        aliases: import_aliases.clone(),
         ..Declared::default()
     };
     collect_declared(statements, &mut declared);
+    let bindings = scopes::resolve(statements);
 
     let mut diagnostics = Vec::new();
     for_each_identifier(statements, &mut |name, range| {
-        if is_function_read(name, &declared) {
-            diagnostics.push(error(
-                UNDEFINED_VARIABLE,
-                format!("'{name}' is a function, not a variable: call it, as `{name}(…)`."),
-                range,
-            ));
-        } else if !variable_is_defined(name, &declared) || unknown_value(name, &declared) {
-            diagnostics.push(error(
-                UNDEFINED_VARIABLE,
-                format!("Undefined variable '{name}'."),
-                range,
-            ));
-        }
+        let site = Site::of(&bindings, range);
+        let message = if is_function_read(name, site, &declared) {
+            format!("'{name}' is a function, not a variable: call it, as `{name}(…)`.")
+        } else if !site.variable && declared.enums.contains_key(name) {
+            format!("'{name}' is an enum, not a value: use one of its fields.")
+        } else if !variable_is_defined(name, site, &declared)
+            || unknown_value(name, site, &declared)
+        {
+            format!("Undefined variable '{name}'.")
+        } else {
+            return;
+        };
+        diagnostics.push(error(UNDEFINED_VARIABLE, message, range));
     });
     for_each_call(statements, &mut |name, range| {
         let name = builtin_overloads::split(name).0;
-        if !function_is_defined(name, &declared) {
+        let site = Site::of(&bindings, range);
+        if !function_is_defined(name, site, &declared) {
             diagnostics.push(error(
                 UNDEFINED_FUNCTION,
-                if declared.values.contains(name) {
+                if declared.values.contains(name) && site.variable {
                     format!("'{name}' is a variable, not a function.")
                 } else {
                     format!("Undefined function '{name}'.")
@@ -108,8 +142,46 @@ pub fn validate(
             diagnostics.push(error(UNKNOWN_MEMBER, message, range));
         }
     });
-    diagnostics.sort_by_key(|diagnostic| diagnostic.range.start.offset);
+    check_statements(statements, &bindings, &declared, &mut diagnostics);
     diagnostics
+}
+
+/// What the two walks above do not see: the target of an assignment, and a declaration's type.
+fn check_statements(
+    statements: &[Statement],
+    bindings: &Bindings<'_>,
+    declared: &Declared,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for statement in statements {
+        match statement {
+            Statement::Assignment { name, range, .. }
+                if declared.values.contains(name)
+                    && !bindings.is_target_in_sight(range.start.offset) =>
+            {
+                let message = format!("Undefined variable '{name}'.");
+                diagnostics.push(error(UNDEFINED_VARIABLE, message, *range));
+            }
+            Statement::Declaration {
+                type_ref: Some(reference),
+                range,
+                ..
+            } => {
+                if let Some(written) = &reference.name
+                    && [&declared.types, &declared.enums]
+                        .iter()
+                        .any(|names| names.get(written).is_some_and(|&s| s > range.start.offset))
+                {
+                    let message = format!("'{written}' is used before it is declared.");
+                    diagnostics.push(error(UNDEFINED_VARIABLE, message, *range));
+                }
+            }
+            _ => {}
+        }
+        for block in blocks_within(statement) {
+            check_statements(block, bindings, declared, diagnostics);
+        }
+    }
 }
 
 fn error(code: &str, message: String, range: SourceRange) -> Diagnostic {
@@ -118,27 +190,27 @@ fn error(code: &str, message: String, range: SourceRange) -> Diagnostic {
 
 /// Whether `name` reads a value in a value-closed namespace that the namespace does not have
 /// (`barstate.nosuch`).
-fn unknown_value(name: &str, declared: &Declared) -> bool {
+fn unknown_value(name: &str, site: Site, declared: &Declared) -> bool {
     let Some((namespace, _)) = name.split_once('.') else {
         return false;
     };
     registry::is_closed_for_values(namespace)
-        && !declared.contains(namespace)
-        && !declared.contains(name)
+        && !site.variable
+        && !declared.is_head(namespace, site.at)
         && !registry::is_value(name)
 }
 
 /// Whether `name` is read as a variable but is a function, builtin or the script's own, with no
 /// value of that name (`plot(ta.sma)`, `x = nz`): TradingView rejects it as an undeclared
 /// identifier, and the run would stop at that line (`PINE4008`). A name that is both a function
-/// and a value (`ta.tr`, `time`, `year`) is a value when read, and a script's own value of the same
-/// spelling wins.
-fn is_function_read(name: &str, declared: &Declared) -> bool {
-    if declared.functions.contains(name) {
-        return !variable_is_defined(name, declared);
+/// and a value (`ta.tr`, `time`, `year`) is a value when read, and a variable of the same spelling
+/// in sight wins.
+fn is_function_read(name: &str, site: Site, declared: &Declared) -> bool {
+    if declared.functions.contains_key(name) {
+        return !variable_is_defined(name, site, declared);
     }
-    !declared.is_read(name)
-        && !declared.is_read(head(name))
+    !site.variable
+        && !declared.is_head(head(name), site.at)
         && !registry::is_value(name)
         && !matches!(name, "true" | "false" | "na" | "ask" | "bid")
         && is_builtin_function(name)
@@ -222,14 +294,20 @@ fn collect_declared(statements: &[Statement], declared: &mut Declared) {
                 declared.values.insert(value.clone());
             }
             Statement::Function {
-                name, parameters, ..
+                name,
+                parameters,
+                range,
+                ..
             } => {
-                declared.functions.insert(name.clone());
+                declare_at(&mut declared.functions, name, range);
                 let parameters = parameters.iter().map(|parameter| parameter.name.clone());
                 declared.values.extend(parameters);
             }
-            Statement::TypeDeclaration { name, .. } | Statement::EnumDeclaration { name, .. } => {
-                declared.heads.insert(name.clone());
+            Statement::TypeDeclaration { name, range, .. } => {
+                declare_at(&mut declared.types, name, range);
+            }
+            Statement::EnumDeclaration { name, range, .. } => {
+                declare_at(&mut declared.enums, name, range);
             }
             _ => {}
         }
@@ -242,6 +320,11 @@ fn collect_declared(statements: &[Statement], declared: &mut Declared) {
     }
 }
 
+/// Notes the first declaration of `name`.
+fn declare_at(names: &mut HashMap<String, usize>, name: &str, range: &SourceRange) {
+    names.entry(name.to_owned()).or_insert(range.start.offset);
+}
+
 /// `x = if …` and `x = switch …` carry whole statements inside an expression.
 fn collect_declared_in_expression(expression: &Expression, declared: &mut Declared) {
     if let Expression::Statement(statement, _) = expression {
@@ -252,16 +335,13 @@ fn collect_declared_in_expression(expression: &Expression, declared: &mut Declar
     }
 }
 
-fn head(name: &str) -> &str {
-    name.split('.').next().unwrap_or(name)
-}
-
-/// Whether the head of a dotted name can supply it: a declared name (`levels.push`, `zone.top`,
-/// `lib.value`, an enum member), a builtin variable a method is called on (`close.scaled(2)`) or a
-/// builtin namespace, whose members the runtime judges.
-fn head_is_defined(name: &str, declared: &Declared) -> bool {
+/// Whether the head of a dotted name can supply it: a variable in sight (`levels.push`,
+/// `zone.top`), a type, enum or library above (`lib.value`, an enum member), a builtin variable a
+/// method is called on (`close.scaled(2)`) or a builtin namespace, whose members the runtime
+/// judges.
+fn head_is_defined(name: &str, site: Site, declared: &Declared) -> bool {
     let head = head(name);
-    declared.is_read(head) || builtin_head(head)
+    site.variable || declared.is_head(head, site.at) || builtin_head(head)
 }
 
 fn builtin_head(head: &str) -> bool {
@@ -303,9 +383,14 @@ const OTHER_BUILTIN_HEADS: &[&str] = &[
     "yloc",
 ];
 
-fn variable_is_defined(name: &str, declared: &Declared) -> bool {
-    declared.is_read(name)
-        || head_is_defined(name, declared)
+fn variable_is_defined(name: &str, site: Site, declared: &Declared) -> bool {
+    // A bare type's name is a value of its type, which the type checker judges.
+    let supplied = if name.contains('.') {
+        head_is_defined(name, site, declared)
+    } else {
+        site.variable || declared.is_head(name, site.at) || builtin_head(name)
+    };
+    supplied
         || symbol_catalog::is_variable(name)
         || symbol_catalog::is_unimplemented_variable(name)
         || symbol_catalog::is_reserved_constant(name)
@@ -318,32 +403,57 @@ fn variable_is_defined(name: &str, declared: &Declared) -> bool {
         || matches!(name, "ask" | "bid")
 }
 
-fn function_is_defined(name: &str, declared: &Declared) -> bool {
+fn function_is_defined(name: &str, site: Site, declared: &Declared) -> bool {
     // `log` is a namespace of exactly three functions: that it is a namespace does not make
     // `log.hi` one. A script's own `log` (an import alias, say) is left alone.
     if name.starts_with("log.") && !declared.contains("log") && !declared.contains(name) {
         return crate::logs::LogLevel::from_function(name).is_some();
     }
-    // A dotted name is judged by its head. A bare one is not: a namespace (`size`, `order`) is
-    // nothing to call, so only a declaration, a function or a cast supplies it.
-    let supplied = if name.contains('.') {
-        head_is_defined(name, declared)
-    } else {
-        declared.is_called(name)
+    // A dotted name is judged by its head, and by its method where only the script has one. A
+    // bare one is a function above the call, a builtin or a cast: a namespace (`size`, `order`)
+    // and a type's name are nothing to call.
+    let supplied = match name.rsplit_once('.') {
+        Some((_, member)) => {
+            head_is_defined(name, site, declared) && !method_is_below(member, site, declared)
+        }
+        None => declared.is_function(name, site.at),
     };
-    supplied
-        || is_builtin_function(name)
+    supplied || is_builtin_call(name)
+}
+
+/// Whether `x.member(…)` can only mean a method of the script that is declared below the call.
+fn method_is_below(member: &str, site: Site, declared: &Declared) -> bool {
+    declared.methods.contains(member)
+        && !declared.is_function(member, site.at)
+        && !BUILTIN_METHOD_HEADS
+            .iter()
+            .any(|namespace| is_builtin_function(&format!("{namespace}.{member}")))
+}
+
+/// The namespaces whose functions a dot calls on a value of theirs.
+const BUILTIN_METHOD_HEADS: &[&str] = &[
+    "array",
+    "matrix",
+    "map",
+    "line",
+    "label",
+    "box",
+    "table",
+    "linefill",
+    "polyline",
+    "str",
+    "chart.point",
+];
+
+/// Whether `name(…)` can be a call of something builtin, whatever the script declares.
+pub(super) fn is_builtin_call(name: &str) -> bool {
+    is_builtin_function(name)
         || misc::is_drawing_cast(name)
         || symbol_catalog::FUNCTIONS.contains(&name)
         || symbol_catalog::is_unimplemented_function(name)
         || symbol_catalog::OBJECT_TYPES.contains(&name)
         || misc::UNAVAILABLE_FEEDS.contains(&name)
         || misc::UNIMPLEMENTED_FUNCTIONS.contains(&name)
-}
-
-/// Whether `name(…)` can be a call of something builtin, whatever the script declares.
-pub(super) fn is_builtin_call(name: &str) -> bool {
-    function_is_defined(name, &Declared::default())
 }
 
 /// Whether `name` is a function DegenView runs. Not the functions it knows only by name (the
@@ -633,7 +743,7 @@ amount = strategy.convert_to_account(12.5)
             ("foo(a) => a\nonce foo\n    x = 1", "PINE3050"),
             ("type foo\n    int a = 1\nif foo\n    x = 1", "PINE3033"),
             ("type foo\n    int a = 1\nonce foo\n    x = 1", "PINE3033"),
-            ("if [1]\n    x = 1", "PINE3033"),
+            ("if [1]\n    x = 1", "PINE3069"),
         ] {
             let source = format!("//@version=6\nindicator(\"T\")\n{body}\nplot(1)\n");
             let program = compile(&source, Limits::default(), &NoLibraries);
@@ -777,7 +887,14 @@ amount = strategy.convert_to_account(12.5)
         assert!(codes(real).is_empty(), "{:?}", codes(real));
         for variable in symbol_catalog::VARIABLES {
             assert!(
-                !is_function_read(variable, &Declared::default()),
+                !is_function_read(
+                    variable,
+                    Site {
+                        at: 0,
+                        variable: false
+                    },
+                    &Declared::default()
+                ),
                 "{variable} is a builtin variable"
             );
         }

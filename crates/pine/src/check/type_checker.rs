@@ -298,7 +298,8 @@ impl TypeChecker {
                     when_false,
                     ..
                 } => {
-                    self.condition(condition, "if condition", scope);
+                    let value = self.infer(condition, scope);
+                    self.require_bool(value, "if condition", condition.range());
                     self.block(when_true, scope);
                     let taken = std::mem::take(&mut self.gives);
                     self.block(when_false, scope);
@@ -388,7 +389,8 @@ impl TypeChecker {
                 Statement::WhileLoop {
                     condition, body, ..
                 } => {
-                    self.condition(condition, "while condition", scope);
+                    let value = self.infer(condition, scope);
+                    self.require_bool(value, "while condition", condition.range());
                     self.block(body, scope);
                     let body_gives = std::mem::take(&mut self.gives);
                     gives = self.record_blank(statement, body_gives);
@@ -397,7 +399,8 @@ impl TypeChecker {
                     condition, body, ..
                 } => {
                     if let Some(condition) = condition {
-                        self.condition(condition, "once condition", scope);
+                        let value = self.infer(condition, scope);
+                        self.require_bool(value, "once condition", condition.range());
                     }
                     self.block(body, scope);
                 }
@@ -409,7 +412,8 @@ impl TypeChecker {
                     for arm in arms {
                         if let Some(condition) = &arm.condition {
                             if subject.is_none() {
-                                self.condition(condition, "switch arm condition", scope);
+                                let value = self.infer(condition, scope);
+                                self.require_bool(value, "switch arm condition", condition.range());
                             } else {
                                 self.infer(condition, scope);
                             }
@@ -599,7 +603,13 @@ impl TypeChecker {
         expression: &Expression,
         scope: &mut Scope,
     ) {
-        let value = self.infer(expression, scope);
+        // The runtime keeps a list a variable is given, so it is no error here.
+        let value = if matches!(expression, Expression::Tuple(..)) {
+            self.infer_result(expression, scope);
+            Inferred::Unknown
+        } else {
+            self.infer(expression, scope)
+        };
         // `var` and `varip` keep their value's qualifier: only a reassignment makes a variable
         // series, as TradingView's compiler has it.
         let series = self.reassigned.contains(name);
@@ -806,15 +816,17 @@ impl TypeChecker {
         let Inferred::Tuple(arity) = value else {
             return value;
         };
-        let names = ["a", "b", "c", "d"][..arity.min(4)].join(", ");
-        let callee = callee(expression);
-        self.error(
-            "PINE3069",
+        let message = if matches!(expression, Expression::Tuple(..)) {
+            "A tuple is no value: `[…]` can only end a block whose names a tuple declaration takes."
+                .to_owned()
+        } else {
+            let names = ["a", "b", "c", "d"][..arity.min(4)].join(", ");
+            let callee = callee(expression);
             format!(
                 "{callee} returns {arity} values, which one variable or operand cannot hold: bind them together, as in `[{names}] = {callee}(…)`."
-            ),
-            expression.range(),
-        );
+            )
+        };
+        self.error("PINE3069", message, expression.range());
         Inferred::Unknown
     }
 
@@ -836,6 +848,12 @@ impl TypeChecker {
                     *value
                 } else if let Some(value) = self.field_path(name, scope) {
                     value
+                } else if self.udts.contains_key(name) {
+                    self.inferred_of(&Ty::Udt(name.clone()), None)
+                } else if let Some((of, _)) = name.split_once('.')
+                    && self.enums.contains(of)
+                {
+                    self.inferred_of(&Ty::Enum(of.to_owned()), None)
                 } else {
                     self.builtin_identifier(name)
                 }
@@ -861,9 +879,10 @@ impl TypeChecker {
                 when_false,
                 ..
             } => {
-                let test = self.condition(condition, "Ternary condition", scope);
+                let test = self.infer(condition, scope);
                 let a = self.infer(when_true, scope);
                 let b = self.infer(when_false, scope);
+                self.require_bool(test, "Ternary condition", condition.range());
                 if test == Inferred::Unknown {
                     return Inferred::Unknown;
                 }
@@ -926,7 +945,7 @@ impl TypeChecker {
                 if blank != Blank::Na {
                     self.blanks.insert(range.start.offset, blank);
                 }
-                Inferred::Unknown
+                Inferred::Tuple(items.len())
             }
             Expression::Member { base, name, .. } => {
                 let base = self.infer(base, scope);
@@ -965,33 +984,32 @@ impl TypeChecker {
 
     // MARK: Operators
 
-    /// The value of `expression`, which decides whether something runs: a bool, and so neither a
-    /// tuple nor the name of one of the script's types, which have no value to infer.
-    fn condition(&mut self, expression: &Expression, what: &str, scope: &Scope) -> Inferred {
-        let value = self.infer(expression, scope);
-        let given = match expression {
-            Expression::Tuple(..) => Some("a tuple".to_owned()),
-            Expression::Identifier(name, _)
-                if !scope.contains_key(name)
-                    && (self.udts.contains_key(name) || self.enums.contains(name)) =>
-            {
-                Some(format!("the type '{name}'"))
+    /// The type of a value that is a user type's object, an enum's field or a collection: what no
+    /// condition takes, and no operator but an enum's `==` and `!=`.
+    fn structured(&self, value: Inferred) -> Option<Ty> {
+        let ty = match value {
+            Inferred::Typed { ty, .. } => self.types.get(ty).clone(),
+            Inferred::Known(ValueType::Array | ValueType::Matrix | ValueType::Map, _) => {
+                self.ty_of(value)
             }
-            _ => None,
+            _ => return None,
         };
-        if let Some(given) = given {
-            self.error(
-                "PINE3033",
-                format!("{what} must be bool, got {given}."),
-                expression.range(),
-            );
-        } else {
-            self.require_bool(value, what, expression.range());
-        }
-        value
+        matches!(
+            ty,
+            Ty::Udt(_) | Ty::Enum(_) | Ty::Array(_) | Ty::Matrix(_) | Ty::Map(..)
+        )
+        .then_some(ty)
     }
 
     fn require_bool(&mut self, value: Inferred, what: &str, range: SourceRange) {
+        if let Some(ty) = self.structured(value) {
+            self.error(
+                "PINE3033",
+                format!("{what} must be bool, got {}.", ty.describe()),
+                range,
+            );
+            return;
+        }
         if let Inferred::Known(kind, _) = value
             && kind != ValueType::Bool
         {
@@ -1008,6 +1026,22 @@ impl TypeChecker {
         if op == UnaryOperator::Not {
             self.require_bool(operand, "Operand of 'not'", range);
             return Inferred::Known(ValueType::Bool, operand.qualifier());
+        }
+        if let Some(ty) = self.structured(operand) {
+            let symbol = if op == UnaryOperator::Negate {
+                "-"
+            } else {
+                "+"
+            };
+            self.error(
+                "PINE3034",
+                format!(
+                    "Operator '{symbol}' cannot be applied to {}.",
+                    ty.describe()
+                ),
+                range,
+            );
+            return Inferred::Unknown;
         }
         let Some(kind) = operand.kind() else {
             return Inferred::Unknown;
@@ -1040,6 +1074,27 @@ impl TypeChecker {
         right: SourceRange,
         range: SourceRange,
     ) -> Inferred {
+        let equality = matches!(op, BinaryOperator::Equal | BinaryOperator::NotEqual);
+        let refused = [a, b].into_iter().find_map(|value| {
+            self.structured(value)
+                .filter(|ty| !(equality && matches!(ty, Ty::Enum(_))))
+        });
+        if let Some(ty) = refused {
+            self.error(
+                "PINE3034",
+                format!(
+                    "Operator '{}' cannot be applied to {}.",
+                    op.symbol(),
+                    ty.describe()
+                ),
+                range,
+            );
+            return if op.is_comparison() || matches!(op, BinaryOperator::And | BinaryOperator::Or) {
+                Inferred::Known(ValueType::Bool, None)
+            } else {
+                Inferred::Unknown
+            };
+        }
         if op.is_comparison() && (a == Inferred::Na || b == Inferred::Na) {
             return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
         }
@@ -1147,13 +1202,25 @@ impl TypeChecker {
             .iter()
             .enumerate()
             .map(|(position, argument)| {
-                if evaluates_expression(name, position, argument) {
+                // A list in brackets (`options = […]`) is an argument's own syntax.
+                if evaluates_expression(name, position, argument)
+                    || matches!(argument.value, Expression::Tuple(..))
+                {
                     self.infer_result(&argument.value, scope)
                 } else {
                     self.infer(&argument.value, scope)
                 }
             })
             .collect();
+        for argument in arguments {
+            if let Expression::Identifier(written, range) = &argument.value
+                && !scope.contains_key(written)
+                && self.udts.contains_key(written)
+            {
+                let message = format!("'{written}' is a type, not a value to pass.");
+                self.error("PINE3033", message, *range);
+            }
+        }
         self.note_bool_arguments(site, None, arguments, &values);
         // `levels.push(x)` reads as one dotted name: a variable (or a builtin series) and a method.
         if let Some((path, member)) = name.rsplit_once('.') {
@@ -1183,6 +1250,7 @@ impl TypeChecker {
         if let Some(object) = name.strip_suffix(".new")
             && self.udts.contains_key(object)
         {
+            self.check_constructor(object, arguments, range);
             let ty = Ty::Udt(object.to_owned());
             return self.inferred_of(&ty, Some(Qualifier::Series));
         }
@@ -1585,6 +1653,24 @@ impl TypeChecker {
         }
     }
 
+    /// `T.new(…)` gives each field of `T` at most one value, by position or by name.
+    fn check_constructor(&mut self, object: &str, arguments: &[Argument], range: SourceRange) {
+        let fields = &self.udts[object];
+        let mut given = vec![false; fields.len()];
+        let fits = arguments.iter().enumerate().all(|(position, argument)| {
+            let slot = match &argument.name {
+                Some(label) => fields.iter().position(|(name, _)| name == label),
+                None => Some(position),
+            };
+            slot.and_then(|slot| given.get_mut(slot))
+                .is_some_and(|taken| !std::mem::replace(taken, true))
+        });
+        if !fits {
+            let message = format!("Wrong number or names of arguments for '{object}.new'.");
+            self.error("PINE3066", message, range);
+        }
+    }
+
     /// `name(a, b)` where `name` is declared by the script.
     fn plain_call(
         &mut self,
@@ -1617,17 +1703,14 @@ impl TypeChecker {
                     && reasons
                         .iter()
                         .all(|(id, _)| self.callables.get(*id).kind == FunctionKind::Method);
-                // More arguments than any declaration has parameters is certain to be refused,
-                // unless a builtin of the name (`time`, the cast `label`) may take them.
-                let too_many = !name_check::is_builtin_call(name)
+                // Arguments no declaration's parameters can hold are certain to be refused (a
+                // type the checker judged may not be), unless a builtin of the name (`time`, the
+                // cast `label`) may take them.
+                let shape = !name_check::is_builtin_call(name)
                     && reasons
                         .iter()
-                        .all(|(id, _)| self.callables.get(*id).params.len() < arguments.len());
-                if only_methods {
-                    self.refused(name, &reasons, arguments, false, range);
-                } else if too_many {
-                    let reasons: Vec<_> =
-                        reasons.iter().map(|(id, _)| (*id, NoFit::Arity)).collect();
+                        .all(|(_, reason)| matches!(reason, NoFit::Arity | NoFit::Label(_)));
+                if only_methods || shape {
                     self.refused(name, &reasons, arguments, false, range);
                 } else {
                     // Not refused, so the run still calls one of them by name.
@@ -2209,25 +2292,21 @@ mod tests {
 
     #[test]
     fn a_type_or_a_tuple_is_no_condition() {
-        // TradingView refuses `if` on both (CE10101, CE10156). `once [1]` reads a name `once`.
+        // TradingView refuses `if` on both (CE10101, CE10156, and CE10074 for an enum's name, which
+        // the name check reports). `once [1]` reads a name `once`.
         let types = "type foo\n    int a = 1\nenum kind\n    a\n";
-        for (test, given) in [
-            ("if foo\n    x = 1\n", "the type 'foo'"),
-            ("once foo\n    x = 1\n", "the type 'foo'"),
-            ("while foo\n    x = 1\n", "the type 'foo'"),
-            ("y = foo ? 1 : 2\n", "the type 'foo'"),
-            ("switch\n    foo => 1\n", "the type 'foo'"),
-            ("if kind\n    x = 1\n", "the type 'kind'"),
-            ("if [1]\n    x = 1\n", "a tuple"),
-            ("if [true, false]\n    x = 1\n", "a tuple"),
+        for (test, code) in [
+            ("if foo\n    x = 1\n", "PINE3033"),
+            ("once foo\n    x = 1\n", "PINE3033"),
+            ("while foo\n    x = 1\n", "PINE3033"),
+            ("y = foo ? 1 : 2\n", "PINE3033"),
+            ("switch\n    foo => 1\n", "PINE3033"),
+            ("if [1]\n    x = 1\n", "PINE3069"),
+            ("if [true, false]\n    x = 1\n", "PINE3069"),
         ] {
             let found = messages(&format!("{types}{test}"));
             assert_eq!(found.len(), 1, "{test}: {found:?}");
-            assert_eq!(found[0].0, "PINE3033", "{test}");
-            assert!(
-                found[0].1.ends_with(&format!("must be bool, got {given}.")),
-                "{test}: {found:?}"
-            );
+            assert_eq!(found[0].0, code, "{test}");
         }
         // A variable of the type's name is what the condition reads, and a switch with a subject
         // compares.
@@ -2241,12 +2320,14 @@ mod tests {
     }
 
     #[test]
-    fn a_function_takes_no_more_arguments_than_it_has_parameters() {
+    fn a_function_takes_the_arguments_its_parameters_can_hold() {
         let refused = |source: &str| {
             let found = messages(source);
             found.iter().filter(|(code, _)| code == "PINE3066").count()
         };
-        // CE10115 on TradingView.
+        // CE10115, CE10165, CE10120 and CE10072 on TradingView.
+        assert_eq!(refused("foo(a, b) => a\nx = foo(1)\n"), 1);
+        assert_eq!(refused("foo(a) => a\nx = foo(z = 1)\n"), 1);
         assert_eq!(refused("foo(a) => a\nx = foo(1, 2)\n"), 1);
         assert_eq!(refused("foo(a) => a\nx = foo(1, a = 2)\n"), 1);
         assert_eq!(refused("foo() => 1\nx = foo(1)\n"), 1);
@@ -2254,12 +2335,10 @@ mod tests {
             refused("foo(int a) => a\nfoo(string a, int b) => b\nx = foo(1, 2, 3)\n"),
             1
         );
-        // One of the overloads has the room, a default may be given, and one left out is not
-        // judged here.
+        // One of the overloads has the room, and a default may be given or left.
         for source in [
             "foo(int a) => a\nfoo(string a, int b) => b\nx = foo(\"a\", 2)\n",
             "foo(a, b = 1) => a + b\nx = foo(1) + foo(1, 2)\n",
-            "foo(a, b) => a\nx = foo(1)\n",
             // The builtin's call, not the script's function.
             "time(string s) => 1\nx = time(\"D\", \"0930-1600\")\n",
             "label() => 1\nx = label(na)\n",

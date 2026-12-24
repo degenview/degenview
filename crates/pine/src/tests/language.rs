@@ -2289,7 +2289,7 @@ fn every_builtin_variable_the_catalog_lists_can_be_read() {
 fn a_function_local_keeps_a_history_per_call_site() {
     let session = run(
         "step() =>\n    v = bar_index * 2\n    v[1]\n\
-         grow(float src) =>\n    total = nz(total[1]) + src\n    total\n\
+         grow(float src) =>\n    var total = 0.0\n    total += src\n    total\n\
          edge(int period) =>\n    stamp = time(\"60\")\n    not na(stamp[1]) and stamp != stamp[1]\n\
          reads_chart() =>\n    close[1] + high[2]\n\
          a = step()\n\
