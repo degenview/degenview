@@ -1559,21 +1559,27 @@ impl Session {
     }
 
     /// The candle of another series that a chart bar opening at `open_time` falls in. A stock's
-    /// day, week or month is dated at a midnight, but an intraday bar has it only once its first
-    /// session has opened (TradingView: on a BTC 1h chart the 14:00 UTC bar still reads the day
-    /// before). A bar of a day or more reads by date.
+    /// day, week or month is dated at a midnight (UTC's from one provider, New York's from
+    /// another), which is not when it opens. A chart bar of a day or more reads it by date; an
+    /// intraday one only once its first session has opened (TradingView: on a BTC 1h chart the
+    /// 14:00 UTC bar still reads the day before).
     fn open_at(
         &self,
         request: &SecurityRequest,
         open_time: i64,
         candles: &[Kline],
     ) -> Option<usize> {
-        let index = last_index(open_time, candles)?;
+        const DAY_MS: i64 = 86_400_000;
         let timeframe = time::bucket::timeframe_of(request.interval)
-            .filter(|_| self.bar_seconds < 86_400.0 && request.grid.is_us_session());
+            .filter(|timeframe| !timeframe.is_intraday() && request.grid.is_us_session());
         let Some(timeframe) = timeframe else {
-            return Some(index);
+            return last_index(open_time, candles);
         };
+        if self.bar_seconds >= 86_400.0 {
+            let end_of_date = open_time - open_time.rem_euclid(DAY_MS) + DAY_MS - 1;
+            return last_index(end_of_date, candles);
+        }
+        let index = last_index(open_time, candles)?;
         let calendar = Calendar {
             grid: request.grid,
             timeframe,
@@ -4412,6 +4418,37 @@ x = result.price"#;
             read(&[dated(20), dated(21)], 86_400.0),
             [Some(18.0), Some(21.0)]
         );
+    }
+
+    #[test]
+    fn a_daily_bar_reads_a_stocks_week_dated_at_new_york_midnight() {
+        // Alpaca dates its candles at New York's midnight, five hours after a UTC day begins.
+        const DAY: i64 = 86_400_000;
+        struct Stock(Vec<Kline>);
+        impl SecurityDataProvider for Stock {
+            fn candles(&self, _key: &SecurityKey) -> Option<Vec<Kline>> {
+                Some(self.0.clone())
+            }
+            fn grid(&self, _symbol: &str) -> Grid {
+                Grid::UsEquities
+            }
+        }
+        let dated = |day: i64| time::calendar::make(2026, 12, day, 0, 0, 0, 0).unwrap();
+        let weeks = [14, 21]
+            .map(|day| bar(dated(day) + 5 * 3_600_000, day as f64))
+            .to_vec();
+        let chart = [20, 21].map(|day| Kline {
+            close_time: dated(day) + DAY - 1,
+            ..bar(dated(day), 1.0)
+        });
+        let plots = loaded(
+            "plot(request.security(\"NASDAQ:MSFT\", \"1W\", close, lookahead = barmerge.lookahead_on))",
+            Stock(weeks),
+            &chart,
+            86_400.0,
+            None,
+        );
+        assert_eq!(plots[0], [Some(14.0), Some(21.0)]);
     }
 
     #[test]
