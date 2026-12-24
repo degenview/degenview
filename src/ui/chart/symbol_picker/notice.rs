@@ -53,21 +53,21 @@ fn nothing_searched(scope: Scope, listing: &Listing) -> bool {
 
 /// The failure that says why the list is empty, where no card under it does.
 ///
-/// A missing key is the card's job: on a broad search it must not override the ordinary
-/// no-results message. A program on this computer that is not running or not signed in is only
-/// news when it was asked for by name: every broad search asks it, and most people never set it
-/// up.
+/// A missing key is the card's job where the source has one: on a broad search it must not
+/// override the ordinary no-results message. A source with no card (dxFeed) that is not set up,
+/// or a program on this computer that is not running or not signed in, is news only when it was
+/// asked for by name: every broad search asks it, and most people never set it up.
 pub(super) fn empty_list_failure<'a>(
     listing: &'a Listing,
     lookup: &Lookup,
 ) -> Option<&'a (DataSource, ProviderError)> {
     listing.errors.iter().find(|(source, error)| {
-        let absent_program = matches!(error.kind, ErrorKind::NotListening | ErrorKind::SignedOut);
-        error.missing_key().is_none()
-            && SettingsPage::for_source(*source)
-                .and_then(SettingsPage::search_failure_title)
-                .is_none()
-            && (!absent_program || lookup.venue == Some(*source))
+        let page = SettingsPage::for_source(*source);
+        let unset = matches!(error.kind, ErrorKind::NotListening | ErrorKind::SignedOut)
+            || error.missing_key().is_some();
+        (error.missing_key().is_none() || page.is_none())
+            && page.and_then(SettingsPage::search_failure_title).is_none()
+            && (!unset || lookup.venue == Some(*source))
     })
 }
 
@@ -343,6 +343,20 @@ mod tests {
             let asked_for = Lookup::of("zzzz", Scope::All, Some(DataSource::Ibkr));
             assert!(empty_list_failure(&listing, &asked_for).is_some());
         }
+    }
+
+    /// dxFeed has no card under the list, so its missing address or token is said in it.
+    #[test]
+    fn a_missing_key_of_a_source_without_a_card_is_reported_when_asked_for() {
+        let listing = Listing {
+            results: Vec::new(),
+            searching: false,
+            errors: vec![missing(DataSource::DxFeed)],
+        };
+        let broad = Lookup::of("zzzz", Scope::All, None);
+        assert!(empty_list_failure(&listing, &broad).is_none());
+        let asked_for = Lookup::of("zzzz", Scope::All, Some(DataSource::DxFeed));
+        assert!(empty_list_failure(&listing, &asked_for).is_some());
     }
 
     #[test]

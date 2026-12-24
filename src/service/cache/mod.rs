@@ -517,6 +517,7 @@ mod tests {
             (DataSource::Oanda, None),
             (DataSource::Tiingo, Some(1)),
             (DataSource::TwelveData, Some(30)),
+            (DataSource::DxFeed, Some(0)),
             (DataSource::Biquote, None),
             (DataSource::MetaTrader, Some(0)),
             (DataSource::Deriv, Some(0)),

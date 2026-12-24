@@ -7,6 +7,7 @@ use super::clock::Clock;
 use super::context::MarketContext;
 use super::credentials::{AlpacaAuth, Credentials};
 use super::diagnostics::Diagnostics;
+use super::dxlink::{self, Connection, DxLink};
 use super::gateway::{self, Bar, BarsRequest, Gateway, Price, Share};
 use super::http::{Answer, Error, Http, Pace, Request, Retry};
 use super::ledger::RequestLedger;
@@ -17,6 +18,7 @@ use super::terminal::{self, Terminal, TerminalSymbol, Tick};
 use crate::catalog::registry::Registry;
 use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, Span};
+use crate::venue::socket::Session;
 use degenview_data_core::{MemoryStore, ObservationStore, StoreError, SymbolDefinition};
 use degenview_market_core::VenueSymbol;
 use degenview_market_core::lock::lock;
@@ -498,6 +500,7 @@ pub struct Rig {
     pub legs: Arc<FakeLegs>,
     pub series: Arc<MemorySeries>,
     pub terminal: Arc<FakeTerminal>,
+    pub dxlink: Arc<FakeDxLink>,
 }
 
 impl Default for Rig {
@@ -517,6 +520,7 @@ impl Default for Rig {
             legs: Arc::default(),
             series: Arc::default(),
             terminal: Arc::default(),
+            dxlink: Arc::default(),
         }
     }
 }
@@ -544,6 +548,56 @@ impl Rig {
             legs: self.legs.clone(),
             series: self.series.clone(),
             terminal: self.terminal.clone(),
+            dxlink: self.dxlink.clone(),
+        }
+    }
+}
+
+/// dxFeed answering the messages set by the test, to every conversation; the demo until a
+/// connection says otherwise.
+#[derive(Default)]
+pub struct FakeDxLink {
+    pub off: Mutex<bool>,
+    pub token: Mutex<Option<String>>,
+    pub answers: Mutex<Vec<String>>,
+    /// What each conversation sent, its held messages after the others.
+    pub sent: Mutex<Vec<Vec<String>>>,
+}
+
+impl DxLink for FakeDxLink {
+    fn available(&self) -> bool {
+        !*lock(&self.off)
+    }
+
+    fn stamp(&self) -> u64 {
+        0
+    }
+
+    fn connection(&self) -> Result<Connection, dxlink::Error> {
+        if *lock(&self.off) {
+            return Err(dxlink::Error::Off);
+        }
+        Ok(Connection {
+            url: "wss://dxlink.test/ws".to_owned(),
+            host: "dxlink.test".to_owned(),
+            port: 443,
+            token: lock(&self.token).clone(),
+        })
+    }
+
+    fn converse(
+        &self,
+        session: &Session,
+        _: Duration,
+        hear: &mut dyn FnMut(&str) -> bool,
+    ) -> Result<(), dxlink::Error> {
+        let mut sent = session.subscribe.clone();
+        sent.extend(session.after.iter().flat_map(|gate| gate.then.clone()));
+        lock(&self.sent).push(sent);
+        if lock(&self.answers).iter().any(|answer| hear(answer)) {
+            Ok(())
+        } else {
+            Err(dxlink::Error::Silent)
         }
     }
 }

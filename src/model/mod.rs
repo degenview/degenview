@@ -8,6 +8,7 @@ pub mod cursor;
 pub mod custom;
 pub mod doji;
 pub mod drawings;
+pub mod dxfeed;
 pub mod editor_theme;
 pub mod encoding;
 pub mod fib;

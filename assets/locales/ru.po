@@ -27720,26 +27720,8 @@ msgstr "API-секрет"
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 символа, из настроек API Bitvavo"
 
-msgid "A series called {code} already exists. Remove it first, or use another symbol."
-msgstr "Ряд с именем {code} уже существует. Сначала удалите его или возьмите другой символ."
-
-msgid "Candle length"
-msgstr "Длина свечи"
-
-msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
-msgstr "Свечи из рыночных данных dxFeed. Каждый символ становится рядом вида {example} — на графиках, в списках наблюдения, скриптах и оповещениях."
-
-msgid "Days of history"
-msgstr "Дней истории"
-
 msgid "From your dxFeed welcome letter."
 msgstr "Указан в приветственном письме dxFeed."
-
-msgid "Hours of the market"
-msgstr "Часы работы рынка"
-
-msgid "How far back the first read goes. Empty takes the usual for the length."
-msgstr "Насколько далеко назад заходит первое чтение. Если пусто, берётся обычное значение для этой длины."
 
 msgid "My account"
 msgstr "Мой счёт"
@@ -27747,41 +27729,11 @@ msgstr "Мой счёт"
 msgid "Public demo"
 msgstr "Публичное демо"
 
-msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
-msgstr "Через запятую или пробел, как их пишет dxFeed. Неизвестный ему символ ничего не покажет."
-
-msgid "Symbols"
-msgstr "Символы"
-
-msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
-msgstr "В публичном демо есть акции США и ETF с задержкой около 15 минут. Счёт не нужен."
-
 msgid "Token"
 msgstr "Токен"
 
-msgid "Type at least one symbol, such as SPY."
-msgstr "Введите хотя бы один символ, например SPY."
-
-msgid "Type the days of history as a whole number from 1 to {max}."
-msgstr "Введите число дней истории — целое число от 1 до {max}."
-
-msgid "Type the token for your dxFeed account."
-msgstr "Введите токен вашего счёта dxFeed."
-
-msgid "US stocks"
-msgstr "Акции США"
-
-msgid "Use at most {count} symbols in one source."
-msgstr "Используйте в одном источнике не больше {count} символов."
-
 msgid "WebSocket address"
 msgstr "Адрес WebSocket"
-
-msgid "{symbol} and another symbol would be the same series."
-msgstr "{symbol} и другой символ дали бы один и тот же ряд."
-
-msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
-msgstr "{symbol} нельзя использовать здесь как символ dxFeed: только буквы, цифры и / . : ^ - , не более 24 знаков."
 
 #: src/mcp/state.rs
 msgid "Doji"
@@ -29235,14 +29187,6 @@ msgid "Recommended"
 msgstr "Рекомендуется"
 
 #: src/ui/settings/market_data.rs
-msgid "US stocks, forex and futures"
-msgstr "Акции США, форекс и фьючерсы"
-
-#: src/ui/settings/market_data.rs
-msgid "Manage in Custom Sources"
-msgstr "Управлять в разделе «Свои источники»"
-
-#: src/ui/settings/market_data.rs
 msgctxt "price"
 msgid "Free"
 msgstr "Бесплатно"
@@ -29250,3 +29194,57 @@ msgstr "Бесплатно"
 #: src/ui/settings/market_data.rs
 msgid "Free demo"
 msgstr "Бесплатное демо"
+
+msgid "Kept in the system's password storage. Leave empty to keep the saved one."
+msgstr "Хранится в системном хранилище паролей. Оставьте пустым, чтобы сохранить прежний."
+
+msgid "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
+msgstr "Графики рынков из dxFeed: открытая демоверсия или данные вашего собственного счёта dxFeed."
+
+msgid "Enter the whole address, starting with wss://"
+msgstr "Введите адрес целиком, начиная с wss://"
+
+msgid "Lists its markets in the symbol search. DXFEED: before a symbol searches it alone."
+msgstr "Показывает его рынки в поиске символов. DXFEED: перед символом ищет только в dxFeed."
+
+msgid "On"
+msgstr "Включено"
+
+msgid "The public demo has a few US stocks, ETFs and indices, about 15 minutes late. It needs no account."
+msgstr "В открытой демоверсии есть несколько акций, ETF и индексов США с задержкой около 15 минут. Учётная запись не нужна."
+
+msgid "Turn on dxFeed in Settings to use its charts"
+msgstr "Включите dxFeed в настройках, чтобы открывать его графики"
+
+msgid "US stocks, indices, forex and futures"
+msgstr "Акции США, индексы, форекс и фьючерсы"
+
+msgid "Use dxFeed"
+msgstr "Использовать dxFeed"
+
+msgid "dxFeed could not be reached"
+msgstr "Не удалось связаться с dxFeed"
+
+msgid "dxFeed symbols are written like AAPL, SPX or BTC/USD:CXDXF"
+msgstr "Символы dxFeed пишутся так: AAPL, SPX или BTC/USD:CXDXF"
+
+msgid "Add your dxFeed address and token in Settings"
+msgstr "Добавьте адрес и токен dxFeed в настройках"
+
+msgid "The token could not be saved: {error}"
+msgstr "Не удалось сохранить токен: {error}"
+
+msgid "dxFeed refused your token. Check it in Settings"
+msgstr "dxFeed отклонил ваш токен. Проверьте его в настройках"
+
+msgid "US stocks and indices"
+msgstr "Акции и индексы США"
+
+msgid "Live quotes and candles, searched with DXFEED: before a symbol"
+msgstr "Котировки и свечи в реальном времени, поиск с DXFEED: перед символом"
+
+msgid "No account needed for the demo, which runs about 15 minutes late"
+msgstr "Демо не требует аккаунта и отстаёт примерно на 15 минут"
+
+msgid "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
+msgstr "Открытое демо dxFeed без аккаунта показывает несколько акций, ETF и индексов США. С собственным аккаунтом dxFeed вы получаете входящие в него рынки."

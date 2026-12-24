@@ -24,6 +24,7 @@ fn session(symbols: &[VenueSymbol], base: Timeframe) -> Option<Session> {
         port: 443,
         subscribe: vec![json!({"op": "subscribe", "args": args}).to_string()],
         // A candle channel pushes every few seconds; the heartbeat answers say the socket is alive.
+        after: None,
         max_data_silence: Duration::from_secs(120),
         keepalive: Keepalive::Text {
             ping: "ping",

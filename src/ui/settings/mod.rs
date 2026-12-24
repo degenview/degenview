@@ -12,6 +12,7 @@ pub mod brokers;
 pub mod card;
 pub mod connection_test;
 pub mod data_sources;
+pub mod dxfeed;
 pub(in crate::ui) mod fold_card;
 pub mod forms;
 pub mod graphics;

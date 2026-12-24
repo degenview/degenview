@@ -25,6 +25,7 @@ pub fn service(step: StepKey) -> Option<Service> {
         StepKey::Alpaca => Some(Service::Alpaca),
         StepKey::Oanda => Some(Service::Oanda),
         StepKey::Tiingo => Some(Service::Tiingo),
+        StepKey::DxFeed => Some(Service::DxFeed),
         StepKey::CoinMarketCap => Some(Service::CoinMarketCap),
         StepKey::SecEdgar => Some(Service::SecEdgar),
         StepKey::MetaTrader | StepKey::Sync | StepKey::TradingView => None,
@@ -49,6 +50,7 @@ pub fn mark(step: StepKey) -> Option<Icon> {
         StepKey::Alpaca
         | StepKey::Oanda
         | StepKey::Tiingo
+        | StepKey::DxFeed
         | StepKey::CoinMarketCap
         | StepKey::SecEdgar => Some(icon(step)),
         StepKey::MetaTrader | StepKey::Sync | StepKey::TradingView => None,
@@ -78,6 +80,7 @@ pub fn subtitle(step: StepKey) -> &'static str {
         StepKey::Alpaca => tr!("US stocks and ETFs"),
         StepKey::Oanda => tr!("Forex, metals and index CFDs"),
         StepKey::Tiingo => tr!("Forex history kept on this computer"),
+        StepKey::DxFeed => tr!("US stocks and indices"),
         StepKey::CoinMarketCap => tr!("Market sentiment charts"),
         StepKey::MetaTrader => tr!("Your broker's markets"),
         StepKey::SecEdgar => tr!("Earnings dates and filings"),
@@ -92,6 +95,7 @@ pub fn chips(step: StepKey) -> Vec<&'static str> {
         StepKey::Alpaca => vec![tr!("Free account")],
         StepKey::Oanda => vec![tr!("Free practice account")],
         StepKey::Tiingo => vec![tr!("Free plan")],
+        StepKey::DxFeed => vec![tr!("Free demo"), tr!("Optional")],
         StepKey::CoinMarketCap => vec![tr!("Free Basic plan"), tr!("Optional")],
         StepKey::MetaTrader => vec![tr!("Free, no account"), tr!("Optional")],
         StepKey::SecEdgar => vec![tr!("Free, no account")],
@@ -111,6 +115,9 @@ pub fn why(step: StepKey) -> &'static str {
         }
         StepKey::Tiingo => tr!(
             "Tiingo's free plan covers forex pairs, metals and index CFDs. DegenView keeps the history it downloads on this computer, so it stays within the plan's limits."
+        ),
+        StepKey::DxFeed => tr!(
+            "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
         ),
         StepKey::CoinMarketCap => tr!(
             "Sentiment charts such as Fear and Greed and Altcoin Season come from CoinMarketCap. They work without a key; a free one raises the request limits."
@@ -146,6 +153,10 @@ pub fn benefits(step: StepKey) -> Vec<&'static str> {
         StepKey::Tiingo => vec![
             tr!("Forex pairs, metals and index CFDs, live and with history"),
             tr!("History kept on this computer, within the free plan's limits"),
+        ],
+        StepKey::DxFeed => vec![
+            tr!("Live quotes and candles, searched with DXFEED: before a symbol"),
+            tr!("No account needed for the demo, which runs about 15 minutes late"),
         ],
         StepKey::CoinMarketCap => vec![
             tr!("Fear and Greed and Altcoin Season charts"),

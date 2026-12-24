@@ -1,8 +1,6 @@
 use super::sheet::Step;
 use super::*;
-use crate::model::custom::{
-    AuthKind, Draft, DxFeedLength, DxFeedMarket, EngineKind, Form, PageKind, Secret,
-};
+use crate::model::custom::{AuthKind, Draft, EngineKind, Form, PageKind};
 use crate::ui::render_tests::{Screen, gallery_dir};
 use crate::ui::settings::window::{SettingsSection, WINDOW_SIZE, page_shell};
 use crate::ui::theme::AppTheme;
@@ -350,21 +348,6 @@ fn a_push_source_refusal_goes_once_the_sheet_asks_something_else() {
     assert_eq!(open.problem(), None);
 }
 
-/// An account's sheet with every field typed and an Add refused.
-fn refused_dxfeed() -> DxFeedDraft {
-    let mut sheet = DxFeedDraft::filled(DxFeedForm {
-        account: true,
-        address: "wss://feed.example.com/dxlink-ws".to_owned(),
-        token: Secret("not-a-real-token".to_owned()),
-        symbols: "/ES:XCME".to_owned(),
-        length: DxFeedLength::Hour,
-        market: DxFeedMarket::Futures,
-        days: "30".to_owned(),
-    });
-    sheet.fail("Type the days of history as a whole number from 1 to 3650.".to_owned());
-    sheet
-}
-
 fn views() -> Vec<(&'static str, State, Input)> {
     let input = |rows| Input {
         rows,
@@ -502,72 +485,6 @@ fn the_metatrader_sheet_fits_in_a_longer_language() {
             );
         }
     });
-}
-
-/// Draws the dxFeed form as its card does.
-fn dxfeed_form_frame(screen: &mut Screen, open: &mut DxFeedDraft) -> egui::FullOutput {
-    let mut actions = Vec::new();
-    let mut last = None;
-    for _ in 0..3 {
-        last = Some(screen.run(Vec::new(), |ui| dxfeed::show(ui, open, &mut actions)));
-    }
-    assert_eq!(actions, []);
-    last.expect("a frame")
-}
-
-#[test]
-fn the_dxfeed_form_fits_in_a_longer_language() {
-    crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
-        for mut open in [DxFeedDraft::default(), refused_dxfeed()] {
-            let mut screen = Screen::new(egui::vec2(380.0, 1100.0));
-            let output = dxfeed_form_frame(&mut screen, &mut open);
-            assert_eq!(Screen::truncated_text(&output), Vec::<String>::new());
-        }
-    });
-}
-
-#[test]
-fn why_a_dxfeed_source_was_refused_is_said_until_something_else_is_asked() {
-    let mut open = DxFeedDraft::filled(DxFeedForm {
-        symbols: "SPY".to_owned(),
-        ..DxFeedForm::default()
-    });
-    open.fail("Refused.".to_owned());
-    let mut screen = Screen::new(egui::vec2(560.0, 900.0));
-    let output = dxfeed_form_frame(&mut screen, &mut open);
-    assert!(Screen::rect_of(&output, "Refused.").is_some());
-    open.form.symbols = "AAPL".to_owned();
-    let output = dxfeed_form_frame(&mut screen, &mut open);
-    assert_eq!(Screen::rect_of(&output, "Refused."), None);
-}
-
-#[test]
-fn typing_a_symbol_and_pressing_add_asks_for_that_dxfeed_source() {
-    use crate::ui::render_tests::Clicker;
-    let mut open = DxFeedDraft::default();
-    let mut actions = Vec::new();
-    let mut clicker = Clicker::new(egui::vec2(616.0, 900.0));
-    let mut body = |ui: &mut egui::Ui| dxfeed::show(ui, &mut open, &mut actions);
-    clicker.frame(Vec::new(), &mut body);
-    clicker.frame(Vec::new(), &mut body);
-    // Nothing to add until a symbol is typed.
-    clicker.click("Add", &mut body);
-    // The field, by its prompt.
-    let field = clicker.rects_of("SPY, AAPL, /ES:XCME")[0].center();
-    clicker.click_at(field, &mut body);
-    clicker.frame(vec![egui::Event::Text("spy".to_owned())], &mut body);
-    clicker.frame(Vec::new(), &mut body);
-    clicker.click("1h", &mut body);
-    clicker.click("Add", &mut body);
-    drop(body);
-    assert_eq!(
-        actions,
-        [Action::SaveDxFeed(Box::new(DxFeedForm {
-            symbols: "spy".to_owned(),
-            length: DxFeedLength::Hour,
-            ..DxFeedForm::default()
-        }))]
-    );
 }
 
 #[test]

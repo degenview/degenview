@@ -427,30 +427,7 @@ name that holds no symbols (nothing ever sent to it) gets a new token and its sh
 symbols is left alone, because replacing its token would cut off a running bridge, and a line says
 where to make a new one (`push::metatrader`, `MetaTrader::InUse`). The bridge sends to port 8766 unless told; another port adds a line saying so.
 
-dxFeed is added from its card on Settings ▸ Market Data (the form is `data_sources/dxfeed.rs`), which also
-lists the dxFeed sources already there. **Add** makes an ordinary stream source, kept on Custom Sources:
-`model::custom::DxFeedForm::build` writes the dxLink conversation (SETUP, AUTH when signing in,
-CHANNEL_REQUEST `FEED`, FEED_SETUP asking for objects and a tenth of a second of aggregation (dxFeed's
-own second made a live candle trail the market), one FEED_SUBSCRIPTION adding a `Candle` per
-symbol from now minus the days of history). For an account the last three wait for
-`AUTH_STATE` `AUTHORIZED` (see Waiting for the server); the public demo sends all at once. It also
-writes a 20-second KEEPALIVE heartbeat, reads rows at `/data` and takes the series from `eventSymbol`. The sheet asks for the public demo
-(`wss://demo.dxfeed.com/market-data/dxlink-ws`, US stocks and ETFs about 15 minutes late) or for an
-account's address and token; the token goes to the keychain and `{secret}` stands for it in the AUTH
-message, as for any stream. Why an Add was refused is said between the scrolling form and the
-buttons, until the form is changed. The last step of the sheet for files, web series and databases
-says the same there, with whatever else keeps its Add from working, and a push sheet's refusal
-likewise goes once the sheet is changed. Up to 50 symbols, one candle length (1m, 5m, 15m, 1h, 1D) and one market
-(which sets the calendar and time zone) per source. A symbol becomes the series `DX_` plus the symbol
-with anything but letters and digits turned to `_` (`BRK.B` is `DX_BRK_B`, `/ES:XCME` is `DX_ES_XCME`),
-named as dxFeed knows it. dxFeed writes a candle's symbol back in its own spelling (`SPY{=5m}`,
-`SPY{=m}`, `SPY{=h}`, `SPY{=d}`), which is the alias of each series. Nothing is remembered about
-the preset: **Edit** shows the generated source like any other stream, and the history is asked for
-again after every reconnect (candles are corrected by their time, so nothing is stored twice). Not
-checked: an account's endpoint and token (only the public demo was reachable; the wait for
-`AUTHORIZED` is written from a Tastytrade user's report and untried against their server), futures roots such as
-`/ES:XCME` and which candle lengths an account's subscription allows. A symbol dxFeed does not know
-simply sends nothing.
+dxFeed is a market source of its own, not a custom one: [dxFeed](dxfeed.md).
 
 Each source shows its state, symbols, file, how much it holds and which days, and rows refused.
 It can be switched off, read now, edited, duplicated, cleared or removed. Removing takes its

@@ -2,7 +2,6 @@
 //! A pure view: it draws [`Input`] and returns [`Action`]s for `host::custom`.
 
 mod detail;
-pub(in crate::ui) mod dxfeed;
 mod kinds;
 mod push;
 mod sheet;
@@ -12,12 +11,11 @@ pub mod words;
 mod gallery_tests;
 
 pub use detail::LISTED;
-pub use dxfeed::DxFeedDraft;
 pub use push::{Preset, PushSheet};
 pub use sheet::{From, Sheet, Step};
 
 use crate::i18n::{tr, tr_n};
-use crate::model::custom::{Draft, DxFeedForm};
+use crate::model::custom::Draft;
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, size, time_text};
 use crate::ui::settings::card::StatusMessage;
@@ -175,8 +173,6 @@ pub enum Action {
     SavePush(Box<PushSheet>),
     /// Open the sheet that adds a push source.
     AddPush,
-    /// Add the dxFeed source the Market Data page's form describes.
-    SaveDxFeed(Box<DxFeedForm>),
     /// Add a push source for the MetaTrader 5 bridge and open the sheet that connects it.
     AddMetaTrader,
     EditPush(String),
@@ -204,8 +200,6 @@ pub struct State {
     pub sheet: Option<Sheet>,
     /// The sheet of a push source, while it is open.
     pub push: Option<PushSheet>,
-    /// The form that adds dxFeed.
-    pub dxfeed: DxFeedDraft,
     /// The source being looked into, in place of the list.
     pub detail: Option<DetailView>,
     /// What went wrong with the last thing asked.
