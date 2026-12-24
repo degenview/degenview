@@ -684,6 +684,8 @@ workers that fetch candles.
   state) and merged with the running bar. Losses negative in averages (`avg_losing_trade`), positive
   in `grossloss`; drawdown from running peak (starting at initial capital), run-up from running
   trough; percentages against those.
+- What a declaration leaves out is TradingView's v6 default (`StrategySettings::default`): 100% of
+  equity an order, 100,000 of capital. No older version runs here, so there is one set.
 - Sizes and margin (`strategy/broker.rs`, measured on TradingView): quantities are cut to
   `SymbolInfo::min_contract` (`DataSource::min_contract`, None for coins); an entry's size is fixed in
   `Broker::place`, a price order's at where it can fill (`Broker::expected_price`). An entry is

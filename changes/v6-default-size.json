@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "Pine strategies that set no order size or starting capital now trade 100% of a 100,000 account, as Pine v6 does on TradingView, not one contract of a 1,000,000 account.",
+      "de": "Pine-Strategien ohne eigene Ordergröße und eigenes Startkapital handeln jetzt mit 100 % eines Kontos von 100.000, wie Pine v6 bei TradingView, statt mit einem Kontrakt bei 1.000.000.",
+      "es": "Las estrategias de Pine que no fijan el tamaño de la orden ni el capital inicial operan ahora con el 100 % de una cuenta de 100.000, como Pine v6 en TradingView, y no con un contrato en una cuenta de 1.000.000.",
+      "hi": "जो Pine रणनीतियाँ ऑर्डर का आकार और शुरुआती पूँजी तय नहीं करतीं, वे अब TradingView के Pine v6 की तरह 100,000 के खाते का 100% लगाती हैं, 1,000,000 के खाते में एक कॉन्ट्रैक्ट नहीं।",
+      "pl": "Strategie Pine bez ustawionej wielkości zlecenia i kapitału początkowego grają teraz za 100% konta o wartości 100 000, jak Pine v6 w TradingView, a nie jednym kontraktem na koncie 1 000 000.",
+      "ru": "Стратегии Pine, где не заданы размер заявки и начальный капитал, теперь торгуют на 100% счёта в 100 000, как Pine v6 в TradingView, а не одним контрактом на счёте в 1 000 000.",
+      "zh": "未设置下单数量和初始资金的 Pine 策略，现在像 TradingView 的 Pine v6 一样，以 100,000 账户的 100% 交易，而不是在 1,000,000 账户中只交易一张合约。",
+      "zh-Hant": "未設定下單數量和初始資金的 Pine 策略，現在像 TradingView 的 Pine v6 一樣，以 100,000 帳戶的 100% 交易，而不是在 1,000,000 帳戶中只交易一張合約。"
+    }
+  }
+]

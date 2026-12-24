@@ -749,7 +749,7 @@ mod tests {
         let broker = RuntimeState::default().broker;
         assert_eq!(
             strategy_value("strategy.initial_capital", &broker, 0.0),
-            Some(Float(1_000_000.0))
+            Some(Float(100_000.0))
         );
         assert_eq!(
             strategy_value("strategy.closedtrades", &broker, 0.0),

@@ -60,7 +60,7 @@ fn position(session: &Session) -> f64 {
 fn entry_price(declaration: &str, entry: &str) -> f64 {
     let session = run(
         declaration,
-        &format!("if bar_index == 0\n    strategy.entry(\"P\", {entry})"),
+        &format!("if bar_index == 0\n    strategy.entry(\"P\", {entry}, qty=1)"),
         &[[100.0, 100.0, 100.0, 100.0], [100.005, 103.0, 97.0, 100.0]],
     );
     session.working.broker.open_trades[0].entry_price

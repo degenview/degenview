@@ -54,7 +54,8 @@ hline(100)
 ";
 
 const STRATEGY: &str = "//@version=6
-strategy(\"Rollback\", overlay = true, calc_on_every_tick = true, pyramiding = 3)
+strategy(\"Rollback\", overlay = true, calc_on_every_tick = true, pyramiding = 3, \
+    default_qty_type = strategy.fixed, default_qty_value = 1)
 if close > open
     strategy.entry(\"L\" + str.tostring(bar_index % 3), strategy.long)
 if close < open * 0.995
