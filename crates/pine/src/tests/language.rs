@@ -316,6 +316,54 @@ fn strategy_settings_the_broker_ignores_are_warned_about() {
     assert!(diagnostics(", max_bars_back = 500").is_empty());
 }
 
+/// TradingView, 24 December 2026: a v6 strategy with no arguments of its own opened 306 shares of
+/// `NASDAQ:AAPL`, all of a 100,000 account, and each argument left out keeps its own default.
+#[test]
+fn a_strategy_that_sets_no_size_trades_all_of_its_equity() {
+    use crate::strategy::QuantityType::{Fixed, PercentOfEquity};
+    let value_of = |session: &Session| value(session, "size").number();
+    let compiled = |arguments: &str| {
+        let source = format!(
+            "//@version=6\nstrategy(\"S\"{arguments})\nif bar_index == 0\n    \
+             strategy.entry(\"L\", strategy.long)\nsize = strategy.position_size"
+        );
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        program
+    };
+    for (arguments, kind, value, size) in [
+        ("", PercentOfEquity, 100.0, 1000.0),
+        (", default_qty_value = 5", PercentOfEquity, 5.0, 50.0),
+        (", default_qty_type = strategy.fixed", Fixed, 100.0, 100.0),
+        (
+            ", default_qty_type = strategy.fixed, default_qty_value = 1",
+            Fixed,
+            1.0,
+            1.0,
+        ),
+        (", initial_capital = 5000", PercentOfEquity, 100.0, 50.0),
+    ] {
+        let program = compiled(arguments);
+        let settings = program.declaration.strategy.clone().expect("a strategy");
+        assert_eq!(
+            (settings.quantity_type, settings.quantity_value),
+            (kind, value),
+            "{arguments}"
+        );
+        let mut session = Session::new(
+            program,
+            HashMap::new(),
+            Limits::default(),
+            None,
+            SymbolInfo::default(),
+            None,
+            None,
+        );
+        assert!(session.evaluate(&flat_bars(&[100.0; 3])).is_ok());
+        assert_eq!(value_of(&session), Some(size), "{arguments}");
+    }
+}
+
 #[test]
 fn fillgaps_is_honoured_so_it_is_never_warned_about() {
     let diagnostics = |argument: &str| {
