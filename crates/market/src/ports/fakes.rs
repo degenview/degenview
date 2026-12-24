@@ -8,7 +8,7 @@ use super::context::MarketContext;
 use super::credentials::{AlpacaAuth, Credentials};
 use super::diagnostics::Diagnostics;
 use super::dxlink::{self, Connection, DxLink};
-use super::gateway::{self, Bar, BarsRequest, Gateway, Price, Share};
+use super::gateway::{self, Bar, BarsRequest, Gateway, OptionMark, Price, Share};
 use super::http::{Answer, Error, Http, Pace, Request, Retry};
 use super::ledger::RequestLedger;
 use super::legs::Legs;
@@ -390,6 +390,14 @@ pub enum GatewayAsked {
     Prices(Vec<String>),
 }
 
+/// The options `FakeGateway` lists, the same for every share.
+#[derive(Default)]
+struct FakeOptions {
+    expiries: Vec<i64>,
+    contracts: Vec<String>,
+    marks: Vec<OptionMark>,
+}
+
 /// The program on this computer, answering what it was told to in the order it was told, each kind
 /// of question from its own list. A question nothing is left for fails like a program that is
 /// not running.
@@ -399,6 +407,8 @@ pub struct FakeGateway {
     shares: Mutex<VecDeque<Result<Vec<Share>, gateway::Error>>>,
     prices: Mutex<VecDeque<Result<Vec<Price>, gateway::Error>>>,
     asked: Mutex<Vec<GatewayAsked>>,
+    /// The option contracts listed and their marks; none until given.
+    options: Mutex<FakeOptions>,
     /// What the next checks of the connection say; reachable while none is given.
     checks: Mutex<VecDeque<Result<(), gateway::Error>>>,
 }
@@ -446,6 +456,24 @@ impl FakeGateway {
         self
     }
 
+    /// What every share's options are from here on.
+    pub fn list_options(
+        &self,
+        expiries: Vec<i64>,
+        contracts: &[&str],
+        marks: Vec<OptionMark>,
+    ) -> &Self {
+        *lock(&self.options) = FakeOptions {
+            expiries,
+            contracts: contracts
+                .iter()
+                .map(|symbol| (*symbol).to_owned())
+                .collect(),
+            marks,
+        };
+        self
+    }
+
     pub fn asked(&self) -> Vec<GatewayAsked> {
         lock(&self.asked).clone()
     }
@@ -482,6 +510,27 @@ impl Gateway for FakeGateway {
             tickers.iter().map(|ticker| (*ticker).to_owned()).collect(),
         ));
         Self::next(&self.prices)
+    }
+
+    fn option_expiries(&self, _ticker: &str) -> Result<Vec<i64>, gateway::Error> {
+        Ok(lock(&self.options).expiries.clone())
+    }
+
+    fn option_contracts(
+        &self,
+        _ticker: &str,
+        _expiry_day: i64,
+    ) -> Result<Vec<String>, gateway::Error> {
+        Ok(lock(&self.options).contracts.clone())
+    }
+
+    fn option_marks(&self, symbols: &[&str]) -> Result<Vec<OptionMark>, gateway::Error> {
+        Ok(lock(&self.options)
+            .marks
+            .iter()
+            .filter(|mark| symbols.contains(&mark.symbol.as_str()))
+            .cloned()
+            .collect())
     }
 }
 

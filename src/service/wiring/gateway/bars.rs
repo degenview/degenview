@@ -9,7 +9,8 @@ use super::{TwsGateway, wire_error};
 use degenview_market::ports::gateway::{Bar, BarsRequest, Error, Stamp};
 use degenview_market_core::Timeframe;
 use degenview_market_core::lock::lock;
-use ibapi::contracts::Contract;
+use degenview_market_core::market::option;
+use ibapi::contracts::{Contract, SecurityType};
 use ibapi::market_data::TradingHours;
 use ibapi::market_data::historical::{
     BarSize, BarTimestamp, HistoricalDataFrame, ToDuration, WhatToShow,
@@ -25,6 +26,11 @@ use time::OffsetDateTime;
 const SESSION_SECONDS: u64 = 23_400;
 /// Days since 1970 of the Julian day number 0 offset.
 const JULIAN_DAY_OF_EPOCH: i64 = 2_440_588;
+/// Everything of an OCC symbol after its root: `261218C00200000`.
+const OCC_TAIL: usize = 15;
+/// How many times further back an option is asked: a thin contract has bars missing, and a page
+/// short of its count is taken for the start of the history.
+const OPTION_REACH: usize = 3;
 /// How long the first answer of a request may take.
 const FIRST_ANSWER_WITHIN: Duration = Duration::from_secs(40);
 /// How long a kept request stays when no chart asks for it.
@@ -79,7 +85,19 @@ pub(super) fn bars(gateway: &TwsGateway, request: &BarsRequest<'_>) -> Result<Ve
     }
 }
 
-fn contract(ticker: &str) -> Contract {
+/// What `ticker` names to the program: an option contract by its OCC symbol, which is the
+/// program's local symbol with the root padded to six, else a share.
+pub(super) fn contract(ticker: &str) -> Contract {
+    if option::parse(ticker).is_some() {
+        let (root, tail) = ticker.split_at(ticker.len() - OCC_TAIL);
+        return Contract {
+            security_type: Some(SecurityType::Option),
+            local_symbol: format!("{root:<6}{tail}"),
+            exchange: "SMART".into(),
+            currency: "USD".into(),
+            ..Contract::default()
+        };
+    }
     Contract::stock(ticker)
         .on_exchange("SMART")
         .in_currency("USD")
@@ -122,6 +140,15 @@ fn duration(length: Timeframe, count: usize) -> ibapi::market_data::historical::
     (days as i32).days()
 }
 
+/// How many bars' worth of time to ask for, for `count` bars of `ticker`.
+fn reach(ticker: &str, count: usize) -> usize {
+    if option::parse(ticker).is_some() {
+        count.saturating_mul(OPTION_REACH)
+    } else {
+        count
+    }
+}
+
 fn newest(
     gateway: &TwsGateway,
     request: &BarsRequest<'_>,
@@ -144,7 +171,7 @@ fn newest(
     let subscription = gateway.call(|client| {
         client
             .historical_data(contract, size)
-            .duration(duration(request.length, wanted))
+            .duration(duration(request.length, reach(request.ticker, wanted)))
             .what_to_show(WhatToShow::Trades)
             .trading_hours(TradingHours::Regular)
             .subscribe_with_updates()
@@ -243,7 +270,10 @@ fn older(
     let data = gateway.call(|client| {
         client
             .historical_data(contract, size)
-            .duration(duration(request.length, request.count.max(1)))
+            .duration(duration(
+                request.length,
+                reach(request.ticker, request.count.max(1)),
+            ))
             .ending(end)
             .what_to_show(WhatToShow::Trades)
             .trading_hours(TradingHours::Regular)

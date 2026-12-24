@@ -452,7 +452,7 @@ impl DataSource {
 
     /// Whether this source lists option chains and charts their contracts.
     pub fn lists_options(self) -> bool {
-        matches!(self, Self::Alpaca | Self::Yahoo)
+        matches!(self, Self::Alpaca | Self::Yahoo | Self::Ibkr)
     }
 
     /// The option contract `symbol` names on this source: `AAPL261218C00200000`.

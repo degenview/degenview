@@ -25430,10 +25430,6 @@ msgstr ""
 msgid "XABCD pattern"
 msgstr ""
 
-#: src/ui/chart/symbol_picker/results.rs
-msgid "Yahoo Finance lists no options on it."
-msgstr ""
-
 #: src/ui/chart/session_menu.rs
 msgid "Yahoo reports no volume outside regular hours."
 msgstr ""
@@ -28542,6 +28538,10 @@ msgid_plural ""
 "out before then."
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "{venue} lists no options on it."
+msgstr ""
 
 #: src/ui/portfolio/history_notice.rs
 msgid ""
