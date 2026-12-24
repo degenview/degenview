@@ -9,7 +9,7 @@ use super::wire::{MARKET_STATUSES, rows_of};
 use super::{BASE_URL, Mexc};
 use crate::error::{Asked, ProviderError};
 use crate::kline_endpoint::{self, KlineEndpoint};
-use crate::paging::{HistoryStart, Paging};
+use crate::paging::{HistoryStart, Paging, no_later_than_forming};
 use crate::venue::candles::{CandleRequest, CandleSource};
 use degenview_market_core::market::bucket::{bucket_start_ms, next_bucket_start_ms};
 use degenview_market_core::{DataSource, Kline, Timeframe};
@@ -73,7 +73,8 @@ impl KlineEndpoint for Mexc {
         before: Option<i64>,
     ) -> Result<Vec<Kline>, ProviderError> {
         let before = before.unwrap_or_else(|| self.clock.now_ms() + 1);
-        let window = window_before(before, limit, base);
+        let end = no_later_than_forming(base, before, self.clock.now_ms());
+        let window = window_before(end, limit, base);
         if window.0 >= window.1 {
             return Ok(Vec::new());
         }
@@ -241,6 +242,29 @@ mod tests {
         assert_eq!(base_of("3D"), ("1d", 501 * 3));
         assert_eq!(base_of("3M"), ("1M", 501 * 3));
         assert_eq!(base_of("1Y"), ("1M", 501 * 12));
+    }
+
+    #[test]
+    fn a_range_that_ends_after_now_is_asked_as_the_window_that_ends_with_the_forming_candle() {
+        let rig = Rig::new();
+        rig.http.on("/klines?", &minute_rows(NOON - 2 * MINUTE, 3));
+        // An hour chart's last bar, still forming, read in minutes.
+        venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("BTCUSDT"),
+                Timeframe::MINUTE_1,
+                0,
+                NOON + 60 * MINUTE,
+                3,
+            ))
+            .expect("candles");
+        let window = format!(
+            "&startTime={}&endTime={}",
+            NOON - 2 * MINUTE,
+            NOON + MINUTE - 1
+        );
+        let urls = rig.http.urls();
+        assert!(urls[0].ends_with(&window), "{urls:?}");
     }
 
     #[test]
