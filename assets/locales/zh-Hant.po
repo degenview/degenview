@@ -25277,6 +25277,14 @@ msgid "Note"
 msgstr "注意"
 
 #: src/model/watchlist/mod.rs
+msgctxt "watchlist column"
+msgid "Ask"
+msgstr "賣價"
+
+msgctxt "watchlist column"
+msgid "Bid"
+msgstr "買價"
+
 msgctxt "watchlist column, extended hours"
 msgid "Ext"
 msgstr "盤外"

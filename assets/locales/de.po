@@ -22535,6 +22535,14 @@ msgid "Note"
 msgstr "Hinweis"
 
 #: src/model/watchlist/mod.rs
+msgctxt "watchlist column"
+msgid "Ask"
+msgstr "Ask"
+
+msgctxt "watchlist column"
+msgid "Bid"
+msgstr "Bid"
+
 msgctxt "watchlist column, extended hours"
 msgid "Ext"
 msgstr "Erw."

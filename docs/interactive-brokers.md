@@ -37,7 +37,7 @@ names `ibapi`.
 - **Prices.** One short market data stream per share (not a snapshot: snapshots can be charged), the
   last trade and the previous close, read for up to 3 s. For an option contract the stream also
   carries its bid and ask. A watchlist holding option contracts shows Bid and Ask columns beside
-  Last unless its columns were chosen by hand; both can be toggled under Columns. The watchlist
+  Last unless its columns were chosen already; both can be toggled under Columns. The watchlist
   asks every 15 s.
 
 ## Options

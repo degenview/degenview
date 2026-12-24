@@ -452,6 +452,81 @@ fn symbol_display_persists_independently_of_watchlist_rows() {
 }
 
 #[test]
+fn choosing_watchlist_columns_is_kept_outside_the_list_json() {
+    let shared = SharedStore::new(std::sync::Mutex::new(
+        Store::open_in_memory().expect("store"),
+    ));
+    let mut store = WatchlistStore::new(shared.clone());
+    let favorites = store.favorites();
+    let contract = WatchlistInstrument::new(
+        InstrumentId::new(DataSource::Ibkr, "AAPL261218C00200000"),
+        "AAPL Dec 18 2026 200 Call",
+        "AAPL261218C00200000",
+    );
+    store.add_to_list(favorites, contract).unwrap();
+    // An untouched option list reveals Bid/Ask without counting as a user choice.
+    assert!(!store.lists()[0].display.columns_chosen);
+    assert!(
+        store.lists()[0]
+            .display
+            .columns
+            .contains(&WatchlistColumn::Bid)
+    );
+
+    store
+        .set_column(favorites, WatchlistColumn::Bid, false)
+        .unwrap();
+    store
+        .set_column(favorites, WatchlistColumn::Ask, false)
+        .unwrap();
+    assert!(store.lists()[0].display.columns_chosen);
+    assert_eq!(
+        store.lists()[0].display.columns,
+        [WatchlistColumn::Last, WatchlistColumn::ChangePercent]
+    );
+
+    // The list's own JSON keeps the old fields; the choice is a separate synced setting.
+    let stored: Vec<Watchlist> = shared
+        .lock()
+        .unwrap()
+        .documents_strict("watchlist")
+        .unwrap();
+    let json = serde_json::to_value(&stored[0].display).unwrap();
+    assert!(json.get("columns_chosen").is_none());
+    assert!(json.get("shows_bid").is_none());
+    assert!(json.get("shows_ask").is_none());
+    let chosen: std::collections::HashSet<String> = shared
+        .lock()
+        .unwrap()
+        .setting_strict("watchlist.columnsChosen")
+        .unwrap()
+        .unwrap_or_default();
+    assert!(chosen.contains(&favorites.to_string()));
+
+    // Reopening keeps them hidden, even though the list is back at the default columns.
+    let mut reopened = WatchlistStore::new(std::sync::Arc::clone(&shared));
+    assert!(reopened.lists()[0].display.columns_chosen);
+    assert_eq!(
+        reopened.lists()[0].display.columns,
+        [WatchlistColumn::Last, WatchlistColumn::ChangePercent]
+    );
+
+    // Duplicating carries the choice; deleting cleans up its setting entry.
+    let copy_id = reopened.duplicate_list(favorites, "Copy").unwrap();
+    let copy = reopened.lists().iter().find(|l| l.id == copy_id).unwrap();
+    assert!(copy.display.columns_chosen);
+    assert_eq!(reopened.delete_list(copy_id), Ok(true));
+    let chosen: std::collections::HashSet<String> = shared
+        .lock()
+        .unwrap()
+        .setting_strict("watchlist.columnsChosen")
+        .unwrap()
+        .unwrap_or_default();
+    assert!(!chosen.contains(&copy_id.to_string()));
+    assert!(chosen.contains(&favorites.to_string()));
+}
+
+#[test]
 fn startup_does_not_rewrite_clean_watchlists() {
     let (_store, _favorites, shared) = seeded();
     shared

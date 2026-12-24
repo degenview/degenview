@@ -12,6 +12,8 @@ use std::time::{Duration, Instant};
 const LISTED: usize = 12;
 /// How long a price may take to arrive.
 const PRICE_WITHIN: Duration = Duration::from_secs(3);
+/// How often the streams are read while they arrive.
+const PRICE_POLL: Duration = Duration::from_millis(5);
 
 /// What the program says of a share besides where it trades.
 #[derive(Clone)]
@@ -105,7 +107,7 @@ pub(super) fn prices(gateway: &TwsGateway, tickers: &[&str]) -> Result<Vec<Price
     let deadline = Instant::now() + PRICE_WITHIN;
     loop {
         for stream in &mut streams {
-            if stream.failed || stream.ready() {
+            if stream.failed || stream.ready() || stream.subscription.is_terminated() {
                 continue;
             }
             while let Some(item) = stream.subscription.try_next() {
@@ -128,12 +130,14 @@ pub(super) fn prices(gateway: &TwsGateway, tickers: &[&str]) -> Result<Vec<Price
                 }
             }
         }
-        if streams.iter().all(|stream| stream.ready() || stream.failed)
+        if streams
+            .iter()
+            .all(|stream| stream.ready() || stream.failed || stream.subscription.is_terminated())
             || Instant::now() >= deadline
         {
             break;
         }
-        std::thread::sleep(Duration::from_millis(5));
+        std::thread::sleep(PRICE_POLL);
     }
     let now_ms = now_ms();
     let closed = !degenview_market_core::market::session::is_trading(now_ms);
@@ -189,17 +193,13 @@ impl PriceStream {
             _ => return,
         };
         match kind {
-            TickType::Bid | TickType::DelayedBid => {
+            TickType::Bid | TickType::DelayedBid if price.is_finite() && price > 0.0 => {
+                self.bid = Some(price);
                 self.saw_bid = true;
-                if price.is_finite() && price > 0.0 {
-                    self.bid = Some(price);
-                }
             }
-            TickType::Ask | TickType::DelayedAsk => {
+            TickType::Ask | TickType::DelayedAsk if price.is_finite() && price > 0.0 => {
+                self.ask = Some(price);
                 self.saw_ask = true;
-                if price.is_finite() && price > 0.0 {
-                    self.ask = Some(price);
-                }
             }
             TickType::Last | TickType::DelayedLast if price.is_finite() && price > 0.0 => {
                 self.last = Some(price);

@@ -1,6 +1,7 @@
-//! Watchlist prices: the program's latest trade of each share and the close before it, one call
-//! for a round. A share it has no price for (not listed, or no subscription) is left out of the
-//! answer, so it is shown as having none.
+//! Watchlist prices: the program's latest trade of each share or option contract and the close
+//! before it, one call for a round. An option contract also carries its bid and ask. A market it
+//! has no price for (not listed, or no subscription) is left out of the answer, so it is shown as
+//! having none.
 
 use super::Ibkr;
 use super::wire::{self, provider_error};
@@ -45,8 +46,8 @@ impl QuoteSource for Ibkr {
                     SourceQuote {
                         price: price.last,
                         previous_day_price: price.previous_close,
-                        bid: contract.then_some(price.bid).flatten(),
-                        ask: contract.then_some(price.ask).flatten(),
+                        bid: price.bid.filter(|_| contract),
+                        ask: price.ask.filter(|_| contract),
                         timestamp_ms: Some(price.at_ms),
                         market_closed: price.closed,
                         ..SourceQuote::default()

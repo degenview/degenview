@@ -60,7 +60,7 @@ pub struct Share {
     pub fund: bool,
 }
 
-/// A share's latest price.
+/// A share's or option contract's latest price and, for a contract, its quote sides.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Price {
     pub ticker: String,
