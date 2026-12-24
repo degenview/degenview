@@ -715,19 +715,24 @@ impl ChartWorkspace {
 
         ctx.request_repaint_after(Duration::from_millis(250));
 
+        // No line under the top strips' last one: the toolbar and the rails are one frame, and the
+        // line is drawn between the rails alone (below).
+        let replaying = self.replay.is_bar_visible();
         let mut actions = egui::Panel::top("workspace_toolbar")
             .exact_size(ui::kit::bar::HEIGHT)
+            .show_separator_line(replaying)
             .frame(egui::Frame::new().fill(ui::theme::chrome()))
             .show(ui, |ui| self.show_toolbar(ui, &ctx))
             .inner;
 
-        if self.replay.is_bar_visible() {
+        if replaying {
             egui::Panel::top("replay_bar")
                 .exact_size(bar::preferred_height(
                     self.replay.status(),
                     ui.available_width(),
                     false,
                 ))
+                .show_separator_line(false)
                 .frame(
                     egui::Frame::new()
                         .fill(ui::theme::chrome())
@@ -743,6 +748,7 @@ impl ChartWorkspace {
             .show(ui, |ui| self.show_tool_rail(ui));
         // Outermost on the right, so before every panel that docks there.
         actions.extend(self.show_side_rail(ui));
+        let between_rails = ui.available_rect_before_wrap();
 
         self.show_watchlist_panel(ui, &ctx);
         self.show_calendar_panel(ui);
@@ -804,6 +810,12 @@ impl ChartWorkspace {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(ui::theme::background()))
             .show(ui, |ui| self.render_grid(ui, &mut lock(paper), window));
+        // After the panels, so none of their fills covers it.
+        ui.painter().hline(
+            between_rails.x_range(),
+            between_rails.top(),
+            ui.visuals().widgets.noninteractive.bg_stroke,
+        );
         if let Some(item) = self.watchlist_pane.take_new_tab_request() {
             actions.push(WorkspaceAction::OpenWatchlistInNewTab(item));
         }
