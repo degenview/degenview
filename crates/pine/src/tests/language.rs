@@ -1106,6 +1106,24 @@ fn the_history_of_a_drawing_collection_is_the_list_as_the_bar_left_it() {
     ] {
         assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
     }
+
+    // TradingView, 2026-12-24: `array.clear(line.all[1])` runs and leaves the past list whole.
+    let session = run(
+        "line.new(bar_index, 1.0, bar_index + 1, 2.0)\n\
+         var int direct = na\nvar int kept = na\nvar int later = na\n\
+         if bar_index == 2\n\
+         \x20   array.clear(line.all[1])\n\
+         \x20   direct := array.size(line.all[1])\n\
+         \x20   held = line.all[1]\n\
+         \x20   array.clear(held)\n\
+         \x20   kept := array.size(line.all[1])\n\
+         if bar_index == 3\n\
+         \x20   later := array.size(line.all[2])",
+        4,
+    );
+    for name in ["direct", "kept", "later"] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(2), "{name}");
+    }
 }
 
 #[test]

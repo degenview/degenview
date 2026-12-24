@@ -350,6 +350,10 @@ workers that fetch candles.
   and `strategy.long`/`strategy.short` are fine. Do not "fix" a quirk without compiling the case on
   TradingView first; a stricter rule breaks working scripts. When probing, compile every case with a
   fresh message timestamp: an earlier rule here was measured from stale ones and was wrong.
+- A drawing list's past (`line.all[1]`) is read like the list itself, a new array each time
+  (`past_drawing_list`): a write to it never reaches the history. TradingView runs
+  `array.clear(line.all[1])` to no effect and stops the same write through a variable
+  (RE10051, measured 2026-12-24); we allow both.
 - Number and list text (`builtins/number_format.rs`, TradingView-measured 2026-12-02). There are two
   formatters and they must not borrow from each other. Both read the pattern syntax of Java's
   `DecimalFormat` (`builtins/decimal_pattern.rs`: grouping, text affixes with `'` quoting, `%`, `E0`
