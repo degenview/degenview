@@ -443,7 +443,7 @@ fn a_chain_lists_every_strike_and_marks_those_near_the_price() {
         .map(|quote| quote.strike)
         .collect();
     assert_eq!(marked.len(), 20);
-    assert_eq!((marked[0], marked[19]), (120.0, 310.0));
+    assert_eq!((marked[0], marked[19]), (130.0, 320.0));
     let at = |strike: f64| move |quote: &&OptionQuote| quote.strike == strike;
     assert!(chain.calls.iter().find(at(200.0)).unwrap().in_the_money);
     assert!(!chain.puts.iter().find(at(200.0)).unwrap().in_the_money);

@@ -1523,6 +1523,8 @@ mod tests {
         ] {
             assert!(ibkr.serves(timeframe), "{timeframe:?}");
         }
+        // Its options are as late as its shares, unlike the other sources'.
+        assert_eq!(ibkr.data_delay("AAPL261218C00200000"), None);
     }
 
     #[test]

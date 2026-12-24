@@ -550,7 +550,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   because neither source sends greeks. A contract is not a share: no pre or post market, fundamentals or
   portfolio; `syminfo.type` is `option` (New York's regular hours), volume counts contracts, prices are in cents, the logo is the underlying's
   (`multiple_of`) and quotes are taken as 15 minutes late (what Alpaca's free feed says; not
-  measured on Yahoo). Paper trading counts whole
+  measured on Yahoo; Interactive Brokers' are not marked, as its shares are not). Paper trading counts whole
   contracts of 100 that carry an expiration; the engine does not settle a position that has expired.
   A share class loses its separator in the root (`BRKB`), so such a chart does not reopen its
   chain. ETF options trade to 16:15, but bars past 16:00 are dropped by the stock session grid.
