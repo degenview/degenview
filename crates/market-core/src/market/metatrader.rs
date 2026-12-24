@@ -87,6 +87,8 @@ struct Published {
     markets: HashMap<String, Arc<TerminalMarket>>,
     /// The offsets of the broker's server clock.
     clock: Option<&'static ZoneRules>,
+    /// Every clock published since the app started, for [`clock_named`].
+    clocks: Vec<&'static ZoneRules>,
     /// How often the clock has changed since the app started.
     epoch: u64,
 }
@@ -120,8 +122,23 @@ pub fn publish_clock(rules: &'static ZoneRules) -> bool {
         changed = published.clock.is_some_and(|held| held != rules);
         published.epoch += u64::from(changed);
         published.clock = Some(rules);
+        if !published.clocks.contains(&rules) {
+            published.clocks.push(rules);
+        }
     });
     changed
+}
+
+/// The broker clock of this name, the one now or an earlier one: a zone no time zone database has,
+/// which `syminfo.timezone` names and scripts hand back to the calendar functions.
+pub fn clock_named(name: &str) -> Option<&'static ZoneRules> {
+    read(|published| {
+        published
+            .clocks
+            .iter()
+            .find(|rules| rules.name == name)
+            .copied()
+    })
 }
 
 /// Grows with every change of the clock, for whoever holds bars to read them again.
