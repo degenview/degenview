@@ -1608,14 +1608,15 @@ fn map_chart_objects(objects: &[ChartObject], bars: &[Kline], output: &mut Visua
                 });
             }
             102 => {
-                // Screen-anchored labels have no bar anchor in the neutral Pine output; draw them
-                // beside the newest bar at their y distance when one was given.
+                // Screen-anchored labels have no bar or price anchor in the neutral Pine output.
+                // Hang them above the newest bar; their pixel Y distance is not a price and must
+                // not stretch the chart's price scale.
                 let x = bars.len().saturating_sub(1) as i64;
                 let id = output.labels.len();
                 output.labels.push(LabelOutput {
                     id,
                     x,
-                    y: object.integer_property(1013, 0).unwrap_or(0) as f64,
+                    y: 0.0,
                     text,
                     color: None,
                     text_color: color,
@@ -1624,7 +1625,7 @@ fn map_chart_objects(objects: &[ChartObject], bars: &[Kline], output: &mut Visua
                     font_family: Default::default(),
                     tooltip: None,
                     text_align: TextAlign::Left,
-                    yloc: YLocation::Price,
+                    yloc: YLocation::AboveBar,
                     time_anchored: false,
                     force_overlay: false,
                 });
@@ -2399,6 +2400,32 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
         assert_eq!(output.plots[0].values[499], None);
         assert_eq!(output.plots[0].values[500], Some(bars[500].close));
         assert_eq!(output.plots[0].values[1499], Some(bars[1499].close));
+    }
+
+    #[test]
+    fn screen_anchored_label_does_not_stretch_the_price_axis() {
+        const SOURCE: &str = r#"
+#property indicator_chart_window
+#property indicator_plots 0
+int OnInit()
+{
+    ObjectCreate(0, "Spread", OBJ_LABEL, 0, 0, 0);
+    ObjectSetInteger(0, "Spread", OBJPROP_YDISTANCE, 130);
+    ObjectSetInteger(0, "Spread", OBJPROP_XDISTANCE, 10);
+    ObjectSetString(0, "Spread", OBJPROP_TEXT, "Spread: 3 points");
+    ObjectSetInteger(0, "Spread", OBJPROP_COLOR, clrRed);
+    return INIT_SUCCEEDED;
+}
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    return rates_total;
+}
+"#;
+        let output = output_for_test(SOURCE, &hourly(20));
+        assert_eq!(output.labels.len(), 1);
+        assert_eq!(output.labels[0].text, "Spread: 3 points");
+        assert_eq!(output.labels[0].yloc, YLocation::AboveBar);
+        assert_eq!(output.labels[0].y, 0.0);
     }
 
     #[test]
