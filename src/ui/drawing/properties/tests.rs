@@ -192,6 +192,34 @@ fn escape_cancels_and_return_applies_the_working_copy() {
 }
 
 #[test]
+fn click_outside_cancels_the_dialog() {
+    let ctx = egui::Context::default();
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    // First frame: open the dialog so its on-screen rect is established.
+    frame(&ctx, &mut dialog, &mut store, Vec::new());
+    // Second frame: press the pointer outside the dialog's rect -> Cancel.
+    let outside = vec![
+        egui::Event::PointerButton {
+            pos: egui::Pos2::new(50.0, 50.0),
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        },
+        egui::Event::PointerButton {
+            pos: egui::Pos2::new(50.0, 50.0),
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        },
+    ];
+    assert_eq!(
+        frame(&ctx, &mut dialog, &mut store, outside),
+        Outcome::Cancel
+    );
+}
+
+#[test]
 fn the_pitchfork_style_switches_the_construction_and_keeps_the_pivots_and_the_look() {
     let mut dialog = DrawingProperties::new(1, &drawing(Tool::Pitchfork)).expect("dialog");
     let pivots = dialog.draft().anchors();
