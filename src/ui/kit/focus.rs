@@ -71,6 +71,11 @@ pub fn chords_reach(ui: &egui::Ui) -> bool {
     !ui.ctx().text_edit_focused() && ui.memory(|memory| memory.allows_interaction(ui.layer_id()))
 }
 
+/// Whether a menu or popup is up in this window, a text field's right-click menu among them.
+pub fn any_menu_open(ctx: &egui::Context) -> bool {
+    egui::Popup::is_any_open(ctx) || crate::ui::kit::text_edit::menu::any_open(ctx)
+}
+
 /// Whether Esc was pressed for what lies under any popup. While one is open the press is its
 /// own. Whatever reads Esc before the popups are drawn must ask this: [`crate::ui::kit::show_popup`]
 /// spends the press only once its popup is drawn.
@@ -137,7 +142,7 @@ pub fn default_enter(ctx: &egui::Context, id: Id, ready: bool) -> bool {
     live && ready
         && ctx.memory(|memory| memory.focused().is_none())
         && !was_typing(ctx, id)
-        && !egui::Popup::is_any_open(ctx)
+        && !any_menu_open(ctx)
         && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Enter))
 }
 
