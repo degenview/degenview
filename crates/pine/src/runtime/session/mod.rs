@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use super::arrays::Array;
 use super::fast_hash::FastMap;
-use super::state::{AlertEvent, RequestContext, RuntimeState, SiteId};
+use super::state::{AlertEvent, FixedOptions, RequestContext, RuntimeState, SiteId};
 use super::support::{LibraryLinkage, SecurityDataProvider};
 use super::types::{Flow, RuntimeFunction};
 use super::value::RuntimeValue;
@@ -111,6 +111,8 @@ pub struct Session {
     /// Everything requests have asked for in this run: a [`SiteId`] names one by its index, so a
     /// call does not copy its symbol on every bar. Never rolled back, so the ids stay.
     pub(crate) request_contexts: Vec<RequestContext>,
+    /// The `simple` arguments each request call site first passed in this run.
+    pub(crate) request_options: FastMap<usize, FixedOptions>,
     /// Scratch for the key a `varip` name is kept under, so reading it does not allocate.
     intrabar_key: String,
     /// The arrays a `var` has claimed on the running bar (`slice_claims`).
@@ -357,6 +359,7 @@ impl Session {
         self.request_carried.clear();
         self.request_path.clear();
         self.request_contexts.clear();
+        self.request_options.clear();
         self.halted = None;
         self.last_open_time = None;
         self.last_committed_open_time = None;

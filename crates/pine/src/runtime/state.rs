@@ -77,14 +77,19 @@ pub struct SiteId {
     pub context: usize,
 }
 
-/// The arguments of a request that decide what its state holds and what it answers.
+/// The series a request asks for, which decides what its state holds.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct RequestContext {
     pub symbol: String,
     /// The requested bar length, as `f64::to_bits`.
     pub interval: u64,
-    pub lookahead_on: bool,
+}
+
+/// The arguments TradingView takes as `simple`: a call site passes the same ones on every bar.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct FixedOptions {
     pub gaps_on: bool,
+    pub lookahead_on: bool,
     pub recent_bars: usize,
 }
 

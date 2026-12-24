@@ -14,7 +14,7 @@ use super::rewind::Log;
 use super::security_slice;
 use super::session::{SeriesAnswer, Session};
 use super::site_value::SiteValue;
-use super::state::{LoggedBar, RequestContext, RuntimeState, SecuritySite, SiteId};
+use super::state::{FixedOptions, LoggedBar, RequestContext, RuntimeState, SecuritySite, SiteId};
 use super::support::{ChartSpan, MAX_SERIES_CANDLES, SecurityKey, SeriesDepth};
 use super::types::{BarFlags, RuntimeContext};
 use super::value::{RefKind, RuntimeValue};
@@ -320,7 +320,7 @@ impl Session {
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
         self.check_nesting("request.security", range)?;
-        let Some(request) = self.security_request(arguments, context, range)? else {
+        let Some(request) = self.security_request(arguments, site, context, range)? else {
             // An invalid symbol/timeframe the script asked to ignore: na, shaped like the expression.
             return Ok(RuntimeValue::Na);
         };
@@ -444,6 +444,7 @@ impl Session {
                 range,
             ));
         };
+        self.hold_options("request.security_lower_tf", site, &values, context, range)?;
         if let Some(RuntimeValue::String(text)) = values.get("symbol") {
             let foreign = !(text.is_empty() || *text == self.symbol.ticker_id);
             if foreign
@@ -646,6 +647,7 @@ impl Session {
     fn security_request(
         &mut self,
         arguments: &[Argument],
+        site: usize,
         context: &mut RuntimeContext,
         range: SourceRange,
     ) -> Result<Option<SecurityRequest>, Diagnostic> {
@@ -669,6 +671,7 @@ impl Session {
                 range,
             ));
         };
+        self.hold_options("request.security", site, &values, context, range)?;
         let ignore_symbol = values.get("ignore_invalid_symbol") == Some(&RuntimeValue::Bool(true));
         let symbol_name = match values.get("symbol") {
             Some(RuntimeValue::String(name)) => name.clone(),
@@ -1098,6 +1101,45 @@ impl Session {
         })
     }
 
+    /// Refuses a call site whose `simple` arguments change, which TradingView refuses when it
+    /// compiles. A state per value would replay the whole history on every new one.
+    fn hold_options(
+        &mut self,
+        name: &str,
+        site: usize,
+        values: &HashMap<String, RuntimeValue>,
+        context: &RuntimeContext,
+        range: SourceRange,
+    ) -> Result<(), Diagnostic> {
+        let asks = |argument: &str, value: &str| {
+            values.get(argument).and_then(RuntimeValue::text_value) == Some(value)
+        };
+        let passed = FixedOptions {
+            gaps_on: asks("gaps", "barmerge.gaps_on"),
+            lookahead_on: asks("lookahead", "barmerge.lookahead_on"),
+            recent_bars: calc_bars_count(values),
+        };
+        let key = self.site_key(site, context);
+        let first = *self.request_options.entry(key).or_insert(passed);
+        let changed = if first.gaps_on != passed.gaps_on {
+            "gaps"
+        } else if first.lookahead_on != passed.lookahead_on {
+            "lookahead"
+        } else if first.recent_bars != passed.recent_bars {
+            "calc_bars_count"
+        } else {
+            return Ok(());
+        };
+        Err(Diagnostic::error(
+            "PINE4046",
+            DiagnosticCategory::Runtime,
+            format!(
+                "Cannot call \"{name}\" with a \"{changed}\" that changes between calls. A \"simple\" value is expected."
+            ),
+            range,
+        ))
+    }
+
     /// The state `site` keeps for what `request` asks for.
     fn site_id(
         &mut self,
@@ -1106,20 +1148,14 @@ impl Session {
         context: &RuntimeContext,
     ) -> SiteId {
         let interval = request.interval.to_bits();
-        let known = self.request_contexts.iter().position(|known| {
-            known.interval == interval
-                && known.lookahead_on == request.lookahead_on
-                && known.gaps_on == request.gaps_on
-                && known.recent_bars == request.recent_bars
-                && known.symbol == request.symbol
-        });
+        let known = self
+            .request_contexts
+            .iter()
+            .position(|known| known.interval == interval && known.symbol == request.symbol);
         let index = known.unwrap_or_else(|| {
             self.request_contexts.push(RequestContext {
                 symbol: request.symbol.clone(),
                 interval,
-                lookahead_on: request.lookahead_on,
-                gaps_on: request.gaps_on,
-                recent_bars: request.recent_bars,
             });
             self.request_contexts.len() - 1
         });
@@ -2149,6 +2185,52 @@ mod tests {
             "plot(request.security(bar_index == 1 ? \"B\" : \"A\", \"1\", ta.cum(close)))",
         );
         assert_eq!(values, [Some(303.0)]);
+    }
+
+    #[test]
+    fn a_simple_argument_that_changes_is_refused() {
+        for (name, argument) in [
+            ("security", "calc_bars_count = bar_index + 1"),
+            (
+                "security",
+                "gaps = bar_index == 0 ? barmerge.gaps_on : barmerge.gaps_off",
+            ),
+            (
+                "security",
+                "lookahead = bar_index == 0 ? barmerge.lookahead_on : barmerge.lookahead_off",
+            ),
+            ("security_lower_tf", "calc_bars_count = bar_index + 1"),
+        ] {
+            let program = compiler::compile(
+                &format!(
+                    "//@version=6\nindicator(\"T\")\nx = request.{name}(syminfo.tickerid, \"1\", close, {argument})"
+                ),
+                Limits::default(),
+                &NoLibraries,
+            );
+            let mut session = Session::new(
+                program,
+                HashMap::new(),
+                Limits::default(),
+                None,
+                SymbolInfo::default(),
+                None,
+                None,
+            );
+            let mut run = |minute: i64| {
+                session.execute(
+                    BarEvent {
+                        candle: bar(minute * 60_000, 1.0),
+                        phase: BarPhase::Historical,
+                    },
+                    minute == 1,
+                    None,
+                )
+            };
+            assert!(run(0).is_ok(), "{argument}");
+            let error = format!("{:?}", run(1).expect_err(argument));
+            assert!(error.contains("PINE4046"), "{argument}: {error}");
+        }
     }
 
     #[test]

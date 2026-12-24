@@ -966,11 +966,12 @@ symbol, not the requested one.
 ### request.security state
 
 One call site reads many series when `symbol` or `timeframe` varies (a loop, a `series` argument).
-State is kept per `SiteId`: the call site and what it asked for there (`RequestContext`: symbol,
-timeframe, `gaps`, `lookahead`, `calc_bars_count`). Never key request state by call site alone. A new
-argument that changes what a site holds or answers belongs in `RequestContext`. The `expression` is
-not part of it: TradingView refuses one that depends on a loop's variables, which this engine does
-not check yet.
+State is kept per `SiteId`: the call site and the series it asked for there (`RequestContext`:
+symbol, timeframe). Never key request state by call site alone. `gaps`, `lookahead` and
+`calc_bars_count` are `simple` on TradingView (CE10123, probed 2026-12-24): a site that changes one
+stops with PINE4046, at run time because the checker's qualifiers are not precise enough to refuse
+it at compile time. The `expression` is not part of the key: TradingView refuses one that depends on
+a loop's variables (CE10052), which this engine does not check yet.
 
 ### request.security slices
 
