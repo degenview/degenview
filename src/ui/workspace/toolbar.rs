@@ -797,7 +797,7 @@ mod tests {
                     crate::store::Store::open_in_memory().expect("open"),
                 )),
                 crate::store::indicator_picker::PickerPlace::Chart,
-                egui::Id::new(()),
+                egui::Id::unique(()),
             ))),
         }
     }
@@ -1385,7 +1385,7 @@ mod tests {
         let picker = IndicatorPicker::new(
             store,
             crate::store::indicator_picker::PickerPlace::Chart,
-            egui::Id::new(()),
+            egui::Id::unique(()),
         );
         let all = catalog::all(&[]);
         let favs = picker.favorite_entries(&all);
