@@ -355,7 +355,7 @@ impl Session {
             None,
             request.interval,
             request.recent_bars,
-            context.flags.is_realtime,
+            &context.flags,
         ) else {
             return Err(Diagnostic::error(
                 "PINE4021",
@@ -481,7 +481,7 @@ impl Session {
                 values.get("symbol"),
                 seconds,
                 recent_bars,
-                context.flags.is_realtime,
+                &context.flags,
             )
         {
             let (grid, data_delay_ms) = match values.get("symbol") {
@@ -724,7 +724,11 @@ impl Session {
                 interval,
                 depth: SeriesDepth::of(recent_bars),
             };
-            match self.series(key.clone(), context.flags.is_realtime) {
+            match self.series(
+                key.clone(),
+                context.flags.is_realtime,
+                context.flags.is_confirmed,
+            ) {
                 Some(candles) => {
                     asked_end = self.asked_end(&key);
                     Some(candles)
@@ -775,12 +779,23 @@ impl Session {
     /// live bar's intrabars (or another symbol's newest candle) would otherwise stay as they were at
     /// the load, and a new live bar would find none (`realtime`: the request is on a realtime bar).
     /// A refresh the provider fails keeps what the run had.
-    pub(crate) fn series(&mut self, key: SecurityKey, realtime: bool) -> Option<Arc<Vec<Kline>>> {
+    pub(crate) fn series(
+        &mut self,
+        key: SecurityKey,
+        realtime: bool,
+        confirmed: bool,
+    ) -> Option<Arc<Vec<Kline>>> {
+        let forming = realtime && !confirmed;
         let mut previous = None;
+        if let Some(known) = self.security_series.get_mut(&key) {
+            known.read_live |= forming;
+        }
         if let Some(known) = self.security_series.get(&key) {
+            let closing = realtime && confirmed && known.read_live;
             let ask = match &known.candles {
                 Some(candles) => {
                     realtime && known.asked.elapsed() >= self.security_live_refresh
+                        || closing
                         || self.has_outgrown(&key, known, candles)
                 }
                 None => known.asked.elapsed() >= self.security_retry_after,
@@ -828,6 +843,7 @@ impl Session {
                 reaches,
                 failed,
                 asked: std::time::Instant::now(),
+                read_live: forming,
             },
         );
         answer
@@ -1038,7 +1054,7 @@ impl Session {
             depth: SeriesDepth::Chart,
         };
         // The candles before the chart's first bar are history: never refreshed.
-        let Some(candles) = self.series(key, false) else {
+        let Some(candles) = self.series(key, false, true) else {
             return Ok(());
         };
         for candle in candles.iter() {
@@ -1549,7 +1565,7 @@ impl Session {
         symbol_value: Option<&RuntimeValue>,
         seconds: f64,
         recent_bars: usize,
-        realtime: bool,
+        flags: &BarFlags,
     ) -> Option<Arc<Vec<Kline>>> {
         let symbol = match symbol_value {
             Some(RuntimeValue::String(text)) if !text.is_empty() => text.clone(),
@@ -1561,7 +1577,7 @@ impl Session {
             depth: SeriesDepth::of(recent_bars),
         };
         // Asked of the provider once per run, not once per chart bar.
-        self.series(key, realtime)
+        self.series(key, flags.is_realtime, flags.is_confirmed)
             .filter(|candles| !candles.is_empty())
     }
 

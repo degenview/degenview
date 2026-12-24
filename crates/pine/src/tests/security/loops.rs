@@ -216,3 +216,57 @@ fn a_finer_series_keeps_counting_on_live_bars() {
     let expected: Vec<Option<f64>> = (0..34).map(|hour| Some(f64::from(4 * hour + 1))).collect();
     assert_eq!(update.output.plots[0].values, expected);
 }
+
+/// The newest candle of each series closes at 1.0 until `closed` is set, then at 2.0.
+struct Forming(std::sync::Arc<std::sync::atomic::AtomicBool>);
+
+impl SecurityDataProvider for Forming {
+    fn candles(&self, _key: &SecurityKey) -> Option<Vec<Kline>> {
+        None
+    }
+
+    fn candles_over(&self, key: &SecurityKey, chart: ChartSpan) -> Option<Vec<Kline>> {
+        let length = (key.interval * 1000.0) as i64;
+        let count = (chart.end_ms + length - 1) / length;
+        let closed = self.0.load(std::sync::atomic::Ordering::SeqCst);
+        Some(
+            (0..count)
+                .map(|index| {
+                    let newest = index + 1 == count;
+                    candle(
+                        index * length,
+                        length,
+                        if newest && !closed { 1.0 } else { 2.0 },
+                    )
+                })
+                .collect(),
+        )
+    }
+}
+
+/// The close of a live bar takes in the candle as it ended, not as a tick last read it.
+#[test]
+fn a_finer_candle_read_forming_is_read_again_when_the_bar_closes() {
+    let closed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let mut script = ExecutionController::new(
+        "//@version=6\nindicator(\"T\")\na = request.security_lower_tf(\"A\", \"15\", ta.cum(close))\nplot(array.last(a))",
+        HashMap::new(),
+        SymbolInfo::default(),
+        None,
+        Limits::default(),
+        &NoLibraries,
+        Some(Box::new(Forming(closed.clone()))),
+        None,
+    )
+    .expect("valid controller")
+    .with_bar_seconds(3600.0);
+    let bars: Vec<Kline> = (0..3).map(|hour| candle(hour * HOUR, HOUR, 1.0)).collect();
+    script.update(&bars[..2], None, HOUR + 60_000);
+    script.update(&bars, None, 2 * HOUR + 60_000);
+    closed.store(true, std::sync::atomic::Ordering::SeqCst);
+    let mut next = bars.clone();
+    next.push(candle(3 * HOUR, HOUR, 1.0));
+    let update = script.update(&next, None, 3 * HOUR + 60_000);
+    // Twelve intrabars at 2.0, but for the one bar 1 closed on before the source had its end.
+    assert_eq!(update.output.plots[0].values[2], Some(23.0));
+}

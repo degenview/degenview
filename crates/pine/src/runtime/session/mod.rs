@@ -392,6 +392,9 @@ pub struct SeriesAnswer {
     /// Whether the last ask got no answer; `candles` are then the ones kept from before, if any.
     pub failed: bool,
     pub asked: Instant,
+    /// A tick of a chart bar still forming read `candles`, so the newest of them may be half
+    /// formed: the bar's close asks again before it takes them into a request's history.
+    pub read_live: bool,
 }
 
 /// How long a series the provider gave is trusted on a realtime tick before it is asked for again:

@@ -128,7 +128,12 @@ impl Held {
         // however long ago they came: a bar replay of a chart that was live is answered from
         // memory, step after step.
         let complete = settle_ms.is_some() && count < self.candles.len() && self.is_final(count);
-        let fresh = now_ms - self.fetched_at < TTL_MS && end_ms <= self.end_ms;
+        // A candle fetched while it was forming is not given again once it has closed: a
+        // script takes a closed candle into its history for good.
+        let closed_since = self.candles[..count].last().is_some_and(|newest| {
+            newest.close_time >= self.fetched_at && newest.close_time < now_ms
+        });
+        let fresh = now_ms - self.fetched_at < TTL_MS && end_ms <= self.end_ms && !closed_since;
         (complete || fresh).then(|| self.candles[..count].to_vec())
     }
 
@@ -581,6 +586,34 @@ mod tests {
             .held_by(&hold)
             .candles(&key(), chart(180), SETTLE, SEEDED, all, no_tail);
         (cache, hold)
+    }
+
+    #[test]
+    fn a_candle_fetched_forming_is_asked_for_again_once_it_closed() {
+        let (cache, hold) = (SeriesCache::default(), SeriesHold::default());
+        let asked = Cell::new(0);
+        let ask = |now: i64| {
+            cache.held_by(&hold).candles(
+                &key(),
+                chart(180),
+                SETTLE,
+                now,
+                || {
+                    asked.set(asked.get() + 1);
+                    Some(candles(&[0, 60, 120], 1.0))
+                },
+                |_| {
+                    asked.set(asked.get() + 1);
+                    Some(candles(&[120], 2.0))
+                },
+            )
+        };
+        ask(150);
+        ask(170);
+        assert_eq!(asked.get(), 1, "still forming: the answer stands");
+        let closed = ask(200).expect("candles");
+        assert_eq!(asked.get(), 2);
+        assert_eq!(closes(&closed).last(), Some(&(120, 2.0)));
     }
 
     #[test]
