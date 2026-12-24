@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 3,
+    "text": {
+      "en": "Paper trading: a Treasury futures price can be typed into an order as the app shows it, such as 112.01562, and is taken as its exact tick.",
+      "de": "Paper-Trading: Der Preis eines Treasury-Futures lässt sich so in eine Order eingeben, wie die App ihn anzeigt, etwa 112.01562, und gilt als sein genauer Tick.",
+      "es": "Trading simulado: el precio de un futuro del Tesoro se puede escribir en una orden tal como lo muestra la aplicación, por ejemplo 112.01562, y se toma como su tick exacto.",
+      "hi": "पेपर ट्रेडिंग: ट्रेज़री फ़्यूचर्स की कीमत ऑर्डर में वैसे ही लिखी जा सकती है जैसे ऐप दिखाता है, जैसे 112.01562, और उसे सही टिक माना जाता है।",
+      "pl": "Handel symulowany: cenę kontraktu na obligacje skarbowe USA można wpisać w zleceniu tak, jak pokazuje ją aplikacja, na przykład 112.01562, i zostanie przyjęta jako dokładny tick.",
+      "ru": "Демо-торговля: цену фьючерса на казначейские облигации США можно ввести в заявку так, как её показывает приложение, например 112.01562, и она будет принята как точный тик.",
+      "zh": "模拟交易：美国国债期货的价格可以按应用显示的样子输入订单，例如 112.01562，并会按其准确的最小变动价位处理。",
+      "zh-Hant": "模擬交易：美國公債期貨的價格可以依應用程式顯示的樣子輸入委託單，例如 112.01562，並會以其準確的最小跳動點處理。"
+    }
+  }
+]

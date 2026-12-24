@@ -454,6 +454,20 @@ impl Contract {
         })
     }
 
+    /// The price a person who typed `value` means. A Treasury's step takes more places than its
+    /// prices are written in ([`Self::decimals`]), so a step shown rounded (`112.01562` for
+    /// `112.015625`) stands for that step; any other `value` is itself.
+    pub fn typed(&self, value: f64) -> f64 {
+        let step = self.on_step(value);
+        // Rounded either way, with room for what a float adds.
+        let rounding = 0.5 / 10f64.powi(i32::from(self.decimals));
+        if (step - value).abs() <= rounding * (1.0 + 1e-6) {
+            step
+        } else {
+            value
+        }
+    }
+
     /// The money a contract's value is counted in: [`Self::currency`], but dollars for a price
     /// written in US cents.
     pub fn money(&self) -> &'static str {
@@ -646,6 +660,42 @@ mod tests {
             assert!(step > 1e-5 && contract.decimals == 5, "{symbol}");
         }
         assert_eq!(find("GC=F").expect("gold").on_step(3783.3), 3783.3);
+    }
+
+    #[test]
+    fn a_treasury_price_typed_as_it_is_written_is_its_step() {
+        for (symbol, typed, meant) in [
+            // 112 1/64, rounded down and up.
+            ("ZN=F", 112.015_62, 112.015_625),
+            ("ZN=F", 112.015_63, 112.015_625),
+            ("ZN=F", 112.015_625, 112.015_625),
+            ("ZF=F", 104.007_81, 104.007_812_5),
+            ("ZT=F", 101.800_78, 101.800_781_25),
+            // Not how a step is written.
+            ("ZN=F", 112.0156, 112.0156),
+            ("ZN=F", 112.015_61, 112.015_61),
+            ("ZN=F", 112.015_64, 112.015_64),
+            ("ZN=F", 112.01, 112.01),
+            ("GC=F", 3783.33, 3783.33),
+        ] {
+            assert_eq!(
+                find(symbol).expect(symbol).typed(typed),
+                meant,
+                "{symbol} {typed}"
+            );
+        }
+        // Every step within a point comes back from its written form, on a high price too.
+        for contract in CONTRACTS {
+            let Some(steps) = contract.steps_per_point else {
+                continue;
+            };
+            for step in 0..steps {
+                let price = 199.0 + f64::from(step) / f64::from(steps);
+                let written = format!("{price:.*}", usize::from(contract.decimals));
+                let typed = contract.typed(written.parse().unwrap());
+                assert_eq!(typed, price, "{} {written}", contract.symbol);
+            }
+        }
     }
 
     #[test]
