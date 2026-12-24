@@ -84,7 +84,8 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
 ## Not done yet / known limits
 
 - MQL5 history-dependent warm-up offsets (including the first `iSAR` bars) and other measured
-  differences are listed in `degenview/mql/docs/known-differences.md`.
+  differences are listed in `degenview/mql/docs/known-differences.md`. Loading older chart history
+  moves the warm-up window earlier and converges those values.
 - `iCustom` runs a snapshot of a saved MQL5 indicator with a matching name from the script
   catalog and resolves its `.mqh` includes from saved libraries. Saved MQL5 alerts are evaluated
   on the alert worker from their frozen source and libraries rather than on the chart.
@@ -106,7 +107,7 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
   crate and exercises it through the app's chart/Store/Studio/MCP integration tests. The engine
   repository release is tagged `v0.1.3` and was published to crates.io on 2026-12-23 (`v0.1.0`
   was the first release).
-- `cargo test -p degenview --lib` passes the full app library suite (9793 passed, 247 ignored), including
+- `cargo test -p degenview --lib` passes the full app library suite (9794 passed, 247 ignored), including
   `host::mql::chart::tests` (indicator run, mapped plots/objects, input overrides, style overrides,
   a live-tick update keeping history, top-level and `iCustom` `.mqh` includes, and included-file
   diagnostic locations), MQL5 alert runner/subscription/editor tests (warm-up, includes, inputs,

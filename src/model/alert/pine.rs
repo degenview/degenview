@@ -310,6 +310,35 @@ mod tests {
     }
 
     #[test]
+    fn pine_execution_identity_keeps_its_pre_language_shape() {
+        let mut alert = subscription();
+        let snapshot = PineAlertSnapshot {
+            selector: PineAlertSelector::Condition(42),
+            frequency: PineAlertFrequency::OnlyOnce,
+            construction: Some(Construction::HeikinAshi),
+            libraries: BTreeMap::from([("test/Mine".into(), "library".into())]),
+            ..PineAlertSnapshot::default()
+        };
+        alert.snapshot = Some(snapshot.clone());
+        let inputs = alert.inputs.iter().collect::<BTreeMap<_, _>>();
+        let expected = serde_json::to_string(&(
+            &alert.source_hash,
+            &alert.symbol_key,
+            &alert.timeframe,
+            inputs,
+            snapshot.selector,
+            snapshot.frequency,
+            snapshot.construction,
+            &snapshot.libraries,
+        ))
+        .unwrap();
+        assert_eq!(alert.execution_identity(), Some(expected));
+        let mut mql = alert.clone();
+        mql.snapshot.as_mut().unwrap().language = ScriptLanguage::Mql5;
+        assert_ne!(mql.execution_identity(), alert.execution_identity());
+    }
+
+    #[test]
     fn old_rows_without_webhooks_still_decode() {
         let json = r#"{"id":1,"chart_id":2,"script_name":"RSI","symbol_key":"BINANCE:BTCUSDT",
             "timeframe":"1h","source_hash":"abc","created_at_ms":5}"#;
