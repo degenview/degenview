@@ -6,6 +6,10 @@ use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
 use crate::service;
 use crate::service::watchlist_quotes::QuoteAccess;
 use eframe::egui;
+use std::time::Duration;
+
+/// How often an open picker is drawn, well inside the lease on its demand.
+const FRAME_EVERY: Duration = Duration::from_secs(1);
 
 /// The preview of a market whose price is not asked for by resting on it.
 fn unread_quote() -> WatchlistQuote {
@@ -35,6 +39,7 @@ impl SymbolPicker {
     /// known of it. The demand lapses by itself once `owner`'s picker stops being drawn.
     pub(crate) fn highlighted_quote(
         &self,
+        ctx: &egui::Context,
         quotes: &QuoteAccess,
         owner: u64,
     ) -> Option<WatchlistQuote> {
@@ -47,6 +52,7 @@ impl SymbolPicker {
             highlighted.iter().filter(|_| glanced).cloned().collect(),
             true,
         );
+        ctx.request_repaint_after(FRAME_EVERY);
         highlighted
             .as_ref()
             .and_then(|market| quotes.book.get(market))

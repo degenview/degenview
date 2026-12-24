@@ -63,6 +63,7 @@ impl ChartWorkspace {
                 .set_own_series(symbol_picker::search::own_series());
         }
         let quote = self.symbol_picker.highlighted_quote(
+            ctx,
             &QuoteAccess {
                 book: self.quote_book.clone(),
                 coordinator: self.quote_coordinator.clone(),

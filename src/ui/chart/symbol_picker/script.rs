@@ -27,7 +27,7 @@ impl SymbolPicker {
         }
         let quote = quotes::installed(ctx)
             .filter(|_| self.is_open())
-            .and_then(|quotes| self.highlighted_quote(&quotes, self.script_quote_owner));
+            .and_then(|quotes| self.highlighted_quote(ctx, &quotes, self.script_quote_owner));
         let env = Env {
             on_tab: &[],
             quote: quote.as_ref(),
