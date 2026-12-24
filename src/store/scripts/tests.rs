@@ -372,3 +372,24 @@ fn a_store_that_has_not_rescanned_keeps_a_star_set_elsewhere() {
     assert!(!studio.script(&script.id).unwrap().unwrap().is_favorite);
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn only_a_save_that_can_run_is_noted_for_the_charts() {
+    let (mut store, root) = temp_store("saved");
+    let script = store
+        .create("Noted", ScriptType::Indicator, None, true)
+        .unwrap();
+    let good = "//@version=6\nindicator(\"Noted\")\nplot(open)\n";
+    store.save(&script.id, good).unwrap();
+    store
+        .save(&script.id, "//@version=6\nindicator(\"Noted\")\nplot(\n")
+        .unwrap();
+    // Other tests save too: only this script's note counts.
+    let noted: Vec<_> = saved::take()
+        .into_iter()
+        .filter(|saved| saved.id == script.id)
+        .collect();
+    assert_eq!(noted.len(), 1);
+    assert_eq!(noted[0].source, good);
+    let _ = fs::remove_dir_all(root);
+}

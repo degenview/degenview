@@ -29,6 +29,11 @@ workers that fetch candles.
 
 ## Runtime
 
+- A chart instance holds its own copy of a script's source. `ScriptStore::save` notes every save
+  that compiles without errors (`store::scripts::saved`), and the app's tick carries it to the open
+  charts and their undo history (`ChartWorkspace::script_saved`): never write script files around
+  `save`. A script that imports a library runs again when the library catalog changes. Alerts keep
+  their snapshot.
 - Pine engine stays in the `degenview-pine` crate (`crates/pine/src/`); it and Pine domain types in
   `model/` are pure (no egui types). The app's tests reach its fixtures and test-only accessors through
   the crate's `test-support` feature (`fixtures`, `profile::support`), never by a `cfg(test)` item the app

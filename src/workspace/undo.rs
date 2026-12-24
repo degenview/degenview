@@ -8,6 +8,7 @@ use super::chart::{Chart, MarketState};
 use crate::model::drawings::moved_by;
 use crate::model::drawings::patch::DrawingPatch;
 use crate::model::overlay::OverlayId;
+use crate::model::pine::script::SavedScript;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{Drawing, DrawingCommand, IndicatorConfig};
 use crate::ui::{ViewMove, ViewStep};
@@ -135,6 +136,23 @@ impl Snapshot {
         }
     }
 
+    /// Carries a saved script into the scripts this step would put back.
+    fn take_saved_script(&mut self, saved: &SavedScript) {
+        match self {
+            Self::Scripts(scripts) => {
+                for script in scripts {
+                    script.take_saved(saved);
+                }
+            }
+            Self::All(parts) => {
+                for part in parts {
+                    part.take_saved_script(saved);
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// Puts this snapshot on `chart` and returns what the chart held, to undo the undo. `None` when
     /// it cannot be put back (a view of bars the chart no longer shows, drawings all changed
     /// elsewhere since): nothing changed.
@@ -249,6 +267,15 @@ impl UndoHistory {
         push(&mut self.undo, UndoEntry { chart_id, parts });
         self.redo.clear();
         self.end_runs();
+    }
+
+    /// A save is no step, and no step brings back the source from before it.
+    pub(super) fn take_saved_script(&mut self, saved: &SavedScript) {
+        for entry in self.undo.iter_mut().chain(self.redo.iter_mut()) {
+            for (_, snapshot) in &mut entry.parts {
+                snapshot.take_saved_script(saved);
+            }
+        }
     }
 
     pub(super) fn can_undo(&self) -> bool {
@@ -1343,6 +1370,52 @@ mod tests {
         workspace.redo(&ctx);
         assert_eq!(workspace.charts[0].chart.pine_instances().len(), 2);
         assert_eq!(layout_of(&workspace, "First"), (true, Some(0.25)));
+    }
+
+    #[test]
+    fn a_saved_script_reaches_its_charts_and_undo_does_not_bring_the_old_source_back() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(18);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        let script = |id: &str| {
+            let id = Some(id.to_owned());
+            crate::model::pine::command::NewScript::new(id, "Old name", "plot(open)")
+        };
+        let mine = workspace
+            .insert_script(chart, script("mine"))
+            .expect("added");
+        workspace
+            .insert_script(chart, script("other"))
+            .expect("added");
+        workspace.toggle_script(chart, mine);
+
+        let saved = SavedScript {
+            id: "mine".into(),
+            name: "New name".into(),
+            source: "plot(close)".into(),
+        };
+        let sources = |workspace: &ChartWorkspace| {
+            workspace.charts[0]
+                .chart
+                .pine_instances()
+                .iter()
+                .map(|i| (i.source.to_string(), i.visible))
+                .collect::<Vec<_>>()
+        };
+        let (new, old) = ("plot(close)".to_owned(), "plot(open)".to_owned());
+
+        assert!(workspace.script_saved(&saved));
+        assert_eq!(
+            sources(&workspace),
+            [(new.clone(), false), (old.clone(), true)]
+        );
+        assert!(!workspace.script_saved(&saved), "nothing left to change");
+
+        // The save is no step: undo takes back the eye, on the saved source.
+        workspace.undo(&ctx);
+        assert_eq!(sources(&workspace), [(new.clone(), true), (old, true)]);
+        workspace.undo(&ctx);
+        assert_eq!(sources(&workspace), [(new, true)]);
     }
 
     #[test]

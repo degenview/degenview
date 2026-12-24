@@ -8,12 +8,13 @@
 //! saves drop extended attributes.
 
 pub mod registry;
+pub mod saved;
 
 use crate::clock::now_ms;
 use crate::i18n::tr;
 use crate::model::pine::script::{
-    CompileStatus, LocalScript, ScriptCompileRecord, ScriptDraft, ScriptId, ScriptType,
-    ScriptVersion,
+    CompileStatus, LocalScript, SavedScript, ScriptCompileRecord, ScriptDraft, ScriptId,
+    ScriptType, ScriptVersion,
 };
 use crate::model::pine::script_name::{self, EmptyName, FILE_EXTENSION};
 use degenview_pine::compiler;
@@ -405,6 +406,14 @@ impl ScriptStore {
         self.save_index()?;
         self.prune_revisions(id, MAX_REVISIONS);
         self.publish_libraries();
+        // A chart goes on running what it has while the saved source cannot run.
+        if status != CompileStatus::Error {
+            saved::note(SavedScript {
+                id: script.id.clone(),
+                name: script.name.clone(),
+                source: script.source.clone(),
+            });
+        }
         Ok(script)
     }
 

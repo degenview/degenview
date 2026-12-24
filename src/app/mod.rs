@@ -544,6 +544,8 @@ impl eframe::App for DegenViewApp {
             self.tabs.repaint_windows(ctx);
         }
         self.tick_sync(ctx);
+        // After MCP and sync, whose saves it carries in this same frame.
+        self.tick_saved_scripts(ctx);
         self.tick_themes();
         // Drawings shared between charts change from any tab, window or Mac.
         self.tabs
