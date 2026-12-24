@@ -893,6 +893,7 @@ fn the_sandbox_connects_without_a_key_and_is_listed_beside_coinbase() {
             degenview_brokers::bitpanda::ID,
             degenview_brokers::bybit::ID,
             degenview_brokers::bingx::ID,
+            degenview_brokers::bitget::ID,
             degenview_brokers::alpaca::ID,
             degenview_brokers::alpaca::PAPER_ID
         ]
@@ -1020,6 +1021,7 @@ const PAGE_DATA: &[&str] = &[
     "Bitpanda Fusion",
     "Bybit",
     "BingX",
+    "Bitget",
     "Default portfolio",
     "Its answers are fixed examples",
     "Use it to try the order ticket",

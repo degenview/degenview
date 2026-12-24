@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "Live trading on Bitget spot (experimental): limit and market orders, changes and cancels, with your own Bitget API key. Needs a Unified Trading Account.",
+      "de": "Live-Handel auf Bitget Spot (experimentell): Limit- und Market-Orders, Änderungen und Stornierungen mit deinem eigenen Bitget-API-Schlüssel. Erfordert einen Unified Trading Account.",
+      "es": "Operaciones reales en Bitget spot (experimental): órdenes limitadas y de mercado, cambios y cancelaciones, con tu propia clave de API de Bitget. Requiere una Unified Trading Account.",
+      "hi": "Bitget स्पॉट पर लाइव ट्रेडिंग (प्रायोगिक): आपकी अपनी Bitget API कुंजी से लिमिट और मार्केट ऑर्डर, बदलाव और रद्द करना। Unified Trading Account ज़रूरी है।",
+      "pl": "Handel na żywo na Bitget spot (eksperymentalnie): zlecenia z limitem i rynkowe, zmiany i anulowanie, z własnym kluczem API Bitget. Wymaga Unified Trading Account.",
+      "ru": "Реальная торговля на споте Bitget (экспериментально): лимитные и рыночные ордера, изменение и отмена с вашим API-ключом Bitget. Нужен Unified Trading Account.",
+      "zh": "支持在 Bitget 现货上实盘交易（实验性）：使用你自己的 Bitget API 密钥下限价单和市价单、改单和撤单。需要统一交易账户。",
+      "zh-Hant": "支援在 Bitget 現貨上實盤交易（實驗性）：使用你自己的 Bitget API 金鑰下限價單和市價單、改單和取消訂單。需要統一交易帳戶。"
+    }
+  }
+]
