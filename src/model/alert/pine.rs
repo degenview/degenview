@@ -186,6 +186,22 @@ impl PineAlertSubscription {
     pub fn execution_identity(&self) -> Option<String> {
         let snapshot = self.snapshot.as_ref()?;
         let inputs = self.inputs.iter().collect::<BTreeMap<_, _>>();
+        if snapshot.language == ScriptLanguage::Pine {
+            // Keep existing Pine execution hashes stable so durable bar claims survive upgrades.
+            return Some(
+                serde_json::to_string(&(
+                    &self.source_hash,
+                    &self.symbol_key,
+                    &self.timeframe,
+                    inputs,
+                    snapshot.selector,
+                    snapshot.frequency,
+                    snapshot.construction,
+                    &snapshot.libraries,
+                ))
+                .expect("serializable Pine configuration"),
+            );
+        }
         Some(
             serde_json::to_string(&(
                 &self.source_hash,
@@ -198,7 +214,7 @@ impl PineAlertSubscription {
                 snapshot.construction,
                 &snapshot.libraries,
             ))
-            .expect("serializable Pine configuration"),
+            .expect("serializable MQL5 configuration"),
         )
     }
 

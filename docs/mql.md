@@ -18,8 +18,11 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
 - `src/store/scripts/mod.rs` — `.pine`/`.mq5`/`.mqh` files, templates, import/export,
   duplicate/rename, rescan and compile records (`mql-local-1` for MQL5; diagnostics mapped to the
   Studio shape). MQL5 libraries are `.mqh` files; includes resolve them from the script folder.
-- `src/host/mql/` — input-schema adapter, compiler diagnostics adapter, and `chart::ChartRuns`,
-  the per-instance background runner and neutral-output/chart-object mapper.
+- `src/host/mql/` — input-schema adapter, compiler diagnostics adapter, `chart::ChartRuns`
+  (the per-instance background runner and neutral-output/chart-object mapper) and
+  `alert::MqlAlertRun` (independent saved-alert evaluation on a dedicated interpreter thread).
+- `src/ui/alert/pine_editor.rs` — shared script-alert editor for Pine and MQL5 (language-aware
+  compile, `Alert()` detection, inputs, frequency and frozen `.mqh` libraries).
 - `src/model/pine/instance.rs` — chart instances carry `language` (older saved instances default
   to Pine); `host::pine::chart::ChartRuns` handles Pine instances and `host::mql::chart::ChartRuns`
   handles MQL5 instances, with `ui::chart::card` combining their panes, legend rows, styles and
