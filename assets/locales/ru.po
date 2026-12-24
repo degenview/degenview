@@ -24120,6 +24120,14 @@ msgid "Note"
 msgstr "Примечание"
 
 #: src/model/watchlist/mod.rs
+msgctxt "watchlist column"
+msgid "Ask"
+msgstr "Аск"
+
+msgctxt "watchlist column"
+msgid "Bid"
+msgstr "Bid"
+
 msgctxt "watchlist column, extended hours"
 msgid "Ext"
 msgstr "Расш."

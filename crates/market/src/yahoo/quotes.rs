@@ -85,9 +85,10 @@ fn parse(
             .filter(|_| DataSource::Yahoo.provides_volume(symbol, Timeframe::DAY_1));
         let contract = DataSource::Yahoo.option(symbol).is_some();
         let side = |name: &str| {
-            contract
-                .then(|| number(symbol, entry.get(name)).filter(|price| *price > 0.0))
-                .flatten()
+            if !contract {
+                return None;
+            }
+            number(symbol, entry.get(name)).filter(|price| *price > 0.0)
         };
         quotes.insert(
             symbol.to_uppercase(),
@@ -266,11 +267,14 @@ mod tests {
     }
 
     #[test]
-    fn an_option_quote_carries_its_bid_and_ask() {
+    fn an_option_quote_carries_its_bid_and_ask_and_a_share_does_not() {
         let body = r#"{"quoteResponse":{"result":[{"symbol":"AAPL261218C00200000",
         "exchange":"OPR","quoteType":"OPTION","currency":"USD","regularMarketPrice":4.35,
         "regularMarketPreviousClose":4.1,"regularMarketVolume":1200,
-        "regularMarketTime":1794603600,"bid":4.3,"ask":4.4}]}}"#;
+        "regularMarketTime":1794603600,"bid":4.3,"ask":4.4},
+        {"symbol":"AAPL","exchange":"NMS","quoteType":"EQUITY","currency":"USD",
+        "regularMarketPrice":190.5,"regularMarketPreviousClose":188.0,
+        "regularMarketTime":1794603600,"bid":190.4,"ask":190.6}]}}"#;
         let (quotes, rejected) = parse(body, OPEN).expect("quotes");
         assert!(rejected.is_empty());
         let quote = &quotes["AAPL261218C00200000"];
@@ -278,8 +282,8 @@ mod tests {
         assert_eq!(quote.previous_day_price, Some(4.1));
         assert_eq!((quote.bid, quote.ask), (Some(4.3), Some(4.4)));
         assert_eq!(quote.volume_kind, Some(VolumeKind::Contracts));
-        // Only option contracts carry quote sides here, not shares.
-        assert_eq!(quote.bid, Some(4.3));
+        let share = &quotes["AAPL"];
+        assert_eq!((share.bid, share.ask), (None, None));
     }
 
     #[test]

@@ -29819,6 +29819,16 @@ msgid "Note"
 msgstr ""
 
 #: src/model/watchlist/mod.rs
+#: src/model/watchlist/mod.rs
+msgctxt "watchlist column"
+msgid "Ask"
+msgstr ""
+
+#: src/model/watchlist/mod.rs
+msgctxt "watchlist column"
+msgid "Bid"
+msgstr ""
+
 msgctxt "watchlist column, extended hours"
 msgid "Ext"
 msgstr ""

@@ -103,7 +103,8 @@ impl DegenViewApp {
         for report in reports {
             if (report.tables.contains("watchlist")
                 || report.settings.contains("watchlist.flags")
-                || report.settings.contains("watchlist.symbolDisplay"))
+                || report.settings.contains("watchlist.symbolDisplay")
+                || report.settings.contains("watchlist.columnsChosen"))
                 && let Ok(mut watchlist) = self.watchlist.lock()
             {
                 watchlist.reload();

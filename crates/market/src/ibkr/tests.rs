@@ -384,24 +384,39 @@ fn a_watchlist_round_is_one_question_and_a_share_without_a_price_is_left_out() {
 }
 
 #[test]
-fn an_option_contract_quote_carries_its_bid_and_ask() {
+fn an_option_contract_quote_carries_its_bid_and_ask_and_a_share_keeps_none() {
     let rig = Rig::new();
-    rig.gateway.answer_prices(vec![Price {
-        ticker: "AAPL261218C00200000".to_owned(),
-        last: 4.35,
-        previous_close: Some(4.1),
-        bid: Some(4.3),
-        ask: Some(4.4),
-        at_ms: OPEN,
-        closed: false,
-    }]);
-    let request = QuoteRequest::plain(DataSource::Ibkr, "AAPL261218C00200000");
-    let fetched = venue(&rig).fetch_quotes(Market::Spot, &[request]).unwrap();
+    rig.gateway.answer_prices(vec![
+        Price {
+            ticker: "AAPL".to_owned(),
+            last: 200.0,
+            previous_close: Some(198.0),
+            bid: Some(199.9),
+            ask: Some(200.1),
+            at_ms: OPEN,
+            closed: false,
+        },
+        Price {
+            ticker: "AAPL261218C00200000".to_owned(),
+            last: 4.35,
+            previous_close: Some(4.1),
+            bid: Some(4.3),
+            ask: Some(4.4),
+            at_ms: OPEN,
+            closed: false,
+        },
+    ]);
+    let requests = [
+        QuoteRequest::plain(DataSource::Ibkr, "AAPL"),
+        QuoteRequest::plain(DataSource::Ibkr, "AAPL261218C00200000"),
+    ];
+    let fetched = venue(&rig).fetch_quotes(Market::Spot, &requests).unwrap();
     let quote = &fetched.outcome.quotes["AAPL261218C00200000"];
     assert_eq!(quote.price, 4.35);
     assert_eq!(quote.previous_day_price, Some(4.1));
-    assert_eq!(quote.bid, Some(4.3));
-    assert_eq!(quote.ask, Some(4.4));
+    assert_eq!((quote.bid, quote.ask), (Some(4.3), Some(4.4)));
+    let share = &fetched.outcome.quotes["AAPL"];
+    assert_eq!((share.bid, share.ask), (None, None));
 }
 
 #[test]
