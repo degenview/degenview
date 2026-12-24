@@ -181,9 +181,18 @@ fn run(
         ));
     };
     let id = *id;
-    if !state.may_run(RefKind::Map, id, || WRITES.contains(&member)) {
+    // Putting all of an empty map writes nothing (TradingView, 2026-12-24).
+    let puts_nothing = member == "put_all"
+        && matches!(
+            operands.third,
+            Some(RuntimeValue::Ref(RefKind::Map, other))
+                if state.maps.get(other).is_some_and(|map| map.count() == 0)
+        );
+    if !state.may_run(RefKind::Map, id, || {
+        WRITES.contains(&member) && !puts_nothing
+    }) {
         return Err(runtime_error(
-            "PINE4046",
+            "PINE4047",
             "Historical values of the map cannot be changed.".to_owned(),
             range,
         ));

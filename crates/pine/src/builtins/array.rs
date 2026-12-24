@@ -7,6 +7,7 @@ use std::cmp::Ordering;
 
 use super::number_format;
 use crate::runtime::arrays::{Array, MAX_SLICE_DEPTH, OutOfBounds, Removal, Window};
+use crate::runtime::collection_history::HISTORICAL_ELEMENTS;
 use crate::runtime::fast_hash::FastMap;
 use crate::runtime::state::RuntimeState;
 use crate::runtime::value::{RefKind, RuntimeValue};
@@ -398,9 +399,8 @@ pub fn call(
     let span = state.arrays.span(id).ok_or_else(missing)?;
     if !state.may_run(RefKind::Array, span.root, || WRITES.contains(&name)) {
         return Err(runtime_error(
-            "PINE4046",
-            "Cannot modify the elements of a historical array or any slices of that array."
-                .to_owned(),
+            "PINE4047",
+            HISTORICAL_ELEMENTS.to_owned(),
             range,
         ));
     }

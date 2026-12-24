@@ -100,6 +100,10 @@ impl Session {
             }
             if let Some(captured) = self.capture(kind, id, &mut pending) {
                 self.intrabar_objects.push(captured);
+                // Still read-only on the bar's next tick (TradingView, 2026-12-24).
+                if self.working.historical.contains(id) {
+                    self.intrabar_objects.push(IntrabarObject::PastValue(id));
+                }
             }
         }
         let copies = self.detached_copies_written(&seen);
@@ -370,6 +374,7 @@ impl Session {
                     self.working.instances.insert(id, object);
                     self.working.next_reference = self.working.next_reference.max(id + 1);
                 }
+                IntrabarObject::PastValue(id) => self.working.historical.hold(id),
                 IntrabarObject::Fields {
                     id,
                     type_name,

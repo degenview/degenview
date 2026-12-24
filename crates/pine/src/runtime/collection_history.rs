@@ -37,6 +37,10 @@ const MAP_ENTRY: usize = 4;
 /// reading it stops the script: `na` would say that there was none.
 const FORGOTTEN: usize = 0;
 
+/// TradingView's text (RE10051) for a write to an array or a matrix read from a history.
+pub(crate) const HISTORICAL_ELEMENTS: &str =
+    "Cannot modify the elements of a historical array or any slices of that array.";
+
 /// The collections the running bar has read from a history.
 #[derive(Clone, Debug, Default)]
 pub struct HistoricalReads {
@@ -66,6 +70,19 @@ impl HistoricalReads {
     /// Whether the collection `id` was read from a history on this bar.
     pub(crate) fn contains(&self, id: usize) -> bool {
         !self.given_out.is_empty() && self.given_out.contains(&id)
+    }
+
+    /// The snapshot the collection `copy` was read from, if this bar read it from a history.
+    pub(crate) fn source_of(&self, copy: usize) -> Option<usize> {
+        self.copies
+            .iter()
+            .find(|(_, given)| **given == copy)
+            .map(|((snapshot, _), _)| *snapshot)
+    }
+
+    /// Marks `id` as read from a history on this bar: a `varip` kept it across a tick's rollback.
+    pub(crate) fn hold(&mut self, id: usize) {
+        self.given_out.insert(id);
     }
 
     /// The bar is over: what it kept of a history is its own from here on.

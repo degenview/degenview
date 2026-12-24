@@ -178,7 +178,6 @@ fn a_past_value_cannot_be_written_to_on_the_bar_that_read_it() {
     const ARRAY: &str =
         "Cannot modify the elements of a historical array or any slices of that array.";
     const MAP: &str = "Historical values of the map cannot be changed.";
-    const MATRIX: &str = "Cannot modify the elements of a historical matrix.";
     let setup = "var m = map.new<int, int>()\nm.put(bar_index, 1)\nvar g = matrix.new<int>(2, 2, 0)\nvar kept = array.new_int()\n";
     for (write, expected) in [
         ("va[1].push(9)", ARRAY),
@@ -200,13 +199,41 @@ fn a_past_value_cannot_be_written_to_on_the_bar_that_read_it() {
         ("m[1].remove(1)", MAP),
         ("m[1].clear()", MAP),
         ("m[1].put_all(m)", MAP),
-        ("g[1].set(0, 0, 9)", MATRIX),
-        ("g[1].add_row()", MATRIX),
-        ("g[1].fill(9)", MATRIX),
+        ("g[1].set(0, 0, 9)", ARRAY),
+        ("g[1].add_row()", ARRAY),
+        ("g[1].fill(9)", ARRAY),
+        ("g[1].swap_rows(0, 0)", ARRAY),
     ] {
         let body = format!("{setup}if barstate.islast\n    {write}");
         assert_eq!(out(&body).err().as_deref(), Some(expected), "{write}");
     }
+}
+
+/// What TradingView lets through (measured 2026-12-24): a reshape, which the history then shows, a
+/// sort that moves no row, and putting all of an empty map.
+#[test]
+fn a_past_value_takes_what_writes_no_element() {
+    let matrix = "var g = matrix.new<int>(2, 3, 0)\ng.set(0, 0, bar_index)\n";
+    let shape = "d(matrix<int> x) => str.tostring(x.rows()) + \"x\" + str.tostring(x.columns())\n";
+    check(&[
+        (
+            &format!(
+                "{matrix}{shape}pg = g[1]\nif bar_index == 3\n    pg.reshape(3, 2)\n\
+                 if barstate.islast\n    out := d(g[3]) + d(g[2]) + d(g)"
+            ),
+            "3x22x32x3",
+        ),
+        (
+            &format!(
+                "{matrix}if barstate.islast\n    p = g[1]\n    p.sort(1, order.ascending)\n    out := str.tostring(p.get(0, 0))"
+            ),
+            "4",
+        ),
+        (
+            "m = map.new<int, int>()\nm.put(1, bar_index)\nif barstate.islast\n    p = m[1]\n    p.put_all(map.new<int, int>())\n    out := str.tostring(p.get(1))",
+            "4",
+        ),
+    ]);
 }
 
 /// From the next bar on it is the variable's own, and the history stays as it was.
@@ -555,4 +582,53 @@ plot(str.length(bad))
             }
         }
     }
+}
+
+/// A `varip` keeps a past value across the ticks of its bar, where it stays read-only; from the next
+/// bar on it can be written to (TradingView, 2026-12-24).
+#[test]
+fn a_past_value_a_varip_kept_is_read_only_until_its_bar_is_over() {
+    const SCRIPT: &str = "//@version=6
+indicator(\"T\")
+var a = array.from(0)
+a.set(0, bar_index)
+varip array<int> kept = na
+varip int at = na
+if barstate.isrealtime
+    if na(at)
+        at := bar_index
+        kept := a[1]
+    else if close > 1000 or bar_index > at
+        kept.push(9)
+plot(na(kept) ? 0 : kept.size())
+";
+    let all = bars(8, MINUTE_MS);
+    let (history, live) = all.split_at(5);
+    let tick = |close: f64, is_new: bool| {
+        let mut candle = live[0].clone();
+        candle.close = close;
+        (candle, BarPhase::RealtimeTick { is_new })
+    };
+    let mut session = run_script(SCRIPT, history, false, |_| {});
+    let (candle, phase) = tick(1.0, true);
+    execute(&mut session, &candle, phase);
+    execute(
+        &mut session,
+        &candle,
+        BarPhase::RealtimeClose { is_new: false },
+    );
+    execute(
+        &mut session,
+        &live[1],
+        BarPhase::RealtimeTick { is_new: true },
+    );
+    assert_eq!(session.output().plots[0].values.last(), Some(&Some(2.0)));
+
+    let mut session = run_script(SCRIPT, history, false, |_| {});
+    execute(&mut session, &candle, phase);
+    let (candle, phase) = tick(2000.0, false);
+    let error = session
+        .execute(BarEvent { candle, phase }, true, None)
+        .expect_err("the same bar");
+    assert!(format!("{error:?}").contains("PINE4047"), "{error:?}");
 }
