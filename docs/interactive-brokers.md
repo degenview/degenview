@@ -15,7 +15,7 @@ allow: real-time where they subscribe, delayed otherwise (the connection asks fo
 | The port: `Gateway { check, bars, search, prices }` and its typed answers | `crates/market/src/ports/gateway.rs`; `FakeGateway` in `ports::fakes` |
 | The venue: candles (paged by `kline_endpoint`), search, quotes, the program's error codes → `ErrorKind` | `crates/market/src/ibkr/` |
 | The real client (`ibapi`, blocking, no async runtime), connection, pacing, kept bars | `src/service/wiring/gateway/` |
-| The one setting, `ibkr.connection` (host, port; this computer only) | `service::ibkr`, Settings ▸ Interactive Brokers (`ui::settings::ibkr`) |
+| The one setting, `ibkr.connection` (host, port; this computer only) | `service::ibkr`, Settings ▸ Market Data ▸ Interactive Brokers (`ui::settings::ibkr`) |
 
 The market crate has no network: a venue test gives it a `FakeGateway`. Only `service::wiring::gateway`
 names `ibapi`.

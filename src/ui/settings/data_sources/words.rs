@@ -1,4 +1,4 @@
-//! What the Data Sources page says about states, kinds, formats and what is wrong.
+//! What the Custom Sources page says about states, kinds, formats and what is wrong.
 
 use crate::i18n::tr;
 use crate::model::custom::{

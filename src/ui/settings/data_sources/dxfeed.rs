@@ -1,27 +1,26 @@
-//! The sheet that adds dxFeed: a few symbols, how long a candle is and how far back, and the
-//! public demo or an account. What it comes to is a stream source, built by
-//! [`crate::model::custom::DxFeedForm`]; the source then lives and is changed like any other.
+//! The form that adds dxFeed, drawn on its card of the Market Data page: a few symbols, how long
+//! a candle is and how far back, and the public demo or an account. What it comes to is a stream
+//! source, built by [`crate::model::custom::DxFeedForm`]; the source then lives and is changed like
+//! any other, on the Custom Sources page.
 
-use super::{Action, Refused, State, pinned, pinned_height};
+use super::{Action, Refused};
 use crate::i18n::tr;
 use crate::model::custom::{DxFeedForm, DxFeedLength, DxFeedMarket};
-use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};
+use crate::ui::kit::{self, REGULAR, size};
+use crate::ui::settings::window::status_message;
 use crate::ui::theme;
 use eframe::egui::{self, Id, Vec2};
 
-const WIDTH: f32 = 560.0;
-const HEIGHT: f32 = 640.0;
-
-/// The sheet while it is open.
+/// What is typed, and what the last Add was refused for.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct DxFeedSheet {
+pub struct DxFeedDraft {
     pub form: DxFeedForm,
     /// What the last Add was refused for, in the user's language.
     refused: Option<Refused<DxFeedForm>>,
 }
 
-impl DxFeedSheet {
-    /// A sheet filled with `form`, with nothing refused yet.
+impl DxFeedDraft {
+    /// A form filled with `form`, with nothing refused yet.
     #[cfg(test)]
     pub fn filled(form: DxFeedForm) -> Self {
         Self {
@@ -90,58 +89,22 @@ fn caption(ui: &mut egui::Ui, text: &str) {
     ));
 }
 
-pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Action>) {
-    let Some(open) = state.dxfeed.as_mut() else {
-        return;
-    };
-    let screen = ctx.content_rect().size();
-    let width = WIDTH.min(screen.x - 40.0);
-    // The form is taller than a small window: it scrolls, under a title and above the buttons that
-    // stay where they are, with what is wrong right above them.
-    let height = HEIGHT.min(screen.y - 150.0).max(240.0);
-    let (close, escaped) = sheet::show_escapable(ctx, Id::unique("dxfeed-sheet"), width, |ui| {
-        ui.add_space(18.0);
-        sheet::inset(ui, |ui| {
-            ui.label(kit::text(
-                tr!("Add dxFeed"),
-                size::TITLE2 + 1.0,
-                SEMIBOLD,
-                theme::text_primary(),
-            ));
-        });
-        ui.add_space(8.0);
-        // A form that scrolls gives up what the message takes, so the sheet stays in the window.
-        let wrong: Vec<String> = open.problem().map(str::to_owned).into_iter().collect();
-        let height = height - pinned_height(ui, &wrong);
-        egui::ScrollArea::vertical()
-            .id_salt("dxfeed-form")
-            .max_height(height)
-            .min_scrolled_height(height)
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
-                sheet::inset(ui, |ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
-                    form(ui, open);
-                    ui.add_space(8.0);
-                });
-            });
-        pinned(ui, &wrong);
-        footer(ui, open, actions)
+/// The fields, why the last Add was refused, and Add.
+pub(in crate::ui) fn show(ui: &mut egui::Ui, open: &mut DxFeedDraft, actions: &mut Vec<Action>) {
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
+        form(ui, open);
+        if let Some(problem) = open.problem() {
+            status_message(ui, problem, true);
+        }
+        if kit::sheet_button(ui, tr!("Add"), true, open.ready()).clicked() {
+            actions.push(Action::SaveDxFeed(Box::new(open.form.clone())));
+        }
     });
-    if close || escaped {
-        state.dxfeed = None;
-    }
 }
 
-fn form(ui: &mut egui::Ui, open: &mut DxFeedSheet) {
+fn form(ui: &mut egui::Ui, open: &mut DxFeedDraft) {
     let typed = &mut open.form;
-    note(
-        ui,
-        &tr!(
-            "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts.",
-            example = "CUSTOM:DX_SPY"
-        ),
-    );
     kit::segmented(
         ui,
         Id::unique("dxfeed-account"),
@@ -224,21 +187,4 @@ fn form(ui: &mut egui::Ui, open: &mut DxFeedSheet) {
             false,
         );
     });
-}
-
-fn footer(ui: &mut egui::Ui, open: &mut DxFeedSheet, actions: &mut Vec<Action>) -> bool {
-    let mut cancelled = false;
-    let ready = open.ready();
-    sheet::footer_split(
-        ui,
-        |ui| {
-            cancelled = kit::sheet_button(ui, tr!("Cancel"), false, true).clicked();
-        },
-        |ui| {
-            if kit::sheet_button(ui, tr!("Add"), true, ready).clicked() {
-                actions.push(Action::SaveDxFeed(Box::new(open.form.clone())));
-            }
-        },
-    );
-    cancelled
 }

@@ -116,42 +116,42 @@ pub fn is_paced(source: DataSource) -> bool {
         .is_some_and(degenview_market::ports::http::Pace::spaces_requests)
 }
 
-/// Settings ▸ Alpaca ▸ Test Connection, with the keys typed on the page.
+/// Settings ▸ Market Data ▸ Alpaca ▸ Test Connection, with the keys typed on the page.
 pub fn alpaca_test_connection(key_id: &str, secret_key: &str) -> Result<(), ProviderError> {
     wiring::venues()
         .alpaca
         .test_connection(&AlpacaAuth::keys(key_id, secret_key))
 }
 
-/// Settings ▸ Alpaca ▸ Test Connection, with the token Alpaca's sign-in gave.
+/// Settings ▸ Market Data ▸ Alpaca ▸ Test Connection, with the token Alpaca's sign-in gave.
 pub fn alpaca_test_sign_in(access_token: &str) -> Result<(), ProviderError> {
     wiring::venues()
         .alpaca
         .test_connection(&AlpacaAuth::token(access_token))
 }
 
-/// Settings ▸ Oanda ▸ Test Connection, with the login typed on the page.
+/// Settings ▸ Market Data ▸ Oanda ▸ Test Connection, with the login typed on the page.
 pub fn oanda_test_connection(login: &OandaCredentials) -> Result<(), ProviderError> {
     wiring::venues().oanda.test_connection(login)
 }
 
-/// Settings ▸ CoinMarketCap ▸ Test Connection, with the key saved (or in the environment).
+/// Settings ▸ Market Data ▸ CoinMarketCap ▸ Test Connection, with the key saved (or in the environment).
 pub fn cmc_test_connection() -> Result<(), ProviderError> {
     wiring::venues().cmc.test_connection()
 }
 
-/// Settings ▸ Tiingo ▸ Test Connection, with the saved token.
+/// Settings ▸ Market Data ▸ Tiingo ▸ Test Connection, with the saved token.
 pub fn bitpanda_test_connection() -> Result<(), ProviderError> {
     wiring::venues().bitpanda.test_connection()
 }
 
-/// Settings ▸ Interactive Brokers ▸ Test Connection: whether Trader Workstation or IB Gateway
+/// Settings ▸ Market Data ▸ Interactive Brokers ▸ Test Connection: whether Trader Workstation or IB Gateway
 /// answers where the saved connection says it listens.
 pub fn ibkr_test_connection() -> Result<(), ProviderError> {
     wiring::venues().ibkr.test_connection()
 }
 
-/// Settings ▸ Twelve Data ▸ Test Connection, with the saved key.
+/// Settings ▸ Market Data ▸ Twelve Data ▸ Test Connection, with the saved key.
 pub fn twelvedata_test_connection() -> Result<(), ProviderError> {
     wiring::venues().twelvedata.test_connection()
 }

@@ -13124,8 +13124,8 @@ msgid "Remove from watchlist"
 msgstr "Aus Watchlist entfernen"
 
 #: src/ui/settings/window.rs
-msgid "Data Sources"
-msgstr "Datenquellen"
+msgid "Custom Sources"
+msgstr "Eigene Quellen"
 
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
@@ -17527,10 +17527,10 @@ msgid "This sends a real order to {name}. Check every line."
 msgstr "Damit wird eine echte Order an {name} gesendet. Prüfe jede Zeile."
 
 #: src/model/alert/draft/mod.rs
-msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Custom Sources."
 msgid_plural ""
-msgstr[0] "Diese Datenreihe hat keinen Aktualisierungsplan, daher kann nur ein Wert aus der letzten {count} Minute einen Alarm auslösen. Lege unter Einstellungen ▸ Datenquellen „Neue Daten erwartet alle“ fest."
-msgstr[1] "Diese Datenreihe hat keinen Aktualisierungsplan, daher kann nur ein Wert aus den letzten {count} Minuten einen Alarm auslösen. Lege unter Einstellungen ▸ Datenquellen „Neue Daten erwartet alle“ fest."
+msgstr[0] "Diese Datenreihe hat keinen Aktualisierungsplan, daher kann nur ein Wert aus der letzten {count} Minute einen Alarm auslösen. Lege unter Einstellungen ▸ Eigene Quellen „Neue Daten erwartet alle“ fest."
+msgstr[1] "Diese Datenreihe hat keinen Aktualisierungsplan, daher kann nur ein Wert aus den letzten {count} Minuten einen Alarm auslösen. Lege unter Einstellungen ▸ Eigene Quellen „Neue Daten erwartet alle“ fest."
 
 #: src/pine_studio/ai/mod.rs
 msgid "This server does not accept tools, so Doji answered without them."
@@ -23296,8 +23296,8 @@ msgid "{shares} shares per share"
 msgstr "{shares} Aktien je Aktie"
 
 #: src/ui/fundamentals/message.rs
-msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
-msgstr "Geben Sie unter Einstellungen ▸ SEC EDGAR Ihre E-Mail-Adresse an, um Quartalszahlen und Meldungen zu laden."
+msgid "Add your email under Settings ▸ Market Data ▸ SEC EDGAR to load earnings and filings."
+msgstr "Geben Sie unter Einstellungen ▸ Marktdaten ▸ SEC EDGAR Ihre E-Mail-Adresse an, um Quartalszahlen und Meldungen zu laden."
 
 #: src/ui/settings/sec_edgar.rs
 msgid "Address saved"
@@ -26091,20 +26091,11 @@ msgstr "64 Zeichen, aus den API-Einstellungen von Bitvavo"
 msgid "A series called {code} already exists. Remove it first, or use another symbol."
 msgstr "Eine Datenreihe namens {code} gibt es schon. Entferne sie zuerst oder nimm ein anderes Symbol."
 
-msgid "Add dxFeed"
-msgstr "dxFeed hinzufügen"
-
-msgid "Add dxFeed…"
-msgstr "dxFeed hinzufügen…"
-
 msgid "Candle length"
 msgstr "Kerzenlänge"
 
 msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
 msgstr "Kerzen aus den Marktdaten von dxFeed. Jedes Symbol wird zu einer Datenreihe wie {example}, in Charts, Watchlists, Skripten und Alarmen."
-
-msgid "Candles from dxFeed, the public demo or your own account."
-msgstr "Kerzen von dxFeed, aus der öffentlichen Demo oder deinem eigenen Konto."
 
 msgid "Days of history"
 msgstr "Tage Verlauf"
@@ -26153,9 +26144,6 @@ msgstr "Nimm höchstens {count} Symbole in einer Quelle."
 
 msgid "WebSocket address"
 msgstr "WebSocket-Adresse"
-
-msgid "dxFeed"
-msgstr "dxFeed"
 
 msgid "{symbol} and another symbol would be the same series."
 msgstr "{symbol} und ein anderes Symbol wären dieselbe Datenreihe."
@@ -27584,3 +27572,44 @@ msgstr "Alarme werden weiterhin ausgelöst und hier protokolliert, aber Windows 
 #: src/native_bridge.rs
 msgid "Check for Updates…"
 msgstr "Nach Updates suchen …"
+
+#: src/ui/settings/window.rs
+msgid "Market Data"
+msgstr "Marktdaten"
+
+#: src/ui/settings/market_data.rs
+msgid "Crypto markets"
+msgstr "Kryptomärkte"
+
+#: src/ui/settings/market_data.rs
+msgid "US shares and funds"
+msgstr "US-Aktien und -Fonds"
+
+#: src/ui/settings/market_data.rs
+msgid "Stocks, forex, metals and coins"
+msgstr "Aktien, Devisen, Metalle und Coins"
+
+#: src/ui/settings/window.rs
+msgid "Connect the services DegenView reads market data and company filings from."
+msgstr "Verbinden Sie die Dienste, aus denen DegenView Marktdaten und Unternehmensmeldungen bezieht."
+
+#: src/ui/settings/market_data.rs
+msgid "Recommended"
+msgstr "Empfohlen"
+
+#: src/ui/settings/market_data.rs
+msgid "US stocks, forex and futures"
+msgstr "US-Aktien, Devisen und Futures"
+
+#: src/ui/settings/market_data.rs
+msgid "Manage in Custom Sources"
+msgstr "In eigenen Quellen verwalten"
+
+#: src/ui/settings/market_data.rs
+msgctxt "price"
+msgid "Free"
+msgstr "Kostenlos"
+
+#: src/ui/settings/market_data.rs
+msgid "Free demo"
+msgstr "Kostenlose Demo"

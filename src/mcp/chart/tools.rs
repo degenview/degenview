@@ -161,22 +161,23 @@ pub struct DeleteDrawingsParams {
 pub(in crate::mcp) async fn require_login(source: DataSource) -> Result<(), CallToolResult> {
     if source == DataSource::Alpaca && !alpaca_configured().await {
         return Err(failure(&McpError::Unsupported(
-            "Alpaca needs a login: connect it in DegenView Settings > Alpaca".into(),
+            "Alpaca needs a login: connect it in DegenView Settings > Market Data > Alpaca".into(),
         )));
     }
     if source == DataSource::Oanda && !oanda_configured().await {
         return Err(failure(&McpError::Unsupported(
-            "Oanda needs API credentials: add them in DegenView Settings > Oanda".into(),
+            "Oanda needs API credentials: add them in DegenView Settings > Market Data > Oanda"
+                .into(),
         )));
     }
     if source == DataSource::Tiingo && !tiingo_configured().await {
         return Err(failure(&McpError::Unsupported(
-            "Tiingo needs a token: add it in DegenView Settings > Tiingo".into(),
+            "Tiingo needs a token: add it in DegenView Settings > Market Data > Tiingo".into(),
         )));
     }
     if source == DataSource::TwelveData && !twelvedata_configured().await {
         return Err(failure(&McpError::Unsupported(
-            "Twelve Data needs an API key: add it in DegenView Settings > Twelve Data".into(),
+            "Twelve Data needs an API key: add it in DegenView Settings > Market Data > Twelve Data".into(),
         )));
     }
     Ok(())

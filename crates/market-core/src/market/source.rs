@@ -54,7 +54,7 @@ pub enum DataSource {
     Ibkr,
     Oanda,
     Tiingo,
-    /// Twelve Data (Settings ▸ Twelve Data): US shares and funds, currency pairs, metals and
+    /// Twelve Data (Settings ▸ Market Data ▸ Twelve Data): US shares and funds, currency pairs, metals and
     /// coins, and listings of other exchanges on a plan that has them, from one key.
     TwelveData,
     Biquote,

@@ -1,8 +1,8 @@
-//! Settings ▸ Data Sources: the user's sources, what each is doing, and the sheet that adds one.
+//! Settings ▸ Custom Sources: the user's sources, what each is doing, and the sheet that adds one.
 //! A pure view: it draws [`Input`] and returns [`Action`]s for `host::custom`.
 
 mod detail;
-mod dxfeed;
+pub(in crate::ui) mod dxfeed;
 mod kinds;
 mod push;
 mod sheet;
@@ -12,7 +12,7 @@ pub mod words;
 mod gallery_tests;
 
 pub use detail::LISTED;
-pub use dxfeed::DxFeedSheet;
+pub use dxfeed::DxFeedDraft;
 pub use push::{Preset, PushSheet};
 pub use sheet::{From, Sheet, Step};
 
@@ -175,7 +175,7 @@ pub enum Action {
     SavePush(Box<PushSheet>),
     /// Open the sheet that adds a push source.
     AddPush,
-    /// Add the dxFeed source the sheet describes.
+    /// Add the dxFeed source the Market Data page's form describes.
     SaveDxFeed(Box<DxFeedForm>),
     /// Add a push source for the MetaTrader 5 bridge and open the sheet that connects it.
     AddMetaTrader,
@@ -204,8 +204,8 @@ pub struct State {
     pub sheet: Option<Sheet>,
     /// The sheet of a push source, while it is open.
     pub push: Option<PushSheet>,
-    /// The sheet that adds dxFeed, while it is open.
-    pub dxfeed: Option<DxFeedSheet>,
+    /// The form that adds dxFeed.
+    pub dxfeed: DxFeedDraft,
     /// The source being looked into, in place of the list.
     pub detail: Option<DetailView>,
     /// What went wrong with the last thing asked.
@@ -235,7 +235,6 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
     confirm(ui.ctx(), state, input, actions);
     sheet::show(ui.ctx(), state, actions);
     push::show(ui.ctx(), state, input, actions);
-    dxfeed::show(ui.ctx(), state, actions);
 }
 
 fn add_button(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) -> f32 {
@@ -253,7 +252,7 @@ fn add_button(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) -
     button.rect.width()
 }
 
-fn symbols(series: &[SymbolDefinition]) -> String {
+pub(in crate::ui) fn symbols(series: &[SymbolDefinition]) -> String {
     const SHOWN: usize = 3;
     let mut text = series
         .iter()

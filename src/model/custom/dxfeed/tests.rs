@@ -293,3 +293,25 @@ fn editing_a_preset_source_keeps_the_wait_and_the_key_where_the_preset_put_them(
         );
     }
 }
+
+#[test]
+fn a_dxfeed_source_is_known_by_its_feed_whatever_it_is_called() {
+    for account in [false, true] {
+        let form = DxFeedForm {
+            account,
+            address: "wss://feed.example.com/dxlink-ws".to_owned(),
+            token: super::super::Secret("token".to_owned()),
+            symbols: "SPY".to_owned(),
+            ..DxFeedForm::default()
+        };
+        let (mut source, _) = form.build("one", 0).expect("a source");
+        source.name = "Renamed".to_owned();
+        assert!(is_dxfeed(&source), "{account}");
+        source.connector = Connector::Push {
+            token_sha256: String::new(),
+            register: false,
+            delete: false,
+        };
+        assert!(!is_dxfeed(&source), "{account}");
+    }
+}

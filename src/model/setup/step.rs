@@ -10,8 +10,8 @@ pub type StepSet = BTreeSet<StepKey>;
 /// removed: an old string would otherwise mark a new step as seen.
 ///
 /// Retired keys, which no step may ever use again: `"ai"` (the AI Assistant step),
-/// `"bitpanda"` (the Bitpanda data key, set up in Settings ▸ Bitpanda only) and `"twelvedata"`
-/// (the Twelve Data key, set up in Settings ▸ Twelve Data only). All were removed before
+/// `"bitpanda"` (the Bitpanda data key, set up in Settings ▸ Market Data ▸ Bitpanda only) and `"twelvedata"`
+/// (the Twelve Data key, set up in Settings ▸ Market Data ▸ Twelve Data only). All were removed before
 /// release; saved `setup.seen` lists may still hold them, and [`StepKey::parse`] reads
 /// them as unknown.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]

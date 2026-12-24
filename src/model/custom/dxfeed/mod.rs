@@ -172,6 +172,19 @@ impl Default for DxFeedForm {
     }
 }
 
+/// Whether `source` is a dxFeed feed, however it has been renamed or changed since it was added:
+/// it subscribes to a dxLink feed.
+pub fn is_dxfeed(source: &SourceDefinition) -> bool {
+    let Connector::Stream { stream, .. } = &source.connector else {
+        return false;
+    };
+    stream
+        .send
+        .iter()
+        .chain(&stream.then)
+        .any(|message| message.contains("FEED_SUBSCRIPTION"))
+}
+
 /// The symbols as dxFeed knows them (upper case, no repeats) and the series code of each.
 fn parse_symbols(text: &str) -> Result<Vec<(String, SymbolCode)>, DxFeedProblem> {
     let mut found: Vec<(String, SymbolCode)> = Vec::new();

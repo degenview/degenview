@@ -41,7 +41,7 @@ impl Ibkr {
         }
     }
 
-    /// Settings ▸ Interactive Brokers ▸ Test Connection: whether the program answers.
+    /// Settings ▸ Market Data ▸ Interactive Brokers ▸ Test Connection: whether the program answers.
     pub fn test_connection(&self) -> Result<(), crate::error::ProviderError> {
         self.gateway.check().map_err(wire::provider_error)
     }

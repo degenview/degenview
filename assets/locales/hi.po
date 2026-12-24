@@ -1117,8 +1117,8 @@ msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
 msgstr "Tiingo के भाव देखने के लिए सेटिंग में अपनी Tiingo API कुंजी जोड़ें"
 
 #: src/ui/fundamentals/message.rs
-msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
-msgstr "आय रिपोर्ट और फ़ाइलिंग लोड करने के लिए सेटिंग ▸ SEC EDGAR में अपना ईमेल जोड़ें।"
+msgid "Add your email under Settings ▸ Market Data ▸ SEC EDGAR to load earnings and filings."
+msgstr "आय रिपोर्ट और फ़ाइलिंग लोड करने के लिए सेटिंग ▸ बाज़ार डेटा ▸ SEC EDGAR में अपना ईमेल जोड़ें।"
 
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
@@ -5134,8 +5134,8 @@ msgid "Dashed"
 msgstr "डैश वाली"
 
 #: src/ui/settings/window.rs
-msgid "Data Sources"
-msgstr "डेटा स्रोत"
+msgid "Custom Sources"
+msgstr "कस्टम स्रोत"
 
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
@@ -18933,10 +18933,10 @@ msgid "This sends a real order to {name}. Check every line."
 msgstr "इससे {name} को असली ऑर्डर भेजा जाता है। हर पंक्ति जाँचें।"
 
 #: src/model/alert/draft/mod.rs
-msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Custom Sources."
 msgid_plural ""
-msgstr[0] "इस सीरीज़ का कोई अपडेट शेड्यूल नहीं है, इसलिए केवल पिछले {count} मिनट का मान ही अलर्ट चला सकता है। सेटिंग्स ▸ डेटा स्रोत में “नया डेटा हर … में अपेक्षित” सेट करें।"
-msgstr[1] "इस सीरीज़ का कोई अपडेट शेड्यूल नहीं है, इसलिए केवल पिछले {count} मिनट का मान ही अलर्ट चला सकता है। सेटिंग्स ▸ डेटा स्रोत में “नया डेटा हर … में अपेक्षित” सेट करें।"
+msgstr[0] "इस सीरीज़ का कोई अपडेट शेड्यूल नहीं है, इसलिए केवल पिछले {count} मिनट का मान ही अलर्ट चला सकता है। सेटिंग्स ▸ कस्टम स्रोत में “नया डेटा हर … में अपेक्षित” सेट करें।"
+msgstr[1] "इस सीरीज़ का कोई अपडेट शेड्यूल नहीं है, इसलिए केवल पिछले {count} मिनट का मान ही अलर्ट चला सकता है। सेटिंग्स ▸ कस्टम स्रोत में “नया डेटा हर … में अपेक्षित” सेट करें।"
 
 #: src/pine_studio/ai/mod.rs
 msgid "This server does not accept tools, so Doji answered without them."
@@ -26127,20 +26127,11 @@ msgstr "64 अक्षर, Bitvavo की API सेटिंग से"
 msgid "A series called {code} already exists. Remove it first, or use another symbol."
 msgstr "{code} नाम की शृंखला पहले से मौजूद है। पहले उसे हटाएँ या कोई दूसरा सिंबल इस्तेमाल करें।"
 
-msgid "Add dxFeed"
-msgstr "dxFeed जोड़ें"
-
-msgid "Add dxFeed…"
-msgstr "dxFeed जोड़ें…"
-
 msgid "Candle length"
 msgstr "कैंडल की अवधि"
 
 msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
 msgstr "dxFeed के बाज़ार डेटा से कैंडल। हर सिंबल {example} जैसी एक शृंखला बन जाता है, जो चार्ट, वॉचलिस्ट, स्क्रिप्ट और अलर्ट में दिखती है।"
-
-msgid "Candles from dxFeed, the public demo or your own account."
-msgstr "dxFeed से कैंडल, सार्वजनिक डेमो या आपके अपने खाते से।"
 
 msgid "Days of history"
 msgstr "इतिहास के दिन"
@@ -26189,9 +26180,6 @@ msgstr "एक स्रोत में अधिकतम {count} सिंब
 
 msgid "WebSocket address"
 msgstr "WebSocket पता"
-
-msgid "dxFeed"
-msgstr "dxFeed"
 
 msgid "{symbol} and another symbol would be the same series."
 msgstr "{symbol} और एक दूसरा सिंबल एक ही शृंखला बन जाएँगे।"
@@ -27620,3 +27608,44 @@ msgstr "अलर्ट अब भी ट्रिगर होते हैं 
 #: src/native_bridge.rs
 msgid "Check for Updates…"
 msgstr "अपडेट जाँचें…"
+
+#: src/ui/settings/window.rs
+msgid "Market Data"
+msgstr "बाज़ार डेटा"
+
+#: src/ui/settings/market_data.rs
+msgid "Crypto markets"
+msgstr "क्रिप्टो बाज़ार"
+
+#: src/ui/settings/market_data.rs
+msgid "US shares and funds"
+msgstr "अमेरिकी शेयर और फंड"
+
+#: src/ui/settings/market_data.rs
+msgid "Stocks, forex, metals and coins"
+msgstr "शेयर, फ़ॉरेक्स, धातु और कॉइन"
+
+#: src/ui/settings/window.rs
+msgid "Connect the services DegenView reads market data and company filings from."
+msgstr "वे सेवाएँ जोड़ें जिनसे DegenView बाज़ार डेटा और कंपनी फ़ाइलिंग पढ़ता है।"
+
+#: src/ui/settings/market_data.rs
+msgid "Recommended"
+msgstr "अनुशंसित"
+
+#: src/ui/settings/market_data.rs
+msgid "US stocks, forex and futures"
+msgstr "अमेरिकी शेयर, फ़ॉरेक्स और फ़्यूचर्स"
+
+#: src/ui/settings/market_data.rs
+msgid "Manage in Custom Sources"
+msgstr "कस्टम स्रोत में प्रबंधित करें"
+
+#: src/ui/settings/market_data.rs
+msgctxt "price"
+msgid "Free"
+msgstr "मुफ़्त"
+
+#: src/ui/settings/market_data.rs
+msgid "Free demo"
+msgstr "मुफ़्त डेमो"

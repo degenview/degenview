@@ -13124,8 +13124,8 @@ msgid "Remove from watchlist"
 msgstr "Quitar de la lista de seguimiento"
 
 #: src/ui/settings/window.rs
-msgid "Data Sources"
-msgstr "Fuentes de datos"
+msgid "Custom Sources"
+msgstr "Fuentes propias"
 
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
@@ -17527,10 +17527,10 @@ msgid "This sends a real order to {name}. Check every line."
 msgstr "Esto envía una orden real a {name}. Revisa cada línea."
 
 #: src/model/alert/draft/mod.rs
-msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Custom Sources."
 msgid_plural ""
-msgstr[0] "Esta serie no tiene un calendario de actualización, así que solo un valor del último {count} minuto puede activar una alerta. Define «Se esperan datos nuevos cada» en Ajustes ▸ Fuentes de datos."
-msgstr[1] "Esta serie no tiene un calendario de actualización, así que solo un valor de los últimos {count} minutos puede activar una alerta. Define «Se esperan datos nuevos cada» en Ajustes ▸ Fuentes de datos."
+msgstr[0] "Esta serie no tiene un calendario de actualización, así que solo un valor del último {count} minuto puede activar una alerta. Define «Se esperan datos nuevos cada» en Ajustes ▸ Fuentes propias."
+msgstr[1] "Esta serie no tiene un calendario de actualización, así que solo un valor de los últimos {count} minutos puede activar una alerta. Define «Se esperan datos nuevos cada» en Ajustes ▸ Fuentes propias."
 
 #: src/pine_studio/ai/mod.rs
 msgid "This server does not accept tools, so Doji answered without them."
@@ -23234,8 +23234,8 @@ msgid "{shares} shares per share"
 msgstr "{shares} acciones por acción"
 
 #: src/ui/fundamentals/message.rs
-msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
-msgstr "Añade tu correo en Ajustes ▸ SEC EDGAR para cargar resultados y documentos presentados."
+msgid "Add your email under Settings ▸ Market Data ▸ SEC EDGAR to load earnings and filings."
+msgstr "Añade tu correo en Ajustes ▸ Datos de mercado ▸ SEC EDGAR para cargar resultados y documentos presentados."
 
 #: src/ui/settings/sec_edgar.rs
 msgid "Address saved"
@@ -26029,20 +26029,11 @@ msgstr "64 caracteres, de los ajustes de API de Bitvavo"
 msgid "A series called {code} already exists. Remove it first, or use another symbol."
 msgstr "Ya existe una serie llamada {code}. Quítala primero o usa otro símbolo."
 
-msgid "Add dxFeed"
-msgstr "Añadir dxFeed"
-
-msgid "Add dxFeed…"
-msgstr "Añadir dxFeed…"
-
 msgid "Candle length"
 msgstr "Duración de la vela"
 
 msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
 msgstr "Velas de los datos de mercado de dxFeed. Cada símbolo se convierte en una serie llamada {example}, en gráficos, listas de seguimiento, scripts y alertas."
-
-msgid "Candles from dxFeed, the public demo or your own account."
-msgstr "Velas de dxFeed, de la demo pública o de tu propia cuenta."
 
 msgid "Days of history"
 msgstr "Días de historial"
@@ -26091,9 +26082,6 @@ msgstr "Usa como máximo {count} símbolos en una fuente."
 
 msgid "WebSocket address"
 msgstr "Dirección WebSocket"
-
-msgid "dxFeed"
-msgstr "dxFeed"
 
 msgid "{symbol} and another symbol would be the same series."
 msgstr "{symbol} y otro símbolo serían la misma serie."
@@ -27522,3 +27510,44 @@ msgstr "Las alertas se siguen activando y se registran aquí, pero Windows no la
 #: src/native_bridge.rs
 msgid "Check for Updates…"
 msgstr "Buscar actualizaciones…"
+
+#: src/ui/settings/window.rs
+msgid "Market Data"
+msgstr "Datos de mercado"
+
+#: src/ui/settings/market_data.rs
+msgid "Crypto markets"
+msgstr "Mercados de criptomonedas"
+
+#: src/ui/settings/market_data.rs
+msgid "US shares and funds"
+msgstr "Acciones y fondos de EE. UU."
+
+#: src/ui/settings/market_data.rs
+msgid "Stocks, forex, metals and coins"
+msgstr "Acciones, divisas, metales y monedas"
+
+#: src/ui/settings/window.rs
+msgid "Connect the services DegenView reads market data and company filings from."
+msgstr "Conecta los servicios de los que DegenView obtiene datos de mercado y documentos de empresas."
+
+#: src/ui/settings/market_data.rs
+msgid "Recommended"
+msgstr "Recomendado"
+
+#: src/ui/settings/market_data.rs
+msgid "US stocks, forex and futures"
+msgstr "Acciones de EE. UU., divisas y futuros"
+
+#: src/ui/settings/market_data.rs
+msgid "Manage in Custom Sources"
+msgstr "Gestionar en Fuentes propias"
+
+#: src/ui/settings/market_data.rs
+msgctxt "price"
+msgid "Free"
+msgstr "Gratis"
+
+#: src/ui/settings/market_data.rs
+msgid "Free demo"
+msgstr "Demo gratis"
