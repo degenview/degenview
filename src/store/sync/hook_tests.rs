@@ -1,4 +1,5 @@
 use super::*;
+use crate::model::annotation::asset::StoredAsset;
 use crate::store::Document;
 use crate::sync::record::project::project_row;
 use serde::{Deserialize, Serialize};
@@ -687,6 +688,34 @@ fn a_delete_whose_upload_could_not_be_queued_is_queued_by_the_next_reconcile() {
     assert_eq!(done.deletes, 1);
     assert!(is_tombstone(&store, EntityKind::Script, "a"));
     assert_eq!(store.outbox().unwrap()[0].op, OutboxOp::Delete);
+}
+
+#[test]
+fn a_picture_whose_upload_could_not_be_queued_is_queued_by_the_next_reconcile() {
+    let store = store(true);
+    let picture = StoredAsset {
+        id: "abc".to_owned(),
+        mime: "image/png".to_owned(),
+        width: 1,
+        height: 1,
+        data: String::new(),
+    };
+    store.put_asset_from_cloud(&picture).unwrap();
+    store
+        .connection
+        .execute_batch(
+            "CREATE TEMP TRIGGER refuse BEFORE INSERT ON sync_outbox
+             BEGIN SELECT RAISE(ABORT, 'busy'); END;",
+        )
+        .unwrap();
+    assert!(store.reconcile_stored().is_err());
+    store
+        .connection
+        .execute_batch("DROP TRIGGER refuse;")
+        .unwrap();
+    store.reconcile_stored().unwrap();
+    let queued = store.outbox().unwrap();
+    assert!(queued.iter().any(|row| row.sync_id == "abc"), "{queued:?}");
 }
 
 #[test]
