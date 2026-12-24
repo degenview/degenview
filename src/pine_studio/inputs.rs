@@ -12,7 +12,7 @@ use degenview_market_core::calendar::{civil_from_days, days_from_civil};
 use degenview_pine::compiler::program::{InputControl, InputDefinition, InputSchema, InputValue};
 use degenview_pine::inputs::values::{InputEdit, InputValues};
 use degenview_pine::syntax::token::ValueType;
-use eframe::egui::{self, Align, Color32, FontId, Id, Layout, Margin, Ui, vec2};
+use eframe::egui::{self, Align, FontId, Id, Layout, Margin, Ui, vec2};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -217,20 +217,6 @@ pub fn option_titles(input: &InputDefinition) -> Vec<(String, String)> {
 /// Width cap for an options dropdown: a long title would crowd the card's name and hint.
 pub fn menu_width(titles: &[String]) -> Option<f32> {
     (titles.iter().map(|t| t.chars().count()).max().unwrap_or(0) > 20).then_some(95.0)
-}
-
-pub fn color_from_rgba(rgba: u32) -> Color32 {
-    Color32::from_rgba_unmultiplied(
-        (rgba >> 24) as u8,
-        (rgba >> 16) as u8,
-        (rgba >> 8) as u8,
-        rgba as u8,
-    )
-}
-
-pub fn rgba_from_color(color: Color32) -> u32 {
-    let [r, g, b, a] = color.to_srgba_unmultiplied();
-    u32::from(r) << 24 | u32::from(g) << 16 | u32::from(b) << 8 | u32::from(a)
 }
 
 /// The Swift app's `script_preview_inputs.json`: script UUID → input id → a synthesized-Codable
@@ -620,10 +606,10 @@ pub fn control(
             ui,
             vec2(44.0, 24.0),
             title,
-            color_from_rgba(*value),
+            value.to_be_bytes(),
             egui::color_picker::Alpha::OnlyBlend,
         )
-        .map(|color| InputValue::Color(rgba_from_color(color))),
+        .map(|color| InputValue::Color(u32::from_be_bytes(color))),
         (_, InputValue::Source(value)) => {
             let names = SOURCES;
             let labels: Vec<String> = names.iter().map(|name| capitalized(name)).collect();
@@ -1104,8 +1090,14 @@ fn number_field<K: NumberKind>(
     result
 }
 
+/// The id of an input's field, its own in each form that draws it: the drawer's Inputs tab and a
+/// script's popover show the same inputs at once, and a shared id would type into both.
+fn field_id(ui: &Ui, kind: &str, input: &InputDefinition) -> Id {
+    ui.scope_id().with((kind, &input.id))
+}
+
 fn int_field(ui: &mut Ui, input: &InputDefinition, title: &str, value: i64) -> Option<InputValue> {
-    let id = Id::unique(("input-int", &input.id));
+    let id = field_id(ui, "input-int", input);
     number_field(ui, &IntBounds::of(input), id, title, value).map(InputValue::Int)
 }
 
@@ -1115,7 +1107,7 @@ fn float_field(
     title: &str,
     value: f64,
 ) -> Option<InputValue> {
-    let id = Id::unique(("input-float", &input.id));
+    let id = field_id(ui, "input-float", input);
     number_field(ui, &FloatBounds::of(input), id, title, value).map(InputValue::Float)
 }
 
@@ -1169,7 +1161,7 @@ pub fn parse_time(text: &str) -> Option<i64> {
 }
 
 fn time_field(ui: &mut Ui, input: &InputDefinition, ms: i64) -> Option<InputValue> {
-    let id = Id::unique(("input-time", &input.id));
+    let id = field_id(ui, "input-time", input);
     let mut text = ui
         .data_mut(|d| d.get_temp::<String>(id))
         .unwrap_or_else(|| format_time(ms));
@@ -1463,19 +1455,6 @@ mod tests {
     }
 
     #[test]
-    fn rgba_converts_both_ways() {
-        // Opaque colours round-trip exactly; translucent ones lose at most a unit to premultiplying.
-        assert_eq!(
-            rgba_from_color(color_from_rgba(0x11_22_33_ff)),
-            0x11_22_33_ff
-        );
-        let c = color_from_rgba(0x11_22_33_80);
-        let [r, g, b, a] = c.to_srgba_unmultiplied();
-        assert_eq!(a, 0x80);
-        assert!(r.abs_diff(0x11) <= 1 && g.abs_diff(0x22) <= 1 && b.abs_diff(0x33) <= 1);
-    }
-
-    #[test]
     fn a_session_input_is_valid_when_pine_can_read_it() {
         for text in ["", "0930-1600", "0930-1600:23456", "24x7", "1800-0600"] {
             assert!(session_is_valid(text), "{text}");
@@ -1654,12 +1633,46 @@ mod tests {
         }
     }
 
+    /// The id of the field of `input` in a form drawn under `form` in any context's root `Ui`.
+    fn edit_id(input: &InputDefinition, form: Option<&str>) -> Id {
+        let mut edit = None;
+        let mut output = egui::Context::default().run_ui(Default::default(), |ui| {
+            let mut find = |ui: &mut Ui| edit = Some(field_id(ui, "input-int", input).with("edit"));
+            match form {
+                Some(form) => drop(ui.push_id(form, find)),
+                None => find(ui),
+            }
+        });
+        output.textures_delta.clear();
+        edit.expect("the frame ran")
+    }
+
     fn type_then_press(typed: &str, key: egui::Key) -> (Vec<InputValue>, bool) {
         let input = def("len", ValueType::Int, InputValue::Int(14), None);
-        let edit = Id::unique(("input-int", "len")).with("edit");
+        let edit = edit_id(&input, None);
         crate::ui::kit::focus::testing::type_then_press(edit, Some(typed), key, |ui| {
             int_field(ui, &input, "Length", 14)
         })
+    }
+
+    #[test]
+    fn a_number_typed_in_one_of_two_forms_is_not_typed_into_the_other() {
+        let input = def("len", ValueType::Int, InputValue::Int(14), None);
+        let (made, _) = crate::ui::kit::focus::testing::type_then_press(
+            edit_id(&input, Some("popover")),
+            Some("30"),
+            egui::Key::Enter,
+            |ui| {
+                let mut entered = None;
+                for form in ["popover", "tab"] {
+                    ui.push_id(form, |ui| {
+                        entered = entered.take().or(int_field(ui, &input, "Length", 14));
+                    });
+                }
+                entered
+            },
+        );
+        assert_eq!(made, [InputValue::Int(30)]);
     }
 
     #[test]

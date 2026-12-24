@@ -1349,3 +1349,29 @@ fn a_change_in_the_newest_bars_volume_rebuilds_a_vwap_but_not_a_pan() {
     data[11].volume -= 5.0;
     assert!(before == projection(&data, &scale).key());
 }
+
+#[test]
+fn a_position_is_sized_and_paid_by_the_markets_point_value() {
+    let data = flat();
+    let scale = scale(false);
+    let labels = |point_value: f64| {
+        let drawing = Drawing::build(
+            Tool::LongPosition,
+            1,
+            &long(),
+            Tool::LongPosition.default_style(),
+        )
+        .expect("built");
+        let proj = Projection {
+            point_value,
+            ..projection(&data, &scale)
+        };
+        texts(&shape::build(&drawing, &proj).expect("projected")).join("\n")
+    };
+    let (share, future) = (labels(1.0), labels(50.0));
+    // The leverage cap of 1,000 at 100 is ten units; at 50 a point, a fiftieth of that, for the
+    // same money at the target and the stop.
+    assert!(share.contains("Qty: 10"), "{share}");
+    assert!(future.contains("Qty: 0.2"), "{future}");
+    assert_eq!(share.replace("Qty: 10", "Qty: 0.2"), future);
+}

@@ -212,7 +212,7 @@ impl ChartWorkspace {
     /// Keeps a custom timeframe among the picker's chips (a preset or a pinned one changes
     /// nothing). A preference: a write that fails leaves the chip out.
     /// A preference: a write that fails leaves the picker's lists as they were.
-    fn edit_timeframes(&self, edit: TimeframeEdit) {
+    pub(super) fn edit_timeframes(&self, edit: TimeframeEdit) {
         if let Ok(store) = self.store.lock() {
             let _ = store.edit_timeframes(edit);
         }

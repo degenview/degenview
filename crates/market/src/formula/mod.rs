@@ -1,8 +1,10 @@
 //! Formula markets (`degenview_market_core::market::formula`): a venue with no provider of its
 //! own. Its candles are made from its legs', each asked of the venue it names ([`Legs`]) for the
-//! same length and span, and its watchlist price from the legs' daily candles.
+//! length and span its [`Plan`] says, and its watchlist price from the legs' daily candles.
 //!
-//! A candle longer than a day is the formula's days rolled up ([`Formula::rolled_up`]).
+//! Where a candle is made of shorter ones (days for a week, half hours for the hour of a share
+//! and a coin), the first may lack its beginning: the legs that start within it are asked for the
+//! rest ([`Formula::complete_first`]).
 //!
 //! Candles are counted, not timed, and a share's market shuts: the newest hundred hours of a coin
 //! can all be later than the newest of a share, and only a fifth of them are hours the share
@@ -31,8 +33,7 @@ use super::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use super::venue::search::{Found, SymbolSearch};
 use crate::error::{ErrorKind, ProviderError};
 use degenview_market_core::exchange::Market;
-use degenview_market_core::market::bucket::FoldPlan;
-use degenview_market_core::market::formula::{self, Formula as Expression};
+use degenview_market_core::market::formula::{self, Formula as Expression, Plan};
 use degenview_market_core::market::quote::{OwnReading, SourceQuote};
 use degenview_market_core::{DataSource, InstrumentId, Kline, Timeframe, VenueSymbol};
 use std::collections::HashMap;
@@ -59,136 +60,85 @@ impl Formula {
         }
     }
 
-    /// The candles in `span`, from the legs' candles of `timeframe`.
-    fn made(
-        &self,
-        expression: &Expression,
-        timeframe: Timeframe,
-        span: Span,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        let asked = from_before(span, timeframe);
-        let mut series = self.gathered(expression, timeframe, asked)?;
-        self.fill(expression, timeframe, span, &mut series)?;
-        Ok(combined(expression, &series, timeframe, span))
-    }
-
-    /// The candles in `span` of a `timeframe` longer than a day: the formula's days rolled
-    /// up. Each leg is asked for as many days as those candles can hold, which spans at least as
-    /// many of them whichever days its market trades, so nothing is filled in afterwards.
-    fn rolled_up(
-        &self,
-        expression: &Expression,
-        timeframe: Timeframe,
-        span: Span,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        let plan = FoldPlan::new(timeframe, &[Timeframe::DAY_1])
-            .ok_or_else(|| ProviderError::unsupported(DataSource::Formula, timeframe))?;
-        let days = match from_before(span, Timeframe::DAY_1) {
-            Span::Latest(count) => Span::Latest(plan.base_count(count)),
-            Span::Between {
-                start_ms,
-                end_ms,
-                max,
-            } => Span::Between {
-                start_ms,
-                end_ms,
-                max: plan.base_count(max),
-            },
-        };
-        let rolled = |series: &[Vec<Kline>]| {
-            let daily = formula::combine(expression, series, Timeframe::DAY_1);
-            let mut candles = formula::roll_up(&daily, timeframe);
-            within(span, &mut candles);
-            let part = daily
-                .first()
-                .filter(|day| !formula::opens_its_bucket(day, timeframe))
-                .map(|day| formula::roll_up(std::slice::from_ref(day), timeframe)[0].open_time);
-            let first = candles.first().map(|candle| candle.open_time);
-            (candles, part.is_some() && part == first)
-        };
-        let mut series = self.gathered(expression, Timeframe::DAY_1, days)?;
-        let (mut candles, late) = rolled(&series);
-        if late && candles.len() <= span.count() {
-            let whole = self.complete_first(expression, plan, candles[0].open_time, &mut series);
-            candles = rolled(&series).0;
-            // Left out, the next older page brings it whole.
-            if !whole {
-                candles.remove(0);
+    /// The candles in `span`, and at times older ones.
+    fn made(&self, plan: &Plan<'_>, span: Span) -> Result<Vec<Kline>, ProviderError> {
+        let mut series = self.gathered(plan, span)?;
+        // As many days span as many weeks whichever of them a market trades.
+        if !plan.rolls_days_up() {
+            self.fill(plan, span, &mut series)?;
+        }
+        let mut candles = made_in(plan, &series, span);
+        // Older ones than were asked for are dropped anyway.
+        if let Some(first) = candles.first().filter(|_| candles.len() <= span.count()) {
+            let open_ms = first.open_time;
+            match self.complete_first(plan, open_ms, &mut series) {
+                First::Whole => {}
+                First::Completed => candles = made_in(plan, &series, span),
+                // Left out, the next older page brings it whole.
+                First::Cut => {
+                    candles = made_in(plan, &series, span);
+                    candles.retain(|candle| candle.open_time > open_ms);
+                }
             }
         }
         Ok(candles)
     }
 
-    /// Asks the legs that start within the candle opening at `open_ms` for its earlier days: a
-    /// venue may have sent only part of them (an archive still being downloaded), and an older
-    /// page would end where the candle opens. Nothing comes where a market began there. False when
-    /// the rest cannot be had: a leg failed, or its venue keeps no older ones.
-    fn complete_first(
-        &self,
-        expression: &Expression,
-        plan: FoldPlan,
-        open_ms: i64,
-        series: &mut [Vec<Kline>],
-    ) -> bool {
-        let start_ms = open_ms.saturating_sub(formula::lead_ms(plan.base()));
-        let mut whole = true;
-        for (leg, candles) in expression.legs().iter().zip(series) {
-            let first = candles.first().map(|candle| candle.open_time);
-            let Some(end_ms) = first.filter(|first| *first > start_ms) else {
+    /// Asks the legs that start within the candle opening at `open_ms` for the rest of it: a
+    /// venue may have sent only part (an archive still being downloaded, or as many candles as
+    /// were asked for), and an older page would end where the candle opens. Nothing comes where a
+    /// market began there.
+    ///
+    /// A leg whose venue gives its newest candles only is taken to have had older ones, and the
+    /// candle is left out, but not one longer than a day: of years, that would leave none.
+    fn complete_first(&self, plan: &Plan<'_>, open_ms: i64, series: &mut [Vec<Kline>]) -> First {
+        let mut found = First::Whole;
+        for (index, (leg, candles)) in plan.formula().legs().iter().zip(series).enumerate() {
+            let missing = candles
+                .first()
+                .and_then(|first| plan.missing(index, open_ms, first));
+            let Some((start_ms, end_ms)) = missing else {
                 continue;
             };
-            if holds_all(leg, candles) {
-                whole = false;
-                continue;
-            }
             let rest = Span::Between {
                 start_ms,
                 end_ms,
-                max: plan.per_target(),
+                max: plan.per_bar(index),
             };
-            whole &= self.prepend(leg, plan.base(), rest, candles).is_ok();
+            let had = !holds_all(leg, candles)
+                && self
+                    .prepend(leg, plan.asked(index), rest, candles)
+                    .is_ok_and(|older| plan.rolls_days_up() || older != Older::NotServed);
+            found = match found {
+                First::Whole | First::Completed if had => First::Completed,
+                _ => First::Cut,
+            };
         }
-        whole
+        found
     }
 
-    /// The legs' candles of `timeframe` for `span`, a leg that has run on past the others paged
-    /// back to them.
-    fn gathered(
-        &self,
-        expression: &Expression,
-        timeframe: Timeframe,
-        span: Span,
-    ) -> Result<Vec<Vec<Kline>>, ProviderError> {
-        // A refresh asks for a handful, of which a share and a coin may have none in common. A
-        // leg is held by the series cache, which refreshes its end, so a longer one costs no
-        // more than a short one.
-        let asked = match span {
-            Span::Latest(count) => Span::Latest(count.max(LEG_FLOOR)),
-            between => between,
-        };
-        let mut series = self.leg_series(expression, timeframe, asked)?;
+    /// The legs' candles for `span`, a leg that has run on past the others paged back to them.
+    fn gathered(&self, plan: &Plan<'_>, span: Span) -> Result<Vec<Vec<Kline>>, ProviderError> {
+        let mut series = self.leg_series(plan, span)?;
         if let Span::Latest(count) = span {
-            self.reach_back(expression, timeframe, count, &mut series)?;
+            self.reach_back(plan, count, &mut series)?;
         }
         Ok(series)
     }
 
-    /// The candles of each leg of `expression`, asked at once.
-    fn leg_series(
-        &self,
-        expression: &Expression,
-        timeframe: Timeframe,
-        span: Span,
-    ) -> Result<Vec<Vec<Kline>>, ProviderError> {
+    /// The candles of each leg, asked at once.
+    fn leg_series(&self, plan: &Plan<'_>, span: Span) -> Result<Vec<Vec<Kline>>, ProviderError> {
         let inherit = &self.legs.inherit();
         std::thread::scope(|scope| {
-            let asked: Vec<_> = expression
+            let asked: Vec<_> = plan
+                .formula()
                 .legs()
                 .iter()
-                .map(|leg| {
+                .enumerate()
+                .map(|(index, leg)| {
                     scope.spawn(move || {
                         inherit();
-                        self.leg(leg, timeframe, span)
+                        self.leg(leg, plan.asked(index), leg_span(plan, index, span))
                     })
                 })
                 .collect();
@@ -203,31 +153,33 @@ impl Formula {
         })
     }
 
-    /// Gives a leg that holds under half of `count` candles up to the newest one of the stalest
-    /// leg the older ones it lacks, with one request each.
+    /// Gives a leg that holds under half of the candles `count` of the formula's are made of, up
+    /// to the newest one of the stalest leg, the older ones it lacks, with one request each.
     fn reach_back(
         &self,
-        expression: &Expression,
-        timeframe: Timeframe,
+        plan: &Plan<'_>,
         count: usize,
         series: &mut [Vec<Kline>],
     ) -> Result<(), ProviderError> {
+        let legs = plan.formula().legs();
         // A standing value is as good now as when it came: it ends nowhere.
-        let ends = expression
-            .legs()
+        let ends = legs
             .iter()
             .zip(series.iter())
-            .filter(|(leg, _)| !stands(leg))
-            .filter_map(|(_, candles)| candles.last());
-        // The end of that bar: a share's hour opens on the half, and pairs with the coin's hour
-        // that opens half an hour later.
+            .enumerate()
+            .filter(|(_, (leg, _))| !stands(leg))
+            .filter_map(|(index, (_, candles))| Some((index, candles.last()?)));
         let Some(end) = ends
-            .map(|candle| candle.open_time.saturating_add(timeframe.nominal_ms()))
+            .map(|(index, candle)| {
+                let length = plan.asked(index).nominal_ms();
+                candle.open_time.saturating_add(length)
+            })
             .min()
         else {
             return Ok(());
         };
-        for (leg, candles) in expression.legs().iter().zip(series) {
+        for (index, (leg, candles)) in legs.iter().zip(series).enumerate() {
+            let count = plan.count(index, count);
             let held = candles.partition_point(|candle| candle.open_time < end);
             let Some(first) = candles.first().map(|candle| candle.open_time) else {
                 continue;
@@ -241,7 +193,7 @@ impl Formula {
                 end_ms: first.min(end),
                 max: count - held,
             };
-            self.prepend(leg, timeframe, older, candles)?;
+            self.prepend(leg, plan.asked(index), older, candles)?;
         }
         Ok(())
     }
@@ -251,17 +203,15 @@ impl Formula {
     /// spent.
     fn fill(
         &self,
-        expression: &Expression,
-        timeframe: Timeframe,
+        plan: &Plan<'_>,
         span: Span,
         series: &mut [Vec<Kline>],
     ) -> Result<(), ProviderError> {
-        let start_ms = match from_before(span, timeframe) {
-            Span::Latest(_) => 0,
-            Span::Between { start_ms, .. } => start_ms,
-        };
+        let legs = plan.formula().legs();
+        // Venues stamp one bar differently: within a bar of the shortest is as short.
+        let bar_ms = plan.timeframe().nominal_ms();
         for _ in 0..FILL_ROUNDS {
-            if combined(expression, series, timeframe, span).len() >= span.count() {
+            if made_in(plan, series, span).len() >= span.count() {
                 break;
             }
             let firsts = series.iter().map(|candles| candles.first());
@@ -276,27 +226,32 @@ impl Formula {
             };
             let mut grew = false;
             let mut failed = None;
-            for ((leg, candles), first) in expression.legs().iter().zip(&mut *series).zip(firsts) {
-                // Venues stamp one bar differently: within a bar of the shortest is as short.
-                if first.saturating_add(timeframe.nominal_ms()) <= shortest
-                    || holds_all(leg, candles)
-                {
+            for (index, (leg, candles)) in legs.iter().zip(&mut *series).enumerate() {
+                let first = firsts[index];
+                if first.saturating_add(bar_ms) <= shortest || holds_all(leg, candles) {
                     continue;
                 }
+                let start_ms = match span {
+                    Span::Latest(_) => 0,
+                    Span::Between {
+                        start_ms, end_ms, ..
+                    } => plan.reach(index, start_ms, end_ms).0,
+                };
+                let wanted = plan.count(index, span.count());
                 let older = Span::Between {
                     start_ms,
                     end_ms: first,
-                    max: candles.len().max(span.count()).max(FILL_PAGE),
+                    max: candles.len().max(wanted).max(FILL_PAGE),
                 };
-                match self.prepend(leg, timeframe, older, candles) {
-                    Ok(more) => grew |= more,
+                match self.prepend(leg, plan.asked(index), older, candles) {
+                    Ok(older) => grew |= older == Older::Came,
                     Err(error) => failed = Some(error),
                 }
             }
             if let Some(error) = failed {
                 // Bars already made are not lost to a failed page. With none, say why: an
                 // empty answer would read as the end of the history.
-                return if combined(expression, series, timeframe, span).is_empty() {
+                return if made_in(plan, series, span).is_empty() {
                     Err(error)
                 } else {
                     Ok(())
@@ -309,29 +264,44 @@ impl Formula {
         Ok(())
     }
 
-    /// Puts the candles `older` names ahead of those held; whether there were any.
+    /// Puts the candles `older` names ahead of those held.
     fn prepend(
         &self,
         leg: &InstrumentId,
         timeframe: Timeframe,
         older: Span,
         candles: &mut Vec<Kline>,
-    ) -> Result<bool, ProviderError> {
+    ) -> Result<Older, ProviderError> {
         let first = candles.first().map_or(i64::MAX, |candle| candle.open_time);
-        let mut reached = self.leg(leg, timeframe, older)?;
+        let Some(mut reached) = self.answer(leg, timeframe, older)? else {
+            return Ok(Older::NotServed);
+        };
         reached.retain(|candle| candle.open_time < first);
-        let grew = !reached.is_empty();
+        if reached.is_empty() {
+            return Ok(Older::None);
+        }
         reached.append(candles);
         *candles = reached;
-        Ok(grew)
+        Ok(Older::Came)
     }
 
+    /// The candles of `leg` in `span`, none where its venue takes no range.
     fn leg(
         &self,
         leg: &InstrumentId,
         timeframe: Timeframe,
         span: Span,
     ) -> Result<Vec<Kline>, ProviderError> {
+        Ok(self.answer(leg, timeframe, span)?.unwrap_or_default())
+    }
+
+    /// As [`Self::leg`], but `None` where the venue takes no range.
+    fn answer(
+        &self,
+        leg: &InstrumentId,
+        timeframe: Timeframe,
+        span: Span,
+    ) -> Result<Option<Vec<Kline>>, ProviderError> {
         let symbol = leg.venue_symbol();
         // The value standing where a range starts is from before it.
         let span = match span {
@@ -348,49 +318,63 @@ impl Formula {
             span,
         });
         match answer {
-            Err(error) if error.kind == ErrorKind::NoTimeRange => Ok(Vec::new()),
-            answer => answer,
+            Err(error) if error.kind == ErrorKind::NoTimeRange => Ok(None),
+            answer => answer.map(Some),
         }
     }
 }
 
-/// `span` as the legs are asked it: a leg's candle of the bucket that opens at its start may
-/// itself open before that.
-fn from_before(span: Span, timeframe: Timeframe) -> Span {
+/// What a leg's venue answered when asked for older candles.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Older {
+    Came,
+    /// It has none in that range.
+    None,
+    /// It gives its newest candles only.
+    NotServed,
+}
+
+/// What is known of the first of a formula's candles.
+enum First {
+    /// No leg starts within it.
+    Whole,
+    /// The legs that did were asked for the rest.
+    Completed,
+    /// The rest cannot be had: a leg failed, or its venue keeps no older ones.
+    Cut,
+}
+
+/// `span` as leg `index` is asked it. A refresh wants a handful, of which a share and a coin may
+/// have none in common: a leg is held by the series cache, which refreshes its end, so a longer
+/// one costs no more than a short one.
+fn leg_span(plan: &Plan<'_>, index: usize, span: Span) -> Span {
     match span {
+        Span::Latest(count) => Span::Latest(plan.count(index, count).max(LEG_FLOOR)),
         Span::Between {
             start_ms,
             end_ms,
             max,
-        } => Span::Between {
-            start_ms: start_ms.saturating_sub(formula::lead_ms(timeframe)).max(0),
-            end_ms,
-            max,
-        },
-        latest => latest,
+        } => {
+            let (start_ms, end_ms) = plan.reach(index, start_ms, end_ms);
+            Span::Between {
+                start_ms,
+                end_ms,
+                max: plan.count(index, max),
+            }
+        }
     }
 }
 
-/// Keeps the formula's candles that open in `span`. The legs' own times do not say: a bar they
-/// stamp differently takes its bucket's, which may be where the range ends.
-fn within(span: Span, candles: &mut Vec<Kline>) {
+/// The formula's candles of `series` that open in `span`. The legs' own times do not say: a bar
+/// they stamp differently takes its bucket's, which may be where the range ends.
+fn made_in(plan: &Plan<'_>, series: &[Vec<Kline>], span: Span) -> Vec<Kline> {
+    let mut candles = plan.candles(series);
     if let Span::Between {
         start_ms, end_ms, ..
     } = span
     {
         candles.retain(|candle| (start_ms..end_ms).contains(&candle.open_time));
     }
-}
-
-/// The formula's candles of `series` that open in `span`.
-fn combined(
-    expression: &Expression,
-    series: &[Vec<Kline>],
-    timeframe: Timeframe,
-    span: Span,
-) -> Vec<Kline> {
-    let mut candles = formula::combine(expression, series, timeframe);
-    within(span, &mut candles);
     candles
 }
 
@@ -441,12 +425,8 @@ impl Venue for Formula {
 impl CandleSource for Formula {
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let expression = expression(request.symbol)?;
-        let timeframe = request.timeframe;
-        let mut candles = if formula::leg_timeframe(timeframe) == timeframe {
-            self.made(&expression, timeframe, request.span)?
-        } else {
-            self.rolled_up(&expression, timeframe, request.span)?
-        };
+        let plan = Plan::new(&expression, request.timeframe);
+        let mut candles = self.made(&plan, request.span)?;
         let excess = candles.len().saturating_sub(request.span.count());
         candles.drain(..excess);
         Ok(candles)
@@ -544,7 +524,7 @@ impl QuoteSource for Formula {
             };
             match self.priced(&expression, &mut asked) {
                 Ok((series, own)) => {
-                    let candles = formula::combine(&expression, &series, Timeframe::DAY_1);
+                    let candles = Plan::new(&expression, Timeframe::DAY_1).candles(&series);
                     if let Some((newest, before)) = candles.split_last() {
                         outcome.quotes.insert(
                             id,

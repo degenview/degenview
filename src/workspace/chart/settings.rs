@@ -193,7 +193,7 @@ mod tests {
         workspace.mark_clean();
 
         let mut look = crate::model::ChartAppearance::default();
-        look.bullish = [9, 8, 7];
+        look.bullish = Some([9, 8, 7]);
         look.canvas.background.mode = BackgroundMode::Gradient;
         look.canvas.margins.right = 21;
         look.canvas.bar_countdown = false;
@@ -202,7 +202,7 @@ mod tests {
         assert_eq!(message, "Applied the appearance to 2 charts.");
         for chart in &workspace.charts[1..] {
             let appearance = chart.chart.appearance();
-            assert_eq!(appearance.bullish, [9, 8, 7]);
+            assert_eq!(appearance.bullish, Some([9, 8, 7]));
             assert_eq!(appearance.canvas, look.canvas);
         }
         // Colours and canvas only: each chart keeps the type it had.

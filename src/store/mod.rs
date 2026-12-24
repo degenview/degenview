@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 pub mod alert;
+pub mod app_theme;
 pub mod asset_store;
 mod calendar;
 pub mod candle_archive;
@@ -28,6 +29,7 @@ pub mod identity;
 pub mod indicator_picker;
 pub mod language;
 pub mod mcp;
+pub mod metatrader;
 pub mod moment_format;
 pub mod new_tab;
 #[cfg(test)]
@@ -61,11 +63,12 @@ pub trait Document {
     fn document_id(&self) -> String;
 }
 
-pub(crate) const DOCUMENT_TABLES: [&str; 17] = [
+pub(crate) const DOCUMENT_TABLES: [&str; 18] = [
     "saved_view",
     "chart_template",
     "drawing_template",
     "editor_theme",
+    "app_theme",
     "tab",
     "watchlist",
     "drawing",

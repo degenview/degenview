@@ -371,14 +371,24 @@ fn line_colors(ui: &mut Ui, c: &mut ChartSettingsContext, templates: &mut Templa
         Icon::ArrowUpRight,
         tr!("Line up"),
         Some(tr!("Stretches where the price rises.")),
-        |ui| color_well(ui, tr!("bullish"), &mut c.card.appearance_mut().bullish),
+        |ui| {
+            let shown = theme::candle_colors(&c.card.appearance()).0;
+            if let Some(picked) = color_well(ui, tr!("bullish"), shown) {
+                c.card.appearance_mut().bullish = Some(picked);
+            }
+        },
     );
     card::card(
         ui,
         Icon::ArrowDownRight,
         tr!("Line down"),
         Some(tr!("Stretches where the price falls.")),
-        |ui| color_well(ui, tr!("bearish"), &mut c.card.appearance_mut().bearish),
+        |ui| {
+            let shown = theme::candle_colors(&c.card.appearance()).1;
+            if let Some(picked) = color_well(ui, tr!("bearish"), shown) {
+                c.card.appearance_mut().bearish = Some(picked);
+            }
+        },
     );
     preview_row(ui, c.card, c.store, templates);
 }
@@ -399,12 +409,8 @@ fn preview_row(
             ui.spacing_mut().item_spacing.x = 16.0;
             let (well, _) = ui.allocate_exact_size(vec2(96.0 + 20.0, 56.0 + 20.0), Sense::hover());
             kit::paint_well(ui, well, 10.0);
-            paint_preview(
-                ui,
-                well.shrink(10.0),
-                rgb(appearance.bullish),
-                rgb(appearance.bearish),
-            );
+            let (up, down) = theme::candle_colors(&appearance);
+            paint_preview(ui, well.shrink(10.0), rgb(up), rgb(down));
             let text_width = (ui.available_width() - 120.0).max(120.0);
             let (title_size, detail_size) =
                 (kit::size::SUBHEADLINE + 1.0, kit::size::CAPTION + 0.5);
@@ -445,17 +451,16 @@ fn preview_row(
     });
 }
 
-/// `ColorPicker` as the macOS well, for a colour with no opacity. Edits the colour in place.
-fn color_well(ui: &mut Ui, name: &str, color: &mut [u8; 3]) {
-    if let Some(picked) = kit::color_well(
+/// `ColorPicker` as the macOS well, for a colour with no opacity: the colour picked, if one was.
+fn color_well(ui: &mut Ui, name: &str, shown: [u8; 3]) -> Option<[u8; 3]> {
+    kit::color_well(
         ui,
         vec2(44.0, 24.0),
         name,
-        rgb(*color),
+        [shown[0], shown[1], shown[2], 255],
         egui::color_picker::Alpha::Opaque,
-    ) {
-        *color = [picked.r(), picked.g(), picked.b()];
-    }
+    )
+    .map(|[r, g, b, _]| [r, g, b])
 }
 
 fn rgb([r, g, b]: [u8; 3]) -> Color32 {

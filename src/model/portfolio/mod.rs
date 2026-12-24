@@ -485,6 +485,7 @@ mod tests {
         for index in degenview_market_core::market::grammar::vci::INDICES {
             assert!(!holdable(DataSource::Vci, index), "{index}");
         }
+        assert!(!holdable(DataSource::Vci, "VN30F1M"));
     }
 
     /// Roubles are no `PortfolioCurrency` either: a share of the Moscow Exchange would be valued as

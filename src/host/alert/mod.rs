@@ -2,6 +2,7 @@
 //! queue, and exposes the evaluated snapshot. The exclusive runtime owner may be either the GUI
 //! fallback or the embedded login-item agent.
 
+pub mod activity;
 mod pine_delivery;
 pub(crate) mod pine_worker;
 pub mod runtime;

@@ -198,6 +198,7 @@ mod tests {
                 time_ms: 9,
                 price: 2.0,
             },
+            pane: None,
         };
         workspace.apply_drawing_commands(chart, vec![DrawingCommand::Add(ruler)]);
         // A click on the lit tile changes nothing: the measurement is still on the chart.

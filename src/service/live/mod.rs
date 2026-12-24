@@ -541,6 +541,43 @@ mod tests {
         }
     }
 
+    /// Run with `cargo test --lib live::tests::live_bingx -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn live_bingx_streams_spot_and_perpetual_candles_beside_an_unknown_market() {
+        for (listing, symbols, expected, timeframe) in [
+            (
+                Listing::spot(DataSource::BingX),
+                ["NOPEUSDT", "BTCUSDT", "eth/usdt"],
+                ["BTCUSDT", "ETHUSDT"],
+                Timeframe::MINUTE_1,
+            ),
+            (
+                Listing::BINGX_PERPETUAL,
+                ["NOPEUSDT.P", "BTCUSDT.P", "ETHUSDT.P"],
+                ["BTCUSDT.P", "ETHUSDT.P"],
+                Timeframe::HOUR_1,
+            ),
+        ] {
+            let feed = connect(listing, &symbols, timeframe, Notify::new(|| {}))
+                .expect("BingX streams candles");
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+            let mut seen = std::collections::BTreeSet::new();
+            while seen.len() < 2 {
+                for (symbol, kline) in feed.inbox.drain() {
+                    assert!(kline.close > 0.0 && kline.close_time > kline.open_time);
+                    seen.insert(symbol);
+                }
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "only {seen:?} in 60 s"
+                );
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+            assert_eq!(seen.into_iter().collect::<Vec<_>>(), expected);
+        }
+    }
+
     /// Run with `cargo test --lib live::tests::live_gate -- --ignored --nocapture`.
     #[test]
     #[ignore = "needs the network"]

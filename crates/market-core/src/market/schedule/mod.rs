@@ -13,7 +13,9 @@ mod bist;
 mod tests;
 
 use crate::calendar::{civil_from_days, days_from_civil};
-use crate::market::bucket::{ISTANBUL_ZONE, MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules};
+use crate::market::bucket::{
+    ISTANBUL_ZONE, MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules, gcd,
+};
 use crate::market::session::eastern_offset_ms;
 
 const DAY_MS: i64 = 86_400_000;
@@ -140,6 +142,20 @@ impl Schedule {
     /// clock asks this.
     pub fn calendar_last_year(&self) -> Option<i64> {
         self.calendar.last_year()
+    }
+
+    /// The longest length, an hour at most, that fits a whole number of times between a UTC
+    /// midnight and every moment a session opens or shuts.
+    pub(crate) fn step_ms(&self) -> i64 {
+        let clock = match self.clock {
+            Clock::Zone(zone) => zone.step_ms(),
+            // Whole hours from UTC.
+            Clock::CentralEurope | Clock::NewYork => HOUR_MS,
+        };
+        self.windows
+            .iter()
+            .flat_map(|window| [window.open, window.close])
+            .fold(clock, gcd)
     }
 
     /// Whether a session shuts at the very moment `t_ms`.

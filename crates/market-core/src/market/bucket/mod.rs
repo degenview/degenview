@@ -89,6 +89,11 @@ pub fn next_bucket_start_ms(tf: Timeframe, t_ms: i64) -> i64 {
     }
 }
 
+/// The longest length both `a` and `b` are a whole number of; neither is below zero.
+pub(crate) fn gcd(a: i64, b: i64) -> i64 {
+    if b == 0 { a } else { gcd(b, a % b) }
+}
+
 /// The first Monday of `year`, in days since the epoch.
 fn first_monday(year: i64) -> i64 {
     let january = days_from_civil(year, 1, 1);
