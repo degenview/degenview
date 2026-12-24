@@ -12,6 +12,7 @@ mod catalog;
 mod depth;
 mod klines;
 mod liquidations;
+mod open_interest;
 mod quote_stream;
 mod quotes;
 mod taker_flow;
@@ -19,6 +20,7 @@ mod wire;
 
 use self::catalog::Pair;
 use super::catalog::Catalog;
+use super::open_interest::SampleCache;
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::Http;
@@ -31,6 +33,7 @@ use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use super::venue::streams::{CandleStream, QuoteStream};
+use crate::ports::archive::CandleArchive;
 use crate::venue::search::TraditionalListings;
 use crate::venue::socket::Keepalive;
 use degenview_market_core::exchange::Market;
@@ -40,6 +43,10 @@ use std::sync::Arc;
 pub(crate) const BASE_URL: &str = "https://api.bybit.com/v5/market";
 
 pub struct Bybit {
+    /// Where a chart's open interest samples are kept.
+    archive: Arc<dyn CandleArchive>,
+    /// The open interest samples read so far.
+    open_interest: SampleCache,
     http: Arc<dyn Http>,
     clock: Arc<dyn Clock>,
     /// Every spot market that is trading, downloaded at most once a day.
@@ -51,6 +58,8 @@ pub struct Bybit {
 impl Bybit {
     pub fn new(context: &MarketContext) -> Self {
         Self {
+            open_interest: SampleCache::default(),
+            archive: context.archive.clone(),
             http: context.http.clone(),
             clock: context.clock.clone(),
             spot_catalog: Catalog::new(Listing::spot(DataSource::Bybit), "catalog_bybit", context),

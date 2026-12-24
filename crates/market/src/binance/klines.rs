@@ -49,6 +49,9 @@ impl CandleSource for Binance {
             timeframe,
             span,
         } = *request;
+        if symbol.source().open_interest_of(symbol.as_str()).is_some() {
+            return crate::open_interest::candles(self, self.clock.now_ms(), request);
+        }
         let target = Target::of(symbol);
         let plan = plan(target.listing, timeframe)?;
         let (start_ms, end_ms, max) = match span {

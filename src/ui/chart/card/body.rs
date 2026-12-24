@@ -193,15 +193,10 @@ impl ChartCard {
         if line {
             return OverlayExtent::default();
         }
-        let overlays = || {
-            outputs
-                .iter()
-                .filter(|(output, _, _)| output.overlay)
-                .map(|(output, _, _)| &**output)
-        };
+        let scripts = || outputs.iter().map(|(output, _, _)| &**output);
         let horizontal = &viewport.horizontal;
         let margin = usize::from(self.appearance.canvas.margins.sanitized().right);
-        let future_bars = overlay_future_bars(overlays());
+        let future_bars = script_future_bars(scripts());
         let window = chart::canvas::visible_window_of(
             bars.len(),
             horizontal.visible,
@@ -210,7 +205,7 @@ impl ChartCard {
             self.weigh(bars, chart_type).as_deref(),
         );
         overlay_extent(
-            overlays(),
+            scripts(),
             VisibleBars::from_window(window, bars.len()),
             future_bars,
         )

@@ -326,7 +326,11 @@ pub fn fetch_klines_live(
         let age = cache::age(symbol, timeframe).unwrap_or_else(|| asked.elapsed());
         let bars = symbol
             .plan(timeframe)
-            .filter(|plan| !plan.is_native() && streams_candles(symbol.listing()))
+            .filter(|plan| {
+                !plan.is_native()
+                    && streams_candles(symbol.listing())
+                    && symbol.source().streams_symbol(symbol.as_str())
+            })
             .and_then(|plan| {
                 let base = fetch_candles(&CandleRequest::latest(
                     symbol,

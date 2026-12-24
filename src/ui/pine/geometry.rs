@@ -525,17 +525,22 @@ pub fn shown_markers(
         .iter()
         .filter(|m| m.display & DISPLAY_PANE != 0)
         .filter_map(move |marker| {
+            let lines_of = |text: Option<&Option<String>>| {
+                text.and_then(Option::as_deref)
+                    .filter(|text| !text.is_empty())
+                    .map_or(0, |text| text.split('\n').count())
+            };
+            let past = visible
+                .ahead(&marker.ahead.values)
+                .iter()
+                .enumerate()
+                .filter(|(_, shown)| **shown)
+                .map(|(bar, _)| lines_of(marker.ahead.texts.get(bar)));
             let lines = visible
                 .series_range(marker.values.len())
                 .filter(|&bar| marker.values[bar] && asks_for_room(marker, bar))
-                .map(|bar| {
-                    marker
-                        .texts
-                        .get(bar)
-                        .and_then(Option::as_deref)
-                        .filter(|text| !text.is_empty())
-                        .map_or(0, |text| text.split('\n').count())
-                })
+                .map(|bar| lines_of(marker.texts.get(bar)))
+                .chain(past)
                 .max()?;
             Some(ShownMarker {
                 location: marker.location,
@@ -1168,6 +1173,11 @@ impl VisibleBars {
         end.saturating_sub(self.count)..end
     }
 
+    /// The part of what a series holds past the last bar that is on screen.
+    fn ahead<T>(self, ahead: &[T]) -> &[T] {
+        &ahead[..self.future.min(ahead.len())]
+    }
+
     /// The absolute bar indexes shown, as `(first, last)`; `None` when no bar is.
     fn bar_span(self, bar_count: usize) -> Option<(i64, i64)> {
         (self.count > 0).then(|| {
@@ -1212,6 +1222,13 @@ fn absolute_marker_values(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64>
                 .filter(|&bar| marker.values[bar])
                 .filter_map(|bar| marker.prices.get(bar).copied().flatten()),
         );
+        values.extend(
+            visible
+                .ahead(&marker.ahead.values)
+                .iter()
+                .zip(&marker.ahead.prices)
+                .filter_map(|(shown, price)| price.filter(|_| *shown)),
+        );
     }
     values
 }
@@ -1229,6 +1246,7 @@ fn hidden_fill_values(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> {
         values.extend(
             plot.values[visible.series_range(plot.values.len())]
                 .iter()
+                .chain(visible.ahead(&plot.ahead.values))
                 .flatten(),
         );
     }
@@ -1254,6 +1272,8 @@ fn bridged_fill_values(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> {
         if !counts(a) || !counts(b) {
             continue;
         }
+        // Where the plots run past the last bar, the slots shown there hold their own values,
+        // which `series_values_in_pane` takes.
         let bridged = fill.bridged(&a.values, &b.values, visible.count, visible.tail, &|v| v);
         values.extend(
             bridged
@@ -1456,7 +1476,42 @@ fn padded_range(values: &[f64], padding: f64) -> (f64, f64) {
 /// slots staying put while the number of candles changes.
 pub const MAXIMUM_FUTURE_BARS: usize = MIN_VISIBLE;
 
-/// Slots past the last candle that this script's drawings reach, capped. Drawings placed by time
+/// How far past the last bar a series `ahead` of it has something to show.
+fn reach_of<T>(ahead: &[T], shown: impl Fn(&T) -> bool) -> usize {
+    ahead.iter().rposition(shown).map_or(0, |last| last + 1)
+}
+
+/// How far past the last bar the script's shifted series (`offset`) reach.
+fn shifted_reach(pine: &VisualOutput) -> usize {
+    let on_pane = |display: u32| display & DISPLAY_PANE != 0;
+    let plots = pine
+        .plots
+        .iter()
+        .filter(|o| on_pane(o.display))
+        .map(|o| reach_of(&o.ahead.values, Option::is_some));
+    let markers = pine
+        .markers
+        .iter()
+        .filter(|o| on_pane(o.display))
+        .map(|o| reach_of(&o.ahead.values, |shown| *shown));
+    let arrows = pine
+        .arrows
+        .iter()
+        .filter(|o| on_pane(o.display))
+        .map(|o| reach_of(&o.ahead.values, Option::is_some));
+    let backgrounds = pine
+        .backgrounds
+        .iter()
+        .map(|o| reach_of(&o.ahead, Option::is_some));
+    plots
+        .chain(markers)
+        .chain(arrows)
+        .chain(backgrounds)
+        .max()
+        .unwrap_or(0)
+}
+
+/// Slots past the last candle that this script's drawings and shifted series reach, capped. Drawings placed by time
 /// (`xloc.bar_time`) are mapped by the renderer and not counted.
 pub fn future_bars(pine: &VisualOutput) -> usize {
     let last_bar = pine.bar_count as i64 - 1;
@@ -1487,7 +1542,8 @@ pub fn future_bars(pine: &VisualOutput) -> usize {
         .filter(|bar| index_is_known(*bar))
         .max()
         .unwrap_or(last_bar);
-    (reach - last_bar).clamp(0, MAXIMUM_FUTURE_BARS as i64) as usize
+    let drawings = (reach - last_bar).max(0) as usize;
+    drawings.max(shifted_reach(pine)).min(MAXIMUM_FUTURE_BARS)
 }
 
 /// What overlay scripts add to the chart's own geometry.
@@ -1501,19 +1557,25 @@ pub struct OverlayExtent {
     pub labels: Vec<ShownLabel>,
 }
 
-/// Slots past the last candle that the overlay scripts in `outputs` ask the chart to keep free.
-/// Scripts in their own pane add nothing.
-pub fn overlay_future_bars<'a>(outputs: impl IntoIterator<Item = &'a VisualOutput>) -> usize {
+/// Slots past the last candle that the scripts in `outputs` ask the chart to keep free: an
+/// overlay for its drawings and shifted series, a script in a pane of its own for its shifted
+/// series only. TradingView scrolls to show an `offset` plot in either place.
+pub fn script_future_bars<'a>(outputs: impl IntoIterator<Item = &'a VisualOutput>) -> usize {
     outputs
         .into_iter()
-        .filter(|output| output.overlay)
-        .map(future_bars)
+        .map(|output| {
+            if output.overlay {
+                future_bars(output)
+            } else {
+                shifted_reach(output).min(MAXIMUM_FUTURE_BARS)
+            }
+        })
         .max()
         .unwrap_or(0)
 }
 
 /// The extent of every overlay script in `outputs`: the `future_bars` slots the chart keeps free
-/// past the last candle (from [`overlay_future_bars`]), and the prices the vertical scale has to
+/// past the last candle (from [`script_future_bars`]), and the prices the vertical scale has to
 /// reach for the bars `visible` shows. Scripts in their own pane add nothing — they have a value
 /// axis of their own — and neither does an overlay with `scale = scale.none`, whose values are
 /// fitted to a hidden scale of their own.
@@ -1563,6 +1625,7 @@ fn series_values_in_pane(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> 
         values.extend(
             output.values[visible.series_range(output.values.len())]
                 .iter()
+                .chain(visible.ahead(&output.ahead.values))
                 .flatten()
                 .copied(),
         );
@@ -1600,6 +1663,7 @@ mod tests {
 
     fn plot(values: Vec<Option<f64>>, style: PlotStyle) -> PlotOutput {
         PlotOutput {
+            ahead: Default::default(),
             id: 0,
             title: None,
             values,
@@ -2289,6 +2353,15 @@ mod tests {
             "time-anchored drawings are mapped later"
         );
         assert_eq!(future_bars(&visual(100)), 0);
+        // A plot moved forward with `offset` asks for room as a drawing does.
+        let mut shifted = visual(100);
+        let mut moved = plot(vec![Some(1.0); 100], PlotStyle::Line);
+        moved.offset = 7;
+        shifted.plots.push(moved.shifted());
+        assert_eq!(future_bars(&shifted), 7);
+        // In a pane of its own too.
+        shifted.overlay = false;
+        assert_eq!(script_future_bars([&shifted]), 7);
     }
 
     #[test]
@@ -2607,7 +2680,7 @@ mod tests {
         };
         pane.plots.push(plot(vec![Some(1_000.0)], PlotStyle::Line));
         let outputs = [overlay, pane];
-        let future = overlay_future_bars(&outputs);
+        let future = script_future_bars(&outputs);
         let extent = overlay_extent(&outputs, newest(20), future);
         assert_eq!(extent.future_bars, 3);
         assert!(extent.values.contains(&40.0) && extent.values.contains(&70.0));
@@ -2620,13 +2693,14 @@ mod tests {
             !extent.values.contains(&0.0),
             "the histogram baseline is not an overlay value"
         );
-        assert_eq!(overlay_future_bars([]), 0);
+        assert_eq!(script_future_bars([]), 0);
         assert_eq!(overlay_extent([], newest(20), 0), OverlayExtent::default());
     }
 
     /// One marker on the second of three bars.
     fn single(location: MarkerLocation, style: MarkerShape, size: Size) -> MarkerOutput {
         MarkerOutput {
+            ahead: Default::default(),
             id: 0,
             kind: MarkerKind::Shape,
             title: None,
@@ -3037,6 +3111,7 @@ mod tests {
         let arrows = VisualOutput {
             bar_count: 3,
             arrows: vec![ArrowOutput {
+                ahead: Default::default(),
                 id: 0,
                 title: None,
                 values: vec![Some(1.0), Some(0.0), Some(-1.0)],
@@ -3085,6 +3160,7 @@ mod tests {
         bottom.id = 2;
         pane.plots.extend([top, bottom]);
         pane.fills.push(FillOutput {
+            ahead: Default::default(),
             id: 0,
             anchors: FillAnchors::Plots(1, 2),
             constant: false,
@@ -3112,6 +3188,7 @@ mod tests {
     fn the_price_axis_reaches_an_overlays_absolute_markers_and_hidden_fills() {
         let mut overlay = visual(3);
         overlay.markers.push(MarkerOutput {
+            ahead: Default::default(),
             id: 0,
             kind: MarkerKind::Shape,
             title: None,
@@ -3145,6 +3222,7 @@ mod tests {
         };
         assert_eq!(reach(&overlay), [900.0], "hidden and spanned by nothing");
         overlay.fills.push(FillOutput {
+            ahead: Default::default(),
             id: 0,
             anchors: FillAnchors::Plots(1, 2),
             constant: true,
@@ -3160,6 +3238,7 @@ mod tests {
     #[test]
     fn a_scripts_own_scale_reaches_its_absolute_markers_and_fills() {
         let marker = |location, shown: [bool; 3], display| MarkerOutput {
+            ahead: Default::default(),
             id: 0,
             kind: MarkerKind::Shape,
             title: None,
@@ -3202,6 +3281,7 @@ mod tests {
             ..plot(vec![Some(value); 3], PlotStyle::Line)
         };
         let fill = FillOutput {
+            ahead: Default::default(),
             id: 0,
             anchors: FillAnchors::Plots(1, 2),
             constant: true,
@@ -3302,7 +3382,7 @@ mod tests {
             display: DISPLAY_PANE,
         });
         let outputs = [free, hidden];
-        let future = overlay_future_bars(&outputs);
+        let future = script_future_bars(&outputs);
         assert_eq!(future, 5, "its line still asks for room past the last bar");
         let extent = overlay_extent(&outputs, newest(20), future);
         assert_eq!(extent.future_bars, 5);

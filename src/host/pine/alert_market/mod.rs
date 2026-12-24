@@ -688,6 +688,13 @@ impl Backend for ServiceBackend {
         symbols: Vec<VenueSymbol>,
         notify: Option<Notify>,
     ) -> Option<LiveFeed> {
+        let symbols: Vec<VenueSymbol> = symbols
+            .into_iter()
+            .filter(|symbol| listing.source.streams_symbol(symbol.as_str()))
+            .collect();
+        if symbols.is_empty() {
+            return None;
+        }
         let stream = service::for_source(listing.source).candle_stream()?;
         LiveFeed::connect(
             stream,

@@ -64,7 +64,7 @@ impl Service {
             Self::Oanda => Icon::OandaMark,
             Self::Tiingo => Icon::TiingoMark,
             Self::TwelveData => Icon::TwelveDataMark,
-            Self::DxFeed => Icon::ChartUptrend,
+            Self::DxFeed => Icon::DxFeedMark,
             Self::Bitpanda => Icon::BitpandaMark,
             Self::Ibkr => Icon::IbkrMark,
             Self::CoinMarketCap => Icon::CoinMarketCapMark,
