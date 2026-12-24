@@ -21,6 +21,7 @@ mod notice;
 mod offer;
 pub mod options;
 pub mod predictions;
+mod quotes;
 mod results;
 mod script;
 pub mod search;
@@ -59,6 +60,7 @@ use options::{Options, StrikeRow};
 use predictions::EventHead;
 use results::Rows;
 use search::{Backend, Listing, Scope, SymbolSearch};
+use std::sync::atomic::{AtomicU64, Ordering};
 use tabs::{Filter, FilterMenu};
 use watchlists::WatchlistGroup;
 
@@ -85,6 +87,7 @@ const DETAIL_MIN_WIDTH: f32 = 760.0;
 /// The search field asks for focus this many frames: the first only measures the modal.
 const FOCUS_FRAMES: u8 = 3;
 
+pub(crate) use quotes::install_quotes;
 pub(crate) use script::ScriptPick;
 
 /// What the picker asks the workspace to do.
@@ -219,8 +222,15 @@ pub fn quote_owner(tab: u64) -> u64 {
     (1 << 61) + tab
 }
 
+/// A quote-demand owner for each picker that prices a script's market: it has no tab of its own.
+fn next_script_quote_owner() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1 << 56);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
 pub struct SymbolPicker {
     store: SharedStore,
+    script_quote_owner: u64,
     backend: Backend,
     open: bool,
     mode: PickMode,
@@ -308,6 +318,7 @@ impl SymbolPicker {
     fn fresh(store: SharedStore, backend: Backend, caches: Caches) -> Self {
         Self {
             store,
+            script_quote_owner: next_script_quote_owner(),
             backend,
             open: false,
             mode: PickMode::Chart,
