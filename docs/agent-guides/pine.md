@@ -232,13 +232,14 @@ workers that fetch candles.
       `remove_row`/`remove_col` take the last one.
     - `na` is a map key like any other; in a `string` map it is the key `""`.
     - Any other index out of range stops the script. `array.max/min`'s `nth` must be below the
-      size; past the last number it gives that number.
+      size; past the last number it gives that number. A slice does not check `nth` (negative is 0)
+      nor a percentile's percentage, except a nearest rank above 100.
     - Ranges: `array.fill` needs `index_from` to name an element (an empty array cannot be filled)
       and fills nothing when `index_to` is at or before it; `matrix.fill` and `submatrix` need
       `from < to` on both axes; `array.slice` may be empty.
     - Also errors: a negative size (`array.new*`, `matrix.new`), a percentage outside 0..100, a
-      negative `matrix.pow` power (`na` is 1), and an `add_row`/`add_col` array whose length does
-      not fit (a 0×0 matrix takes any).
+      negative `matrix.pow` power (`na` is 1), `array.covariance` of two sizes, and an
+      `add_row`/`add_col` array whose length does not fit (a 0×0 matrix takes any).
   - **What `array.*` does with `na` and order** (TradingView, measured 2026-12-24):
     - `percentile_nearest_rank` and `percentile_linear_interpolation` count `na` elements and sort
       them last; with one present, the interpolation has a value only on an element. A `na`
@@ -247,7 +248,11 @@ workers that fetch candles.
     - `percentrank` is the share of the *other* elements at most the one named.
     - A descending `sort`, `sort_indices` or `matrix.sort` is the ascending one backwards: `na`
       first and ties reversed.
-    - `indexof`, `lastindexof` and `includes` never find a `na` number; a `na` string is `""`.
+    - `indexof`, `lastindexof` and `includes` never find a `na` number or color; a `na` string is
+      `""`.
+    - Not matched, because a `na` value carries no type here: an array of nothing but `na` numbers
+      or colors does find `na`, and `join`, `str.tostring` and `matrix` text write a `na` string as
+      `NaN` where TradingView writes nothing.
     - `binary_search_leftmost` gives 0, not -1, below every element; `na` is above all.
   - **`array.slice()` is a window onto its array** (TradingView, measured 2026-12-02;
     `runtime::arrays`, expected values in `tests/array_slice.rs`). It is the only function probed
