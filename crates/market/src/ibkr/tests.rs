@@ -412,7 +412,8 @@ fn a_chain_lists_every_strike_and_marks_those_near_the_price() {
     };
     rig.gateway
         .list_options(
-            vec![20_805, 20_833],
+            // The first ended the day before.
+            vec![20_769, 20_805, 20_833],
             &listed,
             listed.iter().map(|s| mark(s)).collect(),
         )

@@ -11,6 +11,7 @@ use crate::error::ProviderError;
 use crate::ports::gateway::OptionMark;
 use crate::venue::options::{OptionChain, OptionChains, OptionQuote};
 use degenview_market_core::market::option::{self, Right};
+use degenview_market_core::market::option_price::days_to_expiry;
 use std::collections::HashMap;
 
 /// The most contracts marked in one chain: twenty strikes, call and put.
@@ -24,10 +25,15 @@ impl OptionChains for Ibkr {
     ) -> Result<OptionChain, ProviderError> {
         let underlying = wire::id(underlying);
         let ticker = wire::ticker(&underlying);
-        let expiries = self
+        let mut expiries = self
             .gateway
             .option_expiries(&ticker)
             .map_err(provider_error)?;
+        // The program still names the date that ended the day before, which has no contracts.
+        let now = self.clock.now_ms();
+        expiries.retain(|day| days_to_expiry(*day, now).is_some());
+        // A date asked for that has passed since (a chart of its contract) is the soonest one.
+        let expiry = expiry.filter(|day| expiries.contains(day));
         let Some(expiry) = expiry.or_else(|| expiries.first().copied()) else {
             return Ok(OptionChain {
                 underlying,
