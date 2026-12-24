@@ -9093,6 +9093,10 @@ msgstr "指標數值"
 msgid "Indicators"
 msgstr "指標"
 
+#: src/ui/workspace/toolbar.rs
+msgid "Favorite indicators"
+msgstr "收藏指標"
+
 #: src/pine_studio/library/empty_library.rs
 msgid "Indicators and strategies in Pine Script."
 msgstr "使用 Pine Script 撰寫指標和策略。"

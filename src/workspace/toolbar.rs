@@ -128,6 +128,7 @@ impl ChartWorkspace {
                 hosting_unavailable: hosting_note.as_deref(),
                 shortcut: &snapshot_shortcut,
             },
+            indicator_picker: &self.indicator_picker,
         };
         for action in toolbar::show(ui, &input) {
             match action {
@@ -180,6 +181,26 @@ impl ChartWorkspace {
                 ToolbarAction::Undo => self.undo(ctx),
                 ToolbarAction::Redo => self.redo(ctx),
                 ToolbarAction::OpenIndicators => self.indicator_picker.open(),
+                ToolbarAction::ApplyFavoriteIndicator(index) => {
+                    if let Some(chart_id) = self.focused_market_chart().map(|chart| chart.id) {
+                        let target = self.indicator_target();
+                        let scripts = crate::ui::pine::script_catalog::scripts(ctx);
+                        let entries = crate::model::indicators::catalog::all(&scripts[..]);
+                        if let Some(entry) =
+                            self.indicator_picker.favorite_entries(&entries).get(index)
+                        {
+                            let availability = crate::ui::chart::indicator_host::availability(
+                                entry,
+                                target.as_ref(),
+                            );
+                            if let Some(action) =
+                                crate::ui::chart::indicator_host::action_for(entry, availability)
+                            {
+                                self.apply_indicator_action(chart_id, &action);
+                            }
+                        }
+                    }
+                }
                 ToolbarAction::CompareSymbol => self.open_compare_picker(),
             }
         }

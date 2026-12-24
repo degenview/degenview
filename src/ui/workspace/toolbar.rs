@@ -1,18 +1,22 @@
 //! The chart window's toolbar, on the shared flat bar (`ui::kit::bar`). Left to right: the symbol
-//! of the focused chart, the timeframe, Indicators, the chart type, Replay and Alert (the last two
-//! icon only), Undo and Redo, in groups divided by separators. On the right: the layout menu, the
-//! chart grid menu (presets and linking), chart settings, the snapshot menu, Portfolio, Pine Studio and the watchlist toggle. The replay
+//! of the focused chart, the timeframe, Indicators and a chevron menu of favorited indicators, the
+//! chart type, Replay and Alert (the last two icon only), Undo and Redo, in groups divided by
+//! separators. On the right: the layout menu, the chart grid menu (presets and linking), chart
+//! settings, the snapshot menu, Portfolio, Pine Studio and the watchlist toggle. The replay
 //! bar under it (`replay_bar.rs`) uses the same flat style. The symbol, chart type, Indicators and
 //! chart settings act on the focused chart.
 
 use crate::i18n::tr;
+use crate::model::indicators::catalog;
 use crate::model::{ChartSyncSettings, ChartType};
 use crate::store::timeframe_picker::TimeframeEdit;
 use crate::ui::chart::type_menu;
 use crate::ui::icons::{self, Icon};
+use crate::ui::indicator_picker::IndicatorPicker;
 use crate::ui::kit::bar::{self, Glyph};
 use crate::ui::kit::timeframe_picker::{self, TimeframePick};
 use crate::ui::kit::{self, BOLD, REGULAR, SEMIBOLD, size};
+use crate::ui::pine::script_catalog;
 use crate::ui::shortcut;
 use crate::ui::theme;
 use crate::ui::workspace::grid::menu::{self as grid_menu, GridMenu};
@@ -61,6 +65,8 @@ pub struct ToolbarInput<'a> {
     pub can_replay: bool,
     /// What the camera menu needs: whether a snapshot is under way, and what the hosted rows lack.
     pub snapshot: crate::ui::workspace::snapshot_menu::SnapshotMenu<'a>,
+    /// Shared, read-only: the indicator picker, to list favorites from without opening the modal.
+    pub indicator_picker: &'a IndicatorPicker,
 }
 
 /// What the toolbar needs of the focused chart.
@@ -123,6 +129,8 @@ pub enum ToolbarAction {
     OpenPineStudio,
     /// Open the indicator picker for the focused chart.
     OpenIndicators,
+    /// Apply the `index`-th favorited indicator to the focused chart, from the favorites menu.
+    ApplyFavoriteIndicator(usize),
     /// Open the focused chart's settings sheet.
     OpenChartSettings,
     ToggleReplay,
@@ -157,6 +165,7 @@ enum Menu {
     Grid,
     Layout,
     Snapshot,
+    Indicators,
 }
 
 /// The popup of a button that owns one: the chart type, timeframe, grid, layout and camera menus.
@@ -233,6 +242,26 @@ pub fn show(ui: &mut Ui, input: &ToolbarInput) -> Vec<ToolbarAction> {
                     None => {}
                 }
             }
+            Menu::Indicators => {
+                let scripts = script_catalog::scripts(ui.ctx());
+                let entries = catalog::all(&scripts[..]);
+                let favorites = input.indicator_picker.favorite_entries(&entries);
+                if favorites.is_empty() {
+                    return;
+                }
+                let rows: Vec<(&str, Option<&str>)> = favorites
+                    .iter()
+                    .map(|entry| (entry.title.as_str(), None))
+                    .collect();
+                kit::fitted_menu_rows(ui, response, egui::RectAlign::BOTTOM_START, &rows, |ui| {
+                    for (index, entry) in favorites.iter().enumerate() {
+                        if kit::menu_row(ui, kit::MenuRow::new(entry.title.as_str())).clicked() {
+                            actions.push(ToolbarAction::ApplyFavoriteIndicator(index));
+                            ui.close();
+                        }
+                    }
+                });
+            }
         },
     )
 }
@@ -291,6 +320,13 @@ fn left_items(input: &ToolbarInput) -> Vec<Item> {
             .enabled(input.chart.is_some_and(|chart| chart.indicators))
             .on_click(ToolbarAction::OpenIndicators),
     ));
+    let mut favorites_button = Button::new("indicators-favorites", tr!("Favorite indicators"))
+        .chevron()
+        .with_menu(Menu::Indicators)
+        .enabled(input.chart.is_some_and(|chart| chart.indicators));
+    favorites_button.keep_label = true;
+    favorites_button.optional = true;
+    items.push(Item::Button(favorites_button));
     items.push(Item::Separator);
     let chart_type = input
         .chart
@@ -756,6 +792,13 @@ mod tests {
                 hosting_unavailable: None,
                 shortcut: &|_| None,
             },
+            indicator_picker: Box::leak(Box::new(IndicatorPicker::new(
+                Arc::new(std::sync::Mutex::new(
+                    crate::store::Store::open_in_memory().expect("open"),
+                )),
+                crate::store::indicator_picker::PickerPlace::Chart,
+                egui::Id::new(()),
+            ))),
         }
     }
 
@@ -1293,6 +1336,61 @@ mod tests {
                 assert_eq!(click_on(&input, width, target), vec![target], "{target:?}");
             }
         }
+    }
+
+    #[test]
+    fn indicators_favorites_button_is_a_chevron_menu() {
+        let layouts = Vec::new();
+        let input = input(&layouts, true);
+        let (left, _) = (left_items(&input), right_items(&input));
+        let buttons: Vec<&Button> = left
+            .iter()
+            .filter_map(|item| match item {
+                Item::Button(button) => Some(button),
+                _ => None,
+            })
+            .collect();
+        let indicators: Vec<&Button> = buttons
+            .iter()
+            .copied()
+            .filter(|button| matches!(button.menu, Some(Menu::Indicators)))
+            .collect();
+        assert_eq!(indicators.len(), 1, "the indicators favorites menu button");
+        let favorites = indicators[0];
+        assert!(favorites.chevron);
+        assert!(favorites.optional);
+        assert!(favorites.action.is_none());
+        // The original Indicators button keeps its direct action.
+        let originals: Vec<&Button> = buttons
+            .iter()
+            .copied()
+            .filter(|button| button.action == Some(ToolbarAction::OpenIndicators))
+            .collect();
+        assert_eq!(originals.len(), 1);
+        assert!(!originals[0].chevron);
+        assert!(originals[0].action.is_some());
+    }
+
+    #[test]
+    fn indicators_favorites_are_read_from_picker() {
+        use crate::model::indicators::catalog::EntryKey;
+        let store = Arc::new(std::sync::Mutex::new(
+            crate::store::Store::open_in_memory().expect("open"),
+        ));
+        store
+            .lock()
+            .unwrap()
+            .toggle_indicator_favorite(&EntryKey::Native(crate::model::BuiltIn::Volume))
+            .expect("toggle favorite");
+        let picker = IndicatorPicker::new(
+            store,
+            crate::store::indicator_picker::PickerPlace::Chart,
+            egui::Id::new(()),
+        );
+        let all = catalog::all(&[]);
+        let favs = picker.favorite_entries(&all);
+        assert_eq!(favs.len(), 1);
+        assert_eq!(favs[0].key, EntryKey::Native(crate::model::BuiltIn::Volume));
     }
 
     #[test]

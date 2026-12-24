@@ -9589,6 +9589,10 @@ msgstr "Wartości wskaźników"
 msgid "Indicators"
 msgstr "Wskaźniki"
 
+#: src/ui/workspace/toolbar.rs
+msgid "Favorite indicators"
+msgstr "Ulubione wskaźniki"
+
 #: src/pine_studio/library/empty_library.rs
 msgid "Indicators and strategies in Pine Script."
 msgstr "Wskaźniki i strategie w Pine Script."
