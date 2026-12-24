@@ -10,7 +10,7 @@ use crate::runtime::value::RuntimeValue;
 use crate::syntax::token::Limits;
 use degenview_market_core::Kline;
 
-fn bars(count: usize) -> Vec<Kline> {
+pub(crate) fn bars(count: usize) -> Vec<Kline> {
     (0..count)
         .map(|index| {
             let price = 100.0 + index as f64;
@@ -349,18 +349,16 @@ fn positional_fill_arguments_are_named_by_the_overload_they_belong_to() {
             .collect::<Vec<_>>()
     };
     // The gradient between plots: its fifth and sixth arguments are colours, not `editable` and
-    // `show_last`, and its ninth is `fillgaps`.
+    // `display`, and its ninth is `fillgaps`.
     assert!(
         ignored("fill(a, b, 20.0, 10.0, color.green, color.red, \"g\", display.all, true)")
             .is_empty()
     );
     // The same between hlines.
     assert!(ignored("fill(h1, h2, 20.0, 10.0, color.green, color.red)").is_empty());
-    // A flat fill between plots: `editable` fifth, `show_last` sixth, `fillgaps` seventh.
-    let flat = ignored("fill(a, b, color.red, \"t\", false, 100, true)");
-    assert_eq!(flat.len(), 1, "{flat:?}");
-    assert!(flat[0].contains("`show_last`"), "{flat:?}");
-    // Between hlines the sixth is `fillgaps`; both it and `editable` are honoured.
+    // A flat fill between plots: `editable` fifth, `show_last` sixth, `fillgaps` seventh. Between
+    // hlines the sixth is `fillgaps`. All are honoured.
+    assert!(ignored("fill(a, b, color.red, \"t\", false, 100, true)").is_empty());
     assert!(ignored("fill(h1, h2, color.red, \"t\", false, true)").is_empty());
 }
 

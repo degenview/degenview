@@ -105,6 +105,13 @@ impl BarMap {
         *values = placed;
     }
 
+    /// Where `show_last` starts drawing, as a position on the chart's bars.
+    fn drawn_from(&self, from: &mut usize) {
+        if *from > 0 {
+            *from = self.position(*from as i64).max(0) as usize;
+        }
+    }
+
     /// [`Self::series`] for one that runs on past the run's last bar: what the chart has bars for
     /// by now moves onto them, and the rest stays past its last.
     fn series_ahead<T: Clone + Default>(
@@ -189,6 +196,7 @@ impl VisualOutput {
         for plot in &mut plots {
             map.series_ahead(&mut plot.values, &mut plot.ahead.values, run_bars);
             map.series_ahead(&mut plot.colors, &mut plot.ahead.colors, run_bars);
+            map.drawn_from(&mut plot.drawn_from);
         }
         for marker in &mut markers {
             let ahead = &mut marker.ahead;
@@ -210,6 +218,7 @@ impl VisualOutput {
         for fill in &mut fills {
             map.series_ahead(&mut fill.colors, &mut fill.ahead.colors, run_bars);
             map.series_ahead(&mut fill.gradients, &mut fill.ahead.gradients, run_bars);
+            map.drawn_from(&mut fill.drawn_from);
         }
         for candle in &mut candles {
             map.series(&mut candle.bars, run_bars);
@@ -326,6 +335,21 @@ mod tests {
             time_anchored: false,
             force_overlay: false,
         }
+    }
+
+    #[test]
+    fn show_last_keeps_starting_on_the_same_bar() {
+        let moved = |ran: &[i64], chart: &[i64], mut from| {
+            map(ran, chart).drawn_from(&mut from);
+            from
+        };
+        // The chart has older bars in front and newer ones the script has not run on.
+        assert_eq!(moved(&[2, 3, 4], &[0, 1, 2, 3, 4, 5, 6], 1), 3);
+        // Older bars have left the chart, among them some that were drawn.
+        assert_eq!(moved(&[0, 1, 2, 3], &[2, 3], 1), 0);
+        // Past the last bar the script ran on, and one with nothing hidden.
+        assert_eq!(moved(&[0, 1, 2], &[0, 1, 2, 3], 5), 5);
+        assert_eq!(moved(&[2, 3], &[0, 1, 2, 3], 0), 0);
     }
 
     #[test]

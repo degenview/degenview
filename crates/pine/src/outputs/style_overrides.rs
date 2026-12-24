@@ -513,6 +513,8 @@ mod tests {
             offset: 0,
             force_overlay: false,
             editable: true,
+            show_last: None,
+            drawn_from: 0,
         }
     }
 

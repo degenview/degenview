@@ -490,7 +490,7 @@ impl Session {
                 .collect(),
             bar_colors: sorted_by_id(&w.bar_colors)
                 .into_iter()
-                .map(crate::outputs::ColorOutput::finished)
+                .map(crate::outputs::ColorOutput::finished_bar_colors)
                 .collect(),
             fills: sorted_by_id(&w.fills)
                 .into_iter()

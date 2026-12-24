@@ -51,7 +51,6 @@ fn ignored_arguments() -> HashMap<&'static str, HashMap<&'static str, &'static s
             HashMap::from([("alert_message", "Order fill alerts are not sent.")]),
         );
     }
-    table.insert("fill", fill());
     table.insert("plotcandle", plotcandle());
     table.insert("box.new", box_new());
     table.insert("label.new", label_new());
@@ -120,10 +119,6 @@ fn plot() -> HashMap<&'static str, &'static str> {
     HashMap::from([
         ("trackprice", "No price line is drawn across the chart."),
         ("join", "Isolated points are not connected."),
-        (
-            "show_last",
-            "The plot is drawn on every bar, not only the last ones.",
-        ),
         ("format", "The value is formatted by the chart's own rules."),
         (
             "precision",
@@ -141,13 +136,6 @@ fn plotarrow() -> HashMap<&'static str, &'static str> {
             "The value is formatted by the chart's own rules.",
         ),
     ])
-}
-
-fn fill() -> HashMap<&'static str, &'static str> {
-    HashMap::from([(
-        "show_last",
-        "The fill is drawn on every bar, not only the last ones.",
-    )])
 }
 
 fn plotcandle() -> HashMap<&'static str, &'static str> {
