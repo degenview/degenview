@@ -396,6 +396,7 @@ struct FakeOptions {
     expiries: Vec<i64>,
     contracts: Vec<String>,
     marks: Vec<OptionMark>,
+    only: Option<String>,
 }
 
 /// The program on this computer, answering what it was told to in the order it was told, each kind
@@ -456,6 +457,12 @@ impl FakeGateway {
         self
     }
 
+    /// Only `ticker` has options from here on; any other share is one the program does not know.
+    pub fn list_options_only_for(&self, ticker: &str) -> &Self {
+        lock(&self.options).only = Some(ticker.to_owned());
+        self
+    }
+
     /// What every share's options are from here on.
     pub fn list_options(
         &self,
@@ -470,6 +477,7 @@ impl FakeGateway {
                 .map(|symbol| (*symbol).to_owned())
                 .collect(),
             marks,
+            only: None,
         };
         self
     }
@@ -512,8 +520,15 @@ impl Gateway for FakeGateway {
         Self::next(&self.prices)
     }
 
-    fn option_expiries(&self, _ticker: &str) -> Result<Vec<i64>, gateway::Error> {
-        Ok(lock(&self.options).expiries.clone())
+    fn option_expiries(&self, ticker: &str) -> Result<Vec<i64>, gateway::Error> {
+        let options = lock(&self.options);
+        if options.only.as_deref().is_some_and(|only| only != ticker) {
+            return Err(gateway::Error::Refused {
+                code: 200,
+                message: "No security definition has been found".to_owned(),
+            });
+        }
+        Ok(options.expiries.clone())
     }
 
     fn option_contracts(

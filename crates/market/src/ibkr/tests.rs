@@ -460,3 +460,18 @@ fn a_whole_contract_symbol_is_found_without_a_symbol_search() {
     assert_eq!(hit.full_symbol, "AAPL261218C00200000");
     assert!(rig.gateway.asked().is_empty());
 }
+
+/// An option's symbol drops the space of `BRK B`, so the chain of a charted contract asks for
+/// `BRKB`.
+#[test]
+fn the_chain_of_a_class_share_is_found_from_its_option_root() {
+    let rig = Rig::default();
+    rig.gateway
+        .list_options(vec![20_805], &["BRKB270115C00470000"], Vec::new())
+        .list_options_only_for("BRK B");
+
+    let chain = venue(&rig).fetch_option_chain("BRKB", None).expect("chain");
+
+    assert_eq!(chain.underlying, "BRK.B");
+    assert_eq!(chain.calls.len(), 1);
+}
