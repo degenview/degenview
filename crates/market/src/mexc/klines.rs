@@ -1,6 +1,9 @@
 //! MEXC candles. `/klines` answers up to 500 rows oldest first, `[open ms, open, high, low,
 //! close, volume, close ms, quote volume]`, and takes either a `limit` (the newest rows) or a
-//! `startTime` and `endTime` window; an `endTime` alone is ignored.
+//! `startTime` and `endTime` window; an `endTime` alone is ignored. A window holds what is
+//! written inside it, and the newest row is written late: around the turn of a minute the newest
+//! window holds one row fewer than asked (2 of 200 requests, measured 2026-12-24). So a short page
+//! says nothing, every request is a window, and the history starts where one is empty.
 
 use super::wire::{MARKET_STATUSES, rows_of};
 use super::{BASE_URL, Mexc};
@@ -20,7 +23,7 @@ const PAGING: Paging = Paging {
     page: 500,
     max_candles: 20_000,
     pause: Duration::ZERO,
-    history_start: HistoryStart::ShortPage,
+    history_start: HistoryStart::EmptyPage,
 };
 
 /// The oldest start a window may have: a `startTime` of 0 answers nothing.
@@ -69,14 +72,12 @@ impl KlineEndpoint for Mexc {
         limit: usize,
         before: Option<i64>,
     ) -> Result<Vec<Kline>, ProviderError> {
-        let Some(before) = before else {
-            return self.fetch_page(id, base, limit, None);
-        };
+        let before = before.unwrap_or_else(|| self.clock.now_ms() + 1);
         let window = window_before(before, limit, base);
         if window.0 >= window.1 {
             return Ok(Vec::new());
         }
-        self.fetch_page(id, base, limit, Some(window))
+        self.fetch_page(id, base, limit, window)
     }
 }
 
@@ -110,14 +111,14 @@ impl Mexc {
         id: &str,
         base: Timeframe,
         limit: usize,
-        window: Option<(i64, i64)>,
+        (start, end): (i64, i64),
     ) -> Result<Vec<Kline>, ProviderError> {
         let interval =
             interval(base).ok_or_else(|| ProviderError::unsupported(DataSource::Mexc, base))?;
-        let mut url = format!("{BASE_URL}/klines?symbol={id}&interval={interval}&limit={limit}");
-        if let Some((start, end)) = window {
-            url.push_str(&format!("&startTime={start}&endTime={end}"));
-        }
+        let url = format!(
+            "{BASE_URL}/klines?symbol={id}&interval={interval}&limit={limit}\
+             &startTime={start}&endTime={end}"
+        );
         parse_candles(&self.get(&url, MARKET_STATUSES)?, base)
     }
 }
@@ -346,9 +347,13 @@ mod tests {
             .expect("candles");
         let sent = rig.http.sent();
         assert_eq!(sent.len(), 1);
+        let (start, end) = (NOON + 1 - 2 * 3_600_000, NOON);
         assert_eq!(
             sent[0].url,
-            "https://api.mexc.com/api/v3/klines?symbol=BTCUSDT&interval=60m&limit=2"
+            format!(
+                "https://api.mexc.com/api/v3/klines?symbol=BTCUSDT&interval=60m&limit=2\
+                 &startTime={start}&endTime={end}"
+            )
         );
         assert_eq!(sent[0].retry, Retry::Transient);
         let opens: Vec<i64> = candles.iter().map(|candle| candle.open_time).collect();
@@ -384,6 +389,41 @@ mod tests {
         assert_eq!(candles.len(), 700);
         assert_eq!(candles[0].open_time, second);
         assert_eq!(candles[699].open_time, end - MINUTE);
+    }
+
+    #[test]
+    fn a_newest_window_one_row_short_is_not_the_start_of_history() {
+        // Answers recorded 2026-12-24 at 20:06:00 UTC, asked for a window of 5 rows: the minute
+        // that had just opened was not written yet.
+        let newest = r#"[
+            [1798142520000,"48266.71","48333.79","48263.68","48333.78","4.6042237",1798142580000,"222305.04"],
+            [1798142580000,"48333.78","48378.58","48333.78","48374.3","2.26838483",1798142640000,"109686.76"],
+            [1798142640000,"48374.3","48393.75","48361.75","48384.36","2.06129133",1798142700000,"99732.35"],
+            [1798142700000,"48384.36","48394.5","48348.91","48381.7","2.3877046",1798142760000,"115502.18"]
+        ]"#;
+        let older = r#"[
+            [1798142340000,"48383.24","48384.75","48369.78","48369.78","1.35534753",1798142400000,"65570.63"],
+            [1798142400000,"48369.78","48371.2","48312.09","48312.1","2.27634103",1798142460000,"110011.36"],
+            [1798142460000,"48312.1","48312.1","48243.27","48266.71","5.87923093",1798142520000,"283810.33"]
+        ]"#;
+        let rig = Rig::new();
+        rig.http
+            .on("/klines?", newest)
+            .on("/klines?", older)
+            .on("/klines?", "[]");
+        let asked_at = 1_798_142_760_085 - NOON;
+        rig.clock
+            .advance(std::time::Duration::from_millis(asked_at.unsigned_abs()));
+        let candles = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("BTCUSDT"),
+                Timeframe::MINUTE_1,
+                1_500,
+            ))
+            .expect("candles");
+        assert_eq!(candles.len(), 7);
+        assert_eq!(candles[0].open_time, 1_798_142_340_000);
+        assert_eq!(rig.http.urls().len(), 3);
     }
 
     #[test]
