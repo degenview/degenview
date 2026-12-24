@@ -7712,7 +7712,11 @@ fn run_a_future(declaration: &str, point_value: f64, currency: &str) -> Session 
          open_total = strategy.openprofit\n\
          to_account = strategy.convert_to_account(250.0)\n\
          to_symbol = strategy.convert_to_symbol(2.5)\n\
-         capital = strategy.opentrades.capital_held\n"
+         capital = strategy.opentrades.capital_held\n\
+         net = strategy.netprofit\n\
+         net_pct = strategy.netprofit_percent\n\
+         open_pct = strategy.openprofit_percent\n\
+         equity = strategy.equity\n"
     );
     let program = compiler::compile(&source, Limits::default(), &NoLibraries);
     assert!(program.is_valid(), "{:?}", program.diagnostics);
@@ -7763,6 +7767,12 @@ fn a_strategy_counts_money_by_the_point_value() {
     close("held", held);
     close("open", held * 10.0 * 50.0);
     close("open_total", held * 10.0 * 50.0);
+    // The open trade has paid 1% of its value to get in.
+    let net = 1_780.0 - held * 60.0;
+    close("net", net);
+    close("net_pct", net / 1_000_000.0 * 100.0);
+    close("open_pct", held * 500.0 / (1_000_000.0 + net) * 100.0);
+    close("equity", 1_000_000.0 + net + held * 500.0);
     close("capital", held * 6_000.0);
 }
 

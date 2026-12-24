@@ -233,6 +233,8 @@ pub struct StrategyReport {
 }
 
 impl StrategyReport {
+    /// What the closed trades made. The script's `strategy.netprofit` has the entry commission of
+    /// an open position off too.
     pub fn net_profit(&self) -> f64 {
         self.trades.iter().map(|trade| trade.profit).sum()
     }
