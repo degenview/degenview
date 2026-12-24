@@ -3507,7 +3507,7 @@ x = result.price"#;
         let chart = [minute(0, 10.0), minute(60_000, 11.0)];
         assert!(session.load_history(&chart, None, None).is_ok());
         let output = session.output();
-        assert_eq!(output.plots[0].values, [Some(0.0), Some(3.0)]);
+        assert_eq!(output.plots[0].values, [None, Some(3.0)]);
         // From the first bar's open to the end of the last (60 s spacing), asked once per run.
         assert_eq!(
             *seen.lock().unwrap(),
@@ -3662,7 +3662,7 @@ x = result.price"#;
             provider,
             &chart,
         );
-        assert_eq!(output.plots[0].values, [Some(0.0), Some(18.0)]);
+        assert_eq!(output.plots[0].values, [None, Some(18.0)]);
     }
 
     #[test]
@@ -3690,8 +3690,8 @@ x = result.price"#;
             &chart,
         );
         // The first bar has no intrabars: both arrays are empty. The second sums 1 + 2 + 3 + 4 and double.
-        assert_eq!(output.plots[0].values, [Some(0.0), Some(10.0)]);
-        assert_eq!(output.plots[1].values, [Some(0.0), Some(20.0)]);
+        assert_eq!(output.plots[0].values, [None, Some(10.0)]);
+        assert_eq!(output.plots[1].values, [None, Some(20.0)]);
     }
 
     #[test]

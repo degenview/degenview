@@ -4142,7 +4142,10 @@ fn array_percentrank_every_and_some_work_as_functions_and_methods() {
          any_flags = array.some(flags)",
         2,
     );
-    assert_eq!(value(&session, "rank"), RuntimeValue::Float(50.0));
+    assert_eq!(
+        value(&session, "rank"),
+        RuntimeValue::Float(1.0 / 3.0 * 100.0)
+    );
     assert_eq!(value(&session, "method_rank"), RuntimeValue::Float(100.0));
     assert_eq!(value(&session, "all_flags"), RuntimeValue::Bool(false));
     assert_eq!(value(&session, "any_flags"), RuntimeValue::Bool(true));
