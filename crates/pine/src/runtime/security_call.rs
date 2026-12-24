@@ -2290,13 +2290,25 @@ mod tests {
 
     #[test]
     fn one_lower_timeframe_request_in_a_loop_reads_each_symbol() {
-        let values = last_values(
+        // Loaded with the chart's bar length, so every bar has its intrabar: `array.last` stops
+        // the script on an empty array.
+        let plots = loaded(
             "out = array.new_float()\n\
              for symbol in array.from(\"A\", \"B\")\n    \
                  array.push(out, array.last(request.security_lower_tf(symbol, \"30S\", close)))\n\
              plot(array.get(out, 0))\nplot(array.get(out, 1))",
+            three_symbols(),
+            &[bar(0, 1.0), bar(60_000, 2.0), bar(120_000, 3.0)],
+            60.0,
+            None,
         );
-        assert_eq!(values, [Some(102.0), Some(202.0)]);
+        assert_eq!(
+            plots,
+            [
+                [Some(100.0), Some(101.0), Some(102.0)],
+                [Some(200.0), Some(201.0), Some(202.0)]
+            ]
+        );
     }
 
     /// A series the call turns to on a later bar builds its history from the start, and the one it
