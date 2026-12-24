@@ -196,7 +196,13 @@ fn deleting_the_candles_keeps_what_was_spent() {
         .unwrap();
     archive.record_request(DataSource::Tiingo, 10).unwrap();
     archive.record_download(DataSource::Tiingo, 10, 1).unwrap();
-    archive.delete_candles().unwrap();
+    let other = SeriesKey {
+        source: DataSource::Bybit,
+        ..key("BTCUSDT.P_OI")
+    };
+    archive.store(&other, &[candle(0, 1.0)], None).unwrap();
+    archive.delete_candles(DataSource::Tiingo).unwrap();
+    assert_eq!(archive.candles(&other, 0, i64::MAX, 9).unwrap().len(), 1);
     assert!(
         archive
             .candles(&key("eurusd"), 0, i64::MAX, 9)
