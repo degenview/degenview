@@ -253,9 +253,9 @@ impl<'t> TextEdit<'t> {
         });
         let before =
             TextEditState::load(ui.ctx(), field_id).and_then(|state| state.cursor.char_range());
-        // While the field's menu is open, a click on it must not take the keyboard from the field:
-        // one that commits when it is left would be gone before the row ran.
-        let surrender_on = (!own_menu && menu::is_open(ui.ctx(), field_id)).then(|| {
+        // A click on the field's menu must not take the keyboard from the field: one that commits
+        // when it is left would be gone before the row ran.
+        let surrender_on = (!own_menu && menu::pointer_on_menu(ui.ctx(), field_id)).then(|| {
             ui.ctx().options_mut(|options| {
                 std::mem::replace(
                     &mut options.input_options.surrender_focus_on,

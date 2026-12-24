@@ -3,11 +3,11 @@
 //! A field may sit in a popup, a picker or a row that commits when it is left, so the menu must not
 //! take anything from around it: it keeps its own open state (egui holds one memory popup per
 //! window, and a second would replace the one holding the field), tells a menu around the field
-//! that a click on it is not one outside, and leaves the field its keyboard while it is open.
+//! that a click on it is not one outside, and leaves the field its keyboard while it is used.
 
 use crate::i18n::tr;
 use crate::ui::icons::Icon;
-use crate::ui::kit::focus::take_escape;
+use crate::ui::kit::focus::{take_escape, take_return};
 use crate::ui::kit::menu::MENU_FRAME_MARGIN;
 use crate::ui::kit::{
     MenuRow, menu_frame, menu_row, menu_scope, menu_separator, menu_width_for_rows,
@@ -16,18 +16,21 @@ use crate::ui::shortcut;
 use eframe::egui::containers::menu::MenuState;
 use eframe::egui::text::{CCursor, CCursorRange};
 use eframe::egui::text_edit::{TextEditOutput, TextEditState};
-use eframe::egui::{self, Id, PointerButton, Pos2, Ui, ViewportCommand};
+use eframe::egui::{self, Id, PointerButton, Pos2, Rect, Ui, ViewportCommand};
 
 /// Where a field's menu is open, and the pass that last drew it: a field that was not drawn (a
 /// closed sheet, another tab) does not bring its menu back.
 #[derive(Clone, Copy)]
 struct Open {
     at: Pos2,
+    /// What the menu covered.
+    rect: Rect,
     pass: u64,
 }
 
-fn open_key(field: Id) -> Id {
-    field.with("edit-menu-open")
+/// Per window: two may draw a field of one id, and each counts its own passes.
+fn open_key(ctx: &egui::Context, field: Id) -> Id {
+    field.with(("edit-menu-open", ctx.viewport_id()))
 }
 
 fn shown_key(ctx: &egui::Context) -> Id {
@@ -49,11 +52,12 @@ struct Shown {
     pass: u64,
 }
 
-/// Gives Esc to an open menu before anything reads it: what holds the field (a sheet, a picker,
-/// the charts) may look for the key before the field is drawn.
-struct EscapeClosesMenu;
+/// Gives Esc and Return to an open menu before anything reads them: what holds the field (a sheet,
+/// a picker, the charts) may look for a key before the field is drawn. Esc closes the menu; Return
+/// does nothing, so that it does not answer for what lies under it.
+struct MenuKeys;
 
-impl egui::Plugin for EscapeClosesMenu {
+impl egui::Plugin for MenuKeys {
     fn debug_name(&self) -> &'static str {
         "text_field_menu"
     }
@@ -67,9 +71,11 @@ impl egui::Plugin for EscapeClosesMenu {
         let Some(shown) = ctx.data(|data| data.get_temp::<Shown>(key)) else {
             return;
         };
+        take_return(ctx);
         if take_escape(ctx) {
+            let open = open_key(ctx, shown.field);
             ctx.data_mut(|data| {
-                data.remove::<Open>(open_key(shown.field));
+                data.remove::<Open>(open);
                 data.remove::<Shown>(key);
             });
             // egui let go of the field on the press: it stays.
@@ -78,11 +84,21 @@ impl egui::Plugin for EscapeClosesMenu {
     }
 }
 
-/// Whether the menu of `field` was open in the last pass.
-pub(super) fn is_open(ctx: &egui::Context, field: Id) -> bool {
-    let pass = ctx.cumulative_pass_nr();
-    ctx.data(|data| data.get_temp::<Open>(open_key(field)))
-        .is_some_and(|open| open.pass + 1 >= pass)
+/// The menu of `field`, if it was open in this window's last pass.
+fn open_menu(ctx: &egui::Context, field: Id) -> Option<Open> {
+    let (key, pass) = (open_key(ctx, field), ctx.cumulative_pass_nr());
+    ctx.data(|data| data.get_temp::<Open>(key))
+        .filter(|open| open.pass + 1 >= pass)
+}
+
+/// Whether the pointer is on the open menu of `field`. A click there must leave the field its
+/// keyboard; one anywhere else takes it, as with no menu up, so that what the field holds is
+/// committed before the click is acted on.
+pub(super) fn pointer_on_menu(ctx: &egui::Context, field: Id) -> bool {
+    open_menu(ctx, field).is_some_and(|open| {
+        ctx.input(|input| input.pointer.interact_pos())
+            .is_some_and(|pointer| open.rect.contains(pointer))
+    })
 }
 
 /// Gives back the selection a right press on it took: egui puts the caret where any button goes
@@ -141,15 +157,12 @@ pub(super) fn show(ui: &Ui, output: &TextEditOutput, field: Field) {
     let response = &output.response.response;
     let ctx = ui.ctx().clone();
     let id = response.id;
-    let key = open_key(id);
+    let key = open_key(&ctx, id);
     let at = if response.secondary_clicked() {
         ctx.memory_mut(|memory| memory.request_focus(id));
         response.interact_pointer_pos()
-    } else if is_open(&ctx, id) {
-        ctx.data(|data| data.get_temp::<Open>(key))
-            .map(|open| open.at)
     } else {
-        None
+        open_menu(&ctx, id).map(|open| open.at)
     };
     let Some(at) = at else {
         ctx.data_mut(|data| data.remove::<Open>(key));
@@ -201,7 +214,7 @@ pub(super) fn show(ui: &Ui, output: &TextEditOutput, field: Field) {
     MenuState::from_ui(ui, |state, _| state.open_item = Some(popup_id));
     let mut open = true;
     let mut chosen = None;
-    egui::Popup::menu(response)
+    let menu = egui::Popup::menu(response)
         .id(popup_id)
         .open_bool(&mut open)
         .at_position(at)
@@ -231,13 +244,14 @@ pub(super) fn show(ui: &Ui, output: &TextEditOutput, field: Field) {
     // A right-click elsewhere in the field moves the menu there rather than closing it.
     if (!open && !response.secondary_clicked()) || chosen.is_some() {
         ctx.data_mut(|data| data.remove::<Open>(key));
-    } else {
+    } else if let Some(menu) = menu {
         let pass = ctx.cumulative_pass_nr();
+        let rect = menu.response.rect;
         // Added once; egui ignores the rest.
-        ctx.add_plugin(EscapeClosesMenu);
+        ctx.add_plugin(MenuKeys);
         let shown = shown_key(&ctx);
         ctx.data_mut(|data| {
-            data.insert_temp(key, Open { at, pass });
+            data.insert_temp(key, Open { at, rect, pass });
             data.insert_temp(shown, Shown { field: id, pass });
         });
     }

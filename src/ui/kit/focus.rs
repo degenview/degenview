@@ -86,16 +86,21 @@ pub fn escape_below_popups(ctx: &egui::Context) -> bool {
 /// Takes this frame's press of Esc, whatever is held with it: egui lets go of a drag on any Esc,
 /// so one spent on a drag must be gone however it was pressed.
 pub fn take_escape(ctx: &egui::Context) -> bool {
+    take_press(ctx, Key::Escape)
+}
+
+/// [`take_escape`] for Return.
+pub fn take_return(ctx: &egui::Context) -> bool {
+    take_press(ctx, Key::Enter)
+}
+
+fn take_press(ctx: &egui::Context, taken: Key) -> bool {
     ctx.input_mut(|input| {
-        let pressed = input.key_pressed(egui::Key::Escape);
+        let pressed = input.key_pressed(taken);
         input.events.retain(|event| {
             !matches!(
                 event,
-                egui::Event::Key {
-                    key: egui::Key::Escape,
-                    pressed: true,
-                    ..
-                }
+                egui::Event::Key { key, pressed: true, .. } if *key == taken
             )
         });
         pressed
