@@ -542,7 +542,7 @@ mod tests {
             MapKey::from_value(&RuntimeValue::Float(2.5)).unwrap(),
             MapKey::Float(_)
         ));
-        assert!(MapKey::from_value(&RuntimeValue::Na).is_none());
+        assert_eq!(MapKey::from_value(&RuntimeValue::Na), Some(MapKey::Na));
     }
 
     #[test]
@@ -591,7 +591,7 @@ mod tests {
         assert_eq!(floats.keys(), vec![RuntimeValue::Float(3.0)]);
         // An untyped map only refuses a key that cannot be one.
         assert_eq!(
-            Map::default().insert(&RuntimeValue::Na, RuntimeValue::Int(1)),
+            Map::default().insert(&RuntimeValue::Void, RuntimeValue::Int(1)),
             Err(Rejected::Key(None))
         );
     }

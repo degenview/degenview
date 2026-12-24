@@ -487,7 +487,7 @@ mod tests {
             assert_eq!(actual, expected, "{name}");
         }
         assert_eq!(bound_state.maps, positional_state.maps);
-        // A slot the script left out is `na`.
+        // A slot the script left out is `na` as a value; a key left out is still missing.
         call_positional(
             "map.put",
             &[bound_map.clone(), Int(5)],
@@ -512,8 +512,9 @@ mod tests {
                 &mut positional_state,
                 SourceRange::ZERO
             )
-            .unwrap(),
-            Na
+            .unwrap_err()
+            .code,
+            "PINE4027"
         );
         assert_eq!(
             call_positional("map.get", &[], &mut positional_state, SourceRange::ZERO)
