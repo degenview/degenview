@@ -62,6 +62,15 @@ struct CoordinatorInner {
     shutdown: Arc<AtomicBool>,
 }
 
+/// The live quote feed the app already runs for its watchlists. Cheap to clone and safe to use
+/// from any thread: asking for a market's quote is a short lock on the coordinator, never a
+/// workspace or the store.
+#[derive(Clone)]
+pub struct QuoteAccess {
+    pub book: WatchlistQuoteBook,
+    pub coordinator: WatchlistQuoteCoordinator,
+}
+
 impl WatchlistQuoteCoordinator {
     /// Starts the background loop. `repaint` is called (from that thread) whenever a
     /// quote changed.

@@ -246,6 +246,13 @@ impl DegenViewApp {
             quote_book.clone(),
             Arc::new(move || repaint_ctx.request_repaint()),
         );
+        crate::ui::chart::symbol_picker::install_quotes(
+            &creation.egui_ctx,
+            crate::service::watchlist_quotes::QuoteAccess {
+                book: quote_book.clone(),
+                coordinator: quote_coordinator.clone(),
+            },
+        );
         let fx_rates = Arc::new(FxRateService::live(
             crate::service::cache::disk::global().directory(crate::service::cache::disk::Kind::Fx),
         ));

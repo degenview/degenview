@@ -2,26 +2,15 @@
 //! market priced while it is open, and what a pick does to the charts.
 
 use crate::host::portfolio::card::PortfolioCardEnv;
-use crate::i18n::tr;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
-use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
-use crate::service;
+use crate::service::watchlist_quotes::QuoteAccess;
 use crate::ui::chart::symbol_picker::{self, Env, Output};
 use crate::workspace::{ChartWorkspace, WorkspaceAction};
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::InstrumentId;
 use degenview_market_core::lock::lock;
 use eframe::egui;
-
-/// The preview of a market whose price is not asked for by resting on it.
-fn unread_quote() -> WatchlistQuote {
-    WatchlistQuote {
-        freshness: Freshness::Unsupported,
-        note: Some(tr!("Add it to see its price").to_owned()),
-        ..WatchlistQuote::default()
-    }
-}
 
 impl ChartWorkspace {
     /// Opens the picker searching for the focused chart's market (nothing with no chart).
@@ -73,21 +62,13 @@ impl ChartWorkspace {
             self.symbol_picker
                 .set_own_series(symbol_picker::search::own_series());
         }
-        // Only the market under the highlight is priced.
-        let highlighted = self.symbol_picker.highlighted();
-        let glanced = highlighted
-            .as_ref()
-            .is_none_or(|market| service::glances_quote(market.source, &market.symbol));
-        self.quote_coordinator.set_demand(
+        let quote = self.symbol_picker.highlighted_quote(
+            &QuoteAccess {
+                book: self.quote_book.clone(),
+                coordinator: self.quote_coordinator.clone(),
+            },
             owner,
-            highlighted.iter().filter(|_| glanced).cloned().collect(),
-            true,
         );
-        let quote = highlighted
-            .as_ref()
-            .and_then(|market| self.quote_book.get(market))
-            // Another consumer's price shows; without one the panel says why there is none.
-            .or_else(|| (!glanced).then(unread_quote));
         let on_tab: Vec<InstrumentId> = self
             .charts
             .iter()

@@ -2,7 +2,7 @@
 //! alert watches. Neither has a chart, a watchlist or a portfolio behind it, and both offer the
 //! markets a chart takes a script on ([`DataSource::takes_indicators`]).
 
-use super::{Env, Output, PickMode, SymbolPicker, search};
+use super::{Env, Output, PickMode, SymbolPicker, quotes, search};
 use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui;
 
@@ -25,9 +25,12 @@ impl SymbolPicker {
         if self.wants_own_series() {
             self.set_own_series(search::own_series());
         }
+        let quote = quotes::installed(ctx)
+            .filter(|_| self.is_open())
+            .and_then(|quotes| self.highlighted_quote(&quotes, self.script_quote_owner));
         let env = Env {
             on_tab: &[],
-            quote: None,
+            quote: quote.as_ref(),
             replacing: None,
             overlaid: &[],
             can_overlay: false,

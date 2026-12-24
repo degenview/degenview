@@ -14,7 +14,7 @@ use crate::mcp::transport::limits::{RateLimiter, RateLimits};
 use crate::model::mcp::{
     InAppMode, McpClient, Missing, Peer, Permission, PermissionSet, is_in_app_client,
 };
-use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
+use crate::service::watchlist_quotes::WatchlistQuoteBook;
 use crate::store::scripts::ScriptStore;
 use degenview_market::error::ProviderError;
 use degenview_market::venue::search::SearchResult;
@@ -82,14 +82,7 @@ const FUNDAMENTALS_JOBS: usize = 4;
 /// Where the demand ids of MCP quote requests start: clear of every window, alert and card owner.
 const QUOTE_OWNER_BASE: u64 = 1 << 59;
 
-/// The live quote feed the app already runs for its watchlists. Cheap to clone and safe to use
-/// from any thread: asking for a market's quote is a short lock on the coordinator, never a
-/// workspace or the store.
-#[derive(Clone)]
-pub struct QuoteAccess {
-    pub book: WatchlistQuoteBook,
-    pub coordinator: WatchlistQuoteCoordinator,
-}
+pub use crate::service::watchlist_quotes::QuoteAccess;
 
 /// Who a request was authenticated as. Carried in the HTTP request extensions.
 #[derive(Clone, Debug, PartialEq, Eq)]
