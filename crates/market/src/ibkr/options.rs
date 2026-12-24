@@ -8,7 +8,7 @@
 use super::Ibkr;
 use super::wire::{self, provider_error};
 use crate::error::ProviderError;
-use crate::ports::gateway::OptionMark;
+use crate::ports::gateway::{self, OptionMark};
 use crate::venue::options::{OptionChain, OptionChains, OptionQuote};
 use degenview_market_core::market::option::{self, Right};
 use degenview_market_core::market::option_price::days_to_expiry;
@@ -17,18 +17,48 @@ use std::collections::HashMap;
 /// The most contracts marked in one chain: twenty strikes, call and put.
 const MARKED: usize = 40;
 
+/// The program's code for a contract it knows nothing of.
+const NO_SUCH_CONTRACT: i32 = 200;
+
+/// The share class a ticker without a space may stand for: an option's symbol writes the share the
+/// program calls `BRK B` as `BRKB`.
+fn class_of(ticker: &str) -> Option<String> {
+    let (head, class) = ticker.split_at_checked(ticker.len().checked_sub(1)?)?;
+    let joined = !head.is_empty() && !ticker.contains(' ');
+    (joined && class.bytes().all(|byte| byte.is_ascii_uppercase()))
+        .then(|| format!("{head} {class}"))
+}
+
+impl Ibkr {
+    /// The share `ticker` names, as the program writes it, and the dates of its options.
+    fn dated(&self, ticker: String) -> Result<(String, Vec<i64>), gateway::Error> {
+        let found = self.gateway.option_expiries(&ticker);
+        let unknown = match &found {
+            Ok(days) => days.is_empty(),
+            Err(gateway::Error::Refused { code, .. }) => *code == NO_SUCH_CONTRACT,
+            Err(_) => false,
+        };
+        if unknown
+            && let Some(class) = class_of(&ticker)
+            && let Ok(days) = self.gateway.option_expiries(&class)
+            && !days.is_empty()
+        {
+            return Ok((class, days));
+        }
+        Ok((ticker, found?))
+    }
+}
+
 impl OptionChains for Ibkr {
     fn fetch_option_chain(
         &self,
         underlying: &str,
         expiry: Option<i64>,
     ) -> Result<OptionChain, ProviderError> {
-        let underlying = wire::id(underlying);
-        let ticker = wire::ticker(&underlying);
-        let mut expiries = self
-            .gateway
-            .option_expiries(&ticker)
+        let (ticker, mut expiries) = self
+            .dated(wire::ticker(&wire::id(underlying)))
             .map_err(provider_error)?;
+        let underlying = wire::id(&ticker);
         // The program still names the date that ended the day before, which has no contracts.
         let now = self.clock.now_ms();
         expiries.retain(|day| days_to_expiry(*day, now).is_some());
