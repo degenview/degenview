@@ -394,6 +394,9 @@ pub struct PlotOutput {
     /// `plot(offset = n)`: bars the plot is shifted by (positive moves it later). Applied when the
     /// run's output is read; values pushed past the last bar have no bar to sit on.
     pub offset: i64,
+    /// `show_last`: only the last this many slots of `values` are drawn (see [`Self::draws`]).
+    /// The script's own count until [`Self::shifted`] applies `offset` to it.
+    pub show_last: Option<usize>,
     /// `force_overlay`: draw on the main chart even when the script has its own pane.
     pub force_overlay: bool,
 }
@@ -656,12 +659,25 @@ pub struct FillOutput {
     /// the bar before to the bar after (see [`fill_gaps`]). Otherwise only bars where both plots
     /// have a value are filled.
     pub fill_gaps: bool,
+    /// `show_last`: only the last this many of the chart's bars are filled, whatever the plots'
+    /// own `show_last` and `offset` (see [`Self::draws`]).
+    pub show_last: Option<usize>,
     /// What lies past the view of a `fillgaps` fill, indexed once the output is laid on the
     /// chart's bars ([`VisualOutput::index_fill_gaps`]); without it the drawing builds one itself.
     pub gap_index: Option<Arc<fill_gaps::GapIndex>>,
 }
 
+/// Whether `show_last` leaves slot `slot` of a per-bar series of `len` slots to be drawn.
+fn within_last(show_last: Option<usize>, slot: usize, len: usize) -> bool {
+    show_last.is_none_or(|last| slot.saturating_add(last) >= len)
+}
+
 impl FillOutput {
+    /// Whether the fill is drawn at slot `slot` of the `len` its plots have.
+    pub fn draws(&self, slot: usize, len: usize) -> bool {
+        within_last(self.show_last, slot, len)
+    }
+
     /// The run each bar's segment is in: its colour, or just that it has a gradient.
     fn run_keys(&self) -> Vec<Option<u64>> {
         if self.gradients.is_empty() {
@@ -874,7 +890,21 @@ pub struct PolylinePoint {
 }
 
 impl PlotOutput {
-    /// The plot with `offset` applied: the value of bar `i` shown on bar `i + offset`.
+    /// Whether the value in slot `slot` is drawn and read out on its bar. `show_last` hides the
+    /// others without removing them: as on TradingView, a `fill()` still spans them and the price
+    /// scale still reaches them.
+    pub fn draws(&self, slot: usize) -> bool {
+        within_last(self.show_last, slot, self.values.len())
+    }
+
+    /// The value in slot `slot`, unless there is none or `show_last` hides it.
+    pub fn drawn_value(&self, slot: usize) -> Option<f64> {
+        let value = self.values.get(slot).copied().flatten();
+        value.filter(|_| self.draws(slot))
+    }
+
+    /// The plot with `offset` applied: the value of bar `i` shown on bar `i + offset`. `show_last`
+    /// counts the bars the values were computed on, so it moves with them.
     pub fn shifted(mut self) -> Self {
         let offset = std::mem::take(&mut self.offset);
         if offset == 0 {
@@ -901,6 +931,9 @@ impl PlotOutput {
         }
         self.values = values;
         self.colors = colors;
+        self.show_last = self
+            .show_last
+            .map(|last| (last as i64).saturating_sub(offset).max(0) as usize);
         self
     }
 }

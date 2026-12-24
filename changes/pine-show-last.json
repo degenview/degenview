@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine scripts that set show_last on a line or a fill now draw only the last bars they ask for, instead of the whole history.",
+      "de": "Pine-Skripte, die show_last für eine Linie oder eine Füllung setzen, zeichnen jetzt nur noch die verlangten letzten Kerzen statt des gesamten Verlaufs.",
+      "es": "Los scripts de Pine que usan show_last en una línea o un relleno ahora dibujan solo las últimas velas que piden, en lugar de todo el historial.",
+      "hi": "जो Pine स्क्रिप्ट किसी लाइन या फ़िल पर show_last लगाती हैं, वे अब पूरे इतिहास के बजाय सिर्फ़ माँगी गई आख़िरी कैंडल ही बनाती हैं।",
+      "pl": "Skrypty Pine z show_last na linii lub wypełnieniu rysują teraz tylko tyle ostatnich świec, ile żądają, zamiast całej historii.",
+      "ru": "Скрипты Pine с show_last у линии или заливки теперь рисуют только заданное число последних свечей, а не всю историю.",
+      "zh": "在线条或填充上设置了 show_last 的 Pine 脚本现在只绘制指定的最近几根 K 线，而不是全部历史。",
+      "zh-Hant": "在線條或填滿上設定了 show_last 的 Pine 腳本現在只繪製指定的最近幾根 K 線，而不是全部歷史。"
+    }
+  }
+]

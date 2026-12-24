@@ -105,6 +105,16 @@ impl BarMap {
         *values = placed;
     }
 
+    /// A `show_last` count, from the end of the run's bars, as a count from the end of the chart's:
+    /// drawing starts on the same bar.
+    fn last(&self, last: &mut Option<usize>, run_bars: usize) {
+        if let Some(last) = last {
+            let first = run_bars as i64 - (*last).min(run_bars) as i64;
+            let first = self.position(first).clamp(0, self.bar_count as i64);
+            *last = self.bar_count - first as usize;
+        }
+    }
+
     /// A drawing's bar index, which may lie off either end; a missing one stays missing.
     fn index(&self, index: &mut i64) {
         if index_is_known(*index) {
@@ -160,6 +170,7 @@ impl VisualOutput {
         for plot in &mut plots {
             map.series(&mut plot.values, run_bars);
             map.series(&mut plot.colors, run_bars);
+            map.last(&mut plot.show_last, run_bars);
         }
         for marker in &mut markers {
             map.series(&mut marker.values, run_bars);
@@ -179,6 +190,7 @@ impl VisualOutput {
         for fill in &mut fills {
             map.series(&mut fill.colors, run_bars);
             map.series(&mut fill.gradients, run_bars);
+            map.last(&mut fill.show_last, run_bars);
         }
         for candle in &mut candles {
             map.series(&mut candle.bars, run_bars);
@@ -293,6 +305,21 @@ mod tests {
             time_anchored: false,
             force_overlay: false,
         }
+    }
+
+    #[test]
+    fn show_last_keeps_starting_on_the_same_bar() {
+        let moved = |ran: &[i64], chart: &[i64], last| {
+            let mut last = Some(last);
+            map(ran, chart).last(&mut last, ran.len());
+            last
+        };
+        // The chart has older bars in front and newer ones the script has not run on.
+        assert_eq!(moved(&[2, 3, 4], &[0, 1, 2, 3, 4, 5, 6], 2), Some(4));
+        // Older bars have left the chart, among them some that were drawn.
+        assert_eq!(moved(&[0, 1, 2, 3], &[2, 3], 3), Some(2));
+        // Nothing drawn stays nothing: the one bar counted now is one the script has no value for.
+        assert_eq!(moved(&[0, 1, 2], &[0, 1, 2, 3], 0), Some(1));
     }
 
     #[test]

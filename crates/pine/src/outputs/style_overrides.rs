@@ -515,6 +515,7 @@ mod tests {
             hist_base: 0.0,
             offset: 0,
             force_overlay: false,
+            show_last: None,
         }
     }
 

@@ -160,6 +160,9 @@ fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
             "trackprice",
             "histbase",
             "offset",
+            "join",
+            "editable",
+            "show_last",
         ],
     );
     let color = color_value(b.get("color"), Some(DEFAULT_COLOR)).unwrap_or(0);
@@ -174,6 +177,7 @@ fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         display: DISPLAY_ALL,
         hist_base: 0.0,
         offset: 0,
+        show_last: None,
         force_overlay: false,
     });
     output
@@ -185,6 +189,7 @@ fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         .get("offset")
         .and_then(RuntimeValue::int_value)
         .unwrap_or(0);
+    output.show_last = last_bars(b.get("show_last"));
     output.force_overlay = flag(b.get("force_overlay"));
     output.hist_base = b
         .get("histbase")
@@ -495,8 +500,11 @@ fn fill(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         title: text(&b, "title"),
         gradients: Vec::new(),
         fill_gaps: flag(b.get("fillgaps")),
+        show_last: None,
         gap_index: None,
     });
+    // Only the flat fill between plots has the parameter; the other forms bind none.
+    output.show_last = last_bars(b.get("show_last"));
     if is_gradient {
         output.colors.push(None);
         output.gradients.push(gradient(&b));
