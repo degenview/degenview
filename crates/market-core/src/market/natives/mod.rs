@@ -795,7 +795,8 @@ impl DataSource {
         if let Some(contract) = self.contract(symbol) {
             return contract.delay;
         }
-        if self.option(symbol).is_some() {
+        // Interactive Brokers' options are as late as its shares: as the account subscribes.
+        if self != Self::Ibkr && self.option(symbol).is_some() {
             return Some(option::DELAY);
         }
         match self.index(symbol) {

@@ -49,7 +49,9 @@ to the program that is its local symbol with the root padded to six (`bars::cont
   their strike alone. No implied volatility is read: the app solves it from bid and ask.
 - **Bars.** The program has no end-of-day bars for options, so a contract's natives are 1m to 30m
   and its days fold from half hours. History is asked three times further back than a share's, as a
-  thin contract has bars missing.
+  thin contract has bars missing. A request is never longer than 365 days (the program wants years
+  past that).
+- Contracts carry no delay mark, as shares carry none.
 - A share class (`BRKB` in a contract's root) does not reopen its chain from a chart.
 
 ## Connection

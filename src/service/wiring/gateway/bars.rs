@@ -24,6 +24,8 @@ use time::OffsetDateTime;
 
 /// Seconds of a regular US session: 09:30 to 16:00.
 const SESSION_SECONDS: u64 = 23_400;
+/// The longest the program lets a request be said in days.
+const MOST_DAYS: u64 = 365;
 /// Days since 1970 of the Julian day number 0 offset.
 const JULIAN_DAY_OF_EPOCH: i64 = 2_440_588;
 /// Everything of an OCC symbol after its root: `261218C00200000`.
@@ -137,7 +139,7 @@ fn duration(length: Timeframe, count: usize) -> ibapi::market_data::historical::
     }
     let seconds = count as u64 * (length.nominal_ms() as u64 / 1000);
     let days = seconds.div_ceil(SESSION_SECONDS) + 2;
-    (days as i32).days()
+    (days.min(MOST_DAYS) as i32).days()
 }
 
 /// How many bars' worth of time to ask for, for `count` bars of `ticker`.
@@ -298,4 +300,15 @@ fn bar(bar: &ibapi::market_data::historical::Bar) -> Option<Bar> {
         close: bar.close,
         volume: bar.volume,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn minute_bars_are_never_asked_more_than_a_year_of_days() {
+        // A full page of an option's half hours reaches past a year of sessions.
+        assert_eq!(duration(Timeframe::MINUTE_30, 6_000).to_string(), "365 D");
+    }
 }

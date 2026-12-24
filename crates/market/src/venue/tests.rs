@@ -255,7 +255,7 @@ fn only_polymarket_ranks_its_busiest_markets() {
     assert_eq!(having(|venue| venue.trending().is_some()), [Polymarket]);
     assert_eq!(
         having(|venue| venue.option_chains().is_some()),
-        [Alpaca, Yahoo]
+        [Alpaca, Yahoo, Ibkr]
     );
 }
 
