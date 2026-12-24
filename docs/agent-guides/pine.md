@@ -637,6 +637,16 @@ workers that fetch candles.
   for alert subscriptions). `timeframe.main_period` uses `Session::chart_bar_seconds`, set by the
   security evaluator while `bar_seconds` is the requested timeframe's. `weekofyear`: Sunday–Saturday,
   week 1 holds January 1 (inferred; reference only says "week number of the year").
+- A stock's day or longer bar (`Grid::is_us_session`) is stamped with its date, and a script reads
+  when it trades: `time` is its first session's open and `time_close` its last session's close, on
+  the chart and in a request (`Session::bar_opens`, `bar_end`, from `Calendar::opens_at` and
+  `closes_at`). Every script-visible time goes through them: `time`, its history, `time()`,
+  `last_bar_time`, `chart.*_visible_bar_time`, the calendar variables and a fill's time. The
+  `Kline` itself keeps the date, which the chart matches bars by. Measured on TradingView
+  2026-12-24 (`NASDAQ:AAPL` 1h and 1D, `NASDAQ:MSFT` requested): a half day closes at 13:00, a week
+  opens on Tuesday after a Monday holiday. Not copied: on an **intraday** chart its
+  `time_close("W")` and `("M")` give the next period's open; ours give the last close, as its own
+  do on a 1D chart.
 - The chart's bar length (`timeframe.in_seconds()`, the window of a bar's intrabars) is told, not read off
   the gap between bars: a bucket cut short by midnight (the last of a `59s` day lasts 24 s) or a
   session's first bar after a night would give a length the chart does not have. The hosts pass the

@@ -299,11 +299,32 @@ impl Session {
     /// close of their own (their times say nothing of the timeframe), and a bar with no usable close
     /// is as long as `bar_seconds`, a month, quarter or year the calendar's (`bucket::close_time`).
     pub(crate) fn bar_end(&self, bar: &Kline) -> i64 {
-        if self.fixed_bar_seconds.is_none() && bar.close_time > bar.open_time {
+        if let Some(close) = self
+            .stock_calendar()
+            .and_then(|calendar| calendar.closes_at(bar.open_time))
+        {
+            close
+        } else if self.fixed_bar_seconds.is_none() && bar.close_time > bar.open_time {
             bar.close_time + 1
         } else {
             crate::time::bucket::close_time(self.symbol.grid, bar.open_time, self.bar_seconds)
         }
+    }
+
+    /// The `time` of the bar stamped `open_time`, as a script reads it. A stock's day, week or month
+    /// is stamped at a midnight and opens with its first session, 09:30 New York (TradingView).
+    pub(crate) fn bar_opens(&self, open_time: i64) -> i64 {
+        self.stock_calendar()
+            .map_or(open_time, |calendar| calendar.opens_at(open_time))
+    }
+
+    /// [`Self::calendar`] of a series of a stock's days, weeks or months, whose stamps are not when
+    /// they trade. Asked for on every bar, so other series are told apart without building one.
+    fn stock_calendar(&self) -> Option<Calendar> {
+        let grid = self.request_grid.unwrap_or(self.symbol.grid);
+        (grid.is_us_session() && self.bar_seconds >= 86_400.0)
+            .then(|| self.calendar())
+            .flatten()
     }
 
     /// The calendar the running series' bars follow: none on a price-based chart, or for a length
@@ -314,7 +335,8 @@ impl Session {
             .configured_timeframe
             .filter(|timeframe| (seconds_of(*timeframe) - self.bar_seconds).abs() < 0.5)
             .or_else(|| timeframe_of(self.bar_seconds))?;
-        let grid = self.symbol.bar_grid()?;
+        // A request's bars are the provider's candles, on their own market, whatever the chart is.
+        let grid = self.request_grid.or_else(|| self.symbol.bar_grid())?;
         Some(Calendar { grid, timeframe })
     }
 

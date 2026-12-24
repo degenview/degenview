@@ -4253,6 +4253,84 @@ x = result.price"#;
     }
 
     #[test]
+    fn a_stocks_day_and_week_are_timed_at_their_sessions() {
+        // TradingView dates a US stock's daily and weekly bars at the session open, 09:30 New York,
+        // and closes them with their last session; the providers date them at a midnight (#1714).
+        const HOUR: i64 = 3_600_000;
+        const DAY: i64 = 24 * HOUR;
+        let dated = |day: i64| time::calendar::make(2026, 12, day, 0, 0, 0, 0).unwrap();
+        let candle = |day: i64, days: i64| Kline {
+            close_time: dated(day) + days * DAY - 1,
+            ..bar(dated(day), 1.0)
+        };
+        struct Stock(Vec<Kline>, Vec<Kline>);
+        impl SecurityDataProvider for Stock {
+            fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
+                Some(if key.interval > 86_400.0 {
+                    self.1.clone()
+                } else {
+                    self.0.clone()
+                })
+            }
+            fn grid(&self, _symbol: &str) -> Grid {
+                Grid::UsEquities
+            }
+        }
+        let stock = Stock(
+            vec![candle(22, 1), candle(23, 1), candle(24, 1)],
+            vec![candle(14, 7), candle(21, 7)],
+        );
+        // A crypto chart's hourly bars, asking for a stock: the times are the stock's.
+        let at = |day: i64, hour: i64| dated(day) + hour * HOUR;
+        let chart: Vec<Kline> = [at(23, 20), at(24, 15)]
+            .into_iter()
+            .map(|open| Kline {
+                close_time: open + HOUR - 1,
+                ..bar(open, 1.0)
+            })
+            .collect();
+        let plots = loaded(
+            "[d, dc] = request.security(\"NASDAQ:MSFT\", \"1D\", [time, time_close], lookahead = barmerge.lookahead_on)\n\
+             [w, wc] = request.security(\"NASDAQ:MSFT\", \"1W\", [time, time_close], lookahead = barmerge.lookahead_on)\n\
+             plot(d)\nplot(dc)\nplot(w)\nplot(wc)",
+            stock,
+            &chart,
+            3_600.0,
+            None,
+        );
+        let both = |a: i64, b: i64| vec![Some(a as f64), Some(b as f64)];
+        let open = |day: i64| at(day, 14) + HOUR / 2;
+        assert_eq!(plots[0], both(open(23), open(24)));
+        // Christmas Eve is a half day: 13:00 New York, and it ends the week.
+        assert_eq!(plots[1], both(at(23, 21), at(24, 18)));
+        assert_eq!(plots[2], both(open(21), open(21)));
+        assert_eq!(plots[3], both(at(24, 18), at(24, 18)));
+
+        // The stock's own daily chart reads the same times for its bars, and for a fill on one.
+        let symbol = SymbolInfo {
+            kind: "stock".to_owned(),
+            grid: Grid::UsEquities,
+            ..SymbolInfo::default()
+        };
+        let days = [candle(22, 1), candle(23, 1)];
+        let plots = loaded_as(
+            symbol,
+            "plot(time)\nplot(time_close)\nplot(time(\"D\"))\nplot(time(\"W\"))\nplot(time_close(\"W\"))\n\
+             plot(request.security(syminfo.tickerid, \"D\", time))",
+            TestProvider::default(),
+            &days,
+            86_400.0,
+            None,
+        );
+        assert_eq!(plots[0], both(open(22), open(23)));
+        assert_eq!(plots[1], both(at(22, 21), at(23, 21)));
+        assert_eq!(plots[2], plots[0]);
+        assert_eq!(plots[3], both(open(21), open(21)));
+        assert_eq!(plots[4], both(at(24, 18), at(24, 18)));
+        assert_eq!(plots[5], plots[0]);
+    }
+
+    #[test]
     fn a_stocks_last_closed_week_is_the_requests_last_confirmed_history_candle() {
         // A stock's week stops trading at Friday's close, inside its calendar week: the candle after
         // it is next week's, not the rest of this one (TradingView, probe R3 on AAPL 1D, 2026-11-26:

@@ -3,8 +3,8 @@
 
 use super::{OpenTrade, StrategyReport, StrategySettings, Trade};
 use crate::runtime::rewind::Log;
-use degenview_market_core::Kline;
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::{Calendar, Grid};
+use degenview_market_core::{Kline, Timeframe};
 
 pub const EPSILON: f64 = 1e-12;
 const MAX_FILLS_PER_SEGMENT: usize = 64;
@@ -673,6 +673,20 @@ impl Broker {
 
     /// Starts a new trading day when the bar opens in one: the last day's result counts towards the
     /// run of losing days, and a halt that lasted the day is lifted.
+    /// The `time` of `bar`, which a fill on it is dated at. A stock's day or longer bar is stamped
+    /// at a midnight and opens with its first session (`Session::bar_opens`).
+    fn bar_opens(&self, bar: &Kline) -> i64 {
+        // No stock session is half a day long, so a longer bar is one of days.
+        if bar.close_time - bar.open_time < 12 * 3_600_000 {
+            return bar.open_time;
+        }
+        let calendar = Calendar {
+            grid: self.grid,
+            timeframe: Timeframe::DAY_1,
+        };
+        calendar.opens_at(bar.open_time)
+    }
+
     fn roll_day(&mut self, open_time: i64) {
         let number = self.grid.trading_day(open_time);
         if self.day.is_some_and(|day| day.number == number) {
@@ -1836,7 +1850,7 @@ impl Broker {
             is_long: order.is_long,
             quantity,
             entry_bar: context.bar_index,
-            entry_time: context.bar.open_time,
+            entry_time: self.bar_opens(&context.bar),
             entry_price: price,
             entry_commission: self.commission(quantity, price, traded),
         });
@@ -2009,7 +2023,7 @@ impl Broker {
                 entry_time: trade.entry_time,
                 entry_price: trade.entry_price,
                 exit_bar: context.bar_index,
-                exit_time: context.bar.open_time,
+                exit_time: self.bar_opens(&context.bar),
                 exit_price: price,
                 commission: entry_share + exit_commission,
                 profit,

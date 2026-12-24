@@ -9,9 +9,10 @@ use crate::builtins::{number_format, strings, ta};
 use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::{RefKind, RuntimeValue};
 use crate::syntax::ast::Argument;
+use crate::time::bucket::timeframe_of;
 use crate::time::timezone::{self, Zone};
 use crate::{Diagnostic, DiagnosticCategory, SourceRange};
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::{Calendar, Grid};
 
 /// The `timezone` argument of a call that gives one, at position `index` or by name: `""` for `na`.
 fn given_zone<'a>(arguments: &[Argument], bound: &'a Bound, index: usize) -> Option<&'a str> {
@@ -293,7 +294,7 @@ impl Session {
             "time" => {
                 let bound =
                     self.bind_named(arguments, &["timeframe", "session", "timezone"], context)?;
-                let mut start = context.bar.open_time;
+                let mut start = self.bar_opens(context.bar.open_time);
                 if let Some(RuntimeValue::String(text)) = bound.get("timeframe")
                     && !text.is_empty()
                 {
@@ -307,7 +308,12 @@ impl Session {
                     };
                     // The chart's own timeframe keeps the bar's real open.
                     if seconds != self.bar_seconds {
-                        start = crate::time::bucket::start(self.symbol.grid, start, seconds);
+                        let grid = self.running_grid();
+                        start = crate::time::bucket::start(grid, start, seconds);
+                        // A stock's longer period is dated at a midnight, as its candle is.
+                        if let Some(timeframe) = timeframe_of(seconds) {
+                            start = Calendar { grid, timeframe }.opens_at(start);
+                        }
                     }
                 }
                 let zone = session_zone(name, &bound, range)?;
@@ -351,8 +357,9 @@ impl Session {
                         range,
                     ));
                 };
-                let grid = self.symbol.grid;
-                let start = crate::time::bucket::start(grid, context.bar.open_time, seconds);
+                let grid = self.running_grid();
+                let open = self.bar_opens(context.bar.open_time);
+                let start = crate::time::bucket::start(grid, open, seconds);
                 Ok(Some(RuntimeValue::Int(crate::time::bucket::end(
                     grid, start, seconds,
                 ))))
