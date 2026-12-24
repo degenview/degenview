@@ -110,7 +110,6 @@ struct Run {
     theme: ChartTheme,
     worker: MqlWorker,
     requested: Option<RunRevision>,
-    requested_bars: Arc<Vec<Kline>>,
     generation: u64,
     epoch: u64,
     logs: LogHistory,
@@ -368,13 +367,13 @@ impl ChartRuns {
                     batch.events.retain(|event| !event.realtime);
                 }
                 run.logs.apply(batch);
-                if result.generation != run.generation {
-                    continue;
+                let current = result.generation == run.generation;
+                if current {
+                    run.busy_since = None;
                 }
-                run.busy_since = None;
                 let computed = Computed {
                     output: Arc::new(result.output),
-                    bars: Arc::clone(&run.requested_bars),
+                    bars: result.bars,
                 };
                 let shown = match (&result.error, run.last_valid.clone()) {
                     (None, _) => {
@@ -393,7 +392,6 @@ impl ChartRuns {
             if run.requested != Some(revision) {
                 run.generation = run.generation.wrapping_add(1);
                 run.requested = Some(revision);
-                run.requested_bars = Arc::clone(&bars);
                 run.worker.request(WorkerRequest {
                     generation: run.generation,
                     bars: Arc::clone(&bars),
@@ -452,7 +450,6 @@ impl ChartRuns {
                 theme: chart.theme,
                 worker,
                 requested: None,
-                requested_bars: Arc::default(),
                 generation: 0,
                 epoch: self.epochs,
                 logs: LogHistory::default(),
@@ -496,6 +493,7 @@ pub(super) struct WorkerRequest {
 
 struct WorkerResult {
     generation: u64,
+    bars: Arc<Vec<Kline>>,
     output: VisualOutput,
     error: Option<Diagnostic>,
     logs: LogBatch,
@@ -619,6 +617,7 @@ fn run_one(
             WorkerEngine::Failed(error.clone()),
             WorkerResult {
                 generation: request.generation,
+                bars: Arc::clone(&request.bars),
                 output: VisualOutput::default(),
                 error: Some(error),
                 logs: LogBatch::default(),
@@ -658,6 +657,7 @@ fn run_one(
                     WorkerEngine::Failed(error.clone()),
                     WorkerResult {
                         generation: request.generation,
+                        bars: Arc::clone(&request.bars),
                         output: VisualOutput::default(),
                         error: Some(error),
                         logs: LogBatch::default(),
@@ -694,6 +694,7 @@ fn run_one(
                     WorkerEngine::Failed(error.clone()),
                     WorkerResult {
                         generation: request.generation,
+                        bars: Arc::clone(&request.bars),
                         output: VisualOutput::default(),
                         error: Some(error),
                         logs: LogBatch::default(),
@@ -767,6 +768,7 @@ fn run_ready(
         WorkerEngine::Ready(ready),
         WorkerResult {
             generation: request.generation,
+            bars: Arc::clone(&request.bars),
             output,
             error: mapped_error,
             logs: LogBatch {
@@ -1118,24 +1120,37 @@ fn map_output(
             .map(|buffer| buffer.values.clone())
             .unwrap_or_default()
     };
-    let colors_of = |index: usize| -> Vec<Option<u32>> {
-        buffers
-            .get(&index)
-            .map(|buffer| {
-                buffer
-                    .values
-                    .iter()
-                    .map(|value| value.is_finite().then(|| mql_color(*value as u32)))
-                    .collect()
-            })
-            .unwrap_or_default()
-    };
     let plot_color = |plot: &PlotSpec| -> u32 {
         plot.colors
             .first()
             .copied()
             .map(mql_color)
             .unwrap_or(0xFFFFFFFF)
+    };
+    let colors_of = |plot: &PlotSpec, index: usize| -> Vec<Option<u32>> {
+        let fallback = plot_color(plot);
+        buffers
+            .get(&index)
+            .map(|buffer| {
+                buffer
+                    .values
+                    .iter()
+                    .map(|value| {
+                        if !value.is_finite() {
+                            return None;
+                        }
+                        let palette_index = usize::try_from(*value as i64).ok();
+                        Some(
+                            palette_index
+                                .and_then(|palette_index| plot.colors.get(palette_index))
+                                .copied()
+                                .map(mql_color)
+                                .unwrap_or(fallback),
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
     };
     let title_of = |plot: &PlotSpec| plot.labels.first().cloned();
     let mut cursor = 0usize;
@@ -1159,12 +1174,12 @@ fn map_output(
                 let data = values_of(cursor);
                 let colored = matches!(draw_type, 10..=13);
                 let color_values = if colored {
-                    colors_of(cursor + 1)
+                    colors_of(plot, cursor + 1)
                 } else {
                     Vec::new()
                 };
                 cursor += if colored { 2 } else { 1 };
-                let values: Vec<Option<f64>> = (0..bars.len())
+                let mut values: Vec<Option<f64>> = (0..bars.len())
                     .map(|index| {
                         data.get(index)
                             .copied()
@@ -1172,6 +1187,16 @@ fn map_output(
                     })
                     .collect();
                 if matches!(draw_type, 3 | 12) {
+                    for value in &mut values {
+                        if *value == Some(0.0) {
+                            *value = None;
+                        }
+                    }
+                    let marker_size = match plot.width {
+                        ..=1 => Size::Tiny,
+                        2 => Size::Small,
+                        _ => Size::Normal,
+                    };
                     let mut marker = MarkerOutput {
                         id: plot_index,
                         kind: MarkerKind::Shape,
@@ -1180,14 +1205,18 @@ fn map_output(
                         character: None,
                         color: plot_color(plot),
                         location: MarkerLocation::Absolute,
-                        style: MarkerShape::ArrowUp,
+                        style: if mql_arrow_points_up(plot.arrow) {
+                            MarkerShape::TriangleUp
+                        } else {
+                            MarkerShape::TriangleDown
+                        },
                         prices: values,
                         colors: if colored {
                             color_values.into_iter().take(bars.len()).collect()
                         } else {
                             Vec::new()
                         },
-                        size: Size::Normal,
+                        size: marker_size,
                         texts: Vec::new(),
                         text_colors: Vec::new(),
                         offset: i64::from(plot.shift),
@@ -1229,7 +1258,7 @@ fn map_output(
                 let second = values_of(cursor + 1);
                 let colored = matches!(draw_type, 14 | 15);
                 let color_values = if colored {
-                    colors_of(cursor + 2)
+                    colors_of(plot, cursor + 2)
                 } else {
                     Vec::new()
                 };
@@ -1273,7 +1302,7 @@ fn map_output(
                     output.plots.push(PlotOutput {
                         id: plot_index,
                         title: title_of(plot),
-                        values: first_values,
+                        values: first_values.clone(),
                         color: plot_color(plot),
                         line_width: usize::try_from(plot.width.max(1)).unwrap_or(1),
                         style: PlotStyle::Line,
@@ -1286,7 +1315,7 @@ fn map_output(
                     output.plots.push(PlotOutput {
                         id: second_id,
                         title: None,
-                        values: second_values,
+                        values: second_values.clone(),
                         color: plot_color(plot),
                         line_width: 1,
                         style: PlotStyle::Line,
@@ -1297,12 +1326,28 @@ fn map_output(
                         force_overlay: false,
                     });
                     let fill_color = plot_color(plot);
+                    let second_fill_color = plot
+                        .colors
+                        .get(1)
+                        .copied()
+                        .map(mql_color)
+                        .unwrap_or(fill_color);
                     let colors: Vec<Option<u32>> = if colored && !color_values.is_empty() {
                         (0..bars.len())
                             .map(|index| color_values.get(index).copied().flatten())
                             .collect()
                     } else {
-                        vec![Some(fill_color); bars.len()]
+                        (0..bars.len())
+                            .map(|index| {
+                                let first = first_values[index]?;
+                                let second = second_values[index]?;
+                                Some(if first >= second {
+                                    fill_color
+                                } else {
+                                    second_fill_color
+                                })
+                            })
+                            .collect()
                     };
                     output.fills.push(FillOutput {
                         id: plot_index,
@@ -1323,7 +1368,7 @@ fn map_output(
                 let closes = values_of(cursor + 3);
                 let colored = matches!(draw_type, 16 | 17);
                 let color_values = if colored {
-                    colors_of(cursor + 4)
+                    colors_of(plot, cursor + 4)
                 } else {
                     Vec::new()
                 };
@@ -1370,6 +1415,12 @@ fn map_output(
     map_chart_objects(interp.chart_objects(), bars, &mut output);
     let _ = symbol;
     output
+}
+
+/// Wingdings arrow codes used by `PLOT_ARROW`/`OBJPROP_ARROWCODE`. Known down-pointing
+/// pairs; anything else falls back to an up arrow as before.
+fn mql_arrow_points_up(code: i32) -> bool {
+    !matches!(code, 72 | 201 | 218 | 225 | 234 | 242 | 252)
 }
 
 fn object_color(object: &ChartObject) -> u32 {
@@ -1502,7 +1553,7 @@ fn map_chart_objects(objects: &[ChartObject], bars: &[Kline], output: &mut Visua
                     background_color: None,
                     border_style: style,
                     extend: LineExtend::None,
-                    text,
+                    text: String::new(),
                     text_color: color,
                     text_size: Size::Normal,
                     text_font_family: Default::default(),
@@ -1563,7 +1614,11 @@ fn map_chart_objects(objects: &[ChartObject], bars: &[Kline], output: &mut Visua
                 let Some((time, price)) = object_point(object, 0) else {
                     continue;
                 };
-                let up = matches!(object.object_type, 25 | 31);
+                let up = match object.object_type {
+                    25 | 31 => true,
+                    26 | 32 => false,
+                    _ => mql_arrow_points_up(object.integer_property(14, 0).unwrap_or(0) as i32),
+                };
                 let id = output.markers.len();
                 output.markers.push(MarkerOutput {
                     id,
@@ -2143,5 +2198,131 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
     fn diagnostic_positions_are_one_based() {
         let position = byte_position("abc\ndef", 5);
         assert_eq!((position.line, position.column), (2, 2));
+    }
+
+    fn output_for_test(source: &str, bars: &[Kline]) -> VisualOutput {
+        let series = Series {
+            symbol: SymbolInfo::default(),
+            timeframe: Some(Timeframe::HOUR_1),
+            construction: None,
+            bar_seconds: None,
+        };
+        let chart = ChartFrame {
+            bars,
+            series,
+            theme: ChartTheme::DARK,
+            visible_range: None,
+        };
+        let instance =
+            PineInstance::new_with_language(1, None, "Test", source, ScriptLanguage::Mql5);
+        let mut runs = ChartRuns::default();
+        let ctx = egui::Context::default();
+        let mut output = None;
+        crate::service::work_queue::wait_until("the MQL test output never arrived", || {
+            let produced = runs
+                .update(&ctx, &chart, std::slice::from_ref(&instance))
+                .pop()
+                .map(|(output, ..)| (*output).clone());
+            if let Some(produced) = produced
+                && runs.status(1).is_some()
+            {
+                output = Some(produced);
+                return true;
+            }
+            false
+        });
+        output.expect("an output")
+    }
+
+    #[test]
+    fn color_index_buffers_select_the_plot_palette() {
+        const SOURCE: &str = r#"
+#property indicator_chart_window
+#property indicator_buffers 2
+#property indicator_plots 1
+#property indicator_type1 DRAW_COLOR_LINE
+#property indicator_color1 clrRed, clrLime
+double Line[];
+double Color[];
+int OnInit() { SetIndexBuffer(0, Line, INDICATOR_DATA); SetIndexBuffer(1, Color, INDICATOR_COLOR_INDEX); return INIT_SUCCEEDED; }
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    for(int i = 0; i < rates_total; i++) { Line[i] = close[i]; Color[i] = i % 2; }
+    return rates_total;
+}
+"#;
+        let output = output_for_test(SOURCE, &hourly(20));
+        let colors = &output.plots[0].colors;
+        assert_eq!(colors.len(), 20);
+        assert_eq!(colors[0], Some(0xFF0000FF));
+        assert_eq!(colors[1], Some(0x00FF00FF));
+        assert_eq!(colors[2], Some(0xFF0000FF));
+    }
+
+    #[test]
+    fn arrow_plot_codes_choose_the_marker_direction() {
+        const SOURCE: &str = r#"
+#property indicator_chart_window
+#property indicator_buffers 2
+#property indicator_plots 2
+#property indicator_type1 DRAW_ARROW
+#property indicator_color1 clrRed
+#property indicator_type2 DRAW_ARROW
+#property indicator_color2 clrLime
+double Up[];
+double Down[];
+int OnInit()
+{
+    SetIndexBuffer(0, Up, INDICATOR_DATA);
+    SetIndexBuffer(1, Down, INDICATOR_DATA);
+    PlotIndexSetInteger(0, PLOT_ARROW, 217);
+    PlotIndexSetInteger(1, PLOT_ARROW, 218);
+    return INIT_SUCCEEDED;
+}
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    for(int i = 0; i < rates_total; i++) { Up[i] = (i == 0 ? 0.0 : high[i]); Down[i] = (i == 1 ? 0.0 : low[i]); }
+    return rates_total;
+}
+"#;
+        let output = output_for_test(SOURCE, &hourly(20));
+        assert_eq!(output.markers.len(), 2);
+        assert_eq!(output.markers[0].style, MarkerShape::TriangleUp);
+        assert_eq!(output.markers[1].style, MarkerShape::TriangleDown);
+        assert_eq!(output.markers[0].size, Size::Tiny);
+        assert!(
+            !output.markers[0].values[0],
+            "0 is an empty DRAW_ARROW value"
+        );
+        assert!(output.markers[0].values[1]);
+        assert!(output.markers[1].values[0]);
+        assert!(
+            !output.markers[1].values[1],
+            "0 is an empty DRAW_ARROW value"
+        );
+    }
+
+    #[test]
+    fn filling_plot_uses_both_buffer_colors() {
+        const SOURCE: &str = r#"
+#property indicator_chart_window
+#property indicator_buffers 2
+#property indicator_plots 1
+#property indicator_type1 DRAW_FILLING
+#property indicator_color1 clrRed, clrLime
+double A[];
+double B[];
+int OnInit() { SetIndexBuffer(0, A, INDICATOR_DATA); SetIndexBuffer(1, B, INDICATOR_DATA); return INIT_SUCCEEDED; }
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    for(int i = 0; i < rates_total; i++) { B[i] = 0.0; A[i] = (i % 2 == 0) ? 1.0 : -1.0; }
+    return rates_total;
+}
+"#;
+        let output = output_for_test(SOURCE, &hourly(20));
+        let colors = &output.fills[0].colors;
+        assert_eq!(colors[0], Some(0xFF0000FF));
+        assert_eq!(colors[1], Some(0x00FF00FF));
+        assert_eq!(colors[2], Some(0xFF0000FF));
     }
 }
