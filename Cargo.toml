@@ -40,7 +40,7 @@ degenview-bars = { path = "crates/bars", version = "0.0.0" }
 # The Pine engine (docs/architecture/pine.md).
 degenview-pine = { path = "crates/pine", version = "0.0.0" }
 # Clean-room MQL5 engine (docs/mql.md, degenview/mql). Pinned exactly as published.
-degenview-mql = "=0.1.8"
+degenview-mql = "=0.1.9"
 # The assistant Doji: conversation, tool loop and the Claude Code stream (docs/doji.md).
 degenview-doji = { path = "crates/doji", version = "0.0.0" }
 # Custom data sources: what a user's own series is and how it is read (docs/custom-data.md).
