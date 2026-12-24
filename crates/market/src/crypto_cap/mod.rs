@@ -47,7 +47,7 @@ use super::ports::context::MarketContext;
 use super::ports::http::{Http, Pace};
 use super::venue::Venue;
 use super::venue::candles::{Candles, NewestCandles};
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use crate::error::{ErrorKind, ProviderError};
@@ -83,6 +83,7 @@ static INFO: VenueInfo = VenueInfo {
     id: DataSource::CryptoCap,
     // Each window of readings is kept on its own, so a series is cheap to build again.
     caching: Caching::Never,
+    older_pages: OlderPages::Reuse,
     pace: Some(PACE),
 };
 

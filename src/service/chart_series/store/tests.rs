@@ -52,8 +52,19 @@ fn ask(
     serve(store, Some(&key()), Version::default, end, cap, NOW, || {
         venue(newest, calls, end)
     })
+    .parts()
     .0
     .unwrap()
+}
+
+impl Served {
+    /// The answer, and whether the venue was asked for it.
+    fn parts(self) -> (Result<Vec<Kline>, ProviderError>, bool) {
+        match self {
+            Served::Held(candles) => (Ok(candles), false),
+            Served::Asked(result) => (result, true),
+        }
+    }
 }
 
 #[test]
@@ -127,7 +138,8 @@ fn errors_and_short_pages_do_not_say_where_history_starts() {
         10,
         NOW,
         || Err(ProviderError::interrupted(DataSource::Binance)),
-    );
+    )
+    .parts();
     assert!(failed.0.is_err());
     assert!(lock(&store).series.is_empty());
     // A venue that caps its page short of the start is not at the start.
@@ -144,6 +156,7 @@ fn errors_and_short_pages_do_not_say_where_history_starts() {
                 Ok(hours(90, 100))
             },
         )
+        .parts()
     };
     short(&calls).0.unwrap();
     short(&calls).0.unwrap();
@@ -162,6 +175,7 @@ fn errors_and_short_pages_do_not_say_where_history_starts() {
                 Ok(Vec::new())
             },
         )
+        .parts()
         .0
         .unwrap()
     };
@@ -184,7 +198,7 @@ fn the_start_of_history_serves_what_is_held_even_when_it_is_short() {
 
 #[test]
 fn markets_that_must_not_be_kept_bypass_the_store() {
-    use super::super::storable;
+    use super::super::store_key;
     // Nor a terminal's history, a line that cannot page, or a formula with a leg that is one.
     for (source, symbol) in [
         (DataSource::Yahoo, "x"),
@@ -196,19 +210,19 @@ fn markets_that_must_not_be_kept_bypass_the_store() {
         (DataSource::Formula, "BINANCE:BTCUSDT/YAHOO:AAPL"),
     ] {
         assert!(
-            storable(&VenueSymbol::new(source, symbol), Timeframe::HOUR_1).is_none(),
+            store_key(&VenueSymbol::new(source, symbol), Timeframe::HOUR_1).is_none(),
             "{source:?}"
         );
     }
     assert!(
-        storable(
+        store_key(
             &VenueSymbol::new(DataSource::Formula, "BINANCE:BTCUSDT/BINANCE:ETHUSDT"),
             Timeframe::HOUR_1
         )
         .is_some()
     );
     assert!(
-        storable(
+        store_key(
             &VenueSymbol::new(DataSource::Binance, "BTCUSDT"),
             Timeframe::HOUR_1
         )
@@ -226,6 +240,7 @@ fn markets_that_must_not_be_kept_bypass_the_store() {
             NOW,
             || venue(5_000, &calls, 3_000 * HOUR),
         )
+        .parts()
         .0
         .unwrap();
     }
@@ -248,7 +263,7 @@ fn the_series_used_longest_ago_goes_when_too_much_is_held() {
     assert_eq!(store.series.len(), 3);
     assert!(
         store
-            .page(&other(0), version, 99_999 * HOUR, 5, NOW)
+            .held_page(&other(0), version, 99_999 * HOUR, 5, NOW)
             .is_some()
     );
     store.record_newest(&other(3), version, hours(0, 100_000), NOW);
@@ -265,10 +280,22 @@ fn a_range_is_not_believed_after_its_age_limit() {
     store.record_newest(&key(), version, hours(0, 2_000), NOW);
     store.record_newest(&key(), version, hours(5_000, 7_000), NOW + MAX_AGE_MS / 2);
     let at = NOW + MAX_AGE_MS - 1;
-    assert!(store.page(&key(), version, 1_900 * HOUR, 10, at).is_some());
+    assert!(
+        store
+            .held_page(&key(), version, 1_900 * HOUR, 10, at)
+            .is_some()
+    );
     let at = NOW + MAX_AGE_MS;
-    assert!(store.page(&key(), version, 1_900 * HOUR, 10, at).is_none());
-    assert!(store.page(&key(), version, 6_900 * HOUR, 10, at).is_some());
+    assert!(
+        store
+            .held_page(&key(), version, 1_900 * HOUR, 10, at)
+            .is_none()
+    );
+    assert!(
+        store
+            .held_page(&key(), version, 6_900 * HOUR, 10, at)
+            .is_some()
+    );
     assert_eq!(
         store.held, 2_000,
         "candles only the old range vouched for are dropped"
@@ -281,11 +308,11 @@ fn a_hit_is_oldest_first_before_the_end_and_within_the_cap() {
     let version = Version::default();
     store.record_newest(&key(), version, hours(0, 5_000), NOW);
     let hit = store
-        .page(&key(), version, 4_000 * HOUR, 1_500, NOW)
+        .held_page(&key(), version, 4_000 * HOUR, 1_500, NOW)
         .unwrap();
     assert_eq!(opens(&hit), (2_500..4_000).collect::<Vec<_>>());
     let all = store
-        .page(&key(), version, 4_000 * HOUR, usize::MAX, NOW)
+        .held_page(&key(), version, 4_000 * HOUR, usize::MAX, NOW)
         .unwrap();
     assert_eq!(all.len(), 4_000.min(MAX_ANSWER));
     assert!(all.windows(2).all(|w| w[0].open_time < w[1].open_time));
@@ -298,14 +325,18 @@ fn a_change_to_the_users_data_drops_what_was_kept() {
     store.record_newest(&key(), Version::default(), hours(0, 5_000), NOW);
     assert!(
         store
-            .page(&key(), Version::default(), 4_000 * HOUR, 10, NOW)
+            .held_page(&key(), Version::default(), 4_000 * HOUR, 10, NOW)
             .is_some()
     );
     let changed = Version {
         any: 1,
         restated: 0,
     };
-    assert!(store.page(&key(), changed, 4_000 * HOUR, 10, NOW).is_none());
+    assert!(
+        store
+            .held_page(&key(), changed, 4_000 * HOUR, 10, NOW)
+            .is_none()
+    );
     assert_eq!(store.held, 0);
 }
 
@@ -368,7 +399,7 @@ fn a_page_ending_in_the_future_keeps_neither_the_forming_candle_nor_a_claim_past
     assert!(range.hi <= 2_000 * HOUR, "{}", range.hi);
     assert!(
         store
-            .page(&key(), Version::default(), 3_000 * HOUR, 10, now)
+            .held_page(&key(), Version::default(), 3_000 * HOUR, 10, now)
             .is_none()
     );
 }
@@ -400,7 +431,8 @@ fn an_answer_fetched_while_the_data_changed_is_not_kept_and_the_newer_series_sur
             lock(&store).record_newest(&key(), newer, hours(0, 5), NOW);
             Ok(hours(2_000, 3_000))
         },
-    );
+    )
+    .parts();
     assert!(asked && result.is_ok());
     let held = lock(&store);
     assert_eq!(held.series[&key()].version, newer);
@@ -424,7 +456,11 @@ fn a_past_the_venue_rewrote_is_not_served_beside_the_new_one() {
         candle.open /= 2.0;
     }
     store.record_newest(&key(), version, split, NOW);
-    assert!(store.page(&key(), version, 2_500 * HOUR, 10, NOW).is_none());
+    assert!(
+        store
+            .held_page(&key(), version, 2_500 * HOUR, 10, NOW)
+            .is_none()
+    );
     assert_eq!(store.held, 502);
 }
 
@@ -443,6 +479,7 @@ fn an_answer_asked_for_before_the_store_was_cleared_is_not_kept() {
             Ok(hours(2_000, 3_000))
         },
     )
+    .parts()
     .0
     .unwrap();
     assert_eq!(lock(&store).held, 0);
@@ -589,7 +626,8 @@ fn whatever_is_served_from_memory_is_what_the_venue_would_answer() {
                         cap,
                         venue.now,
                         || Ok(venue.answer(end, size)),
-                    );
+                    )
+                    .parts();
                     let got = result.unwrap();
                     if !asked {
                         hits += 1;
@@ -648,6 +686,7 @@ fn charts_reading_and_clearing_at_once_leave_the_count_right() {
                                 venue.now,
                                 || Ok(venue.answer(end, PAGE)),
                             )
+                            .parts()
                             .0
                             .unwrap();
                         }

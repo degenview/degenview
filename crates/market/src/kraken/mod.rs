@@ -18,7 +18,7 @@ use super::ports::context::MarketContext;
 use super::ports::http::{Http, Pace};
 use super::venue::Venue;
 use super::venue::candles::Candles;
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use super::venue::streams::{CandleStream, QuoteStream};
@@ -47,6 +47,7 @@ impl Kraken {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Kraken,
     caching: Caching::Never,
+    older_pages: OlderPages::Reuse,
     // Its OHLC answers the newest 720 candles whatever is asked: the chart's first 500 leave the
     // rest for the first older page, and a second page is empty.
     pace: Some(PACE),

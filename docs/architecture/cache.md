@@ -39,10 +39,9 @@ files are misses.
   newest window keeps joining the older pages. `chart_series::page` serves the kept run before `end`
   (up to the caller's cap, at most 10,000) once it holds a page of it or the venue's start. At most
   300,000 candles in all (least recently used series go whole); a range is believed 4 hours. Never
-  kept: errors, a market that cannot page back or restates history (the user's data, formulas
-  over it), MetaTrader (the terminal fills its history as asked), a venue that keeps its own
-  archive (Tiingo), Yahoo (unadjusted before a split), and formulas over any of these. A change to
-  the user's data, or a closed candle whose open has moved (a split), drops the series.
+  kept: errors, a market that cannot page back, a venue whose `VenueInfo::older_pages` is `Refetch`
+  (the user's data, Yahoo, Tiingo, MetaTrader) and formulas over one. A change to the user's data,
+  or a closed candle whose open has moved (a split), drops the series.
   `cache::control::clear_memory` empties it.
 - CoinGecko and GeckoTerminal share per-host rate limiters and each has a one-worker lane in
   `work_queue::submit_for`, so a request waiting for its slot never holds a general worker. Their

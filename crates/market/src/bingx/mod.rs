@@ -22,7 +22,7 @@ use super::ports::context::MarketContext;
 use super::ports::http::Http;
 use super::venue::Venue;
 use super::venue::candles::Candles;
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::{SymbolSearch, TraditionalListings};
 use super::venue::streams::{CandleStream, QuoteStream};
@@ -71,6 +71,7 @@ impl BingX {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::BingX,
     caching: Caching::WhenFolded,
+    older_pages: OlderPages::Reuse,
     pace: None,
 };
 

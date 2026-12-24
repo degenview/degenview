@@ -5,6 +5,7 @@ use crate::service::LiveCandles;
 use crate::service::custom::changes;
 use degenview_market::error::ProviderError;
 use degenview_market::venue::candles::CandleRequest;
+use degenview_market::venue::info::OlderPages;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::history;
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
@@ -12,7 +13,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, Weak};
 use std::time::{Duration, Instant};
-use store::{Key as StoreKey, STORE};
+use store::{Key, STORE, Served};
 
 mod store;
 
@@ -21,7 +22,6 @@ mod store;
 const CHART_LEASE: Duration = Duration::from_secs(2);
 const SHARED_FETCH: Duration = Duration::from_secs(2);
 
-type Key = (VenueSymbol, Timeframe);
 type FetchResult = Result<LiveCandles, ProviderError>;
 type Publication = Mutex<Published>;
 
@@ -211,22 +211,17 @@ pub(super) fn fetch(
     {
         return answer.result.clone();
     }
-    let generation = lock(&STORE).generation();
-    let result = make();
-    // Nothing is kept when the data changed during the request: the answer may be of either version.
-    if let (Some(key), Ok(answer)) = (storable(market, timeframe), &result)
-        && changes::version_of(market.source(), market.as_str()) == version
-    {
-        let mut store = lock(&STORE);
-        if store.generation() == generation {
-            store.record_newest(
-                &key,
-                version,
-                answer.candles.clone(),
-                known_as_of_ms(market, answer.age, crate::clock::now_ms()),
-            );
-        }
-    }
+    let current = || changes::version_of(market.source(), market.as_str());
+    let result = store::fetch_and_keep(
+        &STORE,
+        store_key(market, timeframe).as_ref(),
+        current,
+        make,
+        |store, key, version, answer| {
+            let known = known_as_of_ms(market, answer.age, crate::clock::now_ms());
+            store.record_newest(key, version, answer.candles.clone(), known);
+        },
+    );
     *fetched = Some(Fetched {
         limit,
         version,
@@ -246,25 +241,17 @@ fn known_as_of_ms(market: &VenueSymbol, age: Duration, now_ms: i64) -> i64 {
         .market_time_ms(market.as_str(), market.session(), given)
 }
 
-/// Whether what a venue answers for `market` may be kept and served again. Only what can be paged
-/// back is worth keeping (a line chart's points move with each request).
-fn storable(market: &VenueSymbol, timeframe: Timeframe) -> Option<StoreKey> {
+/// Where what a venue answers for `market` is kept, `None` when it is not to be served again.
+/// Only what can be paged back is worth keeping (a line chart's points move with each request),
+/// and every series a formula is made of has to allow it.
+fn store_key(market: &VenueSymbol, timeframe: Timeframe) -> Option<Key> {
     let (source, symbol) = (market.source(), market.as_str());
-    // A terminal fills its history as it is asked, so a short or empty answer may not last.
+    let reusable =
+        |source: DataSource| super::for_source(source).info().older_pages == OlderPages::Reuse;
     let keep = super::pages_back(source, timeframe)
-        && !source.restates_history(symbol)
-        && !source.reads_terminal(symbol)
-        && keeps_past(source)
-        && source.legs(symbol).iter().all(|leg| keeps_past(leg.source));
+        && reusable(source)
+        && source.legs(symbol).iter().all(|leg| reusable(leg.source));
     keep.then(|| (market.clone(), timeframe))
-}
-
-/// Whether older pages of `source` stay true: not where the venue keeps its own archive, and not
-/// where a page can disagree with the newest window.
-fn keeps_past(source: DataSource) -> bool {
-    // shortcut: Yahoo answers an intraday range that ends before a split unadjusted, so a kept page
-    // would disagree with the newest window; keep it out until its pages are checked for that.
-    source != DataSource::Yahoo && super::for_source(source).kept().is_none()
 }
 
 /// Forgets every kept page (the user cleared the cache).
@@ -284,7 +271,7 @@ pub(crate) fn page(
 ) -> Result<Vec<Kline>, ProviderError> {
     let shared = find(market, timeframe);
     let version = changes::version_of(market.source(), market.as_str());
-    let key = storable(market, timeframe);
+    let key = store_key(market, timeframe);
     let mut fetched = lock(&shared.page);
     if let Some(answer) = &*fetched
         && answer.end == end
@@ -295,7 +282,7 @@ pub(crate) fn page(
     }
     let current = || changes::version_of(market.source(), market.as_str());
     let now_ms = known_as_of_ms(market, Duration::ZERO, crate::clock::now_ms());
-    let (result, asked) = store::serve(&STORE, key.as_ref(), current, end, cap, now_ms, || {
+    let served = store::serve(&STORE, key.as_ref(), current, end, cap, now_ms, || {
         super::fetch_candles(&CandleRequest::between(
             market,
             timeframe,
@@ -304,16 +291,19 @@ pub(crate) fn page(
             history::page(market.source()),
         ))
     });
-    // What the store served is the caller's own size; only an answer of the venue is shared.
-    if asked {
-        *fetched = Some(FetchedPage {
-            end,
-            version,
-            at: Instant::now(),
-            result: result.clone(),
-        });
+    match served {
+        // What the store held is cut to this caller's size, so it is not shared.
+        Served::Held(candles) => Ok(candles),
+        Served::Asked(result) => {
+            *fetched = Some(FetchedPage {
+                end,
+                version,
+                at: Instant::now(),
+                result: result.clone(),
+            });
+            result
+        }
     }
-    result
 }
 
 #[cfg(test)]

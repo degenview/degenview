@@ -25,7 +25,7 @@ use super::ports::credentials::Credentials;
 use super::ports::http::{Http, Pace};
 use super::venue::Venue;
 use super::venue::candles::Candles;
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::options::OptionChains;
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
@@ -79,6 +79,7 @@ impl Alpaca {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Alpaca,
     caching: Caching::Always(Duration::ZERO),
+    older_pages: OlderPages::Reuse,
     // The lane of its candle requests; each says itself whether it waits (`klines`).
     pace: Some(Pace::Alpaca { waits: true }),
 };

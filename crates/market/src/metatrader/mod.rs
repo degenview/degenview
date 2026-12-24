@@ -14,7 +14,7 @@ use super::ports::context::MarketContext;
 use super::ports::terminal::{Error, Terminal};
 use super::venue::Venue;
 use super::venue::candles::{Candles, KeptCandles};
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use crate::error::{ErrorKind, ProviderError};
@@ -52,6 +52,8 @@ static INFO: VenueInfo = VenueInfo {
     id: DataSource::MetaTrader,
     // A chart opens with thousands of bars; a refresh reads the newest only.
     caching: Caching::Always(Duration::ZERO),
+    // The terminal fills its history as it is asked, so a short or empty answer may not last.
+    older_pages: OlderPages::Refetch,
     pace: None,
 };
 

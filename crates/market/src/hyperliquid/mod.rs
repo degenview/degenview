@@ -28,7 +28,7 @@ use super::ports::context::MarketContext;
 use super::ports::http::Http;
 use super::venue::Venue;
 use super::venue::candles::Candles;
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use super::venue::streams::{CandleStream, QuoteStream};
@@ -64,6 +64,7 @@ static INFO: VenueInfo = VenueInfo {
     id: DataSource::Hyperliquid,
     // A request answers a window of candles, so a held series is refreshed by its last few.
     caching: Caching::Always(Duration::ZERO),
+    older_pages: OlderPages::Reuse,
     pace: None,
 };
 

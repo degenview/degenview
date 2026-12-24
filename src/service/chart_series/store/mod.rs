@@ -89,14 +89,10 @@ impl Store {
         })
     }
 
-    pub(super) fn generation(&self) -> u64 {
-        self.generation
-    }
-
     /// The newest candles (at most `cap`, and [`MAX_ANSWER`]) that open before `end`, oldest first,
     /// when a range reaching `end` holds a whole page of them or the venue's start; `None` when the
     /// venue has to be asked.
-    pub(super) fn page(
+    pub(super) fn held_page(
         &mut self,
         key: &Key,
         version: Version,
@@ -259,9 +255,40 @@ impl Store {
     }
 }
 
-/// What is kept for `end` if it is, else what `fetch` answers, kept in turn; and whether `fetch`
-/// ran. The lock is never held while it does. `current` reads the data's version again after
-/// `fetch`. `key` is `None` for a market that is not kept.
+/// `fetch`'s answer, handed to `keep` when it may be kept: there is a `key`, the request
+/// succeeded, and neither the data (`current` reads its version) nor the store (emptied) changed
+/// while it ran, for then the answer may be of either. The lock is never held during `fetch`.
+pub(super) fn fetch_and_keep<T>(
+    store: &Mutex<Store>,
+    key: Option<&Key>,
+    current: impl Fn() -> Version,
+    fetch: impl FnOnce() -> Result<T, ProviderError>,
+    keep: impl FnOnce(&mut Store, &Key, Version, &T),
+) -> Result<T, ProviderError> {
+    let version = current();
+    let generation = lock(store).generation;
+    let result = fetch();
+    if let (Some(key), Ok(answer)) = (key, &result)
+        && current() == version
+    {
+        let mut store = lock(store);
+        if store.generation == generation {
+            keep(&mut store, key, version, answer);
+        }
+    }
+    result
+}
+
+/// Where [`serve`]'s candles came from.
+pub(super) enum Served {
+    /// The store held them.
+    Held(Vec<Kline>),
+    /// The venue was asked.
+    Asked(Result<Vec<Kline>, ProviderError>),
+}
+
+/// What is held before `end` if a page of it is, else what `fetch` answers, kept in turn. `key` is
+/// `None` for a market that is not kept.
 pub(super) fn serve(
     store: &Mutex<Store>,
     key: Option<&Key>,
@@ -270,23 +297,20 @@ pub(super) fn serve(
     cap: usize,
     now_ms: i64,
     fetch: impl FnOnce() -> Result<Vec<Kline>, ProviderError>,
-) -> (Result<Vec<Kline>, ProviderError>, bool) {
-    let version = current();
-    let generation = lock(store).generation;
-    if let Some(kept) = key.and_then(|key| lock(store).page(key, version, end, cap, now_ms)) {
-        return (Ok(kept), false);
+) -> Served {
+    let held = key.and_then(|key| lock(store).held_page(key, current(), end, cap, now_ms));
+    if let Some(candles) = held {
+        return Served::Held(candles);
     }
-    let result = fetch();
-    // An answer fetched while the user's data changed may be of either version: keep nothing.
-    if let (Some(key), Ok(answer)) = (key, &result)
-        && current() == version
-    {
-        let mut store = lock(store);
-        if store.generation == generation {
+    Served::Asked(fetch_and_keep(
+        store,
+        key,
+        current,
+        fetch,
+        |store, key, version, answer| {
             store.record_page(key, version, end, answer.clone(), now_ms);
-        }
-    }
-    (result, true)
+        },
+    ))
 }
 
 /// Whether `answer` gives a candle `held` has another open. A split moves every price of the past,

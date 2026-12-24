@@ -29,7 +29,7 @@ fn a_candle_forming_when_a_held_answer_was_given_is_not_kept_as_closed() {
         })
     })
     .unwrap();
-    let key = storable(&market, Timeframe::HOUR_1).unwrap();
+    let key = store_key(&market, Timeframe::HOUR_1).unwrap();
     assert!(lock(&STORE).vouches_for(&key, first));
     assert!(!lock(&STORE).vouches_for(&key, first + HOUR));
 }

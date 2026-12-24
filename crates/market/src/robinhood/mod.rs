@@ -19,7 +19,7 @@ use super::ports::context::MarketContext;
 use super::ports::http::Http;
 use super::venue::Venue;
 use super::venue::candles::Candles;
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::{NamedAssets, SymbolSearch};
 use crate::error::{ErrorKind, ProviderError, Statuses};
@@ -75,6 +75,7 @@ static INFO: VenueInfo = VenueInfo {
     id: DataSource::Robinhood,
     // A refresh asks for the newest rows only; the whole window is large.
     caching: Caching::Always(Duration::ZERO),
+    older_pages: OlderPages::Reuse,
     pace: None,
 };
 
