@@ -107,6 +107,10 @@ impl Freshness {
 #[derive(Clone, Debug, PartialEq)]
 pub struct WatchlistQuote {
     pub last: Option<f64>,
+    /// The best bid of an option contract, where the source quotes one.
+    pub bid: Option<f64>,
+    /// The best ask of an option contract, where the source quotes one.
+    pub ask: Option<f64>,
     pub change: Option<f64>,
     pub change_percent: Option<f64>,
     pub change_basis: Option<ChangeBasis>,
@@ -136,6 +140,8 @@ impl Default for WatchlistQuote {
     fn default() -> Self {
         Self {
             last: None,
+            bid: None,
+            ask: None,
             change: None,
             change_percent: None,
             change_basis: None,
@@ -268,6 +274,8 @@ impl WatchlistQuote {
             .min();
         Self {
             last: Some(quote.price),
+            bid: quote.bid,
+            ask: quote.ask,
             change,
             change_percent: percent,
             change_basis: Some(ChangeBasis::for_source(source)),
@@ -589,6 +597,20 @@ pub fn last_text(
             }
         },
     )
+}
+
+/// The best bid of an option contract, in `format`, or a dash where there is none.
+pub fn bid_text(quote: Option<&WatchlistQuote>, format: PriceFormat) -> String {
+    quote
+        .and_then(|quote| quote.bid)
+        .map_or_else(|| MISSING.to_owned(), |bid| format.format(bid))
+}
+
+/// The best ask of an option contract, in `format`, or a dash where there is none.
+pub fn ask_text(quote: Option<&WatchlistQuote>, format: PriceFormat) -> String {
+    quote
+        .and_then(|quote| quote.ask)
+        .map_or_else(|| MISSING.to_owned(), |ask| format.format(ask))
 }
 
 /// `value` as the market `symbol` of `source` writes a price: a probability for a prediction
@@ -1119,6 +1141,8 @@ mod tests {
             let quote = SourceQuote {
                 price: 1.1,
                 previous_day_price: None,
+                bid: None,
+                ask: None,
                 volume_24h: None,
                 volume_kind: None,
                 timestamp_ms: Some(priced_at),
@@ -1268,6 +1292,33 @@ mod tests {
         assert_eq!(last_text(None, None, PriceFormat::AUTO), MISSING);
         assert_eq!(volume_text(None, "USD"), MISSING);
         assert_eq!(direction(None), Direction::Flat);
+    }
+
+    #[test]
+    fn bid_and_ask_come_from_the_quote_and_format_as_prices() {
+        let source = SourceQuote {
+            price: 4.35,
+            previous_day_price: Some(4.1),
+            bid: Some(4.3),
+            ask: Some(4.4),
+            ..SourceQuote::default()
+        };
+        let quote =
+            WatchlistQuote::from_source(("AAPL261218C00200000", DataSource::Ibkr), &source, 0);
+        assert_eq!(quote.last, Some(4.35));
+        assert_eq!(quote.bid, Some(4.3));
+        assert_eq!(quote.ask, Some(4.4));
+        let format = PriceFormat::quoted(DataSource::Ibkr, "AAPL261218C00200000");
+        assert_eq!(bid_text(Some(&quote), format), "4.30");
+        assert_eq!(ask_text(Some(&quote), format), "4.40");
+        assert_eq!(bid_text(None, format), MISSING);
+        assert_eq!(ask_text(Some(&WatchlistQuote::default()), format), MISSING);
+        let one_sided = WatchlistQuote {
+            bid: Some(1.25),
+            ..WatchlistQuote::default()
+        };
+        assert_eq!(bid_text(Some(&one_sided), format), "1.25");
+        assert_eq!(ask_text(Some(&one_sided), format), MISSING);
     }
 
     #[test]

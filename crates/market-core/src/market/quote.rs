@@ -70,6 +70,10 @@ pub struct OwnReading {
 pub struct SourceQuote {
     pub price: f64,
     pub previous_day_price: Option<f64>,
+    /// The best bid of an option contract, where the source quotes one.
+    pub bid: Option<f64>,
+    /// The best ask of an option contract, where the source quotes one.
+    pub ask: Option<f64>,
     pub volume_24h: Option<f64>,
     pub volume_kind: Option<VolumeKind>,
     pub timestamp_ms: Option<i64>,
