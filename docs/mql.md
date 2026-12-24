@@ -25,8 +25,9 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
   handles MQL5 instances, with `ui::chart::card` combining their panes, legend rows, styles and
   logs in instance order.
 - `src/pine_studio/` — one Studio for both languages: MQL5 compile/open/save, Problems, Inputs
-  schema, Logs, editor lexer-based highlighting and token-based completion. Debugger and profiler
-  are disabled for MQL5 with an explanatory panel.
+  schema, Logs, editor lexer-based highlighting and token-based completion. New Script offers
+  **Indicator** and **Library** kinds for MQL5 (`.mq5` / `.mqh`). Debugger and profiler are
+  disabled for MQL5 with an explanatory panel.
 - `src/mcp/pine/` — the existing Pine script tools accept/return `language` (`pine`/`mql5`) and
   route MQL5 scripts through the engine compiler/input schema for list/get/create/update/save/
   compile/inputs/apply/chart-instance tools.

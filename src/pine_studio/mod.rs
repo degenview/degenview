@@ -120,6 +120,7 @@ pub(crate) enum Sheet {
     New {
         name: String,
         language: ScriptLanguage,
+        script_type: crate::model::pine::script::ScriptType,
         error: Option<String>,
         needs_focus: bool,
     },

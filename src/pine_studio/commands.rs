@@ -134,6 +134,7 @@ impl PineStudio {
                 self.sheet = Some(Sheet::New {
                     name: String::new(),
                     language: crate::model::pine::script::ScriptLanguage::Pine,
+                    script_type: ScriptType::Indicator,
                     error: None,
                     needs_focus: true,
                 });
@@ -328,15 +329,30 @@ impl PineStudio {
         self.refresh();
     }
 
+    #[cfg(test)]
     pub(crate) fn create_script(
         &mut self,
         name: &str,
         language: crate::model::pine::script::ScriptLanguage,
     ) -> Result<(), String> {
+        self.create_script_with_type(name, language, ScriptType::Indicator)
+    }
+
+    pub(crate) fn create_script_with_type(
+        &mut self,
+        name: &str,
+        language: crate::model::pine::script::ScriptLanguage,
+        script_type: ScriptType,
+    ) -> Result<(), String> {
         let Some(store) = self.script_store.as_mut() else {
             return Err(tr!("The scripts folder isn't available.").to_owned());
         };
-        match store.create_with_language(name, ScriptType::Indicator, language, None, false) {
+        let script_type = if language == crate::model::pine::script::ScriptLanguage::Pine {
+            ScriptType::Indicator
+        } else {
+            script_type
+        };
+        match store.create_with_language(name, script_type, language, None, false) {
             Ok(script) => {
                 self.refresh();
                 self.cmds.push(Cmd::Select(script.id));

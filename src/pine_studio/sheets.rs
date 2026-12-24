@@ -3,7 +3,7 @@
 
 use super::{PineStudio, PineStudioAction, Sheet, library::unsaved};
 use crate::i18n::tr;
-use crate::model::pine::script::{ScriptId, ScriptLanguage};
+use crate::model::pine::script::{ScriptId, ScriptLanguage, ScriptType};
 use crate::ui::alert::pine_editor::{self, PineAlertEditorOutcome, PineAlertEditorState};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::sheet;
@@ -30,9 +30,10 @@ impl PineStudio {
                 Sheet::New {
                     name,
                     language,
+                    script_type,
                     error,
                     needs_focus,
-                } => self.new_script_sheet(ctx, name, language, error, needs_focus),
+                } => self.new_script_sheet(ctx, name, language, script_type, error, needs_focus),
                 Sheet::Rename {
                     id,
                     name,
@@ -73,6 +74,7 @@ impl PineStudio {
         ctx: &egui::Context,
         mut name: String,
         mut language: ScriptLanguage,
+        mut script_type: ScriptType,
         error: Option<String>,
         mut needs_focus: bool,
     ) -> Option<Sheet> {
@@ -82,6 +84,7 @@ impl PineStudio {
         let note = self.name_note(&name, None);
         let can_create = name_is_usable(&name, problem.as_deref());
         let language_cell = std::cell::Cell::new(language);
+        let type_cell = std::cell::Cell::new(script_type);
         let event = name_sheet(
             ctx,
             &NameSheet {
@@ -91,6 +94,7 @@ impl PineStudio {
                 subtitle: tr!("Create a script file in your library."),
                 action: tr!("Create"),
                 language: Some(&language_cell),
+                script_type: Some((&language_cell, &type_cell)),
             },
             &mut name,
             &mut needs_focus,
@@ -98,13 +102,15 @@ impl PineStudio {
             can_create,
         );
         language = language_cell.get();
+        script_type = type_cell.get();
         match event {
             NameEvent::Cancel => None,
-            NameEvent::Submit => match self.create_script(&name, language) {
+            NameEvent::Submit => match self.create_script_with_type(&name, language, script_type) {
                 Ok(()) => None,
                 Err(message) => Some(Sheet::New {
                     name,
                     language,
+                    script_type,
                     error: Some(message),
                     needs_focus: true,
                 }),
@@ -113,6 +119,7 @@ impl PineStudio {
                 error: error.filter(|_| name == entered),
                 name,
                 language,
+                script_type,
                 needs_focus,
             }),
         }
@@ -149,6 +156,7 @@ impl PineStudio {
                 subtitle: &subtitle,
                 action: tr!("Rename"),
                 language: None,
+                script_type: None,
             },
             &mut name,
             &mut needs_focus,
@@ -246,6 +254,11 @@ struct NameSheet<'a> {
     action: &'a str,
     /// The language choice for a new script, when creating one.
     language: Option<&'a std::cell::Cell<ScriptLanguage>>,
+    /// The MQL5 kind choice for a new script, when creating one.
+    script_type: Option<(
+        &'a std::cell::Cell<ScriptLanguage>,
+        &'a std::cell::Cell<ScriptType>,
+    )>,
 }
 
 /// What the line under the name field says.
@@ -345,6 +358,31 @@ fn name_sheet(
                         );
                     });
                     language.set(chosen);
+                }
+                if let Some((language, script_type)) = spec.script_type
+                    && language.get() == ScriptLanguage::Mql5
+                {
+                    let mut chosen = script_type.get();
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        ui.label(kit::text(
+                            tr!("Type"),
+                            kit::size::SUBHEADLINE,
+                            kit::REGULAR,
+                            theme::text_secondary(),
+                        ));
+                        ui.add_space(8.0);
+                        kit::segmented(
+                            ui,
+                            egui::Id::unique(("pine-studio-new-type", spec.salt)),
+                            &[
+                                (ScriptType::Indicator, tr!("Indicator")),
+                                (ScriptType::Library, tr!("Library")),
+                            ],
+                            &mut chosen,
+                        );
+                    });
+                    script_type.set(chosen);
                 }
                 // The line keeps its height with or without a message, so the buttons
                 // don't jump as the name becomes valid.
