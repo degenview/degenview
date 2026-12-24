@@ -1,7 +1,9 @@
 //! Bitstamp candles: `/ohlc/{market}/?step=<seconds>&limit=<n>` answers up to 1,000 rows, oldest
 //! first, and pages back with `end`, the latest second a candle may open at. A bucket nothing
-//! traded in has a flat row, so a short page is the start of the market's history (measured
-//! 2026-12-07: BTC/USD reaches 2011, in minutes too).
+//! traded in has a flat row, but a page is the window of `limit` buckets up to `end` (or now) and
+//! the newest rows are written late: around the turn of a minute the newest page holds one row
+//! fewer than asked (13 of 194 requests, measured 2026-12-24). So a short page says nothing, and
+//! the market's history starts where a page is empty (BTC/USD: 2011, in minutes too).
 
 use super::wire::MARKET_STATUSES;
 use super::{BASE_URL, Bitstamp};
@@ -20,7 +22,7 @@ const PAGING: Paging = Paging {
     page: 1_000,
     max_candles: 20_000,
     pause: Duration::ZERO,
-    history_start: HistoryStart::ShortPage,
+    history_start: HistoryStart::EmptyPage,
 };
 
 /// Bitstamp's `step`, in seconds, for a candle length it serves itself.
@@ -167,6 +169,45 @@ mod tests {
                 format!("{newest}&end={}", MIDNIGHT / 1_000 - 1),
                 newest.to_owned(),
                 newest.to_owned(),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_newest_page_one_row_short_is_not_the_start_of_history() {
+        // Answers recorded 2026-12-24 at 19:55:00 UTC, asked for 5 rows: the minute that had just
+        // opened was not written yet.
+        let newest = r#"{"data":{"pair":"BTC/USD","ohlc":[
+            {"timestamp":"1798141860","open":"48325.86","high":"48350.86","low":"48325.86","close":"48340.98","volume":"0.32963921"},
+            {"timestamp":"1798141920","open":"48340.97","high":"48353.70","low":"48322.12","close":"48338.17","volume":"1.13541831"},
+            {"timestamp":"1798141980","open":"48350.82","high":"48369.35","low":"48339.43","close":"48359.52","volume":"0.36235237"},
+            {"timestamp":"1798142040","open":"48359.51","high":"48359.51","low":"48310.00","close":"48310.00","volume":"1.00939884"}]}}"#;
+        let older = r#"{"data":{"pair":"BTC/USD","ohlc":[
+            {"timestamp":"1798141680","open":"48377.63","high":"48377.63","low":"48320.17","close":"48329.19","volume":"1.23475861"},
+            {"timestamp":"1798141740","open":"48329.19","high":"48337.25","low":"48299.01","close":"48302.99","volume":"1.02270306"},
+            {"timestamp":"1798141800","open":"48280.00","high":"48336.68","low":"48272.07","close":"48319.20","volume":"3.51239148"}]}}"#;
+        let rig = Rig::new();
+        rig.http
+            .on("/ohlc/", newest)
+            .on("/ohlc/", older)
+            .on("/ohlc/", r#"{"data":{"ohlc":[]}}"#);
+        let asked_at = 1_798_142_100_000 - Rig::NOON;
+        rig.clock
+            .advance(Duration::from_millis(asked_at.unsigned_abs()));
+        let symbol = symbol();
+        let request = CandleRequest::latest(&symbol, Timeframe::MINUTE_1, 1_500);
+        let candles = Bitstamp::new(&rig.context())
+            .fetch_candles(&request)
+            .unwrap();
+        assert_eq!(candles.len(), 7);
+        assert_eq!(candles[0].open_time, 1_798_141_680_000);
+        let url = "https://www.bitstamp.net/api/v2/ohlc/btcusd/?step=60&limit=1000";
+        assert_eq!(
+            rig.http.urls(),
+            [
+                url.to_owned(),
+                format!("{url}&end=1798141859"),
+                format!("{url}&end=1798141679"),
             ]
         );
     }

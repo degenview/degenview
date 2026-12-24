@@ -1,6 +1,9 @@
 //! MEXC candles. `/klines` answers up to 500 rows oldest first, `[open ms, open, high, low,
 //! close, volume, close ms, quote volume]`, and takes either a `limit` (the newest rows) or a
-//! `startTime` and `endTime` window; an `endTime` alone is ignored.
+//! `startTime` and `endTime` window; an `endTime` alone is ignored. A window holds what is
+//! written inside it, and the newest row is written late: around the turn of a minute the newest
+//! window holds one row fewer than asked (2 of 200 requests, measured 2026-12-24). So a short page
+//! says nothing, every request is a window, and the history starts where one is empty.
 
 use super::wire::{MARKET_STATUSES, rows_of};
 use super::{BASE_URL, Mexc};
@@ -20,7 +23,7 @@ const PAGING: Paging = Paging {
     page: 500,
     max_candles: 20_000,
     pause: Duration::ZERO,
-    history_start: HistoryStart::ShortPage,
+    history_start: HistoryStart::EmptyPage,
 };
 
 /// The oldest start a window may have: a `startTime` of 0 answers nothing.
@@ -69,14 +72,12 @@ impl KlineEndpoint for Mexc {
         limit: usize,
         before: Option<i64>,
     ) -> Result<Vec<Kline>, ProviderError> {
-        let Some(before) = before else {
-            return self.fetch_page(id, base, limit, None);
-        };
+        let before = before.unwrap_or_else(|| self.clock.now_ms() + 1);
         let window = window_before(before, limit, base);
         if window.0 >= window.1 {
             return Ok(Vec::new());
         }
-        self.fetch_page(id, base, limit, Some(window))
+        self.fetch_page(id, base, limit, window)
     }
 }
 
@@ -110,14 +111,14 @@ impl Mexc {
         id: &str,
         base: Timeframe,
         limit: usize,
-        window: Option<(i64, i64)>,
+        (start, end): (i64, i64),
     ) -> Result<Vec<Kline>, ProviderError> {
         let interval =
             interval(base).ok_or_else(|| ProviderError::unsupported(DataSource::Mexc, base))?;
-        let mut url = format!("{BASE_URL}/klines?symbol={id}&interval={interval}&limit={limit}");
-        if let Some((start, end)) = window {
-            url.push_str(&format!("&startTime={start}&endTime={end}"));
-        }
+        let url = format!(
+            "{BASE_URL}/klines?symbol={id}&interval={interval}&limit={limit}\
+             &startTime={start}&endTime={end}"
+        );
         parse_candles(&self.get(&url, MARKET_STATUSES)?, base)
     }
 }
@@ -346,9 +347,13 @@ mod tests {
             .expect("candles");
         let sent = rig.http.sent();
         assert_eq!(sent.len(), 1);
+        let (start, end) = (NOON + 1 - 2 * 3_600_000, NOON);
         assert_eq!(
             sent[0].url,
-            "https://api.mexc.com/api/v3/klines?symbol=BTCUSDT&interval=60m&limit=2"
+            format!(
+                "https://api.mexc.com/api/v3/klines?symbol=BTCUSDT&interval=60m&limit=2\
+                 &startTime={start}&endTime={end}"
+            )
         );
         assert_eq!(sent[0].retry, Retry::Transient);
         let opens: Vec<i64> = candles.iter().map(|candle| candle.open_time).collect();
