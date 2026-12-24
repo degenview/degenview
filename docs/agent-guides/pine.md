@@ -350,6 +350,9 @@ workers that fetch candles.
   and `strategy.long`/`strategy.short` are fine. Do not "fix" a quirk without compiling the case on
   TradingView first; a stricter rule breaks working scripts. When probing, compile every case with a
   fresh message timestamp: an earlier rule here was measured from stale ones and was wrong.
+- What a loop changes from pass to pass named in the `expression` of a request is a compile error
+  (`PINE3077`, TradingView's CE10052), `check/request_loops.rs`: a `for` loop's variables, and a name
+  of the loop's body that something reassigns. What was not measured compiles; the module lists it.
 - Number and list text (`builtins/number_format.rs`, TradingView-measured 2026-12-02). There are two
   formatters and they must not borrow from each other. Both read the pattern syntax of Java's
   `DecimalFormat` (`builtins/decimal_pattern.rs`: grouping, text affixes with `'` quoting, `%`, `E0`
