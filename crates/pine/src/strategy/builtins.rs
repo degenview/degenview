@@ -339,13 +339,13 @@ fn statistic(name: &str, broker: &Broker, close: f64) -> Option<RuntimeValue> {
             RuntimeValue::Int(trades.iter().filter(|trade| trade.profit == 0.0).count() as i64)
         }
         "strategy.grossprofit_percent" => share(wins().map(|trade| trade.profit).sum(), initial),
-        "strategy.netprofit_percent" => share(broker.net_profit, initial),
+        "strategy.netprofit_percent" => share(broker.net_profit(), initial),
         "strategy.grossloss_percent" => {
             share(-losses().map(|trade| trade.profit).sum::<f64>(), initial)
         }
-        // Unrealized profit against the equity the closed trades have realized.
+        // Unrealized profit against the equity it comes on top of.
         "strategy.openprofit_percent" => {
-            share(broker.open_profit(close), initial + broker.net_profit)
+            share(broker.open_profit(close), initial + broker.net_profit())
         }
         "strategy.max_drawdown" => RuntimeValue::Float(broker.equity_extremes(close).max_drawdown),
         "strategy.max_drawdown_percent" => {
@@ -418,7 +418,7 @@ pub fn strategy_value(name: &str, broker: &Broker, close: f64) -> Option<Runtime
             }
         }
         "strategy.equity" => Some(RuntimeValue::Float(broker.equity(close))),
-        "strategy.netprofit" => Some(RuntimeValue::Float(broker.net_profit)),
+        "strategy.netprofit" => Some(RuntimeValue::Float(broker.net_profit())),
         "strategy.openprofit" => Some(RuntimeValue::Float(broker.open_profit(close))),
         "strategy.initial_capital" => Some(RuntimeValue::Float(broker.settings.initial_capital)),
         "strategy.closedtrades" => Some(RuntimeValue::Int(broker.closed_trades.len() as i64)),

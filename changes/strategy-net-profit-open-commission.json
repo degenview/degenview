@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine strategies: strategy.netprofit now has the commission paid to open the current position taken off at once, as on TradingView, not only when the position closes.",
+      "de": "Pine-Strategien: strategy.netprofit zieht die für die offene Position gezahlte Einstiegsprovision jetzt wie bei TradingView sofort ab und nicht erst, wenn die Position geschlossen wird.",
+      "es": "Estrategias de Pine: strategy.netprofit descuenta ahora de inmediato la comisión pagada al abrir la posición actual, como en TradingView, y no solo cuando la posición se cierra.",
+      "hi": "Pine रणनीतियाँ: strategy.netprofit अब खुली पोज़िशन लेने में लगा कमीशन TradingView की तरह तुरंत घटाता है, केवल पोज़िशन बंद होने पर नहीं।",
+      "pl": "Strategie Pine: strategy.netprofit od razu odejmuje prowizję zapłaconą za otwarcie bieżącej pozycji, tak jak w TradingView, a nie dopiero po jej zamknięciu.",
+      "ru": "Стратегии Pine: strategy.netprofit теперь сразу вычитает комиссию за вход в открытую позицию, как в TradingView, а не только при её закрытии.",
+      "zh": "Pine 策略：strategy.netprofit 现在会像 TradingView 一样立即扣除当前持仓的开仓手续费，而不是等到平仓时才扣除。",
+      "zh-Hant": "Pine 策略：strategy.netprofit 現在會像 TradingView 一樣立即扣除目前部位的開倉手續費，而不是等到平倉時才扣除。"
+    }
+  }
+]
