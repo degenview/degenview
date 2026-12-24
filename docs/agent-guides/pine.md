@@ -568,7 +568,8 @@ workers that fetch candles.
   here), crosshair hiding.
 - `offset` (`plot`, `plotshape`/`plotchar`, `plotarrow`, `bgcolor`): applied when the output is read.
   The per-bar series stay one value per bar; what passes the last bar is in `ahead` (at most 500),
-  which only the drawing, the price scale, `future_bars` and `BarMap` read. `fill()` colours move by
+  which only the drawing, the price scale, `future_bars` and `BarMap` read. `show_last` is applied before `offset` (it counts the bars
+  the script ran on, measured on TradingView). `fill()` colours move by
   the smaller of its two plots' offsets; a future `abovebar`/`belowbar` marker hangs off the last
   candle (both measured on TradingView). `plotcandle`/`plotbar` are not shifted.
 - `plotarrow()` = `ArrowOutput` (per-bar value, both colours; `offset`/`show_last` applied by

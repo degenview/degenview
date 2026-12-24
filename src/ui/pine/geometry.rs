@@ -1557,19 +1557,25 @@ pub struct OverlayExtent {
     pub labels: Vec<ShownLabel>,
 }
 
-/// Slots past the last candle that the overlay scripts in `outputs` ask the chart to keep free.
-/// Scripts in their own pane add nothing.
-pub fn overlay_future_bars<'a>(outputs: impl IntoIterator<Item = &'a VisualOutput>) -> usize {
+/// Slots past the last candle that the scripts in `outputs` ask the chart to keep free: an
+/// overlay for its drawings and shifted series, a script in a pane of its own for its shifted
+/// series only. TradingView scrolls to show an `offset` plot in either place.
+pub fn script_future_bars<'a>(outputs: impl IntoIterator<Item = &'a VisualOutput>) -> usize {
     outputs
         .into_iter()
-        .filter(|output| output.overlay)
-        .map(future_bars)
+        .map(|output| {
+            if output.overlay {
+                future_bars(output)
+            } else {
+                shifted_reach(output).min(MAXIMUM_FUTURE_BARS)
+            }
+        })
         .max()
         .unwrap_or(0)
 }
 
 /// The extent of every overlay script in `outputs`: the `future_bars` slots the chart keeps free
-/// past the last candle (from [`overlay_future_bars`]), and the prices the vertical scale has to
+/// past the last candle (from [`script_future_bars`]), and the prices the vertical scale has to
 /// reach for the bars `visible` shows. Scripts in their own pane add nothing — they have a value
 /// axis of their own — and neither does an overlay with `scale = scale.none`, whose values are
 /// fitted to a hidden scale of their own.
@@ -2353,6 +2359,9 @@ mod tests {
         moved.offset = 7;
         shifted.plots.push(moved.shifted());
         assert_eq!(future_bars(&shifted), 7);
+        // In a pane of its own too.
+        shifted.overlay = false;
+        assert_eq!(script_future_bars([&shifted]), 7);
     }
 
     #[test]
@@ -2671,7 +2680,7 @@ mod tests {
         };
         pane.plots.push(plot(vec![Some(1_000.0)], PlotStyle::Line));
         let outputs = [overlay, pane];
-        let future = overlay_future_bars(&outputs);
+        let future = script_future_bars(&outputs);
         let extent = overlay_extent(&outputs, newest(20), future);
         assert_eq!(extent.future_bars, 3);
         assert!(extent.values.contains(&40.0) && extent.values.contains(&70.0));
@@ -2684,7 +2693,7 @@ mod tests {
             !extent.values.contains(&0.0),
             "the histogram baseline is not an overlay value"
         );
-        assert_eq!(overlay_future_bars([]), 0);
+        assert_eq!(script_future_bars([]), 0);
         assert_eq!(overlay_extent([], newest(20), 0), OverlayExtent::default());
     }
 
@@ -3373,7 +3382,7 @@ mod tests {
             display: DISPLAY_PANE,
         });
         let outputs = [free, hidden];
-        let future = overlay_future_bars(&outputs);
+        let future = script_future_bars(&outputs);
         assert_eq!(future, 5, "its line still asks for room past the last bar");
         let extent = overlay_extent(&outputs, newest(20), future);
         assert_eq!(extent.future_bars, 5);

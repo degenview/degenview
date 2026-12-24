@@ -2242,6 +2242,24 @@ fn a_plot_offset_shifts_the_values_and_keeps_those_past_the_last_bar() {
 }
 
 #[test]
+fn show_last_counts_the_bars_the_script_ran_on_before_offset_moves_them() {
+    // As on TradingView: the last two bars' colours, wherever `offset` then puts them.
+    let session = run(
+        "bgcolor(color.red, offset = -3, show_last = 2)\n\
+         bgcolor(color.red, offset = 2, show_last = 2)",
+        6,
+    );
+    let shown = |colors: &[Option<u32>]| colors.iter().map(Option::is_some).collect::<Vec<_>>();
+    let backgrounds = session.output().backgrounds;
+    assert_eq!(
+        shown(&backgrounds[0].colors),
+        [false, true, true, false, false, false]
+    );
+    assert_eq!(shown(&backgrounds[1].colors), [false; 6]);
+    assert_eq!(shown(&backgrounds[1].ahead), [true, true]);
+}
+
+#[test]
 fn a_fill_is_coloured_as_far_as_its_shifted_plots_reach() {
     // The fill's colours move by the smaller of the two offsets, as measured on TradingView.
     let session = run(
@@ -5018,11 +5036,9 @@ fn plotarrow_honours_offset_show_last_and_force_overlay() {
         5,
     );
     let output = session.output();
-    // Bar i's value i+1 is shown on bar i+1, and only the last two bars keep their arrow.
-    assert_eq!(
-        output.arrows[0].values,
-        [None, None, None, Some(3.0), Some(4.0)]
-    );
+    // The last two bars keep their arrow, and each is shown one bar later than it was computed.
+    assert_eq!(output.arrows[0].values, [None, None, None, None, Some(4.0)]);
+    assert_eq!(output.arrows[0].ahead.values, [Some(5.0)]);
     assert!(output.has_forced_overlay());
     let (pane, forced) = output.split_forced_overlay();
     assert_eq!(forced.arrows.len(), 1);

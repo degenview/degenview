@@ -588,22 +588,22 @@ pub struct ColorOutput {
     pub offset: i64,
     /// The colours `offset` pushed past the last bar.
     pub ahead: Vec<Option<u32>>,
-    /// `show_last`: only the last this many bars keep their colour.
+    /// `show_last`: only the last this many bars the script ran on keep their colour.
     pub show_last: Option<usize>,
 }
 
 impl ColorOutput {
-    /// The colours with `offset` and `show_last` applied. A bar left without a colour (`na`)
+    /// The colours with `show_last` and `offset` applied. A bar left without a colour (`na`)
     /// keeps its default look.
     pub fn finished(mut self) -> Self {
-        let offset = std::mem::take(&mut self.offset);
-        self.ahead = displace(&mut self.colors, offset, None);
         if let Some(last) = self.show_last.take() {
             let hidden = self.colors.len().saturating_sub(last);
             for color in &mut self.colors[..hidden] {
                 *color = None;
             }
         }
+        let offset = std::mem::take(&mut self.offset);
+        self.ahead = displace(&mut self.colors, offset, None);
         self
     }
 }
@@ -787,17 +787,23 @@ pub struct MarkerOutput {
     pub offset: i64,
     /// The markers `offset` pushed past the last bar.
     pub ahead: MarkerAhead,
-    /// `show_last`: only the last this many bars keep their marker.
+    /// `show_last`: only the last this many bars the script ran on keep their marker.
     pub show_last: Option<usize>,
     pub display: u32,
     pub force_overlay: bool,
 }
 
 impl MarkerOutput {
-    /// The markers with `offset` and then `show_last` applied.
+    /// The markers with `show_last` and then `offset` applied.
     pub fn finished(mut self) -> Self {
-        let offset = std::mem::take(&mut self.offset);
         let length = self.values.len();
+        if let Some(last) = self.show_last.take() {
+            let hidden = length.saturating_sub(last);
+            for value in self.values.iter_mut().take(hidden) {
+                *value = false;
+            }
+        }
+        let offset = std::mem::take(&mut self.offset);
         self.ahead = MarkerAhead {
             values: displace(&mut self.values, offset, false),
             prices: displace(&mut self.prices, offset, None),
@@ -805,12 +811,6 @@ impl MarkerOutput {
             texts: displace(&mut self.texts, offset, None),
             text_colors: displace(&mut self.text_colors, offset, None),
         };
-        if let Some(last) = self.show_last.take() {
-            let hidden = length.saturating_sub(last);
-            for value in self.values.iter_mut().take(hidden) {
-                *value = false;
-            }
-        }
         self
     }
 }
@@ -829,7 +829,7 @@ pub struct ArrowOutput {
     pub offset: i64,
     /// The arrows `offset` pushed past the last bar.
     pub ahead: ArrowAhead,
-    /// `show_last`: only the last this many bars keep their arrow.
+    /// `show_last`: only the last this many bars the script ran on keep their arrow.
     pub show_last: Option<usize>,
     /// The shortest and the longest arrow, in pixels.
     pub min_height: f64,
@@ -839,21 +839,21 @@ pub struct ArrowOutput {
 }
 
 impl ArrowOutput {
-    /// The arrows with `offset` and then `show_last` applied.
+    /// The arrows with `show_last` and then `offset` applied.
     pub fn finished(mut self) -> Self {
-        let offset = std::mem::take(&mut self.offset);
         let length = self.values.len();
-        self.ahead = ArrowAhead {
-            values: displace(&mut self.values, offset, None),
-            up_colors: displace(&mut self.up_colors, offset, None),
-            down_colors: displace(&mut self.down_colors, offset, None),
-        };
         if let Some(last) = self.show_last.take() {
             let hidden = length.saturating_sub(last);
             for value in self.values.iter_mut().take(hidden) {
                 *value = None;
             }
         }
+        let offset = std::mem::take(&mut self.offset);
+        self.ahead = ArrowAhead {
+            values: displace(&mut self.values, offset, None),
+            up_colors: displace(&mut self.up_colors, offset, None),
+            down_colors: displace(&mut self.down_colors, offset, None),
+        };
         self
     }
 

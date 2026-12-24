@@ -669,4 +669,22 @@ mod tests {
         assert_eq!(bar.color, Some(0xAABB_CCDD));
         assert_eq!(bar.wick_color, Some(0xAABB_CCDD));
     }
+
+    #[test]
+    fn a_picked_colour_reaches_past_the_last_bar() {
+        let mut moved = plot(0, 0xFF0000FF);
+        moved.offset = 1;
+        let output = VisualOutput {
+            plots: vec![moved.shifted()],
+            ..VisualOutput::default()
+        };
+        let overrides = StyleOverrides::new(HashMap::from([(
+            StyleOverrides::key(StyleKind::Plot, 0, StyleAttribute::Color),
+            "0000FFFF".to_owned(),
+        )]));
+        assert_eq!(
+            overrides.apply(&output).plots[0].ahead.colors,
+            [Some(0x0000FFFF)]
+        );
+    }
 }
