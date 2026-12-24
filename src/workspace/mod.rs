@@ -275,6 +275,8 @@ pub struct ChartWorkspace {
     /// The candles of every overlay market on this workspace's charts, fetched once per market.
     overlay_hub: overlay::OverlayHub,
     settings_chart: Option<u64>,
+    /// Settings pages that a chart's error card asked for, until the app is told.
+    error_outbox: Vec<WorkspaceAction>,
     /// The Inputs and Style popover of an applied script, up beside its chip or settings row.
     script_popover: Option<PineSettingsPopover>,
     /// Scripts being set up by clicking their chart.
@@ -436,6 +438,7 @@ impl ChartWorkspace {
             trade_feeds: HashMap::new(),
             overlay_hub: overlay::OverlayHub::new(),
             settings_chart: None,
+            error_outbox: Vec::new(),
             script_popover: None,
             script_setups: Default::default(),
             selected_indicator: None,
@@ -846,6 +849,7 @@ impl ChartWorkspace {
         self.show_studio(&ctx);
         actions.extend(self.show_context_ui(&ctx, &mut lock(paper)));
         actions.extend(self.take_logs_actions());
+        actions.append(&mut self.error_outbox);
         actions.extend(self.take_financials_requests());
         self.take_event_settings_requests();
         self.take_calendar_requests();
@@ -1150,6 +1154,7 @@ mod tests {
                 time_ms: None,
                 price: None,
                 target: crate::model::chart::context::Target::Background,
+                button: None,
             },
         );
         workspace_frame(

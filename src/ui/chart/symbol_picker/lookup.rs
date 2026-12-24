@@ -380,6 +380,7 @@ mod tests {
                 "Bybit",
                 "Bitget",
                 "KuCoin",
+                "BingX",
                 "Gate.io",
                 "MEXC",
                 "Bitvavo",
@@ -392,6 +393,7 @@ mod tests {
                 "CoinGecko",
                 "Alpaca",
                 "Yahoo Finance",
+                "Interactive Brokers",
                 "Vietcap",
                 "Moscow Exchange",
                 "Tiingo",
@@ -410,6 +412,7 @@ mod tests {
             [
                 "Alpaca",
                 "Yahoo Finance",
+                "Interactive Brokers",
                 "Vietcap",
                 "Moscow Exchange",
                 "Twelve Data",

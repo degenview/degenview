@@ -206,6 +206,12 @@ fn store(key: &str, requested: u32, mut candles: Vec<Kline>, limit: u32) -> Vec<
     shown
 }
 
+/// Forgets every series of `source`: what was held of it is wrong.
+pub fn forget_source(source: degenview_market_core::DataSource) {
+    let prefix = format!("{source:?}:");
+    forget_where(|key| key.starts_with(&prefix));
+}
+
 /// Forgets every series (the user cleared the cache).
 pub fn clear() {
     forget_where(|_| true);
@@ -495,6 +501,7 @@ mod tests {
             (DataSource::Bybit, None),
             (DataSource::Bitget, None),
             (DataSource::KuCoin, None),
+            (DataSource::BingX, None),
             (DataSource::Gate, None),
             (DataSource::Mexc, None),
             (DataSource::Bitvavo, None),
@@ -506,10 +513,12 @@ mod tests {
             (DataSource::DexScreener, Some(30)),
             (DataSource::Alpaca, Some(0)),
             (DataSource::Yahoo, Some(0)),
+            (DataSource::Ibkr, Some(0)),
             (DataSource::Oanda, None),
             (DataSource::Tiingo, Some(1)),
             (DataSource::TwelveData, Some(30)),
             (DataSource::Biquote, None),
+            (DataSource::MetaTrader, Some(0)),
             (DataSource::Deriv, Some(0)),
             (DataSource::Vci, Some(0)),
             (DataSource::Moex, Some(0)),

@@ -419,7 +419,7 @@ impl Series {
             key.market.source(),
             key.market.as_str(),
             self.snapshot.bars.len(),
-            INITIAL_CANDLES,
+            key.market.source().opening_candles(INITIAL_CANDLES),
         );
         let (sender, answer) = mpsc::channel();
         let guard = Arc::new(());
@@ -482,7 +482,7 @@ impl Series {
                     key.market.source(),
                     key.market.as_str(),
                     fresh.candles.len(),
-                    INITIAL_CANDLES,
+                    key.market.source().opening_candles(INITIAL_CANDLES),
                 );
                 let live_open = self
                     .live

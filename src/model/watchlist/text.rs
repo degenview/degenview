@@ -286,6 +286,13 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
     };
 
     match source {
+        // A broker's name, in its own case: `EURUSD.r`, `#AAPL`, `Volatility 75 Index`.
+        DataSource::MetaTrader => {
+            if rest.chars().count() > 64 || rest.chars().any(char::is_control) {
+                return Err(tr!("Not a MetaTrader 5 symbol like EURUSD").to_owned());
+            }
+            Ok(item(source, &rest, &rest, &rest))
+        }
         DataSource::Custom => {
             let Ok(name) = SeriesRef::parse(&rest) else {
                 return Err(
@@ -307,7 +314,7 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             let name = deriv::find(&rest).map_or(rest.as_str(), |index| index.name);
             Ok(item(source, &rest, name, &rest))
         }
-        DataSource::Binance | DataSource::Bybit | DataSource::Bitget => {
+        DataSource::Binance | DataSource::Bybit | DataSource::Bitget | DataSource::BingX => {
             let symbol = rest.to_uppercase();
             let pair = split_market(&symbol).0;
             if !(3..=20).contains(&pair.len()) || !pair.chars().all(is_upper_alphanumeric) {
@@ -462,7 +469,7 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
         }
         DataSource::Yahoo if rest.starts_with('^') => stock_index(&rest),
         DataSource::Yahoo if rest.contains('=') => yahoo_contract(&rest),
-        DataSource::Alpaca | DataSource::Yahoo => stock(source, &rest),
+        DataSource::Alpaca | DataSource::Yahoo | DataSource::Ibkr => stock(source, &rest),
         DataSource::CoinGecko => {
             let id = rest.to_lowercase();
             let name = id
@@ -547,7 +554,12 @@ fn capitalized(word: &str) -> String {
 /// A US stock ticker, or on Yahoo Finance a listing outside the US that it charts (`RY.TO`,
 /// `DCAM.PA`), which Alpaca does not list.
 fn stock(source: DataSource, symbol: &str) -> Result<WatchlistInstrument, String> {
-    let upper = symbol.to_uppercase();
+    // Interactive Brokers writes a share class with a dot, as Alpaca does.
+    let upper = if source == DataSource::Ibkr {
+        symbol.to_uppercase().replace('-', ".")
+    } else {
+        symbol.to_uppercase()
+    };
     let abroad = source == DataSource::Yahoo && yahoo_listing::find(&upper).is_some();
     if !abroad && !is_us_ticker(&upper) {
         return Err("Not a US stock ticker".to_owned());
@@ -581,7 +593,7 @@ fn stock_index(symbol: &str) -> Result<WatchlistInstrument, String> {
 
 /// `GC=F`, `EURUSD=X`: one of the futures and currency pairs Yahoo charts here.
 fn yahoo_contract(symbol: &str) -> Result<WatchlistInstrument, String> {
-    let contract = contract::find(symbol)
+    let contract = contract::find(DataSource::Yahoo, symbol)
         .ok_or_else(|| tr!("Not a future or currency pair DegenView charts").to_owned())?;
     Ok(item(
         DataSource::Yahoo,

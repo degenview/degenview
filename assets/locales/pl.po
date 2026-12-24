@@ -1169,6 +1169,10 @@ msgid "Add order on {symbol} at {price}…"
 msgstr "Dodaj zlecenie na {symbol} przy {price}…"
 
 #: src/model/chart/context/mod.rs
+msgid "Draw horizontal line at {price}"
+msgstr "Narysuj poziomą linię przy {price}"
+
+#: src/model/chart/context/mod.rs
 msgid "Add order on {symbol}…"
 msgstr "Dodaj zlecenie na {symbol}…"
 
@@ -6123,14 +6127,8 @@ msgid "Deleted “{name}”."
 msgstr "Usunięto „{name}”."
 
 #: src/ui/settings/storage.rs
-msgid ""
-"Deletes downloaded logos and saved lookups. Your charts, watchlists, "
-"portfolios, alerts and scripts are not affected. Logos and lookups download "
-"again as needed."
-msgstr ""
-"Usuwa pobrane logo i zapisane wyszukiwania. Twoje wykresy, listy "
-"obserwowanych, portfele, alerty i skrypty nie są dotknięte. Logo i "
-"wyszukiwania zostaną ponownie pobrane, gdy będzie to potrzebne."
+msgid "Deletes downloaded logos, saved lookups and kept candles. Your charts, watchlists, portfolios, alerts and scripts are not affected. They download again as needed."
+msgstr "Usuwa pobrane logo, zapisane wyniki wyszukiwania i przechowywane świece. Twoje wykresy, listy obserwowanych, portfele, alerty i skrypty pozostają bez zmian. W razie potrzeby zostaną pobrane ponownie."
 
 #: src/pine_studio/library/script_actions.rs src/ui/alert/center.rs
 #: src/ui/settings/pine_studio/mod.rs src/ui/settings/sync.rs
@@ -10102,7 +10100,7 @@ msgstr "Umiejscowienie etykiety"
 msgid "Label position"
 msgstr "Pozycja etykiety"
 
-#: src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
+#: src/model/chart/context/mod.rs src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/levels.rs
 msgid "Labels"
 msgstr "Etykiety"
@@ -10195,6 +10193,14 @@ msgstr "Ostatnia data płatności"
 msgid "Last price"
 msgstr "Ostatnia cena"
 
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price label"
+msgstr "Etykieta ostatniej ceny"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price line"
+msgstr "Linia ostatniej ceny"
+
 #: src/ui/settings/data_sources/detail.rs
 msgid "Last reading"
 msgstr "Ostatnie odczytanie"
@@ -10275,8 +10281,8 @@ msgstr ""
 "załadowała."
 
 #: src/ui/settings/data_sources/sheet/mod.rs
-msgid "Leave empty to decide by the size of each value."
-msgstr "Pozostaw puste, aby zdecydować na podstawie rozmiaru każdej wartości."
+msgid "Leave empty to follow the smallest price step, or the size of each value without one."
+msgstr "Pozostaw puste, aby użyć najmniejszego kroku cenowego, a bez niego — rozmiaru każdej wartości."
 
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -10624,7 +10630,7 @@ msgstr "Wiersz {line}: {snippet}"
 msgid "Linear Regression Bands"
 msgstr "Pasma regresji liniowej"
 
-#: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
+#: src/model/chart/context/mod.rs src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Lines"
 msgstr "Linie"
 
@@ -15229,6 +15235,22 @@ msgid "Reconnect after seconds of silence"
 msgstr "Ponowne połączenie po sekundach ciszy"
 
 #: src/ui/settings/data_sources/sheet/request.rs
+msgid "Reply to wait for"
+msgstr "Odpowiedź, na którą czekać"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that must accept the sign-in before it takes a subscription, such as {example}. Empty sends every message at once."
+msgstr "Dla serwera, który musi przyjąć logowanie, zanim przyjmie subskrypcję, na przykład {example}. Puste wysyła wszystkie wiadomości naraz."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Messages to send after that reply, one a line"
+msgstr "Wiadomości do wysłania po tej odpowiedzi, jedna w linii"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write the reply to wait for as a JSON Pointer, =, and a value, such as {example}, and the messages to send after it."
+msgstr "Wpisz odpowiedź, na którą czekać, jako wskaźnik JSON, =, i wartość, na przykład {example}, oraz wiadomości do wysłania po niej."
+
+#: src/ui/settings/data_sources/sheet/request.rs
 msgid "Message to send now and then"
 msgstr "Wiadomość wysyłana co jakiś czas"
 
@@ -19662,6 +19684,14 @@ msgstr ""
 #: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag shows the price alone."
 msgstr "Etykieta ostatniej ceny pokazuje tylko cenę."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The dotted line across the chart at the last price."
+msgstr "Kropkowana linia przez wykres na poziomie ostatniej ceny."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The last price's tag on the price axis."
+msgstr "Etykieta ostatniej ceny na osi ceny."
 
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
@@ -29056,6 +29086,14 @@ msgstr[2] "{count} modeli dostępnych."
 msgid "Change model in Settings…"
 msgstr "Zmień model w Ustawieniach…"
 
+#: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: it was not placed at the contract's size"
+msgstr "Zlecenie PAPER na {symbol} anulowane: nie zostało złożone według wielkości kontraktu"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it was not opened at the contract's size"
+msgstr "Pozycja PAPER {quantity} {symbol} usunięta bez zysku i straty: nie została otwarta według wielkości kontraktu"
+
 #: src/ui/settings/broker_words.rs
 msgid "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
 msgstr "Robinhood prosi o klucz publiczny i przechowuje tylko jego. Wygeneruj parę kluczy Ed25519 skryptem z dokumentacji API Robinhood (docs.robinhood.com/crypto/trading, „Creating a key pair”)."
@@ -29711,6 +29749,171 @@ msgstr[0] "{count} sekunda"
 msgstr[1] "{count} sekundy"
 msgstr[2] "{count} sekund"
 
+#: src/ui/settings/metatrader.rs
+msgid "Automatic: {clock}"
+msgstr "Automatycznie: {clock}"
+
+#: src/ui/settings/metatrader.rs
+msgid "Broker clock"
+msgstr "Zegar brokera"
+
+#: src/ui/setup/words.rs
+msgid "Candles load as you open and scroll a chart"
+msgstr "Świece wczytują się, gdy otwierasz i przewijasz wykres"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Charts and prices of your broker's symbols, from the terminal running on this "
+"computer. DegenView only reads: it never signs in, starts the terminal or "
+"places orders."
+msgstr "Wykresy i ceny symboli Twojego brokera z terminala działającego na tym komputerze. DegenView tylko odczytuje: nigdy się nie loguje, nie uruchamia terminala i nie składa zleceń."
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected, but the terminal is not signed in to its broker"
+msgstr "Połączono, ale terminal nie jest zalogowany u brokera"
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected: {count} symbol"
+msgid_plural "Connected: {count} symbols"
+msgstr[0] "Połączono: {count} symbol"
+msgstr[1] "Połączono: {count} symbole"
+msgstr[2] "Połączono: {count} symboli"
+
+#: src/ui/settings/metatrader.rs
+msgid "Data"
+msgstr "Dane"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, EU summer"
+msgstr "GMT+2/+3, lato w UE"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, US summer"
+msgstr "GMT+2/+3, lato w USA"
+
+#: src/ui/settings/window.rs
+msgid "Live prices and history from MetaTrader 5 on this computer."
+msgstr "Ceny na żywo i historia z MetaTrader 5 na tym komputerze."
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 did not answer: {error}"
+msgstr "MetaTrader 5 nie odpowiedział: {error}"
+
+#: src/service/provider_message.rs
+msgid "MetaTrader 5 is downloading this history. It shows in a moment"
+msgstr "MetaTrader 5 pobiera tę historię. Pojawi się za chwilę"
+
+#: src/ui/setup/words.rs
+msgid ""
+"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
+"symbols from it. It only reads: it never signs in or places orders."
+msgstr "Na tym komputerze działa MetaTrader 5. DegenView może pokazywać z niego wykresy symboli Twojego brokera. Tylko odczytuje: nigdy się nie loguje i nie składa zleceń."
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is still starting"
+msgstr "MetaTrader 5 jeszcze się uruchamia"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 runs on Windows only"
+msgstr "MetaTrader 5 działa tylko w systemie Windows"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"MetaTrader stamps its bars with the broker's own time. Change it only if "
+"candles show at the wrong hour."
+msgstr "MetaTrader oznacza świece czasem brokera. Zmień to tylko wtedy, gdy świece pojawiają się o złej godzinie."
+
+#: src/model/watchlist/text.rs
+msgid "Not a MetaTrader 5 symbol like EURUSD"
+msgstr "To nie jest symbol MetaTrader 5, taki jak EURUSD"
+
+#: src/service/provider_message.rs
+#: src/ui/settings/metatrader.rs
+msgid "Open MetaTrader 5 and sign in to see its prices"
+msgstr "Otwórz MetaTrader 5 i zaloguj się, aby zobaczyć ceny"
+
+#: src/ui/settings/metatrader.rs
+msgid "Read MetaTrader 5"
+msgstr "Odczytuj MetaTrader 5"
+
+#: src/ui/settings/metatrader.rs
+msgid "Several terminals are running: choose one"
+msgstr "Działa kilka terminali: wybierz jeden"
+
+#: src/ui/settings/metatrader.rs
+msgid "Terminal"
+msgstr "Terminal"
+
+#: src/ui/settings/metatrader.rs
+msgid "The broker's clock could not be found yet, so candle times may be off"
+msgstr "Nie udało się jeszcze ustalić zegara brokera, więc godziny świec mogą być przesunięte"
+
+#: src/ui/settings/metatrader.rs
+msgid "The one running"
+msgstr "Ten, który działa"
+
+#: src/ui/settings/metatrader.rs
+msgid "Traded volume"
+msgstr "Wolumen obrotu"
+
+#: src/service/provider_message.rs
+msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
+msgstr "Włącz MetaTrader 5 w ustawieniach, aby wyświetlać wykresy jego symboli"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Where the broker reports it. Otherwise, and for currencies, volume is the "
+"number of price changes."
+msgstr "Tam, gdzie broker go podaje. W przeciwnym razie, a także dla walut, wolumen to liczba zmian ceny."
+
+#: src/ui/settings/metatrader.rs
+msgid "Which terminal"
+msgstr "Który terminal"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's markets"
+msgstr "Rynki Twojego brokera"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's prices and history, under its own symbol names"
+msgstr "Ceny i historia Twojego brokera pod jego własnymi nazwami symboli"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Broker"
+msgstr "Broker"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "CFD"
+msgstr "CFD"
+
+#: src/workspace/chart/symbol_picker.rs
+msgid "Add it to see its price"
+msgstr "Dodaj go, aby zobaczyć cenę"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is busy downloading history"
+msgstr "MetaTrader 5 jest zajęty pobieraniem historii"
+
+#: src/ui/settings/metatrader.rs
+msgid "Advanced"
+msgstr "Zaawansowane"
+
+#: src/ui/settings/metatrader.rs
+msgid "Show recent candles first"
+msgstr "Najpierw pokazuj ostatnie świece"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart shows its newest candles at once, then loads the rest. MetaTrader may answer nothing else while it downloads them."
+msgstr "Wykres od razu pokazuje najnowsze świece, a potem wczytuje resztę. Podczas ich pobierania MetaTrader może nie odpowiadać na nic innego."
+
+#: src/ui/settings/metatrader.rs
+msgid "Keep candles on this computer"
+msgstr "Przechowuj świece na tym komputerze"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart you opened before shows at once, also while MetaTrader is busy or closed. Settings ▸ Storage removes them."
+msgstr "Wykres otwierany wcześniej pojawia się od razu, także gdy MetaTrader jest zajęty lub zamknięty. Można je usunąć w Ustawienia ▸ Przechowywanie."
+
 msgid "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
 msgstr "Zaloguj się na bybit.com i otwórz Account > API. Działa tylko globalne bybit.com: konta regionalnych serwisów Bybit (np. dla UE, Holandii, Turcji lub Kazachstanu) korzystają z innych serwerów."
 
@@ -29732,6 +29935,118 @@ msgstr "Read-Only pozwala DegenView czytać salda i zlecenia. Read-Write ze Spot
 msgid "Shown on the API page of your account"
 msgstr "Widoczny na stronie API Twojego konta"
 
+#: src/ui/settings/ibkr.rs
+msgid "Your Interactive Brokers market data subscriptions do not include this data"
+msgstr "Twoje subskrypcje danych rynkowych Interactive Brokers nie obejmują tych danych"
+
+#: src/ui/settings/ibkr.rs
+msgid "Start Trader Workstation or IB Gateway and turn on its API to use Interactive Brokers charts"
+msgstr "Uruchom Trader Workstation lub IB Gateway i włącz jego API, aby korzystać z wykresów Interactive Brokers"
+
+#: src/ui/settings/ibkr.rs
+msgid "Trader Workstation or IB Gateway is not connected to Interactive Brokers: sign in there"
+msgstr "Trader Workstation lub IB Gateway nie jest połączony z Interactive Brokers: zaloguj się tam"
+
+#: src/ui/settings/ibkr.rs
+msgid "Enter a port number between 1 and 65535, or leave it empty."
+msgstr "Wprowadź numer portu od 1 do 65535 albo zostaw pole puste."
+
+#: src/ui/settings/ibkr.rs
+msgid "Getting set up"
+msgstr "Konfiguracja"
+
+#: src/ui/settings/ibkr.rs
+msgid "Start Trader Workstation or IB Gateway and sign in to your Interactive Brokers account."
+msgstr "Uruchom Trader Workstation lub IB Gateway i zaloguj się na swoje konto Interactive Brokers."
+
+#: src/ui/settings/ibkr.rs
+msgid "In its settings, open API ▸ Settings and turn on Enable ActiveX and Socket Clients."
+msgstr "W jego ustawieniach otwórz API ▸ Settings i włącz Enable ActiveX and Socket Clients."
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave Read-Only API on: DegenView only reads prices and never places orders."
+msgstr "Zostaw włączone Read-Only API: DegenView tylko odczytuje ceny i nigdy nie składa zleceń."
+
+#: src/ui/settings/ibkr.rs
+msgid "The first time DegenView connects, the program may ask you to accept it."
+msgstr "Przy pierwszym połączeniu program może poprosić o zaakceptowanie DegenView."
+
+#: src/ui/settings/ibkr.rs
+msgid "Where the program listens"
+msgstr "Gdzie nasłuchuje program"
+
+#: src/ui/settings/ibkr.rs
+msgid "Computer"
+msgstr "Komputer"
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave empty for this computer."
+msgstr "Zostaw puste dla tego komputera."
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave empty to look on 7496, 7497, 4001 and 4002, the ports the two programs use."
+msgstr "Zostaw puste, aby szukać na portach 7496, 7497, 4001 i 4002, których używają oba programy."
+
+#: src/ui/settings/ibkr.rs
+msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds, regular session. DegenView holds no key or password for Interactive Brokers."
+msgstr "Wykresy i ceny pochodzą z danych rynkowych programu: w czasie rzeczywistym tam, gdzie Twoje konto Interactive Brokers ma subskrypcję, w pozostałych przypadkach z opóźnieniem. Akcje i fundusze z USA, sesja regularna. DegenView nie przechowuje żadnego klucza ani hasła do Interactive Brokers."
+
+#: src/ui/settings/ibkr.rs
+msgid "Connected to Trader Workstation or IB Gateway."
+msgstr "Połączono z Trader Workstation lub IB Gateway."
+
+#: src/ui/settings/ibkr.rs
+msgid "Chart US shares and funds from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
+msgstr "Twórz wykresy akcji i funduszy z USA z Trader Workstation lub IB Gateway, z cenami, które ma Twoje konto Interactive Brokers."
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} isn't set up"
+msgstr "{provider} nie jest skonfigurowany"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Add your credentials in Settings to chart its markets."
+msgstr "Dodaj swoje dane logowania w Ustawieniach, aby wyświetlać jego rynki na wykresach."
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} refused your credentials"
+msgstr "{provider} odrzucił Twoje dane logowania"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Check them in Settings, then try again."
+msgstr "Sprawdź je w Ustawieniach i spróbuj ponownie."
+
+#: src/ui/chart/card/error_state.rs
+msgid "Not included in your plan"
+msgstr "Niedostępne w Twoim planie"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Too many requests"
+msgstr "Zbyt wiele żądań"
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} turned this request away"
+msgstr "{provider} odrzucił to żądanie"
+
+#: src/ui/chart/card/error_state.rs
+msgid "It is not available in every country, and it refuses a client that asks too often."
+msgstr "Usługa nie jest dostępna w każdym kraju i odrzuca klienta, który pyta zbyt często."
+
+#: src/ui/chart/card/error_state.rs
+msgid "Can't reach {provider}"
+msgstr "Nie można połączyć się z {provider}"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Couldn't load this chart"
+msgstr "Nie udało się wczytać tego wykresu"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Market not found"
+msgstr "Nie znaleziono rynku"
+
+#: src/ui/chart/card/error_state.rs
+msgid "No data available"
+msgstr "Brak dostępnych danych"
+
 msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
 msgstr "Rynki Twelve Data zapisuje się jak AAPL, EUR/USD lub BTC/USD"
 
@@ -29747,18 +30062,6 @@ msgstr "Otwórz w panelu stronę kluczy API i skopiuj swój klucz."
 msgid "Open Twelve Data’s API keys page"
 msgstr "Otwórz stronę kluczy API Twelve Data"
 
-msgid "US stocks, forex and coins on one key"
-msgstr "Akcje z USA, forex i kryptowaluty na jednym kluczu"
-
-msgid "Twelve Data's free plan covers US stocks and ETFs, forex pairs and coins, within 8 requests a minute and 800 a day. DegenView spreads its requests to stay within them."
-msgstr "Darmowy plan Twelve Data obejmuje akcje i ETF-y z USA, pary walutowe i kryptowaluty, w limicie 8 zapytań na minutę i 800 dziennie. DegenView rozkłada swoje zapytania tak, by się w nim mieścić."
-
-msgid "US stocks and ETFs, forex pairs, metals and coins, found in the symbol search"
-msgstr "Akcje i ETF-y z USA, pary walutowe, metale i kryptowaluty w wyszukiwarce symboli"
-
-msgid "Candles with years of history, and prices in watchlists"
-msgstr "Świece z wieloletnią historią i ceny na listach obserwowanych"
-
 msgid "Set up Twelve Data to search its markets"
 msgstr "Skonfiguruj Twelve Data, aby wyszukiwać jego rynki"
 
@@ -29770,3 +30073,37 @@ msgstr "Dodaj w Ustawieniach swój klucz API Twelve Data, aby zobaczyć notowani
 
 msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
 msgstr "Skonfiguruj w Ustawieniach swój klucz API Twelve Data, zanim użyjesz wykresów Twelve Data."
+
+msgid "Sign in to bingx.com and open the API management page of your account (Account > API management)."
+msgstr "Zaloguj się na bingx.com i otwórz stronę zarządzania API swojego konta (Account > API management)."
+
+msgid "Create a new API key. BingX makes a new key read-only: it can read balances and orders and nothing else."
+msgstr "Utwórz nowy klucz API. BingX tworzy nowe klucze tylko do odczytu: mogą czytać salda i zlecenia, nic więcej."
+
+msgid "To place orders from DegenView, also enable spot trading for the key. Leave futures trading off: DegenView trades spot only."
+msgstr "Aby składać zlecenia z DegenView, włącz dla klucza także handel spot. Zostaw wyłączony handel kontraktami futures: DegenView handluje tylko na rynku spot."
+
+msgid "Do not enable withdrawals, universal (account-to-account) transfers or internal transfers. DegenView never moves funds and does not need them."
+msgstr "Nie włączaj wypłat, uniwersalnych transferów (między kontami) ani transferów wewnętrznych. DegenView nigdy nie przenosi środków i ich nie potrzebuje."
+
+msgid "Restrict the key to this computer's public IP address. BingX then refuses the key from anywhere else."
+msgstr "Ogranicz klucz do publicznego adresu IP tego komputera. BingX odrzuci wtedy klucz z każdego innego miejsca."
+
+msgid "Read-only lets DegenView read balances and orders. Enabling spot trading lets it place and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Tylko odczyt pozwala DegenView czytać salda i zlecenia. Włączony handel spot pozwala składać i anulować zlecenia spot. Uprawnienia do wypłat i transferów nigdy nie są potrzebne."
+
+msgid "Shown on the API management page of your account"
+msgstr "Widoczny na stronie zarządzania API Twojego konta"
+
+msgid "Windows Notifications"
+msgstr "Powiadomienia Windows"
+
+msgid "Send alerts as Windows notifications while DegenView is open."
+msgstr "Wysyłaj alerty jako powiadomienia Windows, gdy DegenView jest otwarty."
+
+msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
+msgstr "Alerty nadal się uruchamiają i są tu zapisywane, ale Windows ich nie pokaże. Włącz powiadomienia dla DegenView w Ustawieniach systemu Windows."
+
+#: src/native_bridge.rs
+msgid "Check for Updates…"
+msgstr "Sprawdź aktualizacje…"

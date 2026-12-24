@@ -277,7 +277,7 @@ pub(crate) fn page(
             timeframe,
             0,
             end,
-            history::PAGE,
+            history::page(market.source()),
         ))
     });
     // What the store served is the caller's own size; only an answer of the venue is shared.

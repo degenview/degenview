@@ -592,6 +592,12 @@ fn alpaca_is_a_us_stock_and_crypto_is_continuous() {
         MarketHours::for_source(DataSource::Alpaca),
         MarketHours::UsStock
     );
+    // A share of Interactive Brokers trades in the same session: the picker says "Open 24/7" of a
+    // market that is `Continuous`.
+    assert_eq!(
+        MarketHours::for_market(DataSource::Ibkr, "BRK.B"),
+        MarketHours::UsStock
+    );
     assert_eq!(
         MarketHours::for_source(DataSource::Binance),
         MarketHours::Continuous

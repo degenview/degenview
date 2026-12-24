@@ -62,7 +62,27 @@ impl Overlays for LiveOverlays<'_> {
             .card
             .pointer_is_held(layout.main_visible, self.replay.selecting);
         let taken = self.replay.selecting || held;
-        if layout.main_visible && !taken && !self.card.picking_point(drawing.tool, taken) {
+        if layout.main_visible
+            && !taken
+            && !self.card.picking_point(drawing.tool, taken)
+            && layer.overlay_pane(drawing).is_none()
+        {
+            layer.overlay(self.ui, projection, drawing);
+        }
+    }
+
+    fn pane_overlay(
+        &mut self,
+        layer: &mut DrawingLayer,
+        projection: &Projection,
+        drawing: &mut DrawingFrame,
+    ) {
+        let held = self.card.pointer_is_held(true, self.replay.selecting);
+        let taken = self.replay.selecting || held;
+        if !taken
+            && !self.card.picking_point(drawing.tool, taken)
+            && layer.overlay_pane(drawing) == projection.pane
+        {
             layer.overlay(self.ui, projection, drawing);
         }
     }
@@ -227,9 +247,8 @@ impl Overlays for LiveOverlays<'_> {
             .card
             .live
             .show_markers(self.ui, self.card.below_header(plot), scale);
-        // The foot of the lowest pane, as the DegenView mark's: above the event markers when it
-        // is the price chart's.
-        let foot = layout.foot(events::strip_height(markers));
+        // The foot of the lowest pane, as the DegenView mark's. Event markers never lift it.
+        let foot = layout.foot(0.0);
         // What the frame wrote in the plot's corners: the scripts' tables and the DegenView mark,
         // which the navigation group keeps clear of.
         let taken: Vec<Rect> = written
@@ -271,6 +290,7 @@ impl Overlays for LiveOverlays<'_> {
                 self.ui,
                 self.chart_id,
                 plot,
+                &self.controls,
                 markers,
                 &self.card.known_events(data.symbol, &releases),
                 &release_popover::Known {

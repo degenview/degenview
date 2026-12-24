@@ -33,16 +33,16 @@ impl Chart {
 
     /// What this chart holds for the market's price: `None` while its bars may be late (a share's
     /// Alpaca bars on SIP, the days of a Yahoo future around a roll), another market's, or the
-    /// chart's market is not one. Whether it still is the present price is judged when it is
+    /// chart's market is not one. A source that publishes no hours (biquote, a terminal) answers a
+    /// shut market with its last bars, so its chart counts only while its quote says it trades. Whether it still is the present price is judged when it is
     /// read ([`ChartObservation::is_present`]).
     pub(in crate::workspace) fn observation(&self) -> Option<ChartObservation> {
-        if !self.is_market()
-            || !self.source.bars_are_real_time(
-                &self.symbol,
-                self.data_timeframe?,
-                self.shown_session,
-            )
-        {
+        let timeframe = self.data_timeframe?;
+        let current = self.said_open
+            || self
+                .source
+                .bars_are_real_time(&self.symbol, timeframe, self.shown_session);
+        if !self.is_market() || !current {
             return None;
         }
         Some(ChartObservation {
@@ -303,6 +303,14 @@ mod tests {
         late.source = DataSource::Alpaca;
         late.data_timeframe = Some(Timeframe::DAY_1);
         assert_eq!(late.present_price(NOW), None, "bars published late");
+
+        // A terminal answers a shut market with its last bars: its quote has to vouch for them.
+        let mut terminal = chart(1, 3_605.0, NOW - 1_000);
+        terminal.source = DataSource::MetaTrader;
+        terminal.symbol = "XAUUSD".into();
+        assert_eq!(terminal.present_price(NOW), None, "not said to be trading");
+        terminal.said_open = true;
+        assert!(terminal.present_price(NOW).is_some());
     }
 
     #[test]

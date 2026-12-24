@@ -77,6 +77,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         DataSource::Coinbase
         | DataSource::Okx
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Bitvavo
         | DataSource::Bitpanda
         | DataSource::Robinhood => symbol.split('-').next().unwrap_or(symbol).to_uppercase(),
@@ -87,6 +88,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         source @ (DataSource::Tiingo
         | DataSource::TwelveData
         | DataSource::Biquote
+        | DataSource::MetaTrader
         | DataSource::Deriv) => source.base_asset(symbol),
         source @ DataSource::Hyperliquid if !source.is_opaque(symbol) => source.base_asset(symbol),
         DataSource::CoinGecko | DataSource::DexScreener | DataSource::Hyperliquid => item
@@ -99,9 +101,11 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
             .display_name
             .clone()
             .unwrap_or_else(|| item.name.clone()),
-        DataSource::Alpaca | DataSource::Yahoo | DataSource::CryptoCap | DataSource::Custom => {
-            symbol.to_uppercase()
-        }
+        DataSource::Alpaca
+        | DataSource::Yahoo
+        | DataSource::Ibkr
+        | DataSource::CryptoCap
+        | DataSource::Custom => symbol.to_uppercase(),
         source @ (DataSource::Vci | DataSource::Moex) => source.display_symbol(symbol),
         DataSource::CoinMarketCap => "CMC".to_owned(),
         source @ DataSource::Formula => source.display_symbol(symbol),

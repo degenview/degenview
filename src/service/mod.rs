@@ -12,11 +12,13 @@ pub mod doji;
 pub mod editor_theme;
 pub mod fundamentals;
 pub mod fx;
+pub mod ibkr;
 pub mod image;
 pub mod keychain;
 pub mod liquidation;
 pub mod live;
 pub mod llm;
+pub mod metatrader;
 pub mod net;
 pub mod notify;
 pub mod portfolio;
@@ -141,6 +143,12 @@ pub fn cmc_test_connection() -> Result<(), ProviderError> {
 /// Settings ▸ Tiingo ▸ Test Connection, with the saved token.
 pub fn bitpanda_test_connection() -> Result<(), ProviderError> {
     wiring::venues().bitpanda.test_connection()
+}
+
+/// Settings ▸ Interactive Brokers ▸ Test Connection: whether Trader Workstation or IB Gateway
+/// answers where the saved connection says it listens.
+pub fn ibkr_test_connection() -> Result<(), ProviderError> {
+    wiring::venues().ibkr.test_connection()
 }
 
 /// Settings ▸ Twelve Data ▸ Test Connection, with the saved key.
@@ -269,6 +277,13 @@ pub fn glance_klines(
         limit as usize,
     ))
     .map(normalize)
+}
+
+/// Whether a glance may ask for this market's price (`QuoteSource::glances`).
+pub fn glances_quote(source: DataSource, symbol: &str) -> bool {
+    for_source(source)
+        .quotes()
+        .is_none_or(|quotes| quotes.glances(symbol))
 }
 
 /// A chart's candles and, for a streamed source that folds its candles, the base candles the

@@ -6,6 +6,7 @@
 //! recomputed later: the request is a plain value the workspace keeps while the menu is open.
 
 use super::navigation::{Region, Regions};
+use super::plus_button::PlusButton;
 use super::{ChartCard, PriceScale};
 use crate::model::chart::context::Target;
 use crate::model::chart::price_scale::ScalePick;
@@ -24,6 +25,8 @@ pub struct ContextRequest {
     pub time_ms: Option<i64>,
     pub price: Option<f64>,
     pub target: Target,
+    /// The plus button that asked, when it was one.
+    pub button: Option<PlusButton>,
 }
 
 /// What a classified click is, before time and price are read: which pane, if any.
@@ -76,6 +79,7 @@ pub(super) fn request(
         time_ms,
         price,
         target,
+        button: None,
     }
 }
 
@@ -91,7 +95,7 @@ impl ChartCard {
         response: &egui::Response,
         regions: &Regions,
         panes: &[Rect],
-        projection: &Projection,
+        (projection, released_on): (&Projection, &Projection),
         scale: &PriceScale,
         drawing: &mut DrawingFrame,
     ) -> Option<ContextRequest> {
@@ -107,6 +111,7 @@ impl ChartCard {
                 time_ms: None,
                 price: None,
                 target: marker.target,
+                button: None,
             });
         }
         if let Some((key, at)) = indicator {
@@ -115,6 +120,7 @@ impl ChartCard {
                 time_ms: None,
                 price: None,
                 target: key.map_or(Target::StatusLine, |key| Target::Indicator { key }),
+                button: None,
             });
         }
         if let Some(menu) = alert {
@@ -123,7 +129,11 @@ impl ChartCard {
                 time_ms: None,
                 price: None,
                 target: Target::Alert { id: menu.id },
+                button: None,
             });
+        }
+        if let Some(plus) = self.plus_request(response) {
+            return Some(plus);
         }
         if let Some(at) = background {
             return Some(request(at, Spot::Plot, projection, scale, &self.pane_ids));
@@ -135,15 +145,25 @@ impl ChartCard {
         let spot = spot(at, regions, panes)?;
         let on_chart = matches!(spot, Spot::Plot | Spot::Pane(_));
         if on_chart && (drawing.tool != Tool::Cursor || self.is_zoom_armed()) {
-            self.layer.release(drawing, projection);
+            self.layer.release(drawing, released_on);
             drawing.put_down = true;
             return None;
         }
-        match spot {
-            // A plot click is the layer's to classify.
-            Spot::Plot => None,
-            other => Some(request(at, other, projection, scale, &self.pane_ids)),
+        if answered_by_layer(spot, drawing.pane_drawing_menu) {
+            return None;
         }
+        Some(request(at, spot, projection, scale, &self.pane_ids))
+    }
+}
+
+/// Whether the drawing layer answers a right-click on `spot` with a menu of its own: on the plot
+/// always (it classifies the click: a drawing, or the chart's background), on a script pane only
+/// when the click landed on one of the pane's drawings, else the pane's indicator menu opens.
+fn answered_by_layer(spot: Spot, on_pane_drawing: bool) -> bool {
+    match spot {
+        Spot::Plot => true,
+        Spot::Pane(_) => on_pane_drawing,
+        Spot::PriceAxis | Spot::TimeAxis => false,
     }
 }
 
@@ -262,6 +282,15 @@ mod tests {
             spot(pos2(100.0, 400.0), &regions, &panes),
             Some(Spot::Pane(1))
         );
+    }
+
+    #[test]
+    fn a_right_click_on_a_pane_drawing_is_the_drawings_and_elsewhere_in_the_pane_the_indicators() {
+        assert!(answered_by_layer(Spot::Plot, false));
+        assert!(answered_by_layer(Spot::Pane(1), true));
+        assert!(!answered_by_layer(Spot::Pane(1), false));
+        assert!(!answered_by_layer(Spot::PriceAxis, true));
+        assert!(!answered_by_layer(Spot::TimeAxis, true));
     }
 
     #[test]

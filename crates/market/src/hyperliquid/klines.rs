@@ -88,13 +88,14 @@ impl CandleSource for Hyperliquid {
             timeframe,
             span,
         } = *request;
+        // Hyperliquid refuses a time before 1970, and lists nothing that old.
         let (start_ms, end_ms, max) = match span {
             Span::Latest(count) => (0, self.clock.now_ms() + 1, count),
             Span::Between {
                 start_ms,
                 end_ms,
                 max,
-            } => (start_ms, end_ms, max),
+            } => (start_ms.max(0), end_ms, max),
         };
         let plan = plan(DataSource::Hyperliquid, timeframe)?;
         let requested = PAGING.requested(plan, max);

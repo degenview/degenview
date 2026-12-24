@@ -16,6 +16,7 @@ mod measure_tests;
 mod middle_click_tests;
 mod note_tests;
 mod nudge_tests;
+mod pane_tests;
 mod pointer_tests;
 mod table_tests;
 
@@ -44,10 +45,12 @@ fn scale(logarithmic: bool) -> PriceScale {
 
 fn projection<'a>(data: &'a [Kline], scale: &'a PriceScale) -> Projection<'a> {
     Projection {
+        pane: None,
         plot: PLOT,
         header_bottom: scale.top,
         pixels_per_point: 2.0,
         format: PriceFormat::AUTO,
+        point_value: 1.0,
         scale,
         times: TimeIndex::new(data, None),
         market: data,
@@ -192,7 +195,8 @@ fn completing_a_drag_paints_the_committed_position_in_the_release_frame() {
         });
         output.textures_delta.clear();
         assert_eq!(
-            layer.cache[&7].drawing, moved,
+            layer.cache[&(7, None)].drawing,
+            moved,
             "{tool:?} must not flash back to the original"
         );
         let commands = std::mem::take(&mut frame.commands);
@@ -674,6 +678,8 @@ struct Rig {
     icon: egui::CursorIcon,
     /// A floating panel over the chart, like a tool menu.
     cover: Option<Rect>,
+    /// The script pane the plot stands for: its values on the scale, `None` for the price plot.
+    pane: Option<u64>,
 }
 
 /// A picture to place, as the Image tool would have it once one is chosen.
@@ -736,6 +742,7 @@ impl Rig {
             replace: None,
             icon: egui::CursorIcon::Default,
             cover: None,
+            pane: None,
         };
         // egui hit-tests against the previous frame's widgets.
         rig.settle();
@@ -754,7 +761,10 @@ impl Rig {
     }
 
     fn proj(&self) -> Projection<'_> {
-        projection(&self.data, &self.scale)
+        Projection {
+            pane: self.pane,
+            ..projection(&self.data, &self.scale)
+        }
     }
 
     fn px(&self, anchor: Anchor) -> Pos2 {
@@ -784,7 +794,13 @@ impl Rig {
             .with_keys_blocked(self.keys_blocked)
             .with_price_step(self.price_step)
             .with_cursor(self.cursor);
-        let (layer, data, scale, cover) = (&mut self.layer, &self.data, &self.scale, self.cover);
+        let (layer, data, scale, cover, pane) = (
+            &mut self.layer,
+            &self.data,
+            &self.scale,
+            self.cover,
+            self.pane,
+        );
         let release = std::mem::take(&mut self.release_next);
         let mut output = self.ctx.run_ui(input, |ui| {
             if let Some(cover) = cover {
@@ -794,7 +810,10 @@ impl Rig {
                     .show(ui.ctx(), |ui| ui.allocate_rect(cover, Sense::click()));
             }
             let response = ui.allocate_rect(PLOT, Sense::click_and_drag());
-            let proj = projection(data, scale);
+            let proj = Projection {
+                pane,
+                ..projection(data, scale)
+            };
             // As the card does: the measurement's Escape comes first.
             frame.escape_consumed |= layer.cancel_measure_on_escape(ui, &response);
             layer.update(ui, &response, &proj, &mut frame);
@@ -969,7 +988,10 @@ impl Rig {
 
     fn screen_of(&mut self, id: u64) -> Arc<Screen> {
         let drawing = self.drawings.iter().find(|d| d.id() == id).unwrap().clone();
-        let proj = projection(&self.data, &self.scale);
+        let proj = Projection {
+            pane: self.pane,
+            ..projection(&self.data, &self.scale)
+        };
         self.layer.screen(&drawing, &proj).expect("screen shape")
     }
 

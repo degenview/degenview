@@ -14,6 +14,8 @@ pub(super) struct Measure {
     from: Anchor,
     to: Anchor,
     phase: Phase,
+    /// The script pane it is made on, `None` on the price plot.
+    pane: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -63,6 +65,7 @@ impl DrawingLayer {
             id: 0,
             a: measure.from,
             b: measure.to,
+            pane: measure.pane,
         })
     }
 
@@ -127,6 +130,7 @@ impl DrawingLayer {
             from: anchor,
             to: anchor,
             phase,
+            pane: proj.pane,
         });
     }
 

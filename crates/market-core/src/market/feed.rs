@@ -147,13 +147,18 @@ impl DataSource {
     /// Whether a watchlist polls this source's quotes although its socket carries its prices:
     /// Tiingo's poll is what downloads the history it keeps, biquote's socket says neither
     /// whether a market is open nor what its day's change is measured from, Bitstamp's,
-    /// Deriv's and KuCoin's carry the last price alone, and Alpaca's trades say nothing of the previous close,
+    /// Deriv's, KuCoin's and BingX's carry the last price alone, and Alpaca's trades say nothing of the previous close,
     /// the volume or the extended hours' price.
     pub fn polls_beside_its_stream(self) -> bool {
         self.answers_from_kept_prices()
             || matches!(
                 self,
-                Self::Biquote | Self::Bitstamp | Self::Deriv | Self::KuCoin | Self::Alpaca
+                Self::Biquote
+                    | Self::Bitstamp
+                    | Self::Deriv
+                    | Self::KuCoin
+                    | Self::BingX
+                    | Self::Alpaca
             )
     }
 
@@ -163,7 +168,7 @@ impl DataSource {
     pub fn ticks_are_bare_trades(self) -> bool {
         matches!(
             self,
-            Self::Bitstamp | Self::Deriv | Self::KuCoin | Self::Alpaca
+            Self::Bitstamp | Self::Deriv | Self::KuCoin | Self::BingX | Self::Alpaca
         )
     }
 
@@ -174,19 +179,21 @@ impl DataSource {
     }
 
     /// Whether a quote of this source is only as new as the tick it carries: Tiingo's kept prices,
-    /// and biquote, which answers a request with a tick that may be minutes old. Paper trading
+    /// biquote, which answers a request with a tick that may be minutes old, and a terminal, whose
+    /// last tick stands while its market is shut. Paper trading
     /// ages such a quote from its tick, not from when it was read.
     pub fn prices_age_from_their_tick(self) -> bool {
-        self.answers_with_kept_readings() || matches!(self, Self::Biquote | Self::Custom)
+        self.answers_with_kept_readings()
+            || matches!(self, Self::Biquote | Self::MetaTrader | Self::Custom)
     }
 
     /// Whether the last close of a chart of `symbol` at `timeframe` is the newest price there is
     /// for it on every account (a market published late is as late as its quote). False for a
     /// share's Alpaca bars from SIP, which a Basic account gets 15 minutes late (an option's bars
     /// are as new as its quotes, whatever their length), for bars read from what is kept, which
-    /// may end long ago, for biquote, whose shut markets answer with their last bars and say so
-    /// only beside a quote, and for the days of a Yahoo future, which around a roll stay on the
-    /// expiring month while its quote has moved to the next.
+    /// may end long ago, for biquote and a terminal, whose shut markets answer with their last
+    /// bars and say so only beside a quote, and for the days of a Yahoo future, which around a roll
+    /// stay on the expiring month while its quote has moved to the next.
     pub fn bars_are_real_time(
         self,
         symbol: &str,
@@ -206,7 +213,7 @@ impl DataSource {
                 .contract(symbol)
                 .is_some_and(|contract| contract.kind == ContractKind::Future);
         !(self.answers_with_kept_readings()
-            || matches!(self, Self::Biquote | Self::Custom)
+            || matches!(self, Self::Biquote | Self::MetaTrader | Self::Custom)
             || self == Self::Alpaca
                 && self.option(symbol).is_none()
                 && AlpacaFeed::for_bars(timeframe, session).is_delayed()
@@ -434,13 +441,13 @@ mod tests {
                 source.polls_beside_its_stream(),
                 matches!(
                     source,
-                    Tiingo | Biquote | Bitstamp | Deriv | KuCoin | Alpaca
+                    Tiingo | Biquote | Bitstamp | Deriv | KuCoin | BingX | Alpaca
                 ),
                 "{source:?}"
             );
             assert_eq!(
                 source.ticks_are_bare_trades(),
-                matches!(source, Bitstamp | Deriv | KuCoin | Alpaca),
+                matches!(source, Bitstamp | Deriv | KuCoin | BingX | Alpaca),
                 "{source:?}"
             );
         }

@@ -10,7 +10,7 @@ use crate::service::net::ws;
 use degenview_data::ingest::{Ingest, Span};
 use degenview_data::rest::RestError;
 use degenview_data::source::{Connector, SourceDefinition};
-use degenview_data::stream::{Heartbeat, Listener, StreamSettings, common_shape};
+use degenview_data::stream::{FollowUp, Heartbeat, Listener, StreamSettings, common_shape};
 use degenview_data_core::{Observation, ObservationStore, SymbolCode, SymbolDefinition};
 use degenview_market::venue::socket::Keepalive;
 use std::net::TcpStream;
@@ -88,13 +88,15 @@ fn refused(
     })
 }
 
-/// Connects and says what the settings say to.
+/// Connects and says what the settings say to at once; what waits for the server's reply is
+/// said as it comes (`FollowUp`).
 fn open(
     settings: &StreamSettings,
     secret: Option<&str>,
-) -> Result<(Socket, ws::Route), ImportError> {
+) -> Result<(Socket, ws::Route, FollowUp), ImportError> {
     let handshake = settings.handshake(secret)?;
     let opening = settings.opening(secret)?;
+    let follow_up = settings.follow_up(secret)?;
     let broken = |error: String| cannot_connect(settings, secret, error);
     let mut request = handshake
         .url
@@ -124,7 +126,19 @@ fn open(
             .send(Message::text(message))
             .map_err(|error| broken(error.to_string()))?;
     }
-    Ok((socket, route))
+    Ok((socket, route, follow_up))
+}
+
+/// Says what the server's message has been waited for to say.
+fn say_follow_up(
+    follow_up: &mut FollowUp,
+    socket: &mut Socket,
+    message: &str,
+) -> Result<(), tungstenite::Error> {
+    for next in follow_up.heard(message) {
+        socket.send(Message::text(next))?;
+    }
+    Ok(())
 }
 
 /// When the client's own message is due again: a server may close a connection that says nothing.
@@ -176,7 +190,7 @@ fn shortened(text: &str) -> String {
 /// Listens a short while and gives the rows that came, as JSON Lines, for proposing how to read
 /// them.
 pub fn sample(settings: &StreamSettings, secret: Option<&str>) -> Result<Vec<u8>, ImportError> {
-    let (mut socket, route) = open(settings, secret)?;
+    let (mut socket, route, mut follow_up) = open(settings, secret)?;
     let mut health = health(settings, route);
     let mut beat = Beat::new(settings);
     // No column is chosen yet, so every object counts.
@@ -193,6 +207,12 @@ pub fn sample(settings: &StreamSettings, secret: Option<&str>) -> Result<Vec<u8>
         match health.read(&mut socket) {
             Ok(Some(Message::Text(text))) => {
                 let text = settings.redact(text.as_str(), secret);
+                if let Err(error) = say_follow_up(&mut follow_up, &mut socket, &text) {
+                    said.get_or_insert_with(|| {
+                        shortened(&settings.redact(&error.to_string(), secret))
+                    });
+                    break;
+                }
                 let taken = listener.take(&text);
                 if taken.count == 0 {
                     said = Some(shortened(&text));
@@ -314,7 +334,7 @@ impl<'a> Reception<'a> {
         secret: Option<&str>,
         heard: &mut dyn FnMut(Heard) -> bool,
     ) -> ImportError {
-        let (mut socket, route) = match open(self.settings, secret) {
+        let (mut socket, route, mut follow_up) = match open(self.settings, secret) {
             Ok(open) => open,
             Err(error) => return error,
         };
@@ -336,6 +356,9 @@ impl<'a> Reception<'a> {
             match health.read(&mut socket) {
                 Ok(Some(Message::Text(text))) => {
                     let text = self.settings.redact(text.as_str(), secret);
+                    if let Err(error) = say_follow_up(&mut follow_up, &mut socket, &text) {
+                        break cannot_connect(self.settings, secret, error.to_string());
+                    }
                     let taken = listener.take(&text);
                     if taken.missed > 0 {
                         self.history.gaps += 1;
