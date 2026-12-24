@@ -452,6 +452,11 @@ pub struct PlotOutput {
     /// `plot(offset = n)`: bars the plot is shifted by (positive moves it later). Applied when the
     /// run's output is read.
     pub offset: i64,
+    /// `show_last`: only the last this many bars the values were computed on are drawn.
+    pub show_last: Option<usize>,
+    /// The first position, counting `values` and then `ahead`, that `show_last` leaves to be
+    /// drawn (see [`Self::draws`]). Set by [`Self::shifted`].
+    pub drawn_from: usize,
     /// What `offset` pushed past the last bar.
     pub ahead: PlotAhead,
     /// `force_overlay`: draw on the main chart even when the script has its own pane.
@@ -606,6 +611,23 @@ impl ColorOutput {
         self.ahead = displace(&mut self.colors, offset, None);
         self
     }
+
+    /// `barcolor`'s colours. Unlike every other output, TradingView widens its `show_last` window
+    /// by `offset`: the shifted colours show on the last `show_last + offset` bars of the chart
+    /// (none when that is not positive).
+    pub fn finished_bar_colors(mut self) -> Self {
+        let offset = std::mem::take(&mut self.offset);
+        self.ahead = displace(&mut self.colors, offset, None);
+        if let Some(last) = self.show_last.take() {
+            let window = (last as i64).saturating_add(offset).max(0) as usize;
+            let hidden = self.colors.len().saturating_sub(window);
+            self.colors[..hidden].fill(None);
+            if window == 0 {
+                self.ahead.clear();
+            }
+        }
+        self
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -708,6 +730,12 @@ pub struct FillOutput {
     /// the bar before to the bar after (see [`fill_gaps`]). Otherwise only bars where both plots
     /// have a value are filled.
     pub fill_gaps: bool,
+    /// `show_last`: only the last this many of the chart's bars are filled, whatever the plots'
+    /// own `show_last` and `offset`.
+    pub show_last: Option<usize>,
+    /// The first position `show_last` leaves to be filled (see [`Self::draws`]). Set as the
+    /// run's output is read.
+    pub drawn_from: usize,
     /// What lies past the view of a `fillgaps` fill, indexed once the output is laid on the
     /// chart's bars ([`VisualOutput::index_fill_gaps`]); without it the drawing builds one itself.
     pub gap_index: Option<Arc<fill_gaps::GapIndex>>,
@@ -716,6 +744,11 @@ pub struct FillOutput {
 }
 
 impl FillOutput {
+    /// Whether the fill is drawn at position `slot` of its plots' bars and what is past them.
+    pub fn draws(&self, slot: usize) -> bool {
+        slot >= self.drawn_from
+    }
+
     /// The run each bar's segment is in: its colour, or just that it has a gradient.
     fn run_keys(&self) -> Vec<Option<u64>> {
         if self.gradients.is_empty() {
@@ -898,6 +931,19 @@ pub struct PolylinePoint {
 }
 
 impl PlotOutput {
+    /// Whether position `slot` (of `values` and then `ahead`) is drawn. `show_last` hides the
+    /// others without removing them: as on TradingView, a `fill()` still spans them and the price
+    /// scale still reaches them.
+    pub fn draws(&self, slot: usize) -> bool {
+        slot >= self.drawn_from
+    }
+
+    /// The value in slot `slot` of `values`, unless there is none or `show_last` hides it.
+    pub fn drawn_value(&self, slot: usize) -> Option<f64> {
+        let value = self.values.get(slot).copied().flatten();
+        value.filter(|_| self.draws(slot))
+    }
+
     /// The values of every bar and then those past the last, padded to `ahead` of them.
     pub fn through(&self, ahead: usize) -> Vec<Option<f64>> {
         let mut values = self.values.clone();
@@ -906,9 +952,14 @@ impl PlotOutput {
         values
     }
 
-    /// The plot with `offset` applied: the value of bar `i` shown on bar `i + offset`.
+    /// The plot with `offset` applied: the value of bar `i` shown on bar `i + offset`. `show_last`
+    /// counts the bars the values were computed on, so what it leaves moves with them.
     pub fn shifted(mut self) -> Self {
         let offset = std::mem::take(&mut self.offset);
+        self.drawn_from = self.show_last.map_or(0, |last| {
+            let first = self.values.len().saturating_sub(last) as i64;
+            first.saturating_add(offset).max(0) as usize
+        });
         self.ahead = PlotAhead {
             values: displace(&mut self.values, offset, None),
             colors: displace(&mut self.colors, offset, None),
@@ -921,6 +972,13 @@ impl FillOutput {
     /// Shifts the colours along with the plots the fill spans. TradingView moves them by the
     /// smaller of the two plots' offsets.
     pub(crate) fn shifted(mut self, offset: i64) -> Self {
+        // Its `show_last` counts chart bars, whatever the colours and the plots are shifted by.
+        self.drawn_from = self.show_last.map_or(0, |last| {
+            self.colors
+                .len()
+                .max(self.gradients.len())
+                .saturating_sub(last)
+        });
         self.ahead = FillAhead {
             colors: displace(&mut self.colors, offset, None),
             gradients: displace(&mut self.gradients, offset, None),
@@ -1020,7 +1078,7 @@ mod tests {
     }
 
     #[test]
-    fn arrows_are_shifted_by_their_offset_and_trimmed_to_the_last_bars() {
+    fn arrows_are_trimmed_to_the_last_bars_and_then_shifted() {
         let mut output = arrows(&[Some(1.0), Some(-2.0), Some(3.0), Some(4.0)]);
         output.up_colors = vec![Some(10), Some(11), Some(12), Some(13)];
         output.offset = 1;
@@ -1033,13 +1091,18 @@ mod tests {
             output.clone().finished().values,
             [Some(-2.0), Some(3.0), Some(4.0), None]
         );
-        output.offset = 0;
         output.show_last = Some(2);
+        assert_eq!(
+            output.clone().finished().values,
+            [None, Some(3.0), Some(4.0), None],
+            "the last two bars' arrows, one bar earlier"
+        );
+        output.offset = 0;
         assert_eq!(output.finished().values, [None, None, Some(3.0), Some(4.0)]);
     }
 
     #[test]
-    fn markers_are_shifted_with_their_text_and_trimmed_to_the_last_bars() {
+    fn markers_are_trimmed_to_the_last_bars_and_then_shifted_with_their_text() {
         let mut output = MarkerOutput {
             ahead: Default::default(),
             id: 0,
@@ -1078,8 +1141,13 @@ mod tests {
             [false, true, true, false],
             "pushed past the first bar is gone, and bar 3 slides into 2"
         );
-        output.offset = 0;
         output.show_last = Some(2);
+        assert_eq!(
+            output.clone().finished().values,
+            [false, true, true, false],
+            "the last two bars' markers, one bar earlier"
+        );
+        output.offset = 0;
         assert_eq!(output.finished().values, [false, false, true, true]);
     }
 }

@@ -1675,6 +1675,8 @@ mod tests {
             hist_base: 0.0,
             offset: 0,
             force_overlay: false,
+            show_last: None,
+            drawn_from: 0,
         }
     }
 
@@ -3169,6 +3171,8 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            show_last: None,
+            drawn_from: 0,
         });
         let in_gap = scrolled(2, 2);
         assert_eq!(
@@ -3231,6 +3235,8 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            show_last: None,
+            drawn_from: 0,
         });
         assert_eq!(reach(&overlay), [100.0, 200.0, 900.0]);
     }
@@ -3290,6 +3296,8 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            show_last: None,
+            drawn_from: 0,
         };
         let mut pane = VisualOutput {
             overlay: false,

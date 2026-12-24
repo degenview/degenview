@@ -124,10 +124,6 @@ fn plot() -> HashMap<&'static str, &'static str> {
         ("trackprice", "No price line is drawn across the chart."),
         ("join", "Isolated points are not connected."),
         ("editable", "Plot settings cannot be edited from the chart."),
-        (
-            "show_last",
-            "The plot is drawn on every bar, not only the last ones.",
-        ),
         ("format", "The value is formatted by the chart's own rules."),
         (
             "precision",
@@ -157,13 +153,7 @@ fn color_series() -> HashMap<&'static str, &'static str> {
 }
 
 fn fill() -> HashMap<&'static str, &'static str> {
-    HashMap::from([
-        ("editable", "The fill cannot be edited from the chart."),
-        (
-            "show_last",
-            "The fill is drawn on every bar, not only the last ones.",
-        ),
-    ])
+    HashMap::from([("editable", "The fill cannot be edited from the chart.")])
 }
 
 fn plotcandle() -> HashMap<&'static str, &'static str> {

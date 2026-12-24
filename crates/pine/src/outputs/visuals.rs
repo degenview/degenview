@@ -160,6 +160,9 @@ fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
             "trackprice",
             "histbase",
             "offset",
+            "join",
+            "editable",
+            "show_last",
         ],
     );
     let color = color_value(b.get("color"), Some(DEFAULT_COLOR)).unwrap_or(0);
@@ -175,7 +178,9 @@ fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         display: DISPLAY_ALL,
         hist_base: 0.0,
         offset: 0,
+        show_last: None,
         force_overlay: false,
+        drawn_from: 0,
     });
     output
         .values
@@ -186,6 +191,7 @@ fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         .get("offset")
         .and_then(RuntimeValue::int_value)
         .unwrap_or(0);
+    output.show_last = last_bars(b.get("show_last"));
     output.force_overlay = flag(b.get("force_overlay"));
     output.hist_base = b
         .get("histbase")
@@ -499,8 +505,12 @@ fn fill(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         title: text(&b, "title"),
         gradients: Vec::new(),
         fill_gaps: flag(b.get("fillgaps")),
+        show_last: None,
         gap_index: None,
+        drawn_from: 0,
     });
+    // Only the flat fill between plots has the parameter; the other forms bind none.
+    output.show_last = last_bars(b.get("show_last"));
     if is_gradient {
         output.colors.push(None);
         output.gradients.push(gradient(&b));
@@ -1160,7 +1170,7 @@ mod tests {
             candles.bars.iter().map(Option::is_some).collect::<Vec<_>>(),
             vec![false, false, true, true]
         );
-        let colours = state.bar_colors[&1].clone().finished();
+        let colours = state.bar_colors[&1].clone().finished_bar_colors();
         assert_eq!(colours.colors, vec![None, None, None, Some(0xFF00_00FF)]);
     }
 
@@ -1179,7 +1189,7 @@ mod tests {
             )
             .unwrap();
         }
-        let shifted = state.bar_colors[&0].clone().finished();
+        let shifted = state.bar_colors[&0].clone().finished_bar_colors();
         assert_eq!(
             shifted.colors,
             vec![None, Some(0xFF00_00FF), Some(0x00FF_00FF)],

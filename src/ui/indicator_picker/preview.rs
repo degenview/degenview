@@ -163,7 +163,9 @@ fn pine(output: &VisualOutput, failure: Option<&Diagnostic>) -> Option<Preview> 
         if plot.force_overlay || !crate::ui::pine::geometry::is_visible(plot.color) {
             continue;
         }
-        let mut values = plot.values.clone();
+        let mut values: Vec<_> = (0..plot.values.len())
+            .map(|slot| plot.drawn_value(slot))
+            .collect();
         values.resize(BARS, None);
         preview.lines.push(Line {
             values,
