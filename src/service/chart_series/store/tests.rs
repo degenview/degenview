@@ -447,3 +447,214 @@ fn an_answer_asked_for_before_the_store_was_cleared_is_not_kept() {
     .unwrap();
     assert_eq!(lock(&store).held, 0);
 }
+
+/// A venue of hourly candles with holes in it, asked at a moving clock: its newest candle is still
+/// forming, its pages come short at random, and now and then a split rewrites its past.
+struct Model {
+    seed: u64,
+    opens: Vec<i64>,
+    now: i64,
+    price: f64,
+}
+
+impl Model {
+    fn roll(&mut self, below: u64) -> u64 {
+        self.seed ^= self.seed << 13;
+        self.seed ^= self.seed >> 7;
+        self.seed ^= self.seed << 17;
+        self.seed % below
+    }
+
+    fn new(seed: u64) -> Self {
+        let mut model = Self {
+            seed,
+            opens: Vec::new(),
+            now: 6_000 * HOUR + HOUR / 3,
+            price: 1.0,
+        };
+        let mut hour = 0;
+        while hour < 40_000 {
+            // Mostly neighbours, sometimes a night, rarely an outage longer than a page.
+            hour += match model.roll(1_000) {
+                0 => 1_500,
+                1..=20 => 16,
+                _ => 1,
+            };
+            model.opens.push(hour * HOUR);
+        }
+        model
+    }
+
+    /// What the venue answers for "the newest `max` candles opening before `end`".
+    fn answer(&self, end: i64, max: usize) -> Vec<Kline> {
+        let to = self.opens.partition_point(|&o| o < end && o <= self.now);
+        self.opens[to.saturating_sub(max)..to]
+            .iter()
+            .map(|&open_time| {
+                let forming = open_time + HOUR > self.now;
+                Kline {
+                    open_time,
+                    close_time: open_time + HOUR - 1,
+                    open: self.price,
+                    high: 2.0 * self.price,
+                    low: 0.5 * self.price,
+                    close: if forming { 0.0 } else { 1.5 * self.price },
+                    volume: 1.0,
+                }
+            })
+            .collect()
+    }
+}
+
+fn consistent(store: &Store) {
+    let mut held = 0;
+    for series in store.series.values() {
+        held += series.candles.len();
+        assert!(
+            series
+                .candles
+                .windows(2)
+                .all(|w| w[0].open_time < w[1].open_time)
+        );
+        assert!(series.ranges.windows(2).all(|w| w[0].hi < w[1].lo));
+        assert!(series.candles.iter().all(|c| {
+            series
+                .ranges
+                .iter()
+                .any(|r| r.lo <= c.open_time && c.open_time < r.hi)
+        }));
+    }
+    assert_eq!(store.held, held);
+}
+
+#[test]
+fn whatever_is_served_from_memory_is_what_the_venue_would_answer() {
+    let mut hits = 0;
+    for seed in 1..=60 {
+        let mut venue = Model::new(0x9E37_79B9_7F4A_7C15_u64.wrapping_mul(seed));
+        let store: Mutex<Store> = Mutex::default();
+        let version = Version::default();
+        // Where a chart's oldest candle is, as it pages back.
+        let mut oldest = venue.now;
+        for step in 0..300 {
+            match venue.roll(20) {
+                // A refresh or a timeframe switch: the newest window.
+                0..=5 => {
+                    let size = 500 + venue.roll(1_000) as usize;
+                    let answer = venue.answer(i64::MAX, size);
+                    oldest = answer.first().map_or(venue.now, |c| c.open_time);
+                    lock(&store).record_newest(&key(), version, answer, venue.now);
+                }
+                // Time passes; now and then the computer sleeps past the age limit.
+                6 | 7 => venue.now += venue.roll(3 * HOUR as u64) as i64,
+                8 => venue.now += MAX_AGE_MS + venue.roll(900 * HOUR as u64) as i64,
+                // A split, seen first by the newest window as the app sees it.
+                9 if step % 4 == 0 => {
+                    venue.price /= 2.0;
+                    let answer = venue.answer(i64::MAX, 1_500);
+                    let mut store = lock(&store);
+                    let overlaps = store.series.get(&key()).is_some_and(|series| {
+                        answer.iter().any(|new| {
+                            series
+                                .candles
+                                .binary_search_by_key(&new.open_time, |c| c.open_time)
+                                .is_ok()
+                        })
+                    });
+                    // With nothing shared there is nothing to tell by; the age limit ends it.
+                    if !overlaps {
+                        store.clear();
+                    }
+                    oldest = answer[0].open_time;
+                    store.record_newest(&key(), version, answer, venue.now);
+                }
+                // A page: before the chart's oldest candle, or anywhere (a replay start).
+                roll => {
+                    let end = if roll < 16 {
+                        oldest
+                    } else {
+                        venue.roll(venue.now as u64 + 100 * HOUR as u64) as i64
+                    };
+                    let cap = 1 + venue.roll(12_000) as usize;
+                    let size = if venue.roll(4) == 0 {
+                        1 + venue.roll(PAGE as u64) as usize
+                    } else {
+                        PAGE
+                    };
+                    let (result, asked) = serve(
+                        &store,
+                        Some(&key()),
+                        || version,
+                        end,
+                        cap,
+                        venue.now,
+                        || Ok(venue.answer(end, size)),
+                    );
+                    let got = result.unwrap();
+                    if !asked {
+                        hits += 1;
+                        let truth = venue.answer(end, got.len());
+                        assert_eq!(got, truth, "seed {seed} step {step} end {end}");
+                        assert!(got.iter().all(|c| c.close > 0.0), "a forming candle");
+                        assert!(got.len() <= cap.min(MAX_ANSWER));
+                        // Short only at the start of the history or for a small cap.
+                        assert!(
+                            got.len() >= PAGE.min(cap)
+                                || got.first().map(|c| c.open_time) == venue.opens.first().copied()
+                                    && !got.is_empty()
+                                || end <= venue.opens[0],
+                            "seed {seed} step {step}: {} of cap {cap}",
+                            got.len()
+                        );
+                    }
+                    if let Some(first) = got.first() {
+                        oldest = first.open_time;
+                    }
+                }
+            }
+            consistent(&lock(&store));
+        }
+    }
+    assert!(hits > 1_000, "the store was hardly used: {hits}");
+}
+
+#[test]
+fn charts_reading_and_clearing_at_once_leave_the_count_right() {
+    let store: Mutex<Store> = Mutex::default();
+    std::thread::scope(|scope| {
+        for worker in 0..8u64 {
+            let store = &store;
+            scope.spawn(move || {
+                let mut venue = Model::new(worker + 7);
+                let key = (
+                    key().0,
+                    [Timeframe::HOUR_1, Timeframe::MINUTE_1][worker as usize % 2],
+                );
+                for _ in 0..200 {
+                    let end = (venue.roll(6_000) as i64) * HOUR;
+                    match venue.roll(10) {
+                        0 => lock(store).clear(),
+                        1 | 2 => {
+                            let answer = venue.answer(i64::MAX, 800);
+                            lock(store).record_newest(&key, Version::default(), answer, venue.now);
+                        }
+                        _ => {
+                            serve(
+                                store,
+                                Some(&key),
+                                Version::default,
+                                end,
+                                5_000,
+                                venue.now,
+                                || Ok(venue.answer(end, PAGE)),
+                            )
+                            .0
+                            .unwrap();
+                        }
+                    }
+                }
+            });
+        }
+    });
+    consistent(&lock(&store));
+}
