@@ -4,12 +4,14 @@
 use crate::model::dxfeed::Settings;
 use crate::service::cache;
 use crate::service::keychain::data_secrets::DataSecrets;
+use crate::service::live;
 use crate::service::net::ws;
 use crate::service::webhook::delivery::SecretStoreError;
 use degenview_market::ports::dxlink::{Connection, DxLink, Error};
 use degenview_market::venue::socket::Session;
 use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tungstenite::Message;
@@ -30,6 +32,8 @@ struct State {
 #[derive(Default)]
 pub struct Link {
     state: Mutex<State>,
+    /// Counts the changes of what a connection is made with.
+    stamp: AtomicU64,
 }
 
 /// The app's one dxFeed connection.
@@ -53,8 +57,15 @@ impl Link {
             changed
         };
         if changed {
-            cache::forget_source(DataSource::DxFeed);
+            self.changed();
         }
+    }
+
+    /// What was read or is being streamed over the old choices is thrown away.
+    fn changed(&self) {
+        self.stamp.fetch_add(1, Ordering::Release);
+        cache::forget_source(DataSource::DxFeed);
+        live::restart(DataSource::DxFeed);
     }
 
     /// Keeps the account's token for the server it was typed for, and answers that host.
@@ -65,7 +76,7 @@ impl Link {
             .unwrap_or_default();
         DataSecrets::shared().save(SECRET_ID, &origin, token.trim())?;
         lock(&self.state).token = None;
-        cache::forget_source(DataSource::DxFeed);
+        self.changed();
         Ok(origin)
     }
 
@@ -80,6 +91,15 @@ impl Link {
 }
 
 impl DxLink for Link {
+    fn available(&self) -> bool {
+        let state = lock(&self.state);
+        state.settings.enabled && state.settings.is_ready()
+    }
+
+    fn stamp(&self) -> u64 {
+        self.stamp.load(Ordering::Acquire)
+    }
+
     fn connection(&self) -> Result<Connection, Error> {
         let settings = self.settings();
         if !settings.enabled {

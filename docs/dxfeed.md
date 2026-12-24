@@ -10,7 +10,7 @@ then, so that the answer says it is off.
 | Part | Where |
 | --- | --- |
 | Port: the connection in force, and one conversation with a deadline | `degenview_market::ports::dxlink` |
-| Venue: candles, live candles, quotes, search | `crates/market/src/dxfeed/` |
+| Venue: candles, live candles, quotes, live quotes, search | `crates/market/src/dxfeed/` |
 | Ids, what kind of market one is | `degenview_market_core::market::grammar::dxfeed` |
 | Settings (`setting` table), token (password storage, kept for the host it was typed for), socket | `src/model/dxfeed.rs`, `src/store/dxfeed.rs`, `src/service/dxfeed.rs` |
 
@@ -28,8 +28,16 @@ the demo takes all at once. A KEEPALIVE goes every 20 s (the server closes a sil
   one is left out (`{=d}`), as dxFeed writes it back.
 - **Silence**: dxFeed says nothing of a symbol it does not know, so a deadline passing with nothing
   heard is "no data".
-- **Quotes**: `Trade` (price, time) and the daily candles (the close before the trade's New York day),
-  one conversation a round.
+- **Quotes**: a `Trade` subscription streams the watchlist's prices
+  (`dxfeed/quote_stream.rs`). A poll beside it (one conversation a round) reads `Trade` and the
+  daily candles: the close before the trade's day, and whether the market is trading. A US id's day
+  is New York's; an index with a venue after its colon (`HSI:HK`) counts UTC days.
+- **A rejected token**: the server says `AUTH_STATE` `UNAUTHORIZED` on connecting and again after a
+  token it does not take, or an `ERROR` `UNAUTHORIZED` (`wire::Refusals`). Read from the dxLink
+  specification; not seen against a real account.
+- **A settings change** reopens the candle and quote sockets and forgets the cached candles.
+- **Older history**: a snapshot cut off by the deadline with less than a page before the wanted
+  time is an error, not the end of the history.
 - **Search**: the demo's instrument list (`https://demo.dxfeed.com/ipf?TYPE=…`, its published
   `demo`/`demo` login), kept a day, plus a `Profile` lookup of the exact symbol typed, which finds
   anything else the connection serves. An account's own instrument list is not read. The same list

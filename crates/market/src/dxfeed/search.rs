@@ -105,6 +105,8 @@ impl DxFeed {
             vec![json!({"type": "Profile", "symbol": symbol})],
         );
         let mut found = None;
+        let mut refusals = wire::Refusals::default();
+        let mut refused = None;
         let answered = self.link.converse(&session, LOOKUP_DEADLINE, &mut |text| {
             found = wire::events(text)
                 .iter()
@@ -114,8 +116,12 @@ impl DxFeed {
                     description: event["description"].as_str().unwrap_or_default().to_owned(),
                     fund: false,
                 });
-            found.is_some() || wire::refusal(text).is_some()
+            refused = refused.take().or_else(|| refusals.read(text));
+            found.is_some() || refused.is_some()
         });
+        if let Some(error) = refused {
+            return Err(failed(error));
+        }
         match answered {
             Err(Error::Silent) => Ok(None),
             other => other.map_err(failed).map(|()| found),

@@ -38,9 +38,11 @@ struct Heard {
 /// The date a trade belongs to, as the daily candles count them. A US share trades on after
 /// midnight UTC, which is still its New York day.
 fn trade_day(symbol: &str, time_ms: i64) -> i64 {
+    // An id with a venue after its colon (`HSI:HK`, `N225:JP`) is an index of another country,
+    // whose session falls within one UTC date.
     let offset = match class(symbol) {
-        Class::Stock | Class::Index => eastern_offset_ms(time_ms),
-        Class::Forex | Class::Crypto => 0,
+        Class::Stock | Class::Index if !symbol.contains(':') => eastern_offset_ms(time_ms),
+        _ => 0,
     };
     (time_ms + offset).div_euclid(DAY_MS)
 }
@@ -78,8 +80,9 @@ impl QuoteSource for DxFeed {
         let session = wire::session(&connection, asks);
         let mut heard: HashMap<String, Heard> = HashMap::new();
         let mut refused = None;
+        let mut refusals = wire::Refusals::default();
         let answered = self.link.converse(&session, DEADLINE, &mut |text| {
-            if let Some(error) = wire::refusal(text) {
+            if let Some(error) = refusals.read(text) {
                 refused = Some(error);
                 return true;
             }

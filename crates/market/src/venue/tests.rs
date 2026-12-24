@@ -158,7 +158,7 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_sixteen_venues_and_twenty_o
 }
 
 #[test]
-fn watchlist_prices_come_from_a_ticker_socket_on_fifteen_venues() {
+fn watchlist_prices_come_from_a_ticker_socket_on_sixteen_venues() {
     assert_eq!(
         having(|venue| venue.quote_stream().is_some()),
         [
@@ -175,6 +175,7 @@ fn watchlist_prices_come_from_a_ticker_socket_on_fifteen_venues() {
             Hyperliquid,
             Alpaca,
             Tiingo,
+            DxFeed,
             Biquote,
             Deriv
         ]

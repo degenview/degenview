@@ -29230,3 +29230,21 @@ msgstr "Символы dxFeed пишутся так: AAPL, SPX или BTC/USD:CX
 
 msgid "Add your dxFeed address and token in Settings"
 msgstr "Добавьте адрес и токен dxFeed в настройках"
+
+msgid "The token could not be saved: {error}"
+msgstr "Не удалось сохранить токен: {error}"
+
+msgid "dxFeed refused your token. Check it in Settings"
+msgstr "dxFeed отклонил ваш токен. Проверьте его в настройках"
+
+msgid "US stocks and indices"
+msgstr "Акции и индексы США"
+
+msgid "Live quotes and candles, searched with DXFEED: before a symbol"
+msgstr "Котировки и свечи в реальном времени, поиск с DXFEED: перед символом"
+
+msgid "No account needed for the demo, which runs about 15 minutes late"
+msgstr "Демо не требует аккаунта и отстаёт примерно на 15 минут"
+
+msgid "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
+msgstr "Открытое демо dxFeed без аккаунта показывает несколько акций, ETF и индексов США. С собственным аккаунтом dxFeed вы получаете входящие в него рынки."

@@ -54,10 +54,9 @@ fn nothing_searched(scope: Scope, listing: &Listing) -> bool {
 /// The failure that says why the list is empty, where no card under it does.
 ///
 /// A missing key is the card's job where the source has one: on a broad search it must not
-/// override the ordinary no-results message. A source with no card (dxFeed) is news only when it
-/// was asked for by name, as is a program on this computer that is not running or not signed in is only
-/// news when it was asked for by name: every broad search asks it, and most people never set it
-/// up.
+/// override the ordinary no-results message. A source with no card (dxFeed) that is not set up,
+/// or a program on this computer that is not running or not signed in, is news only when it was
+/// asked for by name: every broad search asks it, and most people never set it up.
 pub(super) fn empty_list_failure<'a>(
     listing: &'a Listing,
     lookup: &Lookup,

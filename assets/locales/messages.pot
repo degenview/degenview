@@ -9448,6 +9448,7 @@ msgid "Free cash flow yield"
 msgstr ""
 
 #: src/ui/settings/market_data.rs
+#: src/ui/setup/words.rs
 msgid "Free demo"
 msgstr ""
 
@@ -11964,6 +11965,10 @@ msgid ""
 "years of intraday history"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Live quotes and candles, searched with DXFEED: before a symbol"
+msgstr ""
+
 #: src/ui/broker/panel.rs
 msgid "Live trading"
 msgstr ""
@@ -13517,6 +13522,10 @@ msgstr ""
 
 #: src/ui/paper/header.rs
 msgid "No account"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "No account needed for the demo, which runs about 15 minutes late"
 msgstr ""
 
 #: src/ui/alert/center.rs
@@ -22534,6 +22543,10 @@ msgid ""
 " without clock-cut bars."
 msgstr ""
 
+#: src/host/settings/forms.rs
+msgid "The token could not be saved: {error}"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "The top level"
 msgstr ""
@@ -23949,6 +23962,10 @@ msgstr ""
 #: src/ui/settings/market_data.rs
 #: src/ui/setup/words.rs
 msgid "US stocks and ETFs"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "US stocks and indices"
 msgstr ""
 
 #: src/ui/settings/market_data.rs
@@ -25802,8 +25819,18 @@ msgstr ""
 msgid "dxFeed could not be reached"
 msgstr ""
 
+#: src/service/provider_message.rs
+msgid "dxFeed refused your token. Check it in Settings"
+msgstr ""
+
 #: src/model/watchlist/text.rs
 msgid "dxFeed symbols are written like AAPL, SPX or BTC/USD:CXDXF"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid ""
+"dxFeed's public demo charts a few US stocks, ETFs and indices without an "
+"account. With a dxFeed account of your own you get the markets it includes."
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs

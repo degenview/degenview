@@ -20,13 +20,14 @@ const CLOCK_PER_CANDLE: i64 = 6;
 const SPARE_MS: i64 = 7 * 24 * 60 * 60 * 1000;
 
 impl DxFeed {
-    /// The candles since `from_ms`, oldest first.
+    /// The candles since `from_ms`, oldest first, and whether they all came: a snapshot comes
+    /// newest first, so one cut off by the deadline lacks its oldest.
     fn read(
         &self,
         symbol: &str,
         base: Timeframe,
         from_ms: i64,
-    ) -> Result<Vec<Kline>, ProviderError> {
+    ) -> Result<(Vec<Kline>, bool), ProviderError> {
         let connection = self.link.connection().map_err(failed)?;
         let ask = json!({
             "type": "Candle",
@@ -37,12 +38,13 @@ impl DxFeed {
         let length = base.nominal_ms();
         let mut rows = BTreeMap::new();
         let mut refused = None;
+        let mut refusals = wire::Refusals::default();
+        let mut whole = false;
         let answered = self.link.converse(&session, DEADLINE, &mut |text| {
-            if let Some(error) = wire::refusal(text) {
+            if let Some(error) = refusals.read(text) {
                 refused = Some(error);
                 return true;
             }
-            let mut ended = false;
             for event in wire::events(text) {
                 if let Some((open_time, [open, high, low, close], volume)) = wire::candle(&event) {
                     // The first one heard of a time is the newest version of it.
@@ -56,9 +58,9 @@ impl DxFeed {
                         volume,
                     });
                 }
-                ended |= wire::ends_snapshot(&event);
+                whole |= wire::ends_snapshot(&event);
             }
-            ended
+            whole
         });
         if let Some(error) = refused {
             return Err(failed(error));
@@ -68,7 +70,7 @@ impl DxFeed {
             Err(Error::Silent) if !rows.is_empty() => {}
             other => other.map_err(failed)?,
         }
-        Ok(rows.into_values().collect())
+        Ok((rows.into_values().collect(), whole))
     }
 }
 
@@ -94,7 +96,7 @@ impl CandleSource for DxFeed {
             Span::Latest(count) => {
                 let wanted = plan.base_count(count);
                 let from = self.clock.now_ms().saturating_sub(back(wanted));
-                let mut rows = self.read(symbol, plan.base(), from)?;
+                let (mut rows, _) = self.read(symbol, plan.base(), from)?;
                 if rows.is_empty() {
                     return Err(ProviderError::new(DataSource::DxFeed, ErrorKind::NoData));
                 }
@@ -110,9 +112,13 @@ impl CandleSource for DxFeed {
             } => {
                 let wanted = plan.base_count(max);
                 let from = start_ms.max(end_ms.saturating_sub(back(wanted)));
-                let mut rows = self.read(symbol, plan.base(), from)?;
+                let (mut rows, whole) = self.read(symbol, plan.base(), from)?;
                 rows.retain(|row| row.open_time >= start_ms && row.open_time < end_ms);
                 let full = rows.len() >= wanted;
+                // Short of a page because the rest had not come, not because there is no more.
+                if !whole && !full {
+                    return Err(failed(Error::Unreachable));
+                }
                 rows.drain(..rows.len().saturating_sub(wanted));
                 Ok(if start_ms <= 0 {
                     plan.shape(rows, wanted, max)

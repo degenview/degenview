@@ -565,6 +565,14 @@ pub struct FakeDxLink {
 }
 
 impl DxLink for FakeDxLink {
+    fn available(&self) -> bool {
+        !*lock(&self.off)
+    }
+
+    fn stamp(&self) -> u64 {
+        0
+    }
+
     fn connection(&self) -> Result<Connection, dxlink::Error> {
         if *lock(&self.off) {
             return Err(dxlink::Error::Off);

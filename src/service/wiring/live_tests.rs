@@ -3395,6 +3395,23 @@ fn live_dxfeed_demo_serves_candles_search_quotes_and_a_live_candle() {
         .outcome
         .quotes;
     println!("{quotes:?}");
+    // The watchlist's trade stream: each market's last trade arrives on subscribing.
+    let stream = venue.quote_stream().expect("a ticker socket");
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let products = ["AAPL", "SPY", "SPX"]
+        .map(|name| symbol(DataSource::DxFeed, name))
+        .to_vec();
+    let _socket = crate::service::watchlist_quotes::quote_stream::QuoteSocket::connect(
+        stream, products, sender,
+    );
+    let mut streamed = std::collections::BTreeMap::new();
+    while streamed.len() < 3 {
+        let tick = receiver
+            .recv_timeout(std::time::Duration::from_secs(20))
+            .expect("a trade");
+        streamed.insert(tick.product_id, tick.quote.price);
+    }
+    println!("streamed: {streamed:?}");
     assert_eq!(quotes.len(), 3);
     let stream: &dyn CandleStream = venue;
     let sockets = stream

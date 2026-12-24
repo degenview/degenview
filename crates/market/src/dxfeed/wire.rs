@@ -120,16 +120,33 @@ pub fn events(text: &str) -> Vec<Value> {
     }
 }
 
-/// What a message says went wrong: an error, or a token not accepted.
-pub fn refusal(text: &str) -> Option<Error> {
-    let value = serde_json::from_str::<Value>(text).ok()?;
-    (value["type"] == "ERROR").then(|| {
-        let words = value["message"]
-            .as_str()
-            .or_else(|| value["error"].as_str())
-            .unwrap_or_default();
-        Error::Refused(words.to_owned())
-    })
+/// What a conversation's messages say went wrong, one message after another: an error, or a token
+/// not accepted. A server that asks for one says `UNAUTHORIZED` once on connecting, and again if
+/// the token sent does not pass.
+#[derive(Default)]
+pub struct Refusals {
+    unauthorized: u8,
+}
+
+impl Refusals {
+    pub fn read(&mut self, text: &str) -> Option<Error> {
+        let value = serde_json::from_str::<Value>(text).ok()?;
+        match value["type"].as_str()? {
+            "AUTH_STATE" if value["state"] == "UNAUTHORIZED" => {
+                self.unauthorized = self.unauthorized.saturating_add(1);
+                (self.unauthorized > 1).then_some(Error::Unauthorized)
+            }
+            "ERROR" if value["error"] == "UNAUTHORIZED" => Some(Error::Unauthorized),
+            "ERROR" => {
+                let words = value["message"]
+                    .as_str()
+                    .or_else(|| value["error"].as_str())
+                    .unwrap_or_default();
+                Some(Error::Refused(words.to_owned()))
+            }
+            _ => None,
+        }
+    }
 }
 
 /// A figure of an event; dxFeed writes a missing one as the text `"NaN"`.

@@ -20,6 +20,8 @@ pub struct DxFeedState {
     /// What is typed; empty leaves the saved token as it is.
     token: Secret,
     autosave: Autosave,
+    /// Why the last token could not be kept.
+    error: Option<String>,
 }
 
 impl DxFeedState {
@@ -31,10 +33,19 @@ impl DxFeedState {
         }
     }
 
+    /// The token could not be kept: it stays typed, and the card says why.
+    pub fn token_not_saved(&mut self, token: Secret, why: String) {
+        self.token = token;
+        self.error = Some(why);
+    }
+
     /// The settings and token to save for `wanted`. A token waits for an address it belongs to.
     fn save(&mut self, mut wanted: Settings) -> (Settings, Secret) {
         wanted.address = self.address.trim().to_owned();
         let token = if wanted.account && wanted.endpoint().is_ok() {
+            if !self.token.0.is_empty() {
+                self.error = None;
+            }
             std::mem::take(&mut self.token)
         } else {
             Secret::default()
@@ -104,10 +115,15 @@ pub fn body(
             &mut state.token.0,
             true,
         );
-        state.autosave.watch(&token, false);
+        // A secret waits for the field to be left: a pause must not save half a token.
+        state.autosave.watch(&token, true);
         if let Some(problem) = state.problem(&wanted) {
             ui.add_space(8.0);
             status_message(ui, problem, true);
+        }
+        if let Some(error) = &state.error {
+            ui.add_space(8.0);
+            status_message(ui, error, true);
         }
     } else {
         ui.add(

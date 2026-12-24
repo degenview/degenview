@@ -54,6 +54,9 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
             DataSource::Oanda => {
                 tr!("Oanda refused your access token. Check it in Settings").to_owned()
             }
+            DataSource::DxFeed => {
+                tr!("dxFeed refused your token. Check it in Settings").to_owned()
+            }
             _ => tr!(
                 "{provider} refused your API key. Check it in Settings",
                 provider = provider

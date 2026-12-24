@@ -27467,3 +27467,21 @@ msgstr "dxFeed 代號的寫法如 AAPL、SPX 或 BTC/USD:CXDXF"
 
 msgid "Add your dxFeed address and token in Settings"
 msgstr "請在設定中加入你的 dxFeed 位址和權杖"
+
+msgid "The token could not be saved: {error}"
+msgstr "無法儲存權杖：{error}"
+
+msgid "dxFeed refused your token. Check it in Settings"
+msgstr "dxFeed 拒絕了你的權杖。請在設定中檢查"
+
+msgid "US stocks and indices"
+msgstr "美股和指數"
+
+msgid "Live quotes and candles, searched with DXFEED: before a symbol"
+msgstr "即時報價和 K 線，在代號前加 DXFEED: 搜尋"
+
+msgid "No account needed for the demo, which runs about 15 minutes late"
+msgstr "示範版無需帳戶，行情延遲約 15 分鐘"
+
+msgid "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
+msgstr "dxFeed 的公開示範無需帳戶即可查看部分美股、ETF 和指數。使用你自己的 dxFeed 帳戶，可取得帳戶包含的市場。"

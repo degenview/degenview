@@ -451,3 +451,31 @@ fn readers_and_sockets_racing_leave_nothing_running() {
     assert_eq!(venue.running(), 0, "every set ended with its last reader");
     assert!(!hub.connected(listing(), Timeframe::MINUTE_1));
 }
+
+/// The settings or key a venue connects with changed: the open sockets are closed and opened
+/// again, and every reader repairs what it may have missed. A venue that can open none now has
+/// none running until it is asked again.
+#[test]
+fn a_restart_replaces_every_socket_of_the_source() {
+    let (hub, venue) = (Hub::default(), Venue::new(10));
+    let (chart, wakes) = venue.subscribe(&hub, &["BTCUSDT"]).unwrap();
+    venue.set(0).up();
+
+    hub.restart(SOURCE);
+    assert_eq!((venue.sets(), venue.running()), (2, 1));
+    assert!(venue.set(0).stopped());
+    assert_eq!(gaps(&chart), [SOURCE.id_key("BTCUSDT")]);
+    assert!(wakes.load(Ordering::SeqCst) > 0);
+    venue.set(0).deliver("BTCUSDT");
+    assert!(
+        heard(&chart).is_empty(),
+        "the closed socket is not listened to"
+    );
+
+    venue.refuses.store(true, Ordering::Release);
+    hub.restart(SOURCE);
+    assert_eq!(venue.running(), 0);
+    venue.refuses.store(false, Ordering::Release);
+    hub.restart(SOURCE);
+    assert_eq!(venue.running(), 1, "opened again once it can be");
+}

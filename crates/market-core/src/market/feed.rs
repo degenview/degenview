@@ -147,8 +147,8 @@ impl DataSource {
     /// Whether a watchlist polls this source's quotes although its socket carries its prices:
     /// Tiingo's poll is what downloads the history it keeps, biquote's socket says neither
     /// whether a market is open nor what its day's change is measured from, Bitstamp's,
-    /// Deriv's, KuCoin's and BingX's carry the last price alone, and Alpaca's trades say nothing of the previous close,
-    /// the volume or the extended hours' price.
+    /// Deriv's, KuCoin's, BingX's and dxFeed's carry the last price alone, and Alpaca's trades say
+    /// nothing of the previous close, the volume or the extended hours' price.
     pub fn polls_beside_its_stream(self) -> bool {
         self.answers_from_kept_prices()
             || matches!(
@@ -159,23 +159,25 @@ impl DataSource {
                     | Self::KuCoin
                     | Self::BingX
                     | Self::Alpaca
+                    | Self::DxFeed
             )
     }
 
     /// Whether a tick of this source's socket is the last trade's price and nothing else: the
     /// day's figures beside it are the last poll's. True of the crypto exchanges whose sockets
-    /// send prices, of Deriv's ticks and of Alpaca's trades.
+    /// send prices, of Deriv's ticks, and of Alpaca's and dxFeed's trades.
     pub fn ticks_are_bare_trades(self) -> bool {
         matches!(
             self,
-            Self::Bitstamp | Self::Deriv | Self::KuCoin | Self::BingX | Self::Alpaca
+            Self::Bitstamp | Self::Deriv | Self::KuCoin | Self::BingX | Self::Alpaca | Self::DxFeed
         )
     }
 
     /// Whether a tick of this source's socket does not say whether its market is open, so only
-    /// what a recent poll answered does: biquote's, which also sends a shut market's last quote.
+    /// what a recent poll answered does: biquote's and dxFeed's, which also send a shut market's
+    /// last price.
     pub fn ticks_lack_market_state(self) -> bool {
-        self == Self::Biquote
+        matches!(self, Self::Biquote | Self::DxFeed)
     }
 
     /// Whether a quote of this source is only as new as the tick it carries: Tiingo's kept prices,
@@ -447,13 +449,13 @@ mod tests {
                 source.polls_beside_its_stream(),
                 matches!(
                     source,
-                    Tiingo | Biquote | Bitstamp | Deriv | KuCoin | BingX | Alpaca
+                    Tiingo | Biquote | Bitstamp | Deriv | KuCoin | BingX | Alpaca | DxFeed
                 ),
                 "{source:?}"
             );
             assert_eq!(
                 source.ticks_are_bare_trades(),
-                matches!(source, Bitstamp | Deriv | KuCoin | BingX | Alpaca),
+                matches!(source, Bitstamp | Deriv | KuCoin | BingX | Alpaca | DxFeed),
                 "{source:?}"
             );
         }

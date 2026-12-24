@@ -4,6 +4,7 @@
 
 mod candle_stream;
 mod klines;
+mod quote_stream;
 mod quotes;
 mod search;
 #[cfg(test)]
@@ -20,7 +21,7 @@ use super::venue::candles::Candles;
 use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
-use super::venue::streams::CandleStream;
+use super::venue::streams::{CandleStream, QuoteStream};
 use crate::error::{ErrorKind, ProviderError};
 use degenview_market_core::DataSource;
 use std::sync::Arc;
@@ -48,6 +49,7 @@ fn failed(error: Error) -> ProviderError {
     let kind = match error {
         Error::Off => ErrorKind::TerminalOff,
         Error::NotSetUp => ErrorKind::MissingKey,
+        Error::Unauthorized => ErrorKind::Unauthorized,
         Error::Unreachable => ErrorKind::TerminalClosed,
         Error::Silent => ErrorKind::NoData,
         Error::Refused(words) => ErrorKind::Refused(Some(words)),
@@ -75,6 +77,10 @@ impl Venue for DxFeed {
     }
 
     fn quotes(&self) -> Option<&dyn QuoteSource> {
+        Some(self)
+    }
+
+    fn quote_stream(&self) -> Option<&dyn QuoteStream> {
         Some(self)
     }
 

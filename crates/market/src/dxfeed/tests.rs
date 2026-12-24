@@ -3,6 +3,7 @@ use crate::ports::fakes::Rig;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use crate::venue::quotes::{QuoteRequest, QuoteSource};
 use crate::venue::search::SymbolSearch;
+use crate::venue::streams::QuoteStream;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::{Timeframe, VenueSymbol};
@@ -159,4 +160,81 @@ fn a_share_traded_after_midnight_utc_still_compares_with_the_day_before_its_new_
         .outcome
         .quotes;
     assert_eq!(quotes["AAPL"].previous_day_price, Some(10.0));
+}
+
+#[test]
+fn an_asian_index_compares_with_the_day_before_its_own() {
+    // 2026-11-17 02:00 UTC: Hong Kong's morning of the 17th, New York's evening of the 16th.
+    let (_, venue) = rig(&[r#"{"type":"FEED_DATA","channel":1,"data":[
+        {"eventType":"Trade","eventSymbol":"HSI:HK","price":12,"time":1794880800000},
+        {"eventType":"Candle","eventSymbol":"HSI:HK{=d}","eventFlags":0,"time":1794787200000,"open":9,"high":11,"low":9,"close":11,"volume":1},
+        {"eventType":"Candle","eventSymbol":"HSI:HK{=d}","eventFlags":8,"time":1794700800000,"open":9,"high":10,"low":9,"close":10,"volume":1}]}"#]);
+    let requests = [QuoteRequest::plain(DataSource::DxFeed, "HSI:HK")];
+    let quotes = venue
+        .fetch_quotes(Market::Spot, &requests)
+        .unwrap()
+        .outcome
+        .quotes;
+    assert_eq!(quotes["HSI:HK"].previous_day_price, Some(11.0));
+}
+
+/// A server that wants a token says `UNAUTHORIZED` on connecting, and again for a bad one.
+#[test]
+fn a_token_the_server_does_not_take_is_said_to_be_refused() {
+    const ASKS: &str = r#"{"type":"AUTH_STATE","channel":0,"state":"UNAUTHORIZED"}"#;
+    let aapl = symbol("AAPL");
+    let kind = |answers: &[&str]| {
+        let (rig, venue) = rig(answers);
+        *rig.dxlink.token.lock().unwrap() = Some("wrong".to_owned());
+        venue
+            .fetch_candles(&CandleRequest::latest(&aapl, Timeframe::DAY_1, 10))
+            .unwrap_err()
+            .kind
+    };
+    assert_eq!(kind(&[ASKS, ASKS]), ErrorKind::Unauthorized);
+    assert_eq!(
+        kind(&[r#"{"type":"ERROR","channel":0,"error":"UNAUTHORIZED","message":"no"}"#]),
+        ErrorKind::Unauthorized
+    );
+    assert_eq!(kind(&[ASKS]), ErrorKind::NoData, "asked once is no refusal");
+}
+
+#[test]
+fn an_older_page_whose_snapshot_was_cut_off_is_an_error_not_the_end_of_history() {
+    // One candle newer than the page asked for, and no end of the snapshot.
+    let (_, venue) = rig(&[r#"{"type":"FEED_DATA","channel":1,"data":[
+        {"eventType":"Candle","eventSymbol":"AAPL{=d}","eventFlags":4,"time":1794700800000,"open":2,"high":4,"low":1,"close":3,"volume":10}]}"#]);
+    let aapl = symbol("AAPL");
+    let older = venue.fetch_candles(&CandleRequest::between(
+        &aapl,
+        Timeframe::DAY_1,
+        0,
+        1_794_000_000_000,
+        100,
+    ));
+    assert_eq!(older.unwrap_err().kind, ErrorKind::TerminalClosed);
+}
+
+#[test]
+fn watchlist_prices_stream_as_trades() {
+    let (rig, venue) = rig(&[]);
+    let (session, parse) = QuoteStream::open(&venue, &[symbol("AAPL"), symbol("SPX")]);
+    let asked = session.subscribe.join("\n");
+    assert!(
+        asked.contains(r#""type":"Trade""#) && asked.contains("SPX"),
+        "{asked}"
+    );
+    let ticks = parse(
+        r#"{"type":"FEED_DATA","channel":1,"data":[
+        {"eventType":"Trade","eventSymbol":"AAPL","price":11,"time":1794830300000},
+        {"eventType":"Trade","eventSymbol":"SPX","price":"NaN","time":0}]}"#,
+    );
+    assert_eq!(ticks.len(), 1);
+    assert_eq!(
+        (ticks[0].product_id.as_str(), ticks[0].quote.price),
+        ("AAPL", 11.0)
+    );
+    assert!(venue.available());
+    *rig.dxlink.off.lock().unwrap() = true;
+    assert!(!venue.available());
 }

@@ -23,7 +23,9 @@ pub enum Error {
     NotSetUp,
     /// The server could not be reached, or the connection broke.
     Unreachable,
-    /// The server turned the sign-in or the question down, in words of its own.
+    /// The server did not accept the account's token.
+    Unauthorized,
+    /// The server turned the question down, in words of its own.
     Refused(String),
     /// The deadline passed with the answer unfinished: dxFeed says nothing of a symbol it does
     /// not know.
@@ -33,6 +35,12 @@ pub enum Error {
 pub trait DxLink: Send + Sync {
     /// What the user set up, or [`Error::Off`] or [`Error::NotSetUp`].
     fn connection(&self) -> Result<Connection, Error>;
+
+    /// Whether a connection could be made, told without reading the token: this is asked often.
+    fn available(&self) -> bool;
+
+    /// A number that changes whenever what a connection is made with does.
+    fn stamp(&self) -> u64;
 
     /// Connects, sends `session`'s messages and hands `hear` every answer until it returns true
     /// (the answer is complete) or `deadline` passes.
@@ -50,6 +58,14 @@ pub struct NoDxLink;
 impl DxLink for NoDxLink {
     fn connection(&self) -> Result<Connection, Error> {
         Err(Error::Off)
+    }
+
+    fn available(&self) -> bool {
+        false
+    }
+
+    fn stamp(&self) -> u64 {
+        0
     }
 
     fn converse(

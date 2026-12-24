@@ -27629,3 +27629,21 @@ msgstr "dxFeed के प्रतीक AAPL, SPX या BTC/USD:CXDXF की �
 
 msgid "Add your dxFeed address and token in Settings"
 msgstr "सेटिंग्स में अपना dxFeed पता और टोकन जोड़ें"
+
+msgid "The token could not be saved: {error}"
+msgstr "टोकन सेव नहीं हो सका: {error}"
+
+msgid "dxFeed refused your token. Check it in Settings"
+msgstr "dxFeed ने आपका टोकन अस्वीकार कर दिया। इसे सेटिंग्स में जाँचें"
+
+msgid "US stocks and indices"
+msgstr "अमेरिकी शेयर और इंडेक्स"
+
+msgid "Live quotes and candles, searched with DXFEED: before a symbol"
+msgstr "लाइव भाव और कैंडल, सिंबल से पहले DXFEED: लिखकर खोजें"
+
+msgid "No account needed for the demo, which runs about 15 minutes late"
+msgstr "डेमो के लिए खाता नहीं चाहिए, यह लगभग 15 मिनट देरी से चलता है"
+
+msgid "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
+msgstr "dxFeed का सार्वजनिक डेमो बिना खाते के कुछ अमेरिकी शेयर, ETF और इंडेक्स दिखाता है। अपने dxFeed खाते से आपको उसमें शामिल बाज़ार मिलते हैं।"
