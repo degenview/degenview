@@ -27521,3 +27521,19 @@ msgstr "顯示在你帳戶的 API 金鑰管理頁面上"
 #: src/ui/settings/broker_words.rs
 msgid "The one you chose when creating the key"
 msgstr "建立金鑰時你設定的那一個"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and switch to demo trading."
+msgstr "登入 bitget.com 並切換到模擬交易。"
+
+#: src/ui/settings/broker_words.rs
+msgid "While in demo trading, open API key management and create a Demo API key with a passphrase. A demo key works only for demo trading; a live key is refused here."
+msgstr "在模擬交易中開啟 API 金鑰管理，建立附 Passphrase 的模擬 API 金鑰。模擬金鑰只能用於模擬交易；這裡不接受實盤金鑰。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read access to Unified account management, and read and write access to Unified account trade."
+msgstr "授予金鑰「Unified account management」的讀取權限，以及「Unified account trade」的讀寫權限。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Demo keys read and trade the demo account only. No real money is involved."
+msgstr "模擬金鑰只讀取和交易模擬帳戶。不涉及真實資金。"

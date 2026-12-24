@@ -27585,3 +27585,19 @@ msgstr "Se muestra en la página de gestión de claves de API de tu cuenta"
 #: src/ui/settings/broker_words.rs
 msgid "The one you chose when creating the key"
 msgstr "La que elegiste al crear la clave"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and switch to demo trading."
+msgstr "Inicia sesión en bitget.com y cambia al trading demo."
+
+#: src/ui/settings/broker_words.rs
+msgid "While in demo trading, open API key management and create a Demo API key with a passphrase. A demo key works only for demo trading; a live key is refused here."
+msgstr "En el trading demo, abre la gestión de claves de API y crea una clave de API demo con una frase de contraseña. Una clave demo solo sirve para el trading demo; aquí se rechaza una clave real."
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read access to Unified account management, and read and write access to Unified account trade."
+msgstr "Da a la clave acceso de lectura a «Unified account management» y acceso de lectura y escritura a «Unified account trade»."
+
+#: src/ui/settings/broker_words.rs
+msgid "Demo keys read and trade the demo account only. No real money is involved."
+msgstr "Las claves demo leen y operan solo la cuenta demo. No interviene dinero real."

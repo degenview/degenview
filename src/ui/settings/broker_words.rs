@@ -81,6 +81,19 @@ pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
                 "Copy the API key, the secret key (shown once) and your passphrase into the fields below."
             ),
         ]
+    } else if descriptor.id == bitget::DEMO_ID {
+        vec![
+            tr!("Sign in to bitget.com and switch to demo trading."),
+            tr!(
+                "While in demo trading, open API key management and create a Demo API key with a passphrase. A demo key works only for demo trading; a live key is refused here."
+            ),
+            tr!(
+                "Give the key read access to Unified account management, and read and write access to Unified account trade."
+            ),
+            tr!(
+                "Copy the API key, the secret key (shown once) and your passphrase into the fields below."
+            ),
+        ]
     } else if descriptor.id == bybit::ID {
         vec![
             tr!(
@@ -238,6 +251,8 @@ pub fn permission_note(descriptor: &Descriptor) -> &'static str {
         tr!(
             "Read-only lets DegenView read balances and orders. Read and write trading lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
         )
+    } else if descriptor.id == bitget::DEMO_ID {
+        tr!("Demo keys read and trade the demo account only. No real money is involved.")
     } else if descriptor.id == bybit::ID {
         tr!(
             "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
@@ -298,7 +313,7 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
             _ => {}
         }
     }
-    if descriptor.id == bitget::ID {
+    if descriptor.id == bitget::ID || descriptor.id == bitget::DEMO_ID {
         match field.key {
             bitget::FIELD_API_KEY => return tr!("API key"),
             bitget::FIELD_SECRET_KEY => return tr!("Secret key"),
@@ -379,7 +394,7 @@ pub fn field_hint(descriptor: &Descriptor, field: &CredentialField) -> &'static 
             _ => {}
         }
     }
-    if descriptor.id == bitget::ID {
+    if descriptor.id == bitget::ID || descriptor.id == bitget::DEMO_ID {
         match field.key {
             bitget::FIELD_API_KEY => {
                 return tr!("Shown on the API key management page of your account");
@@ -481,7 +496,7 @@ mod tests {
     use crate::i18n::{Locale, with_locale};
     use degenview_brokers::FieldKind;
 
-    fn known() -> [&'static Descriptor; 13] {
+    fn known() -> [&'static Descriptor; 14] {
         [
             &coinbase::DESCRIPTOR,
             &bitpanda::DESCRIPTOR,
@@ -496,6 +511,7 @@ mod tests {
             &bybit::DESCRIPTOR,
             &bingx::DESCRIPTOR,
             &bitget::DESCRIPTOR,
+            &bitget::DEMO_DESCRIPTOR,
         ]
     }
 

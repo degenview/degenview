@@ -29284,3 +29284,19 @@ msgstr "Отображается на странице управления API-
 #: src/ui/settings/broker_words.rs
 msgid "The one you chose when creating the key"
 msgstr "Та, что вы задали при создании ключа"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and switch to demo trading."
+msgstr "Войдите на bitget.com и переключитесь на демо-торговлю."
+
+#: src/ui/settings/broker_words.rs
+msgid "While in demo trading, open API key management and create a Demo API key with a passphrase. A demo key works only for demo trading; a live key is refused here."
+msgstr "В режиме демо-торговли откройте управление API-ключами и создайте демо-API-ключ с парольной фразой. Демо-ключ работает только для демо-торговли; реальный ключ здесь отклоняется."
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read access to Unified account management, and read and write access to Unified account trade."
+msgstr "Дайте ключу доступ на чтение к «Unified account management» и на чтение и запись к «Unified account trade»."
+
+#: src/ui/settings/broker_words.rs
+msgid "Demo keys read and trade the demo account only. No real money is involved."
+msgstr "Демо-ключи читают и торгуют только на демо-счёте. Реальные деньги не участвуют."

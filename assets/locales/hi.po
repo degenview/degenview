@@ -27683,3 +27683,19 @@ msgstr "आपके खाते के API कुंजी प्रबंध�
 #: src/ui/settings/broker_words.rs
 msgid "The one you chose when creating the key"
 msgstr "वही जिसे आपने कुंजी बनाते समय चुना था"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and switch to demo trading."
+msgstr "bitget.com पर साइन इन करें और डेमो ट्रेडिंग पर जाएँ।"
+
+#: src/ui/settings/broker_words.rs
+msgid "While in demo trading, open API key management and create a Demo API key with a passphrase. A demo key works only for demo trading; a live key is refused here."
+msgstr "डेमो ट्रेडिंग में API कुंजी प्रबंधन खोलें और पासफ़्रेज़ के साथ डेमो API कुंजी बनाएँ। डेमो कुंजी सिर्फ़ डेमो ट्रेडिंग में चलती है; लाइव कुंजी यहाँ अस्वीकार होती है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read access to Unified account management, and read and write access to Unified account trade."
+msgstr "कुंजी को Unified account management की पढ़ने की और Unified account trade की पढ़ने और लिखने की अनुमति दें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Demo keys read and trade the demo account only. No real money is involved."
+msgstr "डेमो कुंजियाँ सिर्फ़ डेमो खाते को पढ़ती और उसमें ट्रेड करती हैं। असली पैसा शामिल नहीं है।"
