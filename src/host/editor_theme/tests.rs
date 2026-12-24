@@ -241,6 +241,128 @@ fn flush_saves_at_once_for_quitting() {
 }
 
 #[test]
+fn what_sync_wrote_survives_the_save_of_an_unsaved_change() {
+    let _theme = RestoreDefaultTheme;
+    let _published = RestorePublished;
+    // Saved with or without a reload in between, both Macs' changes are kept.
+    for reloaded in [false, true] {
+        let (host, store) = host();
+        let dracula = ThemeSource::BuiltIn(BuiltInTheme::Dracula);
+        let mine = host.create("Mine", dracula).unwrap();
+        let gone = host.create("Gone", dracula).unwrap();
+        host.flush(&store);
+
+        // Changes here, not saved yet.
+        host.set_color(mine, KEYWORD, Rgba::hex(0x123456)).unwrap();
+        host.delete(gone).unwrap();
+        // Sync adds a theme and brings the other Mac's font size.
+        let mut themes = store.editor_themes_strict().unwrap();
+        themes.push(EditorTheme {
+            id: 5_000,
+            name: "Theirs".into(),
+            ..themes[0].clone()
+        });
+        store.replace_editor_themes(&themes).unwrap();
+        let mut prefs = store.editor_prefs().unwrap();
+        prefs.typography.font_size = 19.0;
+        store.set_editor_prefs(&prefs).unwrap();
+        if reloaded {
+            host.reload(&store);
+        }
+
+        host.tick(&store, soon());
+        let saved = store.load_editor_themes();
+        let names: Vec<_> = saved.book.saved().iter().map(|t| &t.name).collect();
+        assert_eq!(names, ["Mine", "Theirs"], "reloaded: {reloaded}");
+        assert_eq!(
+            saved.book.get(mine).unwrap().overrides["keyword"],
+            Rgba::hex(0x123456).to_hex()
+        );
+        assert_eq!(saved.prefs.selected, ThemeSelection::Auto, "picked here");
+        assert_eq!(saved.prefs.typography.font_size, 19.0, "set there");
+        assert_eq!(host.view().customs.len(), 2);
+        assert_eq!(host.view().typography.font_size, 19.0);
+    }
+}
+
+#[test]
+fn a_theme_changed_on_another_mac_survives_an_unsaved_delete() {
+    let _theme = RestoreDefaultTheme;
+    let _published = RestorePublished;
+    let (host, store) = host();
+    let id = host
+        .create("Mine", ThemeSource::BuiltIn(BuiltInTheme::Dracula))
+        .unwrap();
+    host.flush(&store);
+    host.delete(id).unwrap();
+    let mut themes = store.editor_themes_strict().unwrap();
+    themes[0].name = "Theirs".into();
+    store.replace_editor_themes(&themes).unwrap();
+
+    host.tick(&store, soon());
+    assert_eq!(store.editor_themes_strict().unwrap(), themes);
+    assert_eq!(host.theme(id).unwrap().name, "Theirs", "back, to be seen");
+    // Deleted again, now that the change has been seen.
+    host.delete(id).unwrap();
+    host.flush(&store);
+    assert!(store.editor_themes_strict().unwrap().is_empty());
+}
+
+#[test]
+fn a_reload_takes_what_sync_wrote_under_unsaved_changes() {
+    let _theme = RestoreDefaultTheme;
+    let _published = RestorePublished;
+    let (host, store) = host();
+    host.select(ThemeSelection::BuiltIn(BuiltInTheme::Dracula));
+    store
+        .set_editor_prefs(&EditorPrefs {
+            selected: ThemeSelection::BuiltIn(BuiltInTheme::Light),
+            typography: Typography {
+                font_size: 19.0,
+                ..Typography::default()
+            },
+            ..EditorPrefs::default()
+        })
+        .unwrap();
+    host.reload(&store);
+    let view = host.view();
+    assert_eq!(
+        view.selected,
+        ThemeSelection::BuiltIn(BuiltInTheme::Dracula),
+        "the later edit"
+    );
+    assert_eq!(view.typography.font_size, 19.0);
+    assert!(Arc::ptr_eq(&current(), &of_built_in(BuiltInTheme::Dracula)));
+}
+
+#[test]
+fn a_save_that_failed_is_tried_again_after_the_same_pause() {
+    let _theme = RestoreDefaultTheme;
+    let _published = RestorePublished;
+    let (host, store) = host();
+    host.create("Mine", ThemeSource::BuiltIn(BuiltInTheme::Dark))
+        .unwrap();
+    store
+        .raw_connection()
+        .execute_batch(
+            "CREATE TRIGGER refuse BEFORE INSERT ON editor_theme BEGIN SELECT RAISE(ABORT, 'full'); END",
+        )
+        .unwrap();
+    let failed_at = soon();
+    host.tick(&store, failed_at);
+    assert!(host.view().notice.is_some());
+    store
+        .raw_connection()
+        .execute_batch("DROP TRIGGER refuse")
+        .unwrap();
+    host.tick(&store, failed_at + SAVE_DELAY / 2);
+    assert!(store.editor_themes_strict().unwrap().is_empty(), "too soon");
+    host.tick(&store, failed_at + SAVE_DELAY);
+    assert_eq!(store.editor_themes_strict().unwrap().len(), 1);
+    assert_eq!(host.view().notice, None);
+}
+
+#[test]
 fn themes_survive_a_restart_with_every_override() {
     let _theme = RestoreDefaultTheme;
     let _published = RestorePublished;

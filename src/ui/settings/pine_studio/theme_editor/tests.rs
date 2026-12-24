@@ -2,6 +2,7 @@ use super::*;
 use crate::host::editor_theme::EditorThemeHost;
 use crate::model::editor_theme::Rgba;
 use crate::model::editor_theme::{BuiltInTheme, LineHeight, ThemeSource, TypographyOverride};
+use crate::store::Store;
 use crate::ui::editor_appearance::RestorePublished;
 use crate::ui::render_tests::{Screen, gallery_dir};
 use crate::ui::settings::pine_studio::Controls;
@@ -26,7 +27,7 @@ impl Rig {
         let id = host
             .create("Night shift", ThemeSource::BuiltIn(BuiltInTheme::Dracula))
             .unwrap();
-        let editing = Editing::new(host.theme(id).unwrap());
+        let editing = Editing::new(host.theme(id).unwrap(), &host.view());
         Self {
             screen,
             host,
@@ -146,6 +147,29 @@ fn a_rename_is_not_a_change_to_undo() {
         "the name stays"
     );
     rig.settle();
+}
+
+#[test]
+fn a_change_from_another_mac_is_not_one_to_reset() {
+    let _theme = RestoreDefaultTheme;
+    let _published = RestorePublished;
+    let mut rig = Rig::new(vec2(700.0, 560.0));
+    let store = Store::open_in_memory().expect("open");
+    rig.host.flush(&store);
+    let mut themes = store.editor_themes_strict().unwrap();
+    themes[0]
+        .overrides
+        .insert(KEYWORD.key().to_owned(), "#070809".into());
+    store.replace_editor_themes(&themes).unwrap();
+    rig.host.reload(&store);
+    rig.settle();
+    let theirs = rig.host.theme(rig.id).unwrap();
+    assert!(!rig.editing.changed(&theirs));
+    rig.host
+        .set_color(rig.id, KEYWORD, Rgba::hex(0x010203))
+        .unwrap();
+    rig.host.restore(rig.editing.entry.clone()).unwrap();
+    assert_eq!(rig.host.theme(rig.id).unwrap(), theirs);
 }
 
 #[test]
