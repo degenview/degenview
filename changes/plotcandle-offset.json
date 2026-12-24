@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "Pine scripts that give plotcandle() or plotbar() an offset now show a compile error, as on TradingView, instead of running without it.",
+      "de": "Pine-Skripte, die plotcandle() oder plotbar() einen offset übergeben, zeigen jetzt wie auf TradingView einen Kompilierfehler, statt ohne ihn zu laufen.",
+      "es": "Los scripts de Pine que pasan un offset a plotcandle() o plotbar() ahora muestran un error de compilación, como en TradingView, en lugar de ejecutarse sin él.",
+      "ru": "Скрипты Pine, передающие offset в plotcandle() или plotbar(), теперь, как и в TradingView, показывают ошибку компиляции, а не выполняются без него.",
+      "zh": "向 plotcandle() 或 plotbar() 传入 offset 的 Pine 脚本现在会像在 TradingView 上一样显示编译错误，而不是忽略它继续运行。",
+      "hi": "plotcandle() या plotbar() को offset देने वाली Pine स्क्रिप्ट अब उसके बिना चलने के बजाय, TradingView की तरह, कंपाइल त्रुटि दिखाती हैं।",
+      "pl": "Skrypty Pine przekazujące offset do plotcandle() lub plotbar() pokazują teraz błąd kompilacji, tak jak w TradingView, zamiast działać bez niego.",
+      "zh-Hant": "向 plotcandle() 或 plotbar() 傳入 offset 的 Pine 腳本現在會像在 TradingView 上一樣顯示編譯錯誤，而不是忽略它繼續執行。"
+    }
+  }
+]

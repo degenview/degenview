@@ -5078,6 +5078,15 @@ fn plotarrow_is_no_longer_reserved_and_its_ignored_arguments_are_warned_about() 
 }
 
 #[test]
+fn plotcandle_and_plotbar_refuse_offset_as_tradingview_does() {
+    for function in ["plotcandle", "plotbar"] {
+        let codes = diagnostic_codes(&format!("{function}(open, high, low, close, offset = 1)"));
+        assert_eq!(codes, ["PINE3077"], "{function}");
+        assert!(diagnostic_codes(&format!("{function}(open, high, low, close)")).is_empty());
+    }
+}
+
+#[test]
 fn the_stepline_diamond_style_is_a_style_of_its_own() {
     let session = run("plot(close, style = plot.style_stepline_diamond)", 3);
     assert_eq!(

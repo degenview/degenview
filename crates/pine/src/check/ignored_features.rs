@@ -55,7 +55,6 @@ fn ignored_arguments() -> HashMap<&'static str, HashMap<&'static str, &'static s
     table.insert("bgcolor", color_series());
     table.insert("barcolor", color_series());
     table.insert("fill", fill());
-    table.insert("plotcandle", plotcandle());
     table.insert("box.new", box_new());
     table.insert("label.new", label_new());
     table.insert("table.cell", table_cell());
@@ -154,13 +153,6 @@ fn color_series() -> HashMap<&'static str, &'static str> {
 
 fn fill() -> HashMap<&'static str, &'static str> {
     HashMap::from([("editable", "The fill cannot be edited from the chart.")])
-}
-
-fn plotcandle() -> HashMap<&'static str, &'static str> {
-    HashMap::from([(
-        "offset",
-        "The candles are not shifted; each is drawn on the bar that produced it.",
-    )])
 }
 
 fn label_new() -> HashMap<&'static str, &'static str> {

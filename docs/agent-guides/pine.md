@@ -571,7 +571,8 @@ workers that fetch candles.
   which only the drawing, the price scale, `future_bars` and `BarMap` read. `show_last` is applied before `offset` (it counts the bars
   the script ran on, measured on TradingView). `fill()` colours move by
   the smaller of its two plots' offsets; a future `abovebar`/`belowbar` marker hangs off the last
-  candle (both measured on TradingView). `plotcandle`/`plotbar` are not shifted.
+  candle (both measured on TradingView). `plotcandle`/`plotbar` take no `offset`, so naming one is a
+  compile error (`PINE3077`), as on TradingView.
 - `show_last` on `plot()` and `fill()` hides bars without removing values (`PlotOutput::draws`,
   `FillOutput::draws`, positions counting `values` and then `ahead`); the renderer, legend and data window ask them. Measured on TradingView:
   - a plot counts the bars the values were computed on, then `offset` moves them;
