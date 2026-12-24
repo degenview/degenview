@@ -72,6 +72,9 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
         },
         ErrorKind::MissingKey => match error.venue.source {
             DataSource::Alpaca => tr!("Connect Alpaca in Settings to use stock charts.").to_owned(),
+            DataSource::DxFeed => {
+                tr!("Add your dxFeed address and token in Settings").to_owned()
+            }
             DataSource::Oanda => {
                 tr!("Set up your Oanda account in Settings before using Oanda charts.").to_owned()
             }
@@ -181,6 +184,7 @@ pub fn quote_message(error: &ProviderError) -> String {
         (ErrorKind::MissingKey, DataSource::TwelveData) => {
             tr!("Add your Twelve Data API key in Settings to see Twelve Data quotes").to_owned()
         }
+        (ErrorKind::MissingKey, DataSource::DxFeed) => message(error),
         (ErrorKind::MissingKey, _) => {
             tr!("Add this provider's API key in Settings to see its quotes").to_owned()
         }

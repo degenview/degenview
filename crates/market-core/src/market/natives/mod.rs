@@ -725,10 +725,10 @@ impl DataSource {
         if self.is_twelvedata_share(symbol) {
             return Grid::UsEquities;
         }
-        // Its shares and indices follow the New York session; the rest the UTC clock.
+        // Its shares follow the New York session; the rest, indices included, the UTC clock.
         if self == Self::DxFeed {
             return match self.market_class(symbol) {
-                Some(Class::Stock | Class::Index) => Grid::UsEquities,
+                Some(Class::Stock) => Grid::UsEquities,
                 _ => Grid::Utc,
             };
         }
@@ -1083,11 +1083,11 @@ impl DataSource {
         }
     }
 
-    /// Whether a countdown needs the provider to answer that the market is trading: biquote and
-    /// a broker's terminal publish no hours, and shut markets at times neither the clock nor
+    /// Whether a countdown needs the provider to answer that the market is trading: biquote,
+    /// dxFeed and a broker's terminal publish no hours, and shut markets at times neither the clock nor
     /// their candles tell (a bar's bucket outlasts the shut).
     pub fn counts_down_only_while_said_open(self) -> bool {
-        matches!(self, Self::Biquote | Self::MetaTrader)
+        matches!(self, Self::Biquote | Self::MetaTrader | Self::DxFeed)
     }
 
     /// How `timeframe` is made from the source's own candles; `None` for a source that has none

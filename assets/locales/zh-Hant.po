@@ -27464,3 +27464,6 @@ msgstr "無法連線到 dxFeed"
 
 msgid "dxFeed symbols are written like AAPL, SPX or BTC/USD:CXDXF"
 msgstr "dxFeed 代號的寫法如 AAPL、SPX 或 BTC/USD:CXDXF"
+
+msgid "Add your dxFeed address and token in Settings"
+msgstr "請在設定中加入你的 dxFeed 位址和權杖"

@@ -57,8 +57,8 @@ impl Link {
         }
     }
 
-    /// Keeps the account's token for the server it was typed for.
-    pub fn save_token(&self, settings: &Settings, token: &str) -> Result<(), SecretStoreError> {
+    /// Keeps the account's token for the server it was typed for, and answers that host.
+    pub fn save_token(&self, settings: &Settings, token: &str) -> Result<String, SecretStoreError> {
         let origin = settings
             .endpoint()
             .map(|endpoint| endpoint.host)
@@ -66,7 +66,7 @@ impl Link {
         DataSecrets::shared().save(SECRET_ID, &origin, token.trim())?;
         lock(&self.state).token = None;
         cache::forget_source(DataSource::DxFeed);
-        Ok(())
+        Ok(origin)
     }
 
     fn token(&self, host: &str) -> Option<String> {
@@ -85,9 +85,12 @@ impl DxLink for Link {
         if !settings.enabled {
             return Err(Error::Off);
         }
-        let endpoint = settings.endpoint().map_err(|_| Error::Off)?;
+        if !settings.is_ready() {
+            return Err(Error::NotSetUp);
+        }
+        let endpoint = settings.endpoint().map_err(|_| Error::NotSetUp)?;
         let token = match settings.account {
-            true => Some(self.token(&endpoint.host).ok_or(Error::Off)?),
+            true => Some(self.token(&endpoint.host).ok_or(Error::NotSetUp)?),
             false => None,
         };
         Ok(Connection {

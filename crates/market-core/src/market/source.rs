@@ -660,6 +660,12 @@ impl DataSource {
                 .is_none_or(|class| class == biquote::Class::Stock)
     }
 
+    /// Whether this source's list of instruments is what names `symbol`: a stock's company, and
+    /// dxFeed's indices, which no table of this build names.
+    pub fn is_named_by_listing(self, symbol: &str) -> bool {
+        self.lists_stock(symbol) || (self == Self::DxFeed && self.is_index(symbol))
+    }
+
     /// Whether `symbol` is a share or fund listing: what has a company behind it, a logo,
     /// corporate events and a pre and post market, and what a portfolio can hold. An index, a
     /// future, a currency pair or an option of the same source is none.

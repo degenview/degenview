@@ -27626,3 +27626,6 @@ msgstr "dxFeed से संपर्क नहीं हो सका"
 
 msgid "dxFeed symbols are written like AAPL, SPX or BTC/USD:CXDXF"
 msgstr "dxFeed के प्रतीक AAPL, SPX या BTC/USD:CXDXF की तरह लिखे जाते हैं"
+
+msgid "Add your dxFeed address and token in Settings"
+msgstr "सेटिंग्स में अपना dxFeed पता और टोकन जोड़ें"

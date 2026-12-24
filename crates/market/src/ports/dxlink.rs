@@ -19,6 +19,8 @@ pub struct Connection {
 pub enum Error {
     /// The user has not turned dxFeed on.
     Off,
+    /// It is on for the user's own account, whose address or token is missing.
+    NotSetUp,
     /// The server could not be reached, or the connection broke.
     Unreachable,
     /// The server turned the sign-in or the question down, in words of its own.
@@ -29,7 +31,7 @@ pub enum Error {
 }
 
 pub trait DxLink: Send + Sync {
-    /// What the user set up, or [`Error::Off`].
+    /// What the user set up, or [`Error::Off`] or [`Error::NotSetUp`].
     fn connection(&self) -> Result<Connection, Error>;
 
     /// Connects, sends `session`'s messages and hands `hear` every answer until it returns true

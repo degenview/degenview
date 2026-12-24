@@ -254,10 +254,10 @@ fn badge(page: &mut Page<'_>, service: Service) -> Option<(String, Tone)> {
         return Some((text.to_owned(), tone));
     }
     match service {
-        Service::DxFeed => Some(if page.inputs.dxfeed.enabled {
-            (tr!("On").to_owned(), Tone::Good)
-        } else {
-            (tr!("Off").to_owned(), Tone::Neutral)
+        Service::DxFeed => Some(match &page.inputs.dxfeed {
+            settings if !settings.enabled => (tr!("Off").to_owned(), Tone::Neutral),
+            settings if !settings.is_ready() => (tr!("Not configured").to_owned(), Tone::Neutral),
+            _ => (tr!("On").to_owned(), Tone::Good),
         }),
         Service::SecEdgar => {
             let (text, tone) = sec_edgar::badge(&page.inputs.sec_contact);

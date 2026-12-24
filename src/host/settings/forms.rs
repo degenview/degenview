@@ -115,14 +115,18 @@ impl SharedForms {
             }
             FormAction::SetDxFeed(settings, token) => {
                 let link = crate::service::dxfeed::link();
+                let mut settings = settings;
+                if !token.0.is_empty() {
+                    match link.save_token(&settings, &token.0) {
+                        Ok(host) => settings.token_host = host,
+                        Err(error) => {
+                            eprintln!("DegenView: dxFeed's token could not be saved: {error}");
+                        }
+                    }
+                }
                 // Applied even when the save fails, like the time zone.
                 let _ = store.set_dxfeed(&settings);
-                link.configure(settings.clone());
-                if !token.0.is_empty()
-                    && let Err(error) = link.save_token(&settings, &token.0)
-                {
-                    eprintln!("DegenView: dxFeed's token could not be saved: {error}");
-                }
+                link.configure(settings);
             }
             FormAction::Ai(AiAction::SavePrefs(prefs)) => {
                 if let Err(error) = prefs.save(store) {

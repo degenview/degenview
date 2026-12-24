@@ -27590,3 +27590,6 @@ msgstr "dxFeed ist nicht erreichbar"
 
 msgid "dxFeed symbols are written like AAPL, SPX or BTC/USD:CXDXF"
 msgstr "dxFeed-Symbole schreibt man wie AAPL, SPX oder BTC/USD:CXDXF"
+
+msgid "Add your dxFeed address and token in Settings"
+msgstr "Trage deine dxFeed-Adresse und dein Token in den Einstellungen ein"

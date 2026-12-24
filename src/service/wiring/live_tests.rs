@@ -3360,6 +3360,15 @@ fn live_dxfeed_demo_serves_candles_search_quotes_and_a_live_candle() {
                 .all(|pair| pair[0].open_time < pair[1].open_time)
         );
     }
+    // An index is asked without a session, which not every one of them has.
+    for name in ["SPX", "VIX"] {
+        let market = symbol(DataSource::DxFeed, name);
+        for timeframe in [Timeframe::MINUTE_5, Timeframe::HOUR_1] {
+            let rows = fetch_candles(&CandleRequest::latest(&market, timeframe, 300))
+                .unwrap_or_else(|error| panic!("{name} {timeframe}: {error:?}"));
+            println!("{name} {timeframe}: {} bars", rows.len());
+        }
+    }
     for name in ["SPX", "SPY", "BTC/USD:CXDXF"] {
         let market = symbol(DataSource::DxFeed, name);
         let rows = fetch_candles(&CandleRequest::latest(&market, Timeframe::DAY_1, 50)).unwrap();

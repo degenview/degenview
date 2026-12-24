@@ -7,7 +7,8 @@ use crate::error::{ErrorKind, ProviderError};
 use crate::ports::context::MarketContext;
 use crate::ports::dxlink::Error;
 use crate::ports::http::Request;
-use crate::venue::search::{Cut, Found, NAME_SEPARATOR, SearchResult, SymbolSearch};
+use crate::venue::search::{Cut, Found, NAME_SEPARATOR, SearchResult, StockListing, SymbolSearch};
+use degenview_market_core::market::asset_name::company_name;
 use degenview_market_core::market::grammar::{self, dxfeed::Class};
 use degenview_market_core::market::search_text::normalize;
 use degenview_market_core::{DataSource, Listing};
@@ -82,6 +83,20 @@ impl DxFeed {
         })
     }
 
+    /// What the instrument list calls `ticker`, for a chart's header and a watchlist row. It
+    /// names no exchange.
+    pub fn stock_listing(&self, ticker: &str) -> Result<Option<StockListing>, ProviderError> {
+        self.link.connection().map_err(failed)?;
+        Ok(self
+            .list()?
+            .iter()
+            .find(|one| one.symbol.eq_ignore_ascii_case(ticker.trim()) && described(one))
+            .map(|one| StockListing {
+                company: company_name(&one.description),
+                exchange: None,
+            }))
+    }
+
     /// The description of `symbol`, where the connection knows it.
     fn lookup(&self, symbol: &str) -> Result<Option<Instrument>, ProviderError> {
         let connection = self.link.connection().map_err(failed)?;
@@ -108,16 +123,22 @@ impl DxFeed {
     }
 }
 
+/// Whether the instrument came with words for it.
+fn described(instrument: &Instrument) -> bool {
+    !instrument.description.is_empty() && instrument.description != "NaN"
+}
+
 fn hit(instrument: &Instrument) -> SearchResult {
     let symbol = instrument.symbol.as_str();
     let naming = grammar::of(DataSource::DxFeed);
     let class = grammar::dxfeed::class(symbol);
-    let described = !instrument.description.is_empty() && instrument.description != "NaN";
     let pair = naming
         .quote_asset(symbol)
         .filter(|_| matches!(class, Class::Forex | Class::Crypto));
     let label = match pair {
-        None if described => format!("{symbol}{NAME_SEPARATOR}{}", instrument.description),
+        None if described(instrument) => {
+            format!("{symbol}{NAME_SEPARATOR}{}", instrument.description)
+        }
         _ => symbol.to_owned(),
     };
     let result = SearchResult::new(DataSource::DxFeed, label, symbol).fund(instrument.fund);
@@ -142,12 +163,12 @@ impl SymbolSearch for DxFeed {
             .map(|list| list.as_slice())
             .unwrap_or_default();
         let named = |one: &&Instrument| normalize(&one.symbol).contains(&needle);
-        let described =
+        let worded =
             |one: &&Instrument| !named(one) && normalize(&one.description).contains(&needle);
         let mut hits: Vec<SearchResult> = listed
             .iter()
             .filter(named)
-            .chain(listed.iter().filter(described))
+            .chain(listed.iter().filter(worded))
             .map(hit)
             .collect();
         // What the list does not hold may still be served: ask about the symbol as typed.

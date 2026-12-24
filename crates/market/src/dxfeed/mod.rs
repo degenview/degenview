@@ -47,6 +47,7 @@ impl DxFeed {
 fn failed(error: Error) -> ProviderError {
     let kind = match error {
         Error::Off => ErrorKind::TerminalOff,
+        Error::NotSetUp => ErrorKind::MissingKey,
         Error::Unreachable => ErrorKind::TerminalClosed,
         Error::Silent => ErrorKind::NoData,
         Error::Refused(words) => ErrorKind::Refused(Some(words)),

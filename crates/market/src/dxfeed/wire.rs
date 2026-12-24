@@ -78,11 +78,12 @@ pub fn session(connection: &Connection, asks: Vec<Value>) -> Session {
     }
 }
 
-/// The candle subscription's symbol: `AAPL{=5m,tho=true,a=s}`. A share's and an index's intraday
-/// candles are the regular session's, cut from its open.
+/// The candle subscription's symbol: `AAPL{=5m,tho=true,a=s}`. A share's intraday candles are the
+/// regular session's, cut from its open. An index is asked plainly: dxFeed tags no session on some
+/// (`SPX`), and answers a session-cut subscription of those with nothing.
 pub fn candle_symbol(symbol: &str, timeframe: Timeframe) -> String {
     let period = period(timeframe);
-    let session = matches!(class(symbol), Class::Stock | Class::Index) && timeframe.is_intraday();
+    let session = class(symbol) == Class::Stock && timeframe.is_intraday();
     if session {
         format!("{symbol}{{={period},tho=true,a=s}}")
     } else {

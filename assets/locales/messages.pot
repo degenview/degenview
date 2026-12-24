@@ -1401,6 +1401,10 @@ msgstr ""
 msgid "Add your credentials in Settings to chart its markets."
 msgstr ""
 
+#: src/service/provider_message.rs
+msgid "Add your dxFeed address and token in Settings"
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid ""
 "Add your email under Settings ▸ Market Data ▸ SEC EDGAR to load earnings "
@@ -14074,6 +14078,7 @@ msgid "Not compiled"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
+#: src/ui/settings/market_data.rs
 #: src/ui/settings/sec_edgar.rs
 msgid "Not configured"
 msgstr ""

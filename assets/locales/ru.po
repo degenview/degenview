@@ -29227,3 +29227,6 @@ msgstr "Не удалось связаться с dxFeed"
 
 msgid "dxFeed symbols are written like AAPL, SPX or BTC/USD:CXDXF"
 msgstr "Символы dxFeed пишутся так: AAPL, SPX или BTC/USD:CXDXF"
+
+msgid "Add your dxFeed address and token in Settings"
+msgstr "Добавьте адрес и токен dxFeed в настройках"

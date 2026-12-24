@@ -22,15 +22,20 @@ the demo takes all at once. A KEEPALIVE goes every 20 s (the server closes a sil
 
 - **Candles**: `AAPL{=5m}` with `fromTime`. The answer is everything since, newest first, its last
   event flagged `SNAPSHOT_END` or `SNAPSHOT_SNIP`; there is no end time to ask, and about 8,000
-  candles of a length are within reach. Shares' and indices' intraday candles are asked with
-  `tho=true,a=s` (regular session, cut from its open). A count of one is left out (`{=d}`), as dxFeed
-  writes it back.
+  candles of a length are within reach. Shares' intraday candles are asked with `tho=true,a=s`
+  (regular session, cut from its open). Indices are asked plainly and sit on the UTC clock: the demo
+  answers `SPX{=5m,tho=true}` and `SPX{=5m,a=s}` with nothing, though `VIX` takes both. A count of
+  one is left out (`{=d}`), as dxFeed writes it back.
 - **Silence**: dxFeed says nothing of a symbol it does not know, so a deadline passing with nothing
   heard is "no data".
-- **Quotes**: `Trade` (price, time) and `Summary` (`prevDayClosePrice`), one conversation a round.
+- **Quotes**: `Trade` (price, time) and the daily candles (the close before the trade's New York day),
+  one conversation a round.
 - **Search**: the demo's instrument list (`https://demo.dxfeed.com/ipf?TYPE=…`, its published
   `demo`/`demo` login), kept a day, plus a `Profile` lookup of the exact symbol typed, which finds
-  anything else the connection serves. An account's own instrument list is not read.
+  anything else the connection serves. An account's own instrument list is not read. The same list
+  names chart headers and watchlist rows (`stock_listing`); it gives no exchange.
+- **Not set up**: an account without its address or a token saved for that address's host
+  (`Settings::token_host`) is `MissingKey`, not "off".
 
 ## Ids
 

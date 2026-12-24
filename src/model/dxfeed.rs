@@ -16,6 +16,8 @@ pub struct Settings {
     pub account: bool,
     /// The account's WebSocket address, from its welcome letter.
     pub address: String,
+    /// The host the saved token was typed for; empty when none was saved.
+    pub token_host: String,
 }
 
 /// Where a connection goes.
@@ -44,6 +46,15 @@ impl Settings {
             port: handshake.port,
         })
     }
+
+    /// Whether there is all a connection needs: the demo needs nothing, an account its address
+    /// and a token saved for that address's host.
+    pub fn is_ready(&self) -> bool {
+        !self.account
+            || self
+                .endpoint()
+                .is_ok_and(|endpoint| endpoint.host == self.token_host)
+    }
 }
 
 #[cfg(test)]
@@ -57,11 +68,19 @@ mod tests {
             enabled: true,
             account: true,
             address: address.to_owned(),
+            ..Settings::default()
         };
         let typed = account(" wss://feed.example.com:7000/dxlink-ws ");
         assert_eq!(typed.endpoint().unwrap().host, "feed.example.com");
         assert_eq!(typed.endpoint().unwrap().port, 7000);
         assert!(account("").endpoint().is_err());
         assert!(account("ws://feed.example.com").endpoint().is_err());
+        assert!(Settings::default().is_ready());
+        assert!(!typed.is_ready(), "no token saved yet");
+        let mut signed = typed.clone();
+        signed.token_host = "feed.example.com".to_owned();
+        assert!(signed.is_ready());
+        signed.address = "wss://other.example.com".to_owned();
+        assert!(!signed.is_ready(), "the token is another server's");
     }
 }

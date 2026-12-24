@@ -23,7 +23,7 @@ pub fn remember_stock_companies(hits: &[SearchResult]) {
     let mut held = degenview_market_core::lock::lock(&STOCK_COMPANIES);
     for hit in hits
         .iter()
-        .filter(|hit| hit.source.lists_stock(&hit.full_symbol))
+        .filter(|hit| hit.source.is_named_by_listing(&hit.full_symbol))
     {
         if let Some(company) = hit.company() {
             held.insert(hit.ticker().to_uppercase(), company.to_owned());

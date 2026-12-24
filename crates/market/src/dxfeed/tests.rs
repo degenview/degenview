@@ -4,6 +4,7 @@ use crate::venue::candles::{CandleRequest, CandleSource};
 use crate::venue::quotes::{QuoteRequest, QuoteSource};
 use crate::venue::search::SymbolSearch;
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::{Timeframe, VenueSymbol};
 
 const LIST: &str = "#STOCK::=TYPE,SYMBOL,DESCRIPTION\n\
@@ -58,6 +59,16 @@ fn a_shares_intraday_candles_are_the_regular_sessions_and_an_account_signs_in_fi
 }
 
 #[test]
+fn an_indexs_intraday_candles_are_asked_without_a_session() {
+    let (rig, venue) = rig(&[]);
+    let spx = symbol("SPX");
+    let _ = venue.fetch_candles(&CandleRequest::latest(&spx, Timeframe::MINUTE_5, 10));
+    let sent = rig.dxlink.sent.lock().unwrap().remove(0).join("\n");
+    assert!(sent.contains(r#""symbol":"SPX{=5m}""#), "{sent}");
+    assert_eq!(DataSource::DxFeed.market_grid("SPX"), Grid::Utc);
+}
+
+#[test]
 fn a_symbol_dxfeed_says_nothing_of_has_no_data() {
     let (_, venue) = rig(&[]);
     let unknown = symbol("NOPE");
@@ -98,6 +109,9 @@ fn search_reads_the_list_and_asks_about_a_symbol_it_does_not_hold() {
         listed.hits[0].symbol,
         "AAPL — Apple Inc. - Common Stock, Class A"
     );
+    let listing = venue.stock_listing("aapl").unwrap().expect("listed");
+    assert_eq!(listing.company, "Apple Inc.");
+    assert_eq!(venue.stock_listing("NOPE").unwrap(), None);
     let pair = venue.search_tickers("eur/usd").unwrap();
     assert_eq!(pair.hits[0].pair_label(), "EUR/USD");
     let asked = venue.search_tickers("msft").unwrap();
