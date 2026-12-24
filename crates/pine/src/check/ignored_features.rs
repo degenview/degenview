@@ -118,10 +118,6 @@ fn close() -> HashMap<&'static str, &'static str> {
 
 fn plot() -> HashMap<&'static str, &'static str> {
     HashMap::from([
-        (
-            "offset",
-            "Partly. The plot is shifted, but values that land past the last bar are not drawn.",
-        ),
         ("trackprice", "No price line is drawn across the chart."),
         ("join", "Isolated points are not connected."),
         (
@@ -139,10 +135,6 @@ fn plot() -> HashMap<&'static str, &'static str> {
 
 fn plotarrow() -> HashMap<&'static str, &'static str> {
     HashMap::from([
-        (
-            "offset",
-            "Partly. The arrows are shifted, but those that land past the last bar are not drawn.",
-        ),
         ("format", "The value is formatted by the chart's own rules."),
         (
             "precision",

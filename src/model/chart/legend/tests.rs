@@ -99,6 +99,7 @@ fn a_hidden_built_in_keeps_its_row_without_values() {
 fn a_scripts_values_follow_the_bar_and_a_hidden_plot_is_left_out() {
     use degenview_pine::outputs::{DISPLAY_ALL, DISPLAY_PANE, PlotOutput, PlotStyle};
     let plot = |id, values: Vec<Option<f64>>, display| PlotOutput {
+        ahead: Default::default(),
         id,
         title: None,
         values,

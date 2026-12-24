@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Bitstamp and MEXC charts and scripts no longer sometimes load only part of their history.",
+      "de": "Charts und Skripte von Bitstamp und MEXC laden nicht mehr gelegentlich nur einen Teil ihrer Historie.",
+      "es": "Los gráficos y scripts de Bitstamp y MEXC ya no cargan a veces solo una parte de su historial.",
+      "ru": "Графики и скрипты Bitstamp и MEXC больше не загружают иногда лишь часть своей истории.",
+      "zh": "Bitstamp 和 MEXC 的图表和脚本不再偶尔只加载部分历史数据。",
+      "hi": "Bitstamp और MEXC के चार्ट और स्क्रिप्ट अब कभी-कभी अपने इतिहास का केवल एक हिस्सा लोड नहीं करते।",
+      "pl": "Wykresy i skrypty Bitstamp oraz MEXC nie wczytują już czasami tylko części historii.",
+      "zh-Hant": "Bitstamp 和 MEXC 的圖表與指令稿不再偶爾只載入部分歷史資料。"
+    }
+  }
+]

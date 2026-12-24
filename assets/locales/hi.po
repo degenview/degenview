@@ -8349,8 +8349,8 @@ msgid "Ichimoku Cloud"
 msgstr "इचिमोकू क्लाउड"
 
 #: src/model/pine/bundled/mod.rs
-msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is not drawn."
-msgstr "Ichimoku Kinko Hyo एक कन्वर्ज़न लाइन, एक बेस लाइन और आगे खिसकाए गए दो लीडिंग स्पैन के बीच एक क्लाउड बनाता है। क्लाउड के ऊपर कीमत तेज़ी, नीचे मंदी और अंदर अनिश्चितता बताती है। लैगिंग स्पैन नहीं बनाया जाता।"
+msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is the close, drawn back by the same distance."
+msgstr "Ichimoku Kinko Hyo एक कन्वर्ज़न लाइन, एक बेस लाइन और आगे खिसकाए गए दो लीडिंग स्पैन के बीच एक क्लाउड बनाता है। क्लाउड के ऊपर कीमत तेज़ी, नीचे मंदी और अंदर अनिश्चितता बताती है। लैगिंग स्पैन क्लोज़ कीमत है, जिसे उतनी ही दूरी पीछे बनाया जाता है।"
 
 #: src/ui/settings/window.rs
 msgid "If the background item is disabled or unavailable, alerts keep evaluating while DegenView is open."

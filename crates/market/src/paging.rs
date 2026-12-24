@@ -16,7 +16,7 @@ pub(crate) enum HistoryStart {
     /// saying when the market began: the oldest candle folded from it may be a fragment.
     Rolling,
     /// A page holds what lies in a window of its own, however many rows were asked, so a short
-    /// one says nothing. Only a page of the full size that holds nothing older ends the history.
+    /// one says nothing: the window can have a hole, or end before its newest row is written. Only a page of the full size that holds nothing older ends the history.
     EmptyPage,
     /// Both: a page holds what lies in a window of time, as [`Self::EmptyPage`], and the exchange
     /// keeps the newest of it only, as [`Self::Rolling`]. A market that shuts answers fewer rows
