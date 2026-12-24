@@ -592,6 +592,8 @@ fn a_live_request_that_says_nothing_is_asked_again() {
 
     assert_eq!(newest_start(&gateway), first + 600_000);
     assert_eq!(fake.requests_of("historical").len(), 2);
+    // The one replaced is given back: the program limits what a connection streams.
+    fake.wait_for("cancel-historical", 1);
 }
 
 /// A shut market updates nothing, which is no reason to ask again.
@@ -603,4 +605,17 @@ fn a_live_request_is_kept_through_the_quiet_of_a_shut_market() {
     newest_start(&gateway);
 
     assert_eq!(fake.requests_of("historical").len(), 1);
+}
+
+#[test]
+fn a_silent_request_that_cannot_be_replaced_keeps_its_bars() {
+    let (fake, gateway) = silent_rig(|| MIDSESSION * 1000);
+    let first = newest_start(&gateway);
+    fake.options().pacing_gap = Some(Duration::from_secs(60));
+    std::thread::sleep(Duration::from_millis(300));
+
+    assert_eq!(newest_start(&gateway), first);
+    // Not tried again until it has been quiet for as long once more.
+    assert_eq!(newest_start(&gateway), first);
+    assert_eq!(fake.requests_of("historical").len(), 2);
 }

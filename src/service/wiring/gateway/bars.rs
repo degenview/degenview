@@ -85,10 +85,8 @@ impl Live {
         *lock(&self.touched) = Instant::now();
     }
 
-    fn usable_for(&self, count: usize, patience: Patience) -> bool {
-        !self.stopped.load(Ordering::Relaxed)
-            && self.held.load(Ordering::Relaxed) >= count
-            && !patience.lost(*lock(&self.heard))
+    fn usable_for(&self, count: usize) -> bool {
+        !self.stopped.load(Ordering::Relaxed) && self.held.load(Ordering::Relaxed) >= count
     }
 
     fn newest(&self, count: usize) -> Vec<Bar> {
@@ -190,16 +188,37 @@ fn newest(
     contract: &Contract,
 ) -> Result<Vec<Bar>, Error> {
     let live_key = (request.ticker.to_owned(), request.length);
-    if let Some(live) = lock(&gateway.live).get(&live_key).cloned()
-        && live.usable_for(request.count, gateway.patience)
-    {
-        live.touch();
+    let held = lock(&gateway.live)
+        .get(&live_key)
+        .cloned()
+        .filter(|live| live.usable_for(request.count));
+    let Some(live) = held else {
+        return ask(gateway, request, size, contract, live_key);
+    };
+    live.touch();
+    if !gateway.patience.lost(*lock(&live.heard)) {
         return Ok(live.newest(request.count));
     }
-    // A request that cannot serve this ask is replaced; it ends with its thread.
-    if let Some(old) = lock(&gateway.live).remove(&live_key) {
-        old.stopped.store(true, Ordering::Relaxed);
+    match ask(gateway, request, size, contract, live_key) {
+        // A program that will not answer just now leaves the chart the bars it has, and is asked
+        // again after as long a silence.
+        Err(Error::Refused { .. } | Error::TimedOut) => {
+            *lock(&live.heard) = Instant::now();
+            Ok(live.newest(request.count))
+        }
+        answer => answer,
     }
+}
+
+/// Sends a new kept request and answers with its first bars. The request it replaces, if any,
+/// stays until this one has answered.
+fn ask(
+    gateway: &TwsGateway,
+    request: &BarsRequest<'_>,
+    size: BarSize,
+    contract: &Contract,
+    live_key: LiveKey,
+) -> Result<Vec<Bar>, Error> {
     gateway.wait_for_history_turn();
     let wanted = request.count.max(1);
     let subscription = gateway.call(|client| {
@@ -253,6 +272,9 @@ fn keep(
 ) {
     {
         let mut kept = lock(&gateway.live);
+        if let Some(old) = kept.remove(&live_key) {
+            old.stopped.store(true, Ordering::Relaxed);
+        }
         while kept.len() >= KEPT {
             let Some(oldest) = kept
                 .iter()
