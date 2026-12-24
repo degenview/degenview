@@ -23,7 +23,8 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
 - A market written in units (`DataSource::quoted_in_units`: the dollar market caps `TOTAL`, `TOTAL2`,
   `TOTAL3`; never the percent dominances, never a rule on how large a number is) sets
   `PriceFormat::in_units`: from 1,000 up, automatic precision writes `1.736T`, `773.0B`, `59.54B` (four
-  significant digits, the units table of `format::COUNT_UNITS` that volumes use), an axis takes the
+  significant digits, in the interface language's units from `i18n::number` that volumes use:
+  `1.736万亿`, `7,730亿` in Chinese), an axis takes the
   places its tick spacing needs in that unit (`1.75T`, `1.80T`), `difference` is in its own unit.
   `plain` (clipboard, editors) and pinned places keep the whole number; `tick_size` and `picked` follow
   the digits printed. `ChartCard::price_format()` sets it from the market it last drew; a script pane keeps

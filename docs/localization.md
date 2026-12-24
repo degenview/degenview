@@ -118,6 +118,15 @@ month name in a sentence. The language's own order, names and separators come fr
   longer name.
 - Relative time ("5 min. ago") stays `tr_n!` messages: ICU4X has no stable formatter for it.
 
+### Units of large numbers
+
+Volumes, turnover, market caps and other large figures take their abbreviation units from
+`i18n::number` (`count_unit`, `count_units`, `smallest_count_unit`), never a table of their own.
+English counts in thousands, `K`, `M`, `B`, `T`; Simplified Chinese in myriads, `万`, `亿`, `万亿`,
+and Traditional `萬`, `億`, `萬億`, as Chinese market apps write them. A Latin unit may stand a space
+apart; a Chinese one sits against the figure (`2268.00万`). Each place keeps its own precision and
+only swaps the unit. Pine's `format.volume` is script semantics and does not follow the interface.
+
 ## Languages
 
 `i18n/locale.rs` has one table, `LANGUAGES`. `English` is the source. `Pseudo` (`en-XA`) is a tool:
