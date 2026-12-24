@@ -1,7 +1,7 @@
 # Setup Assistant
 
 A sheet that walks a person through the keys, accounts and permissions that unlock more of the app:
-Alpaca, Oanda, Tiingo, CoinMarketCap, SEC EDGAR, iCloud Sync and the TradingView import. Each page says why the thing is asked for, what it gives and whether it is free, and takes
+Alpaca, Oanda, Tiingo, CoinMarketCap, MetaTrader 5, SEC EDGAR, iCloud Sync and the TradingView import. Each page says why the thing is asked for, what it gives and whether it is free, and takes
 the key right there. Nothing is required: every step can be skipped and every page can be reached
 again.
 
@@ -64,6 +64,7 @@ over, which is best done once the rest is ready.
 | Oanda | `oanda` | Oanda | Everywhere | Same, for Oanda |
 | Tiingo | `tiingo` | Tiingo | Everywhere | Same, for Tiingo |
 | CoinMarketCap | `coinmarketcap` | CoinMarketCap | Everywhere | Same, for CoinMarketCap |
+| MetaTrader 5 | `metatrader` | MetaTrader 5 | Only where a terminal is running (Windows) | The switch is on |
 | SEC EDGAR | `sec-edgar` | SEC EDGAR | Everywhere | A contact address is saved, or the environment gives one |
 | iCloud Sync | `icloud-sync` | iCloud Sync | Only builds with iCloud Sync (`platform::has_icloud_sync`) | The switch is on and no consent prompt waits |
 | TradingView | `tradingview` | none | Only when the TradingView app is on this computer (`tradingview::installed`: its data folder exists; nothing in it is read) | Never (an action) |
@@ -72,11 +73,11 @@ over, which is best done once the rest is ready.
 old string in someone's `setup.seen` would mark a new step as seen. `StepKey::parse` reads them
 back; a string it does not know was written by a newer build and is kept.
 
-**Retired keys:** `ai`, the AI Assistant step, and `bitpanda`, the Bitpanda data key step. Both were
-removed before release. Lists written by development builds may still hold them; they read as
-unknown, never count as a step seen and are kept like any other name. Pine Studio and Settings ▸ AI
-Assistant carry their own setup. Bitpanda's key is set up in Settings ▸ Bitpanda only, by choice:
-do not add a step for it again.
+**Retired keys:** `ai`, the AI Assistant step, `bitpanda`, the Bitpanda data key step, and
+`twelvedata`, the Twelve Data key step. All were removed before release. Lists written by
+development builds may still hold them; they read as unknown, never count as a step seen and are
+kept like any other name. Pine Studio and Settings ▸ AI Assistant carry their own setup. Bitpanda's
+and Twelve Data's keys are set up in Settings only, by choice: do not add a step for either again.
 
 ## What is done: the survey and the live probes
 
@@ -138,7 +139,7 @@ Settings window.
 
 Settings and the assistant edit **one** `SharedForms` (`host::settings::forms`), built in
 `app/mod.rs` and cloned into `SettingsHost` and `SetupAssistant`. It holds `KeyForms`
-(`ui::settings::forms`: the Alpaca, Oanda, CoinMarketCap, Tiingo and Bitpanda key forms, the AI form, which
+(`ui::settings::forms`: the Alpaca, Oanda, CoinMarketCap, Tiingo, Twelve Data and Bitpanda key forms, the AI form, which
 only Settings draws, and the SEC EDGAR form) and the saved values the forms show (`FormInputs`: the
 AI prefs and the contact address). A key half-typed in one view is still there in the other.
 

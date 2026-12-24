@@ -60,7 +60,8 @@ those colours writes.
   four-vertex mesh the GPU interpolates: no texture to rebuild, exact at any size or display
   scale. The solid colour and the two stops are each remembered while the other mode is on. The
   default gradient bottom is the chart surface leaning towards the accent. Pine's
-  `chart.bg_color` still reads the theme's, not the custom backdrop.
+  `chart.bg_color` reads this backdrop (the chart's own, else the theme's; the middle of a
+  gradient, as TradingView returns it) and `chart.fg_color` the text colour that reads best on it.
 - **Vertical / horizontal grid lines.** On/off, colour (with opacity) and solid/dashed/dotted.
   The horizontal lines stand on the price axis' labels and the vertical lines on the time axis'
   labels: one tick list each, from `degenview_chart_core::axis::{price, time}` (below). The
@@ -132,8 +133,16 @@ those colours writes.
   price being drawn off the scale (`scale_chart_only`; [what the range fits](price-scale.md#what-the-automatic-range-fits)).
   Per chart, in the Scales section of this page and in the price axis' right-click menu. Off by
   default; written only when set.
+- **Last price label / Last price line.** On/off for the last price's tag on the price axis and for
+  its dotted line across the plot (`last_price_label`, `last_price_line`), apart from each other, as
+  TradingView's *Symbol last price label* and line. A price-based chart's own last close, the dashed
+  line and outlined tag, goes with them. The countdown stays without the label, alone in the tag, and
+  the "D" of a late market stays beside whatever the tag holds. Hiding the label does not change the
+  axis's width, and an extended-hours price keeps its own tag and line. Per chart, in the Scales
+  section of this page and in the price axis' right-click menu, under *Labels* and *Lines* as in
+  TradingView. On by default; written only when off.
 - **Countdown to bar close.** On/off for the time the forming bar has left, a second row inside the
-  main series' last-price tag on the price axis ([the countdown](#countdown-to-bar-close) below).
+  main series' last-price tag (the only row where the label is off) on the price axis ([the countdown](#countdown-to-bar-close) below).
   Per chart, in the Scales section of this page and in the price axis' right-click menu. On by
   default (TradingView's Supercharts default could not be established: its charting library's is
   off, the chart the page was checked on had it on). Persisted in the canvas, so templates and
@@ -325,7 +334,7 @@ Not offered: an eyedropper and a numeric RGB/HSB mode.
 ## Layering
 
 Back to front: backdrop → grid → watermark → script backgrounds → the price chart's sources →
-strategy trades → [DegenView mark, when the price chart is the lowest pane] → drawings → replay
+strategy trades → drawings → event markers → [DegenView mark, when the price chart is the lowest pane] → replay
 overlay → last-price tag → time axis → script panes ([DegenView mark] in the lowest one) and their
 separators → crosshair → paper-trading markers → navigation buttons.
 
@@ -361,10 +370,12 @@ A snapshot lifts nothing.
 corner of the lowest pane, as TradingView puts its logo. Measured on the live TradingView chart
 (2026-12-17): the logo is the last thing painted on the pane's background canvas, so it stands over
 the grid, the volume, the bars and every indicator line of that pane; drawings, the crosshair, the
-legend and the header are on the canvas above it. A chart with panes under the price chart carries
+legend and the header are on the canvas above it. Ours floats over the drawings and the event
+markers as well, so nothing hides it or moves it. A chart with panes under the price chart carries
 it in the lowest one only, where the navigation buttons also stand (`FrameLayout::mark_pane`, `foot`: the last pane that shows values, not a title
-strip); otherwise it is in the price chart, above the stock event markers on the plot's foot, with
-the navigation group on the same row, in the middle of the foot.
+strip); otherwise it is in the price chart, on the plot's foot, with the navigation group on the
+same row, in the middle of the foot. Event markers never lift either: the mark and the group stay
+at the foot whatever markers stand there, and are painted over them.
 
 - **Look.** 22 pt tall, 10 pt from the pane's left and bottom edges, 70 % of its colour. The name
   is ink chosen against the fill at the pane's foot (`ink_on`: near black on a light canvas, near
@@ -510,12 +521,9 @@ market, not the look.
   bar's prices.
 - The watermark has no separate symbol/description/interval toggles or custom text.
 - Only solid/dashed/dotted line styles (TradingView's library has more).
-- Pine `chart.bg_color`/`fg_color` follow the app theme, not a custom backdrop.
 - Charts are per-chart settings only; there is no document-wide "apply to every window".
-- No toggles for the last-price label or line (TradingView has *Symbol last price label* and a
-  line one); only the countdown can be turned off.
-- The crosshair's price pill and a drawing's price tag paint over the last-price tag, countdown
-  row included, as they do over the price alone.
+- The crosshair's price pill paints over the last-price tag, countdown row included, as it does
+  over the price alone.
 - No countdown for the stocks of other exchanges (European, Saudi, Vietnamese, Russian), options,
   formulas of stocks and Oanda's currencies (no weekend known), and none for CoinGecko. A stock's
   count follows the clock its data has reached (`market_time_ms`), so Alpaca's extended, 24 hour

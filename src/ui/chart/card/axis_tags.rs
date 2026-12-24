@@ -196,6 +196,20 @@ impl ChartCard {
     }
 }
 
+/// The tags of a script pane's drawings on its own stretch of the axis, spread so none covers
+/// another. A pane has no last price to keep clear of.
+pub(super) fn paint_pane_tags(
+    painter: &Painter,
+    pane: Rect,
+    axis: (f32, f32),
+    tags: impl Iterator<Item = (f32, AxisTag)>,
+    style: &CanvasStyle,
+) {
+    for (y, tag) in spread(tags.collect(), style.tag_half_height(), pane, None) {
+        tag.paint(painter, axis, y, style);
+    }
+}
+
 /// How many of `tags` belong above the line at `line`, and how many below it.
 fn sides<T>(tags: &[(f32, T)], line: f32) -> (usize, usize) {
     let above = tags.iter().filter(|tag| tag.0 < line).count();

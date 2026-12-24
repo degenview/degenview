@@ -1,7 +1,7 @@
 //! The sheet of a push source: its name and what programs may do, and, once, the token they
 //! send with and how.
 
-use super::{Action, Input, SourceRow, State};
+use super::{Action, Input, Refused, SourceRow, State};
 use crate::i18n::tr;
 use crate::model::custom::Secret;
 use crate::ui::icons::Icon;
@@ -41,8 +41,12 @@ pub struct PushSheet {
     pub preset: Option<Preset>,
     /// The source just added, whose card says what arrives while the sheet is open.
     pub created: Option<String>,
-    pub problem: Option<String>,
+    /// What the last Add or Save was refused for.
+    pub refused: Option<Box<Refused<PushAsked>>>,
 }
+
+/// What a push sheet asks for: the name, the port and the two permissions.
+pub type PushAsked = (String, String, bool, bool);
 
 impl Default for PushSheet {
     fn default() -> Self {
@@ -55,12 +59,31 @@ impl Default for PushSheet {
             token: None,
             preset: None,
             created: None,
-            problem: None,
+            refused: None,
         }
     }
 }
 
 impl PushSheet {
+    fn asked(&self) -> PushAsked {
+        (
+            self.name.clone(),
+            self.port.clone(),
+            self.register,
+            self.delete,
+        )
+    }
+
+    /// Says why what the sheet holds now could not be kept.
+    pub fn fail(&mut self, said: String) {
+        self.refused = Some(Box::new(Refused::new(self.asked(), said)));
+    }
+
+    /// Why it could not be kept, for as long as the sheet still asks the same.
+    pub fn problem(&self) -> Option<&str> {
+        self.refused.as_ref()?.of(&self.asked())
+    }
+
     /// The port as a number a program can listen on.
     pub fn port_number(&self) -> Option<u16> {
         self.port.trim().parse().ok().filter(|port| *port >= 1024)
@@ -103,7 +126,7 @@ pub(super) fn show(
                     (Some(token), None) => how_to_send(ui, open, &token.0),
                     (None, _) => form(ui, open),
                 }
-                if let Some(problem) = &open.problem {
+                if let Some(problem) = open.problem() {
                     status_message(ui, problem, true);
                 }
                 ui.add_space(8.0);

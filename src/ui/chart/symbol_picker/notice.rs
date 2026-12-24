@@ -13,6 +13,7 @@ use crate::ui::chart::picker_kit::widgets;
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, dialog};
 use crate::ui::theme;
+use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market_core::DataSource;
 use eframe::egui::{self, Id, Rect, Stroke, Ui, Vec2, pos2, vec2};
 
@@ -48,6 +49,26 @@ fn nothing_searched(scope: Scope, listing: &Listing) -> bool {
                 .iter()
                 .any(|(source, error)| *source == venue && error.missing_key().is_some())
         })
+}
+
+/// The failure that says why the list is empty, where no card under it does.
+///
+/// A missing key is the card's job: on a broad search it must not override the ordinary
+/// no-results message. A program on this computer that is not running or not signed in is only
+/// news when it was asked for by name: every broad search asks it, and most people never set it
+/// up.
+pub(super) fn empty_list_failure<'a>(
+    listing: &'a Listing,
+    lookup: &Lookup,
+) -> Option<&'a (DataSource, ProviderError)> {
+    listing.errors.iter().find(|(source, error)| {
+        let absent_program = matches!(error.kind, ErrorKind::NotListening | ErrorKind::SignedOut);
+        error.missing_key().is_none()
+            && SettingsPage::for_source(*source)
+                .and_then(SettingsPage::search_failure_title)
+                .is_none()
+            && (!absent_program || lookup.venue == Some(*source))
+    })
 }
 
 /// The card to show, if any. `blocked` is the login a pick was just refused for. Credential
@@ -106,20 +127,22 @@ const NOTICE_CLOSE_GAP: f32 = 8.0;
 
 /// Which Settings page a notice's button opens.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum SettingsPage {
+pub(in crate::ui::chart) enum SettingsPage {
     Alpaca,
     Oanda,
     Tiingo,
     Bitpanda,
+    TwelveData,
 }
 
 impl SettingsPage {
-    pub(super) fn for_source(source: DataSource) -> Option<Self> {
+    pub(in crate::ui::chart) fn for_source(source: DataSource) -> Option<Self> {
         match source {
             DataSource::Alpaca => Some(Self::Alpaca),
             DataSource::Oanda => Some(Self::Oanda),
             DataSource::Tiingo => Some(Self::Tiingo),
             DataSource::Bitpanda => Some(Self::Bitpanda),
+            DataSource::TwelveData => Some(Self::TwelveData),
             _ => None,
         }
     }
@@ -131,6 +154,7 @@ impl SettingsPage {
             Self::Oanda => api_keys::oanda_credentials().is_some(),
             Self::Tiingo => api_keys::tiingo_api_key().is_some(),
             Self::Bitpanda => api_keys::bitpanda_api_key().is_some(),
+            Self::TwelveData => api_keys::twelvedata_api_key().is_some(),
         }
     }
 
@@ -141,7 +165,7 @@ impl SettingsPage {
     pub(super) fn search_failure_title(self) -> Option<&'static str> {
         match self {
             Self::Alpaca => Some(tr!("Stocks could not be searched")),
-            Self::Oanda | Self::Tiingo | Self::Bitpanda => None,
+            Self::Oanda | Self::Tiingo | Self::Bitpanda | Self::TwelveData => None,
         }
     }
 
@@ -165,6 +189,12 @@ impl SettingsPage {
                 tr!("Set up Tiingo to search forex"),
                 tr!(
                     "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
+                ),
+            ),
+            Self::TwelveData => (
+                tr!("Set up Twelve Data to search its markets"),
+                tr!(
+                    "Add a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
                 ),
             ),
             Self::Bitpanda => (
@@ -295,10 +325,24 @@ pub(super) fn show_notice(ui: &mut Ui, card: Rect, notice: &Notice) -> Option<Pr
 #[cfg(test)]
 mod tests {
     use super::*;
-    use degenview_market::error::{ErrorKind, ProviderError};
 
     fn missing(source: DataSource) -> (DataSource, ProviderError) {
         (source, ProviderError::new(source, ErrorKind::MissingKey))
+    }
+
+    #[test]
+    fn a_program_that_is_not_there_is_only_reported_when_asked_for() {
+        for kind in [ErrorKind::NotListening, ErrorKind::SignedOut] {
+            let listing = Listing {
+                results: Vec::new(),
+                searching: false,
+                errors: vec![(DataSource::Ibkr, ProviderError::new(DataSource::Ibkr, kind))],
+            };
+            let broad = Lookup::of("zzzz", Scope::All, None);
+            assert!(empty_list_failure(&listing, &broad).is_none());
+            let asked_for = Lookup::of("zzzz", Scope::All, Some(DataSource::Ibkr));
+            assert!(empty_list_failure(&listing, &asked_for).is_some());
+        }
     }
 
     #[test]

@@ -333,6 +333,11 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
                 }
             }
             AlertCenterAction::DismissError => window.action_error = None,
+            // The Windows note names Windows Settings; DegenView's own page has no way there.
+            AlertCenterAction::OpenNotificationSettings if cfg!(windows) => {
+                crate::platform::open_notification_settings();
+            }
+            // On macOS the Notifications page shows the permission and leads to System Settings.
             AlertCenterAction::OpenNotificationSettings => {
                 if let Ok(mut host) = env.settings_host.lock() {
                     if host.is_open() {
@@ -576,6 +581,7 @@ fn open_script_settings(ctx: &egui::Context, env: &AlertsWindowEnv, source: Opti
         Some(DataSource::Oanda) => host.open_oanda(),
         Some(DataSource::Tiingo) => host.open_tiingo(),
         Some(DataSource::Bitpanda) => host.open_bitpanda(),
+        Some(DataSource::TwelveData) => host.open_twelvedata(),
         Some(_) => host.set_open(true),
     }
 }

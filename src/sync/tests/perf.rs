@@ -135,6 +135,7 @@ fn what_sync_costs() {
                     revision: 1,
                     origin_device: "other".into(),
                     modified_ms: 1,
+                    server_modified_ms: None,
                     payload,
                 },
                 value,

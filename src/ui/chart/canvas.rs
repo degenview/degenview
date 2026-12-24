@@ -4,13 +4,16 @@
 //! module resolves a theme colour of its own.
 //!
 //! Everything here is presentation: it reads no market data and holds no state, so a change of
-//! canvas repaints without reaching the constructed bars, the indicators or Pine.
+//! canvas repaints without reaching the constructed bars, the indicators or Pine. The one exception
+//! is a script that reads the background ([`Fill::script_theme`]): another one runs it again.
 
 use crate::model::ChartCanvas;
 use crate::model::app_theme::AppColor;
 use crate::model::chart::canvas::{BackgroundMode, ButtonVisibility, LineAppearance};
 use crate::model::chart::kind::{LineDash, Rgba};
+use crate::model::editor_theme::{Rgba as AppRgba, contrast::contrast_ratio};
 use crate::ui::theme;
+use degenview_pine::compiler::program::ChartTheme;
 use eframe::egui::{Color32, FontId, Mesh, Painter, Pos2, Rect, Shape, Stroke};
 
 /// How the chart's backdrop is filled.
@@ -25,6 +28,36 @@ pub enum Fill {
 }
 
 impl Fill {
+    /// The one colour that stands for the whole backdrop on `surface`, what the chart lies on: a
+    /// gradient's is its middle, and a translucent colour is what it makes of the surface.
+    pub fn middle(self, surface: Color32) -> Color32 {
+        mix(surface.blend(self.head()), surface.blend(self.foot()), 0.5)
+    }
+
+    /// What `chart.bg_color` and `chart.fg_color` give a script on this backdrop, as TradingView
+    /// has them: the background, a gradient's middle, and the text that reads best on it.
+    pub fn script_theme(self, surface: Color32) -> ChartTheme {
+        let background = self.middle(surface);
+        let packed = u32::from_be_bytes(background.to_array());
+        let contrast = |theme: &ChartTheme| {
+            let [r, g, b, a] = theme.foreground.to_be_bytes();
+            contrast_ratio(
+                AppRgba::new(r, g, b, a),
+                AppRgba::new(background.r(), background.g(), background.b(), u8::MAX),
+            )
+        };
+        let light = contrast(&ChartTheme::LIGHT) > contrast(&ChartTheme::DARK);
+        let foreground = if light {
+            ChartTheme::LIGHT.foreground
+        } else {
+            ChartTheme::DARK.foreground
+        };
+        ChartTheme {
+            foreground,
+            background: packed,
+        }
+    }
+
     /// The colour at the foot of the plot.
     pub fn head(self) -> Color32 {
         match self {
@@ -73,6 +106,9 @@ pub struct CanvasStyle {
     pub ohlc_readout: bool,
     /// Whether the last price's tag carries the time the forming bar has left.
     pub bar_countdown: bool,
+    /// Whether the last price has its tag on the axis and its line across the plot.
+    pub last_price_label: bool,
+    pub last_price_line: bool,
 }
 
 /// What a picture of the chart changes in its canvas without touching the chart's settings.
@@ -209,6 +245,8 @@ impl CanvasStyle {
             pane_buttons: canvas.buttons.pane,
             ohlc_readout: canvas.ohlc_readout,
             bar_countdown: canvas.bar_countdown,
+            last_price_label: canvas.last_price_label,
+            last_price_line: canvas.last_price_line,
         }
     }
 
@@ -675,6 +713,38 @@ mod tests {
         };
         assert_eq!(top, theme::chart_surface());
         assert_ne!(bottom, top);
+    }
+
+    #[test]
+    fn a_script_reads_the_backdrop_and_the_text_that_reads_on_it() {
+        let surface = Color32::from_rgb(20, 26, 28);
+        let solid = |r, g, b| Fill::Solid(Color32::from_rgb(r, g, b)).script_theme(surface);
+        // The colours a script had on TradingView's own backgrounds are the same.
+        assert_eq!(solid(0x13, 0x17, 0x22), ChartTheme::DARK);
+        assert_eq!(solid(0xff, 0xff, 0xff), ChartTheme::LIGHT);
+        // Nord, and Solarized's light: any other background is itself.
+        let nord = solid(0x2e, 0x34, 0x40);
+        assert_eq!(nord.background, 0x2e34_40ff);
+        assert_eq!(nord.foreground, ChartTheme::DARK.foreground);
+        let solarized = solid(0xfd, 0xf6, 0xe3);
+        assert_eq!(solarized.background, 0xfdf6_e3ff);
+        assert_eq!(solarized.foreground, ChartTheme::LIGHT.foreground);
+        // TradingView: "the middle point of the gradient is returned".
+        let gradient = Fill::Gradient {
+            top: Color32::from_rgb(0, 100, 200),
+            bottom: Color32::from_rgb(100, 200, 0),
+        };
+        assert_eq!(gradient.script_theme(surface).background, 0x3296_64ff);
+        // A see-through colour is what it shows on what lies under it, never see-through itself.
+        assert_eq!(
+            Fill::Solid(Color32::TRANSPARENT)
+                .script_theme(surface)
+                .background,
+            0x141a_1cff
+        );
+        let half = Fill::Solid(rgba([255, 255, 255, 128])).script_theme(surface);
+        assert_eq!(half.background & 0xff, 0xff);
+        assert_eq!(half.foreground, ChartTheme::LIGHT.foreground);
     }
 
     #[test]

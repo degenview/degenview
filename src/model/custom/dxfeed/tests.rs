@@ -92,6 +92,10 @@ fn the_demo_asks_for_candles_from_a_time_and_says_something_every_so_often() {
         ]
     );
     assert_eq!(sent[2]["acceptDataFormat"], "FULL");
+    // A tenth of a second, not dxFeed's own second, which a live candle would trail by.
+    assert_eq!(sent[2]["acceptAggregationPeriod"], 0.1);
+    // No sign-in, so nothing to wait for.
+    assert_eq!((stream.then.as_slice(), &stream.after), (&[][..], &None));
     // Five days of five-minute candles, for each symbol.
     let from = NOW - 7 * DAY_MS;
     assert_eq!(
@@ -141,6 +145,51 @@ fn an_account_signs_in_with_a_token_that_is_never_in_the_definition() {
     assert_eq!(
         typed.build("a", NOW).unwrap_err(),
         DxFeedProblem::Request(RestError::PlainHttp)
+    );
+}
+
+#[test]
+fn an_account_opens_the_feed_only_once_the_server_has_accepted_the_token() {
+    // Tastytrade's server answers a channel asked for before AUTH_STATE AUTHORIZED with "AUTH step
+    // missing" and never sends data.
+    let mut typed = form("SPY");
+    typed.account = true;
+    typed.address = "wss://feed.example.test/dxlink-ws".to_owned();
+    typed.token = Secret("s3cret-token".to_owned());
+    let (source, _) = typed.build("a", NOW).unwrap();
+    let stream = stream_of(&source);
+    let kind = |message: &String| {
+        serde_json::from_str::<serde_json::Value>(message).unwrap()["type"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    assert_eq!(
+        stream.send.iter().map(kind).collect::<Vec<_>>(),
+        ["SETUP", "AUTH"]
+    );
+    assert_eq!(
+        stream.then.iter().map(kind).collect::<Vec<_>>(),
+        ["CHANNEL_REQUEST", "FEED_SETUP", "FEED_SUBSCRIPTION"]
+    );
+    assert_eq!(stream.validate(), Ok(()));
+
+    let mut waiting = stream.follow_up(Some("s3cret-token")).unwrap();
+    // What the server says first is no reason to go on.
+    assert!(
+        waiting
+            .heard(r#"{"type":"AUTH_STATE","channel":0,"state":"UNAUTHORIZED"}"#)
+            .is_empty()
+    );
+    assert!(waiting.heard(r#"{"type":"SETUP","channel":0}"#).is_empty());
+    let next =
+        waiting.heard(r#"{"type":"AUTH_STATE","channel":0,"state":"AUTHORIZED","userId":"u"}"#);
+    assert_eq!(next, stream.then);
+    // Once: a second confirmation does not subscribe twice.
+    assert!(
+        waiting
+            .heard(r#"{"type":"AUTH_STATE","channel":0,"state":"AUTHORIZED"}"#)
+            .is_empty()
     );
 }
 
@@ -220,4 +269,27 @@ fn a_candle_as_dxfeed_sends_it_is_read_into_the_series() {
     let _ = ingest.push(&taken.rows, NOW, &mut sink);
     let _ = ingest.end_document(NOW, &mut sink);
     assert_eq!(written, [("DX_SPY".to_owned(), 1)]);
+}
+
+#[test]
+fn editing_a_preset_source_keeps_the_wait_and_the_key_where_the_preset_put_them() {
+    // The source is changed in the ordinary stream sheet, which rebuilds the settings from its
+    // fields: nothing the preset wrote may be lost on the way, or the account stops connecting.
+    use crate::model::custom::{Asked, WebForm};
+    let mut typed = form("SPY /ES:XCME");
+    typed.account = true;
+    typed.address = "wss://feed.example.test/dxlink-ws".to_owned();
+    typed.token = Secret("s3cret-token".to_owned());
+    for market in [Market::UsStocks, Market::Futures] {
+        typed.market = market;
+        let (source, _) = typed.build("a", NOW).unwrap();
+        let stream = stream_of(&source);
+        let mut edited = WebForm::of_stream(stream);
+        edited.auth = crate::model::custom::AuthKind::Message;
+        assert_eq!(
+            edited.settings(),
+            Ok(Asked::Stream(Box::new(stream.clone()))),
+            "{market:?}"
+        );
+    }
 }

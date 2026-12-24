@@ -27,6 +27,7 @@ use crate::store::frame_cache::ChangeCached;
 use crate::ui::settings::card::StatusMessage;
 use crate::ui::settings::forms::{FormInputs, KeyForms};
 use crate::ui::settings::graphics::GraphicsAction;
+use crate::ui::settings::metatrader::{MetaTraderAction, MetaTraderInput};
 use crate::ui::settings::network::NetworkAction;
 use crate::ui::settings::snapshots::SnapshotsAction;
 use crate::ui::settings::storage::StorageAction;
@@ -122,6 +123,8 @@ pub struct SettingsHost {
     storage_events: StorageEvents,
     tiingo_deletion: TiingoDeletion,
     data_sources: crate::host::custom::DataSourcesHost,
+    /// The last question to the terminal about how it is, while its page is open.
+    metatrader_check: Option<TerminalCheck>,
     /// Shared with the jobs that run Test, so a slow endpoint never blocks the UI.
     secrets: Arc<KeychainWebhookSecretStore>,
     transport: Arc<UreqTransport>,
@@ -169,6 +172,13 @@ impl SettingsHost {
         self.open = open;
     }
 
+    /// Opens Settings on the About page, where an update check's answer shows (the macOS
+    /// menu's "Check for Updates…").
+    pub fn open_about(&mut self) {
+        self.state.section = crate::ui::settings::window::SettingsSection::About;
+        self.open = true;
+    }
+
     /// Opens Settings on the Alpaca page (the Pine Studio's "Open Settings").
     pub fn open_alpaca(&mut self) {
         self.state.section = crate::ui::settings::window::SettingsSection::Alpaca;
@@ -190,6 +200,12 @@ impl SettingsHost {
     /// Opens Settings on the Bitpanda page (the symbol picker's "Set up Bitpanda" notice).
     pub fn open_bitpanda(&mut self) {
         self.state.section = crate::ui::settings::window::SettingsSection::Bitpanda;
+        self.open = true;
+    }
+
+    /// Opens Settings on the Twelve Data page (the symbol picker's "Set up Twelve Data" notice).
+    pub fn open_twelvedata(&mut self) {
+        self.state.section = crate::ui::settings::window::SettingsSection::TwelveData;
         self.open = true;
     }
 
@@ -286,6 +302,7 @@ impl SettingsHost {
         let graphics_prefs = *self
             .graphics_prefs
             .get(store.change_stamp(), || graphics::load(store));
+        let metatrader = self.metatrader_input(ctx);
         let proxy_status = crate::service::net::proxy_status();
         self.collect_network();
         // Reading what the sources hold is work only their page needs.
@@ -319,6 +336,7 @@ impl SettingsHost {
                 status: &proxy_status,
                 dns_check: dns_check.as_ref(),
             },
+            metatrader,
             graphics: crate::ui::settings::graphics::GraphicsInput {
                 prefs: graphics_prefs,
                 adapter: &self.graphics_adapter,
@@ -346,6 +364,12 @@ impl SettingsHost {
                 }
                 SettingsAction::Storage(action) => self.apply_storage(action, ctx),
                 SettingsAction::Tiingo(action) => self.apply_tiingo(action, store, ctx),
+                SettingsAction::MetaTrader(MetaTraderAction::Save(settings)) => {
+                    // Applied even when the save fails, like the time zone.
+                    let _ = store.set_metatrader(&settings);
+                    crate::service::metatrader::bridge().configure(settings);
+                    self.metatrader_check = None;
+                }
                 SettingsAction::DataSources(action) => {
                     self.data_sources
                         .apply(action, ctx, store, &mut self.state.data_sources);
@@ -447,6 +471,31 @@ impl SettingsHost {
         self.state.network.status = saved.err().map(|error| {
             StatusMessage::error(tr!("Could not save the settings: {error}", error = error))
         });
+    }
+
+    /// What the MetaTrader 5 page shows. While it is open the terminal is asked again every few
+    /// seconds, off the interface's thread, so that one that has just started is found.
+    fn metatrader_input(&mut self, ctx: &egui::Context) -> MetaTraderInput {
+        let bridge = crate::service::metatrader::bridge();
+        let settings = bridge.settings();
+        if self.state.section == SettingsSection::MetaTrader && settings.enabled {
+            ctx.request_repaint_after(Duration::from_millis(500));
+            if check_is_due(self.metatrader_check.as_mut(), Duration::from_secs(3)) {
+                let asked = bridge.clone();
+                let check = work_queue::start_for(
+                    degenview_market_core::DataSource::MetaTrader,
+                    None,
+                    move || {
+                        asked.check();
+                    },
+                );
+                self.metatrader_check = Some((std::time::Instant::now(), check));
+            }
+        }
+        MetaTraderInput {
+            settings,
+            status: bridge.status(),
+        }
     }
 
     /// Shows what the proxy worker has to say, which waits here while the window is closed.
@@ -743,6 +792,18 @@ impl SettingsHost {
             }
         }
     }
+}
+
+/// When the terminal was asked, and the answer still to come.
+type TerminalCheck = (std::time::Instant, Pending<()>);
+
+/// Whether to ask the terminal again. Never while the last question waits: a terminal downloading
+/// history answers nothing for minutes, and the questions would queue up ahead of the charts.
+fn check_is_due(last: Option<&mut TerminalCheck>, every: Duration) -> bool {
+    last.is_none_or(|(at, check)| {
+        check.poll();
+        !check.is_pending() && at.elapsed() >= every
+    })
 }
 
 #[cfg(test)]
