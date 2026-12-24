@@ -201,6 +201,57 @@ fn a_stocks_last_hour_closes_where_its_session_does() {
 }
 
 #[test]
+fn candles_off_the_grid_keep_their_own_minute() {
+    let mut definition = definition(DataKind::Candles);
+    definition.resolution = Some(Timeframe::HOUR_1);
+    let mut mapping = Mapping::new(
+        "t",
+        ValueColumns::Candles {
+            open: "o".into(),
+            high: "h".into(),
+            low: "l".into(),
+            close: "c".into(),
+            volume: None,
+        },
+    );
+    mapping.time_format = TimeFormat::UnixMillis;
+    mapping.time_is_close = true;
+    // Around the clock, hours kept on the half hour: 09:30 to 10:30 opens at 09:30, not 10:00.
+    let rows = convert(
+        &definition,
+        &mapping,
+        "{\"t\":1741257000000,\"o\":1,\"h\":1,\"l\":1,\"c\":1}\n",
+    );
+    assert_eq!(rows[0].as_ref().unwrap().event_ms, 1_741_253_400_000);
+}
+
+#[test]
+fn a_futures_last_four_hours_close_at_the_daily_break() {
+    let mut definition = definition(DataKind::Candles);
+    definition.resolution = Some(Timeframe::HOUR_4);
+    definition.calendar = degenview_data_core::SessionCalendar::Futures;
+    let mut mapping = Mapping::new(
+        "t",
+        ValueColumns::Candles {
+            open: "o".into(),
+            high: "h".into(),
+            low: "l".into(),
+            close: "c".into(),
+            volume: None,
+        },
+    );
+    mapping.time_format = TimeFormat::UnixMillis;
+    mapping.time_is_close = true;
+    // Thursday 2025-03-06: the candle from 14:00 New York (19:00 UTC) stops at 17:00 (22:00).
+    let rows = convert(
+        &definition,
+        &mapping,
+        "{\"t\":1741298400000,\"o\":1,\"h\":1,\"l\":1,\"c\":1}\n",
+    );
+    assert_eq!(rows[0].as_ref().unwrap().event_ms, 1_741_287_600_000);
+}
+
+#[test]
 fn a_month_closes_where_the_calendar_says() {
     let mut definition = definition(DataKind::Candles);
     definition.resolution = Some(Timeframe::MONTH_1);

@@ -1,7 +1,8 @@
-//! Vietcap (VCI): HOSE, HNX and UPCOM listings and the Vietnamese indices, with no key.
-//! Candles come from the chart API (`klines`, columnar answers cut on the Ho Chi Minh clock),
-//! search from the public listing (`catalog`, cached like every other list) plus the headline
-//! indices, and watchlist prices from the board endpoint (`quotes`, one batch request).
+//! Vietcap (VCI): HOSE, HNX and UPCOM listings, the Vietnamese indices and the VN30 and VN100
+//! index futures, with no key. Candles come from the chart API (`klines`, columnar answers cut on
+//! the Ho Chi Minh clock), search from the public listing (`catalog`, cached like every other
+//! list) plus the indices and futures, and watchlist prices from the board endpoint (`quotes`,
+//! one batch request for shares and one for futures).
 //!
 //! Buckets are cut on the zone's clock (`Grid::Zoned`): the lunch break holds no bars, so a
 //! multi-hour bucket straddling it contains only the trades after it, and holidays are not

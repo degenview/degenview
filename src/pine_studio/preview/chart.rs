@@ -1,6 +1,7 @@
 //! The chart area: the preview chart itself, its empty and loading messages, and the stale and
 //! error banners over it.
 
+use super::header::HEADER_PADDING;
 use super::{PreviewState, REFRESH_INTERVAL};
 use crate::i18n::tr;
 use crate::model::IndicatorConfig;
@@ -20,6 +21,10 @@ use eframe::egui::{
     pos2, vec2,
 };
 use std::cell::RefCell;
+
+/// The preview chart's id among charts: no workspace chart has it, so nothing it does is mistaken
+/// for theirs.
+pub(super) const CHART_ID: u64 = u64::MAX;
 
 pub fn chart(
     ui: &mut Ui,
@@ -115,7 +120,13 @@ pub fn chart(
         .map(|at| at.elapsed());
     preview.card.set_timeframe(preview.timeframe);
     let error = preview.error.clone();
-    preview.card.body(
+    let crosshair = preview.crosshair.take();
+    // The header lies over the plot's top, as on a workspace's chart.
+    let header_rect = preview.header_rect(chart_ui.max_rect());
+    preview
+        .card
+        .set_top_inset(header_rect.height() + HEADER_PADDING);
+    let mut pointer = preview.card.body(
         &mut chart_ui,
         &symbol,
         &candles,
@@ -128,13 +139,22 @@ pub fn chart(
         PriceScaleMode::Regular,
         source,
         &IndicatorConfig::default(),
-        None,
-        u64::MAX,
+        crosshair.as_ref(),
+        CHART_ID,
         &mut frame,
         &mut replay,
     );
+    // The chart's own crosshair, as a chart workspace keeps one for each of its charts.
+    preview.crosshair = pointer
+        .crosshair(CHART_ID)
+        .or_else(|| pointer.held_crosshair(crosshair, CHART_ID));
     preview.card.run_script_commands();
+    preview.header(&mut chart_ui, header_rect, &candles);
     preview.candles = candles;
+    if let Some(action) = pointer.overlay_action.take() {
+        preview.legend_action(action);
+    }
+    preview.show_settings(&ctx);
     if preview.picking_bar {
         if let Some(picked) = replay.picked_ms {
             preview.picked_bar = Some(picked);
@@ -156,7 +176,8 @@ pub fn chart(
 
     // The stale banner, over the top of the chart.
     if preview.stale {
-        let rect = stale_banner(ui, area);
+        let under = preview.card.readouts_bottom().max(header_rect.bottom());
+        let rect = stale_banner(ui, area, under);
         let response = ui.interact(rect, Id::unique("preview-stale"), Sense::click());
         if response.clicked() {
             cmds.borrow_mut().push(Cmd::SetDrawerTab(
@@ -207,14 +228,14 @@ pub(super) fn message(
     }
 }
 
-fn stale_banner(ui: &mut Ui, area: Rect) -> Rect {
+fn stale_banner(ui: &mut Ui, area: Rect, top: f32) -> Rect {
     let text = tr!("Fix the errors to update the chart — showing the last working version");
     let font = FontId::proportional(10.0);
     let galley = ui
         .painter()
         .layout_no_wrap(text.to_owned(), font, theme::text_primary());
     let size = vec2(galley.size().x + 20.0 + 18.0, 24.0);
-    let rect = Rect::from_center_size(pos2(area.center().x, area.min.y + 8.0 + size.y / 2.0), size);
+    let rect = Rect::from_center_size(pos2(area.center().x, top + 4.0 + size.y / 2.0), size);
     let painter = ui.painter();
     painter.rect_filled(rect, 12.0, Color32::from_rgba_unmultiplied(40, 48, 52, 235));
     painter.rect_stroke(

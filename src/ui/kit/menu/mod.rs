@@ -13,7 +13,8 @@ pub use fit::{
 };
 pub use model::{ModelMenuEvent, model_menu};
 pub use picker::{
-    menu_picker, menu_picker_field, menu_picker_fitted, menu_picker_hinted, picker_trigger,
+    fitted_picker_width, menu_picker, menu_picker_field, menu_picker_fitted, menu_picker_hinted,
+    picker_trigger,
 };
 
 use super::{RED, REGULAR, SEMIBOLD, galley, hairline, primary, size};
@@ -297,7 +298,7 @@ pub fn menu_separator(ui: &mut Ui) {
 
 /// What menus and popovers are filled with.
 pub fn menu_fill() -> Color32 {
-    theme::pick(theme::floating(), Color32::from_rgb(250, 250, 251))
+    theme::menu()
 }
 
 const MENU_RADIUS: u8 = 9;

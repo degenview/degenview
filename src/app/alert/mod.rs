@@ -14,6 +14,7 @@ use super::DegenViewApp;
 use super::now_ms;
 use super::tabs::TabContent;
 use crate::host::alert::AlertHost;
+use crate::host::alert::activity::AlertActivity;
 use crate::host::alert::runtime::{AlertRuntimeRunner, GuiRuntimeDecision};
 
 use crate::model::alert::{AlertCurrency, AlertRuntimeOwner, AlertServiceState, AlertState};
@@ -47,6 +48,8 @@ pub(super) struct AlertCoordinator {
     /// Whether this window ran the alerts on its last turn. Until it does, the agent does, and
     /// what the agent saved last must be read before this window runs and saves the alerts.
     runs_alerts: bool,
+    /// Keeps the system from napping this app while it has price alerts to judge.
+    activity: AlertActivity,
 }
 
 impl AlertCoordinator {
@@ -77,6 +80,7 @@ impl AlertCoordinator {
             script_cursor: None,
             last_script_poll: i64::MIN / 2,
             runs_alerts: false,
+            activity: AlertActivity::default(),
         }
     }
 
@@ -178,8 +182,11 @@ impl AlertCoordinator {
                 runtime_state,
                 now,
             ));
+            self.activity.sync(host.active_instruments().len());
             events
         } else {
+            // The agent judges them, and holds an activity of its own.
+            self.activity.sync(0);
             self.runner.suspend_quotes(quote_coordinator);
             let store = lock(store);
             lock(&self.host).reload_from_store(&store, now)

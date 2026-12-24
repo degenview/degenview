@@ -72,8 +72,8 @@ pub enum Action {
 /// Longs liquidated are forced sales and read red; shorts, forced buys, green. Colour is data.
 fn side_color(side: Side) -> Color32 {
     match side {
-        Side::Long => theme::DOWN,
-        Side::Short => theme::UP,
+        Side::Long => theme::down(),
+        Side::Short => theme::up(),
     }
 }
 
@@ -273,7 +273,7 @@ fn period(ui: &mut Ui, name: &str, totals: Totals, width: f32) {
                 sw: round as u8,
                 ..Default::default()
             },
-            theme::DOWN,
+            theme::down(),
         );
         painter.rect_filled(
             shorts,
@@ -282,7 +282,7 @@ fn period(ui: &mut Ui, name: &str, totals: Totals, width: f32) {
                 se: round as u8,
                 ..Default::default()
             },
-            theme::UP,
+            theme::up(),
         );
     }
     response.on_hover_text(tr!(

@@ -72,9 +72,9 @@ pub(super) fn candles(ui: &Ui, cell: Rect, step: f32, seed: usize) {
     for index in 0..count {
         let (open, close) = (level(index), level(index + 1));
         let color = if close <= open {
-            theme::UP
+            theme::up()
         } else {
-            theme::DOWN
+            theme::down()
         };
         let x = cell.left() + step * (index as f32 + 0.5);
         let y = |level: f32| cell.top() + cell.height() * level;

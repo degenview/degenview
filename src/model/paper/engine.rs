@@ -329,6 +329,14 @@ impl PaperTradingEngine {
         if !order.status.is_working() {
             return Err(PaperTradingError::InvalidTransition);
         }
+        // No quote since its day ended: changed now, it could fill on the last one from before.
+        let now = now_ms();
+        if order.time_in_force == PaperTimeInForce::Day
+            && now >= order.instrument.day_order_end(order.created_at)
+        {
+            self.expire_day_orders(&order.instrument.key, now, &HashSet::new());
+            return Err(PaperTradingError::InvalidTransition);
+        }
         if let Some(quantity) = changes.quantity {
             if quantity < order.filled_quantity || quantity <= 0.0 {
                 return Err(PaperTradingError::InvalidQuantity(
@@ -516,29 +524,28 @@ impl PaperTradingEngine {
         );
     }
 
-    // MARK: Currencies
+    // MARK: Retired terms
 
-    /// Whether the account holds a working order or a position in a market its currency cannot
-    /// book. Only builds that priced every market in dollars left such rows.
+    /// Whether the account holds a working order or a position booked on terms that do not hold:
+    /// a market its currency cannot book, or a point of its price valued as it is not. Only
+    /// earlier builds, which priced every market in dollars and every future at one a point,
+    /// left such rows.
     pub fn has_unbookable(&self, account_id: u64) -> bool {
         let Ok(account) = self.account(account_id) else {
             return false;
         };
-        let unbookable = |instrument: &PaperInstrument| account.check_currency(instrument).is_err();
         self.snapshot.orders.iter().any(|order| {
             order.account_id == account_id
                 && order.status.is_working()
-                && unbookable(&order.instrument)
-        }) || self
-            .snapshot
-            .positions
-            .iter()
-            .any(|position| position.account_id == account_id && unbookable(&position.instrument))
+                && !bookable(&account, &order.instrument)
+        }) || self.snapshot.positions.iter().any(|position| {
+            position.account_id == account_id && !bookable(&account, &position.instrument)
+        })
     }
 
     /// Cancels those orders and removes those positions at their entry price, so neither profit
-    /// nor loss is booked from a price that is not in the account's money. Both are written to
-    /// the journal. Fills, closed trades and cash booked before stay as they were.
+    /// nor loss is booked from numbers that do not hold. Both are written to the journal. Fills,
+    /// closed trades and cash booked before stay as they were.
     pub fn retire_unbookable(&mut self, account_id: u64) {
         let Ok(account) = self.account(account_id) else {
             return;
@@ -551,7 +558,7 @@ impl PaperTradingEngine {
             .filter(|order| {
                 order.account_id == account_id
                     && order.status.is_working()
-                    && account.check_currency(&order.instrument).is_err()
+                    && !bookable(&account, &order.instrument)
             })
             .cloned()
             .collect();
@@ -561,46 +568,62 @@ impl PaperTradingEngine {
             order.updated_at = now_ms();
             self.replace(order.clone());
             let symbol = order.instrument.written();
-            let quote = order.instrument.quote_currency();
-            self.event(
-                order,
-                PaperOrderEventKind::Canceled,
-                format!(
-                    "PAPER order for {symbol} canceled: it is priced in {quote}, which a {} account cannot book",
-                    currency.code()
-                ),
-                PaperNote::OrderRetired {
-                    symbol,
-                    quote,
-                    currency,
-                },
-            );
+            let quote = order.instrument.money_currency();
+            let (message, note) = if account.check_currency(&order.instrument).is_err() {
+                (
+                    format!(
+                        "PAPER order for {symbol} canceled: it is priced in {quote}, which a {} account cannot book",
+                        currency.code()
+                    ),
+                    PaperNote::OrderRetired {
+                        symbol,
+                        quote,
+                        currency,
+                    },
+                )
+            } else {
+                (
+                    format!(
+                        "PAPER order for {symbol} canceled: it was not placed at the contract's size"
+                    ),
+                    PaperNote::OrderResized { symbol },
+                )
+            };
+            self.event(order, PaperOrderEventKind::Canceled, message, note);
         }
         let (retired, kept): (Vec<PaperPosition>, Vec<PaperPosition>) =
             std::mem::take(&mut self.snapshot.positions)
                 .into_iter()
                 .partition(|position| {
-                    position.account_id == account_id
-                        && account.check_currency(&position.instrument).is_err()
+                    position.account_id == account_id && !bookable(&account, &position.instrument)
                 });
         self.snapshot.positions = kept;
         for position in retired {
             let quantity = position.quantity();
             let symbol = position.instrument.written();
-            let quote = position.instrument.quote_currency();
-            self.journal(
-                account_id,
-                format!(
-                    "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {} account cannot book",
-                    currency.code()
-                ),
-                PaperNote::PositionRetired {
-                    quantity,
-                    symbol,
-                    quote,
-                    currency,
-                },
-            );
+            let quote = position.instrument.money_currency();
+            let (message, note) = if account.check_currency(&position.instrument).is_err() {
+                (
+                    format!(
+                        "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {} account cannot book",
+                        currency.code()
+                    ),
+                    PaperNote::PositionRetired {
+                        quantity,
+                        symbol,
+                        quote,
+                        currency,
+                    },
+                )
+            } else {
+                (
+                    format!(
+                        "PAPER position of {quantity} {symbol} removed with no profit or loss: it was not opened at the contract's size"
+                    ),
+                    PaperNote::PositionResized { quantity, symbol },
+                )
+            };
+            self.journal(account_id, message, note);
         }
     }
 
@@ -691,12 +714,8 @@ impl PaperTradingEngine {
         if !order.status.is_working() {
             return Ok(());
         }
-        // An order stored before currencies were checked never fills, retired or not.
-        if self
-            .account(order.account_id)?
-            .check_currency(&order.instrument)
-            .is_err()
-        {
+        // An order stored on terms that no longer hold never fills, retired or not.
+        if !bookable(&self.account(order.account_id)?, &order.instrument) {
             return Ok(());
         }
         let Some(quote) = self.snapshot.quotes.get(&order.instrument.key).cloned() else {
@@ -1498,6 +1517,12 @@ fn validate_step(value: f64, increment: f64, is_price: bool) -> Result<(), Paper
     Ok(())
 }
 
+/// Whether an account can carry `instrument` as it is stored: in its own money, at the market's
+/// point value.
+fn bookable(account: &PaperAccount, instrument: &PaperInstrument) -> bool {
+    account.check_currency(instrument).is_ok() && instrument.point_value_is_current()
+}
+
 fn commission(
     config: &PaperCommissionConfiguration,
     quantity: f64,
@@ -1610,6 +1635,34 @@ mod tests {
             )
             .unwrap();
         (engine, id)
+    }
+
+    /// Its limit was allowed before futures had the exchange's tick, and it says which step it was
+    /// placed on.
+    #[test]
+    fn a_future_is_priced_in_the_exchanges_tick_and_an_order_kept_from_before_in_its_own() {
+        let (mut engine, account) = engine_with_account();
+        let mut order = request(account, PaperOrderType::Limit, 1.0);
+        order.instrument =
+            PaperInstrument::chart("ES=F", "ES", degenview_market_core::DataSource::Yahoo);
+        order.limit_price = Some(50.01);
+        assert!(matches!(
+            engine.submit(order.clone()),
+            Err(PaperTradingError::InvalidPrice(_))
+        ));
+        order.limit_price = Some(50.25);
+        assert!(engine.submit(order.clone()).is_ok());
+
+        order.instrument.tick_size = 0.01;
+        order.limit_price = Some(50.01);
+        let kept = engine.submit(order).expect("the old step");
+        let mut engine = PaperTradingEngine::new(engine.snapshot().clone());
+        let change = |price| PaperOrderChanges {
+            limit_price: Some(price),
+            ..PaperOrderChanges::default()
+        };
+        assert!(engine.modify(kept, change(50.02)).is_ok());
+        assert!(engine.modify(kept, change(50.25)).is_ok());
     }
 
     #[test]
@@ -2098,6 +2151,36 @@ mod tests {
                 .iter()
                 .any(|event| event.order_id == id && event.kind == PaperOrderEventKind::Expired)
         );
+    }
+
+    #[test]
+    fn a_day_order_whose_day_is_over_cannot_be_changed_into_a_fill() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 110.0)).unwrap();
+        let id = engine
+            .submit(PaperOrderRequest {
+                time_in_force: PaperTimeInForce::Day,
+                ..request(account, PaperOrderType::Limit, 1.0)
+            })
+            .unwrap();
+        // Placed two days ago, and no quote since.
+        engine
+            .snapshot
+            .orders
+            .iter_mut()
+            .find(|order| order.id == id)
+            .unwrap()
+            .created_at -= 2 * 86_400_000;
+        let through_the_market = PaperOrderChanges {
+            limit_price: Some(120.0),
+            ..PaperOrderChanges::default()
+        };
+        assert_eq!(
+            engine.modify(id, through_the_market),
+            Err(PaperTradingError::InvalidTransition)
+        );
+        assert_eq!(find(&engine, id).status, PaperOrderStatus::Expired);
+        assert!(engine.snapshot().positions.is_empty());
     }
 
     #[test]

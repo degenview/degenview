@@ -3,20 +3,6 @@
     "kind": "fixed",
     "rank": 7,
     "text": {
-      "en": "A strategy exit that closes part of a trade (a quantity or a percentage) now fills once, as on TradingView, instead of filling again and again at the same price until the whole trade was closed.",
-      "de": "Ein Strategie-Exit, der einen Teil eines Trades schließt (eine Menge oder ein Prozentsatz), wird jetzt wie bei TradingView einmal ausgeführt, statt immer wieder zum selben Preis, bis der ganze Trade geschlossen war.",
-      "es": "Una salida de estrategia que cierra parte de una operación (una cantidad o un porcentaje) ahora se ejecuta una vez, como en TradingView, en lugar de ejecutarse una y otra vez al mismo precio hasta cerrar toda la operación.",
-      "hi": "स्ट्रैटेजी का वह एग्ज़िट जो किसी ट्रेड का एक हिस्सा (मात्रा या प्रतिशत) बंद करता है, अब TradingView की तरह एक बार भरता है, न कि उसी कीमत पर बार-बार, जब तक पूरा ट्रेड बंद न हो जाए।",
-      "pl": "Wyjście strategii zamykające część transakcji (ilość lub procent) jest teraz realizowane raz, jak w TradingView, zamiast wciąż od nowa po tej samej cenie, aż cała transakcja została zamknięta.",
-      "ru": "Выход стратегии, закрывающий часть сделки (количество или процент), теперь исполняется один раз, как в TradingView, а не снова и снова по той же цене, пока не закроется вся сделка.",
-      "zh-Hant": "平倉部分交易（數量或百分比）的策略出場現在只成交一次，與 TradingView 相同，而不再以同一價格反覆成交直到整筆交易平倉。",
-      "zh": "平掉部分交易（数量或百分比）的策略出场现在只成交一次，与 TradingView 相同，而不再以同一价格反复成交直到整笔交易平仓。"
-    }
-  },
-  {
-    "kind": "fixed",
-    "rank": 7,
-    "text": {
       "en": "Paper trading: the take profit and stop loss of a limit or stop order are placed when the order fills, also when it waits for its price first.",
       "de": "Papierhandel: Take-Profit und Stop-Loss einer Limit- oder Stop-Order werden gesetzt, wenn die Order ausgeführt wird, auch wenn sie zuerst auf ihren Preis wartet.",
       "es": "Trading simulado: el take profit y el stop loss de una orden límite o stop se colocan cuando la orden se ejecuta, también cuando primero espera su precio.",
@@ -73,42 +59,28 @@
     "kind": "fixed",
     "rank": 6,
     "text": {
-      "en": "A strategy's maximum drawdown now counts the lowest prices reached inside a bar while a trade is open, as on TradingView, not only the bar closes.",
-      "de": "Der maximale Drawdown einer Strategie zählt jetzt wie bei TradingView die tiefsten Kurse innerhalb einer Kerze, solange ein Trade offen ist, nicht nur die Schlusskurse.",
-      "es": "La reducción máxima de una estrategia ahora cuenta los precios más bajos alcanzados dentro de una barra mientras hay una operación abierta, como en TradingView, no solo los cierres.",
-      "hi": "स्ट्रैटेजी का अधिकतम ड्रॉडाउन अब TradingView की तरह, ट्रेड खुला रहने के दौरान बार के भीतर पहुँची सबसे निचली कीमतें भी गिनता है, न कि केवल बार के क्लोज़।",
-      "pl": "Maksymalne obsunięcie strategii uwzględnia teraz najniższe ceny osiągnięte w obrębie świecy przy otwartej transakcji, jak w TradingView, a nie tylko zamknięcia.",
-      "ru": "Максимальная просадка стратегии теперь учитывает самые низкие цены внутри бара, пока сделка открыта, как в TradingView, а не только закрытия баров.",
-      "zh-Hant": "策略的最大回撤現在會計入持倉期間 K 線內觸及的最低價，與 TradingView 相同，而不只看收盤價。",
-      "zh": "策略的最大回撤现在会计入持仓期间 K 线内触及的最低价，与 TradingView 相同，而不只看收盘价。"
+      "en": "A strategy's maximum drawdown and run-up are now measured as on TradingView: from the realized equity to the lowest and highest prices reached inside bars, not from bar closes.",
+      "de": "Maximaler Drawdown und Run-up einer Strategie werden jetzt wie bei TradingView gemessen: vom realisierten Kapital bis zu den tiefsten und höchsten Kursen innerhalb der Kerzen, nicht an den Schlusskursen.",
+      "es": "La reducción máxima y el avance máximo de una estrategia se miden ahora como en TradingView: desde el capital realizado hasta los precios más bajos y más altos dentro de las barras, no desde los cierres.",
+      "hi": "स्ट्रैटेजी का अधिकतम ड्रॉडाउन और रन-अप अब TradingView की तरह मापा जाता है: बार क्लोज़ से नहीं, बल्कि वास्तविक इक्विटी से बार के भीतर पहुँची सबसे निचली और ऊँची कीमतों तक।",
+      "pl": "Maksymalne obsunięcie i wzrost strategii są teraz mierzone jak w TradingView: od zrealizowanego kapitału do najniższych i najwyższych cen osiągniętych w świecach, a nie po zamknięciach.",
+      "ru": "Максимальная просадка и рост стратегии теперь измеряются как в TradingView: от реализованного капитала до самых низких и высоких цен внутри баров, а не по закрытиям.",
+      "zh-Hant": "策略的最大回撤與最大回升現在與 TradingView 的計算方式相同：從已實現權益到 K 線內觸及的最低與最高價，而不是依收盤價。",
+      "zh": "策略的最大回撤和最大回升现在与 TradingView 的计算方式相同：从已实现权益到 K 线内触及的最低和最高价，而不是按收盘价。"
     }
   },
   {
     "kind": "fixed",
     "rank": 5,
     "text": {
-      "en": "A strategy's net profit percentage counts closed trades only, and its open profit and equity take off the entry commission, as on TradingView.",
-      "de": "Der Nettogewinn in Prozent einer Strategie zählt nur geschlossene Trades, und offener Gewinn und Kapital ziehen wie bei TradingView die Einstiegsgebühr ab.",
-      "es": "El porcentaje de beneficio neto de una estrategia cuenta solo operaciones cerradas, y su beneficio abierto y su capital descuentan la comisión de entrada, como en TradingView.",
-      "hi": "स्ट्रैटेजी का शुद्ध लाभ प्रतिशत केवल बंद ट्रेड गिनता है, और उसका खुला लाभ और इक्विटी TradingView की तरह एंट्री कमीशन घटाते हैं।",
-      "pl": "Procent zysku netto strategii uwzględnia tylko zamknięte transakcje, a otwarty zysk i kapitał odejmują prowizję za wejście, jak w TradingView.",
-      "ru": "Процент чистой прибыли стратегии считает только закрытые сделки, а открытая прибыль и капитал вычитают комиссию за вход, как в TradingView.",
-      "zh-Hant": "策略的淨利百分比只計入已平倉交易，未平倉損益與權益會扣除進場手續費，與 TradingView 相同。",
-      "zh": "策略的净利润百分比只计入已平仓交易，未平仓盈亏和权益会扣除进场手续费，与 TradingView 相同。"
-    }
-  },
-  {
-    "kind": "fixed",
-    "rank": 5,
-    "text": {
-      "en": "Strategy exits that share an id but belong to different entries are all kept, instead of the last one replacing the others.",
-      "de": "Strategie-Exits mit derselben ID für verschiedene Einstiege bleiben alle erhalten, statt dass der letzte die anderen ersetzt.",
-      "es": "Las salidas de estrategia que comparten id pero pertenecen a entradas distintas se conservan todas, en lugar de que la última reemplace a las demás.",
-      "hi": "एक ही id वाले पर अलग-अलग एंट्री के स्ट्रैटेजी एग्ज़िट अब सभी रहते हैं, आख़िरी वाला बाक़ियों को नहीं हटाता।",
-      "pl": "Wyjścia strategii o tym samym id, ale dla różnych wejść, są teraz wszystkie zachowane, zamiast że ostatnie zastępuje pozostałe.",
-      "ru": "Выходы стратегии с одним id для разных входов теперь сохраняются все, а не заменяются последним.",
-      "zh-Hant": "共用同一 id 但屬於不同進場的策略出場現在都會保留，不再由最後一個取代其他。",
-      "zh": "共用同一 id 但属于不同进场的策略出场现在都会保留，不再由最后一个替换其他。"
+      "en": "A strategy's net profit, open profit and each open trade's profit now count commissions as on TradingView, and the report's net profit percentage counts closed trades only.",
+      "de": "Nettogewinn, offener Gewinn und der Gewinn jedes offenen Trades einer Strategie rechnen Gebühren jetzt wie bei TradingView ein, und der prozentuale Nettogewinn im Bericht zählt nur geschlossene Trades.",
+      "es": "El beneficio neto, el beneficio abierto y el de cada operación abierta de una estrategia cuentan ahora las comisiones como en TradingView, y el porcentaje de beneficio neto del informe solo cuenta operaciones cerradas.",
+      "hi": "स्ट्रैटेजी का शुद्ध लाभ, खुला लाभ और हर खुले ट्रेड का लाभ अब TradingView की तरह कमीशन गिनता है, और रिपोर्ट का शुद्ध लाभ प्रतिशत केवल बंद ट्रेड गिनता है।",
+      "pl": "Zysk netto, otwarty zysk i zysk każdej otwartej transakcji strategii liczą teraz prowizje jak w TradingView, a procent zysku netto w raporcie uwzględnia tylko zamknięte transakcje.",
+      "ru": "Чистая прибыль, открытая прибыль и прибыль каждой открытой сделки стратегии теперь учитывают комиссии как в TradingView, а процент чистой прибыли в отчёте считает только закрытые сделки.",
+      "zh-Hant": "策略的淨利、未平倉損益及每筆未平倉交易的損益現在與 TradingView 一樣計入手續費，報告中的淨利百分比只計入已平倉交易。",
+      "zh": "策略的净利润、未平仓盈亏及每笔未平仓交易的盈亏现在与 TradingView 一样计入手续费，报告中的净利润百分比只计入已平仓交易。"
     }
   },
   {

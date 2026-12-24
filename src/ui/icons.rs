@@ -105,6 +105,10 @@ pub enum Icon {
     Banknote,
     /// Bitpanda's stand-in mark: a lowercase b.
     BitpandaMark,
+    /// Interactive Brokers' stand-in mark: the letters I and B.
+    IbkrMark,
+    /// Twelve Data's stand-in mark: a 1 and a 2.
+    TwelveDataMark,
     /// Tiingo's mark: two leaning bars crossing into a heart-like check.
     TiingoMark,
     ArrowUpRight,
@@ -152,7 +156,6 @@ pub enum Icon {
     Paintbrush,
     SunMaxFill,
     MoonFill,
-    CircleLeftHalfFill,
     Ruler,
     ArrowLeftRight,
     ArrowUpDown,
@@ -565,6 +568,18 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
         // The two leaning bars of `assets/source_logos/tiingo.svg` as one outline, with the edge
         // where the long bar lies over the short one. Drawn each whole, their lower edges sit
         // closer than a stroke and fill in.
+        Icon::TwelveDataMark => {
+            line(&[p(2.2, 5.8), p(4.4, 4.0), p(4.4, 12.0)]);
+            line(&[
+                p(7.4, 5.6),
+                p(8.6, 4.2),
+                p(11.2, 4.2),
+                p(12.6, 5.6),
+                p(12.6, 7.4),
+                p(7.4, 12.0),
+                p(12.6, 12.0),
+            ]);
+        }
         Icon::BitpandaMark => {
             line(&[p(4.4, 2.2), p(4.4, 13.6)]);
             closed(&[
@@ -575,6 +590,25 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 p(12.2, 11.4),
                 p(9.8, 13.6),
                 p(4.4, 13.6),
+            ]);
+        }
+        Icon::IbkrMark => {
+            line(&[p(3.2, 2.6), p(3.2, 13.4)]);
+            line(&[
+                p(6.8, 13.4),
+                p(6.8, 2.6),
+                p(10.4, 2.6),
+                p(12.2, 4.2),
+                p(12.2, 6.0),
+                p(10.4, 7.6),
+                p(6.8, 7.6),
+            ]);
+            line(&[
+                p(10.6, 7.6),
+                p(12.8, 9.4),
+                p(12.8, 11.6),
+                p(10.8, 13.4),
+                p(6.8, 13.4),
             ]);
         }
         Icon::TiingoMark => {
@@ -1604,10 +1638,6 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             let strip = (1..=24_u32)
                 .flat_map(|k| [[k - 1, across(k - 1), k], [across(k - 1), k, across(k)]]);
             fill_outline(painter, &outline, None, strip, color);
-        }
-        Icon::CircleLeftHalfFill => {
-            circle(p(8.0, 8.0), 6.6, false);
-            fill_poly(arc(8.0, 8.0, 6.6, 90.0, 270.0));
         }
         Icon::Highlighter => {
             closed(&[p(9.6, 1.8), p(14.2, 6.4), p(8.6, 12.0), p(4.0, 7.4)]);
@@ -2770,6 +2800,8 @@ mod tests {
             SecEdgarMark,
             TiingoMark,
             BitpandaMark,
+            IbkrMark,
+            TwelveDataMark,
             RectLeft,
             RectTop,
             RectBottom,
@@ -2880,7 +2912,6 @@ mod tests {
             Paintbrush,
             SunMaxFill,
             MoonFill,
-            CircleLeftHalfFill,
             Ruler,
             ArrowLeftRight,
             ArrowUpDown,
@@ -3068,6 +3099,8 @@ mod tests {
             Icon::OandaMark,
             Icon::TiingoMark,
             Icon::BitpandaMark,
+            Icon::IbkrMark,
+            Icon::TwelveDataMark,
             Icon::CoinMarketCapMark,
             Icon::SecEdgarMark,
             Icon::ArrowLeftRight,

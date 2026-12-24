@@ -5,6 +5,19 @@
 - `AlertHost` owns in-app price alerts: loads persistence, drains `alert_command`, exposes the
   evaluated snapshot. The embedded login-item alert agent (`host/alert/runtime.rs`) runs the same
   host while the app is closed; exactly one process owns evaluation (a file lock).
+- **App Nap.** A macOS app whose windows are all hidden or covered is "napped": the system stretches
+  its timers and its threads' network traffic, so a half-minute quote round came a quarter of an
+  hour apart and an alert was judged that late (measured 2026-12-08: CoinMarketCap read every 16
+  minutes; every 4 to 5 with `NSAppSleepDisabled`). The window is not what stops: the `degenview-eframe`
+  fork keeps running a hidden or occluded viewport's `logic`, so `AlertCoordinator::tick` still runs
+  and needs no other driver. What is wrong is the nap, so whatever judges alerts holds a
+  `host::alert::activity::AlertActivity` (`service::system::activity`, `NSProcessInfo.beginActivity`
+  with `UserInitiatedAllowingIdleSystemSleep`: the Mac may still sleep, so it never keeps a laptop
+  awake) while it has work, and none otherwise. Price alerts: the active ones that are not muted, in
+  the process that owns the price runtime (`AlertCoordinator::tick` in the app, `run_alert_agent` in
+  the login item). Script alerts: the scripts `PineWorker` runs, in the process that holds the Pine
+  lease. A new alert engine on a thread of its own holds one the same way. Windows and Linux have
+  nothing to hold (`Activity::begin` does nothing).
 - Alerts on the user's own data behave differently (what counts as current, corrections, negative
   levels, reading while the app is closed): [Custom data](../custom-data.md#alerts).
 - **The agent outlives an update.** It is a separate login-item process: replacing the bundle
@@ -30,6 +43,10 @@
   moment the notification centre is quiet). A new alert setting goes into `PriceAlert::duplicate`
   and `same_definition`, and a synced one into `sync::record::project::ALERT_DEFINITION_FIELDS`,
   the only list (apply reads it too).
+- A click on a notification shows the app. macOS: the delegate runs `open -b`. Windows: a toast
+  launches the `degenview-notification:` protocol, registered at each start, so it also works after
+  the sender quit; the new process raises the running window and leaves
+  (`service::system::window_activation`), or starts the app.
 - Unseen count comes from `alerts.lastSeenAt`, never an event flag (snapshot replacement rewrites
   events). `ui::alert::banner` shows over every workspace: the state is one shared `SharedAlertBanner` and each tab window paints it (an egui area stays in the viewport that drew it, and the root viewport is hidden, so painting from `update` shows nothing).
 - Pine snapshots are local. Only the worker holding the Pine lease evaluates them. Use

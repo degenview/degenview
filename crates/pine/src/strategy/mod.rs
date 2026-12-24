@@ -30,6 +30,12 @@ pub struct StrategySettings {
     /// Adverse slippage, in ticks, on market and stop fills.
     pub slippage: usize,
     pub pyramiding: usize,
+    /// `close_entries_rule="ANY"`: a close or exit takes its own entry's trades. By default
+    /// (FIFO) it takes the oldest ones, whichever entry it names.
+    pub close_any_entry: bool,
+    /// The share of a position's value an account must hold for it, in percent; 0 asks for none.
+    pub margin_long: f64,
+    pub margin_short: f64,
     pub currency: Option<String>,
     pub process_orders_on_close: bool,
     pub calc_on_every_tick: bool,
@@ -45,6 +51,9 @@ impl Default for StrategySettings {
             commission_value: 0.0,
             slippage: 0,
             pyramiding: 1,
+            close_any_entry: false,
+            margin_long: 100.0,
+            margin_short: 100.0,
             currency: None,
             process_orders_on_close: false,
             calc_on_every_tick: false,
@@ -52,8 +61,31 @@ impl Default for StrategySettings {
     }
 }
 
+impl StrategySettings {
+    /// The currency the results are in: the strategy's own, else the symbol's.
+    pub fn account_currency<'a>(&'a self, symbol_currency: &'a str) -> &'a str {
+        self.currency
+            .as_deref()
+            .map(|code| code.strip_prefix("currency.").unwrap_or(code))
+            .filter(|code| !code.is_empty() && *code != "NONE")
+            .unwrap_or(symbol_currency)
+    }
+
+    /// What one point of the price is worth on one contract in the account's currency. No rate
+    /// is applied between currencies, but cents are dollars' hundredths whatever the day.
+    pub fn account_point_value(&self, point_value: f64, symbol_currency: &str) -> f64 {
+        if symbol_currency == "USX" && self.account_currency(symbol_currency) == "USD" {
+            point_value / 100.0
+        } else {
+            point_value
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct OpenTrade {
+    /// Which order opened it: under `close_entries_rule="ANY"` an exit takes this very trade.
+    pub number: usize,
     pub entry_id: String,
     /// The `comment` of the order that opened it.
     pub entry_comment: String,
@@ -67,21 +99,19 @@ pub struct OpenTrade {
     /// run-up and drawdown follow.
     pub highest_price: f64,
     pub lowest_price: f64,
-    /// The `strategy.exit` ids that have closed part of the trade. An exit fills once per entry,
-    /// as on TradingView, so the rest is left to the trade's other exits.
-    pub partly_exited_by: Vec<String>,
 }
 
 impl OpenTrade {}
 
 impl OpenTrade {
     /// The most the trade has been ahead and the most it has been behind (both as positive amounts
-    /// of money, before commission) at the best and the worst price it has seen.
-    pub fn excursions(&self) -> (f64, f64) {
+    /// of money, before commission) at the best and the worst price it has seen, at
+    /// `point_value` a point.
+    pub fn excursions(&self, point_value: f64) -> (f64, f64) {
         excursions(
             self.is_long,
             self.entry_price,
-            self.quantity,
+            self.quantity * point_value,
             self.highest_price,
             self.lowest_price,
         )
@@ -103,21 +133,16 @@ impl Trade {
     }
 }
 
-/// `(run-up, drawdown)` of `quantity` units entered at `entry` that the market has since taken to
-/// `highest` and `lowest`: how far the trade could have been in profit and how far in loss.
-pub fn excursions(
-    is_long: bool,
-    entry: f64,
-    quantity: f64,
-    highest: f64,
-    lowest: f64,
-) -> (f64, f64) {
+/// `(run-up, drawdown)` of a trade entered at `entry` that the market has since taken to
+/// `highest` and `lowest`, where one point of price is `value` of money to it (its quantity times
+/// the point value): how far it could have been in profit and how far in loss.
+pub fn excursions(is_long: bool, entry: f64, value: f64, highest: f64, lowest: f64) -> (f64, f64) {
     let (favourable, adverse) = if is_long {
         (highest - entry, entry - lowest)
     } else {
         (entry - lowest, highest - entry)
     };
-    (favourable.max(0.0) * quantity, adverse.max(0.0) * quantity)
+    (favourable.max(0.0) * value, adverse.max(0.0) * value)
 }
 
 /// A round trip closed by the broker emulator. `profit` is net of both commissions.
@@ -145,9 +170,11 @@ pub struct Trade {
     pub max_drawdown: f64,
 }
 
-/// The extremes of the equity curve, kept as its points arrive: the largest fall from a peak and the
-/// largest rise from a trough, each in currency and as a percentage of the peak (or trough) it is
-/// measured from. The curve starts at the initial capital.
+/// The largest fall from a peak and the largest rise from a trough, each in currency and as a
+/// percentage, kept as the equity's points arrive. Both start at the initial capital.
+///
+/// It is fed two ways: [`Self::include`] takes the points of one curve (what the risk rules are
+/// held to), [`Self::include_marked`] TradingView's drawdown and run-up.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EquityExtremes {
     peak: f64,
@@ -182,6 +209,25 @@ impl EquityExtremes {
         self.peak
     }
 
+    /// TradingView's figures, measured live: the peak and the trough are the highest and lowest
+    /// *realized* equity (initial capital and net profit), never a profit still open, and the fall
+    /// and rise from them reach every price the market got to with trades open. The run-up
+    /// percentage is of the equity it rose to, the drawdown's of the peak it fell from.
+    pub fn include_marked(&mut self, realized: f64, equity: f64) {
+        self.peak = self.peak.max(realized);
+        self.trough = self.trough.min(realized);
+        let drawdown = self.peak - equity;
+        let runup = equity - self.trough;
+        self.max_drawdown = self.max_drawdown.max(drawdown);
+        self.max_runup = self.max_runup.max(runup);
+        if self.peak > 0.0 {
+            self.max_drawdown_percent = self.max_drawdown_percent.max(drawdown / self.peak * 100.0);
+        }
+        if equity > 0.0 {
+            self.max_runup_percent = self.max_runup_percent.max(runup / equity * 100.0);
+        }
+    }
+
     /// Takes the next point of the curve into account.
     pub fn include(&mut self, equity: f64) {
         self.peak = self.peak.max(equity);
@@ -209,8 +255,7 @@ pub struct StrategyReport {
     pub equity: Vec<f64>,
     /// Unrealized P&L of the open position at the last bar, net of entry commissions.
     pub open_profit: f64,
-    /// The equity's extremes with the open trades marked at every price each bar reached, not
-    /// only at its close: TradingView's intrabar drawdown and run-up.
+    /// TradingView's drawdown and run-up (see [`EquityExtremes::include_marked`]).
     pub intrabar: EquityExtremes,
     /// The chart the strategy ran on. On a price-based chart its orders filled at that chart's
     /// constructed prices, which are not prices anyone traded at.
@@ -293,24 +338,11 @@ impl StrategyReport {
         }
     }
 
-    /// Largest peak-to-trough fall of the equity, in currency and as a fraction of the peak,
-    /// intrabar: the closes' curve and every price the bars reached with trades open.
+    /// TradingView's maximum drawdown, in currency and as a fraction of the peak it fell from.
     pub fn max_drawdown(&self) -> (f64, f64) {
-        let mut peak = self.settings.initial_capital;
-        let mut worst = (0.0, 0.0);
-        for &value in &self.equity {
-            peak = peak.max(value);
-            let drop = peak - value;
-            if drop > worst.0 {
-                worst = (drop, if peak > 0.0 { drop / peak } else { 0.0 });
-            }
-        }
-        if self.intrabar.max_drawdown > worst.0 {
-            worst = (
-                self.intrabar.max_drawdown,
-                self.intrabar.max_drawdown_percent / 100.0,
-            );
-        }
-        worst
+        (
+            self.intrabar.max_drawdown,
+            self.intrabar.max_drawdown_percent / 100.0,
+        )
     }
 }

@@ -178,9 +178,9 @@ fn sparkline(ui: &Ui, rect: Rect, points: &[PortfolioSnapshot]) {
         return;
     }
     let color = if points[points.len() - 1].value >= points[0].value {
-        theme::UP
+        theme::up()
     } else {
-        theme::DOWN
+        theme::down()
     };
     let spread = (maximum - minimum).max(f64::EPSILON);
     let line: Vec<Pos2> = points

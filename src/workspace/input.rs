@@ -23,6 +23,8 @@ impl ChartWorkspace {
             self.open_symbol_picker();
             return;
         }
+        // A digit typed on the chart opens the interval box, as on TradingView.
+        self.open_interval_jump_on_typing(ui);
         // A text field (the properties dialog's) keeps its own undo and its Option+letters, and a
         // modal dialog keeps everything.
         let reach = crate::ui::kit::focus::chords_reach(ui);
@@ -55,6 +57,10 @@ impl ChartWorkspace {
             && let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id)
         {
             chart.chart.scroll_to_latest_for_user();
+        }
+        // With the pointer on a chart, the plus button's keys act at the level it stands on.
+        if reach {
+            self.handle_plus_keys(ui);
         }
         // Alt (Option) and a letter arm a line tool, like the strip's tile does.
         if reach {

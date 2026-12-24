@@ -633,9 +633,7 @@ fn header(
                 Icon::BellSlash,
                 kit::ORANGE,
                 tr!("Notifications are turned off"),
-                Some(tr!(
-                    "Alerts still fire and are logged here, but macOS will not show them. Allow DegenView in System Settings."
-                )),
+                Some(crate::platform::desktop_notifications_denied()),
                 Some(tr!("Open Settings")),
             ) {
                 actions.push(AlertCenterAction::OpenNotificationSettings);

@@ -12,6 +12,7 @@
 pub mod alert;
 pub mod audit;
 pub mod bridge;
+pub mod calendar;
 pub mod chart;
 pub mod confirm;
 pub mod data;
@@ -31,6 +32,7 @@ pub mod tool_proxy;
 pub mod tools;
 pub mod transport;
 pub mod types;
+mod zero;
 
 #[cfg(test)]
 mod tests;

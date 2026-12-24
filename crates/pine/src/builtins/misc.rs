@@ -30,8 +30,8 @@ pub const UNAVAILABLE_FEEDS: [&str; 8] = [
 /// Functions the engine does not implement: they return `na`, and `ignored_features` warns.
 pub const UNIMPLEMENTED_FUNCTIONS: [&str; 0] = [];
 
-/// `strategy.convert_to_*`: the amount comes back unchanged, which is right while the account
-/// and the symbol share a currency (no exchange rates are available here).
+/// `strategy.convert_to_*`: no exchange rates are available here, so the amount comes back
+/// unchanged, except between a symbol in US cents and a dollar account.
 pub const CURRENCY_CONVERSIONS: [&str; 2] =
     ["strategy.convert_to_account", "strategy.convert_to_symbol"];
 
@@ -123,11 +123,28 @@ impl Session {
             _ if UNAVAILABLE_FEEDS.contains(&name) || UNIMPLEMENTED_FUNCTIONS.contains(&name) => {
                 RuntimeValue::Na
             }
-            _ if CURRENCY_CONVERSIONS.contains(&name) => self
-                .eval_all(arguments, context)?
-                .first()
-                .cloned()
-                .unwrap_or(RuntimeValue::Na),
+            _ if CURRENCY_CONVERSIONS.contains(&name) => {
+                let value = self
+                    .eval_all(arguments, context)?
+                    .first()
+                    .cloned()
+                    .unwrap_or(RuntimeValue::Na);
+                let rate = self
+                    .working
+                    .broker
+                    .settings
+                    .account_point_value(1.0, &self.symbol.currency);
+                match value.number() {
+                    Some(number) if rate != 1.0 => {
+                        RuntimeValue::Float(if name == "strategy.convert_to_account" {
+                            number * rate
+                        } else {
+                            number / rate
+                        })
+                    }
+                    _ => value,
+                }
+            }
             _ => return Ok(None),
         }))
     }

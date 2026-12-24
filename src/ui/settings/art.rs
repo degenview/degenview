@@ -30,7 +30,10 @@ pub fn paint(ui: &Ui, rect: Rect, section: SettingsSection) {
         SettingsSection::Alpaca => art.alpaca(),
         SettingsSection::Oanda => art.oanda(),
         SettingsSection::Tiingo => art.tiingo(),
+        SettingsSection::TwelveData => art.twelvedata(),
         SettingsSection::Bitpanda => art.bitpanda(),
+        SettingsSection::Ibkr => art.ibkr(),
+        SettingsSection::MetaTrader => art.metatrader(),
         SettingsSection::Brokers => art.brokers(),
         SettingsSection::CoinMarketCap => art.coinmarketcap(),
         SettingsSection::SecEdgar => art.sec_edgar(),
@@ -141,7 +144,7 @@ impl Art<'_> {
         );
         // The choices below, one of them taken.
         let y = card.bottom() + 9.0;
-        let colors = [self.tint, kit::ORANGE, kit::GREEN, theme::ACCENT];
+        let colors = [self.tint, kit::ORANGE, kit::GREEN, theme::accent()];
         for (index, color) in colors.into_iter().enumerate() {
             let x = centre.x - 16.5 + index as f32 * 11.0;
             self.painter.circle_filled(pos2(x, y), 3.4, color);
@@ -255,6 +258,48 @@ impl Art<'_> {
         );
     }
 
+    /// Candles rising beside a plug: the prices come through a program on this computer.
+    fn ibkr(&self) {
+        let card = self.scene();
+        let base = card.bottom() - 8.0;
+        let candles = [
+            (6.0, 12.0, true),
+            (8.0, 16.0, true),
+            (6.0, 14.0, false),
+            (12.0, 22.0, true),
+            (16.0, 26.0, true),
+        ];
+        for (index, (low, high, up)) in candles.into_iter().enumerate() {
+            let x = card.left() + 10.0 + index as f32 * 8.6;
+            let color = if up { kit::GREEN } else { kit::RED };
+            self.painter.vline(
+                x,
+                base - high - 3.0..=base - low + 3.0,
+                Stroke::new(1.1, color),
+            );
+            self.painter.rect_filled(
+                Rect::from_min_max(pos2(x - 2.4, base - high), pos2(x + 2.4, base - low)),
+                1.2,
+                color,
+            );
+        }
+        let plug =
+            Rect::from_min_size(pos2(card.right() - 17.0, card.top() + 9.0), vec2(10.0, 8.0));
+        self.painter.rect_filled(plug, 2.0, self.tint);
+        for dx in [2.5, 7.5] {
+            self.painter.vline(
+                plug.left() + dx,
+                plug.top() - 4.0..=plug.top(),
+                Stroke::new(1.4, self.tint),
+            );
+        }
+        self.painter.vline(
+            plug.center().x,
+            plug.bottom()..=plug.bottom() + 6.0,
+            Stroke::new(1.4, self.tint),
+        );
+    }
+
     /// Half-hour candles over the layers of a disk, the history kept on this computer, and a chip
     /// with the currency swap.
     fn tiingo(&self) {
@@ -296,6 +341,43 @@ impl Art<'_> {
         let chip = Rect::from_min_size(card.left_top() + vec2(-7.0, -5.0), vec2(30.0, 12.0));
         self.chip(chip);
         self.glyph(Icon::Exchange, chip.center(), 9.0, Color32::WHITE);
+    }
+
+    /// A terminal's window, with candles in it.
+    fn metatrader(&self) {
+        let card = self.scene();
+        let title = card.top() + 9.0;
+        for index in 0..3 {
+            let x = card.left() + 7.0 + index as f32 * 5.0;
+            self.painter
+                .circle_filled(pos2(x, title - 2.0), 1.4, ghost());
+        }
+        self.painter.hline(
+            card.left() + 3.0..=card.right() - 3.0,
+            title + 3.0,
+            Stroke::new(1.0, ghost()),
+        );
+        let base = card.bottom() - 7.0;
+        let candles = [
+            (5.0, 12.0),
+            (8.0, 19.0),
+            (13.0, 17.0),
+            (11.0, 25.0),
+            (20.0, 29.0),
+        ];
+        for (index, (low, high)) in candles.into_iter().enumerate() {
+            let x = card.left() + 12.0 + index as f32 * 10.0;
+            self.painter.vline(
+                x,
+                base - high - 3.0..=base - low + 2.0,
+                Stroke::new(1.1, self.tint),
+            );
+            self.painter.rect_filled(
+                Rect::from_min_max(pos2(x - 2.6, base - high), pos2(x + 2.6, base - low)),
+                1.2,
+                self.tint,
+            );
+        }
     }
 
     /// Two order lines across a chart, a buy under the price and a sell above it, and a chip with
@@ -364,6 +446,37 @@ impl Art<'_> {
             coin.y - 2.8..=coin.y + 2.8,
             Stroke::new(1.5, Color32::WHITE),
         );
+    }
+
+    /// Candles over a rising line and a chip with the mark: one key for shares, pairs and coins.
+    fn twelvedata(&self) {
+        let card = self.scene();
+        let base = card.bottom() - 10.0;
+        let candles = [
+            (4.0, 12.0, true),
+            (7.0, 14.0, true),
+            (6.0, 16.0, false),
+            (10.0, 20.0, true),
+            (12.0, 24.0, true),
+            (11.0, 18.0, false),
+        ];
+        for (index, (low, high, up)) in candles.into_iter().enumerate() {
+            let x = card.left() + 12.0 + index as f32 * 8.0;
+            let color = if up { kit::GREEN } else { kit::RED };
+            self.painter.vline(
+                x,
+                base - high - 2.5..=base - low + 2.5,
+                Stroke::new(1.0, color),
+            );
+            self.painter.rect_filled(
+                Rect::from_min_max(pos2(x - 2.0, base - high), pos2(x + 2.0, base - low)),
+                1.0,
+                color,
+            );
+        }
+        let chip = Rect::from_center_size(card.right_bottom() + vec2(-3.0, -1.0), vec2(24.0, 15.0));
+        self.chip(chip);
+        self.glyph(Icon::TwelveDataMark, chip.center(), 9.0, Color32::WHITE);
     }
 
     /// Rising candles and a chip with the market's mark.

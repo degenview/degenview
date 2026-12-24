@@ -178,7 +178,7 @@ fn footer(ui: &mut Ui, content: &Content<'_>, plan: &Plan, actions: &mut Vec<Act
                         tr!("Looking up markets and prices\u{2026}")
                     } else {
                         let (color, text) = if anything {
-                            (theme::UP, tr!("Ready to import"))
+                            (theme::up(), tr!("Ready to import"))
                         } else {
                             (theme::REPLAY, tr!("Nothing to import"))
                         };

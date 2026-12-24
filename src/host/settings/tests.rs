@@ -167,6 +167,7 @@ fn building_the_host_leaves_the_editors_theme_alone() {
         Default::default(),
         themes,
         Default::default(),
+        Default::default(),
     );
     assert!(
         Arc::ptr_eq(&current(), &of_built_in(BuiltInTheme::Dracula)),
@@ -186,6 +187,7 @@ fn a_snapshot_setting_changed_in_settings_is_saved_without_locking_the_store_twi
     let mut host = SettingsHost::new(
         Default::default(),
         snapshots.clone(),
+        Default::default(),
         Default::default(),
         Default::default(),
     );
@@ -299,4 +301,14 @@ mod shared_forms {
             Some("Saved conversations cleared.")
         );
     }
+}
+
+#[test]
+fn the_terminal_is_not_asked_again_while_a_question_waits() {
+    assert!(check_is_due(None, Duration::ZERO));
+    let (answer, receiver) = std::sync::mpsc::channel();
+    let mut last = (std::time::Instant::now(), Pending::from_receiver(receiver));
+    assert!(!check_is_due(Some(&mut last), Duration::ZERO));
+    answer.send(()).unwrap();
+    assert!(check_is_due(Some(&mut last), Duration::ZERO));
 }

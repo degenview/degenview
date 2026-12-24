@@ -90,8 +90,8 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     }
     ui.add_space(12.0);
     let side_tint = match state.draft.side {
-        Side::Buy => theme::UP,
-        Side::Sell => theme::DOWN,
+        Side::Buy => theme::up(),
+        Side::Sell => theme::down(),
     };
     let classes: Vec<(OrderClass, &str)> = rules
         .caps
@@ -109,17 +109,18 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     let draft_class = state.draft.class;
     let side = state.draft.side;
     let quote_unit = rules.quote_asset.as_str();
+    let price_unit = rules.price_unit.as_str();
     let start = quote.as_ref().and_then(|quote| quote.reference(side));
     // The first price row says where the market is: the last price, else what an order meets.
     let mut price_hint = quote.as_ref().and_then(|quote| {
-        let increment = Some(rules.price_increment);
+        let precision = Some(rules.price_precision);
         match (quote.last, quote.reference(side)) {
             (Some(last), _) => Some(tr!(
                 "Last {price}",
-                price = figures::price_label(last, increment)
+                price = figures::price_label(last, precision)
             )),
             (None, Some(reference)) => {
-                let price = figures::price_label(reference, increment);
+                let price = figures::price_label(reference, precision);
                 Some(if side == Side::Buy {
                     tr!("Ask {price}", price = price)
                 } else {
@@ -138,7 +139,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
             &NumberInput {
                 scope: "stop",
                 placeholder: "0.00",
-                unit: quote_unit,
+                unit: price_unit,
                 step: Some(rules.price_increment),
                 start,
             },
@@ -155,7 +156,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
             &NumberInput {
                 scope: "price",
                 placeholder: "0.00",
-                unit: quote_unit,
+                unit: price_unit,
                 step: Some(rules.price_increment),
                 start,
             },
@@ -278,8 +279,8 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
         Side::Sell => tr!("Sell {asset}", asset = rules.base_asset),
     };
     let tint = match side {
-        Side::Buy => theme::UP,
-        Side::Sell => theme::DOWN,
+        Side::Buy => theme::up(),
+        Side::Sell => theme::down(),
     };
     let sending = matches!(state.stage, Stage::Sending(_));
     let can_send = check.is_complete()
@@ -487,12 +488,17 @@ fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check
         ui.add_space(10.0);
     }
     if caps.brackets && state.draft.bracket {
-        let unit = rules.quote_asset.as_str();
+        let unit = rules.price_unit.as_str();
         ui.add_space(2.0);
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
             ui.columns(2, |columns| {
-                fields::labelled_icon(&mut columns[0], Icon::Target, theme::UP, tr!("Take profit"));
+                fields::labelled_icon(
+                    &mut columns[0],
+                    Icon::Target,
+                    theme::up(),
+                    tr!("Take profit"),
+                );
                 number(
                     &mut columns[0],
                     &mut state.draft.take_profit_text,
@@ -506,7 +512,12 @@ fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check
                     check,
                     DraftField::TakeProfit,
                 );
-                fields::labelled_icon(&mut columns[1], Icon::Shield, theme::DOWN, tr!("Stop loss"));
+                fields::labelled_icon(
+                    &mut columns[1],
+                    Icon::Shield,
+                    theme::down(),
+                    tr!("Stop loss"),
+                );
                 number(
                     &mut columns[1],
                     &mut state.draft.stop_loss_text,

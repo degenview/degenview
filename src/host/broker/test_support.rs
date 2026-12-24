@@ -16,11 +16,16 @@ const LOST: Duration = Duration::from_secs(120);
 
 /// The environment of a connection to `exchange`.
 pub(crate) fn env(exchange: &CoinbaseExchange) -> Env {
+    env_at(exchange.rest.url(), exchange.stream.url.clone())
+}
+
+/// The environment of a connection to a mock exchange at these loopback addresses.
+pub(crate) fn env_at(rest_url: &str, ws_url: String) -> Env {
     let mut stream = StreamTiming::fast();
     stream.max_silence = LOST;
     Env::default()
-        .with_loopback_base_url(exchange.rest.url())
-        .with_loopback_ws_url(exchange.stream.url.clone())
+        .with_loopback_base_url(rest_url)
+        .with_loopback_ws_url(ws_url)
         .with_stream_timing(stream)
         .with_request_gap(Duration::from_millis(2))
 }

@@ -14,6 +14,11 @@ use serde_json::Value;
 /// The most klines one Binance request returns.
 const MAX_PER_REQUEST: usize = 1_000;
 
+/// No start is asked from before 2017-01-01: Binance opened that July, so nothing is left out,
+/// and a range that begins decades earlier (an index's chart) costs no empty pages. Spot also
+/// refuses a time before 1970.
+const EARLIEST_MS: i64 = 1_483_228_800_000;
+
 /// What one `symbol` of the app asks Binance for: where, the pair as a query value, and the
 /// market's own listing.
 struct Target {
@@ -105,7 +110,9 @@ impl Binance {
         let requested = plan.base_count(max);
         let step = plan.base().nominal_ms();
         let page_ms = step * PAGE as i64;
-        let first = (end_ms - step * requested as i64).max(start_ms);
+        let first = (end_ms - step * requested as i64)
+            .max(start_ms)
+            .max(EARLIEST_MS);
         let starts: Vec<i64> = (0..)
             .map(|index| first + index * page_ms)
             .take_while(|start| *start < end_ms)
@@ -345,6 +352,36 @@ mod tests {
             .expect("candles");
         let opens: Vec<i64> = candles.iter().map(|candle| candle.open_time).collect();
         assert_eq!(opens, [NOON - 2 * MINUTE, NOON]);
+    }
+
+    #[test]
+    fn a_range_that_starts_before_binance_did_is_asked_from_2017() {
+        const DAY: i64 = 24 * 60 * MINUTE;
+        let rig = Rig::new();
+        rig.http.on("/klines?", "[]");
+        rig.http.on("/klines?", "[]");
+        // The weeks of an index that go back to 1927, read by a script that asks for days.
+        let candles = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("BTCUSDT"),
+                Timeframe::DAY_1,
+                -15_000 * DAY,
+                EARLIEST_MS + 1_500 * DAY,
+                60_000,
+            ))
+            .expect("Binance is asked for times it takes");
+        assert!(candles.is_empty());
+        let mut starts: Vec<i64> = rig
+            .http
+            .urls()
+            .iter()
+            .map(|url| {
+                let (_, rest) = url.split_once("startTime=").expect("a start");
+                rest.split('&').next().unwrap().parse().expect("a time")
+            })
+            .collect();
+        starts.sort_unstable();
+        assert_eq!(starts, [EARLIEST_MS, EARLIEST_MS + 1_000 * DAY]);
     }
 
     #[test]

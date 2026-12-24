@@ -11,7 +11,7 @@ use std::time::Duration;
 
 /// Who failed, as a message names it: the service that answered in the venue's place, or the
 /// venue (`Binance perp` for its perpetuals).
-fn provider(error: &ProviderError) -> String {
+pub fn provider(error: &ProviderError) -> String {
     error
         .via
         .map_or_else(|| labels::listing(error.venue), str::to_owned)
@@ -61,6 +61,10 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
         },
         ErrorKind::NotInPlan => match error.venue.source {
             DataSource::Alpaca => tr!("Your Alpaca plan does not include this data").to_owned(),
+            DataSource::Ibkr => tr!(
+                "Your Interactive Brokers market data subscriptions do not include this data"
+            )
+            .to_owned(),
             _ => tr!(
                 "Your {provider} plan does not include this data",
                 provider = provider
@@ -73,6 +77,10 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
             }
             DataSource::Tiingo => {
                 tr!("Set up your Tiingo API key in Settings before using Tiingo charts.").to_owned()
+            }
+            DataSource::TwelveData => {
+                tr!("Set up your Twelve Data API key in Settings before using Twelve Data charts.")
+                    .to_owned()
             }
             _ => tr!("Set up this provider's API key in Settings first.").to_owned(),
         },
@@ -127,6 +135,23 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
             provider = provider
         ),
         ErrorKind::Interrupted => tr!("The request stopped before it answered").to_owned(),
+        ErrorKind::NotListening => tr!(
+            "Start Trader Workstation or IB Gateway and turn on its API to use Interactive Brokers charts"
+        )
+        .to_owned(),
+        ErrorKind::SignedOut => tr!(
+            "Trader Workstation or IB Gateway is not connected to Interactive Brokers: sign in there"
+        )
+        .to_owned(),
+        ErrorKind::TerminalOff => {
+            tr!("Turn on MetaTrader 5 in Settings to chart its symbols").to_owned()
+        }
+        ErrorKind::TerminalClosed => {
+            tr!("Open MetaTrader 5 and sign in to see its prices").to_owned()
+        }
+        ErrorKind::Downloading => {
+            tr!("MetaTrader 5 is downloading this history. It shows in a moment").to_owned()
+        }
         ErrorKind::Archive(detail) => tr!(
             "The price history saved on this computer could not be read or written: {error}",
             error = detail
@@ -146,6 +171,9 @@ pub fn quote_message(error: &ProviderError) -> String {
         }
         (ErrorKind::MissingKey, DataSource::Tiingo) => {
             tr!("Add your Tiingo API key in Settings to see Tiingo quotes").to_owned()
+        }
+        (ErrorKind::MissingKey, DataSource::TwelveData) => {
+            tr!("Add your Twelve Data API key in Settings to see Twelve Data quotes").to_owned()
         }
         (ErrorKind::MissingKey, _) => {
             tr!("Add this provider's API key in Settings to see its quotes").to_owned()

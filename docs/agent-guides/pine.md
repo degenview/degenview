@@ -1,5 +1,13 @@
 # Pine and Pine Studio guidance
 
+## Pine Studio preview chart
+
+The preview is a `ChartCard` with `set_preview`: a workspace chart's header (no drag handle or
+watchlist star; the market's name opens the market picker) and indicator legend. The script's row
+cannot be removed and has no menu; it hides the script and opens `PineSettingsPopover` (not
+dockable), which edits the same inputs as the drawer's Inputs tab. Style choices last as long as the
+script stays open in the preview.
+
 ## Pine Studio preview history
 
 The preview runs the script over its history range (`pine_studio::preview::history`): 500 candles
@@ -665,8 +673,104 @@ workers that fetch candles.
 - `strategy.*` statistics: `strategy_builtins::statistic`, computed from the broker per read (trade
   lists) except equity extremes, kept by `Broker` as bars arrive (`EquityExtremes`, rolled back with
   state) and merged with the running bar. Losses negative in averages (`avg_losing_trade`), positive
-  in `grossloss`; drawdown from running peak (starting at initial capital), run-up from running
-  trough; percentages against those. `margin_liquidation_price` stays a warned `na` (no margin model).
+  in `grossloss`.
+- Money figures as measured on TradingView (`tests/strategy_tradingview.rs`): `netprofit` includes
+  the commission already paid to open the open trades (`Broker::net_profit_paid`); `openprofit` is
+  gross; `equity` is capital + both; `opentrades.profit` is net of the entry commission and of the
+  one closing would cost, its percentage against value + entry commission.
+  `max_drawdown` / `max_runup` (`EquityExtremes::include_marked`, also the report's): peak and
+  trough are the highest and lowest *realized* equity (never an open profit), the fall and rise
+  reach every price of the bar's path with trades open; drawdown % of the peak, run-up % of the
+  equity it rose to. The risk rules keep their own curve of bar closes.
+- Sizes and margin (`strategy/broker.rs`, measured on TradingView): quantities are cut to
+  `SymbolInfo::min_contract` (`DataSource::min_contract`, None for coins); an entry's size is fixed in
+  `Broker::place`, a price order's at where it can fill (`Broker::expected_price`). An entry is
+  checked against the account it was placed in (`Placement`), not against fills in between: two
+  orders can each be affordable and be margin called together. Only the order's own quantity is
+  checked (`Broker::affordable`): the part that reverses trades regardless. One affordable as placed and not at
+  its fill does nothing at all. One unaffordable as placed closes the other side and opens nothing;
+  what is worth placing is judged on what is open as the order is placed, never on pending orders
+  (`Broker::payable`): a `strategy.order`, market or price, has to afford what it opens past the
+  other side or it is not placed; a price `strategy.entry` from flat that can afford its own
+  quantity has to afford its reversal with it; a market one that can afford its own
+  quantity has to afford with it what it reverses of entries still waiting to fill, both as placed and at the fill price (reversing what is open is free), and one
+  with no side open or pending has to
+  afford its quantity. One never placed gives what fills before it no margin and nothing to close.
+  `margin_call` runs at the open, after every fill there (price orders the gap passed included), and
+  at high, low and close. Each fill at one price that leaves a shortfall sizes the call
+  (`Broker::note_shortfall`); a later fill there that covers it does not cancel it, and it closes
+  from whatever is then open, a reversed position included. Fixtures: `tests/margin.rs`.
+- An entry's reversal is fixed as it is placed (`Order::reversal`): the opposite position once the
+  pending market orders have filled (price orders not counted, one the account cannot afford not
+  counted). The order trades that plus its own quantity whatever the position is by its fill. An
+  entry placed again under the same id finds the first still pending and reverses nothing.
+- At one price, market orders fill before price orders, every buy before any sell, each group in
+  call order (`Broker::market_orders`; a close buys when it closes a short). Price orders reached at
+  one price, exits included, fill stops before limits, then buys before sells (`consider`). One
+  exception, at an open only and not at a `process_orders_on_close` close: a buy stop the open has
+  passed fills before the first market sell.
+- A `close` or `close_all` with `immediately=true` fills at the close of its bar, ahead of the
+  market orders pending there (`Broker::fill_immediate_closes`). It takes only what they will
+  leave of the position and is dropped if that is nothing (`Broker::push_close`).
+  `strategy.position_size` shows it from the next execution.
+- `pyramiding` and `max_position_size` are applied to an entry as it is placed and never at its fill
+  (`Broker::admit`), against the trades as they will be after the pending market orders
+  (`Broker::projected`, which the reversal quantity comes from too; pending price orders do not
+  count). A market entry placed again does not count itself; a price order replacing a market entry
+  does. A refused entry still removes the pending order of its id.
+  It counts the entries with contracts left for their own `close` and `exit` (`Broker::lots`), not
+  the open trades: `close("b")` takes the oldest trade but `b`'s contracts.
+- The broker sees prices on ticks (`on_tick`): a bar's go to the nearest, a half up
+  (`(price / mintick).round()`); a buy limit and sell stop go down, a sell limit and buy stop up;
+  slippage is added after. Scripts still read the bars as they are.
+- `commission_type=cash_per_order` is one fee per order, shared by size among every trade that order
+  closes and opens. Fixtures: `tests/fills.rs`.
+- `strategy.exit` fills each entry once (`OpenTrade::exits_filled`) and reserves its quantity on
+  every entry it covers in the order of their turns (`Order::sequence`, not the list's order;
+  `Broker::exit_quantity`); changing, narrowing or widening an exit keeps its turn, cancelling
+  frees it. `qty_percent` is of the opened size. It is ignored with no open or
+  pending entry to cover, waits while it has covered nothing, and ends once the trades it covered are
+  closed (`Order::covered_side`, `Broker::cull_exits`, run after every fill: an entry closed and
+  opened again between two fills of one bar does not inherit the exit). Exits are one per (id, `from_entry`): a call
+  for one entry takes that entry from an exit for every entry, and the reverse replaces all
+  (`Order::overridden`).
+- `process_orders_on_close` fills at the bar's close the market orders, then every price order the
+  close has already passed, entry or exit, `strategy.entry` or `strategy.order`
+  (`Broker::fill_orders_at_close`). One not passed waits for the next bar.
+- `strategy.close` and `close_all` take what is open as they are called: flat they are ignored. Two
+  `close` calls on one bar are two orders, each selling what it was placed with even where the
+  first has spent the entry; a second `close_all` waiting beside one is ignored.
+- `close_all` is not placed at all where the market orders waiting before it use up what some entry
+  order bought (`Broker::uses_up_an_entry`; a part of each entry is not enough), unless one adding
+  to the position waits (one cut to no whole contract adds nothing). Nor is it where waiting `close`
+  calls or a reversal on a position of several entries already take everything, whatever also waits
+  to buy, or a reversal of the one entry does with nothing bought back after it. Where it is placed,
+  its size is what the waiting sells leave of the position plus what waits to be bought, at most the
+  position (`Broker::close_all_size`; where only a `strategy.order` finishes it, the whole
+  position). Under the default close rule, where calls made before it already sell all but what a
+  call made after it bought, neither `close` nor `close_all` sells it (`close_trade`) (an order
+  placed again under its id counts from its first placing, a `close_all` from its latest call). A
+  `close` or `close_all` that what fills before it has left short of its size opens the other way
+  instead, as far as the entry orders called before it and still to fill will take it back
+  (`close_trade`, the same for the fill and for the projection later entries are sized with). With
+  its own side gone altogether, a `close` opens nothing after a reversing `strategy.entry`, and a
+  `close_all` nothing after an entry or order where the position had several entries. Only sells
+  fill after it, so this shows on a short. Under `close_entries_rule="ANY"` it instead takes all
+  that is held as it fills, a same-bar buy too. Not matched there: beside a `close` on one bar,
+  TradingView closes less than the position, by rules not worked out, and can leave contracts that
+  no later `close_all` sells.
+  An ignored `close_all` still cancels the pending exits of every entry the waiting orders leave
+  whole (`Lot::exits_cancelled`); one they partly spend keeps them, and a later `exit` call
+  covers any again.
+- A trade's comment read by a script is the order's ID where the order gave none or an empty one,
+  entry and exit side; the stored comment stays empty, so the report shows no comment line. An
+  empty `comment_profit` or `comment_loss` leaves `comment`. Not matched: a risk rule's closing
+  trade, which TradingView names after the rule in both `exit_id` and `exit_comment`.
+- Contracts and quantity are kept apart: `open_trades` is what is held, `Broker::lots` what each
+  entry can still be closed for under its id. `strategy.close`/`exit` take the oldest trades
+  (FIFO) and spend the named entry; with `close_entries_rule="ANY"` they take that entry's own.
+  Reductions naming no entry spend the oldest, as does what a close takes past its entry's own. Exit levels in ticks count from the named entry's
+  price. Fixtures: `tests/exits.rs`.
 - Trades carry order comments (`OpenTrade::entry_comment`, `Trade::{entry,exit}_comment`; exit
   `comment_profit` / `comment_loss` replace `comment` on limit / stop fill), shown in trade-list hover
   (`Trade::comments`) and MCP, and highest/lowest seen price for
@@ -675,11 +779,15 @@ workers that fetch candles.
   vertex (a trade closed at the next open skips that bar's range); with no pending orders, high and
   low.
 - `strategy.risk.*` sets rules on `Broker::risk` (latest wins; invalid call changes nothing).
-  `Broker::process` rolls the trading day (exchange zone, `Broker::zone`); `check_risk` runs after
-  each bar's equity is recorded. A hit limit cancels pending orders, closes trades at the bar's
-  close, then `place` ignores orders: `max_drawdown` (from peak equity, cash or %) and
-  `max_cons_loss_days` for good; `max_intraday_loss` (from the day's best equity) and
-  `max_intraday_filled_orders` (per filled order, reversal counts once) until next day.
+  `Broker::process` rolls the trading day, which is the grid's (`Grid::trading_day`, what
+  `time_tradingday` reads): a currency pair's and a future's rolls over at 17:00 New York, a kept
+  zone's at its midnight, the UTC grids' at UTC midnight. Never derive a day from the market's time
+  zone: a market whose session crosses UTC midnight needs a grid of its own (`Grid::Zoned`), which
+  moves its charts' days and the risk rules' together. `check_risk` runs after each bar's equity is
+  recorded. A hit limit cancels pending orders, closes trades at the bar's close, then `place`
+  ignores orders: `max_drawdown` (from peak equity, cash or %) and `max_cons_loss_days` for good;
+  `max_intraday_loss` (from the day's best equity) and `max_intraday_filled_orders` (per filled
+  order, reversal counts once) until next day.
   `allow_entry_in` and `max_position_size` act on `strategy.entry` only. Checked at bar closes, so a
   limit can be passed intrabar unseen. OCA (`oca_name` with `oca_type` cancel or reduce) applies to
   entries and orders; an exit's own `oca_name` is still ignored.

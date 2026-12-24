@@ -63,11 +63,9 @@ impl ChartCard {
         } else {
             self.setup.pending.as_slice()
         };
-        let scripts = instances
-            .iter()
-            .filter(|instance| instance.id != PREVIEW_INSTANCE);
         rows.extend(
-            scripts
+            instances
+                .iter()
                 .filter(|instance| !in_pane(instance.id))
                 .map(|instance| self.script_row(data, instance, index, false)),
         );
@@ -96,9 +94,6 @@ impl ChartCard {
         }];
 
         for (rect, (id, _)) in layout.pane_rects.iter().zip(&layout.pane_outputs) {
-            if *id == PREVIEW_INSTANCE {
-                continue;
-            }
             let row = match instances.iter().find(|instance| instance.id == *id) {
                 Some(instance) => self.script_row(data, instance, index, true),
                 None => match pending.iter().find(|pending| pending.id == *id) {
@@ -202,6 +197,7 @@ impl ChartCard {
             mark,
             has_settings: true,
             has_source: instance.saved_script_id().is_some(),
+            removable: instance.id != PREVIEW_INSTANCE,
         }
     }
 
@@ -217,7 +213,7 @@ impl ChartCard {
         {
             self.legend_toggle = outcome.toggle;
         }
-        pointer.on_overlay_card |= self.legend_has_pointer(ctx);
+        pointer.on_control |= self.legend_has_pointer(ctx);
         if let Some(action) = outcome.action {
             pointer.overlay_action = Some(action);
         }
@@ -229,8 +225,10 @@ impl ChartCard {
             ctx.request_repaint();
         }
         // The menu opens from the next frame's request, as an alert tag's does.
+        // The preview's script has no menu: everything in it takes the script off or moves it.
         let menu = outcome
             .menu
+            .filter(|(key, _)| *key != IndicatorKey::Script(PREVIEW_INSTANCE))
             .map(|(key, at)| (Some(key), at))
             .or(outcome.status_menu.map(|at| (None, at)));
         if let Some(menu) = menu {
@@ -278,5 +276,6 @@ fn pending_row(id: u64, name: &str) -> Row {
         mark: Some(Mark::Busy),
         has_settings: false,
         has_source: false,
+        removable: true,
     }
 }

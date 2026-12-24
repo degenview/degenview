@@ -38,12 +38,7 @@ pub struct MarketContext<'a> {
 pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
     match name {
         "time_tradingday" => Some(RuntimeValue::Int(
-            context
-                .symbol
-                .grid
-                .dated_ms(context.bar.open_time)
-                .div_euclid(MILLIS_PER_DAY)
-                * MILLIS_PER_DAY,
+            context.symbol.grid.trading_day(context.bar.open_time) * MILLIS_PER_DAY,
         )),
         "timenow" => Some(RuntimeValue::Int(now_ms())),
         "ta.tr" => Some(

@@ -509,7 +509,7 @@ impl TicketDraft {
         if !is_aligned(value, self.instrument.tick_size) {
             return Some(tr!(
                 "Must be a multiple of {step}.",
-                step = fmt::price(self.instrument.tick_size, &self.instrument)
+                step = fmt::price_step(&self.instrument)
             ));
         }
         None

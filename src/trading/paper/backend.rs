@@ -348,8 +348,10 @@ impl TradingBackend for PaperBackend {
         MarketAccess::Ready(Box::new(MarketRules {
             name: instrument.display_name.clone(),
             base_asset: crate::model::paper::ticket::base_symbol(&instrument),
-            quote_asset: instrument.quote_currency(),
+            quote_asset: instrument.money_currency(),
+            price_unit: instrument.price_unit(),
             price_increment: dec(instrument.tick_size),
+            price_precision: dec(crate::model::paper::format::price_precision(&instrument)),
             size_increment: dec(instrument.quantity_increment),
             min_size: dec(instrument.minimum_quantity),
             min_notional: Decimal::ZERO,
