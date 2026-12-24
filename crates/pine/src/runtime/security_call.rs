@@ -14,7 +14,7 @@ use super::rewind::Log;
 use super::security_slice;
 use super::session::{SeriesAnswer, Session};
 use super::site_value::SiteValue;
-use super::state::{LoggedBar, RuntimeState, SecuritySite};
+use super::state::{FixedOptions, LoggedBar, RequestContext, RuntimeState, SecuritySite, SiteId};
 use super::support::{ChartSpan, MAX_SERIES_CANDLES, SecurityKey, SeriesDepth};
 use super::types::{BarFlags, RuntimeContext};
 use super::value::{RefKind, RuntimeValue};
@@ -320,7 +320,7 @@ impl Session {
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
         self.check_nesting("request.security", range)?;
-        let Some(request) = self.security_request(arguments, context, range)? else {
+        let Some(request) = self.security_request(arguments, site, context, range)? else {
             // An invalid symbol/timeframe the script asked to ignore: na, shaped like the expression.
             return Ok(RuntimeValue::Na);
         };
@@ -355,7 +355,7 @@ impl Session {
             None,
             request.interval,
             request.recent_bars,
-            context.flags.is_realtime,
+            &context.flags,
         ) else {
             return Err(Diagnostic::error(
                 "PINE4021",
@@ -444,6 +444,7 @@ impl Session {
                 range,
             ));
         };
+        self.hold_options("request.security_lower_tf", site, &values, context, range)?;
         if let Some(RuntimeValue::String(text)) = values.get("symbol") {
             let foreign = !(text.is_empty() || *text == self.symbol.ticker_id);
             if foreign
@@ -458,6 +459,10 @@ impl Session {
             .and_then(RuntimeValue::text_value)
             .and_then(time::seconds_of_timeframe);
         let recent_bars = calc_bars_count(&values);
+        let symbol = match values.get("symbol") {
+            Some(RuntimeValue::String(text)) if !text.is_empty() => text.clone(),
+            _ => self.symbol.ticker_id.clone(),
+        };
         let usable = seconds.is_some_and(|seconds| seconds <= self.bar_seconds);
         if !usable
             && self.bar_seconds > 0.0
@@ -476,7 +481,7 @@ impl Session {
                 values.get("symbol"),
                 seconds,
                 recent_bars,
-                context.flags.is_realtime,
+                &context.flags,
             )
         {
             let (grid, data_delay_ms) = match values.get("symbol") {
@@ -486,7 +491,7 @@ impl Session {
                 _ => (self.symbol.grid, self.symbol.data_delay_ms),
             };
             let request = SecurityRequest {
-                symbol: String::new(),
+                symbol,
                 interval: seconds,
                 expression,
                 lookahead_on: false,
@@ -511,7 +516,7 @@ impl Session {
         {
             intrabars = Some(self.serve_security(
                 &SecurityRequest {
-                    symbol: String::new(),
+                    symbol,
                     interval: seconds,
                     expression: expression.clone(),
                     lookahead_on: false,
@@ -642,6 +647,7 @@ impl Session {
     fn security_request(
         &mut self,
         arguments: &[Argument],
+        site: usize,
         context: &mut RuntimeContext,
         range: SourceRange,
     ) -> Result<Option<SecurityRequest>, Diagnostic> {
@@ -665,6 +671,7 @@ impl Session {
                 range,
             ));
         };
+        self.hold_options("request.security", site, &values, context, range)?;
         let ignore_symbol = values.get("ignore_invalid_symbol") == Some(&RuntimeValue::Bool(true));
         let symbol_name = match values.get("symbol") {
             Some(RuntimeValue::String(name)) => name.clone(),
@@ -717,7 +724,11 @@ impl Session {
                 interval,
                 depth: SeriesDepth::of(recent_bars),
             };
-            match self.series(key.clone(), context.flags.is_realtime) {
+            match self.series(
+                key.clone(),
+                context.flags.is_realtime,
+                context.flags.is_confirmed,
+            ) {
                 Some(candles) => {
                     asked_end = self.asked_end(&key);
                     Some(candles)
@@ -768,12 +779,23 @@ impl Session {
     /// live bar's intrabars (or another symbol's newest candle) would otherwise stay as they were at
     /// the load, and a new live bar would find none (`realtime`: the request is on a realtime bar).
     /// A refresh the provider fails keeps what the run had.
-    pub(crate) fn series(&mut self, key: SecurityKey, realtime: bool) -> Option<Arc<Vec<Kline>>> {
+    pub(crate) fn series(
+        &mut self,
+        key: SecurityKey,
+        realtime: bool,
+        confirmed: bool,
+    ) -> Option<Arc<Vec<Kline>>> {
+        let forming = realtime && !confirmed;
         let mut previous = None;
+        if let Some(known) = self.security_series.get_mut(&key) {
+            known.read_live |= forming;
+        }
         if let Some(known) = self.security_series.get(&key) {
+            let closing = realtime && confirmed && known.read_live;
             let ask = match &known.candles {
                 Some(candles) => {
                     realtime && known.asked.elapsed() >= self.security_live_refresh
+                        || closing
                         || self.has_outgrown(&key, known, candles)
                 }
                 None => known.asked.elapsed() >= self.security_retry_after,
@@ -821,6 +843,7 @@ impl Session {
                 reaches,
                 failed,
                 asked: std::time::Instant::now(),
+                read_live: forming,
             },
         );
         answer
@@ -1031,7 +1054,7 @@ impl Session {
             depth: SeriesDepth::Chart,
         };
         // The candles before the chart's first bar are history: never refreshed.
-        let Some(candles) = self.series(key, false) else {
+        let Some(candles) = self.series(key, false, true) else {
             return Ok(());
         };
         for candle in candles.iter() {
@@ -1089,17 +1112,82 @@ impl Session {
         site: usize,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        self.through_site(site, context, |session, state, context| {
+        self.through_site(site, request, context, |session, state, context| {
             session.evaluate_security(request, state, context)
         })
     }
 
-    /// Runs `evaluate` on what the call site `site` remembers, taken out of the chart's state
+    /// Refuses a call site whose `simple` arguments change, which TradingView refuses when it
+    /// compiles. A state per value would replay the whole history on every new one.
+    fn hold_options(
+        &mut self,
+        name: &str,
+        site: usize,
+        values: &HashMap<String, RuntimeValue>,
+        context: &RuntimeContext,
+        range: SourceRange,
+    ) -> Result<(), Diagnostic> {
+        let asks = |argument: &str, value: &str| {
+            values.get(argument).and_then(RuntimeValue::text_value) == Some(value)
+        };
+        let passed = FixedOptions {
+            gaps_on: asks("gaps", "barmerge.gaps_on"),
+            lookahead_on: asks("lookahead", "barmerge.lookahead_on"),
+            recent_bars: calc_bars_count(values),
+        };
+        let key = self.site_key(site, context);
+        let first = *self.request_options.entry(key).or_insert(passed);
+        let changed = if first.gaps_on != passed.gaps_on {
+            "gaps"
+        } else if first.lookahead_on != passed.lookahead_on {
+            "lookahead"
+        } else if first.recent_bars != passed.recent_bars {
+            "calc_bars_count"
+        } else {
+            return Ok(());
+        };
+        Err(Diagnostic::error(
+            "PINE4046",
+            DiagnosticCategory::Runtime,
+            format!(
+                "Cannot call \"{name}\" with a \"{changed}\" that changes between calls. A \"simple\" value is expected."
+            ),
+            range,
+        ))
+    }
+
+    /// The state `site` keeps for what `request` asks for.
+    fn site_id(
+        &mut self,
+        site: usize,
+        request: &SecurityRequest,
+        context: &RuntimeContext,
+    ) -> SiteId {
+        let interval = request.interval.to_bits();
+        let known = self
+            .request_contexts
+            .iter()
+            .position(|known| known.interval == interval && known.symbol == request.symbol);
+        let index = known.unwrap_or_else(|| {
+            self.request_contexts.push(RequestContext {
+                symbol: request.symbol.clone(),
+                interval,
+            });
+            self.request_contexts.len() - 1
+        });
+        SiteId {
+            site: self.site_key(site, context),
+            context: index,
+        }
+    }
+
+    /// Runs `evaluate` on what the call site `site` remembers of `request`'s series, taken out of the chart's state
     /// meanwhile and put back however it ends: a rewind keeps only the sites it finds. A second
     /// call on one chart bar gets the first one's answer.
     fn through_site(
         &mut self,
         site: usize,
+        request: &SecurityRequest,
         context: &mut RuntimeContext,
         evaluate: impl FnOnce(
             &mut Self,
@@ -1107,7 +1195,7 @@ impl Session {
             &mut RuntimeContext,
         ) -> Result<RuntimeValue, Diagnostic>,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let key = self.site_key(site, context);
+        let key = self.site_id(site, request, context);
         let mut state = self.working.securities.remove(&key).unwrap_or_default();
         self.request_path.push(key);
         let value = if state.processed_bar == Some(context.bar.open_time) {
@@ -1173,14 +1261,7 @@ impl Session {
         request: &SecurityRequest,
         before: i64,
     ) -> Result<(), Diagnostic> {
-        let start = state.processed_bar.map_or(0, |seen| {
-            self.series_bars
-                .partition_point(|logged| logged.bar.open_time <= seen)
-        });
-        let end = self
-            .series_bars
-            .partition_point(|logged| logged.bar.open_time < before);
-        for index in start..end {
+        for index in self.skipped_bars(state, before) {
             let LoggedBar { bar, seconds } = self.series_bars[index].clone();
             let skipped_after = self.series_bars.len() - 1 - index;
             self.advance_site(
@@ -1194,6 +1275,51 @@ impl Session {
                 },
             )?;
             state.processed_bar = Some(bar.open_time);
+        }
+        Ok(())
+    }
+
+    /// Where in `series_bars` the bars before `before` lie that `state`'s call was not reached on.
+    fn skipped_bars(&self, state: &SecuritySite, before: i64) -> std::ops::Range<usize> {
+        let start = state.processed_bar.map_or(0, |seen| {
+            self.series_bars
+                .partition_point(|logged| logged.bar.open_time <= seen)
+        });
+        let end = self
+            .series_bars
+            .partition_point(|logged| logged.bar.open_time < before);
+        start..end
+    }
+
+    /// The intrabars of the bars the call was not reached on, taken into the site's history as
+    /// `replay_skipped_bars` does for a higher timeframe: TradingView evaluates the expression on
+    /// every one. `counted` is the first candle `calc_bars_count` leaves.
+    fn replay_skipped_intrabars(
+        &mut self,
+        state: &mut SecuritySite,
+        candles: &[Kline],
+        each: &SecurityRequest,
+        counted: usize,
+        before: i64,
+    ) -> Result<(), Diagnostic> {
+        let (interval, grid) = (each.interval, each.grid);
+        let ends = |candle: &Kline| time::bucket::end(grid, candle.open_time, interval);
+        let series_end = self.history_end_for(each.data_delay_ms);
+        for index in self.skipped_bars(state, before) {
+            let LoggedBar { bar, seconds } = self.series_bars[index].clone();
+            let low = candles.partition_point(|candle| ends(candle) <= bar.open_time);
+            let window_end = self.bar_end(&bar);
+            let chart = ChartBar::replayed(self.symbol.grid, &bar, seconds, self.history_end)
+                .reading(candles, interval, grid, series_end);
+            let skipped_after = self.series_bars.len() - 1 - index;
+            for candle in candles
+                .iter()
+                .skip(low.max(counted))
+                .take_while(|candle| ends(candle) <= window_end)
+            {
+                self.replay_globals = Some(self.variables_as_of(skipped_after));
+                self.evaluate_higher_timeframe(state, candle, each, chart, true)?;
+            }
         }
         Ok(())
     }
@@ -1345,7 +1471,7 @@ impl Session {
         site: usize,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        self.through_site(site, context, |session, state, context| {
+        self.through_site(site, request, context, |session, state, context| {
             session.evaluate_foreign(request, candles, state, context)
         })
     }
@@ -1386,20 +1512,24 @@ impl Session {
             None => open_at_start,
         };
         let mut fresh = false;
-        if context.flags.is_confirmed {
-            let chart_close = self.bar_end(&bar);
-            while let Some(candle) = candles.get(done) {
-                if time::bucket::end(request.grid, candle.open_time, request.interval) > chart_close
-                    || request.may_be_half_formed(candle)
-                {
-                    break;
-                }
-                state.last_result =
-                    self.evaluate_higher_timeframe(state, candle, request, chart, true)?;
-                state.completed_through = Some(candle.open_time);
-                done += 1;
-                fresh = true;
+        // A candle that ended before this bar opened is final whether or not the bar is: a site
+        // the call did not reach on the bars since takes it in on a live tick too.
+        let closed_by = if context.flags.is_confirmed {
+            self.bar_end(&bar)
+        } else {
+            bar.open_time
+        };
+        while let Some(candle) = candles.get(done) {
+            if time::bucket::end(request.grid, candle.open_time, request.interval) > closed_by
+                || request.may_be_half_formed(candle)
+            {
+                break;
             }
+            state.last_result =
+                self.evaluate_higher_timeframe(state, candle, request, chart, true)?;
+            state.completed_through = Some(candle.open_time);
+            done += 1;
+            fresh = true;
         }
         let mut result = state.last_result.clone();
         if (request.lookahead_on || context.flags.is_realtime)
@@ -1435,7 +1565,7 @@ impl Session {
         symbol_value: Option<&RuntimeValue>,
         seconds: f64,
         recent_bars: usize,
-        realtime: bool,
+        flags: &BarFlags,
     ) -> Option<Arc<Vec<Kline>>> {
         let symbol = match symbol_value {
             Some(RuntimeValue::String(text)) if !text.is_empty() => text.clone(),
@@ -1447,7 +1577,7 @@ impl Session {
             depth: SeriesDepth::of(recent_bars),
         };
         // Asked of the provider once per run, not once per chart bar.
-        self.series(key, realtime)
+        self.series(key, flags.is_realtime, flags.is_confirmed)
             .filter(|candles| !candles.is_empty())
     }
 
@@ -1462,7 +1592,7 @@ impl Session {
         site: usize,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        self.through_site(site, context, |session, state, context| {
+        self.through_site(site, request, context, |session, state, context| {
             session.evaluate_intrabars(candles, request, state, context)
         })
     }
@@ -1503,11 +1633,14 @@ impl Session {
         let counted = (self.security_depth == 0)
             .then(|| self.first_counted(candles, &bar, request.recent_bars))
             .flatten();
+        self.replay_skipped_intrabars(state, candles, &each, counted.unwrap_or(0), bar.open_time)?;
         let mut index = counted.map_or(low, |first| low.max(first));
         while index < candles.len() && ends(&candles[index]) <= window_end {
             // A candle still forming (the live chart bar's newest intrabar) is a tick: it does not
             // move the site's state on and it is not confirmed (TradingView probe S4: `9`, not `43`).
-            let closed = chart.has_closed(&candles[index], interval);
+            // Once the chart bar is confirmed every candle of it is final, the ones that closed
+            // since the history was loaded too.
+            let closed = context.flags.is_confirmed || chart.has_closed(&candles[index], interval);
             let result =
                 self.evaluate_higher_timeframe(state, &candles[index], &each, chart, closed)?;
             results.push(result.hand_out(&mut self.working));
@@ -2036,6 +2169,129 @@ mod tests {
             folded.close_time,
             time::calendar::make(2024, 4, 1, 0, 0, 0, 0).unwrap()
         );
+    }
+
+    /// Three symbols of one-minute candles closing at 100.., 200.. and 300..
+    fn three_symbols() -> TestProvider {
+        let mut provider = TestProvider::default();
+        for (symbol, base) in [("A", 100.0), ("B", 200.0), ("C", 300.0)] {
+            for interval in [60.0, 30.0] {
+                provider.candles.insert(
+                    SecurityKey {
+                        symbol: symbol.to_owned(),
+                        interval,
+                        depth: SeriesDepth::Chart,
+                    },
+                    vec![
+                        bar(0, base),
+                        bar(60_000, base + 1.0),
+                        bar(120_000, base + 2.0),
+                    ],
+                );
+            }
+        }
+        provider
+    }
+
+    fn last_values(body: &str) -> Vec<Option<f64>> {
+        let chart = [bar(0, 1.0), bar(60_000, 2.0), bar(120_000, 3.0)];
+        let source = format!("//@version=6\nindicator(\"T\")\n{body}");
+        run(&source, three_symbols(), &chart)
+            .plots
+            .iter()
+            .map(|plot| plot.values.last().copied().flatten())
+            .collect()
+    }
+
+    #[test]
+    fn one_request_in_a_loop_reads_each_symbol() {
+        let values = last_values(
+            "symbols = array.from(\"A\", \"B\", \"C\")\n\
+             out = array.new_float()\n\
+             for symbol in symbols\n    \
+                 array.push(out, request.security(symbol, \"1\", close))\n\
+             plot(array.get(out, 0))\nplot(array.get(out, 1))\nplot(array.get(out, 2))",
+        );
+        assert_eq!(values, [Some(102.0), Some(202.0), Some(302.0)]);
+    }
+
+    #[test]
+    fn one_request_reads_each_timeframe_and_option() {
+        let values = last_values(
+            "one(tf, ahead) => request.security(syminfo.tickerid, tf, bar_index, lookahead = ahead)\n\
+             out = array.new_float()\n\
+             for tf in array.from(\"1\", \"3\")\n    \
+                 array.push(out, one(tf, barmerge.lookahead_on))\n\
+             plot(array.get(out, 0))\nplot(array.get(out, 1))",
+        );
+        assert_eq!(values, [Some(2.0), Some(0.0)]);
+    }
+
+    #[test]
+    fn one_lower_timeframe_request_in_a_loop_reads_each_symbol() {
+        let values = last_values(
+            "out = array.new_float()\n\
+             for symbol in array.from(\"A\", \"B\")\n    \
+                 array.push(out, array.last(request.security_lower_tf(symbol, \"30S\", close)))\n\
+             plot(array.get(out, 0))\nplot(array.get(out, 1))",
+        );
+        assert_eq!(values, [Some(102.0), Some(202.0)]);
+    }
+
+    /// A series the call turns to on a later bar builds its history from the start, and the one it
+    /// left keeps its own.
+    #[test]
+    fn a_request_that_changes_symbol_between_bars_keeps_each_history() {
+        let values = last_values(
+            "plot(request.security(bar_index == 1 ? \"B\" : \"A\", \"1\", ta.cum(close)))",
+        );
+        assert_eq!(values, [Some(303.0)]);
+    }
+
+    #[test]
+    fn a_simple_argument_that_changes_is_refused() {
+        for (name, argument) in [
+            ("security", "calc_bars_count = bar_index + 1"),
+            (
+                "security",
+                "gaps = bar_index == 0 ? barmerge.gaps_on : barmerge.gaps_off",
+            ),
+            (
+                "security",
+                "lookahead = bar_index == 0 ? barmerge.lookahead_on : barmerge.lookahead_off",
+            ),
+            ("security_lower_tf", "calc_bars_count = bar_index + 1"),
+        ] {
+            let program = compiler::compile(
+                &format!(
+                    "//@version=6\nindicator(\"T\")\nx = request.{name}(syminfo.tickerid, \"1\", close, {argument})"
+                ),
+                Limits::default(),
+                &NoLibraries,
+            );
+            let mut session = Session::new(
+                program,
+                HashMap::new(),
+                Limits::default(),
+                None,
+                SymbolInfo::default(),
+                None,
+                None,
+            );
+            let mut run = |minute: i64| {
+                session.execute(
+                    BarEvent {
+                        candle: bar(minute * 60_000, 1.0),
+                        phase: BarPhase::Historical,
+                    },
+                    minute == 1,
+                    None,
+                )
+            };
+            assert!(run(0).is_ok(), "{argument}");
+            let error = format!("{:?}", run(1).expect_err(argument));
+            assert!(error.contains("PINE4046"), "{argument}: {error}");
+        }
     }
 
     #[test]
