@@ -292,10 +292,15 @@ fn guessing_is_slowed_down_and_a_good_token_is_not() {
 
 #[test]
 fn stopping_frees_the_port() {
-    let api = start();
-    let port = api.server.port();
-    drop(api.server);
-    std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+    // The system may hand a freed port to another test or program before it is bound again here.
+    // One that a stopped server still held would be in use every time.
+    let freed = (0..10).any(|_| {
+        let api = start();
+        let port = api.server.port();
+        drop(api.server);
+        std::net::TcpListener::bind(("127.0.0.1", port)).is_ok()
+    });
+    assert!(freed, "a stopped server still holds its port");
 }
 
 #[test]
