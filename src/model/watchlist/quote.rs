@@ -51,6 +51,7 @@ impl ChangeBasis {
             | DataSource::Yahoo
             | DataSource::Ibkr
             | DataSource::TwelveData
+            | DataSource::DxFeed
             | DataSource::Vci
             | DataSource::Moex
             | DataSource::Biquote
@@ -365,6 +366,8 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         // Every share is a short stream of its own from the program on this computer, which
         // holds a hundred at a time.
         DataSource::Ibkr => 15,
+        // A connection of its own each round.
+        DataSource::DxFeed => 15,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 30,
         // Every market is a request of its own, out of 220 a minute; its socket brings the price.
         DataSource::Deriv => 30,
@@ -426,7 +429,8 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         DataSource::DexScreener
         | DataSource::Hyperliquid
         | DataSource::Formula
-        | DataSource::Ibkr => 60,
+        | DataSource::Ibkr
+        | DataSource::DxFeed => 60,
         // Three rounds, which a plan's budget may spread over more than one minute.
         DataSource::TwelveData => 180,
         // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet, and

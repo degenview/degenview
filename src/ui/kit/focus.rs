@@ -71,6 +71,11 @@ pub fn chords_reach(ui: &egui::Ui) -> bool {
     !ui.ctx().text_edit_focused() && ui.memory(|memory| memory.allows_interaction(ui.layer_id()))
 }
 
+/// Whether a menu or popup is up in this window, a text field's right-click menu among them.
+pub fn any_menu_open(ctx: &egui::Context) -> bool {
+    egui::Popup::is_any_open(ctx) || crate::ui::kit::text_edit::menu::any_open(ctx)
+}
+
 /// Whether Esc was pressed for what lies under any popup. While one is open the press is its
 /// own. Whatever reads Esc before the popups are drawn must ask this: [`crate::ui::kit::show_popup`]
 /// spends the press only once its popup is drawn.
@@ -81,16 +86,21 @@ pub fn escape_below_popups(ctx: &egui::Context) -> bool {
 /// Takes this frame's press of Esc, whatever is held with it: egui lets go of a drag on any Esc,
 /// so one spent on a drag must be gone however it was pressed.
 pub fn take_escape(ctx: &egui::Context) -> bool {
+    take_press(ctx, Key::Escape)
+}
+
+/// [`take_escape`] for Return.
+pub fn take_return(ctx: &egui::Context) -> bool {
+    take_press(ctx, Key::Enter)
+}
+
+fn take_press(ctx: &egui::Context, taken: Key) -> bool {
     ctx.input_mut(|input| {
-        let pressed = input.key_pressed(egui::Key::Escape);
+        let pressed = input.key_pressed(taken);
         input.events.retain(|event| {
             !matches!(
                 event,
-                egui::Event::Key {
-                    key: egui::Key::Escape,
-                    pressed: true,
-                    ..
-                }
+                egui::Event::Key { key, pressed: true, .. } if *key == taken
             )
         });
         pressed
@@ -137,7 +147,7 @@ pub fn default_enter(ctx: &egui::Context, id: Id, ready: bool) -> bool {
     live && ready
         && ctx.memory(|memory| memory.focused().is_none())
         && !was_typing(ctx, id)
-        && !egui::Popup::is_any_open(ctx)
+        && !any_menu_open(ctx)
         && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Enter))
 }
 

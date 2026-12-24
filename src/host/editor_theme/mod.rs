@@ -3,10 +3,11 @@
 //! The host owns the custom themes ([`ThemeBook`]) and the choices ([`EditorPrefs`]) in memory.
 //! Every change takes effect at once, in this process: the appearance and font the editors read
 //! ([`editor_appearance::publish`]) are replaced and every window is asked to repaint. Saving is
-//! separate and unhurried: a change marks the host dirty and [`EditorThemeHost::tick`] writes it a
-//! moment after the last one, so dragging a colour writes the database once, not every frame. The
-//! app flushes on exit. Nothing here touches the store while a window is drawing, so Settings can
-//! call it while it holds the store.
+//! separate and unhurried: [`EditorThemeHost::tick`] writes a change a moment after the last one, so
+//! dragging a colour writes the database once, not every frame. The app flushes on exit. iCloud Sync
+//! writes the same store, so a save lays this Mac's changes over what the store holds by then
+//! (`Inner::rebase`) and never puts back a list read earlier. Nothing here touches the store while
+//! a window is drawing, so Settings can call it while it holds the store.
 //!
 //! Fonts: the font a person picked is found among the installed fonts ([`FontCatalog`]), read on a
 //! thread and handed to egui when it arrives. Until then, and when the font is not installed on
@@ -18,7 +19,8 @@ use crate::i18n::tr;
 use crate::model::editor_theme::codec;
 use crate::model::editor_theme::{
     BUNDLED_FONT, BuiltInTheme, ColorKey, EditorPrefs, EditorTheme, Rgba, SYSTEM_FONT, ThemeBook,
-    ThemeError, ThemeId, ThemeSelection, ThemeSource, Typography, TypographyOverride, new_user_id,
+    ThemeError, ThemeId, ThemeSelection, ThemeSource, Typography, TypographyOverride, lay_over,
+    new_user_id, note_arrivals,
 };
 use crate::service::editor_theme::files;
 use crate::service::editor_theme::fonts::{FontCatalog, check_outlines, read_font};
@@ -29,6 +31,7 @@ use crate::ui::editor_appearance::{self, Appearance, EditorFont};
 use crate::ui::theme::{self, EditorFontSource};
 use degenview_market_core::lock::lock;
 use eframe::egui;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -57,14 +60,21 @@ pub type FileRead = Pending<Result<Option<String>, String>>;
 /// A theme file being saved: where it went, `None` when the person cancels.
 pub type FileSave = Pending<Result<Option<PathBuf>, String>>;
 
+/// What the store held when it was last read or written. Where this Mac's state differs from it,
+/// it has a change to save.
+struct Stored {
+    book: ThemeBook,
+    prefs: EditorPrefs,
+}
+
 struct Inner {
     ctx: Option<egui::Context>,
     book: ThemeBook,
     prefs: EditorPrefs,
     /// Why changes to themes are not saved, when a stored row could not be read.
     themes_unwritable: Option<String>,
-    themes_dirty: bool,
-    prefs_dirty: bool,
+    arrivals: HashMap<ThemeId, u64>,
+    stored: Stored,
     changed_at: Option<Instant>,
     catalog: FontCatalog,
     font: FontStatus,
@@ -98,6 +108,8 @@ pub struct View {
     pub fonts: Arc<Vec<String>>,
     pub unwritable: Option<String>,
     pub notice: Option<String>,
+    /// How often each theme was changed by something other than this Mac's own edits.
+    pub arrivals: HashMap<ThemeId, u64>,
 }
 
 /// What a menu of themes needs: the theme worn and the names of the custom ones, in the order
@@ -208,9 +220,7 @@ impl Inner {
         }
     }
 
-    fn changed(&mut self, prefs: bool, themes: bool) {
-        self.prefs_dirty |= prefs;
-        self.themes_dirty |= themes;
+    fn changed(&mut self) {
         self.changed_at = Some(Instant::now());
         self.sync_font();
         self.publish();
@@ -361,30 +371,64 @@ impl Inner {
         }
     }
 
-    fn flush(&mut self, store: &Store) {
-        if self.themes_dirty && self.themes_unwritable.is_none() {
+    /// Takes what the store holds now and lays this Mac's unsaved changes over it, so that
+    /// saving never takes back what iCloud Sync wrote in the meantime.
+    fn rebase(&mut self, loaded: Loaded) {
+        let themes = lay_over(
+            self.stored.book.saved(),
+            self.book.saved(),
+            loaded.book.saved(),
+            |theme| theme.id,
+        );
+        note_arrivals(
+            self.book.saved(),
+            &themes,
+            |theme| theme.id,
+            &mut self.arrivals,
+        );
+        self.book = ThemeBook::new(themes);
+        let mut prefs = loaded.prefs.clone();
+        if self.prefs.selected != self.stored.prefs.selected {
+            prefs.selected = self.prefs.selected;
+        }
+        if self.prefs.typography != self.stored.prefs.typography {
+            prefs.typography = self.prefs.typography.clone();
+        }
+        self.prefs = prefs;
+        self.themes_unwritable = loaded.themes_unwritable;
+        self.stored = Stored {
+            book: loaded.book,
+            prefs: loaded.prefs,
+        };
+        self.sync_font();
+        self.publish();
+    }
+
+    fn flush(&mut self, store: &Store, now: Instant) {
+        self.rebase(store.load_editor_themes());
+        let mut failed = None;
+        if self.book != self.stored.book && self.themes_unwritable.is_none() {
             match store.replace_editor_themes(self.book.saved()) {
-                Ok(()) => self.themes_dirty = false,
+                Ok(()) => self.stored.book = self.book.clone(),
                 Err(error) => {
-                    self.notice = Some(tr!("Could not save your themes: {error}", error = error))
+                    failed = Some(tr!("Could not save your themes: {error}", error = error))
                 }
             }
         }
-        if self.prefs_dirty {
+        if self.prefs != self.stored.prefs {
             match store.set_editor_prefs(&self.prefs) {
-                Ok(()) => self.prefs_dirty = false,
+                Ok(()) => self.stored.prefs = self.prefs.clone(),
                 Err(error) => {
-                    self.notice = Some(tr!(
+                    failed = Some(tr!(
                         "Could not save the editor settings: {error}",
                         error = error
                     ))
                 }
             }
         }
-        if !self.themes_dirty && !self.prefs_dirty {
-            self.changed_at = None;
-            self.notice = None;
-        }
+        // What could not be saved is tried again after the same pause, not every frame.
+        self.changed_at = failed.is_some().then_some(now);
+        self.notice = failed;
     }
 }
 
@@ -424,11 +468,14 @@ impl EditorThemeHost {
         let (reply_to, replies) = channel();
         let mut inner = Inner {
             ctx: None,
+            stored: Stored {
+                book: loaded.book.clone(),
+                prefs: loaded.prefs.clone(),
+            },
             book: loaded.book,
             prefs: loaded.prefs,
             themes_unwritable: loaded.themes_unwritable,
-            themes_dirty: false,
-            prefs_dirty: false,
+            arrivals: HashMap::new(),
             changed_at: None,
             catalog,
             font: FontStatus::System,
@@ -475,34 +522,26 @@ impl EditorThemeHost {
             .changed_at
             .is_some_and(|at| now.duration_since(at) >= SAVE_DELAY)
         {
-            inner.flush(store);
+            inner.flush(store, now);
         }
     }
 
     /// Reads the themes and choices again, after iCloud Sync changed them. Unsaved changes of this
-    /// Mac are not thrown away: they are saved a moment later and win, as the later edit.
+    /// Mac stay on top: they are saved a moment later and win, as the later edit.
     pub fn reload(&self, store: &Store) {
-        let mut inner = self.lock();
-        if inner.themes_dirty || inner.prefs_dirty {
-            return;
-        }
-        let loaded = store.load_editor_themes();
-        inner.book = loaded.book;
-        inner.prefs = loaded.prefs;
-        inner.themes_unwritable = loaded.themes_unwritable;
-        inner.sync_font();
-        inner.publish();
+        self.lock().rebase(store.load_editor_themes());
     }
 
     /// Saves anything not saved yet. The app calls it as it quits.
     pub fn flush(&self, store: &Store) {
-        lock(&self.inner).flush(store);
+        self.lock().flush(store, Instant::now());
     }
 
+    /// [`Self::flush`], saying whether everything reached the store.
     pub(crate) fn flush_for_backup(&self, store: &Store) -> bool {
-        let mut inner = lock(&self.inner);
-        inner.flush(store);
-        !inner.themes_dirty && !inner.prefs_dirty
+        let mut inner = self.lock();
+        inner.flush(store, Instant::now());
+        inner.book == inner.stored.book && inner.prefs == inner.stored.prefs
     }
 
     pub fn view(&self) -> View {
@@ -534,6 +573,7 @@ impl EditorThemeHost {
                 .unwrap_or_else(|| Arc::new(family_list(std::iter::empty()))),
             unwritable: inner.themes_unwritable.clone(),
             notice: inner.notice.clone(),
+            arrivals: inner.arrivals.clone(),
         }
     }
 
@@ -568,13 +608,13 @@ impl EditorThemeHost {
     pub fn select(&self, selection: ThemeSelection) {
         let mut inner = self.lock();
         inner.prefs.selected = selection;
-        inner.changed(true, false);
+        inner.changed();
     }
 
     pub fn set_typography(&self, typography: Typography) {
         let mut inner = self.lock();
         inner.prefs.typography = typography.sanitized();
-        inner.changed(true, false);
+        inner.changed();
     }
 
     fn edit<R>(
@@ -584,7 +624,7 @@ impl EditorThemeHost {
         let mut inner = self.lock();
         inner.writable()?;
         let result = change(&mut inner).map_err(ThemeError::message)?;
-        inner.changed(false, true);
+        inner.changed();
         Ok(result)
     }
 
@@ -593,7 +633,6 @@ impl EditorThemeHost {
         self.edit(|inner| {
             let id = inner.book.create(new_user_id(), name, source, now_ms())?;
             inner.prefs.selected = ThemeSelection::Custom(id);
-            inner.prefs_dirty = true;
             Ok(id)
         })
     }
@@ -603,7 +642,6 @@ impl EditorThemeHost {
         self.edit(|inner| {
             let id = inner.book.duplicate(new_user_id(), source, now_ms())?;
             inner.prefs.selected = ThemeSelection::Custom(id);
-            inner.prefs_dirty = true;
             Ok(id)
         })
     }
@@ -618,7 +656,6 @@ impl EditorThemeHost {
             inner.book.delete(id)?;
             if inner.prefs.selected == ThemeSelection::Custom(id) {
                 inner.prefs.selected = ThemeSelection::Auto;
-                inner.prefs_dirty = true;
             }
             Ok(())
         })
@@ -702,7 +739,6 @@ impl EditorThemeHost {
         self.edit(|inner| {
             let id = inner.book.import(new_user_id(), read.theme, now_ms())?;
             inner.prefs.selected = ThemeSelection::Custom(id);
-            inner.prefs_dirty = true;
             let name = inner
                 .book
                 .get(id)

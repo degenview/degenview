@@ -27,6 +27,7 @@ use crate::store::frame_cache::ChangeCached;
 use crate::ui::settings::card::StatusMessage;
 use crate::ui::settings::forms::{FormInputs, KeyForms};
 use crate::ui::settings::graphics::GraphicsAction;
+use crate::ui::settings::market_data::Service;
 use crate::ui::settings::metatrader::{MetaTraderAction, MetaTraderInput};
 use crate::ui::settings::network::NetworkAction;
 use crate::ui::settings::snapshots::SnapshotsAction;
@@ -180,39 +181,39 @@ impl SettingsHost {
         self.open = true;
     }
 
-    /// Opens Settings on the Alpaca page (the Pine Studio's "Open Settings").
+    /// Opens Settings on the Alpaca card (the Pine Studio's "Open Settings").
     pub fn open_alpaca(&mut self) {
-        self.state.section = crate::ui::settings::window::SettingsSection::Alpaca;
-        self.open = true;
+        self.open_service(Service::Alpaca);
     }
 
-    /// Opens Settings on the SEC EDGAR page (the watchlist's "Set up SEC EDGAR").
+    /// Opens Settings on the SEC EDGAR card (the watchlist's "Set up SEC EDGAR").
     pub fn open_sec_edgar(&mut self) {
-        self.state.section = crate::ui::settings::window::SettingsSection::SecEdgar;
-        self.open = true;
+        self.open_service(Service::SecEdgar);
     }
 
-    /// Opens Settings on the Oanda page (the symbol picker's "Set up Oanda" notice).
+    /// Opens Settings on the Oanda card (the symbol picker's "Set up Oanda" notice).
     pub fn open_oanda(&mut self) {
-        self.state.section = crate::ui::settings::window::SettingsSection::Oanda;
-        self.open = true;
+        self.open_service(Service::Oanda);
     }
 
-    /// Opens Settings on the Bitpanda page (the symbol picker's "Set up Bitpanda" notice).
+    /// Opens Settings on the Bitpanda card (the symbol picker's "Set up Bitpanda" notice).
     pub fn open_bitpanda(&mut self) {
-        self.state.section = crate::ui::settings::window::SettingsSection::Bitpanda;
-        self.open = true;
+        self.open_service(Service::Bitpanda);
     }
 
-    /// Opens Settings on the Twelve Data page (the symbol picker's "Set up Twelve Data" notice).
+    /// Opens Settings on the Twelve Data card (the symbol picker's "Set up Twelve Data" notice).
     pub fn open_twelvedata(&mut self) {
-        self.state.section = crate::ui::settings::window::SettingsSection::TwelveData;
-        self.open = true;
+        self.open_service(Service::TwelveData);
     }
 
-    /// Opens Settings on the Tiingo page (the symbol picker's "Set up Tiingo" notice).
+    /// Opens Settings on the Tiingo card (the symbol picker's "Set up Tiingo" notice).
     pub fn open_tiingo(&mut self) {
-        self.state.section = crate::ui::settings::window::SettingsSection::Tiingo;
+        self.open_service(Service::Tiingo);
+    }
+
+    fn open_service(&mut self, integration: Service) {
+        self.state.section = SettingsSection::MarketData;
+        self.state.market_data.open(integration);
         self.open = true;
     }
 
@@ -306,8 +307,11 @@ impl SettingsHost {
         let metatrader = self.metatrader_input(ctx);
         let proxy_status = crate::service::net::proxy_status();
         self.collect_network();
-        // Reading what the sources hold is work only their page needs.
-        let data_sources = if self.state.section == SettingsSection::DataSources {
+        // Reading what the sources hold is work only the pages that list them need.
+        let data_sources = if matches!(
+            self.state.section,
+            SettingsSection::DataSources | SettingsSection::MarketData
+        ) {
             ctx.request_repaint_after(Duration::from_millis(500));
             self.data_sources
                 .input(ctx, store, self.state.data_sources.detail.as_ref(), now_ms)

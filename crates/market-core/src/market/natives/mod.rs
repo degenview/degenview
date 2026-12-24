@@ -371,11 +371,33 @@ const ALPACA: [Timeframe; 8] = [
     Timeframe::MONTH_1,
 ];
 
+/// dxFeed builds a candle of any length asked of it (`AAPL{=3m}`): these are the ones a chart is
+/// built up from.
+const DXFEED: [Timeframe; 11] = [
+    minutes(1),
+    minutes(2),
+    minutes(3),
+    minutes(5),
+    minutes(10),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(2),
+    hours(4),
+    Timeframe::DAY_1,
+];
+
 /// Interactive Brokers' historical bars are asked in the lengths that nest in a stock's session:
 /// minutes to the half hour and days. It also serves 1 hour to 8 hours, a week and a month, but
 /// where those bars start (a week is dated at its end, an hour is cut by the exchange's own clock)
 /// is not what a stock's session grid cuts, so they fold from half hours and days
 /// (`Grid::UsEquities`), as Alpaca's do.
+const IBKR_OPTION: [Timeframe; 4] = [
+    Timeframe::MINUTE_1,
+    Timeframe::MINUTE_5,
+    Timeframe::MINUTE_15,
+    Timeframe::MINUTE_30,
+];
 const IBKR: [Timeframe; 5] = [
     minutes(1),
     minutes(5),
@@ -547,6 +569,7 @@ impl DataSource {
             Self::Oanda => &OANDA,
             Self::Tiingo => &TIINGO,
             Self::TwelveData => &TWELVE_DATA,
+            Self::DxFeed => &DXFEED,
             Self::Biquote => &BIQUOTE,
             Self::MetaTrader => &METATRADER,
             Self::DexScreener => &GECKOTERMINAL,
@@ -566,6 +589,10 @@ impl DataSource {
     /// pair on an around-the-clock grid has the hour besides, and so does a share on the regular
     /// session. `None` where the listing's are the market's.
     pub(crate) fn own_natives(self, symbol: &str, grid: Grid) -> Option<&'static [Timeframe]> {
+        // Interactive Brokers has no end-of-day bars for options: a day is folded from half hours.
+        if self == Self::Ibkr && self.option(symbol).is_some() {
+            return Some(IBKR_OPTION.as_slice());
+        }
         if self != Self::Yahoo {
             return None;
         }
@@ -708,6 +735,13 @@ impl DataSource {
         if self.is_twelvedata_share(symbol) {
             return Grid::UsEquities;
         }
+        // Its shares follow the New York session; the rest, indices included, the UTC clock.
+        if self == Self::DxFeed {
+            return match self.market_class(symbol) {
+                Some(Class::Stock) => Grid::UsEquities,
+                _ => Grid::Utc,
+            };
+        }
         match self.index(symbol).map(|index| index.hours) {
             Some(IndexHours::CboeFull) => Grid::CboeFull,
             Some(IndexHours::Stocks) | None => self.grid(),
@@ -785,7 +819,8 @@ impl DataSource {
         if let Some(contract) = self.contract(symbol) {
             return contract.delay;
         }
-        if self.option(symbol).is_some() {
+        // Interactive Brokers' options are as late as its shares: as the account subscribes.
+        if self != Self::Ibkr && self.option(symbol).is_some() {
             return Some(option::DELAY);
         }
         match self.index(symbol) {
@@ -841,6 +876,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::TwelveData
+            | Self::DxFeed
             | Self::Biquote
             | Self::MetaTrader
             | Self::Deriv
@@ -878,7 +914,7 @@ impl DataSource {
         // post market to show; Twelve Data serves the regular session only too.
         !matches!(
             self,
-            Self::Formula | Self::Custom | Self::Ibkr | Self::TwelveData
+            Self::Formula | Self::Custom | Self::Ibkr | Self::TwelveData | Self::DxFeed
         ) && self.market_grid(symbol) == Grid::UsEquities
             && self.index(symbol).is_none()
             && self.option(symbol).is_none()
@@ -1058,11 +1094,11 @@ impl DataSource {
         }
     }
 
-    /// Whether a countdown needs the provider to answer that the market is trading: biquote and
-    /// a broker's terminal publish no hours, and shut markets at times neither the clock nor
+    /// Whether a countdown needs the provider to answer that the market is trading: biquote,
+    /// dxFeed and a broker's terminal publish no hours, and shut markets at times neither the clock nor
     /// their candles tell (a bar's bucket outlasts the shut).
     pub fn counts_down_only_while_said_open(self) -> bool {
-        matches!(self, Self::Biquote | Self::MetaTrader)
+        matches!(self, Self::Biquote | Self::MetaTrader | Self::DxFeed)
     }
 
     /// How `timeframe` is made from the source's own candles; `None` for a source that has none
@@ -1098,6 +1134,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::TwelveData
+            | Self::DxFeed
             | Self::Biquote
             | Self::MetaTrader
             | Self::Deriv

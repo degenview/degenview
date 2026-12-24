@@ -9,6 +9,7 @@ pub mod custom;
 pub mod depth;
 pub mod discovery;
 pub mod doji;
+pub mod dxfeed;
 pub mod editor_theme;
 pub mod fundamentals;
 pub mod fx;
@@ -116,42 +117,42 @@ pub fn is_paced(source: DataSource) -> bool {
         .is_some_and(degenview_market::ports::http::Pace::spaces_requests)
 }
 
-/// Settings ▸ Alpaca ▸ Test Connection, with the keys typed on the page.
+/// Settings ▸ Market Data ▸ Alpaca ▸ Test Connection, with the keys typed on the page.
 pub fn alpaca_test_connection(key_id: &str, secret_key: &str) -> Result<(), ProviderError> {
     wiring::venues()
         .alpaca
         .test_connection(&AlpacaAuth::keys(key_id, secret_key))
 }
 
-/// Settings ▸ Alpaca ▸ Test Connection, with the token Alpaca's sign-in gave.
+/// Settings ▸ Market Data ▸ Alpaca ▸ Test Connection, with the token Alpaca's sign-in gave.
 pub fn alpaca_test_sign_in(access_token: &str) -> Result<(), ProviderError> {
     wiring::venues()
         .alpaca
         .test_connection(&AlpacaAuth::token(access_token))
 }
 
-/// Settings ▸ Oanda ▸ Test Connection, with the login typed on the page.
+/// Settings ▸ Market Data ▸ Oanda ▸ Test Connection, with the login typed on the page.
 pub fn oanda_test_connection(login: &OandaCredentials) -> Result<(), ProviderError> {
     wiring::venues().oanda.test_connection(login)
 }
 
-/// Settings ▸ CoinMarketCap ▸ Test Connection, with the key saved (or in the environment).
+/// Settings ▸ Market Data ▸ CoinMarketCap ▸ Test Connection, with the key saved (or in the environment).
 pub fn cmc_test_connection() -> Result<(), ProviderError> {
     wiring::venues().cmc.test_connection()
 }
 
-/// Settings ▸ Tiingo ▸ Test Connection, with the saved token.
+/// Settings ▸ Market Data ▸ Tiingo ▸ Test Connection, with the saved token.
 pub fn bitpanda_test_connection() -> Result<(), ProviderError> {
     wiring::venues().bitpanda.test_connection()
 }
 
-/// Settings ▸ Interactive Brokers ▸ Test Connection: whether Trader Workstation or IB Gateway
+/// Settings ▸ Market Data ▸ Interactive Brokers ▸ Test Connection: whether Trader Workstation or IB Gateway
 /// answers where the saved connection says it listens.
 pub fn ibkr_test_connection() -> Result<(), ProviderError> {
     wiring::venues().ibkr.test_connection()
 }
 
-/// Settings ▸ Twelve Data ▸ Test Connection, with the saved key.
+/// Settings ▸ Market Data ▸ Twelve Data ▸ Test Connection, with the saved key.
 pub fn twelvedata_test_connection() -> Result<(), ProviderError> {
     wiring::venues().twelvedata.test_connection()
 }
@@ -383,7 +384,7 @@ pub fn known_matches(source: DataSource, query: &str) -> Vec<SearchResult> {
 }
 
 /// What a stock source lists a stock as, company and exchange, for a chart's header. Alpaca's
-/// reads the asset list searches use, so it may download it, as Twelve Data's does; Yahoo's is a search and Vietcap's
+/// reads the asset list searches use, so it may download it, as Twelve Data's and dxFeed's do; Yahoo's is a search and Vietcap's
 /// and the Moscow Exchange's read the list their search uses. Never from a frame.
 pub fn stock_listing(
     source: DataSource,
@@ -395,6 +396,7 @@ pub fn stock_listing(
         DataSource::Vci => wiring::venues().vci.stock_listing(ticker),
         DataSource::Moex => wiring::venues().moex.stock_listing(ticker),
         DataSource::TwelveData => wiring::venues().twelvedata.stock_listing(ticker),
+        DataSource::DxFeed => wiring::venues().dxfeed.stock_listing(ticker),
         // No other source lists stocks: nothing is listed under its tickers.
         _ => Ok(None),
     }

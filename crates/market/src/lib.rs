@@ -25,6 +25,7 @@ mod crypto_cap;
 mod custom;
 mod deriv;
 mod dexscreener;
+mod dxfeed;
 pub mod error;
 mod formula;
 mod gateio;

@@ -271,7 +271,7 @@ impl ChartCard {
         let on_plus = self.plus_has_pointer(ui.ctx());
         let held = on_marker
             || on_plus
-            || self.legend_has_pointer(ui.ctx())
+            || self.legend_takes_pointer(ui.ctx())
             || self.pointer_is_held(layout.main_visible, replay.selecting);
         let zooming = self.zoom_is_live(layout.main_visible, replay.selecting);
         // A script's point being picked takes the clicks: nothing is drawn or selected.
@@ -835,10 +835,12 @@ impl ChartCard {
             &view.scale,
             drawing,
         );
-        let mut layer = std::mem::take(&mut self.layer);
         let markers_enabled =
             self.markers_take_pointer(drawing.tool, layout.main_visible, replay.selecting);
+        let mut layer = std::mem::take(&mut self.layer);
+        let placing = layer.is_placing();
         let mut overlays = LiveOverlays {
+            placing,
             ui,
             response: &response,
             card: self,
@@ -907,6 +909,7 @@ impl ChartCard {
             && !self.is_zoom_armed()
             && !self.snapshot_select
             && !replay.selecting
+            && !placing
             && self.setup.pick.is_none();
         self.paint_plus_button(
             ui, &painter, &data, &layout, &view, crosshair, chart_id, offered, &style,

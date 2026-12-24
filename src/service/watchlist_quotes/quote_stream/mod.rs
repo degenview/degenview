@@ -191,6 +191,7 @@ mod tests {
                 host: "127.0.0.1".to_owned(),
                 port: self.0,
                 subscribe: vec![products.iter().map(VenueSymbol::as_str).collect()],
+                after: None,
                 max_data_silence: std::time::Duration::from_secs(60),
                 keepalive: Keepalive::Frame,
             };

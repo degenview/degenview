@@ -11,9 +11,14 @@ use crate::service::net::ws;
 use crate::service::notify::Notify;
 use degenview_market::venue::streams::{CandleSockets, CandleStream};
 use degenview_market_core::lock::lock;
-use degenview_market_core::{Kline, Listing, Timeframe, VenueSymbol};
+use degenview_market_core::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
+
+/// Reopens the candle sockets of `source`: the settings or keys they were opened with changed.
+pub(crate) fn restart(source: DataSource) {
+    hub::hub().restart(source);
+}
 
 /// The most bars the inbox keeps. A feed nobody reads for days (a background tab, a hidden
 /// window) still sees one new bar per symbol per interval, so this is only a backstop.
@@ -188,7 +193,6 @@ fn open_sockets(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use degenview_market_core::DataSource;
 
     /// The feed the app opens for `listing`; `None` when its venue has no candle stream.
     fn connect(

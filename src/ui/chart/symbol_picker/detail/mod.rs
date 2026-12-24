@@ -592,7 +592,7 @@ fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'st
         )
         // biquote publishes no hours and shuts some of its tokens too, and neither does a
         // broker's terminal: only its quote says.
-        || matches!(source, DataSource::Biquote | DataSource::MetaTrader)
+        || matches!(source, DataSource::Biquote | DataSource::MetaTrader | DataSource::DxFeed)
         // Vietnam's and Russia's exchanges keep hours of their own: the quote says whether they
         // are on.
         || matches!(source, DataSource::Vci | DataSource::Moex)

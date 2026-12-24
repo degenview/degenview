@@ -72,10 +72,7 @@ pub(super) fn prices(gateway: &TwsGateway, tickers: &[&str]) -> Result<Vec<Price
     let client = gateway.client()?;
     let mut prices = Vec::new();
     for ticker in tickers {
-        let contract = Contract::stock(*ticker)
-            .on_exchange("SMART")
-            .in_currency("USD")
-            .build();
+        let contract = super::bars::contract(ticker);
         let subscription = match client.market_data(&contract).subscribe() {
             Ok(subscription) => subscription,
             Err(error) => {
@@ -124,14 +121,14 @@ pub(super) fn prices(gateway: &TwsGateway, tickers: &[&str]) -> Result<Vec<Price
                 last: price,
                 previous_close: close.filter(|_| last.is_some()),
                 at_ms: now_ms,
-                closed: !degenview_market_core::market::session::is_open(now_ms),
+                closed: !degenview_market_core::market::session::is_trading(now_ms),
             });
         }
     }
     Ok(prices)
 }
 
-fn now_ms() -> i64 {
+pub(super) fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|since| since.as_millis() as i64)

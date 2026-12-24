@@ -1,4 +1,4 @@
-//! Settings ▸ Interactive Brokers: where Trader Workstation or IB Gateway listens, and a test that
+//! Settings ▸ Market Data ▸ Interactive Brokers: where Trader Workstation or IB Gateway listens, and a test that
 //! it answers. The program is the one signed in to Interactive Brokers, so there is no key or
 //! password here; the person only turns its API on. Without a port written the app looks on the
 //! ports the two programs use, so most people change nothing.
@@ -240,9 +240,14 @@ mod tests {
             for _ in 0..3 {
                 last = Some(screen.run(Vec::new(), |ui| {
                     let mut shell = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
-                    page_shell(&mut shell, SettingsSection::Ibkr, "Chart shares.", |ui| {
-                        body(ui, &mut state, &saved);
-                    });
+                    page_shell(
+                        &mut shell,
+                        SettingsSection::MarketData,
+                        "Chart shares.",
+                        |ui| {
+                            body(ui, &mut state, &saved);
+                        },
+                    );
                 }));
             }
             let last = last.expect("a frame");

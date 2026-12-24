@@ -17,9 +17,9 @@ use crate::outputs::{
 use crate::runtime::containers::Object;
 use crate::runtime::fast_hash::FastMap;
 use crate::runtime::state::RuntimeState;
+use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::{RefKind, RuntimeValue, color_value};
 use crate::syntax::token::Diagnostic;
-use degenview_market_core::Kline;
 
 /// The coordinate arguments `name` as the script wrote them; one left out is missing.
 fn x_argument(bound: &HashMap<String, RuntimeValue>, name: &str) -> i64 {
@@ -321,20 +321,20 @@ pub(super) fn chart_point(
     name: &str,
     args: &[Arg],
     state: &mut RuntimeState,
-    bar: &Kline,
+    now: &RuntimeContext,
 ) -> Result<RuntimeValue, Diagnostic> {
     let b = bind(args, parameters(name));
     let mut index = b.get("index").cloned();
     let mut time = b.get("time").cloned();
     if name == "chart.point.now" {
         index = Some(RuntimeValue::Int(state.bar_index));
-        time = Some(RuntimeValue::Int(bar.open_time));
+        time = Some(RuntimeValue::Int(now.time));
     }
     let price = b
         .get("price")
         .cloned()
         .unwrap_or(if name == "chart.point.now" {
-            RuntimeValue::Float(bar.close)
+            RuntimeValue::Float(now.bar.close)
         } else {
             RuntimeValue::Na
         });

@@ -463,3 +463,30 @@ fn a_new_day_on_an_extended_chart_starts_with_the_pre_market() {
     assert_eq!(marked("ta.vwap(bar_index) == bar_index"), [0, 16]);
     assert_eq!(marked("ta.vwap == hlc3"), (0..32).collect::<Vec<_>>());
 }
+
+#[test]
+fn a_time_ahead_of_a_week_that_opened_late_counts_from_the_candle() {
+    // The week of Labor Day, stamped Monday 7 Sep and opening Tuesday; the next opens Monday the
+    // 14th, so Tuesday the 15th is first reached by the week of the 21st.
+    const LABOR_DAY: i64 = TUESDAY - 71 * DAY;
+    let weeks = [LABOR_DAY - 7 * DAY, LABOR_DAY].map(|stamp| candle(stamp, 7 * DAY));
+    let source = format!(
+        "//@version=6\nindicator(\"T\")\nif barstate.islast\n    label.new({}, close, \"\", xloc.bar_time)",
+        LABOR_DAY + 8 * DAY + 10 * HOUR
+    );
+    let mut chart = ExecutionController::new(
+        &source,
+        HashMap::new(),
+        stock(),
+        None,
+        Limits::default(),
+        &NoLibraries,
+        None,
+        None,
+    )
+    .expect("compiles")
+    .with_bar_seconds(7.0 * 86_400.0);
+    let update = chart.update(&weeks, None, LABOR_DAY + 7 * DAY);
+    assert!(update.error.is_none(), "{:?}", update.error);
+    assert_eq!(update.output.labels[0].x, 3);
+}

@@ -1,6 +1,7 @@
 //! The app's Settings window: a sidebar of badge-and-title rows beside the selected page —
-//! Appearance, Graphics, Alpaca, Oanda, CoinMarketCap, Data Sources, Notifications (how alerts are delivered, and the
-//! background agent's health), Webhooks, Storage (the cache) and About.
+//! Appearance, Market Data (the services charts and filings come from), Brokers, Custom Sources,
+//! Notifications (how alerts are delivered, and the background agent's health), Webhooks, Graphics,
+//! Storage (the cache) and About, among others.
 //!
 //! A pure view: it reads settings values and returns `SettingsAction`s for the host.
 
@@ -14,11 +15,11 @@ use crate::platform;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{Tone, time_text::relative_time};
 use crate::ui::settings::ai::AiSettingsInput;
-use crate::ui::settings::api_keys;
 use crate::ui::settings::forms::{FormAction, FormInputs, KeyForms};
+use crate::ui::settings::market_data;
 use crate::ui::settings::mcp::{self, McpSettingsInput, McpSettingsState};
 use crate::ui::settings::storage::{self, StorageAction, StorageState};
-use crate::ui::settings::tiingo::{self, TiingoAction, TiingoState};
+use crate::ui::settings::tiingo::{TiingoAction, TiingoState};
 use crate::ui::webhook::settings::{
     self, WebhookSettingsAction, WebhookSettingsInput, WebhookSettingsState,
 };
@@ -37,17 +38,9 @@ pub enum SettingsSection {
     #[default]
     Appearance,
     PineStudio,
-    Graphics,
-    Alpaca,
-    Oanda,
-    Tiingo,
-    TwelveData,
-    Bitpanda,
-    Ibkr,
+    MarketData,
     MetaTrader,
     Brokers,
-    CoinMarketCap,
-    SecEdgar,
     DataSources,
     Ai,
     Notifications,
@@ -56,25 +49,18 @@ pub enum SettingsSection {
     Mcp,
     Sync,
     Network,
+    Graphics,
     Storage,
     About,
 }
 
 impl SettingsSection {
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 16] = [
         Self::Appearance,
         Self::PineStudio,
-        Self::Graphics,
-        Self::Alpaca,
-        Self::Oanda,
-        Self::Tiingo,
-        Self::TwelveData,
-        Self::Bitpanda,
-        Self::Ibkr,
+        Self::MarketData,
         Self::MetaTrader,
         Self::Brokers,
-        Self::CoinMarketCap,
-        Self::SecEdgar,
         Self::DataSources,
         Self::Ai,
         Self::Notifications,
@@ -83,6 +69,7 @@ impl SettingsSection {
         Self::Mcp,
         Self::Sync,
         Self::Network,
+        Self::Graphics,
         Self::Storage,
         Self::About,
     ];
@@ -100,19 +87,12 @@ impl SettingsSection {
     pub fn title(self) -> &'static str {
         match self {
             Self::Appearance => tr!("Appearance"),
+            Self::MarketData => tr!("Market Data"),
             Self::Graphics => tr!("Graphics"),
             Self::PineStudio => tr!("Pine Studio"),
-            Self::Alpaca => "Alpaca",
-            Self::Oanda => "Oanda",
-            Self::Tiingo => "Tiingo",
-            Self::TwelveData => "Twelve Data",
-            Self::Bitpanda => "Bitpanda",
-            Self::Ibkr => "Interactive Brokers",
             Self::MetaTrader => "MetaTrader 5",
             Self::Brokers => tr!("Brokers"),
-            Self::CoinMarketCap => "CoinMarketCap",
-            Self::SecEdgar => "SEC EDGAR",
-            Self::DataSources => tr!("Data Sources"),
+            Self::DataSources => tr!("Custom Sources"),
             Self::Ai => tr!("AI Assistant"),
             Self::Notifications => tr!("Notifications"),
             Self::Webhooks => tr!("Webhooks"),
@@ -129,18 +109,11 @@ impl SettingsSection {
     pub fn tint(self) -> Color32 {
         match self {
             Self::Appearance => Color32::from_rgb(94, 92, 230),
+            Self::MarketData => Color32::from_rgb(255, 159, 10),
             Self::Graphics => Color32::from_rgb(255, 149, 0),
             Self::PineStudio => Color32::from_rgb(172, 142, 104),
-            Self::Alpaca => Color32::from_rgb(255, 159, 10),
-            Self::Oanda => Color32::from_rgb(0, 166, 81),
-            Self::Tiingo => Color32::from_rgb(88, 86, 214),
-            Self::TwelveData => Color32::from_rgb(27, 142, 110),
-            Self::Bitpanda => Color32::from_rgb(39, 174, 96),
-            Self::Ibkr => Color32::from_rgb(217, 18, 34),
             Self::MetaTrader => Color32::from_rgb(212, 175, 55),
             Self::Brokers => Color32::from_rgb(255, 112, 67),
-            Self::CoinMarketCap => Color32::from_rgb(10, 132, 255),
-            Self::SecEdgar => Color32::from_rgb(125, 150, 185),
             Self::DataSources => Color32::from_rgb(0, 199, 190),
             Self::Ai => Color32::from_rgb(255, 214, 10),
             Self::Notifications => Color32::from_rgb(48, 209, 88),
@@ -158,18 +131,11 @@ impl SettingsSection {
     pub fn key(self) -> &'static str {
         match self {
             Self::Appearance => "appearance",
+            Self::MarketData => "market-data",
             Self::Graphics => "graphics",
             Self::PineStudio => "pinestudio",
-            Self::Alpaca => "alpaca",
-            Self::Oanda => "oanda",
-            Self::Tiingo => "tiingo",
-            Self::TwelveData => "twelvedata",
-            Self::Bitpanda => "bitpanda",
-            Self::Ibkr => "ibkr",
             Self::MetaTrader => "metatrader",
             Self::Brokers => "brokers",
-            Self::CoinMarketCap => "coinmarketcap",
-            Self::SecEdgar => "secedgar",
             Self::DataSources => "data-sources",
             Self::Ai => "ai",
             Self::Notifications => "notifications",
@@ -194,7 +160,7 @@ pub enum SettingsAction {
     Tiingo(TiingoAction),
     /// The MetaTrader 5 page changed something.
     MetaTrader(crate::ui::settings::metatrader::MetaTraderAction),
-    /// The Data Sources page asked for something.
+    /// The Custom Sources page asked for something.
     DataSources(crate::ui::settings::data_sources::Action),
     /// A tab title style on the Appearance page was picked (or restored to the default).
     SetTabTitleStyle(crate::model::tab::title::TabTitleStyle),
@@ -259,6 +225,7 @@ pub struct SettingsInput<'a> {
 pub struct SettingsState {
     pub section: SettingsSection,
     pub webhooks: WebhookSettingsState,
+    pub market_data: market_data::MarketDataState,
     pub brokers: crate::ui::settings::brokers::BrokersState,
     pub network: crate::ui::settings::network::NetworkState,
     pub graphics: crate::ui::settings::graphics::GraphicsState,
@@ -415,18 +382,11 @@ impl SettingsSection {
     pub(in crate::ui) fn icon(self) -> Icon {
         match self {
             Self::Appearance => Icon::Paintbrush,
+            Self::MarketData => Icon::Link,
             Self::Graphics => Icon::GraphicsCard,
             Self::PineStudio => Icon::AngleBrackets,
-            Self::Alpaca => Icon::AlpacaMark,
-            Self::Oanda => Icon::OandaMark,
-            Self::Tiingo => Icon::TiingoMark,
-            Self::TwelveData => Icon::TwelveDataMark,
-            Self::Bitpanda => Icon::BitpandaMark,
-            Self::Ibkr => Icon::IbkrMark,
             Self::MetaTrader => Icon::BarChart,
             Self::Brokers => Icon::ArrowLeftRight,
-            Self::CoinMarketCap => Icon::CoinMarketCapMark,
-            Self::SecEdgar => Icon::SecEdgarMark,
             Self::DataSources => Icon::DocText,
             Self::Ai => Icon::Doji,
             Self::Notifications => Icon::BellBadge,
@@ -511,7 +471,7 @@ pub fn show(
         // Coming back to the page reads the sizes again.
         state.storage.leave();
     }
-    if section != SettingsSection::Tiingo {
+    if section != SettingsSection::MarketData {
         state.tiingo.leave();
     }
     if section != SettingsSection::Appearance {
@@ -581,74 +541,26 @@ pub fn show(
                 input.editor_themes,
             );
         }
-        SettingsSection::Alpaca => {
+        SettingsSection::MarketData => {
+            let mut asked = market_data::Asked::default();
             page_shell(
                 &mut page,
                 section,
-                tr!("Connect Alpaca to chart US stocks and ETFs in DegenView."),
-                |ui| api_keys::alpaca_body(ui, &mut forms.api_keys),
-            );
-        }
-        SettingsSection::Oanda => {
-            page_shell(
-                &mut page,
-                section,
-                tr!("Connect Oanda to chart forex, metals and index CFDs in DegenView."),
-                |ui| api_keys::oanda_body(ui, &mut forms.api_keys),
-            );
-        }
-        SettingsSection::Tiingo => {
-            let mut tiingo_actions = Vec::new();
-            page_shell(
-                &mut page,
-                section,
-                tr!(
-                    "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
-                ),
+                tr!("Connect the services DegenView reads market data and company filings from."),
                 |ui| {
-                    api_keys::tiingo_body(ui, &mut forms.api_keys);
-                    tiingo::history_body(ui, &mut state.tiingo, &mut tiingo_actions);
+                    asked = market_data::body(
+                        ui,
+                        &mut market_data::Page {
+                            state: &mut state.market_data,
+                            forms: &mut *forms,
+                            tiingo: &mut state.tiingo,
+                            inputs: form_inputs,
+                        },
+                    );
                 },
             );
-            actions.extend(tiingo_actions.into_iter().map(SettingsAction::Tiingo));
-        }
-        SettingsSection::TwelveData => {
-            page_shell(
-                &mut page,
-                section,
-                tr!(
-                    "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
-                ),
-                |ui| api_keys::twelvedata_body(ui, &mut forms.api_keys),
-            );
-        }
-        SettingsSection::Bitpanda => {
-            page_shell(
-                &mut page,
-                section,
-                tr!(
-                    "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
-                ),
-                |ui| api_keys::bitpanda_body(ui, &mut forms.api_keys),
-            );
-        }
-        SettingsSection::Ibkr => {
-            page_shell(
-                &mut page,
-                section,
-                tr!(
-                    "Chart US shares and funds from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
-                ),
-                |ui| {
-                    if let Some(connection) =
-                        crate::ui::settings::ibkr::body(ui, &mut forms.ibkr, &form_inputs.ibkr)
-                    {
-                        actions.push(SettingsAction::Form(FormAction::SetIbkrConnection(
-                            connection,
-                        )));
-                    }
-                },
-            );
+            actions.extend(asked.forms.into_iter().map(SettingsAction::Form));
+            actions.extend(asked.tiingo.into_iter().map(SettingsAction::Tiingo));
         }
         SettingsSection::Brokers => {
             page_shell(
@@ -666,14 +578,6 @@ pub fn show(
                         actions.push(SettingsAction::SetPaperPrefs(prefs));
                     }
                 },
-            );
-        }
-        SettingsSection::CoinMarketCap => {
-            page_shell(
-                &mut page,
-                section,
-                tr!("Market sentiment charts, with optional higher API rate limits."),
-                |ui| api_keys::coinmarketcap_body(ui, &mut forms.api_keys),
             );
         }
         SettingsSection::Ai => {
@@ -704,22 +608,6 @@ pub fn show(
                 }
                 action => SettingsAction::Form(FormAction::Ai(action)),
             }));
-        }
-        SettingsSection::SecEdgar => {
-            page_shell(
-                &mut page,
-                section,
-                tr!("Load earnings dates and company filings from the SEC."),
-                |ui| {
-                    if let Some(contact) = crate::ui::settings::sec_edgar::body(
-                        ui,
-                        &mut forms.sec_edgar,
-                        &form_inputs.sec_contact,
-                    ) {
-                        actions.push(SettingsAction::Form(FormAction::SetSecContact(contact)));
-                    }
-                },
-            );
         }
         SettingsSection::DataSources => {
             let mut data_actions = Vec::new();
@@ -992,13 +880,13 @@ pub(in crate::ui) fn page_shell(
 }
 
 /// `SheetHeader`, with the section's picture in place of an icon badge: the picture, the page
-/// title and its description, which wraps (a longer language takes more lines, and the header
+/// title and its description, which both wrap (a longer language takes more lines, and the header
 /// grows to fit them).
 pub(in crate::ui) fn page_header(ui: &mut egui::Ui, section: SettingsSection, subtitle: &str) {
     let art_size = crate::ui::settings::art::SIZE;
     let left_gap = 16.0;
     let width = ui.available_width() - art_size.x - left_gap;
-    let title = kit::galley(
+    let title = kit::paragraph(
         ui,
         section.title(),
         kit::size::TITLE2 + 3.0,

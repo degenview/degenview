@@ -58,11 +58,13 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataS
             Some(Kind::Stock | Kind::Fund) => Some((DataSource::Yahoo, base.clone())),
             _ => None,
         },
-        DataSource::Biquote | DataSource::TwelveData => match source.market_class(market) {
-            Some(Class::Crypto) => Some((DataSource::Binance, format!("{base}USDT"))),
-            Some(Class::Stock) => Some((source, base.clone())),
-            _ => None,
-        },
+        DataSource::Biquote | DataSource::TwelveData | DataSource::DxFeed => {
+            match source.market_class(market) {
+                Some(Class::Crypto) => Some((DataSource::Binance, format!("{base}USDT"))),
+                Some(Class::Stock) => Some((source, base.clone())),
+                _ => None,
+            }
+        }
         _ => None,
     };
     if let Some((source, found)) = &lookup
