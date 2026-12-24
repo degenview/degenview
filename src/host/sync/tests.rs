@@ -21,6 +21,10 @@ impl SyncTransport for AutoTransport {
             (self.sink)(event);
         }
     }
+
+    fn server_modified(&self, system_fields: &[u8]) -> Option<i64> {
+        self.inner.server_modified(system_fields)
+    }
 }
 
 struct MockFactory {

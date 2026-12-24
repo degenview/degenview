@@ -20,15 +20,28 @@ use crate::store::{SharedStore, Store};
 
 const COINBASE: BrokerId = BrokerId::new("coinbase");
 
+/// The market a venue is checked on: one whose chart source is the venue's own.
+struct Probe {
+    source: &'static str,
+    symbol: &'static str,
+    quote: &'static str,
+}
+
+const COINBASE_MARKET: Probe = Probe {
+    source: "coinbase",
+    symbol: "BTC-USD",
+    quote: "USD",
+};
+
 #[track_caller]
 fn wait_for(what: &str, ready: impl FnMut() -> bool) {
     wait_until(&format!("timed out waiting for {what}"), ready);
 }
 
-fn market() -> MarketRef {
+fn market_of(probe: &Probe) -> MarketRef {
     MarketRef {
-        source: "coinbase".to_owned(),
-        symbol: "BTC-USD".to_owned(),
+        source: probe.source.to_owned(),
+        symbol: probe.symbol.to_owned(),
     }
 }
 
@@ -54,7 +67,13 @@ fn limit_buy() -> TradeDraft {
 
 /// What every venue must do. `settle_cancel` is told which order was cancelled, for a venue whose
 /// confirmation arrives on its own stream (the test plays that part).
-fn check(backend: &dyn TradingBackend, kind: VenueKind, settle_cancel: &dyn Fn(&str)) {
+fn check(
+    backend: &dyn TradingBackend,
+    probe: &Probe,
+    kind: VenueKind,
+    settle_cancel: &dyn Fn(&str),
+) {
+    let market = || market_of(probe);
     let info = backend.info();
     assert_eq!(info.kind, kind);
     assert!(!info.name.is_empty() && !info.summary.is_empty());
@@ -66,7 +85,7 @@ fn check(backend: &dyn TradingBackend, kind: VenueKind, settle_cancel: &dyn Fn(&
     assert!(rules.caps.allows(OrderClass::Market) && rules.caps.allows(OrderClass::Limit));
     assert!(rules.price_increment > Decimal::ZERO && rules.size_increment > Decimal::ZERO);
     assert_eq!(rules.base_asset, "BTC");
-    assert_eq!(rules.quote_asset, "USD");
+    assert_eq!(rules.quote_asset, probe.quote);
 
     // A chart of a source no venue prices is nobody's market: nothing is offered or substituted.
     let other = MarketRef {
@@ -191,7 +210,7 @@ fn the_paper_account_answers_as_a_venue() {
         .unwrap()
         .expect("an account");
     let backend = super::paper::backend::PaperBackend::new(paper);
-    check(&backend, VenueKind::Simulated, &|_| {});
+    check(&backend, &COINBASE_MARKET, VenueKind::Simulated, &|_| {});
 }
 
 #[test]
@@ -220,8 +239,46 @@ fn a_connected_broker_answers_as_a_venue() {
     let backend = hub
         .backend(TradingVenue::Broker(COINBASE))
         .expect("the broker");
-    check(backend.as_ref(), VenueKind::Live, &|id| {
+    check(backend.as_ref(), &COINBASE_MARKET, VenueKind::Live, &|id| {
         // The venue confirms on its own stream; this one is told to.
         exchange.change_order(id, "CANCELLED", "0", false);
+    });
+}
+
+/// Bybit is checked like every other venue: nothing about the screens is written for one broker.
+#[test]
+fn a_connected_bybit_answers_as_a_venue() {
+    use degenview_brokers::bybit::{self, fake::BybitExchange};
+    let exchange = BybitExchange::start();
+    let store = store();
+    let env = test_support::env_at(exchange.rest.url(), exchange.stream.url.clone());
+    let brokers = BrokerHost::new(
+        Arc::new(MemorySecretStore::new()),
+        Arc::new(store_journal(store.clone())),
+        Some(store.clone()),
+        env,
+        test_support::runtime,
+    );
+    brokers
+        .adopt(bybit::ID, bybit::fake::credentials())
+        .wait()
+        .unwrap();
+    wait_for("live", || {
+        brokers
+            .snapshot(bybit::ID)
+            .is_some_and(|s| s.status == Status::Live)
+    });
+    let paper = Arc::new(Mutex::new(PaperHost::load(store.clone())));
+    let hub = TradingHub::new(brokers, paper, Some(store));
+    let backend = hub
+        .backend(TradingVenue::Broker(bybit::ID))
+        .expect("the broker");
+    let probe = Probe {
+        source: "bybit",
+        symbol: "BTCUSDT",
+        quote: "USDT",
+    };
+    check(backend.as_ref(), &probe, VenueKind::Live, &|id| {
+        exchange.change_order(id, "CANCELLED", "0", true);
     });
 }

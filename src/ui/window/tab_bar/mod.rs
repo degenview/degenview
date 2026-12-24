@@ -556,9 +556,10 @@ impl TabBar<'_> {
         // Everything the strip had no room for, and what the price is measured against.
         let response = match &tab.chart {
             Some(chart) if !lifted && !close.hovered() => response.on_hover_ui(|ui| {
-                let quote = self
-                    .quotes
-                    .get(&InstrumentId::new(chart.source, &chart.symbol));
+                let quote = self.quotes.get_at_chart(
+                    &InstrumentId::new(chart.source, &chart.symbol),
+                    crate::clock::now_ms(),
+                );
                 ui.label(tab::title::tooltip(chart, quote.as_ref(), &tab.timeframe));
                 if let Some(link) = tab.link {
                     // Said in words too: a dot's colour alone is not enough.

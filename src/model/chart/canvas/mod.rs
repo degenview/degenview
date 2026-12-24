@@ -323,8 +323,15 @@ pub struct ChartCanvas {
     /// Whether the last price's tag on the axis also tells how long the forming bar has left.
     /// A row with the setting on is written without the key, so a build that predates it
     /// reads and writes the same row back.
-    #[serde(skip_serializing_if = "is_default_countdown")]
+    #[serde(skip_serializing_if = "is_on")]
     pub bar_countdown: bool,
+    /// Whether the last price is written on the price axis; the countdown is its own switch. Written
+    /// only when off, for the same reason.
+    #[serde(skip_serializing_if = "is_on")]
+    pub last_price_label: bool,
+    /// Whether the last price has its line across the plot. Written only when off, too.
+    #[serde(skip_serializing_if = "is_on")]
+    pub last_price_line: bool,
     /// TradingView's "Scale price chart only": the automatic price range fits the main series
     /// (and the markets compared with it) and no indicator or script, which are drawn off the
     /// scale where they fall outside it. Written only when set, so a build that predates it
@@ -434,8 +441,9 @@ fn is_off(on: &bool) -> bool {
     !*on
 }
 
-fn is_default_countdown(on: &bool) -> bool {
-    *on == ChartCanvas::default().bar_countdown
+/// For a switch that is on unless turned off.
+fn is_on(on: &bool) -> bool {
+    *on
 }
 
 impl Default for ChartCanvas {
@@ -453,6 +461,8 @@ impl Default for ChartCanvas {
             margins: ChartMargins::default(),
             ohlc_readout: true,
             bar_countdown: true,
+            last_price_label: true,
+            last_price_line: true,
             scale_chart_only: false,
             events: EventMarkers::default(),
             status_line: StatusLine::default(),

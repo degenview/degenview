@@ -169,7 +169,8 @@ Read [chart overlays](../chart-overlays.md) first.
 - Pine's `plotcandle`, `plotbar`, `barcolor` stay independent layers ordered by
   `PineInstance::visual_order`.
 - `ChartAppearance::canvas` is presentation-only: never alters candles, rebuilds constructed bars,
-  or reruns indicators/Pine. New colors: `Option<Rgba>` (`None` follows theme).
+  or reruns indicators/Pine (but a script that reads `chart.bg_color` or `chart.fg_color` runs again
+  on another background). New colors: `Option<Rgba>` (`None` follows theme).
 - Resolve canvas/theme once per frame with `CanvasStyle::resolve`; painters never read canvas colors
   from `theme::*`. Grid and axis labels share `degenview_chart_core::axis::{price,time}` (via `PriceScale::axis_ticks` and `ChartCard::time_labels`). Price range,
   visible-window, pane-split geometry stay pure in `model/chart/canvas/mod.rs`.
@@ -239,7 +240,11 @@ Read [chart overlays](../chart-overlays.md) first.
   `"since": N` in the drawing body and raise `DRAWING_FORMAT` to N (`model/drawings/mod.rs`), or the
   older build strips it and syncs the stripped copy over yours. Table:
   [iCloud Sync](../icloud-sync.md#newer-versions).
-- Main pane only; use the chart's drawn bars (constructed, replay-cut), never index candles directly.
+- Candle-reading tools (`Tool::reads_candles`) are price-plot only; every other tool also works on
+  indicator panes ([Drawing tools](../drawing-tools.md#drawing-on-indicator-panes)): never read a
+  pane drawing's price as a price, and give a new layer path the pane through `Projection::pane`,
+  not a main-plot assumption. Use the chart's drawn bars (constructed, replay-cut), never index
+  candles directly.
   Exception: what says whether the price reached a level (position, forecast) reads
   `Projection::market`, the market's candles; select them by time, as their indexes are not the
   drawn bars'.

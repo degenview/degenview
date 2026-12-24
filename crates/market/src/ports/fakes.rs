@@ -7,22 +7,26 @@ use super::clock::Clock;
 use super::context::MarketContext;
 use super::credentials::{AlpacaAuth, Credentials};
 use super::diagnostics::Diagnostics;
+use super::dxlink::{self, Connection, DxLink};
+use super::gateway::{self, Bar, BarsRequest, Gateway, OptionMark, Price, Share};
 use super::http::{Answer, Error, Http, Pace, Request, Retry};
 use super::ledger::RequestLedger;
 use super::legs::Legs;
 use super::series::SeriesLibrary;
 use super::socket::{Question, Socket};
+use super::terminal::{self, Terminal, TerminalSymbol, Tick};
 use crate::catalog::registry::Registry;
 use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, Span};
+use crate::venue::socket::Session;
 use degenview_data_core::{MemoryStore, ObservationStore, StoreError, SymbolDefinition};
 use degenview_market_core::VenueSymbol;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::oanda::OandaCredentials;
 use degenview_market_core::market::quote::SourceQuote;
-use degenview_market_core::{DataSource, Kline};
+use degenview_market_core::{DataSource, Kline, Timeframe};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -186,6 +190,7 @@ pub struct FakeCredentials {
     oanda: Mutex<Option<OandaCredentials>>,
     cmc: Mutex<Option<String>>,
     tiingo: Mutex<Option<String>>,
+    twelvedata: Mutex<Option<String>>,
     bitpanda: Mutex<Option<String>>,
     alpaca_lookups: AtomicUsize,
     alpaca_changes: AtomicUsize,
@@ -217,6 +222,10 @@ impl FakeCredentials {
 
     pub fn save_bitpanda(&self, key: &str) {
         *lock(&self.bitpanda) = Some(key.to_owned());
+    }
+
+    pub fn save_twelvedata(&self, key: &str) {
+        *lock(&self.twelvedata) = Some(key.to_owned());
     }
 
     pub fn save_tiingo(&self, token: &str) {
@@ -271,6 +280,10 @@ impl Credentials for FakeCredentials {
 
     fn tiingo(&self) -> Option<String> {
         lock(&self.tiingo).clone()
+    }
+
+    fn twelvedata(&self) -> Option<String> {
+        lock(&self.twelvedata).clone()
     }
 }
 
@@ -364,10 +377,183 @@ impl Socket for FakeSocket {
     }
 }
 
-/// The four ports as fakes, and the context a venue is built from.
+/// A request as the venue put it to the gateway, in the words of the port.
+#[derive(Clone, Debug, PartialEq)]
+pub enum GatewayAsked {
+    Bars {
+        ticker: String,
+        length: degenview_market_core::Timeframe,
+        before_ms: Option<i64>,
+        count: usize,
+    },
+    Search(String),
+    Prices(Vec<String>),
+}
+
+/// The options `FakeGateway` lists, the same for every share.
+#[derive(Default)]
+struct FakeOptions {
+    expiries: Vec<i64>,
+    contracts: Vec<String>,
+    marks: Vec<OptionMark>,
+    only: Option<String>,
+}
+
+/// The program on this computer, answering what it was told to in the order it was told, each kind
+/// of question from its own list. A question nothing is left for fails like a program that is
+/// not running.
+#[derive(Default)]
+pub struct FakeGateway {
+    bars: Mutex<VecDeque<Result<Vec<Bar>, gateway::Error>>>,
+    shares: Mutex<VecDeque<Result<Vec<Share>, gateway::Error>>>,
+    prices: Mutex<VecDeque<Result<Vec<Price>, gateway::Error>>>,
+    asked: Mutex<Vec<GatewayAsked>>,
+    /// The option contracts listed and their marks; none until given.
+    options: Mutex<FakeOptions>,
+    /// What the next checks of the connection say; reachable while none is given.
+    checks: Mutex<VecDeque<Result<(), gateway::Error>>>,
+}
+
+impl FakeGateway {
+    /// The next check of the connection fails with `error`.
+    pub fn fail_check(&self, error: gateway::Error) -> &Self {
+        lock(&self.checks).push_back(Err(error));
+        self
+    }
+
+    /// The next request for bars is answered `bars`.
+    pub fn answer_bars(&self, bars: Vec<Bar>) -> &Self {
+        lock(&self.bars).push_back(Ok(bars));
+        self
+    }
+
+    /// The next request for bars fails with `error`.
+    pub fn fail_bars(&self, error: gateway::Error) -> &Self {
+        lock(&self.bars).push_back(Err(error));
+        self
+    }
+
+    /// The next search lists `shares`.
+    pub fn answer_shares(&self, shares: Vec<Share>) -> &Self {
+        lock(&self.shares).push_back(Ok(shares));
+        self
+    }
+
+    /// The next search fails with `error`.
+    pub fn fail_shares(&self, error: gateway::Error) -> &Self {
+        lock(&self.shares).push_back(Err(error));
+        self
+    }
+
+    /// The next request for prices is answered `prices`.
+    pub fn answer_prices(&self, prices: Vec<Price>) -> &Self {
+        lock(&self.prices).push_back(Ok(prices));
+        self
+    }
+
+    /// The next request for prices fails with `error`.
+    pub fn fail_prices(&self, error: gateway::Error) -> &Self {
+        lock(&self.prices).push_back(Err(error));
+        self
+    }
+
+    /// Only `ticker` has options from here on; any other share is one the program does not know.
+    pub fn list_options_only_for(&self, ticker: &str) -> &Self {
+        lock(&self.options).only = Some(ticker.to_owned());
+        self
+    }
+
+    /// What every share's options are from here on.
+    pub fn list_options(
+        &self,
+        expiries: Vec<i64>,
+        contracts: &[&str],
+        marks: Vec<OptionMark>,
+    ) -> &Self {
+        *lock(&self.options) = FakeOptions {
+            expiries,
+            contracts: contracts
+                .iter()
+                .map(|symbol| (*symbol).to_owned())
+                .collect(),
+            marks,
+            only: None,
+        };
+        self
+    }
+
+    pub fn asked(&self) -> Vec<GatewayAsked> {
+        lock(&self.asked).clone()
+    }
+
+    fn next<T>(queue: &Mutex<VecDeque<Result<T, gateway::Error>>>) -> Result<T, gateway::Error> {
+        lock(queue)
+            .pop_front()
+            .unwrap_or_else(|| Err(gateway::Error::NotRunning("no answer left".to_owned())))
+    }
+}
+
+impl Gateway for FakeGateway {
+    fn check(&self) -> Result<(), gateway::Error> {
+        lock(&self.checks).pop_front().unwrap_or(Ok(()))
+    }
+
+    fn bars(&self, request: &BarsRequest<'_>) -> Result<Vec<Bar>, gateway::Error> {
+        lock(&self.asked).push(GatewayAsked::Bars {
+            ticker: request.ticker.to_owned(),
+            length: request.length,
+            before_ms: request.before_ms,
+            count: request.count,
+        });
+        Self::next(&self.bars)
+    }
+
+    fn search(&self, pattern: &str) -> Result<Vec<Share>, gateway::Error> {
+        lock(&self.asked).push(GatewayAsked::Search(pattern.to_owned()));
+        Self::next(&self.shares)
+    }
+
+    fn prices(&self, tickers: &[&str]) -> Result<Vec<Price>, gateway::Error> {
+        lock(&self.asked).push(GatewayAsked::Prices(
+            tickers.iter().map(|ticker| (*ticker).to_owned()).collect(),
+        ));
+        Self::next(&self.prices)
+    }
+
+    fn option_expiries(&self, ticker: &str) -> Result<Vec<i64>, gateway::Error> {
+        let options = lock(&self.options);
+        if options.only.as_deref().is_some_and(|only| only != ticker) {
+            return Err(gateway::Error::Refused {
+                code: 200,
+                message: "No security definition has been found".to_owned(),
+            });
+        }
+        Ok(options.expiries.clone())
+    }
+
+    fn option_contracts(
+        &self,
+        _ticker: &str,
+        _expiry_day: i64,
+    ) -> Result<Vec<String>, gateway::Error> {
+        Ok(lock(&self.options).contracts.clone())
+    }
+
+    fn option_marks(&self, symbols: &[&str]) -> Result<Vec<OptionMark>, gateway::Error> {
+        Ok(lock(&self.options)
+            .marks
+            .iter()
+            .filter(|mark| symbols.contains(&mark.symbol.as_str()))
+            .cloned()
+            .collect())
+    }
+}
+
+/// The ports as fakes, and the context a venue is built from.
 pub struct Rig {
     pub http: Arc<FakeHttp>,
     pub socket: Arc<FakeSocket>,
+    pub gateway: Arc<FakeGateway>,
     pub clock: Arc<FixedClock>,
     pub credentials: Arc<FakeCredentials>,
     pub cache: Arc<MemoryCache>,
@@ -377,6 +563,8 @@ pub struct Rig {
     pub catalogs: Arc<Registry>,
     pub legs: Arc<FakeLegs>,
     pub series: Arc<MemorySeries>,
+    pub terminal: Arc<FakeTerminal>,
+    pub dxlink: Arc<FakeDxLink>,
 }
 
 impl Default for Rig {
@@ -385,6 +573,7 @@ impl Default for Rig {
         Self {
             http: Arc::default(),
             socket: Arc::default(),
+            gateway: Arc::default(),
             cache: Arc::new(MemoryCache::new(Arc::clone(&clock))),
             clock,
             credentials: Arc::default(),
@@ -394,6 +583,8 @@ impl Default for Rig {
             catalogs: Arc::default(),
             legs: Arc::default(),
             series: Arc::default(),
+            terminal: Arc::default(),
+            dxlink: Arc::default(),
         }
     }
 }
@@ -410,6 +601,7 @@ impl Rig {
         MarketContext {
             http: self.http.clone(),
             socket: self.socket.clone(),
+            gateway: self.gateway.clone(),
             clock: self.clock.clone(),
             credentials: self.credentials.clone(),
             cache: self.cache.clone(),
@@ -419,6 +611,57 @@ impl Rig {
             catalogs: self.catalogs.clone(),
             legs: self.legs.clone(),
             series: self.series.clone(),
+            terminal: self.terminal.clone(),
+            dxlink: self.dxlink.clone(),
+        }
+    }
+}
+
+/// dxFeed answering the messages set by the test, to every conversation; the demo until a
+/// connection says otherwise.
+#[derive(Default)]
+pub struct FakeDxLink {
+    pub off: Mutex<bool>,
+    pub token: Mutex<Option<String>>,
+    pub answers: Mutex<Vec<String>>,
+    /// What each conversation sent, its held messages after the others.
+    pub sent: Mutex<Vec<Vec<String>>>,
+}
+
+impl DxLink for FakeDxLink {
+    fn available(&self) -> bool {
+        !*lock(&self.off)
+    }
+
+    fn stamp(&self) -> u64 {
+        0
+    }
+
+    fn connection(&self) -> Result<Connection, dxlink::Error> {
+        if *lock(&self.off) {
+            return Err(dxlink::Error::Off);
+        }
+        Ok(Connection {
+            url: "wss://dxlink.test/ws".to_owned(),
+            host: "dxlink.test".to_owned(),
+            port: 443,
+            token: lock(&self.token).clone(),
+        })
+    }
+
+    fn converse(
+        &self,
+        session: &Session,
+        _: Duration,
+        hear: &mut dyn FnMut(&str) -> bool,
+    ) -> Result<(), dxlink::Error> {
+        let mut sent = session.subscribe.clone();
+        sent.extend(session.after.iter().flat_map(|gate| gate.then.clone()));
+        lock(&self.sent).push(sent);
+        if lock(&self.answers).iter().any(|answer| hear(answer)) {
+            Ok(())
+        } else {
+            Err(dxlink::Error::Silent)
         }
     }
 }
@@ -664,5 +907,84 @@ impl Legs for FakeLegs {
         let excess = candles.len().saturating_sub(request.span.count());
         candles.drain(..excess);
         Ok(candles)
+    }
+}
+
+/// A terminal of bars set by the test, and what was asked of it.
+#[derive(Default)]
+pub struct FakeTerminal {
+    pub symbols: Mutex<Vec<TerminalSymbol>>,
+    pub bars: Mutex<HashMap<(String, Timeframe), Vec<Kline>>>,
+    pub ticks: Mutex<HashMap<String, Tick>>,
+    pub watched: Mutex<HashSet<String>>,
+    /// Every read of bars: the symbol, the period and how many were asked for.
+    pub asked: Mutex<Vec<(String, Timeframe, usize)>>,
+    /// What every call answers instead, while set.
+    pub failure: Mutex<Option<terminal::Error>>,
+}
+
+impl FakeTerminal {
+    pub fn holds(&self, symbol: &str, period: Timeframe, bars: Vec<Kline>) {
+        lock(&self.bars).insert((symbol.to_owned(), period), bars);
+    }
+
+    fn check(&self) -> Result<(), terminal::Error> {
+        lock(&self.failure).clone().map_or(Ok(()), Err)
+    }
+
+    fn read(
+        &self,
+        symbol: &str,
+        period: Timeframe,
+        before_ms: i64,
+        count: usize,
+    ) -> Result<Vec<Kline>, terminal::Error> {
+        self.check()?;
+        lock(&self.asked).push((symbol.to_owned(), period, count));
+        let bars = lock(&self.bars);
+        let held = bars
+            .get(&(symbol.to_owned(), period))
+            .map_or(&[][..], Vec::as_slice);
+        let end = held.partition_point(|bar| bar.open_time < before_ms);
+        Ok(held[end.saturating_sub(count)..end].to_vec())
+    }
+}
+
+impl Terminal for FakeTerminal {
+    fn symbols(&self) -> Result<Arc<Vec<TerminalSymbol>>, terminal::Error> {
+        self.check()?;
+        Ok(Arc::new(lock(&self.symbols).clone()))
+    }
+
+    fn newest(
+        &self,
+        symbol: &str,
+        period: Timeframe,
+        count: usize,
+    ) -> Result<Vec<Kline>, terminal::Error> {
+        self.read(symbol, period, i64::MAX, count)
+    }
+
+    fn before(
+        &self,
+        symbol: &str,
+        period: Timeframe,
+        before_ms: i64,
+        count: usize,
+    ) -> Result<Vec<Kline>, terminal::Error> {
+        self.read(symbol, period, before_ms, count)
+    }
+
+    fn tick(&self, symbol: &str) -> Result<Option<Tick>, terminal::Error> {
+        self.check()?;
+        lock(&self.ticks)
+            .get(symbol)
+            .copied()
+            .map(Some)
+            .ok_or(terminal::Error::UnknownSymbol)
+    }
+
+    fn watches(&self, symbol: &str) -> bool {
+        lock(&self.watched).contains(symbol)
     }
 }

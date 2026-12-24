@@ -183,6 +183,13 @@ fn fetch_at(
     Ok(store(&key, limit, candles, limit, now, now))
 }
 
+/// How long ago the provider answered the series held: what a request served from it is as old as.
+pub fn age(symbol: &VenueSymbol, timeframe: Timeframe) -> Option<Duration> {
+    let held = held().lock().ok()?;
+    let entry = held.entries.get(&key(symbol, timeframe))?;
+    Some(entry.fetched.elapsed())
+}
+
 /// Keeps `candles` and returns the newest `limit` of them.
 fn store(
     key: &str,
@@ -219,6 +226,12 @@ fn store(
         );
     }
     shown
+}
+
+/// Forgets every series of `source`: what was held of it is wrong.
+pub fn forget_source(source: degenview_market_core::DataSource) {
+    let prefix = format!("{source:?}:");
+    forget_where(|key| key.starts_with(&prefix));
 }
 
 /// Forgets every series (the user cleared the cache).
@@ -539,6 +552,7 @@ mod tests {
             (DataSource::Bybit, Some(0)),
             (DataSource::Bitget, Some(0)),
             (DataSource::KuCoin, Some(0)),
+            (DataSource::BingX, Some(0)),
             (DataSource::Gate, Some(0)),
             (DataSource::Mexc, Some(0)),
             (DataSource::Bitvavo, Some(0)),
@@ -550,9 +564,13 @@ mod tests {
             (DataSource::DexScreener, Some(30)),
             (DataSource::Alpaca, Some(0)),
             (DataSource::Yahoo, Some(0)),
+            (DataSource::Ibkr, Some(0)),
             (DataSource::Oanda, None),
             (DataSource::Tiingo, Some(1)),
+            (DataSource::TwelveData, Some(30)),
+            (DataSource::DxFeed, Some(0)),
             (DataSource::Biquote, None),
+            (DataSource::MetaTrader, Some(0)),
             (DataSource::Deriv, Some(0)),
             (DataSource::Vci, Some(0)),
             (DataSource::Moex, Some(0)),

@@ -775,3 +775,88 @@ fn tearing_off_needs_a_clear_exit_from_the_strip() {
     assert!(is_outside_tear_off_zone(pos2(400.0, HEIGHT * 2.5), strip));
     assert!(is_outside_tear_off_zone(pos2(-HEIGHT - 1.0, 10.0), strip));
 }
+
+/// A tab of a charted market shows the price its chart shows, as the watchlist row of that
+/// market does, and its own quote's again once the chart no longer holds a present one.
+#[test]
+fn a_tab_shows_the_price_of_its_chart() {
+    use crate::model::watchlist::chart_price::ChartObservation;
+    use crate::model::watchlist::quote::{ChangeBasis, Freshness, WatchlistQuote};
+    use crate::ui::render_tests::Screen;
+    use degenview_market_core::DataSource;
+    use degenview_market_core::market::session::SessionMode;
+    let _restore = theme::RestoreDefaultTheme;
+    let now = crate::clock::now_ms();
+    let btc = degenview_market_core::InstrumentId::new(DataSource::Binance, "BTCUSDT");
+    let quotes = WatchlistQuoteBook::default();
+    quotes.apply(std::collections::HashMap::from([(
+        btc.key(),
+        WatchlistQuote {
+            last: Some(45_630.0),
+            change: Some(540.0),
+            change_percent: Some(1.2),
+            change_basis: Some(ChangeBasis::PreviousClose),
+            timestamp_ms: Some(now),
+            freshness: Freshness::Live,
+            ..WatchlistQuote::default()
+        },
+    )]));
+    let tabs = [TabView {
+        id: 1,
+        title: "BTCUSDT".to_owned(),
+        icon: Icon::Plus,
+        chart: Some(TabChart {
+            source: DataSource::Binance,
+            symbol: "BTCUSDT".to_owned(),
+            title: "BTC/USDT".to_owned(),
+            layout: None,
+            custom_title: None,
+        }),
+        timeframe: "1D".to_owned(),
+        link: None,
+        linkable: false,
+        link_toggles: Default::default(),
+    }];
+    let mut screen = Screen::new(vec2(1_200.0, 200.0));
+    let words = |screen: &mut Screen| {
+        let frame = screen.run(Vec::new(), |ui| {
+            TabBar {
+                window: 1,
+                tabs: &tabs,
+                active: 1,
+                drag: DragView::default(),
+                other_windows: &[],
+                quotes: &quotes,
+                style: TabTitleStyle::default(),
+                update: None,
+            }
+            .show(ui);
+        });
+        Screen::words(&frame).join(" ")
+    };
+    let before = words(&mut screen);
+    assert!(before.contains("45,630"), "{before}");
+
+    let observed = |price| {
+        std::collections::HashMap::from([(
+            btc.key(),
+            ChartObservation {
+                price,
+                provided_ms: now,
+                bar_close_ms: now,
+                poll_ms: 5_000,
+                session: SessionMode::Regular,
+            },
+        )])
+    };
+    quotes.observe_charts(1, observed(45_622.5), now);
+    let charted = words(&mut screen);
+    assert!(
+        charted.contains("45,622") && !charted.contains("45,630"),
+        "{charted}"
+    );
+    // The chart is gone (its tab closed): the tab reads its quote again.
+    quotes.observe_charts(1, std::collections::HashMap::new(), now);
+    let after = words(&mut screen);
+    assert!(after.contains("45,630"), "{after}");
+}

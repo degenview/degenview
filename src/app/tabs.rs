@@ -134,6 +134,7 @@ pub(super) fn show_tab(
                     WorkspaceAction::OpenOandaSettings => AppAction::OpenOandaSettings,
                     WorkspaceAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
                     WorkspaceAction::OpenBitpandaSettings => AppAction::OpenBitpandaSettings,
+                    WorkspaceAction::OpenTwelveDataSettings => AppAction::OpenTwelveDataSettings,
                     WorkspaceAction::OpenBrokerSettings => AppAction::OpenBrokerSettings,
                     WorkspaceAction::OpenSnapshotSettings => AppAction::OpenSnapshotSettings,
                     WorkspaceAction::SetAlertState { id, state } => {
@@ -153,6 +154,10 @@ pub(super) fn show_tab(
         }
         TabContent::Pine(pine) => {
             let pine_actions = pine.ui(ui, chart_info);
+            if crate::store::scripts::saved::pending() {
+                // The root window carries a save to the charts; it only draws when asked.
+                ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
+            }
             if let Some(decision) = pine.take_exit_decision() {
                 match decision.reason {
                     ExitReason::CloseTab if decision.proceed => {
@@ -186,6 +191,7 @@ pub(super) fn show_tab(
                     PineStudioAction::OpenOandaSettings => AppAction::OpenOandaSettings,
                     PineStudioAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
                     PineStudioAction::OpenBitpandaSettings => AppAction::OpenBitpandaSettings,
+                    PineStudioAction::OpenTwelveDataSettings => AppAction::OpenTwelveDataSettings,
                     PineStudioAction::OpenAlpacaSettings => AppAction::OpenAlpacaSettings,
                     PineStudioAction::OpenWebhookSettings => AppAction::OpenWebhookSettings,
                     PineStudioAction::OpenAiSettings => AppAction::OpenAiSettings,

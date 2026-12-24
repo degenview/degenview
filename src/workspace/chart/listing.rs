@@ -34,7 +34,7 @@ enum Held {
     Failed(Instant),
 }
 
-pub(in crate::workspace) struct StockListings {
+pub(crate) struct StockListings {
     held: HashMap<String, Held>,
     pending: PendingMap<String, Answer>,
     fetch: fn(DataSource, &str) -> Answer,
@@ -134,6 +134,25 @@ impl StockListings {
     }
 }
 
+impl StockListings {
+    /// What a lone chart's market is listed as, once known (Pine Studio's preview): the lookup of
+    /// `ChartWorkspace::sync_stock_listings` for one market.
+    pub(crate) fn of_market(
+        &mut self,
+        source: DataSource,
+        ticker: &str,
+        ctx: &egui::Context,
+    ) -> Option<StockListing> {
+        self.follow_key(crate::service::keychain::api_keys::key_stamp(
+            DataSource::Alpaca,
+        ));
+        source
+            .is_named_by_listing(ticker)
+            .then(|| self.get(source, ticker, Some(ctx.into())))
+            .flatten()
+    }
+}
+
 impl ChartWorkspace {
     /// Gives every stock chart what its market is listed as, once known.
     pub(in crate::workspace) fn sync_stock_listings(&mut self, ctx: &egui::Context) {
@@ -144,7 +163,7 @@ impl ChartWorkspace {
         self.listings
             .resolve_rows(&mut lock(&self.watchlist), Some(ctx.into()));
         for chart in &mut self.charts {
-            let listing = (chart.is_market() && chart.source.lists_stocks())
+            let listing = (chart.is_market() && chart.source.is_named_by_listing(&chart.symbol))
                 .then(|| {
                     self.listings
                         .get(chart.source, &chart.symbol, Some(ctx.into()))

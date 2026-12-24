@@ -1,14 +1,17 @@
+mod app_theme;
 mod apply;
 mod asset;
 mod core;
 mod crash;
 mod delete;
+mod fuzz;
 mod identity;
 mod initial;
 mod paper;
 mod perf;
 mod portfolio;
 mod replay;
+mod reupload;
 mod script;
 mod synced;
 mod theme;

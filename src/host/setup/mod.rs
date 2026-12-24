@@ -328,7 +328,7 @@ fn start(look: &Arc<dyn Fn() -> Survey + Send + Sync>, ctx: &egui::Context) -> P
 /// sheet nobody asked for waits for such a frame instead of covering what the person is doing.
 fn calm(ctx: &egui::Context) -> bool {
     ctx.memory(|memory| memory.top_modal_layer()).is_none()
-        && !egui::Popup::is_any_open(ctx)
+        && !crate::ui::kit::focus::any_menu_open(ctx)
         && !ctx.egui_wants_keyboard_input()
         && ctx.dragged_id().is_none()
         && !ctx.input(|input| input.pointer.any_down())

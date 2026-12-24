@@ -259,16 +259,21 @@ fn draw_row(
         );
     };
     let share = |value: f64, of: f64| if of > 0.0 { value / of } else { 0.0 };
-    bar(columns.bid, true, share(row.bid, scale.size), theme::UP);
-    bar(columns.ask, false, share(row.ask, scale.size), theme::DOWN);
+    bar(columns.bid, true, share(row.bid, scale.size), theme::up());
+    bar(
+        columns.ask,
+        false,
+        share(row.ask, scale.size),
+        theme::down(),
+    );
     let traded = row.bought + row.sold;
     if traded > 0.0 {
         let total = share(traded, scale.traded);
         let width = (columns.traded.1 - columns.traded.0) * total as f32;
         let split = columns.traded.0 + width * share(row.bought, traded) as f32;
         for (from, to, color) in [
-            (columns.traded.0, split, theme::UP),
-            (split, columns.traded.0 + width, theme::DOWN),
+            (columns.traded.0, split, theme::up()),
+            (split, columns.traded.0 + width, theme::down()),
         ] {
             painter.rect_filled(
                 Rect::from_x_y_ranges(from..=to, top..=bottom),
@@ -350,16 +355,16 @@ pub(super) fn stack_figure(row: &Row) -> Option<(String, Color32)> {
     let notable = change.abs() >= NOTABLE_SHARE * row.bid.max(row.ask);
     let color = match (notable, change > 0.0) {
         (false, _) => theme::text_tertiary(),
-        (true, true) => theme::UP,
-        (true, false) => theme::DOWN,
+        (true, true) => theme::up(),
+        (true, false) => theme::down(),
     };
     Some((format!("{sign}{}", size_text(change.abs())), color))
 }
 
 pub(super) fn taker_color(taker: Taker) -> Color32 {
     match taker {
-        Taker::Buy => theme::UP,
-        Taker::Sell => theme::DOWN,
+        Taker::Buy => theme::up(),
+        Taker::Sell => theme::down(),
     }
 }
 

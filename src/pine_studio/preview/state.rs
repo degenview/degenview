@@ -12,6 +12,7 @@ use crate::pine_studio::inputs::InputsStore;
 use crate::store::SharedStore;
 use crate::ui::chart::symbol_picker::SymbolPicker;
 use crate::ui::{ChartCard, PREVIEW_INSTANCE};
+use crate::workspace::StockListings;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{Kline, Timeframe};
@@ -27,8 +28,8 @@ use degenview_market_core::DataSource;
 use degenview_pine::compiler::program::InputValue;
 
 impl PreviewState {
-    /// Dresses the preview chart in the look new charts get (Default Dark unless the user chose
-    /// otherwise), so it matches the charts beside it, and again whenever that choice or the
+    /// Dresses the preview chart in the look new charts get (the app's unless the user chose a
+    /// template), so it matches the charts beside it, and again whenever that choice or the
     /// template changes. Only the colours and the canvas: the preview keeps its own chart type.
     pub(super) fn follow_default_look(&mut self) {
         let Some(shared) = &self.shared else {
@@ -72,6 +73,7 @@ impl PreviewState {
         let mut card = ChartCard::default();
         // A script preview has no price-scale menu: its scale is always plain.
         card.set_scale_menu(false);
+        card.set_preview();
         if let Some(count) = candles {
             card.set_visible_candles(count);
         }
@@ -121,6 +123,9 @@ impl PreviewState {
             picked_bar: None,
             picking_range: false,
             picked_range: None,
+            crosshair: None,
+            settings: None,
+            listings: StockListings::default(),
         }
     }
 
@@ -232,8 +237,9 @@ impl PreviewState {
     }
 
     /// What a profile of `source` has to be of, besides the text, to be current now. The visible
-    /// range is part of it only for a script that reads it, as for the chart's own runs.
-    pub fn run_identity(&self, source: &str, now_ms: i64, light: bool) -> RunIdentity {
+    /// range and the chart's colours are part of it only for a script that reads them, as for the
+    /// chart's own runs.
+    pub fn run_identity(&self, source: &str, now_ms: i64) -> RunIdentity {
         use std::hash::{Hash, Hasher};
         let mut market = std::collections::hash_map::DefaultHasher::new();
         self.market.ticker.hash(&mut market);
@@ -250,7 +256,8 @@ impl PreviewState {
                 ),
             ),
             market: market.finish(),
-            light,
+            theme: crate::host::pine::chart::reads_chart_colors(source)
+                .then(|| self.card.script_theme()),
             inputs: inputs_fingerprint(&self.input_values),
             visible_range: crate::host::pine::chart::reads_visible_range(source)
                 .then(|| self.card.visible_open_range(&self.candles))
@@ -265,11 +272,7 @@ impl PreviewState {
 
     /// The bars the preview chart shows, as a debugging session receives them: frozen, with the
     /// symbol and inputs the script runs on now. `None` until the chart has candles.
-    pub fn debug_feed(
-        &self,
-        now_ms: i64,
-        light: bool,
-    ) -> Option<crate::pine_studio::debug::DebugFeed> {
+    pub fn debug_feed(&self, now_ms: i64) -> Option<crate::pine_studio::debug::DebugFeed> {
         if self.candles.is_empty() {
             return None;
         }
@@ -279,11 +282,7 @@ impl PreviewState {
             inputs: self.input_values.clone(),
             now_ms,
             visible_range: self.card.visible_open_range(&self.candles),
-            theme: if light {
-                degenview_pine::compiler::program::ChartTheme::LIGHT
-            } else {
-                degenview_pine::compiler::program::ChartTheme::DARK
-            },
+            theme: self.card.script_theme(),
             timeframe: Some(self.timeframe),
             label: format!("{} · {}", self.market.ticker, self.timeframe.label()),
         })
@@ -301,6 +300,7 @@ impl PreviewState {
         self.stale = false;
         self.compile_failed = false;
         self.card.set_pine_source(None);
+        self.settings = None;
         self.flush_inputs();
         self.input_schema = InputSchema::default();
         self.input_values = self.inputs_store.inputs(id);

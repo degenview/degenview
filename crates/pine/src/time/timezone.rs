@@ -6,6 +6,8 @@
 
 use std::sync::LazyLock;
 
+use degenview_market_core::market::bucket::ZoneRules;
+use degenview_market_core::market::metatrader;
 use jiff::Timestamp;
 use jiff::tz::{AmbiguousOffset, Offset, TimeZone, TimeZoneDatabase};
 
@@ -24,10 +26,13 @@ pub enum Zone {
     /// Always this many seconds east of UTC.
     Fixed(i64),
     Named(TimeZone),
+    /// A broker's server clock, as its bars are cut.
+    Broker(&'static ZoneRules),
 }
 
 /// The zone a name stands for, taking the names TradingView takes: an IANA id in its own letter
-/// case, or `UTC`, `GMT` or `UT` with an offset (`UTC+3`, `GMT-05:30`), or `Z`. Anything else is
+/// case, or `UTC`, `GMT` or `UT` with an offset (`UTC+3`, `GMT-05:30`), or `Z`; and the name of a
+/// broker's server clock, which is what `syminfo.timezone` says on its markets. Anything else is
 /// no zone, and stops a script that passes it.
 pub fn resolve(name: &str) -> Option<Zone> {
     // UTC under names the database does not have.
@@ -36,6 +41,9 @@ pub fn resolve(name: &str) -> Option<Zone> {
     }
     if let Some(offset) = fixed_offset(name) {
         return Some(Zone::Fixed(offset));
+    }
+    if let Some(clock) = metatrader::clock_named(name) {
+        return Some(Zone::Broker(clock));
     }
     // In the database, but TradingView has no zone of these names.
     if matches!(
@@ -125,6 +133,7 @@ impl Zone {
             Self::Fixed(seconds) => *seconds,
             Self::Named(zone) => Timestamp::from_millisecond(utc_ms)
                 .map_or(0, |at| i64::from(zone.to_offset(at).seconds())),
+            Self::Broker(clock) => clock.offset_ms(utc_ms) / 1_000,
         }
     }
 
@@ -136,6 +145,7 @@ impl Zone {
         let zone = match self {
             Self::Fixed(seconds) => return *seconds,
             Self::Named(zone) => zone,
+            Self::Broker(clock) => return broker_offset_for_local(clock, local_ms),
         };
         let Ok(local) = Timestamp::from_millisecond(local_ms) else {
             return 0;
@@ -152,6 +162,17 @@ impl Zone {
     }
 }
 
+/// [`Zone::offset_for_local`] for a broker's clock: the offset from before a skipped hour, and the
+/// one from after a repeated hour, as for a named zone.
+fn broker_offset_for_local(clock: &ZoneRules, local_ms: i64) -> i64 {
+    const DAY_MS: i64 = 86_400_000;
+    let before = clock.offset_ms(local_ms - DAY_MS);
+    let after = clock.offset_ms(local_ms + DAY_MS);
+    let reads = |offset: i64| clock.offset_ms(local_ms - offset) == offset;
+    let offset = if reads(after) { after } else { before };
+    offset / 1_000
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -162,6 +183,23 @@ mod tests {
 
     fn offset(name: &str, at: i64) -> i64 {
         resolve(name).unwrap().offset_at(at) / HOUR
+    }
+
+    /// The market crate works New York's clock out by rule, without a zone database. Every hour
+    /// since the first daylight time, it must agree with the database scripts read.
+    #[test]
+    fn the_markets_new_york_clock_is_the_databases() {
+        use degenview_market_core::market::session::eastern_offset_ms;
+        let zone = resolve("America/New_York").unwrap();
+        let mut at = utc(1918, 1, 1, 0, 0);
+        while at < utc(2100, 1, 1, 0, 0) {
+            assert_eq!(
+                eastern_offset_ms(at),
+                zone.offset_at(at) * 1_000,
+                "at {at} ms"
+            );
+            at += HOUR * 1_000;
+        }
     }
 
     #[test]

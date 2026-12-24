@@ -27,8 +27,10 @@ impl Work<'_> {
         {
             return self.keep(record, LOCAL_UNREADABLE);
         }
-        if matches!(kind, EntityKind::ChartTemplate | EntityKind::EditorTheme)
-            && id.parse::<u64>().is_ok_and(|n| n < FIRST_USER_TEMPLATE_ID)
+        if matches!(
+            kind,
+            EntityKind::ChartTemplate | EntityKind::EditorTheme | EntityKind::AppTheme
+        ) && id.parse::<u64>().is_ok_and(|n| n < FIRST_USER_TEMPLATE_ID)
         {
             return self.keep(record, "invalid");
         }
@@ -79,6 +81,7 @@ impl Work<'_> {
             local_id,
             synced_hash: remote_hash,
             system_fields: record.system_fields.clone(),
+            server_modified_ms: record.record.server_modified_ms,
             base_payload: (merge_of(kind, id) == Merge::ThreeWay).then_some(remote_payload),
             revision: record.record.revision as i64,
             origin_device: record.record.origin_device.clone(),
@@ -113,6 +116,7 @@ fn compose_row(
         EntityKind::ChartTemplate
         | EntityKind::DrawingTemplate
         | EntityKind::EditorTheme
+        | EntityKind::AppTheme
         | EntityKind::Portfolio => {}
         _ => return None,
     }

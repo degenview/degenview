@@ -268,13 +268,40 @@ request descriptions for the checklist.
   only and does not trade.
 * **Bitpanda Fusion** (the crate's `bitpanda` feature; the `bitpanda` source's markets such as
   `BTC-EUR`) is experimental: same chip, same wording. One Fusion API key (Read, and Trade to
-  trade; never Transfer), separate from the market-data key of Settings ▸ Bitpanda. Fusion keeps no
+  trade; never Transfer), separate from the market-data key of Settings ▸ Market Data ▸ Bitpanda. Fusion keeps no
   client order id, so a lost order is looked for by its terms (`Connection::find_pending`); two
   identical orders sent within two minutes, one from elsewhere, cannot be told apart. Market, limit
   and stop-limit orders, good til cancelled; no edit; the preview is an estimate from the order
   book and the account's fee tier; no account stream (orders are polled every 5 seconds); no
   sandbox. Nothing that needs a key has run against Bitpanda; the crate's `docs/bitpanda.md` lists
   what is inferred. Its words are translated in `ui/settings/broker_words.rs`.
+* **Bybit** (the crate's `bybit` feature; the `bybit` source's spot markets such as `BTCUSDT`, never
+  its perpetuals) is experimental: same chip, same wording. A key is an API key and its secret
+  (System-generated HMAC; Read-Only, or Read-Write with Spot Trade; never Withdrawal or a transfer
+  permission). Only the global `api.bybit.com` works: the accounts of Bybit's regional sites live on
+  other servers, and the setup steps say so. Limit orders (good til cancelled, immediate or cancel,
+  fill or kill, post only) on every account; market orders only on a unified account (classic
+  accounts get limit orders only). Changing an order is Bybit's own in-place amend. Bybit has no
+  order-test endpoint, so the preview is an estimate from the book, the market's rules and the fee
+  rate. Finished orders and fills are read for the newest 7 days only; a fee paid in a third coin
+  shows as 0. Nothing that needs a key has run against Bybit; the crate's `docs/bybit.md` lists what
+  is verified (only the public market endpoints) and what is inferred. Its words are translated in
+  `ui/settings/broker_words.rs`. The first run with a real key should be Read-Only.
+* **BingX** (the crate's `bingx` feature; the `bingx` source's spot markets such as `BTCUSDT`, never
+  its perpetuals) is experimental: same chip, same wording. A key is an API key and its secret. BingX
+  makes a new key read-only; spot trading is switched on to place orders, and futures, withdrawals
+  and universal or internal transfers stay off. Limit orders (good til cancelled, immediate or cancel,
+  fill or kill, post only); a market
+  buy is sized in the quote asset (a buy by quantity is refused before sending) and a market sell by
+  quantity. There is no stop-limit and no change in place (cancel and place again), and BingX has no
+  order-test endpoint, so the preview is an estimate. Client ids go out with underscores where the
+  app's have dashes and come back as dashes. An unfiltered fills read covers at most 8 known markets
+  and has no cursor. BingX blocks an endpoint for a fixed 300 seconds when a rate limit is passed, so
+  the connection keeps well under it (a gap of 250 ms). Nothing that needs a key has run against
+  BingX; the crate's `docs/bingx.md` lists what is verified (only the public market endpoints) and
+  what is inferred, and its specification is BingX's own `api-ai-skills` repository, because the
+  documentation site is a script-rendered page. Its words are translated in
+  `ui/settings/broker_words.rs`. The first run with a real key should be read-only.
 * **Robinhood** (the crate's `robinhood` feature; US dollar crypto markets such as `BTC-USD`, the
   `robinhood` source's charts) is experimental: same chip, same wording. A key is the API key
   Robinhood shows and the private half of an Ed25519 pair the user generates, plus which order action

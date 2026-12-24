@@ -1,6 +1,7 @@
 //! The app's Settings window: a sidebar of badge-and-title rows beside the selected page —
-//! Appearance, Graphics, Alpaca, Oanda, CoinMarketCap, Data Sources, Notifications (how alerts are delivered, and the
-//! background agent's health), Webhooks, Storage (the cache) and About.
+//! Appearance, Market Data (the services charts and filings come from), Brokers, Custom Sources,
+//! Notifications (how alerts are delivered, and the background agent's health), Webhooks, Graphics,
+//! Storage (the cache) and About, among others.
 //!
 //! A pure view: it reads settings values and returns `SettingsAction`s for the host.
 
@@ -14,11 +15,11 @@ use crate::platform;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{Tone, time_text::relative_time};
 use crate::ui::settings::ai::AiSettingsInput;
-use crate::ui::settings::api_keys;
 use crate::ui::settings::forms::{FormAction, FormInputs, KeyForms};
+use crate::ui::settings::market_data;
 use crate::ui::settings::mcp::{self, McpSettingsInput, McpSettingsState};
 use crate::ui::settings::storage::{self, StorageAction, StorageState};
-use crate::ui::settings::tiingo::{self, TiingoAction, TiingoState};
+use crate::ui::settings::tiingo::{TiingoAction, TiingoState};
 use crate::ui::webhook::settings::{
     self, WebhookSettingsAction, WebhookSettingsInput, WebhookSettingsState,
 };
@@ -28,23 +29,18 @@ use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
 
 pub const SIDEBAR_WIDTH: f32 = 224.0;
 /// The Settings window: the sidebar and a 616-point page.
-pub const WINDOW_SIZE: Vec2 = Vec2::new(840.0, 600.0);
+pub const WINDOW_SIZE: Vec2 = Vec2::new(840.0, 660.0);
 /// The smallest the window can be made: tall enough for every sidebar row.
-pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 590.0);
+pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 650.0);
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum SettingsSection {
     #[default]
     Appearance,
     PineStudio,
-    Graphics,
-    Alpaca,
-    Oanda,
-    Tiingo,
-    Bitpanda,
+    MarketData,
+    MetaTrader,
     Brokers,
-    CoinMarketCap,
-    SecEdgar,
     DataSources,
     Ai,
     Notifications,
@@ -53,22 +49,18 @@ pub enum SettingsSection {
     Mcp,
     Sync,
     Network,
+    Graphics,
     Storage,
     About,
 }
 
 impl SettingsSection {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 16] = [
         Self::Appearance,
         Self::PineStudio,
-        Self::Graphics,
-        Self::Alpaca,
-        Self::Oanda,
-        Self::Tiingo,
-        Self::Bitpanda,
+        Self::MarketData,
+        Self::MetaTrader,
         Self::Brokers,
-        Self::CoinMarketCap,
-        Self::SecEdgar,
         Self::DataSources,
         Self::Ai,
         Self::Notifications,
@@ -77,30 +69,30 @@ impl SettingsSection {
         Self::Mcp,
         Self::Sync,
         Self::Network,
+        Self::Graphics,
         Self::Storage,
         Self::About,
     ];
 
-    /// The sections this build shows. iCloud Sync only exists where it can work.
+    /// The sections this build shows. iCloud Sync and MetaTrader 5 only exist where they can
+    /// work.
     pub fn visible() -> impl Iterator<Item = Self> {
-        Self::ALL
-            .into_iter()
-            .filter(|section| *section != Self::Sync || crate::platform::has_icloud_sync())
+        Self::ALL.into_iter().filter(|section| match section {
+            Self::Sync => crate::platform::has_icloud_sync(),
+            Self::MetaTrader => crate::platform::reads_metatrader(),
+            _ => true,
+        })
     }
 
     pub fn title(self) -> &'static str {
         match self {
             Self::Appearance => tr!("Appearance"),
+            Self::MarketData => tr!("Market Data"),
             Self::Graphics => tr!("Graphics"),
             Self::PineStudio => tr!("Pine Studio"),
-            Self::Alpaca => "Alpaca",
-            Self::Oanda => "Oanda",
-            Self::Tiingo => "Tiingo",
-            Self::Bitpanda => "Bitpanda",
+            Self::MetaTrader => "MetaTrader 5",
             Self::Brokers => tr!("Brokers"),
-            Self::CoinMarketCap => "CoinMarketCap",
-            Self::SecEdgar => "SEC EDGAR",
-            Self::DataSources => tr!("Data Sources"),
+            Self::DataSources => tr!("Custom Sources"),
             Self::Ai => tr!("AI Assistant"),
             Self::Notifications => tr!("Notifications"),
             Self::Webhooks => tr!("Webhooks"),
@@ -117,15 +109,11 @@ impl SettingsSection {
     pub fn tint(self) -> Color32 {
         match self {
             Self::Appearance => Color32::from_rgb(94, 92, 230),
+            Self::MarketData => Color32::from_rgb(255, 159, 10),
             Self::Graphics => Color32::from_rgb(255, 149, 0),
             Self::PineStudio => Color32::from_rgb(172, 142, 104),
-            Self::Alpaca => Color32::from_rgb(255, 159, 10),
-            Self::Oanda => Color32::from_rgb(0, 166, 81),
-            Self::Tiingo => Color32::from_rgb(88, 86, 214),
-            Self::Bitpanda => Color32::from_rgb(39, 174, 96),
+            Self::MetaTrader => Color32::from_rgb(212, 175, 55),
             Self::Brokers => Color32::from_rgb(255, 112, 67),
-            Self::CoinMarketCap => Color32::from_rgb(10, 132, 255),
-            Self::SecEdgar => Color32::from_rgb(125, 150, 185),
             Self::DataSources => Color32::from_rgb(0, 199, 190),
             Self::Ai => Color32::from_rgb(255, 214, 10),
             Self::Notifications => Color32::from_rgb(48, 209, 88),
@@ -143,15 +131,11 @@ impl SettingsSection {
     pub fn key(self) -> &'static str {
         match self {
             Self::Appearance => "appearance",
+            Self::MarketData => "market-data",
             Self::Graphics => "graphics",
             Self::PineStudio => "pinestudio",
-            Self::Alpaca => "alpaca",
-            Self::Oanda => "oanda",
-            Self::Tiingo => "tiingo",
-            Self::Bitpanda => "bitpanda",
+            Self::MetaTrader => "metatrader",
             Self::Brokers => "brokers",
-            Self::CoinMarketCap => "coinmarketcap",
-            Self::SecEdgar => "secedgar",
             Self::DataSources => "data-sources",
             Self::Ai => "ai",
             Self::Notifications => "notifications",
@@ -173,10 +157,10 @@ pub enum SettingsAction {
     Storage(StorageAction),
     /// A request from the Tiingo page about the history kept on this computer.
     Tiingo(TiingoAction),
-    /// The Data Sources page asked for something.
+    /// The MetaTrader 5 page changed something.
+    MetaTrader(crate::ui::settings::metatrader::MetaTraderAction),
+    /// The Custom Sources page asked for something.
     DataSources(crate::ui::settings::data_sources::Action),
-    /// A theme tile on the Appearance page was picked.
-    SetTheme(crate::ui::theme::AppTheme),
     /// A tab title style on the Appearance page was picked (or restored to the default).
     SetTabTitleStyle(crate::model::tab::title::TabTitleStyle),
     /// A language on the Appearance page was picked; it applies at the next start.
@@ -222,12 +206,14 @@ pub struct SettingsInput<'a> {
     pub doji: Option<crate::ui::settings::ai::DojiEngine>,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsInput<'a>,
     pub data_sources: &'a crate::ui::settings::data_sources::Input,
+    pub metatrader: crate::ui::settings::metatrader::MetaTraderInput,
     pub network: crate::ui::settings::network::NetworkInput<'a>,
     pub graphics: crate::ui::settings::graphics::GraphicsInput<'a>,
     pub updates: &'a crate::host::update::UpdateHost,
     pub sync: &'a crate::host::sync::SyncHost,
     pub trading_hub: &'a std::sync::Arc<crate::host::trading::TradingHub>,
     pub editor_themes: &'a crate::host::editor_theme::EditorThemeHost,
+    pub app_themes: &'a crate::host::app_theme::AppThemeHost,
     pub tab_title_style: crate::model::tab::title::TabTitleStyle,
     /// The language the next start uses: the saved choice.
     pub language: crate::i18n::Preference,
@@ -238,6 +224,7 @@ pub struct SettingsInput<'a> {
 pub struct SettingsState {
     pub section: SettingsSection,
     pub webhooks: WebhookSettingsState,
+    pub market_data: market_data::MarketDataState,
     pub brokers: crate::ui::settings::brokers::BrokersState,
     pub network: crate::ui::settings::network::NetworkState,
     pub graphics: crate::ui::settings::graphics::GraphicsState,
@@ -246,6 +233,7 @@ pub struct SettingsState {
     pub data_sources: crate::ui::settings::data_sources::State,
     pub mcp: McpSettingsState,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsState,
+    pub app_themes: crate::ui::settings::app_themes::State,
     pub pine_studio: crate::ui::settings::pine_studio::PineStudioState,
     /// The question "restart to change the language?" is waiting for an answer.
     pub restart_prompt: bool,
@@ -335,7 +323,7 @@ impl NotificationSwitch {
     /// The switches this platform can honour: macOS Notifications exists only on macOS.
     pub fn available() -> impl Iterator<Item = Self> {
         Self::ALL.into_iter().filter(|switch| {
-            *switch != Self::MacosNotifications || platform::has_system_notifications()
+            *switch != Self::MacosNotifications || platform::has_desktop_notifications()
         })
     }
 
@@ -344,7 +332,7 @@ impl NotificationSwitch {
             Self::Delivery => tr!("Price Alert Delivery"),
             Self::Sound => tr!("Sound"),
             Self::InAppBanners => tr!("In-App Banners"),
-            Self::MacosNotifications => tr!("macOS Notifications"),
+            Self::MacosNotifications => platform::desktop_notifications_title(),
         }
     }
 
@@ -355,9 +343,7 @@ impl NotificationSwitch {
             }
             Self::Sound => tr!("Play an alert sound when a notification is delivered."),
             Self::InAppBanners => tr!("Show alerts inside DegenView while the app is open."),
-            Self::MacosNotifications => {
-                tr!("Send alerts through Notification Center, including in the background.")
-            }
+            Self::MacosNotifications => platform::desktop_notifications_hint(),
         }
     }
 
@@ -395,15 +381,11 @@ impl SettingsSection {
     pub(in crate::ui) fn icon(self) -> Icon {
         match self {
             Self::Appearance => Icon::Paintbrush,
+            Self::MarketData => Icon::Link,
             Self::Graphics => Icon::GraphicsCard,
             Self::PineStudio => Icon::AngleBrackets,
-            Self::Alpaca => Icon::AlpacaMark,
-            Self::Oanda => Icon::OandaMark,
-            Self::Tiingo => Icon::TiingoMark,
-            Self::Bitpanda => Icon::BitpandaMark,
+            Self::MetaTrader => Icon::BarChart,
             Self::Brokers => Icon::ArrowLeftRight,
-            Self::CoinMarketCap => Icon::CoinMarketCapMark,
-            Self::SecEdgar => Icon::SecEdgarMark,
             Self::DataSources => Icon::DocText,
             Self::Ai => Icon::Doji,
             Self::Notifications => Icon::BellBadge,
@@ -422,7 +404,7 @@ impl SettingsSection {
 pub(in crate::ui) fn status_message(ui: &mut egui::Ui, text: &str, is_error: bool) {
     let color = if is_error { kit::RED } else { kit::GREEN };
     ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
+        ui.spacing_mut().item_spacing.x = STATUS_GAP;
         icons::inline(
             ui,
             if is_error {
@@ -430,19 +412,32 @@ pub(in crate::ui) fn status_message(ui: &mut egui::Ui, text: &str, is_error: boo
             } else {
                 Icon::CheckCircleFill
             },
-            12.0,
+            STATUS_ICON,
             color,
         );
-        ui.add(
-            egui::Label::new(kit::text(
-                text,
-                kit::size::CAPTION + 0.5,
-                kit::REGULAR,
-                color,
-            ))
-            .wrap(),
-        );
+        ui.add(egui::Label::new(status_text(text, color)).wrap());
     });
+}
+
+const STATUS_ICON: f32 = 12.0;
+const STATUS_GAP: f32 = 6.0;
+
+fn status_text(text: &str, color: egui::Color32) -> egui::RichText {
+    kit::text(text, kit::size::CAPTION + 0.5, kit::REGULAR, color)
+}
+
+/// How tall [`status_message`] is where it has `width`, for a layout that makes room for it first.
+pub(in crate::ui) fn status_message_height(ui: &egui::Ui, text: &str, width: f32) -> f32 {
+    egui::WidgetText::from(status_text(text, kit::RED))
+        .into_galley(
+            ui,
+            Some(egui::TextWrapMode::Wrap),
+            width - STATUS_ICON - STATUS_GAP,
+            egui::FontSelection::Default,
+        )
+        .size()
+        .y
+        .max(STATUS_ICON)
 }
 
 pub fn show(
@@ -475,8 +470,11 @@ pub fn show(
         // Coming back to the page reads the sizes again.
         state.storage.leave();
     }
-    if section != SettingsSection::Tiingo {
+    if section != SettingsSection::MarketData {
         state.tiingo.leave();
+    }
+    if section != SettingsSection::Appearance {
+        state.app_themes.leave();
     }
     if section != SettingsSection::PineStudio {
         // Coming back to the page starts at the themes, not in the middle of an edit.
@@ -484,17 +482,12 @@ pub fn show(
     }
     match section {
         SettingsSection::Appearance => {
-            page_shell(
+            crate::ui::settings::app_themes::page(
                 &mut page,
                 section,
-                tr!("Choose how DegenView looks across every window and chart."),
+                &mut state.app_themes,
+                input.app_themes,
                 |ui| {
-                    if let Some(theme) =
-                        crate::ui::settings::appearance::body(ui, crate::ui::theme::choice())
-                    {
-                        actions.push(SettingsAction::SetTheme(theme));
-                    }
-                    ui.add_space(22.0);
                     if let Some(style) =
                         crate::ui::settings::appearance::tabs(ui, input.tab_title_style)
                     {
@@ -547,46 +540,26 @@ pub fn show(
                 input.editor_themes,
             );
         }
-        SettingsSection::Alpaca => {
+        SettingsSection::MarketData => {
+            let mut asked = market_data::Asked::default();
             page_shell(
                 &mut page,
                 section,
-                tr!("Connect Alpaca to chart US stocks and ETFs in DegenView."),
-                |ui| api_keys::alpaca_body(ui, &mut forms.api_keys),
-            );
-        }
-        SettingsSection::Oanda => {
-            page_shell(
-                &mut page,
-                section,
-                tr!("Connect Oanda to chart forex, metals and index CFDs in DegenView."),
-                |ui| api_keys::oanda_body(ui, &mut forms.api_keys),
-            );
-        }
-        SettingsSection::Tiingo => {
-            let mut tiingo_actions = Vec::new();
-            page_shell(
-                &mut page,
-                section,
-                tr!(
-                    "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
-                ),
+                tr!("Connect the services DegenView reads market data and company filings from."),
                 |ui| {
-                    api_keys::tiingo_body(ui, &mut forms.api_keys);
-                    tiingo::history_body(ui, &mut state.tiingo, &mut tiingo_actions);
+                    asked = market_data::body(
+                        ui,
+                        &mut market_data::Page {
+                            state: &mut state.market_data,
+                            forms: &mut *forms,
+                            tiingo: &mut state.tiingo,
+                            inputs: form_inputs,
+                        },
+                    );
                 },
             );
-            actions.extend(tiingo_actions.into_iter().map(SettingsAction::Tiingo));
-        }
-        SettingsSection::Bitpanda => {
-            page_shell(
-                &mut page,
-                section,
-                tr!(
-                    "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
-                ),
-                |ui| api_keys::bitpanda_body(ui, &mut forms.api_keys),
-            );
+            actions.extend(asked.forms.into_iter().map(SettingsAction::Form));
+            actions.extend(asked.tiingo.into_iter().map(SettingsAction::Tiingo));
         }
         SettingsSection::Brokers => {
             page_shell(
@@ -604,14 +577,6 @@ pub fn show(
                         actions.push(SettingsAction::SetPaperPrefs(prefs));
                     }
                 },
-            );
-        }
-        SettingsSection::CoinMarketCap => {
-            page_shell(
-                &mut page,
-                section,
-                tr!("Market sentiment charts, with optional higher API rate limits."),
-                |ui| api_keys::coinmarketcap_body(ui, &mut forms.api_keys),
             );
         }
         SettingsSection::Ai => {
@@ -643,22 +608,6 @@ pub fn show(
                 action => SettingsAction::Form(FormAction::Ai(action)),
             }));
         }
-        SettingsSection::SecEdgar => {
-            page_shell(
-                &mut page,
-                section,
-                tr!("Load earnings dates and company filings from the SEC."),
-                |ui| {
-                    if let Some(contact) = crate::ui::settings::sec_edgar::body(
-                        ui,
-                        &mut forms.sec_edgar,
-                        &form_inputs.sec_contact,
-                    ) {
-                        actions.push(SettingsAction::Form(FormAction::SetSecContact(contact)));
-                    }
-                },
-            );
-        }
         SettingsSection::DataSources => {
             let mut data_actions = Vec::new();
             page_shell(
@@ -675,6 +624,26 @@ pub fn show(
                 },
             );
             actions.extend(data_actions.into_iter().map(SettingsAction::DataSources));
+        }
+        SettingsSection::MetaTrader => {
+            let mut metatrader_actions = Vec::new();
+            page_shell(
+                &mut page,
+                section,
+                tr!("Live prices and history from MetaTrader 5 on this computer."),
+                |ui| {
+                    crate::ui::settings::metatrader::body(
+                        ui,
+                        &input.metatrader,
+                        &mut metatrader_actions,
+                    )
+                },
+            );
+            actions.extend(
+                metatrader_actions
+                    .into_iter()
+                    .map(SettingsAction::MetaTrader),
+            );
         }
         SettingsSection::Network => {
             let mut network_actions = Vec::new();
@@ -898,13 +867,13 @@ pub(in crate::ui) fn page_shell(
 }
 
 /// `SheetHeader`, with the section's picture in place of an icon badge: the picture, the page
-/// title and its description, which wraps (a longer language takes more lines, and the header
+/// title and its description, which both wrap (a longer language takes more lines, and the header
 /// grows to fit them).
 pub(in crate::ui) fn page_header(ui: &mut egui::Ui, section: SettingsSection, subtitle: &str) {
     let art_size = crate::ui::settings::art::SIZE;
     let left_gap = 16.0;
     let width = ui.available_width() - art_size.x - left_gap;
-    let title = kit::galley(
+    let title = kit::paragraph(
         ui,
         section.title(),
         kit::size::TITLE2 + 3.0,
@@ -987,6 +956,7 @@ impl NotificationSwitch {
             Self::Delivery => Icon::BellBadge,
             Self::Sound => Icon::SpeakerWave,
             Self::InAppBanners => Icon::RectTop,
+            Self::MacosNotifications if cfg!(windows) => Icon::Bell,
             Self::MacosNotifications => Icon::MacWindow,
         }
     }
@@ -1259,13 +1229,12 @@ mod tests {
             for _ in 0..3 {
                 last = Some(screen.run(Vec::new(), |ui| {
                     let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
-                    page_shell(
+                    crate::ui::settings::app_themes::page(
                         &mut page,
                         SettingsSection::Appearance,
-                        "Choose how DegenView looks.",
+                        &mut Default::default(),
+                        &Default::default(),
                         |ui| {
-                            crate::ui::settings::appearance::body(ui, theme::choice());
-                            ui.add_space(22.0);
                             crate::ui::settings::appearance::tabs(
                                 ui,
                                 crate::model::tab::title::TabTitleStyle::SymbolOnly,
@@ -1312,15 +1281,12 @@ mod tests {
             for _ in 0..3 {
                 last = Some(screen.run(Vec::new(), |ui| {
                     let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
-                    page_shell(
+                    crate::ui::settings::app_themes::page(
                         &mut page,
                         SettingsSection::Appearance,
-                        crate::i18n::tr!(
-                            "Choose how DegenView looks across every window and chart."
-                        ),
+                        &mut Default::default(),
+                        &Default::default(),
                         |ui| {
-                            crate::ui::settings::appearance::body(ui, theme::choice());
-                            ui.add_space(22.0);
                             crate::ui::settings::appearance::tabs(
                                 ui,
                                 crate::model::tab::title::TabTitleStyle::Full,
@@ -1532,7 +1498,16 @@ mod tests {
         assert!(NotificationSwitch::Delivery.hint().contains("armed alerts"));
         assert_eq!(
             NotificationSwitch::MacosNotifications.title(),
-            "macOS Notifications"
+            if cfg!(windows) {
+                "Windows Notifications"
+            } else {
+                "macOS Notifications"
+            }
+        );
+        assert_eq!(
+            NotificationSwitch::available()
+                .any(|switch| switch == NotificationSwitch::MacosNotifications),
+            platform::has_desktop_notifications()
         );
     }
 

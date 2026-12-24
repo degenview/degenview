@@ -73,7 +73,7 @@ impl Permission {
         "Watchlists",
         "Paper Trading",
         "Portfolio",
-        "Data Sources",
+        "Custom Sources",
     ];
 
     /// What a heading of [`Permission::GROUPS`] reads as in the language in use. The group itself
@@ -88,7 +88,7 @@ impl Permission {
             "Watchlists" => tr!("Watchlists"),
             "Paper Trading" => tr!("Paper Trading"),
             "Portfolio" => tr!("Portfolio"),
-            "Data Sources" => tr!("Data Sources"),
+            "Custom Sources" => tr!("Custom Sources"),
             other => unreachable!("`{other}` is not one of Permission::GROUPS"),
         }
     }
@@ -333,7 +333,7 @@ impl Permission {
             Self::PineReportsRead => tr!("Read strategy backtest reports."),
             Self::PineAlertsRead => tr!("List script alert subscriptions."),
             Self::MarketsRead => tr!(
-                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the economic calendar, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
             ),
             Self::WatchlistsRead => tr!("List watchlists and the markets in them."),
             Self::WatchlistsWrite => {
@@ -417,7 +417,7 @@ impl Permission {
             Self::PineReportsRead => "Read strategy backtest reports.",
             Self::PineAlertsRead => "List script alert subscriptions.",
             Self::MarketsRead => {
-                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the Crypto Fear & Greed Index, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the Crypto Fear & Greed Index and the economic calendar, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
             }
             Self::WatchlistsRead => "List watchlists and the markets in them.",
             Self::WatchlistsWrite => "Create watchlists, rename them, and add or remove markets.",
@@ -490,7 +490,7 @@ impl Permission {
             Self::DataSourcesRead
             | Self::DataSourcesSymbolsWrite
             | Self::DataSourcesIngest
-            | Self::DataSourcesSync => "Data Sources",
+            | Self::DataSourcesSync => "Custom Sources",
         }
     }
 

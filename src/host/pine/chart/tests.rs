@@ -1,5 +1,6 @@
 use super::*;
 use crate::host::pine::security_cache::SeriesCache;
+use crate::model::pine::script::{LocalScript, ScriptType};
 use crate::service::work_queue::wait_until;
 use std::time::Duration;
 
@@ -89,6 +90,37 @@ fn wait(runs: &mut ChartRuns, chart: &ChartFrame<'_>, instances: &[PineInstance]
     wait_until(&format!("instance {id} did not finish"), || {
         runs.update(&ctx, chart, instances);
         runs.status(id).is_some()
+    });
+}
+
+#[test]
+fn another_background_runs_again_only_a_script_that_reads_it() {
+    let bars = hourly(5);
+    let symbol = symbol();
+    let reads = "//@version=6\nindicator(\"Reads\", overlay = true)\n\
+                 plot(color.r(chart.bg_color))\n";
+    let instances = [
+        PineInstance::new(1, None, "Plain", PLAIN),
+        PineInstance::new(2, None, "Reads", reads),
+    ];
+    let mut runs = ChartRuns::default();
+    let mut chart = frame(&bars, &symbol);
+    wait(&mut runs, &chart, &instances, 1);
+    wait(&mut runs, &chart, &instances, 2);
+    let epochs = |runs: &ChartRuns| [1, 2].map(|id| runs.runs[&id].epoch);
+    let [plain, reading] = epochs(&runs);
+
+    chart.theme.background = 0x2e34_40ff;
+    let ctx = egui::Context::default();
+    runs.update(&ctx, &chart, &instances);
+    let [plain_now, reading_now] = epochs(&runs);
+    assert_eq!(plain_now, plain, "a script that never asks is left alone");
+    assert_ne!(reading_now, reading);
+    wait_until("the new background never reached the script", || {
+        runs.update(&ctx, &chart, &instances);
+        runs.styled_for_tests(2)
+            .and_then(|output| output.plots.first())
+            .is_some_and(|plot| plot.values.contains(&Some(46.0)))
     });
 }
 
@@ -626,4 +658,37 @@ fn the_last_bar_is_confirmed_once_its_settling_time_is_over() {
             .pop()
             .is_some_and(|(output, ..)| last(&output) == Some(1.0))
     });
+}
+
+#[test]
+fn a_saved_library_runs_its_importers_again() {
+    let bars = hourly(5);
+    let symbol = symbol();
+    let publish = |value: u32| {
+        LibraryRegistry::publish(&[LocalScript {
+            id: "chart-run-lib".into(),
+            name: "ChartRunLib".into(),
+            script_type: ScriptType::Library,
+            source: format!(
+                "//@version=6\nlibrary(\"ChartRunLib\")\nexport value() =>\n    {value}\n"
+            ),
+            latest_revision_id: None,
+            created_at_ms: 0,
+            modified_at_ms: 0,
+            is_favorite: false,
+            compile_record: None,
+        }]);
+    };
+    publish(1);
+    let importer = "//@version=6\nindicator(\"Imports\")\n\
+                    import me/ChartRunLib/1 as lib\nplot(lib.value())\n";
+    let instances = [PineInstance::new(1, None, "Imports", importer)];
+    let mut runs = ChartRuns::default();
+    let chart = frame(&bars, &symbol);
+    wait(&mut runs, &chart, &instances, 1);
+    let epoch = runs.runs[&1].epoch;
+
+    publish(2);
+    runs.update(&egui::Context::default(), &chart, &instances);
+    assert!(runs.runs[&1].epoch > epoch);
 }

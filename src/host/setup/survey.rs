@@ -8,6 +8,7 @@ use crate::model::setup::{StepKey, StepSet};
 use crate::platform;
 use crate::service::fundamentals;
 use crate::service::keychain::api_keys;
+use crate::service::metatrader;
 use crate::service::tradingview;
 use crate::store::SharedStore;
 use crate::ui::settings::forms::FormInputs;
@@ -39,7 +40,7 @@ impl Survey {
     /// nothing set up. The sheet opened by hand shows this much while the look runs.
     pub fn provisional() -> Self {
         Self {
-            available: available(platform::has_icloud_sync(), false),
+            available: available(platform::has_icloud_sync(), false, false),
             ..Self::default()
         }
     }
@@ -75,13 +76,21 @@ impl Survey {
             }
         }
 
-        let (contact, sync_enabled) = {
+        let (contact, sync_enabled, reads_terminal, dxfeed) = {
             let store = lock(store);
             (
                 store.setting::<String>(fundamentals::CONTACT_KEY),
                 store.sync_enabled(),
+                store.metatrader().enabled,
+                store.dxfeed(),
             )
         };
+        if dxfeed.enabled && dxfeed.is_ready() {
+            done.insert(StepKey::DxFeed);
+        }
+        if reads_terminal {
+            done.insert(StepKey::MetaTrader);
+        }
         let contact_in_environment = fundamentals::contact_in_environment();
         if contact_in_environment {
             from_env.insert(StepKey::SecEdgar);
@@ -94,7 +103,11 @@ impl Survey {
             done.insert(StepKey::Sync);
         }
         Self {
-            available: available(platform::has_icloud_sync(), tradingview_installed),
+            available: available(
+                platform::has_icloud_sync(),
+                tradingview_installed,
+                metatrader::found(),
+            ),
             done,
             from_env,
         }
@@ -102,13 +115,15 @@ impl Survey {
 }
 
 /// The steps a computer has: iCloud Sync only where there is any, the TradingView import only when
-/// the TradingView app is on this computer. Everything else is on every computer.
-fn available(icloud_sync: bool, tradingview_installed: bool) -> Vec<StepKey> {
+/// the TradingView app is on this computer, MetaTrader only where a terminal is running.
+/// Everything else is on every computer.
+fn available(icloud_sync: bool, tradingview_installed: bool, metatrader: bool) -> Vec<StepKey> {
     StepKey::ORDER
         .into_iter()
         .filter(|step| match step {
             StepKey::Sync => icloud_sync,
             StepKey::TradingView => tradingview_installed,
+            StepKey::MetaTrader => metatrader,
             _ => true,
         })
         .collect()
@@ -133,6 +148,12 @@ pub fn done_now(
         if saved || from_env.contains(&step) {
             done.insert(step);
         }
+    }
+    if inputs.metatrader.enabled {
+        done.insert(StepKey::MetaTrader);
+    }
+    if inputs.dxfeed.enabled && inputs.dxfeed.is_ready() {
+        done.insert(StepKey::DxFeed);
     }
     if !inputs.sec_contact.trim().is_empty() || from_env.contains(&StepKey::SecEdgar) {
         done.insert(StepKey::SecEdgar);
@@ -167,18 +188,21 @@ mod tests {
     #[test]
     fn sync_is_a_step_only_where_there_is_sync_and_the_import_only_with_the_app_here() {
         let everything = StepKey::ORDER.to_vec();
-        assert_eq!(available(true, true), everything);
+        assert_eq!(available(true, true, true), everything);
 
-        let no_sync = available(false, true);
+        let no_sync = available(false, true, true);
         assert!(!no_sync.contains(&StepKey::Sync));
         assert!(no_sync.contains(&StepKey::TradingView));
 
-        let no_app = available(true, false);
+        let no_terminal = available(true, true, false);
+        assert!(!no_terminal.contains(&StepKey::MetaTrader));
+
+        let no_app = available(true, false, true);
         assert!(!no_app.contains(&StepKey::TradingView));
         assert!(no_app.contains(&StepKey::Sync));
 
         assert_eq!(
-            available(true, true).last(),
+            available(true, true, true).last(),
             Some(&StepKey::TradingView),
             "the import is last"
         );
@@ -210,6 +234,19 @@ mod tests {
         );
         let env: StepSet = [StepKey::SecEdgar].into();
         assert!(done_now(&env, &inputs(""), false, &off).contains(&StepKey::SecEdgar));
+    }
+
+    #[test]
+    fn dxfeed_is_set_up_once_it_is_on_with_all_it_needs() {
+        let done = |enabled, account| {
+            let mut inputs = inputs("");
+            inputs.dxfeed.enabled = enabled;
+            inputs.dxfeed.account = account;
+            done_now(&StepSet::new(), &inputs, false, &view(None)).contains(&StepKey::DxFeed)
+        };
+        assert!(!done(false, false));
+        assert!(done(true, false), "the demo needs nothing");
+        assert!(!done(true, true), "an account without address and token");
     }
 
     #[test]

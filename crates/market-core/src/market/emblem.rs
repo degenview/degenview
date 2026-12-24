@@ -5,6 +5,7 @@
 use super::crypto_cap::Art;
 use super::grammar::biquote::{self, CURRENCIES};
 use crate::DataSource;
+use crate::market::metatrader::Kind;
 
 /// One disc of an [`Emblem`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -68,11 +69,14 @@ const METALS: [(&str, &str); 9] = [
     ("XZN", "Zn"),
 ];
 
-/// Oil and gas, by the names biquote (`USOIL`, `XNG`) and Oanda (`WTICO`) give them.
-const ENERGIES: [&str; 6] = ["BCO", "NATGAS", "UKOIL", "USOIL", "WTICO", "XNG"];
+/// Oil and gas, by the names biquote (`USOIL`, `XNG`), Oanda (`WTICO`) and Twelve Data (`WTI`,
+/// `XBR`) give them.
+const ENERGIES: [&str; 8] = [
+    "BCO", "NATGAS", "UKOIL", "USOIL", "WTI", "WTICO", "XBR", "XNG",
+];
 
 /// The indices the sources quote: the name each gives it, its short text and its country.
-const INDICES: [(&str, &str, &str); 39] = [
+const INDICES: [(&str, &str, &str); 52] = [
     // biquote, and the index CFDs of Oanda and Tiingo.
     ("AU200", "200", "au"),
     ("AUS200", "200", "au"),
@@ -102,6 +106,20 @@ const INDICES: [(&str, &str, &str); 39] = [
     ("USTEC", "100", "us"),
     ("USTEC_X10", "100", "us"),
     ("USTEC_X100", "100", "us"),
+    // dxFeed's, by its ids without the venue.
+    ("DJX", "30", "us"),
+    ("GDAXI", "DAX", "de"),
+    ("HSI", "HSI", "hk"),
+    ("N100", "100", "eu"),
+    ("N225", "225", "jp"),
+    ("OEX", "OEX", "us"),
+    ("PX1", "40", "fr"),
+    ("RUI", "1000", "us"),
+    ("RUT", "2000", "us"),
+    ("SPX", "500", "us"),
+    ("STI", "STI", "sg"),
+    ("UKX", "100", "gb"),
+    ("VIX", "VIX", "us"),
     // Yahoo's.
     ("^DJI", "30", "us"),
     ("^GSPC", "500", "us"),
@@ -141,7 +159,14 @@ pub fn of(source: DataSource, symbol: &str) -> Option<Emblem> {
             _ => source.base_asset(symbol).to_ascii_uppercase(),
         });
     }
-    if !source.is_forex() && source.biquote_class(symbol) != Some(biquote::Class::Forex) {
+    let pair = source.is_forex()
+        || source.market_class(symbol) == Some(biquote::Class::Forex)
+        || source.is_shutting_twelvedata_market(symbol)
+        || matches!(
+            source.terminal_kind(symbol),
+            Some(Kind::Forex | Kind::Commodity)
+        );
+    if !pair {
         return None;
     }
     let front = side(&source.base_asset(symbol))?;
@@ -234,6 +259,11 @@ mod tests {
         assert_eq!(of(Biquote, "US500"), sp);
         assert_eq!(of(Oanda, "SPX500_USD"), sp);
         assert_eq!(of(Yahoo, "^gspc"), sp);
+        assert_eq!(of(crate::DataSource::DxFeed, "SPX"), sp);
+        assert_eq!(
+            of(crate::DataSource::DxFeed, "N225:JP"),
+            emblem(Index("225"), Some(Country("jp")))
+        );
         assert_eq!(
             of(Tiingo, "jpn225jpy"),
             emblem(Index("225"), Some(Country("jp")))

@@ -53,7 +53,7 @@ fn run(
 fn styled_card() -> ChartCard {
     let mut card = ChartCard::default();
     let appearance = card.appearance_mut();
-    appearance.bullish = [10, 20, 30];
+    appearance.bullish = Some([10, 20, 30]);
     appearance.canvas.background.mode = BackgroundMode::Gradient;
     appearance.canvas.margins.right = 33;
     card.set_chart_type(ChartType::Bars);
@@ -81,12 +81,12 @@ fn saving_a_template_snapshots_the_chart_and_closes_the_dialog() {
     assert_eq!(saved.book().saved()[0].name, "My Dark Theme");
     assert_eq!(saved.book().saved()[0].appearance, card.appearance());
     // The chart changing afterwards does not touch what was saved.
-    card.appearance_mut().bullish = [1, 1, 1];
+    card.appearance_mut().bullish = Some([1, 1, 1]);
     assert_eq!(
         ChartTemplateStore::new(store).book().saved()[0]
             .appearance
             .bullish,
-        [10, 20, 30]
+        Some([10, 20, 30])
     );
     assert!(
         state

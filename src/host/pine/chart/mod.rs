@@ -11,6 +11,7 @@ mod worker;
 use super::{SeriesHold, resolve_symbol};
 use crate::model::chart::synthetic::{Construction, ticker};
 use crate::model::pine::instance::{PineInstance, StoredInput, VisualOrder};
+use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::kit::loading::SHOWN_AFTER;
 use degenview_market_core::{Kline, Timeframe};
 use degenview_pine::compiler::program::{ChartTheme, SymbolInfo, VisualOutput};
@@ -42,6 +43,20 @@ fn run_settle_delay_ms(series: &Series) -> Option<i64> {
     }
     let (plain, _) = ticker::split(&series.symbol.ticker_id);
     resolve_symbol(plain).map_or(Some(0), |market| market.source().settle_delay_ms())
+}
+
+/// Whether a script may ask what colours the chart is drawn in (`chart.bg_color`,
+/// `chart.fg_color`): it names one, or imports a library, whose text is not here to look in.
+pub(crate) fn reads_chart_colors(source: &str) -> bool {
+    ["bg_color", "fg_color", "import"]
+        .iter()
+        .any(|name| source.contains(name))
+}
+
+/// The library catalog a run of `source` is compiled against, for a script that imports one:
+/// when a library is saved it runs again. `None` for every other script.
+fn imported_libraries(source: &str) -> Option<u64> {
+    source.contains("import").then(LibraryRegistry::revision)
 }
 
 /// A hash of every field of every candle: two series with equal fingerprints run a script the same
@@ -188,8 +203,11 @@ struct Run {
     inputs: HashMap<String, StoredInput>,
     /// The series the run was started for: its output is of these bars.
     series: Series,
-    /// The chart colours the script ran against; a change of app theme runs it again.
+    /// The chart colours the script ran against; a script that reads them runs again when they
+    /// change.
     theme: ChartTheme,
+    /// See [`imported_libraries`].
+    libraries: Option<u64>,
     worker: PineWorker,
     /// The `request.*` series the worker's run reads, and until it has replayed those of the run
     /// it replaced. Dropped with the run, which releases them.
@@ -498,9 +516,11 @@ impl ChartRuns {
         for instance in instances.iter().filter(|i| i.visible) {
             let configured = self.runs.get(&instance.id).is_some_and(|run| {
                 run.is_of(instance, &chart.series)
-                    && run.theme == chart.theme
+                    // Another background is a reason to run again only for a script that reads it.
+                    && (run.theme == chart.theme || !reads_chart_colors(&instance.source))
                     // A series it requested was rewritten: its earlier bars are computed again.
                     && !run.held_series.restated()
+                    && run.libraries == imported_libraries(&instance.source)
             });
             if !configured {
                 self.start(repaint, chart, instance);
@@ -611,6 +631,7 @@ impl ChartRuns {
                 inputs: instance.inputs.clone(),
                 series: chart.series.clone(),
                 theme: chart.theme,
+                libraries: imported_libraries(&instance.source),
                 worker,
                 held_series,
                 requested: None,

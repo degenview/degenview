@@ -755,6 +755,20 @@ impl Tool {
         self.spec().caps
     }
 
+    /// Whether the tool works its shape out from the market's candles (a regression, a VWAP, a
+    /// volume profile, a position or forecast, a bars pattern, a ghost feed). A script pane has no
+    /// candles of its own, so these stay on the price plot.
+    pub const fn reads_candles(self) -> bool {
+        let caps = self.caps();
+        caps.has(Caps::REGRESSION)
+            || caps.has(Caps::POSITION)
+            || caps.has(Caps::FORECAST)
+            || caps.has(Caps::BARS)
+            || caps.has(Caps::GHOST)
+            || caps.has(Caps::VWAP)
+            || caps.has(Caps::PROFILE)
+    }
+
     /// The most characters of text a drawing by this tool may carry.
     pub const fn max_text(self) -> usize {
         match self {

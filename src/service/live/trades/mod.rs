@@ -108,6 +108,35 @@ impl Default for Policy {
     }
 }
 
+/// What the hub reads the time from. A test stops it and moves it itself, so that how long ago
+/// something happened does not depend on the machine keeping up.
+#[derive(Default)]
+pub(super) struct Clock {
+    #[cfg(test)]
+    stopped: Mutex<Option<Instant>>,
+}
+
+impl Clock {
+    fn now(&self) -> Instant {
+        #[cfg(test)]
+        if let Some(now) = *lock(&self.stopped) {
+            return now;
+        }
+        Instant::now()
+    }
+
+    #[cfg(test)]
+    pub(super) fn stop(&self) {
+        *lock(&self.stopped) = Some(Instant::now());
+    }
+
+    #[cfg(test)]
+    pub(super) fn advance(&self, by: Duration) {
+        let mut stopped = lock(&self.stopped);
+        *stopped = Some(stopped.expect("the clock is stopped") + by);
+    }
+}
+
 /// What opens a connection for `symbols`, reporting to the listener.
 pub(super) type Dial =
     Arc<dyn Fn(&[VenueSymbol], Arc<dyn Listener>) -> Box<dyn Line> + Send + Sync>;
@@ -392,6 +421,7 @@ fn describe(refusal: StreamRefusal) -> String {
 
 #[derive(Default)]
 pub struct TradeHub {
+    pub(super) clock: Clock,
     sources: Mutex<HashMap<DataSource, Source>>,
     /// One `sync` at a time: it works on a source outside the lock.
     gate: Mutex<()>,
@@ -460,7 +490,7 @@ impl TradeHub {
             keys: Mutex::default(),
             inbox: Mutex::default(),
             gaps: Mutex::default(),
-            renewed: Mutex::new(Instant::now()),
+            renewed: Mutex::new(self.clock.now()),
             notify,
         });
         lock(&self.sources)
@@ -524,7 +554,7 @@ impl TradeHub {
     }
 
     fn sync_source(&'static self, source: DataSource) {
-        let now = Instant::now();
+        let now = self.clock.now();
         let (target, old, replace) = {
             let mut sources = lock(&self.sources);
             let Some(held) = sources.get_mut(&source) else {
@@ -771,7 +801,7 @@ impl TradeFeed {
     /// next `sync`; an unchanged list costs a comparison. A reader that is drawn says it every
     /// frame: it is how the hub knows its charts are on screen.
     pub fn want(&self, wants: Wants) {
-        *lock(&self.reader.renewed) = Instant::now();
+        *lock(&self.reader.renewed) = self.hub.clock.now();
         if *lock(&self.reader.wants) == wants {
             return;
         }

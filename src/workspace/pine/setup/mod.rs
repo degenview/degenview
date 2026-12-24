@@ -14,6 +14,7 @@ use crate::i18n::tr;
 use crate::model::indicators::catalog::EntryKey;
 use crate::model::pine::command::{NewScript, ScriptChange, ScriptCommand};
 use crate::model::pine::instance::PineInstance;
+use crate::model::pine::script::SavedScript;
 use crate::model::pine::setup::{InputSetup, Purpose, Step};
 use crate::ui::pine::setup::dialog;
 use crate::ui::{PendingScript, PickView, SetupEvent, SetupView};
@@ -118,6 +119,15 @@ pub(in crate::workspace) struct ScriptSetups {
 }
 
 impl ScriptSetups {
+    /// A script still waiting for its inputs goes on the chart as last saved.
+    pub(in crate::workspace) fn take_saved_script(&mut self, saved: &SavedScript) {
+        for session in &mut self.queue {
+            if let Target::Add(instance) = &mut session.target {
+                instance.take_saved(saved);
+            }
+        }
+    }
+
     pub(in crate::workspace) fn clear(&mut self) {
         self.queue.clear();
     }

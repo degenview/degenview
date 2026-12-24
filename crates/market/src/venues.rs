@@ -2,6 +2,7 @@
 
 use super::alpaca::Alpaca;
 use super::binance::Binance;
+use super::bingx::BingX;
 use super::biquote::Biquote;
 use super::bitget::Bitget;
 use super::bitpanda::Bitpanda;
@@ -15,12 +16,15 @@ use super::crypto_cap::CryptoCap;
 use super::custom::Custom;
 use super::deriv::Deriv;
 use super::dexscreener::DexScreener;
+use super::dxfeed::DxFeed;
 use super::formula::Formula;
 use super::gateio::Gate;
 use super::hyperliquid::Hyperliquid;
+use super::ibkr::Ibkr;
 use super::kalshi::Kalshi;
 use super::kraken::Kraken;
 use super::kucoin::KuCoin;
+use super::metatrader::MetaTrader;
 use super::mexc::Mexc;
 use super::moex::Moex;
 use super::oanda::Oanda;
@@ -29,6 +33,7 @@ use super::polymarket::Polymarket;
 use super::ports::context::MarketContext;
 use super::robinhood::Robinhood;
 use super::tiingo::Tiingo;
+use super::twelvedata::TwelveData;
 use super::vci::Vci;
 use super::venue::Venue;
 use super::venue::exchange::ExchangeVenue;
@@ -39,6 +44,7 @@ use degenview_market_core::exchange::Exchange;
 pub struct Venues {
     pub alpaca: Alpaca,
     pub binance: Binance,
+    pub bingx: BingX,
     pub biquote: Biquote,
     pub bitget: Bitget,
     pub bitstamp: Bitstamp,
@@ -53,16 +59,20 @@ pub struct Venues {
     pub custom: Custom,
     pub deriv: Deriv,
     pub dexscreener: DexScreener,
+    pub dxfeed: DxFeed,
     pub formula: Formula,
     pub gate: Gate,
     pub hyperliquid: Hyperliquid,
+    pub ibkr: Ibkr,
     pub kalshi: Kalshi,
     pub kraken: Kraken,
     pub kucoin: KuCoin,
     pub mexc: Mexc,
+    pub metatrader: MetaTrader,
     pub moex: Moex,
     pub oanda: Oanda,
     pub tiingo: Tiingo,
+    pub twelvedata: TwelveData,
     pub vci: Vci,
     pub okx: Okx,
     pub polymarket: Polymarket,
@@ -76,6 +86,7 @@ impl Venues {
         Self {
             alpaca: Alpaca::new(context),
             binance: Binance::new(context),
+            bingx: BingX::new(context),
             biquote: Biquote::new(context),
             bitget: Bitget::new(context),
             bitstamp: Bitstamp::new(context),
@@ -90,16 +101,20 @@ impl Venues {
             custom: Custom::new(context),
             deriv: Deriv::new(context),
             dexscreener: DexScreener::new(context),
+            dxfeed: DxFeed::new(context),
             formula: Formula::new(context),
             gate: Gate::new(context),
             hyperliquid: Hyperliquid::new(context),
+            ibkr: Ibkr::new(context),
             kalshi: Kalshi::new(context),
             kraken: Kraken::new(context),
             kucoin: KuCoin::new(context),
             mexc: Mexc::new(context),
+            metatrader: MetaTrader::new(context),
             moex: Moex::new(context),
             oanda: Oanda::new(context),
             tiingo: Tiingo::new(context),
+            twelvedata: TwelveData::new(context),
             vci: Vci::new(context),
             okx: Okx::new(context),
             polymarket: Polymarket::new(context),
@@ -126,7 +141,9 @@ impl Venues {
         match id {
             DataSource::Alpaca => &self.alpaca,
             DataSource::Binance => &self.binance,
+            DataSource::BingX => &self.bingx,
             DataSource::Biquote => &self.biquote,
+            DataSource::MetaTrader => &self.metatrader,
             DataSource::Bitget => &self.bitget,
             DataSource::Bitstamp => &self.bitstamp,
             DataSource::Bitpanda => &self.bitpanda,
@@ -140,9 +157,11 @@ impl Venues {
             DataSource::Custom => &self.custom,
             DataSource::Deriv => &self.deriv,
             DataSource::DexScreener => &self.dexscreener,
+            DataSource::DxFeed => &self.dxfeed,
             DataSource::Formula => &self.formula,
             DataSource::Gate => &self.gate,
             DataSource::Hyperliquid => &self.hyperliquid,
+            DataSource::Ibkr => &self.ibkr,
             DataSource::Kalshi => &self.kalshi,
             DataSource::Kraken => &self.kraken,
             DataSource::KuCoin => &self.kucoin,
@@ -150,6 +169,7 @@ impl Venues {
             DataSource::Moex => &self.moex,
             DataSource::Oanda => &self.oanda,
             DataSource::Tiingo => &self.tiingo,
+            DataSource::TwelveData => &self.twelvedata,
             DataSource::Vci => &self.vci,
             DataSource::Okx => &self.okx,
             DataSource::Polymarket => &self.polymarket,

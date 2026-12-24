@@ -9,12 +9,14 @@ use super::inputs::InputsStore;
 use crate::model::pine::script::ScriptType;
 use crate::service::work_queue::Pending;
 use crate::store::SharedStore;
-use crate::ui::ChartCard;
 use crate::ui::chart::symbol_picker::SymbolPicker;
+use crate::ui::pine::settings_popover::PineSettingsPopover;
+use crate::ui::{ChartCard, CrosshairInfo};
+use crate::workspace::StockListings;
 use degenview_market::error::ProviderError;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe};
-use degenview_pine::compiler::program::{InputSchema, InputValue};
+use degenview_pine::compiler::program::{ChartTheme, InputSchema, InputValue};
 use degenview_pine::inputs::values::InputValues;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -22,8 +24,10 @@ use std::time::{Duration, Instant};
 
 pub(super) mod chart;
 mod fetch;
+mod header;
 mod history;
 pub(super) mod market_picker;
+mod settings;
 mod source;
 mod state;
 
@@ -65,15 +69,15 @@ impl PreviewMarket {
 
 /// Everything about the preview's run, besides the script's text, that a script can see: the
 /// candles (every field, and whether the last one has closed), the market and timeframe, the
-/// appearance, the inputs and, for a script that reads it, the visible range. Two identities are
-/// equal exactly when running the script again would measure the same thing. It is `Copy` and made
+/// inputs and, for a script that reads them, the chart's colours and the visible range. Two
+/// identities are equal exactly when running the script again would measure the same thing. It is `Copy` and made
 /// without allocating, because the Pine Studio asks for it every frame while the profiler is on.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RunIdentity {
     candles: u64,
     last_is_closed: bool,
     market: u64,
-    light: bool,
+    theme: Option<ChartTheme>,
     inputs: u64,
     visible_range: Option<(i64, i64)>,
 }
@@ -86,7 +90,7 @@ impl RunIdentity {
             candles: 0,
             last_is_closed: true,
             market: 0,
-            light: false,
+            theme: None,
             inputs: 0,
             visible_range: None,
         }
@@ -164,6 +168,12 @@ pub struct PreviewState {
     picking_range: bool,
     /// The bars that were dragged over (open times, ms), until the Logs tab takes them.
     picked_range: Option<(i64, i64)>,
+    /// The crosshair the pointer left on the chart last frame, which this one draws.
+    crosshair: Option<CrosshairInfo>,
+    /// The script's Inputs and Style popover, opened from its legend row.
+    settings: Option<PineSettingsPopover>,
+    /// The company names of stock markets, for the header.
+    listings: StockListings,
 }
 
 fn inputs_path() -> Option<std::path::PathBuf> {
@@ -173,11 +183,10 @@ fn inputs_path() -> Option<std::path::PathBuf> {
     crate::paths::data_dir().map(|dir| dir.join("script_preview_inputs.json"))
 }
 
-/// What the toolbar shows of the preview chart: its market, the last price with the change over
-/// what is visible, the timeframe, and where the candles come from.
+/// What the toolbar shows of the preview chart: its market, the timeframe, and where the candles
+/// come from.
 pub(super) struct Summary {
     pub title: String,
-    pub price: Option<String>,
     pub timeframe: Timeframe,
     pub listing: Listing,
     pub range: BacktestRange,
@@ -192,19 +201,11 @@ impl PreviewState {
     pub(super) fn summary(&self) -> Summary {
         Summary {
             title: self.market.title(),
-            price: self
-                .price_line()
-                .map(|(price, change)| format!("{price}  {}", signed_percent(change))),
             timeframe: self.timeframe,
             listing: InstrumentId::new(self.market.source, self.market.ticker.as_str()).listing(),
             range: self.range,
         }
     }
-}
-
-fn signed_percent(value: f64) -> String {
-    let sign = if value >= 0.0 { "+" } else { "−" };
-    format!("{sign}{:.2}%", value.abs())
 }
 
 #[cfg(test)]
