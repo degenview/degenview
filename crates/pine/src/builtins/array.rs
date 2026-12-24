@@ -719,10 +719,11 @@ impl Context<'_> {
     /// `array.max(id, nth)` / `array.min(id, nth)`: the greatest (smallest) number, or the `nth`
     /// greatest (smallest) counting from 0. `nth` has to be below the array's size; `na` entries
     /// are left out, so an `nth` past the last number gives that number. `na` when there is none.
+    /// A slice checks nothing (TradingView): a negative `nth` is 0, one past the end the last.
     fn extreme(&self, items: &[RuntimeValue]) -> Result<RuntimeValue, Diagnostic> {
         let nth = self.whole("nth").unwrap_or(0);
-        let nth = if items.is_empty() {
-            0
+        let nth = if self.sliced || items.is_empty() {
+            usize::try_from(nth).unwrap_or(0)
         } else {
             element_index(self.name, nth, items.len(), self.range)?
         };
@@ -739,10 +740,16 @@ impl Context<'_> {
 
     /// `array.percentile_nearest_rank` / `array.percentile_linear_interpolation`. Unlike the other
     /// statistics, `na` entries count towards the size and sort last, so a rank that lands on one
-    /// is `na`. A `na` percentage is 0 for the nearest rank and `na` for the interpolation.
+    /// is `na`. A `na` percentage is 0 for the nearest rank and `na` for the interpolation. A slice
+    /// holds a percentage outside 0..100 at the end it passed, but still refuses a nearest rank
+    /// above 100 (TradingView).
     fn percentile(&self, items: &[RuntimeValue]) -> Result<RuntimeValue, Diagnostic> {
         let percentage = self.bound.get("percentage").and_then(RuntimeValue::number);
-        if let Some(outside) = percentage.filter(|p| !(0.0..=100.0).contains(p)) {
+        let nearest = self.name == "array.percentile_nearest_rank";
+        if let Some(outside) = percentage
+            .filter(|p| !(0.0..=100.0).contains(p))
+            .filter(|p| !self.sliced || (nearest && *p > 100.0))
+        {
             return Err(runtime_error(
                 "PINE4010",
                 format!("{}: percentage {outside} is not in 0..100.", self.name),
@@ -760,7 +767,7 @@ impl Context<'_> {
                 .get(index)
                 .map_or(RuntimeValue::Na, |number| RuntimeValue::Float(*number))
         };
-        if self.name == "array.percentile_nearest_rank" {
+        if nearest {
             let rank = (percentage.unwrap_or(0.0) * size / 100.0).ceil().max(1.0) as usize;
             return Ok(at(rank - 1));
         }
@@ -841,13 +848,25 @@ impl Context<'_> {
         Ok(RuntimeValue::Float(at_most as f64 / others as f64 * 100.0))
     }
 
-    /// `array.covariance(id1, id2, biased)` over the first `min(size)` pairs.
+    /// `array.covariance(id1, id2, biased)` of two arrays of one size, over the pairs that are
+    /// both numbers.
     fn covariance(
         &self,
         state: &RuntimeState,
         items: &[RuntimeValue],
     ) -> Result<RuntimeValue, Diagnostic> {
         let other = self.require_array(state, self.bound.get("id2"))?;
+        if other.len() != items.len() {
+            return Err(runtime_error(
+                "PINE4010",
+                format!(
+                    "array.covariance: the arrays differ in size ({} and {}).",
+                    items.len(),
+                    other.len()
+                ),
+                self.range,
+            ));
+        }
         let pairs: Vec<(f64, f64)> = items
             .iter()
             .zip(&other)
@@ -910,8 +929,9 @@ pub(crate) fn sorted_indices(
         .collect()
 }
 
-/// Which `items` are `value`, for `indexof`, `lastindexof` and `includes`. A `na` number is no
-/// value at all, so it is never found; a `na` string is `""`.
+/// Which `items` are `value`, for `indexof`, `lastindexof` and `includes`. A `na` number or color
+/// is no value at all, so it is never found; a `na` string is `""`. An array of nothing but `na`
+/// does not say what it holds, and there `na` is found.
 fn matches_in<'a>(
     items: &'a [RuntimeValue],
     value: &'a RuntimeValue,
@@ -920,12 +940,14 @@ fn matches_in<'a>(
         || items
             .iter()
             .any(|item| matches!(item, RuntimeValue::String(_)));
-    let numbers = items.iter().any(|item| item.number().is_some());
+    let unfindable = items
+        .iter()
+        .any(|item| item.number().is_some() || matches!(item, RuntimeValue::Color(_)));
     items.iter().map(move |item| {
         let text = |v: &'a RuntimeValue| v.text_value().or(v.is_na().then_some(""));
         match (strings, text(item), text(value)) {
             (true, Some(item), Some(value)) => item == value,
-            _ => !(value.is_na() && numbers) && item == value,
+            _ => !(value.is_na() && unfindable) && item == value,
         }
     })
 }
@@ -1576,6 +1598,30 @@ mod tests {
     }
 
     #[test]
+    fn a_slice_holds_an_nth_and_a_percentage_at_the_ends() {
+        let mut f = Fixture::new();
+        let whole = f.array(&ints(&[1, 2, 3, 4, 5]));
+        let slice = f.ok("array.slice", &[whole, Int(1), Int(4)]);
+        for (name, argument, expected) in [
+            ("array.max", -1, 4.0),
+            ("array.max", 99, 2.0),
+            ("array.min", -4, 2.0),
+            ("array.min", 3, 4.0),
+            ("array.percentile_nearest_rank", -1, 2.0),
+            ("array.percentile_linear_interpolation", -1, 2.0),
+            ("array.percentile_linear_interpolation", 101, 4.0),
+        ] {
+            let got = f.ok(name, &[slice.clone(), Int(argument)]);
+            assert_eq!(got, Float(expected), "{name} {argument}");
+        }
+        let past = f.run("array.percentile_nearest_rank", &[slice.clone(), Int(101)]);
+        assert_eq!(past.unwrap_err().code, "PINE4010");
+        let copy = f.ok("array.copy", &[slice]);
+        let outside = f.run("array.max", &[copy, Int(3)]);
+        assert_eq!(outside.unwrap_err().code, "PINE4010", "a copy checks again");
+    }
+
+    #[test]
     fn covariance_pairs_up_the_numbers() {
         let mut f = Fixture::new();
         let x = f.array(&ints(&[1, 2, 3, 4]));
@@ -1599,6 +1645,9 @@ mod tests {
             f.ok("array.covariance", &[single.clone(), single]),
             Float(0.0)
         );
+        let short = f.array(&ints(&[1, 2]));
+        let unequal = f.run("array.covariance", &[x.clone(), short]);
+        assert_eq!(unequal.unwrap_err().code, "PINE4010");
         assert_eq!(
             f.run("array.covariance", &[x, Na]).unwrap_err().code,
             "PINE4011"
