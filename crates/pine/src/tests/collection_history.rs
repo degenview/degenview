@@ -158,7 +158,7 @@ fn a_past_value_is_read_like_any_other() {
             "9 [3 4] [2 1 0]",
         ),
         (
-            "if barstate.islast\n    int sum = 0\n    for v in va[1]\n        sum += v\n    out := str.tostring(sum)",
+            "if barstate.islast\n    past = va[1]\n    int sum = 0\n    for v in past\n        sum += v\n    out := str.tostring(sum)",
             "9",
         ),
         (
@@ -171,6 +171,65 @@ fn a_past_value_is_read_like_any_other() {
             "[2 3 4 9][2 3 4][3 4 5]",
         ),
     ]);
+}
+
+/// Measured on TradingView (BINANCE:BTCUSDT 1h, 2026-12-24): `for … in` ignores a `[n]` written
+/// there, except on a function's parameter.
+#[test]
+fn a_loop_walks_the_current_collection_behind_its_brackets() {
+    const JOIN: &str = "if barstate.islast\n    for v in";
+    let each = "\n        out += str.tostring(v)";
+    for (collection, expected) in [
+        ("va[1]", "345"),
+        ("(va[2])", "345"),
+        ("va[1 + 1]", "345"),
+        // Where there is no past value either.
+        ("va[9]", "345"),
+        ("array.copy(va)[1]", "345"),
+        // Reaching the loop another way, the past value is walked.
+        ("array.copy(va[1])", "234"),
+        ("(barstate.islast ? va[1] : va)", "234"),
+    ] {
+        let body = format!("{JOIN} {collection}{each}");
+        assert_eq!(out(&body).as_deref(), Ok(expected), "{collection}");
+    }
+    check(&[
+        (
+            "if barstate.islast\n    past = va[1]\n    for v in past\n        out += str.tostring(v)",
+            "234",
+        ),
+        (
+            "if barstate.islast\n    for [i, v] in va[1]\n        out += str.tostring(v)",
+            "345",
+        ),
+        (
+            "var m = map.new<int, int>()\nm.put(1, bar_index)\nif barstate.islast\n    for [k, v] in m[2]\n        out += str.tostring(v)",
+            "5",
+        ),
+        (
+            "var g = matrix.new<int>(1, 1, 0)\ng.set(0, 0, bar_index)\nif barstate.islast\n    for row in g[2]\n        out += str.tostring(row.get(0))",
+            "5",
+        ),
+        // A local of a function, and a block's.
+        (
+            "f() =>\n    own = array.from(bar_index)\n    string r = \"\"\n    for v in own[2]\n        r += str.tostring(v)\n    r\np = f()\nif barstate.islast\n    own = array.from(bar_index)\n    for v in own[2]\n        out += str.tostring(v)\n    out += p",
+            "55",
+        ),
+        // A parameter keeps its brackets.
+        (
+            "f(array<int> a) =>\n    string r = \"\"\n    if bar_index > 2\n        for v in a[2]\n            r += str.tostring(v)\n    r\np = f(va)\nif barstate.islast\n    out := p",
+            "123",
+        ),
+    ]);
+}
+
+#[test]
+fn a_loop_over_brackets_still_refuses_a_negative_offset() {
+    let error = out("n = -1\nfor v in va[n]\n    out += str.tostring(v)").expect_err("negative");
+    assert!(
+        error.contains("History offset cannot be negative"),
+        "{error}"
+    );
 }
 
 #[test]
