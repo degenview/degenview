@@ -493,23 +493,23 @@ impl Session {
         Ok(RuntimeValue::Bool(rhs))
     }
 
-    fn eval_history(
+    /// How many bars back `offset` says, or none where it is `na` (or not a finite number) and
+    /// so reaches no bar. A negative one is an error.
+    pub(super) fn history_offset(
         &mut self,
-        base: &Expression,
         offset: &Expression,
         range: SourceRange,
         context: &mut RuntimeContext,
-    ) -> Result<RuntimeValue, Diagnostic> {
-        // An offset that is `na` (or not a finite number) reaches no bar: the result is `na`.
+    ) -> Result<Option<i64>, Diagnostic> {
         let Some(n) = self
             .eval(offset, context)?
             .number()
             .filter(|n| n.is_finite())
         else {
-            return Ok(RuntimeValue::Na);
+            return Ok(None);
         };
-        let i = history_bars(n);
-        if i < 0 {
+        let bars = history_bars(n);
+        if bars < 0 {
             return Err(Diagnostic::error(
                 "PINE4006",
                 DiagnosticCategory::Runtime,
@@ -517,6 +517,19 @@ impl Session {
                 range,
             ));
         }
+        Ok(Some(bars))
+    }
+
+    fn eval_history(
+        &mut self,
+        base: &Expression,
+        offset: &Expression,
+        range: SourceRange,
+        context: &mut RuntimeContext,
+    ) -> Result<RuntimeValue, Diagnostic> {
+        let Some(i) = self.history_offset(offset, range, context)? else {
+            return Ok(RuntimeValue::Na);
+        };
         if i == 0 {
             return self.eval(base, context);
         }

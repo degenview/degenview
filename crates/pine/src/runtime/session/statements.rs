@@ -566,6 +566,36 @@ impl Session {
     }
 
     #[allow(clippy::too_many_arguments)]
+    /// What `for … in` walks. TradingView ignores a `[n]` written there and walks the
+    /// collection as it is now, whether it is read from a variable or from a call: `for v in
+    /// a[1]` is `for v in a`. A parameter is the exception and keeps its `[n]`, and so does a
+    /// past collection that reaches the loop any other way (`past = a[1]`, `c ? a[1] : b`).
+    /// Measured 2026-12-24 on BINANCE:BTCUSDT 1h; `docs/agent-guides/pine.md`.
+    fn looped_collection<'a>(
+        &mut self,
+        collection: &'a Expression,
+        context: &mut RuntimeContext,
+    ) -> Result<&'a Expression, Diagnostic> {
+        let Expression::History {
+            base,
+            offset,
+            range,
+        } = collection
+        else {
+            return Ok(collection);
+        };
+        if let Expression::Identifier(name, _) = base.as_ref()
+            && context
+                .parameters
+                .as_ref()
+                .is_some_and(|parameters| parameters.contains(name))
+        {
+            return Ok(collection);
+        }
+        self.history_offset(offset, *range, context)?;
+        Ok(base)
+    }
+
     fn run_for_in(
         &mut self,
         index_name: Option<&str>,
@@ -575,6 +605,7 @@ impl Session {
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<Step, Diagnostic> {
+        let collection = self.looped_collection(collection, context)?;
         let target = self.eval(collection, context)?;
         if target == RuntimeValue::Na {
             return Ok(Step {

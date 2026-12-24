@@ -747,6 +747,7 @@ impl Session {
         let caller_history_locals = context
             .history_locals
             .replace(function.history_locals.clone());
+        let caller_parameters = context.parameters.replace(function.parameter_slots.clone());
         context.site_prefix = prefix;
         context.depth += 1;
         context.scope = function.scope.clone();
@@ -774,6 +775,7 @@ impl Session {
         context.scope = caller_scope;
         context.locals = caller_locals;
         context.history_locals = caller_history_locals;
+        context.parameters = caller_parameters;
 
         // What the call leaves in a local that is read as `local[n]` becomes that call site's next
         // value of the series, one per bar. A local the call did not reach (its block did not run)
