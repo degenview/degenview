@@ -637,6 +637,11 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   the app reads back unchanged are listed, so **USDC perpetuals are not offered**. The linear `tickers` topic sends only the fields that changed, so
   watchlists poll perpetuals (one request answers all of them) and the ticker socket carries spot
   only (`QuoteStream::carries`).
+- **A range's end is often still to come**: `request.security()` reads another market up to the end
+  of the chart's last bar, which may be forming. An exchange asked for a window counted back from
+  its end (Binance, MEXC, BingX's perpetuals) then answers short or empty, which reads as the start
+  of history: clamp the end with `paging::no_later_than_forming`. GeckoTerminal's gap filling stops
+  at now for the same reason.
 - **Oanda has two environments** (`degenview_market_core::market::oanda::OandaEnvironment`), live
   (`api-fxtrade.oanda.com`) and practice (`api-fxpractice.oanda.com`), and a token works only on its
   own: the other answers 401. The choice is saved with the account id and token (items without it are

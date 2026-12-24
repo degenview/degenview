@@ -3,14 +3,14 @@
     "kind": "fixed-rc",
     "rank": 4,
     "text": {
-      "en": "Pine: request.security() reads other OANDA markets while the chart's last bar is still forming, instead of giving na.",
-      "de": "Pine: request.security() liest andere OANDA-Märkte auch, während sich der letzte Balken des Charts noch bildet, statt na zu liefern.",
-      "es": "Pine: request.security() lee otros mercados de OANDA también mientras se forma la última barra del gráfico, en lugar de devolver na.",
-      "hi": "Pine: चार्ट का आखिरी बार बनते समय भी request.security() अब na देने के बजाय OANDA के दूसरे बाज़ार पढ़ता है।",
-      "pl": "Pine: request.security() odczytuje inne rynki OANDA także wtedy, gdy ostatni słupek wykresu wciąż się tworzy, zamiast zwracać na.",
-      "ru": "Pine: request.security() читает другие рынки OANDA и тогда, когда последний бар графика ещё формируется, а не возвращает na.",
-      "zh": "Pine：图表最后一根 K 线尚未收盘时，request.security() 现在也能读取其他 OANDA 市场，而不再返回 na。",
-      "zh-Hant": "Pine：圖表最後一根 K 線尚未收盤時，request.security() 現在也能讀取其他 OANDA 市場，而不再傳回 na。"
+      "en": "Pine: while the chart's last bar is still forming, request.security() reads other OANDA markets instead of giving na, and no longer gets cut-off or empty history from MEXC, BingX perpetuals, Binance or DEX Screener.",
+      "de": "Pine: Während sich der letzte Balken des Charts noch bildet, liest request.security() andere OANDA-Märkte, statt na zu liefern, und erhält von MEXC, BingX-Perpetuals, Binance und DEX Screener keine abgeschnittene oder leere Historie mehr.",
+      "es": "Pine: mientras se forma la última barra del gráfico, request.security() lee otros mercados de OANDA en lugar de devolver na, y ya no recibe un historial recortado o vacío de MEXC, los perpetuos de BingX, Binance o DEX Screener.",
+      "hi": "Pine: चार्ट का आखिरी बार बनते समय request.security() अब na देने के बजाय OANDA के दूसरे बाज़ार पढ़ता है, और MEXC, BingX पर्पेचुअल, Binance या DEX Screener से कटा हुआ या खाली इतिहास नहीं पाता।",
+      "pl": "Pine: gdy ostatni słupek wykresu wciąż się tworzy, request.security() odczytuje inne rynki OANDA zamiast zwracać na i nie dostaje już uciętej ani pustej historii z MEXC, kontraktów perpetual BingX, Binance ani DEX Screener.",
+      "ru": "Pine: пока последний бар графика ещё формируется, request.security() читает другие рынки OANDA, а не возвращает na, и больше не получает обрезанную или пустую историю от MEXC, бессрочных контрактов BingX, Binance и DEX Screener.",
+      "zh": "Pine：图表最后一根 K 线尚未收盘时，request.security() 现在能读取其他 OANDA 市场而不再返回 na，并且不会再从 MEXC、BingX 永续合约、Binance 或 DEX Screener 拿到被截断或空白的历史数据。",
+      "zh-Hant": "Pine：圖表最後一根 K 線尚未收盤時，request.security() 現在能讀取其他 OANDA 市場而不再傳回 na，也不會再從 MEXC、BingX 永續合約、Binance 或 DEX Screener 取得被截斷或空白的歷史資料。"
     }
   }
 ]
