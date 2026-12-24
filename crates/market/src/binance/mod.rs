@@ -15,6 +15,7 @@ mod quotes;
 mod taker_flow;
 
 use super::catalog::Catalog;
+use super::open_interest::SampleCache;
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::{Http, Pace, Request};
@@ -36,6 +37,8 @@ use std::sync::Arc;
 pub(crate) use endpoints::{Endpoints, endpoints};
 
 pub struct Binance {
+    /// The open interest samples read so far.
+    open_interest: SampleCache,
     http: Arc<dyn Http>,
     clock: Arc<dyn Clock>,
     /// Every spot market that trades, downloaded at most once a day.
@@ -47,6 +50,7 @@ pub struct Binance {
 impl Binance {
     pub fn new(context: &MarketContext) -> Self {
         Self {
+            open_interest: SampleCache::default(),
             http: context.http.clone(),
             clock: context.clock.clone(),
             spot_catalog: Catalog::new(

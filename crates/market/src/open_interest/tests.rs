@@ -51,8 +51,9 @@ fn binance_rows(rows: &[(i64, &str)]) -> String {
 #[test]
 fn binance_candles_come_from_its_open_interest_history() {
     let rig = Rig::new();
+    rig.http.on("period=5m", "[]");
     rig.http.on(
-        "openInterestHist",
+        "period=15m",
         &binance_rows(&[
             (NOON - HOUR, "100.5"),
             (NOON - 45 * MINUTE, "99"),
@@ -80,7 +81,7 @@ fn bybit_reads_older_pages_until_the_window_is_covered() {
         let rows: Vec<String> = (0..count)
             .map(|back| {
                 format!(
-                    r#"{{"openInterest":"5","timestamp":"{}"}}"#,
+                    r#"{{"openInterest":"10","singleOpenInterest":"5","timestamp":"{}"}}"#,
                     newest - back * 5 * MINUTE
                 )
             })
@@ -102,6 +103,7 @@ fn bybit_reads_older_pages_until_the_window_is_covered() {
         .fetch_candles(&CandleRequest::latest(&symbol, Timeframe::MINUTE_5, 250))
         .expect("candles");
     assert_eq!(candles.len(), 250);
+    assert_eq!(candles[0].close, 5.0, "each contract once");
     assert!(rig.http.sent()[0].url.contains("intervalTime=5min"));
 }
 
@@ -156,4 +158,68 @@ fn the_forming_candle_is_read_on_with_the_finest_samples() {
         .expect("candles");
     let last = candles.last().expect("today's");
     assert_eq!((last.open, last.high, last.close), (100.0, 140.0, 140.0));
+}
+
+#[test]
+fn a_reading_seen_while_a_candle_formed_stays_in_it() {
+    let cache = SampleCache::default();
+    let asked = std::cell::RefCell::new(Vec::new());
+    let read = |now: i64| {
+        cache
+            .read(
+                "BTCUSDT.P",
+                Timeframe::MINUTE_5,
+                (NOON, now),
+                now,
+                |from, to| {
+                    asked.borrow_mut().push((from, to));
+                    Ok(if from <= NOON {
+                        vec![sample(NOON, 1.0), sample(NOON + 5 * MINUTE, 9.0)]
+                    } else {
+                        vec![sample(NOON + 10 * MINUTE, 2.0)]
+                    })
+                },
+            )
+            .expect("samples")
+    };
+    assert_eq!(read(NOON + 6 * MINUTE).len(), 2);
+    // No new sample is due: nothing is asked.
+    assert_eq!(read(NOON + 9 * MINUTE).len(), 2);
+    let later = read(NOON + 11 * MINUTE);
+    assert_eq!(later[1].value, 9.0);
+    assert_eq!(later.len(), 3);
+    assert_eq!(
+        *asked.borrow(),
+        [
+            (NOON, NOON + 6 * MINUTE),
+            (NOON + 5 * MINUTE + 1, NOON + 11 * MINUTE)
+        ]
+    );
+}
+
+#[test]
+fn a_contract_bybit_does_not_list_is_that_rows_refusal_alone() {
+    let rig = Rig::new();
+    rig.http.on(
+        "open-interest",
+        r#"{"retCode":10001,"retMsg":"params error: Symbol Is Invalid","result":{}}"#,
+    );
+    let venue = crate::bybit::Bybit::new(&rig.context());
+    let requests = [QuoteRequest::plain(DataSource::Bybit, "NOPEUSDT.P_OI")];
+    let outcome = quotes(&venue, NOON, &requests);
+    assert!(outcome.rejected.contains("NOPEUSDT.P_OI"));
+    assert!(outcome.failed.is_empty());
+}
+
+#[test]
+fn a_contract_binance_answers_with_nothing_is_refused() {
+    let rig = Rig::new();
+    rig.http.on("openInterestHist", "[]");
+    let venue = crate::binance::Binance::new(&rig.context());
+    let requests = [QuoteRequest::plain(DataSource::Binance, "NOPEUSDT.P_OI")];
+    let outcome = venue
+        .fetch_quotes(Market::Perpetual, &requests)
+        .expect("a round")
+        .outcome;
+    assert!(outcome.rejected.contains("NOPEUSDT.P_OI") && outcome.complete);
 }

@@ -1,9 +1,9 @@
 //! Binance's history of a perpetual's open interest: the last 30 days, 500 samples a request.
 
-use super::{Binance, MARKET_STATUSES, pace};
+use super::{Binance, MARKET_STATUSES};
 use crate::error::ProviderError;
-use crate::open_interest::{Sample, Samples};
-use crate::ports::http::Request;
+use crate::open_interest::{Sample, SampleCache, Samples};
+use crate::ports::http::{Pace, Request};
 use crate::url::encode_component;
 use degenview_market_core::{Listing, Timeframe};
 use serde_json::Value;
@@ -15,6 +15,10 @@ const PAGE: i64 = 500;
 const KEPT_MS: i64 = 30 * 86_400_000 - 3_600_000;
 
 impl Samples for Binance {
+    fn cache(&self) -> &SampleCache {
+        &self.open_interest
+    }
+
     fn samples(
         &self,
         perpetual: &str,
@@ -35,7 +39,7 @@ impl Samples for Binance {
             );
             let request = Request::get(&url)
                 .statuses(MARKET_STATUSES)
-                .paced(pace(listing, 1));
+                .paced(Pace::BinanceOpenInterest);
             samples.extend(parse(&self.http.fetch(listing, &request)?)?);
             from = to + 1;
         }

@@ -1,9 +1,14 @@
 //! A perpetual's open interest as a market of its own (`BTCUSDT.P_OI`), for the venues that keep
 //! its history: candles made from samples of it, a watchlist price, and the search that finds it.
-//! The venue only says how samples are asked for ([`Samples`]).
+//! The venue only says how samples are asked for ([`Samples`]); what was read is kept
+//! ([`SampleCache`]).
+
+mod cache;
+
+pub(crate) use cache::SampleCache;
 
 use crate::error::{ErrorKind, ProviderError, Scope};
-use crate::venue::candles::{CandleRequest, Span};
+use crate::venue::candles::{CandleRequest, Span, TAIL_LIMIT};
 use crate::venue::quotes::{Outcome, QuoteRequest};
 use crate::venue::search::Found;
 use degenview_market_core::exchange::Market;
@@ -15,6 +20,8 @@ use degenview_market_core::market::search_text::normalize;
 use degenview_market_core::{Kline, Timeframe};
 
 const DAY_MS: i64 = 86_400_000;
+/// The longest forming candle that is read in the finest samples from its open.
+const MOST_FINE_MS: i64 = 8 * DAY_MS;
 
 /// The open interest held at one moment.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -34,6 +41,23 @@ pub(crate) trait Samples {
         from_ms: i64,
         to_ms: i64,
     ) -> Result<Vec<Sample>, ProviderError>;
+
+    fn cache(&self) -> &SampleCache;
+}
+
+/// [`Samples::samples`], asking the venue only for what it has not answered before.
+fn read(
+    venue: &impl Samples,
+    perpetual: &str,
+    period: Timeframe,
+    span: (i64, i64),
+    now_ms: i64,
+) -> Result<Vec<Sample>, ProviderError> {
+    venue
+        .cache()
+        .read(perpetual, period, span, now_ms, |from, to| {
+            venue.samples(perpetual, period, from, to)
+        })
 }
 
 /// How far apart the samples are that a candle of `length` is made from: fine enough that its
@@ -124,15 +148,22 @@ pub(crate) fn candles(
         return Ok(Vec::new());
     }
     let period = sample_period(base);
-    let mut samples = venue.samples(perpetual, period, from, to)?;
-    // The forming candle of a long length would stand still for hours between its samples, so it
-    // is read on with the finest ones.
-    if to == now_ms
-        && period != Timeframe::MINUTE_5
-        && let Some(last) = samples.last().copied()
-    {
-        let finer = venue.samples(perpetual, Timeframe::MINUTE_5, last.time_ms + 1, to)?;
-        samples.extend(finer);
+    let mut samples = read(venue, perpetual, period, (from, to), now_ms)?;
+    // The newest candles are made from the finest samples, so that what was seen of one while it
+    // formed stays in it. A tail refresh asks for [`TAIL_LIMIT`] of them and never rereads one
+    // coarser; a longer candle (a week of days) is fine from its open.
+    if to == now_ms && period != Timeframe::MINUTE_5 {
+        let span = (i64::from(TAIL_LIMIT) * step).max(timeframe.nominal_ms().min(MOST_FINE_MS));
+        let since = (now_ms - now_ms.rem_euclid(step) - span).max(from);
+        samples.extend(read(
+            venue,
+            perpetual,
+            Timeframe::MINUTE_5,
+            (since, to),
+            now_ms,
+        )?);
+        samples.sort_by_key(|sample| sample.time_ms);
+        samples.dedup_by_key(|sample| sample.time_ms);
     }
     let mut candles = candles_of(&samples, base);
     candles.retain(|candle| candle.open_time >= start_ms && candle.open_time < end_ms);
@@ -145,19 +176,34 @@ pub(crate) fn candles(
 /// The watchlist price of each open interest series of `requests`: the newest sample, against the
 /// one a day before it.
 pub(crate) fn quotes(venue: &impl Samples, now_ms: i64, requests: &[QuoteRequest]) -> Outcome {
-    let mut outcome = Outcome::default();
+    // Each series is asked for by name, so a refusal is the venue's word about it.
+    let mut outcome = Outcome {
+        complete: true,
+        ..Outcome::default()
+    };
     for request in requests {
         let symbol = request.symbol.as_str();
         let Some(perpetual) = split_open_interest(symbol) else {
             continue;
         };
         let from = now_ms - DAY_MS - 2 * 3_600_000;
-        match venue.samples(perpetual, Timeframe::HOUR_1, from, now_ms) {
-            Ok(samples) => {
-                if let Some(quote) = quote_of(&samples) {
+        match read(
+            venue,
+            perpetual,
+            Timeframe::MINUTE_5,
+            (from, now_ms),
+            now_ms,
+        ) {
+            Ok(samples) => match quote_of(&samples) {
+                Some(quote) => {
                     outcome.quotes.insert(symbol.to_owned(), quote);
                 }
-            }
+                // A day without one count is a contract the venue does not have: Binance
+                // answers one it does not list with an empty list.
+                None => {
+                    outcome.rejected.insert(symbol.to_owned());
+                }
+            },
             Err(error) if error.kind.scope() == Scope::Symbol => {
                 outcome.rejected.insert(symbol.to_owned());
             }

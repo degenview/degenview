@@ -1,21 +1,28 @@
 //! Bybit's history of a perpetual's open interest: everything since the contract listed, 200
 //! samples a request, newest first. A linear contract's is counted in the asset, an inverse one's
-//! in its dollar contracts.
+//! in its dollar contracts. `singleOpenInterest` is read, each contract once, as Bybit's own charts
+//! count it; `openInterest` counts both sides.
 
 use super::wire::{Category, result_of};
 use super::{BASE_URL, Bybit};
-use crate::error::ProviderError;
-use crate::open_interest::{Sample, Samples};
+use crate::error::{ErrorKind, ProviderError};
+use crate::open_interest::{Sample, SampleCache, Samples};
 use crate::url::encode_component;
 use degenview_market_core::Timeframe;
 use degenview_market_core::exchange::Market;
 use serde_json::Value;
 
 const PAGE: usize = 200;
+/// What Bybit's `retMsg` says of a contract it does not list, under the code of any bad parameter.
+const UNKNOWN_SYMBOL: &str = "Symbol Is Invalid";
 /// Far more than a chart asks for (60,000 samples): the loop's end if an answer never moves back.
 const MAX_PAGES: usize = 300;
 
 impl Samples for Bybit {
+    fn cache(&self) -> &SampleCache {
+        &self.open_interest
+    }
+
     fn samples(
         &self,
         perpetual: &str,
@@ -58,6 +65,18 @@ impl Samples for Bybit {
 fn parse(body: &str) -> Result<Vec<Sample>, ProviderError> {
     let malformed =
         |detail: &str| ProviderError::malformed(super::wire::listing(Market::Perpetual), detail);
+    let unknown = serde_json::from_str::<Value>(body).is_ok_and(|answer| {
+        answer["retCode"] == 10_001
+            && answer["retMsg"]
+                .as_str()
+                .is_some_and(|message| message.contains(UNKNOWN_SYMBOL))
+    });
+    if unknown {
+        return Err(ProviderError::new(
+            super::wire::listing(Market::Perpetual),
+            ErrorKind::UnknownSymbol,
+        ));
+    }
     let result = result_of(Market::Perpetual, body)?;
     result
         .get("list")
@@ -67,7 +86,7 @@ fn parse(body: &str) -> Result<Vec<Sample>, ProviderError> {
         .map(|row| {
             Some(Sample {
                 time_ms: row.get("timestamp")?.as_str()?.parse().ok()?,
-                value: row.get("openInterest")?.as_str()?.parse().ok()?,
+                value: row.get("singleOpenInterest")?.as_str()?.parse().ok()?,
             })
         })
         .collect::<Option<_>>()

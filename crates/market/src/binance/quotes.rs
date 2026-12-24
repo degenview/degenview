@@ -32,7 +32,10 @@ impl QuoteSource for Binance {
             .partition(|request| !DataSource::Binance.streams_symbol(request.symbol.as_str()));
         let open_interest = crate::open_interest::quotes(self, self.clock.now_ms(), &series);
         let mut fetched = if requests.is_empty() {
-            Fetched::default()
+            Fetched::from(Outcome {
+                complete: open_interest.complete,
+                ..Outcome::default()
+            })
         } else {
             self.tickers_of(market, &requests)?
         };

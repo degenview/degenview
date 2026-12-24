@@ -3495,6 +3495,28 @@ fn live_open_interest_has_candles_a_price_and_a_search_hit() {
             .expect("quotes");
         println!("  quotes: {:?}", fetched.outcome.quotes);
         assert_eq!(fetched.outcome.quotes.len(), 2);
+        let age = now
+            - fetched.outcome.quotes["BTCUSDT.P_OI"]
+                .timestamp_ms
+                .expect("a time");
+        println!("  open interest is {} s old", age / 1000);
+        assert!(age < 11 * 60_000);
+        let unknown = VenueSymbol::new(source, "NOPENOPEUSDT.P_OI");
+        let refused = venue
+            .quotes()
+            .expect("quotes")
+            .fetch_quotes(
+                degenview_market_core::exchange::Market::Perpetual,
+                &[QuoteRequest {
+                    symbol: unknown,
+                    chain: None,
+                }],
+            )
+            .expect("a round");
+        assert!(
+            refused.outcome.rejected.contains("NOPENOPEUSDT.P_OI"),
+            "{refused:?}"
+        );
         let found = venue.search().search_tickers("btc_oi").expect("search");
         let names: Vec<_> = found.hits.iter().map(|hit| hit.symbol.as_str()).collect();
         println!("  search: {names:?}");
