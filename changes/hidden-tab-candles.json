@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "A chart tab in the background loads its candles when a linked tab or an AI assistant changes its market or timeframe, not only once you open it.",
+      "de": "Ein Chart-Tab im Hintergrund lädt seine Kerzen, sobald ein verknüpfter Tab oder ein KI-Assistent seinen Markt oder Zeitrahmen ändert, und nicht erst, wenn du ihn öffnest.",
+      "es": "Una pestaña de gráfico en segundo plano carga sus velas cuando una pestaña vinculada o un asistente de IA cambia su mercado o su intervalo, y no solo al abrirla.",
+      "hi": "बैकग्राउंड में मौजूद चार्ट टैब अपनी कैंडल तभी लोड कर लेता है जब कोई लिंक किया हुआ टैब या AI सहायक उसका बाज़ार या टाइमफ़्रेम बदलता है, केवल उसे खोलने पर नहीं।",
+      "pl": "Karta wykresu w tle wczytuje świece, gdy powiązana karta lub asystent AI zmieni jej rynek albo interwał, a nie dopiero po jej otwarciu.",
+      "ru": "Вкладка с графиком в фоне загружает свечи, как только связанная вкладка или ИИ-ассистент меняет её рынок или таймфрейм, а не только когда вы её откроете.",
+      "zh": "当关联的标签页或 AI 助手更改后台图表标签页的市场或周期时，该标签页会立即加载 K 线，而不必等到你打开它。",
+      "zh-Hant": "當連結的分頁或 AI 助理變更背景圖表分頁的市場或週期時，該分頁會立即載入 K 線，而不必等到你開啟它。"
+    }
+  }
+]

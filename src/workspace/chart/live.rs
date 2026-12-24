@@ -14,9 +14,27 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 impl ChartWorkspace {
-    /// Brings the charts' data up to date: takes finished fetches, starts the ones due and reads
-    /// the live feeds. Needs no window, so it serves a tab that is drawn and one that is only
-    /// watched (a script alert on a tab that is not on screen).
+    /// Takes the answers to what the charts have asked for, on a tab nothing draws too: an agent's
+    /// or a linked tab's change of the market or timeframe loads there and then, not when the tab
+    /// is next shown. It keeps nothing current: only [`Self::update_market_data`], for a tab on
+    /// screen, asks again as time goes and follows the live feeds.
+    pub fn take_answers(&mut self, ctx: &egui::Context) {
+        let shared = self.shared_timeframe;
+        for chart in &mut self.charts {
+            let timeframe = chart.timeframe_in(shared);
+            chart.receive_fetch(timeframe);
+            chart.receive_older(timeframe);
+            // Shown first from candles kept or few, the request is only half answered; failed for the
+            // moment, it is not answered at all.
+            if chart.awaits_the_rest() || chart.must_ask_again() {
+                chart.fetch(timeframe, ctx);
+            }
+        }
+        self.tick_link_probation(ctx);
+    }
+
+    /// Brings the charts' data up to date for a tab on screen: takes finished fetches, starts the
+    /// ones due and reads the live feeds.
     pub fn update_market_data(&mut self, ctx: &egui::Context) {
         let shared = self.shared_timeframe;
         for chart in &mut self.charts {
@@ -346,35 +364,104 @@ impl Chart {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workspace::chart::Chart;
+    use crate::service::metatrader::Opening;
+    use crate::workspace::chart::{Chart, Fetched};
     use crate::workspace::test_support::{candle, empty_workspace};
     use degenview_market::error::{ErrorKind, ProviderError};
     use degenview_market::venue::streams::StreamTick;
     use degenview_market_core::market::quote::SourceQuote;
+    use std::time::Duration;
 
-    /// A tab that is not on screen is never drawn; its data must arrive all the same.
-    #[test]
-    fn a_fetch_reaches_a_chart_that_is_never_drawn() {
+    /// A chart whose request has been answered with `answer`, which nothing has read yet.
+    fn answered(answer: Result<Fetched, ProviderError>) -> ChartWorkspace {
         let mut workspace = empty_workspace(1);
-        // A source without a live stream or older pages, so nothing here reaches the network.
+        // A source without a live stream or older pages. What a test makes it ask for again is only
+        // queued: no test waits for an answer.
         let mut chart = Chart::blank(1, "pair", DataSource::DexScreener);
         let (sender, receiver) = std::sync::mpsc::channel();
-        sender
-            .send(Ok(crate::workspace::chart::Fetched {
-                candles: vec![candle(0, 5.0)],
-                bars: Vec::new(),
-                series: Vec::new(),
-                opening: None,
-                borrowed: false,
-                provided_ms: crate::clock::now_ms(),
-            }))
-            .expect("send");
+        sender.send(answer).expect("send");
         chart.inbox = Some(receiver);
+        chart.loading = true;
         workspace.charts.push(chart);
+        workspace
+    }
 
-        workspace.update_market_data(&egui::Context::default());
+    fn fetched(opening: Option<Opening>) -> Fetched {
+        Fetched {
+            candles: vec![candle(0, 5.0)],
+            bars: Vec::new(),
+            series: Vec::new(),
+            opening,
+            borrowed: false,
+            provided_ms: crate::clock::now_ms(),
+        }
+    }
 
+    /// A tab that is not on screen is never drawn; what it asked for must arrive all the same.
+    #[test]
+    fn a_chart_that_is_never_drawn_takes_its_answer_and_asks_for_no_more() {
+        let ctx = egui::Context::default();
+        let mut workspace = answered(Ok(fetched(None)));
+        workspace.take_answers(&ctx);
         assert_eq!(workspace.charts[0].candles.len(), 1);
+        assert!(!workspace.charts[0].loading);
+
+        // Due for a refresh, which only a chart on screen is worth. (A machine started a moment ago
+        // has no such time to go back to.)
+        if let Some(long_ago) = Instant::now().checked_sub(Duration::from_secs(3_600)) {
+            workspace.charts[0].last_fetch = long_ago;
+            assert!(workspace.charts[0].refresh_due());
+        }
+        workspace.take_answers(&ctx);
+        assert!(workspace.charts[0].inbox.is_none());
+
+        let mut workspace = answered(Err(ProviderError::refused(DataSource::DexScreener, "No")));
+        workspace.take_answers(&ctx);
+        assert!(!workspace.charts[0].loading);
+        assert!(workspace.charts[0].error.is_some());
+        workspace.take_answers(&ctx);
+        assert!(
+            workspace.charts[0].inbox.is_none(),
+            "a refusal is an answer"
+        );
+    }
+
+    #[test]
+    fn a_chart_that_is_never_drawn_asks_again_after_a_failure_that_passes() {
+        let ctx = egui::Context::default();
+        let busy = ProviderError::new(DataSource::DexScreener, ErrorKind::RateLimited);
+        let mut workspace = answered(Err(busy));
+        let Some(long_ago) = Instant::now().checked_sub(Duration::from_secs(3_600)) else {
+            return;
+        };
+        workspace.charts[0].last_fetch = Instant::now();
+        workspace.take_answers(&ctx);
+        assert!(workspace.charts[0].error.is_some());
+        assert!(workspace.charts[0].inbox.is_none(), "not at once");
+
+        workspace.charts[0].last_fetch = long_ago;
+        workspace.take_answers(&ctx);
+        assert!(workspace.charts[0].inbox.is_some());
+
+        // With its candles here, a failed refresh is left to a chart on screen.
+        let chart = &mut workspace.charts[0];
+        chart.inbox = None;
+        chart.candles = vec![candle(0, 5.0)];
+        chart.last_fetch = long_ago;
+        workspace.take_answers(&ctx);
+        assert!(workspace.charts[0].inbox.is_none());
+    }
+
+    #[test]
+    fn a_chart_that_is_never_drawn_asks_for_the_rest_of_a_half_answer() {
+        let mut workspace = answered(Ok(fetched(Some(Opening::Kept))));
+        workspace.take_answers(&egui::Context::default());
+        let chart = &workspace.charts[0];
+        assert_eq!(chart.candles.len(), 1);
+        assert!(
+            chart.loading && chart.inbox.is_some(),
+            "the rest is asked for"
+        );
     }
 
     #[test]
