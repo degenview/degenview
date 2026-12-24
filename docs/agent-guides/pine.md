@@ -640,7 +640,8 @@ workers that fetch candles.
 - A stock's day or longer bar (`Grid::is_us_session`) is stamped with its date, and a script reads
   when it trades: `time` is its first session's open and `time_close` its last session's close, on
   the chart and in a request (`Session::bar_opens`, `bar_end`, from `Calendar::opens_at` and
-  `closes_at`). Every script-visible time goes through them: `time`, its history, `time()`,
+  `closes_at`). An intraday chart reads such a candle of another series only once its first session
+  has opened (`Session::open_at`; a bar of a day or more reads by date). Every script-visible time goes through them: `time`, its history, `time()`,
   `last_bar_time`, `chart.*_visible_bar_time`, the calendar variables and a fill's time. The
   `Kline` itself keeps the date, which the chart matches bars by. Measured on TradingView
   2026-12-24 (`NASDAQ:AAPL` 1h and 1D, `NASDAQ:MSFT` requested): a half day closes at 13:00, a week

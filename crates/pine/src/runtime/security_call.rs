@@ -26,7 +26,7 @@ use crate::time;
 use degenview_bars::session_choice;
 use degenview_bars::synthetic::ticker;
 use degenview_market_core::Kline;
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::{Calendar, Grid};
 
 /// How many `request.*` expressions may contain one another.
 const SECURITY_NESTING_LIMIT: usize = 3;
@@ -1502,7 +1502,7 @@ impl Session {
             .max(first.unwrap_or(0));
         // The candle this bar reads: the one open at its start, or the first the count leaves
         // when that one is older and the counted one opens inside the bar.
-        let open_at_start = last_index(bar.open_time, candles);
+        let open_at_start = self.open_at(request, bar.open_time, candles);
         let held = match first {
             Some(first) => Some(open_at_start.unwrap_or(0).max(first)).filter(|index| {
                 candles
@@ -1556,6 +1556,33 @@ impl Session {
         state.processed_bar = Some(bar.open_time);
         state.bar_result = result;
         Ok(handed)
+    }
+
+    /// The candle of another series that a chart bar opening at `open_time` falls in. A stock's
+    /// day, week or month is dated at a midnight, but an intraday bar has it only once its first
+    /// session has opened (TradingView: on a BTC 1h chart the 14:00 UTC bar still reads the day
+    /// before). A bar of a day or more reads by date.
+    fn open_at(
+        &self,
+        request: &SecurityRequest,
+        open_time: i64,
+        candles: &[Kline],
+    ) -> Option<usize> {
+        let index = last_index(open_time, candles)?;
+        let timeframe = time::bucket::timeframe_of(request.interval)
+            .filter(|_| self.bar_seconds < 86_400.0 && request.grid.is_us_session());
+        let Some(timeframe) = timeframe else {
+            return Some(index);
+        };
+        let calendar = Calendar {
+            grid: request.grid,
+            timeframe,
+        };
+        if calendar.opens_at(candles[index].open_time) > open_time {
+            index.checked_sub(1)
+        } else {
+            Some(index)
+        }
     }
 
     /// The provider's intrabar candles of the chart's own symbol at `seconds` (`realtime`: the
@@ -4328,6 +4355,63 @@ x = result.price"#;
         assert_eq!(plots[3], both(open(21), open(21)));
         assert_eq!(plots[4], both(at(24, 18), at(24, 18)));
         assert_eq!(plots[5], plots[0]);
+    }
+
+    #[test]
+    fn an_intraday_bar_reads_a_stocks_day_once_its_session_has_opened() {
+        // TradingView, `BINANCE:BTCUSDT` reading `NASDAQ:MSFT` with lookahead_on (2026-12-24): on a
+        // 1h chart the 14:00 UTC bar reads the day before and the 15:00 bar the day; a daily bar
+        // reads by date.
+        const HOUR: i64 = 3_600_000;
+        const DAY: i64 = 24 * HOUR;
+        struct Stock(Vec<Kline>);
+        impl SecurityDataProvider for Stock {
+            fn candles(&self, _key: &SecurityKey) -> Option<Vec<Kline>> {
+                Some(self.0.clone())
+            }
+            fn grid(&self, _symbol: &str) -> Grid {
+                Grid::UsEquities
+            }
+        }
+        let dated = |day: i64| time::calendar::make(2026, 12, day, 0, 0, 0, 0).unwrap();
+        let stock = || {
+            Stock(
+                [18, 21]
+                    .map(|day| Kline {
+                        close_time: dated(day) + DAY - 1,
+                        ..bar(dated(day), day as f64)
+                    })
+                    .to_vec(),
+            )
+        };
+        let read = |chart: &[i64], seconds: f64| {
+            let chart: Vec<Kline> = chart
+                .iter()
+                .map(|&open| Kline {
+                    close_time: open + (seconds as i64) * 1_000 - 1,
+                    ..bar(open, 1.0)
+                })
+                .collect();
+            loaded(
+                "plot(request.security(\"NASDAQ:MSFT\", \"1D\", close, lookahead = barmerge.lookahead_on))",
+                stock(),
+                &chart,
+                seconds,
+                None,
+            )
+            .remove(0)
+        };
+        assert_eq!(
+            read(
+                &[dated(21), dated(21) + 14 * HOUR, dated(21) + 15 * HOUR],
+                3_600.0
+            ),
+            [Some(18.0), Some(18.0), Some(21.0)]
+        );
+        assert_eq!(
+            read(&[dated(20), dated(21)], 86_400.0),
+            [Some(18.0), Some(21.0)]
+        );
     }
 
     #[test]

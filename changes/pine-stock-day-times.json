@@ -3,14 +3,14 @@
     "kind": "fixed",
     "rank": 5,
     "text": {
-      "en": "In Pine scripts, a stock’s daily and weekly bars are now timed at the market’s open and close instead of midnight, as on TradingView.",
-      "de": "In Pine-Skripten tragen Tages- und Wochenkerzen von Aktien jetzt die Zeiten von Börseneröffnung und Börsenschluss statt Mitternacht, wie bei TradingView.",
-      "es": "En los scripts de Pine, las velas diarias y semanales de una acción ahora llevan la hora de apertura y cierre del mercado en lugar de la medianoche, como en TradingView.",
-      "hi": "Pine स्क्रिप्ट में अब किसी स्टॉक की दैनिक और साप्ताहिक बार का समय आधी रात के बजाय बाज़ार के खुलने और बंद होने का होता है, जैसा TradingView पर होता है।",
-      "pl": "W skryptach Pine dzienne i tygodniowe świece akcji mają teraz godziny otwarcia i zamknięcia rynku zamiast północy, tak jak w TradingView.",
-      "ru": "В скриптах Pine время дневных и недельных баров акций теперь соответствует открытию и закрытию рынка, а не полуночи, как в TradingView.",
-      "zh": "在 Pine 脚本中，股票的日线和周线现在以市场开盘和收盘时间计时，而不是午夜，与 TradingView 一致。",
-      "zh-Hant": "在 Pine 腳本中，股票的日線和週線現在以市場開盤和收盤時間計時，而不是午夜，與 TradingView 一致。"
+      "en": "In Pine scripts, a stock’s daily and weekly bars are now timed at the market’s open and close instead of midnight, as on TradingView. An intraday chart also no longer sees a stock’s new day before the market has opened.",
+      "de": "In Pine-Skripten tragen Tages- und Wochenkerzen von Aktien jetzt die Zeiten von Börseneröffnung und Börsenschluss statt Mitternacht, wie bei TradingView. Außerdem sieht ein Intraday-Chart den neuen Handelstag einer Aktie nicht mehr vor Börseneröffnung.",
+      "es": "En los scripts de Pine, las velas diarias y semanales de una acción ahora llevan la hora de apertura y cierre del mercado en lugar de la medianoche, como en TradingView. Además, un gráfico intradía ya no ve el nuevo día de una acción antes de que abra el mercado.",
+      "hi": "Pine स्क्रिप्ट में अब किसी स्टॉक की दैनिक और साप्ताहिक बार का समय आधी रात के बजाय बाज़ार के खुलने और बंद होने का होता है, जैसा TradingView पर होता है। साथ ही, इंट्राडे चार्ट अब बाज़ार खुलने से पहले किसी स्टॉक का नया दिन नहीं देखता।",
+      "pl": "W skryptach Pine dzienne i tygodniowe świece akcji mają teraz godziny otwarcia i zamknięcia rynku zamiast północy, tak jak w TradingView. Ponadto wykres śróddzienny nie widzi już nowego dnia akcji przed otwarciem rynku.",
+      "ru": "В скриптах Pine время дневных и недельных баров акций теперь соответствует открытию и закрытию рынка, а не полуночи, как в TradingView. Кроме того, внутридневной график больше не видит новый день акции до открытия рынка.",
+      "zh": "在 Pine 脚本中，股票的日线和周线现在以市场开盘和收盘时间计时，而不是午夜，与 TradingView 一致。此外，日内图表不会再在开盘前看到股票新一天的数据。",
+      "zh-Hant": "在 Pine 腳本中，股票的日線和週線現在以市場開盤和收盤時間計時，而不是午夜，與 TradingView 一致。此外，日內圖表不會再在開盤前看到股票新一天的資料。"
     }
   }
 ]
