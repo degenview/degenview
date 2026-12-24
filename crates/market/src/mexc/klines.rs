@@ -392,6 +392,41 @@ mod tests {
     }
 
     #[test]
+    fn a_newest_window_one_row_short_is_not_the_start_of_history() {
+        // Answers recorded 2026-12-24 at 20:06:00 UTC, asked for a window of 5 rows: the minute
+        // that had just opened was not written yet.
+        let newest = r#"[
+            [1798142520000,"48266.71","48333.79","48263.68","48333.78","4.6042237",1798142580000,"222305.04"],
+            [1798142580000,"48333.78","48378.58","48333.78","48374.3","2.26838483",1798142640000,"109686.76"],
+            [1798142640000,"48374.3","48393.75","48361.75","48384.36","2.06129133",1798142700000,"99732.35"],
+            [1798142700000,"48384.36","48394.5","48348.91","48381.7","2.3877046",1798142760000,"115502.18"]
+        ]"#;
+        let older = r#"[
+            [1798142340000,"48383.24","48384.75","48369.78","48369.78","1.35534753",1798142400000,"65570.63"],
+            [1798142400000,"48369.78","48371.2","48312.09","48312.1","2.27634103",1798142460000,"110011.36"],
+            [1798142460000,"48312.1","48312.1","48243.27","48266.71","5.87923093",1798142520000,"283810.33"]
+        ]"#;
+        let rig = Rig::new();
+        rig.http
+            .on("/klines?", newest)
+            .on("/klines?", older)
+            .on("/klines?", "[]");
+        let asked_at = 1_798_142_760_085 - NOON;
+        rig.clock
+            .advance(std::time::Duration::from_millis(asked_at.unsigned_abs()));
+        let candles = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("BTCUSDT"),
+                Timeframe::MINUTE_1,
+                1_500,
+            ))
+            .expect("candles");
+        assert_eq!(candles.len(), 7);
+        assert_eq!(candles[0].open_time, 1_798_142_340_000);
+        assert_eq!(rig.http.urls().len(), 3);
+    }
+
+    #[test]
     fn what_mexc_refuses_is_told_by_kind() {
         let kind_of = |answer: Result<&str, http::Error>| {
             let rig = Rig::new();
