@@ -574,6 +574,42 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
     }
 
     #[test]
+    fn mql_alert_applies_input_overrides_and_reports_compile_errors() {
+        let source = r#"
+#property indicator_chart_window
+input string Tag = "default";
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    Alert(Tag, " ", rates_total);
+    return rates_total;
+}
+"#;
+        let inputs = HashMap::from([("Tag".to_owned(), InputValue::String("custom".to_owned()))]);
+        let mut run = MqlAlertRun::new(
+            source,
+            &BTreeMap::new(),
+            inputs,
+            symbol(),
+            Timeframe::HOUR_1,
+        )
+        .unwrap();
+        assert!(run.advance(&bars(1, false), 1_000, None, false).is_empty());
+        let events = run.advance(&bars(2, false), 2_000, None, false);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].message, "custom 2");
+        assert!(matches!(
+            MqlAlertRun::new(
+                "int Broken( {",
+                &BTreeMap::new(),
+                HashMap::new(),
+                symbol(),
+                Timeframe::HOUR_1,
+            ),
+            Err(ScriptFailure::Compile(_))
+        ));
+    }
+
+    #[test]
     fn included_alert_code_resolves_and_replays_are_silent() {
         let source = r#"
 #include "Alerts.mqh"
