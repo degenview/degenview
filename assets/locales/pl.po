@@ -9271,15 +9271,8 @@ msgid "Ichimoku Cloud"
 msgstr "Chmura Ichimoku"
 
 #: src/model/pine/bundled/mod.rs
-msgid ""
-"Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between "
-"two leading spans shifted forward. Price above the cloud is bullish, below "
-"is bearish, inside is indecision. The lagging span is not drawn."
-msgstr ""
-"Ichimoku Kinko Hyo rysuje linię konwersji i linię bazową oraz chmurę między "
-"dwiema przesuniętymi do przodu liniami prowadzącymi. Cena powyżej chmury "
-"jest bycza, poniżej niedźwiedzia, wewnątrz niezdecydowana. Linia opóźniona "
-"nie jest rysowana."
+msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is the close, drawn back by the same distance."
+msgstr "Ichimoku Kinko Hyo rysuje linię konwersji i linię bazową oraz chmurę między dwiema przesuniętymi do przodu liniami prowadzącymi. Cena powyżej chmury jest bycza, poniżej niedźwiedzia, wewnątrz niezdecydowana. Linia opóźniona to cena zamknięcia cofnięta o tę samą odległość."
 
 #: src/ui/settings/window.rs
 msgid ""

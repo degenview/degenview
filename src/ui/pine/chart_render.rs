@@ -264,6 +264,28 @@ impl PineLayer<'_> {
         self.visible(series, i).copied().flatten()
     }
 
+    /// How many slots a series reaching `ahead` bars past the last has to be drawn over: the
+    /// candles, and while the newest is among them, the empty slots after it.
+    fn slots(&self, ahead: usize) -> usize {
+        match self.count() {
+            count if count > 0 && self.tail == 0 => count + ahead,
+            count => count,
+        }
+    }
+
+    /// [`Self::visible`] for a series that runs on past the last bar with `ahead`.
+    fn slot<'s, T>(&self, series: &'s [T], ahead: &'s [T], i: usize) -> Option<&'s T> {
+        match i.checked_sub(self.count()) {
+            None => self.visible(series, i),
+            Some(past) if self.tail == 0 => ahead.get(past),
+            Some(_) => None,
+        }
+    }
+
+    fn slot_opt<T: Copy>(&self, series: &[Option<T>], ahead: &[Option<T>], i: usize) -> Option<T> {
+        self.slot(series, ahead, i).copied().flatten()
+    }
+
     fn x_bar(&self, bar: i64) -> f32 {
         (self.x_for_index)(candle_index_for_bar(
             bar,
@@ -385,8 +407,8 @@ impl PineLayer<'_> {
         let painter = painter.with_clip_rect(self.plot);
         let mut mesh = Mesh::default();
         for output in &self.pine.backgrounds {
-            for i in 0..self.count() {
-                let Some(color) = self.visible_opt(&output.colors, i) else {
+            for i in 0..self.slots(output.ahead.len()) {
+                let Some(color) = self.slot_opt(&output.colors, &output.ahead, i) else {
                     continue;
                 };
                 let x = self.x_at(i);
@@ -412,11 +434,15 @@ impl PineLayer<'_> {
             .iter()
             .filter(|o| o.display & DISPLAY_PANE != 0)
         {
+            let ahead = &output.ahead;
             let point = |i: usize| {
-                self.visible_opt(&output.values, i)
+                self.slot_opt(&output.values, &ahead.values, i)
                     .map(|value| Pos2::new(self.x_at(i), self.y(value)))
             };
-            let color = |i: usize| self.visible_opt(&output.colors, i).unwrap_or(output.color);
+            let color = |i: usize| {
+                self.slot_opt(&output.colors, &ahead.colors, i)
+                    .unwrap_or(output.color)
+            };
             if matches!(
                 output.style,
                 PlotStyle::Line | PlotStyle::Stepline | PlotStyle::SteplineDiamond
@@ -435,7 +461,7 @@ impl PineLayer<'_> {
         point: &dyn Fn(usize) -> Option<Pos2>,
         color: &dyn Fn(usize) -> u32,
     ) {
-        let count = self.count();
+        let count = self.slots(output.ahead.values.len());
         let mut i = 0;
         while i < count {
             let Some(start) = point(i) else {
@@ -503,13 +529,13 @@ impl PineLayer<'_> {
     ) {
         let base = self.y(output.hist_base);
         if output.style == PlotStyle::Area {
-            self.draw_area(painter, point, color, base);
+            self.draw_area(painter, output, point, color, base);
             return;
         }
         let ppp = painter.ctx().pixels_per_point();
         let size = output.line_width.max(1) as f32;
         let mut mesh = Mesh::default();
-        for i in 0..self.count() {
+        for i in 0..self.slots(output.ahead.values.len()) {
             let Some(p) = point(i) else { continue };
             if !is_visible(color(i)) {
                 continue;
@@ -549,11 +575,12 @@ impl PineLayer<'_> {
     fn draw_area(
         &self,
         painter: &Painter,
+        output: &PlotOutput,
         point: &dyn Fn(usize) -> Option<Pos2>,
         color: &dyn Fn(usize) -> u32,
         base: f32,
     ) {
-        let count = self.count();
+        let count = self.slots(output.ahead.values.len());
         let mut i = 0;
         while i < count {
             let Some(first) = point(i) else {
@@ -697,23 +724,38 @@ impl PineLayer<'_> {
         let (Some(a), Some(b)) = (plot(a), plot(b)) else {
             return;
         };
+        let ahead = a.ahead.values.len().max(b.ahead.values.len());
         if fill.fill_gaps {
             // Bridged on the screen, so an edge between two bars is straight whatever the scale.
-            let bridged = fill.bridged(&a.values, &b.values, self.count(), self.tail, &|price| {
-                f64::from(self.y(price))
-            });
+            let bridged = if ahead == 0 {
+                fill.bridged(&a.values, &b.values, self.count(), self.tail, &|price| {
+                    f64::from(self.y(price))
+                })
+            } else {
+                // The plots whole, past the last bar too. The kept index covers the bars only.
+                let unindexed = FillOutput {
+                    gap_index: None,
+                    ..fill.clone()
+                };
+                let (count, tail) = match self.tail {
+                    0 => (self.count() + ahead, 0),
+                    tail => (self.count(), tail + ahead),
+                };
+                let axis = |price| f64::from(self.y(price));
+                unindexed.bridged(&a.through(ahead), &b.through(ahead), count, tail, &axis)
+            };
             let pair = |i: usize| -> Option<(f32, f32, f32)> {
                 let (top, bottom) = bridged.get(i).copied().flatten()?;
                 Some((self.x_at(i), top as f32, bottom as f32))
             };
-            return self.draw_fill_strips(painter, fill, &pair);
+            return self.draw_fill_strips(painter, fill, self.slots(ahead), &pair);
         }
         let pair = |i: usize| -> Option<(f32, f32, f32)> {
-            let top = self.visible_opt(&a.values, i)?;
-            let bottom = self.visible_opt(&b.values, i)?;
+            let top = self.slot_opt(&a.values, &a.ahead.values, i)?;
+            let bottom = self.slot_opt(&b.values, &b.ahead.values, i)?;
             Some((self.x_at(i), self.y(top), self.y(bottom)))
         };
-        self.draw_fill_strips(painter, fill, &pair);
+        self.draw_fill_strips(painter, fill, self.slots(ahead), &pair);
     }
 
     /// The band between two levels. With `const` colours it belongs to no bar and spans the plot,
@@ -727,7 +769,7 @@ impl PineLayer<'_> {
         let (top, bottom) = (self.y(a.value), self.y(b.value));
         if !fill.constant {
             let pair = |i: usize| Some((self.x_at(i), top, bottom));
-            return self.draw_fill_strips(painter, fill, &pair);
+            return self.draw_fill_strips(painter, fill, self.count(), &pair);
         }
         let left = (self.plot.min.x, top, bottom);
         let right = (self.plot.max.x, top, bottom);
@@ -753,27 +795,30 @@ impl PineLayer<'_> {
         &self,
         painter: &Painter,
         fill: &FillOutput,
+        count: usize,
         pair: &dyn Fn(usize) -> Option<(f32, f32, f32)>,
     ) {
         if fill.gradients.is_empty() {
-            self.draw_flat_fill(painter, &fill.colors, pair);
+            self.draw_flat_fill(painter, fill, count, pair);
         } else {
-            self.draw_gradient_fill(painter, &fill.gradients, pair);
+            self.draw_gradient_fill(painter, fill, count, pair);
         }
     }
 
     fn draw_gradient_fill(
         &self,
         painter: &Painter,
-        gradients: &[Option<FillGradient>],
+        fill: &FillOutput,
+        count: usize,
         pair: &dyn Fn(usize) -> Option<(f32, f32, f32)>,
     ) {
         let mut mesh = Mesh::default();
-        for i in 0..self.count().saturating_sub(1) {
+        for i in 0..count.saturating_sub(1) {
             let (Some(p), Some(q)) = (pair(i), pair(i + 1)) else {
                 continue;
             };
-            let Some(gradient) = self.visible_opt(gradients, i + 1) else {
+            let Some(gradient) = self.slot_opt(&fill.gradients, &fill.ahead.gradients, i + 1)
+            else {
                 continue;
             };
             self.gradient_quad(&mut mesh, gradient, p, q);
@@ -823,11 +868,11 @@ impl PineLayer<'_> {
     fn draw_flat_fill(
         &self,
         painter: &Painter,
-        colors: &[Option<u32>],
+        fill: &FillOutput,
+        count: usize,
         pair: &dyn Fn(usize) -> Option<(f32, f32, f32)>,
     ) {
-        let count = self.count();
-        let color = |i: usize| self.visible_opt(colors, i);
+        let color = |i: usize| self.slot_opt(&fill.colors, &fill.ahead.colors, i);
         let mut i = 0;
         while i + 1 < count {
             let Some(run_color) = color(i + 1) else {
@@ -1038,18 +1083,22 @@ impl PineLayer<'_> {
             .filter(|a| a.display & DISPLAY_PANE != 0)
         {
             let largest = arrow.largest();
-            for i in 0..self.count() {
-                let Some(value) = self.visible_opt(&arrow.values, i).filter(|v| *v != 0.0) else {
+            let ahead = &arrow.ahead;
+            for i in 0..self.slots(ahead.values.len()) {
+                let Some(value) = self
+                    .slot_opt(&arrow.values, &ahead.values, i)
+                    .filter(|v| *v != 0.0)
+                else {
                     continue;
                 };
                 let up = value > 0.0;
-                let colors = if up {
-                    &arrow.up_colors
+                let (colors, past) = if up {
+                    (&arrow.up_colors, &ahead.up_colors)
                 } else {
-                    &arrow.down_colors
+                    (&arrow.down_colors, &ahead.down_colors)
                 };
                 let Some(color) = self
-                    .visible_opt(colors, i)
+                    .slot_opt(colors, past, i)
                     .filter(|color| is_visible(*color))
                 else {
                     continue;
@@ -1059,7 +1108,7 @@ impl PineLayer<'_> {
                 } else {
                     MarkerLocation::AboveBar
                 };
-                let tip = self.marker_y(location, &[], i, MARKER_OFFSET);
+                let tip = self.marker_y(location, None, i, MARKER_OFFSET);
                 draw_arrow(
                     painter,
                     Pos2::new(self.x_at(i), tip),
@@ -1150,8 +1199,9 @@ impl PineLayer<'_> {
             .iter()
             .filter(|m| m.display & DISPLAY_PANE != 0)
         {
-            for i in 0..self.count() {
-                if self.visible(&marker.values, i) != Some(&true) {
+            let ahead = &marker.ahead;
+            for i in 0..self.slots(ahead.values.len()) {
+                if self.slot(&marker.values, &ahead.values, i) != Some(&true) {
                     continue;
                 }
                 let x = self.x_at(i);
@@ -1161,7 +1211,9 @@ impl PineLayer<'_> {
                     self.draw_label_shape_marker(painter, marker, i, x);
                     continue;
                 }
-                let text = self.visible(&marker.texts, i).and_then(Option::as_deref);
+                let text = self
+                    .slot(&marker.texts, &ahead.texts, i)
+                    .and_then(Option::as_deref);
                 let below = self.text_under(marker.location);
                 // How far the marker stands from its bar (a shape's centre, a glyph's capital)
                 // and how far the centre of the text's first line does.
@@ -1174,8 +1226,12 @@ impl PineLayer<'_> {
                 let line = text.map_or(0.0, |_| measure(painter, "A", font.clone()).y);
                 // From the marker's point to the centre of the text's first line.
                 let past = stand.text - stand.shape;
-                let y = self.marker_y(marker.location, &marker.prices, i, stand.shape);
-                let color = rgba(self.visible_opt(&marker.colors, i).unwrap_or(marker.color));
+                let price = self.slot_opt(&marker.prices, &ahead.prices, i);
+                let y = self.marker_y(marker.location, price, i, stand.shape);
+                let color = rgba(
+                    self.slot_opt(&marker.colors, &ahead.colors, i)
+                        .unwrap_or(marker.color),
+                );
                 match &marker.character {
                     Some(glyph) => {
                         let lift = if marker.location == MarkerLocation::Absolute {
@@ -1221,8 +1277,9 @@ impl PineLayer<'_> {
     /// where `location` puts it (the price for `location.absolute`, else a size's gap from the bar).
     fn draw_label_shape_marker(&self, painter: &Painter, marker: &MarkerOutput, i: usize, x: f32) {
         let metrics = geometry::shape_label(marker.size, self.slot_width);
+        let ahead = &marker.ahead;
         let text = self
-            .visible(&marker.texts, i)
+            .slot(&marker.texts, &ahead.texts, i)
             .and_then(|text| text.as_deref())
             .unwrap_or("");
         let font = FontId::proportional(label_font_size(Size::Normal));
@@ -1234,7 +1291,12 @@ impl PineLayer<'_> {
         };
         let tip = Pos2::new(
             x,
-            self.marker_y(marker.location, &marker.prices, i, metrics.gap),
+            self.marker_y(
+                marker.location,
+                self.slot_opt(&marker.prices, &ahead.prices, i),
+                i,
+                metrics.gap,
+            ),
         );
         let style = if marker.style.points_down() {
             LabelStyle::LabelDown
@@ -1242,11 +1304,14 @@ impl PineLayer<'_> {
             LabelStyle::LabelUp
         };
         let layout = label_layout(style, tip, body, metrics.pointer);
-        let fill = rgba(self.visible_opt(&marker.colors, i).unwrap_or(marker.color));
+        let fill = rgba(
+            self.slot_opt(&marker.colors, &ahead.colors, i)
+                .unwrap_or(marker.color),
+        );
         draw_label_shape(painter, &layout, fill, geometry::SHAPE_LABEL_RADIUS);
         if !text.is_empty() {
             let text_color = rgba(
-                self.visible_opt(&marker.text_colors, i)
+                self.slot_opt(&marker.text_colors, &ahead.text_colors, i)
                     .unwrap_or(marker.color),
             );
             aligned_text_at(
@@ -1268,12 +1333,12 @@ impl PineLayer<'_> {
     fn marker_y(
         &self,
         location: MarkerLocation,
-        prices: &[Option<f64>],
+        price: Option<f64>,
         i: usize,
         distance: f32,
     ) -> f32 {
         if location == MarkerLocation::Absolute
-            && let Some(price) = self.visible_opt(prices, i)
+            && let Some(price) = price
         {
             return self.y(price);
         }
@@ -1285,7 +1350,9 @@ impl PineLayer<'_> {
                 self.margins.min + distance
             };
         }
-        self.off_candle(&self.candles[i], below, distance)
+        // Past the last bar there is no candle: TradingView hangs the marker off the last one.
+        let candle = &self.candles[i.min(self.count() - 1)];
+        self.off_candle(candle, below, distance)
     }
 
     // MARK: Strategy trades
@@ -1835,6 +1902,7 @@ mod tests {
 
     fn plot_output(values: Vec<Option<f64>>, style: PlotStyle) -> PlotOutput {
         PlotOutput {
+            ahead: Default::default(),
             id: 0,
             title: None,
             values,
@@ -2346,6 +2414,7 @@ mod tests {
             ..empty()
         };
         let arrow = |values: Vec<Option<f64>>, up: u32| ArrowOutput {
+            ahead: Default::default(),
             id: 0,
             title: None,
             up_colors: vec![Some(up); values.len()],
@@ -2467,6 +2536,7 @@ mod tests {
             ..empty()
         };
         output.markers.push(MarkerOutput {
+            ahead: Default::default(),
             id: 0,
             kind: if character.is_some() {
                 MarkerKind::Character
@@ -2583,6 +2653,7 @@ mod tests {
             ..empty()
         };
         output.markers.push(MarkerOutput {
+            ahead: Default::default(),
             id: 0,
             kind: MarkerKind::Shape,
             title: None,
@@ -2691,6 +2762,7 @@ mod tests {
             ..empty()
         };
         output.markers.push(MarkerOutput {
+            ahead: Default::default(),
             id: 0,
             kind: MarkerKind::Shape,
             title: None,
@@ -2794,6 +2866,7 @@ mod tests {
                 ..empty()
             };
             output.markers.push(MarkerOutput {
+                ahead: Default::default(),
                 id: 0,
                 kind: MarkerKind::Shape,
                 title: None,
@@ -3001,6 +3074,7 @@ mod tests {
             ..empty()
         };
         output.markers.push(MarkerOutput {
+            ahead: Default::default(),
             id: 0,
             kind: MarkerKind::Shape,
             title: None,
@@ -3029,6 +3103,7 @@ mod tests {
             display: DISPLAY_PANE,
         });
         output.backgrounds.push(ColorOutput {
+            ahead: Default::default(),
             id: 0,
             title: None,
             colors: vec![None, Some(0xFF00_0030), None],
@@ -3036,6 +3111,7 @@ mod tests {
             show_last: None,
         });
         output.bar_colors.push(ColorOutput {
+            ahead: Default::default(),
             id: 0,
             title: None,
             colors: vec![None, None, Some(0x00FF_00FF)],
@@ -3058,28 +3134,28 @@ mod tests {
         assert_eq!(layer.bar_color(0), None);
         // Absolute markers sit at their price (series are right-aligned: one value is the last bar's); bar markers hang off the candle.
         assert_eq!(
-            layer.marker_y(MarkerLocation::Absolute, &[Some(150.0)], 2, 25.0),
+            layer.marker_y(MarkerLocation::Absolute, Some(150.0), 2, 25.0),
             y_of(150.0)
         );
         assert_eq!(
-            layer.marker_y(MarkerLocation::BelowBar, &[], 1, 9.5),
+            layer.marker_y(MarkerLocation::BelowBar, None, 1, 9.5),
             y_of(96.0) + 9.5
         );
         assert_eq!(
-            layer.marker_y(MarkerLocation::AboveBar, &[], 1, 9.5),
+            layer.marker_y(MarkerLocation::AboveBar, None, 1, 9.5),
             y_of(106.0) - 9.5
         );
         // `location.top` and `bottom` are the margin lines, with or without candles.
         let mut in_pane = self::layer(&output, &candles, &x, &y);
         in_pane.in_pane = true;
         for layer in [&layer, &in_pane] {
-            assert_eq!(layer.marker_y(MarkerLocation::Top, &[], 1, 9.5), 9.5);
-            assert_eq!(layer.marker_y(MarkerLocation::Bottom, &[], 1, 9.5), 90.5);
+            assert_eq!(layer.marker_y(MarkerLocation::Top, None, 1, 9.5), 9.5);
+            assert_eq!(layer.marker_y(MarkerLocation::Bottom, None, 1, 9.5), 90.5);
         }
         for location in [MarkerLocation::AboveBar, MarkerLocation::BelowBar] {
             assert_eq!(
-                in_pane.marker_y(location, &[], 1, 9.5),
-                layer.marker_y(location, &[], 1, 9.5)
+                in_pane.marker_y(location, None, 1, 9.5),
+                layer.marker_y(location, None, 1, 9.5)
             );
         }
     }
@@ -3101,6 +3177,7 @@ mod tests {
         b.id = 2;
         output.plots.extend([a, b]);
         output.fills.push(FillOutput {
+            ahead: Default::default(),
             id: 0,
             anchors: FillAnchors::Plots(1, 2),
             constant: true,
@@ -3139,6 +3216,7 @@ mod tests {
         b.id = 2;
         output.plots.extend([a, b]);
         output.fills.push(FillOutput {
+            ahead: Default::default(),
             id: 0,
             anchors: FillAnchors::Plots(1, 2),
             constant: true,
@@ -3188,6 +3266,7 @@ mod tests {
         b.id = 2;
         output.plots.extend([a, b]);
         output.fills.push(FillOutput {
+            ahead: Default::default(),
             id: 0,
             anchors: FillAnchors::Plots(1, 2),
             constant: true,
@@ -3236,6 +3315,7 @@ mod tests {
             bottom_color: 0x0000_FFFF,
         });
         output.fills.push(FillOutput {
+            ahead: Default::default(),
             id: 0,
             anchors: FillAnchors::Plots(1, 2),
             constant: false,
@@ -3291,6 +3371,7 @@ mod tests {
         b.id = 2;
         output.plots.extend([a, b]);
         output.fills.push(FillOutput {
+            ahead: Default::default(),
             id: 0,
             anchors: FillAnchors::Plots(1, 2),
             constant: true,
@@ -3454,6 +3535,7 @@ mod tests {
             });
         }
         output.fills.push(FillOutput {
+            ahead: Default::default(),
             id: 3,
             anchors: FillAnchors::Hlines(1, 2),
             constant: true,
@@ -3653,6 +3735,7 @@ mod tests {
         output.labels.push(label(YLocation::BelowBar, f64::NAN));
         output.labels.push(label(YLocation::Price, 40.0));
         output.markers.push(MarkerOutput {
+            ahead: Default::default(),
             id: 0,
             kind: MarkerKind::Shape,
             title: None,
@@ -3702,11 +3785,10 @@ mod tests {
         );
         // A price the script wrote is a value of the script's own.
         assert_eq!(layer.label_y(&output.labels[2]), Some(own(40.0)));
-        let below = layer.marker_y(MarkerLocation::BelowBar, &[], 1, MARKER_OFFSET);
+        let below = layer.marker_y(MarkerLocation::BelowBar, None, 1, MARKER_OFFSET);
         assert_eq!(below, price(candles[1].low) + MARKER_OFFSET);
-        let prices = [None, Some(55.0), None];
         assert_eq!(
-            layer.marker_y(MarkerLocation::Absolute, &prices, 1, 0.0),
+            layer.marker_y(MarkerLocation::Absolute, Some(55.0), 1, 0.0),
             own(55.0)
         );
         // A trade filled at a price of the chart.
@@ -3803,6 +3885,7 @@ mod tests {
             vec![None, Some(0x00FF_00FF), None, None, Some(0x0000_FFFF)],
         ] {
             output.bar_colors.push(ColorOutput {
+                ahead: Default::default(),
                 id: output.bar_colors.len(),
                 title: None,
                 colors,
@@ -3830,6 +3913,7 @@ mod tests {
     fn a_scrolled_back_window_reads_the_colours_of_its_own_bars() {
         let mut output = empty();
         output.bar_colors.push(ColorOutput {
+            ahead: Default::default(),
             id: 0,
             title: None,
             colors: vec![Some(0xFF00_00FF), None, None, None, Some(0x00FF_00FF)],
@@ -4060,5 +4144,62 @@ mod tests {
             body.max.y < anchor.y - 1.0,
             "the body ends above the pointer: {body:?}"
         );
+    }
+
+    #[test]
+    fn what_offset_pushes_past_the_last_bar_is_drawn_there() {
+        use degenview_pine::compiler::program::SymbolInfo;
+        use degenview_pine::compiler::{self, NoLibraries};
+        use degenview_pine::runtime::session::Session;
+        use degenview_pine::syntax::token::Limits;
+        let source = "//@version=6\nindicator(\"A\", overlay = true)\n\
+             a = plot(close, offset = 3)\nb = plot(close + 5, offset = 3)\n\
+             fill(a, b, color.blue)\nfill(a, b, color.red, fillgaps = true)\n\
+             plotshape(true, offset = 3, location = location.abovebar)\n\
+             plotshape(true, offset = 3, location = location.belowbar, style = shape.labelup, text = \"x\")\n\
+             plotchar(true, offset = 3, location = location.absolute)\n\
+             plotarrow(close - open + 1, offset = 3)\nbgcolor(color.green, offset = 3)";
+        let program = compiler::compile(source, Limits::default(), &NoLibraries);
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        let klines = candles(5);
+        let mut session = Session::new(
+            program,
+            std::collections::HashMap::new(),
+            Limits::default(),
+            None,
+            SymbolInfo::default(),
+            None,
+            None,
+        );
+        session.evaluate(&klines).expect("runs");
+        let output = session.output();
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        type Paint = fn(&PineLayer, &Painter);
+        let layers: [(&str, Paint); 5] = [
+            ("plots", |layer, painter| layer.draw_plots(painter)),
+            ("fills", |layer, painter| layer.draw_fills(painter)),
+            ("markers", |layer, painter| layer.draw_markers(painter)),
+            ("arrows", |layer, painter| layer.draw_arrows(painter)),
+            ("bgcolor", |layer, painter| layer.draw_background(painter)),
+        ];
+        // The rightmost point anything of a layer reaches; the last candle sits at `x_of(4)`.
+        let reach = |output: &VisualOutput, paint: Paint, tail: usize| {
+            let layer = PineLayer {
+                tail,
+                plot: Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(400.0, 200.0)),
+                ..self::layer(output, &klines, &x, &y)
+            };
+            shapes_of(|painter| paint(&layer, painter))
+                .iter()
+                .map(|shape| shape.visual_bounding_rect().max.x)
+                .fold(0.0, f32::max)
+        };
+        for (name, paint) in layers {
+            let at_rest = reach(&output, paint, 0);
+            assert!(at_rest > x_of(6), "{name} stops at {at_rest}");
+            // Scrolled back, the slots after the last candle shown are later bars.
+            let back = reach(&output, paint, 4);
+            assert!(back < x_of(6), "{name} reaches {back} when scrolled back");
+        }
     }
 }

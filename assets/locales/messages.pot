@@ -10425,10 +10425,7 @@ msgid "Ichimoku Cloud"
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
-msgid ""
-"Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two "
-"leading spans shifted forward. Price above the cloud is bullish, below is "
-"bearish, inside is indecision. The lagging span is not drawn."
+msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is the close, drawn back by the same distance."
 msgstr ""
 
 #: src/model/app_theme/color.rs
