@@ -73,6 +73,20 @@ pub struct Price {
     pub closed: bool,
 }
 
+/// What an option contract last traded and is offered at. A figure the program has none of is
+/// `None`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OptionMark {
+    /// The contract as the app names it: `AAPL261218C00200000`.
+    pub symbol: String,
+    pub last: Option<f64>,
+    pub bid: Option<f64>,
+    pub ask: Option<f64>,
+    /// Contracts traded in the day.
+    pub volume: Option<u64>,
+    pub open_interest: Option<u64>,
+}
+
 /// Why the program gave no answer, as far as a venue tells the failures apart.
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum Error {
@@ -105,6 +119,17 @@ pub trait Gateway: Send + Sync {
     /// The shares and funds whose ticker or name matches `pattern`, as the program lists them.
     fn search(&self, pattern: &str) -> Result<Vec<Share>, Error>;
 
-    /// The latest price of each of `tickers`. One the program has no price for is left out.
+    /// The latest price of each of `tickers` (a share, or an option contract's symbol). One the
+    /// program has no price for is left out.
     fn prices(&self, tickers: &[&str]) -> Result<Vec<Price>, Error>;
+
+    /// The dates options on the share `ticker` expire on, as days since 1970-01-01, soonest
+    /// first. Empty for a share with no options.
+    fn option_expiries(&self, ticker: &str) -> Result<Vec<i64>, Error>;
+
+    /// The symbols of the contracts on `ticker` that expire on `expiry_day`, calls and puts.
+    fn option_contracts(&self, ticker: &str, expiry_day: i64) -> Result<Vec<String>, Error>;
+
+    /// What each of the contracts `symbols` is marked at. One with no figures is left out.
+    fn option_marks(&self, symbols: &[&str]) -> Result<Vec<OptionMark>, Error>;
 }

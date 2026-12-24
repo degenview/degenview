@@ -4,8 +4,9 @@
 use super::Ibkr;
 use crate::error::ErrorKind;
 use crate::ports::fakes::{GatewayAsked, Rig};
-use crate::ports::gateway::{Bar, Error, Price, Share, Stamp};
+use crate::ports::gateway::{Bar, Error, OptionMark, Price, Share, Stamp};
 use crate::venue::candles::{CandleRequest, CandleSource};
+use crate::venue::options::{OptionChains, OptionQuote};
 use crate::venue::quotes::{QuoteRequest, QuoteSource};
 use crate::venue::search::{NAME_SEPARATOR, SymbolSearch};
 use degenview_market_core::exchange::Market;
@@ -391,4 +392,70 @@ fn a_program_that_is_not_running_fails_the_round_for_the_venue() {
         .err()
         .unwrap();
     assert_eq!(error.kind, ErrorKind::NotListening);
+}
+
+#[test]
+fn a_chain_lists_every_strike_and_marks_those_near_the_price() {
+    let rig = Rig::new();
+    // Twenty-five strikes, calls and puts: more than are marked.
+    let contracts: Vec<String> = (0..25)
+        .flat_map(|step| {
+            ["C", "P"].map(|right| format!("AAPL261218{right}{:08}", (100 + step * 10) * 1000))
+        })
+        .collect();
+    let listed: Vec<&str> = contracts.iter().map(String::as_str).collect();
+    let mark = |symbol: &str| OptionMark {
+        symbol: symbol.to_owned(),
+        bid: Some(1.0),
+        ask: Some(1.2),
+        ..OptionMark::default()
+    };
+    rig.gateway
+        .list_options(
+            vec![20_805, 20_833],
+            &listed,
+            listed.iter().map(|s| mark(s)).collect(),
+        )
+        .answer_prices(vec![Price {
+            ticker: "AAPL".to_owned(),
+            last: 220.5,
+            previous_close: None,
+            at_ms: OPEN,
+            closed: false,
+        }]);
+
+    let chain = venue(&rig).fetch_option_chain("aapl", None).expect("chain");
+
+    assert_eq!(chain.expiry, Some(20_805), "the soonest date");
+    assert_eq!(chain.expiries, [20_805, 20_833]);
+    assert_eq!(chain.underlying_price, Some(220.5));
+    assert_eq!((chain.calls.len(), chain.puts.len()), (25, 25));
+    assert!(
+        chain
+            .calls
+            .windows(2)
+            .all(|two| two[0].strike < two[1].strike)
+    );
+    let marked: Vec<f64> = chain
+        .calls
+        .iter()
+        .filter(|quote| quote.bid.is_some())
+        .map(|quote| quote.strike)
+        .collect();
+    assert_eq!(marked.len(), 20);
+    assert_eq!((marked[0], marked[19]), (120.0, 310.0));
+    let at = |strike: f64| move |quote: &&OptionQuote| quote.strike == strike;
+    assert!(chain.calls.iter().find(at(200.0)).unwrap().in_the_money);
+    assert!(!chain.puts.iter().find(at(200.0)).unwrap().in_the_money);
+}
+
+#[test]
+fn a_whole_contract_symbol_is_found_without_a_symbol_search() {
+    let rig = Rig::new();
+    let found = venue(&rig)
+        .search_tickers("aapl261218c00200000")
+        .expect("search");
+    let hit = &found.hits[0];
+    assert_eq!(hit.full_symbol, "AAPL261218C00200000");
+    assert!(rig.gateway.asked().is_empty());
 }

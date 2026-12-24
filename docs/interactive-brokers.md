@@ -1,6 +1,6 @@
 # Interactive Brokers (Trader Workstation / IB Gateway)
 
-`DataSource::Ibkr` charts and prices **US shares and funds** from the person's own Trader Workstation
+`DataSource::Ibkr` charts and prices **US shares, funds and their options** from the person's own Trader Workstation
 (TWS) or IB Gateway, through its API socket. The program holds the sign-in to Interactive Brokers, so
 the app keeps **no key, token or password** for it, and it never places an order (market data only;
 live trading is Settings ▸ Brokers). What the person sees is what their market data subscriptions
@@ -23,7 +23,7 @@ names `ibapi`.
 ## What it serves
 
 - **Stocks and ETFs on SMART, in USD, regular session only.** No pre or post market (`has_extended_hours`
-  is false), no non-US listings, forex, futures or options yet.
+  is false), no non-US listings, forex or futures yet. Options are those of US shares and funds (see Options).
 - **Natives** 1m, 5m, 15m, 30m, 1D. Hours, weeks and months fold from half hours and days on the
   session grid. IBKR's own `1 hour`, `1 week` and `1 month` bars are **not** used: how they align with
   `Grid::UsEquities` was not measured.
@@ -36,6 +36,21 @@ names `ibapi`.
   (`US_EXCHANGES`); OTC and Pink are not.
 - **Prices.** One short market data stream per share (not a snapshot: snapshots can be charged), the
   last trade and the previous close, read for up to 3 s. The watchlist asks every 15 s.
+
+## Options
+
+Contracts are named by their OCC symbol, as for Yahoo Finance and Alpaca (`DataSource::lists_options`);
+to the program that is its local symbol with the root padded to six (`bars::contract`).
+
+- **Chain** (`crates/market/src/ibkr/options.rs`): dates from the program's option parameters
+  (standard multiplier 100 only), one date's contracts from `contract_details` (adjusted roots such as
+  `AAPL1` are left out). Only the 40 contracts nearest the share's price are marked (bid, ask, last,
+  volume, open interest), one short stream each, as the program limits streams; the others list
+  their strike alone. No implied volatility is read: the app solves it from bid and ask.
+- **Bars.** The program has no end-of-day bars for options, so a contract's natives are 1m to 30m
+  and its days fold from half hours. History is asked three times further back than a share's, as a
+  thin contract has bars missing.
+- A share class (`BRKB` in a contract's root) does not reopen its chain from a chart.
 
 ## Connection
 

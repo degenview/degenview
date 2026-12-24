@@ -1273,10 +1273,6 @@ msgid "Add order on {symbol} at {price}…"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
-msgid "Draw horizontal line at {price}"
-msgstr ""
-
-#: src/model/chart/context/mod.rs
 msgid "Add order on {symbol}…"
 msgstr ""
 
@@ -4160,6 +4156,10 @@ msgstr ""
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Check every (seconds)"
+msgstr ""
+
+#: src/native_bridge.rs
+msgid "Check for Updates…"
 msgstr ""
 
 #: src/model/labels.rs
@@ -7566,6 +7566,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/levels.rs
 msgid "Draw every line in the median's color."
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Draw horizontal line at {price}"
 msgstr ""
 
 #: src/model/mcp/operation.rs
@@ -11252,7 +11256,8 @@ msgstr ""
 msgid "Label position"
 msgstr ""
 
-#: src/model/chart/context/mod.rs src/ui/chart/settings/style.rs
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/style.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/fib_pages.rs
 #: src/ui/drawing/properties/levels.rs
@@ -11820,7 +11825,8 @@ msgstr ""
 msgid "Linear Regression Bands"
 msgstr ""
 
-#: src/model/chart/context/mod.rs src/model/drawings/tool.rs
+#: src/model/chart/context/mod.rs
+#: src/model/drawings/tool.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Lines"
 msgstr ""
@@ -21667,6 +21673,10 @@ msgid ""
 " is growing. A MACD line crossing its signal is the classic trigger."
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
+msgid "The dotted line across the chart at the last price."
+msgstr ""
+
 #: src/service/update/archive.rs
 msgid "The download contains an unsafe file path."
 msgstr ""
@@ -21873,15 +21883,11 @@ msgid "The last autosave could not be written. Choose Save layout."
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag shows the price alone."
-msgstr ""
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr ""
-
-#: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag on the price axis."
+msgstr ""
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The last price's tag shows the price alone."
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -25404,10 +25410,6 @@ msgstr ""
 msgid "XABCD pattern"
 msgstr ""
 
-#: src/ui/chart/symbol_picker/results.rs
-msgid "Yahoo Finance lists no options on it."
-msgstr ""
-
 #: src/ui/chart/session_menu.rs
 msgid "Yahoo reports no volume outside regular hours."
 msgstr ""
@@ -28513,6 +28515,10 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "{venue} lists no options on it."
+msgstr ""
+
 #: src/ui/portfolio/history_notice.rs
 msgid ""
 "{venue} refused the request for {assets}. Check your key and plan in Settings."
@@ -29856,8 +29862,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/native_bridge.rs
-msgid "Check for Updates…"
 msgstr ""

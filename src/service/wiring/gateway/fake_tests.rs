@@ -6,6 +6,7 @@ use super::fake_tws::{CLIENT_ID_IN_USE, FakeTws, NO_SECURITY_DEFINITION, PACING_
 use super::{Connection, TwsGateway};
 use degenview_market::ports::gateway::{Bar, BarsRequest, Error, Gateway, Stamp};
 use degenview_market_core::Timeframe;
+use degenview_market_core::market::option::{self, Right};
 use std::time::{Duration, Instant};
 
 /// Wednesday 2026-12-16 10:31:30 in New York: an hour into a session, no holiday near.
@@ -473,4 +474,43 @@ fn an_account_with_no_market_data_is_told_so_by_a_chart() {
         matches!(&error, Error::Refused { message, .. } if message.contains("permissions")),
         "{error:?}"
     );
+}
+
+#[test]
+fn an_option_is_listed_marked_and_charted_by_its_occ_symbol() {
+    let (fake, gateway) = rig();
+    let expiries = gateway.option_expiries("AAPL").expect("dates");
+    // 2026-12-18 and 2027-01-15.
+    assert_eq!(expiries, [20_805, 20_833]);
+    let contracts = gateway
+        .option_contracts("AAPL", expiries[0])
+        .expect("contracts");
+    assert_eq!(contracts.len(), 10);
+    let call = contracts
+        .iter()
+        .find(|symbol| option::parse(symbol).is_some_and(|c| c.right == Right::Call))
+        .expect("a call");
+    let put = contracts
+        .iter()
+        .find(|symbol| option::parse(symbol).is_some_and(|c| c.right == Right::Put))
+        .expect("a put");
+
+    let marks = gateway.option_marks(&[call, put]).expect("marks");
+    let open_interest: Vec<_> = marks.iter().map(|mark| mark.open_interest).collect();
+    assert_eq!(
+        open_interest,
+        [Some(300), Some(200)],
+        "each on its own tick"
+    );
+    assert!(
+        marks
+            .iter()
+            .all(|mark| mark.bid < mark.ask && mark.volume == Some(25))
+    );
+
+    let bars = gateway
+        .bars(&newest(call, Timeframe::MINUTE_30, 4))
+        .expect("bars");
+    assert_eq!(bars.len(), 4);
+    assert_eq!(fake.requests_of("option-parameters").len(), 1);
 }

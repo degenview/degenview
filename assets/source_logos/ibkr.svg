@@ -1,5 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" fill="#D91222"/>
-  <rect x="14" y="16" width="7" height="32" fill="#FFFFFF"/>
-  <path d="M27 16h11.5c6 0 9.5 3 9.5 8 0 3.3-1.6 5.6-4.4 6.8 3.6 1 5.9 3.7 5.9 7.7 0 5.6-4 9.5-10.5 9.5H27zm7 5.7v6.6h4c2.4 0 3.8-1.2 3.8-3.3s-1.4-3.3-3.8-3.3zm0 12.3v7.4h4.6c2.7 0 4.4-1.4 4.4-3.7s-1.7-3.7-4.4-3.7z" fill="#FFFFFF" fill-rule="evenodd"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <defs>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="123" y1="0" x2="344" y2="0">
+      <stop offset="0" stop-color="#980B1A"/>
+      <stop offset="0.35" stop-color="#AD0D1D"/>
+      <stop offset="0.62" stop-color="#BF1020"/>
+      <stop offset="1" stop-color="#D51322"/>
+    </linearGradient>
+  </defs>
+  <rect width="500" height="500" fill="#FFFFFF"/>
+  <!-- The mark, inset; its middle (233.5, 250) on the tile's. -->
+  <g transform="translate(250 250) scale(0.76) translate(-233.5 -250)">
+    <path d="M343 0L197 338L215 370L123 500V256Z" fill="#D81223"/>
+    <path d="M197 338L344 500H123Z" fill="url(#fold)"/>
+    <circle cx="313" cy="317" r="66" fill="#D81223"/>
+  </g>
 </svg>

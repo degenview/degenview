@@ -541,7 +541,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   details card, the search preview, the tab tooltip, and `delay_minutes` on MCP quotes. Alpaca is
   unmarked by choice (`bars_are_real_time` covers its late daily bars for paper trading). Paper
   orders on a delayed market fill at the late price (degenview/degenview#1067).
-- **Option contracts are ordinary markets of Yahoo and Alpaca** (`DataSource::lists_options`),
+- **Option contracts are ordinary markets of Yahoo, Alpaca and Interactive Brokers** (`DataSource::lists_options`;
+  Interactive Brokers' specifics are in [its guide](../interactive-brokers.md#options)),
   named by their OCC symbol (`AAPL261218C00200000`). `degenview_market_core::market::option` is the
   one reader of that spelling (`DataSource::option`); `option_price` beside it prices a contract
   (Black–Scholes delta and theoretical price, the implied volatility solved from the bid/ask mid with the source's own as fallback, one assumed rate),

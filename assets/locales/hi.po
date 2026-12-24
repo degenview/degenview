@@ -24537,8 +24537,8 @@ msgstr "ऑप्शन के लिए कोई अमेरिकी स्�
 msgid "Show options"
 msgstr "ऑप्शन दिखाएँ"
 
-msgid "Yahoo Finance lists no options on it."
-msgstr "Yahoo Finance पर इसके कोई ऑप्शन नहीं हैं।"
+msgid "{venue} lists no options on it."
+msgstr "{venue} पर इसके कोई ऑप्शन नहीं हैं।"
 
 msgctxt "market kind"
 msgid "Option"
