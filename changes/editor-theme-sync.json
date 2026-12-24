@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 5,
+    "text": {
+      "en": "Editing a Pine editor theme no longer deletes a theme that iCloud Sync brought from another Mac at the same moment.",
+      "de": "Beim Bearbeiten eines Themes des Pine-Editors wird kein Theme mehr gelöscht, das die iCloud-Synchronisation im selben Moment von einem anderen Mac gebracht hat.",
+      "es": "Editar un tema del editor de Pine ya no elimina un tema que la sincronización con iCloud trae de otro Mac en ese mismo momento.",
+      "hi": "Pine एडिटर की थीम बदलने पर अब वह थीम नहीं हटती जिसे iCloud सिंक उसी समय किसी दूसरे Mac से लाया हो।",
+      "pl": "Edycja motywu edytora Pine nie usuwa już motywu, który synchronizacja iCloud w tej samej chwili przeniosła z innego Maca.",
+      "ru": "Изменение темы редактора Pine больше не удаляет тему, которую синхронизация iCloud в тот же момент перенесла с другого Mac.",
+      "zh": "编辑 Pine 编辑器主题时，不再删除 iCloud 同步同时从另一台 Mac 带来的主题。",
+      "zh-Hant": "編輯 Pine 編輯器主題時，不再刪除 iCloud 同步同時從另一台 Mac 帶來的主題。"
+    }
+  }
+]
