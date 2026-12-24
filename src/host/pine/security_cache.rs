@@ -596,7 +596,7 @@ mod tests {
             cache.held_by(&hold).candles(
                 &key(),
                 chart(180),
-                SETTLE,
+                None,
                 now,
                 || {
                     asked.set(asked.get() + 1);
