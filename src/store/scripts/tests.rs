@@ -393,3 +393,22 @@ fn only_a_save_that_can_run_is_noted_for_the_charts() {
     assert_eq!(noted[0].source, good);
     let _ = fs::remove_dir_all(root);
 }
+
+#[test]
+fn a_loaded_chart_is_offered_the_newest_text_that_compiles() {
+    let (mut store, root) = temp_store("current");
+    let script = store
+        .create("Current", ScriptType::Indicator, None, true)
+        .unwrap();
+    assert_eq!(saved::current(&script.id).unwrap().source, script.source);
+    let good = "//@version=6\nindicator(\"Current\")\nplot(open)\n";
+    store.save(&script.id, good).unwrap();
+    store
+        .save(&script.id, "//@version=6\nindicator(\"Current\")\nplot(\n")
+        .unwrap();
+    assert_eq!(saved::current(&script.id).unwrap().source, good);
+
+    store.delete(&script.id).unwrap();
+    assert_eq!(saved::current(&script.id), None);
+    let _ = fs::remove_dir_all(root);
+}

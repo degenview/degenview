@@ -34,6 +34,10 @@ workers that fetch candles.
   charts and their undo history (`ChartWorkspace::script_saved`): never write script files around
   `save`. A script that imports a library runs again when the library catalog changes. Alerts keep
   their snapshot.
+  - Stored charts (layouts, session) are never rewritten: a chart loaded from one takes the
+    library's newest text that compiles (`saved::current`, `take_library_scripts`), published on
+    every read of the library. So a saved script's source and name are not part of a layout's
+    "(unsaved)" comparison (`ChartStudies`' `PartialEq`).
 - Pine engine stays in the `degenview-pine` crate (`crates/pine/src/`); it and Pine domain types in
   `model/` are pure (no egui types). The app's tests reach its fixtures and test-only accessors through
   the crate's `test-support` feature (`fixtures`, `profile::support`), never by a `cfg(test)` item the app

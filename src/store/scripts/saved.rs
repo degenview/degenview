@@ -1,12 +1,82 @@
-//! The scripts saved since the app last looked, for the charts running them. A chart keeps its
-//! own copy of a script's source, so a save has to be carried to it. Every way of saving (Pine
-//! Studio, MCP, iCloud Sync) ends in [`super::ScriptStore::save`], which notes it here.
+//! The user's scripts as charts are to run them. A chart keeps its own copy of a script's source,
+//! so the saved one has to be carried to it: a save to the open charts ([`take`]), and to charts
+//! loaded later from a layout or a session ([`current`]). Every way of saving (Pine Studio, MCP,
+//! iCloud Sync) ends in [`super::ScriptStore::save`].
 
-use crate::model::pine::script::SavedScript;
+use super::hash_source;
+use super::registry::LibraryRegistry;
+use crate::model::pine::script::{CompileStatus, LocalScript, SavedScript, ScriptType};
 use degenview_market_core::lock::lock;
-use std::sync::Mutex;
+use degenview_pine::compiler;
+use degenview_pine::syntax::token::Limits;
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
+
+/// A script of the library as the store last read it.
+struct Entry {
+    read: String,
+    /// The newest text of it that compiled, under its name then. `None` if none has.
+    runnable: Option<SavedScript>,
+}
 
 static SAVED: Mutex<Vec<SavedScript>> = Mutex::new(Vec::new());
+static CURRENT: LazyLock<Mutex<HashMap<String, Entry>>> = LazyLock::new(Default::default);
+
+/// Records what the store has read. Scripts it does not hold are left alone.
+pub(super) fn publish(scripts: &[LocalScript]) {
+    let mut current = lock(&CURRENT);
+    for script in scripts {
+        if script.script_type == ScriptType::Library {
+            continue;
+        }
+        let entry = current.get(&script.id);
+        if entry.is_some_and(|entry| {
+            entry.read == script.source
+                && entry
+                    .runnable
+                    .as_ref()
+                    .is_none_or(|runnable| runnable.name == script.name)
+        }) {
+            continue;
+        }
+        let runnable = runs(script)
+            .then(|| SavedScript {
+                id: script.id.clone(),
+                name: script.name.clone(),
+                source: script.source.clone(),
+            })
+            .or_else(|| entry.and_then(|entry| entry.runnable.clone()));
+        current.insert(
+            script.id.clone(),
+            Entry {
+                read: script.source.clone(),
+                runnable,
+            },
+        );
+    }
+}
+
+/// Whether the script compiles. The record of its last save answers, unless the file was changed
+/// since.
+fn runs(script: &LocalScript) -> bool {
+    let status = match &script.compile_record {
+        Some(record) if record.source_hash == hash_source(&script.source) => record.status,
+        _ => CompileStatus::of(
+            &compiler::compile(&script.source, Limits::default(), &LibraryRegistry).diagnostics,
+        ),
+    };
+    status != CompileStatus::Error
+}
+
+/// Drops a deleted script: charts keep the copy they have.
+pub(super) fn forget(id: &str) {
+    lock(&CURRENT).remove(id);
+}
+
+/// The script a chart loaded now should run, if the library has one that compiles.
+pub fn current(id: &str) -> Option<SavedScript> {
+    lock(&CURRENT).get(id)?.runnable.clone()
+}
 
 /// Notes a save. Only the latest of a script is kept.
 pub(super) fn note(script: SavedScript) {
@@ -15,7 +85,7 @@ pub(super) fn note(script: SavedScript) {
     saved.push(script);
 }
 
-/// Whether a save is waiting to reach the charts.
+/// Whether a save is waiting to reach the open charts.
 pub fn pending() -> bool {
     !lock(&SAVED).is_empty()
 }

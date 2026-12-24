@@ -228,6 +228,10 @@ impl DegenViewApp {
             crate::service::ibkr::load(&store);
         }
         background::adopt_script_favorites(&store);
+        // Before the tabs are restored: their charts take the scripts as the library has them.
+        if let Some(mut scripts) = crate::store::scripts::ScriptStore::default_location() {
+            let _ = scripts.all_scripts();
+        }
         native_bridge::install(&creation.egui_ctx);
         if crate::ui::window::chrome::rounded_corners()
             && let Some(render_state) = creation.wgpu_render_state.as_ref()
