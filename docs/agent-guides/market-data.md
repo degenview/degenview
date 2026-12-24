@@ -907,11 +907,10 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - *Holidays are not modelled.* They hold no bar, so nothing is built for them; a week or month
     whose last weekday is a holiday closes one bar later than TradingView's (the next bucket's first
     bar completes it).
-  - *A daily, weekly or monthly bar keeps Alpaca's New York-midnight stamp* (TradingView stamps a
-    daily stock bar `09:30`, closing at `16:00`, measured on a 1D chart). From Pine on an intraday
-    stock chart `time_close("D")` is 16:00 as on TradingView, but `time("D")` is the UTC midnight
-    (the evening before in New York): TradingView's value from an intraday chart was not measured.
-    Scripts that only compare it between bars (`time("D") != time("D")[1]`) are not affected.
+  - *A daily, weekly or monthly candle keeps its provider's date stamp* (New York midnight from
+    Alpaca, UTC midnight from Yahoo); TradingView stamps a stock's `09:30`. Scripts are told when the
+    bar trades instead (see [Pine](pine.md), "A stock's day or longer bar"); the chart and every
+    other reader keep the date.
   - *The feed.* Alpaca's intraday bars are IEX (2 to 4% of the consolidated volume), TradingView
     without an exchange subscription shows Cboe One: candle times and structure agree, prices differ
     by cents and volumes by about 1.5 to 4 times (AAPL and MU 15m, 2026-11-30). Daily bars agree.

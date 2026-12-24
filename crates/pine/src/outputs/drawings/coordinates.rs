@@ -37,9 +37,11 @@ pub(super) fn y_value(value: &RuntimeValue) -> f64 {
 /// at or after it. Past the data the bars are the market's, counted on its calendar, so a stock's
 /// nights, weekends and holidays are none.
 struct TimeAxis<'a> {
-    /// The open times of the closed bars, oldest first.
+    /// The `time` of each closed bar, oldest first.
     closed: &'a [RuntimeValue],
-    /// The index and open time of the newest bar, closed or still forming.
+    /// The first bar's stamp.
+    first: i64,
+    /// The index and stamp of the newest bar, closed or still forming.
     newest: (i64, i64),
     /// `None` for bars that follow no calendar, a price-based chart's or those of a length that is
     /// no timeframe: ahead of the data they follow on from each other.
@@ -68,9 +70,9 @@ impl TimeAxis<'_> {
 
     /// The bar index `millis` falls on.
     fn index(&self, millis: i64) -> i64 {
-        let (newest, open) = self.newest;
-        if millis > self.opens_at(open) {
-            return newest.saturating_add(self.bars_to_reach(open, millis));
+        let (newest, stamp) = self.newest;
+        if millis > self.opens_at(stamp) {
+            return newest.saturating_add(self.bars_to_reach(stamp, millis));
         }
         let earlier = self.closed.partition_point(|bar| {
             bar.int_value()
@@ -80,8 +82,7 @@ impl TimeAxis<'_> {
             return earlier as i64;
         }
         // At or before the first bar's open: counted back from it.
-        let first = self.closed.first().and_then(RuntimeValue::int_value);
-        self.bars_to_reach(first.unwrap_or(open), millis)
+        self.bars_to_reach(self.first, millis)
     }
 }
 
@@ -90,29 +91,27 @@ impl TimeAxis<'_> {
 /// draws an output reads bar indexes. Done as the output is read, so a time that was ahead of the
 /// script when it drew lands on its bar once that bar is there.
 ///
-/// `forming` is the open of a bar that has not closed: no history has it yet.
+/// `stamps` are those of the run's first and newest bars, which the calendar is counted from: a
+/// stock's day or longer bar is stamped before the `time` its history holds. `forming` says the
+/// newest has not closed, so no history has it yet.
 pub fn place_by_time(
     output: &mut VisualOutput,
     state: &RuntimeState,
-    forming: Option<i64>,
+    stamps: Option<(i64, i64)>,
+    forming: bool,
     calendar: Option<Calendar>,
     bar_seconds: f64,
 ) {
     let closed = state.histories.get("time").map_or(&[][..], |times| times);
-    let newest = match forming {
-        Some(open) => Some((closed.len() as i64, open)),
-        None => closed
-            .last()
-            .and_then(RuntimeValue::int_value)
-            .map(|open| (closed.len() as i64 - 1, open)),
-    };
     // A run with no bar has nothing to place a time on.
-    let Some(newest) = newest else {
+    let Some((first, stamp)) = stamps else {
         return;
     };
+    let newest = closed.len() as i64 - i64::from(!forming);
     let axis = TimeAxis {
         closed,
-        newest,
+        first,
+        newest: (newest, stamp),
         calendar,
         bar_seconds,
     };

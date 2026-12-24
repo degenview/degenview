@@ -646,6 +646,23 @@ workers that fetch candles.
   for alert subscriptions). `timeframe.main_period` uses `Session::chart_bar_seconds`, set by the
   security evaluator while `bar_seconds` is the requested timeframe's. `weekofyear`: Sunday–Saturday,
   week 1 holds January 1 (inferred; reference only says "week number of the year").
+- A stock's day or longer bar (`Grid::is_us_session`) is stamped with its date, and a script reads
+  when it trades: `time` is its first session's open and `time_close` its last session's close, on
+  the chart and in a request (`Session::bar_opens`, `bar_end`, from `Calendar::opens_at` and
+  `closes_at`). The running bar's `time` is `RuntimeContext::time`; every script read takes it from
+  there, never from `Kline::open_time`: `time`, its history, `time()`, the calendar variables and
+  argument-less calls, `chart.point.now`, `{{time}}` and a fill's time (`Broker::process`).
+  `last_bar_time` and `chart.*_visible_bar_time` are the chart's, also inside a request
+  (`Session::chart_opens`). The `Kline` keeps the date, which the chart matches bars by.
+- Another series' stock day, week or month: an intraday chart reads it only once its first session
+  has opened, `calc_bars_count` included (`Session::before_first_session`); a bar of a day or more
+  reads by date. A live tick without `lookahead_on` reads what there is now, so a bar the session
+  opens inside turns to the new day at that moment (BTC 1h and 4h at 14:30 UTC); with it, and on
+  every closed bar, the bar's open decides. A stock's daily bar takes the intrabars from its open to its close, so a crypto
+  series' night is left out. Measured on TradingView 2026-12-24 (`NASDAQ:AAPL`, `NASDAQ:MSFT`,
+  `BINANCE:BTCUSDT`): a half day closes at 13:00, a week opens on Tuesday after a Monday holiday.
+  Not copied: on an **intraday** chart its `time_close("W")` and `("M")` give the next period's
+  open; ours give the last close, as its own do on a 1D chart.
 - The chart's bar length (`timeframe.in_seconds()`, the window of a bar's intrabars) is told, not read off
   the gap between bars: a bucket cut short by midnight (the last of a `59s` day lasts 24 s) or a
   session's first bar after a night would give a length the chart does not have. The hosts pass the
