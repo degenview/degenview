@@ -339,7 +339,6 @@ const SIGNATURES: &[(&str, &str, &str)] = &[
     ("box", "x", "series box"),
     ("label", "x", "series label"),
     ("line", "x", "series line"),
-    ("linefill", "x", "series linefill"),
     ("table", "x", "series table"),
     ("math.acos", "angle", "const float"),
     ("math.asin", "angle", "const float"),
@@ -354,44 +353,9 @@ const SIGNATURES: &[(&str, &str, &str)] = &[
     ("math.todegrees", "radians", "series float"),
     ("math.toradians", "degrees", "series float"),
     (
-        "request.dividends",
-        "ticker, field, gaps, lookahead, ignore_invalid_symbol, currency",
-        "series float",
-    ),
-    (
-        "request.earnings",
-        "ticker, field, gaps, lookahead, ignore_invalid_symbol, currency",
-        "series float",
-    ),
-    (
-        "request.economic",
-        "country_code, field, gaps, ignore_invalid_symbol",
-        "series float",
-    ),
-    (
-        "request.financial",
-        "symbol, financial_id, period, gaps, ignore_invalid_symbol, currency",
-        "series float",
-    ),
-    (
-        "request.quandl",
-        "ticker, gaps, index, ignore_invalid_symbol",
-        "series float",
-    ),
-    (
         "request.security_lower_tf",
         "symbol, timeframe, expression, ignore_invalid_symbol, currency, ignore_invalid_timeframe, calc_bars_count",
         "array<type>",
-    ),
-    (
-        "request.seed",
-        "source, symbol, expression, ignore_invalid_symbol, calc_bars_count",
-        "series <type>",
-    ),
-    (
-        "request.splits",
-        "ticker, field, gaps, lookahead, ignore_invalid_symbol",
-        "series float",
     ),
     ("str.endswith", "source, str", "const bool"),
     ("str.match", "source, regex", "simple string"),
@@ -404,8 +368,6 @@ const SIGNATURES: &[(&str, &str, &str)] = &[
         "comment, alert_message, immediately, disable_alert",
         "",
     ),
-    ("strategy.convert_to_account", "value", "series float"),
-    ("strategy.convert_to_symbol", "value", "series float"),
     ("strategy.default_entry_qty", "fill_price", "series float"),
     (
         "strategy.order",
@@ -599,6 +561,49 @@ const SIGNATURES: &[(&str, &str, &str)] = &[
     ("array.new", "size, initial_value", "array<type>"),
 ];
 
+/// Rows like those of [`SIGNATURES`] for functions the editor does not offer: the engine takes the
+/// call but has nothing to answer it with.
+const UNOFFERED: &[(&str, &str, &str)] = &[
+    ("linefill", "x", "series linefill"),
+    (
+        "request.dividends",
+        "ticker, field, gaps, lookahead, ignore_invalid_symbol, currency",
+        "series float",
+    ),
+    (
+        "request.earnings",
+        "ticker, field, gaps, lookahead, ignore_invalid_symbol, currency",
+        "series float",
+    ),
+    (
+        "request.economic",
+        "country_code, field, gaps, ignore_invalid_symbol",
+        "series float",
+    ),
+    (
+        "request.financial",
+        "symbol, financial_id, period, gaps, ignore_invalid_symbol, currency",
+        "series float",
+    ),
+    (
+        "request.quandl",
+        "ticker, gaps, index, ignore_invalid_symbol",
+        "series float",
+    ),
+    (
+        "request.seed",
+        "source, symbol, expression, ignore_invalid_symbol, calc_bars_count",
+        "series <type>",
+    ),
+    (
+        "request.splits",
+        "ticker, field, gaps, lookahead, ignore_invalid_symbol",
+        "series float",
+    ),
+    ("strategy.convert_to_account", "value", "series float"),
+    ("strategy.convert_to_symbol", "value", "series float"),
+];
+
 /// The names in the table, for the editor's check that each one is offered.
 #[cfg(any(test, feature = "test-support"))]
 pub fn tabled_names() -> impl Iterator<Item = &'static str> {
@@ -607,7 +612,11 @@ pub fn tabled_names() -> impl Iterator<Item = &'static str> {
 
 /// The parameter names of `name` in Pine's order, or None for a function without a list.
 pub fn parameters(name: &str) -> Option<Vec<&'static str>> {
-    if let Some((_, parameters, _)) = SIGNATURES.iter().find(|(n, _, _)| *n == name) {
+    if let Some((_, parameters, _)) = SIGNATURES
+        .iter()
+        .chain(UNOFFERED)
+        .find(|(n, _, _)| *n == name)
+    {
         return Some(parameters.split(", ").collect());
     }
     if let Some(parameters) = call::parameters(name) {

@@ -51,17 +51,11 @@ fn ignored_arguments() -> HashMap<&'static str, HashMap<&'static str, &'static s
             HashMap::from([("alert_message", "Order fill alerts are not sent.")]),
         );
     }
-    table.insert("hline", hline());
-    table.insert("bgcolor", color_series());
-    table.insert("barcolor", color_series());
-    table.insert("fill", fill());
     table.insert("box.new", box_new());
     table.insert("label.new", label_new());
     table.insert("table.cell", table_cell());
     table.insert("request.security", request());
     table.insert("request.security_lower_tf", request());
-    table.insert("plotshape", marker());
-    table.insert("plotchar", marker());
     table
 }
 
@@ -122,7 +116,6 @@ fn plot() -> HashMap<&'static str, &'static str> {
     HashMap::from([
         ("trackprice", "No price line is drawn across the chart."),
         ("join", "Isolated points are not connected."),
-        ("editable", "Plot settings cannot be edited from the chart."),
         ("format", "The value is formatted by the chart's own rules."),
         (
             "precision",
@@ -134,25 +127,12 @@ fn plot() -> HashMap<&'static str, &'static str> {
 
 fn plotarrow() -> HashMap<&'static str, &'static str> {
     HashMap::from([
-        ("editable", "Plot settings cannot be edited from the chart."),
         ("format", "The value is formatted by the chart's own rules."),
         (
             "precision",
             "The value is formatted by the chart's own rules.",
         ),
     ])
-}
-
-fn hline() -> HashMap<&'static str, &'static str> {
-    HashMap::from([("editable", "The line cannot be edited from the chart.")])
-}
-
-fn color_series() -> HashMap<&'static str, &'static str> {
-    HashMap::from([("editable", "The color cannot be edited from the chart.")])
-}
-
-fn fill() -> HashMap<&'static str, &'static str> {
-    HashMap::from([("editable", "The fill cannot be edited from the chart.")])
 }
 
 fn label_new() -> HashMap<&'static str, &'static str> {
@@ -174,10 +154,6 @@ fn box_new() -> HashMap<&'static str, &'static str> {
 
 fn request() -> HashMap<&'static str, &'static str> {
     HashMap::from([("currency", "Prices are not converted to another currency.")])
-}
-
-fn marker() -> HashMap<&'static str, &'static str> {
-    HashMap::from([("editable", "The markers cannot be edited from the chart.")])
 }
 
 /// Whole functions that do nothing, by name prefix. None today: the risk rules are enforced.
