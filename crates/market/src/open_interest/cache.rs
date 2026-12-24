@@ -70,7 +70,11 @@ impl SampleCache {
                     .samples
                     .last()
                     .is_none_or(|last| to_ms >= last.time_ms + step);
-                if to_ms > held.upto_ms && due && now_ms - held.asked_ms >= ASK_AGAIN_MS {
+                // Only a request that already reached the present is waiting for a new sample;
+                // after one for an older span, the newest are simply not read yet.
+                let waiting =
+                    held.upto_ms > held.asked_ms - step && now_ms - held.asked_ms < ASK_AGAIN_MS;
+                if to_ms > held.upto_ms && due && !waiting {
                     held.samples.extend(fetch(next, to_ms)?);
                     held.upto_ms = to_ms;
                     held.asked_ms = now_ms;

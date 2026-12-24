@@ -223,3 +223,17 @@ fn a_contract_binance_answers_with_nothing_is_refused() {
         .outcome;
     assert!(outcome.rejected.contains("NOPEUSDT.P_OI") && outcome.complete);
 }
+
+#[test]
+fn the_newest_samples_are_read_right_after_an_older_span() {
+    let cache = SampleCache::default();
+    let read = |span: (i64, i64)| {
+        cache
+            .read("BTCUSDT.P", Timeframe::MINUTE_5, span, NOON, |from, _| {
+                Ok(vec![sample(from, 1.0)])
+            })
+            .expect("samples")
+    };
+    read((NOON - 2 * HOUR, NOON - HOUR));
+    assert_eq!(read((NOON - 2 * HOUR, NOON)).len(), 2);
+}
