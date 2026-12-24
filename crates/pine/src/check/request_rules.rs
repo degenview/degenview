@@ -48,6 +48,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use super::request_loops::REQUESTS;
 use crate::compiler::{is_builtin_namespace, registry, symbol_catalog};
 use crate::runtime::security_slice::{
     COLLECTION_NAMESPACES, MUTATING_METHODS, collection_argument, request_expression,
@@ -56,13 +57,6 @@ use crate::syntax::ast::{Argument, Expression, FunctionKind, Parameter, Statemen
 use crate::syntax::scopes::{self, Binding, Bindings, head};
 use crate::syntax::traversal;
 use crate::{Diagnostic, DiagnosticCategory};
-
-/// The requests that run their third argument, `expression`, on another series.
-const REQUESTS: [&str; 3] = [
-    "request.security",
-    "request.security_lower_tf",
-    "request.seed",
-];
 
 /// One error for each request whose expression carries the strategy's state. `resolutions` and
 /// `builtin_methods` are the type checker's: the definition or the builtin each call site picked.
