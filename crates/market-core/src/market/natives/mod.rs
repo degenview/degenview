@@ -371,6 +371,22 @@ const ALPACA: [Timeframe; 8] = [
     Timeframe::MONTH_1,
 ];
 
+/// dxFeed builds a candle of any length asked of it (`AAPL{=3m}`): these are the ones a chart is
+/// built up from.
+const DXFEED: [Timeframe; 11] = [
+    minutes(1),
+    minutes(2),
+    minutes(3),
+    minutes(5),
+    minutes(10),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(2),
+    hours(4),
+    Timeframe::DAY_1,
+];
+
 /// Interactive Brokers' historical bars are asked in the lengths that nest in a stock's session:
 /// minutes to the half hour and days. It also serves 1 hour to 8 hours, a week and a month, but
 /// where those bars start (a week is dated at its end, an hour is cut by the exchange's own clock)
@@ -547,6 +563,7 @@ impl DataSource {
             Self::Oanda => &OANDA,
             Self::Tiingo => &TIINGO,
             Self::TwelveData => &TWELVE_DATA,
+            Self::DxFeed => &DXFEED,
             Self::Biquote => &BIQUOTE,
             Self::MetaTrader => &METATRADER,
             Self::DexScreener => &GECKOTERMINAL,
@@ -708,6 +725,13 @@ impl DataSource {
         if self.is_twelvedata_share(symbol) {
             return Grid::UsEquities;
         }
+        // Its shares and indices follow the New York session; the rest the UTC clock.
+        if self == Self::DxFeed {
+            return match self.market_class(symbol) {
+                Some(Class::Stock | Class::Index) => Grid::UsEquities,
+                _ => Grid::Utc,
+            };
+        }
         match self.index(symbol).map(|index| index.hours) {
             Some(IndexHours::CboeFull) => Grid::CboeFull,
             Some(IndexHours::Stocks) | None => self.grid(),
@@ -841,6 +865,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::TwelveData
+            | Self::DxFeed
             | Self::Biquote
             | Self::MetaTrader
             | Self::Deriv
@@ -878,7 +903,7 @@ impl DataSource {
         // post market to show; Twelve Data serves the regular session only too.
         !matches!(
             self,
-            Self::Formula | Self::Custom | Self::Ibkr | Self::TwelveData
+            Self::Formula | Self::Custom | Self::Ibkr | Self::TwelveData | Self::DxFeed
         ) && self.market_grid(symbol) == Grid::UsEquities
             && self.index(symbol).is_none()
             && self.option(symbol).is_none()
@@ -1098,6 +1123,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::TwelveData
+            | Self::DxFeed
             | Self::Biquote
             | Self::MetaTrader
             | Self::Deriv

@@ -967,3 +967,18 @@ fn a_formula_over_a_terminals_history_reads_the_terminal() {
 }
 
 mod spans;
+
+/// dxFeed writes a pair with a slash, a venue after a colon and a future with a leading slash:
+/// none of them is a formula.
+#[test]
+fn a_dxfeed_id_with_a_slash_is_one_market() {
+    for text in ["DXFEED:EUR/USD", "DXFEED:BTC/USD:CXDXF", "DXFEED:/ES:XCME"] {
+        let id = text.strip_prefix("DXFEED:").unwrap_or_default();
+        assert_eq!(
+            crate::market::venue::resolve(text, DataSource::Alpaca),
+            Some((DataSource::DxFeed, id.to_owned())),
+            "{text}"
+        );
+        assert_eq!(detect(text, US), None, "{text}");
+    }
+}

@@ -52,6 +52,7 @@ fn supports_ticker_icon_lookup(source: DataSource) -> bool {
         // biquote's and Twelve Data's shares.
         | DataSource::Biquote
         | DataSource::TwelveData
+        | DataSource::DxFeed
         | DataSource::MetaTrader
         | DataSource::CryptoCap
         // Emblems put together from its code.

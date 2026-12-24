@@ -2,18 +2,15 @@
 //! information from, one folding card each. Each card draws the service's own form; this page
 //! only says how the service is doing and which cards are unfolded.
 
-use std::borrow::Cow;
 use std::collections::HashSet;
 
 use crate::i18n::{tr, tr_c};
-use crate::model::custom::is_dxfeed;
 use crate::ui::icons::Icon;
 use crate::ui::kit::Tone;
 use crate::ui::settings::api_keys::{self, KeyPage};
-use crate::ui::settings::data_sources::{self, SourceRow};
 use crate::ui::settings::forms::{FormAction, FormInputs, KeyForms};
 use crate::ui::settings::tiingo::{self, TiingoAction, TiingoState};
-use crate::ui::settings::{fold_card, ibkr, sec_edgar};
+use crate::ui::settings::{dxfeed, fold_card, ibkr, sec_edgar};
 use crate::ui::{kit, theme};
 use degenview_market_core::DataSource;
 use eframe::egui;
@@ -75,7 +72,7 @@ impl Service {
         }
     }
 
-    /// The market data source whose logo the card wears; dxFeed and the SEC are not one.
+    /// The market data source whose logo the card wears; the SEC is not one.
     fn source(self) -> Option<DataSource> {
         Some(match self {
             Self::Alpaca => DataSource::Alpaca,
@@ -85,7 +82,8 @@ impl Service {
             Self::Bitpanda => DataSource::Bitpanda,
             Self::Ibkr => DataSource::Ibkr,
             Self::CoinMarketCap => DataSource::CoinMarketCap,
-            Self::DxFeed | Self::SecEdgar => return None,
+            Self::DxFeed => DataSource::DxFeed,
+            Self::SecEdgar => return None,
         })
     }
 
@@ -96,7 +94,7 @@ impl Service {
             Self::Oanda => tr!("Forex, metals and index CFDs"),
             Self::Tiingo => tr!("Forex history kept on this computer"),
             Self::TwelveData => tr!("Stocks, forex, metals and coins"),
-            Self::DxFeed => tr!("US stocks, forex and futures"),
+            Self::DxFeed => tr!("US stocks, indices, forex and futures"),
             Self::Bitpanda => tr!("Crypto markets"),
             Self::Ibkr => tr!("US shares and funds"),
             Self::CoinMarketCap => tr!("Market sentiment charts"),
@@ -122,8 +120,8 @@ impl Service {
     }
 
     /// What the unfolded card says first.
-    fn about(self) -> Cow<'static, str> {
-        Cow::Borrowed(match self {
+    fn about(self) -> &'static str {
+        match self {
             Self::Alpaca => tr!("Connect Alpaca to chart US stocks and ETFs in DegenView."),
             Self::Oanda => {
                 tr!("Connect Oanda to chart forex, metals and index CFDs in DegenView.")
@@ -134,12 +132,9 @@ impl Service {
             Self::TwelveData => tr!(
                 "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
             ),
-            Self::DxFeed => {
-                return Cow::Owned(tr!(
-                    "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts.",
-                    example = "CUSTOM:DX_SPY"
-                ));
-            }
+            Self::DxFeed => tr!(
+                "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
+            ),
             Self::Bitpanda => tr!(
                 "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
             ),
@@ -150,7 +145,7 @@ impl Service {
                 tr!("Market sentiment charts, with optional higher API rate limits.")
             }
             Self::SecEdgar => tr!("Load earnings dates and company filings from the SEC."),
-        })
+        }
     }
 
     /// The key form the card draws, for the services that are one.
@@ -199,9 +194,6 @@ pub(in crate::ui) struct Page<'a> {
     pub forms: &'a mut KeyForms,
     pub tiingo: &'a mut TiingoState,
     pub inputs: &'a FormInputs,
-    /// The custom sources and what they are doing, dxFeed's among them.
-    pub sources: &'a data_sources::Input,
-    pub sources_state: &'a mut data_sources::State,
 }
 
 /// What the cards ask for.
@@ -209,9 +201,6 @@ pub(in crate::ui) struct Page<'a> {
 pub(in crate::ui) struct Asked {
     pub forms: Vec<FormAction>,
     pub tiingo: Vec<TiingoAction>,
-    pub sources: Vec<data_sources::Action>,
-    /// A card sent the person to the Custom Sources page.
-    pub open_custom_sources: bool,
 }
 
 pub(in crate::ui) fn body(ui: &mut egui::Ui, page: &mut Page<'_>) -> Asked {
@@ -265,12 +254,10 @@ fn badge(page: &mut Page<'_>, service: Service) -> Option<(String, Tone)> {
         return Some((text.to_owned(), tone));
     }
     match service {
-        Service::DxFeed => Some(match dxfeed_sources(page.sources).next() {
-            Some(row) => {
-                let (word, tone) = data_sources::words::state(&row.status, true);
-                (word.to_owned(), tone)
-            }
-            None => (tr!("Not configured").to_owned(), Tone::Neutral),
+        Service::DxFeed => Some(if page.inputs.dxfeed.enabled {
+            (tr!("On").to_owned(), Tone::Good)
+        } else {
+            (tr!("Off").to_owned(), Tone::Neutral)
         }),
         Service::SecEdgar => {
             let (text, tone) = sec_edgar::badge(&page.inputs.sec_contact);
@@ -286,7 +273,7 @@ fn unfolded(ui: &mut egui::Ui, page: &mut Page<'_>, service: Service, asked: &mu
     ui.spacing_mut().item_spacing.y = 0.0;
     ui.add(
         egui::Label::new(kit::text(
-            service.about().as_ref(),
+            service.about(),
             kit::size::SUBHEADLINE + 1.0,
             kit::REGULAR,
             theme::text_secondary(),
@@ -298,7 +285,13 @@ fn unfolded(ui: &mut egui::Ui, page: &mut Page<'_>, service: Service, asked: &mu
         api_keys::page_body(ui, &mut page.forms.api_keys, key_page);
     }
     match service {
-        Service::DxFeed => dxfeed_body(ui, page, asked),
+        Service::DxFeed => {
+            if let Some((settings, token)) =
+                dxfeed::body(ui, &mut page.forms.dxfeed, &page.inputs.dxfeed)
+            {
+                asked.forms.push(FormAction::SetDxFeed(settings, token));
+            }
+        }
         Service::Tiingo => tiingo::history_body(ui, page.tiingo, &mut asked.tiingo),
         Service::Ibkr => {
             if let Some(connection) = ibkr::body(ui, &mut page.forms.ibkr, &page.inputs.ibkr) {
@@ -314,44 +307,6 @@ fn unfolded(ui: &mut egui::Ui, page: &mut Page<'_>, service: Service, asked: &mu
         }
         _ => {}
     }
-}
-
-fn dxfeed_sources(input: &data_sources::Input) -> impl Iterator<Item = &SourceRow> {
-    input.rows.iter().filter(|row| is_dxfeed(&row.source))
-}
-
-/// The dxFeed sources already added, which are looked after on the Custom Sources page, and the
-/// form that adds one.
-fn dxfeed_body(ui: &mut egui::Ui, page: &mut Page<'_>, asked: &mut Asked) {
-    let mut any = false;
-    for row in dxfeed_sources(page.sources) {
-        any = true;
-        let (word, tone) = data_sources::words::state(&row.status, true);
-        ui.horizontal(|ui| {
-            kit::status_badge(ui, word, tone);
-            ui.add(
-                egui::Label::new(kit::text(
-                    format!(
-                        "{} · {}",
-                        row.source.name,
-                        data_sources::symbols(&row.series)
-                    ),
-                    kit::size::SUBHEADLINE,
-                    kit::REGULAR,
-                    theme::text_primary(),
-                ))
-                .truncate(),
-            );
-        });
-        ui.add_space(8.0);
-    }
-    if any {
-        if kit::push_button(ui, None, tr!("Manage in Custom Sources"), true).clicked() {
-            asked.open_custom_sources = true;
-        }
-        ui.add_space(14.0);
-    }
-    data_sources::dxfeed::show(ui, &mut page.sources_state.dxfeed, &mut asked.sources);
 }
 
 #[cfg(test)]
@@ -395,8 +350,6 @@ mod tests {
                 let mut forms = KeyForms::default();
                 let mut tiingo = TiingoState::default();
                 let inputs = FormInputs::default();
-                let sources = data_sources::Input::default();
-                let mut sources_state = data_sources::State::default();
                 let mut last = None;
                 for _ in 0..12 {
                     std::thread::sleep(std::time::Duration::from_millis(20));
@@ -415,8 +368,6 @@ mod tests {
                                         forms: &mut forms,
                                         tiingo: &mut tiingo,
                                         inputs: &inputs,
-                                        sources: &sources,
-                                        sources_state: &mut sources_state,
                                     },
                                 );
                             },

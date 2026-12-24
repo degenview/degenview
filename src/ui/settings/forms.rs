@@ -4,9 +4,11 @@
 //! half-typed in one is then still there in the other. The host that owns the instance, and acts on
 //! what the forms ask for, is `host::settings::forms::SharedForms`.
 
+use crate::model::custom::Secret;
 use crate::service::llm::prefs::AiPrefs;
 use crate::ui::settings::ai::{AiAction, AiSettingsState};
 use crate::ui::settings::api_keys::ApiKeysState;
+use crate::ui::settings::dxfeed::DxFeedState;
 use crate::ui::settings::ibkr::IbkrState;
 use crate::ui::settings::sec_edgar::SecEdgarState;
 
@@ -17,6 +19,7 @@ pub struct KeyForms {
     pub ai: AiSettingsState,
     pub sec_edgar: SecEdgarState,
     pub ibkr: IbkrState,
+    pub dxfeed: DxFeedState,
 }
 
 /// What a form asks the host to do.
@@ -30,6 +33,8 @@ pub enum FormAction {
     SetIbkrConnection(crate::service::ibkr::Connection),
     /// MetaTrader was turned on or off.
     SetMetaTrader(bool),
+    /// Settings ▸ Market Data ▸ dxFeed, and a token typed there (empty: none).
+    SetDxFeed(crate::model::dxfeed::Settings, Secret),
 }
 
 /// What the forms show that they do not keep themselves: the saved values. Read once per frame by
@@ -42,4 +47,5 @@ pub struct FormInputs {
     /// The saved connection to Trader Workstation or IB Gateway.
     pub ibkr: crate::service::ibkr::Connection,
     pub metatrader: crate::model::metatrader::Settings,
+    pub dxfeed: crate::model::dxfeed::Settings,
 }

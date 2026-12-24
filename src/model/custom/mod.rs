@@ -2,14 +2,9 @@
 //! what their first rows read as and, once nothing is wrong, the definitions to keep.
 
 mod database;
-mod dxfeed;
 mod web;
 
 pub use database::{DatabaseForm, EngineKind};
-pub use dxfeed::{
-    DxFeedForm, DxFeedProblem, Length as DxFeedLength, MAX_DAYS as MAX_DXFEED_DAYS,
-    MAX_SYMBOLS as MAX_DXFEED_SYMBOLS, Market as DxFeedMarket, is_dxfeed,
-};
 pub use web::{Asked, AuthKind, Form, FormProblem, PageKind, Secret, WebForm};
 
 use degenview_data::database::Engine;

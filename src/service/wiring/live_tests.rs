@@ -7,6 +7,7 @@ use super::venues;
 use crate::service::discovery::rank::settle;
 use crate::service::{fetch_candles, fetch_klines};
 use degenview_market::error::{ErrorKind, ProviderError};
+use degenview_market::ports::dxlink::DxLink;
 use degenview_market::venue::candles::{CandleRequest, CandleSource, TAIL_LIMIT};
 use degenview_market::venue::search::{SearchResult, SymbolSearch};
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
@@ -3327,4 +3328,84 @@ fn live_twelve_data_serves_a_share_a_pair_and_a_coin() {
     // A name the catalog lists is found, with its company.
     let hits = search(twelvedata, "apple").expect("search");
     assert!(hits.iter().any(|hit| hit.full_symbol == "AAPL"));
+}
+
+/// dxFeed's public demo, turned on for this test: history of every length, search, quotes and the
+/// live socket's first candle.
+#[test]
+#[ignore = "needs the network: dxFeed's public demo"]
+fn live_dxfeed_demo_serves_candles_search_quotes_and_a_live_candle() {
+    use degenview_market::venue::Venue;
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market::venue::streams::CandleStream;
+    use degenview_market_core::exchange::Market;
+
+    crate::service::dxfeed::link().configure(crate::model::dxfeed::Settings {
+        enabled: true,
+        ..Default::default()
+    });
+    let venue = &venues().dxfeed;
+    for timeframe in DataSource::DxFeed.natives() {
+        let market = symbol(DataSource::DxFeed, "AAPL");
+        let rows = fetch_candles(&CandleRequest::latest(&market, *timeframe, 300))
+            .unwrap_or_else(|error| panic!("{timeframe}: {error:?}"));
+        println!(
+            "AAPL {timeframe}: {} bars, {} .. {}",
+            rows.len(),
+            rows[0].open_time,
+            rows[rows.len() - 1].open_time
+        );
+        assert!(
+            rows.windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time)
+        );
+    }
+    for name in ["SPX", "SPY", "BTC/USD:CXDXF"] {
+        let market = symbol(DataSource::DxFeed, name);
+        let rows = fetch_candles(&CandleRequest::latest(&market, Timeframe::DAY_1, 50)).unwrap();
+        println!(
+            "{name}: {} days, close {}",
+            rows.len(),
+            rows[rows.len() - 1].close
+        );
+    }
+    for query in ["apple", "aapl", "spx", "msft", "btc"] {
+        let hits = search(venue, query).unwrap();
+        println!(
+            "{query}: {:?}",
+            hits.iter()
+                .map(|hit| &hit.symbol)
+                .take(5)
+                .collect::<Vec<_>>()
+        );
+    }
+    let requests = ["AAPL", "SPY", "SPX"].map(|s| QuoteRequest::plain(DataSource::DxFeed, s));
+    let quotes = venue
+        .fetch_quotes(Market::Spot, &requests)
+        .unwrap()
+        .outcome
+        .quotes;
+    println!("{quotes:?}");
+    assert_eq!(quotes.len(), 3);
+    let stream: &dyn CandleStream = venue;
+    let sockets = stream
+        .open(
+            venue.info().id.into(),
+            &[symbol(DataSource::DxFeed, "AAPL")],
+            Timeframe::DAY_1,
+        )
+        .unwrap();
+    let mut updates = Vec::new();
+    let _ = crate::service::dxfeed::link().converse(
+        &sockets.sessions[0],
+        std::time::Duration::from_secs(8),
+        &mut |text| {
+            updates.extend((sockets.parse)(
+                degenview_market::venue::socket::Frame::Text(text),
+            ));
+            !updates.is_empty()
+        },
+    );
+    println!("live: {updates:?}");
+    assert!(!updates.is_empty());
 }

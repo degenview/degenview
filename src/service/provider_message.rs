@@ -143,6 +143,12 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
             "Trader Workstation or IB Gateway is not connected to Interactive Brokers: sign in there"
         )
         .to_owned(),
+        ErrorKind::TerminalOff if error.venue.source == DataSource::DxFeed => {
+            tr!("Turn on dxFeed in Settings to use its charts").to_owned()
+        }
+        ErrorKind::TerminalClosed if error.venue.source == DataSource::DxFeed => {
+            tr!("dxFeed could not be reached").to_owned()
+        }
         ErrorKind::TerminalOff => {
             tr!("Turn on MetaTrader 5 in Settings to chart its symbols").to_owned()
         }

@@ -324,6 +324,7 @@ fn only_sources_with_utc_candles_count_down() {
             DataSource::DexScreener,
             DataSource::Oanda,
             DataSource::TwelveData,
+            DataSource::DxFeed,
             DataSource::Biquote,
             DataSource::MetaTrader,
             DataSource::Deriv,

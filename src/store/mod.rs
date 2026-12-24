@@ -23,6 +23,7 @@ mod deferred;
 pub mod doji;
 pub mod drawing_favorites;
 pub mod drawing_template;
+mod dxfeed;
 pub mod editor_theme;
 pub mod frame_cache;
 pub mod identity;

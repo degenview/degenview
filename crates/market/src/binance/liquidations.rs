@@ -21,6 +21,7 @@ fn session() -> Session {
         port: 443,
         subscribe: Vec::new(),
         // A calm hour can pass without a liquidation of any market: the ping says it is alive.
+        after: None,
         max_data_silence: Duration::from_secs(600),
         keepalive: Keepalive::Frame,
     }

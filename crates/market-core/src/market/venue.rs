@@ -230,6 +230,7 @@ mod tests {
             ("OANDA", DataSource::Oanda),
             ("TIINGO", DataSource::Tiingo),
             ("TWELVEDATA", DataSource::TwelveData),
+            ("DXFEED", DataSource::DxFeed),
             ("POLYMARKET", DataSource::Polymarket),
             ("KALSHI", DataSource::Kalshi),
             ("CMC", DataSource::CoinMarketCap),

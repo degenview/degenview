@@ -179,12 +179,15 @@ impl DataSource {
     }
 
     /// Whether a quote of this source is only as new as the tick it carries: Tiingo's kept prices,
-    /// biquote, which answers a request with a tick that may be minutes old, and a terminal, whose
-    /// last tick stands while its market is shut. Paper trading
+    /// biquote, which answers a request with a tick that may be minutes old, dxFeed, whose demo runs a
+    /// quarter hour late, and a terminal, whose last tick stands while its market is shut. Paper trading
     /// ages such a quote from its tick, not from when it was read.
     pub fn prices_age_from_their_tick(self) -> bool {
         self.answers_with_kept_readings()
-            || matches!(self, Self::Biquote | Self::MetaTrader | Self::Custom)
+            || matches!(
+                self,
+                Self::DxFeed | Self::Biquote | Self::MetaTrader | Self::Custom
+            )
     }
 
     /// Whether the last close of a chart of `symbol` at `timeframe` is the newest price there is
@@ -213,7 +216,10 @@ impl DataSource {
                 .contract(symbol)
                 .is_some_and(|contract| contract.kind == ContractKind::Future);
         !(self.answers_with_kept_readings()
-            || matches!(self, Self::Biquote | Self::MetaTrader | Self::Custom)
+            || matches!(
+                self,
+                Self::DxFeed | Self::Biquote | Self::MetaTrader | Self::Custom
+            )
             || self == Self::Alpaca
                 && self.option(symbol).is_none()
                 && AlpacaFeed::for_bars(timeframe, session).is_delayed()

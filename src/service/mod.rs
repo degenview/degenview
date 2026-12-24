@@ -9,6 +9,7 @@ pub mod custom;
 pub mod depth;
 pub mod discovery;
 pub mod doji;
+pub mod dxfeed;
 pub mod editor_theme;
 pub mod fundamentals;
 pub mod fx;

@@ -554,18 +554,12 @@ pub fn show(
                             forms: &mut *forms,
                             tiingo: &mut state.tiingo,
                             inputs: form_inputs,
-                            sources: input.data_sources,
-                            sources_state: &mut state.data_sources,
                         },
                     );
                 },
             );
             actions.extend(asked.forms.into_iter().map(SettingsAction::Form));
             actions.extend(asked.tiingo.into_iter().map(SettingsAction::Tiingo));
-            actions.extend(asked.sources.into_iter().map(SettingsAction::DataSources));
-            if asked.open_custom_sources {
-                state.section = SettingsSection::DataSources;
-            }
         }
         SettingsSection::Brokers => {
             page_shell(

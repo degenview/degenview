@@ -171,11 +171,13 @@ impl Directory {
                     .map(str::to_owned),
             },
             // A share is its company; a pair or a coin has the names its list gives each side.
-            DataSource::TwelveData if result.company().is_some() => AssetNames {
-                base: result.company().map(company_name),
-                quote: None,
-            },
-            DataSource::TwelveData => AssetNames {
+            DataSource::TwelveData | DataSource::DxFeed if result.company().is_some() => {
+                AssetNames {
+                    base: result.company().map(company_name),
+                    quote: None,
+                }
+            }
+            DataSource::TwelveData | DataSource::DxFeed => AssetNames {
                 base: own.base.or_else(|| {
                     currency_name(&base)
                         .map(str::to_owned)
