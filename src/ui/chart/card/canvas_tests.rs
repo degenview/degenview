@@ -3555,3 +3555,56 @@ fn a_click_on_the_plus_button_asks_for_its_menu_at_the_crosshairs_price() {
     harness.draw();
     assert!(harness.card.plus_spot().is_none());
 }
+
+/// A frame with the crosshair fed back to the chart, as the workspace does: the plus button
+/// stands on it.
+fn frame_with_crosshair(harness: &mut Harness, at: Pos2) {
+    harness.pointer = Some(at);
+    for _ in 0..2 {
+        let (_, pointer) = harness.frame();
+        harness.crosshair = pointer.crosshair(1);
+    }
+}
+
+#[test]
+fn a_gesture_crossing_the_plus_button_is_not_dropped() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.draw();
+    let plot = harness.card.probe.as_ref().expect("plot").plot;
+    let start = plot.center();
+    let edge = Pos2::new(plot.right() - 6.0, start.y - 40.0);
+
+    // A measurement placed by clicks, its pointer resting on the button.
+    harness.modifiers = egui::Modifiers::SHIFT;
+    frame_with_crosshair(&mut harness, start);
+    harness.tap = true;
+    harness.frame();
+    harness.modifiers = egui::Modifiers::NONE;
+    frame_with_crosshair(&mut harness, edge);
+    frame_with_crosshair(&mut harness, edge);
+    assert!(harness.card.measure_drawing().is_some(), "still there");
+    harness.card.end_measure();
+
+    // A line's end dragged to the price axis, through the button that follows the crosshair.
+    harness.tool = crate::model::Tool::TrendLine;
+    frame_with_crosshair(&mut harness, start);
+    harness.button = Some(true);
+    harness.frame();
+    let end = start + Vec2::new(120.0, -60.0);
+    frame_with_crosshair(&mut harness, end);
+    harness.button = Some(false);
+    harness.frame();
+    crate::model::drawings::apply_commands(&mut harness.drawings, harness.commands.clone());
+    assert_eq!(harness.drawings.len(), 1);
+    let drawn = harness.commands.len();
+    harness.tool = crate::model::Tool::Cursor;
+    frame_with_crosshair(&mut harness, end);
+    harness.button = Some(true);
+    harness.frame();
+    for _ in 0..3 {
+        frame_with_crosshair(&mut harness, edge);
+    }
+    harness.button = Some(false);
+    harness.frame();
+    assert_eq!(harness.commands.len(), drawn + 1, "the drag is stored");
+}

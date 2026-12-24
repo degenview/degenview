@@ -3,14 +3,14 @@
     "kind": "fixed-rc",
     "rank": 5,
     "text": {
-      "en": "A drawing no longer disappears when you drag it across the indicator legend.",
-      "de": "Eine Zeichnung verschwindet nicht mehr, wenn du sie über die Indikatorlegende ziehst.",
-      "es": "Un dibujo ya no desaparece al arrastrarlo sobre la leyenda de indicadores.",
-      "hi": "इंडिकेटर लेजेंड के ऊपर से खींचने पर ड्रॉइंग अब गायब नहीं होती।",
-      "pl": "Rysunek nie znika już podczas przeciągania go nad legendą wskaźników.",
-      "ru": "Рисунок больше не пропадает, когда вы проводите его над легендой индикаторов.",
-      "zh": "将绘图拖过指标图例时，绘图不再消失。",
-      "zh-Hant": "將繪圖拖過指標圖例時，繪圖不再消失。"
+      "en": "A drawing or a measurement is no longer lost when the pointer crosses the indicator legend, the price axis's plus button or an event marker.",
+      "de": "Eine Zeichnung oder Messung geht nicht mehr verloren, wenn der Mauszeiger die Indikatorlegende, die Plus-Schaltfläche an der Preisachse oder eine Ereignismarkierung überquert.",
+      "es": "Un dibujo o una medición ya no se pierden cuando el puntero pasa por la leyenda de indicadores, el botón más del eje de precios o un marcador de evento.",
+      "hi": "पॉइंटर के इंडिकेटर लेजेंड, मूल्य अक्ष के प्लस बटन या इवेंट मार्कर के ऊपर से गुज़रने पर ड्रॉइंग या माप अब गायब नहीं होते।",
+      "pl": "Rysunek lub pomiar nie znika już, gdy wskaźnik myszy przechodzi nad legendą wskaźników, przyciskiem plus na osi cen lub znacznikiem zdarzenia.",
+      "ru": "Рисунок или измерение больше не пропадают, когда указатель проходит над легендой индикаторов, кнопкой «плюс» на шкале цен или меткой события.",
+      "zh": "指针经过指标图例、价格轴上的加号按钮或事件标记时，绘图或测量不再丢失。",
+      "zh-Hant": "指標經過指標圖例、價格軸上的加號按鈕或事件標記時，繪圖或測量不再遺失。"
     }
   }
 ]

@@ -835,11 +835,12 @@ impl ChartCard {
             &view.scale,
             drawing,
         );
-        let mut layer = std::mem::take(&mut self.layer);
         let markers_enabled =
             self.markers_take_pointer(drawing.tool, layout.main_visible, replay.selecting);
+        let mut layer = std::mem::take(&mut self.layer);
+        let placing = layer.is_placing();
         let mut overlays = LiveOverlays {
-            placing: layer.is_placing(),
+            placing,
             ui,
             response: &response,
             card: self,
@@ -908,6 +909,7 @@ impl ChartCard {
             && !self.is_zoom_armed()
             && !self.snapshot_select
             && !replay.selecting
+            && !placing
             && self.setup.pick.is_none();
         self.paint_plus_button(
             ui, &painter, &data, &layout, &view, crosshair, chart_id, offered, &style,

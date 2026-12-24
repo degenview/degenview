@@ -2,7 +2,8 @@
 
 use eframe::egui::{self, Rect};
 
-/// The claim of something drawn over the plot (the event markers, the legend) on the pointer.
+/// The claim of something drawn over the plot (the event markers, the legend, the price axis's
+/// plus button) on the pointer.
 ///
 /// A press belongs to what it was made on until its release has been seen, wherever it is dragged:
 /// where a drag ends never counts, or a drawing dragged over the thing would be dropped there.

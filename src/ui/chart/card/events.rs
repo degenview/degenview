@@ -127,7 +127,7 @@ impl ChartCard {
     }
 
     /// Whether a press on a marker is the marker's. Not while anything else uses the press: an
-    /// armed drawing tool, the Eraser or Demonstration cursor, Zoom In, Select portion or a pick
+    /// armed drawing tool, a shape being placed, the Eraser or Demonstration cursor, Zoom In, Select portion or a pick
     /// of bars.
     pub(super) fn markers_take_pointer(
         &self,
@@ -138,6 +138,8 @@ impl ChartCard {
         tool == Tool::Cursor
             && self.cursor.caps().edits_drawings
             && !picking
+            // The next point of a drawing or a measurement can be set on a marker.
+            && !self.layer.is_placing()
             // A script asking for a point takes every press on the plot.
             && self.setup.pick.is_none()
             && !self.pointer_is_held(main_visible, picking)

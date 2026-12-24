@@ -396,6 +396,7 @@ pub struct ChartCard {
     plus: Option<PlusButton>,
     /// The level of the plus button whose menu is up.
     plus_held: Option<PlusSpot>,
+    plus_press: PressClaim,
     /// A human-readable title shown instead of an opaque provider id.
     title: Option<String>,
     /// The choices of a multi-choice prediction market; empty for every other chart.
@@ -635,6 +636,7 @@ impl Default for ChartCard {
             plot_controls: Vec::new(),
             plus: None,
             plus_held: None,
+            plus_press: PressClaim::default(),
             title: None,
             series: Vec::new(),
             series_cutoff: None,

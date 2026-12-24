@@ -268,7 +268,10 @@ without a command, so a cancelled drawing is never an undo entry. A press and re
 pixels of each other makes no shape. Only the primary button draws and pans.
 
 A draft holds the pointer only while a press is held on the plot (`Gesture::holds_press`, which is
-what `claims_drag` asks). Between two clicks the price axis, the time axis and the script panes are
+what `claims_drag` asks). What is drawn over the plot (the indicator legend's rows, the event markers, the
+price axis's plus button) takes the pointer by a press made on it (`PressClaim`), never because a drag
+crosses it, and gives way while a drawing or a measurement waits for its next point. A card whose
+layer is skipped for a frame drops its gesture, so anything new over the plot must follow this. Between two clicks the price axis, the time axis and the script panes are
 dragged as ever and the draft stays. A drag begun off the plot is the chart's even when it ends on
 the plot: it places no point. Measured on TradingView (web, signed in, 2026-12-05): with a trend
 line half placed, both axes scale and the line stays half placed. **Different here:** there a drag
