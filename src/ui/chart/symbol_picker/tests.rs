@@ -3,11 +3,16 @@ use crate::model::portfolio::card::CardKind;
 use crate::model::watchlist::quote::Freshness;
 use crate::service::discovery::coin_index::CoinIndex;
 use crate::service::discovery::names::Listed;
+use crate::service::watchlist_quotes::{
+    Config, QuoteAccess, QuoteProvider, Supply, WatchlistQuoteBook, WatchlistQuoteCoordinator,
+};
 use crate::ui::render_tests::{Screen, gallery_dir};
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::ports::http;
 use degenview_market::venue::options::{OptionChain, OptionQuote};
+use degenview_market::venue::quotes::{Outcome, QuoteRequest};
 use degenview_market::venue::search::EventInfo;
+use degenview_market_core::Listing;
 use degenview_market_core::calendar::civil_from_days;
 use degenview_market_core::market::option;
 use degenview_market_core::{Kline, Timeframe};
@@ -2576,4 +2581,53 @@ fn a_picker_opened_from_a_sheet_lies_over_it_though_the_layer_is_older() {
         kit::sheet::window_id(ctx, egui::Id::unique("symbol_picker")),
     );
     assert_eq!(ctx.layer_id_at(centre), Some(picker));
+}
+
+/// Pine Studio and a script alert have no workspace to price the highlighted market for them.
+#[test]
+fn a_scripts_picker_asks_for_the_price_of_the_highlighted_market() {
+    let book = WatchlistQuoteBook::default();
+    let coordinator = WatchlistQuoteCoordinator::with_provider(
+        book.clone(),
+        Arc::new(|| {}),
+        Arc::new(NoPrices),
+        Config::default(),
+    );
+    let mut rig = Rig::new(800.0, "btc");
+    rig.picker.open_for_script("BTCUSDT", None);
+    rig.settle();
+    install_quotes(
+        &rig.screen.ctx,
+        QuoteAccess {
+            book,
+            coordinator: coordinator.clone(),
+        },
+    );
+
+    let picker = &mut rig.picker;
+    rig.screen.run(Vec::new(), |ui| {
+        picker.show_for_script(ui.ctx());
+    });
+
+    assert!(coordinator.has_subscriptions());
+}
+
+struct NoPrices;
+
+impl QuoteProvider for NoPrices {
+    fn supply(&self, _: Listing) -> Supply {
+        Supply::None
+    }
+
+    fn quotes(&self, _: Listing, _: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+        Ok(Outcome::default())
+    }
+
+    fn batch_size(&self, _: Listing) -> usize {
+        1
+    }
+
+    fn resolve_chain(&self, _: DataSource, _: &str) -> Option<String> {
+        None
+    }
 }

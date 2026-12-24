@@ -3,6 +3,7 @@
 //! (`builtins::array`, `strategy::builtins`, `ta`, `math`, `strings`, …); the plain-value builtins
 //! are `scalar`'s.
 
+use degenview_market_core::market::bucket::Grid;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, atomic::AtomicBool};
 use std::time::{Duration, Instant};
@@ -181,7 +182,7 @@ pub struct Session {
     pub(crate) replay_globals: Option<FastMap<String, RuntimeValue>>,
     /// The market grid of the series a request runs on; None on the chart, whose own is
     /// `symbol.grid`.
-    pub(crate) request_grid: Option<degenview_market_core::market::bucket::Grid>,
+    pub(crate) request_grid: Option<Grid>,
     /// Whether `series_bars` is kept.
     keeps_series_bars: bool,
     /// When each bar of the chart opens, past and (from `load_history`) future, kept with
@@ -299,22 +300,62 @@ impl Session {
     /// close of their own (their times say nothing of the timeframe), and a bar with no usable close
     /// is as long as `bar_seconds`, a month, quarter or year the calendar's (`bucket::close_time`).
     pub(crate) fn bar_end(&self, bar: &Kline) -> i64 {
-        if self.fixed_bar_seconds.is_none() && bar.close_time > bar.open_time {
+        if let Some(close) = self
+            .stock_calendar()
+            .and_then(|calendar| calendar.closes_at(bar.open_time))
+        {
+            close
+        } else if self.fixed_bar_seconds.is_none() && bar.close_time > bar.open_time {
             bar.close_time + 1
         } else {
             crate::time::bucket::close_time(self.symbol.grid, bar.open_time, self.bar_seconds)
         }
     }
 
+    /// The `time` of the running series' bar stamped `open_time`, as a script reads it. A stock's
+    /// day, week or month is stamped at a midnight and opens with its first session, 09:30 New
+    /// York (TradingView).
+    pub(crate) fn bar_opens(&self, open_time: i64) -> i64 {
+        self.stock_calendar()
+            .map_or(open_time, |calendar| calendar.opens_at(open_time))
+    }
+
+    /// [`Self::bar_opens`] of a bar of the chart, which inside a request is not the running series:
+    /// `last_bar_time` and the visible range are the chart's wherever they are read.
+    pub(crate) fn chart_opens(&self, open_time: i64) -> i64 {
+        let Some(seconds) = self.chart_bar_seconds else {
+            return self.bar_opens(open_time);
+        };
+        let trades_in_sessions = seconds >= 86_400.0 && self.symbol.grid.is_us_session();
+        trades_in_sessions
+            .then(|| self.calendar_of(self.symbol.bar_grid()?, seconds))
+            .flatten()
+            .map_or(open_time, |calendar| calendar.opens_at(open_time))
+    }
+
+    /// [`Self::calendar`] of a series of a stock's days, weeks or months, whose stamps are not when
+    /// they trade. Asked for on every bar, so other series are told apart without building one.
+    fn stock_calendar(&self) -> Option<Calendar> {
+        let grid = self.request_grid.unwrap_or(self.symbol.grid);
+        (grid.is_us_session() && self.bar_seconds >= 86_400.0)
+            .then(|| self.calendar())
+            .flatten()
+    }
+
     /// The calendar the running series' bars follow: none on a price-based chart, or for a length
     /// that is no timeframe.
     pub(crate) fn calendar(&self) -> Option<Calendar> {
+        // A request's bars are the provider's candles, on their own market, whatever the chart is.
+        let grid = self.request_grid.or_else(|| self.symbol.bar_grid())?;
+        self.calendar_of(grid, self.bar_seconds)
+    }
+
+    fn calendar_of(&self, grid: Grid, seconds: f64) -> Option<Calendar> {
         // The configured timeframe where it is what runs: a request runs another length.
         let timeframe = self
             .configured_timeframe
-            .filter(|timeframe| (seconds_of(*timeframe) - self.bar_seconds).abs() < 0.5)
-            .or_else(|| timeframe_of(self.bar_seconds))?;
-        let grid = self.symbol.bar_grid()?;
+            .filter(|timeframe| (seconds_of(*timeframe) - seconds).abs() < 0.5)
+            .or_else(|| timeframe_of(seconds))?;
         Some(Calendar { grid, timeframe })
     }
 

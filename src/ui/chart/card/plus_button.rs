@@ -27,12 +27,10 @@ pub struct PlusButton {
 }
 
 impl ChartCard {
-    /// Whether the pointer is on the button, whose press is then nobody else's.
-    pub(super) fn plus_has_pointer(&self, ctx: &egui::Context) -> bool {
-        self.plus.as_ref().is_some_and(|plus| {
-            ctx.pointer_latest_pos()
-                .is_some_and(|at| plus.rect.contains(at))
-        })
+    /// Whether the pointer is the button's, where it stood at the last frame.
+    pub(super) fn plus_has_pointer(&mut self, ctx: &egui::Context) -> bool {
+        let area = self.plus.as_ref().map(|plus| plus.rect);
+        self.plus_press.holds(ctx, area.as_slice())
     }
 
     /// The menu a click on the button asks for.

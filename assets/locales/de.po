@@ -7862,8 +7862,8 @@ msgid "Ichimoku Cloud"
 msgstr "Ichimoku-Wolke"
 
 #: src/model/pine/bundled/mod.rs
-msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is not drawn."
-msgstr "Ichimoku Kinko Hyo zeichnet eine Umwandlungs- und eine Basislinie sowie eine Wolke zwischen zwei nach vorn verschobenen führenden Spannen. Ein Preis über der Wolke ist bullisch, darunter bärisch, darin unentschieden. Die nachlaufende Spanne wird nicht gezeichnet."
+msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is the close, drawn back by the same distance."
+msgstr "Ichimoku Kinko Hyo zeichnet eine Umwandlungs- und eine Basislinie sowie eine Wolke zwischen zwei nach vorn verschobenen führenden Spannen. Ein Preis über der Wolke ist bullisch, darunter bärisch, darin unentschieden. Die nachlaufende Spanne ist der Schlusskurs, um dieselbe Strecke zurückversetzt."
 
 #: src/ui/settings/window.rs
 msgid "If the background item is disabled or unavailable, alerts keep evaluating while DegenView is open."
@@ -27611,3 +27611,55 @@ msgstr "Die Demo braucht kein Konto und läuft etwa 15 Minuten verzögert"
 
 msgid "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
 msgstr "Die öffentliche Demo von dxFeed zeigt ohne Konto einige US-Aktien, ETFs und Indizes. Mit einem eigenen dxFeed-Konto bekommst du die Märkte, die es enthält."
+
+#: src/ui/settings/broker_words.rs
+msgid "Your Bitget account must be a Unified Trading Account. A Classic account can be upgraded on bitget.com."
+msgstr "Dein Bitget-Konto muss ein Unified Trading Account sein. Ein klassisches Konto lässt sich auf bitget.com umstellen."
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and open API key management. Create a system-generated API key and choose a passphrase."
+msgstr "Melde dich auf bitget.com an und öffne die API-Schlüsselverwaltung. Erstelle einen vom System erzeugten API-Schlüssel und wähle eine Passphrase."
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read-only access to Unified account management and Unified account trade. To place orders from DegenView, make Unified account trade read and write."
+msgstr "Gib dem Schlüssel nur Lesezugriff auf „Unified account management“ und „Unified account trade“. Um aus DegenView Orders aufzugeben, stelle „Unified account trade“ auf Lesen und Schreiben."
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not enable withdrawals or transfers. DegenView never moves funds and does not need them."
+msgstr "Aktiviere weder Auszahlungen noch Überweisungen. DegenView bewegt nie Geld und braucht diese Rechte nicht."
+
+#: src/ui/settings/broker_words.rs
+msgid "Bind the key to this computer's public IP address. Bitget then refuses the key from anywhere else."
+msgstr "Binde den Schlüssel an die öffentliche IP-Adresse dieses Computers. Bitget lehnt den Schlüssel dann überall sonst ab."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key, the secret key (shown once) and your passphrase into the fields below."
+msgstr "Trage den API-Schlüssel, den geheimen Schlüssel (nur einmal angezeigt) und deine Passphrase in die Felder unten ein."
+
+#: src/ui/settings/broker_words.rs
+msgid "Read-only lets DegenView read balances and orders. Read and write trading lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Mit Lesezugriff kann DegenView Guthaben und Orders lesen. Mit Handeln (Lesen und Schreiben) kann es Spot-Orders aufgeben, ändern und stornieren. Rechte für Auszahlungen und Überweisungen werden nie gebraucht."
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown on the API key management page of your account"
+msgstr "Auf der Seite zur API-Schlüsselverwaltung deines Kontos angezeigt"
+
+#: src/ui/settings/broker_words.rs
+msgid "The one you chose when creating the key"
+msgstr "Die, die du beim Erstellen des Schlüssels gewählt hast"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and switch to demo trading."
+msgstr "Melde dich auf bitget.com an und wechsle zum Demo-Trading."
+
+#: src/ui/settings/broker_words.rs
+msgid "While in demo trading, open API key management and create a Demo API key with a passphrase. A demo key works only for demo trading; a live key is refused here."
+msgstr "Öffne im Demo-Trading die API-Schlüsselverwaltung und erstelle einen Demo-API-Schlüssel mit Passphrase. Ein Demo-Schlüssel gilt nur für das Demo-Trading; ein Live-Schlüssel wird hier abgelehnt."
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read access to Unified account management, and read and write access to Unified account trade."
+msgstr "Gib dem Schlüssel Lesezugriff auf „Unified account management“ und Lese- und Schreibzugriff auf „Unified account trade“."
+
+#: src/ui/settings/broker_words.rs
+msgid "Demo keys read and trade the demo account only. No real money is involved."
+msgstr "Demo-Schlüssel lesen und handeln nur das Demokonto. Es ist kein echtes Geld im Spiel."

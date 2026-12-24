@@ -19,7 +19,7 @@ use super::wire::{data_of, envelope, listing, native};
 use super::{BASE_URL, BingX, PAGE_PAUSE};
 use crate::error::{ErrorKind, ProviderError};
 use crate::kline_endpoint::{self, KlineEndpoint};
-use crate::paging::{HistoryStart, Paging};
+use crate::paging::{HistoryStart, Paging, no_later_than_forming};
 use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use degenview_market_core::exchange::Market;
@@ -123,7 +123,7 @@ impl BingX {
         };
         if let Some(before) = before {
             // Before the instant itself: a cursor is the open of the candle after the page.
-            let end = before - 1;
+            let end = no_later_than_forming(base, before, self.clock.now_ms()) - 1;
             if market == Market::Perpetual {
                 url.push_str("&startTime=1");
             }
@@ -375,6 +375,30 @@ mod tests {
                 "{API}/swap/v3/quote/klines?symbol=BTC-USDT&interval=1m&limit=2&startTime=1&endTime={}",
                 before - 1
             )]
+        );
+    }
+
+    #[test]
+    fn a_range_that_ends_after_now_is_asked_to_the_end_of_the_forming_candle() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/swap/v3/quote/klines",
+            &swap_answer(&[NOON - MINUTE, NOON]),
+        );
+        let symbol = VenueSymbol::new(DataSource::BingX, "BTCUSDT.P");
+        venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol,
+                Timeframe::MINUTE_1,
+                0,
+                NOON + 60 * MINUTE,
+                2,
+            ))
+            .expect("candles");
+        let urls = urls(&rig);
+        assert!(
+            urls[0].ends_with(&format!("&endTime={}", NOON + MINUTE - 1)),
+            "{urls:?}"
         );
     }
 

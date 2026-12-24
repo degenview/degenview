@@ -178,7 +178,7 @@ impl ChartCard {
                 .filter(|plot| plot.display & DISPLAY_DATA_WINDOW != 0)
             {
                 let Some(value) = series_index(plot.values.len(), hovered_from_end, index)
-                    .and_then(|slot| plot.values[slot])
+                    .and_then(|slot| plot.drawn_value(slot))
                 else {
                     continue;
                 };

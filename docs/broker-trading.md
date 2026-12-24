@@ -302,6 +302,17 @@ request descriptions for the checklist.
   what is inferred, and its specification is BingX's own `api-ai-skills` repository, because the
   documentation site is a script-rendered page. Its words are translated in
   `ui/settings/broker_words.rs`. The first run with a real key should be read-only.
+* **Bitget** (the crate's `bitget` feature; the `bitget` source's spot markets such as `BTCUSDT`, never
+  its perpetuals) is experimental: same chip, same wording. A key is an API key, its secret and a
+  passphrase the user chose. Only a **Unified Trading Account** works (Bitget's v3 API); a Classic
+  account is refused with a message to upgrade it. Limit orders (good til cancelled, immediate or
+  cancel, fill or kill, post only); a market buy is sized in the quote asset and a market sell by
+  quantity. There is no stop-limit; changing an order is Bitget's in-place modify. The preview is an
+  estimate. Finished orders and fills go back 90 days. Nothing that needs a key has run against
+  Bitget; the crate's `docs/bitget.md` lists what is verified (only keyless calls) and what is
+  inferred. Its words are translated in `ui/settings/broker_words.rs`. The first run with a real key
+  should be read-only. **Bitget Demo** is the same adapter on Bitget's demo trading with a Demo API
+  key: `real_money: false`, so it wears the `TEST` pill and is the way to try the adapter.
 * **Robinhood** (the crate's `robinhood` feature; US dollar crypto markets such as `BTC-USD`, the
   `robinhood` source's charts) is experimental: same chip, same wording. A key is the API key
   Robinhood shows and the private half of an Ed25519 pair the user generates, plus which order action

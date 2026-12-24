@@ -4,6 +4,7 @@
 use super::{Binance, Endpoints, endpoints};
 use crate::candles::plan;
 use crate::error::ProviderError;
+use crate::paging::no_later_than_forming;
 use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::market::bucket::FoldPlan;
@@ -49,6 +50,9 @@ impl CandleSource for Binance {
             timeframe,
             span,
         } = *request;
+        if symbol.source().open_interest_of(symbol.as_str()).is_some() {
+            return crate::open_interest::candles(self, self.clock.now_ms(), request);
+        }
         let target = Target::of(symbol);
         let plan = plan(target.listing, timeframe)?;
         let (start_ms, end_ms, max) = match span {
@@ -109,6 +113,7 @@ impl Binance {
         let interval = plan.base().interval();
         let requested = plan.base_count(max);
         let step = plan.base().nominal_ms();
+        let end_ms = no_later_than_forming(plan.base(), end_ms, self.clock.now_ms());
         let page_ms = step * PAGE as i64;
         let first = (end_ms - step * requested as i64)
             .max(start_ms)
@@ -321,6 +326,31 @@ mod tests {
         assert_eq!(candles.len(), 1_500);
         assert_eq!(candles[0].open_time, first);
         assert_eq!(candles[1_499].open_time, end - MINUTE);
+    }
+
+    #[test]
+    fn a_range_that_ends_after_now_is_counted_back_from_the_forming_candle() {
+        let rig = Rig::new();
+        rig.http.on("/klines?", &minute_rows(NOON - 2 * MINUTE, 3));
+        // A week chart's last bar, days before its end, read in minutes.
+        let candles = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("BTCUSDT"),
+                Timeframe::MINUTE_1,
+                0,
+                NOON + 5 * 24 * 60 * MINUTE,
+                3,
+            ))
+            .expect("candles");
+        assert_eq!(candles.len(), 3);
+        assert_eq!(
+            rig.http.urls(),
+            [format!(
+                "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1m&startTime={}&endTime={}&limit=1000",
+                NOON - 2 * MINUTE,
+                NOON + MINUTE - 1
+            )]
+        );
     }
 
     #[test]
