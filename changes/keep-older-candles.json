@@ -3,14 +3,14 @@
     "kind": "new",
     "rank": 3,
     "text": {
-      "en": "Switching a chart's timeframe back and forth, for example while replaying an old date, no longer downloads the older history again: it loads instantly while the app stays open.",
-      "de": "Wer den Zeitrahmen eines Charts hin und her wechselt, zum Beispiel beim Wiedergeben eines älteren Datums, lädt die ältere Historie nicht mehr erneut herunter: Sie erscheint sofort, solange die App geöffnet bleibt.",
-      "es": "Cambiar el marco temporal de un gráfico de ida y vuelta, por ejemplo al reproducir una fecha antigua, ya no vuelve a descargar el historial anterior: aparece al instante mientras la aplicación siga abierta.",
-      "pl": "Przełączanie przedziału czasowego wykresu tam i z powrotem, na przykład podczas odtwarzania starej daty, nie pobiera już ponownie starszej historii: pojawia się natychmiast, dopóki aplikacja jest otwarta.",
-      "ru": "Переключение таймфрейма графика туда и обратно, например при воспроизведении старой даты, больше не загружает старую историю заново: она появляется мгновенно, пока приложение открыто.",
-      "zh": "来回切换图表的时间周期（例如回放某个旧日期时），不再重新下载较早的历史数据：只要应用保持打开，就会立即显示。",
-      "zh-Hant": "來回切換圖表的時間週期（例如回放某個舊日期時），不再重新下載較早的歷史資料：只要應用程式保持開啟，就會立即顯示。",
-      "hi": "चार्ट का टाइमफ्रेम आगे-पीछे बदलने पर, जैसे किसी पुरानी तारीख़ को रीप्ले करते समय, पुराना इतिहास दोबारा डाउनलोड नहीं होता: ऐप खुला रहने तक वह तुरंत दिख जाता है।"
+      "en": "Switching a chart's timeframe back and forth, for example while replaying an old date, no longer downloads the older history again on most markets: it appears at once for a few hours, as long as the app stays open.",
+      "de": "Wer den Zeitrahmen eines Charts hin und her wechselt, zum Beispiel beim Wiedergeben eines älteren Datums, lädt die ältere Historie bei den meisten Märkten nicht mehr erneut herunter: Sie erscheint einige Stunden lang sofort, solange die App geöffnet bleibt.",
+      "es": "Cambiar el marco temporal de un gráfico de ida y vuelta, por ejemplo al reproducir una fecha antigua, ya no vuelve a descargar el historial anterior en la mayoría de los mercados: aparece al instante durante unas horas, mientras la aplicación siga abierta.",
+      "pl": "Przełączanie przedziału czasowego wykresu tam i z powrotem, na przykład podczas odtwarzania starej daty, na większości rynków nie pobiera już ponownie starszej historii: przez kilka godzin pojawia się natychmiast, dopóki aplikacja jest otwarta.",
+      "ru": "Переключение таймфрейма графика туда и обратно, например при воспроизведении старой даты, на большинстве рынков больше не загружает старую историю заново: несколько часов она появляется мгновенно, пока приложение открыто.",
+      "zh": "来回切换图表的时间周期（例如回放某个旧日期时），大多数市场不再重新下载较早的历史数据：只要应用保持打开，几小时内会立即显示。",
+      "zh-Hant": "來回切換圖表的時間週期（例如回放某個舊日期時），大多數市場不再重新下載較早的歷史資料：只要應用程式保持開啟，幾小時內會立即顯示。",
+      "hi": "चार्ट का टाइमफ्रेम आगे-पीछे बदलने पर, जैसे किसी पुरानी तारीख़ को रीप्ले करते समय, ज़्यादातर बाज़ारों में पुराना इतिहास दोबारा डाउनलोड नहीं होता: ऐप खुला रहने पर कुछ घंटों तक वह तुरंत दिख जाता है।"
     }
   }
 ]

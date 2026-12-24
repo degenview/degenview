@@ -185,12 +185,28 @@ fn the_start_of_history_serves_what_is_held_even_when_it_is_short() {
 #[test]
 fn markets_that_must_not_be_kept_bypass_the_store() {
     use super::super::storable;
-    for source in [DataSource::Yahoo, DataSource::Tiingo, DataSource::Custom] {
+    // Nor a terminal's history, a line that cannot page, or a formula with a leg that is one.
+    for (source, symbol) in [
+        (DataSource::Yahoo, "x"),
+        (DataSource::Tiingo, "x"),
+        (DataSource::Custom, "x"),
+        (DataSource::MetaTrader, "x"),
+        (DataSource::Polymarket, "x"),
+        (DataSource::CoinGecko, "x"),
+        (DataSource::Formula, "BINANCE:BTCUSDT/YAHOO:AAPL"),
+    ] {
         assert!(
-            storable(&VenueSymbol::new(source, "x"), Timeframe::HOUR_1).is_none(),
+            storable(&VenueSymbol::new(source, symbol), Timeframe::HOUR_1).is_none(),
             "{source:?}"
         );
     }
+    assert!(
+        storable(
+            &VenueSymbol::new(DataSource::Formula, "BINANCE:BTCUSDT/BINANCE:ETHUSDT"),
+            Timeframe::HOUR_1
+        )
+        .is_some()
+    );
     assert!(
         storable(
             &VenueSymbol::new(DataSource::Binance, "BTCUSDT"),
@@ -389,4 +405,45 @@ fn an_answer_fetched_while_the_data_changed_is_not_kept_and_the_newer_series_sur
     let held = lock(&store);
     assert_eq!(held.series[&key()].version, newer);
     assert_eq!(held.held, 5);
+}
+
+#[test]
+fn a_past_the_venue_rewrote_is_not_served_beside_the_new_one() {
+    let mut store = Store::default();
+    let version = Version::default();
+    store.record_newest(&key(), version, hours(0, 3_000), NOW);
+    // A correction of one print's close or a tick of its open keeps what is held.
+    let mut corrected = hours(2_500, 3_001);
+    corrected[0].close = 9.0;
+    corrected[1].open = 1.001;
+    store.record_newest(&key(), version, corrected, NOW);
+    assert_eq!(store.held, 3_001);
+    // A 2:1 split: the same candles at half the price.
+    let mut split = hours(2_500, 3_002);
+    for candle in &mut split {
+        candle.open /= 2.0;
+    }
+    store.record_newest(&key(), version, split, NOW);
+    assert!(store.page(&key(), version, 2_500 * HOUR, 10, NOW).is_none());
+    assert_eq!(store.held, 502);
+}
+
+#[test]
+fn an_answer_asked_for_before_the_store_was_cleared_is_not_kept() {
+    let store: Mutex<Store> = Mutex::default();
+    serve(
+        &store,
+        Some(&key()),
+        Version::default,
+        3_000 * HOUR,
+        10,
+        NOW,
+        || {
+            lock(&store).clear();
+            Ok(hours(2_000, 3_000))
+        },
+    )
+    .0
+    .unwrap();
+    assert_eq!(lock(&store).held, 0);
 }

@@ -14,6 +14,8 @@
 //!
 //! Spacing between candles proves nothing (weekends and halts leave holes), so ranges only come
 //! from answers, and ranges that overlap or abut join. Nothing is kept for an error.
+//!
+//! An answer whose closed candles disagree with the ones held (a split) drops the whole series.
 
 use crate::service::custom::changes::Version;
 use degenview_market::error::ProviderError;
@@ -29,6 +31,9 @@ const MAX_HELD: usize = 300_000;
 /// How long a range is believed (ms): after it, the candles in it are fetched again, which also
 /// picks up a restated past (a split, a corrected print).
 const MAX_AGE_MS: i64 = 4 * 60 * 60 * 1000;
+/// How far a closed candle's open may move between two answers before the venue is taken to have
+/// rewritten its past (a split, an adjustment) rather than corrected a print.
+const RESTATED_BY: f64 = 0.005;
 /// The most candles one hit hands back. The caller asks for fewer to stay within what it holds.
 pub(super) const MAX_ANSWER: usize = 10_000;
 
@@ -56,15 +61,38 @@ pub(super) struct Store {
     series: HashMap<Key, Series>,
     held: usize,
     tick: u64,
+    /// How often the store was emptied: an answer asked for before must not fill it again.
+    generation: u64,
 }
 
 pub(super) static STORE: LazyLock<Mutex<Store>> = LazyLock::new(Mutex::default);
 
 pub(super) fn clear() {
-    *lock(&STORE) = Store::default();
+    lock(&STORE).clear();
 }
 
 impl Store {
+    fn clear(&mut self) {
+        *self = Self {
+            generation: self.generation + 1,
+            ..Self::default()
+        };
+    }
+
+    #[cfg(test)]
+    pub(super) fn vouches_for(&self, key: &Key, open_time: i64) -> bool {
+        self.series.get(key).is_some_and(|series| {
+            series
+                .ranges
+                .iter()
+                .any(|range| range.lo <= open_time && open_time < range.hi)
+        })
+    }
+
+    pub(super) fn generation(&self) -> u64 {
+        self.generation
+    }
+
     /// The newest candles (at most `cap`, and [`MAX_ANSWER`]) that open before `end`, oldest first,
     /// when a range reaching `end` holds a whole page of them or the venue's start; `None` when the
     /// venue has to be asked.
@@ -158,6 +186,11 @@ impl Store {
         let before = series.candles.len();
         // An empty answer proves where history starts, not that what is held is wrong.
         if !answer.is_empty() {
+            // Nothing held beside an answer that disagrees with it can be believed any more.
+            if restated(&series.candles, &answer) {
+                series.candles.clear();
+                series.ranges.clear();
+            }
             // Only the stretch the answer covers is replaced: a refresh of the newest candles
             // touches the tail, never the older ones.
             let from = series.candles.partition_point(|c| c.open_time < lo);
@@ -239,6 +272,7 @@ pub(super) fn serve(
     fetch: impl FnOnce() -> Result<Vec<Kline>, ProviderError>,
 ) -> (Result<Vec<Kline>, ProviderError>, bool) {
     let version = current();
+    let generation = lock(store).generation;
     if let Some(kept) = key.and_then(|key| lock(store).page(key, version, end, cap, now_ms)) {
         return (Ok(kept), false);
     }
@@ -247,9 +281,24 @@ pub(super) fn serve(
     if let (Some(key), Ok(answer)) = (key, &result)
         && current() == version
     {
-        lock(store).record_page(key, version, end, answer.clone(), now_ms);
+        let mut store = lock(store);
+        if store.generation == generation {
+            store.record_page(key, version, end, answer.clone(), now_ms);
+        }
     }
     (result, true)
+}
+
+/// Whether `answer` gives a candle `held` has another open. A split moves every price of the past,
+/// and a candle's open does not change once it has closed.
+fn restated(held: &[Kline], answer: &[Kline]) -> bool {
+    answer.iter().any(|new| {
+        held.binary_search_by_key(&new.open_time, |candle| candle.open_time)
+            .is_ok_and(|at| {
+                let old = held[at].open;
+                (old - new.open).abs() > RESTATED_BY * old.abs().max(new.open.abs())
+            })
+    })
 }
 
 /// A candle that opens before this is surely closed at `now_ms`, whatever the calendar (a 31-day

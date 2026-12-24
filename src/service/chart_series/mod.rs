@@ -211,17 +211,21 @@ pub(super) fn fetch(
     {
         return answer.result.clone();
     }
+    let generation = lock(&STORE).generation();
     let result = make();
     // Nothing is kept when the data changed during the request: the answer may be of either version.
     if let (Some(key), Ok(answer)) = (storable(market, timeframe), &result)
         && changes::version_of(market.source(), market.as_str()) == version
     {
-        lock(&STORE).record_newest(
-            &key,
-            version,
-            answer.candles.clone(),
-            crate::clock::now_ms(),
-        );
+        let mut store = lock(&STORE);
+        if store.generation() == generation {
+            store.record_newest(
+                &key,
+                version,
+                answer.candles.clone(),
+                known_as_of_ms(market, answer.age, crate::clock::now_ms()),
+            );
+        }
     }
     *fetched = Some(Fetched {
         limit,
@@ -232,15 +236,35 @@ pub(super) fn fetch(
     result
 }
 
-/// Whether what a venue answers for `market` may be kept and served again.
+/// The time an answer `age` old vouches for: a held or late answer says nothing of what has
+/// closed since the provider gave it, so a candle that was still forming then must not be kept as
+/// closed now.
+fn known_as_of_ms(market: &VenueSymbol, age: Duration, now_ms: i64) -> i64 {
+    let given = now_ms - i64::try_from(age.as_millis()).unwrap_or(i64::MAX);
+    market
+        .source()
+        .market_time_ms(market.as_str(), market.session(), given)
+}
+
+/// Whether what a venue answers for `market` may be kept and served again. Only what can be paged
+/// back is worth keeping (a line chart's points move with each request).
 fn storable(market: &VenueSymbol, timeframe: Timeframe) -> Option<StoreKey> {
-    let source = market.source();
+    let (source, symbol) = (market.source(), market.as_str());
+    // A terminal fills its history as it is asked, so a short or empty answer may not last.
+    let keep = super::pages_back(source, timeframe)
+        && !source.restates_history(symbol)
+        && !source.reads_terminal(symbol)
+        && keeps_past(source)
+        && source.legs(symbol).iter().all(|leg| keeps_past(leg.source));
+    keep.then(|| (market.clone(), timeframe))
+}
+
+/// Whether older pages of `source` stay true: not where the venue keeps its own archive, and not
+/// where a page can disagree with the newest window.
+fn keeps_past(source: DataSource) -> bool {
     // shortcut: Yahoo answers an intraday range that ends before a split unadjusted, so a kept page
     // would disagree with the newest window; keep it out until its pages are checked for that.
-    let keep = !source.restates_history(market.as_str())
-        && source != DataSource::Yahoo
-        && super::for_source(source).kept().is_none();
-    keep.then(|| (market.clone(), timeframe))
+    source != DataSource::Yahoo && super::for_source(source).kept().is_none()
 }
 
 /// Forgets every kept page (the user cleared the cache).
@@ -261,7 +285,6 @@ pub(crate) fn page(
     let shared = find(market, timeframe);
     let version = changes::version_of(market.source(), market.as_str());
     let key = storable(market, timeframe);
-    let now_ms = crate::clock::now_ms();
     let mut fetched = lock(&shared.page);
     if let Some(answer) = &*fetched
         && answer.end == end
@@ -271,6 +294,7 @@ pub(crate) fn page(
         return answer.result.clone();
     }
     let current = || changes::version_of(market.source(), market.as_str());
+    let now_ms = known_as_of_ms(market, Duration::ZERO, crate::clock::now_ms());
     let (result, asked) = store::serve(&STORE, key.as_ref(), current, end, cap, now_ms, || {
         super::fetch_candles(&CandleRequest::between(
             market,
@@ -291,3 +315,6 @@ pub(crate) fn page(
     }
     result
 }
+
+#[cfg(test)]
+mod tests;
