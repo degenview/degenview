@@ -762,6 +762,7 @@ impl Session {
                 function.scope.as_deref(),
                 function.declared_at,
                 &saved,
+                context,
             );
         }
         let result = self.run(&function.body, context);

@@ -8,6 +8,7 @@
 //! stack of open regions relies on it.
 
 use super::{Hooks, Session};
+use crate::debug::CallHistory;
 use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::RuntimeValue;
 use crate::syntax::ast::Statement;
@@ -134,6 +135,7 @@ impl Session {
         scope: Option<&str>,
         declared_at: usize,
         saved: &[(String, Option<RuntimeValue>)],
+        context: &RuntimeContext,
     ) {
         match self.hooks.as_deref_mut() {
             Some(Hooks::Debug(debug)) => {
@@ -142,6 +144,10 @@ impl Session {
                     range,
                     scope,
                     saved.to_vec(),
+                    context.history_locals.clone().map(|locals| CallHistory {
+                        site_prefix: context.site_prefix,
+                        locals,
+                    }),
                 );
             }
             // A library's offsets belong to another text: its calls are not timed.

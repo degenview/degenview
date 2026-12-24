@@ -335,7 +335,12 @@ fn unassigned(name: &str) -> Variable {
 fn describe(env: &Env<'_>, frame: usize, name: &str, value: &RuntimeValue) -> Variable {
     let (full, type_name) = summarize(env, value);
     let structural = is_compound(value);
-    let series = !structural && env.has_history(name);
+    // A function's local has no rows of earlier values: the series under its name is the script's.
+    let local = env
+        .frames
+        .get(frame)
+        .is_some_and(|call| call.declares(name));
+    let series = !structural && !local && env.has_history(name);
     let expand = (structural || series).then(|| ValueRef {
         generation: env.generation,
         frame,

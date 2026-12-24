@@ -935,6 +935,36 @@ plot(va.size())
     assert_eq!(results[6], "unread => size 4 (array<int>)");
 }
 
+#[test]
+fn a_functions_local_is_looked_back_at_in_its_own_series() {
+    // Line 9 is `p.size() + before + unread`. The script has a `count` and an `unread` of its own.
+    let body = "var count = array.new_int(0)
+count.push(100 + bar_index)
+unread = bar_index * 1000
+f() =>
+    var count = array.new_int(0)
+    count.push(bar_index)
+    p = count[1]
+    before = na(p) ? 0 : p.size()
+    unread = before + 1
+    before + unread
+past = count[1]
+plot(f() + nz(unread[1]) + (na(past) ? 0 : past.size()))
+";
+    let texts = &["count[1].size()", "count[1].last()", "unread[1]"];
+    let inside = watches(body, 5, 12, 0, texts);
+    assert_eq!(inside[0], "count[1].size() => 4 (int)");
+    assert_eq!(inside[1], "count[1].last() => 3 (int)");
+    assert!(
+        inside[2].contains("reads no earlier value of unread"),
+        "{}",
+        inside[2]
+    );
+    let outside = watches(body, 5, 12, 1, texts);
+    assert_eq!(outside[1], "count[1].last() => 103 (int)");
+    assert_eq!(outside[2], "unread[1] => 3000 (int)");
+}
+
 // MARK: Debugging changes nothing
 
 fn observed(session: &crate::runtime::session::Session) -> String {

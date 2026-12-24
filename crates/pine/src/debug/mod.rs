@@ -10,6 +10,7 @@ mod commands;
 mod evaluate;
 mod expression;
 mod frames;
+pub(crate) use frames::CallHistory;
 mod inspect;
 mod runtime;
 mod session;

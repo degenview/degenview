@@ -50,6 +50,15 @@ pub fn timeframe_label(seconds: f64) -> String {
     format!("{whole}s")
 }
 
+/// What [`RuntimeContext`](crate::runtime::types::RuntimeContext) knows of a call's histories, kept
+/// for an expression evaluated in its frame.
+#[derive(Clone, Debug)]
+pub(crate) struct CallHistory {
+    pub site_prefix: usize,
+    /// The locals the body reads a history of.
+    pub locals: std::sync::Arc<std::collections::HashSet<String>>,
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct Frame {
     pub kind: FrameKind,
@@ -61,6 +70,8 @@ pub(crate) struct Frame {
     /// The caller's values of the names this function declares, taken off the variable table for the
     /// duration of the call. They are what the caller's frame sees.
     pub shadowed: Vec<(String, Option<RuntimeValue>)>,
+    /// Where this call's `local[n]` series are kept; `None` outside a user function.
+    pub history: Option<CallHistory>,
     /// The statements (by position in the source map) this frame has finished since it began. A name
     /// the interpreter's table still holds from the previous bar is only a value of this bar once
     /// the statement that declares it has run.
@@ -78,6 +89,7 @@ impl Frame {
             call_site,
             location: None,
             shadowed,
+            history: None,
             executed: Vec::new(),
         }
     }
@@ -88,6 +100,11 @@ impl Frame {
 
     pub fn is_security(&self) -> bool {
         matches!(self.kind, FrameKind::Security { .. })
+    }
+
+    /// Whether `name` is one of the function's own: a parameter or a local.
+    pub fn declares(&self, name: &str) -> bool {
+        self.shadowed.iter().any(|(declared, _)| declared == name)
     }
 
     pub fn mark_executed(&mut self, index: usize) {

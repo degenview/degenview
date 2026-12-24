@@ -187,7 +187,9 @@ on hover in a strip kept at the row's right edge, beside the type rather than ov
 
 `x[n]` of an array, map or matrix shows what it held on that bar. The interpreter keeps that only for a
 name the script itself reads back (`Session::snapshot_collections`), so for another `var` collection the
-watch says that it was not kept. An evaluation gives the kept value itself, not a copy as a script gets.
+watch says that it was not kept. Inside a function, `x[n]` of one of its locals reads that call's own
+series (`Frame::history`), and is refused for a local the body never reads back, rather than answered
+with the script's variable of the same name. An evaluation gives the kept value itself, not a copy as a script gets.
 
 Evaluation also restores the instruction counter, any handle it allocated, what the bar had read of the
 histories (`HistoricalReads`), and the variables it put back for a caller frame. Tests evaluate watches, take variables and expand values at every statement
