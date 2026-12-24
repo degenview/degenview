@@ -107,6 +107,73 @@ impl Ty {
         }
     }
 
+    /// Whether `==` and `!=` take two values of this type. Measured on TradingView (2026-12-24):
+    /// lines and labels are compared, other drawings, collections and objects are not. `true` where
+    /// the type is not known.
+    pub fn is_comparable(&self) -> bool {
+        !matches!(
+            self,
+            Self::Array(_)
+                | Self::Matrix(_)
+                | Self::Map(..)
+                | Self::Udt(_)
+                | Self::Scalar(
+                    ValueType::Box | ValueType::Table | ValueType::Linefill | ValueType::Polyline
+                )
+        )
+    }
+
+    /// Whether this is a line, a label, a box or another drawing.
+    pub fn is_drawing(&self) -> bool {
+        matches!(
+            self,
+            Self::Scalar(
+                ValueType::Line
+                    | ValueType::Label
+                    | ValueType::Box
+                    | ValueType::Table
+                    | ValueType::Linefill
+                    | ValueType::Polyline
+            )
+        )
+    }
+
+    /// What the builtin `array.member` asks of the elements of its array, where it does not take an
+    /// array of anything: the types it accepts, as a script spells them. Measured on TradingView
+    /// (2026-12-24).
+    pub fn elements_for(member: &str) -> Option<&'static [ValueType]> {
+        const NUMBERS: &[ValueType] = &[ValueType::Float, ValueType::Int, ValueType::Time];
+        const NUMBERS_AND_TEXT: &[ValueType] = &[
+            ValueType::Float,
+            ValueType::Int,
+            ValueType::Time,
+            ValueType::String,
+        ];
+        match member {
+            "abs"
+            | "avg"
+            | "binary_search"
+            | "binary_search_leftmost"
+            | "binary_search_rightmost"
+            | "covariance"
+            | "max"
+            | "median"
+            | "min"
+            | "mode"
+            | "percentile_linear_interpolation"
+            | "percentile_nearest_rank"
+            | "percentrank"
+            | "range"
+            | "standardize"
+            | "stdev"
+            | "sum"
+            | "variance" => Some(NUMBERS),
+            "join" | "sort" | "sort_indices" => Some(NUMBERS_AND_TEXT),
+            "every" | "some" => Some(&[ValueType::Bool]),
+            _ => None,
+        }
+    }
+
     /// The type as a script spells it, for diagnostics.
     pub fn describe(&self) -> String {
         match self {
