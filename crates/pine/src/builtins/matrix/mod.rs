@@ -947,7 +947,7 @@ fn dot<'a>(
 mod tests {
     use super::*;
     use crate::runtime::arrays::Array;
-    use RuntimeValue::{Float, Int, Na};
+    use RuntimeValue::{Bool, Float, Int, Na};
 
     fn run(
         state: &mut RuntimeState,
