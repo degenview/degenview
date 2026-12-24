@@ -26127,8 +26127,8 @@ msgstr "Найдите акцию или ETF США, чтобы увидеть �
 msgid "Show options"
 msgstr "Показать опционы"
 
-msgid "Yahoo Finance lists no options on it."
-msgstr "В Yahoo Finance нет опционов на этот инструмент."
+msgid "{venue} lists no options on it."
+msgstr "В {venue} нет опционов на этот инструмент."
 
 msgctxt "market kind"
 msgid "Option"

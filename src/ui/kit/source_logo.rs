@@ -163,12 +163,13 @@ mod tests {
             DataSource::DexScreener,
             DataSource::Alpaca,
             DataSource::Yahoo,
+            DataSource::Ibkr,
             DataSource::Oanda,
             DataSource::Polymarket,
             DataSource::Kalshi,
             DataSource::CoinMarketCap,
         ];
-        let mut screen = Screen::new(vec2(800.0, 280.0));
+        let mut screen = Screen::new(vec2(848.0, 280.0));
         egui_extras::install_image_loaders(&screen.ctx);
         let mut last = None;
         for _ in 0..4 {
