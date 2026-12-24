@@ -353,9 +353,10 @@ workers that fetch candles.
     history the new shape too, a `matrix.sort` that moves no row, and `map.put_all` of an empty map.
     Array functions refuse also where they would change nothing.
   - `for … in` ignores a `[n]` written as its collection and walks what is there now: `for v in
-    a[1]` is `for v in a`, for arrays, maps, matrices, `line.all` and a call's result. A function's
-    parameter keeps its `[n]`, and so does a past value that reaches the loop through a variable or
-    a condition (`past = a[1]`, `c ? a[1] : b`). Measured 2026-12-24; `looped_collection`.
+    a[1]` is `for v in a`, for arrays, maps, matrices, `line.all` and a call's result. Inside a
+    function that is so only for the names its body declares: a parameter and a global keep their
+    `[n]`. So does a past value that reaches the loop through a variable or a condition
+    (`past = a[1]`, `c ? a[1] : b`). Measured 2026-12-24; `looped_collection`.
   - `a[0]` is the collection itself. An object is never a snapshot: `o[1]` is the same object, and so
     are the objects in `a[1]`.
   - A function run again on one bar (in a loop) reads the bar before each time, as TradingView's docs
