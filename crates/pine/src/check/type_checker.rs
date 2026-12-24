@@ -105,6 +105,9 @@ pub struct TypeChecker {
     enums: HashSet<String>,
     /// The fields of each user type the script declares, in order.
     udts: HashMap<String, Vec<(String, Ty)>>,
+    /// Where each type and enum is declared: above that line its name is still the builtin's
+    /// (`label.new`, `open`), if it is one.
+    declared_at: HashMap<String, usize>,
     callables: Callables,
     /// What each callable's body evaluates to, once the body has been checked.
     returns: Vec<Inferred>,
@@ -171,6 +174,16 @@ impl TypeChecker {
                 _ => None,
             })
             .collect();
+        let declared_at = statements
+            .iter()
+            .filter_map(|statement| match statement {
+                Statement::TypeDeclaration { name, range, .. }
+                | Statement::EnumDeclaration { name, range, .. } => {
+                    Some((name.clone(), range.start.offset))
+                }
+                _ => None,
+            })
+            .collect();
         let callables = Callables::collect(statements, &enums);
         let callables_len = callables.len();
         let mut checker = Self {
@@ -185,6 +198,7 @@ impl TypeChecker {
             types: Types::default(),
             enums,
             udts,
+            declared_at,
             returns: vec![Inferred::Unknown; callables.len()],
             settled: vec![false; callables.len()],
             read_unsettled: false,
@@ -843,15 +857,15 @@ impl TypeChecker {
                 Literal::Color(_) => Inferred::Known(ValueType::Color, Some(Qualifier::Constant)),
                 Literal::Na => Inferred::Na,
             },
-            Expression::Identifier(name, _) => {
+            Expression::Identifier(name, range) => {
                 if let Some(value) = scope.get(name) {
                     *value
                 } else if let Some(value) = self.field_path(name, scope) {
                     value
-                } else if self.udts.contains_key(name) {
+                } else if self.is_type(name, *range) {
                     self.inferred_of(&Ty::Udt(name.clone()), None)
                 } else if let Some((of, _)) = name.split_once('.')
-                    && self.enums.contains(of)
+                    && self.is_enum(of, *range)
                 {
                     self.inferred_of(&Ty::Enum(of.to_owned()), None)
                 } else {
@@ -1215,7 +1229,7 @@ impl TypeChecker {
         for argument in arguments {
             if let Expression::Identifier(written, range) = &argument.value
                 && !scope.contains_key(written)
-                && self.udts.contains_key(written)
+                && self.is_type(written, *range)
             {
                 let message = format!("'{written}' is a type, not a value to pass.");
                 self.error("PINE3033", message, *range);
@@ -1228,7 +1242,12 @@ impl TypeChecker {
             // parameter) does not hide the namespace's function: a method it could be would have to
             // be declared by the script.
             let builtin = registry::is_function(name) && self.callables.declared(member).is_empty();
-            if !builtin && let Some(receiver) = self.receiver_value(path, member, scope) {
+            // `T.new` is the type's constructor even where a variable is called `T` too.
+            let constructs = matches!(member, "new" | "copy") && self.is_type(path, range);
+            if !builtin
+                && !constructs
+                && let Some(receiver) = self.receiver_value(path, member, scope)
+            {
                 let parameter = self.untyped_parameters.contains(path);
                 return self
                     .method_call(receiver, parameter, member, arguments, &values, site, range);
@@ -1248,7 +1267,7 @@ impl TypeChecker {
             }
         }
         if let Some(object) = name.strip_suffix(".new")
-            && self.udts.contains_key(object)
+            && self.is_type(object, range)
         {
             self.check_constructor(object, arguments, range);
             let ty = Ty::Udt(object.to_owned());
@@ -1365,6 +1384,22 @@ impl TypeChecker {
             .iter()
             .find(|(candidate, _)| candidate == field)
             .map(|(_, ty)| ty.clone())
+    }
+
+    /// Whether `name` is the script's own type at `range`.
+    fn is_type(&self, name: &str, range: SourceRange) -> bool {
+        self.udts.contains_key(name) && self.is_declared(name, range)
+    }
+
+    /// Whether `name` is the script's own enum at `range`.
+    fn is_enum(&self, name: &str, range: SourceRange) -> bool {
+        self.enums.contains(name) && self.is_declared(name, range)
+    }
+
+    fn is_declared(&self, name: &str, range: SourceRange) -> bool {
+        self.declared_at
+            .get(name)
+            .is_some_and(|at| *at <= range.start.offset)
     }
 
     /// `zone.top`, `this.items`: a variable and the fields read through it. None when the head of

@@ -114,7 +114,7 @@ pub fn validate(
         let site = Site::of(&bindings, range);
         let message = if is_function_read(name, site, &declared) {
             format!("'{name}' is a function, not a variable: call it, as `{name}(…)`.")
-        } else if !site.variable && declared.enums.contains_key(name) {
+        } else if !site.variable && declared.enums.get(name).is_some_and(|at| *at <= site.at) {
             format!("'{name}' is an enum, not a value: use one of its fields.")
         } else if !variable_is_defined(name, site, &declared)
             || unknown_value(name, site, &declared)
@@ -384,11 +384,12 @@ const OTHER_BUILTIN_HEADS: &[&str] = &[
 ];
 
 fn variable_is_defined(name: &str, site: Site, declared: &Declared) -> bool {
-    // A bare type's name is a value of its type, which the type checker judges.
+    // A bare type's name is a value of its type, which the type checker judges. A namespace
+    // (`size`, `color`) is none unless it is a variable too (`time`, `dayofweek`).
     let supplied = if name.contains('.') {
         head_is_defined(name, site, declared)
     } else {
-        site.variable || declared.is_head(name, site.at) || builtin_head(name)
+        site.variable || declared.is_head(name, site.at)
     };
     supplied
         || symbol_catalog::is_variable(name)

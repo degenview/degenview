@@ -35,6 +35,9 @@ fn what_tradingview_compiles_compiles() {
 }
 
 const REFUSED: &[&str] = &[
+    "x = na(size)",
+    "x = color",
+    "if close > open\n    scale = 1.0\n    label.new(bar_index, scale)\ny = na(scale)",
     "grow(float src) =>\n    total = nz(total[1]) + src\n    total\nplot(grow(1.0))",
     "total = nz(total[1]) + 1",
     "if close > open\n    t = nz(t[1]) + 1\n    label.new(bar_index, t)",
@@ -102,6 +105,15 @@ const REFUSED: &[&str] = &[
 ];
 
 const ACCEPTED: &[&str] = &[
+    // A type or enum takes a builtin's name over only below its declaration.
+    "label.new(bar_index, close)\ntype label\n    float x = 0",
+    "y = open > close\ntype open\n    float x = 0",
+    "x = bar_index + 1\nenum bar_index\n    a",
+    "enum log\n    a\ny = log.a",
+    // A variable wins a type's name bare; `T.new` still constructs.
+    "type T\n    float x = 0\nT = 1.0\ny = T.new()\nplot(y.x + T)",
+    "type T\n    float x = 0\nt = T.new()\nT = 1.0\ny = T.copy(t)\nplot(y.x)",
+    "type hour\n    float x = 0\nenum K\n    a\nhour = K.a\ny = hour.new()\nplot(hour == K.a ? y.x : 1)",
     "type T\n    int a = 1\nx = T",
     "type T\n    int a = 1\nf() =>\n    T\nx = f()",
     "type T\n    int a = 1\nx = T.new()\nplot(x.a)",
