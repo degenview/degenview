@@ -7,6 +7,7 @@ use super::wire::{Category, result_of};
 use super::{BASE_URL, Bybit};
 use crate::error::{ErrorKind, ProviderError};
 use crate::open_interest::{Sample, SampleCache, Samples};
+use crate::ports::archive::CandleArchive;
 use crate::url::encode_component;
 use degenview_market_core::Timeframe;
 use degenview_market_core::exchange::Market;
@@ -19,6 +20,10 @@ const UNKNOWN_SYMBOL: &str = "Symbol Is Invalid";
 const MAX_PAGES: usize = 300;
 
 impl Samples for Bybit {
+    fn archive(&self) -> &dyn CandleArchive {
+        self.archive.as_ref()
+    }
+
     fn cache(&self) -> &SampleCache {
         &self.open_interest
     }

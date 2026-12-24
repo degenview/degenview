@@ -237,3 +237,35 @@ fn the_newest_samples_are_read_right_after_an_older_span() {
     read((NOON - 2 * HOUR, NOON - HOUR));
     assert_eq!(read((NOON - 2 * HOUR, NOON)).len(), 2);
 }
+
+#[test]
+fn a_candle_keeps_after_a_relaunch_what_was_seen_while_it_formed() {
+    let rig = Rig::new();
+    let symbol = VenueSymbol::new(DataSource::Binance, "BTCUSDT.P_OI");
+    let request = CandleRequest::latest(&symbol, Timeframe::HOUR_1, 100);
+    // A peak only the finest samples saw.
+    rig.http.on(
+        "period=5m",
+        &binance_rows(&[(NOON - HOUR, "100"), (NOON - 55 * MINUTE, "130")]),
+    );
+    rig.http
+        .on("period=15m", &binance_rows(&[(NOON - HOUR, "100")]));
+    let seen = candles(
+        &crate::binance::Binance::new(&rig.context()),
+        NOON,
+        &request,
+    )
+    .expect("candles");
+    assert_eq!(seen[0].high, 130.0);
+    // Days later, in a new run, the peak is no longer among what is asked for in finest samples.
+    rig.http.on("period=5m", "[]");
+    rig.http
+        .on("period=15m", &binance_rows(&[(NOON - HOUR, "100")]));
+    let relaunched = candles(
+        &crate::binance::Binance::new(&rig.context()),
+        NOON + 2 * 86_400_000,
+        &request,
+    )
+    .expect("candles");
+    assert_eq!(relaunched[0].high, 130.0);
+}

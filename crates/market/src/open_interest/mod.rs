@@ -1,14 +1,16 @@
 //! A perpetual's open interest as a market of its own (`BTCUSDT.P_OI`), for the venues that keep
 //! its history: candles made from samples of it, a watchlist price, and the search that finds it.
 //! The venue only says how samples are asked for ([`Samples`]); what was read is kept
-//! ([`SampleCache`]).
+//! ([`SampleCache`]), and a chart's finest samples are kept on this computer too, so that its
+//! candles are the same after a relaunch.
 
 mod cache;
 
 pub(crate) use cache::SampleCache;
 
 use crate::error::{ErrorKind, ProviderError, Scope};
-use crate::venue::candles::{CandleRequest, Span, TAIL_LIMIT};
+use crate::ports::archive::{CandleArchive, Series};
+use crate::venue::candles::{CandleRequest, Span};
 use crate::venue::quotes::{Outcome, QuoteRequest};
 use crate::venue::search::Found;
 use degenview_market_core::exchange::Market;
@@ -17,7 +19,7 @@ use degenview_market_core::market::grammar::perpetual::{
 };
 use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::market::search_text::normalize;
-use degenview_market_core::{Kline, Timeframe};
+use degenview_market_core::{DataSource, Kline, Timeframe};
 
 const DAY_MS: i64 = 86_400_000;
 /// The longest forming candle that is read in the finest samples from its open.
@@ -43,6 +45,54 @@ pub(crate) trait Samples {
     ) -> Result<Vec<Sample>, ProviderError>;
 
     fn cache(&self) -> &SampleCache;
+
+    fn archive(&self) -> &dyn CandleArchive;
+}
+
+/// The finest samples kept on this computer: each a candle of one value, in the venue's archive.
+fn kept_series(source: DataSource, symbol: &str) -> Series {
+    Series {
+        source,
+        symbol: symbol.to_owned(),
+        length: Timeframe::MINUTE_5,
+    }
+}
+
+/// Stores those of `samples` this run has not stored yet. An archive that cannot be written
+/// leaves the chart as it is, with candles that may be narrower after a relaunch.
+fn keep(venue: &impl Samples, series: &Series, samples: &[Sample]) {
+    let new = venue.cache().unkept(&series.symbol, samples);
+    if new.is_empty() {
+        return;
+    }
+    let step = series.length.nominal_ms();
+    let candles: Vec<Kline> = new
+        .iter()
+        .map(|sample| Kline {
+            open_time: sample.time_ms,
+            close_time: sample.time_ms + step - 1,
+            open: sample.value,
+            high: sample.value,
+            low: sample.value,
+            close: sample.value,
+            volume: 0.0,
+        })
+        .collect();
+    let _ = venue.archive().store(series, &candles, None);
+}
+
+/// The samples kept from `from_ms` to `to_ms`, both included.
+fn kept(venue: &impl Samples, series: &Series, (from_ms, to_ms): (i64, i64)) -> Vec<Sample> {
+    venue
+        .archive()
+        .candles(series, from_ms, to_ms + 1, usize::MAX)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|candle| Sample {
+            time_ms: candle.open_time,
+            value: candle.close,
+        })
+        .collect()
 }
 
 /// [`Samples::samples`], asking the venue only for what it has not answered before.
@@ -148,20 +198,22 @@ pub(crate) fn candles(
         return Ok(Vec::new());
     }
     let period = sample_period(base);
+    let series = kept_series(symbol.source(), symbol.as_str());
     let mut samples = read(venue, perpetual, period, (from, to), now_ms)?;
-    // The newest candles are made from the finest samples, so that what was seen of one while it
-    // formed stays in it. A tail refresh asks for [`TAIL_LIMIT`] of them and never rereads one
-    // coarser; a longer candle (a week of days) is fine from its open.
-    if to == now_ms && period != Timeframe::MINUTE_5 {
-        let span = (i64::from(TAIL_LIMIT) * step).max(timeframe.nominal_ms().min(MOST_FINE_MS));
-        let since = (now_ms - now_ms.rem_euclid(step) - span).max(from);
-        samples.extend(read(
-            venue,
-            perpetual,
-            Timeframe::MINUTE_5,
-            (since, to),
-            now_ms,
-        )?);
+    if period == Timeframe::MINUTE_5 {
+        keep(venue, &series, &samples);
+    } else {
+        // The forming candle and the one before it are made from the finest samples; those
+        // before have what was kept of them when they formed. A longer candle (a week of days)
+        // is fine from its open.
+        if to == now_ms {
+            let span = step.max(timeframe.nominal_ms().min(MOST_FINE_MS));
+            let since = (now_ms - now_ms.rem_euclid(step) - span).max(from);
+            let fine = read(venue, perpetual, Timeframe::MINUTE_5, (since, to), now_ms)?;
+            keep(venue, &series, &fine);
+            samples.extend(fine);
+        }
+        samples.extend(kept(venue, &series, (from, to)));
         samples.sort_by_key(|sample| sample.time_ms);
         samples.dedup_by_key(|sample| sample.time_ms);
     }

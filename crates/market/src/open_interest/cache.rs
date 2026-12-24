@@ -27,9 +27,34 @@ type Series = Arc<Mutex<Option<Held>>>;
 #[derive(Default)]
 pub(crate) struct SampleCache {
     series: Mutex<HashMap<(String, i64), Series>>,
+    /// The span of each series already handed to the archive.
+    kept: Mutex<HashMap<String, (i64, i64)>>,
 }
 
 impl SampleCache {
+    /// Those of `samples` (ascending) outside what was handed out before of `symbol`, which
+    /// they now belong to.
+    pub fn unkept(&self, symbol: &str, samples: &[Sample]) -> Vec<Sample> {
+        let (Some(first), Some(last)) = (samples.first(), samples.last()) else {
+            return Vec::new();
+        };
+        let mut kept = lock(&self.kept);
+        let span = kept.get(symbol).copied();
+        let new = samples
+            .iter()
+            .filter(|sample| {
+                span.is_none_or(|(from, to)| sample.time_ms < from || sample.time_ms > to)
+            })
+            .copied()
+            .collect();
+        let (from, to) = span.unwrap_or((first.time_ms, last.time_ms));
+        kept.insert(
+            symbol.to_owned(),
+            (from.min(first.time_ms), to.max(last.time_ms)),
+        );
+        new
+    }
+
     /// The samples from `from_ms` to `to_ms`, asking `fetch` for what is not held. One series is
     /// asked by one caller at a time, so that two never read the same span.
     pub fn read(

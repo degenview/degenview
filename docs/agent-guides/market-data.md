@@ -1370,5 +1370,7 @@ orders, no socket (`DataSource::streams_symbol`), prices counted in the asset.
 
 `crates/market/src/open_interest/` makes candles from samples of the open interest (a venue only
 implements `Samples`), and answers the watchlist price and the `_OI` search. Candles start at five
-minutes. Binance keeps 30 days; Bybit everything. Adding a venue: implement `Samples`, list it in
+minutes. Binance keeps 30 days; Bybit everything. The forming candle of a longer length and the one
+before it are made from the five-minute samples, which are kept in the candle archive (`ports::archive`), so
+a candle has the same high and low after a relaunch. Adding a venue: implement `Samples`, list it in
 `open_interest_of` and in its grammar, give it its lengths in `natives`.

@@ -33,6 +33,7 @@ use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use super::venue::streams::{CandleStream, QuoteStream};
+use crate::ports::archive::CandleArchive;
 use crate::venue::search::TraditionalListings;
 use crate::venue::socket::Keepalive;
 use degenview_market_core::exchange::Market;
@@ -42,6 +43,8 @@ use std::sync::Arc;
 pub(crate) const BASE_URL: &str = "https://api.bybit.com/v5/market";
 
 pub struct Bybit {
+    /// Where a chart's open interest samples are kept.
+    archive: Arc<dyn CandleArchive>,
     /// The open interest samples read so far.
     open_interest: SampleCache,
     http: Arc<dyn Http>,
@@ -56,6 +59,7 @@ impl Bybit {
     pub fn new(context: &MarketContext) -> Self {
         Self {
             open_interest: SampleCache::default(),
+            archive: context.archive.clone(),
             http: context.http.clone(),
             clock: context.clock.clone(),
             spot_catalog: Catalog::new(Listing::spot(DataSource::Bybit), "catalog_bybit", context),

@@ -3,6 +3,7 @@
 use super::{Binance, MARKET_STATUSES};
 use crate::error::ProviderError;
 use crate::open_interest::{Sample, SampleCache, Samples};
+use crate::ports::archive::CandleArchive;
 use crate::ports::http::{Pace, Request};
 use crate::url::encode_component;
 use degenview_market_core::{Listing, Timeframe};
@@ -15,6 +16,10 @@ const PAGE: i64 = 500;
 const KEPT_MS: i64 = 30 * 86_400_000 - 3_600_000;
 
 impl Samples for Binance {
+    fn archive(&self) -> &dyn CandleArchive {
+        self.archive.as_ref()
+    }
+
     fn cache(&self) -> &SampleCache {
         &self.open_interest
     }
