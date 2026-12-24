@@ -60,15 +60,7 @@ impl ChartWorkspace {
     fn update_scripts(&mut self, mut update: impl FnMut(&mut PineInstance) -> bool) -> bool {
         let mut changed = false;
         for chart in &mut self.charts {
-            let mut instances = chart.chart.pine_instances().to_vec();
-            let mut here = false;
-            for instance in &mut instances {
-                here |= update(instance);
-            }
-            if here {
-                chart.chart.set_pine_instances(instances);
-                changed = true;
-            }
+            changed |= chart.chart.update_pine_instances(&mut update);
         }
         changed
     }

@@ -1404,7 +1404,9 @@ mod tests {
         };
         let (new, old) = ("plot(close)".to_owned(), "plot(open)".to_owned());
 
+        workspace.charts[0].chart.set_pine_logging(mine, false);
         assert!(workspace.script_saved(&saved));
+        assert!(!workspace.charts[0].chart.pine_logging(mine));
         assert_eq!(
             sources(&workspace),
             [(new.clone(), false), (old.clone(), true)]

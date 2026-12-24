@@ -320,6 +320,14 @@ fn the_real_store_adopts_a_script_with_the_given_id_and_compiles_it() {
         "saved through the normal path"
     );
     assert!(saved.latest_revision_id.is_some());
+    // And so reaches the charts that run it, as a save made here does.
+    let noted = crate::store::scripts::saved::current(&id).unwrap();
+    assert_eq!(noted.source, V1);
+    assert!(
+        crate::store::scripts::saved::take()
+            .iter()
+            .any(|script| script.id == id && script.source == V1)
+    );
     let _ = std::fs::remove_dir_all(root);
 }
 
