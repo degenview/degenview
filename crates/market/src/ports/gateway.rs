@@ -67,6 +67,10 @@ pub struct Price {
     pub last: f64,
     /// The close of the session before the one the last price is in, where the program says.
     pub previous_close: Option<f64>,
+    /// The best bid of the contract, where the program has one.
+    pub bid: Option<f64>,
+    /// The best ask of the contract, where the program has one.
+    pub ask: Option<f64>,
     /// When the last price was made, in milliseconds since 1970.
     pub at_ms: i64,
     /// Whether the exchange is shut.

@@ -554,7 +554,10 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   A share class loses its separator in the root (`BRKB`), so such a chart does not reopen its
   chain. ETF options trade to 16:15, but bars past 16:00 are dropped by the stock session grid.
   A watchlist row leads with strike and right (`200 Call`) over stock and expiry, since a narrow row
-  would cut the full name before the strike. A venue named beside a market is
+  would cut the full name before the strike. Option quotes carry bid and ask into `SourceQuote`
+  where the source has them (Alpaca's snapshots, Interactive Brokers' stream, Yahoo's quote); a
+  watchlist with option contracts and untouched default columns adds `WatchlistColumn::{Bid, Ask}`
+  beside Last, and the user can toggle them in Columns. A venue named beside a market is
   `DataSource::name_beside`, so a contract does not read as a share's feed ("Alpaca (IEX)").
 - **Yahoo's contracts.** **Yahoo answers a contract's 5 to 60 minute candles with no row**, so everything intraday folds
   from 1 minute ones (`VenueSymbol::plan`, measured 2026-12-08), which reach back 30 days; days are

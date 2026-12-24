@@ -7,6 +7,7 @@ use super::wire::{self, provider_error};
 use crate::error::ProviderError;
 use crate::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::option;
 use degenview_market_core::market::quote::SourceQuote;
 use std::collections::HashMap;
 
@@ -38,11 +39,14 @@ impl QuoteSource for Ibkr {
             .zip(&tickers)
             .filter_map(|(request, ticker)| {
                 let price = by_ticker.get(ticker)?;
+                let contract = option::parse(request.symbol.as_str()).is_some();
                 Some((
                     request.symbol.as_str().to_owned(),
                     SourceQuote {
                         price: price.last,
                         previous_day_price: price.previous_close,
+                        bid: contract.then_some(price.bid).flatten(),
+                        ask: contract.then_some(price.ask).flatten(),
                         timestamp_ms: Some(price.at_ms),
                         market_closed: price.closed,
                         ..SourceQuote::default()

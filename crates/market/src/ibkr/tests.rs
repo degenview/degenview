@@ -348,6 +348,8 @@ fn a_watchlist_round_is_one_question_and_a_share_without_a_price_is_left_out() {
             ticker: "AAPL".to_owned(),
             last: 200.0,
             previous_close: Some(198.0),
+            bid: None,
+            ask: None,
             at_ms: OPEN,
             closed: false,
         },
@@ -355,6 +357,8 @@ fn a_watchlist_round_is_one_question_and_a_share_without_a_price_is_left_out() {
             ticker: "BRK B".to_owned(),
             last: 450.0,
             previous_close: None,
+            bid: None,
+            ask: None,
             at_ms: OPEN,
             closed: true,
         },
@@ -377,6 +381,27 @@ fn a_watchlist_round_is_one_question_and_a_share_without_a_price_is_left_out() {
     assert!(!quotes["AAPL"].market_closed);
     assert!(quotes["BRK.B"].market_closed);
     assert_eq!(quotes["BRK.B"].timestamp_ms, Some(OPEN));
+}
+
+#[test]
+fn an_option_contract_quote_carries_its_bid_and_ask() {
+    let rig = Rig::new();
+    rig.gateway.answer_prices(vec![Price {
+        ticker: "AAPL261218C00200000".to_owned(),
+        last: 4.35,
+        previous_close: Some(4.1),
+        bid: Some(4.3),
+        ask: Some(4.4),
+        at_ms: OPEN,
+        closed: false,
+    }]);
+    let request = QuoteRequest::plain(DataSource::Ibkr, "AAPL261218C00200000");
+    let fetched = venue(&rig).fetch_quotes(Market::Spot, &[request]).unwrap();
+    let quote = &fetched.outcome.quotes["AAPL261218C00200000"];
+    assert_eq!(quote.price, 4.35);
+    assert_eq!(quote.previous_day_price, Some(4.1));
+    assert_eq!(quote.bid, Some(4.3));
+    assert_eq!(quote.ask, Some(4.4));
 }
 
 #[test]
@@ -421,6 +446,8 @@ fn a_chain_lists_every_strike_and_marks_those_near_the_price() {
             ticker: "AAPL".to_owned(),
             last: 220.5,
             previous_close: None,
+            bid: None,
+            ask: None,
             at_ms: OPEN,
             closed: false,
         }]);

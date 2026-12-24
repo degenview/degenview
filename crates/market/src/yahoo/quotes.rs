@@ -83,12 +83,20 @@ fn parse(
         let volume = raw_number(entry.get("regularMarketVolume"))
             // A day's figure, as a daily bar's.
             .filter(|_| DataSource::Yahoo.provides_volume(symbol, Timeframe::DAY_1));
+        let contract = DataSource::Yahoo.option(symbol).is_some();
+        let side = |name: &str| {
+            contract
+                .then(|| number(symbol, entry.get(name)).filter(|price| *price > 0.0))
+                .flatten()
+        };
         quotes.insert(
             symbol.to_uppercase(),
             SourceQuote {
                 price,
                 previous_day_price: number(symbol, entry.get("regularMarketPreviousClose"))
                     .filter(|close| *close > 0.0),
+                bid: side("bid"),
+                ask: side("ask"),
                 volume_24h: volume,
                 volume_kind: volume.map(|_| volume_kind(symbol)),
                 timestamp_ms: seconds(entry.get("regularMarketTime")),
@@ -255,6 +263,23 @@ mod tests {
         let extended = extended_quote("AAPL", &entry, 190.5).expect("extended");
         assert_eq!(extended.session, ExtendedSession::Post);
         assert_eq!(extended.price, 191.0);
+    }
+
+    #[test]
+    fn an_option_quote_carries_its_bid_and_ask() {
+        let body = r#"{"quoteResponse":{"result":[{"symbol":"AAPL261218C00200000",
+        "exchange":"OPR","quoteType":"OPTION","currency":"USD","regularMarketPrice":4.35,
+        "regularMarketPreviousClose":4.1,"regularMarketVolume":1200,
+        "regularMarketTime":1794603600,"bid":4.3,"ask":4.4}]}}"#;
+        let (quotes, rejected) = parse(body, OPEN).expect("quotes");
+        assert!(rejected.is_empty());
+        let quote = &quotes["AAPL261218C00200000"];
+        assert_eq!(quote.price, 4.35);
+        assert_eq!(quote.previous_day_price, Some(4.1));
+        assert_eq!((quote.bid, quote.ask), (Some(4.3), Some(4.4)));
+        assert_eq!(quote.volume_kind, Some(VolumeKind::Contracts));
+        // Only option contracts carry quote sides here, not shares.
+        assert_eq!(quote.bid, Some(4.3));
     }
 
     #[test]
