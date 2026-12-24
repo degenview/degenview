@@ -10,6 +10,7 @@ use degenview_market::ports::gateway::{Bar, BarsRequest, Error, Stamp};
 use degenview_market_core::Timeframe;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::option;
+use degenview_market_core::market::session;
 use ibapi::contracts::{Contract, SecurityType};
 use ibapi::market_data::TradingHours;
 use ibapi::market_data::historical::{
@@ -37,8 +38,34 @@ const OPTION_REACH: usize = 3;
 const FIRST_ANSWER_WITHIN: Duration = Duration::from_secs(40);
 /// How long a kept request stays when no chart asks for it.
 const KEPT_IDLE: Duration = Duration::from_secs(150);
+/// How long a kept request may say nothing while the market is open before it is asked again. The
+/// program updates one every five seconds, traded or not; without real-time permission it sends
+/// the first bars and then nothing, not even an error.
+const QUIET: Duration = Duration::from_secs(60);
 /// The most requests kept at once: the program limits what a connection streams.
 const KEPT: usize = 6;
+
+/// When a kept request that says nothing is given up on.
+#[derive(Clone, Copy)]
+pub(super) struct Patience {
+    pub(super) quiet: Duration,
+    pub(super) now_ms: fn() -> i64,
+}
+
+impl Default for Patience {
+    fn default() -> Self {
+        Self {
+            quiet: QUIET,
+            now_ms: super::lookup::now_ms,
+        }
+    }
+}
+
+impl Patience {
+    fn lost(self, heard: Instant) -> bool {
+        heard.elapsed() >= self.quiet && session::is_open((self.now_ms)())
+    }
+}
 
 pub(super) type LiveKey = (String, Timeframe);
 
@@ -48,6 +75,8 @@ pub(super) struct Live {
     /// How many bars the first answer held at most: a chart asking for more asks again.
     held: AtomicUsize,
     touched: std::sync::Mutex<Instant>,
+    /// When the program last sent a bar.
+    heard: std::sync::Mutex<Instant>,
     stopped: AtomicBool,
 }
 
@@ -56,8 +85,10 @@ impl Live {
         *lock(&self.touched) = Instant::now();
     }
 
-    fn usable_for(&self, count: usize) -> bool {
-        !self.stopped.load(Ordering::Relaxed) && self.held.load(Ordering::Relaxed) >= count
+    fn usable_for(&self, count: usize, patience: Patience) -> bool {
+        !self.stopped.load(Ordering::Relaxed)
+            && self.held.load(Ordering::Relaxed) >= count
+            && !patience.lost(*lock(&self.heard))
     }
 
     fn newest(&self, count: usize) -> Vec<Bar> {
@@ -68,6 +99,7 @@ impl Live {
 
     fn put(&self, bar: Bar) {
         lock(&self.bars).insert(key(bar.stamp), bar);
+        *lock(&self.heard) = Instant::now();
     }
 }
 
@@ -159,7 +191,7 @@ fn newest(
 ) -> Result<Vec<Bar>, Error> {
     let live_key = (request.ticker.to_owned(), request.length);
     if let Some(live) = lock(&gateway.live).get(&live_key).cloned()
-        && live.usable_for(request.count)
+        && live.usable_for(request.count, gateway.patience)
     {
         live.touch();
         return Ok(live.newest(request.count));
@@ -201,6 +233,7 @@ fn newest(
         bars: std::sync::Mutex::new(BTreeMap::new()),
         held: AtomicUsize::new(wanted),
         touched: std::sync::Mutex::new(Instant::now()),
+        heard: std::sync::Mutex::new(Instant::now()),
         stopped: AtomicBool::new(false),
     });
     for bar in first.iter().filter_map(bar) {

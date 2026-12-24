@@ -68,6 +68,7 @@ pub struct TwsGateway {
     link: Mutex<Option<Link>>,
     last_history: Mutex<Option<Instant>>,
     live: Mutex<HashMap<bars::LiveKey, Arc<bars::Live>>>,
+    patience: bars::Patience,
     details: Mutex<HashMap<String, lookup::Details>>,
 }
 

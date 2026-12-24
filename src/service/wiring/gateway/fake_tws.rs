@@ -770,6 +770,9 @@ pub struct Options {
     /// Contracts nobody has traded or bids for: the program's `-1` for a side with no quote,
     /// and no last price.
     pub untraded_options: bool,
+    /// History is answered and kept bars never update, without a word: what the program does with
+    /// no real-time permission.
+    pub silent_updates: bool,
     /// No data is served at all, as for an account with no subscription and no delayed data:
     /// requests for prices and for history are refused.
     pub refuse_market_data: bool,
@@ -788,6 +791,7 @@ impl Default for Options {
         Self {
             delayed_only: false,
             untraded_options: false,
+            silent_updates: false,
             refuse_market_data: false,
             pacing_gap: None,
             update_every: Duration::from_millis(300),
@@ -1600,12 +1604,13 @@ fn ticker(
         let every = shared.options.lock().unwrap().update_every;
         std::thread::sleep(every);
         let now = shared.now();
+        let silent = shared.options.lock().unwrap().silent_updates;
         let mut subs = subs.lock().unwrap();
         for (req_id, sub) in subs.iter_mut() {
             let result = match sub {
                 Sub::Bars { stock, size, sent } => {
                     let days = local_days(now);
-                    if !is_open(now) {
+                    if silent || !is_open(now) {
                         continue;
                     }
                     let (open, close) = (open_of(days), close_of(days));
