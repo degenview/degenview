@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::render_tests::Screen;
 use eframe::egui::{Event, Key, Modifiers, Pos2, Rect};
 
 /// Scripts egui lays out with more glyphs than characters, and two it does not.
@@ -301,8 +302,8 @@ fn no_field_is_made_from_egui_s_text_edit_outside_this_module() {
                 walk(&path, found);
             } else if name.ends_with(".rs")
                 && !name.contains("tests")
-                && !name.ends_with("kit/text_edit.rs")
-                && !name.ends_with("kit\\text_edit.rs")
+                && !name.ends_with("kit/text_edit/mod.rs")
+                && !name.ends_with("kit\\text_edit\\mod.rs")
             {
                 let source = std::fs::read_to_string(&path).expect("source");
                 for (number, line) in app_lines(&source) {
@@ -330,4 +331,80 @@ fn no_field_is_made_from_egui_s_text_edit_outside_this_module() {
         &mut found,
     );
     assert_eq!(found, Vec::<String>::new(), "use crate::ui::kit::TextEdit");
+}
+
+fn click(at: Pos2, button: egui::PointerButton) -> [Vec<Event>; 2] {
+    let press = |pressed| Event::PointerButton {
+        pos: at,
+        button,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    [
+        vec![Event::PointerMoved(at), press(true)],
+        vec![press(false)],
+    ]
+}
+
+/// The menu must take nothing from around the field: not its selection, not its keyboard, and not
+/// the popup it sits in.
+#[test]
+fn right_click_pastes_into_a_field_in_a_popup() {
+    let mut screen = Screen::new(Vec2::new(300.0, 220.0));
+    let mut text = "hello".to_owned();
+    let popup = Id::unique("popup");
+    let field = Id::unique("field");
+    egui::Popup::open_id(&screen.ctx, popup);
+    let mut body = |ui: &mut Ui| {
+        let anchor = ui.label("anchor");
+        egui::Popup::menu(&anchor)
+            .id(popup)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .show(|ui| {
+                TextEdit::singleline(&mut text).id(field).show(ui);
+            });
+    };
+    screen.run(Vec::new(), &mut body);
+    screen.run(Vec::new(), &mut body);
+    let ctx = screen.ctx.clone();
+    let rect = ctx.read_response(field).expect("the field").rect;
+    for events in click(rect.center(), egui::PointerButton::Primary) {
+        screen.run(events, &mut body);
+    }
+    screen.run(vec![key(Key::A, Modifiers::COMMAND)], &mut body);
+    for events in click(rect.center(), egui::PointerButton::Secondary) {
+        screen.run(events, &mut body);
+    }
+    screen.run(Vec::new(), &mut body);
+    // Esc is the menu's alone: it goes, the popup and the field's keyboard stay.
+    screen.run(vec![key(Key::Escape, Modifiers::NONE)], &mut body);
+    let output = screen.run(Vec::new(), &mut body);
+    assert!(
+        Screen::rect_of(&output, "Paste").is_none(),
+        "the menu stayed"
+    );
+    assert!(egui::Popup::is_id_open(&ctx, popup), "Esc closed the popup");
+    assert_eq!(ctx.memory(|memory| memory.focused()), Some(field));
+    for events in click(rect.center(), egui::PointerButton::Secondary) {
+        screen.run(events, &mut body);
+    }
+    screen.run(Vec::new(), &mut body);
+    let output = screen.run(Vec::new(), &mut body);
+    let paste = Screen::rect_of(&output, "Paste")
+        .expect("the menu")
+        .center();
+    screen.save("text-field-menu", output);
+
+    let mut commands = Vec::new();
+    for events in click(paste, egui::PointerButton::Primary) {
+        let output = screen.run(events, &mut body);
+        for window in output.viewport_output.into_values() {
+            commands.extend(window.commands);
+        }
+    }
+    assert!(commands.contains(&egui::ViewportCommand::RequestPaste));
+    assert!(egui::Popup::is_id_open(&ctx, popup), "the popup closed");
+    assert_eq!(ctx.memory(|memory| memory.focused()), Some(field));
+    screen.run(vec![Event::Paste("bye".to_owned())], &mut body);
+    assert_eq!(text, "bye", "the selection was lost");
 }
