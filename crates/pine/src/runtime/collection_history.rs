@@ -159,6 +159,10 @@ impl RuntimeState {
         id: usize,
         writes: impl FnOnce() -> bool,
     ) -> bool {
+        // A read is the common case, and looks nothing up.
+        if !writes() {
+            return true;
+        }
         let past = self.historical.contains(id);
         let shared = || match kind {
             RefKind::Array => {
@@ -168,10 +172,7 @@ impl RuntimeState {
             RefKind::Matrix => self.matrices.get(&id).is_some_and(Matrix::is_shared),
             _ => false,
         };
-        if !(past || shared()) || !writes() {
-            return true;
-        }
-        if !past {
+        if !past && shared() {
             self.sweep
                 .copied(self.elements(&RuntimeValue::Ref(kind, id)));
         }
