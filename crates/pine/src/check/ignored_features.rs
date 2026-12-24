@@ -177,13 +177,7 @@ fn request() -> HashMap<&'static str, &'static str> {
 }
 
 fn marker() -> HashMap<&'static str, &'static str> {
-    HashMap::from([
-        (
-            "transp",
-            "Transparency is not applied; use `color.new(color, transparency)` instead.",
-        ),
-        ("editable", "The markers cannot be edited from the chart."),
-    ])
+    HashMap::from([("editable", "The markers cannot be edited from the chart.")])
 }
 
 /// Whole functions that do nothing, by name prefix. None today: the risk rules are enforced.
