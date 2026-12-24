@@ -547,6 +547,9 @@ impl eframe::App for DegenViewApp {
         if self.setup.poll() {
             self.tabs.repaint_windows(ctx);
         }
+        // A tab on screen reads them as it draws; one that is not would never get them.
+        self.tabs
+            .each_chart(|workspace| workspace.take_answers(ctx));
         self.tick_sync(ctx);
         // After MCP and sync, whose saves it carries in this same frame.
         self.tick_saved_scripts(ctx);
