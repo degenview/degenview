@@ -47,6 +47,9 @@ impl BarFlags {
 #[derive(Clone, Debug)]
 pub struct RuntimeContext {
     pub bar: Kline,
+    /// The bar's `time`: when it opens, which is not the stamp of a stock's day or longer bar
+    /// (`Session::bar_opens`). What a script is told comes from here, never from the stamp.
+    pub time: i64,
     pub flags: BarFlags,
     /// Names declared `varip` in this bar's run, which persist across realtime ticks.
     pub intrabar_names: HashSet<String>,
@@ -66,6 +69,7 @@ pub struct RuntimeContext {
 impl RuntimeContext {
     pub fn new(bar: Kline, flags: BarFlags) -> Self {
         Self {
+            time: bar.open_time,
             bar,
             flags,
             intrabar_names: HashSet::new(),

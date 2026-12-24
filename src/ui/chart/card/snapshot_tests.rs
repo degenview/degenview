@@ -651,7 +651,7 @@ fn script_panes_snapshot_as_they_draw() {
 
 // MARK: Account and alerts
 
-fn with_account(harness: &mut Harness) {
+pub(super) fn with_account(harness: &mut Harness) {
     harness.card.paper.show_markers = true;
     let instrument =
         crate::model::paper::PaperInstrument::chart("BTCUSDT", "BTC/USDT", DataSource::Binance);

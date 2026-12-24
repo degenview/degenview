@@ -76,6 +76,18 @@ impl DegenViewApp {
         }
     }
 
+    /// Carries saved Pine scripts to the open charts that run them.
+    pub(super) fn tick_saved_scripts(&mut self, ctx: &egui::Context) {
+        let mut changed = false;
+        for saved in crate::store::scripts::saved::take() {
+            self.tabs
+                .each_chart(|workspace| changed |= workspace.script_saved(&saved));
+        }
+        if changed {
+            self.tabs.repaint_windows(ctx);
+        }
+    }
+
     /// Applies what iCloud Sync fetched and reloads the stores this app holds in memory.
     pub(super) fn tick_sync(&mut self, ctx: &egui::Context) {
         // Script files change outside the database: tell sync when the library or the text being

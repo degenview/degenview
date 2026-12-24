@@ -29,9 +29,9 @@ use crate::model::paper::prefs::PaperPrefs;
 use crate::ui::icons::Icon;
 use crate::ui::kit::Tone;
 use crate::ui::kit::{destructive_button, field};
-use crate::ui::settings::broker_words;
 use crate::ui::settings::card::StatusMessage;
 use crate::ui::settings::window::status_message;
+use crate::ui::settings::{broker_words, fold_card};
 use crate::ui::{kit, theme};
 
 /// What the Brokers page remembers between frames.
@@ -168,12 +168,8 @@ pub fn status_detail(snapshot: &BrokerSnapshot) -> Option<String> {
 
 // ---- View ----------------------------------------------------------------------------------------
 
-/// The height of a card's header row.
-const HEADER_HEIGHT: f32 = 36.0;
 /// The height of one row of a grouped list.
 const ROW_HEIGHT: f32 = 34.0;
-/// Under this much room beside the title, the header shows the state as a dot instead of a badge.
-const COMPACT_ROOM: f32 = 240.0;
 
 /// The line under a broker's name in its header: the account and what the key may do while it is
 /// connected, otherwise what there is to do next.
@@ -290,34 +286,62 @@ fn broker_card(
         .is_some_and(|s| matches!(s.status, Status::Failed(_)));
     let is_open = open.unwrap_or(failed);
 
-    let width = ui.available_width();
-    let mut prepared = kit::card_frame(false).begin(ui);
-    let inner = &mut prepared.content_ui;
-    inner.set_width(width - 28.0 - 2.0);
-    let head = header(inner, descriptor, &connection, is_open);
-    if head.clicked() {
+    // A test environment wears a chip, so it is not taken for the real account; so does a broker
+    // that has not yet been checked with a real key, and one for United States customers only.
+    let standing = if !descriptor.real_money {
+        Some(tr_c!("test environment badge", "Test"))
+    } else if descriptor.experimental {
+        Some(tr_c!(
+            "badge on a broker not yet checked with a real key",
+            "Experimental"
+        ))
+    } else {
+        None
+    };
+    let region = descriptor.us_only.then(|| {
+        tr_c!(
+            "badge on a broker that only takes customers in the United States",
+            "US only"
+        )
+    });
+    let chips: Vec<&str> = [standing, region].into_iter().flatten().collect();
+    let (label, tone) = connection_badge(&connection);
+    let summary = card_summary(descriptor, &connection);
+    let head = fold_card::Header {
+        name: descriptor.display_name,
+        summary: &summary,
+        chips: &chips,
+        badge: Some((&label, tone)),
+    };
+    let (response, _) = fold_card::show(
+        ui,
+        &head,
+        is_open,
+        |ui, tile| match degenview_market_core::DataSource::from_watchlist_slug(
+            descriptor.market_source,
+        ) {
+            // The broker's own mark, the logo its markets already wear on charts.
+            Some(source) => fold_card::brand_mark(ui, source, tile),
+            None => kit::paint_card_badge(ui, tile, Icon::ArrowLeftRight),
+        },
+        |inner| {
+            inner.spacing_mut().item_spacing.y = 10.0;
+            if let Some(detail) = snapshot.as_deref().and_then(status_detail) {
+                let tint = if failed { kit::RED } else { kit::ORANGE };
+                kit::notice_card(inner, Icon::TriangleFill, tint, &label, Some(&detail), None);
+            }
+            match (&snapshot, failed) {
+                (Some(snapshot), false) => connected_body(inner, hub, id, snapshot, form),
+                _ => setup_body(inner, host, broker, &connection, form),
+            }
+            if let Some(status) = &form.status {
+                status_message(inner, &status.text(), status.is_error);
+            }
+        },
+    );
+    if response.clicked() {
         *open = Some(!is_open);
     }
-    if is_open {
-        inner.add_space(12.0);
-        kit::divider(inner);
-        inner.add_space(14.0);
-        inner.spacing_mut().item_spacing.y = 10.0;
-        if let Some(detail) = snapshot.as_deref().and_then(status_detail) {
-            let (title, _) = connection_badge(&connection);
-            let tint = if failed { kit::RED } else { kit::ORANGE };
-            kit::notice_card(inner, Icon::TriangleFill, tint, &title, Some(&detail), None);
-        }
-        match (&snapshot, failed) {
-            (Some(snapshot), false) => connected_body(inner, hub, id, snapshot, form),
-            _ => setup_body(inner, host, broker, &connection, form),
-        }
-        if let Some(status) = &form.status {
-            status_message(inner, &status.text(), status.is_error);
-        }
-    }
-    prepared.frame = kit::card_frame(head.hovered());
-    prepared.end(ui);
 
     if form.confirming_disconnect {
         let dialog_id = egui::Id::unique(("broker-disconnect", id.as_str()));
@@ -347,148 +371,6 @@ fn broker_card(
             None => {}
         }
     }
-}
-
-/// The row that stays when the card is folded: the broker, how it is doing, and the chevron.
-fn header(
-    ui: &mut egui::Ui,
-    descriptor: &Descriptor,
-    connection: &Connection,
-    open: bool,
-) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(
-        vec2(ui.available_width(), HEADER_HEIGHT),
-        egui::Sense::click(),
-    );
-    let response = crate::ui::accessibility::label(
-        response,
-        if open {
-            tr!("{name}, expanded", name = descriptor.display_name)
-        } else {
-            tr!("{name}, collapsed", name = descriptor.display_name)
-        },
-    )
-    .on_hover_cursor(egui::CursorIcon::PointingHand);
-
-    let tile = egui::Rect::from_min_size(
-        egui::pos2(rect.left(), rect.center().y - 15.0),
-        vec2(30.0, 30.0),
-    );
-    match degenview_market_core::DataSource::from_watchlist_slug(descriptor.market_source) {
-        // The broker's own mark, the logo its markets already wear on charts.
-        Some(source) => {
-            crate::ui::kit::source_logo::paint(ui, source, tile);
-            ui.painter().rect_stroke(
-                tile,
-                tile.width() * 0.22,
-                egui::Stroke::new(1.0, theme::ink(14)),
-                egui::StrokeKind::Inside,
-            );
-        }
-        None => kit::paint_card_badge(ui, tile, Icon::ArrowLeftRight),
-    }
-    let chevron = egui::Rect::from_center_size(
-        egui::pos2(rect.right() - 8.0, rect.center().y),
-        vec2(16.0, 16.0),
-    );
-    crate::ui::icons::paint(
-        ui.painter(),
-        chevron,
-        if open {
-            Icon::ChevronDown
-        } else {
-            Icon::ChevronRight
-        },
-        theme::text_secondary(),
-    );
-
-    let left = tile.right() + 12.0;
-    let (label, tone) = connection_badge(connection);
-    let right = chevron.left() - 10.0;
-    // A narrow page gives the words the room and leaves the state to a dot.
-    let compact = right - left < COMPACT_ROOM;
-    let state_left = if compact {
-        let dot = egui::pos2(right - 4.0, rect.center().y);
-        ui.painter().circle_filled(dot, 4.0, tone.dot());
-        right - 8.0
-    } else {
-        kit::paint_status_badge(ui, right, rect.center().y, &label, tone).left()
-    };
-    // A test environment wears a chip, so it is not taken for the real account; so does a broker
-    // that has not yet been checked with a real key, and one for United States customers only.
-    let standing = if !descriptor.real_money {
-        Some(tr_c!("test environment badge", "Test"))
-    } else if descriptor.experimental {
-        Some(tr_c!(
-            "badge on a broker not yet checked with a real key",
-            "Experimental"
-        ))
-    } else {
-        None
-    };
-    let region = descriptor.us_only.then(|| {
-        tr_c!(
-            "badge on a broker that only takes customers in the United States",
-            "US only"
-        )
-    });
-    let chips: Vec<_> = [standing, region]
-        .into_iter()
-        .flatten()
-        .map(|text| {
-            kit::galley(
-                ui,
-                text,
-                kit::size::CAPTION,
-                kit::SEMIBOLD,
-                theme::text_secondary(),
-                f32::INFINITY,
-            )
-        })
-        .collect();
-    let chip_room: f32 = chips.iter().map(|chip| chip.size().x + 14.0 + 8.0).sum();
-    let room = state_left - 12.0 - left;
-    let name = fitted(
-        ui,
-        descriptor.display_name,
-        kit::size::HEADLINE,
-        kit::SEMIBOLD,
-        theme::text_primary(),
-        room - chip_room,
-    );
-    let summary = fitted(
-        ui,
-        &card_summary(descriptor, connection),
-        kit::size::SUBHEADLINE,
-        kit::REGULAR,
-        theme::text_secondary(),
-        room,
-    );
-    let top = rect.center().y - (name.size().y + 2.0 + summary.size().y) / 2.0;
-    let name_height = name.size().y;
-    let name_width = name.size().x;
-    ui.painter()
-        .galley(egui::pos2(left, top), name, theme::text_primary());
-    let mut chip_left = left + name_width + 8.0;
-    for chip in chips {
-        let pill = egui::Rect::from_min_size(
-            egui::pos2(chip_left, top + name_height / 2.0 - 8.0),
-            vec2(chip.size().x + 14.0, 16.0),
-        );
-        chip_left = pill.right() + 8.0;
-        ui.painter().rect_filled(pill, 8.0, theme::ink(10));
-        ui.painter().galley(
-            egui::pos2(pill.left() + 7.0, pill.center().y - chip.size().y / 2.0),
-            chip,
-            theme::text_secondary(),
-        );
-    }
-    ui.painter().galley(
-        egui::pos2(left, top + name_height + 2.0),
-        summary,
-        theme::text_secondary(),
-    );
-    response
 }
 
 /// `text` as one line no wider than `max`, cut with an ellipsis where it does not fit.

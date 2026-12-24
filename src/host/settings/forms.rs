@@ -64,6 +64,7 @@ impl SharedForms {
             sec_contact: sec_contact.to_string(),
             ibkr: (*ibkr).clone(),
             metatrader: crate::service::metatrader::bridge().settings(),
+            dxfeed: crate::service::dxfeed::link().settings(),
         }
     }
 
@@ -111,6 +112,22 @@ impl SharedForms {
                 // Applied even when the save fails, like the time zone.
                 let _ = store.set_metatrader(&settings);
                 bridge.configure(settings);
+            }
+            FormAction::SetDxFeed(settings, token) => {
+                let link = crate::service::dxfeed::link();
+                let mut settings = settings;
+                if !token.0.is_empty() {
+                    match link.save_token(&settings, &token.0) {
+                        Ok(host) => settings.token_host = host,
+                        Err(error) => inner.forms.dxfeed.token_not_saved(
+                            token,
+                            tr!("The token could not be saved: {error}", error = error),
+                        ),
+                    }
+                }
+                // Applied even when the save fails, like the time zone.
+                let _ = store.set_dxfeed(&settings);
+                link.configure(settings);
             }
             FormAction::Ai(AiAction::SavePrefs(prefs)) => {
                 if let Err(error) = prefs.save(store) {

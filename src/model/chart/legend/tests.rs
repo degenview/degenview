@@ -99,6 +99,7 @@ fn a_hidden_built_in_keeps_its_row_without_values() {
 fn a_scripts_values_follow_the_bar_and_a_hidden_plot_is_left_out() {
     use degenview_pine::outputs::{DISPLAY_ALL, DISPLAY_PANE, PlotOutput, PlotStyle};
     let plot = |id, values: Vec<Option<f64>>, display| PlotOutput {
+        ahead: Default::default(),
         id,
         title: None,
         values,
@@ -110,6 +111,8 @@ fn a_scripts_values_follow_the_bar_and_a_hidden_plot_is_left_out() {
         hist_base: 0.0,
         offset: 0,
         force_overlay: false,
+        show_last: None,
+        drawn_from: 0,
     };
     let output = VisualOutput {
         plots: vec![
@@ -121,5 +124,12 @@ fn a_scripts_values_follow_the_bar_and_a_hidden_plot_is_left_out() {
     let at = |index| script_values(&output, 2, index, ValueFormat::Fixed(0));
     assert_eq!(at(0).len(), 1);
     assert_eq!(at(0)[0].text, "1");
+    assert_eq!(at(1)[0].text, "2");
+
+    // A bar `show_last` leaves out reads as one without a value.
+    let mut output = output;
+    output.plots[0].drawn_from = 1;
+    let at = |index| script_values(&output, 2, index, ValueFormat::Fixed(0));
+    assert_eq!(at(0)[0].text, NO_VALUE);
     assert_eq!(at(1)[0].text, "2");
 }

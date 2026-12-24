@@ -230,6 +230,7 @@ mod tests {
             ("OANDA", DataSource::Oanda),
             ("TIINGO", DataSource::Tiingo),
             ("TWELVEDATA", DataSource::TwelveData),
+            ("DXFEED", DataSource::DxFeed),
             ("POLYMARKET", DataSource::Polymarket),
             ("KALSHI", DataSource::Kalshi),
             ("CMC", DataSource::CoinMarketCap),
@@ -315,6 +316,8 @@ mod tests {
         // A stored key is already written apart, and a venue that joins them keeps its own.
         resolved("COINBASE:BTC-USD", DataSource::Coinbase, "BTC-USD");
         resolved("BINANCE:BTCUSDT.P", DataSource::Binance, "BTCUSDT.P");
+        resolved("BYBIT:BTCUSDT.P_OI", DataSource::Bybit, "BTCUSDT.P_OI");
+        resolved("BTCUSDT.P_OI", DataSource::Binance, "BTCUSDT.P_OI");
         // A token on its own, though it ends like a pair.
         resolved("COINBASE:WBTC", DataSource::Coinbase, "WBTC");
         // A typed name is not a script's: the importer and the picker keep what was written.

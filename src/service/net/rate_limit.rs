@@ -128,6 +128,7 @@ static ALPACA: OnceLock<RateLimiter> = OnceLock::new();
 static TWELVE_DATA: OnceLock<RateLimiter> = OnceLock::new();
 static BINANCE_SPOT: OnceLock<RateLimiter> = OnceLock::new();
 static BINANCE_FUTURES: OnceLock<RateLimiter> = OnceLock::new();
+static BINANCE_OPEN_INTEREST: OnceLock<RateLimiter> = OnceLock::new();
 static BINANCE_SPOT_PAUSE: HostPause = HostPause::new();
 static BINANCE_FUTURES_PAUSE: HostPause = HostPause::new();
 
@@ -164,6 +165,12 @@ impl HostPause {
             (!left.is_zero()).then_some((left, status))
         })
     }
+}
+
+/// Binance's open interest history takes 1,000 requests in five minutes for an address; 900
+/// leaves room for another program.
+pub fn binance_open_interest() -> &'static RateLimiter {
+    BINANCE_OPEN_INTEREST.get_or_init(|| RateLimiter::budget(900, Duration::from_secs(300)))
 }
 
 static DERIV: OnceLock<RateLimiter> = OnceLock::new();

@@ -24,6 +24,7 @@ fn session(products: &[VenueSymbol]) -> Session {
         subscribe: vec![json!({"op": "subscribe", "args": args}).to_string()],
         // A thin market's ticker is quiet for minutes: the heartbeat answers say the socket is
         // alive, and REST refreshes a product the socket stays quiet about.
+        after: None,
         max_data_silence: Duration::from_secs(600),
         keepalive: Keepalive::Text {
             ping: "ping",

@@ -312,7 +312,7 @@ impl DrawingLayer {
             || frame.keys_blocked
             || self.menu.is_some()
             || ctx.text_edit_focused()
-            || egui::Popup::is_any_open(ctx)
+            || crate::ui::kit::focus::any_menu_open(ctx)
         {
             return;
         }

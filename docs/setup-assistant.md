@@ -1,7 +1,7 @@
 # Setup Assistant
 
 A sheet that walks a person through the keys, accounts and permissions that unlock more of the app:
-Alpaca, Oanda, Tiingo, CoinMarketCap, MetaTrader 5, SEC EDGAR, iCloud Sync and the TradingView import. Each page says why the thing is asked for, what it gives and whether it is free, and takes
+Alpaca, Oanda, Tiingo, dxFeed, CoinMarketCap, MetaTrader 5, SEC EDGAR, iCloud Sync and the TradingView import. Each page says why the thing is asked for, what it gives and whether it is free, and takes
 the key right there. Nothing is required: every step can be skipped and every page can be reached
 again.
 
@@ -63,6 +63,7 @@ over, which is best done once the rest is ready.
 | Alpaca | `alpaca` | Alpaca | Everywhere | A key is saved, or Alpaca's environment variables are set |
 | Oanda | `oanda` | Oanda | Everywhere | Same, for Oanda |
 | Tiingo | `tiingo` | Tiingo | Everywhere | Same, for Tiingo |
+| dxFeed | `dxfeed` | dxFeed | Everywhere | The switch is on, and an account has its address and token |
 | CoinMarketCap | `coinmarketcap` | CoinMarketCap | Everywhere | Same, for CoinMarketCap |
 | MetaTrader 5 | `metatrader` | MetaTrader 5 | Only where a terminal is running (Windows) | The switch is on |
 | SEC EDGAR | `sec-edgar` | SEC EDGAR | Everywhere | A contact address is saved, or the environment gives one |
@@ -97,6 +98,7 @@ on screen turns its progress capsule green on the next frame.
 | Step | Survey (worker) | `done_now` (frame) | Environment fallback |
 | --- | --- | --- | --- |
 | Alpaca, Oanda, Tiingo, CoinMarketCap | `api_keys::sample_key(source)`, which may ask the Keychain | `api_keys::key_stamp(source)`, an atomic | `api_keys::from_environment(source)`; the step is in `from_env` and stays done |
+| dxFeed | The `dxfeed` setting | `FormInputs::dxfeed`, the settings as the forms read them | none |
 | SEC EDGAR | The `sec.contact` setting | `FormInputs::sec_contact`, the saved address as the forms read it | `fundamentals::contact_in_environment()` |
 | iCloud Sync | `store.sync_enabled()` and no pending prompt | `store.sync_enabled()` kept in a `ChangeCached` until the database changes, and `SyncView::prompt` | none |
 | TradingView | `tradingview::installed()`: the data folder exists, nothing read (decides availability, not done) | never done | none |
@@ -188,7 +190,7 @@ A page arrives with a 0.18 s fade and a 12 point slide in the direction of trave
      EU or OANDA Global Markets, practice accounts included) and points to Tiingo otherwise, so the
      person knows before signing up. SEC EDGAR has none: there is nothing to get;
   6. **the Settings page's own form piece**, drawn from the shared forms (`api_keys::credentials`,
-     `sec_edgar::contact_section`, `sync::setup`). The link to get a key is the button under the
+     `dxfeed::body`, `sec_edgar::contact_section`, `sync::setup`). The link to get a key is the button under the
      steps, so the form has no "Get API Key" of its own.
 - **TradingView step**: the import welcome's moving picture, a card of the three kinds that come
   over with no counts (nothing has been read), a line saying the data is read only when the person
@@ -197,7 +199,7 @@ A page arrives with a 0.18 s fade and a 12 point slide in the direction of trave
 - **Summary** (`finish_page`): a green check, "You're All Set" and one row per step: Set up,
   Skipped or (for the import) Not now. A row that is not set up can be clicked. Under the headline,
   `platform::setup_again_hint` says where to come back to it.
-- **Progress strip** (`progress`): a caption ("Step 3 of 8", "2 set up") and one 6 point capsule
+- **Progress strip** (`progress`): a caption ("Step 3 of 9", "2 set up") and one 6 point capsule
   per step. Set up is green, passed is gray, and a plate slides to the step on show. A hovered
   capsule grows and says what became of its step; a click opens the step. It is absent on the
   welcome and on a single-step plan.

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "Options of US stocks and ETFs can be charted from Interactive Brokers, from the symbol picker's Options tab.",
+      "de": "Optionen auf US-Aktien und ETFs lassen sich mit Interactive Brokers im Chart anzeigen, über den Reiter „Optionen“ der Symbolauswahl.",
+      "es": "Las opciones sobre acciones y ETF de EE. UU. se pueden ver en el gráfico con Interactive Brokers, desde la pestaña Opciones del selector de símbolos.",
+      "hi": "अमेरिकी शेयरों और ETF के ऑप्शन अब Interactive Brokers से चार्ट किए जा सकते हैं, सिंबल चुनने वाली विंडो के ऑप्शन टैब से।",
+      "pl": "Opcje na amerykańskie akcje i fundusze ETF można wyświetlać na wykresie z Interactive Brokers, z karty Opcje w wyborze symboli.",
+      "ru": "Опционы на американские акции и ETF можно открывать на графике из Interactive Brokers на вкладке «Опционы» в выборе инструмента.",
+      "zh": "现在可以通过 Interactive Brokers 查看美股和 ETF 期权的图表，入口在代码选择器的“期权”标签页。",
+      "zh-Hant": "現在可以透過 Interactive Brokers 查看美股與 ETF 選擇權的圖表，入口在代碼選擇器的「選擇權」分頁。"
+    }
+  }
+]

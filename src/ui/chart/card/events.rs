@@ -127,7 +127,7 @@ impl ChartCard {
     }
 
     /// Whether a press on a marker is the marker's. Not while anything else uses the press: an
-    /// armed drawing tool, the Eraser or Demonstration cursor, Zoom In, Select portion or a pick
+    /// armed drawing tool, a shape being placed, the Eraser or Demonstration cursor, Zoom In, Select portion or a pick
     /// of bars.
     pub(super) fn markers_take_pointer(
         &self,
@@ -138,35 +138,16 @@ impl ChartCard {
         tool == Tool::Cursor
             && self.cursor.caps().edits_drawings
             && !picking
+            // The next point of a drawing or a measurement can be set on a marker.
+            && !self.layer.is_placing()
             // A script asking for a point takes every press on the plot.
             && self.setup.pick.is_none()
             && !self.pointer_is_held(main_visible, picking)
     }
 
-    /// Whether the pointer is a marker's: from a press made on one until its release has been
-    /// seen, and with no button down while it rests on one. Where a drag ends never counts, or
-    /// what is dragged onto a marker would be dropped. To be asked once a frame.
+    /// Whether the pointer is a marker's, by where they were at the last frame.
     pub(super) fn marker_has_pointer(&mut self, ctx: &egui::Context) -> bool {
-        let (pressed, down, released, at) = ctx.input(|input| {
-            let pointer = &input.pointer;
-            (
-                pointer.any_pressed(),
-                pointer.any_down(),
-                pointer.any_released(),
-                pointer.press_origin().or_else(|| pointer.interact_pos()),
-            )
-        });
-        let on_one = at.is_some_and(|at| self.event_hits.iter().any(|hit| hit.contains(at)));
-        if pressed {
-            self.marker_press = Some(on_one);
-        }
-        match self.marker_press {
-            Some(own) if down || released => own,
-            _ => {
-                self.marker_press = None;
-                !down && on_one
-            }
-        }
+        self.marker_press.holds(ctx, &self.event_hits)
     }
 
     /// What the popovers read from.

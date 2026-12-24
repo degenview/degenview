@@ -1117,8 +1117,8 @@ msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
 msgstr "Tiingo के भाव देखने के लिए सेटिंग में अपनी Tiingo API कुंजी जोड़ें"
 
 #: src/ui/fundamentals/message.rs
-msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
-msgstr "आय रिपोर्ट और फ़ाइलिंग लोड करने के लिए सेटिंग ▸ SEC EDGAR में अपना ईमेल जोड़ें।"
+msgid "Add your email under Settings ▸ Market Data ▸ SEC EDGAR to load earnings and filings."
+msgstr "आय रिपोर्ट और फ़ाइलिंग लोड करने के लिए सेटिंग ▸ बाज़ार डेटा ▸ SEC EDGAR में अपना ईमेल जोड़ें।"
 
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
@@ -5134,8 +5134,8 @@ msgid "Dashed"
 msgstr "डैश वाली"
 
 #: src/ui/settings/window.rs
-msgid "Data Sources"
-msgstr "डेटा स्रोत"
+msgid "Custom Sources"
+msgstr "कस्टम स्रोत"
 
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
@@ -8349,8 +8349,8 @@ msgid "Ichimoku Cloud"
 msgstr "इचिमोकू क्लाउड"
 
 #: src/model/pine/bundled/mod.rs
-msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is not drawn."
-msgstr "Ichimoku Kinko Hyo एक कन्वर्ज़न लाइन, एक बेस लाइन और आगे खिसकाए गए दो लीडिंग स्पैन के बीच एक क्लाउड बनाता है। क्लाउड के ऊपर कीमत तेज़ी, नीचे मंदी और अंदर अनिश्चितता बताती है। लैगिंग स्पैन नहीं बनाया जाता।"
+msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is the close, drawn back by the same distance."
+msgstr "Ichimoku Kinko Hyo एक कन्वर्ज़न लाइन, एक बेस लाइन और आगे खिसकाए गए दो लीडिंग स्पैन के बीच एक क्लाउड बनाता है। क्लाउड के ऊपर कीमत तेज़ी, नीचे मंदी और अंदर अनिश्चितता बताती है। लैगिंग स्पैन क्लोज़ कीमत है, जिसे उतनी ही दूरी पीछे बनाया जाता है।"
 
 #: src/ui/settings/window.rs
 msgid "If the background item is disabled or unavailable, alerts keep evaluating while DegenView is open."
@@ -18937,10 +18937,10 @@ msgid "This sends a real order to {name}. Check every line."
 msgstr "इससे {name} को असली ऑर्डर भेजा जाता है। हर पंक्ति जाँचें।"
 
 #: src/model/alert/draft/mod.rs
-msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Custom Sources."
 msgid_plural ""
-msgstr[0] "इस सीरीज़ का कोई अपडेट शेड्यूल नहीं है, इसलिए केवल पिछले {count} मिनट का मान ही अलर्ट चला सकता है। सेटिंग्स ▸ डेटा स्रोत में “नया डेटा हर … में अपेक्षित” सेट करें।"
-msgstr[1] "इस सीरीज़ का कोई अपडेट शेड्यूल नहीं है, इसलिए केवल पिछले {count} मिनट का मान ही अलर्ट चला सकता है। सेटिंग्स ▸ डेटा स्रोत में “नया डेटा हर … में अपेक्षित” सेट करें।"
+msgstr[0] "इस सीरीज़ का कोई अपडेट शेड्यूल नहीं है, इसलिए केवल पिछले {count} मिनट का मान ही अलर्ट चला सकता है। सेटिंग्स ▸ कस्टम स्रोत में “नया डेटा हर … में अपेक्षित” सेट करें।"
+msgstr[1] "इस सीरीज़ का कोई अपडेट शेड्यूल नहीं है, इसलिए केवल पिछले {count} मिनट का मान ही अलर्ट चला सकता है। सेटिंग्स ▸ कस्टम स्रोत में “नया डेटा हर … में अपेक्षित” सेट करें।"
 
 #: src/pine_studio/ai/mod.rs
 msgid "This server does not accept tools, so Doji answered without them."
@@ -24557,8 +24557,8 @@ msgstr "ऑप्शन के लिए कोई अमेरिकी स्�
 msgid "Show options"
 msgstr "ऑप्शन दिखाएँ"
 
-msgid "Yahoo Finance lists no options on it."
-msgstr "Yahoo Finance पर इसके कोई ऑप्शन नहीं हैं।"
+msgid "{venue} lists no options on it."
+msgstr "{venue} पर इसके कोई ऑप्शन नहीं हैं।"
 
 msgctxt "market kind"
 msgid "Option"
@@ -26144,35 +26144,8 @@ msgstr "API सीक्रेट"
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 अक्षर, Bitvavo की API सेटिंग से"
 
-msgid "A series called {code} already exists. Remove it first, or use another symbol."
-msgstr "{code} नाम की शृंखला पहले से मौजूद है। पहले उसे हटाएँ या कोई दूसरा सिंबल इस्तेमाल करें।"
-
-msgid "Add dxFeed"
-msgstr "dxFeed जोड़ें"
-
-msgid "Add dxFeed…"
-msgstr "dxFeed जोड़ें…"
-
-msgid "Candle length"
-msgstr "कैंडल की अवधि"
-
-msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
-msgstr "dxFeed के बाज़ार डेटा से कैंडल। हर सिंबल {example} जैसी एक शृंखला बन जाता है, जो चार्ट, वॉचलिस्ट, स्क्रिप्ट और अलर्ट में दिखती है।"
-
-msgid "Candles from dxFeed, the public demo or your own account."
-msgstr "dxFeed से कैंडल, सार्वजनिक डेमो या आपके अपने खाते से।"
-
-msgid "Days of history"
-msgstr "इतिहास के दिन"
-
 msgid "From your dxFeed welcome letter."
 msgstr "आपके dxFeed स्वागत पत्र में दिया होता है।"
-
-msgid "Hours of the market"
-msgstr "बाज़ार के घंटे"
-
-msgid "How far back the first read goes. Empty takes the usual for the length."
-msgstr "पहली बार पढ़ना कितना पीछे तक जाए। खाली छोड़ने पर अवधि के हिसाब से सामान्य मान लिया जाता है।"
 
 msgid "My account"
 msgstr "मेरा खाता"
@@ -26180,44 +26153,11 @@ msgstr "मेरा खाता"
 msgid "Public demo"
 msgstr "सार्वजनिक डेमो"
 
-msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
-msgstr "अल्पविराम या स्पेस से अलग करें, जैसे dxFeed उन्हें लिखता है। जो सिंबल वह नहीं जानता, उसका कुछ नहीं दिखेगा।"
-
-msgid "Symbols"
-msgstr "सिंबल"
-
-msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
-msgstr "सार्वजनिक डेमो में अमेरिकी शेयर और ETF हैं, लगभग 15 मिनट की देरी से। इसके लिए खाते की ज़रूरत नहीं।"
-
 msgid "Token"
 msgstr "टोकन"
 
-msgid "Type at least one symbol, such as SPY."
-msgstr "कम से कम एक सिंबल लिखें, जैसे SPY।"
-
-msgid "Type the days of history as a whole number from 1 to {max}."
-msgstr "इतिहास के दिन 1 से {max} तक की पूर्ण संख्या में लिखें।"
-
-msgid "Type the token for your dxFeed account."
-msgstr "अपने dxFeed खाते का टोकन लिखें।"
-
-msgid "US stocks"
-msgstr "अमेरिकी शेयर"
-
-msgid "Use at most {count} symbols in one source."
-msgstr "एक स्रोत में अधिकतम {count} सिंबल रखें।"
-
 msgid "WebSocket address"
 msgstr "WebSocket पता"
-
-msgid "dxFeed"
-msgstr "dxFeed"
-
-msgid "{symbol} and another symbol would be the same series."
-msgstr "{symbol} और एक दूसरा सिंबल एक ही शृंखला बन जाएँगे।"
-
-msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
-msgstr "{symbol} यहाँ dxFeed सिंबल के रूप में इस्तेमाल नहीं हो सकता: केवल अक्षर, अंक और / . : ^ - , अधिकतम 24 वर्ण।"
 
 #: src/mcp/state.rs
 msgid "Doji"
@@ -27640,3 +27580,142 @@ msgstr "अलर्ट अब भी ट्रिगर होते हैं 
 #: src/native_bridge.rs
 msgid "Check for Updates…"
 msgstr "अपडेट जाँचें…"
+
+#: src/ui/settings/window.rs
+msgid "Market Data"
+msgstr "बाज़ार डेटा"
+
+#: src/ui/settings/market_data.rs
+msgid "Crypto markets"
+msgstr "क्रिप्टो बाज़ार"
+
+#: src/ui/settings/market_data.rs
+msgid "US shares and funds"
+msgstr "अमेरिकी शेयर और फंड"
+
+#: src/ui/settings/market_data.rs
+msgid "Stocks, forex, metals and coins"
+msgstr "शेयर, फ़ॉरेक्स, धातु और कॉइन"
+
+#: src/ui/settings/window.rs
+msgid "Connect the services DegenView reads market data and company filings from."
+msgstr "वे सेवाएँ जोड़ें जिनसे DegenView बाज़ार डेटा और कंपनी फ़ाइलिंग पढ़ता है।"
+
+#: src/ui/settings/market_data.rs
+msgid "Recommended"
+msgstr "अनुशंसित"
+
+#: src/ui/settings/market_data.rs
+msgctxt "price"
+msgid "Free"
+msgstr "मुफ़्त"
+
+#: src/ui/settings/market_data.rs
+msgid "Free demo"
+msgstr "मुफ़्त डेमो"
+
+msgid "Kept in the system's password storage. Leave empty to keep the saved one."
+msgstr "सिस्टम के पासवर्ड भंडार में रखा जाता है। सहेजा हुआ रखने के लिए खाली छोड़ें।"
+
+msgid "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
+msgstr "dxFeed के बाज़ारों के चार्ट: उसका सार्वजनिक डेमो, या आपके अपने dxFeed खाते का डेटा।"
+
+msgid "Enter the whole address, starting with wss://"
+msgstr "पूरा पता दर्ज करें, wss:// से शुरू करके"
+
+msgid "Lists its markets in the symbol search. DXFEED: before a symbol searches it alone."
+msgstr "इसके बाज़ार प्रतीक खोज में दिखाता है। प्रतीक से पहले DXFEED: लिखने पर केवल इसी में खोज होती है।"
+
+msgid "On"
+msgstr "चालू"
+
+msgid "The public demo has a few US stocks, ETFs and indices, about 15 minutes late. It needs no account."
+msgstr "सार्वजनिक डेमो में कुछ अमेरिकी शेयर, ETF और सूचकांक हैं, लगभग 15 मिनट की देरी से। इसके लिए खाते की ज़रूरत नहीं।"
+
+msgid "Turn on dxFeed in Settings to use its charts"
+msgstr "इसके चार्ट उपयोग करने के लिए सेटिंग्स में dxFeed चालू करें"
+
+msgid "US stocks, indices, forex and futures"
+msgstr "अमेरिकी शेयर, सूचकांक, फ़ॉरेक्स और फ़्यूचर्स"
+
+msgid "Use dxFeed"
+msgstr "dxFeed का उपयोग करें"
+
+msgid "dxFeed could not be reached"
+msgstr "dxFeed से संपर्क नहीं हो सका"
+
+msgid "dxFeed symbols are written like AAPL, SPX or BTC/USD:CXDXF"
+msgstr "dxFeed के प्रतीक AAPL, SPX या BTC/USD:CXDXF की तरह लिखे जाते हैं"
+
+msgid "Add your dxFeed address and token in Settings"
+msgstr "सेटिंग्स में अपना dxFeed पता और टोकन जोड़ें"
+
+msgid "The token could not be saved: {error}"
+msgstr "टोकन सेव नहीं हो सका: {error}"
+
+msgid "dxFeed refused your token. Check it in Settings"
+msgstr "dxFeed ने आपका टोकन अस्वीकार कर दिया। इसे सेटिंग्स में जाँचें"
+
+msgid "US stocks and indices"
+msgstr "अमेरिकी शेयर और इंडेक्स"
+
+msgid "Live quotes and candles, searched with DXFEED: before a symbol"
+msgstr "लाइव भाव और कैंडल, सिंबल से पहले DXFEED: लिखकर खोजें"
+
+msgid "No account needed for the demo, which runs about 15 minutes late"
+msgstr "डेमो के लिए खाता नहीं चाहिए, यह लगभग 15 मिनट देरी से चलता है"
+
+msgid "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
+msgstr "dxFeed का सार्वजनिक डेमो बिना खाते के कुछ अमेरिकी शेयर, ETF और इंडेक्स दिखाता है। अपने dxFeed खाते से आपको उसमें शामिल बाज़ार मिलते हैं।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Your Bitget account must be a Unified Trading Account. A Classic account can be upgraded on bitget.com."
+msgstr "आपका Bitget खाता Unified Trading Account होना चाहिए। Classic खाते को bitget.com पर अपग्रेड किया जा सकता है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and open API key management. Create a system-generated API key and choose a passphrase."
+msgstr "bitget.com पर साइन इन करें और API कुंजी प्रबंधन खोलें। सिस्टम से बनी API कुंजी बनाएँ और एक पासफ़्रेज़ चुनें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read-only access to Unified account management and Unified account trade. To place orders from DegenView, make Unified account trade read and write."
+msgstr "कुंजी को Unified account management और Unified account trade की केवल-पढ़ने की अनुमति दें। DegenView से ऑर्डर देने के लिए Unified account trade को पढ़ने और लिखने पर रखें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not enable withdrawals or transfers. DegenView never moves funds and does not need them."
+msgstr "निकासी या ट्रांसफ़र चालू न करें। DegenView कभी पैसा नहीं हिलाता और उसे इनकी ज़रूरत नहीं है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Bind the key to this computer's public IP address. Bitget then refuses the key from anywhere else."
+msgstr "कुंजी को इस कंप्यूटर के सार्वजनिक IP पते से बाँधें। तब Bitget कहीं और से यह कुंजी स्वीकार नहीं करेगा।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key, the secret key (shown once) and your passphrase into the fields below."
+msgstr "API कुंजी, सीक्रेट कुंजी (सिर्फ़ एक बार दिखती है) और अपना पासफ़्रेज़ नीचे के खानों में कॉपी करें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Read-only lets DegenView read balances and orders. Read and write trading lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "केवल-पढ़ने की अनुमति से DegenView बैलेंस और ऑर्डर पढ़ सकता है। पढ़ने और लिखने वाली ट्रेडिंग अनुमति से वह स्पॉट ऑर्डर दे, बदल और रद्द कर सकता है। निकासी और ट्रांसफ़र की अनुमति कभी ज़रूरी नहीं होती।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown on the API key management page of your account"
+msgstr "आपके खाते के API कुंजी प्रबंधन पृष्ठ पर दिखती है"
+
+#: src/ui/settings/broker_words.rs
+msgid "The one you chose when creating the key"
+msgstr "वही जिसे आपने कुंजी बनाते समय चुना था"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and switch to demo trading."
+msgstr "bitget.com पर साइन इन करें और डेमो ट्रेडिंग पर जाएँ।"
+
+#: src/ui/settings/broker_words.rs
+msgid "While in demo trading, open API key management and create a Demo API key with a passphrase. A demo key works only for demo trading; a live key is refused here."
+msgstr "डेमो ट्रेडिंग में API कुंजी प्रबंधन खोलें और पासफ़्रेज़ के साथ डेमो API कुंजी बनाएँ। डेमो कुंजी सिर्फ़ डेमो ट्रेडिंग में चलती है; लाइव कुंजी यहाँ अस्वीकार होती है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read access to Unified account management, and read and write access to Unified account trade."
+msgstr "कुंजी को Unified account management की पढ़ने की और Unified account trade की पढ़ने और लिखने की अनुमति दें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Demo keys read and trade the demo account only. No real money is involved."
+msgstr "डेमो कुंजियाँ सिर्फ़ डेमो खाते को पढ़ती और उसमें ट्रेड करती हैं। असली पैसा शामिल नहीं है।"

@@ -208,7 +208,7 @@ impl Session {
                 format!(
                     "A strategy cannot run on {}: its values are not prices. Run it on a price \
                      series and read this one with request.security(), or set what the series \
-                     measures to Price in Settings ▸ Data Sources.",
+                     measures to Price in Settings ▸ Custom Sources.",
                     self.symbol.ticker_id
                 ),
                 SourceRange::default(),
@@ -355,9 +355,11 @@ impl Session {
         };
         let candle = event.candle;
         let mut context = RuntimeContext::new(candle.clone(), flags);
+        context.time = self.bar_opens(candle.open_time);
         if self.is_strategy() {
             self.working.broker.process(
                 candle.clone(),
+                context.time,
                 self.working.bar_index as usize,
                 self.mintick,
             );
@@ -393,7 +395,7 @@ impl Session {
                 });
             }
             let builtins = self.read_history_builtins(&mut context);
-            self.commit_histories(candle, builtins);
+            self.commit_histories(candle, context.time, builtins);
             if self.uncommitted {
                 self.working.release();
                 self.uncommitted = false;
@@ -488,13 +490,25 @@ impl Session {
                 .collect(),
             bar_colors: sorted_by_id(&w.bar_colors)
                 .into_iter()
-                .map(crate::outputs::ColorOutput::finished)
+                .map(crate::outputs::ColorOutput::finished_bar_colors)
                 .collect(),
             fills: sorted_by_id(&w.fills)
                 .into_iter()
-                .map(|fill| crate::outputs::FillOutput {
-                    constant: self.program.constant_fills.contains(&fill.id),
-                    ..fill
+                .map(|fill| {
+                    let offset = match fill.anchors {
+                        crate::outputs::FillAnchors::Plots(a, b) => {
+                            let offset = |id| w.plots.values().find(|plot| plot.id == id);
+                            offset(a)
+                                .zip(offset(b))
+                                .map_or(0, |(a, b)| a.offset.min(b.offset))
+                        }
+                        crate::outputs::FillAnchors::Hlines(..) => 0,
+                    };
+                    crate::outputs::FillOutput {
+                        constant: self.program.constant_fills.contains(&fill.id),
+                        ..fill
+                    }
+                    .shifted(offset)
                 })
                 .collect(),
             lines: sorted_by_id(&w.lines),
@@ -530,10 +544,16 @@ impl Session {
         };
         // A bar that has not closed is in no history yet.
         let recorded = w.histories.get("time").map_or(0, |times| times.len());
-        let forming = self
-            .last_open_time
-            .filter(|_| (w.bar_index + 1) as usize > recorded);
-        drawings::place_by_time(&mut output, w, forming, self.calendar(), self.bar_seconds);
+        let forming = (w.bar_index + 1) as usize > recorded;
+        let stamps = self.first_bar_time.zip(self.last_open_time);
+        drawings::place_by_time(
+            &mut output,
+            w,
+            stamps,
+            forming,
+            self.calendar(),
+            self.bar_seconds,
+        );
         output
     }
 }

@@ -28,6 +28,8 @@ pub(crate) mod request_builtin_history;
 #[cfg(test)]
 pub(crate) mod security;
 #[cfg(test)]
+mod show_last;
+#[cfg(test)]
 pub(crate) mod stock_session;
 mod strategy_tradingview;
 #[cfg(test)]
