@@ -302,7 +302,10 @@ impl Read {
             Self::Size => RuntimeValue::Int(items.len() as i64),
             Self::Get => {
                 let index = operands.get(1).copied().flatten();
-                items[element_index(self.name(), index, items.len(), false, range)?].clone()
+                match position(self.name(), index, items.len(), false, range)? {
+                    Some(at) => items[at].clone(),
+                    None => no_value(items),
+                }
             }
         })
     }
@@ -316,23 +319,48 @@ fn not_an_array(name: &str, range: SourceRange) -> Diagnostic {
     )
 }
 
-/// A validated element index; `allow_end` admits `count` itself (insert, slice start).
-fn element_index(
+/// The element `get`, `set`, `insert` and `remove` mean by `index`: a negative one counts from the
+/// end (-1 is the last), and a `na` one names none, which is not an error. `allow_end` admits the
+/// place after the last element (`insert`).
+fn position(
     name: &str,
     value: Option<&RuntimeValue>,
     count: usize,
     allow_end: bool,
     range: SourceRange,
+) -> Result<Option<usize>, Diagnostic> {
+    let Some(index) = value.and_then(RuntimeValue::int_value) else {
+        return Ok(None);
+    };
+    let from_start = if index < 0 {
+        index + count as i64
+    } else {
+        index
+    };
+    match usize::try_from(from_start) {
+        Ok(at) if at < count + usize::from(allow_end) => Ok(Some(at)),
+        _ => Err(out_of_bounds(name, &index.to_string(), count, range)),
+    }
+}
+
+/// What a read that names no element gives: `false` from an array of bools, which have no `na`.
+fn no_value(items: &[RuntimeValue]) -> RuntimeValue {
+    match items.first() {
+        Some(RuntimeValue::Bool(_)) => RuntimeValue::Bool(false),
+        _ => RuntimeValue::Na,
+    }
+}
+
+/// An index the other functions take, which counts from the start only.
+fn element_index(
+    name: &str,
+    index: i64,
+    count: usize,
+    range: SourceRange,
 ) -> Result<usize, Diagnostic> {
-    let limit = count + usize::from(allow_end);
-    match value.and_then(RuntimeValue::int_value) {
-        Some(index) if index >= 0 && (index as usize) < limit => Ok(index as usize),
-        other => Err(out_of_bounds(
-            name,
-            &other.map_or("na".to_owned(), |i| i.to_string()),
-            count,
-            range,
-        )),
+    match usize::try_from(index) {
+        Ok(at) if at < count => Ok(at),
+        _ => Err(out_of_bounds(name, &index.to_string(), count, range)),
     }
 }
 
@@ -451,13 +479,20 @@ impl Context<'_> {
         self.bound.get("order").and_then(RuntimeValue::text_value) == Some("order.descending")
     }
 
-    fn index(
-        &self,
-        value: Option<&RuntimeValue>,
-        count: usize,
-        allow_end: bool,
-    ) -> Result<usize, Diagnostic> {
-        element_index(self.name, value, count, allow_end, self.range)
+    /// The `index` argument of `set`, `insert` and `remove`.
+    fn position(&self, count: usize, allow_end: bool) -> Result<Option<usize>, Diagnostic> {
+        position(
+            self.name,
+            self.bound.get("index"),
+            count,
+            allow_end,
+            self.range,
+        )
+    }
+
+    /// The whole number bound to `key`, none when it is left out or `na`.
+    fn whole(&self, key: &str) -> Option<i64> {
+        self.bound.get(key).and_then(RuntimeValue::int_value)
     }
 
     fn require_array(
@@ -495,23 +530,27 @@ impl Context<'_> {
                 .arrays
                 .insert_at(id, 0, [self.value()])
                 .map_err(refused)?,
+            // A `na` index writes nothing, appends on `insert` and removes nothing.
             "array.set" => {
-                let index = self.index(self.bound.get("index"), size, false)?;
-                if let Some(items) = state.arrays.items_mut(id) {
-                    items[index] = self.value();
+                if let Some(index) = self.position(size, false)? {
+                    if let Some(items) = state.arrays.items_mut(id) {
+                        items[index] = self.value();
+                    }
+                    state.arrays.clamp_ends(id);
                 }
-                state.arrays.clamp_ends(id);
             }
             "array.insert" => {
-                let index = self.index(self.bound.get("index"), size, true)?;
+                let index = self.position(size, true)?.unwrap_or(size);
                 state
                     .arrays
                     .insert_at(id, index, [self.value()])
                     .map_err(refused)?;
             }
             "array.remove" => {
-                let index = self.index(self.bound.get("index"), size, false)?;
-                return Ok(state.arrays.remove_at(id, index, 1, Removal::Index));
+                return Ok(match self.position(size, false)? {
+                    Some(index) => state.arrays.remove_at(id, index, 1, Removal::Index),
+                    None => state.arrays.items(id).map(no_value),
+                });
             }
             "array.shift" | "array.pop" => {
                 if size == 0 {
@@ -526,14 +565,11 @@ impl Context<'_> {
             }
             "array.clear" => state.arrays.clear_array(id),
             "array.fill" => {
-                let from = match self.bound.get("index_from") {
-                    Some(RuntimeValue::Na) | None => 0,
-                    other => self.index(other, size, true)?,
+                let from = match self.whole("index_from") {
+                    Some(from) => element_index(self.name, from, size + 1, self.range)?,
+                    None => 0,
                 };
-                let to = match self.bound.get("index_to").and_then(RuntimeValue::int_value) {
-                    Some(to) => to,
-                    None => size as i64,
-                };
+                let to = self.whole("index_to").unwrap_or(size as i64);
                 if to < from as i64 || to as usize > size {
                     return Err(runtime_error(
                         "PINE4010",
@@ -695,12 +731,9 @@ impl Context<'_> {
     /// `array.slice(id, index_from, index_to)`: a window onto the array. `index_from` has to name
     /// an element, so an empty array cannot be sliced.
     fn slice(&self, state: &mut RuntimeState, size: usize) -> Result<RuntimeValue, Diagnostic> {
-        let from = self.index(self.bound.get("index_from"), size, false)?;
-        let to = self
-            .bound
-            .get("index_to")
-            .and_then(RuntimeValue::int_value)
-            .unwrap_or(size as i64);
+        let from = self.whole("index_from").unwrap_or(0);
+        let from = element_index(self.name, from, size, self.range)?;
+        let to = self.whole("index_to").unwrap_or(size as i64);
         if to < from as i64 {
             return Err(runtime_error(
                 "PINE4010",
@@ -735,7 +768,11 @@ impl Context<'_> {
         if items.is_empty() {
             return Ok(RuntimeValue::Na);
         }
-        let index = self.index(self.bound.get("index"), items.len(), false)?;
+        // TradingView gives 0 for a `na` index.
+        let Some(index) = self.whole("index") else {
+            return Ok(RuntimeValue::Float(0.0));
+        };
+        let index = element_index(self.name, index, items.len(), self.range)?;
         let Some(reference) = items[index].number() else {
             return Ok(RuntimeValue::Na);
         };
@@ -1092,8 +1129,7 @@ mod tests {
         let a = f.array(&ints(&[1, 2]));
         for (name, arguments) in [
             ("array.get", vec![a.clone(), Int(2)]),
-            ("array.get", vec![a.clone(), Int(-1)]),
-            ("array.get", vec![a.clone(), Na]),
+            ("array.get", vec![a.clone(), Int(-3)]),
             ("array.set", vec![a.clone(), Int(5), Int(0)]),
             ("array.insert", vec![a.clone(), Int(3), Int(0)]),
             ("array.remove", vec![a.clone(), Int(2)]),
@@ -1106,12 +1142,61 @@ mod tests {
                 error.message
             );
         }
-        assert!(
-            f.run("array.get", &[a, Na])
-                .unwrap_err()
-                .message
-                .contains("index na")
-        );
+    }
+
+    /// Expected values measured on TradingView (2026-12-24, v6).
+    #[test]
+    fn a_negative_index_counts_from_the_end() {
+        let mut f = Fixture::new();
+        let a = f.array(&ints(&[10, 20, 30]));
+        assert_eq!(f.ok("array.get", &[a.clone(), Int(-1)]), Int(30));
+        assert_eq!(f.ok("array.get", &[a.clone(), Int(-3)]), Int(10));
+        f.ok("array.set", &[a.clone(), Int(-1), Int(7)]);
+        assert_eq!(f.items(&a), ints(&[10, 20, 7]));
+        f.ok("array.insert", &[a.clone(), Int(-1), Int(8)]);
+        assert_eq!(f.items(&a), ints(&[10, 20, 8, 7]));
+        f.ok("array.insert", &[a.clone(), Int(-4), Int(9)]);
+        assert_eq!(f.items(&a), ints(&[9, 10, 20, 8, 7]));
+        assert_eq!(f.ok("array.remove", &[a.clone(), Int(-2)]), Int(8));
+        assert_eq!(f.items(&a), ints(&[9, 10, 20, 7]));
+
+        let empty = f.array(&[]);
+        for name in ["array.get", "array.insert", "array.remove"] {
+            let error = f.run(name, &[empty.clone(), Int(-1), Int(1)]).unwrap_err();
+            assert!(error.message.contains("index -1 is out of bounds (size 0)"));
+        }
+        // The other functions count from the start only.
+        for (name, arguments) in [
+            ("array.slice", vec![a.clone(), Int(-2)]),
+            ("array.fill", vec![a.clone(), Int(0), Int(-2)]),
+            ("array.percentrank", vec![a, Int(-1)]),
+        ] {
+            assert_eq!(f.run(name, &arguments).unwrap_err().code, "PINE4010");
+        }
+    }
+
+    /// Expected values measured on TradingView (2026-12-24, v6).
+    #[test]
+    fn a_na_index_names_no_element() {
+        let mut f = Fixture::new();
+        let a = f.array(&ints(&[10, 20, 30]));
+        assert_eq!(f.ok("array.get", &[a.clone(), Na]), Na);
+        f.ok("array.set", &[a.clone(), Na, Int(7)]);
+        assert_eq!(f.ok("array.remove", &[a.clone(), Na]), Na);
+        assert_eq!(f.items(&a), ints(&[10, 20, 30]));
+        f.ok("array.insert", &[a.clone(), Na, Int(7)]);
+        assert_eq!(f.items(&a), ints(&[10, 20, 30, 7]));
+        assert_eq!(f.ok("array.percentrank", &[a.clone(), Na]), Float(0.0));
+        let front = f.ok("array.slice", &[a.clone(), Na, Int(2)]);
+        assert_eq!(f.items(&front), ints(&[10, 20]));
+
+        let bools = f.array(&[Bool(true)]);
+        assert_eq!(f.ok("array.get", &[bools.clone(), Na]), Bool(false));
+        assert_eq!(f.ok("array.remove", &[bools, Na]), Bool(false));
+        let empty = f.array(&[]);
+        assert_eq!(f.ok("array.get", &[empty.clone(), Na]), Na);
+        f.ok("array.set", &[empty.clone(), Na, Int(7)]);
+        assert_eq!(f.items(&empty), []);
     }
 
     #[test]
