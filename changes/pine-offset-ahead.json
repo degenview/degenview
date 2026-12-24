@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "Indicators that shift lines forward with `offset`, such as an Ichimoku cloud, are now drawn past the latest candle.",
+      "de": "Indikatoren, die Linien mit `offset` nach vorn verschieben, etwa eine Ichimoku-Wolke, werden jetzt über die letzte Kerze hinaus gezeichnet.",
+      "es": "Los indicadores que desplazan líneas hacia delante con `offset`, como la nube de Ichimoku, ahora se dibujan más allá de la última vela.",
+      "hi": "`offset` से रेखाओं को आगे खिसकाने वाले इंडिकेटर, जैसे इचिमोकू क्लाउड, अब आख़िरी कैंडल के आगे भी बनते हैं।",
+      "pl": "Wskaźniki przesuwające linie do przodu za pomocą `offset`, np. chmura Ichimoku, są teraz rysowane także za ostatnią świecą.",
+      "ru": "Индикаторы, сдвигающие линии вперёд через `offset`, например облако Ишимоку, теперь рисуются и за последней свечой.",
+      "zh": "用 `offset` 将线条向前移动的指标（如一目均衡图云层）现在会绘制到最新 K 线之后。",
+      "zh-Hant": "以 `offset` 將線條向前移動的指標（如一目均衡表雲層）現在會繪製到最新 K 線之後。"
+    }
+  }
+]

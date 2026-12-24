@@ -105,13 +105,39 @@ impl BarMap {
         *values = placed;
     }
 
-    /// A `show_last` count, from the end of the run's bars, as a count from the end of the chart's:
-    /// drawing starts on the same bar.
-    fn last(&self, last: &mut Option<usize>, run_bars: usize) {
-        if let Some(last) = last {
-            let first = run_bars as i64 - (*last).min(run_bars) as i64;
-            let first = self.position(first).clamp(0, self.bar_count as i64);
-            *last = self.bar_count - first as usize;
+    /// Where `show_last` starts drawing, as a position on the chart's bars.
+    fn drawn_from(&self, from: &mut usize) {
+        if *from > 0 {
+            *from = self.position(*from as i64).max(0) as usize;
+        }
+    }
+
+    /// [`Self::series`] for one that runs on past the run's last bar: what the chart has bars for
+    /// by now moves onto them, and the rest stays past its last.
+    fn series_ahead<T: Clone + Default>(
+        &self,
+        values: &mut Vec<T>,
+        ahead: &mut Vec<T>,
+        run_bars: usize,
+    ) {
+        self.series(values, run_bars);
+        for (index, value) in std::mem::take(ahead).into_iter().enumerate() {
+            let Ok(bar) = usize::try_from(self.position((run_bars + index) as i64)) else {
+                continue;
+            };
+            match bar.checked_sub(self.bar_count) {
+                Some(past) => {
+                    if ahead.len() <= past {
+                        ahead.resize_with(past + 1, T::default);
+                    }
+                    ahead[past] = value;
+                }
+                None => {
+                    if let Some(slot) = values.get_mut(bar) {
+                        *slot = value;
+                    }
+                }
+            }
         }
     }
 
@@ -168,29 +194,31 @@ impl VisualOutput {
             precision,
         } = self;
         for plot in &mut plots {
-            map.series(&mut plot.values, run_bars);
-            map.series(&mut plot.colors, run_bars);
-            map.last(&mut plot.show_last, run_bars);
+            map.series_ahead(&mut plot.values, &mut plot.ahead.values, run_bars);
+            map.series_ahead(&mut plot.colors, &mut plot.ahead.colors, run_bars);
+            map.drawn_from(&mut plot.drawn_from);
         }
         for marker in &mut markers {
-            map.series(&mut marker.values, run_bars);
-            map.series(&mut marker.prices, run_bars);
-            map.series(&mut marker.colors, run_bars);
-            map.series(&mut marker.texts, run_bars);
-            map.series(&mut marker.text_colors, run_bars);
+            let ahead = &mut marker.ahead;
+            map.series_ahead(&mut marker.values, &mut ahead.values, run_bars);
+            map.series_ahead(&mut marker.prices, &mut ahead.prices, run_bars);
+            map.series_ahead(&mut marker.colors, &mut ahead.colors, run_bars);
+            map.series_ahead(&mut marker.texts, &mut ahead.texts, run_bars);
+            map.series_ahead(&mut marker.text_colors, &mut ahead.text_colors, run_bars);
         }
         for arrow in &mut arrows {
-            map.series(&mut arrow.values, run_bars);
-            map.series(&mut arrow.up_colors, run_bars);
-            map.series(&mut arrow.down_colors, run_bars);
+            let ahead = &mut arrow.ahead;
+            map.series_ahead(&mut arrow.values, &mut ahead.values, run_bars);
+            map.series_ahead(&mut arrow.up_colors, &mut ahead.up_colors, run_bars);
+            map.series_ahead(&mut arrow.down_colors, &mut ahead.down_colors, run_bars);
         }
         for color in backgrounds.iter_mut().chain(&mut bar_colors) {
-            map.series(&mut color.colors, run_bars);
+            map.series_ahead(&mut color.colors, &mut color.ahead, run_bars);
         }
         for fill in &mut fills {
-            map.series(&mut fill.colors, run_bars);
-            map.series(&mut fill.gradients, run_bars);
-            map.last(&mut fill.show_last, run_bars);
+            map.series_ahead(&mut fill.colors, &mut fill.ahead.colors, run_bars);
+            map.series_ahead(&mut fill.gradients, &mut fill.ahead.gradients, run_bars);
+            map.drawn_from(&mut fill.drawn_from);
         }
         for candle in &mut candles {
             map.series(&mut candle.bars, run_bars);
@@ -282,6 +310,7 @@ mod tests {
 
     fn background(colors: Vec<Option<u32>>) -> ColorOutput {
         ColorOutput {
+            ahead: Default::default(),
             id: 0,
             title: None,
             colors,
@@ -309,17 +338,17 @@ mod tests {
 
     #[test]
     fn show_last_keeps_starting_on_the_same_bar() {
-        let moved = |ran: &[i64], chart: &[i64], last| {
-            let mut last = Some(last);
-            map(ran, chart).last(&mut last, ran.len());
-            last
+        let moved = |ran: &[i64], chart: &[i64], mut from| {
+            map(ran, chart).drawn_from(&mut from);
+            from
         };
         // The chart has older bars in front and newer ones the script has not run on.
-        assert_eq!(moved(&[2, 3, 4], &[0, 1, 2, 3, 4, 5, 6], 2), Some(4));
+        assert_eq!(moved(&[2, 3, 4], &[0, 1, 2, 3, 4, 5, 6], 1), 3);
         // Older bars have left the chart, among them some that were drawn.
-        assert_eq!(moved(&[0, 1, 2, 3], &[2, 3], 3), Some(2));
-        // Nothing drawn stays nothing: the one bar counted now is one the script has no value for.
-        assert_eq!(moved(&[0, 1, 2], &[0, 1, 2, 3], 0), Some(1));
+        assert_eq!(moved(&[0, 1, 2, 3], &[2, 3], 1), 0);
+        // Past the last bar the script ran on, and one with nothing hidden.
+        assert_eq!(moved(&[0, 1, 2], &[0, 1, 2, 3], 5), 5);
+        assert_eq!(moved(&[2, 3], &[0, 1, 2, 3], 0), 0);
     }
 
     #[test]
@@ -480,5 +509,22 @@ mod tests {
         assert_eq!(trades, [(0, 2)]);
         let opened: Vec<_> = report.open_trades.iter().map(|t| t.entry_bar).collect();
         assert_eq!(opened, [1]);
+    }
+
+    #[test]
+    fn what_ran_past_the_last_bar_moves_onto_bars_that_have_since_opened() {
+        let mut shifted = background(vec![Some(1), Some(2), Some(3)]);
+        shifted.ahead = vec![Some(4), Some(5)];
+        let run = VisualOutput {
+            bar_count: 3,
+            backgrounds: vec![shifted],
+            ..VisualOutput::default()
+        };
+        let moved = run.on_bars(&map(&[0, 1, 2], &[0, 1, 2, 3]));
+        assert_eq!(
+            moved.backgrounds[0].colors,
+            [Some(1), Some(2), Some(3), Some(4)]
+        );
+        assert_eq!(moved.backgrounds[0].ahead, [Some(5)]);
     }
 }

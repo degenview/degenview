@@ -2203,7 +2203,7 @@ fn reserved_words_stay_usable_where_they_are_not_declared_names() {
 }
 
 #[test]
-fn a_plot_offset_shifts_the_values_and_says_what_it_cannot_do() {
+fn a_plot_offset_shifts_the_values_and_keeps_those_past_the_last_bar() {
     let source =
         "//@version=6\nindicator(\"T\")\nplot(close, offset = 2)\nplot(close, offset = -1)";
     let program = compiler::compile(source, Limits::default(), &NoLibraries);
@@ -2212,11 +2212,7 @@ fn a_plot_offset_shifts_the_values_and_says_what_it_cannot_do() {
         .iter()
         .map(|d| d.message.as_str())
         .collect();
-    assert_eq!(warnings.len(), 2, "{warnings:?}");
-    assert!(
-        warnings[0].contains("only partly supported"),
-        "{warnings:?}"
-    );
+    assert!(warnings.is_empty(), "{warnings:?}");
     let mut session = Session::new(
         program,
         HashMap::new(),
@@ -2231,16 +2227,51 @@ fn a_plot_offset_shifts_the_values_and_says_what_it_cannot_do() {
     };
     let output = result.output;
     // close is 101, 102, 103, 104. Two bars later: the first two bars are empty, the last two hold
-    // 101 and 102 (103 and 104 land past the last bar).
+    // 101 and 102, and 103 and 104 stand past the last bar.
     assert_eq!(
         output.plots[0].values,
         [None, None, Some(101.0), Some(102.0)]
     );
     // One bar earlier: bar 0's value is gone, the rest move left.
+    assert_eq!(output.plots[0].ahead.values, [Some(103.0), Some(104.0)]);
     assert_eq!(
         output.plots[1].values,
         [Some(102.0), Some(103.0), Some(104.0), None]
     );
+    assert!(output.plots[1].ahead.values.is_empty());
+}
+
+#[test]
+fn show_last_counts_the_bars_the_script_ran_on_before_offset_moves_them() {
+    // As on TradingView: the last two bars' colours, wherever `offset` then puts them.
+    let session = run(
+        "bgcolor(color.red, offset = -3, show_last = 2)\n\
+         bgcolor(color.red, offset = 2, show_last = 2)",
+        6,
+    );
+    let shown = |colors: &[Option<u32>]| colors.iter().map(Option::is_some).collect::<Vec<_>>();
+    let backgrounds = session.output().backgrounds;
+    assert_eq!(
+        shown(&backgrounds[0].colors),
+        [false, true, true, false, false, false]
+    );
+    assert_eq!(shown(&backgrounds[1].colors), [false; 6]);
+    assert_eq!(shown(&backgrounds[1].ahead), [true, true]);
+}
+
+#[test]
+fn a_fill_is_coloured_as_far_as_its_shifted_plots_reach() {
+    // The fill's colours move by the smaller of the two offsets, as measured on TradingView.
+    let session = run(
+        "a = plot(close, offset = 3)\n\
+         b = plot(open, offset = 1)\n\
+         fill(a, b, color = bar_index == 3 ? color.red : color.blue)",
+        4,
+    );
+    let fill = &session.output().fills[0];
+    assert_eq!(fill.colors[0], None);
+    assert_eq!(fill.ahead.colors.len(), 1);
+    assert_ne!(fill.ahead.colors[0], fill.colors[3]);
 }
 
 #[test]
@@ -5005,9 +5036,9 @@ fn plotarrow_honours_offset_show_last_and_force_overlay() {
         5,
     );
     let output = session.output();
-    // Only the last two bars' arrows are kept, and bar i's value i+1 is shown on bar i+1: the
-    // newest one has no later bar.
+    // The last two bars keep their arrow, and each is shown one bar later than it was computed.
     assert_eq!(output.arrows[0].values, [None, None, None, None, Some(4.0)]);
+    assert_eq!(output.arrows[0].ahead.values, [Some(5.0)]);
     assert!(output.has_forced_overlay());
     let (pane, forced) = output.split_forced_overlay();
     assert_eq!(forced.arrows.len(), 1);
@@ -5043,7 +5074,7 @@ fn plotarrow_is_no_longer_reserved_and_its_ignored_arguments_are_warned_about() 
     );
     let codes = diagnostic_codes("plotarrow(close, editable = true, format = format.price)");
     assert_eq!(codes.iter().filter(|c| *c == "PINE7001").count(), 2);
-    assert!(diagnostic_codes("plotarrow(close, offset = 1)").contains(&"PINE7001".to_owned()));
+    assert!(diagnostic_codes("plotarrow(close, offset = 1)").is_empty());
 }
 
 #[test]

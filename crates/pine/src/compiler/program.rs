@@ -714,6 +714,7 @@ strategy.entry("L", strategy.long)"#;
             CandleOutput, DISPLAY_ALL, FillAnchors, FillOutput, PlotOutput, PlotStyle,
         };
         let plot = |id: usize, force_overlay: bool| PlotOutput {
+            ahead: Default::default(),
             id,
             title: None,
             values: vec![Some(1.0)],
@@ -726,8 +727,10 @@ strategy.entry("L", strategy.long)"#;
             offset: 0,
             force_overlay,
             show_last: None,
+            drawn_from: 0,
         };
         let fill = |id: usize, plot_a: usize, plot_b: usize| FillOutput {
+            ahead: Default::default(),
             id,
             anchors: FillAnchors::Plots(plot_a, plot_b),
             constant: true,
@@ -737,6 +740,7 @@ strategy.entry("L", strategy.long)"#;
             fill_gaps: false,
             gap_index: None,
             show_last: None,
+            drawn_from: 0,
         };
         let candle = CandleOutput {
             id: 2,

@@ -7862,8 +7862,8 @@ msgid "Ichimoku Cloud"
 msgstr "Ichimoku-Wolke"
 
 #: src/model/pine/bundled/mod.rs
-msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is not drawn."
-msgstr "Ichimoku Kinko Hyo zeichnet eine Umwandlungs- und eine Basislinie sowie eine Wolke zwischen zwei nach vorn verschobenen führenden Spannen. Ein Preis über der Wolke ist bullisch, darunter bärisch, darin unentschieden. Die nachlaufende Spanne wird nicht gezeichnet."
+msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is the close, drawn back by the same distance."
+msgstr "Ichimoku Kinko Hyo zeichnet eine Umwandlungs- und eine Basislinie sowie eine Wolke zwischen zwei nach vorn verschobenen führenden Spannen. Ein Preis über der Wolke ist bullisch, darunter bärisch, darin unentschieden. Die nachlaufende Spanne ist der Schlusskurs, um dieselbe Strecke zurückversetzt."
 
 #: src/ui/settings/window.rs
 msgid "If the background item is disabled or unavailable, alerts keep evaluating while DegenView is open."

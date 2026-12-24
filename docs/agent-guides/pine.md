@@ -566,8 +566,14 @@ workers that fetch candles.
   tooltip on a copy of the canvas response over the target (egui's delay and "only when still"
   apply). Repeated `table.cell` resets it. Unverified vs TradingView: delay, wrap width (320 pt
   here), crosshair hiding.
+- `offset` (`plot`, `plotshape`/`plotchar`, `plotarrow`, `bgcolor`): applied when the output is read.
+  The per-bar series stay one value per bar; what passes the last bar is in `ahead` (at most 500),
+  which only the drawing, the price scale, `future_bars` and `BarMap` read. `show_last` is applied before `offset` (it counts the bars
+  the script ran on, measured on TradingView). `fill()` colours move by
+  the smaller of its two plots' offsets; a future `abovebar`/`belowbar` marker hangs off the last
+  candle (both measured on TradingView). `plotcandle`/`plotbar` are not shifted.
 - `show_last` on `plot()` and `fill()` hides bars without removing values (`PlotOutput::draws`,
-  `FillOutput::draws`); the renderer, legend and data window ask them. Measured on TradingView:
+  `FillOutput::draws`, positions counting `values` and then `ahead`); the renderer, legend and data window ask them. Measured on TradingView:
   - a plot counts the bars the values were computed on, then `offset` moves them;
   - a fill counts chart bars and ignores its plots' `show_last` and `offset`, so it can show where
     neither line does;
@@ -577,7 +583,7 @@ workers that fetch candles.
 - `plotshape`, `plotchar`, `plotarrow` and `bgcolor` follow the plot rule: `show_last`, then
   `offset`. `barcolor` does not: TradingView shifts its colours and shows them on the chart's last
   `show_last + offset` bars (`ColorOutput::finished_bar_colors`).
-- `plotarrow()` = `ArrowOutput` (per-bar value, both colours; `show_last`, then `offset`, applied by
+- `plotarrow()` = `ArrowOutput` (per-bar value, both colours; `offset`/`show_last` applied by
   `ArrowOutput::finished` on read). Length `min_height`–`max_height` proportional to value vs the
   series' largest absolute value (inferred); up arrows under the low, down over the high.
   `plot.style_stepline_diamond` = `PlotStyle::SteplineDiamond` (diamond where value changes). Shapes

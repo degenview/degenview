@@ -41,6 +41,16 @@ fn drawn(output: &VisualOutput, index: usize) -> Vec<(usize, f64)> {
         .collect()
 }
 
+/// The same past the last bar.
+fn past(output: &VisualOutput, index: usize) -> Vec<(usize, f64)> {
+    let plot = &output.plots[index];
+    (0..plot.ahead.values.len())
+        .map(|past| BARS + past)
+        .filter(|&at| plot.draws(at))
+        .filter_map(|at| Some((at, plot.ahead.values[at - BARS]?)))
+        .collect()
+}
+
 #[test]
 fn a_plot_draws_its_last_bars_and_keeps_every_value() {
     let output = output(
@@ -66,8 +76,10 @@ fn show_last_counts_the_bars_computed_on_before_offset_moves_them() {
     assert_eq!(drawn(&output, 0), [(3, 7.0), (4, 8.0), (5, 9.0)]);
     // Those of bars 5 to 9, two later: the last two fall past the newest bar.
     assert_eq!(drawn(&output, 1), [(7, 5.0), (8, 6.0), (9, 7.0)]);
+    assert_eq!(past(&output, 1), [(10, 8.0), (11, 9.0)]);
     // All of them fall past it.
     assert_eq!(drawn(&output, 2), []);
+    assert_eq!(past(&output, 2), [(12, 7.0), (13, 8.0), (14, 9.0)]);
 }
 
 #[test]
@@ -81,7 +93,7 @@ fn a_fill_counts_chart_bars_whatever_its_plots_show_and_shift() {
     );
     let filled = |index: usize| -> Vec<usize> {
         let fill = &output.fills[index];
-        (0..BARS).filter(|&bar| fill.draws(bar, BARS)).collect()
+        (0..BARS).filter(|&bar| fill.draws(bar)).collect()
     };
     assert_eq!(filled(0).len(), BARS);
     assert_eq!(filled(1), [7, 8, 9]);

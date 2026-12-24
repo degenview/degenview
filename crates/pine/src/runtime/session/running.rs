@@ -494,9 +494,21 @@ impl Session {
                 .collect(),
             fills: sorted_by_id(&w.fills)
                 .into_iter()
-                .map(|fill| crate::outputs::FillOutput {
-                    constant: self.program.constant_fills.contains(&fill.id),
-                    ..fill
+                .map(|fill| {
+                    let offset = match fill.anchors {
+                        crate::outputs::FillAnchors::Plots(a, b) => {
+                            let offset = |id| w.plots.values().find(|plot| plot.id == id);
+                            offset(a)
+                                .zip(offset(b))
+                                .map_or(0, |(a, b)| a.offset.min(b.offset))
+                        }
+                        crate::outputs::FillAnchors::Hlines(..) => 0,
+                    };
+                    crate::outputs::FillOutput {
+                        constant: self.program.constant_fills.contains(&fill.id),
+                        ..fill
+                    }
+                    .shifted(offset)
                 })
                 .collect(),
             lines: sorted_by_id(&w.lines),

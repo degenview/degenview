@@ -109,6 +109,7 @@ pub enum Icon {
     IbkrMark,
     /// Twelve Data's stand-in mark: a 1 and a 2.
     TwelveDataMark,
+    DxFeedMark,
     /// Tiingo's mark: two leaning bars crossing into a heart-like check.
     TiingoMark,
     ArrowUpRight,
@@ -565,9 +566,6 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&[p(3.0, 6.0), p(4.0, 6.0)]);
             line(&[p(12.0, 10.0), p(13.0, 10.0)]);
         }
-        // The two leaning bars of `assets/source_logos/tiingo.svg` as one outline, with the edge
-        // where the long bar lies over the short one. Drawn each whole, their lower edges sit
-        // closer than a stroke and fill in.
         Icon::TwelveDataMark => {
             line(&[p(2.2, 5.8), p(4.4, 4.0), p(4.4, 12.0)]);
             line(&[
@@ -579,6 +577,17 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 p(7.4, 12.0),
                 p(12.6, 12.0),
             ]);
+        }
+        // Four corner arrows, the lower left one turned in.
+        Icon::DxFeedMark => {
+            line(&[p(1.8, 6.5), p(1.8, 2.5), p(6.4, 2.5)]);
+            line(&[p(1.8, 2.5), p(6.4, 6.5)]);
+            line(&[p(14.2, 6.5), p(14.2, 2.5), p(9.6, 2.5)]);
+            line(&[p(14.2, 2.5), p(9.6, 6.5)]);
+            line(&[p(14.2, 9.5), p(14.2, 13.5), p(9.6, 13.5)]);
+            line(&[p(14.2, 13.5), p(9.6, 9.5)]);
+            line(&[p(1.8, 9.5), p(6.4, 9.5), p(6.4, 13.5)]);
+            line(&[p(6.4, 9.5), p(1.8, 13.5)]);
         }
         Icon::BitpandaMark => {
             line(&[p(4.4, 2.2), p(4.4, 13.6)]);
@@ -611,6 +620,9 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 p(6.8, 13.4),
             ]);
         }
+        // The two leaning bars of `assets/source_logos/tiingo.svg` as one outline, with the edge
+        // where the long bar lies over the short one. Drawn each whole, their lower edges sit
+        // closer than a stroke and fill in.
         Icon::TiingoMark => {
             closed(&[
                 p(1.6, 6.6),
@@ -2802,6 +2814,7 @@ mod tests {
             BitpandaMark,
             IbkrMark,
             TwelveDataMark,
+            DxFeedMark,
             RectLeft,
             RectTop,
             RectBottom,
@@ -3101,6 +3114,7 @@ mod tests {
             Icon::BitpandaMark,
             Icon::IbkrMark,
             Icon::TwelveDataMark,
+            Icon::DxFeedMark,
             Icon::CoinMarketCapMark,
             Icon::SecEdgarMark,
             Icon::ArrowLeftRight,
