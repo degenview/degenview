@@ -273,8 +273,7 @@ impl Work<'_> {
             .collect();
         for entry in waiting {
             if let Some(record) = remote_from_inbox(&entry) {
-                self.store.remove_inbox(&entry.record_name)?;
-                self.apply_record(&record)?;
+                self.apply_waiting(&record)?;
             }
         }
         Ok(())

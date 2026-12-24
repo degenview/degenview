@@ -221,6 +221,9 @@ pub struct SyncCore<T: SyncTransport> {
     /// months): the names iCloud is known to hold, listed by a fetch or saved by this Mac. iCloud does not replay deletions to a device that
     /// old, so whatever it no longer lists was deleted while this Mac was away.
     stale_seen: Option<HashSet<String>>,
+    /// The records whose version here came as the answer to an upload while a fetch was out, each
+    /// with that fetch: until it has ended, it may still tell of the time before.
+    answered: HashMap<String, u64>,
     /// An upload found no zone: judged when the first fetch asked from then on has ended.
     zone_check: Option<u64>,
     /// The id this Mac wants to put in iCloud, while it has not been accepted.
@@ -279,6 +282,7 @@ impl<T: SyncTransport> SyncCore<T> {
             scripts: None,
             cloud_delete: CloudDelete::Idle,
             stale_seen: None,
+            answered: HashMap::new(),
             zone_check: None,
             dataset_candidate: None,
             dataset_inflight: false,
@@ -1063,6 +1067,7 @@ impl<T: SyncTransport> SyncCore<T> {
             return;
         }
         self.fetch_in_flight = false;
+        self.forget_answers_during(id);
         self.fetch_failures = self.fetch_failures.saturating_add(1);
         // Kept whatever is done about it: a recovery that does not work must not stay unseen.
         self.fetch_error = Some((kind, message));
@@ -1108,6 +1113,10 @@ impl<T: SyncTransport> SyncCore<T> {
         if let Err(error) = owed {
             self.note_store_error("remember to catch up", &error);
         }
+        let forgot = lock(&self.store).forget_deleted_versions();
+        if let Err(error) = forgot {
+            self.note_store_error("take in what iCloud lists", &error);
+        }
         self.stale_seen = Some(HashSet::new());
     }
 
@@ -1132,6 +1141,33 @@ impl<T: SyncTransport> SyncCore<T> {
         }
         if let Some(seen) = self.stale_seen.as_mut() {
             seen.insert(name.to_string());
+        }
+    }
+
+    /// iCloud's answer to an upload said which version of this record it holds. A fetch asked from
+    /// now on tells of nothing older; one that is out may.
+    fn note_answered(&mut self, name: &str) {
+        if self.fetch_in_flight {
+            self.answered.insert(name.to_string(), self.next_fetch - 1);
+        } else {
+            self.answered.remove(name);
+        }
+    }
+
+    /// Fetch `id` has ended, whichever way, and tells of nothing any more.
+    fn forget_answers_during(&mut self, id: u64) {
+        self.answered.retain(|_, fetch| *fetch > id);
+    }
+
+    /// A deletion names no version. One from a fetch that was out when an upload was answered can be
+    /// older than the version of that answer, which iCloud then still holds and lists next.
+    fn doubt_if_overtaken(&mut self, name: &str, parsed: &RecordName) {
+        if self.answered.remove(name).is_none() {
+            return;
+        }
+        let doubted = lock(&self.store).doubt_deletion(parsed.kind, &parsed.id);
+        if let Err(error) = doubted {
+            self.note_store_error("take in a deletion", &error);
         }
     }
 
@@ -1188,6 +1224,7 @@ impl<T: SyncTransport> SyncCore<T> {
             };
             let _ = lock(&self.store).remove_inbox_if_reason(name, reasons);
             if let Some(parsed) = RecordName::parse(name) {
+                self.doubt_if_overtaken(name, &parsed);
                 named.push(parsed);
             }
         }
@@ -1345,6 +1382,7 @@ impl<T: SyncTransport> SyncCore<T> {
         // Only this ends a fetch: results and state updates arrive while it is still running.
         self.fetch_in_flight = false;
         self.fetch_completed = true;
+        self.forget_answers_during(id);
         self.forget_fetch_failures();
         // A late answer to a fetch asked before the marked one vouches for nothing queued since.
         if let Some((first, mark)) = self.fetch_mark
@@ -1497,6 +1535,7 @@ impl<T: SyncTransport> SyncCore<T> {
                 continue;
             }
             self.note_in_cloud(&done.name);
+            self.note_answered(&done.name);
             let entry = self.inflight.remove(&done.outbox_seq);
             let Some(name) = RecordName::parse(&done.name) else {
                 continue;
@@ -1579,6 +1618,7 @@ impl<T: SyncTransport> SyncCore<T> {
         for failure in failed {
             if failure.server_record.is_some() {
                 self.note_in_cloud(&failure.name);
+                self.note_answered(&failure.name);
             }
             self.on_failure(failure, now);
         }

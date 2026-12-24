@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "iCloud sync: something you deleted on one Mac no longer reappears on another when an older copy of it arrives late.",
+      "de": "iCloud-Synchronisation: Was du auf einem Mac gelöscht hast, taucht auf einem anderen nicht mehr auf, wenn eine ältere Kopie davon verspätet ankommt.",
+      "es": "Sincronización con iCloud: lo que eliminas en un Mac ya no reaparece en otro cuando una copia anterior llega tarde.",
+      "hi": "iCloud सिंक: एक Mac पर हटाई गई चीज़ अब दूसरे Mac पर तब वापस नहीं आती जब उसकी पुरानी कॉपी देर से पहुँचती है।",
+      "pl": "Synchronizacja iCloud: element usunięty na jednym Macu nie pojawia się już ponownie na innym, gdy jego starsza kopia dotrze z opóźnieniem.",
+      "ru": "Синхронизация iCloud: удалённое на одном Mac больше не появляется снова на другом, если туда с опозданием приходит старая копия.",
+      "zh": "iCloud 同步：在一台 Mac 上删除的内容，不会再因为较旧的副本延迟到达而重新出现在另一台 Mac 上。",
+      "zh-Hant": "iCloud 同步：在一台 Mac 上刪除的內容，不會再因為較舊的副本延遲送達而重新出現在另一台 Mac 上。"
+    }
+  }
+]

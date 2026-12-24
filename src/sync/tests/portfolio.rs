@@ -445,6 +445,47 @@ fn a_sale_that_arrives_before_its_purchase_is_held_then_applied() {
     assert!(receiver.outbox().unwrap().is_empty());
 }
 
+/// Another Mac deleted the portfolio with the purchase it knew of, not the sale. iCloud still
+/// holds the sale, so it is no late copy while it waits here, first for the portfolio and then for
+/// the purchase.
+#[test]
+fn a_sale_left_in_icloud_waits_for_its_portfolio_and_then_its_purchase() {
+    let (source, portfolio, buy, sell) = source();
+    let receiver = syncing_store();
+    let saved_at = |kind, id: &str, server_ms| {
+        let mut record = cloud_record(&source, kind, id, 1);
+        record.record.server_modified_ms = Some(server_ms);
+        record
+    };
+    let all = [
+        (EntityKind::Portfolio, &portfolio),
+        (EntityKind::PortfolioTransaction, &buy),
+        (EntityKind::PortfolioTransaction, &sell),
+    ];
+    let first = all.map(|(kind, id)| saved_at(kind, id, 10)).to_vec();
+    // Long after the upload, which would otherwise keep the portfolio.
+    let later = 1_000_000;
+    apply(&receiver, first, vec![]);
+    assert_eq!(receiver.portfolio_ledger().unwrap().transactions.len(), 2);
+
+    let deleted = all[..2]
+        .iter()
+        .map(|(kind, id)| RecordName::new(*kind, id.as_str()).unwrap())
+        .collect();
+    apply_at(&receiver, later, vec![], deleted);
+    assert!(receiver.portfolio_ledger().unwrap().portfolios.is_empty());
+    let waits = |reason: &str| [(format!("portfoliotx.{sell}"), reason.to_string())];
+    assert_eq!(held_reasons(&receiver), waits("orphan"));
+
+    let back = vec![saved_at(EntityKind::Portfolio, &portfolio, 20)];
+    apply_at(&receiver, later, back, vec![]);
+    assert_eq!(held_reasons(&receiver), waits("ledger_invalid"));
+    let back = vec![saved_at(EntityKind::PortfolioTransaction, &buy, 21)];
+    apply_at(&receiver, later, back, vec![]);
+    assert!(held_reasons(&receiver).is_empty());
+    assert_eq!(receiver.portfolio_ledger().unwrap().transactions.len(), 2);
+}
+
 #[test]
 fn the_order_inside_one_batch_does_not_matter() {
     let (source, portfolio, buy, sell) = source();

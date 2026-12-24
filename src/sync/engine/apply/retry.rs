@@ -53,8 +53,7 @@ impl Work<'_> {
                 payload,
             };
             if let Verdict::Accept(value) = validate(&record) {
-                self.store.remove_inbox(&entry.record_name)?;
-                self.apply_record(&RemoteRecord {
+                self.apply_waiting(&RemoteRecord {
                     record,
                     value,
                     system_fields: entry.system_fields.clone().unwrap_or_default(),
@@ -106,8 +105,7 @@ impl Work<'_> {
                 None => true,
             };
             if writable {
-                self.store.remove_inbox(&entry.record_name)?;
-                self.apply_record(&record)?;
+                self.apply_waiting(&record)?;
             }
         }
         Ok(())
@@ -131,8 +129,7 @@ impl Work<'_> {
             .collect();
         for entry in waiting {
             if let Some(record) = remote_from_inbox(&entry) {
-                self.store.remove_inbox(&entry.record_name)?;
-                self.apply_record(&record)?;
+                self.apply_waiting(&record)?;
             }
         }
         Ok(())
