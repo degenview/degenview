@@ -1174,6 +1174,11 @@ impl ChartCard {
     pub fn restore_viewport(&mut self, saved: SavedViewport) {
         self.viewport.restore(saved);
     }
+
+    /// Whether Lock Auto (Y-axis fit) is active: vertical panning never pins the price range.
+    pub fn vertical_lock_auto(&self) -> bool {
+        self.viewport.vertical.lock_auto
+    }
 }
 
 /// Whether a chart on `source` can raise price alerts: markets with a price quote feed.

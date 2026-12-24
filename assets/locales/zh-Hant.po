@@ -25862,6 +25862,9 @@ msgstr "在圖表上開啟內建指標並設定其週期。"
 msgid "Auto (fits data to screen)"
 msgstr "自動（資料適應螢幕）"
 
+msgid "Lock Auto (Y-axis fit)"
+msgstr "鎖定自動（Y軸適配）"
+
 msgid "Scale price chart only"
 msgstr "僅縮放價格圖表"
 

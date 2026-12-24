@@ -252,6 +252,7 @@ mod tests {
         saved.viewport = SavedViewport {
             right_offset: -12.5,
             price_range: Some(PriceRange::new(60_000.0, 70_000.0)),
+            lock_auto: false,
         };
         let decoded: PersistedChart =
             serde_json::from_str(&serde_json::to_string(&saved).unwrap()).unwrap();

@@ -453,6 +453,7 @@ impl Framing {
             vertical: VerticalViewport {
                 zoom: 1.0,
                 manual: moved.is_valid(log).then_some(moved),
+                lock_auto: false,
             },
         }
     }

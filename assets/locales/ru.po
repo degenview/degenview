@@ -26250,6 +26250,9 @@ msgstr "Перевернуть шкалу"
 msgid "Auto (fits data to screen)"
 msgstr "Авто (подгонять данные под экран)"
 
+msgid "Lock Auto (Y-axis fit)"
+msgstr "Блокировка авто (подгонка по оси Y)"
+
 msgid "Scale price chart only"
 msgstr "Масштабировать только график цены"
 
