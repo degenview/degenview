@@ -123,6 +123,7 @@ pub(super) fn sync_viewport(ctx: &egui::Context, env: AlertsWindowEnv) {
     let editor = script_editor_window(ctx, &env.window);
     let for_editor = env.clone();
     ctx.show_viewport_deferred(alerts_viewport_id(), builder, move |ui, _class| {
+        crate::native_bridge::repaint_title_bars();
         show(ui, &env);
     });
     // The script alert editor is a window of its own over the Alerts window: its two columns
