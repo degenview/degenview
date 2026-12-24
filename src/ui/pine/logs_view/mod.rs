@@ -9,7 +9,7 @@
 use crate::i18n::tr;
 use crate::model::pine::logs_view::{
     BarRange, FilteredLogs, LogFilter, LogsPrefs, MAX_HIGHLIGHTS, RowHeights, estimated_height,
-    iso_utc,
+    iso_time,
 };
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::time_text;
@@ -762,8 +762,8 @@ fn level_color(level: LogLevel) -> Color32 {
     }
 }
 
-/// One message as the row draws it: its time in UTC, then the text under it, with the search
-/// matches lit.
+/// One message as the row draws it: its time in the chart's time zone, then the text under it, with
+/// the search matches lit.
 /// egui keeps the shaped result between frames, so scrolling over the same rows reshapes nothing.
 fn row_galley(ui: &Ui, event: &LogEvent, filtered: &FilteredLogs, width: f32) -> Arc<egui::Galley> {
     let mut job = LayoutJob::default();
@@ -771,7 +771,7 @@ fn row_galley(ui: &Ui, event: &LogEvent, filtered: &FilteredLogs, width: f32) ->
     // A long token with no break in it wraps instead of widening the pane.
     job.wrap.break_anywhere = true;
     job.append(
-        &iso_utc(event.time_ms),
+        &iso_time(event.time_ms),
         0.0,
         TextFormat {
             font_id: FontId::monospace(STAMP_SIZE),
@@ -890,7 +890,7 @@ fn row_menu(ui: &Ui, response: &egui::Response, event: &LogEvent, actions: &mut 
         }
         if kit::menu_item(ui, Icon::CopyDoc, tr!("Copy with time"), true, false) {
             ui.ctx()
-                .copy_text(format!("{} {}", iso_utc(event.time_ms), event.message));
+                .copy_text(format!("{} {}", iso_time(event.time_ms), event.message));
             ui.close();
         }
         kit::menu_separator(ui);
