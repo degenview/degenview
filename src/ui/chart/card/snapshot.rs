@@ -231,7 +231,15 @@ impl ChartCard {
     /// its `bars`. Unlike [`Self::pine_outputs`] it starts and requests nothing.
     fn last_pine_outputs(&self, input: &SnapshotInput, bars: &[Kline]) -> Vec<Placed> {
         let series = self.pine_series(input.symbol, input.source, self.timeframe, input.candles);
-        self.with_empty_panes(self.pine.last_outputs(&self.instances, &series, bars))
+        let mut outputs = self.pine.last_outputs(&self.instances, &series, bars);
+        outputs.extend(self.mql.last_outputs(&self.instances, &series, bars));
+        outputs.sort_by_key(|(_, _, id)| {
+            self.instances
+                .iter()
+                .position(|instance| instance.id == *id)
+                .unwrap_or(usize::MAX)
+        });
+        self.with_empty_panes(outputs)
     }
 
     /// The scripts' last runs, frozen for a snapshot to draw whatever happens to them next.

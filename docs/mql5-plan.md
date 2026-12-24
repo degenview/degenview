@@ -572,6 +572,8 @@ synced and resolved as includes, and paired MT5 screenshots were not recorded.
 
 **MQL5 library creation in Studio (2026-12-24):** New Script now offers an MQL5 **Indicator**/**Library** kind choice (existing `Indicator`/`Library`/`Type` interface strings) and creates `.mqh` library scripts through `ScriptStore::create_with_language`, matching the Studio library picker and includes. App suite `9795 passed, 247 ignored` (including MQL alert input/compile-failure and alert identity compatibility coverage).
 
+**Paired screenshots and snapshot export fix (2026-12-24):** Captured the original `PairedEmas` (12/26/50 EMA) indicator on EURUSD H1 in MetaTrader 5 build 6416 and in a DegenView `feat/mql5-support` release build on the Windows VM, both reading the same live MetaTrader 5 terminal feed. Raw images are checked in under `degenview/mql/oracle/screenshots/paired_eurusd_h1_{mt5,degenview}.png` and the docs page shows the side-by-side composite `docs/public/images/pine/mql5-compare.png`. While exporting, found that chart snapshots omitted MQL5 runs because `ChartCard::last_pine_outputs` gathered only Pine outputs; it now merges and orders MQL runs too, with a live-vs-snapshot test (`an_mql5_indicator_snapshots_as_the_live_chart_draws_it`). App suite `9796 passed, 247 ignored`; clippy/fmt/changelog clean. Remaining documented gap: warm-up offsets near short history starts (plus protected-branch PR merge).
+
 **Stage 5 app integration slice (2026-12-23):** `crates/mql` workspace path crate included and
 synced from `degenview/mql`; root `Cargo.toml` members/default-members/workspace dependency
 updated; `crates/mql/src` listed in `layout_tests.rs` and `MARKET_CRATE_DEPENDENCIES`; app `cargo

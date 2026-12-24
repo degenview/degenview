@@ -68,6 +68,8 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
 - Indicator runs use host bars/symbol/timeframe properties, mapped to the chart's `Kline` series
   and refreshed incrementally (`prev_calculated`), preserving earlier buffer values; a failed run
   leaves the last valid output visible. Runtime errors and warnings appear in Diagnostics/logs.
+  Chart snapshot exports include MQL5 script outputs (plots, objects, panes), matching the live
+  chart.
 - Print/Comment/Alert output appears in the chart/Studio Logs pane; MQL diagnostics appear in
   Problems and the Problems chip.
 - MCP tools expose MQL5 scripts through the existing Pine script domain: `language` is returned
@@ -93,9 +95,10 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
   library folder (`ScriptStore`, Studio/preview, chart runner and `iCustom` snapshots);
   diagnostics inside an included file point at the root `#include` line and prefix their message
   with `file:line:column` from the included file.
-- Paired MT5-vs-DegenView screenshot comparison for an original MQL5 indicator is not recorded in
-  this repository yet; engine buffer fixtures and deterministic chart output tests are checked in
-  under `degenview/mql/tests` and `src/host/mql/chart.rs`.
+- Paired MT5-vs-DegenView EURUSD H1 screenshots of the original `PairedEmas` indicator (2026-12-24,
+  MetaTrader 5 build 6416 on the Windows VM) are stored in `degenview/mql/oracle/screenshots/` and
+  shown in the user docs; engine buffer fixtures and deterministic chart output tests remain under
+  `degenview/mql/tests` and `src/host/mql/chart.rs`.
 - User documentation is prepared on the `feat/mql5-indicators` branch in `degenview/docs`
   (`docs/pine/mql5.md` plus `mql5-studio.png` from the app gallery); opening the PR needs the
   protected `main` branch's PR flow.
@@ -107,7 +110,7 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
   crate and exercises it through the app's chart/Store/Studio/MCP integration tests. The engine
   repository release is tagged `v0.1.3` and was published to crates.io on 2026-12-23 (`v0.1.0`
   was the first release).
-- `cargo test -p degenview --lib` passes the full app library suite (9795 passed, 247 ignored), including
+- `cargo test -p degenview --lib` passes the full app library suite (9796 passed, 247 ignored), including
   `host::mql::chart::tests` (indicator run, mapped plots/objects, input overrides, style overrides,
   a live-tick update keeping history, top-level and `iCustom` `.mqh` includes, and included-file
   diagnostic locations), MQL5 alert runner/subscription/editor tests (warm-up, includes, inputs,

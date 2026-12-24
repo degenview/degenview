@@ -649,6 +649,31 @@ fn script_panes_snapshot_as_they_draw() {
     same_as_live(&mut with_panes(ChartCanvas::default()), false);
 }
 
+#[test]
+fn an_mql5_indicator_snapshots_as_the_live_chart_draws_it() {
+    const SOURCE: &str = r#"#property indicator_chart_window
+#property indicator_buffers 1
+#property indicator_plots 1
+#property indicator_type1 DRAW_LINE
+#property indicator_color1 clrAqua
+double Line[];
+int OnInit() { SetIndexBuffer(0, Line, INDICATOR_DATA); return INIT_SUCCEEDED; }
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    for(int i = prev_calculated > 0 ? prev_calculated - 1 : 0; i < rates_total; i++)
+        Line[i] = close[i] + 1.0;
+    return rates_total;
+}
+"#;
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.card.set_pine_source_with_language(
+        Some(SOURCE.to_owned()),
+        crate::model::pine::script::ScriptLanguage::Mql5,
+    );
+    wait_for_run(&mut harness, PREVIEW_INSTANCE);
+    same_as_live(&mut harness, false);
+}
+
 // MARK: Account and alerts
 
 fn with_account(harness: &mut Harness) {
