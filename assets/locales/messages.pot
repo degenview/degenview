@@ -2621,6 +2621,10 @@ msgstr ""
 msgid "Auto (fits data to screen)"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
+msgid "Lock Auto (Y-axis fit)"
+msgstr ""
+
 #: src/ui/replay/bar.rs
 msgid "Auto · {interval}"
 msgstr ""
