@@ -3,6 +3,7 @@
 
 use super::{FirstPass, INTERNAL_PREFIX, Session, Step};
 use crate::builtins::array;
+use crate::compiler::registry;
 use crate::runtime::operators;
 use crate::runtime::types::{Flow, RuntimeContext};
 use crate::runtime::value::{RefKind, RuntimeValue};
@@ -567,8 +568,10 @@ impl Session {
 
     #[allow(clippy::too_many_arguments)]
     /// What `for … in` walks. TradingView ignores a `[n]` written there and walks the
-    /// collection as it is now, whether it is read from a variable or from a call: `for v in
-    /// a[1]` is `for v in a`. A parameter is the exception and keeps its `[n]`, and so does a
+    /// collection as it is now: `for v in a[1]` is `for v in a`. That is so for a call's result
+    /// and a built-in such as `line.all`,
+    /// for any variable outside a function, and inside one for a name its body declares. A
+    /// function's parameter and a global read inside a function keep their `[n]`, and so does a
     /// past collection that reaches the loop any other way (`past = a[1]`, `c ? a[1] : b`).
     /// Measured 2026-12-24 on BINANCE:BTCUSDT 1h; `docs/agent-guides/pine.md`.
     fn looped_collection<'a>(
@@ -586,9 +589,9 @@ impl Session {
         };
         if let Expression::Identifier(name, _) = base.as_ref()
             && context
-                .parameters
+                .declared_locals
                 .as_ref()
-                .is_some_and(|parameters| parameters.contains(name))
+                .is_some_and(|locals| !locals.contains(name) && !registry::is_value(name))
         {
             return Ok(collection);
         }

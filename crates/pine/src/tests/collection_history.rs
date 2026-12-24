@@ -174,7 +174,7 @@ fn a_past_value_is_read_like_any_other() {
 }
 
 /// Measured on TradingView (BINANCE:BTCUSDT 1h, 2026-12-24): `for … in` ignores a `[n]` written
-/// there, except on a function's parameter.
+/// there, except inside a function on a parameter or a global.
 #[test]
 fn a_loop_walks_the_current_collection_behind_its_brackets() {
     const JOIN: &str = "if barstate.islast\n    for v in";
@@ -215,7 +215,21 @@ fn a_loop_walks_the_current_collection_behind_its_brackets() {
             "f() =>\n    own = array.from(bar_index)\n    string r = \"\"\n    for v in own[2]\n        r += str.tostring(v)\n    r\np = f()\nif barstate.islast\n    own = array.from(bar_index)\n    for v in own[2]\n        out += str.tostring(v)\n    out += p",
             "55",
         ),
-        // A parameter keeps its brackets.
+        // A global read inside a function keeps its brackets.
+        (
+            "f() =>\n    string r = \"\"\n    if bar_index > 2\n        for v in va[2]\n            r += str.tostring(v)\n    r\np = f()\nif barstate.islast\n    out := p",
+            "123",
+        ),
+        // A built-in does not, in a function either.
+        (
+            "if bar_index > 1\n    line.new(bar_index, 0, bar_index, 1)\nf() =>\n    int n = 0\n    if bar_index > 3\n        for l in line.all[2]\n            n += 1\n    n\np = f()\nif barstate.islast\n    out := str.tostring(p)",
+            "4",
+        ),
+        // So does a parameter, a method's receiver included.
+        (
+            "method f(array<int> this) =>\n    string r = \"\"\n    if bar_index > 2\n        for v in this[2]\n            r += str.tostring(v)\n    r\np = va.f()\nif barstate.islast\n    out := p",
+            "123",
+        ),
         (
             "f(array<int> a) =>\n    string r = \"\"\n    if bar_index > 2\n        for v in a[2]\n            r += str.tostring(v)\n    r\np = f(va)\nif barstate.islast\n    out := p",
             "123",
