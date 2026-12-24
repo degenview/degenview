@@ -6,19 +6,28 @@ use crate::i18n::tr;
 use crate::model::setup::{Occasion, StepKey};
 use crate::ui::icons::Icon;
 use crate::ui::settings::api_keys::KeyPage;
+use crate::ui::settings::market_data::Service;
 use crate::ui::settings::window::SettingsSection;
 
 /// The Settings page a step is the setup of; the import has none.
 pub fn section(step: StepKey) -> Option<SettingsSection> {
     match step {
-        StepKey::Alpaca => Some(SettingsSection::Alpaca),
-        StepKey::Oanda => Some(SettingsSection::Oanda),
-        StepKey::Tiingo => Some(SettingsSection::Tiingo),
-        StepKey::CoinMarketCap => Some(SettingsSection::CoinMarketCap),
-        StepKey::MetaTrader => Some(SettingsSection::MetaTrader),
-        StepKey::SecEdgar => Some(SettingsSection::SecEdgar),
         StepKey::Sync => Some(SettingsSection::Sync),
+        StepKey::MetaTrader => Some(SettingsSection::MetaTrader),
         StepKey::TradingView => None,
+        _ => service(step).map(|_| SettingsSection::MarketData),
+    }
+}
+
+/// The card of the Market Data page a step is the setup of.
+pub fn service(step: StepKey) -> Option<Service> {
+    match step {
+        StepKey::Alpaca => Some(Service::Alpaca),
+        StepKey::Oanda => Some(Service::Oanda),
+        StepKey::Tiingo => Some(Service::Tiingo),
+        StepKey::CoinMarketCap => Some(Service::CoinMarketCap),
+        StepKey::SecEdgar => Some(Service::SecEdgar),
+        StepKey::MetaTrader | StepKey::Sync | StepKey::TradingView => None,
     }
 }
 
@@ -47,13 +56,19 @@ pub fn mark(step: StepKey) -> Option<Icon> {
 }
 
 pub fn icon(step: StepKey) -> Icon {
-    section(step).map_or(Icon::Download, SettingsSection::icon)
+    service(step).map_or_else(
+        || section(step).map_or(Icon::Download, SettingsSection::icon),
+        Service::icon,
+    )
 }
 
 pub fn title(step: StepKey) -> &'static str {
     match step {
         StepKey::TradingView => tr!("Import from TradingView"),
-        _ => section(step).map_or("", SettingsSection::title),
+        _ => service(step).map_or_else(
+            || section(step).map_or("", SettingsSection::title),
+            Service::title,
+        ),
     }
 }
 

@@ -5,7 +5,7 @@
 //! ```
 //!
 //! Listens on every interface (so a virtual machine can reach it) on `port` (default 7497) and
-//! serves AAPL, MSFT, SPY and BRK B with made-up prices. Point Settings ▸ Interactive Brokers at
+//! serves AAPL, MSFT, SPY and BRK B with made-up prices. Point Settings ▸ Market Data ▸ Interactive Brokers at
 //! the address it prints. Prices are invented: this proves the connection and the charts work,
 //! nothing about Interactive Brokers' data. See `docs/interactive-brokers.md`.
 

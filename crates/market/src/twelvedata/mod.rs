@@ -1,5 +1,5 @@
 //! Twelve Data: US shares and funds, currency pairs, metals, energies and coins on one key
-//! (Settings ▸ Twelve Data), which the free plan gives for nothing: 8 credits a minute and 800 a
+//! (Settings ▸ Market Data ▸ Twelve Data), which the free plan gives for nothing: 8 credits a minute and 800 a
 //! day, the US markets, currency pairs and coins. Its socket is a Pro plan's, so charts and
 //! watchlists poll, within the budget the plan says (`Pace::TwelveData`).
 //!
@@ -54,7 +54,7 @@ impl TwelveData {
         }
     }
 
-    /// Settings ▸ Twelve Data ▸ Test Connection: the plan of the saved key, which only a key
+    /// Settings ▸ Market Data ▸ Twelve Data ▸ Test Connection: the plan of the saved key, which only a key
     /// that is accepted can read.
     pub fn test_connection(&self) -> Result<(), ProviderError> {
         let key = self.credentials.twelvedata().ok_or(ProviderError::new(

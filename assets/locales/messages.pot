@@ -1230,14 +1230,6 @@ msgstr ""
 msgid "Add context to the chart without changing its underlying data."
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid "Add dxFeed"
-msgstr ""
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "Add dxFeed…"
-msgstr ""
-
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Add expression, e.g. close - open"
 msgstr ""
@@ -1270,10 +1262,6 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 msgid "Add order on {symbol} at {price}…"
-msgstr ""
-
-#: src/model/chart/context/mod.rs
-msgid "Draw horizontal line at {price}"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -1421,7 +1409,8 @@ msgstr ""
 
 #: src/ui/fundamentals/message.rs
 msgid ""
-"Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
+"Add your email under Settings ▸ Market Data ▸ SEC EDGAR to load earnings "
+"and filings."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/notice.rs
@@ -3560,7 +3549,6 @@ msgstr ""
 #: src/ui/replay/bar.rs
 #: src/ui/replay/date_sheet.rs
 #: src/ui/settings/alpaca_sign_in.rs
-#: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/mod.rs
@@ -3740,14 +3728,10 @@ msgstr ""
 msgid "Candles"
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/market_data.rs
 msgid ""
 "Candles from dxFeed's market data. Each symbol becomes a series called "
 "{example}, on charts, in watchlists, scripts and alerts."
-msgstr ""
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "Candles from dxFeed, the public demo or your own account."
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -4029,7 +4013,7 @@ msgstr ""
 msgid "Chart"
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/ui/settings/market_data.rs
 msgid ""
 "Chart US shares and funds from Trader Workstation or IB Gateway, with the "
 "prices your Interactive Brokers account has."
@@ -4160,6 +4144,10 @@ msgstr ""
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Check every (seconds)"
+msgstr ""
+
+#: src/native_bridge.rs
+msgid "Check for Updates…"
 msgstr ""
 
 #: src/model/labels.rs
@@ -5171,7 +5159,7 @@ msgstr ""
 msgid "Connect Alpaca in Settings to use stock charts."
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/ui/settings/market_data.rs
 msgid "Connect Alpaca to chart US stocks and ETFs in DegenView."
 msgstr ""
 
@@ -5179,23 +5167,23 @@ msgstr ""
 msgid "Connect MetaTrader 5"
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/ui/settings/market_data.rs
 msgid "Connect Oanda to chart forex, metals and index CFDs in DegenView."
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/ui/settings/market_data.rs
 msgid ""
 "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with "
 "their history kept on this computer."
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/ui/settings/market_data.rs
 msgid ""
 "Connect a Bitpanda Fusion API key to search and chart the crypto markets "
 "Bitpanda trades."
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/ui/settings/market_data.rs
 msgid ""
 "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex "
 "pairs, metals and coins. The free plan is enough."
@@ -5209,6 +5197,11 @@ msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Connect it in Settings to trade here."
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid ""
+"Connect the services DegenView reads market data and company filings from."
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -6346,6 +6339,10 @@ msgstr ""
 msgid "Crypto market caps have no tradable price, so paper trading skips them."
 msgstr ""
 
+#: src/ui/settings/market_data.rs
+msgid "Crypto markets"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/dashboards.rs
 msgid "Crypto sentiment"
 msgstr ""
@@ -6443,6 +6440,11 @@ msgstr ""
 #: src/ui/settings/network/dns.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Custom"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+#: src/ui/settings/window.rs
+msgid "Custom Sources"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -6544,11 +6546,6 @@ msgstr ""
 
 #: src/ui/settings/metatrader.rs
 msgid "Data"
-msgstr ""
-
-#: src/model/mcp/mod.rs
-#: src/ui/settings/window.rs
-msgid "Data Sources"
 msgstr ""
 
 #: src/ui/chart/card/header.rs
@@ -7568,6 +7565,10 @@ msgstr ""
 msgid "Draw every line in the median's color."
 msgstr ""
 
+#: src/model/chart/context/mod.rs
+msgid "Draw horizontal line at {price}"
+msgstr ""
+
 #: src/model/mcp/operation.rs
 msgid "Draw on a chart"
 msgstr ""
@@ -7879,6 +7880,7 @@ msgid ""
 " one works too."
 msgstr ""
 
+#: src/ui/settings/market_data.rs
 #: src/ui/setup/words.rs
 msgid "Earnings dates and filings"
 msgstr ""
@@ -9391,6 +9393,7 @@ msgstr ""
 msgid "Forex"
 msgstr ""
 
+#: src/ui/settings/market_data.rs
 #: src/ui/setup/words.rs
 msgid "Forex history kept on this computer"
 msgstr ""
@@ -9403,6 +9406,7 @@ msgstr ""
 msgid "Forex pairs, metals and index CFDs, live and with history"
 msgstr ""
 
+#: src/ui/settings/market_data.rs
 #: src/ui/setup/words.rs
 msgid "Forex, metals and index CFDs"
 msgstr ""
@@ -9449,6 +9453,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Free cash flow yield"
+msgstr ""
+
+#: src/ui/settings/market_data.rs
+msgid "Free demo"
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -11252,7 +11260,8 @@ msgstr ""
 msgid "Label position"
 msgstr ""
 
-#: src/model/chart/context/mod.rs src/ui/chart/settings/style.rs
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/style.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/fib_pages.rs
 #: src/ui/drawing/properties/levels.rs
@@ -11820,7 +11829,8 @@ msgstr ""
 msgid "Linear Regression Bands"
 msgstr ""
 
-#: src/model/chart/context/mod.rs src/model/drawings/tool.rs
+#: src/model/chart/context/mod.rs
+#: src/model/drawings/tool.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Lines"
 msgstr ""
@@ -12023,7 +12033,7 @@ msgstr ""
 msgid "Load a chart with data first."
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/ui/settings/market_data.rs
 msgid "Load earnings dates and company filings from the SEC."
 msgstr ""
 
@@ -12379,6 +12389,10 @@ msgstr ""
 msgid "Manage Templates…"
 msgstr ""
 
+#: src/ui/settings/market_data.rs
+msgid "Manage in Custom Sources"
+msgstr ""
+
 #: src/model/chart/context/mod.rs
 msgid "Manage templates…"
 msgstr ""
@@ -12438,6 +12452,10 @@ msgstr ""
 msgid "Market"
 msgstr ""
 
+#: src/ui/settings/window.rs
+msgid "Market Data"
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 #: src/ui/fundamentals/summary/model.rs
 msgid "Market capitalization"
@@ -12471,11 +12489,12 @@ msgstr ""
 msgid "Market orders, changing an order and Cancel all always ask."
 msgstr ""
 
+#: src/ui/settings/market_data.rs
 #: src/ui/setup/words.rs
 msgid "Market sentiment charts"
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/ui/settings/market_data.rs
 msgid "Market sentiment charts, with optional higher API rate limits."
 msgstr ""
 
@@ -14070,6 +14089,7 @@ msgid "Not compiled"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
+#: src/ui/settings/market_data.rs
 #: src/ui/settings/sec_edgar.rs
 msgid "Not configured"
 msgstr ""
@@ -17016,6 +17036,10 @@ msgstr ""
 
 #: src/ui/chart/picker_kit/suggestions.rs
 msgid "Recession"
+msgstr ""
+
+#: src/ui/settings/market_data.rs
+msgid "Recommended"
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
@@ -20395,6 +20419,10 @@ msgstr ""
 msgid "Stocks could not be searched"
 msgstr ""
 
+#: src/ui/settings/market_data.rs
+msgid "Stocks, forex, metals and coins"
+msgstr ""
+
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/drawing/properties/coordinates.rs
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -21667,6 +21695,10 @@ msgid ""
 " is growing. A MACD line crossing its signal is the classic trigger."
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
+msgid "The dotted line across the chart at the last price."
+msgstr ""
+
 #: src/service/update/archive.rs
 msgid "The download contains an unsafe file path."
 msgstr ""
@@ -21873,15 +21905,11 @@ msgid "The last autosave could not be written. Choose Save layout."
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag shows the price alone."
-msgstr ""
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr ""
-
-#: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag on the price axis."
+msgstr ""
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The last price's tag shows the price alone."
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -23062,11 +23090,11 @@ msgstr ""
 msgid ""
 "This series has no update schedule, so only a value from the last {count} "
 "minute can set off an alert. Set “New data expected every” in Settings ▸"
-" Data Sources."
+" Custom Sources."
 msgid_plural ""
 "This series has no update schedule, so only a value from the last {count} "
 "minutes can set off an alert. Set “New data expected every” in Settings "
-"▸ Data Sources."
+"▸ Custom Sources."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -23924,6 +23952,10 @@ msgstr ""
 msgid "US regular hours"
 msgstr ""
 
+#: src/ui/settings/market_data.rs
+msgid "US shares and funds"
+msgstr ""
+
 #: src/ui/setup/words.rs
 msgid ""
 "US stock data comes from Alpaca. A free account is enough: connect it here. "
@@ -23942,8 +23974,13 @@ msgstr ""
 msgid "US stocks"
 msgstr ""
 
+#: src/ui/settings/market_data.rs
 #: src/ui/setup/words.rs
 msgid "US stocks and ETFs"
+msgstr ""
+
+#: src/ui/settings/market_data.rs
+msgid "US stocks, forex and futures"
 msgstr ""
 
 #: src/model/session_stats/mod.rs
@@ -25787,10 +25824,6 @@ msgstr ""
 
 #: src/service/update/archive.rs
 msgid "could not measure it ({error})"
-msgstr ""
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "dxFeed"
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs
@@ -27823,13 +27856,13 @@ msgstr ""
 
 #: src/ui/kit/card.rs
 #: src/ui/kit/disclosure.rs
-#: src/ui/settings/brokers.rs
+#: src/ui/settings/fold_card.rs
 msgid "{name}, collapsed"
 msgstr ""
 
 #: src/ui/kit/card.rs
 #: src/ui/kit/disclosure.rs
-#: src/ui/settings/brokers.rs
+#: src/ui/settings/fold_card.rs
 msgid "{name}, expanded"
 msgstr ""
 
@@ -29559,6 +29592,11 @@ msgctxt "price"
 msgid "Close"
 msgstr ""
 
+#: src/ui/settings/market_data.rs
+msgctxt "price"
+msgid "Free"
+msgstr ""
+
 #: src/model/chart/table.rs
 #: src/model/labels.rs
 msgctxt "price"
@@ -29856,8 +29894,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/native_bridge.rs
-msgid "Check for Updates…"
 msgstr ""

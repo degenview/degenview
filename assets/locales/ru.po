@@ -13940,8 +13940,8 @@ msgid "Remove from watchlist"
 msgstr "Удалить из избранного"
 
 #: src/ui/settings/window.rs
-msgid "Data Sources"
-msgstr "Источники данных"
+msgid "Custom Sources"
+msgstr "Свои источники"
 
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
@@ -18728,11 +18728,11 @@ msgid "This sends a real order to {name}. Check every line."
 msgstr "Это отправит реальный ордер в {name}. Проверьте каждую строку."
 
 #: src/model/alert/draft/mod.rs
-msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Custom Sources."
 msgid_plural ""
-msgstr[0] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последнюю {count} минуту. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Источники данных."
-msgstr[1] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минуты. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Источники данных."
-msgstr[2] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минут. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Источники данных."
+msgstr[0] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последнюю {count} минуту. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Свои источники."
+msgstr[1] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минуты. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Свои источники."
+msgstr[2] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минут. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Свои источники."
 
 #: src/pine_studio/ai/mod.rs
 msgid "This server does not accept tools, so Doji answered without them."
@@ -24918,8 +24918,8 @@ msgid "{shares} shares per share"
 msgstr "{shares} акций на акцию"
 
 #: src/ui/fundamentals/message.rs
-msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
-msgstr "Укажите свой email в разделе Настройки ▸ SEC EDGAR, чтобы загружать отчётности и документы."
+msgid "Add your email under Settings ▸ Market Data ▸ SEC EDGAR to load earnings and filings."
+msgstr "Укажите свой email в разделе Настройки ▸ Рыночные данные ▸ SEC EDGAR, чтобы загружать отчётности и документы."
 
 #: src/ui/settings/sec_edgar.rs
 msgid "Address saved"
@@ -27723,20 +27723,11 @@ msgstr "64 символа, из настроек API Bitvavo"
 msgid "A series called {code} already exists. Remove it first, or use another symbol."
 msgstr "Ряд с именем {code} уже существует. Сначала удалите его или возьмите другой символ."
 
-msgid "Add dxFeed"
-msgstr "Добавить dxFeed"
-
-msgid "Add dxFeed…"
-msgstr "Добавить dxFeed…"
-
 msgid "Candle length"
 msgstr "Длина свечи"
 
 msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
 msgstr "Свечи из рыночных данных dxFeed. Каждый символ становится рядом вида {example} — на графиках, в списках наблюдения, скриптах и оповещениях."
-
-msgid "Candles from dxFeed, the public demo or your own account."
-msgstr "Свечи dxFeed: из публичного демо или с вашего счёта."
 
 msgid "Days of history"
 msgstr "Дней истории"
@@ -27785,9 +27776,6 @@ msgstr "Используйте в одном источнике не больш�
 
 msgid "WebSocket address"
 msgstr "Адрес WebSocket"
-
-msgid "dxFeed"
-msgstr "dxFeed"
 
 msgid "{symbol} and another symbol would be the same series."
 msgstr "{symbol} и другой символ дали бы один и тот же ряд."
@@ -29221,3 +29209,44 @@ msgstr "Оповещения по-прежнему срабатывают и з�
 #: src/native_bridge.rs
 msgid "Check for Updates…"
 msgstr "Проверить обновления…"
+
+#: src/ui/settings/window.rs
+msgid "Market Data"
+msgstr "Рыночные данные"
+
+#: src/ui/settings/market_data.rs
+msgid "Crypto markets"
+msgstr "Криптовалютные рынки"
+
+#: src/ui/settings/market_data.rs
+msgid "US shares and funds"
+msgstr "Акции и фонды США"
+
+#: src/ui/settings/market_data.rs
+msgid "Stocks, forex, metals and coins"
+msgstr "Акции, форекс, металлы и монеты"
+
+#: src/ui/settings/window.rs
+msgid "Connect the services DegenView reads market data and company filings from."
+msgstr "Подключите сервисы, из которых DegenView получает рыночные данные и отчётность компаний."
+
+#: src/ui/settings/market_data.rs
+msgid "Recommended"
+msgstr "Рекомендуется"
+
+#: src/ui/settings/market_data.rs
+msgid "US stocks, forex and futures"
+msgstr "Акции США, форекс и фьючерсы"
+
+#: src/ui/settings/market_data.rs
+msgid "Manage in Custom Sources"
+msgstr "Управлять в разделе «Свои источники»"
+
+#: src/ui/settings/market_data.rs
+msgctxt "price"
+msgid "Free"
+msgstr "Бесплатно"
+
+#: src/ui/settings/market_data.rs
+msgid "Free demo"
+msgstr "Бесплатное демо"

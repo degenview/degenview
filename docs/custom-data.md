@@ -390,7 +390,7 @@ tool creates or edits a connection or removes anything. A source is described by
 server (scheme, host, port), never a path, an address's rest, a user or a secret. Changes by a
 client with remote access wait for the user's approval, like every MCP change.
 
-## Settings ▸ Data Sources
+## Settings ▸ Custom Sources
 
 `ui::settings::data_sources` draws, `host::custom` acts, `model::custom::Draft` holds a source
 being set up and says what is still wrong with it.
@@ -401,7 +401,7 @@ proposed from the file; for a plain candle or price file a person only presses C
 A file with a column naming its series becomes one symbol per name found in the first rows.
 
 With no source yet the page shows one card per kind (`data_sources/kinds.rs`: File, Web API, Stream,
-Database, Push source, MetaTrader 5, dxFeed), so nothing has to be opened to see what can be added; once there
+Database, Push source, MetaTrader 5), so nothing has to be opened to see what can be added; once there
 is a source, **Add a source** opens a menu of the same kinds. Both are built from `Kind::ALL`: a new
 kind is added there once, with its icon, titles, one-line detail and what starts it. The cards are two
 columns, one below 430 points, all as tall as the tallest in the language in use; a detail longer than
@@ -427,7 +427,8 @@ name that holds no symbols (nothing ever sent to it) gets a new token and its sh
 symbols is left alone, because replacing its token would cut off a running bridge, and a line says
 where to make a new one (`push::metatrader`, `MetaTrader::InUse`). The bridge sends to port 8766 unless told; another port adds a line saying so.
 
-**Add dxFeed…** opens a sheet of its own (`data_sources/dxfeed.rs`) and adds an ordinary stream source:
+dxFeed is added from its card on Settings ▸ Market Data (the form is `data_sources/dxfeed.rs`), which also
+lists the dxFeed sources already there. **Add** makes an ordinary stream source, kept on Custom Sources:
 `model::custom::DxFeedForm::build` writes the dxLink conversation (SETUP, AUTH when signing in,
 CHANNEL_REQUEST `FEED`, FEED_SETUP asking for objects and a tenth of a second of aggregation (dxFeed's
 own second made a live candle trail the market), one FEED_SUBSCRIPTION adding a `Candle` per
@@ -495,7 +496,7 @@ cargo run --release -p degenview-data-sqlite --example bench -- ticks
 | Push, 500 observations per request | 479,000 observations/s | |
 
 With 1,000 series (`cargo test --release -p degenview --lib what_a_thousand_series_cost -- --ignored
---nocapture`): the Data Sources page reads its rows in 1.0 ms (once in a while, not each frame), the
+--nocapture`): the Custom Sources page reads its rows in 1.0 ms (once in a while, not each frame), the
 symbol picker lists them in 0.15 ms and searches them in 0.08 ms, and a market's facts take 60 ns.
 
 Built-in markets are not slower: their facts and candle buckets cost the same within 1 ns before

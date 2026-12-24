@@ -487,14 +487,14 @@ fn search_all(
                     if data == DataSource::Alpaca && !alpaca_ready {
                         return (
                             source,
-                            Err("Alpaca needs a login: connect it in DegenView Settings > Alpaca"
+                            Err("Alpaca needs a login: connect it in DegenView Settings > Market Data > Alpaca"
                                 .to_owned()),
                         );
                     }
                     if data == DataSource::Oanda && !oanda_ready {
                         return (
                             source,
-                            Err("Oanda needs API credentials: add them in DegenView Settings > Oanda"
+                            Err("Oanda needs API credentials: add them in DegenView Settings > Market Data > Oanda"
                                 .to_owned()),
                         );
                     }

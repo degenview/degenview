@@ -85,7 +85,7 @@ bars open Sunday 00:00 server time, monthly bars on the 1st.
 
 The push source for the [mt5-bridge](https://github.com/degenview/mt5-bridge) Expert Advisor
 ([Push API](push-api.md)) is unchanged and existing sources keep working. Where the app reads the
-terminal itself (Windows), Data Sources no longer offers to add one.
+terminal itself (Windows), Custom Sources no longer offers to add one.
 
 ## Opening a chart sooner
 

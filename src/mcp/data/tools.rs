@@ -270,7 +270,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_add_data_observations",
-        description = "Add or correct up to 500 observations of a symbol that belongs to a push data source: all of them are stored or none. Sending a time again corrects it. For continuous or bulk data use the push API (an HTTP address on this computer, shown in Settings > Data Sources) instead of this tool.",
+        description = "Add or correct up to 500 observations of a symbol that belongs to a push data source: all of them are stored or none. Sending a time again corrects it. For continuous or bulk data use the push API (an HTTP address on this computer, shown in Settings > Custom Sources) instead of this tool.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,

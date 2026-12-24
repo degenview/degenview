@@ -1207,8 +1207,8 @@ msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
 msgstr "在設定中新增 Tiingo API 金鑰，即可查看 Tiingo 報價"
 
 #: src/ui/fundamentals/message.rs
-msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
-msgstr "請在設定 ▸ SEC EDGAR 中填寫電子郵件地址以載入財報和申報文件。"
+msgid "Add your email under Settings ▸ Market Data ▸ SEC EDGAR to load earnings and filings."
+msgstr "請在設定 ▸ 行情資料 ▸ SEC EDGAR 中填寫電子郵件地址以載入財報和申報文件。"
 
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
@@ -5428,8 +5428,8 @@ msgid "Dashed"
 msgstr "虛線"
 
 #: src/ui/settings/window.rs
-msgid "Data Sources"
-msgstr "資料來源"
+msgid "Custom Sources"
+msgstr "自訂資料來源"
 
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
@@ -19689,9 +19689,9 @@ msgid "This sends a real order to {name}. Check every line."
 msgstr "這會向 {name} 傳送一筆真實委託單。逐項核對。"
 
 #: src/model/alert/draft/mod.rs
-msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
-msgid_plural "This series has no update schedule, so only a value from the last {count} minutes can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
-msgstr[0] "此資料序列沒有更新排程，因此只有最近 {count} 分鐘內的數值才能觸發提醒。請在設定 ▸ 資料來源中設定「預期新資料間隔」。"
+msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Custom Sources."
+msgid_plural "This series has no update schedule, so only a value from the last {count} minutes can set off an alert. Set “New data expected every” in Settings ▸ Custom Sources."
+msgstr[0] "此資料序列沒有更新排程，因此只有最近 {count} 分鐘內的數值才能觸發提醒。請在設定 ▸ 自訂資料來源中設定「預期新資料間隔」。"
 
 #: src/ui/settings/network/dns.rs
 msgid "This server answered with HTTP status {status}. Check its URL."
@@ -25970,20 +25970,11 @@ msgstr "64 個字元，來自 Bitvavo 的 API 設定"
 msgid "A series called {code} already exists. Remove it first, or use another symbol."
 msgstr "已有名為 {code} 的資料序列。請先將其移除,或改用其他標的。"
 
-msgid "Add dxFeed"
-msgstr "新增 dxFeed"
-
-msgid "Add dxFeed…"
-msgstr "新增 dxFeed…"
-
 msgid "Candle length"
 msgstr "K 線週期"
 
 msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
 msgstr "來自 dxFeed 行情資料的 K 線。每個標的都會成為形如 {example} 的資料序列,可用於圖表、自選清單、腳本和提醒。"
-
-msgid "Candles from dxFeed, the public demo or your own account."
-msgstr "來自 dxFeed 的 K 線,可用公開示範或你自己的帳戶。"
 
 msgid "Days of history"
 msgstr "歷史天數"
@@ -26032,9 +26023,6 @@ msgstr "一個資料來源最多使用 {count} 個標的。"
 
 msgid "WebSocket address"
 msgstr "WebSocket 位址"
-
-msgid "dxFeed"
-msgstr "dxFeed"
 
 msgid "{symbol} and another symbol would be the same series."
 msgstr "{symbol} 與另一個標的會成為同一個資料序列。"
@@ -27458,3 +27446,44 @@ msgstr "提醒仍會觸發並記錄在這裡，但 Windows 不會顯示它們。
 #: src/native_bridge.rs
 msgid "Check for Updates…"
 msgstr "檢查更新…"
+
+#: src/ui/settings/window.rs
+msgid "Market Data"
+msgstr "行情資料"
+
+#: src/ui/settings/market_data.rs
+msgid "Crypto markets"
+msgstr "加密貨幣市場"
+
+#: src/ui/settings/market_data.rs
+msgid "US shares and funds"
+msgstr "美國股票和基金"
+
+#: src/ui/settings/market_data.rs
+msgid "Stocks, forex, metals and coins"
+msgstr "股票、外匯、貴金屬和加密貨幣"
+
+#: src/ui/settings/window.rs
+msgid "Connect the services DegenView reads market data and company filings from."
+msgstr "連接 DegenView 用來讀取行情資料和公司文件的服務。"
+
+#: src/ui/settings/market_data.rs
+msgid "Recommended"
+msgstr "推薦"
+
+#: src/ui/settings/market_data.rs
+msgid "US stocks, forex and futures"
+msgstr "美股、外匯和期貨"
+
+#: src/ui/settings/market_data.rs
+msgid "Manage in Custom Sources"
+msgstr "在自訂資料來源中管理"
+
+#: src/ui/settings/market_data.rs
+msgctxt "price"
+msgid "Free"
+msgstr "免費"
+
+#: src/ui/settings/market_data.rs
+msgid "Free demo"
+msgstr "免費示範"

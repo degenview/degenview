@@ -208,7 +208,7 @@ impl Session {
                 format!(
                     "A strategy cannot run on {}: its values are not prices. Run it on a price \
                      series and read this one with request.security(), or set what the series \
-                     measures to Price in Settings ▸ Data Sources.",
+                     measures to Price in Settings ▸ Custom Sources.",
                     self.symbol.ticker_id
                 ),
                 SourceRange::default(),

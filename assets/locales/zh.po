@@ -13081,8 +13081,8 @@ msgid "Remove from watchlist"
 msgstr "从自选列表移除"
 
 #: src/ui/settings/window.rs
-msgid "Data Sources"
-msgstr "数据源"
+msgid "Custom Sources"
+msgstr "自定义数据源"
 
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
@@ -17476,9 +17476,9 @@ msgid "This sends a real order to {name}. Check every line."
 msgstr "这会向 {name} 发送一笔真实订单。逐项核对。"
 
 #: src/model/alert/draft/mod.rs
-msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Custom Sources."
 msgid_plural ""
-msgstr[0] "此数据序列没有更新计划，因此只有最近 {count} 分钟内的数值才能触发提醒。请在设置 ▸ 数据源中设置“预计新数据间隔”。"
+msgstr[0] "此数据序列没有更新计划，因此只有最近 {count} 分钟内的数值才能触发提醒。请在设置 ▸ 自定义数据源中设置“预计新数据间隔”。"
 
 #: src/pine_studio/ai/mod.rs
 msgid "This server does not accept tools, so Doji answered without them."
@@ -23021,8 +23021,8 @@ msgid "{shares} shares per share"
 msgstr "每股送 {shares} 股"
 
 #: src/ui/fundamentals/message.rs
-msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
-msgstr "请在设置 ▸ SEC EDGAR 中填写邮箱以加载财报和申报文件。"
+msgid "Add your email under Settings ▸ Market Data ▸ SEC EDGAR to load earnings and filings."
+msgstr "请在设置 ▸ 行情数据 ▸ SEC EDGAR 中填写邮箱以加载财报和申报文件。"
 
 #: src/ui/settings/sec_edgar.rs
 msgid "Address saved"
@@ -25803,20 +25803,11 @@ msgstr "64 个字符，来自 Bitvavo 的 API 设置"
 msgid "A series called {code} already exists. Remove it first, or use another symbol."
 msgstr "已有名为 {code} 的数据序列。请先将其移除,或改用其他标的。"
 
-msgid "Add dxFeed"
-msgstr "添加 dxFeed"
-
-msgid "Add dxFeed…"
-msgstr "添加 dxFeed…"
-
 msgid "Candle length"
 msgstr "蜡烛周期"
 
 msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
 msgstr "来自 dxFeed 行情数据的蜡烛图。每个标的都会成为形如 {example} 的数据序列,可用于图表、自选列表、脚本和提醒。"
-
-msgid "Candles from dxFeed, the public demo or your own account."
-msgstr "来自 dxFeed 的蜡烛图,可用公开演示或你自己的账户。"
 
 msgid "Days of history"
 msgstr "历史天数"
@@ -25865,9 +25856,6 @@ msgstr "一个数据源最多使用 {count} 个标的。"
 
 msgid "WebSocket address"
 msgstr "WebSocket 地址"
-
-msgid "dxFeed"
-msgstr "dxFeed"
 
 msgid "{symbol} and another symbol would be the same series."
 msgstr "{symbol} 与另一个标的会成为同一个数据序列。"
@@ -27291,3 +27279,44 @@ msgstr "提醒仍会触发并记录在这里，但 Windows 不会显示它们。
 #: src/native_bridge.rs
 msgid "Check for Updates…"
 msgstr "检查更新…"
+
+#: src/ui/settings/window.rs
+msgid "Market Data"
+msgstr "行情数据"
+
+#: src/ui/settings/market_data.rs
+msgid "Crypto markets"
+msgstr "加密货币市场"
+
+#: src/ui/settings/market_data.rs
+msgid "US shares and funds"
+msgstr "美国股票和基金"
+
+#: src/ui/settings/market_data.rs
+msgid "Stocks, forex, metals and coins"
+msgstr "股票、外汇、贵金属和加密货币"
+
+#: src/ui/settings/window.rs
+msgid "Connect the services DegenView reads market data and company filings from."
+msgstr "连接 DegenView 用来读取行情数据和公司文件的服务。"
+
+#: src/ui/settings/market_data.rs
+msgid "Recommended"
+msgstr "推荐"
+
+#: src/ui/settings/market_data.rs
+msgid "US stocks, forex and futures"
+msgstr "美股、外汇和期货"
+
+#: src/ui/settings/market_data.rs
+msgid "Manage in Custom Sources"
+msgstr "在自定义数据源中管理"
+
+#: src/ui/settings/market_data.rs
+msgctxt "price"
+msgid "Free"
+msgstr "免费"
+
+#: src/ui/settings/market_data.rs
+msgid "Free demo"
+msgstr "免费演示"

@@ -187,7 +187,7 @@ fn what_a_thousand_series_cost() {
         }
         println!("{what}: {:?}", started.elapsed() / times);
     };
-    each("the Data Sources page reads its rows", 50, &mut || {
+    each("the Custom Sources page reads its rows", 50, &mut || {
         assert_eq!(rows(&store)[0].series.len(), 1_000);
     });
     let venue = crate::service::for_source(DataSource::Custom);

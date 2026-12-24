@@ -1,4 +1,4 @@
-//! Carries out what Settings ▸ Data Sources asks: looking at a file or asking a web API on a
+//! Carries out what Settings ▸ Custom Sources asks: looking at a file or asking a web API on a
 //! thread of its own, adding, changing and removing sources, and reading what each is doing.
 
 mod detail;
@@ -225,12 +225,8 @@ impl DataSourcesHost {
             }
             Action::SaveDxFeed(form) => {
                 match save_dxfeed(store, &form) {
-                    Ok(()) => state.dxfeed = None,
-                    Err(problem) => {
-                        if let Some(sheet) = state.dxfeed.as_mut() {
-                            sheet.fail(problem);
-                        }
-                    }
+                    Ok(()) => state.dxfeed = Default::default(),
+                    Err(problem) => state.dxfeed.fail(problem),
                 }
                 Ok(())
             }

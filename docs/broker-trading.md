@@ -268,7 +268,7 @@ request descriptions for the checklist.
   only and does not trade.
 * **Bitpanda Fusion** (the crate's `bitpanda` feature; the `bitpanda` source's markets such as
   `BTC-EUR`) is experimental: same chip, same wording. One Fusion API key (Read, and Trade to
-  trade; never Transfer), separate from the market-data key of Settings ▸ Bitpanda. Fusion keeps no
+  trade; never Transfer), separate from the market-data key of Settings ▸ Market Data ▸ Bitpanda. Fusion keeps no
   client order id, so a lost order is looked for by its terms (`Connection::find_pending`); two
   identical orders sent within two minutes, one from elsewhere, cannot be told apart. Market, limit
   and stop-limit orders, good til cancelled; no edit; the preview is an estimate from the order
