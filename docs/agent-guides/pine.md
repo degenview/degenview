@@ -647,7 +647,9 @@ workers that fetch candles.
   (`Session::chart_opens`). The `Kline` keeps the date, which the chart matches bars by.
 - Another series' stock day, week or month: an intraday chart reads it only once its first session
   has opened, `calc_bars_count` included (`Session::before_first_session`); a bar of a day or more
-  reads by date. A stock's daily bar takes the intrabars from its open to its close, so a crypto
+  reads by date. A live tick without `lookahead_on` reads what there is now, so a bar the session
+  opens inside turns to the new day at that moment (BTC 1h and 4h at 14:30 UTC); with it, and on
+  every closed bar, the bar's open decides. A stock's daily bar takes the intrabars from its open to its close, so a crypto
   series' night is left out. Measured on TradingView 2026-12-24 (`NASDAQ:AAPL`, `NASDAQ:MSFT`,
   `BINANCE:BTCUSDT`): a half day closes at 13:00, a week opens on Tuesday after a Monday holiday.
   Not copied: on an **intraday** chart its `time_close("W")` and `("M")` give the next period's

@@ -1503,12 +1503,22 @@ impl Session {
             .max(first.unwrap_or(0));
         // The candle this bar reads: the one open at its start, or the first the count leaves
         // when that one is older and the counted one opens inside the bar.
-        let open_at_start = self.open_at(request, bar.open_time, candles);
+        // A stock's candle is there for the bar from the session's open. A live tick without
+        // `lookahead_on` reads what there is now, so the bar the session opens inside reads the new
+        // candle from that moment (TradingView); every other reading goes by the bar's open.
+        let as_of = if context.flags.is_realtime && !request.lookahead_on {
+            self.now_ms
+                .map_or(bar.open_time, |now| now.min(self.bar_end(&bar)))
+                .max(bar.open_time)
+        } else {
+            bar.open_time
+        };
+        let open_at_start = self.open_at(request, bar.open_time, as_of, candles);
         let held = match first {
             Some(first) => Some(open_at_start.unwrap_or(0).max(first)).filter(|index| {
                 candles.get(*index).is_some_and(|candle| {
                     candle.open_time < self.bar_end(&bar)
-                        && !self.before_first_session(request, candle, bar.open_time)
+                        && !self.before_first_session(request, candle, as_of)
                 })
             }),
             None => open_at_start,
@@ -1560,15 +1570,17 @@ impl Session {
         Ok(handed)
     }
 
-    /// The candle of another series that a chart bar opening at `open_time` falls in. A stock's
+    /// The candle of another series that a chart bar opening at `open_time`, read at `as_of`,
+    /// falls in. A stock's
     /// day, week or month is dated at a midnight (UTC's from one provider, New York's from
     /// another), which is not when it opens. A chart bar of a day or more reads it by date; an
     /// intraday one only once its first session has opened (TradingView: on a BTC 1h chart the
-    /// 14:00 UTC bar still reads the day before).
+    /// closed 14:00 UTC bar reads the day before).
     fn open_at(
         &self,
         request: &SecurityRequest,
         open_time: i64,
+        as_of: i64,
         candles: &[Kline],
     ) -> Option<usize> {
         const DAY_MS: i64 = 86_400_000;
@@ -1580,24 +1592,19 @@ impl Session {
             return last_index(end_of_date, candles);
         }
         let index = last_index(open_time, candles)?;
-        if self.before_first_session(request, &candles[index], open_time) {
+        if self.before_first_session(request, &candles[index], as_of) {
             index.checked_sub(1)
         } else {
             Some(index)
         }
     }
 
-    /// Whether an intraday chart bar opening at `open_time` comes before the first session of a
-    /// stock's day, week or month `candle`, which it therefore cannot read yet.
-    fn before_first_session(
-        &self,
-        request: &SecurityRequest,
-        candle: &Kline,
-        open_time: i64,
-    ) -> bool {
+    /// Whether an intraday chart bar read at `as_of` comes before the first session of a stock's
+    /// day, week or month `candle`, which it therefore cannot read yet.
+    fn before_first_session(&self, request: &SecurityRequest, candle: &Kline, as_of: i64) -> bool {
         self.bar_seconds < 86_400.0
             && Self::session_dated(request)
-                .is_some_and(|calendar| calendar.opens_at(candle.open_time) > open_time)
+                .is_some_and(|calendar| calendar.opens_at(candle.open_time) > as_of)
     }
 
     /// The calendar of a request for a stock's days, weeks or months, whose candles are dated at a
@@ -4524,6 +4531,54 @@ x = result.price"#;
             let counted = read(&format!(", calc_bars_count = 1{gaps}"), &hours, 3_600.0);
             assert_eq!(counted, [None, None, Some(21.0)], "{gaps}");
         }
+    }
+
+    #[test]
+    fn a_live_bar_the_session_opens_inside_reads_the_new_day_without_lookahead() {
+        // TradingView, BTC 1h reading MSFT's day, the 14:00 UTC bar forming at 14:30 (2026-12-24):
+        // without lookahead it turns to the new day, with it the bar keeps the day before.
+        const HOUR: i64 = 3_600_000;
+        const DAY: i64 = 24 * HOUR;
+        struct Stock(Vec<Kline>);
+        impl SecurityDataProvider for Stock {
+            fn candles(&self, _key: &SecurityKey) -> Option<Vec<Kline>> {
+                Some(self.0.clone())
+            }
+            fn grid(&self, _symbol: &str) -> Grid {
+                Grid::UsEquities
+            }
+        }
+        let dated = |day: i64| time::calendar::make(2026, 12, day, 0, 0, 0, 0).unwrap();
+        let read = |options: &str, minute: i64| {
+            let stock = Stock(
+                [23, 24]
+                    .map(|day| Kline {
+                        close_time: dated(day) + DAY - 1,
+                        ..bar(dated(day), day as f64)
+                    })
+                    .to_vec(),
+            );
+            let hour = |hour: i64| Kline {
+                close_time: dated(24) + (hour + 1) * HOUR - 1,
+                ..bar(dated(24) + hour * HOUR, 1.0)
+            };
+            let plots = loaded(
+                &format!("plot(request.security(\"NASDAQ:MSFT\", \"1D\", close{options}))"),
+                stock,
+                &[hour(13)],
+                3_600.0,
+                Some((hour(14), dated(24) + 14 * HOUR + minute * 60_000)),
+            );
+            plots[0].last().copied().flatten()
+        };
+        let ahead = ", lookahead = barmerge.lookahead_on";
+        assert_eq!(read("", 10), Some(23.0));
+        assert_eq!(read("", 40), Some(24.0));
+        // With gaps, the day is not over: nothing yet.
+        assert_eq!(read(", gaps = barmerge.gaps_on", 40), None);
+        assert_eq!(read(", calc_bars_count = 1", 10), None);
+        assert_eq!(read(", calc_bars_count = 1", 40), Some(24.0));
+        assert_eq!(read(ahead, 40), Some(23.0));
     }
 
     #[test]
