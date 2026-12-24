@@ -79,12 +79,11 @@ pub(crate) fn validate(scripts: &[Script]) -> std::result::Result<(), Error> {
         {
             return Err(Error::Content);
         }
-        if let Some(draft) = &script.draft
-            && (draft.script_id != script.id
-                || draft
-                    .based_on_revision_id
-                    .as_ref()
-                    .is_some_and(|id| !revisions.contains(id)))
+        // A draft may name the revision it started from after that one was pruned.
+        if script
+            .draft
+            .as_ref()
+            .is_some_and(|draft| draft.script_id != script.id)
         {
             return Err(Error::Content);
         }
@@ -247,6 +246,11 @@ impl ScriptStore {
             use std::io::Write;
             claimed.write_all(script.source.as_bytes())?;
             write_id(&script.id, &file);
+            // The library sorts by the file's time as well as the record's.
+            claimed.set_modified(
+                std::time::UNIX_EPOCH
+                    + std::time::Duration::from_millis(script.modified_at_ms.max(0) as u64),
+            )?;
             claimed.sync_all()?;
             self.file_names.insert(
                 script.id.clone(),

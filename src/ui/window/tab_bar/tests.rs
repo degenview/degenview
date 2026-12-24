@@ -504,6 +504,50 @@ fn strip_over_bar(ui: &mut egui::Ui, quotes: &WatchlistQuoteBook, active: TabId)
         .show(ui, |_| {});
 }
 
+/// The WCAG contrast of `foreground` over an opaque `background`.
+fn contrast(foreground: egui::Color32, background: egui::Color32) -> f32 {
+    use crate::model::editor_theme::{Rgba, contrast::contrast_ratio};
+    let rgba = |color: egui::Color32| Rgba::new(color.r(), color.g(), color.b(), 255);
+    contrast_ratio(rgba(foreground), rgba(background))
+}
+
+/// Dimming the tabs behind the showing one must not make them hard to read, in either theme.
+#[test]
+fn an_idle_tabs_text_stays_readable_and_is_dimmer_than_the_showing_tabs() {
+    let _restore = theme::RestoreDefaultTheme;
+    for app_theme in [theme::AppTheme::Light, theme::AppTheme::Dark] {
+        let ctx = egui::Context::default();
+        theme::apply(&ctx, app_theme);
+        let idle = contrast(theme::tab_idle_text(), theme::tab_strip());
+        assert!(idle >= 4.5, "{app_theme:?}: idle text is {idle:.2}:1");
+        let showing = contrast(theme::text_primary(), theme::chrome());
+        assert!(
+            showing > idle * 1.5,
+            "{app_theme:?}: the showing tab ({showing:.2}) barely stands out from the rest ({idle:.2})"
+        );
+    }
+}
+
+/// The colour a tab's title is painted in.
+fn title_color(shapes: &[egui::epaint::ClippedShape], title: &str) -> egui::Color32 {
+    shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.text() == title => Some(text.fallback_color),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("no title {title:?} was painted"))
+}
+
+#[test]
+fn only_the_showing_tab_is_written_at_full_strength() {
+    let _restore = theme::RestoreDefaultTheme;
+    // Tabs 1 and 3 have no chart, so they paint their title as one piece.
+    let shapes = paint_strip(4, 1, 700.0, TabTitleStyle::Full);
+    assert_eq!(title_color(&shapes, "Tab 1"), theme::text_primary());
+    assert_eq!(title_color(&shapes, "Tab 3"), theme::tab_idle_text());
+}
+
 /// Pictures of the strip over its bar, written with `DEGENVIEW_GALLERY_DIR` set.
 #[test]
 fn gallery_of_the_tab_strip() {
@@ -730,4 +774,89 @@ fn tearing_off_needs_a_clear_exit_from_the_strip() {
     assert!(!is_outside_tear_off_zone(pos2(400.0, HEIGHT + 10.0), strip));
     assert!(is_outside_tear_off_zone(pos2(400.0, HEIGHT * 2.5), strip));
     assert!(is_outside_tear_off_zone(pos2(-HEIGHT - 1.0, 10.0), strip));
+}
+
+/// A tab of a charted market shows the price its chart shows, as the watchlist row of that
+/// market does, and its own quote's again once the chart no longer holds a present one.
+#[test]
+fn a_tab_shows_the_price_of_its_chart() {
+    use crate::model::watchlist::chart_price::ChartObservation;
+    use crate::model::watchlist::quote::{ChangeBasis, Freshness, WatchlistQuote};
+    use crate::ui::render_tests::Screen;
+    use degenview_market_core::DataSource;
+    use degenview_market_core::market::session::SessionMode;
+    let _restore = theme::RestoreDefaultTheme;
+    let now = crate::clock::now_ms();
+    let btc = degenview_market_core::InstrumentId::new(DataSource::Binance, "BTCUSDT");
+    let quotes = WatchlistQuoteBook::default();
+    quotes.apply(std::collections::HashMap::from([(
+        btc.key(),
+        WatchlistQuote {
+            last: Some(45_630.0),
+            change: Some(540.0),
+            change_percent: Some(1.2),
+            change_basis: Some(ChangeBasis::PreviousClose),
+            timestamp_ms: Some(now),
+            freshness: Freshness::Live,
+            ..WatchlistQuote::default()
+        },
+    )]));
+    let tabs = [TabView {
+        id: 1,
+        title: "BTCUSDT".to_owned(),
+        icon: Icon::Plus,
+        chart: Some(TabChart {
+            source: DataSource::Binance,
+            symbol: "BTCUSDT".to_owned(),
+            title: "BTC/USDT".to_owned(),
+            layout: None,
+            custom_title: None,
+        }),
+        timeframe: "1D".to_owned(),
+        link: None,
+        linkable: false,
+        link_toggles: Default::default(),
+    }];
+    let mut screen = Screen::new(vec2(1_200.0, 200.0));
+    let words = |screen: &mut Screen| {
+        let frame = screen.run(Vec::new(), |ui| {
+            TabBar {
+                window: 1,
+                tabs: &tabs,
+                active: 1,
+                drag: DragView::default(),
+                other_windows: &[],
+                quotes: &quotes,
+                style: TabTitleStyle::default(),
+                update: None,
+            }
+            .show(ui);
+        });
+        Screen::words(&frame).join(" ")
+    };
+    let before = words(&mut screen);
+    assert!(before.contains("45,630"), "{before}");
+
+    let observed = |price| {
+        std::collections::HashMap::from([(
+            btc.key(),
+            ChartObservation {
+                price,
+                provided_ms: now,
+                bar_close_ms: now,
+                poll_ms: 5_000,
+                session: SessionMode::Regular,
+            },
+        )])
+    };
+    quotes.observe_charts(1, observed(45_622.5), now);
+    let charted = words(&mut screen);
+    assert!(
+        charted.contains("45,622") && !charted.contains("45,630"),
+        "{charted}"
+    );
+    // The chart is gone (its tab closed): the tab reads its quote again.
+    quotes.observe_charts(1, std::collections::HashMap::new(), now);
+    let after = words(&mut screen);
+    assert!(after.contains("45,630"), "{after}");
 }

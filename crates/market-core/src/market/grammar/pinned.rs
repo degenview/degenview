@@ -973,6 +973,7 @@ pub(super) const STORED_KEYS: &[(&str, Option<&str>, Option<&str>)] = &[
     ("ALPACA:aapl", Some("ALPACA:AAPL"), None),
     ("OANDA:eur_usd", Some("OANDA:EUR_USD"), None),
     ("KRAKEN:XBT/USD", Some("KRAKEN:BTC/USD"), None),
+    ("KRAKEN:XNO/USD", Some("KRAKEN:NANO/USD"), None),
     ("OKX:BTC", Some("OKX:BTC-USDT"), None),
     ("GATEIO:BTC", Some("GATEIO:BTC_USDT"), None),
     ("DEXSCREENER:0xAbC", Some("DEXSCREENER:0xAbC"), None),

@@ -29,7 +29,7 @@ use crate::sync::record::ids::IdSpace;
 use crate::sync::record::policy::{EntityKind, SettingPolicy, setting_policy};
 use crate::sync::record::project::Projected;
 pub use conflicts::{ConflictRecord, ConflictSummary};
-pub use entity::{EntityLink, EntityMeta};
+pub use entity::{CloudVersion, EntityLink, EntityMeta};
 pub use inbox::InboxRecord;
 pub use outbox::{Load, OUTBOX_MERGING, OutboxOp, OutboxRow, OutboxState};
 pub use paper::Elsewhere;

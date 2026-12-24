@@ -8,7 +8,8 @@ mod validation;
 
 use crate::clock::now_ms;
 use crate::model::SavedView;
-use crate::model::annotation::asset::StoredAsset;
+use crate::model::annotation::asset::{StoredAsset, verified_bytes};
+use crate::model::app_theme::CustomTheme;
 use crate::model::chart::template::ChartAppearanceTemplate;
 use crate::model::drawings::{synced::SyncedDrawing, template::DrawingTemplate};
 use crate::model::editor_theme::EditorTheme;
@@ -37,12 +38,10 @@ pub(crate) enum Error {
     Random,
     #[error("backup requires exclusive profile access")]
     Busy,
-    #[error("iCloud Sync is enabled or has pending uploads")]
+    #[error("iCloud Sync is enabled")]
     Sync,
     #[error("Pine alert {0} depends on a chart or script that would change")]
     Alert(u64),
-    #[error("a portfolio card depends on a different portfolio ({0})")]
-    Portfolio(u64),
     #[error("the profile changed after review")]
     Changed,
     #[error("the script library contains an unsafe or conflicting name")]
@@ -59,11 +58,17 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 const COMMIT_MARKER: &str = "backup.committed";
 pub(crate) const SELECTED_TAB: &str = "session.selected_tab";
 pub(crate) const NEXT_TAB: &str = "session.next_id";
 const GUI_LOCK: &str = ".profile-gui.lock";
+/// How long an exclusive step waits for the background alert service to finish its check.
+const LOCK_WAIT: Duration = Duration::from_secs(5);
+/// The running app's share of the profile. Replacing content takes it exclusively.
+static PROFILE: Mutex<Profile> = Mutex::new(Profile(None));
 const WRITER_LOCK: &str = ".profile-writers.lock";
 
 #[derive(Deserialize, PartialEq, Serialize)]
@@ -77,6 +82,8 @@ struct Payload {
     chart_templates: Vec<ChartAppearanceTemplate>,
     drawing_templates: Vec<DrawingTemplate>,
     editor_themes: Vec<EditorTheme>,
+    #[serde(default)]
+    app_themes: Vec<CustomTheme>,
     shared_drawings: Vec<SyncedDrawing>,
     assets: Vec<StoredAsset>,
     scripts: Vec<Script>,
@@ -91,6 +98,8 @@ pub(crate) struct Review {
     local: Payload,
     input: PathBuf,
     pub recovery: PathBuf,
+    /// Cards that will cover all portfolios because theirs is not on this computer.
+    pub retargeted_cards: usize,
     pub missing_credentials: Vec<DataSource>,
     passphrase: Passphrase,
 }
@@ -108,7 +117,7 @@ impl Review {
         self.incoming.sources()
     }
 
-    pub fn counts(&self) -> [(usize, usize); 12] {
+    pub fn counts(&self) -> [(usize, usize); 13] {
         let local = self.local.counts();
         let incoming = self.incoming.counts();
         std::array::from_fn(|index| (local[index], incoming[index]))
@@ -116,7 +125,7 @@ impl Review {
 }
 
 impl Payload {
-    fn counts(&self) -> [usize; 12] {
+    fn counts(&self) -> [usize; 13] {
         [
             self.watchlists.len(),
             self.layouts.len(),
@@ -124,6 +133,7 @@ impl Payload {
             self.chart_templates.len(),
             self.drawing_templates.len(),
             self.editor_themes.len(),
+            self.app_themes.len(),
             self.shared_drawings.len(),
             self.charts().map(|chart| chart.drawings.count()).sum(),
             self.assets.len(),
@@ -140,9 +150,75 @@ impl Payload {
     }
 }
 
-pub(crate) fn gui_lease(directory: &Path) -> Result<File, Error> {
-    fs::create_dir_all(directory)?;
-    files::lock(&directory.join(GUI_LOCK), false)
+/// One app instance's hold on a profile: shared while it runs, exclusive while it replaces
+/// content. `None` where the file system has no locks.
+struct Profile(Option<File>);
+
+impl Profile {
+    /// Finishes an interrupted restore, then takes a share. Any number of app instances may use a
+    /// profile; only one that is alone may recover it.
+    fn open(directory: &Path, store: &Store) -> Result<Self, Error> {
+        fs::create_dir_all(directory)?;
+        let path = directory.join(GUI_LOCK);
+        let lease = match files::lock(&path, false) {
+            Ok(lease) => {
+                recover(directory, store)?;
+                lease.unlock()?;
+                lease
+            }
+            Err(Error::Busy) if !journal::pending(directory)? => files::open_lock(&path)?,
+            Err(Error::Busy) => return Err(Error::Recovery(directory.to_owned())),
+            // The app works without locks; backups report the failure themselves.
+            Err(Error::Io(_)) if !journal::pending(directory)? => return Ok(Self(None)),
+            Err(error) => return Err(error),
+        };
+        match lease.try_lock_shared() {
+            Ok(()) => Ok(Self(Some(lease))),
+            // Another instance is replacing the profile right now.
+            Err(std::fs::TryLockError::WouldBlock) => Err(Error::Busy),
+            Err(std::fs::TryLockError::Error(error)) => Err(error.into()),
+        }
+    }
+
+    /// Makes this the only instance, failing while another one runs.
+    fn claim(&self) -> Result<(), Error> {
+        let Some(lease) = &self.0 else {
+            return Ok(());
+        };
+        lease.unlock()?;
+        if lease.try_lock().is_err() {
+            self.share();
+            return Err(Error::Busy);
+        }
+        Ok(())
+    }
+
+    fn share(&self) {
+        if let Some(lease) = &self.0 {
+            let _ = lease.unlock();
+            let _ = lease.try_lock_shared();
+        }
+    }
+}
+
+/// Runs before anything loads this profile's state, and holds until the process ends.
+pub(crate) fn open_profile(directory: &Path, store: &Store) -> Result<(), Error> {
+    let profile = Profile::open(directory, store)?;
+    *lock(&PROFILE) = profile;
+    Ok(())
+}
+
+/// The exclusive hold on the writers' lock, waiting out the alert service's short check.
+fn exclusive_writers(directory: &Path) -> Result<File, Error> {
+    let started = Instant::now();
+    loop {
+        match files::lock(&directory.join(WRITER_LOCK), false) {
+            Err(Error::Busy) if started.elapsed() < LOCK_WAIT => {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            result => return result,
+        }
+    }
 }
 
 pub(crate) fn agent_lease(directory: &Path) -> Result<File, Error> {
@@ -184,6 +260,7 @@ impl Store {
             "chart_template",
             "drawing_template",
             "editor_theme",
+            "app_theme",
             "synced_drawing",
             "tab",
         ] {
@@ -203,10 +280,9 @@ impl Store {
     }
 }
 
-/// Recovery runs under the GUI lease, before anything loads this profile's state.
-pub(crate) fn recover(directory: &Path, store: &Store) -> Result<(), Error> {
+fn recover(directory: &Path, store: &Store) -> Result<(), Error> {
     if journal::pending(directory)? {
-        let _lease = files::lock(&directory.join(WRITER_LOCK), false)?;
+        let _lease = exclusive_writers(directory)?;
         journal::recover(directory, store)?;
     } else {
         journal::cleanup(directory);
@@ -237,6 +313,7 @@ fn capture(store: &Store, scripts: &ScriptStore) -> Result<Payload, Error> {
             chart_templates: store.chart_templates_strict()?,
             drawing_templates: store.documents_strict("drawing_template")?,
             editor_themes: store.editor_themes_strict()?,
+            app_themes: store.documents_strict("app_theme")?,
             shared_drawings: store.documents_strict("synced_drawing")?,
             assets: Vec::new(),
             scripts: first,
@@ -245,12 +322,20 @@ fn capture(store: &Store, scripts: &ScriptStore) -> Result<Payload, Error> {
             preferences: Preferences::capture(store)?,
             portfolio_dependencies: BTreeMap::new(),
         };
+        // The focused window's tab may be one the session does not keep.
+        payload.selected_tab = payload
+            .selected_tab
+            .filter(|id| payload.tabs.iter().any(|tab| tab.id() == *id));
         let mut encoded_asset_bytes = 0usize;
         for id in payload.asset_references() {
-            let asset = store.asset(&id)?.ok_or(Error::Content)?;
-            if asset.id != id {
-                return Err(Error::Content);
-            }
+            // A picture that has not arrived from another Mac, or is damaged, shows as
+            // unavailable here and in the restored copy alike.
+            let Some(asset) = store
+                .asset(&id)?
+                .filter(|asset| asset.id == id && verified_bytes(asset).is_some())
+            else {
+                continue;
+            };
             encoded_asset_bytes += asset.data.len();
             if encoded_asset_bytes > backup::MAX_FILE_BYTES {
                 return Err(Error::TooLarge);
@@ -279,8 +364,10 @@ pub(crate) fn export(
         return Err(Error::ScriptFiles);
     }
     let payload = {
-        let _lease = files::lock(&directory.join(WRITER_LOCK), false)?;
-        capture(&lock(store), &scripts(directory))?
+        let _lease = exclusive_writers(directory)?;
+        let mut scripts = scripts(directory);
+        adopt_loose_scripts(&mut scripts)?;
+        capture(&lock(store), &scripts)?
     };
     backup::write(destination, &payload, passphrase)
 }
@@ -293,14 +380,18 @@ pub(crate) fn review(
 ) -> Result<Review, Error> {
     let input = input.canonicalize()?;
     let recovery = journal::recovery_path(directory, &input)?;
-    let incoming: Payload = backup::read(&input, &passphrase)?;
+    let mut incoming: Payload = backup::read(&input, &passphrase)?;
     incoming.validate()?;
-    let scripts = scripts(directory);
+    let mut scripts = scripts(directory);
+    let mut retargeted_cards = 0;
     let local = {
-        let _lease = files::lock(&directory.join(WRITER_LOCK), false)?;
+        let _lease = exclusive_writers(directory)?;
+        adopt_loose_scripts(&mut scripts)?;
         let store = lock(store);
         restore_available(&store)?;
         let local = capture(&store, &scripts)?;
+        let here = validation::portfolios(&store, incoming.portfolio_ids())?;
+        retargeted_cards += incoming.retarget_cards(&here);
         validation::check_dependencies(&store, &local, &incoming)?;
         local
     };
@@ -310,19 +401,23 @@ pub(crate) fn review(
         local,
         input,
         recovery,
+        retargeted_cards,
         missing_credentials: Vec::new(),
         passphrase,
     })
 }
 
+/// The Pine library as Pine Studio would show it: files added, renamed or removed outside the
+/// app are taken into its index before they are backed up or replaced.
+fn adopt_loose_scripts(scripts: &mut ScriptStore) -> Result<(), Error> {
+    // Refuse links and unsafe index entries before anything is written through them.
+    scripts.backup_index()?;
+    scripts.all_scripts().map_err(|_| Error::ScriptFiles)?;
+    Ok(())
+}
+
 fn restore_available(store: &Store) -> Result<(), Error> {
-    let pending =
-        store
-            .connection
-            .query_row("SELECT EXISTS(SELECT 1 FROM sync_outbox)", [], |row| {
-                row.get::<_, bool>(0)
-            })?;
-    if store.sync_state()?.is_some_and(|state| state.enabled) || pending {
+    if store.sync_state()?.is_some_and(|state| state.enabled) {
         return Err(Error::Sync);
     }
     Ok(())
@@ -333,7 +428,16 @@ pub(crate) fn restore(
     store: &SharedStore,
     review: Review,
 ) -> Result<File, Error> {
-    let lease = files::lock(&directory.join(WRITER_LOCK), false)?;
+    lock(&PROFILE).claim()?;
+    let result = replace(directory, store, review);
+    if result.is_err() {
+        lock(&PROFILE).share();
+    }
+    result
+}
+
+fn replace(directory: &Path, store: &SharedStore, review: Review) -> Result<File, Error> {
+    let lease = exclusive_writers(directory)?;
     let scripts = scripts(directory);
     {
         let store = lock(store);
@@ -373,7 +477,14 @@ pub(crate) fn restore(
             validation::check_dependencies(&store, &current, &review.incoming)?;
             plan.install(directory)?;
             plan.verify_installed(directory, &current.scripts, &review.incoming.scripts)?;
+            // The portfolios the review matched cards against must still be there.
+            let here = validation::portfolios(&store, review.incoming.portfolio_ids())?;
+            if here != review.incoming.portfolio_dependencies {
+                return Err(Error::Changed);
+            }
             review.incoming.apply(&store)?;
+            // A later join must merge, never read what the backup lacks as deleted here.
+            crate::sync::engine::account::after_cloud_delete(&store).map_err(|_| Error::Content)?;
             store.set_setting(COMMIT_MARKER, &plan.id)?;
             Ok::<(), Error>(())
         })
@@ -397,8 +508,12 @@ impl Payload {
         store.replace_documents("chart_template", &self.chart_templates)?;
         store.replace_documents("drawing_template", &self.drawing_templates)?;
         store.replace_editor_themes(&self.editor_themes)?;
+        store.replace_app_themes(&self.app_themes)?;
         store.replace_documents("synced_drawing", &self.shared_drawings)?;
-        store.replace_documents("drawing_asset", &self.assets)?;
+        // Pictures are stored by their content and never deleted (docs/icloud-sync.md).
+        for asset in &self.assets {
+            store.put_asset(asset)?;
+        }
         store.replace_documents("tab", &self.tabs)?;
         store.set_setting(crate::store::scripts::DEMOS_SEEDED_KEY, &true)?;
         self.preferences.preserve_local_fields(store)?;

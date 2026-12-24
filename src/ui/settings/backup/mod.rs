@@ -1,5 +1,5 @@
 use crate::host::backup::{Command, Page, View};
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_n};
 use crate::store::backup::Error;
 use crate::store::backup::Review;
 use crate::ui::{kit, theme};
@@ -52,7 +52,7 @@ pub(crate) fn show(ui: &mut egui::Ui, view: &mut View) {
                             cancel(ui, view);
                         }
                         Page::Failed(error) => {
-                            ui.colored_label(theme::DOWN, message(error));
+                            ui.colored_label(theme::down(), message(error));
                             if matches!(error, Error::Recovery(_)) {
                                 if ui.button(tr!("Restart Now")).clicked() {
                                     view.submit(Command::Restart);
@@ -91,7 +91,7 @@ fn local_data(ui: &mut egui::Ui) {
 }
 
 fn password(ui: &mut egui::Ui, id: &str, label: &str, value: &mut String) {
-    let output = egui::TextEdit::singleline(value)
+    let output = kit::TextEdit::singleline(value)
         .id_salt(id)
         .password(true)
         .char_limit(1024)
@@ -184,6 +184,7 @@ fn review_ui(ui: &mut egui::Ui, review: &Review) -> bool {
         tr!("Chart templates"),
         tr!("Drawing templates"),
         tr!("Editor themes"),
+        tr!("App themes"),
         tr!("Shared drawings"),
         tr!("Chart drawings"),
         tr!("Images"),
@@ -196,14 +197,21 @@ fn review_ui(ui: &mut egui::Ui, review: &Review) -> bool {
     let count_width = (table_width * 0.24).floor();
     let label_width = (table_width - 2.0 * count_width - 2.0 * spacing).max(0.0);
     let row = |ui: &mut egui::Ui, values: [&str; 3], heading: bool| {
-        ui.horizontal(|ui| {
+        ui.horizontal_top(|ui| {
             for (width, text) in [label_width, count_width, count_width]
                 .into_iter()
                 .zip(values)
             {
                 let text = egui::RichText::new(text);
                 let text = if heading { text.strong() } else { text };
-                ui.add_sized([width, 0.0], egui::Label::new(text).wrap());
+                ui.allocate_ui_with_layout(
+                    egui::vec2(width, 0.0),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        ui.set_width(width);
+                        ui.add(egui::Label::new(text).wrap());
+                    },
+                );
             }
         });
     };
@@ -226,6 +234,13 @@ fn review_ui(ui: &mut egui::Ui, review: &Review) -> bool {
     }
     ui.add_space(8.0);
     local_data(ui);
+    if review.retargeted_cards > 0 {
+        ui.label(tr_n!(
+            review.retargeted_cards,
+            "{count} portfolio card points at a portfolio that is not on this computer. It will show All Portfolios.",
+            "{count} portfolio cards point at portfolios that are not on this computer. They will show All Portfolios."
+        ));
+    }
     if !review.missing_credentials.is_empty() {
         let names = review
             .missing_credentials
@@ -264,11 +279,9 @@ fn message(error: &Error) -> String {
         Error::Format => tr!("This file is not a DegenView backup.").into(),
         Error::Content => tr!("The backup or profile contains incomplete or invalid data.").into(),
         Error::Io(_) | Error::Storage(_) => tr!("DegenView could not read or write the backup or profile. Check the file, permissions and available space.").into(),
-        Error::Sync => tr!("Turn off iCloud Sync and finish any pending uploads before restoring.").into(),
+        Error::Sync => tr!("Turn off iCloud Sync before restoring.").into(),
         Error::Busy => tr!("DegenView could not get exclusive access to this profile. Close other instances or retry after the background alert service finishes its current check.").into(),
         Error::Alert(id) => tr!("Pine alert {id} depends on a chart or script that would change. Review that alert before restoring.", id = id),
-        Error::Portfolio(0) => tr!("A card for all portfolios depends on a different set of active portfolios on this computer.").into(),
-        Error::Portfolio(id) => tr!("A portfolio card depends on portfolio {id}, which does not match this computer’s ledger.", id = id),
         Error::Changed => tr!("The profile or script library changed during backup. Review it again before continuing.").into(),
         Error::ScriptFiles => tr!("A script name, file or backup destination is unsafe or conflicts with an existing file.").into(),
         Error::Random => tr!("DegenView could not get the randomness needed to encrypt the backup.").into(),

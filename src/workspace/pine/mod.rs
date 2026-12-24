@@ -8,7 +8,7 @@ pub mod setup;
 use super::ChartWorkspace;
 use super::chart::Chart;
 use super::undo::Snapshot;
-use crate::host::pine::subscription::{ChartFeed, ChartRun};
+use crate::host::pine::subscription::ChartFeed;
 use crate::model::alert::pine::ChartKey;
 use crate::model::chart::session_choice;
 use crate::model::indicators::catalog::EntryKey;
@@ -16,7 +16,6 @@ use crate::model::pine::bundled::{self, BundledIndicator};
 use crate::model::pine::command::{NewScript, ScriptChange, ScriptCommand};
 use crate::model::pine::logs_view::SourceTarget;
 use crate::model::{BuiltIn, EMA_PERIODS, IndicatorConfig, IndicatorKey};
-use crate::pine::inputs::values::InputValues;
 use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::pine::settings_popover::{self, PineSettingsPopover};
 use crate::ui::{self};
@@ -24,12 +23,13 @@ use crate::workspace::WorkspaceAction;
 use crate::workspace::pine::setup::AddOutcome;
 use degenview_market_core::lock::lock;
 use degenview_market_core::{InstrumentId, Timeframe};
+use degenview_pine::inputs::values::InputValues;
 use eframe::egui;
 use std::collections::HashMap;
 
 /// What a script alert watches on `chart`: its market, over the hours it shows. An alert armed on
 /// extended hours does not run on the regular session, as one armed on 5m does not on 1h.
-fn alert_key(chart: &Chart) -> String {
+pub(super) fn alert_key(chart: &Chart) -> String {
     session_choice::encode(
         &InstrumentId::new(chart.source, &chart.symbol).key(),
         chart.shown_session,
@@ -43,6 +43,7 @@ pub struct PineChartTarget {
     /// What a script alert on the chart watches ([`alert_key`]).
     pub symbol_key: String,
     pub timeframe: Timeframe,
+    pub construction: Option<crate::model::chart::synthetic::Construction>,
     pub instances: Vec<crate::model::pine::instance::PineInstance>,
 }
 
@@ -52,11 +53,11 @@ pub struct PineChartTarget {
 #[derive(Clone, Debug)]
 pub struct PineRunView {
     /// The last run's failure; the chart keeps showing the previous good output meanwhile.
-    pub error: Option<crate::pine::syntax::token::Diagnostic>,
+    pub error: Option<degenview_pine::syntax::token::Diagnostic>,
     pub bar_count: usize,
     pub is_strategy: bool,
     /// The backtest report, only when it was asked for (it can be large).
-    pub strategy: Option<crate::pine::strategy::StrategyReport>,
+    pub strategy: Option<degenview_pine::strategy::StrategyReport>,
 }
 
 /// One Pine script applied to a chart, with the context it runs in.
@@ -69,7 +70,7 @@ pub struct PineInstanceView {
     pub run: Option<PineRunView>,
     /// What the script lets the user restyle, whatever bars it last ran over; `None` until it has
     /// run.
-    pub style_rows: Option<Vec<crate::pine::outputs::style_overrides::StyleRow>>,
+    pub style_rows: Option<Vec<degenview_pine::outputs::style_overrides::StyleRow>>,
 }
 
 /// What [`ChartWorkspace::remove_indicator`] did.
@@ -448,6 +449,7 @@ impl ChartWorkspace {
             instrument: InstrumentId::new(chart.source, &chart.symbol),
             symbol_key: alert_key(chart),
             timeframe: chart.timeframe_in(self.shared_timeframe),
+            construction: chart.chart.construction(chart.source),
             instances: chart.chart.pine_instances().to_vec(),
         })
     }
@@ -459,56 +461,20 @@ impl ChartWorkspace {
         }
     }
 
-    /// Each chart's `(key, symbol_key, timeframe)`, so script alerts can say whether their
-    /// chart is open and still on their market.
-    pub fn pine_datasets(&self) -> Vec<(ChartKey, String, String)> {
+    /// The chart context used to verify an alert saved before independent snapshots.
+    pub fn legacy_alert_charts(&self) -> Vec<ChartFeed> {
         self.charts
             .iter()
             .filter(|chart| chart.is_market())
-            .map(|chart| {
-                (
-                    self.chart_key(chart.id),
-                    alert_key(chart),
-                    chart
-                        .timeframe_in(self.shared_timeframe)
-                        .interval()
-                        .to_owned(),
-                )
-            })
-            .collect()
-    }
-
-    /// Every chart's `(symbol_key, candles)`, so the Pine subscription tick loop fires on any open
-    /// chart, not just the focused one.
-    pub fn charts_candles(&self) -> Vec<ChartFeed> {
-        let now_ms = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |elapsed| elapsed.as_millis() as i64);
-        self.charts
-            .iter()
-            .filter(|chart| chart.is_market())
-            .map(|chart| {
-                let (bars, run) = ChartRun::feed(
-                    chart.chart.construction(chart.source),
-                    &chart.candles,
-                    chart.timeframe_in(self.shared_timeframe),
-                    // Only the building of a price-based type's bars reads it.
-                    chart
-                        .source
-                        .market_time_ms(&chart.symbol, chart.shown_session, now_ms),
-                );
-                ChartFeed {
-                    on: self.chart_key(chart.id),
-                    symbol_key: alert_key(chart),
-                    timeframe: chart
-                        .timeframe_in(self.shared_timeframe)
-                        .interval()
-                        .to_owned(),
-                    bars,
-                    run,
-                    restated: chart.candles_restated(),
-                    instances: chart.chart.pine_instances().to_vec(),
-                }
+            .map(|chart| ChartFeed {
+                on: self.chart_key(chart.id),
+                symbol_key: alert_key(chart),
+                timeframe: chart
+                    .timeframe_in(self.shared_timeframe)
+                    .interval()
+                    .to_owned(),
+                construction: chart.chart.construction(chart.source),
+                instances: chart.chart.pine_instances().to_vec(),
             })
             .collect()
     }
@@ -708,19 +674,12 @@ mod tests {
         let mut workspace = empty_workspace(7);
         let apple = InstrumentId::new(DataSource::Alpaca, "AAPL");
         workspace.add_chart_for(&apple, &ctx);
-        let named = |workspace: &ChartWorkspace| {
-            let fed: Vec<String> = workspace
-                .charts_candles()
+        let named = |workspace: &ChartWorkspace| -> Vec<String> {
+            workspace
+                .legacy_alert_charts()
                 .into_iter()
                 .map(|feed| feed.symbol_key)
-                .collect();
-            let listed: Vec<String> = workspace
-                .pine_datasets()
-                .into_iter()
-                .map(|(_, key, _)| key)
-                .collect();
-            assert_eq!(fed, listed);
-            fed
+                .collect()
         };
         assert_eq!(named(&workspace), [apple.key()]);
         workspace.charts[0].shown_session = SessionMode::Extended;
@@ -758,7 +717,7 @@ mod tests {
 
     #[test]
     fn agent_script_changes_are_undoable_and_only_real_changes_take_a_step() {
-        use crate::pine::compiler::program::InputValue;
+        use degenview_pine::compiler::program::InputValue;
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(7);
         let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");

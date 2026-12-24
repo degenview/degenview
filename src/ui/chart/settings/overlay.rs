@@ -107,13 +107,11 @@ pub fn body(
                     ui,
                     vec2(26.0, 20.0),
                     &tr!("{name} custom colour", name = overlay.name()),
-                    rgb(overlay.color),
+                    [overlay.color.r, overlay.color.g, overlay.color.b, 255],
                     egui::color_picker::Alpha::Opaque,
                 ) {
-                    send(OverlayCommand::SetColor(
-                        id,
-                        Rgba::new(picked.r(), picked.g(), picked.b(), 255),
-                    ));
+                    let [r, g, b, _] = picked;
+                    send(OverlayCommand::SetColor(id, Rgba::new(r, g, b, 255)));
                 }
                 if custom && density.roomy() {
                     ui.label(kit::text(
@@ -145,8 +143,10 @@ pub fn body(
                 if let Some(pick) = kit::menu_picker_fitted(ui, width, &widths, at, true) {
                     send(OverlayCommand::SetWidth(id, WIDTHS[pick]));
                 }
-                let dashes: Vec<String> =
-                    LineDash::ALL.iter().map(|d| d.label().to_owned()).collect();
+                let dashes: Vec<String> = LineDash::ALL
+                    .iter()
+                    .map(|d| crate::model::labels::line_dash(*d).to_owned())
+                    .collect();
                 let at = LineDash::ALL
                     .iter()
                     .position(|d| *d == overlay.dash)
@@ -167,7 +167,7 @@ pub fn body(
                 ui.spacing_mut().item_spacing.y = 4.0;
                 let sources: Vec<String> = PriceSource::ALL
                     .iter()
-                    .map(|s| s.label().to_owned())
+                    .map(|s| crate::model::labels::price_source(*s).to_owned())
                     .collect();
                 let at = PriceSource::ALL
                     .iter()

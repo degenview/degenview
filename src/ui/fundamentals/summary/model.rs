@@ -210,21 +210,21 @@ fn dividends(input: &Input, actions: &CorporateActions, facts: Option<&CompanyFa
 }
 
 /// The figures a statement is summed up by, how each is drawn and in what colour.
-fn drawn(statement: Statement) -> &'static [(MetricId, Mark, eframe::egui::Color32)] {
+fn drawn(statement: Statement) -> [(MetricId, Mark, eframe::egui::Color32); 3] {
     use MetricId as M;
     match statement {
-        Statement::Income | Statement::Ratios => &[
+        Statement::Income | Statement::Ratios => [
             (M::Revenue, Mark::Bar, theme::WIN),
             (M::NetIncome, Mark::Bar, theme::ORANGE),
-            (M::NetMargin, Mark::Line, theme::ACCENT),
+            (M::NetMargin, Mark::Line, theme::accent()),
         ],
-        Statement::BalanceSheet => &[
+        Statement::BalanceSheet => [
             (M::TotalAssets, Mark::Bar, theme::WIN),
             (M::TotalLiabilities, Mark::Bar, theme::ORANGE),
-            (M::LiabilitiesToAssets, Mark::Line, theme::ACCENT),
+            (M::LiabilitiesToAssets, Mark::Line, theme::accent()),
         ],
-        Statement::CashFlow => &[
-            (M::OperatingCashFlow, Mark::Line, theme::ACCENT),
+        Statement::CashFlow => [
+            (M::OperatingCashFlow, Mark::Line, theme::accent()),
             (M::InvestingCashFlow, Mark::Line, theme::WIN),
             (M::FinancingCashFlow, Mark::Line, theme::ORANGE),
         ],

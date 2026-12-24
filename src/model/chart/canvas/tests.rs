@@ -22,6 +22,7 @@ fn the_default_canvas_follows_the_theme_everywhere() {
     assert_eq!(canvas.buttons.navigation, ButtonVisibility::OnHover);
     assert!(canvas.ohlc_readout);
     assert!(canvas.bar_countdown);
+    assert!(canvas.last_price_label && canvas.last_price_line);
     assert_eq!(
         canvas.margins,
         ChartMargins {
@@ -47,6 +48,8 @@ fn the_canvas_round_trips_through_json() {
     canvas.margins.right = 42;
     canvas.ohlc_readout = false;
     canvas.bar_countdown = false;
+    canvas.last_price_label = false;
+    canvas.last_price_line = false;
     let encoded = serde_json::to_string(&canvas).expect("serialize");
     let decoded: ChartCanvas = serde_json::from_str(&encoded).expect("deserialize");
     assert_eq!(decoded, canvas);
@@ -55,12 +58,12 @@ fn the_canvas_round_trips_through_json() {
 #[test]
 fn an_old_appearance_without_a_canvas_keeps_its_palette_and_gets_the_default_canvas() {
     let mut appearance = ChartAppearance::default();
-    appearance.bullish = [1, 2, 3];
+    appearance.bullish = Some([1, 2, 3]);
     appearance.axis_decimals = Some(4);
     let mut row = serde_json::to_value(appearance).expect("serialize");
     row.as_object_mut().expect("object").remove("canvas");
     let restored: ChartAppearance = serde_json::from_value(row).expect("decode");
-    assert_eq!(restored.bullish, [1, 2, 3]);
+    assert_eq!(restored.bullish, Some([1, 2, 3]));
     assert_eq!(restored.axis_decimals, Some(4));
     assert_eq!(restored.canvas, ChartCanvas::default());
 }
@@ -97,6 +100,45 @@ fn the_countdown_is_written_only_when_it_is_not_the_default() {
     let mut off = ChartCanvas::default();
     off.bar_countdown = false;
     assert_eq!(key(off), Some(serde_json::Value::Bool(false)));
+}
+
+#[test]
+fn the_last_price_is_written_only_when_a_part_of_it_is_hidden() {
+    let keys = |canvas: ChartCanvas| {
+        let row = serde_json::to_value(canvas).expect("serialize");
+        ["last_price_label", "last_price_line"].map(|key| row.get(key).cloned())
+    };
+    let off = Some(serde_json::Value::Bool(false));
+    let mut canvas = ChartCanvas::default();
+    assert_eq!(keys(canvas), [None, None]);
+    // A canvas saved before the settings, which has neither key, shows both.
+    let row = serde_json::to_value(canvas).expect("serialize");
+    let restored: ChartCanvas = serde_json::from_value(row).expect("decode");
+    assert!(restored.last_price_label && restored.last_price_line);
+
+    canvas.last_price_line = false;
+    assert_eq!(keys(canvas), [None, off.clone()]);
+    canvas.last_price_label = false;
+    assert_eq!(keys(canvas), [off.clone(), off]);
+    assert!(canvas.bar_countdown, "the countdown is its own switch");
+}
+
+#[test]
+fn scaling_the_price_chart_only_is_off_by_default_and_written_only_when_set() {
+    let key = |canvas: ChartCanvas| {
+        serde_json::to_value(canvas)
+            .expect("serialize")
+            .get("scale_chart_only")
+            .cloned()
+    };
+    assert!(!ChartCanvas::default().scale_chart_only);
+    assert_eq!(key(ChartCanvas::default()), None);
+    let mut only = ChartCanvas::default();
+    only.scale_chart_only = true;
+    assert_eq!(key(only), Some(serde_json::Value::Bool(true)));
+    let row = serde_json::to_value(only).expect("serialize");
+    let restored: ChartCanvas = serde_json::from_value(row).expect("decode");
+    assert!(restored.scale_chart_only);
 }
 
 #[test]

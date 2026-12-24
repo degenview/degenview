@@ -335,7 +335,7 @@ pub fn marks_at(
             ui.painter(),
             Rect::from_center_size(mark.center(), Vec2::splat(15.0)),
             Icon::Check,
-            theme::UP,
+            theme::up(),
         );
     }
 }
@@ -414,7 +414,7 @@ pub fn context_menu(
     state: RowState,
     out: &mut RowOutput,
 ) {
-    if state.offer.primary == Primary::OpenChain {
+    if matches!(state.offer.primary, Primary::OpenChain | Primary::Select) {
         return;
     }
     let replace = replacing

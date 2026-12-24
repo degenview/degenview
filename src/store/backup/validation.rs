@@ -1,9 +1,9 @@
 use super::*;
 use crate::model::alert::pine::PineAlertSubscription;
 use crate::model::annotation::asset::verified_bytes;
-use crate::model::drawings::synced::Scope;
-use crate::model::pine::{bundled, instance::PineInstance};
+use crate::model::pine::instance::PineInstance;
 use crate::model::portfolio::{Portfolio, card::PortfolioCard};
+use crate::model::watchlist::{WatchlistEntry, WatchlistInstrument};
 use crate::model::{Drawing, Geometry, PersistedChart};
 use crate::store::Document;
 use degenview_chart_core::grid::ChartColumn;
@@ -13,7 +13,9 @@ use std::collections::{BTreeSet, HashSet};
 const MAX_CHARTS: usize = 64;
 pub(super) const MAX_DOCUMENTS: usize = 8192;
 const MAX_ASSET_BYTES: usize = 44 * 1024 * 1024;
-const MAX_NAME: usize = 512;
+/// A bound on a stored name, far above what any name field of the app takes. The backup does not
+/// judge names: whatever the app keeps must stay exportable.
+const MAX_NAME: usize = 4096;
 
 impl Payload {
     pub(super) fn charts(&self) -> impl Iterator<Item = &PersistedChart> {
@@ -85,10 +87,75 @@ impl Payload {
             )
     }
 
+    /// The portfolios cards point at by id. A card for all portfolios shows the destination's
+    /// own, whatever they are.
     pub(super) fn portfolio_ids(&self) -> BTreeSet<u64> {
-        self.cards()
-            .map(|card| card.portfolio_id.unwrap_or(0))
-            .collect()
+        self.cards().filter_map(|card| card.portfolio_id).collect()
+    }
+
+    /// Portfolios stay on their computer and are numbered per installation, so a card's id means
+    /// something here only when the portfolio behind it is the same one. Every other card is
+    /// turned into an All Portfolios card. Returns how many were.
+    pub(super) fn retarget_cards(&mut self, here: &BTreeMap<u64, String>) -> usize {
+        let witnesses = std::mem::take(&mut self.portfolio_dependencies);
+        let mut moved = 0;
+        let mut retarget = |card: &mut Option<PortfolioCard>| {
+            if let Some(card) = card
+                && let Some(id) = card.portfolio_id
+                && !witnesses
+                    .get(&id)
+                    .is_some_and(|hash| here.get(&id) == Some(hash))
+            {
+                card.portfolio_id = None;
+                moved += 1;
+                return true;
+            }
+            false
+        };
+        for layout in &mut self.layouts {
+            for chart in &mut layout.charts {
+                retarget(&mut chart.card);
+            }
+        }
+        for tab in &mut self.tabs {
+            let PersistedTab::Chart(workspace) = tab else {
+                continue;
+            };
+            for chart in &mut workspace.charts {
+                retarget(&mut chart.card);
+            }
+            if let Some(layout) = workspace
+                .unsaved
+                .as_mut()
+                .and_then(|unsaved| unsaved.layout.as_mut())
+            {
+                for config in &mut layout.configs {
+                    retarget(&mut config.card);
+                }
+            }
+        }
+        for list in &mut self.watchlists {
+            let mut seen = HashSet::new();
+            list.entries.retain_mut(|entry| {
+                let WatchlistEntry::Instrument(row) = entry else {
+                    return true;
+                };
+                if retarget(&mut row.card)
+                    && let Some(card) = row.card
+                {
+                    let id = row.id;
+                    *row = WatchlistInstrument::for_card(card, "All Portfolios");
+                    row.id = id;
+                }
+                // Two cards of one kind become the same row once both cover all portfolios.
+                row.card.is_none() || seen.insert(row.instrument.key())
+            });
+        }
+        self.portfolio_dependencies = witnesses
+            .into_iter()
+            .filter(|(id, hash)| here.get(id) == Some(hash))
+            .collect();
+        moved
     }
 
     pub(super) fn sources(&self) -> Vec<DataSource> {
@@ -125,6 +192,7 @@ impl Payload {
         documents(&self.chart_templates)?;
         documents(&self.drawing_templates)?;
         documents(&self.editor_themes)?;
+        documents(&self.app_themes)?;
         documents(&self.shared_drawings)?;
         documents(&self.assets)?;
         self.preferences.validate()?;
@@ -137,7 +205,6 @@ impl Payload {
             }
             check_name(&list.name)?;
             unique(list.entries.iter().map(|entry| entry.id()))?;
-            unique(list.instruments().map(|row| row.instrument.key()))?;
         }
         for layout in &self.layouts {
             check_name(&layout.name)?;
@@ -149,17 +216,10 @@ impl Payload {
             }
             if let Some(workspace) = tab.workspace() {
                 check_charts(&workspace.charts, Some(&workspace.columns))?;
-                if workspace.next_id == u64::MAX
-                    || workspace
-                        .focused
-                        .is_some_and(|id| !workspace.charts.iter().any(|chart| chart.id == id))
-                    || workspace
-                        .active_view
-                        .is_some_and(|id| !self.layouts.iter().any(|layout| layout.id == id))
-                {
+                if workspace.next_id == u64::MAX {
                     return Err(Error::Content);
                 }
-                check_shared(&workspace.shared, &self.layouts, true)?;
+                check_shared(&workspace.shared)?;
             }
         }
         unique(self.tabs.iter().filter_map(|tab| match tab {
@@ -172,49 +232,18 @@ impl Payload {
         {
             return Err(Error::Content);
         }
-        check_shared(&self.shared_drawings, &self.layouts, false)?;
-        let scripts: HashSet<_> = self
-            .scripts
-            .iter()
-            .map(|script| script.id.as_str())
-            .collect();
+        // References the app itself lets dangle (a deleted script or layout, a template or theme
+        // that is gone) are not checked: each has a fallback where it is read.
+        check_shared(&self.shared_drawings)?;
         for instance in self.pine_instances() {
-            if let Some(id) = &instance.script_id
-                && !scripts.contains(id.as_str())
-                && !id
-                    .strip_prefix(bundled::SCRIPT_ID_PREFIX)
-                    .is_some_and(|id| bundled::find(id).is_some())
-            {
-                return Err(Error::Content);
-            }
             if instance.source.len() > 2 * 1024 * 1024 || instance.id == u64::MAX {
                 return Err(Error::TooLarge);
             }
         }
-        if let Some(id) = self.preferences.default_template
-            && crate::model::chart::template::built_in(id).is_none()
-            && !self
-                .chart_templates
-                .iter()
-                .any(|template| template.id == id)
-        {
-            return Err(Error::Content);
-        }
-        if let Some(editor) = &self.preferences.editor
-            && let crate::model::editor_theme::prefs::ThemeSelection::Custom(id) = editor.selected
-            && !self.editor_themes.iter().any(|theme| theme.id == id)
-        {
-            return Err(Error::Content);
-        }
-        if self
-            .portfolio_ids()
-            .into_iter()
-            .ne(self.portfolio_dependencies.keys().copied())
-            || self
-                .portfolio_dependencies
-                .values()
-                .any(|hash| !crate::model::annotation::image_content::is_asset_id(hash))
-        {
+        let cards = self.portfolio_ids();
+        if self.portfolio_dependencies.iter().any(|(id, hash)| {
+            !cards.contains(id) || !crate::model::annotation::image_content::is_asset_id(hash)
+        }) {
             return Err(Error::Content);
         }
 
@@ -226,7 +255,14 @@ impl Payload {
                 return Err(Error::TooLarge);
             }
         }
-        if self.asset_references() != self.assets.iter().map(|asset| asset.id.clone()).collect() {
+        // A picture a drawing names may not be on this computer yet; one nothing names is not
+        // part of the backup.
+        let references = self.asset_references();
+        if self
+            .assets
+            .iter()
+            .any(|asset| !references.contains(&asset.id))
+        {
             return Err(Error::Content);
         }
         Ok(())
@@ -234,7 +270,7 @@ impl Payload {
 }
 
 fn check_name(name: &str) -> Result<(), Error> {
-    if name.trim().is_empty() || name.len() > MAX_NAME || name.chars().any(char::is_control) {
+    if name.len() > MAX_NAME {
         return Err(Error::Content);
     }
     Ok(())
@@ -257,22 +293,10 @@ fn documents<T: Document>(documents: &[T]) -> Result<(), Error> {
     unique(documents.iter().map(Document::document_id))
 }
 
-fn check_shared(
-    drawings: &[SyncedDrawing],
-    layouts: &[SavedView],
-    unnamed: bool,
-) -> Result<(), Error> {
+fn check_shared(drawings: &[SyncedDrawing]) -> Result<(), Error> {
     unique(drawings.iter().map(|drawing| drawing.id))?;
-    for drawing in drawings {
-        if !drawing.is_sound()
-            || match drawing.scope {
-                Scope::Layout(0) if unnamed => false,
-                Scope::Layout(id) => !layouts.iter().any(|layout| layout.id == id),
-                Scope::Global => unnamed,
-            }
-        {
-            return Err(Error::Content);
-        }
+    if drawings.iter().any(|drawing| !drawing.is_sound()) {
+        return Err(Error::Content);
     }
     Ok(())
 }
@@ -287,7 +311,6 @@ fn check_charts(charts: &[PersistedChart], columns: Option<&[ChartColumn]>) -> R
             return Err(Error::Content);
         }
         unique(chart.pine_instances.iter().map(|instance| instance.id))?;
-        unique(chart.drawings.all().map(Drawing::stored_id))?;
         unique(chart.overlays.iter().map(|overlay| overlay.id))?;
     }
     if let Some(columns) = columns {
@@ -307,7 +330,7 @@ fn check_charts(charts: &[PersistedChart], columns: Option<&[ChartColumn]>) -> R
 }
 
 /// Only identity witnesses travel. Excluded records, transactions and user data stay in the
-/// profile. Aggregate cards depend on the exact set of active portfolios.
+/// profile.
 pub(super) fn portfolios(
     store: &Store,
     ids: BTreeSet<u64>,
@@ -316,33 +339,18 @@ pub(super) fn portfolios(
         return Ok(BTreeMap::new());
     }
     let portfolios: Vec<Portfolio> = store.documents_strict("portfolio")?;
-    let identity = |portfolio: &Portfolio| {
-        (
-            portfolio.id,
-            portfolio.created_at,
-            portfolio.base_currency,
-            portfolio.name.clone(),
-        )
-    };
-    ids.into_iter()
-        .map(|id| {
-            let mut identities = if id == 0 {
-                portfolios
-                    .iter()
-                    .filter(|portfolio| !portfolio.is_archived)
-                    .map(identity)
-                    .collect::<Vec<_>>()
-            } else {
-                vec![identity(
-                    portfolios
-                        .iter()
-                        .find(|portfolio| portfolio.id == id)
-                        .ok_or(Error::Portfolio(id))?,
-                )]
-            };
-            identities.sort_by_key(|identity| identity.0);
-            let bytes = serde_json::to_vec(&identities).map_err(|_| Error::Content)?;
-            Ok((id, crate::model::encoding::sha256_hex(&bytes)))
+    portfolios
+        .iter()
+        .filter(|portfolio| ids.contains(&portfolio.id))
+        .map(|portfolio| {
+            let identity = (
+                portfolio.id,
+                portfolio.created_at,
+                portfolio.base_currency,
+                &portfolio.name,
+            );
+            let bytes = serde_json::to_vec(&identity).map_err(|_| Error::Content)?;
+            Ok((portfolio.id, crate::model::encoding::sha256_hex(&bytes)))
         })
         .collect()
 }
@@ -352,11 +360,6 @@ pub(super) fn check_dependencies(
     local: &Payload,
     incoming: &Payload,
 ) -> Result<(), Error> {
-    for (id, actual) in portfolios(store, incoming.portfolio_ids())? {
-        if incoming.portfolio_dependencies.get(&id) != Some(&actual) {
-            return Err(Error::Portfolio(id));
-        }
-    }
     let alerts = store.documents_strict::<PineAlertSubscription>("pine_alert_subscription")?;
     for alert in alerts {
         let matching = |payload: &Payload| {

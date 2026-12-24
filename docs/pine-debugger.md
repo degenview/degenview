@@ -271,7 +271,7 @@ it, two calls into `#[cold] #[inline(never)]` functions; `invoke`, the `request.
 The `Option<Box<_>>` is a pointer-sized null test the CPU predicts perfectly. The alternative that was
 considered and not needed is moving the test into `budget()`'s existing counter path.
 
-**Debug mode** (the same run; twins are named in `src/pine/tests/bench.rs`):
+**Debug mode** (the same run; twins are named in `crates/pine/src/tests/bench.rs`):
 
 | mode | ms | against |
 |---|---:|---|

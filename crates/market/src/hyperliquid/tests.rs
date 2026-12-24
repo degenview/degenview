@@ -108,6 +108,33 @@ fn a_short_refresh_never_asks_for_the_whole_history() {
     assert!(starts[1] > 0 && starts[1] < starts[0], "{starts:?}");
 }
 
+/// A script on the weeks of an index asks for them from where the index's history begins.
+#[test]
+fn a_range_that_starts_before_1970_is_asked_from_1970() {
+    const DAY_MS: i64 = 24 * HOUR_MS;
+    let rig = Rig::new();
+    // The span of the candles wanted, and then everything there is.
+    rig.http.on("/info", &rows(5));
+    rig.http.on("/info", &rows(5));
+    let candles = venue(&rig)
+        .fetch_candles(&CandleRequest::between(
+            &symbol("BTC"),
+            Timeframe::DAY_1,
+            -15_000 * DAY_MS,
+            Rig::NOON,
+            60_000,
+        ))
+        .expect("Hyperliquid is asked for times it takes");
+    assert!(!candles.is_empty());
+    let starts: Vec<i64> = queries(&rig)
+        .iter()
+        .map(|query| query["req"]["startTime"].as_i64().expect("a time"))
+        .collect();
+    assert_eq!(starts.len(), 2);
+    assert!(starts[0] > 0, "{starts:?}");
+    assert_eq!(starts[1], 0);
+}
+
 /// A request weighs one more for every sixty candles it answers, and a chart asks for its newest
 /// ones over and over.
 #[test]
@@ -174,12 +201,12 @@ fn list(rig: &Rig) {
     rig.http
         .on(
             "/info",
-            r#"{"universe":[{"name":"BTC"},{"name":"kPEPE"},{"name":"MATIC","isDelisted":true}]}"#,
+            r#"{"universe":[{"name":"BTC"},{"name":"kPEPE"},{"name":"PAXG"},{"name":"MATIC","isDelisted":true}]}"#,
         )
         .on("/info", r#"[null,{"name":"xyz"}]"#)
         .on(
             "/info",
-            r#"{"universe":[{"name":"xyz:SP500"},{"name":"xyz:XYZ100"}]}"#,
+            r#"{"universe":[{"name":"xyz:SP500"},{"name":"xyz:XYZ100"},{"name":"xyz:GOLD"}]}"#,
         )
         .on(
             "/info",
@@ -205,6 +232,11 @@ fn the_list_is_every_dex_and_the_spot_pairs_downloaded_once() {
     assert_eq!(ids(&found(&venue, "S&P 500")), ["xyz:SP500"]);
     assert_eq!(ids(&found(&venue, "nasdaq")), ["xyz:XYZ100"]);
     assert_eq!(ids(&found(&venue, "xyz sp500")), ["xyz:SP500"]);
+    for gold in ["gold", "XAU", "XAUUSD"] {
+        let mut hits = found(&venue, gold);
+        hits.sort_by(|a, b| a.full_symbol.cmp(&b.full_symbol));
+        assert_eq!(ids(&hits), ["PAXG", "xyz:GOLD"], "{gold}");
+    }
     assert!(found(&venue, "matic").is_empty());
     assert_eq!(
         queries(&rig),

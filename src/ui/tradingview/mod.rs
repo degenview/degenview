@@ -329,6 +329,6 @@ fn scrolling(ui: &mut Ui, height: f32, id: (&str, u64), add: impl FnOnce(&mut Ui
             shown.content_size.y,
             shown.inner_rect.height(),
         );
-        fade_edges(ui.painter(), shown.inner_rect, theme::chrome(), beyond);
+        fade_edges(ui.painter(), shown.inner_rect, theme::floating(), beyond);
     });
 }

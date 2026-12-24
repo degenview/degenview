@@ -2,6 +2,7 @@
 
 use crate::model::drawings::{market::MarketDrawings, synced::SyncedDrawing};
 use crate::model::tab::link::LinkColor;
+use crate::model::watchlist::EntryId;
 use crate::model::{ChartSyncSettings, LayoutSnapshot, PersistedChart};
 use degenview_chart_core::grid::ChartColumn;
 use degenview_market_core::Timeframe;
@@ -16,6 +17,9 @@ pub struct PersistedWorkspace {
     /// Tabs saved before this preference was persisted showed the detail card.
     #[serde(default = "default_shows_detail")]
     pub watchlist_shows_detail: bool,
+    /// The list this tab's sidebar shows. Device-local; missing or deleted lists use Favorites.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watchlist_selected_list: Option<EntryId>,
     pub charts: Vec<PersistedChart>,
     pub columns: Vec<ChartColumn>,
     pub focused: Option<u64>,

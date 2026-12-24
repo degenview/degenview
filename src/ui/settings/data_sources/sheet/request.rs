@@ -220,6 +220,25 @@ fn stream_advanced(ui: &mut egui::Ui, form: &mut WebForm) {
     };
     text_field(
         ui,
+        "data-source-after",
+        tr!("Reply to wait for"),
+        Some(&tr!(
+            "For a server that must accept the sign-in before it takes a subscription, such as {example}. Empty sends every message at once.",
+            example = "/state=AUTHORIZED"
+        )),
+        "/state=AUTHORIZED",
+        &mut fields.after,
+    );
+    multiline(
+        ui,
+        "data-source-then",
+        tr!("Messages to send after that reply, one a line"),
+        r#"{"channel":1,"type":"CHANNEL_REQUEST","service":"FEED","parameters":{"contract":"AUTO"}}"#,
+        &mut fields.then,
+    );
+    kit::divider(ui);
+    text_field(
+        ui,
         "data-source-rows",
         tr!("Where a message holds its rows"),
         Some(tr!("A JSON Pointer. Empty where the message is the row.")),
@@ -242,6 +261,27 @@ fn stream_advanced(ui: &mut egui::Ui, form: &mut WebForm) {
         "60",
         &mut fields.silence_secs,
     );
+    text_field(
+        ui,
+        "data-source-heartbeat",
+        tr!("Message to send now and then"),
+        Some(&tr!(
+            "For a server that closes a connection that says nothing, such as {example}. Empty sends none.",
+            example = r#"{"type":"KEEPALIVE"}"#
+        )),
+        r#"{"type":"KEEPALIVE"}"#,
+        &mut fields.heartbeat,
+    );
+    if !fields.heartbeat.trim().is_empty() {
+        text_field(
+            ui,
+            "data-source-heartbeat-secs",
+            tr!("Seconds between those messages"),
+            None,
+            "30",
+            &mut fields.heartbeat_secs,
+        );
+    }
     kit::divider(ui);
     text_field(
         ui,
@@ -313,7 +353,7 @@ pub(super) fn multiline(
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.add(
-                egui::TextEdit::multiline(text)
+                crate::ui::kit::TextEdit::multiline(text)
                     .id_salt(id)
                     .frame(egui::Frame::NONE)
                     .font(egui::FontId::monospace(size::SUBHEADLINE))

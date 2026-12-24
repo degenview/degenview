@@ -33,19 +33,29 @@ fn supports_ticker_icon_lookup(source: DataSource) -> bool {
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Bitpanda
+        | DataSource::Robinhood
         | DataSource::Hyperliquid
         | DataSource::CoinGecko
         | DataSource::DexScreener
         | DataSource::Alpaca
         | DataSource::Yahoo
+        | DataSource::Ibkr
+        | DataSource::Vci
+        | DataSource::Moex
         // Pairs, metals and indices are drawn as emblems; their coins have artwork, and so do
-        // biquote's shares.
+        // biquote's and Twelve Data's shares.
         | DataSource::Biquote
+        | DataSource::TwelveData
+        | DataSource::MetaTrader
         | DataSource::CryptoCap
+        // Emblems put together from its code.
+        | DataSource::Deriv
         | DataSource::Oanda
         | DataSource::Tiingo => true,
         // A prediction market brings its own artwork, a formula trades no one asset, and a name of
@@ -114,13 +124,18 @@ fn shares_a_coins_artwork(source: DataSource, symbol: &str) -> bool {
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Bitpanda
+        | DataSource::Robinhood
         | DataSource::Hyperliquid
-        | DataSource::CoinGecko => !source.is_builder_market(symbol),
-        _ => source.biquote_class(symbol) == Some(Class::Crypto),
+        | DataSource::CoinGecko => {
+            !source.is_builder_market(symbol) && !source.may_be_traditional(symbol)
+        }
+        _ => source.market_class(symbol) == Some(Class::Crypto),
     }
 }
 
@@ -132,6 +147,14 @@ fn base_symbol(result: &SearchResult) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_perpetual_that_may_be_a_stock_keeps_its_own_artwork() {
+        for source in [DataSource::Binance, DataSource::Bybit, DataSource::Bitget] {
+            assert!(shares_a_coins_artwork(source, "CATUSDT"), "{source:?}");
+            assert!(!shares_a_coins_artwork(source, "CATUSDT.P"), "{source:?}");
+        }
+    }
 
     #[test]
     fn biquote_markets_are_looked_up_and_its_coins_share_their_coins_artwork() {

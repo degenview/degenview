@@ -166,7 +166,7 @@ fn paint_sparkline(ui: &Ui, band: Rect, id: Id, data: &CardData) {
         eframe::egui::FontId::proportional(10.0),
         theme::text_tertiary(),
     );
-    let color = if rising { theme::UP } else { theme::DOWN };
+    let color = if rising { theme::up() } else { theme::down() };
     let progress = reveal(ui.ctx(), id.with("spark"), 0.7);
     let clip = Rect::from_min_max(
         band.min - Vec2::new(0.0, 4.0),

@@ -47,7 +47,7 @@ impl SymbolSearch for Yahoo {
         }
         let hits = index::matching(query)
             .map(index_hit)
-            .chain(contract::matching(query).map(contract_hit))
+            .chain(contract::matching(DataSource::Yahoo, query).map(contract_hit))
             .chain(option::parse(query).map(|contract| option_hit(query, &contract)))
             .collect();
         Found::ranked(hits, query.to_uppercase(), Cut::First(HITS))
@@ -100,7 +100,9 @@ impl Yahoo {
         // and none of them is listed on an exchange of its own.
         let named = index::find(ticker)
             .map(|index| index.name.to_owned())
-            .or_else(|| contract::find(ticker).map(|contract| contract.name.to_owned()))
+            .or_else(|| {
+                contract::find(DataSource::Yahoo, ticker).map(|contract| contract.name.to_owned())
+            })
             .or_else(|| option::parse(ticker).map(|contract| contract.name()));
         if let Some(company) = named {
             return Ok(Some(StockListing {
@@ -331,6 +333,51 @@ mod tests {
             {"symbol":"DLR-U.TO","exchange":"TOR","quoteType":"ETF","currency":"USD"}]}}"#;
         let confirmed = confirmed_symbols(quotes).expect("quotes");
         assert_eq!(confirmed.len(), 2);
+    }
+
+    /// As Yahoo answered `2222.SR`, `aramco` and its quote on 2026-12-15: exchange `SAU`, riyals.
+    #[test]
+    fn saudi_shares_are_hits_with_their_exchange_when_their_currency_agrees() {
+        let body = r#"{"quotes":[
+            {"symbol":"2222.SR","longname":"Saudi Arabian Oil Company","shortname":"Saudi Arabian Oil Co.","quoteType":"EQUITY","exchange":"SAU"},
+            {"symbol":"2223.SR","shortname":"LUBEREF","quoteType":"EQUITY","exchange":"SAU"},
+            {"symbol":"2222.SR.X","shortname":"Not a listing","quoteType":"EQUITY","exchange":"SAU"}]}"#;
+        let hits = parse_hits(body).expect("hits");
+        let symbols: Vec<_> = hits.iter().map(|hit| hit.full_symbol.as_str()).collect();
+        assert_eq!(symbols, ["2222.SR", "2223.SR"]);
+        let listing = parse_listing(body, "2222.SR")
+            .expect("answer")
+            .expect("listed");
+        assert_eq!(listing.company, "Saudi Arabian Oil Company");
+        assert_eq!(listing.exchange.as_deref(), Some("TADAWUL"));
+        assert!(is_foreign_listing("2222.SR"));
+        let quotes = r#"{"quoteResponse":{"result":[
+            {"symbol":"2222.SR","exchange":"SAU","quoteType":"EQUITY","currency":"SAR"},
+            {"symbol":"2223.SR","exchange":"SAU","quoteType":"EQUITY","currency":"USD"}]}}"#;
+        let confirmed = confirmed_symbols(quotes).expect("quotes");
+        assert!(confirmed.contains("2222.SR") && !confirmed.contains("2223.SR"));
+    }
+
+    /// As Yahoo answered `ECOPETROL.CL` and its quote on 2026-12-17: exchange `BVC`, equity, pesos.
+    #[test]
+    fn colombian_shares_are_hits_with_their_exchange_when_their_currency_agrees() {
+        let body = r#"{"quotes":[
+            {"symbol":"ECOPETROL.CL","shortname":"ECOPETROL SA","longname":"Ecopetrol S.A.","quoteType":"EQUITY","exchange":"BVC"},
+            {"symbol":"BVC.CL","shortname":"BOLSA DE VALORES DE COLOMBIA SA","quoteType":"EQUITY","exchange":"BVC"},
+            {"symbol":"ECOPETROL.CL.X","shortname":"Not a listing","quoteType":"EQUITY","exchange":"BVC"}]}"#;
+        let hits = parse_hits(body).expect("hits");
+        let symbols: Vec<_> = hits.iter().map(|hit| hit.full_symbol.as_str()).collect();
+        assert_eq!(symbols, ["ECOPETROL.CL", "BVC.CL"]);
+        let listing = parse_listing(body, "ECOPETROL.CL")
+            .expect("answer")
+            .expect("listed");
+        assert_eq!(listing.exchange.as_deref(), Some("BVC"));
+        assert!(is_foreign_listing("ECOPETROL.CL"));
+        let quotes = r#"{"quoteResponse":{"result":[
+            {"symbol":"ECOPETROL.CL","exchange":"BVC","quoteType":"EQUITY","currency":"COP"},
+            {"symbol":"BVC.CL","exchange":"BVC","quoteType":"EQUITY","currency":"USD"}]}}"#;
+        let confirmed = confirmed_symbols(quotes).expect("quotes");
+        assert!(confirmed.contains("ECOPETROL.CL") && !confirmed.contains("BVC.CL"));
     }
 
     #[test]

@@ -11,6 +11,7 @@
 
 mod alpaca;
 pub mod biquote;
+mod bitpanda;
 mod bitstamp;
 mod bitvavo;
 mod cmc;
@@ -19,25 +20,32 @@ mod coingecko;
 mod crypto_cap;
 mod custom;
 mod dashed;
+mod deriv;
 mod dexscreener;
 mod formula;
 mod gate;
 mod hyperliquid;
+mod ibkr;
 mod joined;
 pub mod kalshi;
 mod kraken;
 mod kucoin;
+mod metatrader;
 mod mexc;
+mod moex;
 mod oanda;
 mod okx;
 pub mod perpetual;
 #[cfg(test)]
 pub(crate) mod pinned;
 mod polymarket;
+mod robinhood;
 pub mod symbol;
 #[cfg(test)]
 mod tests;
 mod tiingo;
+pub mod twelvedata;
+pub mod vci;
 mod yahoo;
 
 use crate::DataSource;
@@ -80,7 +88,7 @@ pub trait SymbolGrammar: Sync {
     }
 
     /// Which of the venue's markets the market named by `id` is, an id as [`Self::id`] writes it:
-    /// the one reading of a market, whatever it was typed as. Binance, Bybit, Bitget and Hyperliquid list perpetuals.
+    /// the one reading of a market, whatever it was typed as. Binance, Bybit, Bitget, BingX and Hyperliquid list perpetuals.
     fn market(&self, _id: &str) -> Market {
         Market::Spot
     }
@@ -93,7 +101,8 @@ pub trait SymbolGrammar: Sync {
 
     /// The asset whose name and artwork stand for a market that is not that asset itself, when
     /// the market's name says so: the coin Hyperliquid's `kPEPE` is 1,000 of, the share an option
-    /// is on. The market keeps its own name.
+    /// is on. Also the ticker the coin lists know an asset by, where the venue lists it under
+    /// another (Kraken's `LUNA` is `LUNC`). The market keeps its own name.
     fn multiple_of(&self, _id: &str) -> Option<String> {
         None
     }
@@ -151,7 +160,7 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
         DataSource::Alpaca => &alpaca::Grammar,
         DataSource::Biquote => &biquote::Grammar,
         DataSource::Binance | DataSource::Bybit => &perpetual::Grammar { requoted: true },
-        DataSource::Bitget => &perpetual::Grammar { requoted: false },
+        DataSource::Bitget | DataSource::BingX => &perpetual::Grammar { requoted: false },
         DataSource::Bitvavo => &bitvavo::Grammar,
         DataSource::Bitstamp => &bitstamp::Grammar,
         DataSource::CoinGecko => &coingecko::Grammar,
@@ -159,19 +168,27 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
         DataSource::CryptoCap => &crypto_cap::Grammar,
         DataSource::Coinbase => &coinbase::Grammar,
         DataSource::Custom => &custom::Grammar,
+        DataSource::Deriv => &deriv::Grammar,
         DataSource::DexScreener => &dexscreener::Grammar,
         DataSource::Formula => &formula::Grammar,
         DataSource::Gate => &gate::Grammar,
         DataSource::Hyperliquid => &hyperliquid::Grammar,
+        DataSource::Ibkr => &ibkr::Grammar,
         DataSource::Kalshi => &kalshi::Grammar,
         DataSource::Kraken => &kraken::Grammar,
         DataSource::KuCoin => &kucoin::Grammar,
+        DataSource::Bitpanda => &bitpanda::Grammar,
+        DataSource::Robinhood => &robinhood::Grammar,
+        DataSource::MetaTrader => &metatrader::Grammar,
         DataSource::Mexc => &mexc::Grammar,
+        DataSource::Moex => &moex::Grammar,
         DataSource::Oanda => &oanda::Grammar,
         DataSource::Yahoo => &yahoo::Grammar,
         DataSource::Okx => &okx::Grammar,
         DataSource::Polymarket => &polymarket::Grammar,
         DataSource::Tiingo => &tiingo::Grammar,
+        DataSource::TwelveData => &twelvedata::Grammar,
+        DataSource::Vci => &vci::Grammar,
     }
 }
 

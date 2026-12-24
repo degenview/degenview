@@ -7,12 +7,12 @@ use crate::host::pine::batch::{BatchRun, Finished};
 use crate::model::indicators::catalog::{CatalogEntry, EntryKey};
 use crate::model::pine::bundled;
 use crate::model::{BuiltIn, bollinger, ema, supertrend_flips};
-use crate::pine::compiler::program::{SymbolInfo, VisualOutput};
-use crate::pine::outputs::{DISPLAY_PANE, MarkerLocation, PlotStyle};
-use crate::pine::syntax::token::Diagnostic;
 use crate::ui::pine::geometry::rgba;
 use crate::ui::theme;
 use degenview_market_core::Kline;
+use degenview_pine::compiler::program::{SymbolInfo, VisualOutput};
+use degenview_pine::outputs::{DISPLAY_PANE, MarkerLocation, PlotStyle};
+use degenview_pine::syntax::token::Diagnostic;
 use eframe::egui::{self, Color32, Painter, Pos2, Rect, Shape, Stroke, pos2};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
@@ -125,7 +125,7 @@ pub fn native(kind: BuiltIn) -> Preview {
                     flip.map(|up| Mark {
                         bar,
                         above: !up,
-                        color: if up { theme::UP } else { theme::DOWN },
+                        color: if up { theme::up() } else { theme::down() },
                     })
                 })
                 .collect(),
@@ -135,7 +135,7 @@ pub fn native(kind: BuiltIn) -> Preview {
             overlay: false,
             lines: vec![Line {
                 values: bars.iter().map(|bar| Some(bar.volume)).collect(),
-                color: theme::UP.gamma_multiply(0.6),
+                color: theme::up().gamma_multiply(0.6),
                 columns: true,
             }],
             ..Preview::default()
@@ -289,9 +289,9 @@ pub fn paint(painter: &Painter, rect: Rect, preview: Option<&Preview>) {
     let step = inset.width() / bars.len() as f32;
     for (i, bar) in bars.iter().enumerate() {
         let color = if bar.close >= bar.open {
-            theme::UP
+            theme::up()
         } else {
-            theme::DOWN
+            theme::down()
         }
         .gamma_multiply(if preview.is_some() { 0.45 } else { 0.8 });
         let x = x_of(i);

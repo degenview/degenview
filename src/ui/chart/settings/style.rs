@@ -9,10 +9,11 @@ use crate::model::chart::kind::{
     RangeLook, Rgba, SizeMethod, SizeRule,
 };
 use crate::ui::chart::card::ChartCard;
-use crate::ui::chart::series::{HLC_FILL_ALPHA, color as paint_color, line_default, neutral_line};
+use crate::ui::chart::series::{HLC_FILL_ALPHA, line_default, neutral_line};
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::settings::card;
+use crate::ui::theme;
 use degenview_market_core::DataSource;
 use eframe::egui::{self, Id, Ui, color_picker::Alpha, vec2};
 
@@ -28,7 +29,8 @@ pub fn show(
     beside_reset: impl FnOnce(&mut Ui, &mut ChartCard),
 ) {
     let appearance = card.appearance();
-    let palette: Pair = (opaque(appearance.bullish), opaque(appearance.bearish));
+    let (up, down) = theme::candle_colors(&appearance);
+    let palette: Pair = (opaque(up), opaque(down));
     let current = card.effective_chart_type(source);
     card::section_title(
         ui,
@@ -43,7 +45,10 @@ pub fn show(
         .flat_map(ChartType::in_group)
         .filter(|kind| kind.supported_by(source, card.has_volume(source)))
         .collect();
-    let labels: Vec<String> = types.iter().map(|kind| kind.label().to_owned()).collect();
+    let labels: Vec<String> = types
+        .iter()
+        .map(|kind| crate::model::labels::chart_type(*kind).to_owned())
+        .collect();
     let selected = types.iter().position(|kind| *kind == current).unwrap_or(0);
     let hint = match current.group() {
         ChartGroup::Standard => tr!("Draws the market's own open, high, low and close."),
@@ -246,7 +251,10 @@ pub fn show(
 
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        let label = tr!("Reset {chart_type} settings", chart_type = current.label());
+        let label = tr!(
+            "Reset {chart_type} settings",
+            chart_type = crate::model::labels::chart_type(current)
+        );
         if kit::push_button(ui, None, &label, true).clicked() {
             card.chart_style_mut().reset_selected();
         }
@@ -293,10 +301,21 @@ pub(in crate::ui) fn color_control(
     slot: &mut Option<Rgba>,
     default: Rgba,
 ) {
-    if slot.is_some() && kit::push_button(ui, None, tr!("Reset"), true).clicked() {
+    if reset_once_set(ui, slot.is_some()) {
         *slot = None;
     }
     color_well_of(ui, title, slot, default);
+}
+
+/// "Reset" beside colour boxes, there only once a colour of one's own is `set`: whether it was
+/// clicked. It comes before the boxes, egui numbers widgets in the order they come and an open
+/// picker is known by its box's number, so its number is taken even while it is not there.
+pub(super) fn reset_once_set(ui: &mut Ui, set: bool) -> bool {
+    if !set {
+        ui.skip_ahead_auto_ids(1);
+        return false;
+    }
+    kit::push_button(ui, None, tr!("Reset"), true).clicked()
 }
 
 /// A [`card::sub_row`] for a colour that follows `default` until one is picked: "Reset" at the
@@ -318,9 +337,9 @@ pub(in crate::ui) fn color_sub_row(
 }
 
 fn color_well_of(ui: &mut Ui, title: &str, slot: &mut Option<Rgba>, default: Rgba) {
-    let shown = paint_color(slot.unwrap_or(default));
+    let shown = slot.unwrap_or(default);
     if let Some(picked) = kit::color_well(ui, vec2(44.0, 24.0), title, shown, Alpha::OnlyBlend) {
-        *slot = Some(picked.to_srgba_unmultiplied());
+        *slot = Some(picked);
     }
 }
 
@@ -350,7 +369,7 @@ pub(in crate::ui) fn picker_row<T: Copy + PartialEq>(
 fn price_source_row(ui: &mut Ui, value: &mut PriceSource) {
     let options: Vec<(PriceSource, &str)> = PriceSource::ALL
         .into_iter()
-        .map(|source| (source, source.label()))
+        .map(|source| (source, crate::model::labels::price_source(source)))
         .collect();
     picker_row(
         ui,
@@ -367,7 +386,7 @@ fn price_source_row(ui: &mut Ui, value: &mut PriceSource) {
 fn source_row(ui: &mut Ui, title: &str, hint: &str, value: &mut ConstructionSource) {
     let options: Vec<(ConstructionSource, &str)> = ConstructionSource::ALL
         .into_iter()
-        .map(|source| (source, source.label()))
+        .map(|source| (source, crate::model::labels::construction_source(source)))
         .collect();
     picker_row(ui, Icon::Sliders, title, Some(hint), &options, value);
 }
@@ -499,7 +518,7 @@ fn float_row(
 fn size_rows(ui: &mut Ui, id: Id, rule: &mut SizeRule, title: &str, hint: &str) {
     let options: Vec<(SizeMethod, &str)> = SizeMethod::ALL
         .into_iter()
-        .map(|method| (method, method.label()))
+        .map(|method| (method, crate::model::labels::size_method(method)))
         .collect();
     picker_row(
         ui,
@@ -703,7 +722,7 @@ fn line_rows(ui: &mut Ui, id: Id, settings: &mut LineSettings, markers: bool) {
     width_row(ui, id, &mut settings.width);
     let options: Vec<(LineDash, &str)> = LineDash::ALL
         .into_iter()
-        .map(|dash| (dash, dash.label()))
+        .map(|dash| (dash, crate::model::labels::line_dash(dash)))
         .collect();
     picker_row(
         ui,
@@ -899,6 +918,7 @@ fn fade(color: Rgba, alpha: f32) -> Rgba {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::render_tests::Clicker;
 
     fn draw(card: &mut ChartCard, source: DataSource) -> f32 {
         let ctx = egui::Context::default();
@@ -947,5 +967,30 @@ mod tests {
             card.effective_chart_type(DataSource::CoinGecko),
             ChartType::Candles
         );
+    }
+
+    #[test]
+    fn picking_the_first_colour_keeps_the_picker_open() {
+        fn page(slot: &mut Option<Rgba>) -> impl FnMut(&mut Ui) + '_ {
+            move |ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    color_control(ui, "Up body", slot, [8, 153, 129, 255]);
+                });
+            }
+        }
+        let mut screen = Clicker::new(vec2(600.0, 700.0));
+        let mut slot = None;
+        // The first frame is drawn before the screen has its size.
+        screen.frame(Vec::new(), &mut page(&mut slot));
+        screen.frame(Vec::new(), &mut page(&mut slot));
+        screen.click("Up body", &mut page(&mut slot));
+        // "Reset" appears beside the box with the first pick.
+        for _ in 0..2 {
+            let square = screen.rect_of("Saturation and brightness");
+            screen.click_at(square.lerp_inside(vec2(0.3, 0.3)), &mut page(&mut slot));
+            screen.frame(Vec::new(), &mut page(&mut slot));
+            assert!(screen.popup_open(), "picked {slot:?}");
+        }
+        assert!(slot.is_some());
     }
 }

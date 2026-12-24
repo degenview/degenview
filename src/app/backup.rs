@@ -58,7 +58,9 @@ impl DegenViewApp {
     }
 
     fn flush_backup_edits(&mut self) -> Result<(), Error> {
-        if !self.editor_themes.flush_for_backup(&lock(&self.store)) {
+        if !self.editor_themes.flush_for_backup(&lock(&self.store))
+            || !self.app_themes.flush_for_backup(&lock(&self.store))
+        {
             return Err(Error::Content);
         }
         for tab in self.tabs.slots() {

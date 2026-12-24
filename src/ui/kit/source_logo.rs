@@ -13,10 +13,15 @@ fn source(source: DataSource) -> ImageSource<'static> {
         DataSource::Bybit => egui::include_image!("../../../assets/source_logos/bybit.svg"),
         DataSource::Bitget => egui::include_image!("../../../assets/source_logos/bitget.svg"),
         DataSource::KuCoin => egui::include_image!("../../../assets/source_logos/kucoin.svg"),
+        DataSource::BingX => egui::include_image!("../../../assets/source_logos/bingx.svg"),
         DataSource::Gate => egui::include_image!("../../../assets/source_logos/gateio.svg"),
         DataSource::Mexc => egui::include_image!("../../../assets/source_logos/mexc.svg"),
         DataSource::Bitvavo => egui::include_image!("../../../assets/source_logos/bitvavo.svg"),
         DataSource::Bitstamp => egui::include_image!("../../../assets/source_logos/bitstamp.svg"),
+        DataSource::Bitpanda => egui::include_image!("../../../assets/source_logos/bitpanda.svg"),
+        DataSource::Robinhood => {
+            egui::include_image!("../../../assets/source_logos/robinhood.svg")
+        }
         DataSource::Hyperliquid => {
             egui::include_image!("../../../assets/source_logos/hyperliquid.svg")
         }
@@ -26,9 +31,19 @@ fn source(source: DataSource) -> ImageSource<'static> {
         }
         DataSource::Alpaca => egui::include_image!("../../../assets/source_logos/alpaca.png"),
         DataSource::Yahoo => egui::include_image!("../../../assets/source_logos/yahoo.svg"),
+        DataSource::Ibkr => egui::include_image!("../../../assets/source_logos/ibkr.svg"),
         DataSource::Oanda => egui::include_image!("../../../assets/source_logos/oanda.svg"),
         DataSource::Tiingo => egui::include_image!("../../../assets/source_logos/tiingo.svg"),
+        DataSource::TwelveData => {
+            egui::include_image!("../../../assets/source_logos/twelvedata.svg")
+        }
         DataSource::Biquote => egui::include_image!("../../../assets/source_logos/biquote.svg"),
+        DataSource::MetaTrader => {
+            egui::include_image!("../../../assets/source_logos/metatrader.svg")
+        }
+        DataSource::Deriv => egui::include_image!("../../../assets/source_logos/deriv.svg"),
+        DataSource::Vci => egui::include_image!("../../../assets/source_logos/vci.svg"),
+        DataSource::Moex => egui::include_image!("../../../assets/source_logos/moex.svg"),
         // Crypto market caps are CoinMarketCap's website data.
         DataSource::CryptoCap => {
             egui::include_image!("../../../assets/source_logos/coinmarketcap.svg")

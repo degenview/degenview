@@ -68,7 +68,7 @@ pub fn show(ui: &mut Ui, columns: &[Column], height: f32, colour: Color32) {
             zero.min(end)..=zero.max(end).max(zero.min(end) + 1.0),
         );
         let hovered = ui.rect_contains_pointer(cell);
-        let fill = if value < 0.0 { theme::DOWN } else { colour };
+        let fill = if value < 0.0 { theme::down() } else { colour };
         ui.painter().rect_filled(
             bar,
             2.0,

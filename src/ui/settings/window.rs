@@ -28,9 +28,9 @@ use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
 
 pub const SIDEBAR_WIDTH: f32 = 224.0;
 /// The Settings window: the sidebar and a 616-point page.
-pub const WINDOW_SIZE: Vec2 = Vec2::new(840.0, 600.0);
+pub const WINDOW_SIZE: Vec2 = Vec2::new(840.0, 660.0);
 /// The smallest the window can be made: tall enough for every sidebar row.
-pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 564.0);
+pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 650.0);
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum SettingsSection {
@@ -41,6 +41,10 @@ pub enum SettingsSection {
     Alpaca,
     Oanda,
     Tiingo,
+    TwelveData,
+    Bitpanda,
+    Ibkr,
+    MetaTrader,
     Brokers,
     CoinMarketCap,
     SecEdgar,
@@ -57,13 +61,17 @@ pub enum SettingsSection {
 }
 
 impl SettingsSection {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 23] = [
         Self::Appearance,
         Self::PineStudio,
         Self::Graphics,
         Self::Alpaca,
         Self::Oanda,
         Self::Tiingo,
+        Self::TwelveData,
+        Self::Bitpanda,
+        Self::Ibkr,
+        Self::MetaTrader,
         Self::Brokers,
         Self::CoinMarketCap,
         Self::SecEdgar,
@@ -79,11 +87,14 @@ impl SettingsSection {
         Self::About,
     ];
 
-    /// The sections this build shows. iCloud Sync only exists where it can work.
+    /// The sections this build shows. iCloud Sync and MetaTrader 5 only exist where they can
+    /// work.
     pub fn visible() -> impl Iterator<Item = Self> {
-        Self::ALL
-            .into_iter()
-            .filter(|section| *section != Self::Sync || crate::platform::has_icloud_sync())
+        Self::ALL.into_iter().filter(|section| match section {
+            Self::Sync => crate::platform::has_icloud_sync(),
+            Self::MetaTrader => crate::platform::reads_metatrader(),
+            _ => true,
+        })
     }
 
     pub fn title(self) -> &'static str {
@@ -94,6 +105,10 @@ impl SettingsSection {
             Self::Alpaca => "Alpaca",
             Self::Oanda => "Oanda",
             Self::Tiingo => "Tiingo",
+            Self::TwelveData => "Twelve Data",
+            Self::Bitpanda => "Bitpanda",
+            Self::Ibkr => "Interactive Brokers",
+            Self::MetaTrader => "MetaTrader 5",
             Self::Brokers => tr!("Brokers"),
             Self::CoinMarketCap => "CoinMarketCap",
             Self::SecEdgar => "SEC EDGAR",
@@ -119,6 +134,10 @@ impl SettingsSection {
             Self::Alpaca => Color32::from_rgb(255, 159, 10),
             Self::Oanda => Color32::from_rgb(0, 166, 81),
             Self::Tiingo => Color32::from_rgb(88, 86, 214),
+            Self::TwelveData => Color32::from_rgb(27, 142, 110),
+            Self::Bitpanda => Color32::from_rgb(39, 174, 96),
+            Self::Ibkr => Color32::from_rgb(217, 18, 34),
+            Self::MetaTrader => Color32::from_rgb(212, 175, 55),
             Self::Brokers => Color32::from_rgb(255, 112, 67),
             Self::CoinMarketCap => Color32::from_rgb(10, 132, 255),
             Self::SecEdgar => Color32::from_rgb(125, 150, 185),
@@ -144,6 +163,10 @@ impl SettingsSection {
             Self::Alpaca => "alpaca",
             Self::Oanda => "oanda",
             Self::Tiingo => "tiingo",
+            Self::TwelveData => "twelvedata",
+            Self::Bitpanda => "bitpanda",
+            Self::Ibkr => "ibkr",
+            Self::MetaTrader => "metatrader",
             Self::Brokers => "brokers",
             Self::CoinMarketCap => "coinmarketcap",
             Self::SecEdgar => "secedgar",
@@ -169,10 +192,10 @@ pub enum SettingsAction {
     OpenBackup,
     /// A request from the Tiingo page about the history kept on this computer.
     Tiingo(TiingoAction),
+    /// The MetaTrader 5 page changed something.
+    MetaTrader(crate::ui::settings::metatrader::MetaTraderAction),
     /// The Data Sources page asked for something.
     DataSources(crate::ui::settings::data_sources::Action),
-    /// A theme tile on the Appearance page was picked.
-    SetTheme(crate::ui::theme::AppTheme),
     /// A tab title style on the Appearance page was picked (or restored to the default).
     SetTabTitleStyle(crate::model::tab::title::TabTitleStyle),
     /// A language on the Appearance page was picked; it applies at the next start.
@@ -194,6 +217,7 @@ pub enum SettingsAction {
     Snapshots(crate::ui::settings::snapshots::SnapshotsAction),
     /// The MCP Server page asked the MCP host to change something.
     Mcp(McpAction),
+    /// Doji's source was switched on the AI Assistant page.
     /// A key or address form (AI Assistant, SEC EDGAR) asked for something.
     Form(FormAction),
     /// The Network page changed the proxy.
@@ -213,14 +237,18 @@ pub struct SettingsInput<'a> {
     pub health: &'a AlertRuntimeHealth,
     pub webhooks: WebhookSettingsInput<'a>,
     pub mcp: McpSettingsInput<'a>,
+    /// Where Doji's answers come from; `None` where Claude Code cannot be run.
+    pub doji: Option<crate::ui::settings::ai::DojiEngine>,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsInput<'a>,
     pub data_sources: &'a crate::ui::settings::data_sources::Input,
+    pub metatrader: crate::ui::settings::metatrader::MetaTraderInput,
     pub network: crate::ui::settings::network::NetworkInput<'a>,
     pub graphics: crate::ui::settings::graphics::GraphicsInput<'a>,
     pub updates: &'a crate::host::update::UpdateHost,
     pub sync: &'a crate::host::sync::SyncHost,
     pub trading_hub: &'a std::sync::Arc<crate::host::trading::TradingHub>,
     pub editor_themes: &'a crate::host::editor_theme::EditorThemeHost,
+    pub app_themes: &'a crate::host::app_theme::AppThemeHost,
     pub tab_title_style: crate::model::tab::title::TabTitleStyle,
     /// The language the next start uses: the saved choice.
     pub language: crate::i18n::Preference,
@@ -239,6 +267,7 @@ pub struct SettingsState {
     pub data_sources: crate::ui::settings::data_sources::State,
     pub mcp: McpSettingsState,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsState,
+    pub app_themes: crate::ui::settings::app_themes::State,
     pub pine_studio: crate::ui::settings::pine_studio::PineStudioState,
     /// The question "restart to change the language?" is waiting for an answer.
     pub restart_prompt: bool,
@@ -328,7 +357,7 @@ impl NotificationSwitch {
     /// The switches this platform can honour: macOS Notifications exists only on macOS.
     pub fn available() -> impl Iterator<Item = Self> {
         Self::ALL.into_iter().filter(|switch| {
-            *switch != Self::MacosNotifications || platform::has_system_notifications()
+            *switch != Self::MacosNotifications || platform::has_desktop_notifications()
         })
     }
 
@@ -337,7 +366,7 @@ impl NotificationSwitch {
             Self::Delivery => tr!("Price Alert Delivery"),
             Self::Sound => tr!("Sound"),
             Self::InAppBanners => tr!("In-App Banners"),
-            Self::MacosNotifications => tr!("macOS Notifications"),
+            Self::MacosNotifications => platform::desktop_notifications_title(),
         }
     }
 
@@ -348,9 +377,7 @@ impl NotificationSwitch {
             }
             Self::Sound => tr!("Play an alert sound when a notification is delivered."),
             Self::InAppBanners => tr!("Show alerts inside DegenView while the app is open."),
-            Self::MacosNotifications => {
-                tr!("Send alerts through Notification Center, including in the background.")
-            }
+            Self::MacosNotifications => platform::desktop_notifications_hint(),
         }
     }
 
@@ -393,11 +420,15 @@ impl SettingsSection {
             Self::Alpaca => Icon::AlpacaMark,
             Self::Oanda => Icon::OandaMark,
             Self::Tiingo => Icon::TiingoMark,
+            Self::TwelveData => Icon::TwelveDataMark,
+            Self::Bitpanda => Icon::BitpandaMark,
+            Self::Ibkr => Icon::IbkrMark,
+            Self::MetaTrader => Icon::BarChart,
             Self::Brokers => Icon::ArrowLeftRight,
             Self::CoinMarketCap => Icon::CoinMarketCapMark,
             Self::SecEdgar => Icon::SecEdgarMark,
             Self::DataSources => Icon::DocText,
-            Self::Ai => Icon::Sparkles,
+            Self::Ai => Icon::Doji,
             Self::Notifications => Icon::BellBadge,
             Self::Webhooks => Icon::ArrowUpRightSquare,
             Self::Snapshots => Icon::Camera,
@@ -414,7 +445,7 @@ impl SettingsSection {
 pub(in crate::ui) fn status_message(ui: &mut egui::Ui, text: &str, is_error: bool) {
     let color = if is_error { kit::RED } else { kit::GREEN };
     ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
+        ui.spacing_mut().item_spacing.x = STATUS_GAP;
         icons::inline(
             ui,
             if is_error {
@@ -422,19 +453,32 @@ pub(in crate::ui) fn status_message(ui: &mut egui::Ui, text: &str, is_error: boo
             } else {
                 Icon::CheckCircleFill
             },
-            12.0,
+            STATUS_ICON,
             color,
         );
-        ui.add(
-            egui::Label::new(kit::text(
-                text,
-                kit::size::CAPTION + 0.5,
-                kit::REGULAR,
-                color,
-            ))
-            .wrap(),
-        );
+        ui.add(egui::Label::new(status_text(text, color)).wrap());
     });
+}
+
+const STATUS_ICON: f32 = 12.0;
+const STATUS_GAP: f32 = 6.0;
+
+fn status_text(text: &str, color: egui::Color32) -> egui::RichText {
+    kit::text(text, kit::size::CAPTION + 0.5, kit::REGULAR, color)
+}
+
+/// How tall [`status_message`] is where it has `width`, for a layout that makes room for it first.
+pub(in crate::ui) fn status_message_height(ui: &egui::Ui, text: &str, width: f32) -> f32 {
+    egui::WidgetText::from(status_text(text, kit::RED))
+        .into_galley(
+            ui,
+            Some(egui::TextWrapMode::Wrap),
+            width - STATUS_ICON - STATUS_GAP,
+            egui::FontSelection::Default,
+        )
+        .size()
+        .y
+        .max(STATUS_ICON)
 }
 
 pub fn show(
@@ -470,23 +514,21 @@ pub fn show(
     if section != SettingsSection::Tiingo {
         state.tiingo.leave();
     }
+    if section != SettingsSection::Appearance {
+        state.app_themes.leave();
+    }
     if section != SettingsSection::PineStudio {
         // Coming back to the page starts at the themes, not in the middle of an edit.
         state.pine_studio.leave();
     }
     match section {
         SettingsSection::Appearance => {
-            page_shell(
+            crate::ui::settings::app_themes::page(
                 &mut page,
                 section,
-                tr!("Choose how DegenView looks across every window and chart."),
+                &mut state.app_themes,
+                input.app_themes,
                 |ui| {
-                    if let Some(theme) =
-                        crate::ui::settings::appearance::body(ui, crate::ui::theme::choice())
-                    {
-                        actions.push(SettingsAction::SetTheme(theme));
-                    }
-                    ui.add_space(22.0);
                     if let Some(style) =
                         crate::ui::settings::appearance::tabs(ui, input.tab_title_style)
                     {
@@ -570,6 +612,44 @@ pub fn show(
             );
             actions.extend(tiingo_actions.into_iter().map(SettingsAction::Tiingo));
         }
+        SettingsSection::TwelveData => {
+            page_shell(
+                &mut page,
+                section,
+                tr!(
+                    "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+                ),
+                |ui| api_keys::twelvedata_body(ui, &mut forms.api_keys),
+            );
+        }
+        SettingsSection::Bitpanda => {
+            page_shell(
+                &mut page,
+                section,
+                tr!(
+                    "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
+                ),
+                |ui| api_keys::bitpanda_body(ui, &mut forms.api_keys),
+            );
+        }
+        SettingsSection::Ibkr => {
+            page_shell(
+                &mut page,
+                section,
+                tr!(
+                    "Chart US shares and funds from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
+                ),
+                |ui| {
+                    if let Some(connection) =
+                        crate::ui::settings::ibkr::body(ui, &mut forms.ibkr, &form_inputs.ibkr)
+                    {
+                        actions.push(SettingsAction::Form(FormAction::SetIbkrConnection(
+                            connection,
+                        )));
+                    }
+                },
+            );
+        }
         SettingsSection::Brokers => {
             page_shell(
                 &mut page,
@@ -602,7 +682,7 @@ pub fn show(
                 &mut page,
                 section,
                 tr!(
-                    "Describe a change and an AI model edits your Pine script, using your own API key."
+                    "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
                 ),
                 |ui| {
                     crate::ui::settings::ai::body(
@@ -610,16 +690,20 @@ pub fn show(
                         &mut forms.ai,
                         &AiSettingsInput {
                             prefs: &form_inputs.ai_prefs,
+                            doji_always_allow: input.mcp.settings.in_app_always_allow,
+                            doji: input.doji.clone(),
                         },
                         &mut ai_actions,
                     )
                 },
             );
-            actions.extend(
-                ai_actions
-                    .into_iter()
-                    .map(|action| SettingsAction::Form(FormAction::Ai(action))),
-            );
+            actions.extend(ai_actions.into_iter().map(|action| match action {
+                // Sealed with the MCP settings, so it goes where those are kept.
+                crate::ui::settings::ai::AiAction::SetDojiAlwaysAllow(always) => {
+                    SettingsAction::Mcp(crate::model::mcp::McpAction::SetInAppAlwaysAllow(always))
+                }
+                action => SettingsAction::Form(FormAction::Ai(action)),
+            }));
         }
         SettingsSection::SecEdgar => {
             page_shell(
@@ -653,6 +737,26 @@ pub fn show(
                 },
             );
             actions.extend(data_actions.into_iter().map(SettingsAction::DataSources));
+        }
+        SettingsSection::MetaTrader => {
+            let mut metatrader_actions = Vec::new();
+            page_shell(
+                &mut page,
+                section,
+                tr!("Live prices and history from MetaTrader 5 on this computer."),
+                |ui| {
+                    crate::ui::settings::metatrader::body(
+                        ui,
+                        &input.metatrader,
+                        &mut metatrader_actions,
+                    )
+                },
+            );
+            actions.extend(
+                metatrader_actions
+                    .into_iter()
+                    .map(SettingsAction::MetaTrader),
+            );
         }
         SettingsSection::Network => {
             let mut network_actions = Vec::new();
@@ -977,6 +1081,7 @@ impl NotificationSwitch {
             Self::Delivery => Icon::BellBadge,
             Self::Sound => Icon::SpeakerWave,
             Self::InAppBanners => Icon::RectTop,
+            Self::MacosNotifications if cfg!(windows) => Icon::Bell,
             Self::MacosNotifications => Icon::MacWindow,
         }
     }
@@ -1146,36 +1251,91 @@ mod tests {
     #[test]
     fn the_ai_page_shows_a_long_error_as_a_card_and_has_no_bar_under_it() {
         use crate::service::keychain::ai_keys::AiKeyStore;
+        use crate::service::llm::models::ModelList;
         use crate::service::llm::prefs::AiPrefs;
         use crate::ui::render_tests::{Screen, gallery_dir};
         use crate::ui::settings::ai::{self, AiSettingsInput};
-        use crate::ui::settings::card::StatusMessage;
         use crate::ui::theme::AppTheme;
         let _theme = crate::ui::theme::RestoreDefaultTheme;
         let failure = crate::service::llm::sample::server_error().report();
-        let _ = AiKeyStore::shared();
         for (name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
             let mut screen = Screen::new(WINDOW_SIZE - Vec2::new(SIDEBAR_WIDTH, 0.0));
             theme::apply(&screen.ctx, app_theme);
-            let prefs = AiPrefs::default();
+            // A server of the user's own needs no key, so its list can fail without one.
+            let prefs = AiPrefs {
+                provider: crate::service::llm::ProviderKind::Compatible,
+                compatible_base_url: "http://localhost:11434/v1".to_owned(),
+                ..AiPrefs::default()
+            };
             let mut state = ai::AiSettingsState::default();
-            state.status = Some(StatusMessage::failure(failure.clone()));
+            state.load(&prefs);
+            state.answer_models(AiKeyStore::shared(), ModelList::Failed(failure.clone()));
             let mut actions = Vec::new();
             let mut last = None;
             for _ in 0..3 {
                 last = Some(screen.run(Vec::new(), |ui| {
                     let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
-                    page_shell(&mut page, SettingsSection::Ai, "Describe a change and an AI model edits your Pine script, using your own API key.", |ui| {
-                        ai::body(ui, &mut state, &AiSettingsInput { prefs: &prefs }, &mut actions)
+                    page_shell(&mut page, SettingsSection::Ai, "Choose the AI behind Doji, with your own key, and what it may do on its own.", |ui| {
+                        ai::body(ui, &mut state, &AiSettingsInput { prefs: &prefs, doji_always_allow: false, doji: None }, &mut actions)
                     });
                 }));
             }
             assert!(
-                state.status.is_some(),
-                "{name}: nothing dismissed the error"
+                matches!(state.models(AiKeyStore::shared()), ModelList::Failed(_)),
+                "{name}: the list is not asked for again by itself"
             );
             if gallery_dir().is_some() {
                 screen.save(&format!("settings-ai-{name}"), last.expect("a frame"));
+            }
+        }
+    }
+
+    /// The AI page with its provider chips and the permission switch, on and off, and the switch
+    /// reporting what it was turned to.
+    #[test]
+    fn the_ai_page_offers_the_providers_and_the_permission_switch() {
+        use crate::service::llm::prefs::AiPrefs;
+        use crate::ui::render_tests::{Screen, gallery_dir};
+        use crate::ui::settings::ai::{self, AiAction, AiSettingsInput};
+        use crate::ui::theme::AppTheme;
+        let _theme = crate::ui::theme::RestoreDefaultTheme;
+        for (name, always) in [("asks", false), ("always", true)] {
+            let mut screen = Screen::new(WINDOW_SIZE - Vec2::new(SIDEBAR_WIDTH, 0.0));
+            theme::apply(&screen.ctx, AppTheme::Dark);
+            let prefs = AiPrefs {
+                provider: crate::service::llm::ProviderKind::DeepSeek,
+                ..AiPrefs::default()
+            };
+            let mut state = ai::AiSettingsState::default();
+            let mut actions: Vec<AiAction> = Vec::new();
+            let mut last = None;
+            for _ in 0..3 {
+                last = Some(screen.run(Vec::new(), |ui| {
+                    let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
+                    page_shell(&mut page, SettingsSection::Ai, "AI", |ui| {
+                        ai::body(
+                            ui,
+                            &mut state,
+                            &AiSettingsInput {
+                                prefs: &prefs,
+                                doji_always_allow: always,
+                                doji: None,
+                            },
+                            &mut actions,
+                        )
+                    });
+                }));
+            }
+            let words = Screen::words(last.as_ref().expect("a frame"));
+            for word in ["DeepSeek", "Google Gemini"] {
+                assert!(words.iter().any(|text| text == word), "{word}: {words:?}");
+            }
+            assert!(actions.is_empty());
+            if gallery_dir().is_some() {
+                screen.save(
+                    &format!("settings-ai-permissions-{name}"),
+                    last.expect("a frame"),
+                );
             }
         }
     }
@@ -1194,13 +1354,12 @@ mod tests {
             for _ in 0..3 {
                 last = Some(screen.run(Vec::new(), |ui| {
                     let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
-                    page_shell(
+                    crate::ui::settings::app_themes::page(
                         &mut page,
                         SettingsSection::Appearance,
-                        "Choose how DegenView looks.",
+                        &mut Default::default(),
+                        &Default::default(),
                         |ui| {
-                            crate::ui::settings::appearance::body(ui, theme::choice());
-                            ui.add_space(22.0);
                             crate::ui::settings::appearance::tabs(
                                 ui,
                                 crate::model::tab::title::TabTitleStyle::SymbolOnly,
@@ -1247,15 +1406,12 @@ mod tests {
             for _ in 0..3 {
                 last = Some(screen.run(Vec::new(), |ui| {
                     let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
-                    page_shell(
+                    crate::ui::settings::app_themes::page(
                         &mut page,
                         SettingsSection::Appearance,
-                        crate::i18n::tr!(
-                            "Choose how DegenView looks across every window and chart."
-                        ),
+                        &mut Default::default(),
+                        &Default::default(),
                         |ui| {
-                            crate::ui::settings::appearance::body(ui, theme::choice());
-                            ui.add_space(22.0);
                             crate::ui::settings::appearance::tabs(
                                 ui,
                                 crate::model::tab::title::TabTitleStyle::Full,
@@ -1467,7 +1623,75 @@ mod tests {
         assert!(NotificationSwitch::Delivery.hint().contains("armed alerts"));
         assert_eq!(
             NotificationSwitch::MacosNotifications.title(),
-            "macOS Notifications"
+            if cfg!(windows) {
+                "Windows Notifications"
+            } else {
+                "macOS Notifications"
+            }
         );
+        assert_eq!(
+            NotificationSwitch::available()
+                .any(|switch| switch == NotificationSwitch::MacosNotifications),
+            platform::has_desktop_notifications()
+        );
+    }
+
+    /// The AI page with the Claude subscription card: off, on, and not signed in.
+    #[test]
+    fn the_ai_page_offers_the_claude_subscription() {
+        use crate::service::doji::claude::Status;
+        use crate::service::llm::prefs::AiPrefs;
+        use crate::ui::render_tests::{Screen, gallery_dir};
+        use crate::ui::settings::ai::{self, AiSettingsInput, DojiEngine};
+        use crate::ui::theme::AppTheme;
+        let _theme = crate::ui::theme::RestoreDefaultTheme;
+        let ready = Status::Ready {
+            path: "/usr/local/bin/claude".into(),
+            version: (2, 1, 332),
+        };
+        for (name, status, app_theme) in [
+            ("off", ready.clone(), AppTheme::Dark),
+            ("on", ready, AppTheme::Light),
+            ("missing", Status::Missing, AppTheme::Dark),
+        ] {
+            let mut screen = Screen::new(WINDOW_SIZE - Vec2::new(SIDEBAR_WIDTH, 0.0));
+            theme::apply(&screen.ctx, app_theme);
+            let prefs = AiPrefs {
+                claude_code: name != "off",
+                ..AiPrefs::default()
+            };
+            let mut state = ai::AiSettingsState::default();
+            let input = AiSettingsInput {
+                prefs: &prefs,
+                doji_always_allow: false,
+                doji: Some(DojiEngine {
+                    status,
+                    busy: false,
+                }),
+            };
+            let mut actions = Vec::new();
+            let mut last = None;
+            for _ in 0..3 {
+                last = Some(screen.run(Vec::new(), |ui| {
+                    let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
+                    page_shell(&mut page, SettingsSection::Ai, "AI", |ui| {
+                        ai::body(ui, &mut state, &input, &mut actions)
+                    });
+                }));
+            }
+            let words = Screen::words(last.as_ref().expect("a frame"));
+            assert!(words.iter().any(|text| text == "Check Claude Code"));
+            assert_eq!(
+                words.iter().any(|text| text == "Get Claude Code"),
+                name == "missing",
+                "{words:?}"
+            );
+            if gallery_dir().is_some() {
+                screen.save(
+                    &format!("settings-ai-claude-{name}"),
+                    last.expect("a frame"),
+                );
+            }
+        }
     }
 }

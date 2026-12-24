@@ -2,6 +2,8 @@
 //! A pure view: it draws [`Input`] and returns [`Action`]s for `host::custom`.
 
 mod detail;
+mod dxfeed;
+mod kinds;
 mod push;
 mod sheet;
 pub mod words;
@@ -10,15 +12,16 @@ pub mod words;
 mod gallery_tests;
 
 pub use detail::LISTED;
-pub use push::PushSheet;
+pub use dxfeed::DxFeedSheet;
+pub use push::{Preset, PushSheet};
 pub use sheet::{From, Sheet, Step};
 
 use crate::i18n::{tr, tr_n};
-use crate::model::custom::Draft;
+use crate::model::custom::{Draft, DxFeedForm};
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, size, time_text};
 use crate::ui::settings::card::StatusMessage;
-use crate::ui::settings::window::{card, status_message};
+use crate::ui::settings::window::{card, status_message, status_message_height};
 use crate::ui::theme;
 use degenview_data::mapping::RowError;
 use degenview_data::source::{Connector, SourceDefinition};
@@ -26,6 +29,7 @@ use degenview_data_core::{
     ConnectionState, Inspection, Observation, SourceStatus, SymbolDefinition,
 };
 use eframe::egui::{self, Id};
+use kinds::Kind;
 
 /// One source as the page shows it.
 #[derive(Clone, Debug)]
@@ -85,6 +89,58 @@ pub struct DetailInput {
     pub now_ms: i64,
 }
 
+/// Above and below [`pinned`] messages, and between them.
+const PINNED_GAP: f32 = 8.0;
+
+/// Why a sheet's last attempt was refused, with what was asked: once that is changed, nothing has
+/// been refused yet.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Refused<T> {
+    asked: T,
+    said: String,
+}
+
+impl<T: PartialEq> Refused<T> {
+    pub fn new(asked: T, said: String) -> Self {
+        Self { asked, said }
+    }
+
+    /// What was said, while `now` is still what was asked.
+    pub fn of(&self, now: &T) -> Option<&str> {
+        (self.asked == *now).then_some(self.said.as_str())
+    }
+}
+
+/// What is wrong, between a sheet's scrolling form and its buttons, where it is seen without
+/// scrolling.
+fn pinned(ui: &mut egui::Ui, messages: &[String]) {
+    if messages.is_empty() {
+        return;
+    }
+    kit::sheet::inset(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = PINNED_GAP;
+        ui.add_space(PINNED_GAP);
+        for message in messages {
+            status_message(ui, message, true);
+        }
+        ui.add_space(PINNED_GAP);
+    });
+}
+
+/// How tall [`pinned`] is at this width, for a form to give up: messages wrap, and more so in a
+/// longer language.
+fn pinned_height(ui: &egui::Ui, messages: &[String]) -> f32 {
+    if messages.is_empty() {
+        return 0.0;
+    }
+    let width = ui.available_width() - 2.0 * f32::from(kit::sheet::INSET);
+    let said: f32 = messages
+        .iter()
+        .map(|message| status_message_height(ui, message, width))
+        .sum();
+    said + PINNED_GAP * (messages.len() + 1) as f32
+}
+
 /// Which source is being looked into, and which of its series.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DetailView {
@@ -119,6 +175,10 @@ pub enum Action {
     SavePush(Box<PushSheet>),
     /// Open the sheet that adds a push source.
     AddPush,
+    /// Add the dxFeed source the sheet describes.
+    SaveDxFeed(Box<DxFeedForm>),
+    /// Add a push source for the MetaTrader 5 bridge and open the sheet that connects it.
+    AddMetaTrader,
     EditPush(String),
     /// Replace a push source's token with a new one.
     NewToken(String),
@@ -144,6 +204,8 @@ pub struct State {
     pub sheet: Option<Sheet>,
     /// The sheet of a push source, while it is open.
     pub push: Option<PushSheet>,
+    /// The sheet that adds dxFeed, while it is open.
+    pub dxfeed: Option<DxFeedSheet>,
     /// The source being looked into, in place of the list.
     pub detail: Option<DetailView>,
     /// What went wrong with the last thing asked.
@@ -157,7 +219,7 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
     {
         detail::body(ui, state, shown);
     } else if input.rows.is_empty() {
-        empty(ui, state, actions);
+        kinds::choices(ui, state, actions);
     } else {
         for row in &input.rows {
             source_card(ui, state, row, input.now_ms, actions);
@@ -172,78 +234,23 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
     }
     confirm(ui.ctx(), state, input, actions);
     sheet::show(ui.ctx(), state, actions);
-    push::show(ui.ctx(), state, actions);
+    push::show(ui.ctx(), state, input, actions);
+    dxfeed::show(ui.ctx(), state, actions);
 }
 
 fn add_button(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) -> f32 {
     let button = kit::push_button(ui, Some(Icon::Plus), tr!("Add a source"), true);
-    let labels = [
-        tr!("Add a file…"),
-        tr!("Add a web API…"),
-        tr!("Add a stream…"),
-        tr!("Add a database…"),
-        tr!("Add a push source…"),
-    ];
+    let offered = Kind::offered();
+    let labels: Vec<&str> = offered.iter().map(|kind| kind.menu_label()).collect();
     kit::fitted_menu(ui, &button, egui::RectAlign::BOTTOM_START, &labels, |ui| {
-        let [file, web, stream, database, push] = labels;
-        if kit::menu_item(ui, Icon::DocText, file, true, false) {
-            state.sheet = Some(Sheet::default());
-            ui.close();
-        }
-        if kit::menu_item(ui, Icon::Globe, web, true, false) {
-            state.sheet = Some(Sheet::web());
-            ui.close();
-        }
-        if kit::menu_item(ui, Icon::Waveform, stream, true, false) {
-            state.sheet = Some(Sheet::stream());
-            ui.close();
-        }
-        if kit::menu_item(ui, Icon::TableTool, database, true, false) {
-            state.sheet = Some(Sheet::database());
-            ui.close();
-        }
-        if kit::menu_item(ui, Icon::Download, push, true, false) {
-            actions.push(Action::AddPush);
-            ui.close();
+        for &kind in &offered {
+            if kit::menu_item(ui, kind.icon(), kind.menu_label(), true, false) {
+                kind.start(state, actions);
+                ui.close();
+            }
         }
     });
     button.rect.width()
-}
-
-fn empty(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) {
-    card(ui, |ui| {
-        ui.spacing_mut().item_spacing.y = 8.0;
-        ui.add_space(8.0);
-        ui.vertical_centered(|ui| {
-            ui.label(kit::text(
-                tr!("No data sources yet"),
-                size::HEADLINE,
-                SEMIBOLD,
-                theme::text_primary(),
-            ));
-            ui.add(
-                egui::Label::new(kit::text(
-                    tr!(
-                        "Add a file, a web API, a stream, a database or data your own programs send, and chart it like any market."
-                    ),
-                    size::BODY,
-                    REGULAR,
-                    theme::text_secondary(),
-                ))
-                .wrap(),
-            );
-            ui.add_space(4.0);
-            // A button inside a centred column starts at its left edge: centre it by its width.
-            let id = ui.scope_id().with("add-button");
-            let width: f32 = ui.data(|data| data.get_temp(id)).unwrap_or(0.0);
-            ui.horizontal(|ui| {
-                ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
-                let drawn = add_button(ui, state, actions);
-                ui.data_mut(|data| data.insert_temp(id, drawn));
-            });
-        });
-        ui.add_space(8.0);
-    });
 }
 
 fn symbols(series: &[SymbolDefinition]) -> String {

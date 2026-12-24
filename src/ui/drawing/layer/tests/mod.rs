@@ -15,6 +15,8 @@ mod inert_tests;
 mod measure_tests;
 mod middle_click_tests;
 mod note_tests;
+mod nudge_tests;
+mod pane_tests;
 mod pointer_tests;
 mod table_tests;
 
@@ -43,10 +45,12 @@ fn scale(logarithmic: bool) -> PriceScale {
 
 fn projection<'a>(data: &'a [Kline], scale: &'a PriceScale) -> Projection<'a> {
     Projection {
+        pane: None,
         plot: PLOT,
         header_bottom: scale.top,
         pixels_per_point: 2.0,
         format: PriceFormat::AUTO,
+        point_value: 1.0,
         scale,
         times: TimeIndex::new(data, None),
         market: data,
@@ -191,7 +195,8 @@ fn completing_a_drag_paints_the_committed_position_in_the_release_frame() {
         });
         output.textures_delta.clear();
         assert_eq!(
-            layer.cache[&7].drawing, moved,
+            layer.cache[&(7, None)].drawing,
+            moved,
             "{tool:?} must not flash back to the original"
         );
         let commands = std::mem::take(&mut frame.commands);
@@ -657,6 +662,7 @@ struct Rig {
     style_copied: Option<(Tool, DrawingStyle)>,
     background_click: Option<Pos2>,
     keys_blocked: bool,
+    price_step: Option<f64>,
     /// The next frame puts the held tool down, as the chart does for a right-click on it.
     release_next: bool,
     /// The cursor the pointer rests on.
@@ -672,6 +678,8 @@ struct Rig {
     icon: egui::CursorIcon,
     /// A floating panel over the chart, like a tool menu.
     cover: Option<Rect>,
+    /// The script pane the plot stands for: its values on the scale, `None` for the price plot.
+    pane: Option<u64>,
 }
 
 /// A picture to place, as the Image tool would have it once one is chosen.
@@ -725,6 +733,7 @@ impl Rig {
             style_copied: None,
             background_click: None,
             keys_blocked: false,
+            price_step: None,
             release_next: false,
             cursor: CursorMode::Cross,
             reveal_all: false,
@@ -733,6 +742,7 @@ impl Rig {
             replace: None,
             icon: egui::CursorIcon::Default,
             cover: None,
+            pane: None,
         };
         // egui hit-tests against the previous frame's widgets.
         rig.settle();
@@ -751,7 +761,10 @@ impl Rig {
     }
 
     fn proj(&self) -> Projection<'_> {
-        projection(&self.data, &self.scale)
+        Projection {
+            pane: self.pane,
+            ..projection(&self.data, &self.scale)
+        }
     }
 
     fn px(&self, anchor: Anchor) -> Pos2 {
@@ -779,8 +792,15 @@ impl Rig {
             .with_pending_content(self.pending.clone())
             .with_picture_work(std::mem::take(&mut self.place_now), self.replace.take())
             .with_keys_blocked(self.keys_blocked)
+            .with_price_step(self.price_step)
             .with_cursor(self.cursor);
-        let (layer, data, scale, cover) = (&mut self.layer, &self.data, &self.scale, self.cover);
+        let (layer, data, scale, cover, pane) = (
+            &mut self.layer,
+            &self.data,
+            &self.scale,
+            self.cover,
+            self.pane,
+        );
         let release = std::mem::take(&mut self.release_next);
         let mut output = self.ctx.run_ui(input, |ui| {
             if let Some(cover) = cover {
@@ -790,7 +810,10 @@ impl Rig {
                     .show(ui.ctx(), |ui| ui.allocate_rect(cover, Sense::click()));
             }
             let response = ui.allocate_rect(PLOT, Sense::click_and_drag());
-            let proj = projection(data, scale);
+            let proj = Projection {
+                pane,
+                ..projection(data, scale)
+            };
             // As the card does: the measurement's Escape comes first.
             frame.escape_consumed |= layer.cancel_measure_on_escape(ui, &response);
             layer.update(ui, &response, &proj, &mut frame);
@@ -965,7 +988,10 @@ impl Rig {
 
     fn screen_of(&mut self, id: u64) -> Arc<Screen> {
         let drawing = self.drawings.iter().find(|d| d.id() == id).unwrap().clone();
-        let proj = projection(&self.data, &self.scale);
+        let proj = Projection {
+            pane: self.pane,
+            ..projection(&self.data, &self.scale)
+        };
         self.layer.screen(&drawing, &proj).expect("screen shape")
     }
 
@@ -1878,6 +1904,68 @@ fn the_magnet_snaps_placed_anchors_but_not_brush_samples() {
             .iter()
             .all(|price| ![90.0, 100.0, 105.0, 110.0].contains(price))
     );
+}
+
+/// A drag drawn from `from` to `to` with the magnet in `magnet` and `modifiers` held, as the
+/// anchors it placed and the ones the pointer positions give with the magnet off.
+fn dragged_anchors(
+    magnet: MagnetMode,
+    modifiers: Modifiers,
+    from: f64,
+    to: f64,
+) -> (Vec<Anchor>, [Anchor; 2]) {
+    let mut rig = Rig::with_tool(Tool::Arrow);
+    rig.magnet = magnet;
+    rig.modifiers = modifiers;
+    let (from, to) = (pos2(255.0, rig.scale.y(from)), pos2(555.0, rig.scale.y(to)));
+    rig.drag(from, to);
+    let proj = rig.proj();
+    let free = |point| proj.bar_anchor(point, MagnetMode::Off).0;
+    (rig.last().anchors(), [free(from), free(to)])
+}
+
+#[test]
+fn the_invert_key_applies_to_the_first_point_of_a_drag() {
+    // Held at the press, the invert key turns a strong magnet off for the first point as it does
+    // for the second: both stay where the pointer was.
+    let (placed, free) = dragged_anchors(MagnetMode::Strong, Modifiers::COMMAND, 108.0, 92.0);
+    assert_eq!(placed, free);
+    assert!(
+        free[0].price != 110.0 && free[1].price != 90.0,
+        "the pointer is off the candles"
+    );
+
+    // Without it both snap: 108 to the high of 110, 92 to the low of 90.
+    let (placed, _) = dragged_anchors(MagnetMode::Strong, Modifiers::NONE, 108.0, 92.0);
+    assert_eq!(
+        placed
+            .iter()
+            .map(|a| (a.time_ms, a.price))
+            .collect::<Vec<_>>(),
+        [(120_000, 110.0), (300_000, 90.0)]
+    );
+}
+
+#[test]
+fn the_invert_key_turns_the_magnet_on_for_the_first_point_of_a_drag() {
+    // With the magnet off, the invert key makes it weak: a press beside a high snaps to it.
+    let (placed, _) = dragged_anchors(MagnetMode::Off, Modifiers::COMMAND, 109.9, 90.1);
+    assert_eq!(
+        placed
+            .iter()
+            .map(|a| (a.time_ms, a.price))
+            .collect::<Vec<_>>(),
+        [(120_000, 110.0), (300_000, 90.0)]
+    );
+    let (placed, free) = dragged_anchors(MagnetMode::Off, Modifiers::NONE, 109.9, 90.1);
+    assert_eq!(placed, free);
+}
+
+#[test]
+fn shift_at_the_press_keeps_the_first_point_of_a_drag_off_the_magnet() {
+    let (placed, free) = dragged_anchors(MagnetMode::Strong, Modifiers::SHIFT, 108.0, 92.0);
+    assert_eq!(placed[0], free[0]);
+    assert!(free[0].price != 110.0, "the pointer is off the candles");
 }
 
 #[test]

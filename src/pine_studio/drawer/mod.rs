@@ -18,15 +18,15 @@ use super::library::prefs::DrawerTab;
 use super::preview::Coverage;
 use crate::i18n::{tr, tr_n};
 use crate::model::alert::pine::frequency_name;
-use crate::pine::compiler::program::VisualOutput;
-use crate::pine::runtime::state::AlertEvent;
-use crate::pine::strategy::StrategyReport;
-use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::time_text::date_text;
 use crate::ui::pine::report::{self, PineReportFormat};
 use crate::ui::{kit, theme};
+use degenview_pine::compiler::program::VisualOutput;
+use degenview_pine::runtime::state::AlertEvent;
+use degenview_pine::strategy::StrategyReport;
+use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, FontId, Id, Rect, RichText, Sense, Ui, Vec2, pos2, vec2,
 };
@@ -529,7 +529,7 @@ fn list_row(ui: &mut Ui, row: &ListRow<'_>) -> egui::Response {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::syntax::token::{DiagnosticCategory, SourcePosition, SourceRange};
+    use degenview_pine::syntax::token::{DiagnosticCategory, SourcePosition, SourceRange};
 
     fn diag(code: &str, severity: DiagnosticSeverity, line: usize, offset: usize) -> Diagnostic {
         Diagnostic {
@@ -895,17 +895,21 @@ fn alert_row(ui: &mut Ui, alert: &AlertEvent) {
 #[cfg(test)]
 mod report_tests {
     use super::*;
-    use crate::pine::builtins::alert::frequency::AlertFrequency;
+    use degenview_pine::builtins::alert::frequency::AlertFrequency;
 
     fn alert(id: usize, live: bool) -> AlertEvent {
         AlertEvent {
             id,
             site: 0,
+            kind: degenview_alert_core::PineAlertSignalKind::AlertCall,
+            signal_site: 0,
+            context: None,
             bar: id,
             time: 0,
             message: format!("m{id}"),
             frequency: AlertFrequency::OncePerBar,
             is_realtime: live,
+            close_time: 0,
             is_confirmed: true,
         }
     }

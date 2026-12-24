@@ -5,10 +5,10 @@ use super::EditorState;
 use super::diff::DiffSnapshot;
 use crate::i18n::{tr, tr_n};
 use crate::model::pine::script::CompileStatus;
-use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, size};
 use crate::ui::theme;
+use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use eframe::egui::{
     self, Align, Color32, Rect, Response, RichText, Sense, Ui, UiBuilder, Vec2, pos2, vec2,
 };

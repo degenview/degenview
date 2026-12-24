@@ -9,9 +9,7 @@ use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::custom;
 use degenview_market_core::market::quote::{ExtendedQuote, OwnReading, SourceQuote, VolumeKind};
-use degenview_market_core::market::session::SessionMode;
-use degenview_market_core::market::session::forex;
-use degenview_market_core::market::yahoo_listing;
+use degenview_market_core::market::session::{self, SessionMode, forex};
 
 /// Text for a value the provider did not supply.
 pub const MISSING: &str = "–";
@@ -33,19 +31,28 @@ impl ChangeBasis {
             | DataSource::Bybit
             | DataSource::Bitget
             | DataSource::KuCoin
+            | DataSource::BingX
             | DataSource::Gate
             | DataSource::Mexc
             | DataSource::Bitvavo
             | DataSource::Bitstamp
+            | DataSource::Bitpanda
+            | DataSource::Robinhood
             | DataSource::Hyperliquid
             | DataSource::CoinGecko
             | DataSource::DexScreener
             | DataSource::Oanda
+            | DataSource::MetaTrader
             | DataSource::Tiingo
+            | DataSource::Deriv
             | DataSource::CryptoCap => Self::Rolling24h,
             // Its price is the newest day's close against the one before it.
             DataSource::Alpaca
             | DataSource::Yahoo
+            | DataSource::Ibkr
+            | DataSource::TwelveData
+            | DataSource::Vci
+            | DataSource::Moex
             | DataSource::Biquote
             | DataSource::Formula
             | DataSource::Custom => Self::PreviousClose,
@@ -162,6 +169,49 @@ impl WatchlistQuote {
         }
     }
 
+    /// This quote at the price a live chart of the market shows, so that the two read the same.
+    /// A chart has such a price only while its market trades, so a quote still labelled shut is
+    /// of before the open. The change is counted from the quote's own reference while that still
+    /// is the price's: the previous close of a quote from the session the chart is in, or a window
+    /// a current quote measured. Else it is left out. A quote with no price stays without.
+    pub fn at_chart_price(
+        &self,
+        (symbol, source): (&str, DataSource),
+        price: f64,
+        provided_ms: i64,
+    ) -> Self {
+        let Some(last) = self.last else {
+            return self.clone();
+        };
+        // A market published late is that far behind the provider's answer.
+        let reached_ms = source.market_time_ms(symbol, SessionMode::Regular, provided_ms);
+        let reference_holds = match self.change_basis {
+            Some(ChangeBasis::PreviousClose) => self.timestamp_ms.is_some_and(|quoted_ms| {
+                let grid = source.market_grid(symbol);
+                // A trade of before the open is measured from the session before's reference.
+                (!grid.is_us_session() || grid.is_open(quoted_ms))
+                    && trading_day((symbol, source), quoted_ms)
+                        == trading_day((symbol, source), reached_ms)
+            }),
+            _ => self.freshness == Freshness::Live,
+        };
+        let previous = self
+            .change
+            .filter(|_| reference_holds)
+            .map(|change| last - change);
+        let (change, change_percent) = price_move(source, price, previous);
+        Self {
+            last: Some(price),
+            change,
+            change_percent,
+            timestamp_ms: Some(reached_ms),
+            freshness: Freshness::Live,
+            // The market trades: a pre or post market price is of a break that is over.
+            extended: None,
+            ..self.clone()
+        }
+    }
+
     /// The same quote with its change measured from `previous`, the previous daily close,
     /// instead of the rolling 24 hours the exchange or broker gives.
     pub fn since_previous_close(&self, previous: f64) -> Self {
@@ -203,26 +253,7 @@ impl WatchlistQuote {
         quote: &SourceQuote,
         received_at_ms: i64,
     ) -> Self {
-        let (mut change, mut percent) = (None, None);
-        if let Some(previous) = quote.previous_day_price
-            && previous.is_finite()
-            && quote.price.is_finite()
-        {
-            if source.is_prediction_market() {
-                let delta = quote.price - previous;
-                change = Some(delta);
-                // Percentage points of probability.
-                percent = Some(delta * 100.0);
-            } else {
-                // Elsewhere a reference at or below zero is a bad price, and gives no move.
-                if previous > 0.0 || source.takes_values_below_zero() {
-                    change = Some(quote.price - previous);
-                }
-                if source.move_has_share(previous, quote.price) {
-                    percent = Some((quote.price / previous - 1.0) * 100.0);
-                }
-            }
-        }
+        let (change, percent) = price_move(source, quote.price, quote.previous_day_price);
         // A formula is current only while the user's data in it is.
         let outdated = quote
             .own
@@ -260,6 +291,38 @@ impl WatchlistQuote {
     }
 }
 
+/// The change from `previous` to `price`, and the same in percent; neither without a usable
+/// reference.
+fn price_move(source: DataSource, price: f64, previous: Option<f64>) -> (Option<f64>, Option<f64>) {
+    let Some(previous) = previous.filter(|previous| previous.is_finite() && price.is_finite())
+    else {
+        return (None, None);
+    };
+    let delta = price - previous;
+    if source.is_prediction_market() {
+        // Percentage points of probability.
+        (Some(delta), Some(delta * 100.0))
+    } else {
+        // Elsewhere a reference at or below zero is a bad price, and gives no move.
+        (
+            (previous > 0.0 || source.takes_values_below_zero()).then_some(delta),
+            source
+                .move_has_share(previous, price)
+                .then(|| (price / previous - 1.0) * 100.0),
+        )
+    }
+}
+
+/// The day a market's previous close is counted by: the day of its own grid (the currency
+/// market's trading day, the exchange's calendar day in its zone, the UTC day for crypto and
+/// European funds), and New York's for the sessions dated there.
+fn trading_day((symbol, source): (&str, DataSource), t_ms: i64) -> i64 {
+    match source.market_grid(symbol) {
+        Grid::UsEquities | Grid::Toronto | Grid::CboeFull => session::local_day(t_ms),
+        grid => grid.trading_day(t_ms),
+    }
+}
+
 // MARK: Freshness
 
 /// Seconds between refreshes of a source while a sidebar is visible.
@@ -278,19 +341,35 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Oanda
         | DataSource::Tiingo
         | DataSource::Biquote
+        | DataSource::MetaTrader
+        | DataSource::Vci
         // Read from this computer.
         | DataSource::Custom => 5,
         // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
         // Hyperliquid's quotes are one query per dex, each weighing 20 of 1,200 a minute.
-        // KuCoin's socket brings its prices; the poll beside it is every ticker, half a megabyte.
+        // KuCoin's and BingX's socket bring their prices; the poll beside it is every ticker, half a
+        // megabyte of them.
+        // The Moscow Exchange's are a quarter hour late whatever the pace, and its service states no
+        // limit.
         DataSource::KuCoin
+        | DataSource::BingX
+        | DataSource::Moex
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Bitpanda
+        | DataSource::Robinhood
         | DataSource::DexScreener
         | DataSource::Hyperliquid
         // A request for every leg.
         | DataSource::Formula => 10,
+        // Every share is a short stream of its own from the program on this computer, which
+        // holds a hundred at a time.
+        DataSource::Ibkr => 15,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 30,
+        // Every market is a request of its own, out of 220 a minute; its socket brings the price.
+        DataSource::Deriv => 30,
+        // Every market is a credit, out of the plan's 8 a minute and 800 a day: a minute apart.
+        DataSource::TwelveData => 60,
         // Its readings come every five minutes and are kept for one.
         DataSource::CryptoCap => 60,
         DataSource::CoinMarketCap => 0,
@@ -329,18 +408,30 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Bitpanda
+        | DataSource::Robinhood
         | DataSource::Alpaca
         | DataSource::Yahoo
         | DataSource::Oanda
         | DataSource::Tiingo
-        | DataSource::Biquote => 45,
-        DataSource::DexScreener | DataSource::Hyperliquid | DataSource::Formula => 60,
-        // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet.
-        DataSource::Coinbase => 90,
+        | DataSource::Biquote
+        | DataSource::MetaTrader
+        | DataSource::Vci
+        | DataSource::Moex => 45,
+        DataSource::DexScreener
+        | DataSource::Hyperliquid
+        | DataSource::Formula
+        | DataSource::Ibkr => 60,
+        // Three rounds, which a plan's budget may spread over more than one minute.
+        DataSource::TwelveData => 180,
+        // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet, and
+        // Deriv is polled that often.
+        DataSource::Coinbase | DataSource::Deriv => 90,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 120,
         DataSource::CryptoCap => CRYPTO_CAP_PRICE_AGE_SECS,
         DataSource::CoinMarketCap => 0,
@@ -409,24 +500,31 @@ pub fn evaluate_freshness(
     if age_ms > window * 1_000 {
         return Freshness::Stale;
     }
-    // Whether the market was trading at the time its prices are from: a late market still shows
-    // the last close for the delay after the open, and moves for as long after the close.
+    if is_shut((symbol, source), now_ms) {
+        return Freshness::MarketClosed;
+    }
+    Freshness::Live
+}
+
+/// Whether the market's hours say it is not trading, at the time the prices arriving at `now_ms`
+/// are from: a late market still shows the last close for the delay after the open, and moves for
+/// as long after the close.
+pub fn is_shut((symbol, source): (&str, DataSource), now_ms: i64) -> bool {
     let (source, symbol) = source.hours_market(symbol);
     let symbol = &*symbol;
     let grid = source.market_grid(symbol);
     let market_ms = source.market_time_ms(symbol, SessionMode::Regular, now_ms);
     // A currency market rests over the weekend, and a future also in the hours its exchange keeps
     // between sessions.
-    let shut = match source.contract(symbol) {
-        Some(_) => !source.trades_at(symbol, market_ms),
-        None => kept && !forex::is_open(now_ms),
+    let resting = match source.trading_day_contract(symbol) {
+        Some(_) => !source.trades_at(symbol, SessionMode::Regular, market_ms),
+        None => source.answers_from_kept_prices() && !forex::is_open(now_ms),
     };
-    // A European ETF trades on its own exchange's hours.
-    let exchange_shut = grid == Grid::WeekdayUtc && !yahoo_listing::is_open(symbol, market_ms);
-    if (grid.is_us_session() && !grid.is_open(market_ms)) || shut || exchange_shut {
-        return Freshness::MarketClosed;
-    }
-    Freshness::Live
+    // An exchange with hours of its own, not New York's.
+    let exchange_shut = source
+        .schedule(symbol)
+        .is_some_and(|schedule| !schedule.is_open(market_ms));
+    (grid.is_us_session() && !grid.is_open(market_ms)) || resting || exchange_shut
 }
 
 // MARK: Formatting
@@ -615,7 +713,8 @@ fn trimmed(value: f64) -> String {
 mod tests {
     use super::*;
     use degenview_market_core::market::quote::ExtendedSession;
-    use degenview_market_core::market::session;
+
+    const DAY_MS: i64 = 86_400_000;
 
     // 2024-01-15 (Monday) 15:00 UTC = 10:00 EST.
     const MONDAY_10AM_EST: i64 = 1_705_330_800_000;
@@ -626,6 +725,131 @@ mod tests {
             previous_day_price: previous,
             ..SourceQuote::default()
         }
+    }
+
+    #[test]
+    fn a_charted_price_moves_the_change_with_it() {
+        let tsla = ("TSLA", DataSource::Yahoo);
+        let quote = WatchlistQuote {
+            last: Some(361.42),
+            change: Some(-49.23),
+            change_percent: Some(-11.99),
+            change_basis: Some(ChangeBasis::PreviousClose),
+            timestamp_ms: Some(MONDAY_10AM_EST),
+            freshness: Freshness::Stale,
+            ..WatchlistQuote::default()
+        };
+        let arrived = MONDAY_10AM_EST + 60_000;
+        let charted = quote.at_chart_price(tsla, 359.6, arrived);
+        assert_eq!(charted.last, Some(359.6));
+        assert!((charted.change.unwrap() + 51.05).abs() < 1e-9);
+        assert!((charted.change_percent.unwrap() + 12.43).abs() < 0.01);
+        assert_eq!(
+            (charted.timestamp_ms, charted.freshness),
+            (Some(arrived), Freshness::Live)
+        );
+
+        let unpriced = WatchlistQuote::default();
+        assert_eq!(unpriced.at_chart_price(tsla, 359.6, arrived), unpriced);
+    }
+
+    #[test]
+    fn a_late_markets_charted_price_is_as_late_as_its_quote() {
+        // Yahoo's gold is published 10 minutes late, so its answer's price is that old.
+        let quote = WatchlistQuote {
+            last: Some(2_650.0),
+            timestamp_ms: Some(MONDAY_10AM_EST - 11 * 60_000),
+            freshness: Freshness::Live,
+            ..WatchlistQuote::default()
+        };
+        let charted = quote.at_chart_price(("GC=F", DataSource::Yahoo), 2_651.0, MONDAY_10AM_EST);
+        assert_eq!(charted.timestamp_ms, Some(MONDAY_10AM_EST - 10 * 60_000));
+    }
+
+    #[test]
+    fn a_quote_of_before_the_open_follows_the_chart_without_its_reference() {
+        // Yesterday's close, or a trade an hour before this open.
+        for quoted_ms in [
+            MONDAY_10AM_EST - 18 * 3_600_000,
+            MONDAY_10AM_EST - 3_600_000,
+        ] {
+            let early = WatchlistQuote {
+                last: Some(100.0),
+                change: Some(10.0),
+                change_basis: Some(ChangeBasis::PreviousClose),
+                timestamp_ms: Some(quoted_ms),
+                freshness: Freshness::MarketClosed,
+                ..WatchlistQuote::default()
+            };
+            let charted = early.at_chart_price(("AAPL", DataSource::Alpaca), 95.0, MONDAY_10AM_EST);
+            assert_eq!(
+                (charted.last, charted.change, charted.freshness),
+                (Some(95.0), None, Freshness::Live)
+            );
+        }
+    }
+
+    #[test]
+    fn a_change_is_not_counted_from_another_days_reference() {
+        // Friday's quote: 100 after Thursday's 90. Monday's chart reads 95.
+        let friday = WatchlistQuote {
+            last: Some(100.0),
+            change: Some(10.0),
+            change_percent: Some(11.1),
+            change_basis: Some(ChangeBasis::PreviousClose),
+            timestamp_ms: Some(MONDAY_10AM_EST - 3 * 86_400_000),
+            freshness: Freshness::Stale,
+            extended: Some(ExtendedQuote {
+                session: ExtendedSession::Pre,
+                price: 101.0,
+                timestamp_ms: MONDAY_10AM_EST - 3_600_000,
+                regular_close: 100.0,
+                previous_close: Some(90.0),
+                regular_close_ms: MONDAY_10AM_EST - 3 * 86_400_000,
+            }),
+            ..WatchlistQuote::default()
+        };
+        let shown = friday
+            .at_chart_price(("AAPL", DataSource::Yahoo), 95.0, MONDAY_10AM_EST)
+            .shown();
+        assert_eq!(
+            (shown.last, shown.change, shown.change_percent),
+            (Some(95.0), None, None)
+        );
+
+        // A window ending when an old quote did is no longer the price's either.
+        let rolling = WatchlistQuote {
+            change_basis: Some(ChangeBasis::Rolling24h),
+            extended: None,
+            ..friday
+        };
+        let charted = rolling.at_chart_price(("BTCUSDT", DataSource::Binance), 95.0, 7);
+        assert_eq!((charted.last, charted.change), (Some(95.0), None));
+    }
+
+    #[test]
+    fn a_crypto_previous_close_is_counted_by_the_utc_day() {
+        // 2026-12-09 23:00 UTC is 18:00 in New York; 01:00 UTC the next day is 20:00 on the same
+        // New York date, but the exchange's day has turned and with it the previous close.
+        let before_midnight: i64 = 1_796_857_200_000;
+        assert_eq!(
+            before_midnight.div_euclid(DAY_MS) * DAY_MS + 23 * 3_600_000,
+            before_midnight
+        );
+        let quote = WatchlistQuote {
+            last: Some(100.0),
+            change: Some(10.0),
+            change_percent: Some(11.1),
+            change_basis: Some(ChangeBasis::PreviousClose),
+            timestamp_ms: Some(before_midnight),
+            freshness: Freshness::Live,
+            ..WatchlistQuote::default()
+        };
+        let market = ("BTCUSDT", DataSource::Binance);
+        let same_day = quote.at_chart_price(market, 95.0, before_midnight + 60_000);
+        assert_eq!(same_day.change, Some(5.0));
+        let next_day = quote.at_chart_price(market, 95.0, before_midnight + 2 * 3_600_000);
+        assert_eq!((next_day.last, next_day.change), (Some(95.0), None));
     }
 
     #[test]
@@ -770,7 +994,6 @@ mod tests {
             received_at_ms: judged_at,
             maximum_age_secs: limit as f64,
             fingerprint: String::new(),
-            candle: None,
             own: Vec::new(),
         };
         assert!(market(9 * 60).is_fresh());
@@ -937,6 +1160,40 @@ mod tests {
         let closed = evaluate_freshness(("X", DataSource::Alpaca), sunday, sunday);
         assert_eq!(closed, Freshness::MarketClosed);
         assert!(closed.is_current());
+    }
+
+    #[test]
+    fn a_vietnamese_share_is_shut_outside_its_exchange_hours() {
+        // Monday 2026-12-14 at 10:00 and 12:00 (lunch) and 21:00 on the Ho Chi Minh clock.
+        let at = |hour: i64| 1_797_206_400_000 - 7 * 3_600_000 + hour * 3_600_000;
+        let vci = ("FPT", DataSource::Vci);
+        assert_eq!(evaluate_freshness(vci, at(10), at(10)), Freshness::Live);
+        assert_eq!(
+            evaluate_freshness(vci, at(12), at(12)),
+            Freshness::MarketClosed
+        );
+        let night = evaluate_freshness(vci, at(21), at(21));
+        assert_eq!(night, Freshness::MarketClosed);
+        assert!(night.is_current(), "a closed price is current");
+    }
+
+    /// Moscow's free prices are a quarter hour old, so what they show trails the clock: the
+    /// session's first prices arrive at 07:05 on the Moscow clock, its last at 00:05.
+    #[test]
+    fn a_moscow_share_is_open_or_shut_by_the_time_its_late_prices_are_from() {
+        // Monday 2026-12-14 at `hour:minute` on the Moscow clock.
+        let at = |hour: i64, minute: i64| {
+            1_797_206_400_000 - 3 * 3_600_000 + hour * 3_600_000 + minute * 60_000
+        };
+        let sber = ("SBER", DataSource::Moex);
+        for (now, freshness) in [
+            (at(7, 4), Freshness::MarketClosed),
+            (at(7, 5), Freshness::Live),
+            (at(24, 4), Freshness::Live),
+            (at(24, 5), Freshness::MarketClosed),
+        ] {
+            assert_eq!(evaluate_freshness(sber, now, now), freshness, "{now}");
+        }
     }
 
     #[test]

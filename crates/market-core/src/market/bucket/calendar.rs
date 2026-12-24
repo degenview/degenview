@@ -9,7 +9,7 @@ use super::{
 };
 use crate::calendar::civil_from_days;
 use crate::market::session::{self, Exchanges, forex};
-use crate::{TimeUnit, Timeframe};
+use crate::{Kline, TimeUnit, Timeframe};
 use std::sync::LazyLock;
 
 /// The grid a series' bars are cut on and their length.
@@ -20,6 +20,25 @@ pub struct Calendar {
 }
 
 impl Calendar {
+    /// Whether these bars are shorter than a day.
+    pub fn is_shorter_than_a_day(self) -> bool {
+        self.timeframe.nominal_ms() < DAY_MS
+    }
+
+    /// When `candle` stopped trading. On a market with a New York session, a bar shorter than a
+    /// day ends with itself or with the last hours its chart draws of its day, and a longer one
+    /// as [`session::traded_until`] says; any other market trades to the end of its bar.
+    pub fn traded_until(self, candle: &Kline) -> i64 {
+        if !self.grid.is_us_session() {
+            return candle.close_time;
+        }
+        if !self.is_shorter_than_a_day() {
+            return session::traded_until(candle.close_time);
+        }
+        let day = self.grid.session_day(candle.open_time);
+        candle.close_time.min(self.grid.day_close_ms(day))
+    }
+
     /// Bars from the one that opens at `from` to the moment `to`: a whole number where `to` is a
     /// bar's open, negative before `from`.
     pub fn steps(self, from: i64, to: i64) -> f64 {

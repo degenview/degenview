@@ -67,6 +67,7 @@ Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 ; Inno Setup ships no Chinese file, so this one is ours (a translation of its own message list).
 Name: "zh"; MessagesFile: "ChineseSimplified.isl"
+Name: "zh_Hant"; MessagesFile: "ChineseTraditional.isl"
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 ; Inno Setup ships no Hindi file either.
 Name: "hi"; MessagesFile: "Hindi.isl"
@@ -89,6 +90,11 @@ Source: "..\..\assets\fonts\README.md"; DestDir: "{app}\licenses"; DestName: "FO
 [Icons]
 Name: "{autoprograms}\DegenView"; Filename: "{app}\degenview.exe"
 Name: "{autodesktop}\DegenView"; Filename: "{app}\degenview.exe"; Tasks: desktopicon
+
+[Registry]
+; The name and icon Windows notifications show under. The app rewrites both at each start
+; (`service::alert::macos_notifications`); uninstalling takes them away.
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\es.nico.degenview"; ValueType: string; ValueName: "DisplayName"; ValueData: "DegenView"; Flags: uninsdeletekey
 
 [Run]
 Filename: "{app}\degenview.exe"; Description: "{cm:LaunchProgram,DegenView}"; Flags: nowait postinstall skipifsilent

@@ -5,6 +5,8 @@ use super::canvas_tests::{Drawn, Harness, gather};
 use super::snapshot_tests::{dumped, settled};
 use super::*;
 use crate::model::ChartCanvas;
+use crate::model::chart::canvas::ButtonVisibility;
+use degenview_calendar::EconomicEvent;
 use degenview_fundamentals::{CorporateActions, Day, Dividend, Payment, Split};
 use degenview_market_core::calendar::days_from_civil;
 
@@ -76,6 +78,24 @@ fn stock(canvas: ChartCanvas) -> (Harness, CorporateActions) {
     (harness, actions)
 }
 
+/// Two releases at the open of `candle`, so their marker writes a number.
+fn two_releases(candle: &Kline) -> Vec<EconomicEvent> {
+    let release = EconomicEvent {
+        at_ms: candle.open_time,
+        country: "us".into(),
+        name: "CPI".into(),
+        actual: Some(1.0),
+        forecast: None,
+        prior: None,
+        unit: Default::default(),
+        digits: 1,
+        exact_time: true,
+        importance: Default::default(),
+        sector: None,
+    };
+    vec![release.clone(), release]
+}
+
 fn shapes_of(harness: &mut Harness) -> (Drawn, Rect) {
     let (shapes, rect) = settled(harness);
     (gather(&shapes), rect)
@@ -122,6 +142,90 @@ fn markers_sit_at_the_foot_of_the_plot_without_moving_the_prices() {
     assert_eq!(prices(&marked), prices(&plain));
 }
 
+/// Where the DegenView mark and the navigation group stand.
+fn mark_and_navigation(harness: &mut Harness) -> (Pos2, Rect) {
+    let (drawn, _) = harness.draw();
+    let mark = drawn
+        .texts
+        .iter()
+        .find(|(_, text, _)| text == "DegenView")
+        .map(|(at, ..)| *at)
+        .expect("the mark");
+    let group = drawn
+        .rects
+        .iter()
+        .map(|(rect, _)| *rect)
+        .find(|rect| {
+            rect.width() > 100.0
+                && rect.width() < 140.0
+                && rect.height() > 20.0
+                && rect.height() < 30.0
+        })
+        .expect("the navigation group");
+    (mark, group)
+}
+
+#[test]
+fn the_mark_and_the_navigation_group_stay_put_when_events_are_marked() {
+    let mut canvas = ChartCanvas::default();
+    canvas.buttons.navigation = ButtonVisibility::Always;
+    let (mut harness, actions) = stock(canvas);
+    let plain = mark_and_navigation(&mut harness);
+
+    harness
+        .card
+        .set_corporate_events(Some(Arc::new(actions)), None);
+    harness.card.set_releases(
+        Some(Arc::new(two_releases(&harness.candles[299]))),
+        vec!["us"],
+    );
+    let (drawn, _) = harness.draw();
+    assert!(!letters(&drawn, "D").is_empty(), "markers are drawn");
+    assert_eq!(mark_and_navigation(&mut harness), plain);
+}
+
+#[test]
+fn a_press_on_the_navigation_group_is_not_taken_by_a_marker_under_it() {
+    let mut canvas = ChartCanvas::default();
+    canvas.buttons.navigation = ButtonVisibility::Always;
+    canvas.events.economic_only_future = false;
+    let (mut harness, _) = stock(canvas);
+    harness.source = DataSource::Oanda;
+    let releases: Vec<EconomicEvent> = harness.candles[200..300]
+        .iter()
+        .flat_map(two_releases)
+        .collect();
+    harness
+        .card
+        .set_releases(Some(Arc::new(releases)), vec!["us"]);
+    let (_, pill) = mark_and_navigation(&mut harness);
+    let (drawn, _) = harness.draw();
+    // A marker (a number, as the releases of a crowded bar are) that reaches up under the pill's
+    // bottom edge.
+    let marker = drawn
+        .texts
+        .iter()
+        .filter(|(at, text, _)| {
+            text.len() == 1 && text.chars().all(|c| c.is_ascii_digit()) && at.y > pill.top()
+        })
+        .map(|(at, ..)| *at)
+        .find(|at| at.x > pill.left() + 6.0 && at.x < pill.right() - 6.0)
+        .expect("a marker under the group");
+    let press_at = Pos2::new(marker.x, pill.bottom() - 1.0);
+    assert!(
+        (marker.y - press_at.y).abs() < 7.0,
+        "{marker:?} does not reach {press_at:?}"
+    );
+    harness.pointer = Some(press_at);
+    frames(&mut harness, 2);
+    press(&mut harness);
+    let after = frames(&mut harness, 4);
+    assert!(
+        !says(&after, "See all economic events"),
+        "the marker took the press"
+    );
+}
+
 #[test]
 fn a_replay_shows_nothing_it_has_not_reached() {
     let (mut harness, actions) = stock(ChartCanvas::default());
@@ -135,6 +239,139 @@ fn a_replay_shows_nothing_it_has_not_reached() {
     let (drawn, _) = shapes_of(&mut harness);
     assert_eq!(letters(&drawn, "D").len(), 1);
     assert!(letters(&drawn, "S").is_empty());
+}
+
+#[test]
+fn a_market_that_shuts_at_weekends_marks_releases() {
+    let (mut harness, _) = stock(ChartCanvas::default());
+    harness.source = DataSource::Oanda;
+    harness.candles.truncate(280);
+    harness.card.set_releases(
+        Some(Arc::new(two_releases(&harness.candles[279]))),
+        vec!["us"],
+    );
+    let mut canvas = harness.card.appearance().canvas;
+    canvas.events.economic_only_future = false;
+    harness.card.appearance_mut().canvas = canvas;
+    let (drawn, _) = shapes_of(&mut harness);
+    assert_eq!(letters(&drawn, "2").len(), 1);
+}
+
+#[test]
+fn a_replay_marks_a_release_that_is_still_to_come() {
+    let (mut harness, _) = stock(ChartCanvas::default());
+    harness.source = DataSource::Binance;
+    let releases = two_releases(&harness.candles[281]);
+    harness
+        .card
+        .set_releases(Some(Arc::new(releases)), vec!["us"]);
+    harness.candles.truncate(280);
+    harness
+        .card
+        .set_series_cutoff(Some(harness.candles[279].open_time));
+    let (drawn, _) = shapes_of(&mut harness);
+    assert_eq!(letters(&drawn, "2").len(), 1);
+}
+
+/// Right-clicks the marker at `marker`, then picks `label` from its menu.
+fn pick_from_marker_menu(harness: &mut Harness, marker: Pos2, label: &str) {
+    harness.pointer = Some(marker);
+    frames(harness, 2);
+    harness.held_button = eframe::egui::PointerButton::Secondary;
+    press(harness);
+    harness.held_button = eframe::egui::PointerButton::Primary;
+    let open = frames(harness, 4);
+    let row = open
+        .texts
+        .iter()
+        .find(|(_, text, _)| text == label)
+        .map(|(at, _, _)| *at)
+        .unwrap_or_else(|| panic!("no menu row {label}"));
+    harness.pointer = Some(row + eframe::egui::vec2(4.0, 4.0));
+    frames(harness, 2);
+    press(harness);
+}
+
+#[test]
+fn a_release_menu_opens_the_settings_or_hides_releases() {
+    let (mut harness, _) = stock(ChartCanvas::default());
+    harness.source = DataSource::Binance;
+    let releases = two_releases(&harness.candles[281]);
+    harness
+        .card
+        .set_releases(Some(Arc::new(releases)), vec!["us"]);
+    let mut canvas = harness.card.appearance().canvas;
+    canvas.events.economic_only_future = false;
+    harness.card.appearance_mut().canvas = canvas;
+
+    let marker = marker_at(&mut harness, "2");
+    pick_from_marker_menu(&mut harness, marker, "Settings…");
+    assert!(harness.card.take_events_settings_request());
+
+    let marker = marker_at(&mut harness, "2");
+    pick_from_marker_menu(&mut harness, marker, "Hide events on chart");
+    assert!(!harness.card.appearance().canvas.events.economic);
+    let (drawn, _) = shapes_of(&mut harness);
+    assert!(letters(&drawn, "2").is_empty());
+}
+
+#[test]
+fn a_stock_marks_releases_only_when_switched_on() {
+    let mut canvas = ChartCanvas::default();
+    canvas.events.economic_only_future = false;
+    let (mut harness, _) = stock(canvas);
+    let releases = two_releases(&harness.candles[281]);
+    harness
+        .card
+        .set_releases(Some(Arc::new(releases)), vec!["us"]);
+    let (drawn, _) = shapes_of(&mut harness);
+    assert!(letters(&drawn, "2").is_empty());
+
+    harness
+        .card
+        .appearance_mut()
+        .canvas
+        .events
+        .economic_on_stocks = true;
+    let marker = marker_at(&mut harness, "2");
+    pick_from_marker_menu(&mut harness, marker, "Hide events on chart");
+    let events = harness.card.appearance().canvas.events;
+    // The stock's own switch, not the one crypto and forex charts read.
+    assert!(!events.economic_on_stocks && events.economic);
+}
+
+#[test]
+fn a_company_marker_menu_ticks_what_is_marked() {
+    let (mut harness, actions) = stock(ChartCanvas::default());
+    harness
+        .card
+        .set_corporate_events(Some(Arc::new(actions)), None);
+    let marker = marker_at(&mut harness, "D");
+    pick_from_marker_menu(&mut harness, marker, "Show dividends");
+    let (drawn, _) = shapes_of(&mut harness);
+    assert!(letters(&drawn, "D").is_empty());
+    assert_eq!(letters(&drawn, "S").len(), 1);
+}
+
+#[test]
+fn a_release_popover_asks_for_the_calendar_at_its_day() {
+    let (mut harness, _) = stock(ChartCanvas::default());
+    harness.source = DataSource::Binance;
+    let releases = two_releases(&harness.candles[281]);
+    let day = degenview_calendar::week::day_of(
+        &releases[0],
+        crate::model::timezone::effective_offset_secs,
+    );
+    harness
+        .card
+        .set_releases(Some(Arc::new(releases)), vec!["us"]);
+    let mut canvas = harness.card.appearance().canvas;
+    canvas.events.economic_only_future = false;
+    harness.card.appearance_mut().canvas = canvas;
+    let marker = marker_at(&mut harness, "2");
+    press_popover_button(&mut harness, marker, "See all economic events");
+    assert_eq!(harness.card.take_calendar_request(), Some(day));
+    assert_eq!(harness.card.take_calendar_request(), None);
 }
 
 #[test]
@@ -300,7 +537,7 @@ fn gallery_of_event_markers() {
                             ui,
                             "AAPL",
                             candles,
-                            false,
+                            None,
                             None,
                             PriceScaleMode::Regular,
                             source,
@@ -587,10 +824,10 @@ fn a_drawing_dropped_on_a_marker_keeps_its_new_place() {
     harness.frame();
     harness.frame();
     assert!(
-        harness
-            .commands
-            .iter()
-            .any(|command| matches!(command, DrawingCommand::Replace { id: 1, .. })),
+        harness.commands.iter().any(
+            |command| matches!(command, DrawingCommand::ReplaceUnchanged(moved)
+                if moved.iter().any(|(_, to)| to.id() == 1))
+        ),
         "the drag was dropped: {} commands",
         harness.commands.len()
     );
@@ -611,7 +848,7 @@ fn a_press_on_a_marker_while_a_point_is_asked_picks_the_point() {
         pending: Vec::new(),
         pick: Some(PickView {
             script: 7,
-            axes: crate::pine::inputs::points::PointAxes::Price("p".into()),
+            axes: degenview_pine::inputs::points::PointAxes::Price("p".into()),
             pane: None,
             picked: Vec::new(),
             prompt: None,

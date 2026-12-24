@@ -13,7 +13,6 @@ use crate::model::alert::{AlertId, AlertState};
 use crate::model::broker::chart::Unavailable as LiveUnavailable;
 use crate::model::chart::canvas::{ChartCanvas, StatusItem};
 use crate::model::chart::price_scale::PriceScaleMode;
-use crate::model::chart::session_choice;
 use crate::model::labels;
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::instance::VisualOrder;
@@ -49,6 +48,18 @@ pub enum Target {
     Position {
         key: String,
     },
+    /// The plus button on the crosshair's level line: on the price plot, or in a script pane.
+    PriceAdd {
+        pane: Option<PaneLevel>,
+    },
+}
+
+/// A value on a script pane's own scale.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PaneLevel {
+    pub instance: u64,
+    /// The value as the pane writes it.
+    pub label: String,
 }
 
 /// Everything a menu needs to remember about the click. Taken once; never recomputed from the
@@ -191,22 +202,22 @@ pub struct Facts {
     /// The chart's price-scale mode, which the price-axis menu marks.
     pub scale_mode: PriceScaleMode,
     pub scale_inverted: bool,
+    /// Whether the price axis fits the data to the screen (no pinned or stretched range).
+    pub scale_auto: bool,
     /// The hours the chart shows.
     pub session: SessionMode,
     /// The hours its market offers at its timeframe, empty where there is no choice.
     pub sessions: &'static [SessionMode],
     /// Of those, the ones the chart's own provider has; picking another moves it to Alpaca.
     pub own_sessions: &'static [SessionMode],
-    /// Whether the chart's last-price tag carries the countdown to the bar's close.
-    pub bar_countdown: bool,
     /// Whether the chart has bars that close on a clock (see `countdown::eligible`); the menu
     /// entry is offered greyed out where it has none.
     pub bar_countdown_eligible: bool,
     pub templates: Vec<TemplateRow>,
     pub pane: Option<PaneFacts>,
     pub indicator: Option<IndicatorFacts>,
-    /// The status line's switches, as the chart's canvas holds them.
-    pub status: ChartCanvas,
+    /// The chart's canvas, whose switches the status line and price-axis menus mark.
+    pub canvas: ChartCanvas,
     pub alert: Option<AlertState>,
     pub order: Option<OrderFacts>,
     /// The tab has other charts, so this one may be removed.
@@ -236,15 +247,15 @@ impl Default for Facts {
             stats_open: false,
             scale_mode: PriceScaleMode::Regular,
             scale_inverted: false,
+            scale_auto: true,
             session: SessionMode::Regular,
             sessions: &[],
             own_sessions: &[],
-            bar_countdown: true,
             bar_countdown_eligible: true,
             templates: Vec::new(),
             pane: None,
             indicator: None,
-            status: ChartCanvas::default(),
+            canvas: ChartCanvas::default(),
             alert: None,
             order: None,
             can_remove: false,
@@ -260,6 +271,11 @@ pub enum Hint {
     Paste,
     ResetView,
     InvertScale,
+    AddAlert,
+    BuyLimit,
+    SellLimit,
+    AddOrder,
+    HorizontalLine,
 }
 
 /// What choosing an entry asks the workspace to do.
@@ -270,6 +286,8 @@ pub enum Command {
     DuplicateChart,
     RemoveChart,
     AddAlert,
+    /// A horizontal line at the clicked value.
+    DrawHorizontalLine,
     QuickOrder(QuickOrder),
     AddOrder,
     /// Open the live order ticket at a broker, filled in from the click.
@@ -285,12 +303,18 @@ pub enum Command {
     RemoveDrawings,
     RemoveIndicators,
     OpenSettings,
-    ResetPriceScale,
+    /// Turn the price scale's autoscale off, pinning the range shown, or back on.
+    ToggleAutoScale,
+    /// Fit the automatic price range to the main series alone, or to every indicator too.
+    ToggleScaleChartOnly,
     SetScaleMode(PriceScaleMode),
     /// Turn the price scale over (prices grow downward), or back.
     ToggleInvertedScale,
     SetSession(SessionMode),
     ToggleBarCountdown,
+    /// Show or hide the last price's tag on the axis, and its line across the plot.
+    ToggleLastPriceLabel,
+    ToggleLastPriceLine,
     /// Show the stock's financials window.
     OpenFinancials,
     ResetChartView,
@@ -311,6 +335,8 @@ pub enum Command {
     EmaPeriod(usize),
     /// Open the Pine logs pane on this script.
     PineLogs(u64),
+    /// Create an independent alert from this applied script.
+    AddPineAlert(u64),
     EditAlert(AlertId),
     ToggleAlert(AlertId),
     DeleteAlert(AlertId),
@@ -612,6 +638,7 @@ pub fn menu(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
         Target::Alert { id } => alert(*id, facts),
         Target::Order { id } => order(*id, facts),
         Target::Position { key } => position(key),
+        Target::PriceAdd { pane } => price_add(context, facts, pane.as_ref()),
     }
 }
 
@@ -631,9 +658,9 @@ fn grouped(groups: Vec<Vec<Item>>) -> Vec<Entry> {
 fn status_line(facts: &Facts) -> Vec<Entry> {
     let switch = |item: StatusItem, label: &str| {
         Item::new(Command::ToggleStatus(item), label)
-            .checked(facts.status.shows(item))
+            .checked(facts.canvas.shows(item))
             // Only inputs are nested, under the titles.
-            .disabled_unless(facts.status.applies(item), titles_off())
+            .disabled_unless(facts.canvas.applies(item), titles_off())
     };
     grouped(vec![
         vec![
@@ -703,6 +730,10 @@ fn indicator(key: IndicatorKey, facts: &Facts) -> Vec<Entry> {
                 tr!("Reset points…"),
             ));
         }
+        script.push(Item::new(
+            Command::AddPineAlert(instance),
+            tr!("Create Alert"),
+        ));
         script.push(Item::new(Command::PineLogs(instance), tr!("Pine logs")));
     }
     let shown = Item::new(
@@ -832,7 +863,6 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
     let price = context.price();
     let format = facts.price_format;
     let shown = |price: f64| format.format(price);
-    let symbol = &context.title;
 
     let copy = Item::new(
         Command::CopyPrice,
@@ -846,96 +876,8 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
         .hint(Hint::Paste)
         .disabled_unless(facts.clipboard, nothing_to_paste());
 
-    let mut trading = Vec::new();
-    if facts.alerts_supported {
-        let label = price.map_or_else(
-            || tr!("Add alert on {symbol}…", symbol = symbol),
-            |p| {
-                tr!(
-                    "Add alert on {symbol} at {price}…",
-                    symbol = symbol,
-                    price = shown(p)
-                )
-            },
-        );
-        trading.push(
-            Item::new(Command::AddAlert, label)
-                .disabled_unless(price.is_some(), no_price())
-                .disabled_unless(
-                    price.is_none_or(|p| p > 0.0),
-                    labels::alert_level_above_zero(),
-                )
-                .disabled_unless(!facts.replay, in_replay()),
-        );
-    }
-    if let Some(live) = &facts.live {
-        trading.extend(live_items(context, facts, live));
-    } else if facts.paper != PaperAccess::Unsupported {
-        let reason = facts.replay.then_some(in_replay());
-        let quantity = if facts.quantity.is_empty() {
-            String::new()
-        } else {
-            format!("{} ", facts.quantity)
-        };
-        let suggestions = price
-            .zip(facts.last_price)
-            .and_then(|(clicked, last)| suggest_orders(clicked, last, facts.tick));
-        for index in 0..2 {
-            let item = match (suggestions, price) {
-                (Some(orders), Some(clicked)) => {
-                    let order = orders[index];
-                    Item::new(
-                        Command::QuickOrder(order),
-                        quick_order_label(order, &quantity, symbol, &shown(clicked)),
-                    )
-                }
-                // At the market, or no market known: the entries stay so the menu does not
-                // reshuffle, greyed out with the reason.
-                _ => {
-                    let order = QuickOrder {
-                        side: if index == 0 {
-                            PaperOrderSide::Sell
-                        } else {
-                            PaperOrderSide::Buy
-                        },
-                        kind: if index == 0 {
-                            PaperOrderType::Limit
-                        } else {
-                            PaperOrderType::Stop
-                        },
-                    };
-                    Item::new(Command::QuickOrder(order), idle_order_label(order, symbol))
-                        .disabled_unless(
-                            false,
-                            if price.is_some() {
-                                no_market()
-                            } else {
-                                no_price()
-                            },
-                        )
-                }
-            };
-            trading.push(match reason {
-                Some(reason) => item.disabled_unless(false, reason),
-                None => item,
-            });
-        }
-        let label = price.map_or_else(
-            || tr!("Add order on {symbol}…", symbol = symbol),
-            |p| {
-                tr!(
-                    "Add order on {symbol} at {price}…",
-                    symbol = symbol,
-                    price = shown(p)
-                )
-            },
-        );
-        let add = Item::new(Command::AddOrder, label).disabled_unless(price.is_some(), no_price());
-        trading.push(match reason {
-            Some(reason) => add.disabled_unless(false, reason),
-            None => add,
-        });
-    }
+    let mut trading: Vec<Item> = alert_item(context, facts).into_iter().collect();
+    trading.extend(order_items(context, facts));
 
     let cursor = vec![
         Item::new(
@@ -995,6 +937,146 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
     ])
 }
 
+/// The plus button's menu, in TradingView's order: the alert, the orders, the line. A script's pane
+/// has only the line, at its own value.
+fn price_add(context: &ChartContext, facts: &Facts, pane: Option<&PaneLevel>) -> Vec<Entry> {
+    let price = context.price();
+    let value = pane
+        .map(|pane| pane.label.clone())
+        .or_else(|| price.map(|price| facts.price_format.format(price)));
+    let line = value.map(|value| {
+        Item::new(
+            Command::DrawHorizontalLine,
+            tr!("Draw horizontal line at {price}", price = value),
+        )
+        .hint(Hint::HorizontalLine)
+    });
+    let (alert, orders) = if pane.is_some() {
+        (None, Vec::new())
+    } else {
+        (alert_item(context, facts), order_items(context, facts))
+    };
+    grouped(vec![
+        alert.into_iter().collect(),
+        orders,
+        line.into_iter().collect(),
+    ])
+}
+
+/// Add alert at the clicked price, where the market takes alerts.
+fn alert_item(context: &ChartContext, facts: &Facts) -> Option<Item> {
+    if !facts.alerts_supported {
+        return None;
+    }
+    let price = context.price();
+    let shown = |price: f64| facts.price_format.format(price);
+    let symbol = &context.title;
+    let label = price.map_or_else(
+        || tr!("Add alert on {symbol}…", symbol = symbol),
+        |p| {
+            tr!(
+                "Add alert on {symbol} at {price}…",
+                symbol = symbol,
+                price = shown(p)
+            )
+        },
+    );
+    Some(
+        Item::new(Command::AddAlert, label)
+            .hint(Hint::AddAlert)
+            .disabled_unless(price.is_some(), no_price())
+            .disabled_unless(
+                price.is_none_or(|p| p > 0.0),
+                labels::alert_level_above_zero(),
+            )
+            .disabled_unless(!facts.replay, in_replay()),
+    )
+}
+
+/// The order entries at the clicked price: live ones at a broker, else paper ones.
+fn order_items(context: &ChartContext, facts: &Facts) -> Vec<Item> {
+    let price = context.price();
+    let shown = |price: f64| facts.price_format.format(price);
+    let symbol = &context.title;
+    let mut trading = Vec::new();
+    if let Some(live) = &facts.live {
+        trading.extend(live_items(context, facts, live));
+    } else if facts.paper != PaperAccess::Unsupported {
+        let reason = facts.replay.then_some(in_replay());
+        let quantity = if facts.quantity.is_empty() {
+            String::new()
+        } else {
+            format!("{} ", facts.quantity)
+        };
+        let suggestions = price
+            .zip(facts.last_price)
+            .and_then(|(clicked, last)| suggest_orders(clicked, last, facts.tick));
+        for index in 0..2 {
+            let item = match (suggestions, price) {
+                (Some(orders), Some(clicked)) => {
+                    let order = orders[index];
+                    let item = Item::new(
+                        Command::QuickOrder(order),
+                        quick_order_label(order, &quantity, symbol, &shown(clicked)),
+                    );
+                    match (order.side, order.kind) {
+                        (PaperOrderSide::Buy, PaperOrderType::Limit) => item.hint(Hint::BuyLimit),
+                        (PaperOrderSide::Sell, PaperOrderType::Limit) => item.hint(Hint::SellLimit),
+                        _ => item,
+                    }
+                }
+                // At the market, or no market known: the entries stay so the menu does not
+                // reshuffle, greyed out with the reason.
+                _ => {
+                    let order = QuickOrder {
+                        side: if index == 0 {
+                            PaperOrderSide::Sell
+                        } else {
+                            PaperOrderSide::Buy
+                        },
+                        kind: if index == 0 {
+                            PaperOrderType::Limit
+                        } else {
+                            PaperOrderType::Stop
+                        },
+                    };
+                    Item::new(Command::QuickOrder(order), idle_order_label(order, symbol))
+                        .disabled_unless(
+                            false,
+                            if price.is_some() {
+                                no_market()
+                            } else {
+                                no_price()
+                            },
+                        )
+                }
+            };
+            trading.push(match reason {
+                Some(reason) => item.disabled_unless(false, reason),
+                None => item,
+            });
+        }
+        let label = price.map_or_else(
+            || tr!("Add order on {symbol}…", symbol = symbol),
+            |p| {
+                tr!(
+                    "Add order on {symbol} at {price}…",
+                    symbol = symbol,
+                    price = shown(p)
+                )
+            },
+        );
+        let add = Item::new(Command::AddOrder, label)
+            .hint(Hint::AddOrder)
+            .disabled_unless(price.is_some(), no_price());
+        trading.push(match reason {
+            Some(reason) => add.disabled_unless(false, reason),
+            None => add,
+        });
+    }
+    trading
+}
+
 fn template_submenu(facts: &Facts) -> Item {
     let row = |row: &TemplateRow| {
         Entry::Item(
@@ -1038,11 +1120,17 @@ fn template_submenu(facts: &Facts) -> Item {
 }
 
 fn price_axis(facts: &Facts) -> Vec<Entry> {
+    // TradingView's order: what the range fits, then the modes.
     grouped(vec![
-        vec![Item::new(
-            Command::ResetPriceScale,
-            tr!("Reset price scale"),
-        )],
+        vec![
+            Item::new(Command::ToggleAutoScale, tr!("Auto (fits data to screen)"))
+                .checked(facts.scale_auto),
+            Item::new(Command::ToggleScaleChartOnly, tr!("Scale price chart only"))
+                .checked(facts.canvas.scale_chart_only),
+            Item::new(Command::ToggleInvertedScale, tr!("Invert scale"))
+                .hint(Hint::InvertScale)
+                .checked(facts.scale_inverted),
+        ],
         PriceScaleMode::ALL
             .into_iter()
             .map(|mode| {
@@ -1050,15 +1138,29 @@ fn price_axis(facts: &Facts) -> Vec<Entry> {
                     .checked(facts.scale_mode == mode)
             })
             .collect(),
+        // TradingView files the price's parts under these two.
         vec![
-            Item::new(Command::ToggleInvertedScale, tr!("Invert scale"))
-                .hint(Hint::InvertScale)
-                .checked(facts.scale_inverted),
-        ],
-        vec![
-            Item::new(Command::ToggleBarCountdown, tr!("Countdown to bar close"))
-                .checked(facts.bar_countdown)
-                .disabled_unless(facts.bar_countdown_eligible, no_bar_countdown()),
+            Item::submenu(
+                tr!("Labels"),
+                vec![
+                    Entry::Item(
+                        Item::new(Command::ToggleLastPriceLabel, tr!("Last price label"))
+                            .checked(facts.canvas.last_price_label),
+                    ),
+                    Entry::Item(
+                        Item::new(Command::ToggleBarCountdown, tr!("Countdown to bar close"))
+                            .checked(facts.canvas.bar_countdown)
+                            .disabled_unless(facts.bar_countdown_eligible, no_bar_countdown()),
+                    ),
+                ],
+            ),
+            Item::submenu(
+                tr!("Lines"),
+                vec![Entry::Item(
+                    Item::new(Command::ToggleLastPriceLine, tr!("Last price line"))
+                        .checked(facts.canvas.last_price_line),
+                )],
+            ),
         ],
     ])
 }
@@ -1083,7 +1185,7 @@ fn session_submenu(facts: &Facts) -> Option<Item> {
         .sessions
         .iter()
         .map(|&session| {
-            let label = session_choice::label(session);
+            let label = labels::session_name(session);
             let label = if facts.own_sessions.contains(&session) {
                 label.to_owned()
             } else {
@@ -1131,6 +1233,7 @@ fn pane(instance: u64, facts: &Facts) -> Vec<Entry> {
             ],
         )
         .glyph(Glyph::Layers),
+        Item::new(Command::AddPineAlert(instance), tr!("Create Alert")),
         Item::new(Command::PineLogs(instance), tr!("Pine logs")),
         Item::new(Command::OpenPineStudio, tr!("Open Pine Studio")),
     ];
@@ -1248,6 +1351,9 @@ pub fn check(context: &ChartContext, live: &Live) -> Result<(), Stale> {
         Target::Alert { id } => live.alerts.contains(id),
         Target::Order { id } => live.orders.contains(id),
         Target::Position { key } => live.positions.contains(key),
+        Target::PriceAdd { pane } => pane
+            .as_ref()
+            .is_none_or(|pane| live.instances.contains(&pane.instance)),
     };
     if present {
         Ok(())

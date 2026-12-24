@@ -2,12 +2,12 @@
 //! already clicked are there too, to adjust.
 
 use crate::i18n::tr;
-use crate::pine::compiler::program::InputSchema;
-use crate::pine::inputs::values::{InputEdit, InputValues};
 use crate::pine_studio::inputs;
 use crate::ui::kit::dialog::close_button;
 use crate::ui::kit::{self, sheet};
 use crate::ui::theme;
+use degenview_pine::compiler::program::InputSchema;
+use degenview_pine::inputs::values::{InputEdit, InputValues};
 use eframe::egui::{self, Id, ScrollArea};
 
 const WIDTH: f32 = 440.0;

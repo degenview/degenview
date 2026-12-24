@@ -11,8 +11,8 @@ use eframe::egui::{self, Color32, RichText, Sense, Vec2};
 
 pub fn tone_color(tone: Tone) -> Color32 {
     match tone {
-        Tone::Gain => theme::UP,
-        Tone::Loss => theme::DOWN,
+        Tone::Gain => theme::up(),
+        Tone::Loss => theme::down(),
     }
 }
 

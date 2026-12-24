@@ -126,6 +126,14 @@ fn populate(directory: &Path, store: &SharedStore, title: &str) -> String {
     store
         .set_language_preference(crate::i18n::Preference::Fixed(crate::i18n::Locale::ENGLISH))
         .unwrap();
+    let mut themes = crate::model::app_theme::AppThemeBook::default();
+    let nord =
+        crate::model::app_theme::AppThemeRef::BuiltIn(crate::model::app_theme::AppBuiltIn::Nord);
+    let theme = themes.create(2_000, title, nord, 1).unwrap();
+    store.replace_app_themes(themes.saved()).unwrap();
+    let mut slots = crate::model::app_theme::AppThemeSlots::default();
+    slots.set(false, crate::model::app_theme::AppThemeRef::Custom(theme));
+    store.set_app_theme_slots(&slots).unwrap();
     script.id
 }
 
@@ -242,6 +250,7 @@ fn a_new_document_table_requires_a_backup_decision() {
                     | "chart_template"
                     | "drawing_template"
                     | "editor_theme"
+                    | "app_theme"
                     | "synced_drawing"
                     | "drawing_asset"
                     | "tab"
@@ -272,7 +281,7 @@ fn fixed_v1_profile_decodes_using_the_typed_payload() {
     let payload: Payload =
         backup::read(&file, &Passphrase::new("固定 v1 passphrase".into())).unwrap();
     payload.validate().unwrap();
-    assert_eq!(payload.counts(), [0; 12]);
+    assert_eq!(payload.counts(), [0; 13]);
 }
 
 #[test]
@@ -318,8 +327,12 @@ fn rejects_typed_missing_assets_unsafe_names_and_future_payloads() {
     let (source, source_store) = profile();
     populate(source.path(), &source_store, "Source");
     let mut payload = capture(&lock(&source_store), &scripts(source.path())).unwrap();
-    payload.assets.clear();
+    // A picture no drawing names is not part of a backup.
+    let mut unused = payload.assets[0].clone();
+    unused.id = "0".repeat(64);
+    payload.assets.push(unused);
     assert!(matches!(payload.validate(), Err(Error::Content)));
+    payload.assets.pop();
     payload.scripts[0].name = "../outside".into();
     assert!(matches!(payload.validate(), Err(Error::ScriptFiles)));
     let mut value: Value = serde_json::to_value(payload).unwrap();
@@ -420,8 +433,121 @@ fn a_failed_database_write_rolls_back_script_renames_and_keeps_the_previous_reco
     assert!(!journal::pending(target.path()).unwrap());
 }
 
+/// Nothing that the app itself lets dangle may make a profile impossible to back up or restore.
 #[test]
-fn portfolio_cards_and_pine_alerts_cannot_rebind_during_restore() {
+fn dangling_references_the_app_allows_still_export_and_restore() {
+    use crate::model::portfolio::card::{CardKind, PortfolioCard};
+    let (source, source_store) = profile();
+    let (transfer, _) = profile();
+    let (target, target_store) = profile();
+    let script = populate(source.path(), &source_store, "Source");
+    scripts(source.path()).delete(&script).unwrap();
+    // Added outside the app, and not yet seen by Pine Studio.
+    fs::write(source.path().join("Scripts/Loose.pine"), SOURCE).unwrap();
+    {
+        let store = lock(&source_store);
+        store
+            .raw_connection()
+            .execute("DELETE FROM drawing_asset", [])
+            .unwrap();
+        let mut layouts = store.saved_views();
+        let mut lists: Vec<Watchlist> = store.documents("watchlist");
+        lists[0].name = "漢".repeat(200);
+        for id in [None, Some(7), Some(9)] {
+            let card = PortfolioCard::new(CardKind::Value, id);
+            lists[0]
+                .add(WatchlistInstrument::for_card(card, "Gone"), None)
+                .unwrap();
+        }
+        layouts[0].charts[0].card = Some(PortfolioCard::new(CardKind::Value, Some(7)));
+        store.replace_documents("watchlist", &lists).unwrap();
+        store.replace_documents("saved_view", &layouts).unwrap();
+        // The open tab still names a layout, a default template and a theme that are gone.
+        let mut tabs: Vec<Value> = store.documents("tab");
+        tabs[0]["active_view"] = json!(999);
+        for (position, tab) in tabs.iter().enumerate() {
+            store
+                .raw_connection()
+                .execute(
+                    "UPDATE tab SET payload = ?1 WHERE position = ?2",
+                    rusqlite::params![tab.to_string(), position as i64],
+                )
+                .unwrap();
+        }
+        store
+            .set_setting("chart.defaultTemplate", &12_345u64)
+            .unwrap();
+        store.set_setting(SELECTED_TAB, &77u64).unwrap();
+    }
+    let path = transfer.path().join("test.dgvbackup");
+    export(source.path(), &source_store, &path, &phrase()).unwrap();
+    let reviewed = review(target.path(), &target_store, path, phrase()).unwrap();
+    assert_eq!(reviewed.retargeted_cards, 3);
+    restore(target.path(), &target_store, reviewed).unwrap();
+
+    let store = lock(&target_store);
+    assert_eq!(
+        store.saved_views()[0].charts[0].card.unwrap().portfolio_id,
+        None
+    );
+    let lists: Vec<Watchlist> = store.documents("watchlist");
+    let cards: Vec<_> = lists[0].instruments().filter_map(|row| row.card).collect();
+    // Three cards of one kind now cover all portfolios, which is one row.
+    assert_eq!(cards, [PortfolioCard::new(CardKind::Value, None)]);
+    let names: Vec<_> = scripts(target.path())
+        .backup_scripts()
+        .unwrap()
+        .into_iter()
+        .map(|script| script.name.clone())
+        .collect();
+    assert_eq!(names, ["Loose"]);
+}
+
+#[test]
+fn a_restore_keeps_pictures_and_forgets_the_icloud_binding() {
+    let (source, source_store) = profile();
+    let (transfer, _) = profile();
+    let (target, target_store) = profile();
+    let path = transfer.path().join("test.dgvbackup");
+    export(source.path(), &source_store, &path, &phrase()).unwrap();
+    populate(target.path(), &target_store, "Before");
+    {
+        let store = lock(&target_store);
+        let mut state = store.ensure_sync_state("test", "test").unwrap();
+        state.account_hash = Some("account".into());
+        state.initial_sync_done = true;
+        store.save_sync_state(&state).unwrap();
+    }
+    let reviewed = review(target.path(), &target_store, path, phrase()).unwrap();
+    restore(target.path(), &target_store, reviewed).unwrap();
+    let store = lock(&target_store);
+    assert!(store.saved_views().is_empty());
+    assert_eq!(store.asset_ids().unwrap().len(), 1);
+    // Turning sync on again asks how to combine, so nothing is deleted from iCloud.
+    let state = store.sync_state().unwrap().unwrap();
+    assert_eq!(state.account_hash, None);
+    assert!(!state.initial_sync_done);
+}
+
+#[test]
+fn instances_share_a_profile_and_a_restore_needs_to_be_alone() {
+    let (directory, store) = profile();
+    let store = lock(&store);
+    let first = Profile::open(directory.path(), &store).unwrap();
+    let second = Profile::open(directory.path(), &store).unwrap();
+    assert!(matches!(first.claim(), Err(Error::Busy)));
+    drop(second);
+    first.claim().unwrap();
+    assert!(matches!(
+        Profile::open(directory.path(), &store),
+        Err(Error::Busy)
+    ));
+    first.share();
+    Profile::open(directory.path(), &store).unwrap();
+}
+
+#[test]
+fn portfolio_cards_keep_their_portfolio_and_pine_alerts_cannot_rebind() {
     use crate::model::portfolio::{
         Portfolio,
         card::{CardKind, PortfolioCard},
@@ -433,27 +559,32 @@ fn portfolio_cards_and_pine_alerts_cannot_rebind_during_restore() {
     let local = capture(&lock(&target_store), &scripts(target.path())).unwrap();
     let mut incoming = capture(&lock(&source_store), &scripts(source.path())).unwrap();
 
-    incoming.layouts[0].charts[0].card = Some(PortfolioCard::new(CardKind::Value, Some(1)));
+    let card = Some(PortfolioCard::new(CardKind::Value, Some(1)));
+    incoming.layouts[0].charts[0].card = card;
     let source_guard = lock(&source_store);
+    let portfolio = Portfolio::new(1, "Mine", 100);
     source_guard
-        .replace_documents("portfolio", &[Portfolio::new(1, "Source portfolio", 100)])
+        .replace_documents("portfolio", std::slice::from_ref(&portfolio))
         .unwrap();
     incoming.portfolio_dependencies =
         validation::portfolios(&source_guard, incoming.portfolio_ids()).unwrap();
     let target_guard = lock(&target_store);
+    target_guard
+        .replace_documents("portfolio", &[portfolio])
+        .unwrap();
+    let here = validation::portfolios(&target_guard, incoming.portfolio_ids()).unwrap();
+    assert_eq!(incoming.retarget_cards(&here), 0);
+    assert_eq!(incoming.layouts[0].charts[0].card, card);
     target_guard
         .replace_documents(
             "portfolio",
             &[Portfolio::new(1, "Unrelated portfolio", 200)],
         )
         .unwrap();
-    assert!(matches!(
-        validation::check_dependencies(&target_guard, &local, &incoming),
-        Err(Error::Portfolio(1))
-    ));
+    let here = validation::portfolios(&target_guard, incoming.portfolio_ids()).unwrap();
+    assert_eq!(incoming.retarget_cards(&here), 1);
+    assert!(incoming.portfolio_dependencies.is_empty());
 
-    incoming.layouts[0].charts[0].card = None;
-    incoming.portfolio_dependencies.clear();
     let subscription: crate::model::alert::pine::PineAlertSubscription =
         serde_json::from_value(json!({
             "id": 41, "workspace_id": 3, "chart_id": 8, "instance_id": 1, "script_id": target_id,

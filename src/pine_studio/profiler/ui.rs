@@ -16,7 +16,6 @@ use eframe::egui::{
 use super::marks::{HotRow, ProfileMarks, SummaryGroup, SummaryRow, count};
 use super::{Profile, Status};
 use crate::i18n::{tr, tr_c};
-use crate::pine::profile::RegionKind;
 use crate::pine_studio::drawer::tab_chrome::{
     self as chrome, BUTTON, banner, caption, card, hairline,
 };
@@ -26,6 +25,7 @@ use crate::ui::kit::bar;
 use crate::ui::pine::logs_view::{centered, intro, step};
 use crate::ui::shortcut;
 use crate::ui::theme;
+use degenview_pine::profile::RegionKind;
 
 const ROW_HEIGHT: f32 = 26.0;
 

@@ -10,6 +10,7 @@ use crate::model::{
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::settings::card;
+use crate::ui::theme;
 use eframe::egui::Ui;
 
 pub(super) fn indicators_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
@@ -37,8 +38,7 @@ pub(super) fn indicators_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
                 market = source.display_name()
             )
         };
-        let [br, bg, bb] = appearance.bullish;
-        let [er, eg, eb] = appearance.bearish;
+        let ([br, bg, bb], [er, eg, eb]) = theme::candle_colors(&appearance);
         // The colours follow the candles' until one is picked. They have a line of their own
         // under the text, and only while the bars are on.
         let colours = (has_volume && config.show_volume).then_some(|ui: &mut Ui| {

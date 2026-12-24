@@ -1,5 +1,13 @@
 # Pine and Pine Studio guidance
 
+## Pine Studio preview chart
+
+The preview is a `ChartCard` with `set_preview`: a workspace chart's header (no drag handle or
+watchlist star; the market's name opens the market picker) and indicator legend. The script's row
+cannot be removed and has no menu; it hides the script and opens `PineSettingsPopover` (not
+dockable), which edits the same inputs as the drawer's Inputs tab. Style choices last as long as the
+script stays open in the preview.
+
 ## Pine Studio preview history
 
 The preview runs the script over its history range (`pine_studio::preview::history`): 500 candles
@@ -21,8 +29,10 @@ workers that fetch candles.
 
 ## Runtime
 
-- Pine engine stays under `src/pine/`; it and Pine domain types in `model/` are pure (no egui
-  types). Alerts and subscriptions compile the same modules.
+- Pine engine stays in the `degenview-pine` crate (`crates/pine/src/`); it and Pine domain types in
+  `model/` are pure (no egui types). The app's tests reach its fixtures and test-only accessors through
+  the crate's `test-support` feature (`fixtures`, `profile::support`), never by a `cfg(test)` item the app
+  cannot see. Alerts and subscriptions compile the same modules.
 - Unsupported behavior is never silent: stand-ins emit `ignored_features` warnings
   (`PINE7001`–`PINE7006`) and live in `misc_builtins`; object results or feeds without one stay
   `PINE9003` errors.
@@ -91,6 +101,12 @@ workers that fetch candles.
 - `request.footprint()` handles are stateless (footprint = bar index; `volume_row` = bar index +
   row); data in `Session::footprints`, outside `RuntimeState`, so rollback leaves it alone. Read
   [Pine volume footprints](../pine-footprint.md) before changing the algorithm: mostly inferred.
+- `math.random` draws what TradingView draws: `java.util.Random` (measured). Seeded generators are
+  kept per call site key and seed in `RuntimeState` (so a request has its own) and are **not** in
+  `StateMark`: a draw on a live tick stays drawn. A request's throw-away evaluation on
+  history (the look ahead) gives its draws back, as the candle is committed later. Without a seed (or with `0`) it draws from
+  `Session::unseeded`, which `restart_state` seeds again so a replay draws the same values. The
+  rules, na seed included, are in `builtins::random`.
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view
@@ -119,7 +135,7 @@ workers that fetch candles.
   call are the same, any value before the pivot may tie it, and the warm-up counts chart bars.
   `ta.cross` compares with the last time the two series differed; `ta.crossover`/`crossunder` with
   the last time both had a value. To check a rule, extend
-  `src/pine/tests/data/ta-conditional-rules.pine`: it must give 0 in the engine **and** inside
+  `crates/pine/src/tests/data/ta-conditional-rules.pine`: it must give 0 in the engine **and** inside
   TradingView, on sources with ties and holes. `ta.sar` reads chart bars through `State::evaluation_on` and seeds on bar 1 only.
 - `ta.vwap`: an argument left out is not one passed as `na`. Without an anchor it restarts each day;
   with one it is `na` until the first `true`; a passed `na` source poisons the sums until the next
@@ -405,8 +421,24 @@ workers that fetch candles.
     `5 % 0` are NaN, `5 % inf` is 5. A divisor that folds to zero from literals (`1 / 0`,
     `close / (1 - 1)`, `x /= 0`) is the compile error CE10224 "Division by zero"
     (`check/constant_division.rs`, probes V7 U1 and P18); `%`, `%=`, a function parameter, an input
-    and a series are fine. TradingView also refuses a zero it follows through variables and calls
-    (`z = 0` or `z := 0` then `close / z`, `math.abs(0)`); that is not checked here.
+    and a series are fine. TradingView also refuses a zero it follows through the script's own
+    level (measured 2026-12-01, #882): `z = 0`, `const int z = 0`, `float z = 0.0` and `var z = 0`
+    then `close / z`, `y = z * 5`, `z = 1` then `z := 0`, `x /= z`, and `math.abs(0)` / `int(0.5)`.
+    The check walks the top-level statements in order and keeps what straight-line code made
+    constant (`Flow`; the calls fold through `compiler::folded` with `Folding::Numbers`, which
+    `constant_value`'s other callers, input settings, do not use). A zero that a branch may change
+    compiles (`z = 0`, `if …` / `z := 1`), so a name assigned inside any block is never followed.
+    A constant condition that rules a division out saves it (measured 2026-12-20):
+    `z != 0 ? close / z : 0.0`, `z != 0 and close / z > 1`, `false ? close / math.abs(0) : close`;
+    a literal `0` is refused even there. So names, `math.abs` and `int` are followed only in code
+    certain to run; blocks, ternary arms, the right side of `and`/`or` and later `switch` conditions
+    otherwise take literals only. TradingView also refuses `close > 0 ? close / z : 0.0`, which this
+    leaves to the run. `false ? close / (1 - 1) : close` is refused here and not there.
+    Probe compile errors through the Pine Editor (`save/new_draft`): `translate_light` misses every
+    followed case.
+    **Not measured, so not refused** (a stricter rule breaks working scripts; probe on TradingView
+    before widening): a tuple's names, `varip`, a `var` that is reassigned, object fields and
+    defaults, and number functions other than `math.abs` and `int` (`math.floor(0.5)`).
   - Still unmeasured, chosen conservatively: `ta.*` inputs, `int()`, `fixnan` see an infinity as na and
     `float()` keeps it; a `for` bound that is not finite runs no iteration; an `input.*` default that
     folds to an infinity is `PINE3010`.
@@ -416,6 +448,14 @@ workers that fetch candles.
   a rolled-back unconfirmed realtime tick keeps the structure active until the block runs on a
   closing tick (as TradingView documents). Condition evaluated every bar (like `if`) so `ta.*` keeps
   history.
+- `once` is not a reserved word (TradingView compiler, measured 2026-12-20): it names variables,
+  parameters, functions, types and fields. The lexer gives it `TokenKind::Once` only where a
+  statement beginning with it reads as a block (`lexer::once_opens_block`), so the parser, the
+  highlighter and the symbol table need no case of their own. A block is the word alone, or in front
+  of a condition, with an indented block under it; `once (x)` and `once -x` without one are a call
+  and a subtraction. `once [x]` is never a block. A block wins over a function called `once`
+  (`once(c)` with a block under it). `once c` with no block is still "Expected an indented block".
+  Every other keyword the lexer has is refused as a name by TradingView too, except `na`.
 - Map `for [key, value] in m` uses the map's insertion order and reads each value when its
   iteration starts. Replacing a value does not change the order; adding or removing a key during
   direct iteration raises `PINE4039`, including changes through aliases. This follows the documented
@@ -566,7 +606,7 @@ workers that fetch candles.
 - `session.regular` / `session.extended` are `"regular"` / `"extended"`, as `syminfo.session` is;
   read on TradingView 2026-12-04. On a stock chart (`SymbolInfo::grid`) `syminfo.session` is
   `"extended"`, `"24h"` or `"23h"` for those candles, and `syminfo.tickerid` carries the
-  session (`ALPACA:AAPL@extended`, `model::chart::session_choice`), so
+  session (`ALPACA:AAPL@extended`, `degenview_bars::session_choice`), so
   `request.security(syminfo.tickerid, …)` reads the chart's hours and a plain symbol the regular
   ones. `ticker.new`/`modify`/`inherit`/`standard` set that suffix; `adjustment` is dropped.
   `ticker.new` without a session takes an extended intraday chart's, and no other. A request of a
@@ -634,7 +674,96 @@ workers that fetch candles.
   lists) except equity extremes, kept by `Broker` as bars arrive (`EquityExtremes`, rolled back with
   state) and merged with the running bar. Losses negative in averages (`avg_losing_trade`), positive
   in `grossloss`; drawdown from running peak (starting at initial capital), run-up from running
-  trough; percentages against those. `margin_liquidation_price` stays a warned `na` (no margin model).
+  trough; percentages against those.
+- Sizes and margin (`strategy/broker.rs`, measured on TradingView): quantities are cut to
+  `SymbolInfo::min_contract` (`DataSource::min_contract`, None for coins); an entry's size is fixed in
+  `Broker::place`, a price order's at where it can fill (`Broker::expected_price`). An entry is
+  checked against the account it was placed in (`Placement`), not against fills in between: two
+  orders can each be affordable and be margin called together. Only the order's own quantity is
+  checked (`Broker::affordable`): the part that reverses trades regardless. One affordable as placed and not at
+  its fill does nothing at all. One unaffordable as placed closes the other side and opens nothing;
+  what is worth placing is judged on what is open as the order is placed, never on pending orders
+  (`Broker::payable`): a `strategy.order`, market or price, has to afford what it opens past the
+  other side or it is not placed; a price `strategy.entry` from flat that can afford its own
+  quantity has to afford its reversal with it; a market one that can afford its own
+  quantity has to afford with it what it reverses of entries still waiting to fill, both as placed and at the fill price (reversing what is open is free), and one
+  with no side open or pending has to
+  afford its quantity. One never placed gives what fills before it no margin and nothing to close.
+  `margin_call` runs at the open, after every fill there (price orders the gap passed included), and
+  at high, low and close. Each fill at one price that leaves a shortfall sizes the call
+  (`Broker::note_shortfall`); a later fill there that covers it does not cancel it, and it closes
+  from whatever is then open, a reversed position included. Fixtures: `tests/margin.rs`.
+- An entry's reversal is fixed as it is placed (`Order::reversal`): the opposite position once the
+  pending market orders have filled (price orders not counted, one the account cannot afford not
+  counted). The order trades that plus its own quantity whatever the position is by its fill. An
+  entry placed again under the same id finds the first still pending and reverses nothing.
+- At one price, market orders fill before price orders, every buy before any sell, each group in
+  call order (`Broker::market_orders`; a close buys when it closes a short). Price orders reached at
+  one price, exits included, fill stops before limits, then buys before sells (`consider`). One
+  exception, at an open only and not at a `process_orders_on_close` close: a buy stop the open has
+  passed fills before the first market sell.
+- A `close` or `close_all` with `immediately=true` fills at the close of its bar, ahead of the
+  market orders pending there (`Broker::fill_immediate_closes`). It takes only what they will
+  leave of the position and is dropped if that is nothing (`Broker::push_close`).
+  `strategy.position_size` shows it from the next execution.
+- `pyramiding` and `max_position_size` are applied to an entry as it is placed and never at its fill
+  (`Broker::admit`), against the trades as they will be after the pending market orders
+  (`Broker::projected`, which the reversal quantity comes from too; pending price orders do not
+  count). A market entry placed again does not count itself; a price order replacing a market entry
+  does. A refused entry still removes the pending order of its id.
+  It counts the entries with contracts left for their own `close` and `exit` (`Broker::lots`), not
+  the open trades: `close("b")` takes the oldest trade but `b`'s contracts.
+- The broker sees prices on ticks (`on_tick`): a bar's go to the nearest, a half up
+  (`(price / mintick).round()`); a buy limit and sell stop go down, a sell limit and buy stop up;
+  slippage is added after. Scripts still read the bars as they are.
+- `commission_type=cash_per_order` is one fee per order, shared by size among every trade that order
+  closes and opens. Fixtures: `tests/fills.rs`.
+- `strategy.exit` fills each entry once (`OpenTrade::exits_filled`) and reserves its quantity on
+  every entry it covers in the order of their turns (`Order::sequence`, not the list's order;
+  `Broker::exit_quantity`); changing, narrowing or widening an exit keeps its turn, cancelling
+  frees it. `qty_percent` is of the opened size. It is ignored with no open or
+  pending entry to cover, waits while it has covered nothing, and ends once the trades it covered are
+  closed (`Order::covered_side`, `Broker::cull_exits`, run after every fill: an entry closed and
+  opened again between two fills of one bar does not inherit the exit). Exits are one per (id, `from_entry`): a call
+  for one entry takes that entry from an exit for every entry, and the reverse replaces all
+  (`Order::overridden`).
+- `process_orders_on_close` fills at the bar's close the market orders, then every price order the
+  close has already passed, entry or exit, `strategy.entry` or `strategy.order`
+  (`Broker::fill_orders_at_close`). One not passed waits for the next bar.
+- `strategy.close` and `close_all` take what is open as they are called: flat they are ignored. Two
+  `close` calls on one bar are two orders, each selling what it was placed with even where the
+  first has spent the entry; a second `close_all` waiting beside one is ignored.
+- `close_all` is not placed at all where the market orders waiting before it use up what some entry
+  order bought (`Broker::uses_up_an_entry`; a part of each entry is not enough), unless one adding
+  to the position waits (one cut to no whole contract adds nothing). Nor is it where waiting `close`
+  calls or a reversal on a position of several entries already take everything, whatever also waits
+  to buy, or a reversal of the one entry does with nothing bought back after it. Where it is placed,
+  its size is what the waiting sells leave of the position plus what waits to be bought, at most the
+  position (`Broker::close_all_size`; where only a `strategy.order` finishes it, the whole
+  position). Under the default close rule, where calls made before it already sell all but what a
+  call made after it bought, neither `close` nor `close_all` sells it (`close_trade`) (an order
+  placed again under its id counts from its first placing, a `close_all` from its latest call). A
+  `close` or `close_all` that what fills before it has left short of its size opens the other way
+  instead, as far as the entry orders called before it and still to fill will take it back
+  (`close_trade`, the same for the fill and for the projection later entries are sized with). With
+  its own side gone altogether, a `close` opens nothing after a reversing `strategy.entry`, and a
+  `close_all` nothing after an entry or order where the position had several entries. Only sells
+  fill after it, so this shows on a short. Under `close_entries_rule="ANY"` it instead takes all
+  that is held as it fills, a same-bar buy too. Not matched there: beside a `close` on one bar,
+  TradingView closes less than the position, by rules not worked out, and can leave contracts that
+  no later `close_all` sells.
+  An ignored `close_all` still cancels the pending exits of every entry the waiting orders leave
+  whole (`Lot::exits_cancelled`); one they partly spend keeps them, and a later `exit` call
+  covers any again.
+- A trade's comment read by a script is the order's ID where the order gave none or an empty one,
+  entry and exit side; the stored comment stays empty, so the report shows no comment line. An
+  empty `comment_profit` or `comment_loss` leaves `comment`. Not matched: a risk rule's closing
+  trade, which TradingView names after the rule in both `exit_id` and `exit_comment`.
+- Contracts and quantity are kept apart: `open_trades` is what is held, `Broker::lots` what each
+  entry can still be closed for under its id. `strategy.close`/`exit` take the oldest trades
+  (FIFO) and spend the named entry; with `close_entries_rule="ANY"` they take that entry's own.
+  Reductions naming no entry spend the oldest, as does what a close takes past its entry's own. Exit levels in ticks count from the named entry's
+  price. Fixtures: `tests/exits.rs`.
 - Trades carry order comments (`OpenTrade::entry_comment`, `Trade::{entry,exit}_comment`; exit
   `comment_profit` / `comment_loss` replace `comment` on limit / stop fill), shown in trade-list hover
   (`Trade::comments`) and MCP, and highest/lowest seen price for
@@ -643,11 +772,15 @@ workers that fetch candles.
   vertex (a trade closed at the next open skips that bar's range); with no pending orders, high and
   low.
 - `strategy.risk.*` sets rules on `Broker::risk` (latest wins; invalid call changes nothing).
-  `Broker::process` rolls the trading day (exchange zone, `Broker::zone`); `check_risk` runs after
-  each bar's equity is recorded. A hit limit cancels pending orders, closes trades at the bar's
-  close, then `place` ignores orders: `max_drawdown` (from peak equity, cash or %) and
-  `max_cons_loss_days` for good; `max_intraday_loss` (from the day's best equity) and
-  `max_intraday_filled_orders` (per filled order, reversal counts once) until next day.
+  `Broker::process` rolls the trading day, which is the grid's (`Grid::trading_day`, what
+  `time_tradingday` reads): a currency pair's and a future's rolls over at 17:00 New York, a kept
+  zone's at its midnight, the UTC grids' at UTC midnight. Never derive a day from the market's time
+  zone: a market whose session crosses UTC midnight needs a grid of its own (`Grid::Zoned`), which
+  moves its charts' days and the risk rules' together. `check_risk` runs after each bar's equity is
+  recorded. A hit limit cancels pending orders, closes trades at the bar's close, then `place`
+  ignores orders: `max_drawdown` (from peak equity, cash or %) and `max_cons_loss_days` for good;
+  `max_intraday_loss` (from the day's best equity) and `max_intraday_filled_orders` (per filled
+  order, reversal counts once) until next day.
   `allow_entry_in` and `max_position_size` act on `strategy.entry` only. Checked at bar closes, so a
   limit can be passed intrabar unseen. OCA (`oca_name` with `oca_type` cancel or reduce) applies to
   entries and orders; an exit's own `oca_name` is still ignored.
@@ -1236,7 +1369,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   stay deleted. Names = filenames, no “Demo” prefix. Examples: original GPL-compatible work, zero
   diagnostics including warnings.
 
-`src/pine/tests/corpus.rs` uses the optional cached community corpus in `tools/pine-corpus/`. Reduce
+`crates/pine/src/tests/corpus.rs` uses the optional cached community corpus in `tools/pine-corpus/`. Reduce
 failures with original code; never copy corpus scripts into the repository.
 
 ## iCloud Sync

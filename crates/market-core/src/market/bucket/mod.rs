@@ -31,7 +31,7 @@ mod zoned;
 pub use calendar::Calendar;
 pub use grid::Grid;
 pub use plan::FoldPlan;
-pub use zoned::ZoneRules;
+pub use zoned::{BOGOTA_ZONE, MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules};
 
 const DAY_MS: i64 = 86_400_000;
 /// Day 0 (1970-01-01) was a Thursday: Monday 1969-12-29 is three days before it.
@@ -87,6 +87,11 @@ pub fn next_bucket_start_ms(tf: Timeframe, t_ms: i64) -> i64 {
             month_start_ms((index + count).min(next_january))
         }
     }
+}
+
+/// The longest length both `a` and `b` are a whole number of; neither is below zero.
+pub(crate) fn gcd(a: i64, b: i64) -> i64 {
+    if b == 0 { a } else { gcd(b, a % b) }
 }
 
 /// The first Monday of `year`, in days since the epoch.

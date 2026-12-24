@@ -1,10 +1,7 @@
 //! The candles: when to fetch and refresh them, taking a fetch's answer, and switching the
 //! market or timeframe.
 
-use super::{
-    CANDLE_LIMIT, MARKET_KEY, PreviewMarket, PreviewState, RECENTS_KEY, RECENTS_LIMIT,
-    TIMEFRAME_KEY,
-};
+use super::{CANDLE_LIMIT, MARKET_KEY, PreviewMarket, PreviewState, TIMEFRAME_KEY};
 use crate::service::work_queue;
 use crate::service::{self};
 use degenview_market::error::{ErrorKind, ProviderError};
@@ -107,13 +104,9 @@ impl PreviewState {
     pub(super) fn select_market(&mut self, market: PreviewMarket) {
         if market != self.market {
             self.forget_candles();
-            self.market = market.clone();
+            self.market = market;
         }
-        self.recents.retain(|m| m != &market);
-        self.recents.insert(0, market);
-        self.recents.truncate(RECENTS_LIMIT);
         self.save(MARKET_KEY, &self.market);
-        self.save(RECENTS_KEY, &self.recents);
     }
 
     pub(in crate::pine_studio) fn select_timeframe(&mut self, timeframe: Timeframe) {
@@ -145,13 +138,5 @@ impl PreviewState {
         self.card.reset_view();
         self.card.set_visible_candles(candles);
         self.card.set_y_zoom(zoom);
-    }
-
-    /// The last close and the change across the candles on screen. The warm-up candles off the
-    /// left edge are not counted: they would report a move nobody can see.
-    pub(super) fn price_line(&self) -> Option<(String, f64)> {
-        let last = self.candles.last()?;
-        let change = self.card.visible_change(&self.candles)?;
-        Some((self.card.price_format().format(last.close), change))
     }
 }

@@ -5,7 +5,8 @@ use degenview_market_core::{Kline, Timeframe, VenueSymbol};
 
 /// Candles a refresh asks for when it only needs the end of a held series. Four is at least two
 /// whole buckets of a folded interval, so the oldest (cut by the request) can be dropped. A venue
-/// answers them in one request, whatever the interval it folds from (its tests hold it to that).
+/// answers them in one request, whatever the interval it folds from (its tests hold it to that),
+/// unless its history leaves out the forming candle: Robinhood reads finer rows beside it.
 pub const TAIL_LIMIT: u32 = 4;
 
 /// Which candles of a market are asked for.
@@ -14,7 +15,9 @@ pub enum Span {
     /// The newest `count`.
     Latest(usize),
     /// Those that open in `[start_ms, end_ms)`, the newest `max` of them if there are more: a
-    /// page of history older than what is held starts at the beginning of time.
+    /// page of history older than what is held starts at the beginning of time. `start_ms` is
+    /// before 1970 where a chart is (an index's history begins in 1927), so a venue whose API takes
+    /// no such time asks from 0.
     Between {
         start_ms: i64,
         end_ms: i64,

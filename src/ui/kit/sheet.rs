@@ -70,7 +70,7 @@ fn modal<R>(
         .backdrop_color(Color32::from_black_alpha(110))
         .frame(
             egui::Frame::new()
-                .fill(theme::chrome())
+                .fill(theme::floating())
                 .corner_radius(12.0)
                 .stroke(Stroke::new(1.0, theme::ink(22)))
                 .inner_margin(egui::Margin::ZERO)
@@ -103,7 +103,7 @@ pub fn header(ui: &mut Ui, icon: Icon, title: &str, subtitle: &str, tint: Color3
 }
 
 /// `SheetHeader` with any badge: `badge` paints a 46-point square, then the title and a
-/// one-line description follow it.
+/// one-line description (none when it is empty) follow it.
 pub fn header_with(ui: &mut Ui, title: &str, subtitle: &str, badge: impl FnOnce(&mut Ui)) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 14.0;
@@ -116,15 +116,17 @@ pub fn header_with(ui: &mut Ui, title: &str, subtitle: &str, badge: impl FnOnce(
                 SEMIBOLD,
                 theme::text_primary(),
             ));
-            ui.add(
-                egui::Label::new(kit::text(
-                    subtitle,
-                    size::SUBHEADLINE + 1.0,
-                    REGULAR,
-                    theme::text_secondary(),
-                ))
-                .wrap(),
-            );
+            if !subtitle.is_empty() {
+                ui.add(
+                    egui::Label::new(kit::text(
+                        subtitle,
+                        size::SUBHEADLINE + 1.0,
+                        REGULAR,
+                        theme::text_secondary(),
+                    ))
+                    .wrap(),
+                );
+            }
         });
     });
 }

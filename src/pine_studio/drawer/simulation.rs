@@ -6,10 +6,12 @@ use super::figures::{BLOCK_GAP, Emphasis, Figure, grid};
 use super::plot::{self, Plot};
 use super::tab_chrome::{self as chrome, panel};
 use crate::i18n::{tr, tr_n};
-use crate::pine::strategy::StrategyReport;
-use crate::pine::strategy::monte_carlo::{MAX_TRADES, MIN_TRADES, MonteCarlo, Spread, Unavailable};
 use crate::ui::pine::report::{self, PineReportFormat};
 use crate::ui::{kit, theme};
+use degenview_pine::strategy::StrategyReport;
+use degenview_pine::strategy::monte_carlo::{
+    MAX_TRADES, MIN_TRADES, MonteCarlo, Spread, Unavailable,
+};
 use eframe::egui::{Color32, Rect, Sense, Shape, Stroke, Ui, Vec2, pos2, vec2};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -300,7 +302,7 @@ enum Key {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::strategy::{StrategySettings, Trade};
+    use degenview_pine::strategy::{StrategySettings, Trade};
     use eframe::egui;
 
     fn report(profits: &[f64]) -> StrategyReport {

@@ -19,6 +19,7 @@ use crate::model::alert::{
 use crate::service::watchlist_quotes::WatchlistQuoteBook;
 use crate::store::{SharedStore, Store};
 use crate::workspace::ChartWorkspace;
+use degenview_market_core::decimal::without_float_noise;
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard};
@@ -230,14 +231,11 @@ pub(super) const ALERT_PAGE: usize = 200;
 /// No further alert is accepted from a client beyond this many in total.
 pub const MAX_ALERTS: usize = 500;
 
-/// A number as a plain decimal (`70000`, `0.00000278`, `2.5`): rounded to 15 significant digits,
-/// the most an `f64` holds exactly in decimal, which drops float noise (`110.00000000000001`,
-/// `0.1 + 0.2`) but not any digit a quote carries (a market cap such as `TOTAL` has 15:
-/// `1725565071861.83`), and never written in exponent form. The one rule of every number the MCP
-/// tells a client or a person in a confirmation.
+/// A number as a plain decimal (`70000`, `0.00000278`, `2.5`), without float noise
+/// ([`without_float_noise`]) and never written in exponent form. The one rule of every number the
+/// MCP tells a client or a person in a confirmation.
 pub(super) fn decimal(value: f64) -> String {
-    let rounded = format!("{value:.14e}").parse::<f64>().unwrap_or(value);
-    format!("{rounded}")
+    format!("{}", without_float_noise(value))
 }
 
 pub fn alert_info(alert: &PriceAlert, last_triggered_ms: Option<i64>) -> AlertInfo {
@@ -245,6 +243,7 @@ pub fn alert_info(alert: &PriceAlert, last_triggered_ms: Option<i64>) -> AlertIn
     let (condition, percent, reference) = match &alert.condition {
         AlertCondition::CrossesAbove { .. } => (AlertConditionKind::CrossesAbove, None, None),
         AlertCondition::CrossesBelow { .. } => (AlertConditionKind::CrossesBelow, None, None),
+        AlertCondition::Crosses { .. } => (AlertConditionKind::Crosses, None, None),
         AlertCondition::RisesBy {
             percent, reference, ..
         } => (
@@ -370,11 +369,7 @@ pub fn plan_create_alert(
     };
     let mut draft = PriceAlertDraft::new(asset, None);
     draft.set_unit(unit);
-    draft.direction = if request.crosses_above {
-        Direction::Above
-    } else {
-        Direction::Below
-    };
+    draft.direction = Direction::watching(request.way);
     draft.target = request.target_text.clone();
     draft.frequency = request.frequency;
     draft.note = request.note.clone();
@@ -446,9 +441,7 @@ pub fn plan_update_alert(
         ));
     }
     if percentage
-        && (request.crosses_above.is_some()
-            || request.target_text.is_some()
-            || request.currency.is_some())
+        && (request.way.is_some() || request.target_text.is_some() || request.currency.is_some())
     {
         return Err(McpError::Unsupported(
             "A percentage alert can only have its frequency and note changed".into(),
@@ -458,12 +451,8 @@ pub fn plan_update_alert(
     if let Some(currency) = request.currency {
         draft.set_unit(unit_for(currency, &existing.asset)?);
     }
-    if let Some(above) = request.crosses_above {
-        draft.direction = if above {
-            Direction::Above
-        } else {
-            Direction::Below
-        };
+    if let Some(way) = request.way {
+        draft.direction = Direction::watching(way);
     }
     if let Some(target) = &request.target_text {
         draft.target = target.clone();

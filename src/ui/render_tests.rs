@@ -97,12 +97,17 @@ impl Screen {
             .collect()
     }
 
-    /// Where the first text reading `word` was painted.
-    pub(crate) fn position_of(output: &egui::FullOutput, word: &str) -> Option<egui::Pos2> {
+    /// Where the first text reading `word` was painted, and how much room it takes.
+    pub(crate) fn rect_of(output: &egui::FullOutput, word: &str) -> Option<egui::Rect> {
         painted_texts(output)
             .into_iter()
             .find(|text| text.galley.text() == word)
-            .map(|text| text.pos)
+            .map(|text| egui::Rect::from_min_size(text.pos, text.galley.size()))
+    }
+
+    /// Where the first text reading `word` was painted.
+    pub(crate) fn position_of(output: &egui::FullOutput, word: &str) -> Option<egui::Pos2> {
+        Self::rect_of(output, word).map(|rect| rect.min)
     }
 
     /// Writes `output` (a frame this screen ran) as `name`.png in the gallery folder.
@@ -176,6 +181,12 @@ impl Clicker {
         self.nodes.absorb(output);
     }
 
+    /// Draws a frame and writes it as `name`.png, with a gallery folder set.
+    pub(crate) fn save(&mut self, name: &str, body: &mut impl FnMut(&mut egui::Ui)) {
+        let output = self.screen.run(Vec::new(), body);
+        self.screen.save(name, output);
+    }
+
     /// Clicks `at` and lets the screen settle.
     pub(crate) fn click_at(&mut self, at: egui::Pos2, body: &mut impl FnMut(&mut egui::Ui)) {
         let button = |pressed| egui::Event::PointerButton {
@@ -203,17 +214,22 @@ impl Clicker {
         self.click_at(rect.center(), body);
     }
 
-    /// Clicks the widget a screen reader calls `name`, or the field holding that text.
-    pub(crate) fn click(&mut self, name: &str, body: &mut impl FnMut(&mut egui::Ui)) {
+    /// Where the widget a screen reader calls `name` is.
+    pub(crate) fn rect_of(&self, name: &str) -> egui::Rect {
         let bounds = self
             .nodes
             .find(name)
             .and_then(|node| node.bounds())
             .unwrap_or_else(|| panic!("nothing named {name:?} on screen"));
-        let center = egui::pos2(
-            ((bounds.x0 + bounds.x1) / 2.0) as f32,
-            ((bounds.y0 + bounds.y1) / 2.0) as f32,
-        );
+        egui::Rect::from_min_max(
+            egui::pos2(bounds.x0 as f32, bounds.y0 as f32),
+            egui::pos2(bounds.x1 as f32, bounds.y1 as f32),
+        )
+    }
+
+    /// Clicks the widget a screen reader calls `name`, or the field holding that text.
+    pub(crate) fn click(&mut self, name: &str, body: &mut impl FnMut(&mut egui::Ui)) {
+        let center = self.rect_of(name).center();
         self.click_at(center, body);
     }
 }

@@ -8,11 +8,11 @@ use eframe::egui::{self, Align, Layout, Rect, Sense, Ui, Vec2, vec2};
 use super::widgets::text_field;
 use super::{Context, bar_time_text};
 use crate::i18n::{tr, tr_c};
-use crate::pine::debug::BarBreak;
 use crate::pine_studio::debug::{DebugPanel, PanelAction, parse_bar_break};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
+use degenview_pine::debug::BarBreak;
 
 /// Where the armed stop lands among the chart's bars.
 enum Armed {

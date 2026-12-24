@@ -35,12 +35,15 @@ pub enum Operation {
     DrawOnChart,
     ChangeDrawing,
     ChangeTimeframe,
+    ChangeSymbol,
     ChangeChartType,
     ApplyScript,
     ChangeScript,
     WriteScriptDraft,
+    CreateScript,
     CreateWatchlist,
     ChangeWatchlist,
+    RemoveFromWatchlist,
 }
 
 impl Operation {
@@ -73,12 +76,15 @@ impl Operation {
             Self::DrawOnChart => "Draw on a chart".to_owned(),
             Self::ChangeDrawing => "Change a drawing".to_owned(),
             Self::ChangeTimeframe => "Change the timeframe".to_owned(),
+            Self::ChangeSymbol => "Change the chart symbol".to_owned(),
             Self::ChangeChartType => "Change the chart type".to_owned(),
             Self::ApplyScript => "Apply a script to a chart".to_owned(),
             Self::ChangeScript => "Change a script on a chart".to_owned(),
             Self::WriteScriptDraft => "Write a script draft".to_owned(),
+            Self::CreateScript => "Create a script".to_owned(),
             Self::CreateWatchlist => "Create a watchlist".to_owned(),
             Self::ChangeWatchlist => "Change a watchlist".to_owned(),
+            Self::RemoveFromWatchlist => "Remove from a watchlist".to_owned(),
         }
     }
 
@@ -111,12 +117,15 @@ impl Operation {
             Self::DrawOnChart => tr!("Draw on a chart").to_owned(),
             Self::ChangeDrawing => tr!("Change a drawing").to_owned(),
             Self::ChangeTimeframe => tr!("Change the timeframe").to_owned(),
+            Self::ChangeSymbol => tr!("Change the chart symbol").to_owned(),
             Self::ChangeChartType => tr!("Change the chart type").to_owned(),
             Self::ApplyScript => tr!("Apply a script to a chart").to_owned(),
             Self::ChangeScript => tr!("Change a script on a chart").to_owned(),
             Self::WriteScriptDraft => tr!("Write a script draft").to_owned(),
+            Self::CreateScript => tr!("Create a script").to_owned(),
             Self::CreateWatchlist => tr!("Create a watchlist").to_owned(),
             Self::ChangeWatchlist => tr!("Change a watchlist").to_owned(),
+            Self::RemoveFromWatchlist => tr!("Remove from a watchlist").to_owned(),
         }
     }
 
@@ -183,6 +192,10 @@ impl Operation {
             Self::ChangeTimeframe => {
                 tr!("Allow “{client}” to change the timeframe?", client = client)
             }
+            Self::ChangeSymbol => tr!(
+                "Allow “{client}” to change the chart symbol?",
+                client = client
+            ),
             Self::ChangeChartType => {
                 tr!(
                     "Allow “{client}” to change the chart type?",
@@ -200,11 +213,20 @@ impl Operation {
             Self::WriteScriptDraft => {
                 tr!("Allow “{client}” to write a script draft?", client = client)
             }
+            Self::CreateScript => {
+                tr!("Allow “{client}” to create a script?", client = client)
+            }
             Self::CreateWatchlist => {
                 tr!("Allow “{client}” to create a watchlist?", client = client)
             }
             Self::ChangeWatchlist => {
                 tr!("Allow “{client}” to change a watchlist?", client = client)
+            }
+            Self::RemoveFromWatchlist => {
+                tr!(
+                    "Allow “{client}” to remove from a watchlist?",
+                    client = client
+                )
             }
         }
     }
@@ -215,7 +237,7 @@ mod tests {
     use super::*;
     use crate::i18n::{Locale, with_locale};
 
-    const ALL: [Operation; 30] = [
+    const ALL: [Operation; 33] = [
         Operation::DeleteAlert,
         Operation::DeleteWatchlist,
         Operation::RemoveChart,
@@ -240,12 +262,15 @@ mod tests {
         Operation::DrawOnChart,
         Operation::ChangeDrawing,
         Operation::ChangeTimeframe,
+        Operation::ChangeSymbol,
         Operation::ChangeChartType,
         Operation::ApplyScript,
         Operation::ChangeScript,
         Operation::WriteScriptDraft,
+        Operation::CreateScript,
         Operation::CreateWatchlist,
         Operation::ChangeWatchlist,
+        Operation::RemoveFromWatchlist,
     ];
 
     #[test]

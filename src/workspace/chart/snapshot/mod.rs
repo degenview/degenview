@@ -131,6 +131,17 @@ impl ChartWorkspace {
         }
     }
 
+    /// Gives the workspace the assistant its toolbar button shows and hides. Cheap to call every
+    /// frame.
+    pub fn set_doji(
+        &mut self,
+        host: &std::sync::Arc<std::sync::Mutex<crate::host::doji::DojiHost>>,
+    ) {
+        if self.doji.is_none() {
+            self.doji = Some(host.clone());
+        }
+    }
+
     fn snapshot_prefs(&self) -> crate::model::chart::snapshot::SnapshotPrefs {
         self.snapshots
             .as_ref()

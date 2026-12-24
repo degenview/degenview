@@ -11,23 +11,32 @@ mod worker;
 use super::SeriesHold;
 use crate::model::chart::synthetic::Construction;
 use crate::model::pine::instance::{PineInstance, StoredInput, VisualOrder};
-use crate::pine::compiler::program::{ChartTheme, SymbolInfo, VisualOutput};
-use crate::pine::logs::LogHistory;
-use crate::pine::outputs::rebase::BarMap;
-use crate::pine::outputs::style_overrides::{StyleOverrides, StyleRow, style_rows};
-use crate::pine::syntax::token::Diagnostic;
+use crate::ui::kit::loading::SHOWN_AFTER;
 use degenview_market_core::{Kline, Timeframe};
+use degenview_pine::compiler::program::{ChartTheme, SymbolInfo, VisualOutput};
+use degenview_pine::logs::LogHistory;
+use degenview_pine::outputs::rebase::BarMap;
+use degenview_pine::outputs::style_overrides::{StyleOverrides, StyleRow, style_rows};
+use degenview_pine::syntax::token::Diagnostic;
 use eframe::egui;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use worker::{PineWorker, WorkerConfig, WorkerRequest};
 
 /// Whether a script asks where the chart is scrolled (`chart.left_visible_bar_time` and its
 /// right-hand twin), the only thing about the viewport a run can depend on.
 pub(crate) fn reads_visible_range(source: &str) -> bool {
     source.contains("visible_bar_time")
+}
+
+/// Whether a script may ask what colours the chart is drawn in (`chart.bg_color`,
+/// `chart.fg_color`): it names one, or imports a library, whose text is not here to look in.
+pub(crate) fn reads_chart_colors(source: &str) -> bool {
+    ["bg_color", "fg_color", "import"]
+        .iter()
+        .any(|name| source.contains(name))
 }
 
 /// A hash of every field of every candle: two series with equal fingerprints run a script the same
@@ -87,13 +96,9 @@ fn same_bars(a: &[Kline], b: &[Kline]) -> bool {
         })
 }
 
-/// How long a run has to take before the chart says so. Live ticks run a script again on every
-/// update, and a quick one must not flash an indicator each time.
-const PINE_BUSY_AFTER: Duration = Duration::from_millis(400);
-
 /// Whether a run requested at `since` is slow enough, at `now`, to show as busy.
 fn is_slow(since: Option<Instant>, now: Instant) -> bool {
-    since.is_some_and(|since| now.saturating_duration_since(since) >= PINE_BUSY_AFTER)
+    since.is_some_and(|since| now.saturating_duration_since(since) >= SHOWN_AFTER)
 }
 
 /// What the bars a run goes over are: the market, and how the chart draws it. Two runs of one
@@ -178,7 +183,8 @@ struct Run {
     inputs: HashMap<String, StoredInput>,
     /// The series the run was started for: its output is of these bars.
     series: Series,
-    /// The chart colours the script ran against; a change of app theme runs it again.
+    /// The chart colours the script ran against; a script that reads them runs again when they
+    /// change.
     theme: ChartTheme,
     worker: PineWorker,
     /// The `request.*` series the worker's run reads, and until it has replayed those of the run
@@ -478,7 +484,8 @@ impl ChartRuns {
         for instance in instances.iter().filter(|i| i.visible) {
             let configured = self.runs.get(&instance.id).is_some_and(|run| {
                 run.is_of(instance, &chart.series)
-                    && run.theme == chart.theme
+                    // Another background is a reason to run again only for a script that reads it.
+                    && (run.theme == chart.theme || !reads_chart_colors(&instance.source))
                     // A series it requested was rewritten: its earlier bars are computed again.
                     && !run.held_series.restated()
             });
@@ -543,7 +550,7 @@ impl ChartRuns {
             }
             if let Some(since) = run.busy_since {
                 // The chip shows the indicator from the first frame past the threshold.
-                if let Some(left) = PINE_BUSY_AFTER.checked_sub(since.elapsed()) {
+                if let Some(left) = SHOWN_AFTER.checked_sub(since.elapsed()) {
                     repaint.request_repaint_after(left);
                 }
             }

@@ -136,7 +136,7 @@ impl ChartTemplateStore {
         let store = lock(&self.store);
         if store.default_chart_template().id == Some(id) {
             store
-                .set_default_chart_template(None)
+                .reset_default_chart_template()
                 .map_err(|error| format!("Could not save the template: {error}"))?;
         }
         Ok(())

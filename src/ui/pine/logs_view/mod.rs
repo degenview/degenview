@@ -11,10 +11,10 @@ use crate::model::pine::logs_view::{
     BarRange, FilteredLogs, LogFilter, LogsPrefs, MAX_HIGHLIGHTS, RowHeights, estimated_height,
     iso_utc,
 };
-use crate::pine::logs::{LogEvent, LogHistory, LogLevel};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::time_text;
 use crate::ui::{accessibility, kit, theme};
+use degenview_pine::logs::{LogEvent, LogHistory, LogLevel};
 use eframe::egui::{
     self, Align, Color32, FontId, Layout, Rect, Sense, TextFormat, Ui, epaint::text::LayoutJob,
     pos2, vec2,
@@ -316,7 +316,7 @@ fn search_field(ui: &mut Ui, state: &mut LogsState, width: f32) {
     let (well, hover) = ui.allocate_exact_size(vec2(width, FIELD_HEIGHT), Sense::hover());
     ui.painter().rect_filled(well, 7.0, theme::ink(10));
     let (stroke_color, stroke_width) = if invalid {
-        (theme::DOWN, 1.5)
+        (theme::down(), 1.5)
     } else if focused {
         (kit::ACCENT, 1.5)
     } else {
@@ -414,7 +414,7 @@ fn search_field(ui: &mut Ui, state: &mut LogsState, width: f32) {
         pos2(well.left() + 26.0, well.top()),
         pos2(right - 2.0, well.bottom()),
     );
-    let edit = egui::TextEdit::singleline(&mut state.filter.query)
+    let edit = crate::ui::kit::TextEdit::singleline(&mut state.filter.query)
         .id(id)
         .frame(egui::Frame::NONE)
         .hint_text(tr!("Search"))

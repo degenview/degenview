@@ -14,6 +14,11 @@ use serde_json::Value;
 /// The most klines one Binance request returns.
 const MAX_PER_REQUEST: usize = 1_000;
 
+/// No start is asked from before 2017-01-01: Binance opened that July, so nothing is left out,
+/// and a range that begins decades earlier (an index's chart) costs no empty pages. Spot also
+/// refuses a time before 1970.
+const EARLIEST_MS: i64 = 1_483_228_800_000;
+
 /// What one `symbol` of the app asks Binance for: where, the pair as a query value, and the
 /// market's own listing.
 struct Target {
@@ -81,7 +86,11 @@ impl Binance {
             target.pair,
             plan.base().interval()
         );
-        let body = self.get(target.listing, &url)?;
+        let body = self.get(
+            target.listing,
+            &url,
+            super::kline_weight(target.listing, requested),
+        )?;
         Ok(plan.shape(parse_klines(target.listing, &body)?, requested, limit))
     }
 
@@ -101,11 +110,14 @@ impl Binance {
         let requested = plan.base_count(max);
         let step = plan.base().nominal_ms();
         let page_ms = step * PAGE as i64;
-        let first = (end_ms - step * requested as i64).max(start_ms);
+        let first = (end_ms - step * requested as i64)
+            .max(start_ms)
+            .max(EARLIEST_MS);
         let starts: Vec<i64> = (0..)
             .map(|index| first + index * page_ms)
             .take_while(|start| *start < end_ms)
             .collect();
+        let inherit = &self.http.inherit();
         let mut candles: Vec<Kline> = Vec::new();
         for batch in starts.chunks(PARALLEL) {
             let pages: Vec<Result<Vec<Kline>, ProviderError>> = std::thread::scope(|scope| {
@@ -114,13 +126,21 @@ impl Binance {
                     .map(|&from| {
                         let (interval, target) = (&interval, target);
                         scope.spawn(move || {
+                            inherit();
                             let to = (from + page_ms).min(end_ms) - 1;
                             let url = format!(
                                 "{}?symbol={}&interval={interval}&startTime={from}&endTime={to}&limit={PAGE}",
                                 target.endpoints.klines_url,
                                 target.pair
                             );
-                            parse_klines(target.listing, &self.get(target.listing, &url)?)
+                            parse_klines(
+                                target.listing,
+                                &self.get(
+                                    target.listing,
+                                    &url,
+                                    super::kline_weight(target.listing, PAGE),
+                                )?,
+                            )
                         })
                     })
                     .collect();
@@ -246,6 +266,20 @@ mod tests {
             ]
         );
         assert!(sent.iter().all(|sent| sent.retry == Retry::Transient));
+        // Each on its host's budget, charged what Binance charges for it.
+        assert_eq!(
+            sent.iter().map(|sent| sent.pace).collect::<Vec<_>>(),
+            [
+                Some(http::Pace::Binance {
+                    futures: false,
+                    weight: 2
+                }),
+                Some(http::Pace::Binance {
+                    futures: true,
+                    weight: 1
+                }),
+            ]
+        );
         assert_eq!((spot.len(), perpetual.len()), (3, 2));
         assert_eq!(spot[0].open_time, NOON - 3 * MINUTE);
     }
@@ -279,9 +313,44 @@ mod tests {
         ];
         expected.sort();
         assert_eq!(urls, expected);
+        assert_eq!(
+            rig.http.inherited(),
+            2,
+            "each page may wait if its asker may"
+        );
         assert_eq!(candles.len(), 1_500);
         assert_eq!(candles[0].open_time, first);
         assert_eq!(candles[1_499].open_time, end - MINUTE);
+    }
+
+    #[test]
+    fn a_range_that_starts_before_binance_did_is_asked_from_2017() {
+        const DAY: i64 = 24 * 60 * MINUTE;
+        let rig = Rig::new();
+        rig.http.on("/klines?", "[]");
+        rig.http.on("/klines?", "[]");
+        // The weeks of an index that go back to 1927, read by a script that asks for days.
+        let candles = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("BTCUSDT"),
+                Timeframe::DAY_1,
+                -15_000 * DAY,
+                EARLIEST_MS + 1_500 * DAY,
+                60_000,
+            ))
+            .expect("Binance is asked for times it takes");
+        assert!(candles.is_empty());
+        let mut starts: Vec<i64> = rig
+            .http
+            .urls()
+            .iter()
+            .map(|url| {
+                let (_, rest) = url.split_once("startTime=").expect("a start");
+                rest.split('&').next().unwrap().parse().expect("a time")
+            })
+            .collect();
+        starts.sort_unstable();
+        assert_eq!(starts, [EARLIEST_MS, EARLIEST_MS + 1_000 * DAY]);
     }
 
     #[test]
@@ -339,10 +408,37 @@ mod tests {
         let limited = error_of("BTCUSDT.P", Err(http::Error::Status(429)));
         assert_eq!(limited.kind, ErrorKind::RateLimited);
         assert_eq!(limited.venue, Listing::BINANCE_PERPETUAL);
+        // A 418 is the ban of an address that went on asking after a 429.
+        assert_eq!(
+            error_of("BTCUSDT.P", Err(http::Error::Status(418))).kind,
+            ErrorKind::RateLimited
+        );
         assert_eq!(
             error_of("BTCUSDT", Ok(r#"{"code":-1121,"msg":"Invalid symbol."}"#)).kind,
             ErrorKind::Malformed("expected a candle array".to_owned())
         );
+    }
+
+    #[test]
+    fn a_klines_request_weighs_what_binance_charges_for_it() {
+        let futures = Listing::BINANCE_PERPETUAL;
+        let spot = Listing::spot(DataSource::Binance);
+        for (limit, weight) in [
+            (1, 1),
+            (99, 1),
+            (100, 2),
+            (499, 2),
+            (500, 5),
+            (1_000, 5),
+            (1_500, 10),
+        ] {
+            assert_eq!(
+                super::super::kline_weight(futures, limit),
+                weight,
+                "{limit}"
+            );
+            assert_eq!(super::super::kline_weight(spot, limit), 2, "{limit}");
+        }
     }
 
     #[test]

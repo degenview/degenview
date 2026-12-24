@@ -12,7 +12,7 @@ use crate::model::{Caps, Drawing, DrawingCommand, Geometry, MagnetMode, Tool};
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::sync;
 use crate::ui::icons::{self, Icon};
-use crate::ui::{chart::series, kit, shortcut, theme};
+use crate::ui::{kit, shortcut, theme};
 use eframe::egui::{
     self, Align2, Color32, Id, Order, Pos2, Rect, Stroke, Ui, color_picker::Alpha, pos2, vec2,
 };
@@ -142,8 +142,34 @@ impl DrawingLayer {
         self.run(Action::Duplicate, &ids, None, frame, proj);
     }
 
+    /// The pane whose projection [`Self::overlay`] runs on: where the drawing the menu, the text
+    /// editor, a waiting copy or the selection is about stands. `None` is the price plot.
+    pub(in crate::ui) fn overlay_pane(&self, frame: &DrawingFrame) -> Option<u64> {
+        // A text that is not on the chart yet is a draft the editor holds.
+        if let Some(pane) = self
+            .text_edit
+            .as_ref()
+            .and_then(super::text_edit::TextEditing::draft_pane)
+        {
+            return pane;
+        }
+        let id = self
+            .menu
+            .as_ref()
+            .map(|menu| menu.target.id)
+            .or_else(|| self.text_edit.as_ref().map(|editing| editing.id))
+            .or_else(|| self.pending_clone.as_ref()?.first().copied())
+            .or_else(|| frame.selected.first().copied())?;
+        frame
+            .drawings
+            .iter()
+            .find(|drawing| drawing.id() == id)
+            .and_then(Drawing::pane)
+    }
+
     /// Draws what floats over the chart: the toolbar and the open menu.
     pub(in crate::ui) fn overlay(&mut self, ui: &Ui, proj: &Projection, frame: &mut DrawingFrame) {
+        frame.pane = proj.pane;
         // Asked for from outside the chart (the Object tree's Duplicate): the copies are set
         // beside their originals by this chart's scale, whatever the pointer holds.
         if let Some(ids) = self.pending_clone.take() {
@@ -821,7 +847,11 @@ impl DrawingLayer {
                 false,
                 Action::Hide,
             );
-            if drawings.iter().all(|drawing| drawing.filing().is_some()) {
+            // A script pane's drawings belong to their chart: there is nothing to share them with.
+            if drawings
+                .iter()
+                .all(|drawing| drawing.filing().is_some() && drawing.pane().is_none())
+            {
                 kit::menu_separator(ui);
                 for reach in sync::REACHES {
                     let current = drawings
@@ -1095,12 +1125,14 @@ impl DrawingLayer {
 
 /// The vertex limits of a path or polyline: its minimum and its current count.
 /// Whether the drawing marks one price: a horizontal line or ray, or a crossline. An alert needs
-/// a price that does not change with time, so a sloped line offers none.
+/// a price that does not change with time, so a sloped line offers none. On a script pane the
+/// line marks a value of the script, not a price.
 pub(super) fn is_price_line(drawing: &Drawing) -> bool {
-    matches!(
-        drawing.tool(),
-        Some(Tool::HorizontalLine | Tool::HorizontalRay | Tool::Crossline)
-    )
+    drawing.pane().is_none()
+        && matches!(
+            drawing.tool(),
+            Some(Tool::HorizontalLine | Tool::HorizontalRay | Tool::Crossline)
+        )
 }
 
 fn vertex_kind(drawing: &Drawing) -> Option<(usize, usize)> {
@@ -1239,29 +1271,22 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
             ui,
             vec2(24.0, 20.0),
             tr!("Line color"),
-            series::color(style.stroke.color),
+            style.stroke.color,
             Alpha::OnlyBlend,
         )
     {
-        next.stroke.color = picked.to_srgba_unmultiplied();
-        if !caps.has(Caps::WIDTH) && !caps.has(Caps::BOX) {
-            next.text.color = next.stroke.color;
-        }
-        // A wave's labels are in its line's colour until they are given one of their own.
-        if caps.has(Caps::WAVE) && style.text.color == style.stroke.color {
-            next.text.color = next.stroke.color;
-        }
+        next.recolor(picked, caps);
     }
     if caps.has(Caps::FILL)
         && let Some(picked) = kit::color_well(
             ui,
             vec2(24.0, 20.0),
             tr!("Fill color"),
-            series::color(style.fill.color),
+            style.fill.color,
             Alpha::OnlyBlend,
         )
     {
-        next.fill.color = picked.to_srgba_unmultiplied();
+        next.fill.color = picked;
         next.fill.enabled = true;
     }
     if caps.has(Caps::BOX)
@@ -1269,11 +1294,11 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
             ui,
             vec2(24.0, 20.0),
             tr!("Border color"),
-            series::color(style.border.color),
+            style.border.color,
             Alpha::OnlyBlend,
         )
     {
-        next.border.color = picked.to_srgba_unmultiplied();
+        next.border.color = picked;
         next.border.enabled = true;
     }
     // A drawing with text has its colour at hand; the rest of the text's look is in Settings.
@@ -1284,11 +1309,11 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
             ui,
             vec2(24.0, 20.0),
             tr!("Text color"),
-            series::color(style.text.color),
+            style.text.color,
             Alpha::OnlyBlend,
         )
     {
-        next.text.color = picked.to_srgba_unmultiplied();
+        next.recolor_text(picked);
     }
     if caps.has(Caps::BOX) && has_text {
         let labels: Vec<String> = FONT_SIZES.iter().map(|size| format!("{size:.0}")).collect();
@@ -1332,7 +1357,7 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
     if caps.has(Caps::DASH) {
         let labels: Vec<String> = LineDash::ALL
             .iter()
-            .map(|dash| dash.label().to_owned())
+            .map(|dash| crate::model::labels::line_dash(*dash).to_owned())
             .collect();
         let selected = LineDash::ALL
             .iter()
@@ -1379,7 +1404,7 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
         use crate::model::chart::kind::PriceSource;
         let labels: Vec<String> = PriceSource::ALL
             .iter()
-            .map(|source| source.label().to_owned())
+            .map(|source| crate::model::labels::price_source(*source).to_owned())
             .collect();
         let selected = PriceSource::ALL
             .iter()

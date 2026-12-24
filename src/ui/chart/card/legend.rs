@@ -39,12 +39,13 @@ impl ChartCard {
         let plot = layout.plot;
         let bar = index.and_then(|index| data.bars.get(index));
         let bar = bar.map(|candle| (candle, candle.close >= candle.open));
+        // A line chart has no volume to read, and neither has a market that states none.
+        let no_volume = data.line || !self.has_volume(data.source);
         let mut rows: Vec<Row> = BuiltIn::ALL
             .into_iter()
             .filter(|kind| kind.applied(data.indicators))
             .map(|kind| {
-                // A line chart has no volume to read.
-                let bar = bar.filter(|_| !data.line || kind.supports_line_charts());
+                let bar = bar.filter(|_| kind != BuiltIn::Volume || !no_volume);
                 built_in_row(
                     kind,
                     data.indicators,
@@ -62,11 +63,9 @@ impl ChartCard {
         } else {
             self.setup.pending.as_slice()
         };
-        let scripts = instances
-            .iter()
-            .filter(|instance| instance.id != PREVIEW_INSTANCE);
         rows.extend(
-            scripts
+            instances
+                .iter()
                 .filter(|instance| !in_pane(instance.id))
                 .map(|instance| self.script_row(data, instance, index, false)),
         );
@@ -95,9 +94,6 @@ impl ChartCard {
         }];
 
         for (rect, (id, _)) in layout.pane_rects.iter().zip(&layout.pane_outputs) {
-            if *id == PREVIEW_INSTANCE {
-                continue;
-            }
             let row = match instances.iter().find(|instance| instance.id == *id) {
                 Some(instance) => self.script_row(data, instance, index, true),
                 None => match pending.iter().find(|pending| pending.id == *id) {
@@ -201,6 +197,7 @@ impl ChartCard {
             mark,
             has_settings: true,
             has_source: instance.saved_script_id().is_some(),
+            removable: instance.id != PREVIEW_INSTANCE,
         }
     }
 
@@ -216,7 +213,7 @@ impl ChartCard {
         {
             self.legend_toggle = outcome.toggle;
         }
-        pointer.on_overlay_card |= self.legend_has_pointer(ctx);
+        pointer.on_control |= self.legend_has_pointer(ctx);
         if let Some(action) = outcome.action {
             pointer.overlay_action = Some(action);
         }
@@ -228,8 +225,10 @@ impl ChartCard {
             ctx.request_repaint();
         }
         // The menu opens from the next frame's request, as an alert tag's does.
+        // The preview's script has no menu: everything in it takes the script off or moves it.
         let menu = outcome
             .menu
+            .filter(|(key, _)| *key != IndicatorKey::Script(PREVIEW_INSTANCE))
             .map(|(key, at)| (Some(key), at))
             .or(outcome.status_menu.map(|at| (None, at)));
         if let Some(menu) = menu {
@@ -277,5 +276,6 @@ fn pending_row(id: u64, name: &str) -> Row {
         mark: Some(Mark::Busy),
         has_settings: false,
         has_source: false,
+        removable: true,
     }
 }

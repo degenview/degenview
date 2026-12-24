@@ -10,6 +10,7 @@ Always read [Core guidance](docs/agent-guides/core.md), then every guide whose s
 | --- | --- |
 | Providers, symbols, timeframes, prediction markets, caches, icons, live data, or watchlists | [Market data](docs/agent-guides/market-data.md) |
 | Live trading, brokers, broker credentials, or Settings ▸ Brokers | [Live trading](docs/broker-trading.md) |
+| Interactive Brokers, Trader Workstation, IB Gateway, `ports::gateway`, `ibapi`, or Settings ▸ Interactive Brokers | [Interactive Brokers](docs/interactive-brokers.md) |
 | Custom data sources: the user's own series (files, web APIs, streams, databases, push), the `custom` market, `crates/data*`, Settings ▸ Data Sources | [Custom data sources](docs/custom-data.md), [push API](docs/push-api.md) |
 | The symbol picker (⌘K, Add Chart and a watchlist's plus: markets, prediction markets, indices and portfolio cards), symbol search ranking, or how markets are named | [Symbol picker](docs/symbol-picker.md) |
 | A feature that needs a key, account, sign-in or permission before it works, or the Setup Assistant itself | [Setup assistant](docs/setup-assistant.md) |
@@ -27,6 +28,7 @@ Always read [Core guidance](docs/agent-guides/core.md), then every guide whose s
 | Fibonacci or Gann drawings, level lists, fans, circles, arcs, spirals or Gann angles | [Fibonacci and Gann tools](docs/fibonacci-gann-tools.md) |
 | Formula symbols (`BTCUSDT/ETHUSDT`, `(BTC/ETH)-TOTAL2`, spreads), `DataSource::Formula`, or reading symbols written as text | [Formula symbols](docs/formula-symbols.md) |
 | Session statistics: gap fills, prior-day breaks, weekday effects, `degenview_get_session_stats` | [Session statistics](docs/session-stats.md) |
+| Economic events on charts: their markers, popup, settings, the calendar panel, the biquote calendar, `crates/calendar` | [Economic events](docs/economic-events.md) |
 | Company fundamentals and corporate events: dividends, splits, event markers, `degenview-fundamentals` | [Fundamentals](docs/fundamentals.md) |
 | The market flow panel (Liquidations, Taker flow, Order book / DOM), the exchanges' liquidation, trade or order-book sockets, or adding an exchange to them | [Liquidations, taker flow and order book](docs/market-flow.md) |
 | Pine language/runtime, Pine Studio, editor behavior, or example scripts | [Pine and scripts](docs/agent-guides/pine.md) |
@@ -36,12 +38,15 @@ Always read [Core guidance](docs/agent-guides/core.md), then every guide whose s
 | Inputs set by clicking the chart (`confirm = true`, "Reset points…", Confirm Inputs, script points) | [Interactive inputs](docs/interactive-inputs.md) |
 | User-defined functions or methods, overloads, call resolution, or the Pine type checker | [User-defined methods](docs/pine-user-methods.md) |
 | Editor colours, syntax roles, editor themes or fonts | [Editor themes](docs/editor-themes.md) |
+| App colours, app themes, a new colour token, Settings ▸ Appearance's themes | [App themes](docs/app-themes.md) |
 | Colour swatches in the Pine editor, the inline colour picker, or `color.*` rewriting | [Pine colour picker](docs/pine-color-picker.md) |
 | `request.footprint()`, `footprint` or `volume_row` | [Pine volume footprints](docs/pine-footprint.md) |
 | The Pine debugger: breakpoints, stepping, watches, the interpreter's debug hooks, `pine/debug/` | [Pine debugger](docs/pine-debugger.md) |
 | The Pine profiler: the recorder, regions, profile sessions, the profile column and tab | [Pine profiler](docs/pine-profiler.md) |
 | The top toolbar: its buttons, labels collapsing to icons, undo/redo, replay or chart-type controls | [Workspace toolbar](docs/workspace-toolbar.md) |
+| MetaTrader 5: the terminal on this computer, its server clock, Settings ▸ MetaTrader 5 | [MetaTrader 5](docs/metatrader.md) |
 | The AI assistant, LLM providers, or the AI API keys | [AI assistant](docs/ai-assistant.md) |
+| Doji, the floating assistant: its window, chats, modes, tools or backends | [Doji](docs/doji.md) |
 | Price/Pine alerts or webhooks | [Alerts and webhooks](docs/agent-guides/alerts-webhooks.md) |
 | Tab Linking: colour-tagged tabs that share symbol, interval, time or date range across windows | [Tab Linking](docs/tab-linking.md) |
 | Proxies, VPN "system proxy", `HTTP(S)_PROXY`, DNS over HTTPS, host-name lookups, building an HTTP agent, WebSocket connections, or Settings ▸ Network | [Network proxy and DNS](docs/network-proxy.md) |
@@ -152,7 +157,7 @@ When touching `.github/`, `tools/`, `packaging/`, `build.rs`, `Cargo.toml`/`Carg
 updater (`src/service/update/`): pin every `uses:` to a commit,
 keep job permissions minimal, never run third-party code on a macOS release job after the signing
 certificate is imported, use `--locked`, add no git or non-crates.io dependency (the workspace crates under `crates/`, `degenview-market-core`,
-`degenview-market`, `degenview-chart-core`, `degenview-data-core`, `degenview-data` and `degenview-data-sqlite`, are path dependencies with `publish = false`; the dependencies they share
+`degenview-market`, `degenview-chart-core`, `degenview-calendar`, `degenview-data-core`, `degenview-data` and `degenview-data-sqlite`, are path dependencies with `publish = false`; the dependencies they share
 with the app go through `[workspace.dependencies]`, and `degenview-market-core` takes no network,
 async, drawing or i18n crate: `layout_tests.rs` lists what each may name), keep
 `cargo deny check` clean. No `[patch]` and no vendored copy: `eframe` is our own crate
@@ -187,8 +192,8 @@ version is a fresh tag.
 ## Running tests
 
 - `cargo test` runs the default suite for every workspace package. CI passes `--workspace`
-  explicitly. Use `-p degenview`, `-p degenview-market` or `-p degenview-market-core` to test one.
-- `cargo test --features corpus` includes the slow Pine corpus (`src/pine/tests/corpus.rs`, about
+  explicitly. Use `-p degenview`, `-p degenview-pine`, `-p degenview-market` or `-p degenview-market-core` to test one.
+- `cargo test --features corpus` includes the slow Pine corpus (`crates/pine/src/tests/corpus.rs`, about
   295 scripts).
 - Live market tests use the app's network. Run `cargo test -p degenview --lib
   service::wiring::live_tests -- --ignored`. See [Market data](docs/agent-guides/market-data.md).

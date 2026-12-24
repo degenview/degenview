@@ -8,11 +8,6 @@
 use super::style_view;
 use crate::i18n::{tr, tr_c};
 use crate::model::pine::instance::PineInstance;
-use crate::pine::compiler;
-use crate::pine::compiler::program::InputSchema;
-use crate::pine::inputs::values::{self, InputValues};
-use crate::pine::outputs::style_overrides::{StyleOverrides, StyleRow};
-use crate::pine::syntax::token::Limits;
 use crate::pine_studio::inputs;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::icons::Icon;
@@ -20,6 +15,11 @@ use crate::ui::kit::popover::{self, Placement};
 use crate::ui::kit::{self, SEMIBOLD};
 use crate::ui::settings::card;
 use crate::ui::theme;
+use degenview_pine::compiler;
+use degenview_pine::compiler::program::InputSchema;
+use degenview_pine::inputs::values::{self, InputValues};
+use degenview_pine::outputs::style_overrides::{StyleOverrides, StyleRow};
+use degenview_pine::syntax::token::Limits;
 use eframe::egui::{
     self, Align, Context, CursorIcon, Id, Label, Layout, Rect, ScrollArea, Sense, Ui, UiBuilder,
     Vec2, vec2,
@@ -96,6 +96,8 @@ pub struct PineSettingsPopover {
     auto_apply: bool,
     /// Docked beside the charts, drawn by `show_docked`.
     docked: bool,
+    /// Whether the opener has a place to dock it: the title then carries the pin.
+    dockable: bool,
     /// How far the title has dragged the popover from its chip.
     offset: Vec2,
     /// A drag of the title this frame, taken in by the next.
@@ -133,6 +135,7 @@ impl PineSettingsPopover {
             compact: false,
             auto_apply: false,
             docked: false,
+            dockable: true,
             offset: Vec2::ZERO,
             drag: Vec2::ZERO,
             undocked_now: false,
@@ -155,6 +158,11 @@ impl PineSettingsPopover {
         self.auto_apply = auto_apply;
     }
 
+    /// Leaves the pin out, for an opener with nowhere to dock it.
+    pub fn set_undockable(&mut self) {
+        self.dockable = false;
+    }
+
     pub fn is_docked(&self) -> bool {
         self.docked
     }
@@ -164,7 +172,7 @@ impl PineSettingsPopover {
     pub(crate) fn edit_for_test(
         &mut self,
         name: &str,
-        value: crate::pine::compiler::program::InputValue,
+        value: degenview_pine::compiler::program::InputValue,
     ) {
         self.inputs.insert(name.to_owned(), value);
     }
@@ -357,21 +365,24 @@ impl PineSettingsPopover {
             )
             .clicked();
         }
-        let pin = button(if stays { 1.0 } else { 0.0 });
-        left = left.min(pin.left());
-        if self.docked {
-            ui.painter().rect_filled(pin, 6.0, kit::primary(0.12));
-        }
-        let tooltip = if self.docked {
-            tr!("Undock")
-        } else {
-            tr!("Dock beside the charts")
-        };
-        if kit::hover_button(ui, pin, id.with("pin"), Icon::Pin, tooltip, true, true).clicked() {
-            self.docked = !self.docked;
-            self.offset = Vec2::ZERO;
-            self.drag = Vec2::ZERO;
-            self.undocked_now = !self.docked;
+        if self.dockable {
+            let pin = button(if stays { 1.0 } else { 0.0 });
+            left = left.min(pin.left());
+            if self.docked {
+                ui.painter().rect_filled(pin, 6.0, kit::primary(0.12));
+            }
+            let tooltip = if self.docked {
+                tr!("Undock")
+            } else {
+                tr!("Dock beside the charts")
+            };
+            if kit::hover_button(ui, pin, id.with("pin"), Icon::Pin, tooltip, true, true).clicked()
+            {
+                self.docked = !self.docked;
+                self.offset = Vec2::ZERO;
+                self.drag = Vec2::ZERO;
+                self.undocked_now = !self.docked;
+            }
         }
         let title = Rect::from_min_max(row.min, egui::pos2(left - 8.0, row.bottom()));
         // One line: a wrapped title would push the footer out of a full-height popover.
@@ -559,8 +570,8 @@ fn rebase<V: Clone + PartialEq>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::compiler::program::InputValue;
-    use crate::pine::outputs::style_overrides::StyleKind;
+    use degenview_pine::compiler::program::InputValue;
+    use degenview_pine::outputs::style_overrides::StyleKind;
     use eframe::egui::{self, pos2, vec2};
 
     fn instance(source: &str) -> PineInstance {
@@ -1149,29 +1160,44 @@ mod tests {
     #[test]
     fn escape_in_an_input_leaves_the_field_before_the_popover() {
         use crate::ui::kit::focus::testing::{key, type_into};
-        use eframe::egui::{Event, Id, Key, Modifiers};
+        use crate::ui::render_tests::Screen;
+        use eframe::egui::{Event, Key, Modifiers, PointerButton};
         let source = "//@version=5\nindicator(\"X\")\nlen = input.int(14, \"Length\")\nplot(close)";
         let mut popover = PineSettingsPopover::open(1, &instance(source), Vec::new(), anchor());
-        let input = popover.schema.inputs[0].id.clone();
-        let edit = Id::unique(("input-int", &input)).with("edit");
-        let ctx = Context::default();
+        let mut screen = Screen::new(egui::vec2(900.0, 700.0));
+        let ctx = screen.ctx.clone();
         let mut frame = |events: Vec<Event>| {
-            let raw = egui::RawInput {
-                events,
-                ..Default::default()
-            };
             let mut outcome = Outcome::Open;
-            let mut output = ctx.run_ui(raw, |ui| outcome = popover.show(ui.ctx()));
-            output.textures_delta.clear();
-            (outcome, popover.inputs.len())
+            let output = screen.run(events, |ui| outcome = popover.show(ui.ctx()));
+            (outcome, popover.inputs.len(), output)
         };
+        // A click in the field says which widget it is.
+        for _ in 0..3 {
+            frame(Vec::new());
+        }
+        let value = Screen::rect_of(&frame(Vec::new()).2, "14").expect("the field");
+        let at = value.center();
+        frame(vec![Event::PointerMoved(at)]);
+        for pressed in [true, false] {
+            frame(vec![Event::PointerButton {
+                pos: at,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }]);
+        }
+        let edit = ctx.memory(|memory| memory.focused()).expect("in the field");
         let escape = || vec![key(Key::Escape, Modifiers::NONE)];
+        let mut held = |events| {
+            let (outcome, inputs, _) = frame(events);
+            (outcome, inputs)
+        };
 
         type_into(&ctx, edit, Some("30"), |events| {
-            frame(events);
+            held(events);
         });
-        assert_eq!(frame(escape()), (Outcome::Open, 0));
-        assert_eq!(frame(Vec::new()), (Outcome::Open, 0), "nothing was set");
-        assert_ne!(frame(escape()).0, Outcome::Open, "the next Esc closes it");
+        assert_eq!(held(escape()), (Outcome::Open, 0));
+        assert_eq!(held(Vec::new()), (Outcome::Open, 0), "nothing was set");
+        assert_ne!(held(escape()).0, Outcome::Open, "the next Esc closes it");
     }
 }

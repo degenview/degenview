@@ -1,4 +1,5 @@
 use crate::clock::now_ms;
+use crate::host::calendar::CalendarHost;
 use crate::host::fundamentals::FundamentalsHost;
 use crate::host::paper::PaperHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
@@ -10,6 +11,7 @@ use crate::model::tab::title::{MAX_CUSTOM_TITLE_CHARS, TabChart};
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{ChartSyncSettings, Drawing, DrawingCommand};
 use crate::service::live::LiveFeed;
+use crate::service::live::trades::TradeFeed;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
 use crate::store::indicator_picker::PickerPlace;
@@ -22,6 +24,7 @@ use crate::ui::chart::symbol_picker::SymbolPicker;
 use crate::ui::indicator_picker::IndicatorPicker;
 use crate::ui::paper::chart_trading::PaperOverlayAction;
 use crate::ui::pine::settings_popover::PineSettingsPopover;
+use crate::ui::workspace::interval_jump::IntervalJump;
 use crate::ui::{self, CrosshairInfo, replay::bar, workspace::tool_sidebar};
 use alerts::AlertUi;
 use chart::context::ContextState;
@@ -46,6 +49,7 @@ use undo::UndoHistory;
 use watchlist::WatchlistPane;
 
 mod alerts;
+mod calendar;
 mod chart;
 mod drawing;
 mod empty_page;
@@ -68,6 +72,7 @@ mod undo;
 mod watchlist;
 
 pub use chart::collection::{ChartSummary, ChartTypeError};
+pub(crate) use chart::listing::StockListings;
 pub use chart::snapshot::CaptureError;
 pub use pine::{
     IndicatorError, IndicatorOutcome, PineChartTarget, PineInstanceView, RemoveOutcome,
@@ -96,7 +101,9 @@ pub enum WorkspaceAction {
         alert: Box<PriceAlert>,
         baseline: Option<f64>,
     },
-    /// The price-alert sheet's "Add in Settings".
+    /// Save a Pine alert from an applied chart script.
+    SavePineAlert(Box<crate::model::alert::pine::PineAlertSubscription>),
+    /// An alert sheet's "Add in Settings".
     OpenWebhookSettings,
     /// Open Settings on the SEC EDGAR page (the watchlist's "Set up SEC EDGAR").
     OpenSecSettings,
@@ -106,6 +113,10 @@ pub enum WorkspaceAction {
     OpenOandaSettings,
     /// Open Settings on the Tiingo page (the symbol picker's "Set up Tiingo to search forex" notice).
     OpenTiingoSettings,
+    /// Open Settings on the Bitpanda page.
+    OpenBitpandaSettings,
+    /// Open Settings on the Twelve Data page.
+    OpenTwelveDataSettings,
     /// Open Settings on the Brokers page (the live trading panel).
     OpenBrokerSettings,
     /// Open Settings on the Snapshots page (the camera menu's "Configure Snapshots…").
@@ -150,13 +161,20 @@ pub struct ChartWorkspace {
     next_id: u64,
     indicator_picker: IndicatorPicker,
     symbol_picker: SymbolPicker,
+    /// The "Change interval" box a typed digit opens; `None` while closed.
+    interval_jump: Option<IntervalJump>,
     /// How portfolio cards reach the app's portfolios; set by the window that draws this tab.
     card_env: Option<PortfolioCardEnv>,
     /// The live candle streams, by listing and the candle length streamed.
     live_feeds: HashMap<(Listing, Timeframe), LiveFeed>,
+    /// The charts' hold on each source's shared trade socket (`service::live::trades`): the
+    /// markets of the stock charts that follow its trades.
+    trade_feeds: HashMap<DataSource, TradeFeed>,
     /// The candles of every overlay market on this workspace's charts, fetched once per market.
     overlay_hub: overlay::OverlayHub,
     settings_chart: Option<u64>,
+    /// Settings pages that a chart's error card asked for, until the app is told.
+    error_outbox: Vec<WorkspaceAction>,
     /// The Inputs and Style popover of an applied script, up beside its chip or settings row.
     script_popover: Option<PineSettingsPopover>,
     /// Scripts being set up by clicking their chart.
@@ -190,6 +208,10 @@ pub struct ChartWorkspace {
     market_flow: market_flow::MarketFlowPane,
     /// Where stock charts read their corporate events; set by the window that draws this tab.
     fundamentals: Option<FundamentalsHost>,
+    /// Where charts read economic releases; set by the window that draws this tab.
+    calendar: Option<CalendarHost>,
+    /// The economic calendar panel, while it is open.
+    calendar_panel: Option<crate::ui::calendar::panel::PanelState>,
     /// The order sheet and the orders panel, and the venue they trade on.
     trade: TradeSide,
     /// The chart menu's state: the open menu, its messages, and the panels it toggles.
@@ -198,6 +220,8 @@ pub struct ChartWorkspace {
     snapshot: SnapshotState,
     /// The snapshot settings all windows share (set by the app).
     snapshots: Option<crate::host::snapshot::SnapshotHost>,
+    /// Doji, the assistant: the toolbar's button shows and hides its window.
+    doji: Option<std::sync::Arc<std::sync::Mutex<crate::host::doji::DojiHost>>>,
     /// The bell's count and the price-alert sheet.
     alerts: AlertUi,
     /// What the empty page reads from the database and Keychain, loaded once per visit.
@@ -306,10 +330,13 @@ impl ChartWorkspace {
                 egui::Id::unique(("indicator_picker", id)),
             ),
             symbol_picker: SymbolPicker::new(store.clone()),
+            interval_jump: None,
             card_env: None,
             live_feeds: HashMap::new(),
+            trade_feeds: HashMap::new(),
             overlay_hub: overlay::OverlayHub::new(),
             settings_chart: None,
+            error_outbox: Vec::new(),
             script_popover: None,
             script_setups: Default::default(),
             selected_indicator: None,
@@ -329,10 +356,13 @@ impl ChartWorkspace {
             watchlist_pane: WatchlistPane::default(),
             market_flow: market_flow::MarketFlowPane::default(),
             fundamentals: None,
+            calendar: None,
+            calendar_panel: None,
             trade: TradeSide::default(),
             context: ContextState::default(),
             snapshot: SnapshotState::default(),
             snapshots: None,
+            doji: None,
             alerts: AlertUi::default(),
             empty_page: EmptyPageCache::default(),
             store,
@@ -361,6 +391,7 @@ impl ChartWorkspace {
             timeframe,
             watchlist_visible,
             watchlist_shows_detail,
+            watchlist_selected_list,
             charts,
             columns,
             focused,
@@ -396,6 +427,9 @@ impl ChartWorkspace {
         workspace
             .watchlist_pane
             .set_shows_detail(watchlist_shows_detail);
+        workspace
+            .watchlist_pane
+            .restore_selected_list(watchlist_selected_list);
         workspace.sync = sync;
         workspace.focused = focused;
         workspace.custom_title = custom_title.filter(|title| !title.trim().is_empty());
@@ -570,6 +604,7 @@ impl ChartWorkspace {
         // after, so a menu must have taken the key before the rail and the grid are drawn.
         self.reserve_escape_for_favorites_menu(&ctx);
         self.reserve_escape_for_tool_menus(&ctx);
+        self.reserve_escape_for_interval_jump(&ctx);
         self.handle_keyboard(ui);
         self.handle_clipboard(ui);
         self.tick_content(&ctx);
@@ -607,6 +642,7 @@ impl ChartWorkspace {
         actions.extend(rail_actions);
 
         self.show_watchlist_panel(ui, &ctx);
+        self.show_calendar_panel(ui);
         self.show_market_flow_panel(ui, &ctx);
 
         actions.extend(self.show_trade_panels(ui, paper));
@@ -673,6 +709,7 @@ impl ChartWorkspace {
         }
 
         actions.extend(self.show_symbol_picker(&ctx));
+        self.show_interval_jump(&ctx);
         self.show_tradingview_import(&ctx, &mut actions);
         if self.indicator_picker.is_open() {
             let target = self.indicator_target();
@@ -705,11 +742,15 @@ impl ChartWorkspace {
         }
         self.show_setup_dialog(&ctx);
         actions.extend(self.show_alert_editor(&ctx));
+        actions.extend(self.show_pine_alert_editor(&ctx));
         // Before the notices (in the context UI), so a result is drawn over the window.
         self.show_studio(&ctx);
         actions.extend(self.show_context_ui(&ctx, &mut lock(paper)));
         actions.extend(self.take_logs_actions());
+        actions.append(&mut self.error_outbox);
         actions.extend(self.take_financials_requests());
+        self.take_event_settings_requests();
+        self.take_calendar_requests();
         if self.watchlist_pane.take_sec_settings_request() {
             actions.push(WorkspaceAction::OpenSecSettings);
         }
@@ -732,6 +773,9 @@ impl Drop for ChartWorkspace {
             .release(chart::extended::extended_quote_owner(self.id));
         self.quote_coordinator
             .release(chart::market_state::market_state_owner(self.id));
+        // The rows of other windows stop reading this workspace's charts.
+        self.quote_book
+            .observe_charts(self.id, std::collections::HashMap::new(), 0);
     }
 }
 
@@ -799,6 +843,227 @@ mod tests {
             }
         }
         labels
+    }
+
+    #[test]
+    fn escape_shuts_the_interval_box_and_leaves_the_armed_tool_in_hand() {
+        use egui::{Event, Key, Modifiers};
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let mut time = 0.0;
+        workspace.arm_tool(crate::model::Tool::TrendLine);
+        for _ in 0..3 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        workspace_frame(
+            &ctx,
+            &mut workspace,
+            &paper,
+            &mut time,
+            vec![Event::Text("5".into())],
+        );
+        assert!(workspace.interval_jump.is_some(), "a digit opens the box");
+        for _ in 0..3 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        assert!(ctx.text_edit_focused(), "the box has the keyboard");
+        let key = |pressed| Event::Key {
+            key: Key::Escape,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        workspace_frame(
+            &ctx,
+            &mut workspace,
+            &paper,
+            &mut time,
+            vec![key(true), key(false)],
+        );
+        assert!(workspace.interval_jump.is_none(), "Escape shuts the box");
+        assert_eq!(
+            workspace.tools.active_tool(),
+            crate::model::Tool::TrendLine,
+            "and only the box: the tool is still in hand"
+        );
+    }
+
+    #[test]
+    fn a_digit_typed_after_clicking_the_chart_opens_the_interval_box() {
+        use egui::{Event, Modifiers, PointerButton};
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let mut time = 0.0;
+        for _ in 0..3 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        let spot = egui::pos2(600.0, 450.0);
+        let button = |pressed| Event::PointerButton {
+            pos: spot,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        for events in [
+            vec![Event::PointerMoved(spot)],
+            vec![button(true)],
+            vec![button(false)],
+        ] {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, events);
+        }
+        for _ in 0..3 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        workspace_frame(
+            &ctx,
+            &mut workspace,
+            &paper,
+            &mut time,
+            vec![Event::Text("5".into())],
+        );
+        assert!(
+            workspace.interval_jump.is_some(),
+            "a click on the chart leaves the keyboard to the shortcuts"
+        );
+    }
+
+    #[test]
+    fn a_selected_table_cell_keeps_the_digits_typed_for_it() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let mut time = 0.0;
+        // What the drawing layer leaves each frame while a cell of a table is selected.
+        crate::ui::mark_table_cell_selected(&ctx);
+        workspace_frame(
+            &ctx,
+            &mut workspace,
+            &paper,
+            &mut time,
+            vec![egui::Event::Text("5".into())],
+        );
+        assert!(workspace.interval_jump.is_none());
+    }
+
+    #[test]
+    fn the_interval_box_goes_once_something_else_takes_the_keyboard() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let mut time = 0.0;
+        let digit = || vec![egui::Event::Text("5".into())];
+        workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        workspace_frame(&ctx, &mut workspace, &paper, &mut time, digit());
+        for _ in 0..3 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        assert!(workspace.interval_jump.is_some());
+        workspace.open_symbol_picker();
+        for _ in 0..3 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        assert!(
+            workspace.interval_jump.is_none(),
+            "the search has the keyboard, so no box is left under it"
+        );
+    }
+
+    #[test]
+    fn a_press_on_the_interval_box_leaves_its_field_the_keyboard() {
+        use egui::{Event, Modifiers, PointerButton};
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let mut time = 0.0;
+        workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        workspace_frame(
+            &ctx,
+            &mut workspace,
+            &paper,
+            &mut time,
+            vec![Event::Text("5".into())],
+        );
+        for _ in 0..3 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        let area = ctx
+            .memory(|memory| memory.area_rect(egui::Id::unique("interval-jump")))
+            .expect("the box is up");
+        // Its title, above the field.
+        let title = area.center_top() + egui::vec2(0.0, 18.0);
+        let button = |pressed| Event::PointerButton {
+            pos: title,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        for events in [
+            vec![Event::PointerMoved(title)],
+            vec![button(true)],
+            vec![button(false)],
+            Vec::new(),
+            Vec::new(),
+        ] {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, events);
+        }
+        assert!(workspace.interval_jump.is_some());
+        assert!(ctx.text_edit_focused(), "the field has the keyboard again");
+    }
+
+    #[test]
+    fn a_digit_typed_over_a_chart_menu_opens_no_interval_box() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let mut time = 0.0;
+        workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        let chart_id = workspace.charts[0].id;
+        workspace.open_context_menu(
+            chart_id,
+            crate::ui::ContextRequest {
+                at: egui::pos2(600.0, 400.0),
+                time_ms: None,
+                price: None,
+                target: crate::model::chart::context::Target::Background,
+                button: None,
+            },
+        );
+        workspace_frame(
+            &ctx,
+            &mut workspace,
+            &paper,
+            &mut time,
+            vec![egui::Event::Text("5".into())],
+        );
+        assert!(workspace.context_menu_open());
+        assert!(workspace.interval_jump.is_none());
     }
 
     #[test]
@@ -1024,6 +1289,7 @@ mod tests {
             timeframe: Timeframe::HOUR_1,
             watchlist_visible: false,
             watchlist_shows_detail: false,
+            watchlist_selected_list: Some(123),
             charts: vec![
                 PersistedChart {
                     session: Default::default(),
@@ -1063,8 +1329,8 @@ mod tests {
                         ..IndicatorConfig::default()
                     },
                     appearance: crate::model::ChartAppearance {
-                        bullish: [12, 34, 56],
-                        bearish: [210, 87, 65],
+                        bullish: Some([12, 34, 56]),
+                        bearish: Some([210, 87, 65]),
                         axis_decimals: Some(3),
                         axis_small_prices: crate::model::SmallPrices::Decimals,
                         style: crate::model::ChartStyle {

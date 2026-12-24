@@ -190,9 +190,10 @@ Keeps a hostile change out of a signed release; each rule's reason is in `releas
   needs a reason. Locally: `cargo install cargo-deny --locked && cargo deny check`.
   Nothing is patched or vendored. The one dependency we changed is `eframe` (window fixes: a hidden
   viewport is never presented, issues #622 and #733, every other window shown only after its first
-  painted frame, and on macOS a zoom made through the system is seen): it is our own crate `degenview-eframe` (repository
+  painted frame, on macOS a zoom made through the system is seen, and on Windows no raw mouse or
+  keyboard input is registered, issue #1186): it is our own crate `degenview-eframe` (repository
   `degenview/eframe`, eframe 0.37 plus that diff), published to crates.io and pinned exactly in `Cargo.toml` as
-  `eframe = { package = "degenview-eframe", version = "=0.37.4" }`, so `cargo deny` and the checksum in
+  `eframe = { package = "degenview-eframe", version = "=0.37.5" }`, so `cargo deny` and the checksum in
   `Cargo.lock` cover it like any other crate. Remove it once egui ships the fix. Its default features are listed in
   `Cargo.toml` without `system_fonts` (the app picks its own fonts), and a direct `winit` line turns on
   winit's defaults, which that list cannot name; compare both with the new eframe on every upgrade.
@@ -542,3 +543,6 @@ executables). Deploy Production's CloudKit schema before a release that changes 
   cancel skips the swap (swapping again would move the new version over the kept copy). The macOS
   helper also starts the app only if the old process is gone when its 60 s wait ends. A spawn failure
   in `on_exit` is only logged; the user reopens the app. Not run end-to-end on any OS yet.
+- **The login-item alert agent is not swapped by the update**: it keeps running from the moved
+  bundle. The relaunched app restarts it when its health names another build; see
+  [Alerts](alerts-webhooks.md#alerts).

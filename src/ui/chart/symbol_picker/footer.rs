@@ -88,7 +88,7 @@ pub(super) fn show(ui: &mut Ui, area: Rect, footer: Footer) -> bool {
             ui.painter(),
             Rect::from_center_size(pos2(left - 14.0, area.center().y), Vec2::splat(14.0)),
             Icon::Check,
-            theme::UP,
+            theme::up(),
         );
         right = left - 30.0;
     }
@@ -138,6 +138,7 @@ pub(super) fn return_hint(
             Some(current) => tr!("Compare with {market}", market = current),
             None => tr!("Compare").to_owned(),
         },
+        Primary::Select => tr!("Select").to_owned(),
         Primary::AddChart => tr!("Add chart").to_owned(),
         Primary::AddCard => tr!("Add card").to_owned(),
         Primary::OpenChain => tr!("Show options").to_owned(),

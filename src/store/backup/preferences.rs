@@ -1,6 +1,6 @@
 use crate::i18n::Preference;
 use crate::model::MomentFormat;
-use crate::model::app_theme::AppTheme;
+use crate::model::app_theme::{AppTheme, AppThemeSlots, SLOTS_KEY};
 use crate::model::chart::snapshot::{SnapshotHost, SnapshotPrefs};
 use crate::model::chart::template::TemplateId;
 use crate::model::drawings::favorites::FavoriteTools;
@@ -44,6 +44,9 @@ macro_rules! preferences {
                 if let Some(snapshot) = &mut prefs.snapshot {
                     portable_snapshot(snapshot);
                 }
+                if let Some(slots) = &mut prefs.theme_slots {
+                    slots.extra.clear();
+                }
                 if let Some(editor) = &mut prefs.editor {
                     editor.extra.clear();
                 }
@@ -68,6 +71,7 @@ macro_rules! preferences {
 
 preferences! {
     theme: AppTheme => "appTheme",
+    theme_slots: AppThemeSlots => "app.themeSlots",
     drawing_defaults: HashMap<Tool, DrawingStyle> => "drawing.defaults",
     drawing: DrawingPrefs => "drawing.prefs",
     drawing_favorites: FavoriteTools => "drawing.favorites",
@@ -95,6 +99,10 @@ impl Preferences {
             .editor
             .as_ref()
             .is_some_and(|editor| !editor.extra.is_empty())
+            || self
+                .theme_slots
+                .as_ref()
+                .is_some_and(|slots| !slots.extra.is_empty())
         {
             return Err(Error::Content);
         }
@@ -105,7 +113,15 @@ impl Preferences {
         let local_snapshot: Option<SnapshotPrefs> = store.setting_strict(SnapshotPrefs::KEY)?;
         let local_editor: Option<EditorPrefs> =
             store.setting_strict(crate::model::editor_theme::prefs::KEY)?;
+        let local_slots: Option<AppThemeSlots> = store.setting_strict(SLOTS_KEY)?;
         self.apply(store)?;
+        if let Some(local) = local_slots
+            && !local.extra.is_empty()
+        {
+            let mut merged = self.theme_slots.clone().unwrap_or_default();
+            merged.extra = local.extra;
+            store.set_setting(SLOTS_KEY, &merged)?;
+        }
 
         if let Some(local) = local_snapshot {
             let mut local_only = local.clone();

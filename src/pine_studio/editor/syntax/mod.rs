@@ -14,11 +14,11 @@
 
 use super::symbols::{Kind, SymbolTable};
 use crate::model::editor_theme::SyntaxRole;
-use crate::pine::compiler::is_named_constant;
-use crate::pine::compiler::symbol_catalog as catalog;
-use crate::pine::syntax::lexer::Lexer;
-use crate::pine::syntax::token::{Token, TokenKind};
 use crate::ui::editor_appearance::Appearance;
+use degenview_pine::compiler::is_named_constant;
+use degenview_pine::compiler::symbol_catalog as catalog;
+use degenview_pine::syntax::lexer::Lexer;
+use degenview_pine::syntax::token::{Token, TokenKind};
 use eframe::egui::{Color32, FontId, TextFormat, text::LayoutJob};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -143,8 +143,9 @@ fn namespaces() -> &'static HashSet<String> {
 
 const QUALIFIERS: [&str; 4] = ["series", "simple", "const", "input"];
 const RESERVED_WORDS: [&str; 6] = ["import", "export", "method", "type", "enum", "as"];
-/// Words the lexer reads as plain names but that steer a loop: `for i = 0 to 9`, `for x in xs`.
-const CONTROL_WORDS: [&str; 2] = ["in", "to"];
+/// Words the lexer reads as plain names but that steer the flow: `for i = 0 to 9`, `for x in xs`,
+/// and a `once` whose block is not typed yet.
+const CONTROL_WORDS: [&str; 3] = ["in", "to", "once"];
 
 fn token_name(token: &Token) -> Option<String> {
     match &token.kind {

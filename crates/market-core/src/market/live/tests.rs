@@ -542,3 +542,53 @@ fn a_seen_price_extends_the_held_candle_and_keeps_its_open_and_volume() {
     );
     assert_eq!(extend(&mut Vec::new(), &seen(minute, 20.0)), None);
 }
+
+/// A price from after the close would move the last regular candle of a long intraday chart: the
+/// session grid counts the hour after the close into the last bucket.
+#[test]
+fn a_price_outside_the_session_leaves_the_last_candle_alone() {
+    // Monday 14 December 2026: the session is 14:30 to 21:00 UTC.
+    let at = |hour: i64, minute: i64| {
+        days_from_civil(2026, 12, 14) * 86_400_000 + (hour * 60 + minute) * 60_000
+    };
+    let seen = |at_ms: i64| Kline {
+        open_time: at_ms,
+        close_time: at_ms,
+        open: 120.0,
+        high: 120.0,
+        low: 120.0,
+        close: 120.0,
+        volume: 0.0,
+    };
+    for (timeframe, last_open) in [
+        (Timeframe::MINUTE_1, at(20, 59)),
+        (Timeframe::MINUTE_30, at(20, 30)),
+        (Timeframe::HOUR_1, at(20, 30)),
+        (
+            Timeframe::new(2, crate::TimeUnit::Hour).unwrap(),
+            at(20, 30),
+        ),
+        (
+            Timeframe::new(4, crate::TimeUnit::Hour).unwrap(),
+            at(18, 30),
+        ),
+    ] {
+        let held = candle(last_open, 100.0);
+        for outside in [at(21, 20), at(14, 0)] {
+            let mut candles = vec![held.clone()];
+            assert_eq!(
+                extend_live(Grid::UsEquities, timeframe, &mut candles, &seen(outside)),
+                None,
+                "{timeframe:?} at {outside}"
+            );
+            assert_eq!(candles, vec![held.clone()], "{timeframe:?} at {outside}");
+        }
+        // The last minute of the session still extends it.
+        let mut candles = vec![held.clone()];
+        assert_eq!(
+            extend_live(Grid::UsEquities, timeframe, &mut candles, &seen(at(20, 59))),
+            Some(last_open),
+            "{timeframe:?}"
+        );
+    }
+}

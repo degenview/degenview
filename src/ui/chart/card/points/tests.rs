@@ -3,8 +3,8 @@ use super::super::*;
 use super::{PendingScript, PickView, SetupEvent, SetupView};
 use crate::model::chart::canvas::ChartCanvas;
 use crate::model::chart::kind::LineDash;
-use crate::pine::inputs::points::PointAxes;
 use crate::service::work_queue::wait_until;
+use degenview_pine::inputs::points::PointAxes;
 
 fn asking(pane: Option<u64>) -> SetupView {
     SetupView {
@@ -310,7 +310,7 @@ fn marked() -> (Harness, Pos2, f32) {
         id,
         &std::collections::HashMap::from([(
             "from".to_owned(),
-            crate::pine::compiler::program::InputValue::Int(at),
+            degenview_pine::compiler::program::InputValue::Int(at),
         )]),
     );
     harness.card.set_marked_script(Some(id));
@@ -630,7 +630,7 @@ fn a_time_on_a_pane_with_no_price_scale_is_still_there_to_drag() {
         id,
         &std::collections::HashMap::from([(
             "from".to_owned(),
-            crate::pine::compiler::program::InputValue::Int(at),
+            degenview_pine::compiler::program::InputValue::Int(at),
         )]),
     );
     harness.card.set_marked_script(Some(id));
@@ -676,7 +676,7 @@ fn a_held_point_whose_input_changes_under_it_is_let_go() {
             id,
             &std::collections::HashMap::from([(
                 "from".to_owned(),
-                crate::pine::compiler::program::InputValue::Int(elsewhere),
+                degenview_pine::compiler::program::InputValue::Int(elsewhere),
             )]),
         );
         harness.frame();
@@ -769,4 +769,36 @@ fn a_pane_stretched_by_its_markers_has_one_scale_for_everything() {
         panic!("line at {line}: {moves:?}");
     };
     near(moved.price, expected, "dragged line");
+}
+
+#[test]
+fn the_crosshair_takes_the_magnet_with_a_dragged_price_point() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let level = harness.candles[harness.candles.len() - 20].close;
+    let source = format!(
+        "//@version=6\nindicator(\"M\", overlay = true)\n\
+         level = input.price({level}, \"Level\")\nplot(level)"
+    );
+    let id = harness.card.add_pine_instance(None, "M", &source);
+    harness.card.set_marked_script(Some(id));
+    harness.draw();
+    harness.magnet = crate::model::MagnetMode::Strong;
+    let view = harness.card.drawn.clone().expect("drawn view");
+    let slot = view.end - 10;
+    let from = Pos2::new(view.slots().centre(slot as f64), view.scale().y(level));
+    harness.pointer = Some(from);
+    harness.frame();
+    harness.frame();
+    harness.button = Some(true);
+    harness.frame();
+    harness.pointer = Some(from + Vec2::new(0.0, -40.0));
+    harness.frame();
+    let (_, dragging) = harness.frame();
+    harness.button = Some(false);
+    harness.frame();
+    let moves = harness.card.take_point_moves();
+    let [moved] = moves[..] else {
+        panic!("{moves:?}");
+    };
+    assert_eq!(dragging.hover_level, Some(HoverLevel::Price(moved.price)));
 }

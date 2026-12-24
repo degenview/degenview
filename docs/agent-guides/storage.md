@@ -39,3 +39,12 @@ See [iCloud Sync](../icloud-sync.md) and [Tabs and state](tabs-state.md) for fea
 - **Derived writes.** Only write marks, stale days or rebuilt points for a portfolio still in
   the store. A stale background ledger must never revive one deleted by sync.
   `move_to_new_device` preserves unreadable derived settings.
+- **Portable backup** (`store::backup`, Settings ▸ Backup) is a manual, encrypted copy of what a
+  person can move to another computer. A new document table needs a decision in its
+  `a_new_document_table_requires_a_backup_decision` test; a new portable `setting` goes into
+  `sync::record::policy::PORTABLE_SETTINGS` and gets a reviewed, typed field in
+  `store::backup::preferences`. Credentials and machine state never go in. Its validation must not
+  be stricter than the app: a reference the app lets dangle (a deleted script, layout, template,
+  theme, portfolio or a picture not here yet) must still export and restore. A restore never
+  deletes pictures, drops the iCloud binding (so turning sync on again merges), and needs to be the
+  only app instance on the profile.

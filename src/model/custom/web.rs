@@ -6,7 +6,9 @@ use degenview_data::database::{DatabaseError, DatabaseSettings};
 use degenview_data::decode::Format;
 use degenview_data::rest::{Auth, MIN_EVERY_SECS, Method, Pagination, RestError, RestSettings};
 use degenview_data::source::Connector;
-use degenview_data::stream::{Backfill, SECRET, StreamSettings};
+use degenview_data::stream::{
+    Backfill, DEFAULT_HEARTBEAT_SECS, Heartbeat, Reply, SECRET, StreamSettings,
+};
 use degenview_data::time::{TimeFormat, TimeReader};
 use std::fmt;
 
@@ -134,6 +136,8 @@ pub enum FormProblem {
     AuthName,
     /// The seconds of silence are not a number.
     Silence,
+    /// The seconds between heartbeats are not a number.
+    HeartbeatEvery,
     /// The key goes in a message, and no message says where.
     SecretPlace,
     /// What the history request refuses.
@@ -181,7 +185,7 @@ impl Asked {
                         ..(**typed).clone()
                     } == StreamSettings {
                         backfill: None,
-                        ..stream.clone()
+                        ..(**stream).clone()
                     }
             }
             _ => false,
@@ -194,6 +198,10 @@ impl Asked {
 pub struct StreamForm {
     /// Messages to send once connected, one a line.
     pub send: String,
+    /// The reply to wait for before `then` goes, as `/pointer=value`; empty to send everything at once.
+    pub after: String,
+    /// Messages to send once that reply has come, one a line.
+    pub then: String,
     pub rows: String,
     pub sequence: String,
     /// The address of the history, empty for none.
@@ -201,12 +209,17 @@ pub struct StreamForm {
     /// What a setup says about the history request besides its address.
     history_kept: RestSettings,
     pub silence_secs: String,
+    /// A message to send every so often; empty for none.
+    pub heartbeat: String,
+    pub heartbeat_secs: String,
 }
 
 impl Default for StreamForm {
     fn default() -> Self {
         Self {
             send: String::new(),
+            after: String::new(),
+            then: String::new(),
             rows: String::new(),
             sequence: String::new(),
             history: String::new(),
@@ -215,6 +228,8 @@ impl Default for StreamForm {
                 ..RestSettings::default()
             },
             silence_secs: "60".to_owned(),
+            heartbeat: String::new(),
+            heartbeat_secs: DEFAULT_HEARTBEAT_SECS.to_string(),
         }
     }
 }
@@ -302,9 +317,24 @@ impl WebForm {
     pub fn of_stream(settings: &StreamSettings) -> Self {
         let mut stream = StreamForm {
             send: settings.send.join("\n"),
+            after: settings
+                .after
+                .as_ref()
+                .map(|reply| format!("{}={}", reply.pointer, reply.equals))
+                .unwrap_or_default(),
+            then: settings.then.join("\n"),
             rows: settings.rows.clone(),
             sequence: settings.sequence.clone(),
             silence_secs: settings.silence_secs.to_string(),
+            heartbeat: settings
+                .heartbeat
+                .as_ref()
+                .map(|heartbeat| heartbeat.message.clone())
+                .unwrap_or_default(),
+            heartbeat_secs: settings.heartbeat.as_ref().map_or_else(
+                || DEFAULT_HEARTBEAT_SECS.to_string(),
+                |heartbeat| heartbeat.every_secs.to_string(),
+            ),
             ..StreamForm::default()
         };
         let mut from = String::new();
@@ -501,25 +531,56 @@ impl WebForm {
                 .then(|| text.to_owned())
                 .ok_or(FormProblem::Pointer)
         };
-        let send: Vec<String> = stream
-            .send
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty())
-            .map(str::to_owned)
-            .collect();
+        let lines = |text: &str| -> Vec<String> {
+            text.lines()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(str::to_owned)
+                .collect()
+        };
+        let send = lines(&stream.send);
+        let then = lines(&stream.then);
         let auth = self.auth()?;
-        if auth == Auth::Message && !send.iter().any(|message| message.contains(SECRET)) {
+        if auth == Auth::Message
+            && !send
+                .iter()
+                .chain(&then)
+                .any(|message| message.contains(SECRET))
+        {
             return Err(FormProblem::SecretPlace);
         }
+        // `/state=AUTHORIZED`; a text without its `=` has no value, which `validate` refuses.
+        let after = match stream.after.trim() {
+            "" => None,
+            text => {
+                let (pointer, equals) = text.split_once('=').unwrap_or((text, ""));
+                Some(Reply {
+                    pointer: pointer.trim().to_owned(),
+                    equals: equals.trim().to_owned(),
+                })
+            }
+        };
         let mut settings = StreamSettings {
             url: self.url.trim().to_owned(),
             headers: self.named_headers(),
             auth,
             send,
+            then,
+            after,
             rows: pointer(&stream.rows)?,
             sequence: pointer(&stream.sequence)?,
             backfill: None,
+            heartbeat: match stream.heartbeat.trim() {
+                "" => None,
+                message => Some(Heartbeat {
+                    message: message.to_owned(),
+                    every_secs: stream
+                        .heartbeat_secs
+                        .trim()
+                        .parse()
+                        .map_err(|_| FormProblem::HeartbeatEvery)?,
+                }),
+            },
             silence_secs: stream
                 .silence_secs
                 .trim()
@@ -647,6 +708,91 @@ mod tests {
 
         form.auth = AuthKind::Message;
         assert_eq!(form.settings(), Err(FormProblem::SecretPlace));
+    }
+
+    #[test]
+    fn a_reply_to_wait_for_is_typed_as_a_pointer_and_a_value_and_read_back() {
+        let mut form = WebForm {
+            url: "wss://api.test/ws".to_owned(),
+            auth: AuthKind::Message,
+            ..WebForm::for_stream()
+        };
+        let stream = form.stream.as_mut().unwrap();
+        stream.send = "{\"type\":\"AUTH\",\"token\":\"{secret}\"}".to_owned();
+        stream.after = " /state = AUTHORIZED ".to_owned();
+        stream.then = "{\"type\":\"SUB\"}\n\n".to_owned();
+        let Ok(Asked::Stream(settings)) = form.settings() else {
+            panic!("{:?}", form.settings());
+        };
+        assert_eq!(
+            settings.after,
+            Some(Reply {
+                pointer: "/state".to_owned(),
+                equals: "AUTHORIZED".to_owned(),
+            })
+        );
+        assert_eq!(settings.then, [r#"{"type":"SUB"}"#]);
+        assert_eq!(
+            WebForm::of_stream(&settings).settings(),
+            Ok(Asked::Stream(settings))
+        );
+
+        // A reply without a value, or without anything to send after it, is refused.
+        let stream = form.stream.as_mut().unwrap();
+        stream.after = "/state".to_owned();
+        assert_eq!(form.settings(), Err(FormProblem::Request(RestError::Reply)));
+        let stream = form.stream.as_mut().unwrap();
+        stream.after = "/state=AUTHORIZED".to_owned();
+        stream.then.clear();
+        assert_eq!(form.settings(), Err(FormProblem::Request(RestError::Reply)));
+        // The key may be where the messages after the reply say it, and nowhere else.
+        let stream = form.stream.as_mut().unwrap();
+        stream.send = "{\"type\":\"SETUP\"}".to_owned();
+        stream.then = "{\"type\":\"AUTH\",\"token\":\"{secret}\"}".to_owned();
+        assert!(matches!(form.settings(), Ok(Asked::Stream(_))));
+        form.stream.as_mut().unwrap().then = "{}".to_owned();
+        assert_eq!(form.settings(), Err(FormProblem::SecretPlace));
+    }
+
+    #[test]
+    fn a_heartbeat_is_typed_as_a_message_and_seconds_and_read_back() {
+        let mut form = WebForm {
+            url: "wss://api.test/ws".to_owned(),
+            ..WebForm::for_stream()
+        };
+        let Ok(Asked::Stream(settings)) = form.settings() else {
+            panic!("{:?}", form.settings());
+        };
+        assert_eq!(settings.heartbeat, None, "none unless a message is typed");
+
+        let stream = form.stream.as_mut().unwrap();
+        stream.heartbeat = " {\"type\":\"KEEPALIVE\"} ".to_owned();
+        let Ok(Asked::Stream(settings)) = form.settings() else {
+            panic!("{:?}", form.settings());
+        };
+        assert_eq!(
+            settings.heartbeat,
+            Some(Heartbeat {
+                message: r#"{"type":"KEEPALIVE"}"#.to_owned(),
+                every_secs: DEFAULT_HEARTBEAT_SECS,
+            })
+        );
+        let read = WebForm::of_stream(&settings);
+        assert_eq!(read.settings(), Ok(Asked::Stream(settings)));
+
+        let stream = form.stream.as_mut().unwrap();
+        stream.heartbeat_secs = "often".to_owned();
+        assert_eq!(form.settings(), Err(FormProblem::HeartbeatEvery));
+        form.stream.as_mut().unwrap().heartbeat_secs = "0".to_owned();
+        assert_eq!(
+            form.settings(),
+            Err(FormProblem::Request(RestError::Heartbeat))
+        );
+        // Seconds nobody typed do not matter while there is no message.
+        let stream = form.stream.as_mut().unwrap();
+        stream.heartbeat.clear();
+        stream.heartbeat_secs = "often".to_owned();
+        assert!(matches!(form.settings(), Ok(Asked::Stream(_))));
     }
 
     #[test]

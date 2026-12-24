@@ -6,6 +6,7 @@ use crate::service::image::icon;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::emblem as marks;
 use degenview_market_core::market::grammar::biquote::Class;
+use degenview_market_core::market::metatrader::Kind;
 use eframe::egui::{self, Color32, CornerRadius, FontId, Painter, Rect, Ui, Vec2};
 
 /// A coin, company or market logo in a circle; a hue-seeded monogram until (or unless) the
@@ -29,6 +30,8 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataS
         DataSource::Hyperliquid if source.is_builder_market(market) => {
             Some((source, market.to_owned()))
         }
+        // It may be a stock under a coin's ticker: the cache asks its listing.
+        _ if source.may_be_traditional(market) => Some((source, market.to_owned())),
         DataSource::Binance
         | DataSource::Coinbase
         | DataSource::Okx
@@ -36,17 +39,26 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataS
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Bitpanda
+        | DataSource::Robinhood
         | DataSource::Hyperliquid
         | DataSource::CoinGecko => {
             let coin = source.multiple_of(market).unwrap_or_else(|| base.clone());
             Some((DataSource::Binance, format!("{coin}USDT")))
         }
-        DataSource::Alpaca | DataSource::Yahoo => Some((source, base.clone())),
-        DataSource::Biquote => match source.biquote_class(market) {
+        DataSource::Alpaca | DataSource::Yahoo | DataSource::Ibkr => Some((source, base.clone())),
+        DataSource::MetaTrader => match source.terminal_kind(market) {
+            Some(Kind::Crypto) => Some((DataSource::Binance, format!("{base}USDT"))),
+            // A broker's share by its ticker, as its listing has it.
+            Some(Kind::Stock | Kind::Fund) => Some((DataSource::Yahoo, base.clone())),
+            _ => None,
+        },
+        DataSource::Biquote | DataSource::TwelveData => match source.market_class(market) {
             Some(Class::Crypto) => Some((DataSource::Binance, format!("{base}USDT"))),
             Some(Class::Stock) => Some((source, base.clone())),
             _ => None,

@@ -116,6 +116,21 @@ moves. Nothing derived is stored: a drawing holds its anchors and its style.
 - **Text** along a line is turned to follow it (never upside down) by `TextShape`; its
   horizontal alignment places it along the visible stretch and its vertical alignment above, on or
   below. A vertical line's text reads up the line or across it (`TextOrientation`).
+  Text set **on** the line is not struck through: a line's with vertical alignment Middle, a
+  vertical line's centred across it (`TextPlace::Column`). The line is stroked around the text's
+  turned box plus `CUT_MARGIN` (`Shown::room_on_line`, `geometry::line::cut_out`), every line it
+  crosses (a channel's other edge is cut only where the box reaches it). Text above or below,
+  hidden, being edited, or only the "Add text" invitation leaves the line whole. The box is the
+  one `line_text_box` / `column_text_box` places the text by, so the gap cannot drift from the
+  text. Pieces of line under 3 px left beside the text are not stroked (a stray dot). Dashes
+  start afresh after the gap. **Measured on TradingView 2026-12-15** (built-in browser, canvas
+  pixels): the line is cut on sloped, vertical and left-aligned text and behind a Fibonacci level's
+  centred label, with about 7 px between glyphs and line each side (14 and 12 px type), hence
+  `CUT_MARGIN` 6 from the laid-out box. A line sloped 32° left 6.5 px along the line each side of
+  the glyphs, the same as a level one. The text and
+  level labels are laid out before any line is stroked (`layout_labels`, `shown_in_place`).
+  `text_gap_tests.rs` sweeps every tool and alignment; its ignored `text_gap_gallery` writes
+  pictures (`DEGENVIEW_GALLERY_DIR=<dir>`).
 
 ### Text on lines, edited in place
 
@@ -138,9 +153,11 @@ same text.
   it measures the market it was drawn on. Saved, a chart's drawings are still one flat array
   (`model::drawings::market::MarketDrawings`): each drawing's body names its `market` and carries
   `"since": 2` (`DRAWING_FORMAT`), so the layout's drawing records, their keys and ids are as before.
-  A drawing that names no market (saved by a build before this one) is dropped when read. Ids stay
-  unique per chart across markets, and one counter (`ChartDrawings::next_id`) serves them all; when another Mac's layout is
-  merged into an open tab, a drawing made here that takes an id of another market is renumbered.
+  A drawing that names no market (saved by a build before this one) is dropped when read. Ids are
+  unique per chart across markets and random (`model::drawings::own`), so two Macs do not give
+  their drawings one; `ChartDrawings::next_id` holds the next. When another Mac's layout is merged
+  into an open tab, a drawing made here that takes the id of another (only ids counted by an older
+  build do) is renumbered.
   Changing the symbol also drops what is in progress on the old market (`DrawingLayer::abandon`: a
   gesture, an inline text draft, a table cell, the open menu).
 - The app has not shipped with the older forms, so nothing is kept for them: the trend line is a
@@ -212,7 +229,10 @@ a theme switch.
   flattened to within 0.25 px (at most 256 segments). A new curve is straight until its control
   is placed.
 - **Arrow marks**: a fixed 20 × 26 px glyph whose tip sits 4 px from the anchor; never stretched
-  by the price scale.
+  by the price scale. Their text follows the mark's colour until it is given one of its own, as a
+  wave's labels do (`DrawingStyle::recolor`). The style remembers that it has one
+  (`TextStyle::own_color`), so the mark may take the same colour without taking the text along;
+  picking the mark's colour for the text ties them together again.
 - **Polygons**: filled with the **even-odd** rule, exactly, by horizontal bands split where edges
   cross. Concave and self-intersecting polylines fill and hit-test the same way; a pentagram has a
   hole.
@@ -266,8 +286,9 @@ A middle click no drawing is under takes off the indicator under it, built-in or
 price chart or in its own pane (one undo step). `ui/chart/card/indicator_hit.rs` runs each
 indicator's own painter once more into a painter that shows nothing and tests the shapes: lines,
 marks, labels and plot columns are targets; backgrounds, fills, box and band interiors and tables
-are not. Where two meet the one painted on top goes, so a built-in wins over a script put behind the
-chart (`behind_chart = true`, or the user's visual order). **Different here:** TradingView's middle click also removes a compared market, which this
+are not. Where two meet the one painted on top goes
+([draw order](chart-canvas.md#the-price-charts-sources)), and an indicator hidden under a candle is
+out of reach. **Different here:** TradingView's middle click also removes a compared market, which this
 one leaves.
 
 ## Picking and moving
@@ -291,6 +312,23 @@ is selected or moves: a press places a point.
 - **Ctrl/⌘-click** adds or takes away; **Ctrl/⌘-drag** of a body moves a copy of the selection.
   Shift does not build a selection ([measuring](#measuring-with-shift)).
 - A locked drawing is selected but does not move: the drag pans.
+- A drag or an arrow move is stored with `ReplaceUnchanged`: only if its drawings are still what
+  it started from, so an undo, another Mac or an MCP client is not written over. The preview
+  drops as soon as the change is seen.
+- Undo or Redo during a move settles it first: a held arrow's move is stored, so it is the step
+  taken back; a drag is dropped. Neither leaves an edit to be stored afterwards, which would
+  empty Redo.
+- **Arrow keys** move the selection: Left and Right by one candle, Up and Down by one tick of the
+  price (`nudge.rs`), as TradingView (measured on its charting library demo, 2026-12-19). The tick
+  is a future's or pair's own (`Contract::tick`), else the one a custom series declares, else its quoted places, else a share's cent (0.0001 below 1),
+  else the one its candles are written in (`DataSource::price_step`). Candles alone would not do
+  for shares: Yahoo's AAPL reads 0.01 on daily bars and 0.0001 on 1-minute ones.
+  On a logarithmic scale the first point moves by the tick and the others by
+  the same ratio. Locked drawings and ones not on screen stay. A table pinned to the screen moves
+  10 px (not measured). **Different here:** a held key is one gesture, as a drag is, stored once as
+  one undo step, and Escape puts the drawings back (TradingView stores every key repeat as a step
+  of its own, which would fill our 200-step history); only plain arrows move drawings
+  (TradingView also answers with Shift, Alt, Ctrl or ⌘, which are replay and scroll keys here).
 - Pointer: the hand on a body or a locked drawing, the arrow on a point handle, resize arrows on
   box edges and corners, the grabbing hand while moving. Hovered and selected drawings show their
   handles.
@@ -404,8 +442,9 @@ measured:** pictures, and whether the 5 steps change with another `smooth` value
 
 The strip's magnet cycles Off → Weak → Strong. Strong snaps an anchor to the open, high, low or
 close of the nearest bar; Weak only within 20 px. Holding ⌘/Ctrl turns it on when it is off and off
-when it is on (**doc**). It acts on placement and on handle drags, never on freehand samples or on
-moving a whole drawing, and it reads the constructed bars the chart draws (Renko bricks…) cut at
+when it is on (**doc**). It acts on the hover crosshair while a non-freehand tool or handle drag is
+active, on placement and on handle drags, never on freehand samples or on moving a whole drawing, and
+it reads the constructed bars the chart draws (Renko bricks…) cut at
 the replay cursor, so it cannot reach a bar replay has not shown.
 
 Keep drawing (off by default, as TradingView's "Stay in drawing mode" is) stays on the tool after
@@ -488,11 +527,22 @@ heads, middle point, price labels and statistics, every field with a serde defau
 `sanitized()` on every write. `Tool::spec().caps` lists what a tool offers; the toolbar and the
 dialog read it, so a control a tool cannot honour is never shown.
 
-Templates (`model/drawings/template.rs`, `store/drawing_template.rs`) save a tool's style, never its
-coordinates, text or visibility, and apply to the same tool only. A tool's default style is kept in
-the `drawing.defaults` setting. They are separate from chart appearance templates and share only
-the naming rules. Like the chart templates, the store re-reads the table before every write and
-refuses to write over a row it cannot decode.
+The label inside a rectangle, circle or ellipse (`TextPlace::Label`) wraps at the shape's width, but
+only between words: in a shape narrower than a word, as after zooming out, it is wider than the
+shape instead. Kana and Chinese break between characters, but a line is never narrower than four of them. Text boxes of their own width (notes, table
+cells) still break a word that does not fit.
+
+Templates (`model/drawings/template.rs`, `store/drawing_template.rs`) save a tool's style and its
+text, never its coordinates or visibility, and apply to the same tool only. Applying one replaces
+the drawing's text with the template's, and an empty one clears it
+(`DrawingProperties::apply_template`; measured on TradingView, 2026-12-19, signed in, on Trendline
+and Text). A template that saved no text at all (`text: None`: from before templates held any, or of
+a tool without text) leaves it alone. A tool's default style is kept in the `drawing.defaults`
+setting. "Save as template…" under a name the tool already has (ignoring case) asks "Replace …?"
+first (`TemplateBook::named`, `save_over`): Replace gives that template the drawing's style and text
+and keeps its name and id; a rename onto a used name stays an error. They are separate from chart
+appearance templates and share only the naming rules. Like the chart templates, the store re-reads
+the table before every write and refuses to write over a row it cannot decode.
 
 **The last look a user gave a tool is its next default** (measured on TradingView, 2026-12-02, signed
 in, on the Trendline and Ray). Picking 4 px in the floating toolbar, or in the Settings dialog's Style
@@ -618,8 +668,61 @@ the Minutes bit. A mask without it was saved before minutes existed (the old "ev
 on minutes if it showed on hours. The last visible row cannot be hidden.
 An anchor's time is edited through the shared date picker (`kit::date_picker`), which steps hours and minutes: on a chart of seconds an anchor nobody touched keeps its exact time, and one the user picks again lands on a whole minute. The picker has no seconds stepper.
 
-Drawings are main-pane only. Indicator panes are separate coordinate spaces and a drawing is never
-reinterpreted as a pane value.
+### Drawing on indicator panes
+
+Drawings can sit on a script's pane (RSI, MACD, your own Pine), as on TradingView (measured live
+2026-12-21 on a BTCUSDT 15m chart with an RSI pane; closes issue #974).
+
+- **Which pane.** `Filing::pane` (`Drawing::pane()`, `set_pane`) holds the `PineInstance::id` of the
+  script, `None` on the price plot; a `Ruler` carries it as its own field. The first click fixes the
+  pane and the layer's `engaged` pane holds it until the gesture, measurement or sweep ends; later
+  points and endpoint drags clamp to that pane's plot; a body drag never moves the drawing to
+  another pane. Anchors are in the pane's own values (RSI 36.95), so they may be zero or negative on
+  a log chart; nothing converts them to a price.
+- **One projection per pane.** `Projection::pane` is `None` for the price plot; a pane's holds its
+  own `PriceScale` (`readable_pane_scale`) and plot (`pane_plot`). `DrawingFrame::pane` says which
+  one the layer works on, and `DrawingFrame::shows` is the one predicate for what is seen and
+  picked there. The card runs `DrawingLayer::update` once a frame, on `engaged_pane()` or else the
+  pane under the pointer (`ChartCard::update_drawings`), and paints each pane in two passes
+  (`Pass::Under` before the script's plots, `Pass::Over` for handles, drafts and measurements),
+  between `begin_paint` and `end_paint`. TradingView puts a pane's drawings under the study's plot
+  (z -15000..-10625, study -10000); the main pane's go over the series.
+- **Lines across panes.** A vertical line or crossline belongs to the pane clicked, but its vertical
+  segment is painted in every pane and a vertical line is picked and edited from any of them (a
+  crossline's horizontal part, which has a value of one pane, only on its own).
+- **Price-chart only.** Tools that read the candles (`Tool::reads_candles`: regression trend, long and
+  short position, position forecast, bars pattern, ghost feed, anchored VWAP, both volume profiles)
+  are refused over a pane (the pointer shows "not allowed"). TradingView accepts them and plots
+  price values on the pane's scale; that was judged a bug to copy.
+- **No magnet, no price alert, no sharing.** `Projection::bar_anchor` does not snap on a pane (TradingView's
+  weak magnet did not take the RSI line either). "Add alert at this price" is offered on price drawings
+  only. A pane's drawings take `own_next_id` ids and the menu offers no share levels (TradingView:
+  `isSynchronizable()` is true only for the main series' drawings), so they never reach another chart.
+- **Removal and undo.** A script that leaves the chart takes its drawings with it (TradingView does
+  the same), in every market the chart holds. `ChartDrawings::follow_panes`, run each frame by
+  `follow_shared_drawings`, sets them aside under the script's id (`buried`, in memory, never saved,
+  64 at most) and gives them back when a script of that id returns, which is what undoing the
+  removal does (ids are never reused within a session). Hiding the script keeps
+  them and keeps drawing them, as TradingView does. A hidden script does not run, and one that
+  failed, or has not answered since it was edited, has no output either, so the card remembers the
+  output each pane drew last (`ChartCard::pane_scales`, in memory; a removed script's stays for the
+  undo, until more than 16 are kept). `ChartCard::held_pane_scales` hands it to the frame as
+  `FrameData::held_panes` for every pane with no output of its own. That output is only a scale:
+  nothing of the script is drawn from it, it adds no label width to the axis and the values
+  tooltip ignores it. A chart opened with the script already hidden has no remembered scale yet,
+  so its pane draws nothing until the script is shown once. A folded pane hides the
+  drawings; moving the pane moves them.
+- **Saving.** A pane drawing is stored `"since": 4` (`PANE_FORMAT`): an older build keeps it whole as
+  `Unreadable` instead of showing 36.95 as a price. Drawings off panes stay as they were.
+- **Paste.** A copy of a pane drawing goes back to its pane, in its values, only on the chart it was
+  copied from and while the script is there (`DrawingClip::placed(.., panes, ..)`; else `NoPane`).
+- **Object tree and MCP.** The Object tree names the indicator in a pane drawing's detail. The MCP
+  drawing list reports `pane` and marks those drawings not editable: its tools place price points.
+- **Not done.** The TradingView importer reads no pane (its drawings land on the price chart);
+  "Add alert on trendline" on a pane drawing (TradingView has it, we have no drawing alerts); a
+  switch for a vertical line not to cross panes; moving a drawing over the indicator's plot; a
+  pane drawing's labels show plain numbers (a pane that declares percent or volume units is not
+  written with them).
 
 ## Not done, approximate or unverified
 

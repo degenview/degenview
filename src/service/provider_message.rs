@@ -6,11 +6,12 @@ use crate::i18n::tr;
 use crate::model::labels;
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::ports::http;
-use degenview_market_core::DataSource;
+use degenview_market_core::{DataSource, Listing};
+use std::time::Duration;
 
 /// Who failed, as a message names it: the service that answered in the venue's place, or the
 /// venue (`Binance perp` for its perpetuals).
-fn provider(error: &ProviderError) -> String {
+pub fn provider(error: &ProviderError) -> String {
     error
         .via
         .map_or_else(|| labels::listing(error.venue), str::to_owned)
@@ -29,9 +30,21 @@ fn transport_detail(error: &http::Error) -> String {
 
 /// The failure as the chart, the symbol picker, Settings and MCP word it.
 pub fn message(error: &ProviderError) -> String {
+    worded(error, super::rate_wait::pause_left)
+}
+
+/// [`message`], with how much is left of the pause a provider's host asked this address for.
+fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration>) -> String {
     let provider = provider(error);
     match &error.kind {
-        ErrorKind::RateLimited => tr!("Rate limited by the provider").to_owned(),
+        ErrorKind::RateLimited => match pause_left(error.venue) {
+            Some(left) => tr!(
+                "{provider} is limiting requests from this computer: wait {seconds} s before asking again",
+                provider = provider,
+                seconds = left.as_secs().max(1)
+            ),
+            None => tr!("Rate limited by the provider").to_owned(),
+        },
         ErrorKind::Blocked => tr!(
             "{provider} refused the request (HTTP 403): it is not available in every country, and it refuses a client that asks too often",
             provider = provider
@@ -48,6 +61,10 @@ pub fn message(error: &ProviderError) -> String {
         },
         ErrorKind::NotInPlan => match error.venue.source {
             DataSource::Alpaca => tr!("Your Alpaca plan does not include this data").to_owned(),
+            DataSource::Ibkr => tr!(
+                "Your Interactive Brokers market data subscriptions do not include this data"
+            )
+            .to_owned(),
             _ => tr!(
                 "Your {provider} plan does not include this data",
                 provider = provider
@@ -60,6 +77,10 @@ pub fn message(error: &ProviderError) -> String {
             }
             DataSource::Tiingo => {
                 tr!("Set up your Tiingo API key in Settings before using Tiingo charts.").to_owned()
+            }
+            DataSource::TwelveData => {
+                tr!("Set up your Twelve Data API key in Settings before using Twelve Data charts.")
+                    .to_owned()
             }
             _ => tr!("Set up this provider's API key in Settings first.").to_owned(),
         },
@@ -114,6 +135,23 @@ pub fn message(error: &ProviderError) -> String {
             provider = provider
         ),
         ErrorKind::Interrupted => tr!("The request stopped before it answered").to_owned(),
+        ErrorKind::NotListening => tr!(
+            "Start Trader Workstation or IB Gateway and turn on its API to use Interactive Brokers charts"
+        )
+        .to_owned(),
+        ErrorKind::SignedOut => tr!(
+            "Trader Workstation or IB Gateway is not connected to Interactive Brokers: sign in there"
+        )
+        .to_owned(),
+        ErrorKind::TerminalOff => {
+            tr!("Turn on MetaTrader 5 in Settings to chart its symbols").to_owned()
+        }
+        ErrorKind::TerminalClosed => {
+            tr!("Open MetaTrader 5 and sign in to see its prices").to_owned()
+        }
+        ErrorKind::Downloading => {
+            tr!("MetaTrader 5 is downloading this history. It shows in a moment").to_owned()
+        }
         ErrorKind::Archive(detail) => tr!(
             "The price history saved on this computer could not be read or written: {error}",
             error = detail
@@ -134,6 +172,9 @@ pub fn quote_message(error: &ProviderError) -> String {
         (ErrorKind::MissingKey, DataSource::Tiingo) => {
             tr!("Add your Tiingo API key in Settings to see Tiingo quotes").to_owned()
         }
+        (ErrorKind::MissingKey, DataSource::TwelveData) => {
+            tr!("Add your Twelve Data API key in Settings to see Twelve Data quotes").to_owned()
+        }
         (ErrorKind::MissingKey, _) => {
             tr!("Add this provider's API key in Settings to see its quotes").to_owned()
         }
@@ -149,6 +190,23 @@ mod tests {
 
     fn said(source: DataSource, kind: ErrorKind) -> String {
         message(&ProviderError::new(source, kind))
+    }
+
+    #[test]
+    fn a_host_that_asked_this_address_to_wait_is_named_with_how_long() {
+        let limited = ProviderError::new(Listing::BINANCE_PERPETUAL, ErrorKind::RateLimited);
+        let asked = |seconds| {
+            move |venue| {
+                assert_eq!(venue, Listing::BINANCE_PERPETUAL);
+                Some(Duration::from_millis(seconds))
+            }
+        };
+        assert_eq!(
+            worded(&limited, asked(90_400)),
+            "Binance perp is limiting requests from this computer: wait 90 s before asking again"
+        );
+        assert!(worded(&limited, asked(300)).contains("wait 1 s"), "never 0");
+        assert_eq!(worded(&limited, |_| None), "Rate limited by the provider");
     }
 
     #[test]

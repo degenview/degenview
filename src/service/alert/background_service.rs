@@ -53,14 +53,23 @@ impl BackgroundAlertService {
 
     /// Registers the helper when it is embedded. Calling this for an enabled service is harmless.
     pub fn ensure_registered(&mut self) -> AlertServiceState {
-        let result = platform::register(false);
-        self.registration_failed = result == NativeServiceStatus::Failed;
-        map_service_status(result)
+        self.record_registration(platform::register(false))
     }
 
     /// Explicit user retry: unregister the old helper before registering the current executable.
     pub fn retry_registration(&mut self) -> AlertServiceState {
-        let result = platform::register(true);
+        self.record_registration(platform::register(true))
+    }
+
+    /// Replaces the running helper with the one in this app's bundle: unregisters it, which stops
+    /// the process, and registers it again from the current path. Blocking, like `status_probe`,
+    /// so it is ready to run on another thread; hand its answer to `record_registration`.
+    pub fn restart_task(&self) -> impl FnOnce() -> NativeServiceStatus + Send + 'static {
+        || platform::register(true)
+    }
+
+    /// Takes the outcome of a registration and the status the settings page shows from it.
+    pub fn record_registration(&mut self, result: NativeServiceStatus) -> AlertServiceState {
         self.registration_failed = result == NativeServiceStatus::Failed;
         map_service_status(result)
     }

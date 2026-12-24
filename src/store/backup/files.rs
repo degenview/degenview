@@ -114,13 +114,17 @@ fn move_file(from: &Path, to: &Path, replace: bool) -> io::Result<()> {
     Ok(())
 }
 
-pub(crate) fn lock(path: &Path, shared: bool) -> Result<File, Error> {
-    let file = OpenOptions::new()
+pub(crate) fn open_lock(path: &Path) -> io::Result<File> {
+    OpenOptions::new()
         .create(true)
         .truncate(false)
         .read(true)
         .write(true)
-        .open(path)?;
+        .open(path)
+}
+
+pub(crate) fn lock(path: &Path, shared: bool) -> Result<File, Error> {
+    let file = open_lock(path)?;
     let acquired = if shared {
         file.try_lock_shared()
     } else {

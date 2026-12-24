@@ -5,6 +5,7 @@
 use super::crypto_cap::Art;
 use super::grammar::biquote::{self, CURRENCIES};
 use crate::DataSource;
+use crate::market::metatrader::Kind;
 
 /// One disc of an [`Emblem`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -32,11 +33,19 @@ impl Mark {
             Self::Country(code) => code.to_owned(),
             Self::Metal(_) | Self::Energy | Self::Index(_) => return None,
         };
-        // The set files the union's flag under its name; its `eu` is only a link to that.
-        Some(match country.as_str() {
-            "eu" => "european_union".to_owned(),
-            _ => country,
-        })
+        Some(country_flag(&country))
+    }
+}
+
+/// The name of a country's flag in the circle-flags set, by its two-letter code in lower case.
+pub fn country_flag(code: &str) -> String {
+    // The set files a union's flag under its name; its `eu` and `un` are only links to that,
+    // which the server hands out as text.
+    match code {
+        "eu" => "european_union".to_owned(),
+        // The calendar's "World" (the IEA's releases, say).
+        "ww" => "other/united_nations".to_owned(),
+        _ => code.to_owned(),
     }
 }
 
@@ -60,8 +69,11 @@ const METALS: [(&str, &str); 9] = [
     ("XZN", "Zn"),
 ];
 
-/// Oil and gas, by the names biquote (`USOIL`, `XNG`) and Oanda (`WTICO`) give them.
-const ENERGIES: [&str; 6] = ["BCO", "NATGAS", "UKOIL", "USOIL", "WTICO", "XNG"];
+/// Oil and gas, by the names biquote (`USOIL`, `XNG`), Oanda (`WTICO`) and Twelve Data (`WTI`,
+/// `XBR`) give them.
+const ENERGIES: [&str; 8] = [
+    "BCO", "NATGAS", "UKOIL", "USOIL", "WTI", "WTICO", "XBR", "XNG",
+];
 
 /// The indices the sources quote: the name each gives it, its short text and its country.
 const INDICES: [(&str, &str, &str); 39] = [
@@ -121,13 +133,26 @@ pub fn of(source: DataSource, symbol: &str) -> Option<Emblem> {
             Art::Coin(_) => None,
         };
     }
+    if let Some(market) = source.synthetic(symbol) {
+        return Some(Emblem {
+            front: market.mark,
+            back: None,
+        });
+    }
     if source.is_index(symbol) {
         return index(&match source {
             DataSource::Yahoo => symbol.trim().to_ascii_uppercase(),
             _ => source.base_asset(symbol).to_ascii_uppercase(),
         });
     }
-    if !source.is_forex() && source.biquote_class(symbol) != Some(biquote::Class::Forex) {
+    let pair = source.is_forex()
+        || source.market_class(symbol) == Some(biquote::Class::Forex)
+        || source.is_shutting_twelvedata_market(symbol)
+        || matches!(
+            source.terminal_kind(symbol),
+            Some(Kind::Forex | Kind::Commodity)
+        );
+    if !pair {
         return None;
     }
     let front = side(&source.base_asset(symbol))?;
@@ -158,6 +183,14 @@ fn side(code: &str) -> Option<Mark> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The set has `eu.svg` and `un.svg` as links, served as the text of a path.
+    #[test]
+    fn a_union_takes_the_flag_the_set_files_under_its_name() {
+        assert_eq!(country_flag("eu"), "european_union");
+        assert_eq!(country_flag("ww"), "other/united_nations");
+        assert_eq!(country_flag("ch"), "ch");
+    }
     use crate::market::index::STOCK_INDICES;
     use DataSource::{Alpaca, Binance, Biquote, Oanda, Tiingo, Yahoo};
     use Mark::{Country, Currency, Energy, Index, Metal};

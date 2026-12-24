@@ -38,6 +38,9 @@ pub enum ClipError {
     /// The target price cannot take the copy (log scale needs positive prices).
     #[error("The drawings do not fit at that price on this scale.")]
     OutOfRange,
+    /// A drawing from an indicator pane that this chart does not have.
+    #[error("The copied drawings belong to an indicator that is not on this chart.")]
+    NoPane,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -211,10 +214,16 @@ impl DrawingClip {
     /// shared takes an id counting up from `first_id`, a shared one an id of its own. Locked and
     /// hidden drawings stay so, and shared ones shared, as in TradingView. `log` refuses a price
     /// a logarithmic scale cannot take.
+    ///
+    /// A drawing from an indicator's pane goes back to that pane, which `panes` (the script
+    /// instances the target chart has, empty for a chart the copy was not taken from) must still
+    /// have, else the paste is refused: its values mean nothing on any other plot. It stays where
+    /// it was, in the pane's own values, and is never shared.
     pub fn placed(
         &self,
         log: bool,
         first_id: u64,
+        panes: &[u64],
         mut position: impl FnMut(usize, Anchor) -> Anchor,
     ) -> Result<Vec<Drawing>, ClipError> {
         // The pasted drawings make groups of their own, not more members of the copied ones.
@@ -223,9 +232,14 @@ impl DrawingClip {
         let mut next = 0;
         let mut own_id = first_id;
         for drawing in &self.drawings {
-            let id = if drawing
-                .filing()
-                .is_some_and(|filing| filing.reach.is_some())
+            let pane = drawing.pane();
+            if pane.is_some_and(|pane| !panes.contains(&pane)) {
+                return Err(ClipError::NoPane);
+            }
+            let id = if pane.is_none()
+                && drawing
+                    .filing()
+                    .is_some_and(|filing| filing.reach.is_some())
             {
                 SyncedDrawing::new_id()
             } else {
@@ -234,13 +248,19 @@ impl DrawingClip {
             };
             let mut copy = drawing.clone().with_id(id);
             for anchor in copy.anchors_mut() {
-                *anchor = position(next, *anchor);
+                if pane.is_none() {
+                    *anchor = position(next, *anchor);
+                }
                 next += 1;
-                if !anchor.price.is_finite() || (log && anchor.price <= 0.0) {
+                // A script's values may be zero or less on any scale; a price on a log one may not.
+                if !anchor.price.is_finite() || (log && pane.is_none() && anchor.price <= 0.0) {
                     return Err(ClipError::OutOfRange);
                 }
             }
             if let Some(filing) = copy.filing_mut() {
+                if pane.is_some() {
+                    filing.reach = None;
+                }
                 filing.regroup(&mut groups);
             }
             placed.push(copy);
@@ -300,7 +320,7 @@ mod tests {
         }
         let clip = DrawingClip::copy("BTCUSDT", &grouped).unwrap();
         let back = DrawingClip::decode(&clip.encode().unwrap()).unwrap();
-        let pasted = back.placed(false, 20, |_, a| a).unwrap();
+        let pasted = back.placed(false, 20, &[], |_, a| a).unwrap();
         let tags: Vec<&GroupTag> = pasted
             .iter()
             .map(|d| &d.filing().unwrap().groups[0])
@@ -308,6 +328,33 @@ mod tests {
         assert_eq!(tags[0], tags[1], "still together");
         assert_ne!(tags[0].id, 5, "not the group they were copied from");
         assert_eq!(tags[0].name, "Levels");
+    }
+
+    #[test]
+    fn a_pane_drawing_goes_back_to_its_pane_in_its_own_values_and_nowhere_else() {
+        let mut shared = line(7, anchor(1_000, -5.0), anchor(2_000, 40.0));
+        shared.set_pane(Some(4));
+        shared.filing_mut().unwrap().reach = Some(Reach::Global);
+        let clip = DrawingClip::copy("X", &[shared]).unwrap();
+        let back = DrawingClip::decode(&clip.encode().unwrap()).unwrap();
+
+        // Where it is put, its values are kept: on a log scale too, a value may be below zero.
+        let pasted = back
+            .placed(true, 30, &[4], |_, _| anchor(9, 9.0))
+            .expect("pasted on its pane");
+        assert_eq!(pasted[0].pane(), Some(4));
+        let prices: Vec<f64> = pasted[0].anchors().iter().map(|a| a.price).collect();
+        assert_eq!(prices, [-5.0, 40.0]);
+        assert_eq!(pasted[0].id(), 30, "a pane's drawings are the chart's own");
+        assert_eq!(pasted[0].filing().unwrap().reach, None);
+
+        // Its pane is not there: its values mean nothing on another plot.
+        for panes in [&[][..], &[5][..]] {
+            assert_eq!(
+                back.placed(false, 30, panes, |_, a| a),
+                Err(ClipError::NoPane)
+            );
+        }
     }
 
     #[test]
@@ -329,7 +376,7 @@ mod tests {
 
         let pasted = DrawingClip::decode(&text)
             .unwrap()
-            .placed(false, 20, |_, a| a)
+            .placed(false, 20, &[], |_, a| a)
             .unwrap();
 
         assert_eq!(pasted[0].id(), 20);
@@ -344,6 +391,7 @@ mod tests {
             id: 1,
             a: anchor(0, 1.0),
             b: anchor(1, 2.0),
+            pane: None,
         };
         assert!(DrawingClip::copy("X", &[ruler]).is_none());
         assert!(DrawingClip::copy("X", &[]).is_none());
@@ -475,7 +523,7 @@ mod tests {
     fn paste_numbers_anchors_in_order_assigns_new_ids_and_keeps_lock_and_hidden() {
         let mut seen = Vec::new();
         let placed = clip()
-            .placed(false, 40, |index, a| {
+            .placed(false, 40, &[], |index, a| {
                 seen.push(index);
                 anchor(a.time_ms + 1, a.price * 2.0)
             })
@@ -489,7 +537,7 @@ mod tests {
 
     #[test]
     fn paste_refuses_a_price_the_scale_cannot_hold() {
-        let at = |price: f64, log| clip().placed(log, 1, |_, a| anchor(a.time_ms, price));
+        let at = |price: f64, log| clip().placed(log, 1, &[], |_, a| anchor(a.time_ms, price));
         assert_eq!(at(f64::NAN, false), Err(ClipError::OutOfRange));
         assert_eq!(at(0.0, true), Err(ClipError::OutOfRange));
         assert!(at(-5.0, false).is_ok());
@@ -516,7 +564,7 @@ mod tests {
     fn the_source_drawings_are_untouched() {
         let original = clip();
         let before = original.clone();
-        let _ = original.placed(false, 1, |_, _| anchor(5, 5.0));
+        let _ = original.placed(false, 1, &[], |_, _| anchor(5, 5.0));
         assert_eq!(original, before);
     }
 }

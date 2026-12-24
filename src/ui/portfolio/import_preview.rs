@@ -110,9 +110,9 @@ pub enum Status {
 impl Status {
     pub fn color(self) -> Color32 {
         match self {
-            Self::Good => theme::UP,
+            Self::Good => theme::up(),
             Self::Warning => theme::REPLAY,
-            Self::Error => theme::DOWN,
+            Self::Error => theme::down(),
         }
     }
 }
@@ -325,7 +325,7 @@ fn notices(ui: &mut Ui, preview: &CsvPreview, state: &ImportPreviewState) {
         problem_card(
             ui,
             Icon::XmarkOctagonFill,
-            theme::DOWN,
+            theme::down(),
             &error_title(preview.errors.len()),
             Some(tr!("Fix the source data and import again.")),
             &preview.errors,
@@ -337,7 +337,7 @@ fn notices(ui: &mut Ui, preview: &CsvPreview, state: &ImportPreviewState) {
         problem_card(
             ui,
             Icon::TriangleFill,
-            theme::DOWN,
+            theme::down(),
             tr!("Import failed"),
             Some(&failure_detail(failure)),
             &[],
@@ -433,8 +433,8 @@ fn preview_row(
     );
     paint_type_capsule(ui, cells[2], tx.kind, type_name(tx.kind));
     let quantity_color = match quantity_sign(tx.kind) {
-        QuantitySign::Plus => theme::UP,
-        QuantitySign::Minus => theme::DOWN,
+        QuantitySign::Plus => theme::up(),
+        QuantitySign::Minus => theme::down(),
         QuantitySign::None => primary,
     };
     grid::figure(

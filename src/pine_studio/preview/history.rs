@@ -149,7 +149,10 @@ impl PreviewState {
             return None;
         }
         let end = history::page_end(&stretch.older).unwrap_or(oldest);
-        Some((end, (stretch.wanted - stretch.older.len()).min(PAGE)))
+        Some((
+            end,
+            (stretch.wanted - stretch.older.len()).min(history::page(self.market.source)),
+        ))
     }
 
     pub(super) fn request_older(&mut self, ctx: &egui::Context) {
@@ -164,7 +167,7 @@ impl PreviewState {
         let symbol = VenueSymbol::new(source, &self.market.ticker);
         let timeframe = self.timeframe;
         if let Some(stretch) = &mut self.backfill {
-            stretch.inbox = Some(work_queue::start_for_market(
+            stretch.inbox = Some(work_queue::start_for_older(
                 source,
                 &self.market.ticker,
                 Some(ctx.into()),

@@ -28,6 +28,15 @@ const ROUTE_CHECK: Duration = Duration::from_secs(1);
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Route(u64);
 
+impl Route {
+    /// Whether a connection made now would take this route: not after the proxy or the lookup of
+    /// names changed.
+    pub fn is_current(self) -> bool {
+        current::refresh_if_stale();
+        Route(current::generation()) == self
+    }
+}
+
 /// Bound TCP connect and TLS/WebSocket handshakes before entering the read loop. The connection
 /// goes through the proxy in force, unless it skips `host` (see `net::proxy`).
 pub fn connect(
@@ -81,6 +90,8 @@ pub struct Health {
     last_message: Instant,
     last_data: Instant,
     ping_sent: Option<Instant>,
+    /// When [`Keepalive::Beat`]'s message last went out.
+    beat_sent: Instant,
     max_data_silence: Duration,
     keepalive: Keepalive,
 }
@@ -94,6 +105,7 @@ impl Health {
             last_message: now,
             last_data: now,
             ping_sent: None,
+            beat_sent: now,
             max_data_silence,
             keepalive,
         }
@@ -112,17 +124,26 @@ impl Health {
                 "the network settings changed",
             )));
         }
+        if let Keepalive::Beat { ping, every, .. } = self.keepalive
+            && self.beat_sent.elapsed() >= every
+        {
+            socket.send(Message::Text(ping.into()))?;
+            self.beat_sent = Instant::now();
+        }
         match socket.read() {
             Ok(Message::Pong(_)) => {
                 self.last_message = Instant::now();
                 self.ping_sent = None;
                 Ok(None)
             }
-            Ok(Message::Text(text)) if matches!(self.keepalive, Keepalive::Text { pong, .. } if text.as_str().starts_with(pong)) =>
+            Ok(Message::Text(text)) if matches!(self.keepalive, Keepalive::Text { pong, .. } | Keepalive::Beat { pong, .. } if text.as_str().starts_with(pong)) =>
             {
                 self.last_message = Instant::now();
                 self.ping_sent = None;
                 Ok(None)
+            }
+            Ok(message) if matches!(self.keepalive, Keepalive::Gzipped { .. }) => {
+                self.read_gzipped(socket, message)
             }
             Ok(message) => {
                 let now = Instant::now();
@@ -141,6 +162,40 @@ impl Health {
             }
             Err(error) => Err(error),
         }
+    }
+
+    /// A message of a socket whose server compresses what it sends ([`Keepalive::Gzipped`]): its
+    /// ping is answered and is not data, every other binary message is handed on as the text it
+    /// inflates to, and one that does not inflate is dropped.
+    #[allow(clippy::result_large_err)]
+    fn read_gzipped(
+        &mut self,
+        socket: &mut WebSocket<MaybeTlsStream<TcpStream>>,
+        message: Message,
+    ) -> tungstenite::Result<Option<Message>> {
+        let Keepalive::Gzipped { ping, pong } = self.keepalive else {
+            return Ok(Some(message));
+        };
+        let now = Instant::now();
+        self.last_message = now;
+        self.ping_sent = None;
+        let text = match message {
+            Message::Binary(bytes) => match inflate(&bytes) {
+                Some(text) => text,
+                None => return Ok(None),
+            },
+            Message::Text(text) => text.as_str().to_owned(),
+            other => {
+                self.last_data = now;
+                return Ok(Some(other));
+            }
+        };
+        if text == ping {
+            socket.send(Message::Text(pong.into()))?;
+            return Ok(None);
+        }
+        self.last_data = now;
+        Ok(Some(Message::Text(text.into())))
     }
 
     /// Whether the proxy in force is no longer the one this connection was made under. Asked
@@ -173,13 +228,29 @@ impl Health {
         }
         if self.ping_sent.is_none() && now.duration_since(self.last_message) >= PING_AFTER {
             socket.send(match self.keepalive {
-                Keepalive::Frame => Message::Ping(Vec::new().into()),
+                Keepalive::Frame | Keepalive::Beat { .. } | Keepalive::Gzipped { .. } => {
+                    Message::Ping(Vec::new().into())
+                }
                 Keepalive::Text { ping, .. } => Message::Text(ping.into()),
             })?;
             self.ping_sent = Some(now);
         }
         Ok(None)
     }
+}
+
+/// The most a compressed message may inflate to: far above any venue's message, so a corrupt or
+/// hostile one cannot fill the memory.
+const MAX_INFLATED: u64 = 16 * 1024 * 1024;
+
+/// The text a gzip-compressed message holds; `None` for one that is not gzip, is not UTF-8 or
+/// inflates past [`MAX_INFLATED`].
+fn inflate(bytes: &[u8]) -> Option<String> {
+    use std::io::Read;
+    let mut text = String::new();
+    let mut decoder = flate2::read::GzDecoder::new(bytes).take(MAX_INFLATED + 1);
+    decoder.read_to_string(&mut text).ok()?;
+    (text.len() as u64 <= MAX_INFLATED).then_some(text)
 }
 
 pub struct Backoff {
@@ -246,19 +317,17 @@ pub fn run_linked(
 
 /// Like [`run`], for a socket whose subscriptions change while it is open: what `changes` is
 /// handed goes out on the connection there is, and a reconnect asks for the latest set.
+/// `on_link` hears the socket come up and go down, as for [`run_linked`].
 pub fn run_changing(
     session: &Session,
     changes: &Changes,
     shutdown: &AtomicBool,
+    on_link: impl FnMut(bool),
     mut on_text: impl FnMut(&str) -> bool,
 ) {
-    run_session(
-        session,
-        Some(changes),
-        shutdown,
-        |_| {},
-        |frame| frame.text().is_none_or(&mut on_text),
-    );
+    run_session(session, Some(changes), shutdown, on_link, |frame| {
+        frame.text().is_none_or(&mut on_text)
+    });
 }
 
 /// The subscriptions of an open socket, changed by its owner and sent by its thread.
@@ -280,6 +349,12 @@ impl Changes {
         let mut wanted = lock(&self.0);
         wanted.subscribe = Some(subscribe);
         wanted.unsent.extend(messages);
+    }
+
+    /// Sends `messages` on the open connection without changing what a new one asks for: a
+    /// subscription the venue has not acknowledged, asked for again.
+    pub fn send(&self, messages: Vec<String>) {
+        lock(&self.0).unsent.extend(messages);
     }
 
     /// What a new connection sends. It covers every change so far.
@@ -313,6 +388,11 @@ fn run_session(
     let mut backoff = Backoff::new();
     while !shutdown.load(Ordering::Acquire) {
         if let Ok((mut socket, route)) = connect(&session.url, &session.host, session.port) {
+            // Told to stop while the handshake was under way: signing in now would hold a venue's
+            // one connection against whoever replaces this socket.
+            if shutdown.load(Ordering::Acquire) {
+                return;
+            }
             let subscribed = match changes {
                 Some(changes) => {
                     // A quiet socket must still send a change soon.
@@ -345,7 +425,9 @@ fn run_session(
                     }
                 }
                 on_link(false);
-                if !listening {
+                // Stopped, or given up for a new one: the venue hears of it either way.
+                close(&mut socket);
+                if !listening || shutdown.load(Ordering::Acquire) {
                     return;
                 }
             }
@@ -354,6 +436,30 @@ fn run_session(
             return;
         }
         backoff.wait(shutdown);
+    }
+}
+
+/// How long a connection being left waits for the server to close its side.
+const CLOSE_WAIT: Duration = Duration::from_secs(3);
+
+/// Says goodbye and waits for the server's answer. A venue that allows one connection counts
+/// this one until it has heard of the close, and refuses the next one dialled before that:
+/// a replacement's, or this feed's own reconnect.
+fn close(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) {
+    if set_read_timeout(socket, CHANGE_POLL).is_err() || socket.close(None).is_err() {
+        return;
+    }
+    let deadline = Instant::now() + CLOSE_WAIT;
+    while Instant::now() < deadline {
+        match socket.read() {
+            Ok(_) => {}
+            Err(tungstenite::Error::Io(error))
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
+                ) => {}
+            Err(_) => return,
+        }
     }
 }
 
@@ -446,13 +552,122 @@ mod tests {
             keepalive: Keepalive::Frame,
         };
         let changes = Changes::default();
-        run_changing(&session, &changes, &AtomicBool::new(false), |text| {
-            if text == "up" {
-                changes.change(vec!["latest".to_owned()], vec!["join".to_owned()]);
-            }
-            text != "again"
-        });
+        run_changing(
+            &session,
+            &changes,
+            &AtomicBool::new(false),
+            |_| {},
+            |text| {
+                if text == "up" {
+                    changes.change(vec!["latest".to_owned()], vec!["join".to_owned()]);
+                }
+                text != "again"
+            },
+        );
         assert_eq!(server.join().unwrap(), ["first", "join", "latest"]);
+    }
+
+    #[test]
+    fn a_connection_given_up_on_says_goodbye_before_the_next_one() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        // Silent on the first connection, so the client gives it up and dials again.
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut first = tungstenite::accept(stream).unwrap();
+            let _subscribe = first.read().unwrap();
+            let goodbye = matches!(first.read(), Ok(Message::Close(_)));
+            drop(first);
+            let (stream, _) = listener.accept().unwrap();
+            let mut second = tungstenite::accept(stream).unwrap();
+            let _subscribe = second.read().unwrap();
+            second.send(Message::Text("again".into())).unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+            goodbye
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: vec!["subscribe".to_owned()],
+            max_data_silence: Duration::from_millis(100),
+            keepalive: Keepalive::Frame,
+        };
+        run_changing(
+            &session,
+            &Changes::default(),
+            &AtomicBool::new(false),
+            |_| {},
+            |_| false,
+        );
+        assert!(server.join().unwrap(), "it was dropped without a close");
+    }
+
+    #[test]
+    fn a_server_that_keeps_streaming_does_not_hold_a_closing_socket() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        // Never reads, so never hears the close, and streams until the client has gone.
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut socket = tungstenite::accept(stream).unwrap();
+            let started = Instant::now();
+            while started.elapsed() < CLOSE_WAIT * 6
+                && socket.send(Message::Text("tick".into())).is_ok()
+            {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: Vec::new(),
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Frame,
+        };
+        let started = Instant::now();
+        run(&session, &AtomicBool::new(false), |_| false);
+        assert!(
+            started.elapsed() < CLOSE_WAIT * 3,
+            "{:?}",
+            started.elapsed()
+        );
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn a_socket_told_to_stop_during_its_handshake_never_signs_in() {
+        use std::sync::Arc;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        // The server completes the handshake late, and then waits for a first message.
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            std::thread::sleep(Duration::from_millis(600));
+            let mut socket = tungstenite::accept(stream).unwrap();
+            let _ = socket
+                .get_mut()
+                .set_read_timeout(Some(Duration::from_millis(900)));
+            matches!(socket.read(), Ok(Message::Text(_)))
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: vec!["auth".to_owned()],
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Frame,
+        };
+        let shutdown = Arc::new(AtomicBool::new(false));
+        let worker = {
+            let shutdown = Arc::clone(&shutdown);
+            std::thread::spawn(move || run(&session, &shutdown, |_| true))
+        };
+        std::thread::sleep(Duration::from_millis(150));
+        shutdown.store(true, Ordering::Release);
+        worker.join().unwrap();
+        assert!(!server.join().unwrap(), "it signed in after it was stopped");
     }
 
     #[test]
@@ -618,6 +833,106 @@ mod tests {
         });
         assert_eq!(seen, [r#"{"topic":"tickers.BTCUSDT","data":{}}"#]);
         server.join().unwrap();
+    }
+
+    fn gzip(text: &str) -> Vec<u8> {
+        use std::io::Write;
+        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        encoder.write_all(text.as_bytes()).unwrap();
+        encoder.finish().unwrap()
+    }
+
+    #[test]
+    fn a_compressed_socket_is_read_as_text_and_its_ping_is_answered_and_is_not_data() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut socket = tungstenite::accept(stream).unwrap();
+            let _subscribe = socket.read().unwrap();
+            socket.send(Message::Binary(gzip("Ping").into())).unwrap();
+            let answer = socket.read().unwrap().into_text().unwrap().to_string();
+            // Not gzip: dropped. Then the one message that is data.
+            socket
+                .send(Message::Binary(b"not gzip".to_vec().into()))
+                .unwrap();
+            socket
+                .send(Message::Binary(gzip(r#"{"code":0}"#).into()))
+                .unwrap();
+            answer
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: vec!["subscribe".to_owned()],
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Gzipped {
+                ping: "Ping",
+                pong: "Pong",
+            },
+        };
+        let mut seen = Vec::new();
+        run(&session, &AtomicBool::new(false), |text| {
+            seen.push(text.to_owned());
+            false
+        });
+        assert_eq!(seen, [r#"{"code":0}"#]);
+        assert_eq!(server.join().unwrap(), "Pong");
+    }
+
+    #[test]
+    fn a_message_that_inflates_past_the_limit_is_refused() {
+        assert_eq!(inflate(&gzip("abc")).as_deref(), Some("abc"));
+        let bomb = gzip(&"a".repeat(MAX_INFLATED as usize + 1));
+        assert_eq!(inflate(&bomb), None);
+        assert_eq!(inflate(b"plain"), None);
+    }
+
+    #[test]
+    fn a_beat_goes_out_on_a_busy_socket_and_its_answer_is_not_data() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            stream.set_nonblocking(false).unwrap();
+            let mut socket = tungstenite::accept(stream).unwrap();
+            let _subscribe = socket.read().unwrap();
+            socket
+                .get_mut()
+                .set_read_timeout(Some(Duration::from_millis(5)))
+                .unwrap();
+            // Never quiet, until the beat is heard.
+            for _ in 0..400 {
+                socket.send(Message::Text("tick".into())).unwrap();
+                if let Ok(Message::Text(text)) = socket.read() {
+                    assert_eq!(text.as_str(), "beat");
+                    socket.send(Message::Text("beaten".into())).unwrap();
+                    socket.send(Message::Text("last".into())).unwrap();
+                    return true;
+                }
+            }
+            false
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: vec!["subscribe".to_owned()],
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Beat {
+                ping: "beat",
+                pong: "beaten",
+                every: Duration::from_millis(50),
+            },
+        };
+        let mut seen = Vec::new();
+        run(&session, &AtomicBool::new(false), |text| {
+            seen.push(text.to_owned());
+            text != "last"
+        });
+        assert!(server.join().unwrap(), "no beat was sent");
+        assert!(!seen.iter().any(|text| text == "beaten"), "{seen:?}");
     }
 
     /// A feed that was connected under one proxy setting reconnects when it changes, instead of

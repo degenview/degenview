@@ -6,10 +6,18 @@ use std::path::PathBuf;
 
 const APP_DIR: &str = "es.nico.degenview";
 
+/// Overrides `data_dir` (dev runs and manual verification against a scratch copy of the data, while
+/// the home folder stays the real one: programs the app starts, such as Claude Code, keep their own
+/// settings and sign-in there).
+pub const DATA_DIR_ENV: &str = "DEGENVIEW_DATA_DIR";
+
 /// The app's data directory: `~/Library/Application Support` on macOS, `%APPDATA%` on Windows,
 /// `$XDG_DATA_HOME` (or `~/.local/share`) elsewhere.
 pub fn data_dir() -> Option<PathBuf> {
     let env = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
+    if let Some(dir) = env(DATA_DIR_ENV) {
+        return Some(PathBuf::from(dir));
+    }
     let base = if cfg!(target_os = "macos") {
         PathBuf::from(env("HOME")?).join("Library/Application Support")
     } else if cfg!(windows) {

@@ -11,6 +11,7 @@ pub mod filing;
 pub mod groups;
 pub mod layers;
 pub mod market;
+pub mod own;
 pub mod patch;
 pub mod regression;
 pub mod style;
@@ -1308,6 +1309,9 @@ pub enum Drawing {
         id: u64,
         a: Anchor,
         b: Anchor,
+        /// The script pane it measures in, as [`Filing::pane`]; `None` on the price plot.
+        #[serde(default)]
+        pane: Option<u64>,
     },
     /// Every other tool.
     Shape {
@@ -1459,6 +1463,7 @@ impl Drawing {
                 id,
                 a: at(0)?,
                 b: at(1)?,
+                pane: None,
             },
             Tool::Brush => {
                 if anchors.is_empty()
@@ -1579,6 +1584,25 @@ impl Drawing {
         match self {
             Self::Brush { filing, .. } | Self::Shape { filing, .. } => Some(filing),
             Self::Ruler { .. } | Self::Unreadable(_) => None,
+        }
+    }
+
+    /// The script pane the drawing is on, `None` on the price plot (and for a row this build
+    /// cannot read, which is never drawn).
+    pub fn pane(&self) -> Option<u64> {
+        match self {
+            Self::Brush { filing, .. } | Self::Shape { filing, .. } => filing.pane,
+            Self::Ruler { pane, .. } => *pane,
+            Self::Unreadable(_) => None,
+        }
+    }
+
+    /// Puts the drawing on script pane `pane`, or back on the price plot.
+    pub fn set_pane(&mut self, value: Option<u64>) {
+        match self {
+            Self::Brush { filing, .. } | Self::Shape { filing, .. } => filing.pane = value,
+            Self::Ruler { pane, .. } => *pane = value,
+            Self::Unreadable(_) => {}
         }
     }
 
@@ -1723,6 +1747,10 @@ pub enum DrawingCommand {
         id: u64,
         drawing: Drawing,
     },
+    /// Stores a move: each drawing goes from what the move started from to where it ended, and
+    /// only if every one is still what it started from. An undo, another Mac or an MCP client
+    /// may have changed one since.
+    ReplaceUnchanged(Vec<(Drawing, Drawing)>),
     /// A restyle: like `Replace`, but consecutive restyles of one drawing in quick succession
     /// (dragging a colour picker) merge into one undo step.
     Style {
@@ -1790,6 +1818,17 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
                 match top_of_group {
                     Some(index) => drawings.insert(index + 1, drawing),
                     None => drawings.push(drawing),
+                }
+            }
+            DrawingCommand::ReplaceUnchanged(moved) => {
+                if !moved.iter().all(|(from, _)| drawings.contains(from)) {
+                    continue;
+                }
+                for (from, to) in moved {
+                    if let Some(slot) = drawings.iter_mut().find(|d| **d == from) {
+                        changed |= *slot != to && !slot.is_ruler();
+                        *slot = to;
+                    }
                 }
             }
             DrawingCommand::Replace { id, mut drawing }
@@ -1929,7 +1968,12 @@ fn replace_list(drawings: &mut Vec<Drawing>, next: Option<Vec<Drawing>>) -> bool
 /// 2: every drawing carries the market it was drawn on ([`market::MarketDrawings`]).
 /// 3: a drawing may carry a name and the groups it is in ([`filing::Filing`]); only one that
 /// does says so, so the others stay readable to older builds.
-pub const DRAWING_FORMAT: u32 = FILED_FORMAT;
+/// 4: a drawing may be on a script pane ([`filing::Filing::pane`]): an older build would show its
+/// pane values as prices on the price plot, so only a pane drawing says 4 and an older build
+/// keeps it unread.
+pub const DRAWING_FORMAT: u32 = PANE_FORMAT;
+/// What a drawing on a script pane is written as.
+pub const PANE_FORMAT: u32 = 4;
 /// What a drawing with a name or a group is written as.
 pub const FILED_FORMAT: u32 = 3;
 /// What every other drawing is written as.
@@ -3012,6 +3056,7 @@ mod tests {
             id: 9,
             a: anchor(0, 1.0),
             b: anchor(5, 2.0),
+            pane: None,
         };
         let mut drawings = vec![rect(1)];
         assert!(!apply_commands(

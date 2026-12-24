@@ -11,9 +11,17 @@ pub struct KeychainCredentials<'a> {
     alpaca: &'a AlpacaCredentialsStore,
     alpaca_sign_in: &'a AlpacaSignInStore,
     oanda: &'a OandaCredentialsStore,
-    cmc: &'a ApiKeyStore,
-    tiingo: &'a ApiKeyStore,
+    keys: KeyStores<'a>,
     env: fn(&str) -> Option<String>,
+}
+
+/// The providers that need one API key and nothing else, each in a store of its own.
+#[derive(Clone, Copy)]
+pub struct KeyStores<'a> {
+    pub cmc: &'a ApiKeyStore,
+    pub tiingo: &'a ApiKeyStore,
+    pub bitpanda: &'a ApiKeyStore,
+    pub twelvedata: &'a ApiKeyStore,
 }
 
 impl KeychainCredentials<'static> {
@@ -23,8 +31,12 @@ impl KeychainCredentials<'static> {
             AlpacaCredentialsStore::shared(),
             AlpacaSignInStore::shared(),
             OandaCredentialsStore::shared(),
-            ApiKeyStore::cmc(),
-            ApiKeyStore::tiingo(),
+            KeyStores {
+                cmc: ApiKeyStore::cmc(),
+                tiingo: ApiKeyStore::tiingo(),
+                bitpanda: ApiKeyStore::bitpanda(),
+                twelvedata: ApiKeyStore::twelvedata(),
+            },
             |name| std::env::var(name).ok(),
         )
     }
@@ -35,16 +47,14 @@ impl<'a> KeychainCredentials<'a> {
         alpaca: &'a AlpacaCredentialsStore,
         alpaca_sign_in: &'a AlpacaSignInStore,
         oanda: &'a OandaCredentialsStore,
-        cmc: &'a ApiKeyStore,
-        tiingo: &'a ApiKeyStore,
+        keys: KeyStores<'a>,
         env: fn(&str) -> Option<String>,
     ) -> Self {
         Self {
             alpaca,
             alpaca_sign_in,
             oanda,
-            cmc,
-            tiingo,
+            keys,
             env,
         }
     }
@@ -55,15 +65,46 @@ impl Credentials for KeychainCredentials<'_> {
         api_keys::alpaca_credentials_with(self.alpaca, self.alpaca_sign_in, &self.env)
     }
 
+    fn alpaca_configured(&self) -> bool {
+        // An atomic, never the Keychain: the quote engine asks this as it starts, on the frame
+        // that builds the app. The environment's keys are what [`Self::alpaca`] would answer
+        // with when no saved key is known.
+        let saved = api_keys::key_stamp(degenview_market_core::DataSource::Alpaca)
+            .is_some_and(|stamp| stamp.configured == Some(true));
+        let env = |name: &str| (self.env)(name).is_some_and(|value| !value.trim().is_empty());
+        saved || (env(api_keys::ALPACA_KEY_ID_ENV) && env(api_keys::ALPACA_SECRET_KEY_ENV))
+    }
+
+    fn alpaca_login_stamp(&self) -> u64 {
+        // Atomics only. `revision` counts saves and removals; `configured` is what the first look
+        // at the Keychain found (it is unknown until something has looked).
+        api_keys::key_stamp(degenview_market_core::DataSource::Alpaca).map_or(0, |stamp| {
+            let looked = match stamp.configured {
+                None => 0,
+                Some(false) => 1,
+                Some(true) => 2,
+            };
+            stamp.revision.wrapping_mul(3).wrapping_add(looked)
+        })
+    }
+
     fn oanda(&self) -> Option<OandaCredentials> {
         api_keys::oanda_credentials_with(self.oanda, &self.env)
     }
 
     fn cmc(&self) -> Option<String> {
-        api_keys::cmc_api_key_with(self.cmc, &self.env)
+        api_keys::cmc_api_key_with(self.keys.cmc, &self.env)
+    }
+
+    fn bitpanda(&self) -> Option<String> {
+        api_keys::bitpanda_api_key_with(self.keys.bitpanda, &self.env)
+    }
+
+    fn twelvedata(&self) -> Option<String> {
+        api_keys::twelvedata_api_key_with(self.keys.twelvedata, &self.env)
     }
 
     fn tiingo(&self) -> Option<String> {
-        api_keys::tiingo_api_key_with(self.tiingo, &self.env)
+        api_keys::tiingo_api_key_with(self.keys.tiingo, &self.env)
     }
 }

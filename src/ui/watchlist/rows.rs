@@ -74,14 +74,22 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         | DataSource::Bitget
         | DataSource::Mexc
         | DataSource::Bitstamp) => source.base_asset(symbol),
-        DataSource::Coinbase | DataSource::Okx | DataSource::KuCoin | DataSource::Bitvavo => {
-            symbol.split('-').next().unwrap_or(symbol).to_uppercase()
-        }
+        DataSource::Coinbase
+        | DataSource::Okx
+        | DataSource::KuCoin
+        | DataSource::BingX
+        | DataSource::Bitvavo
+        | DataSource::Bitpanda
+        | DataSource::Robinhood => symbol.split('-').next().unwrap_or(symbol).to_uppercase(),
         DataSource::Kraken => symbol.split('/').next().unwrap_or(symbol).to_uppercase(),
         DataSource::Gate | DataSource::Oanda => {
             symbol.split('_').next().unwrap_or(symbol).to_uppercase()
         }
-        source @ (DataSource::Tiingo | DataSource::Biquote) => source.base_asset(symbol),
+        source @ (DataSource::Tiingo
+        | DataSource::TwelveData
+        | DataSource::Biquote
+        | DataSource::MetaTrader
+        | DataSource::Deriv) => source.base_asset(symbol),
         source @ DataSource::Hyperliquid if !source.is_opaque(symbol) => source.base_asset(symbol),
         DataSource::CoinGecko | DataSource::DexScreener | DataSource::Hyperliquid => item
             .label
@@ -93,9 +101,12 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
             .display_name
             .clone()
             .unwrap_or_else(|| item.name.clone()),
-        DataSource::Alpaca | DataSource::Yahoo | DataSource::CryptoCap | DataSource::Custom => {
-            symbol.to_uppercase()
-        }
+        DataSource::Alpaca
+        | DataSource::Yahoo
+        | DataSource::Ibkr
+        | DataSource::CryptoCap
+        | DataSource::Custom => symbol.to_uppercase(),
+        source @ (DataSource::Vci | DataSource::Moex) => source.display_symbol(symbol),
         DataSource::CoinMarketCap => "CMC".to_owned(),
         source @ DataSource::Formula => source.display_symbol(symbol),
     }
@@ -212,8 +223,8 @@ pub fn subtitle(item: &WatchlistInstrument, display: WatchlistSymbolDisplay) -> 
 
 fn direction_color(direction: Direction, flat: Color32) -> Color32 {
     match direction {
-        Direction::Up => theme::UP,
-        Direction::Down => theme::DOWN,
+        Direction::Up => theme::up(),
+        Direction::Down => theme::down(),
         Direction::Flat => flat,
     }
 }

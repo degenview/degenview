@@ -173,6 +173,7 @@ pub struct Harness {
     /// Where this harness's scripts live; removed on drop.
     pub scripts_root: std::path::PathBuf,
     pub shared: Arc<McpShared>,
+    bridge: crate::mcp::bridge::BridgeClient,
     pub port: u16,
     pub added: Arc<Mutex<Vec<(u64, InstrumentId)>>>,
     pub indicators: Arc<Mutex<Vec<IndicatorCall>>>,
@@ -215,7 +216,7 @@ impl Harness {
         let locator_root = scripts_root.clone();
         shared.set_script_locator(Box::new(move || Some(script_store_at(&locator_root))));
         let (bridge, inbox) = bridge::channel(shared.clone(), Arc::new(|| {}));
-        let server = McpServer::start(shared.clone(), bridge, 0).expect("server starts");
+        let server = McpServer::start(shared.clone(), bridge.clone(), 0).expect("server starts");
         let port = match shared.status() {
             crate::mcp::state::McpStatus::Running { port } => port,
             other => panic!("not running: {other:?}"),
@@ -257,12 +258,7 @@ impl Harness {
                         let root = root.clone();
                         let confirmations = confirmations.clone();
                         let client_id = request.client_id.clone();
-                        let name = shared
-                            .clients()
-                            .into_iter()
-                            .find(|client| client.id == client_id)
-                            .map(|client| client.name)
-                            .unwrap_or_default();
+                        let name = shared.client_name(&client_id);
                         let data = shared.data();
                         request.run(&shared, move |command, origin| {
                             // The same gate the app runs, with a stand-in description.
@@ -298,6 +294,7 @@ impl Harness {
         Self {
             scripts_root,
             shared,
+            bridge,
             port,
             added,
             indicators,
@@ -308,6 +305,19 @@ impl Harness {
             confirmations,
             app: Some(app),
         }
+    }
+
+    /// Opens a session of the assistant built into the app, as the app would.
+    pub fn in_app(&self, mode: crate::model::mcp::InAppMode) -> crate::mcp::inapp::Session {
+        crate::mcp::inapp::Session::open(
+            self.shared.clone(),
+            self.bridge.clone(),
+            mode,
+            Some(Arc::new(crate::host::mcp::confirmation::HostApprovals(
+                self.confirmations.clone(),
+            ))),
+        )
+        .expect("session opens")
     }
 
     /// The questions the stub app has open; a test answers them as the user would.
@@ -675,11 +685,7 @@ fn stub_app(
         McpCommand::Alert(AlertCommand::Create(request)) => {
             stub.alert_calls.lock().unwrap().push("create".into());
             let mut alerts = stub.alerts.lock().unwrap();
-            let condition = if request.crosses_above {
-                AlertConditionKind::CrossesAbove
-            } else {
-                AlertConditionKind::CrossesBelow
-            };
+            let condition = kind_of(request.way);
             if let Some(existing) = alerts.iter().find(|alert| {
                 alert.instrument == request.instrument.key()
                     && alert.condition == condition
@@ -838,6 +844,13 @@ fn stub_app(
                     None,
                 ),
             }?;
+            Ok(McpReply::PineEdit(Box::new(result)))
+        }
+        McpCommand::Pine(PineCommand::CreateScript { name, kind, source }) => {
+            stub.pine_calls.lock().unwrap().push("create".into());
+            let mut store = script_store_at(scripts_root);
+            let result =
+                crate::mcp::pine::create_script(&mut store, &name, kind, source.as_deref())?;
             Ok(McpReply::PineEdit(Box::new(result)))
         }
         McpCommand::Pine(PineCommand::AddInstance { script, .. }) => {
@@ -1005,12 +1018,8 @@ fn stub_app(
                 .find(|alert| alert.alert_id == request.alert_id.to_string())
                 .ok_or_else(|| McpError::NotFound("No such alert".into()))?;
             let before = alert.clone();
-            if let Some(above) = request.crosses_above {
-                alert.condition = if above {
-                    AlertConditionKind::CrossesAbove
-                } else {
-                    AlertConditionKind::CrossesBelow
-                };
+            if let Some(way) = request.way {
+                alert.condition = kind_of(way);
             }
             if let Some(target) = &request.target_text {
                 alert.target_price = Some(target.clone());
@@ -1128,6 +1137,25 @@ fn stub_app(
                     chart_count: 1,
                 },
             ))
+        }
+        McpCommand::Chart(ChartCommand::SetSymbol {
+            workspace_id,
+            chart_id,
+            item,
+        }) => {
+            stub.draw_calls.lock().unwrap().push(format!(
+                "symbol:{workspace_id:?}:{chart_id:?}:{}",
+                item.instrument.key()
+            ));
+            Ok(McpReply::ChartChanged(Box::new(
+                crate::mcp::chart::control::ChartChangeResult {
+                    workspace_id: "1".into(),
+                    chart_id: "2".into(),
+                    status: "changed".into(),
+                    chart: None,
+                    charts_in_workspace: 1,
+                },
+            )))
         }
         McpCommand::Chart(ChartCommand::SetChartType {
             workspace_id,
@@ -1371,6 +1399,49 @@ fn tool_names(url: &str, token: &str) -> Vec<String> {
         .collect();
     names.sort();
     names
+}
+
+/// Fails when a tool's answer holds a minus zero, in its structured content or in the text that
+/// repeats it (a client that reads and writes the answer again refuses it; see `mcp::zero`).
+fn assert_no_minus_zero(answer: &Value) {
+    fn minus_zeros(value: &Value, found: &mut Vec<String>, at: String) {
+        match value {
+            Value::Number(number) => {
+                if number
+                    .as_f64()
+                    .is_some_and(|n| n == 0.0 && n.is_sign_negative())
+                {
+                    found.push(at);
+                }
+            }
+            Value::Array(items) => items
+                .iter()
+                .enumerate()
+                .for_each(|(i, item)| minus_zeros(item, found, format!("{at}[{i}]"))),
+            Value::Object(fields) => fields
+                .iter()
+                .for_each(|(key, field)| minus_zeros(field, found, format!("{at}.{key}"))),
+            Value::Null | Value::Bool(_) | Value::String(_) => {}
+        }
+    }
+    let mut found = Vec::new();
+    minus_zeros(
+        &answer["structuredContent"],
+        &mut found,
+        "structured".into(),
+    );
+    for (i, block) in answer["content"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        let text = block["text"].as_str().unwrap_or_default();
+        if let Ok(value) = serde_json::from_str::<Value>(text) {
+            minus_zeros(&value, &mut found, format!("text{i}"));
+        }
+    }
+    assert!(found.is_empty(), "minus zero at {found:?} in {answer}");
 }
 
 fn error_code(result: &Value) -> String {
@@ -1626,7 +1697,7 @@ fn every_routed_tool_has_a_permission_and_an_unmapped_name_is_not_run() {
 #[test]
 fn the_tool_list_and_its_permissions_are_pinned() {
     use crate::mcp::tools::{DegenViewMcp, required_permission};
-    const TOOLS: [(&str, &str); 66] = [
+    const TOOLS: [(&str, &str); 70] = [
         ("degenview_add_chart", "charts.create"),
         ("degenview_add_data_observations", "data_sources.ingest"),
         ("degenview_add_drawings", "drawings.write"),
@@ -1639,6 +1710,7 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_close_paper_positions", "paper.positions.close"),
         ("degenview_compile_pine_script", "pine.diagnostics.read"),
         ("degenview_control_replay", "charts.replay.write"),
+        ("degenview_create_pine_script", "pine.scripts.create"),
         ("degenview_create_price_alert", "alerts.create"),
         ("degenview_create_watchlist", "watchlists.write"),
         ("degenview_delete_drawings", "drawings.delete"),
@@ -1648,6 +1720,8 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_get_chart_snapshot", "charts.snapshot.read"),
         ("degenview_get_data_diagnostics", "data_sources.read"),
         ("degenview_get_data_observations", "data_sources.read"),
+        ("degenview_get_economic_events", "markets.read"),
+        ("degenview_get_fear_greed", "markets.read"),
         ("degenview_get_fundamentals", "markets.read"),
         ("degenview_get_indicator_values", "charts.candles.read"),
         ("degenview_get_market_candles", "markets.read"),
@@ -1696,6 +1770,7 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_save_pine_script", "pine.scripts.save"),
         ("degenview_search_symbols", "markets.read"),
         ("degenview_set_chart_type", "charts.view.write"),
+        ("degenview_set_symbol", "charts.view.write"),
         ("degenview_set_timeframe", "charts.view.write"),
         ("degenview_update_drawing", "drawings.write"),
         (
@@ -2018,6 +2093,43 @@ fn a_port_conflict_is_reported_not_swallowed() {
     );
 }
 
+/// The server's failure text is shown on the MCP settings page as it was written at the event, so
+/// it has to be written in the language in use then (the pseudo-locale marks what is not).
+#[test]
+fn a_port_conflict_is_worded_in_the_language_in_use() {
+    use crate::i18n::{Locale, with_locale};
+    let blocker = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = blocker.local_addr().unwrap().port();
+    with_locale(Locale::PSEUDO, || {
+        let shared = McpShared::new();
+        let (bridge, _inbox) = bridge::channel(shared.clone(), Arc::new(|| {}));
+        let error = McpServer::start(shared.clone(), bridge, port)
+            .err()
+            .expect("must fail");
+        assert!(!error.contains("already in use"), "{error}");
+        assert!(error.contains(&port.to_string()), "{error}");
+        assert!(
+            matches!(shared.status(), crate::mcp::state::McpStatus::Failed(message) if message == error)
+        );
+    });
+}
+
+#[test]
+fn a_refused_address_is_worded_in_the_language_in_use() {
+    use crate::i18n::{Locale, with_locale};
+    use crate::model::mcp::BindError;
+    with_locale(Locale::PSEUDO, || {
+        for error in [
+            BindError::Unspecified,
+            BindError::Multicast,
+            BindError::Broadcast,
+            BindError::LinkLocalV6,
+        ] {
+            assert_ne!(error.message(), error.to_string(), "{error}");
+        }
+    });
+}
+
 #[test]
 fn indicator_catalog_is_readable_with_charts_read() {
     let harness = Harness::start(&[("c1", "tok", READ)]);
@@ -2126,6 +2238,16 @@ const ALERT_ALL: &[Permission] = &[
     Permission::AlertsPause,
     Permission::AlertsDelete,
 ];
+
+/// The kind the stub reports for the way a request names.
+fn kind_of(way: crate::model::alert::Way) -> AlertConditionKind {
+    use crate::model::alert::Way;
+    match way {
+        Way::Up => AlertConditionKind::CrossesAbove,
+        Way::Down => AlertConditionKind::CrossesBelow,
+        Way::Both => AlertConditionKind::Crosses,
+    }
+}
 
 fn create_args(target: &str) -> Value {
     json!({"source": "binance", "symbol": "btcusdt", "condition": "crosses_above", "target_price": target})
@@ -2493,6 +2615,53 @@ fn bad_alert_edits_never_reach_the_app() {
         assert!(rejected, "accepted {arguments}: {}", reply.body);
     }
     assert!(harness.stub.alert_calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_crossing_is_created_and_named_through_the_tools() {
+    let harness = Harness::start(&[("c1", "tok", ALERT_ALL)]);
+    let url = harness.url();
+    // Both tools offer `crosses` beside the two one-sided conditions.
+    for name in [
+        "degenview_create_price_alert",
+        "degenview_update_price_alert",
+    ] {
+        let tools = listed_tools(&url, "tok");
+        let tool = tools.iter().find(|tool| tool["name"] == name).unwrap();
+        let schema = tool["inputSchema"].to_string();
+        for condition in ["crosses", "crosses_above", "crosses_below"] {
+            assert!(
+                schema.contains(&format!("\"{condition}\"")),
+                "{name}: {schema}"
+            );
+        }
+    }
+    let created = call(
+        &url,
+        "tok",
+        "degenview_create_price_alert",
+        json!({"source": "binance", "symbol": "btcusdt", "condition": "crosses", "target_price": "70000"}),
+    );
+    assert_eq!(created["isError"], json!(false), "{created}");
+    assert_eq!(
+        created["structuredContent"]["alert"]["condition"],
+        "crosses"
+    );
+    let id = created["structuredContent"]["alert"]["alert_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // Its direction can be changed, and back.
+    let one_sided = call(
+        &url,
+        "tok",
+        "degenview_update_price_alert",
+        json!({"alert_id": id, "condition": "crosses_below"}),
+    );
+    assert_eq!(
+        one_sided["structuredContent"]["alert"]["condition"],
+        "crosses_below"
+    );
 }
 
 #[test]
@@ -3398,7 +3567,7 @@ fn applying_scripts_has_its_own_permission() {
 
 #[test]
 fn a_saved_script_reaches_the_app_with_checked_inputs() {
-    use crate::pine::compiler::program::InputValue;
+    use degenview_pine::compiler::program::InputValue;
     let harness = Harness::start(&[("c1", "tok", APPLY_ONLY)]);
     let url = harness.url();
     let id = seed_script(&harness, "Good", GOOD_SCRIPT);
@@ -4067,12 +4236,16 @@ fn a_symbol_may_be_as_long_as_a_formula() {
 }
 
 mod audit;
+mod calendar;
 mod chart_control;
 mod confirmation;
+mod create_script;
 mod data;
+mod doji_tools;
 mod drawing_tools;
 mod fundamentals;
 mod hardening;
+mod in_app;
 mod indicator;
 mod market;
 mod paper;
@@ -4081,3 +4254,4 @@ mod replay;
 mod session_stats;
 mod snapshot;
 mod tls;
+mod tool_proxy;

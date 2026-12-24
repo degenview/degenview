@@ -21,6 +21,7 @@ use super::chart::{CANDLE_LIMIT, is_rationed, rationed_poll};
 use crate::i18n::tr;
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::{OverlayId, OverlayList};
+use crate::service::custom::changes::Version;
 use crate::service::provider_message;
 use crate::service::{self, LiveCandles};
 use degenview_market::error::{ErrorKind, ProviderError};
@@ -54,6 +55,11 @@ const SLOW_RETRY_AFTER: Duration = Duration::from_secs(45);
 pub(super) trait OverlayBackend: Send + Sync + 'static {
     /// Runs `job` off the UI thread, on `source`'s lane of the work queue.
     fn submit(&self, source: DataSource, symbol: &str, job: Box<dyn FnOnce() + Send>);
+
+    /// [`Self::submit`] for the candles before the ones held.
+    fn submit_older(&self, source: DataSource, symbol: &str, job: Box<dyn FnOnce() + Send>) {
+        self.submit(source, symbol, job);
+    }
     /// The newest candles, with the base candles of the newest one's bucket when a live feed
     /// folds them.
     fn klines(
@@ -78,6 +84,10 @@ impl OverlayBackend for ServiceBackend {
         service::work_queue::submit_for_market(source, symbol, job);
     }
 
+    fn submit_older(&self, source: DataSource, symbol: &str, job: Box<dyn FnOnce() + Send>) {
+        service::work_queue::submit_for_older(source, symbol, job);
+    }
+
     fn klines(
         &self,
         market: &VenueSymbol,
@@ -98,7 +108,7 @@ impl OverlayBackend for ServiceBackend {
             timeframe,
             0,
             end_ms,
-            market::history::PAGE,
+            market::history::page(market.source()),
         ))
     }
 }
@@ -178,7 +188,9 @@ struct Series {
     /// The newest bar the live feed delivered: a refresh begun before it keeps it.
     live: Option<LiveMark>,
     /// The version of the user's series the last request read (`service::custom::changes`).
-    data_version: u64,
+    data_version: Version,
+    /// How often the past had been rewritten in what the candles were read from.
+    candles_restated: u64,
     /// The last answer was that the source lists no such market: it is not streamed.
     unlisted: bool,
     /// The live klines of the bucket forming, when the timeframe is folded from finer ones.
@@ -209,7 +221,8 @@ impl Series {
             generation: Arc::new(AtomicU64::new(0)),
             inbox: None,
             last_fetch: None,
-            data_version: 0,
+            data_version: Version::default(),
+            candles_restated: 0,
             retry_at: None,
             older: OlderHistory::default(),
             older_inbox: None,
@@ -225,7 +238,7 @@ impl Series {
         instrument.source.restates_history(&instrument.symbol)
             && crate::service::custom::changes::version_of(instrument.source, &instrument.symbol)
                 .any
-                != self.data_version
+                != self.data_version.any
     }
 
     fn shown(&self) -> bool {
@@ -699,10 +712,10 @@ fn request_newest(
         instrument.source,
         &instrument.symbol,
         series.candles.len(),
-        CANDLE_LIMIT,
+        instrument.source.opening_candles(CANDLE_LIMIT),
     );
     series.data_version =
-        crate::service::custom::changes::version_of(instrument.source, &instrument.symbol).any;
+        crate::service::custom::changes::version_of(instrument.source, &instrument.symbol);
     let generation = series.generation.fetch_add(1, Ordering::AcqRel) + 1;
     let current: Weak<AtomicU64> = Arc::downgrade(&series.generation);
     let (worker, repaint) = (backend.clone(), ctx.clone());
@@ -737,7 +750,7 @@ fn request_older(
     let (sender, receiver) = mpsc::channel();
     let market = series.venue_symbol();
     let (worker, repaint) = (backend.clone(), ctx.clone());
-    backend.submit(
+    backend.submit_older(
         series.instrument.source,
         &series.instrument.symbol,
         Box::new(move || {
@@ -768,7 +781,7 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
                 series.instrument.source,
                 &series.instrument.symbol,
                 fresh.candles.len(),
-                CANDLE_LIMIT,
+                series.instrument.source.opening_candles(CANDLE_LIMIT),
             );
             let live_open = series
                 .live
@@ -796,7 +809,10 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
             );
             if refreshed.restarted {
                 series.forget_history();
+            } else if series.data_version.restated != series.candles_restated {
+                series.older.rewritten();
             }
+            series.candles_restated = series.data_version.restated;
             series.set_candles(refreshed.candles);
             series.status = OverlayStatus::Ready;
             series.retry_at = None;

@@ -70,10 +70,10 @@ fn compiler_offsets_skip_a_leading_byte_order_mark() {
 #[test]
 fn a_diagnostic_in_a_crlf_script_is_found_where_it_is() {
     let source = "//@version=6\r\nindicator(\"T\")\r\n// a comment\r\n\r\n\r\nlog.hi(\"hiii\")\r\n";
-    let program = crate::pine::compiler::compile(
+    let program = degenview_pine::compiler::compile(
         source,
-        crate::pine::syntax::token::Limits::default(),
-        &crate::pine::compiler::NoLibraries,
+        degenview_pine::syntax::token::Limits::default(),
+        &degenview_pine::compiler::NoLibraries,
     );
     let diagnostic = program
         .diagnostics
@@ -234,6 +234,15 @@ fn declaration_keywords_and_control_flow_are_apart() {
     for word in ["import", "as", "method", "type"] {
         assert!(has(&f, word, SyntaxRole::Keyword), "{word}: {f:?}");
     }
+}
+
+#[test]
+fn once_is_a_keyword_only_where_it_is_not_the_scripts_name() {
+    let f = found("once close > open\n    x = 1\nonce\n    x = 2\n");
+    assert!(has(&f, "once", SyntaxRole::ControlKeyword), "{f:?}");
+    let f = found("once = 1\ny = once\n");
+    assert!(!has(&f, "once", SyntaxRole::ControlKeyword), "{f:?}");
+    assert!(has(&f, "once", SyntaxRole::UserVariable), "{f:?}");
 }
 
 #[test]

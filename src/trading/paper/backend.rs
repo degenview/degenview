@@ -65,6 +65,7 @@ fn code(currency: PaperCurrency) -> &'static str {
         PaperCurrency::Eur => "EUR",
         PaperCurrency::Gbp => "GBP",
         PaperCurrency::Jpy => "JPY",
+        PaperCurrency::Vnd => "VND",
         PaperCurrency::Usdt => "USDT",
         PaperCurrency::Usdc => "USDC",
     }
@@ -336,8 +337,10 @@ impl TradingBackend for PaperBackend {
         MarketAccess::Ready(Box::new(MarketRules {
             name: instrument.display_name.clone(),
             base_asset: crate::model::paper::ticket::base_symbol(&instrument),
-            quote_asset: instrument.quote_currency(),
+            quote_asset: instrument.money_currency(),
+            price_unit: instrument.price_unit(),
             price_increment: dec(instrument.tick_size),
+            price_precision: dec(crate::model::paper::format::price_precision(&instrument)),
             size_increment: dec(instrument.quantity_increment),
             min_size: dec(instrument.minimum_quantity),
             min_notional: Decimal::ZERO,
@@ -349,6 +352,7 @@ impl TradingBackend for PaperBackend {
                     OrderClass::StopLimit,
                 ],
                 time_in_force: vec![TimeInForce::GoodTilCancelled, TimeInForce::Day],
+                stop_limit_time_in_force: vec![TimeInForce::GoodTilCancelled, TimeInForce::Day],
                 post_only: false,
                 reduce_only: false,
                 brackets: true,

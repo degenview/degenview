@@ -51,8 +51,8 @@ pub struct Sizing {
     pub risk: f64,
     pub risk_is_percent: bool,
     pub leverage: f64,
-    /// What one unit of price movement is worth per lot: `1` for an instrument priced in the
-    /// currency it is traded in (no contract multiplier is known for any market here).
+    /// What one point of price movement is worth per unit traded: a contract's size in money
+    /// (`DataSource::money_point_value`), `1` for most markets.
     pub point_value: f64,
     /// Decimal places the quantity is rounded to.
     pub qty_precision: u8,

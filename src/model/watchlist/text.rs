@@ -24,7 +24,7 @@ use degenview_data_core::SeriesRef;
 use degenview_market_core::market::formula::{self, Formula, FormulaError};
 use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::venue::{self, VenueQuery};
-use degenview_market_core::market::{contract, crypto_cap, index, yahoo_listing};
+use degenview_market_core::market::{contract, crypto_cap, deriv, index, yahoo_listing};
 use degenview_market_core::{DataSource, InstrumentId};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -286,6 +286,13 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
     };
 
     match source {
+        // A broker's name, in its own case: `EURUSD.r`, `#AAPL`, `Volatility 75 Index`.
+        DataSource::MetaTrader => {
+            if rest.chars().count() > 64 || rest.chars().any(char::is_control) {
+                return Err(tr!("Not a MetaTrader 5 symbol like EURUSD").to_owned());
+            }
+            Ok(item(source, &rest, &rest, &rest))
+        }
         DataSource::Custom => {
             let Ok(name) = SeriesRef::parse(&rest) else {
                 return Err(
@@ -296,7 +303,18 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             let symbol = name.to_string();
             Ok(item(source, &symbol, &symbol, &symbol))
         }
-        DataSource::Binance | DataSource::Bybit | DataSource::Bitget => {
+        DataSource::Deriv => {
+            let code = |c: char| c.is_ascii_alphanumeric() || c == '_';
+            if !(2..=30).contains(&rest.len()) || !rest.chars().all(code) {
+                return Err(
+                    tr!("Deriv indices are written by their code, like R_75 or BOOM1000")
+                        .to_owned(),
+                );
+            }
+            let name = deriv::find(&rest).map_or(rest.as_str(), |index| index.name);
+            Ok(item(source, &rest, name, &rest))
+        }
+        DataSource::Binance | DataSource::Bybit | DataSource::Bitget | DataSource::BingX => {
             let symbol = rest.to_uppercase();
             let pair = split_market(&symbol).0;
             if !(3..=20).contains(&pair.len()) || !pair.chars().all(is_upper_alphanumeric) {
@@ -319,7 +337,12 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             }
             Ok(item(source, &symbol, &symbol, &symbol))
         }
-        DataSource::Coinbase | DataSource::Okx | DataSource::KuCoin | DataSource::Bitvavo => {
+        DataSource::Coinbase
+        | DataSource::Okx
+        | DataSource::KuCoin
+        | DataSource::Bitvavo
+        | DataSource::Bitpanda
+        | DataSource::Robinhood => {
             let symbol = rest.to_uppercase();
             let valid = symbol.split_once('-').is_some_and(|(base, quote)| {
                 [base, quote]
@@ -334,6 +357,12 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
                     }
                     DataSource::KuCoin => {
                         tr!("KuCoin markets are written BASE-QUOTE, like BTC-USDT")
+                    }
+                    DataSource::Bitpanda => {
+                        tr!("Bitpanda markets are written BASE-QUOTE, like BTC-EUR")
+                    }
+                    DataSource::Robinhood => {
+                        tr!("Robinhood markets are written BASE-QUOTE, like BTC-USD")
                     }
                     _ => "Coinbase products are written BASE-QUOTE, like BTC-USD",
                 }
@@ -374,6 +403,18 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             }
             Ok(item(source, &symbol, &symbol, &symbol))
         }
+        DataSource::TwelveData => {
+            let symbol = source.display_symbol(&rest);
+            if !symbol
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '-'))
+            {
+                return Err(
+                    tr!("Twelve Data markets are written like AAPL, EUR/USD or BTC/USD").to_owned(),
+                );
+            }
+            Ok(item(source, &symbol, &symbol, &symbol))
+        }
         DataSource::Biquote => {
             let symbol = source.display_symbol(&rest);
             if !symbol
@@ -408,9 +449,27 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             }
             Ok(item(source, &rest, &rest, &rest))
         }
+        DataSource::Vci => {
+            let symbol = source.display_symbol(&rest);
+            if !(3..=20).contains(&symbol.len())
+                || !symbol.chars().all(|c| c.is_ascii_alphanumeric())
+            {
+                return Err(tr!("VCI markets are written like FPT or VNINDEX").to_owned());
+            }
+            Ok(item(source, &symbol, &symbol, &symbol))
+        }
+        DataSource::Moex => {
+            let symbol = source.display_symbol(&rest);
+            if !(1..=12).contains(&symbol.len())
+                || !symbol.chars().all(|c| c.is_ascii_alphanumeric())
+            {
+                return Err(tr!("MOEX markets are written like SBER or GAZP").to_owned());
+            }
+            Ok(item(source, &symbol, &symbol, &symbol))
+        }
         DataSource::Yahoo if rest.starts_with('^') => stock_index(&rest),
         DataSource::Yahoo if rest.contains('=') => yahoo_contract(&rest),
-        DataSource::Alpaca | DataSource::Yahoo => stock(source, &rest),
+        DataSource::Alpaca | DataSource::Yahoo | DataSource::Ibkr => stock(source, &rest),
         DataSource::CoinGecko => {
             let id = rest.to_lowercase();
             let name = id
@@ -495,7 +554,12 @@ fn capitalized(word: &str) -> String {
 /// A US stock ticker, or on Yahoo Finance a listing outside the US that it charts (`RY.TO`,
 /// `DCAM.PA`), which Alpaca does not list.
 fn stock(source: DataSource, symbol: &str) -> Result<WatchlistInstrument, String> {
-    let upper = symbol.to_uppercase();
+    // Interactive Brokers writes a share class with a dot, as Alpaca does.
+    let upper = if source == DataSource::Ibkr {
+        symbol.to_uppercase().replace('-', ".")
+    } else {
+        symbol.to_uppercase()
+    };
     let abroad = source == DataSource::Yahoo && yahoo_listing::find(&upper).is_some();
     if !abroad && !is_us_ticker(&upper) {
         return Err("Not a US stock ticker".to_owned());
@@ -529,7 +593,7 @@ fn stock_index(symbol: &str) -> Result<WatchlistInstrument, String> {
 
 /// `GC=F`, `EURUSD=X`: one of the futures and currency pairs Yahoo charts here.
 fn yahoo_contract(symbol: &str) -> Result<WatchlistInstrument, String> {
-    let contract = contract::find(symbol)
+    let contract = contract::find(DataSource::Yahoo, symbol)
         .ok_or_else(|| tr!("Not a future or currency pair DegenView charts").to_owned())?;
     Ok(item(
         DataSource::Yahoo,
@@ -680,9 +744,9 @@ mod tests {
     #[test]
     fn a_yahoo_listing_abroad_imports_and_exports_as_yahoo_writes_it() {
         let text = "YAHOO:ry.to\nYAHOO:DCAM.PA\nYAHOO:AP-UN.TO\nYAHOO:3USL.MI\n\
-                    TSX:ENB\ntsx:bbd.b\nTSXV:DEF";
+                    TSX:ENB\ntsx:bbd.b\nTSXV:DEF\nYAHOO:ECOPETROL.CL\nBVC:ECOPETROL";
         let expected = "YAHOO:RY.TO\nYAHOO:DCAM.PA\nYAHOO:AP-UN.TO\nYAHOO:3USL.MI\n\
-                        YAHOO:ENB.TO\nYAHOO:BBD-B.TO\nYAHOO:DEF.V";
+                        YAHOO:ENB.TO\nYAHOO:BBD-B.TO\nYAHOO:DEF.V\nYAHOO:ECOPETROL.CL";
         let mut list = Watchlist::new("L");
         let report = import_into(&mut list, &parse(text)).unwrap();
         assert!(report.skipped.is_empty(), "{:?}", report.skipped);
@@ -694,6 +758,10 @@ mod tests {
         assert_eq!(
             validate_market(DataSource::Yahoo, "ry.to").map(|id| id.symbol),
             Ok("RY.TO".to_owned())
+        );
+        assert_eq!(
+            validate_market(DataSource::Yahoo, "ecopetrol.cl").map(|id| id.symbol),
+            Ok("ECOPETROL.CL".to_owned())
         );
         // Alpaca lists none of them, and an exchange Yahoo has no support for here is refused.
         assert!(validate_market(DataSource::Alpaca, "RY.TO").is_err());
@@ -755,6 +823,17 @@ mod tests {
             panic!("expected Polymarket row");
         };
         assert_eq!(market.display_name.as_deref(), Some("Will it happen?"));
+    }
+
+    #[test]
+    fn a_moscow_exchange_share_is_imported_by_its_ticker() {
+        let parsed = parse("MOEX:sber\nMOEX:SBERP\nMOEX:T\nMOEX:bad ticker!\nMOEX:ABCDEFGHIJKLM");
+        assert_eq!(
+            instruments(&parsed),
+            [("MOEX", "SBER"), ("MOEX", "SBERP"), ("MOEX", "T")]
+                .map(|(a, b)| (a.to_owned(), b.to_owned()))
+        );
+        assert_eq!(parsed.skipped.len(), 2, "{:?}", parsed.skipped);
     }
 
     #[test]

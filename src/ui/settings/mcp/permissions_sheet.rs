@@ -377,7 +377,7 @@ fn group_card(
     let allowed = permissions.iter().filter(|p| set.contains(**p)).count();
     ui.horizontal(|ui| {
         ui.label(kit::text(
-            group,
+            Permission::group_label(group),
             kit::size::CAPTION + 0.5,
             kit::SEMIBOLD,
             theme::text_secondary(),

@@ -2,7 +2,9 @@
 //! `HttpProvider` does the I/O.
 
 use super::sse::Event;
-use super::{ChatMessage, ChatRequest, Decoder, LlmError, Role, Step, ToolCall, WireRequest};
+use super::{
+    ChatMessage, ChatRequest, Decoder, LlmError, Role, Step, ToolCall, ToolResult, WireRequest,
+};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -44,6 +46,11 @@ fn message(message: &ChatMessage) -> Value {
         Role::User => "user",
         Role::Assistant => "assistant",
     };
+    // A turn with thinking goes back block for block as it came: the thinking is signed, and the
+    // API refuses a tool loop that leaves it out or reorders it.
+    if let (Role::Assistant, Some(provider)) = (message.role, &message.provider) {
+        return json!({"role": role, "content": provider.data});
+    }
     if message.tool_calls.is_empty() && message.tool_results.is_empty() {
         return json!({"role": role, "content": message.content});
     }
@@ -54,7 +61,7 @@ fn message(message: &ChatMessage) -> Value {
             let mut block = json!({
                 "type": "tool_result",
                 "tool_use_id": result.id,
-                "content": result.content,
+                "content": result_content(result),
             });
             if result.is_error {
                 block["is_error"] = Value::Bool(true);
@@ -71,9 +78,26 @@ fn message(message: &ChatMessage) -> Value {
     json!({"role": role, "content": blocks})
 }
 
+/// A result's content: its text, or the text and then each picture as the API's image blocks.
+fn result_content(result: &ToolResult) -> Value {
+    if result.images.is_empty() {
+        return Value::String(result.content.clone());
+    }
+    let mut blocks = vec![json!({"type": "text", "text": result.content})];
+    blocks.extend(result.images.iter().map(|image| {
+        json!({"type": "image", "source": {
+            "type": "base64",
+            "media_type": image.media_type,
+            "data": image.data,
+        }})
+    }));
+    Value::Array(blocks)
+}
+
 pub fn models_request(base_url: &str, api_key: &str) -> WireRequest {
     WireRequest {
-        url: format!("{}/v1/models", base_url.trim_end_matches('/')),
+        // A page holds 20 models unless asked for more; 1000 is the most.
+        url: format!("{}/v1/models?limit=1000", base_url.trim_end_matches('/')),
         headers: headers(api_key),
         body: Vec::new(),
     }
@@ -87,20 +111,39 @@ fn headers(api_key: &str) -> Vec<(String, String)> {
     ]
 }
 
-/// A tool call being assembled: its id and name arrive with the block, its arguments as
-/// fragments of JSON text.
-struct PendingCall {
-    id: String,
-    name: String,
+/// A content block being assembled: what it started as, filled by its deltas. A call's arguments
+/// arrive as fragments of JSON text and are kept apart until the end.
+struct PendingBlock {
+    block: Value,
     arguments: String,
+}
+
+impl PendingBlock {
+    fn kind(&self) -> &str {
+        self.block.get("type").and_then(Value::as_str).unwrap_or("")
+    }
+
+    fn text(&self, field: &str) -> String {
+        self.block
+            .get(field)
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned()
+    }
+
+    fn append(&mut self, field: &str, fragment: &str) {
+        let mut whole = self.text(field);
+        whole.push_str(fragment);
+        self.block[field] = Value::String(whole);
+    }
 }
 
 #[derive(Default)]
 pub struct AnthropicDecoder {
     truncated: bool,
     stopped: bool,
-    /// By content block index, so the calls keep the order the model made them in.
-    calls: BTreeMap<u64, PendingCall>,
+    /// By content block index, so they keep the order the model made them in.
+    blocks: BTreeMap<u64, PendingBlock>,
 }
 
 impl Decoder for AnthropicDecoder {
@@ -112,21 +155,11 @@ impl Decoder for AnthropicDecoder {
         let index = value.get("index").and_then(Value::as_u64).unwrap_or(0);
         match value.get("type").and_then(Value::as_str) {
             Some("content_block_start") => {
-                // The block's own `input` is a placeholder (`{}`); the arguments come as deltas.
-                if value.pointer("/content_block/type").and_then(Value::as_str) == Some("tool_use")
-                {
-                    let text = |pointer: &str| {
-                        value
-                            .pointer(pointer)
-                            .and_then(Value::as_str)
-                            .unwrap_or("")
-                            .to_owned()
-                    };
-                    self.calls.insert(
+                if let Some(block) = value.get("content_block") {
+                    self.blocks.insert(
                         index,
-                        PendingCall {
-                            id: text("/content_block/id"),
-                            name: text("/content_block/name"),
+                        PendingBlock {
+                            block: block.clone(),
                             arguments: String::new(),
                         },
                     );
@@ -134,17 +167,23 @@ impl Decoder for AnthropicDecoder {
                 Ok(Step::Skip)
             }
             Some("content_block_delta") => {
-                if let Some(fragment) = value.pointer("/delta/partial_json").and_then(Value::as_str)
-                {
-                    if let Some(call) = self.calls.get_mut(&index) {
-                        call.arguments.push_str(fragment);
+                let delta = |field: &str| {
+                    value
+                        .get("delta")
+                        .and_then(|delta| delta.get(field))
+                        .and_then(Value::as_str)
+                };
+                if let Some(block) = self.blocks.get_mut(&index) {
+                    if let Some(fragment) = delta("partial_json") {
+                        block.arguments.push_str(fragment);
                     }
-                    return Ok(Step::Skip);
+                    for field in ["text", "thinking", "signature"] {
+                        if let Some(fragment) = delta(field) {
+                            block.append(field, fragment);
+                        }
+                    }
                 }
-                let text = value
-                    .pointer("/delta/text")
-                    .and_then(Value::as_str)
-                    .unwrap_or("");
+                let text = delta("text").unwrap_or("");
                 Ok(if text.is_empty() {
                     Step::Skip
                 } else {
@@ -152,9 +191,18 @@ impl Decoder for AnthropicDecoder {
                 })
             }
             Some("message_delta") => {
-                if value.pointer("/delta/stop_reason").and_then(Value::as_str) == Some("max_tokens")
-                {
-                    self.truncated = true;
+                match value.pointer("/delta/stop_reason").and_then(Value::as_str) {
+                    // Either limit cuts the reply, and any call in it.
+                    Some("max_tokens" | "model_context_window_exceeded") => self.truncated = true,
+                    Some("refusal") => {
+                        let why = value
+                            .pointer("/delta/stop_details/explanation")
+                            .or_else(|| value.pointer("/delta/stop_details/category"))
+                            .and_then(Value::as_str)
+                            .unwrap_or("");
+                        return Err(LlmError::Refused(why.to_owned()));
+                    }
+                    _ => {}
                 }
                 Ok(Step::Skip)
             }
@@ -178,10 +226,34 @@ impl Decoder for AnthropicDecoder {
     }
 
     fn take_calls(&mut self) -> Vec<ToolCall> {
-        std::mem::take(&mut self.calls)
-            .into_values()
-            .map(|call| super::make_call(call.id, call.name, &call.arguments))
+        self.blocks
+            .values()
+            .filter(|block| block.kind() == "tool_use")
+            .map(|block| super::make_call(block.text("id"), block.text("name"), &block.arguments))
             .collect()
+    }
+
+    fn take_data(&mut self) -> Option<Value> {
+        let blocks = std::mem::take(&mut self.blocks);
+        let thought =
+            |block: &PendingBlock| matches!(block.kind(), "thinking" | "redacted_thinking");
+        // A cut reply may hold a thinking block without its signature, which the API refuses.
+        if self.truncated || !blocks.values().any(thought) {
+            return None;
+        }
+        let content = blocks.into_values().filter_map(|mut pending| {
+            match pending.kind() {
+                "tool_use" => {
+                    pending.block["input"] =
+                        super::parse_arguments(&pending.arguments).unwrap_or_else(|_| json!({}));
+                }
+                // The API refuses a text block with nothing but space in it.
+                "text" if pending.text("text").trim().is_empty() => return None,
+                _ => {}
+            }
+            Some(pending.block)
+        });
+        Some(Value::Array(content.collect()))
     }
 }
 
@@ -307,6 +379,31 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_a_tool_returned_goes_back_beside_its_text() {
+        let mut request = tool_request();
+        request.messages = vec![
+            ChatMessage::user("look"),
+            ChatMessage::tool_results(vec![ToolResult {
+                id: "toolu_1".to_owned(),
+                content: "a chart".to_owned(),
+                images: vec![crate::service::llm::ToolImage {
+                    media_type: "image/png".to_owned(),
+                    data: "QUJD".to_owned(),
+                }],
+                ..ToolResult::default()
+            }]),
+        ];
+        let wire = build("https://api.anthropic.com", "k", &request);
+        let body: Value = serde_json::from_slice(&wire.body).unwrap();
+        let content = &body["messages"][1]["content"][0]["content"];
+        assert_eq!(content[0], json!({"type": "text", "text": "a chart"}));
+        assert_eq!(content[1]["type"], "image");
+        assert_eq!(content[1]["source"]["type"], "base64");
+        assert_eq!(content[1]["source"]["media_type"], "image/png");
+        assert_eq!(content[1]["source"]["data"], "QUJD");
+    }
+
+    #[test]
     fn calls_and_results_go_back_as_content_blocks() {
         let call = ToolCall {
             id: "toolu_1".to_owned(),
@@ -323,11 +420,13 @@ mod tests {
                     id: "toolu_1".to_owned(),
                     content: "found".to_owned(),
                     is_error: false,
+                    ..ToolResult::default()
                 },
                 ToolResult {
                     id: "toolu_2".to_owned(),
                     content: "no such name".to_owned(),
                     is_error: true,
+                    ..ToolResult::default()
                 },
             ]),
         ];
@@ -413,5 +512,80 @@ mod tests {
         assert_eq!((calls[0].id.as_str(), calls[1].id.as_str()), ("a", "b"));
         assert!(calls[0].malformed.is_some());
         assert_eq!(calls[1].malformed, None);
+    }
+
+    const THOUGHT_TURN: &[&str] = &[
+        r#"{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Which "}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"chart?"}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"SIG"}}"#,
+        r#"{"type":"content_block_start","index":1,"content_block":{"type":"redacted_thinking","data":"XYZ"}}"#,
+        r#"{"type":"content_block_start","index":2,"content_block":{"type":"text","text":""}}"#,
+        r#"{"type":"content_block_delta","index":2,"delta":{"type":"text_delta","text":"Looking."}}"#,
+        r#"{"type":"content_block_start","index":3,"content_block":{"type":"tool_use","id":"t1","name":"lookup","input":{}}}"#,
+        r#"{"type":"content_block_delta","index":3,"delta":{"type":"input_json_delta","partial_json":"{\"name\":\"x\"}"}}"#,
+    ];
+
+    #[test]
+    fn thinking_is_kept_and_sent_back_block_for_block() {
+        let mut decoder = AnthropicDecoder::default();
+        feed_all(&mut decoder, THOUGHT_TURN);
+        let calls = decoder.take_calls();
+        let data = decoder.take_data().unwrap();
+        assert_eq!(
+            data,
+            json!([
+                {"type": "thinking", "thinking": "Which chart?", "signature": "SIG"},
+                {"type": "redacted_thinking", "data": "XYZ"},
+                {"type": "text", "text": "Looking."},
+                {"type": "tool_use", "id": "t1", "name": "lookup", "input": {"name": "x"}},
+            ])
+        );
+        let mut request = tool_request();
+        request.messages = vec![
+            ChatMessage::user("find x"),
+            ChatMessage::assistant_calling("Looking.", calls).with_provider(Some(
+                crate::service::llm::ProviderData {
+                    source: "s".to_owned(),
+                    this_turn_only: true,
+                    data: data.clone(),
+                },
+            )),
+        ];
+        let wire = build("https://api.anthropic.com", "k", &request);
+        let body: Value = serde_json::from_slice(&wire.body).unwrap();
+        assert_eq!(
+            body["messages"][1],
+            json!({"role": "assistant", "content": data})
+        );
+    }
+
+    #[test]
+    fn a_turn_without_thinking_or_cut_short_keeps_no_data() {
+        let mut decoder = AnthropicDecoder::default();
+        feed_all(&mut decoder, &THOUGHT_TURN[5..]);
+        assert_eq!(decoder.take_data(), None);
+        for reason in ["max_tokens", "model_context_window_exceeded"] {
+            let mut decoder = AnthropicDecoder::default();
+            feed_all(&mut decoder, THOUGHT_TURN);
+            let delta =
+                format!(r#"{{"type":"message_delta","delta":{{"stop_reason":"{reason}"}}}}"#);
+            feed(&mut decoder, &delta).unwrap();
+            feed(&mut decoder, r#"{"type":"message_stop"}"#).unwrap();
+            // Truncated, so `run_turn` drops the call too.
+            assert_eq!(decoder.finished(), Some(true), "{reason}");
+            assert_eq!(decoder.take_data(), None, "{reason}");
+        }
+    }
+
+    #[test]
+    fn a_refusal_is_an_error_and_its_partial_call_is_never_returned() {
+        let mut decoder = AnthropicDecoder::default();
+        feed_all(&mut decoder, THOUGHT_TURN);
+        let refusal = r#"{"type":"message_delta","delta":{"stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","explanation":"Declined."}}}"#;
+        assert_eq!(
+            feed(&mut decoder, refusal).err(),
+            Some(LlmError::Refused("Declined.".to_owned()))
+        );
     }
 }

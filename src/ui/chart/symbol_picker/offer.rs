@@ -16,6 +16,7 @@ pub enum Primary {
         open: bool,
     },
     Replace,
+    Select,
     AddChart,
     AddCard,
     /// Open the option chain of a stock.
@@ -53,7 +54,9 @@ impl Offer {
             add: false,
             overlay: Overlay::Unavailable,
         };
-        if let Some(Item::Event(head)) = item {
+        if let Some(Item::Event(head)) = item
+            && mode != PickMode::Script
+        {
             return plain(Primary::Fold { open: head.open });
         }
         if let Some(Item::Underlying(_)) = item {
@@ -61,6 +64,12 @@ impl Offer {
         }
         let overlay = item.map_or(Overlay::Unavailable, |item| overlay_of(mode, item, env));
         match mode {
+            PickMode::Script => Self {
+                enabled: item
+                    .and_then(Item::market)
+                    .is_some_and(|market| market.source.takes_indicators()),
+                ..plain(Primary::Select)
+            },
             PickMode::Watchlist => Self {
                 enabled: !item.is_some_and(|item| holds(mode, item, env)),
                 ..plain(Primary::Watch)
@@ -200,6 +209,18 @@ mod tests {
         assert_eq!(others(PickMode::Add, &env(None, &[])), [PickKind::Overlay]);
         assert_eq!(others(PickMode::Compare, &chart), [PickKind::Add]);
         assert!(others(PickMode::Watchlist, &chart).is_empty());
+    }
+
+    #[test]
+    fn an_alert_selects_a_market_without_offering_chart_actions() {
+        let env = env(Some("ETHUSDT"), &[]);
+        let offer = Offer::of(PickMode::Script, Some(&item()), &env);
+        assert_eq!(offer.primary, Primary::Select);
+        assert!(offer.enabled);
+        assert!(offer.others().next().is_none());
+
+        let prediction = Item::Market(SearchResult::new(DataSource::Polymarket, "1", "Yes"));
+        assert!(!Offer::of(PickMode::Script, Some(&prediction), &env).enabled);
     }
 
     #[test]
